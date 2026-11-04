@@ -936,12 +936,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
   const weeks = await leagueWeeks(leagueId);
   const week = Math.min(weekArg ?? nowWeek, weeks);
 
-  const { data: myTeam } = await db
-    .from("teams_v2")
-    .select("id")
-    .eq("league_id", leagueId)
-    .eq("owner_user_id", userId)
-    .maybeSingle();
+  const myTeam = await (await import("./team-access.server")).myTeamInLeague<{ id: string }>(leagueId, userId, "id");
 
   const live = await ensureWeekData(season, week);
   const base = {

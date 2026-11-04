@@ -204,7 +204,7 @@ export const updateMyTeam = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!team || team.league_id !== data.leagueId) throw new Error("Team not found.");
 
-    if (team.owner_user_id !== context.userId) {
+    if (!(await (await import("./team-access.server")).managesTeam(team.id, context.userId, team.owner_user_id))) {
       const { data: role } = await supabaseAdmin
         .from("league_members")
         .select("role")

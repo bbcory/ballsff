@@ -505,6 +505,7 @@ export async function fetchAppLeague(userId: string, leagueId: string): Promise<
   const byTeam = new Map<string, string[]>();
   for (const s of spots ?? []) (byTeam.get(s.team_id) ?? byTeam.set(s.team_id, []).get(s.team_id)!).push(s.player_id);
   const labTeams: LabTeam[] = (teams ?? []).map((t) => ({ id: t.id, name: t.name, owner: "", playerIds: byTeam.get(t.id) ?? [], starters: [], faabLeft: faabBudget !== null ? n(t.faab_balance) : null }));
-  const mine = (teams ?? []).find((t) => t.owner_user_id === userId);
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
+  const mine = (teams ?? []).find((t) => mineIds.has(t.id));
   return { key: `app:${leagueId}`, provider: "app", name: league?.name ?? "My league", sport: "nfl", scoring, slots: slots.length ? slots : DEFAULT_SLOTS, teams: labTeams, myTeamId: mine?.id ?? null, faabBudget, unmatched: 0, refreshedAt: new Date().toISOString() };
 }

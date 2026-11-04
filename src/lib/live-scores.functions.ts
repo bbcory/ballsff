@@ -66,8 +66,8 @@ export const getMyPlayersInGame = createServerFn({ method: "GET" })
     if (!game) return { players: [] as Array<{ id: string; name: string; position: string; team: string }> };
 
     const { supabase, userId } = context;
-    const { data: teams } = await supabase.from("teams_v2").select("id").eq("owner_user_id", userId);
-    const teamIds = (teams ?? []).map((t) => t.id as string);
+    void supabase;
+    const teamIds = await (await import("@/lib/team-access.server")).managedTeamIds(userId);
     if (teamIds.length === 0) return { players: [] };
 
     const { data: spots } = await supabase

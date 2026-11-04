@@ -67,6 +67,7 @@ export async function buildDraftRecap(
   options?: { live?: boolean },
 ) {
   const db = await admin();
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
 
   const [{ data: draft }, { data: teams }, settings] = await Promise.all([
     db.from("drafts").select("id, status, completed_at").eq("league_id", leagueId).maybeSingle(),
@@ -192,7 +193,7 @@ export async function buildDraftRecap(
     return {
       teamId: team.id,
       name: team.name,
-      isMine: team.owner_user_id === userId,
+      isMine: mineIds.has(team.id),
       score,
       grade: letter(score),
       projectedStarterPoints: starterPoints.get(team.id) ?? 0,

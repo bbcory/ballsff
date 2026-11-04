@@ -57,7 +57,7 @@ export const saveProtectionsFn = createServerFn({ method: "POST" })
     await memberRole(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id").eq("id", data.teamId).eq("league_id", data.leagueId).maybeSingle();
-    if (!team || team.owner_user_id !== context.userId) throw new Error("You can only protect your own players.");
+    if (!team || !(await (await import("./team-access.server")).managesTeam(data.teamId, context.userId, team.owner_user_id))) throw new Error("You can only protect your own players.");
     const { saveProtections } = await import("./expansion.server");
     return saveProtections(data);
   });

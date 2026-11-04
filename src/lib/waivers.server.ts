@@ -91,13 +91,9 @@ export async function isOnWaivers(leagueId: string, playerId: string) {
 }
 
 async function myTeam(leagueId: string, userId: string) {
-  const db = await admin();
-  const { data } = await db
-    .from("teams_v2")
-    .select("id, name, waiver_priority, faab_balance")
-    .eq("league_id", leagueId)
-    .eq("owner_user_id", userId)
-    .maybeSingle();
+  const data = await (await import("./team-access.server")).myTeamInLeague<{ id: string; name: string; waiver_priority: number | null; faab_balance: number | null }>(
+    leagueId, userId, "id, name, waiver_priority, faab_balance",
+  );
   if (!data) throw new Error("You do not have a team in this league.");
   return data;
 }

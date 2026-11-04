@@ -886,12 +886,8 @@ export async function voteOnTrade(opts: {
 
   // Teams in the deal don't get a say in vetoing it.
   const parties = await tradeParties(trade.id, trade);
-  const { data: owned } = await db
-    .from("teams_v2")
-    .select("id")
-    .eq("league_id", opts.leagueId)
-    .eq("owner_user_id", opts.userId);
-  if ((owned ?? []).some((t) => parties.some((p) => p.teamId === t.id))) {
+  const owned = await (await import("./team-access.server")).managedTeamIds(opts.userId, opts.leagueId);
+  if (owned.some((id) => parties.some((p) => p.teamId === id))) {
     throw new Error("Teams in this trade can't vote on it.");
   }
 

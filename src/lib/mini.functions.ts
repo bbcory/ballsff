@@ -31,8 +31,8 @@ async function wallet(userId: string) {
 /** Player names on any roster this user owns, lowercased for matching. */
 async function rosterNames(userId: string): Promise<string[]> {
   const db = await admin();
-  const { data: teams } = await db.from("teams_v2").select("id").eq("owner_user_id", userId);
-  const ids = (teams ?? []).map((t) => t.id);
+  void db;
+  const ids = await (await import("./team-access.server")).managedTeamIds(userId);
   if (!ids.length) return [];
   const { data: spots } = await db.from("roster_spots").select("player_id").in("team_id", ids).limit(400);
   const playerIds = (spots ?? []).map((s) => s.player_id);

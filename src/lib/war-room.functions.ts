@@ -110,7 +110,7 @@ export const getWarRoom = createServerFn({ method: "POST" })
 
     const { season, week } = await currentWeek();
     empty.week = week;
-    const { data: myTeam } = await a.from("teams_v2").select("id, name").eq("league_id", data.leagueId).eq("owner_user_id", context.userId).maybeSingle();
+    const myTeam = await (await import("./team-access.server")).myTeamInLeague<{ id: string; name: string }>(data.leagueId, context.userId, "id, name");
     if (!myTeam) return empty;
     const { data: game } = await a
       .from("schedule_matchups")

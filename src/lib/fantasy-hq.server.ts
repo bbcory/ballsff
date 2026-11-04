@@ -77,7 +77,8 @@ export async function buildHqExtras(board: LabBoard, userId: string): Promise<Hq
     }
   }
 
-  const mine = (teamRows ?? []).find((t) => t.owner_user_id === userId);
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, board.leagueId));
+  const mine = (teamRows ?? []).find((t) => mineIds.has(t.id));
   const myIds = board.assets.filter((a) => a.teamId === mine?.id && a.kind === "player").map((a) => a.id);
   const { data: news } = myIds.length
     ? await db.from("news_items").select("headline, url, published_at, player_ids, severity").overlaps("player_ids", myIds).order("published_at", { ascending: false }).limit(20)

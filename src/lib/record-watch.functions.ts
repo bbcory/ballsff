@@ -11,8 +11,7 @@ export const getRecordWatch = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: member } = await supabaseAdmin.from("league_members").select("role").eq("league_id", data.leagueId).eq("user_id", context.userId).eq("status", "active").maybeSingle();
     if (!member) throw new Error("You are not in this league.");
-    const { data: mine } = await supabaseAdmin.from("teams_v2").select("id").eq("league_id", data.leagueId).eq("owner_user_id", context.userId);
-    const myTeams = new Set((mine ?? []).map((t) => t.id));
+    const myTeams = new Set(await (await import("./team-access.server")).managedTeamIds(context.userId, data.leagueId));
     const { liveRecordWatch } = await import("./record-watch.server");
     const res = await liveRecordWatch(data.leagueId);
     return res.items

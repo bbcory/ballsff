@@ -124,7 +124,7 @@ export const toggleTaxiSpot = createServerFn({ method: "POST" })
     await requireMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id").eq("id", data.teamId).eq("league_id", data.leagueId).maybeSingle();
-    if (!team || team.owner_user_id !== context.userId) throw new Error("You can only manage your own taxi squad.");
+    if (!team || !(await (await import("./team-access.server")).managesTeam(data.teamId, context.userId, team.owner_user_id))) throw new Error("You can only manage your own taxi squad.");
     const { setTaxi } = await import("./dynasty.server");
     return setTaxi(data.leagueId, data.teamId, data.playerId, data.on);
   });

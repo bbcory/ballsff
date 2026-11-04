@@ -222,7 +222,7 @@ export async function makeExpansionPick(opts: { leagueId: string; userId: string
   const onClock = order[exp.current_pick];
   if (!onClock) throw new Error("The expansion draft is over.");
   const { data: team } = await db.from("teams_v2").select("owner_user_id").eq("id", onClock).maybeSingle();
-  if (team?.owner_user_id !== opts.userId && !opts.isCommish) throw new Error("It's not your pick.");
+  if (!opts.isCommish && !(await (await import("./team-access.server")).managesTeam(onClock, opts.userId, team?.owner_user_id))) throw new Error("It's not your pick.");
 
   const { pool } = await availablePool(opts.leagueId, exp);
   const spot = pool.find((s) => s.player_id === opts.playerId);
@@ -286,7 +286,8 @@ export async function expansionState(leagueId: string, userId: string) {
     .limit(1)
     .maybeSingle();
   const { data: teams } = await db.from("teams_v2").select("id, name, abbr, owner_user_id").eq("league_id", leagueId);
-  const myTeam = (teams ?? []).find((t) => t.owner_user_id === userId) ?? null;
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
+  const myTeam = (teams ?? []).find((t) => mineIds.has(t.id)) ?? null;
   const teamList = (teams ?? []).map((t) => ({ id: t.id, name: t.name, abbr: t.abbr ?? "", owned: !!t.owner_user_id }));
   if (!exp) return { expansion: null, teams: teamList, myTeamId: myTeam?.id ?? null };
 

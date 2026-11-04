@@ -62,7 +62,7 @@ export const getMyStatusRoster = createServerFn({ method: "GET" })
   }))
   .handler(async ({ data, context }) => {
     const db = context.supabase;
-    const { data: teams } = await db.from("teams_v2").select("id, league_id, leagues!inner(sport)").eq("owner_user_id", context.userId);
+    const { data: teams } = await db.from("teams_v2").select("id, league_id, leagues!inner(sport)").in("id", await (await import("./team-access.server")).managedTeamIds(context.userId));
     const mine = (teams ?? []).filter((t) => ((t as { leagues?: { sport?: string } }).leagues?.sport ?? "nfl") === data.sport).map((t) => t.id as string);
     if (!mine.length) return { ids: [] as string[] };
     if (data.sport === "nfl") {

@@ -405,13 +405,14 @@ export async function getLeagueBundle(leagueId: string, userId: string) {
   ]);
 
   const me = members?.find((m) => m.user_id === userId);
+  const coManaged = await (await import("./team-access.server")).coManagedTeamIds(userId, leagueId);
   return {
     league,
     settings,
     teams: teams ?? [],
     draft,
     role: me?.role ?? null,
-    myTeamId: teams?.find((t) => t.owner_user_id === userId)?.id ?? null,
+    myTeamId: teams?.find((t) => t.owner_user_id === userId)?.id ?? coManaged[0] ?? null,
   };
 }
 
@@ -425,7 +426,7 @@ export async function listUserLeagues(userId: string) {
 
   const leagueIds = (data ?? []).filter((r) => r.leagues).map((r) => r.leagues!.id);
   const { data: myTeams } = leagueIds.length
-    ? await db.from("teams_v2").select("id, name, league_id").in("league_id", leagueIds).eq("owner_user_id", userId)
+    ? await db.from("teams_v2").select("id, name, league_id").in("league_id", leagueIds).in("id", await (await import("./team-access.server")).managedTeamIds(userId))
     : { data: [] as { id: string; name: string; league_id: string }[] };
 
   return (data ?? [])

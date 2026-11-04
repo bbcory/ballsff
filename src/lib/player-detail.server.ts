@@ -176,7 +176,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
         .eq("league_id", leagueId)
         .eq("player_id", playerId)
         .maybeSingle(),
-      db.from("teams_v2").select("id, name").eq("league_id", leagueId).eq("owner_user_id", userId).maybeSingle(),
+      (await import("./team-access.server")).myTeamInLeague<{ id: string; name: string }>(leagueId, userId, "id, name").then((t) => ({ data: t })),
       db
         .from("league_waiver_assets")
         .select("waiver_until")
@@ -316,7 +316,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     news,
     availability,
     waiverUntil,
-    owner: owner ? { id: owner.id, name: owner.name, isMine: owner.owner_user_id === userId } : null,
+    owner: owner ? { id: owner.id, name: owner.name, isMine: owner.id === myTeam?.id } : null,
     myTeamId: myTeam?.id ?? null,
     draft: draftRow
       ? {

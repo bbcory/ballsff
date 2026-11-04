@@ -97,6 +97,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
     ]);
     const { normalizeFormat, isDynastyFormat } = await import("./dynasty");
 
+    const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(context.userId, data.leagueId));
     const teams: DraftRoomTeam[] = (teamsRow.data ?? []).map((t) => ({
       id: t.id,
       name: t.name,
@@ -104,7 +105,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       draftSlot: t.draft_slot ?? null,
       logoUrl: t.logo_url ?? null,
       ownerUserId: t.owner_user_id ?? null,
-      isMine: t.owner_user_id === context.userId,
+      isMine: mineIds.has(t.id),
     }));
 
     const myTeam = teams.find((t) => t.isMine) ?? null;

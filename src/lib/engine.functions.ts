@@ -185,12 +185,8 @@ export const myDraftQueue = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: team } = await supabaseAdmin
-      .from("teams_v2")
-      .select("id")
-      .eq("league_id", data.leagueId)
-      .eq("owner_user_id", context.userId)
-      .maybeSingle();
+    void supabaseAdmin;
+    const team = await (await import("./team-access.server")).myTeamInLeague(data.leagueId, context.userId);
     if (!team) return { teamId: null as string | null, playerIds: [] as string[] };
     const e = await engine();
     return { teamId: team.id, playerIds: await e.getDraftQueue(data.leagueId, team.id) };
@@ -202,12 +198,8 @@ export const saveDraftQueue = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: team } = await supabaseAdmin
-      .from("teams_v2")
-      .select("id")
-      .eq("league_id", data.leagueId)
-      .eq("owner_user_id", context.userId)
-      .maybeSingle();
+    void supabaseAdmin;
+    const team = await (await import("./team-access.server")).myTeamInLeague(data.leagueId, context.userId);
     if (!team) throw new Error("Claim a team before building a queue.");
     const e = await engine();
     await e.setDraftQueue(data.leagueId, team.id, data.playerIds);
@@ -271,9 +263,10 @@ export const makeDraftPick = createServerFn({ method: "POST" })
     const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id, league_id").eq("id", data.teamId).maybeSingle();
     if (!team || team.league_id !== data.leagueId) throw new Error("That team is not in this league.");
     const isCommish = role === "commissioner" || role === "co_commissioner";
-    if (team.owner_user_id !== context.userId && !isCommish) throw new Error("That is not your team.");
+    const manages = await (await import("./team-access.server")).managesTeam(data.teamId, context.userId, team.owner_user_id);
+    if (!manages && !isCommish) throw new Error("That is not your team.");
     const e = await engine();
-    await e.makePick({ leagueId: data.leagueId, teamId: data.teamId, playerId: data.playerId, byCommissioner: team.owner_user_id !== context.userId });
+    await e.makePick({ leagueId: data.leagueId, teamId: data.teamId, playerId: data.playerId, byCommissioner: !manages });
     return { ok: true };
   });
 
@@ -287,7 +280,7 @@ export const autopickNow = createServerFn({ method: "POST" })
     const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id, league_id").eq("id", data.teamId).maybeSingle();
     if (!team || team.league_id !== data.leagueId) throw new Error("That team is not in this league.");
     const isCommish = role === "commissioner" || role === "co_commissioner";
-    if (team.owner_user_id !== context.userId && !isCommish) throw new Error("Only the team's owner or the commissioner can force an autopick.");
+    if (!isCommish && !(await (await import("./team-access.server")).managesTeam(data.teamId, context.userId, team.owner_user_id))) throw new Error("Only the team's managers or the commissioner can force an autopick.");
     const e = await engine();
     await e.autopickFor(data.leagueId, data.teamId);
     return { ok: true };
@@ -312,6 +305,9 @@ export const claimTeam = createServerFn({ method: "POST" })
     if (!team || team.league_id !== data.leagueId) throw new Error("That team is not in this league.");
     if (team.owner_user_id === context.userId) return { ok: true };
     if (team.owner_user_id) throw new Error("That team is already claimed.");
+    if ((await (await import("./team-access.server")).coManagedTeamIds(context.userId, data.leagueId)).length) {
+      throw new Error("You co-manage a team in this league. Leave it before claiming your own.");
+    }
     // Claim only if still open, so two people tapping at once can't both get it.
     const { data: claimed, error } = await supabaseAdmin
       .from("teams_v2")
@@ -373,6 +369,7 @@ export const leaveLeague = createServerFn({ method: "POST" })
       .update({ owner_user_id: null })
       .eq("league_id", data.leagueId)
       .eq("owner_user_id", context.userId);
+    await (supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient).from("team_managers").delete().eq("league_id", data.leagueId).eq("user_id", context.userId);
     await supabaseAdmin
       .from("league_members")
       .delete()
@@ -405,6 +402,7 @@ export const removeLeagueMember = createServerFn({ method: "POST" })
       .update({ owner_user_id: null })
       .eq("league_id", data.leagueId)
       .eq("owner_user_id", data.userId);
+    await (supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient).from("team_managers").delete().eq("league_id", data.leagueId).eq("user_id", data.userId);
     await supabaseAdmin.from("league_members").delete().eq("league_id", data.leagueId).eq("user_id", data.userId);
     return { ok: true };
   });
@@ -551,7 +549,7 @@ async function assertTeamOwner(leagueId: string, teamId: string, userId: string,
     .maybeSingle();
   if (!team || team.league_id !== leagueId) throw new Error("That team is not in this league.");
   const isCommish = role === "commissioner" || role === "co_commissioner";
-  if (team.owner_user_id !== userId && !isCommish) throw new Error("That is not your team.");
+  if (!isCommish && !(await (await import("./team-access.server")).managesTeam(teamId, userId, team.owner_user_id))) throw new Error("That is not your team.");
 }
 
 export const leagueWeekInfo = createServerFn({ method: "POST" })
@@ -592,7 +590,7 @@ export const myTeamOpen = createServerFn({ method: "POST" })
     await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data: mine }, sport] = await Promise.all([
-      supabaseAdmin.from("teams_v2").select("id").eq("league_id", data.leagueId).eq("owner_user_id", context.userId).limit(1).maybeSingle(),
+      (await import("./team-access.server")).myTeamInLeague(data.leagueId, context.userId).then((t) => ({ data: t })),
       leagueSport(data.leagueId),
     ]);
     let info: { week: number; season: number; weeks: number };
@@ -820,13 +818,7 @@ async function tx() {
 }
 
 async function myTeamIds(leagueId: string, userId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
-    .from("teams_v2")
-    .select("id")
-    .eq("league_id", leagueId)
-    .eq("owner_user_id", userId);
-  return (data ?? []).map((t) => t.id);
+  return (await import("./team-access.server")).managedTeamIds(userId, leagueId);
 }
 
 export const leagueTrades = createServerFn({ method: "POST" })
@@ -972,7 +964,7 @@ export const myTradeActions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: teams } = await supabaseAdmin.from("teams_v2").select("id, league_id, name").eq("owner_user_id", context.userId);
+    const { data: teams } = await supabaseAdmin.from("teams_v2").select("id, league_id, name").in("id", await (await import("./team-access.server")).managedTeamIds(context.userId));
     const teamIds = (teams ?? []).map((t) => t.id);
     if (!teamIds.length) return { items: [] };
     const { data: parties } = await supabaseAdmin

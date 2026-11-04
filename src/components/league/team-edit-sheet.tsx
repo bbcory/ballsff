@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { forgetImage, shrinkImage, TEAM_LOGO_BUCKET } from "@/lib/images";
 import { updateMyTeam } from "@/lib/profile.functions";
 import { TeamLogo } from "@/components/league/identity";
+import { CoManagersSection } from "@/components/league/co-managers-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -165,6 +166,8 @@ export function TeamEditDialog({
           <Button className="h-11 w-full" disabled={busy} onClick={() => void submit()}>
             Save team
           </Button>
+
+          <CoManagersSection leagueId={leagueId} teamId={team.id} />
         </div>
       </DialogContent>
     </Dialog>

@@ -674,7 +674,7 @@ export async function makeHoopsPick(leagueId: string, userId: string, playerId: 
   if (s.status !== "drafting") throw new Error("The draft isn't running.");
   if (s.paused) throw new Error("The draft is paused.");
   const onClock = teamForPick(s.draft_order, s.current_pick);
-  const mine = b.teams.find((t) => t.id === onClock)?.owner_user_id === userId;
+  const mine = Boolean(onClock) && (await (await import("./team-access.server")).managesTeam(onClock!, userId, b.teams.find((t) => t.id === onClock)?.owner_user_id));
   if (!mine && !(await isCommish(leagueId, userId))) throw new Error("You're not on the clock.");
   const { data: taken } = await b.conn.from("fantasy_rosters").select("id").eq("league_id", leagueId).eq("player_id", playerId).maybeSingle();
   if (taken) throw new Error("That player is gone.");
@@ -977,7 +977,8 @@ export async function getHoopsMyMatchup(leagueId: string, userId: string, weekAr
   const info = await getHoopsWeekInfo(leagueId);
   const week = Math.min(weekArg ?? info.week, info.weeks);
   const board = await getHoopsScoreboard(leagueId, week);
-  const myTeam = board.teams.find((team) => team.owner_user_id === userId) ?? null;
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
+  const myTeam = board.teams.find((team) => mineIds.has(team.id)) ?? null;
   return { ...info, week, live: board.live, liveStale: false, liveSyncedAt: null, myTeamId: myTeam?.id ?? null, game: myTeam ? board.games.find((game) => game.home.id === myTeam.id || game.away.id === myTeam.id) ?? null : null };
 }
 
@@ -1187,7 +1188,8 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
   b.state = state;
   const poolMap = new Map(pool.map((p) => [p.id, p]));
   const ros = await rosters(b.conn, leagueId);
-  const myTeam = b.teams.find((t) => t.owner_user_id === userId) ?? null;
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
+  const myTeam = b.teams.find((t) => mineIds.has(t.id)) ?? null;
   const today = easternDayKey();
   const day = opts.day ?? today;
   const rosteredIds = new Set([...ros.values()].flat());
@@ -1326,7 +1328,7 @@ async function assertOwnsTeam(leagueId: string, userId: string, teamId: string) 
   const role = await assertMember(leagueId, userId);
   const { data } = await conn.from("teams_v2").select("owner_user_id,league_id").eq("id", teamId).single();
   if (!data || data.league_id !== leagueId) throw new Error("Team not found.");
-  if (data.owner_user_id !== userId && role !== "commissioner") throw new Error("That's not your team.");
+  if (role !== "commissioner" && !(await (await import("./team-access.server")).managesTeam(teamId, userId, data.owner_user_id))) throw new Error("That's not your team.");
   return conn;
 }
 
@@ -1530,6 +1532,7 @@ const TIERS = ["Elite", "Strong", "Starter", "Depth"];
 
 export async function getHoopsDraftRoom(leagueId: string, userId: string) {
   const role = await assertMember(leagueId, userId);
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
   const b = await leagueBundle(leagueId);
   const pool = await loadPool(b.conn, b.weights, b.sport);
   const s: any = await advanceDraft(b, pool);
@@ -1606,7 +1609,7 @@ export async function getHoopsDraftRoom(leagueId: string, userId: string) {
     draftSlot: (drafting ? orderIdx.get(t.id) : null) ?? t.draft_slot ?? null,
     logoUrl: t.logo_url ?? null,
     ownerUserId: t.owner_user_id ?? null,
-    isMine: t.owner_user_id === userId,
+    isMine: mineIds.has(t.id),
   }));
   const my = teams.find((t) => t.isMine) ?? null;
   const total = n * s.rounds;
@@ -1660,7 +1663,8 @@ export async function hoopsDraftAction(leagueId: string, userId: string, a: Hoop
   const b = await leagueBundle(leagueId);
   if (a.kind === "tick") { await advanceDraft(b); return { ok: true }; }
   if (a.kind === "queue") {
-    const mine = b.teams.find((t) => t.owner_user_id === userId);
+    const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
+    const mine = b.teams.find((t) => mineIds.has(t.id));
     if (!mine) throw new Error("Claim a team before building a queue.");
     const queues = { ...((b.state.queues ?? {}) as Record<string, string[]>), [mine.id]: a.playerIds.slice(0, 100) };
     await b.conn.from("hoops_leagues").update({ queues }).eq("league_id", leagueId);

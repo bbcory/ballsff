@@ -79,7 +79,8 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
     name: t.name,
     abbr: t.abbr ?? "",
   }));
-  const myTeamId = (teamsRes.data ?? []).find((t) => t.owner_user_id === userId)?.id ?? null;
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
+  const myTeamId = (teamsRes.data ?? []).find((t) => mineIds.has(t.id))?.id ?? null;
 
   const spots = spotsRes.data ?? [];
   const ids = spots.map((s) => s.player_id);
@@ -195,8 +196,8 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
 async function assertOwnsTeam(leagueId: string, teamId: string, userId: string, isCommish: boolean) {
   if (isCommish) return;
   const db = await admin();
-  const { data } = await db.from("teams_v2").select("owner_user_id").eq("id", teamId).maybeSingle();
-  if (!data || data.owner_user_id !== userId) throw new Error("That is not your team.");
+  const { data } = await db.from("teams_v2").select("owner_user_id, league_id").eq("id", teamId).maybeSingle();
+  if (!data || data.league_id !== leagueId || !(await (await import("./team-access.server")).managesTeam(teamId, userId, data.owner_user_id))) throw new Error("That is not your team.");
 }
 
 export async function setBlockStatus(opts: {

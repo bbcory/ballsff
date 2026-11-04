@@ -79,6 +79,7 @@ async function seasonPoints(leagueId: string, beforeWeek: number) {
 /** Live Chopping Block + Graveyard + Loot Drop for one league. */
 export async function knockoutBoard(leagueId: string, userId: string, weekArg?: number) {
   const meta = await knockoutMeta(leagueId);
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
   const lineup = await import("./lineup.server");
   const { season, week: nowWeek } = await lineup.currentWeek();
   const week = weekArg ?? nowWeek;
@@ -101,7 +102,7 @@ export async function knockoutBoard(leagueId: string, userId: string, weekArg?: 
       name: t.name,
       abbr: t.abbr,
       logo: t.logo_url,
-      mine: t.owner_user_id === userId,
+      mine: mineIds.has(t.id),
       points: tot?.actual ?? 0,
       projected: tot?.projected ?? 0,
       liveProjected: tot?.liveProjected ?? 0,
@@ -139,7 +140,7 @@ export async function knockoutBoard(leagueId: string, userId: string, weekArg?: 
       teamId: r.team_id,
       name: teamById.get(r.team_id)?.name ?? "Team",
       logo: teamById.get(r.team_id)?.logo_url ?? null,
-      mine: teamById.get(r.team_id)?.owner_user_id === userId,
+      mine: mineIds.has(r.team_id),
       week: r.week,
       score: r.score,
       margin: r.margin,
