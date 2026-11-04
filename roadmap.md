@@ -1,5 +1,12 @@
 # Open work
 
+## Creator Studio overhaul
+- [ ] Dedicated creator access, admin-only account search/grant/revoke, safe Studio entry.
+- [ ] Four unified hubs, categorized content, shared library, mobile preview and canvas actions.
+- [ ] Trade grade, panic meter, waiver tier sheet, matchup tiers, shock stats and weekly superlatives.
+- [ ] Cross-sport content from recorded game box scores, never invented fantasy intel.
+- [ ] Permission/evidence regressions and signed-in phone/desktop save/export walkthrough.
+
 ## Full ESPN basketball sync
 - [x] Shared ESPN history importer supports the linked basketball league, provider ending-year seasons, stable team IDs and daily scoring periods mapped to matchup weeks.
 - [x] Current basketball import: 10 confirmed matchups, 2,083 player-day rows through period 14 and 130 draft picks. History, Record Book, rivalries and GOAT Ladder use shared calculations; coaching uses separate daily evidence.
