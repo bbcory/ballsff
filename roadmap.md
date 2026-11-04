@@ -1,10 +1,10 @@
 # Open work
 
 ## Expanded Creator Center
-- [ ] Private personal ranking boards, autosave, ordering/tiers/notes and baseline import.
-- [ ] Admin-only rolling review, feedback, publish/unpublish and revision-safe public snapshots.
-- [ ] Approved analyst/consensus lens in Lab and league player rankings; export approved boards.
-- [ ] Premium role-aware Studio navigation and real signed-in phone/desktop workflow verification.
+- [x] Private NFL weekly/ROS personal boards with autosave, ordering, tiers, notes and BB/approved-board baselines.
+- [x] Admin-only rolling review, feedback, publish/unpublish, pending edit locks and revision-safe frozen snapshots; creator access never grants admin.
+- [x] Approved analyst/weighted consensus boards in signed-in and signed-out Lab rankings and NFL league weekly rankings; separate editorial order preserves custom league projections. Ranking graphic stage verified.
+- [x] Broadcast Pro navigation and creator-only access controls. Cory workflow verified: new-board autosave, locked submission, approval, analyst selection, graphic stage and public guest view; phone has no horizontal overflow, no page errors, 19 regressions passed, build OK. Temporary boards removed. Two-account grant/revoke walkthrough and actual PNG download not exercised in this pass; not published.
 
 ## Creator Studio overhaul
 - [x] Dedicated creator role, RLS and server checks; admin-only account/name/exact-email search, creator-only grant/revoke, safe Studio and Settings entry. No broader admin privileges granted.
