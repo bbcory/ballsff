@@ -37,9 +37,9 @@ export function OutlookGraphic({ player, intel, pool, age, highlights, rating, s
       <p className="text-[10px] font-bold uppercase text-lab">{h.title}</p>
       <div className="grid grid-cols-3 gap-1.5">
         {h.tiles.filter((t) => !highlights.includes(t.key)).map((t) => <div key={t.key} className="rounded-md border border-border bg-surface/60 p-1.5">
-          <p className="truncate text-[8px] uppercase text-muted-foreground">{t.label}</p>
-          <p className={`truncate font-mono text-sm font-bold ${toneText(t.tone)}`}>{t.value}</p>
-          {t.sub && <p className="truncate text-[8px] text-muted-foreground">{t.sub}</p>}
+          <p className="break-words text-[10px] font-bold uppercase text-muted-foreground">{t.label}</p>
+          <p className={`break-words font-mono text-base font-bold ${toneText(t.tone)}`}>{t.value}</p>
+          {t.sub && <p className="break-words text-[10px] font-semibold text-muted-foreground">{t.sub}</p>}
         </div>)}
       </div>
       {h.key === "week" && m.schedule.length > 0 && <Strip title="Next up" games={m.schedule} />}
