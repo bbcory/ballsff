@@ -128,7 +128,7 @@ export async function renderTradeCard(spec: TradeCardSpec, withPhotos = true): P
 
   if (spec.stats.length) {
     const rows = spec.stats.slice(0, 6); const sh = 64;
-    rr(g, P, y, W - P * 2, 58 + rows.length * sh, 24); g.fillStyle = C.panel; g.fill();
+    rr(g, P, y, W - P * 2, 80 + rows.length * sh, 24); g.fillStyle = C.panel; g.fill();
     g.fillStyle = C.muted; g.font = `800 20px ${FONT}`;
     const A = clip(g, spec.sides[0].sub ?? spec.sides[0].label, 300), B = clip(g, spec.sides[1].sub ?? spec.sides[1].label, 300);
     g.fillText(A.toUpperCase(), P + 470 - g.measureText(A.toUpperCase()).width / 2, y + 40);
@@ -140,7 +140,7 @@ export async function renderTradeCard(spec: TradeCardSpec, withPhotos = true): P
       g.fillStyle = r.better === "a" ? C.green : C.fg; g.fillText(r.a, P + 470 - g.measureText(r.a).width / 2, ry);
       g.fillStyle = r.better === "b" ? C.green : C.fg; g.fillText(r.b, P + 780 - g.measureText(r.b).width / 2, ry);
     });
-    y += 58 + rows.length * sh + 30;
+    y += 80 + rows.length * sh + 56;
   }
 
   const footY = H - (spec.format === "story" ? 150 : 70);
