@@ -1,5 +1,8 @@
 # Open work
 
+## Player pull-depth filters
+- [ ] Replace league-size selectors with exclusive Starter-level / Deeper picks / Deep sleepers bands in shared Lab and Creator recommendations; preserve ratings, sell-high gates and projections; verify tests and phone controls.
+
 ## Recommendation access, league depth and studio detail
 - [x] Player analysis opens in a portaled dialog above the current screen; pinned close control and Escape return to the list. Real-player phone/desktop opening and dismissal verified without overflow or page errors.
 - [x] Shared 10-team / 12-team relevance filters across Lab and Creator, default 10. Floors QB/RB/WR/TE: 18/12/12/9 vs 15/9/9/7. Breakouts may qualify via workload-based expected PPR; buys/sells require projected value. Scores, projections, weekly refresh and handcuff sell exclusions unchanged; 20 regressions pass.

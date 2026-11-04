@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearsForecastDepth, forecastBoard, percentile, RELEVANCE_FLOORS, scriptFit, slope, type Forecast } from "./prediction-engine";
+import { clearsForecastDepth, forecastBoard, forecastPullDepth, percentile, RELEVANCE_FLOORS, scriptFit, slope, type Forecast } from "./prediction-engine";
 
 describe("prediction engine math", () => {
   it("slope is positive for rising usage and needs 3 points", () => {
@@ -39,26 +39,33 @@ describe("sell-high starter requirement", () => {
   });
 });
 
-describe("league-depth recommendations", () => {
+describe("player pull-depth recommendations", () => {
   const candidate = (pos: string, points: number, expected: number | null = null) => ({ pos, player: { perWeek: points }, metrics: { expected } }) as Forecast;
-  it("10-team floors are stricter than 12-team floors at every skill position", () => {
-    expect(RELEVANCE_FLOORS[10]).toEqual({ QB: 18, RB: 12, WR: 12, TE: 9 });
-    expect(RELEVANCE_FLOORS[12]).toEqual({ QB: 15, RB: 9, WR: 9, TE: 7 });
+  it("separates starter, deeper and sleeper bands at every skill position", () => {
+    expect(RELEVANCE_FLOORS.starter).toEqual({ QB: 18, RB: 12, WR: 12, TE: 9 });
+    expect(RELEVANCE_FLOORS.deeper).toEqual({ QB: 15, RB: 9, WR: 9, TE: 7 });
+    expect(RELEVANCE_FLOORS.sleeper).toEqual({ QB: 12, RB: 6, WR: 6, TE: 4 });
     for (const pos of ["QB", "RB", "WR", "TE"]) {
-      const player = candidate(pos, RELEVANCE_FLOORS[12][pos] ?? 0);
-      expect(clearsForecastDepth(player, "buy_low", 12)).toBe(true);
-      expect(clearsForecastDepth(player, "buy_low", 10)).toBe(false);
+      const player = candidate(pos, RELEVANCE_FLOORS.deeper[pos] ?? 0);
+      expect(clearsForecastDepth(player, "buy_low", "deeper")).toBe(true);
+      expect(clearsForecastDepth(player, "buy_low", "starter")).toBe(false);
+      expect(clearsForecastDepth(player, "buy_low", "sleeper")).toBe(false);
+      expect(forecastPullDepth(candidate(pos, RELEVANCE_FLOORS.starter[pos] ?? 0))).toBe("starter");
+      expect(forecastPullDepth(candidate(pos, (RELEVANCE_FLOORS.deeper[pos] ?? 0) - 0.1))).toBe("sleeper");
     }
   });
   it("breakouts can qualify through workload but sells need existing projection value", () => {
-    const player = candidate("RB", 8, 12);
-    expect(clearsForecastDepth(player, "breakout", 10)).toBe(true);
-    expect(clearsForecastDepth(player, "sell_high", 10)).toBe(false);
-    expect(clearsForecastDepth(candidate("RB", 8), "breakout", 12)).toBe(false);
+    const player = candidate("RB", 4, 12);
+    expect(clearsForecastDepth(player, "breakout", "sleeper")).toBe(true);
+    expect(clearsForecastDepth(player, "breakout", "starter")).toBe(false);
+    expect(clearsForecastDepth(player, "sell_high", "sleeper")).toBe(false);
+    expect(clearsForecastDepth(candidate("RB", 4), "breakout", "sleeper")).toBe(false);
+    expect(clearsForecastDepth(candidate("K", 12), "breakout", "starter")).toBe(false);
   });
   it("filters before taking the top picks and keeps rating order", () => {
     const rows = [10, 13, 15].map((points, i) => ({ ...candidate("WR", points), id: String(i), scores: { buy_low: 90 - i, breakout: 90 - i, sell_high: 90 - i }, confidence: 80 }));
-    expect(forecastBoard(rows, "buy_low", "ALL", 1, 10).map(f => f.id)).toEqual(["1"]);
-    expect(forecastBoard(rows, "buy_low", "ALL", 3, 12).map(f => f.id)).toEqual(["0", "1", "2"]);
+    expect(forecastBoard(rows, "buy_low", "ALL", 1, "starter").map(f => f.id)).toEqual(["1"]);
+    expect(forecastBoard(rows, "buy_low", "ALL", 3, "deeper").map(f => f.id)).toEqual(["0"]);
+    expect(forecastBoard(rows, "buy_low", "ALL", 3, "starter").map(f => f.id)).toEqual(["1", "2"]);
   });
 });

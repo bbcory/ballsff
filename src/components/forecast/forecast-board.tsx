@@ -3,7 +3,7 @@ import { ArrowUpRight, Copy, ListFilter, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 import type { LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
-import { buildForecasts, CALL_LABEL, forecastBoard, pickRating, pickTier, type EvidenceGroup, type Forecast, type ForecastCall, type ForecastDepth, RELEVANCE_FLOORS } from "@/lib/prediction-engine";
+import { buildForecasts, CALL_LABEL, FORECAST_DEPTH_LABEL, forecastBoard, pickRating, pickTier, type EvidenceGroup, type Forecast, type ForecastCall, type ForecastDepth, RELEVANCE_FLOORS } from "@/lib/prediction-engine";
 import { forecastWriteup } from "@/lib/forecast-narrative";
 import { PlayerPhoto } from "@/components/creator/player-photo";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ export function ForecastBoard({ players, intel, initialCall, dense = false, call
   const [call, setCall] = useState<Call>(initialCall ?? calls[0] ?? "breakout");
   const [pos, setPos] = useState("ALL");
   const [open, setOpen] = useState<string | null>(null);
-  const [depth, setDepth] = useState<ForecastDepth>(10);
+  const [depth, setDepth] = useState<ForecastDepth>("starter");
   const all = useMemo(() => buildForecasts(players, intel), [players, intel]);
   const list = useMemo(() => forecastBoard(all, call, pos, dense ? 20 : 40, depth), [all, call, pos, dense, depth]);
   const selected = list.find((f) => f.id === open) ?? null;
@@ -26,11 +26,11 @@ export function ForecastBoard({ players, intel, initialCall, dense = false, call
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Prediction type">{calls.length > 1 && calls.map((c) => <Button key={c} size="sm" variant={call === c ? "default" : "outline"} aria-pressed={call === c} onClick={() => { setCall(c); setOpen(null); }}>{CALL_LABEL[c]}</Button>)}</div>
-      <div className="flex items-center gap-2" role="group" aria-label="League size"><ListFilter className="h-4 w-4 text-muted-foreground" /><span className="text-xs text-muted-foreground">League size</span>{([10, 12] as const).map(n => <Button key={n} size="sm" variant={depth === n ? "secondary" : "ghost"} aria-pressed={depth === n} onClick={() => { setDepth(n); setOpen(null); }}>{n} teams</Button>)}</div>
+      <div className="flex w-full flex-wrap items-center gap-1 sm:w-auto" role="group" aria-label="Player depth"><ListFilter className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="mr-1 text-xs text-muted-foreground">Pull depth</span>{(["starter", "deeper", "sleeper"] as const).map(d => <Button key={d} size="sm" variant={depth === d ? "secondary" : "ghost"} aria-pressed={depth === d} onClick={() => { setDepth(d); setOpen(null); }}>{FORECAST_DEPTH_LABEL[d]}</Button>)}</div>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1" role="group" aria-label="Position">{["ALL", "QB", "RB", "WR", "TE"].map(p => <Button key={p} size="sm" variant={pos === p ? "secondary" : "ghost"} aria-pressed={pos === p} onClick={() => { setPos(p); setOpen(null); }}>{p}</Button>)}</div><span className="text-xs tabular-nums text-muted-foreground">{list.length} ranked picks · W{intel.week}</span></div>
-    <p className="text-xs text-muted-foreground">Minimum points/week: QB {floors["QB"]} · RB {floors["RB"]} · WR {floors["WR"]} · TE {floors["TE"]}{call === "breakout" ? " · Projection or workload-based expected PPR" : " · Rest-of-season projection"}</p>
-    {!list.length ? <p className="border-y border-border py-8 text-sm text-muted-foreground">No {CALL_LABEL[call].toLowerCase()} calls clear the {depth}-team bar right now.</p> :
+    <p className="text-xs text-muted-foreground">{depth === "starter" ? "Established weekly options" : depth === "deeper" ? "Borderline starters and depth options" : "Lower-projected players with evidence-backed upside"} · {depth === "sleeper" && call === "breakout" ? "Projection or expected PPR floor" : "Projected points/week"}: QB {floors["QB"]}+ · RB {floors["RB"]}+ · WR {floors["WR"]}+ · TE {floors["TE"]}+{depth !== "starter" ? " · Below the next depth tier" : ""}</p>
+    {!list.length ? <p className="border-y border-border py-8 text-sm text-muted-foreground">No {CALL_LABEL[call].toLowerCase()} calls qualify as {FORECAST_DEPTH_LABEL[depth].toLowerCase()} right now.{call === "sell_high" ? " Sell-high picks still require existing starter value." : ""}</p> :
       <ol className="forecast-pick-list divide-y divide-border border-y border-border">{list.map((f, i) => {
         const rating = pickRating(f, call), tier = pickTier(rating), previous = list[i - 1];
         const prev = previous ? pickTier(pickRating(previous, call)) : null;
@@ -43,11 +43,11 @@ export function ForecastBoard({ players, intel, initialCall, dense = false, call
       })}</ol>}
     <Dialog open={Boolean(selected)} onOpenChange={value => { if (!value) setOpen(null); }}>
       <DialogContent className="creator-hub max-h-[90dvh] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto overscroll-contain p-0 sm:rounded-md [&>button]:hidden">
-        <div className="sticky top-0 z-10 border-b border-border bg-background px-4 py-4 pr-14"><Button variant="ghost" size="icon" aria-label="Close player analysis" className="absolute right-2 top-2" onClick={() => setOpen(null)}><X /></Button><DialogTitle className="text-sm">{selected?.player.name} · {CALL_LABEL[call]}</DialogTitle><DialogDescription className="mt-1 text-xs">{depth}-team picks · W{intel.week} · Evidence & outlook</DialogDescription></div>
+        <div className="sticky top-0 z-10 border-b border-border bg-background px-4 py-4 pr-14"><Button variant="ghost" size="icon" aria-label="Close player analysis" className="absolute right-2 top-2" onClick={() => setOpen(null)}><X /></Button><DialogTitle className="text-sm">{selected?.player.name} · {CALL_LABEL[call]}</DialogTitle><DialogDescription className="mt-1 text-xs">{FORECAST_DEPTH_LABEL[depth]} · W{intel.week} · Evidence & outlook</DialogDescription></div>
         {selected && <ForecastDetail key={`${selected.id}:${call}`} f={selected} call={call} />}
       </DialogContent>
     </Dialog>
-    <p className="text-[11px] leading-relaxed text-muted-foreground">Rating blends call score (70%) and evidence confidence (30%). Missing feeds are skipped. Historical production and expected points use PPR; projections retain the selected scoring. League size filters relevance, not projections.</p>
+    <p className="text-[11px] leading-relaxed text-muted-foreground">Rating blends call score (70%) and evidence confidence (30%). Missing feeds are skipped. Historical production and expected points use PPR; projections retain the selected scoring. Pull depth reflects current projected value, not prediction confidence.</p>
   </div>;
 }
 
