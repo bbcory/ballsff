@@ -1,5 +1,10 @@
 # Open work
 
+## Cross-position prediction context
+- [ ] Add evidence-backed teammate availability/return and quarterback-change context to the shared NFL prediction engine, without changing league projections or inventing timelines/tendencies.
+- [ ] Integrate named, quantified context and missing-data caveats into shared recommendation summaries; preserve starter-value gates and Tuesday refresh.
+- [ ] Run concrete context regressions and verify available live data/UI; record any unavailable authenticated checks.
+
 ## Player pull-depth filters
 - [x] Replaced league-size selectors with exclusive Starter-level / Deeper picks / Deep sleepers bands in shared Lab and Creator recommendations; ratings, sell-high gates and projections preserved. Nine prediction tests pass; preview build OK.
 - [ ] Signed-in phone filter walkthrough remains unverified: public Lab shows the sign-in boundary, and the earlier authorized self-session has no matching account. No other user's session used.
