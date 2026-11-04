@@ -1,7 +1,7 @@
 - Play Score (src/lib/play-score.ts) is the only 0-10 play grader; career stores notable plays (scored_plays/signature_games) and state in graded_games, never sport_games — small storage.
 - UFC Moments grade whole fights (computeFightScore); one scored_plays row per fighter, sequence from athlete id.
 - Body map: one merged Z-Anatomy GLB, per-vertex regions via body-regions.ts (tested) — one draw call.
-- Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); NFL weights from breakout-backtest.ts.
+- Breakouts: daily sports use pure breakout-model.ts (HQ: breakout-hq.ts); NFL Lab Breakouts/Buy-Sell use the prediction engine.
 - Charts: components/charts + lib/chart-series.ts; gaps never filled.
 - Shared feed-refresh cadence is claimed durably in live_refresh_claims before upstream reads; scheduler and viewer paths share it, and failed claims never bypass it.
 - Scores analytics use scores-analytics.ts pure numeric/peer helpers and sport/competition/mode-keyed provider adapters; publish sample bounds, never substitute fantasy scores or unscoped statistics for unavailable competition data.
