@@ -85,6 +85,7 @@ import { Route as LabByesRouteImport } from './routes/lab.byes'
 import { Route as LabDefensesRouteImport } from './routes/lab.defenses'
 import { Route as LabGraphsRouteImport } from './routes/lab.graphs'
 import { Route as LabHandcuffsRouteImport } from './routes/lab.handcuffs'
+import { Route as LabKickersRouteImport } from './routes/lab.kickers'
 import { Route as LabLeadersRouteImport } from './routes/lab.leaders'
 import { Route as LabLeaguesRouteImport } from './routes/lab.leagues'
 import { Route as LabOverUnderRouteImport } from './routes/lab.over-under'
@@ -566,6 +567,11 @@ const LabGraphsRoute = LabGraphsRouteImport.update({
 const LabHandcuffsRoute = LabHandcuffsRouteImport.update({
   id: '/handcuffs',
   path: '/handcuffs',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabKickersRoute = LabKickersRouteImport.update({
+  id: '/kickers',
+  path: '/kickers',
   getParentRoute: () => LabRoute,
 } as any)
 const LabLeadersRoute = LabLeadersRouteImport.update({
@@ -1185,6 +1191,7 @@ export interface FileRoutesByFullPath {
   '/lab/defenses': typeof LabDefensesRoute
   '/lab/graphs': typeof LabGraphsRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
+  '/lab/kickers': typeof LabKickersRoute
   '/lab/leaders': typeof LabLeadersRoute
   '/lab/leagues': typeof LabLeaguesRoute
   '/lab/over-under': typeof LabOverUnderRoute
@@ -1360,6 +1367,7 @@ export interface FileRoutesByTo {
   '/lab/defenses': typeof LabDefensesRoute
   '/lab/graphs': typeof LabGraphsRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
+  '/lab/kickers': typeof LabKickersRoute
   '/lab/leaders': typeof LabLeadersRoute
   '/lab/leagues': typeof LabLeaguesRoute
   '/lab/over-under': typeof LabOverUnderRoute
@@ -1540,6 +1548,7 @@ export interface FileRoutesById {
   '/lab/defenses': typeof LabDefensesRoute
   '/lab/graphs': typeof LabGraphsRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
+  '/lab/kickers': typeof LabKickersRoute
   '/lab/leaders': typeof LabLeadersRoute
   '/lab/leagues': typeof LabLeaguesRoute
   '/lab/over-under': typeof LabOverUnderRoute
@@ -1722,6 +1731,7 @@ export interface FileRouteTypes {
     | '/lab/defenses'
     | '/lab/graphs'
     | '/lab/handcuffs'
+    | '/lab/kickers'
     | '/lab/leaders'
     | '/lab/leagues'
     | '/lab/over-under'
@@ -1897,6 +1907,7 @@ export interface FileRouteTypes {
     | '/lab/defenses'
     | '/lab/graphs'
     | '/lab/handcuffs'
+    | '/lab/kickers'
     | '/lab/leaders'
     | '/lab/leagues'
     | '/lab/over-under'
@@ -2076,6 +2087,7 @@ export interface FileRouteTypes {
     | '/lab/defenses'
     | '/lab/graphs'
     | '/lab/handcuffs'
+    | '/lab/kickers'
     | '/lab/leaders'
     | '/lab/leagues'
     | '/lab/over-under'
@@ -2782,6 +2794,13 @@ declare module '@tanstack/react-router' {
       path: '/handcuffs'
       fullPath: '/lab/handcuffs'
       preLoaderRoute: typeof LabHandcuffsRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/kickers': {
+      id: '/lab/kickers'
+      path: '/kickers'
+      fullPath: '/lab/kickers'
+      preLoaderRoute: typeof LabKickersRouteImport
       parentRoute: typeof LabRoute
     }
     '/lab/leaders': {
@@ -3695,6 +3714,7 @@ interface LabRouteChildren {
   LabDefensesRoute: typeof LabDefensesRoute
   LabGraphsRoute: typeof LabGraphsRoute
   LabHandcuffsRoute: typeof LabHandcuffsRoute
+  LabKickersRoute: typeof LabKickersRoute
   LabLeadersRoute: typeof LabLeadersRoute
   LabLeaguesRoute: typeof LabLeaguesRoute
   LabOverUnderRoute: typeof LabOverUnderRoute
@@ -3726,6 +3746,7 @@ const LabRouteChildren: LabRouteChildren = {
   LabDefensesRoute: LabDefensesRoute,
   LabGraphsRoute: LabGraphsRoute,
   LabHandcuffsRoute: LabHandcuffsRoute,
+  LabKickersRoute: LabKickersRoute,
   LabLeadersRoute: LabLeadersRoute,
   LabLeaguesRoute: LabLeaguesRoute,
   LabOverUnderRoute: LabOverUnderRoute,
