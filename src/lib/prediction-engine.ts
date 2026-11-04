@@ -241,7 +241,7 @@ export function buildForecasts(players: LabPlayer[], intel: LabIntel | null, opt
       const elite = rank <= ({ QB: 4, RB: 6, WR: 8, TE: 3 } as Record<string, number>)[pos]!;
       // Gates keep calls meaningful: breakouts need room to climb, buys need a cheaper price, sells need a hot stretch on a relevant player.
       const eligible = {
-        breakout: !elite && !role?.fillIn && !isOut(p),
+        breakout: !elite && !role?.fillIn && !isOut(p.injury),
         buy_low: r.recent !== null && r.recent < p.perWeek * 1.02 && rank <= startable * 1.3 && !role?.fillIn,
         sell_high: r.recent !== null && r.recent > p.perWeek * 1.05 && rank <= startable * 1.5,
       };
