@@ -59,6 +59,7 @@ import { Route as LeagueProfilePrivacyRouteImport } from './routes/_league/profi
 import { Route as LeagueProfileSecurityRouteImport } from './routes/_league/profile-security'
 import { Route as LeagueProfileSportsRouteImport } from './routes/_league/profile-sports'
 import { Route as LeagueProjectionAccuracyRouteImport } from './routes/_league/projection-accuracy'
+import { Route as LeaguePunishmentRouteImport } from './routes/_league/punishment'
 import { Route as LeagueRankBoardRouteImport } from './routes/_league/rank-board'
 import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
 import { Route as LeagueRecapRouteImport } from './routes/_league/recap'
@@ -444,6 +445,11 @@ const LeagueProjectionAccuracyRoute =
     path: '/projection-accuracy',
     getParentRoute: () => LeagueRouteRoute,
   } as any)
+const LeaguePunishmentRoute = LeaguePunishmentRouteImport.update({
+  id: '/punishment',
+  path: '/punishment',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueRankBoardRoute = LeagueRankBoardRouteImport.update({
   id: '/rank-board',
   path: '/rank-board',
@@ -1200,6 +1206,7 @@ export interface FileRoutesByFullPath {
   '/profile-security': typeof LeagueProfileSecurityRoute
   '/profile-sports': typeof LeagueProfileSportsRoute
   '/projection-accuracy': typeof LeagueProjectionAccuracyRoute
+  '/punishment': typeof LeaguePunishmentRoute
   '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
   '/recap': typeof LeagueRecapRoute
@@ -1382,6 +1389,7 @@ export interface FileRoutesByTo {
   '/profile-security': typeof LeagueProfileSecurityRoute
   '/profile-sports': typeof LeagueProfileSportsRoute
   '/projection-accuracy': typeof LeagueProjectionAccuracyRoute
+  '/punishment': typeof LeaguePunishmentRoute
   '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
   '/recap': typeof LeagueRecapRoute
@@ -1567,6 +1575,7 @@ export interface FileRoutesById {
   '/_league/profile-security': typeof LeagueProfileSecurityRoute
   '/_league/profile-sports': typeof LeagueProfileSportsRoute
   '/_league/projection-accuracy': typeof LeagueProjectionAccuracyRoute
+  '/_league/punishment': typeof LeaguePunishmentRoute
   '/_league/rank-board': typeof LeagueRankBoardRoute
   '/_league/rankings': typeof LeagueRankingsRoute
   '/_league/recap': typeof LeagueRecapRoute
@@ -1755,6 +1764,7 @@ export interface FileRouteTypes {
     | '/profile-security'
     | '/profile-sports'
     | '/projection-accuracy'
+    | '/punishment'
     | '/rank-board'
     | '/rankings'
     | '/recap'
@@ -1937,6 +1947,7 @@ export interface FileRouteTypes {
     | '/profile-security'
     | '/profile-sports'
     | '/projection-accuracy'
+    | '/punishment'
     | '/rank-board'
     | '/rankings'
     | '/recap'
@@ -2121,6 +2132,7 @@ export interface FileRouteTypes {
     | '/_league/profile-security'
     | '/_league/profile-sports'
     | '/_league/projection-accuracy'
+    | '/_league/punishment'
     | '/_league/rank-board'
     | '/_league/rankings'
     | '/_league/recap'
@@ -2681,6 +2693,13 @@ declare module '@tanstack/react-router' {
       path: '/projection-accuracy'
       fullPath: '/projection-accuracy'
       preLoaderRoute: typeof LeagueProjectionAccuracyRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/punishment': {
+      id: '/_league/punishment'
+      path: '/punishment'
+      fullPath: '/punishment'
+      preLoaderRoute: typeof LeaguePunishmentRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/rank-board': {
@@ -3684,6 +3703,7 @@ interface LeagueRouteRouteChildren {
   LeagueProfileSecurityRoute: typeof LeagueProfileSecurityRoute
   LeagueProfileSportsRoute: typeof LeagueProfileSportsRoute
   LeagueProjectionAccuracyRoute: typeof LeagueProjectionAccuracyRoute
+  LeaguePunishmentRoute: typeof LeaguePunishmentRoute
   LeagueRankBoardRoute: typeof LeagueRankBoardRoute
   LeagueRankingsRoute: typeof LeagueRankingsRoute
   LeagueRecapRoute: typeof LeagueRecapRoute
@@ -3762,6 +3782,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueProfileSecurityRoute: LeagueProfileSecurityRoute,
   LeagueProfileSportsRoute: LeagueProfileSportsRoute,
   LeagueProjectionAccuracyRoute: LeagueProjectionAccuracyRoute,
+  LeaguePunishmentRoute: LeaguePunishmentRoute,
   LeagueRankBoardRoute: LeagueRankBoardRoute,
   LeagueRankingsRoute: LeagueRankingsRoute,
   LeagueRecapRoute: LeagueRecapRoute,

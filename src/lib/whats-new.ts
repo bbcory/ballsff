@@ -15,6 +15,7 @@ export const RECENT_HIGHLIGHTS: string[] = [
   "Body map: injuries light up on the hurt side (left or right), hockey's upper/lower body listings show the whole area, and Front/Back/Side now turn smoothly | /status/body",
   "Status: search the injury report by player, team or injury, injuries now name the side and type (e.g. Left Knee Sprain), and the report loads instantly | /status",
   "Sharper projections: D/STs now project points and yards allowed from the opponent's Vegas total, yardage bonuses count by their real chance, and live win odds firm up as the clock runs down | /scores",
+  "Last Place: your commissioner sets the punishment, everyone watches the danger zone, and the loser posts photo proof to the league's Hall of Shame | /punishment",
   "Best ball leagues: draft, then never set a lineup — each week your highest scorers start automatically. Commissioners turn it on in League settings | /league-settings",
   "Auction drafts for football leagues: every team gets the same budget, takes turns nominating, and the high bid when the clock runs out wins | /draft",
   "Rule votes: anyone in your league can propose a rule change and everyone votes. Passed rules go straight into the rulebook with the final tally | /rules",

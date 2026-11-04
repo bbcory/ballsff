@@ -1205,6 +1205,13 @@
       "when": 1793883544226,
       "tag": "0171_auction_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1793883554723,
+      "tag": "0172_league_punishments",
+      "breakpoints": true
     }
   ]
 }

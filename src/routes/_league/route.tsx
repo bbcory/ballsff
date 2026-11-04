@@ -53,7 +53,7 @@ import { UsernameGate } from "@/components/league/username-gate";
 import { BadgeReveal } from "@/components/badges/badge-bits";
 import { DynastyGuideAuto } from "@/components/league/dynasty-guide";
 import { KnockoutGuideAuto } from "@/components/league/knockout-guide";
-import { Axe } from "lucide-react";
+import { Axe, Skull } from "lucide-react";
 import { DraftRevealAuto } from "@/components/draft/order-reveal";
 import { PublicWelcome } from "@/components/public-welcome";
 import { safeReturnPath } from "@/lib/growth";
@@ -114,6 +114,7 @@ const SECTIONS: NavSection[] = [
       { to: "/superlatives", label: "Superlatives", icon: Medal, hint: "Season awards: best draft, luckiest team and more" },
       { to: "/war-room", label: "War Room", icon: Radio, hint: "Live plays from your matchup's starters" },
       { to: "/rivalries", label: "Rivalries", icon: Swords, hint: "Head-to-head records and streaks" },
+      { to: "/punishment", label: "Last Place", icon: Skull, hint: "The punishment, who's in danger and the Hall of Shame" },
     ],
   },
 
