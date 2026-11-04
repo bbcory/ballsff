@@ -60,8 +60,9 @@ export async function renderTradeCard(spec: TradeCardSpec, withPhotos = true): P
   if (typeof document !== "undefined" && document.fonts?.ready) await document.fonts.ready.catch(() => undefined);
   const W = 1080, H = spec.format === "story" ? 1920 : 1350;
   const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const g = c.getContext("2d")!;
-  const photos = withPhotos ? await Promise.all(spec.sides.map((s) => Promise.all(s.players.slice(0, 5).map((p) => firstImage(p.photos))))) : [[], []];
+  const g = c.getContext("2d");
+  if (!g) throw new Error("Unable to create trade image");
+  const photos = withPhotos ? await Promise.all(spec.sides.map((s) => Promise.all(s.players.map((p) => firstImage(p.photos))))) : [[], []];
 
   // Background
   const bgGrad = g.createLinearGradient(0, 0, 0, H); bgGrad.addColorStop(0, C.bg2); bgGrad.addColorStop(1, C.bg);
@@ -72,23 +73,39 @@ export async function renderTradeCard(spec: TradeCardSpec, withPhotos = true): P
   g.fillStyle = C.gold; g.fillRect(0, 10, 220, 4);
 
   const P = 64; let y = spec.format === "story" ? 180 : 100;
+  const startY = y;
+  const footY = H - (spec.format === "story" ? 150 : 70);
+  const colW = (W - P * 2 - 24) / 2;
+  const maxRows = Math.max(...spec.sides.map((s) => s.players.length), 1);
+  const rowH = spec.format === "story" ? 132 : maxRows > 3 ? 104 : 120;
+  const sideH = 96 + maxRows * rowH + 20;
+  g.font = `900 62px ${FONT}`;
+  const headlineLines = wrap(g, spec.headline, W - P * 2, 2);
+  g.font = `600 25px ${FONT}`;
+  const noteLines = spec.notes.flatMap((n) => wrap(g, n, W - P * 2 - 30, Number.MAX_SAFE_INTEGER));
+  const contentHeight = 78 + headlineLines.length * 70 + 18 + sideH + 30
+    + (spec.showBar && spec.sides[0].pct != null ? 66 : 0)
+    + (spec.stats.length ? 80 + spec.stats.length * 64 + 56 : 0)
+    + noteLines.length * 36;
+  // Fit every selected section above the separate footer, keeping fixed export dimensions.
+  const scale = Math.min(1, (footY - 80 - startY) / contentHeight);
+  g.save();
+  g.translate(W * (1 - scale) / 2, startY * (1 - scale));
+  g.scale(scale, scale);
   g.textBaseline = "alphabetic";
-  g.fillStyle = C.cyan; g.font = `800 30px ${FONT}`; g.fillText(spec.kicker.toUpperCase(), P, y);
   // verdict pill
   g.font = `900 30px ${FONT}`; const vw = g.measureText(spec.verdict.toUpperCase()).width + 48;
+  g.fillStyle = C.cyan; g.font = `800 30px ${FONT}`; g.fillText(clip(g, spec.kicker.toUpperCase(), W - P * 2 - vw - 24), P, y);
+  g.font = `900 30px ${FONT}`;
   const vTone = /fair/i.test(spec.verdict) ? C.cyan : /slight/i.test(spec.verdict) ? C.gold : C.red;
   rr(g, W - P - vw, y - 38, vw, 54, 27); g.fillStyle = vTone; g.globalAlpha = 0.18; g.fill(); g.globalAlpha = 1;
   g.strokeStyle = vTone; g.lineWidth = 3; g.stroke(); g.fillStyle = vTone; g.fillText(spec.verdict.toUpperCase(), W - P - vw + 24, y);
   y += 78;
   g.fillStyle = C.fg; g.font = `900 62px ${FONT}`;
-  for (const l of wrap(g, spec.headline, W - P * 2, 2)) { g.fillText(l, P, y); y += 70; }
+  for (const l of headlineLines) { g.fillText(l, P, y); y += 70; }
   y += 18;
 
   // Sides
-  const colW = (W - P * 2 - 24) / 2;
-  const maxRows = Math.max(...spec.sides.map((s) => Math.min(5, s.players.length)), 1);
-  const rowH = spec.format === "story" ? 132 : maxRows > 3 ? 104 : 120;
-  const sideH = 96 + maxRows * rowH + 20;
   spec.sides.forEach((s, i) => {
     const x = P + i * (colW + 24);
     rr(g, x, y, colW, sideH, 28); g.fillStyle = C.panel; g.fill();
@@ -96,7 +113,7 @@ export async function renderTradeCard(spec: TradeCardSpec, withPhotos = true): P
     g.fillStyle = C.muted; g.font = `800 22px ${FONT}`; g.fillText(clip(g, s.label.toUpperCase(), colW - 150), x + 28, y + 48);
     if (s.sub) { g.fillStyle = C.fg; g.font = `700 24px ${FONT}`; g.fillText(clip(g, s.sub, colW - 150), x + 28, y + 80); }
     if (s.pct != null) { g.fillStyle = s.winner ? C.green : C.fg; g.font = `900 52px ${FONT}`; const t = `${s.pct}%`; g.fillText(t, x + colW - 28 - g.measureText(t).width, y + 74); }
-    s.players.slice(0, 5).forEach((p, j) => {
+    s.players.forEach((p, j) => {
       const ry = y + 104 + j * rowH; const sz = rowH - 30; const cx = x + 26;
       g.save(); g.beginPath(); g.arc(cx + sz / 2, ry + sz / 2, sz / 2, 0, Math.PI * 2); g.closePath(); g.fillStyle = C.panel2; g.fill(); g.clip();
       const img = photos[i]?.[j];
@@ -113,7 +130,6 @@ export async function renderTradeCard(spec: TradeCardSpec, withPhotos = true): P
         g.fillStyle = tone; g.font = `900 30px ${FONT}`; const t = String(Math.round(p.grade)); g.fillText(t, gx + (64 - g.measureText(t).width) / 2, gy + 41);
       }
     });
-    if (s.players.length > 5) { g.fillStyle = C.muted; g.font = `700 20px ${FONT}`; g.fillText(`+${s.players.length - 5} more`, x + 28, y + sideH - 14); }
   });
   y += sideH + 30;
 
@@ -127,7 +143,7 @@ export async function renderTradeCard(spec: TradeCardSpec, withPhotos = true): P
   }
 
   if (spec.stats.length) {
-    const rows = spec.stats.slice(0, 6); const sh = 64;
+    const rows = spec.stats; const sh = 64;
     rr(g, P, y, W - P * 2, 80 + rows.length * sh, 24); g.fillStyle = C.panel; g.fill();
     g.fillStyle = C.muted; g.font = `800 20px ${FONT}`;
     const A = clip(g, spec.sides[0].sub ?? spec.sides[0].label, 300), B = clip(g, spec.sides[1].sub ?? spec.sides[1].label, 300);
@@ -143,13 +159,11 @@ export async function renderTradeCard(spec: TradeCardSpec, withPhotos = true): P
     y += 80 + rows.length * sh + 56;
   }
 
-  const footY = H - (spec.format === "story" ? 150 : 70);
-  if (spec.notes.length) {
+  if (noteLines.length) {
     g.font = `600 25px ${FONT}`;
-    const lines = spec.notes.flatMap((n) => wrap(g, n, W - P * 2 - 30, 2));
-    const fit = Math.max(0, Math.floor((footY - 40 - y) / 36));
-    lines.slice(0, fit).forEach((l, i) => { g.fillStyle = C.gold; g.fillRect(P, y + i * 36 - 18, 6, 22); g.fillStyle = C.muted; g.fillText(l, P + 22, y + i * 36); });
+    noteLines.forEach((l, i) => { g.fillStyle = C.gold; g.fillRect(P, y + i * 36 - 18, 6, 22); g.fillStyle = C.muted; g.fillText(l, P + 22, y + i * 36); });
   }
+  g.restore();
 
   g.fillStyle = C.line; g.fillRect(P, footY - 44, W - P * 2, 2);
   g.fillStyle = C.fg; g.font = `900 30px ${FONT}`; g.fillText("BB SPORTS", P, footY);

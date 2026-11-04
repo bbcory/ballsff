@@ -1,5 +1,8 @@
 # Open work
 
+## Trade image corrections
+- [ ] Fit all selected trade details above the footer in both image formats; resolve missing admin/public portraits and verify saved images.
+
 ## Unified Lab and Creator workflows
 - [x] Grouped discovery, schedules, outcomes, streaming, matchup context, rankings/production and trade analysis via one workspace registry, shared headers and Tools sheet; all original URLs/tools retained, with kicker planning alongside defenses.
 - [x] Redesigned Lab home: compact quick decisions, weekly data strip, real model research brief, playoff defense summary and unframed workspace directories. Waivers retains three-option streaming previews linked to full planning views. No scoring/model changes.
