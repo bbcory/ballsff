@@ -1058,6 +1058,27 @@
       "when": 1793746233100,
       "tag": "0150_power_rankings_per_league",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1793762238859,
+      "tag": "0151_creator_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1793762292713,
+      "tag": "0152_creator_collaborator_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1793762347450,
+      "tag": "0153_creator_team_directory",
+      "breakpoints": true
     }
   ]
 }

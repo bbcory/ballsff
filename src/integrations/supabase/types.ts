@@ -9773,10 +9773,20 @@ export type Database = {
         }[]
       }
       bb_week_key: { Args: never; Returns: string }
+      can_access_creator_studio: { Args: never; Returns: boolean }
       can_message: { Args: { _me: string; _other: string }; Returns: boolean }
       claim_live_refresh: {
         Args: { p_interval_ms: number; p_key: string }
         Returns: boolean
+      }
+      creator_team_directory: {
+        Args: { search_text?: string }
+        Returns: {
+          display_name: string
+          studio_role: string
+          user_id: string
+          username: string
+        }[]
       }
       delete_old_activity: { Args: never; Returns: number }
       expire_titles: { Args: never; Returns: number }
@@ -9915,6 +9925,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_creator_access: {
+        Args: { grant_access: boolean; target_user: string }
+        Returns: undefined
+      }
       set_rivalry_matchups: {
         Args: { _league_id: string; _pairs: Json; _week: number }
         Returns: number
@@ -9970,7 +9984,7 @@ export type Database = {
       submit_stream_question: { Args: { payload: Json }; Returns: Json }
     }
     Enums: {
-      app_role: "commish" | "member" | "admin"
+      app_role: "commish" | "member" | "admin" | "creator"
       live_activity_sport:
         | "nfl"
         | "nba"
@@ -10108,7 +10122,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["commish", "member", "admin"],
+      app_role: ["commish", "member", "admin", "creator"],
       live_activity_sport: [
         "nfl",
         "nba",
