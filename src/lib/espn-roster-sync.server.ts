@@ -85,6 +85,45 @@ export interface RosterSyncPlan {
   totalDrops: number;
 }
 
+export interface TeamRename {
+  teamId: string;
+  from: string;
+  to: string;
+}
+
+/**
+ * Pure: which mapped teams changed their name on ESPN. Whitespace-only
+ * differences don't count — ESPN pads some names with trailing spaces.
+ */
+export function teamNameRenames(teams: { teamId: string; teamName: string; espnTeamName: string }[]): TeamRename[] {
+  const out: TeamRename[] = [];
+  for (const t of teams) {
+    const to = t.espnTeamName.trim();
+    if (!to || !t.teamName) continue;
+    if (normalizeName(t.teamName) === normalizeName(to)) continue;
+    out.push({ teamId: t.teamId, from: t.teamName, to });
+  }
+  return out;
+}
+
+/**
+ * Rename our teams to their current ESPN names. Runs inside every roster
+ * sync so renames on ESPN show up in the app without a manual step. The
+ * legacy teams row (keyed by old name) moves with it so name matching keeps
+ * working next time.
+ */
+export async function syncEspnTeamNames(leagueId: string, plan: RosterSyncPlan): Promise<TeamRename[]> {
+  const renames = teamNameRenames(plan.teams);
+  if (renames.length === 0) return [];
+  const db = await admin();
+  for (const r of renames) {
+    const { error } = await db.from("teams_v2").update({ name: r.to }).eq("id", r.teamId).eq("league_id", leagueId);
+    if (error) throw new Error(error.message);
+    await db.from("teams").update({ name: r.to }).eq("name", r.from).not("espn_team_id", "is", null);
+  }
+  return renames;
+}
+
 /** Work out what would change, without writing anything. */
 export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPlan> {
   const db = await admin();
@@ -199,9 +238,13 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
 export async function applyEspnRosters(leagueId: string, userId: string) {
   const db = await admin();
   const plan = await previewEspnRosters(leagueId);
+  const renames = await syncEspnTeamNames(leagueId, plan);
+  const renameNote = renames.length
+    ? ` Renamed ${renames.map((r) => `${r.from} → ${r.to}`).join(", ")}.`
+    : "";
   if (plan.totalAdds === 0 && plan.totalDrops === 0) {
     const lineups = await mirrorEspnLineups(leagueId, plan);
-    return { ...plan, applied: lineups.updated > 0, lineups, message: `Rosters already match ESPN. ${lineupNote(lineups)}` };
+    return { ...plan, renames, applied: lineups.updated > 0 || renames.length > 0, lineups, message: `Rosters already match ESPN.${renameNote} ${lineupNote(lineups)}` };
   }
 
   // Drops first so players who switched teams have a free spot on the way in.
@@ -263,9 +306,10 @@ export async function applyEspnRosters(leagueId: string, userId: string) {
   const lineups = await mirrorEspnLineups(leagueId, plan);
   return {
     ...plan,
+    renames,
     applied: true,
     lineups,
-    message: `Updated ${plan.teams.filter((t) => t.adds.length || t.drops.length).length} teams. ${lineupNote(lineups)}`,
+    message: `Updated ${plan.teams.filter((t) => t.adds.length || t.drops.length).length} teams.${renameNote} ${lineupNote(lineups)}`,
   };
 }
 
