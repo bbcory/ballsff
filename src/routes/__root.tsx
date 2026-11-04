@@ -24,6 +24,7 @@ import { SwipeBackNavigator } from "@/components/swipe-back";
 import { LaunchReset } from "@/components/launch-reset";
 import { WhatsNewPopup } from "@/components/whats-new/whats-new-popup";
 import { GetAppBanner } from "@/components/get-app-banner";
+import { StaleAppReload } from "@/components/stale-app-reload";
 
 function NotFoundComponent() {
   return (
@@ -111,6 +112,7 @@ function RootComponent() {
         <SwipeBackNavigator />
         <ActivityTracker />
         <LaunchReset />
+        <StaleAppReload />
         <GetAppBanner />
         <Outlet />
         <WhatsNewPopup />

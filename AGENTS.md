@@ -62,3 +62,4 @@
 - Guest Lab reads only scheduled public preset snapshots, never private league/cache keys or admin HQ models; account actions remain authenticated.
 - Manifest-only; no offline shell cache. BrandLogo shares CDN branding across chrome/exports; manifest/push use CDN icons, favicon is a file. BrandSplash/RouteLoading keep separate artwork to avoid logo coupling.
 - public_lab_snapshots has a DB trigger that rejects updates whose recorded usage weeks go backwards within a season — stops stale/older deployments from erasing newer weeks.
+- Root StaleAppReload reloads a foregrounded app once when the live site's bundle differs (skips draft/mock rooms) — the native wrapper otherwise keeps old builds open for days and new features never appear.
