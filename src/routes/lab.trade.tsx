@@ -13,6 +13,9 @@ import { Card, GradeChip, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicke
 import { bumpLabTrending, createLabPoll } from "@/lib/lab.functions";
 import { checkTrade, findTrades, makeFair, myTeam, packageValue, tradeVerdict, type LabPlayer } from "@/lib/lab";
 import { availability, depthChart, type RoleInfo } from "@/lib/player-context";
+import { playerPhotoSources } from "@/lib/player-photo";
+import { TradeImageDialog } from "@/components/trade/trade-image-dialog";
+import type { TradeCardPlayer } from "@/lib/trade-card";
 
 export const Route = createFileRoute("/lab/trade")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -76,6 +79,7 @@ function Calculator() {
   const bump = useServerFn(bumpLabTrending);
   const poll = useServerFn(createLabPoll);
   const [open, setOpen] = useState(false);
+  const [imageOpen, setImageOpen] = useState(false);
   const roles = useMemo(() => (pool ? depthChart(pool.players, intel?.usage) : new Map<string, RoleInfo>()), [pool, intel]);
   const give = ids(search.give).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
   const get = ids(search.get).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
@@ -222,9 +226,35 @@ function Calculator() {
               const u = new URL("/explore", "https://bbsports.app");
               u.searchParams.set("mode", "trade"); u.searchParams.set("a", give.slice(0, 4).map((p) => p.id).join(",")); u.searchParams.set("b", get.slice(0, 4).map((p) => p.id).join(","));
               const card = { kicker: `Trade check · ${verdict}`, title: headline, lines: [...give.map((p) => ({ left: `${labelGive}: ${p.name}`, right: String(p.value) })), ...get.map((p) => ({ left: `${labelGet.split(" · ")[0]}: ${p.name}`, right: String(p.value) }))], link: u.toString() };
+              void card; void shareLabCard;
+              const cardPlayer = (p: LabPlayer, grades: boolean, photos: boolean): TradeCardPlayer => ({ name: p.name, meta: `${p.pos} · ${p.team}`, photos: photos ? playerPhotoSources(p) : [], grade: grades ? p.value : null, note: availability(p.injury) !== "healthy" && p.injury ? p.injury : undefined });
+              const fmt = (n: number) => String(Math.round(n * 10) / 10);
+              const build = (on: Record<string, boolean>, format: "post" | "story") => ({
+                kicker: `Trade check${pool.week ? ` · Week ${pool.week}` : ""}`,
+                verdict, headline, format,
+                sides: [
+                  { label: labelGive, sub: personal ? "You give" : "Team A", players: give.map((p) => cardPlayer(p, on.grades!, on.photos!)), pct: on.split ? 100 - getShare : null, winner: favors === "give" },
+                  { label: labelGet.split(" · ")[0]!, sub: personal ? (partner?.name ?? "You get") : "Team B", players: get.map((p) => cardPlayer(p, on.grades!, on.photos!)), pct: on.split ? getShare : null, winner: favors === "get" },
+                ] as [import("@/lib/trade-card").TradeCardSide, import("@/lib/trade-card").TradeCardSide],
+                showBar: !!on.split,
+                stats: on.stats ? [
+                  { label: "Rest of season pts", a: fmt(sg.ros), b: fmt(sr.ros), better: sg.ros === sr.ros ? null : sg.ros > sr.ros ? "a" as const : "b" as const },
+                  { label: "Playoff pts (15–17)", a: fmt(sg.playoffs), b: fmt(sr.playoffs), better: sg.playoffs === sr.playoffs ? null : sg.playoffs > sr.playoffs ? "a" as const : "b" as const },
+                  ...(lineup && on.lineup ? [{ label: "My lineup / wk", a: fmt(lineup.lineupBefore), b: fmt(lineup.lineupAfter), better: lineup.lineupDelta > 0 ? "b" as const : lineup.lineupDelta < 0 ? "a" as const : null }] : []),
+                ] : [],
+                notes: on.notes ? [...sg.risks, ...sr.risks].slice(0, 3) : [],
+                footer: "bbsports.app/lab",
+              });
               return <>
-                <ShareButton onShare={() => void shareLabCard(card)} />
-                <ShareButton label="Story" onShare={() => void shareLabCard(card, "story")} />
+                <ShareButton label="Save image" onShare={() => setImageOpen(true)} />
+                <TradeImageDialog open={imageOpen} onOpenChange={setImageOpen} build={build} options={[
+                  { key: "photos", label: "Player photos", on: true },
+                  { key: "grades", label: "Value grades", on: true },
+                  { key: "split", label: "Value split bar", on: true },
+                  { key: "stats", label: "Points comparison", on: true },
+                  ...(lineup ? [{ key: "lineup", label: "My lineup change", on: true }] : []),
+                  { key: "notes", label: "Risk notes", on: true },
+                ]} />
                 <ShareButton label="Public link" onShare={() => void navigator.clipboard.writeText(u.toString()).then(() => toast.success("Link copied — anyone can open it")).catch(() => toast.error("Couldn't copy the link"))} />
               </>;
             })()}
