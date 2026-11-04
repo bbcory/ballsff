@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { PlayerPicker, SelectedPlayer } from "./player-picker";
 import { PlayerPhoto } from "./player-photo";
 import { CreatorStage } from "./stage";
+import { ModelRead, useForecasts } from "@/components/forecast/model-read";
 
 export default function TradePostBuilder({ initial }: { initial?: TradePost | undefined }) {
   const [config, set] = useState<TradePost>(initial ?? { kind: "trade_post", preset: "ppr", a: [], b: [], headline: "Who won this trade?", caption: "" }), [busy, setBusy] = useState(false);
@@ -19,6 +20,7 @@ export default function TradePostBuilder({ initial }: { initial?: TradePost | un
   const q = useQuery({ queryKey: ["guest-lab", config.preset], queryFn: () => load({ data: { preset: config.preset } }), staleTime: 60_000 });
   const pool = q.data?.pool.players ?? [], sides = [config.a, config.b].map((ids) => pool.filter((p) => ids.includes(p.id)));
   const values = sides.map(packageValue), a = values[0] ?? 0, b = values[1] ?? 0, gap = a + b > 0 ? (a - b) / (a + b) : 0;
+  const forecasts = useForecasts(q.data?.pool.players, q.data?.intel);
   const verdict = tradeVerdict(gap), ready = Boolean(sides[0]?.length && sides[1]?.length);
   const shareA = a + b > 0 ? Math.round(100 * b / (a + b)) : 50;
   const caption = [config.headline, config.caption, `Team A sends ${sides[0]?.map((p) => p.name).join(" + ")}; Team B sends ${sides[1]?.map((p) => p.name).join(" + ")}.`, `${verdict} · Received value A ${shareA}% / B ${100 - shareA}%. ${config.preset.toUpperCase()} public preset; no private roster fit.`, "Analyze your trade at bbsports.app"].filter(Boolean).join("\n\n");
