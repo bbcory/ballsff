@@ -1,5 +1,12 @@
 # Open work
 
+## Unified Lab and Creator workflows
+- [x] Grouped discovery, schedules, outcomes, streaming, matchup context, rankings/production and trade analysis via one workspace registry, shared headers and Tools sheet; all original URLs/tools retained, with kicker planning alongside defenses.
+- [x] Redesigned Lab home: compact quick decisions, weekly data strip, real model research brief, playoff defense summary and unframed workspace directories. Waivers retains three-option streaming previews linked to full planning views. No scoring/model changes.
+- [x] Connected Creator model picks in Research and Production to editable typed social drafts with athlete identity, preset, week and existing evidence; paired Research/Production/Saved work navigation. Save/export and exclusive admin approvals unchanged.
+- [x] Fifty-six regressions pass; real public snapshot isolated desktop/402px home, Streaming → Playoffs → Kickers → Defense navigation and Creator pick → editable social draft verified without overflow/page errors; preview build OK.
+- [ ] Full signed-in league availability and Creator save/readback walkthrough blocked by unavailable authorized account session; no alternate account chosen. No publishing performed.
+
 ## D/ST playoff sort and grouping review
 - [x] Added Playoffs to Defense streams: shared weeks 15–17 cells and schedule-ease order with Playoffs, projected playoff points break ties; weekly sorts and availability preserved.
 - [x] Twelve regressions pass; real public snapshot isolated phone/desktop Playoffs → This week verified with no overflow or page errors; preview build OK. Full signed-in league availability walkthrough is blocked by unavailable authorized self-session.

@@ -14,6 +14,7 @@ import { SCORING_PRESETS, type LabPlayer } from "@/lib/lab";
 import { explainStartSit } from "@/lib/start-sit-reasoning";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import type { GraphicConfig } from "@/components/creator/graphic-model";
 import type { IntelSelection } from "@/components/creator/intel-database";
 import { BroadcastPlayer, CreatorStage } from "@/components/creator/stage";
 const IntelDatabase = lazy(() => import("@/components/creator/intel-database"));
@@ -34,8 +35,10 @@ function Studio() {
   const [tab,setTab] = useState<StudioTab>("home");
   const { isSiteAdmin } = useAuth();
   const [contentPlayer, setContentPlayer] = useState<IntelSelection | undefined>();
-  function sendToContent(selection: IntelSelection) { setContentPlayer(selection); setTab("content"); }
-  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab === "home" ? <Suspense fallback={<p>Opening your desk…</p>}><CenterOverview onTab={setTab}/></Suspense> : tab === "rankings" || tab === "review" ? <Suspense fallback={<p>Opening rankings…</p>}><RankingsDesk review={tab==='review'}/></Suspense> : tab === "content" || tab === "library" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening content studio…</p>}><ContentStudio key={`${tab}:${contentPlayer?.id ?? ""}`} initial={contentPlayer} library={tab === "library"} onReviews={() => { if(isSiteAdmin)setTab("history"); }} /></Suspense> : tab === "intel" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening intel research…</p>}><IntelDatabase onContent={sendToContent} /></Suspense> : isSiteAdmin ? <><Button className="mb-4" variant="outline" onClick={() => setTab(tab === "history" ? "library" : "history")}>{tab === "history" ? "Back to library" : "Review history"}</Button><StreamDesk history={tab === "history"} onContent={sendToContent} /></> : null}</CreatorWorkspace>;
+  const [draft, setDraft] = useState<GraphicConfig | undefined>();
+  function sendToContent(selection: IntelSelection) { setDraft(undefined); setContentPlayer(selection); setTab("content"); }
+  function sendDraft(config: GraphicConfig) { setContentPlayer(undefined); setDraft(config); setTab("content"); }
+  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab === "home" ? <Suspense fallback={<p>Opening your desk…</p>}><CenterOverview onTab={setTab}/></Suspense> : tab === "rankings" || tab === "review" ? <Suspense fallback={<p>Opening rankings…</p>}><RankingsDesk review={tab==='review'}/></Suspense> : tab === "content" || tab === "library" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening content studio…</p>}><ContentStudio key={`${tab}:${contentPlayer?.id ?? ""}:${draft?.ids.join(",") ?? ""}:${draft?.template ?? ""}`} initial={contentPlayer} initialDraft={draft} onResearch={() => setTab("intel")} onLibrary={() => setTab("library")} library={tab === "library"} onReviews={() => { if(isSiteAdmin)setTab("history"); }} /></Suspense> : tab === "intel" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening intel research…</p>}><IntelDatabase onContent={sendToContent} onDraft={sendDraft} /></Suspense> : isSiteAdmin ? <><Button className="mb-4" variant="outline" onClick={() => setTab(tab === "history" ? "library" : "history")}>{tab === "history" ? "Back to library" : "Review history"}</Button><StreamDesk history={tab === "history"} onContent={sendToContent} /></> : null}</CreatorWorkspace>;
 }
 function StreamDesk({ history, onContent }: { history:boolean; onContent:(selection:IntelSelection) => void }) {
   const [lookup, setLookup] = useState<IntelSelection | null>(null);

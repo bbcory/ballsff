@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Lab: connected discovery, schedule, streaming, matchup, outcome and ranking workspaces; research briefs and Creator model-pick-to-post drafts | /lab",
   "Lab and Creator model picks now consider measured teammate workload and receiver-specific quarterback changes, with named context, sample sizes and honest coverage gaps | /lab/trade-targets",
   "Lab Breakouts and Buy / Sell now run on the new prediction model — usage trends, efficiency, role, game script and schedule, with evidence for and against | /lab/breakouts",
   "Creator Studio: refined Broadcast Pro workspace, compact phone navigation and a research explorer with source-backed metric tables, sample counts and CSV exports | /admin/creator",

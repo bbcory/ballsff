@@ -13,7 +13,7 @@ type Call = Exclude<ForecastCall, "hold">;
 const CALLS: Call[] = ["breakout", "buy_low", "sell_high"];
 const GROUPS: EvidenceGroup[] = ["Production", "Trend", "Usage", "Efficiency", "Advanced", "Context", "Game script", "Schedule"];
 
-export function ForecastBoard({ players, intel, initialCall, dense = false, calls = CALLS }: { players: LabPlayer[]; intel: LabIntel | null; initialCall?: Call; dense?: boolean; calls?: Call[] }) {
+export function ForecastBoard({ players, intel, initialCall, dense = false, calls = CALLS, onDraft }: { players: LabPlayer[]; intel: LabIntel | null; initialCall?: Call; dense?: boolean; calls?: Call[]; onDraft?: ((forecast: Forecast, call: Call) => void) | undefined }) {
   const [call, setCall] = useState<Call>(initialCall ?? calls[0] ?? "breakout");
   const [pos, setPos] = useState("ALL");
   const [open, setOpen] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function ForecastBoard({ players, intel, initialCall, dense = false, call
     <Dialog open={Boolean(selected)} onOpenChange={value => { if (!value) setOpen(null); }}>
       <DialogContent className="creator-hub max-h-[90dvh] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto overscroll-contain p-0 sm:rounded-md [&>button]:hidden">
         <div className="sticky top-0 z-10 border-b border-border bg-background px-4 py-4 pr-14"><Button variant="ghost" size="icon" aria-label="Close player analysis" className="absolute right-2 top-2" onClick={() => setOpen(null)}><X /></Button><DialogTitle className="text-sm">{selected?.player.name} · {CALL_LABEL[call]}</DialogTitle><DialogDescription className="mt-1 text-xs">{FORECAST_DEPTH_LABEL[depth]} · W{intel.week} · Evidence & outlook</DialogDescription></div>
-        {selected && <ForecastDetail key={`${selected.id}:${call}`} f={selected} call={call} />}
+        {selected && <>{onDraft && <div className="border-b border-border px-4 py-3"><Button onClick={() => { onDraft(selected, call); setOpen(null); }}><ArrowUpRight className="h-4 w-4" />Create post with this pick</Button></div>}<ForecastDetail key={`${selected.id}:${call}`} f={selected} call={call} /></>}
       </DialogContent>
     </Dialog>
     <p className="text-[11px] leading-relaxed text-muted-foreground">Rating blends call score (70%) and evidence confidence (30%). Missing feeds are skipped. Historical production and expected points use PPR; projections retain the selected scoring. Pull depth reflects current projected value, not prediction confidence.</p>

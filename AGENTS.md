@@ -57,6 +57,7 @@
 - League invites: league_invites is read-only to clients (RLS select); all writes go through invites.functions.ts so membership/blocks are checked server-side.
 - Notifications: every alert goes through notify()/notifyDigest() in notify.server.ts, which saves it to user_notifications (inbox Activity) and pushes only when prefs, quiet hours and the pure burst cap in notify-burst.ts allow; news pushes are bundled per user per run — stops alert dumps without losing history.
 - Read nested AGENTS.md (src/lib, src/components/*) before edits.
+- Read src/components/lab/AGENTS.md for shared Lab workspace navigation.
 - Public welcome lives at the existing root league index's signed-out boundary; never create a second index route or mount league data for guests.
 - Guest Lab reads only scheduled public preset snapshots, never private league/cache keys or admin HQ models; account actions remain authenticated.
 - Manifest-only; no offline shell cache. BrandLogo shares CDN branding across chrome/exports; manifest/push use CDN icons, favicon is a file. BrandSplash/RouteLoading keep separate artwork to avoid logo coupling.
