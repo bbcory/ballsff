@@ -1,7 +1,8 @@
 # Open work
 
 ## Trade image corrections
-- [ ] Fit all selected trade details above the footer in both image formats; resolve missing admin/public portraits and verify saved images.
+- [x] Shared renderer fits every selected section above the footer; anonymous portrait requests use a separate cache key after reproducing cached screen portraits failing CORS. Verified all five pictured athletes in post/story PNGs, phone dialog download, and 23 regressions; build OK.
+- [ ] Full signed-in admin trade walkthrough blocked by unavailable authorized self-session; shared renderer and phone save dialog verified directly without accessing another account. Native phone share sheet not available in browser testing.
 
 ## Unified Lab and Creator workflows
 - [x] Grouped discovery, schedules, outcomes, streaming, matchup context, rankings/production and trade analysis via one workspace registry, shared headers and Tools sheet; all original URLs/tools retained, with kicker planning alongside defenses.

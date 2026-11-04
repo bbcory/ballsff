@@ -131,7 +131,11 @@ export async function renderTradeCard(spec: TradeCardSpec, withPhotos = true): P
       g.restore();
       g.beginPath(); g.arc(cx + sz / 2, ry + sz / 2, sz / 2, 0, Math.PI * 2); g.strokeStyle = C.line; g.lineWidth = 3; g.stroke();
       const tx = cx + sz + 18; const gradeW = p.grade != null ? 74 : 0; const tw = colW - (tx - x) - 24 - gradeW;
-      g.fillStyle = C.fg; g.font = `800 ${rowH > 110 ? 30 : 27}px ${FONT}`; g.fillText(clip(g, p.name, tw), tx, ry + sz * 0.45);
+      g.fillStyle = C.fg;
+      let nameSize = rowH > 110 ? 30 : 27;
+      g.font = `800 ${nameSize}px ${FONT}`;
+      while (nameSize > 20 && g.measureText(p.name).width > tw) { nameSize -= 1; g.font = `800 ${nameSize}px ${FONT}`; }
+      g.fillText(clip(g, p.name, tw), tx, ry + sz * 0.45);
       g.fillStyle = C.muted; g.font = `600 21px ${FONT}`; g.fillText(clip(g, p.note ? `${p.meta} · ${p.note}` : p.meta, tw), tx, ry + sz * 0.45 + 32);
       if (p.grade != null) {
         const gx = x + colW - 24 - 64, gy = ry + sz / 2 - 30; const tone = gradeTone(p.grade);
