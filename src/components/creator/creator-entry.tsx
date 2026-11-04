@@ -50,14 +50,13 @@ export function CreatorEntry({ className, onWelcomeChange }: { className: string
     </Button>
     <Dialog open={open} onOpenChange={(value) => { if (!value) dismiss(); }}>
       <DialogContent className="creator-hub w-[calc(100%_-_2rem)] max-w-sm max-h-[calc(100dvh_-_4rem)] overflow-y-auto rounded-lg border-lab/40 p-6">
-        <div className="flex items-center gap-3 pr-5"><BrandLogo className="h-16 w-16 shrink-0" /><div className="flex items-center gap-2 text-xs font-bold uppercase text-lab"><Radio className="h-4 w-4" />Creator team</div></div>
-        <DialogTitle className="text-3xl leading-tight">Welcome to the studio.</DialogTitle>
-        <DialogDescription className="text-base text-foreground">You’re now a BB Sports creator. Your voice belongs here.</DialogDescription>
-        <div className="space-y-3 border-y border-border py-4">
-          <p className="text-sm text-foreground">Your rankings. Your takes. Your next great post.</p>
-          <p className="flex items-start gap-2 text-sm text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-dynasty" />Your drafts stay private. App-wide publishing goes through Cory’s approval.</p>
+        <div className="flex items-center gap-3 pr-5"><BrandLogo className="h-16 w-16 shrink-0" /><div className="flex items-center gap-2 text-xs font-bold uppercase text-lab"><Radio className="h-4 w-4" />Creator Center</div></div>
+        <DialogTitle className="text-3xl leading-tight">You have Creator access.</DialogTitle>
+        <DialogDescription className="text-base text-foreground">You can now use the Creator Center.</DialogDescription>
+        <div className="border-y border-border py-4">
+          <p className="flex items-start gap-2 text-sm text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-dynasty" />Posts that go app-wide still need Cory’s approval.</p>
         </div>
-        <Button asChild className="h-11"><Link to="/admin/creator" onClick={dismiss}>Enter Creator Center<ArrowUpRight className="h-4 w-4" /></Link></Button>
+        <Button asChild className="h-11"><Link to="/admin/creator" onClick={dismiss}>Open Creator Center<ArrowUpRight className="h-4 w-4" /></Link></Button>
         <Button variant="ghost" onClick={dismiss}>Not now</Button>
       </DialogContent>
     </Dialog>
