@@ -20,6 +20,7 @@ import {
   USERNAME_MAX,
   USERNAME_RULE,
 } from "@/lib/account.functions";
+import { resetPasswordWithCode } from "@/lib/recovery.functions";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): { demo?: "1"; mode?: "signup" } => ({
@@ -46,7 +47,8 @@ function LoginPage() {
   const { demo, mode: initialMode } = useSearch({ from: "/login" });
   const navigate = useNavigate();
   const { user, ready, signIn, refresh } = useAuth();
-  const [mode, setMode] = useState<"signin" | "signup">(initialMode ?? "signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "reset">(initialMode ?? "signin");
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -57,6 +59,7 @@ function LoginPage() {
 
   const createAccount = useServerFn(registerAccount);
   const seedDemo = useServerFn(ensureDemoAccount);
+  const resetWithCode = useServerFn(resetPasswordWithCode);
 
   const openPreferredStart = () => {
     const back = safeReturnPath(sessionStorage.getItem("bb-after-login"));
@@ -105,8 +108,20 @@ function LoginPage() {
         return;
       }
     }
+    if (mode === "reset") {
+      if (!recoveryCode.trim()) return;
+      if (password.length < 8) {
+        toast.error("Use at least 8 characters for the new password.");
+        return;
+      }
+    }
     setBusy(true);
     try {
+      if (mode === "reset") {
+        await resetWithCode({ data: { username, code: recoveryCode, password } });
+        setRecoveryCode("");
+        toast.success("Password changed. Make a new recovery code in Password & security.");
+      }
       if (mode === "signup") {
         await createAccount({
           data: {
@@ -120,7 +135,7 @@ function LoginPage() {
       }
       await signIn(username, password, remember);
       await refresh();
-      toast.success(mode === "signup" ? "Account created" : "Welcome back");
+      if (mode !== "reset") toast.success(mode === "signup" ? "Account created" : "Welcome back");
       openPreferredStart();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong.");
@@ -172,12 +187,32 @@ function LoginPage() {
             </>
           )}
 
-          <Field label="Password">
+          {mode === "reset" && (
+            <>
+              <p className="-mt-1 text-[11px] text-muted-foreground">
+                Enter the recovery code you saved in Password &amp; security. No code? <Link to="/support" className="underline">Contact support</Link> and the site admin can reset it for you.
+              </p>
+              <Field label="Recovery code">
+                <Input
+                  value={recoveryCode}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  autoComplete="one-time-code"
+                  maxLength={24}
+                  onChange={(e) => setRecoveryCode(e.target.value)}
+                  placeholder="ABCD-EFGH-JKLM-NPQR"
+                  className="font-mono"
+                />
+              </Field>
+            </>
+          )}
+
+          <Field label={mode === "reset" ? "New password" : "Password"}>
             <div className="relative">
             <Input
               type={showPassword ? "text" : "password"}
               value={password}
-              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              autoComplete={mode === "signin" ? "current-password" : "new-password"}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void submit();
@@ -230,15 +265,28 @@ function LoginPage() {
 
 
           <Button className="h-11 w-full" disabled={busy} onClick={() => void submit()}>
-            {busy ? "One sec…" : mode === "signup" ? "Create account" : "Sign in"}
+            {busy ? "One sec…" : mode === "signup" ? "Create account" : mode === "reset" ? "Set new password" : "Sign in"}
           </Button>
+
+          {mode !== "signup" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode((m) => (m === "reset" ? "signin" : "reset"));
+                setPassword("");
+              }}
+              className="w-full py-1 text-center text-xs text-muted-foreground underline"
+            >
+              {mode === "reset" ? "Back to sign in" : "Forgot password?"}
+            </button>
+          )}
 
           <button
             type="button"
-            onClick={() => setMode((m) => (m === "signin" ? "signup" : "signin"))}
+            onClick={() => setMode((m) => (m === "signup" ? "signin" : "signup"))}
             className="w-full py-2 text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground"
           >
-            {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
+            {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
           </button>
         </div>
       </div>

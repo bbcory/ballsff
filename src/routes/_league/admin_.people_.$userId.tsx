@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { adminPersonSettingsQuery } from "@/lib/admin-insights.functions";
 import { AdminHonorEditor } from "@/components/honors/admin-honor-editor";
 import { ProfileHonors } from "@/components/honors/profile-honors";
+import { AdminPasswordReset } from "@/components/admin/admin-password-reset";
 
 function PersonSettings({ userId }: { userId: string }) {
   const { data } = useQuery(adminPersonSettingsQuery(userId));
@@ -159,6 +160,7 @@ function PersonPage() {
 
       <PersonSettings userId={userId} />
       <AdminHonorEditor userId={userId} name={profile?.displayName ?? "Member"} />
+      <AdminPasswordReset userId={userId} name={profile?.displayName ?? "this member"} />
 
 
       <div className="flex gap-1.5">

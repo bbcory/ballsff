@@ -15,6 +15,7 @@ export const RECENT_HIGHLIGHTS: string[] = [
   "Body map: injuries light up on the hurt side (left or right), hockey's upper/lower body listings show the whole area, and Front/Back/Side now turn smoothly | /status/body",
   "Status: search the injury report by player, team or injury, injuries now name the side and type (e.g. Left Knee Sprain), and the report loads instantly | /status",
   "Sharper projections: D/STs now project points and yards allowed from the opponent's Vegas total, yardage bonuses count by their real chance, and live win odds firm up as the clock runs down | /scores",
+  "Forgot your password? Make a recovery code in Password & security, then use it from the sign-in screen to set a new one | /profile-security",
   "Waivers: rank your claims. Your top claim settles first, so a lower one never spends your budget or your drop before it | /waivers",
   "Scoring: optional first downs, 100/200-yard and 300/400-yard bonuses, return yards and TDs, missed extra points and all fumbles | /league-settings",
   "Drafts keep moving when nobody has the room open — expired picks are autopicked by the server every minute",
