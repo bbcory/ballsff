@@ -10,7 +10,7 @@ export interface ForecastWriteup { headline: string; thesis: string; evidence: s
 
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
 const pick = <T,>(xs: T[], seed: number) => xs[seed % xs.length]!;
-const last = (n: string) => n.split(" ").slice(-1)[0] || n;
+const last = (n: string) => n.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, "").split(" ").slice(-1)[0] || n;
 const sent = (s: string) => s.replace(/[.!?]+$/, "") + ".";
 
 function thesis(f: Forecast, call: ForecastCall, seed: number) {
