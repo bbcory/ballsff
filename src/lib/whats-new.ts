@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Creator Studio: refined Broadcast Pro workspace, compact phone navigation and a research explorer with source-backed metric tables, sample counts and CSV exports | /admin/creator",
   "Creator Center: private personal rankings, tiers and analyst notes; administrator-approved boards and live expert consensus, with export-ready rankings graphics | /admin/creator",
   "Creator Studio: four focused hubs, creator-only collaborator access, trade-grade posts, panic meters, waiver and lineup tiers, stat spotlights and multi-sport game graphics | /admin/creator",
   "Knockout leagues: no head-to-head — the lowest score each week is knocked out and its roster hits waivers. Live Chopping Block with a projected cut line, the Graveyard, the Loot Drop and a first-open guide | /knockout",

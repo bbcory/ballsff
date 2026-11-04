@@ -1,5 +1,11 @@
 # Open work
 
+## Premium Creator Studio refinement
+- [x] Refined Broadcast Pro palette and button contrast, compact phone workspace menu, icon-led production selectors and overview with editorial counts and published PPR leaders.
+- [x] Research explorer exposes all 27 existing metrics over loaded preset evidence, position/window/minimum-sample filters, searchable sticky-identity tables and CSV with athlete IDs/source/paired weeks; exclusive admin powers and scoring unchanged.
+- [x] All 43 creator regressions pass; preview build OK. Isolated real public snapshot (795 players) verified desktop/402px search, metric switch, CSV values, dossier return and navigation without overflow or page errors. No new source feeds added.
+- [ ] Full signed-in creator/admin walkthrough remains blocked: self-session mint cannot match the requesting account. No other user's session minted or role changed. Not published.
+
 ## Creator access welcome
 - [x] Creator-access alert through existing preference-aware Activity/push notifications (deduped, existing creators announced on next visit), dedicated shared top-bar icon and account-scoped first-open welcome; server authorization and exclusive admin permissions unchanged. Twelve regressions pass, preview build OK; guest phone has no creator controls, overflow or page errors.
 - [ ] Signed-in creator welcome → studio and notification readback: blocked because a self-session cannot match the requesting account; no other user's session or permissions changed. Not published.

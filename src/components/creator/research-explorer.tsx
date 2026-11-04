@@ -1,0 +1,30 @@
+import { useMemo, useState } from "react";
+import { Download, Search, ArrowUpRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { GRAPH_METRICS, graphPoints } from "@/lib/lab-graphs";
+import type { LabPlayer } from "@/lib/lab";
+import type { LabIntel } from "@/lib/lab-boards";
+import { PlayerPhoto } from "./player-photo";
+
+export default function ResearchExplorer({ players, intel, onPlayer }: { players: LabPlayer[]; intel: LabIntel | null; onPlayer: (id: string) => void }) {
+  const [key, setKey] = useState("targets"), [window, setWindow] = useState(3), [pos, setPos] = useState("ALL"), [term, setTerm] = useState(""), [min, setMin] = useState(1);
+  const metric = GRAPH_METRICS.find(m => m.key === key) ?? GRAPH_METRICS[0];
+  const points = useMemo(() => metric ? graphPoints(players, intel, metric, pos, window, min).filter(p => `${p.name} ${p.team}`.toLowerCase().includes(term.toLowerCase())).sort((a,b) => b.x-a.x) : [], [players,intel,metric,pos,window,min,term]);
+  const photos = useMemo(() => new Map(players.map(p => [p.id,p])), [players]);
+  if (!metric) return null;
+  function download() {
+    if (!metric) return;
+    const cell = (v: string | number) => `"${String(v).replace(/"/g,'""').replace(/^[=+@-]/, "'$&")}"`;
+    const rows: (string | number)[][] = [["Athlete ID","Player","Position","Team",metric.label,metric.unit,"Paired historical PPR/game","Recorded games","Weeks","Source"], ...points.map(p => [p.id,p.name,p.pos,p.team,p.x,metric.unit,p.y,p.games,p.weeks.join(";"),metric.source])];
+    const url = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(",")).join("\r\n")], {type:"text/csv;charset=utf-8"}));
+    const a = document.createElement("a"); a.href=url; a.download=`bb-research-${metric.key}-${window || 'season'}.csv`; a.click(); URL.revokeObjectURL(url);
+  }
+  const selectClass="h-10 w-full min-w-0 rounded-md border border-border bg-surface px-3 text-sm";
+  return <section className="min-w-0" aria-label="Research explorer"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase text-lab">NFL · Evidence library</p><h3 className="mt-1 text-3xl">Research explorer</h3></div><Button variant="outline" disabled={!points.length} onClick={download}><Download/>Export CSV</Button></div>
+    <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><label className="space-y-1 text-xs text-muted-foreground">Metric<select aria-label="Research metric" className={selectClass} value={key} onChange={e=>setKey(e.target.value)}>{[...new Set(GRAPH_METRICS.map(m=>m.group))].map(g=><optgroup key={g} label={g}>{GRAPH_METRICS.filter(m=>m.group===g).map(m=><option key={m.key} value={m.key}>{m.label}</option>)}</optgroup>)}</select></label><label className="space-y-1 text-xs text-muted-foreground">Position<select aria-label="Research position" className={selectClass} value={pos} onChange={e=>setPos(e.target.value)}>{["ALL","QB","RB","WR","TE"].map(p=><option key={p}>{p}</option>)}</select></label><label className="space-y-1 text-xs text-muted-foreground">History window<select aria-label="Research window" className={selectClass} value={window} onChange={e=>setWindow(Number(e.target.value))}><option value={3}>Last 3 calendar weeks</option><option value={5}>Last 5 calendar weeks</option><option value={0}>Season</option></select></label><label className="space-y-1 text-xs text-muted-foreground">Minimum sample<select aria-label="Research minimum games" className={selectClass} value={min} onChange={e=>setMin(Number(e.target.value))}>{[1,3,5].map(n=><option key={n} value={n}>{n} recorded games</option>)}</select></label></div>
+    <div className="my-5 border-l-2 border-lab pl-4"><p className="text-sm font-medium">{metric.definition}</p><p className="mt-2 text-xs text-muted-foreground">{metric.read}</p><p className="mt-2 text-xs text-lab">Source: {metric.source} · Completed history through W{Math.min(intel?.lastWeek ?? (intel?.week ?? 1)-1,(intel?.week ?? 1)-1)}</p></div>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div className="relative w-full sm:w-72"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/><Input aria-label="Search research players" value={term} onChange={e=>setTerm(e.target.value)} placeholder="Player or team" className="pl-9"/></div><span className="text-xs text-muted-foreground">{points.length} verified samples · Highest metric first</span></div>
+    <div className="max-h-[640px] overflow-auto border-y border-border"><table className="w-full min-w-[620px] text-left text-sm"><thead className="sticky top-0 z-10 bg-surface text-xs text-muted-foreground"><tr><th className="sticky left-0 z-20 min-w-[200px] bg-surface p-3">Player</th><th className="p-3">{metric.label} ({metric.unit})</th><th className="p-3">{metric.key==='floor'?'Observed ceiling':'Historical PPR / game'}</th><th className="p-3">Games</th><th className="p-3">Recorded weeks</th></tr></thead><tbody>{points.map(p=>{ const photo=photos.get(p.id); return <tr key={p.id} className="border-t border-border"><td className="sticky left-0 bg-background p-2"><Button variant="ghost" onClick={()=>onPlayer(p.id)} className="h-auto w-full justify-start px-1 text-left">{photo && <PlayerPhoto player={photo} className="h-9 w-9 shrink-0"/>}<span><span className="block">{p.name}</span><span className="block text-xs text-muted-foreground">{p.pos} · {p.team}</span></span><ArrowUpRight className="ml-auto"/></Button></td><td className="p-3 font-mono font-bold text-lab">{p.x.toFixed(1)}</td><td className="p-3 font-mono">{p.y.toFixed(1)}</td><td className="p-3">{p.games}</td><td className="p-3 text-xs text-muted-foreground">{p.weeks.map(w=>`W${w}`).join(' · ')}</td></tr>; })}</tbody></table></div>{!points.length&&<p className="py-8 text-sm text-muted-foreground">No verified samples match these filters.</p>}
+  </section>;
+}
