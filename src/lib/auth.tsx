@@ -44,6 +44,8 @@ type AuthValue = {
   isCommish: boolean;
   /** Site-wide admin (platform owner). Distinct from any league commissioner. */
   isSiteAdmin: boolean;
+  /** Has the creator role (read from the account's own role rows). */
+  isCreator: boolean;
   refresh: () => Promise<void>;
   signIn: (username: string, password: string, remember?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
@@ -75,6 +77,7 @@ async function loadProfile(userId: string) {
     profile: (profile as Profile | null) ?? null,
     isCommish: (roles ?? []).some((r) => r.role === "commish"),
     isSiteAdmin: (roles ?? []).some((r) => r.role === "admin"),
+    isCreator: (roles ?? []).some((r) => r.role === "creator"),
   };
 }
 
@@ -84,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isCommish, setIsCommish] = useState(false);
   const [isSiteAdmin, setIsSiteAdmin] = useState(false);
+  const [isCreator, setIsCreator] = useState(false);
 
   const userIdRef = useRef<string | null>(null);
   const hydrate = useCallback(async (nextUser: User | null) => {
@@ -92,12 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null);
       setIsCommish(false);
       setIsSiteAdmin(false);
+      setIsCreator(false);
       return;
     }
     const result = await loadProfile(nextUser.id);
     setProfile(result.profile);
     setIsCommish(result.isCommish);
     setIsSiteAdmin(result.isSiteAdmin);
+    setIsCreator(result.isCreator);
     if (result.profile?.espn_team_id != null) setMyTeamId(result.profile.espn_team_id);
   }, []);
 
@@ -161,8 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ ready, user, profile, isCommish, isSiteAdmin, refresh, signIn, signOut }),
-    [ready, user, profile, isCommish, isSiteAdmin, refresh, signIn, signOut],
+    () => ({ ready, user, profile, isCommish, isSiteAdmin, isCreator, refresh, signIn, signOut }),
+    [ready, user, profile, isCommish, isSiteAdmin, isCreator, refresh, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

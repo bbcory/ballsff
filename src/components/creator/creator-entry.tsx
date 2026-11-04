@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { BrandLogo } from "@/components/brand-logo";
 
 export function CreatorEntry({ className, onWelcomeChange }: { className: string; onWelcomeChange: (open: boolean) => void }) {
-  const { user, ready } = useAuth();
+  const { user, ready, isCreator, isSiteAdmin } = useAuth();
   const queryClient = useQueryClient();
   const announce = useServerFn(announceCreatorAccess);
   const access = useQuery({
@@ -22,28 +22,30 @@ export function CreatorEntry({ className, onWelcomeChange }: { className: string
     refetchInterval: 60_000,
     refetchOnWindowFocus: "always",
   });
+  // Role rows load with the account, so the icon still shows if the live check is slow or fails.
+  const allowed = Boolean(access.data) || isCreator || isSiteAdmin;
   const [open, setOpen] = useState(false);
   const checked = useRef<string | null>(null);
   useEffect(() => {
-    if (!user || !access.data || checked.current === user.id) return;
+    if (!user || !allowed || checked.current === user.id) return;
     checked.current = user.id;
     let seen: string | null = null;
     try { seen = localStorage.getItem(creatorWelcomeKey(user.id)); } catch { /* Cosmetic storage is optional. */ }
-    if (!shouldWelcomeCreator(access.data, seen)) return;
+    if (!shouldWelcomeCreator(allowed, seen)) return;
     setOpen(true);
     void announce().then(() => queryClient.invalidateQueries({ queryKey: ["user-activity", user.id] })).catch(() => { /* Access and onboarding remain available if delivery fails. */ });
-  }, [user, access.data, announce, queryClient]);
+  }, [user, allowed, announce, queryClient]);
   useEffect(() => {
-    onWelcomeChange(open && Boolean(access.data));
+    onWelcomeChange(open && allowed);
     return () => onWelcomeChange(false);
-  }, [open, access.data, onWelcomeChange]);
+  }, [open, allowed, onWelcomeChange]);
   function dismiss() {
     if (user) {
       try { localStorage.setItem(creatorWelcomeKey(user.id), "seen"); } catch { /* Never block entry on storage. */ }
     }
     setOpen(false);
   }
-  if (!user || !access.data) return null;
+  if (!user || !allowed) return null;
   return <>
     <Button asChild size="icon" variant="ghost" className={`${className} border-lab/40 text-lab`}>
       <Link to="/admin/creator" aria-label="Creator Center" title="Creator Center"><Radio className="h-4 w-4" /></Link>
