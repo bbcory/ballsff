@@ -49,6 +49,7 @@
 .creator-tools { border-left: 2px solid var(--lab); padding-left: 1rem; }
 .creator-navigation { border-bottom: 1px solid var(--border); }
 .creator-navigation { scrollbar-width: thin; }
+.creator-navigation { flex-wrap: wrap; overflow: visible; }
 .creator-hub :where(input, textarea, select) { color: var(--foreground); }
 .creator-hub :where(button, input, textarea, select):focus-visible { outline: 2px solid var(--lab); outline-offset: 3px; }
 .creator-navigation [aria-current="page"] { border-bottom: 3px solid var(--lab); color: var(--lab); background: var(--surface); }
