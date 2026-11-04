@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowRight, ArrowUp, Bookmark, Share2, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Bookmark, ImageDown, Trash2, X } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { AdminShell, Stat } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { valueGradeTier } from "@/lib/trade-scale";
+import { tradeValueGrade as gradeOf, valueGradeTier } from "@/lib/trade-scale";
+import { TradeImageDialog } from "@/components/trade/trade-image-dialog";
+import type { TradeCardSide, TradeCardSpec } from "@/lib/trade-card";
+import { playerPhotoSources } from "@/lib/player-photo";
 import { tradeOddsShift, type HqExtras } from "@/lib/fantasy-hq";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { cn } from "@/lib/utils";
@@ -158,6 +161,7 @@ function Builder({ board, extras, myTeamId, preset, pick }: { board: LabBoard; e
     document.getElementById("trade-builder")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [pick?.n]);
   const [dossier, setDossier] = useState<LabAsset | null>(null);
+  const [imageOpen, setImageOpen] = useState(false);
   const persist = (next: Saved[]) => { setSaved(next); localStorage.setItem(SAVE_KEY, JSON.stringify(next)); };
 
   const byId = useMemo(() => new Map(board.assets.map((x) => [x.id, x])), [board]);
@@ -213,7 +217,7 @@ function Builder({ board, extras, myTeamId, preset, pick }: { board: LabBoard; e
               </div>
               <div className="flex gap-1">
                 <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Save deal" onClick={() => persist([{ id: crypto.randomUUID(), label: `${nameA} ↔ ${nameB} (${result.share.a}/${result.share.b})`, a, b, sendA, sendB, addA, addB }, ...saved].slice(0, 12))}><Bookmark className="h-4 w-4" /></Button>
-                <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Share card" onClick={() => void shareCard(nameA, nameB, result, byId)}><Share2 className="h-4 w-4" /></Button>
+                <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Save image" onClick={() => setImageOpen(true)}><ImageDown className="h-4 w-4" /></Button>
               </div>
             </div>
             <BalanceMeter nameA={nameA} nameB={nameB} shareA={result.share.a} />
@@ -274,6 +278,8 @@ function Builder({ board, extras, myTeamId, preset, pick }: { board: LabBoard; e
         </>
       )}
 
+      {result && <TradeImageDialog open={imageOpen} onOpenChange={setImageOpen} filename="trade-lab.png" options={TRADE_IMAGE_OPTIONS}
+        build={(on, format) => tradeImageSpec(on, format, { nameA, nameB, result, byId, deal: { sendA, sendB, addA, addB }, val, week: board.week, playoff })} />}
       <Dossier asset={dossier} board={board} onClose={() => setDossier(null)} />
       {saved.length > 0 && (
         <section className="panel divide-y divide-border">
@@ -494,28 +500,57 @@ function History({ rows }: { rows: { id: string; date: string | null; a: { team:
   );
 }
 
-async function shareCard(nameA: string, nameB: string, r: NonNullable<ReturnType<typeof grade>>, byId: Map<string, LabAsset>) {
-  void byId;
-  const c = document.createElement("canvas");
-  c.width = 1080; c.height = 1080;
-  const g = c.getContext("2d")!;
-  const css = getComputedStyle(document.documentElement);
-  const tone = (v: string, f: string) => (css.getPropertyValue(v).trim() ? `hsl(${css.getPropertyValue(v).trim()})` : f);
-  g.fillStyle = tone("--background", "#0b1220"); g.fillRect(0, 0, 1080, 1080);
-  g.fillStyle = tone("--primary", "#3b82f6"); g.font = "900 54px system-ui"; g.fillText("TRADE LAB", 80, 140);
-  g.fillStyle = tone("--foreground", "#ffffff"); g.font = "800 72px system-ui"; g.fillText(r.verdict, 80, 260);
-  g.font = "700 46px system-ui";
-  g.fillText(`${nameA}: ${r.share.a}%`, 80, 420);
-  g.fillText(`${nameB}: ${r.share.b}%`, 80, 500);
-  g.font = "500 36px system-ui"; g.fillStyle = tone("--muted-foreground", "#9aa4b2");
-  g.fillText(timingLine(nameA, nameB, r.impactA.delta - r.impactB.delta, r.playoffDelta), 80, 620);
-  const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/png"));
-  if (!blob) return;
-  const file = new File([blob], "trade-lab.png", { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }).catch(() => undefined); return; }
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a"); link.href = url; link.download = "trade-lab.png"; link.click();
-  URL.revokeObjectURL(url);
+const TRADE_IMAGE_OPTIONS = [
+  { key: "names", label: "Team names", on: true },
+  { key: "photos", label: "Player photos", on: true },
+  { key: "grades", label: "Value grades", on: true },
+  { key: "ranges", label: "Grade ranges", on: false },
+  { key: "split", label: "Value split % and bar", on: true },
+  { key: "timing", label: "Now vs playoffs line", on: true },
+  { key: "lenses", label: "This week / ROS / playoffs / overall", on: true },
+  { key: "fit", label: "Team fit (lineup, win %, playoff %)", on: true },
+  { key: "fair", label: "Make-it-fair suggestion", on: false },
+  { key: "flags", label: "Short-handed / thin-position flags", on: false },
+];
+
+function tradeImageSpec(on: Record<string, boolean>, format: "post" | "story", x: {
+  nameA: string; nameB: string; result: NonNullable<ReturnType<typeof grade>>; byId: Map<string, LabAsset>;
+  deal: { sendA: string[]; sendB: string[]; addA: string[]; addB: string[] }; val: (a: LabAsset) => number; week: number; playoff: boolean;
+}): TradeCardSpec {
+  const { result: r, byId } = x;
+  const A = on.names ? x.nameA : "Team A", B = on.names ? x.nameB : "Team B";
+  const players = (ids: string[], fa = false) => ids.map((id) => byId.get(id)).filter((a): a is LabAsset => !!a).map((a) => ({
+    name: a.name,
+    meta: a.kind === "pick" ? "Draft pick" : `${a.position}${a.nflTeam ? ` · ${a.nflTeam}` : ""}${fa ? " · FA add" : ""}`,
+    photos: on.photos && a.kind !== "pick" ? playerPhotoSources({ headshot: a.headshot, pos: a.position, team: a.nflTeam }) : [],
+    grade: on.grades ? gradeOf(x.val(a)) : null,
+    note: on.ranges ? `range ${gradeOf(a.low)}–${gradeOf(a.high)}` : a.injury && !/^(active|healthy)?$/i.test(a.injury) ? a.injury : undefined,
+  }));
+  const winner = r.favors;
+  const sides: [TradeCardSide, TradeCardSide] = [
+    { label: "Receives", sub: A, players: [...players(x.deal.sendB), ...players(x.deal.addA, true)], pct: on.split ? r.share.a : null, winner: winner === "a" },
+    { label: "Receives", sub: B, players: [...players(x.deal.sendA), ...players(x.deal.addB, true)], pct: on.split ? r.share.b : null, winner: winner === "b" },
+  ];
+  const better = (a: number, b: number) => (Math.abs(a - b) < 0.05 ? null : a > b ? "a" as const : "b" as const);
+  const sign = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10}`;
+  const stats = [
+    ...(on.lenses ? r.lenses.map((l) => ({ label: l.label, a: `${l.shareA}%`, b: `${100 - l.shareA}%`, better: l.edge })) : []),
+    ...(on.fit ? [
+      { label: "Lineup pts / wk", a: sign(r.impactA.delta), b: sign(r.impactB.delta), better: better(r.impactA.delta, r.impactB.delta) },
+      { label: "Playoff odds", a: `${r.impactA.oddsAfter}% (${sign(r.impactA.oddsAfter - r.impactA.oddsBefore)})`, b: `${r.impactB.oddsAfter}% (${sign(r.impactB.oddsAfter - r.impactB.oddsBefore)})`, better: better(r.impactA.oddsAfter - r.impactA.oddsBefore, r.impactB.oddsAfter - r.impactB.oddsBefore) },
+    ] : []),
+  ];
+  const notes: string[] = [];
+  if (on.timing) notes.push(timingLine(A, B, r.impactA.delta - r.impactB.delta, r.playoffDelta));
+  if (on.fair && r.balance[0]) notes.push(`Make it fair: ${on.names ? r.balance[0].from : "the other side"} adds ${r.balance[0].ids.map((id) => byId.get(id)?.name).join(" + ")}.`);
+  if (on.flags) for (const imp of [r.impactA, r.impactB]) { notes.push(...imp.scarcity); if (imp.short.length) notes.push(`Short-handed in week ${imp.short.map((s) => s.week).join(", ")}.`); }
+  const fav = r.favors === "a" ? A : r.favors === "b" ? B : null;
+  return {
+    kicker: `Trade Lab · Week ${x.week}${x.playoff ? " · playoff weighted" : ""}`,
+    verdict: r.verdict,
+    headline: fav ? `${fav} gets the better end` : "Even deal — both sides win",
+    sides, showBar: !!on.split, stats, notes: notes.slice(0, 4), footer: "bbsports.app", format,
+  };
 }
 
 /** Pulls every source fresh (injuries, last week's stats, advanced usage, projections, rankings, grades), one step per request. */
