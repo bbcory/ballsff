@@ -15,7 +15,7 @@
 .creator-masthead { background: var(--creator-masthead); border-bottom: 1px solid var(--border); }
 .creator-graphic { background: var(--creator-stage); box-shadow: var(--creator-shadow); border-top: 3px solid var(--lab); }
 /* Print/recording colors stay legible regardless of account appearance. */
-.creator-graphic, .creator-player, .creator-presentation {
+.creator-hub, .creator-graphic, .creator-player, .creator-presentation {
   --background: var(--creator-ink);
   --foreground: var(--creator-paper);
   --muted-foreground: var(--creator-secondary-text);
@@ -838,3 +838,15 @@ body {
 .social-graphic.creator-square .social-sections { gap: 3px; margin-top: 3px; }
 .social-graphic.creator-square .social-section { padding-top: 2px; }
 .social-graphic.creator-square .social-section-title { font-size: 11px; margin-bottom: 2px; }
+
+.social-player-hero .social-portrait { width: 110px; height: 120px; }
+.social-rating { background: color-mix(in oklab, currentColor 12%, var(--surface)); border-width: 2px; }
+.social-panic-meter { padding: 6px 10px; border: 2px solid currentColor; border-radius: 6px; }
+.social-sched small, .social-caution { font-size: 10px; }
+@media (max-width: 640px) {
+  .creator-navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .creator-navigation > button { min-width: 0; padding: 12px 8px; gap: 8px; }
+  .creator-navigation > button span { white-space: normal; }
+  .creator-navigation > button svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .creator-tools { padding-left: 12px; }
+}
