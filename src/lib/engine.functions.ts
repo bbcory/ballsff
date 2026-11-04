@@ -268,19 +268,26 @@ export const makeDraftPick = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id").eq("id", data.teamId).maybeSingle();
+    const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id, league_id").eq("id", data.teamId).maybeSingle();
+    if (!team || team.league_id !== data.leagueId) throw new Error("That team is not in this league.");
     const isCommish = role === "commissioner" || role === "co_commissioner";
-    if (team?.owner_user_id !== context.userId && !isCommish) throw new Error("That is not your team.");
+    if (team.owner_user_id !== context.userId && !isCommish) throw new Error("That is not your team.");
     const e = await engine();
-    await e.makePick({ leagueId: data.leagueId, teamId: data.teamId, playerId: data.playerId, byCommissioner: team?.owner_user_id !== context.userId });
+    await e.makePick({ leagueId: data.leagueId, teamId: data.teamId, playerId: data.playerId, byCommissioner: team.owner_user_id !== context.userId });
     return { ok: true };
   });
 
+/** Forces an instant autopick. Only the team's owner or a league commissioner may do this. */
 export const autopickNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; teamId: string }) => d)
   .handler(async ({ data, context }) => {
-    await assertMember(data.leagueId, context.userId);
+    const role = await assertMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id, league_id").eq("id", data.teamId).maybeSingle();
+    if (!team || team.league_id !== data.leagueId) throw new Error("That team is not in this league.");
+    const isCommish = role === "commissioner" || role === "co_commissioner";
+    if (team.owner_user_id !== context.userId && !isCommish) throw new Error("Only the team's owner or the commissioner can force an autopick.");
     const e = await engine();
     await e.autopickFor(data.leagueId, data.teamId);
     return { ok: true };
@@ -301,9 +308,20 @@ export const claimTeam = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id").eq("id", data.teamId).maybeSingle();
-    if (team?.owner_user_id && team.owner_user_id !== context.userId) throw new Error("That team is already claimed.");
-    await supabaseAdmin.from("teams_v2").update({ owner_user_id: context.userId }).eq("id", data.teamId);
+    const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id, league_id").eq("id", data.teamId).maybeSingle();
+    if (!team || team.league_id !== data.leagueId) throw new Error("That team is not in this league.");
+    if (team.owner_user_id === context.userId) return { ok: true };
+    if (team.owner_user_id) throw new Error("That team is already claimed.");
+    // Claim only if still open, so two people tapping at once can't both get it.
+    const { data: claimed, error } = await supabaseAdmin
+      .from("teams_v2")
+      .update({ owner_user_id: context.userId })
+      .eq("id", data.teamId)
+      .eq("league_id", data.leagueId)
+      .is("owner_user_id", null)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!claimed?.length) throw new Error("That team is already claimed.");
     return { ok: true };
   });
 

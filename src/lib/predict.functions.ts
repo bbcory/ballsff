@@ -14,6 +14,12 @@ async function admin() {
   return supabaseAdmin;
 }
 
+/** The site-admin switch hides Predict screens; this enforces it on the server too. */
+async function requirePredictOn() {
+  const { predictEnabledServer } = await import("./predict-flag.functions");
+  if (!(await predictEnabledServer())) throw new Error("Predict is turned off.");
+}
+
 export interface Wallet {
   balance: number;
   lifetimeEarned: number;
@@ -128,6 +134,7 @@ export const getPredictBoard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { sport: SportKey }) => d)
   .handler(async ({ data, context }) => {
+    await requirePredictOn();
     const db = await admin();
     const { syncSlate } = await import("./predict.server");
     try {
@@ -188,12 +195,16 @@ export const getPredictBoard = createServerFn({ method: "GET" })
 
 export const getWallet = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => loadWallet(context.userId));
+  .handler(async ({ context }) => {
+    await requirePredictOn();
+    return loadWallet(context.userId);
+  });
 
 /** One-time age acknowledgement, remembered on the account. */
 export const ackPredictAge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requirePredictOn();
     const db = await admin();
     await db.rpc("predict_wallet", { _uid: context.userId });
     await db
@@ -207,6 +218,7 @@ export const ackPredictAge = createServerFn({ method: "POST" })
 export const claimCheckin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requirePredictOn();
     const db = await admin();
     const { data, error } = await db.rpc("predict_checkin", { _uid: context.userId });
     if (error) throw error;
@@ -218,6 +230,7 @@ export const placePick = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { marketId: string; mode: "free" | "play"; side: string; stake?: number }) => d)
   .handler(async ({ data, context }) => {
+    await requirePredictOn();
     const db = await admin();
     // The board hands back side keys ("over", "away", …) but picks are stored
     // as the market's A/B slot, which is also what grading compares against.
@@ -282,6 +295,7 @@ export const getMyPicks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { filter?: "open" | "graded" | "all" }) => d)
   .handler(async ({ data, context }): Promise<PickRow[]> => {
+    await requirePredictOn();
     const db = await admin();
     let q = db
       .from("predict_picks")
@@ -325,6 +339,7 @@ export interface AccuracySplit {
 export const getAccuracy = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requirePredictOn();
     const db = await admin();
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const { data: rows } = await db
@@ -388,6 +403,7 @@ export const getPredictLeaders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { scope: "site" | "league" | "friends"; leagueId?: string; days?: number }) => d)
   .handler(async ({ data, context }): Promise<LeaderRow[]> => {
+    await requirePredictOn();
     const db = await admin();
     const days = data.days ?? 7;
     const since = new Date(Date.now() - days * 86_400_000).toISOString();
@@ -458,6 +474,7 @@ export const startMiniGame = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { game: "quick_snap" | "drive" | "hot_take"; sport: SportKey }) => d)
   .handler(async ({ data, context }) => {
+    await requirePredictOn();
     const db = await admin();
     const mod = await import("./predict.server");
     const fee = mod.MINI_FEES[data.game];
@@ -517,6 +534,7 @@ export const submitMiniGame = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { runId: string; answers: string[] }) => d)
   .handler(async ({ data, context }) => {
+    await requirePredictOn();
     const db = await admin();
     const { data: run } = await db
       .from("predict_mini_runs")
@@ -546,6 +564,7 @@ export const submitMiniGame = createServerFn({ method: "POST" })
 export const getMiniHistory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requirePredictOn();
     const db = await admin();
     const { data } = await db
       .from("predict_mini_runs")
@@ -561,6 +580,7 @@ export const getMiniHistory = createServerFn({ method: "GET" })
 export const getShop = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requirePredictOn();
     const db = await admin();
     const { data: items } = await db
       .from("predict_shop_items")
@@ -582,6 +602,7 @@ export const buyShopItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { slug: string }) => d)
   .handler(async ({ data, context }) => {
+    await requirePredictOn();
     const db = await admin();
     const { data: item } = await db
       .from("predict_shop_items")
@@ -615,6 +636,7 @@ export const equipShopItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { slug: string; kind: string; on: boolean }) => d)
   .handler(async ({ data, context }) => {
+    await requirePredictOn();
     const db = await admin();
     const { data: sameKind } = await db
       .from("predict_shop_items")

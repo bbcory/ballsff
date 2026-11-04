@@ -94,7 +94,11 @@ export const registerAccount = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-/** Creates the read-only demo login used for app store review, if it doesn't exist. */
+/**
+ * Creates the demo login used for app store review, or puts it back the way it
+ * should be. The password is public, so anyone could change it; resetting it
+ * every time the demo link is used means reviewers are never locked out.
+ */
 export const ensureDemoAccount = createServerFn({ method: "POST" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const existing = await supabaseAdmin
@@ -102,7 +106,18 @@ export const ensureDemoAccount = createServerFn({ method: "POST" }).handler(asyn
     .select("user_id")
     .eq("username_key", DEMO_USERNAME)
     .maybeSingle();
-  if (existing.data) return { ok: true as const };
+  if (existing.data) {
+    await supabaseAdmin.auth.admin.updateUserById(existing.data.user_id, {
+      email: `${DEMO_USERNAME}@${USERNAME_DOMAIN}`,
+      email_confirm: true,
+      password: DEMO_PASSWORD,
+    });
+    await supabaseAdmin
+      .from("profiles")
+      .update({ username: DEMO_USERNAME, display_name: "Demo Reviewer" })
+      .eq("user_id", existing.data.user_id);
+    return { ok: true as const };
+  }
 
   const created = await supabaseAdmin.auth.admin.createUser({
     email: `${DEMO_USERNAME}@${USERNAME_DOMAIN}`,
@@ -135,41 +150,6 @@ export const claimCommish = createServerFn({ method: "POST" })
   .inputValidator((data: { pin: string }) => data)
   .handler(async () => ({ ok: false as const }));
 
-export const listMembers = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async () => {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const profiles = await supabaseAdmin
-    .from("profiles")
-    .select("user_id, username, display_name, espn_team_id, created_at")
-    .order("created_at", { ascending: true });
-  const roles = await supabaseAdmin.from("user_roles").select("user_id, role");
-  const commishIds = new Set(
-    (roles.data ?? []).filter((r) => r.role === "commish").map((r) => r.user_id),
-  );
-    return (profiles.data ?? []).map((p) => ({ ...p, is_commish: commishIds.has(p.user_id) }));
-  });
-
-export const setMemberPassword = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: { userId: string; password: string }) => data)
-  .handler(async ({ data, context }) => {
-    if ((data.password ?? "").length < 6) throw new Error("Password must be at least 6 characters.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const actor = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId)
-      .in("role", ["commish", "admin"]);
-    if (!(actor.data ?? []).length) throw new Error("Commissioner access required.");
-
-    const res = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
-      password: data.password,
-    });
-    if (res.error) throw new Error(res.error.message);
-    return { ok: true as const };
-  });
-
 /**
  * Lets a member delete their own account. Personal data goes away immediately;
  * the league, its history and its scores stay so everyone else can keep playing.
@@ -178,6 +158,8 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const userId = context.userId;
+    const { assertNotDemo } = await import("./demo-account.server");
+    await assertNotDemo(userId, "be deleted");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Release any teams so a commissioner can reassign them.

@@ -135,6 +135,8 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       const key = normalizeUsername(name);
       const mustRename = Boolean(current["username_locked"]);
       if (key !== current["username_key"] || name !== (current["username"] ?? "") || mustRename) {
+        const { assertNotDemo } = await import("./demo-account.server");
+        await assertNotDemo(userId, "change its username");
         const problem = usernameProblem(name);
         if (problem) throw new Error(problem);
 

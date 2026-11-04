@@ -5,6 +5,12 @@ import { advanceRoom, generateCode, humanPick, loadState } from "./mock-room.ser
 import { makeTeamNoise, normalizePosition } from "./mock-draft";
 import type { RoomBoardPlayer, RoomState, RoomSummary } from "./mock-room";
 
+/** The host key is a secret; every viewer of the room gets this state, so blank it. */
+function withoutSecrets<T extends RoomState | null>(state: T): T {
+  if (!state) return state;
+  return { ...state, room: { ...state.room, host_key: "" } };
+}
+
 const isSpecial = (pos: string) => pos === "K" || pos === "DEF";
 const sortKey = (p: { rank: number; position: string }) =>
   (isSpecial(normalizePosition(p.position)) ? 10000 : 0) + p.rank;
@@ -122,7 +128,7 @@ export const getRoom = createServerFn({ method: "POST" })
       const slots = new Set((mine ?? []).map((s) => s.slot));
       state.seats = state.seats.map((s) => ({ ...s, mine: slots.has(s.slot) }));
     }
-    return state as RoomState | null;
+    return withoutSecrets(state as RoomState | null);
   });
 
 export const claimSeat = createServerFn({ method: "POST" })
@@ -135,18 +141,10 @@ export const claimSeat = createServerFn({ method: "POST" })
     const state = await loadState(data.roomId);
     if (!state) throw new Error("That room is gone.");
     if (state.room.status !== "lobby") throw new Error("The draft already started.");
+    if (!data.claimKey || data.claimKey.length < 8) throw new Error("Refresh the page and try again.");
 
-    // Drop any seat this person already holds in the room.
-    await supabase
-      .from("mock_room_seats")
-      .update({ is_ai: true, display_name: "", claim_key: "", ready: true, autopick: false })
-      .eq("room_id", data.roomId)
-      .eq("claim_key", data.claimKey);
-
-    const seat = state.seats.find((s) => s.slot === data.slot);
-    if (seat && !seat.is_ai) throw new Error("That seat is taken.");
-
-    const { error } = await supabase
+    // Take the seat only if it is still open, so two people can't both get it.
+    const { data: taken, error } = await supabase
       .from("mock_room_seats")
       .update({
         is_ai: false,
@@ -156,8 +154,28 @@ export const claimSeat = createServerFn({ method: "POST" })
         autopick: false,
       })
       .eq("room_id", data.roomId)
-      .eq("slot", data.slot);
+      .eq("slot", data.slot)
+      .eq("is_ai", true)
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!taken?.length) {
+      const { data: already } = await supabase
+        .from("mock_room_seats")
+        .select("id")
+        .eq("room_id", data.roomId)
+        .eq("slot", data.slot)
+        .eq("claim_key", data.claimKey)
+        .maybeSingle();
+      if (!already) throw new Error("That seat is taken.");
+    }
+
+    // Then drop any other seat this person held, so a failed claim never costs them their old one.
+    await supabase
+      .from("mock_room_seats")
+      .update({ is_ai: true, display_name: "", claim_key: "", ready: true, autopick: false })
+      .eq("room_id", data.roomId)
+      .eq("claim_key", data.claimKey)
+      .neq("slot", data.slot);
     return { ok: true };
   });
 
@@ -256,7 +274,7 @@ export const makeRoomPick = createServerFn({ method: "POST" })
   .inputValidator((data: { roomId: string; claimKey: string; playerName: string }) => data)
   .handler(async ({ data }) => {
     await requireMember();
-    return (await humanPick(data.roomId, data.claimKey, data.playerName)) as RoomState | null;
+    return withoutSecrets((await humanPick(data.roomId, data.claimKey, data.playerName)) as RoomState | null);
   });
 
 export const closeRoom = createServerFn({ method: "POST" })
