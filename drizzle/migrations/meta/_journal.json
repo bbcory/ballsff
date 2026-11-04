@@ -1079,6 +1079,13 @@
       "when": 1793762347450,
       "tag": "0153_creator_team_directory",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1793765665019,
+      "tag": "0154_creator_personal_rankings",
+      "breakpoints": true
     }
   ]
 }
