@@ -802,3 +802,18 @@ export async function notifyRuleVote(opts: {
       : { title: `${league}: rule ${opts.kind}`, body: `"${opts.title}" ${opts.kind}, ${opts.yes ?? 0}–${opts.no ?? 0}.${opts.kind === "passed" ? " It's now in the rulebook." : ""}` };
   await notify(ids, "league_announcements", { ...message, path: "/rules" });
 }
+
+/** Trade re-grade check-in for one team in a deal (four weeks later, season end). */
+export async function notifyTradeRegrade(opts: {
+  leagueId: string;
+  tradeId: string;
+  teamId: string;
+  milestone: string;
+  title: string;
+  body: string;
+}) {
+  if (!(await once(`trade-regrade:${opts.tradeId}:${opts.milestone}:${opts.teamId}`))) return;
+  const owner = await teamOwner(opts.teamId);
+  if (!owner.userIds.length) return;
+  await notify(owner.userIds, "trades", { title: opts.title, body: opts.body, path: "/trades?tab=history" });
+}

@@ -116,6 +116,8 @@ export interface TradeHistoryRow extends RetroResult {
 export interface TradeHistory {
   season: number;
   lastFinal: number;
+  /** Last fantasy week that counts (incl. playoffs). */
+  finalWeek: number;
   teams: { id: string; name: string; logo: string | null }[];
   trades: TradeHistoryRow[];
 }
@@ -179,6 +181,7 @@ export async function buildTradeHistory(leagueId: string): Promise<TradeHistory>
   return {
     season,
     lastFinal,
+    finalWeek,
     teams: (teams ?? []).map((t) => ({ id: t.id, name: t.name.trim(), logo: (t as { logo_url?: string | null }).logo_url ?? null })),
     trades: rows,
   };
@@ -427,9 +430,33 @@ const SCHEMA = {
 };
 
 /** Write (or refresh) the group-chat retro for every trade whose numbers moved a week. */
+/** Four weeks after a deal, and again at season end, tell both teams who's winning it. */
+async function sendRegradeCheckIns(leagueId: string, h: TradeHistory) {
+  const { regradeMilestone, regradeLine } = await import("./trade-retro");
+  const { notifyTradeRegrade } = await import("./notify.server");
+  const name = new Map(h.teams.map((t) => [t.id, t.name]));
+  const nameOf = (id: string) => name.get(id) ?? "the other team";
+  for (const t of h.trades) {
+    const milestone = regradeMilestone(t.weeksSince, h.lastFinal, h.finalWeek);
+    if (!milestone) continue;
+    for (const side of t.sides) {
+      const other = t.sides.find((s) => s.teamId !== side.teamId);
+      await notifyTradeRegrade({
+        leagueId,
+        tradeId: t.id,
+        teamId: side.teamId,
+        milestone,
+        title: milestone === "season_end" ? `Final verdict: your trade with ${nameOf(other?.teamId ?? "")}` : `4 weeks later: your trade with ${nameOf(other?.teamId ?? "")}`,
+        body: `${regradeLine(t, side.teamId, nameOf)} Grade now: ${side.letterNow} (was ${side.letterThen}).`,
+      });
+    }
+  }
+}
+
 export async function writeTradeRetros(leagueId: string, opts?: { force?: boolean }) {
   const db = await admin();
   const h = await buildTradeHistory(leagueId);
+  await sendRegradeCheckIns(leagueId, h).catch((e) => console.error("trade check-ins failed", e));
   const { data: rows } = await db.from("trade_retros").select("trade_id, week").eq("league_id", leagueId);
   const doneWeek = new Map((rows ?? []).map((r) => [r.trade_id, r.week]));
   const todo = h.trades.filter((t) => t.weeksSince > 0 && (opts?.force || doneWeek.get(t.id) !== h.lastFinal));

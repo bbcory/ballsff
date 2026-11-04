@@ -463,3 +463,22 @@ export function draftWhatIf(opts: {
   seed("drafted"); seed("real");
   return out;
 }
+
+// ---------- re-grade check-ins ----------
+
+export type RegradeMilestone = "four_weeks" | "season_end";
+
+/** Which check-in a trade has reached this week, if any (sent once each). */
+export function regradeMilestone(weeksSince: number, lastFinal: number, finalWeek: number): RegradeMilestone | null {
+  if (lastFinal >= finalWeek && weeksSince >= 2) return "season_end";
+  if (weeksSince === 4) return "four_weeks";
+  return null;
+}
+
+/** Plain-language check-in line for one team in the deal. */
+export function regradeLine(r: Pick<RetroResult, "winnerNow" | "winnerThen" | "margin" | "flipped">, teamId: string, nameOf: (id: string) => string): string {
+  const then = r.winnerThen ? `${r.winnerThen === teamId ? "You" : nameOf(r.winnerThen)} looked ahead at the time` : "It looked even at the time";
+  if (!r.winnerNow) return `${then}, and it's still even.`;
+  const who = r.winnerNow === teamId ? "You're" : `${nameOf(r.winnerNow)} is`;
+  return `${then}. ${who} up ${Math.round(r.margin)} points now${r.flipped ? " — it's flipped since the deal" : ""}.`;
+}
