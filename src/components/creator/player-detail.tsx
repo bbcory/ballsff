@@ -7,6 +7,7 @@ import type { LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
 import { Button } from "@/components/ui/button";
 import { PlayerPhoto } from "./player-photo";
+import { ModelRead, useForecasts } from "@/components/forecast/model-read";
 
 const f1 = (v: number | null | undefined) => (v === null || v === undefined || Number.isNaN(v) ? "—" : v.toFixed(1));
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${Math.round(v <= 1 ? v * 100 : v)}%`);
@@ -33,7 +34,8 @@ function Stat({ label, value, tone = "" }: { label: string; value: string; tone?
   );
 }
 
-export function CreatorPlayerDetail({ player, intel, onClose }: { player: LabPlayer | undefined; intel?: LabIntel | null | undefined; onClose: () => void }) {
+export function CreatorPlayerDetail({ player, intel, players, onClose }: { player: LabPlayer | undefined; intel?: LabIntel | null | undefined; players?: LabPlayer[] | undefined; onClose: () => void }) {
+  const forecasts = useForecasts(players, intel);
   useEffect(() => {
     if (!player) return;
     const prev = document.body.style.overflow;
@@ -128,6 +130,8 @@ export function CreatorPlayerDetail({ player, intel, onClose }: { player: LabPla
           <Stat label="Games" value={String(player.games)} />
           <Stat label="ROS rank prev" value={rosPrev ? `#${rosPrev}` : "—"} />
         </div>
+
+        {players && <Section title="Model read" sub="Prediction engine"><ModelRead forecast={forecasts.get(player.id)} /></Section>}
 
         {player.why && player.why.length > 0 && (
           <Section title="Why this projection">

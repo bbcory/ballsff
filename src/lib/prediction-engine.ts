@@ -57,9 +57,10 @@ export interface Forecast {
 
 /** Weights per call. Positive = signal high supports the call; negative = signal low supports it. */
 export const CALL_WEIGHTS: Record<Exclude<ForecastCall, "hold">, Partial<Record<SignalKey, number>>> = {
-  breakout: { usageTrend: 0.2, snapTrend: 0.1, usageLevel: 0.12, due: 0.12, talent: 0.12, explosive: 0.06, role: 0.1, script: 0.07, schedule: 0.07, projTrend: 0.04 },
-  buy_low: { due: 0.28, usageLevel: 0.18, usageTrend: 0.08, talent: 0.12, tdLuck: -0.08, schedule: 0.12, script: 0.06, role: 0.08 },
-  sell_high: { overperf: 0.26, tdLuck: 0.18, usageTrend: -0.14, schedule: -0.14, talent: -0.08, script: -0.06, role: -0.06, form: 0.08 },
+  // Tuned by replaying 2025 weeks 5-14 and 2026 weeks 5-6: top picks per position vs the pool over the next 4 games (scripts/backtest notes in AGENTS.md).
+  breakout: { usageTrend: 0.28, snapTrend: 0.1, usageLevel: 0.12, due: 0.11, talent: 0.05, explosive: 0.04, role: 0.1, script: 0.07, schedule: 0.05, projTrend: 0.04 },
+  buy_low: { due: 0.5, usageLevel: 0.18, usageTrend: 0.06, talent: 0.06, tdLuck: -0.08, schedule: 0.12, script: 0.06, role: 0.08 },
+  sell_high: { overperf: 0.13, tdLuck: 0.13, usageTrend: -0.1, schedule: -0.19, talent: -0.1, script: -0.06, role: -0.09, form: 0.1 },
 };
 
 export const CALL_LABEL: Record<ForecastCall, string> = { breakout: "Breakout", buy_low: "Buy low", sell_high: "Sell high", hold: "Hold" };
