@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { percentile, scriptFit, slope } from "./prediction-engine";
+import { clearsForecastDepth, forecastBoard, percentile, RELEVANCE_FLOORS, scriptFit, slope, type Forecast } from "./prediction-engine";
 
 describe("prediction engine math", () => {
   it("slope is positive for rising usage and needs 3 points", () => {
@@ -36,5 +36,29 @@ describe("sell-high starter requirement", () => {
     expect(hasStarterValue({ pos: "RB", perWeek: 8.9 }, { role: "lead" }, 20, 40)).toBe(false);
     expect(hasStarterValue({ pos: "RB", perWeek: 12 }, { role: "lead" }, 41, 40)).toBe(false);
     expect(hasStarterValue({ pos: "RB", perWeek: 12 }, { role: "lead" }, 20, 40)).toBe(true);
+  });
+});
+
+describe("league-depth recommendations", () => {
+  const candidate = (pos: string, points: number, expected: number | null = null) => ({ pos, player: { perWeek: points }, metrics: { expected } }) as Forecast;
+  it("10-team floors are stricter than 12-team floors at every skill position", () => {
+    expect(RELEVANCE_FLOORS[10]).toEqual({ QB: 18, RB: 12, WR: 12, TE: 9 });
+    expect(RELEVANCE_FLOORS[12]).toEqual({ QB: 15, RB: 9, WR: 9, TE: 7 });
+    for (const pos of ["QB", "RB", "WR", "TE"]) {
+      const player = candidate(pos, RELEVANCE_FLOORS[12][pos] ?? 0);
+      expect(clearsForecastDepth(player, "buy_low", 12)).toBe(true);
+      expect(clearsForecastDepth(player, "buy_low", 10)).toBe(false);
+    }
+  });
+  it("breakouts can qualify through workload but sells need existing projection value", () => {
+    const player = candidate("RB", 8, 12);
+    expect(clearsForecastDepth(player, "breakout", 10)).toBe(true);
+    expect(clearsForecastDepth(player, "sell_high", 10)).toBe(false);
+    expect(clearsForecastDepth(candidate("RB", 8), "breakout", 12)).toBe(false);
+  });
+  it("filters before taking the top picks and keeps rating order", () => {
+    const rows = [10, 13, 15].map((points, i) => ({ ...candidate("WR", points), id: String(i), scores: { buy_low: 90 - i, breakout: 90 - i, sell_high: 90 - i }, confidence: 80 }));
+    expect(forecastBoard(rows, "buy_low", "ALL", 1, 10).map(f => f.id)).toEqual(["1"]);
+    expect(forecastBoard(rows, "buy_low", "ALL", 3, 12).map(f => f.id)).toEqual(["0", "1", "2"]);
   });
 });
