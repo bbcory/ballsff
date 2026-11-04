@@ -15,6 +15,7 @@ export const RECENT_HIGHLIGHTS: string[] = [
   "Body map: injuries light up on the hurt side (left or right), hockey's upper/lower body listings show the whole area, and Front/Back/Side now turn smoothly | /status/body",
   "Status: search the injury report by player, team or injury, injuries now name the side and type (e.g. Left Knee Sprain), and the report loads instantly | /status",
   "Sharper projections: D/STs now project points and yards allowed from the opponent's Vegas total, yardage bonuses count by their real chance, and live win odds firm up as the clock runs down | /scores",
+  "Rule votes: anyone in your league can propose a rule change and everyone votes. Passed rules go straight into the rulebook with the final tally | /rules",
   "Co-managers: share a team with a friend or partner in your league. Both of you can set lineups, make moves, trade and draft — add them from Edit team | /roster",
   "Record Watch: during games, get alerted when your league's all-time high score, your personal best or a long rivalry streak is about to fall | /war-room",
   "Forgot your password? Make a recovery code in Password & security, then use it from the sign-in screen to set a new one | /profile-security",

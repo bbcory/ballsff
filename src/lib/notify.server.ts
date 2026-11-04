@@ -781,3 +781,24 @@ export async function notifyRecordWatch(opts: {
     : await leagueMemberIds(opts.leagueId);
   if (users.length) await notify(users, "matchup_results", { title: opts.title, body: opts.body, path: "/war-room" });
 }
+
+/** League rule votes: a new vote opened, or one was decided. */
+export async function notifyRuleVote(opts: {
+  leagueId: string;
+  proposalId: string;
+  kind: "open" | "passed" | "failed";
+  title: string;
+  actorId?: string;
+  yes?: number;
+  no?: number;
+}) {
+  if (!(await once(`rule-vote:${opts.proposalId}:${opts.kind}`))) return;
+  const ids = await leagueMemberIds(opts.leagueId, opts.actorId);
+  if (!ids.length) return;
+  const league = await leagueName(opts.leagueId);
+  const message =
+    opts.kind === "open"
+      ? { title: `${league}: new rule vote`, body: `"${opts.title}" — cast your vote.` }
+      : { title: `${league}: rule ${opts.kind}`, body: `"${opts.title}" ${opts.kind}, ${opts.yes ?? 0}–${opts.no ?? 0}.${opts.kind === "passed" ? " It's now in the rulebook." : ""}` };
+  await notify(ids, "league_announcements", { ...message, path: "/rules" });
+}

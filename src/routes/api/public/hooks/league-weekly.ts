@@ -21,7 +21,10 @@ export const Route = createFileRoute("/api/public/hooks/league-weekly")({
             console.error("[league-weekly] daily queue", e);
             return { queued: 0 };
           });
-          return { ...(await processLeagueWeeklyQueue(60_000)), finalizeQueued: finalize.queued, dailyQueued: daily.queued };
+          // League rule votes whose time is up get decided even if nobody opens the page.
+          const { settleDueRuleVotes } = await import("@/lib/rule-votes.server");
+          const rules = await settleDueRuleVotes().catch(() => ({ settled: 0 }));
+          return { ...(await processLeagueWeeklyQueue(60_000)), finalizeQueued: finalize.queued, dailyQueued: daily.queued, ruleVotesSettled: rules.settled };
         });
         return new Response(
           JSON.stringify({ ok: true, ...(outcome.skipped ? { skipped: "already running" } : outcome.result) }),

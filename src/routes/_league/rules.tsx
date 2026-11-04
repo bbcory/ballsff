@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { DynastyGuideButton } from "@/components/league/dynasty-guide";
 import { KnockoutGuideButton } from "@/components/league/knockout-guide";
 import { useActiveLeague } from "@/lib/active-league";
+import { RuleVotesSection } from "@/components/league/rule-votes-section";
 
 export const Route = createFileRoute("/_league/rules")({
   head: () => ({
@@ -36,6 +37,7 @@ function RulesPage() {
       />
       {activeLeague?.isDynasty && <div className="mb-3"><DynastyGuideButton /></div>}
       {activeLeague?.isKnockout && <div className="mb-3"><KnockoutGuideButton /></div>}
+      <RuleVotesSection leagueId={activeLeague?.id ?? null} />
 
       {data.rules.length === 0 ? (
         <p className="panel px-6 py-12 text-center text-sm text-muted-foreground">

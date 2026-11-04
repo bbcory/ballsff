@@ -1191,6 +1191,13 @@
       "when": 1793883522391,
       "tag": "0169_team_co_managers",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1793883529809,
+      "tag": "0170_league_rule_votes",
+      "breakpoints": true
     }
   ]
 }
