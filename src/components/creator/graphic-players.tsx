@@ -46,9 +46,9 @@ export function Section({ s }: { s: CardSection }) {
   const actual = pts.map((p, i) => `${x(i)},${y(p.actual)}`).join(" ");
   const proj = pts.map((p, i) => p.proj !== null ? `${x(i)},${y(p.proj)}` : null).filter(Boolean).join(" ");
   return <div className="social-section">{head}<svg viewBox={`0 0 ${W} ${H}`} className="social-chart" role="img" aria-label={s.title}>
-    {proj && <polyline points={proj} fill="none" className="stroke-muted-foreground" strokeWidth="2" strokeDasharray="5 4" />}
-    <polyline points={actual} fill="none" className="stroke-lab" strokeWidth="3" />
-    {pts.map((p, i) => <g key={p.w}><circle cx={x(i)} cy={y(p.actual)} r="4" className={p.proj !== null ? p.actual >= p.proj ? "fill-success" : "fill-destructive" : "fill-lab"} /><text x={x(i)} y={y(p.actual) - 8} textAnchor="middle" className="fill-foreground" fontSize="10" fontWeight="700">{p.actual.toFixed(0)}</text><text x={x(i)} y={H - 2} textAnchor="middle" className="fill-muted-foreground" fontSize="9">W{p.w}</text></g>)}
+    {proj && <polyline points={proj} fill="none" className="stroke-muted-foreground" strokeWidth="3" strokeDasharray="6 4" />}
+    <polyline points={actual} fill="none" className="stroke-lab" strokeWidth="4" />
+    {pts.map((p, i) => <g key={p.w}><circle cx={x(i)} cy={y(p.actual)} r="5" className={p.proj !== null ? p.actual >= p.proj ? "fill-success" : "fill-destructive" : "fill-lab"} /><text x={x(i)} y={y(p.actual) - 8} textAnchor="middle" className="fill-foreground" fontSize="12" fontWeight="800">{p.actual.toFixed(0)}</text><text x={x(i)} y={H - 2} textAnchor="middle" className="fill-muted-foreground" fontSize="11" fontWeight="700">W{p.w}</text></g>)}
   </svg><p className="social-chart-key text-muted-foreground"><span className="text-lab">━ Actual</span> <span>┅ Projected</span> · green = beat it</p></div>;
 }
 
