@@ -1,0 +1,65 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowUpRight, Radio, ShieldCheck } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { announceCreatorAccess, getCreatorAccess } from "@/lib/creator.functions";
+import { creatorWelcomeKey, shouldWelcomeCreator } from "@/lib/creator-welcome";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { BrandLogo } from "@/components/brand-logo";
+
+export function CreatorEntry({ className, onWelcomeChange }: { className: string; onWelcomeChange: (open: boolean) => void }) {
+  const { user, ready } = useAuth();
+  const queryClient = useQueryClient();
+  const announce = useServerFn(announceCreatorAccess);
+  const access = useQuery({
+    queryKey: ["creator-access", user?.id],
+    queryFn: () => getCreatorAccess(),
+    enabled: ready && Boolean(user),
+    staleTime: 0,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: "always",
+  });
+  const [open, setOpen] = useState(false);
+  const checked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user || !access.data || checked.current === user.id) return;
+    checked.current = user.id;
+    let seen: string | null = null;
+    try { seen = localStorage.getItem(creatorWelcomeKey(user.id)); } catch { /* Cosmetic storage is optional. */ }
+    if (!shouldWelcomeCreator(access.data, seen)) return;
+    setOpen(true);
+    void announce().then(() => queryClient.invalidateQueries({ queryKey: ["user-notifications"] })).catch(() => { /* Access and onboarding remain available if delivery fails. */ });
+  }, [user, access.data, announce, queryClient]);
+  useEffect(() => {
+    onWelcomeChange(open && Boolean(access.data));
+    return () => onWelcomeChange(false);
+  }, [open, access.data, onWelcomeChange]);
+  function dismiss() {
+    if (user) {
+      try { localStorage.setItem(creatorWelcomeKey(user.id), "seen"); } catch { /* Never block entry on storage. */ }
+    }
+    setOpen(false);
+  }
+  if (!user || !access.data) return null;
+  return <>
+    <Button asChild size="icon" variant="ghost" className={`${className} border-lab/40 text-lab`}>
+      <Link to="/admin/creator" aria-label="Creator Center" title="Creator Center"><Radio className="h-4 w-4" /></Link>
+    </Button>
+    <Dialog open={open} onOpenChange={(value) => { if (!value) dismiss(); }}>
+      <DialogContent className="creator-hub w-[calc(100%-2rem)] max-w-sm max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-lg border-lab/40 p-6">
+        <div className="flex items-center gap-3 pr-5"><BrandLogo className="h-16 w-16 shrink-0" /><div className="flex items-center gap-2 text-xs font-bold uppercase text-lab"><Radio className="h-4 w-4" />Creator team</div></div>
+        <DialogTitle className="text-3xl leading-tight">Welcome to the studio.</DialogTitle>
+        <DialogDescription className="text-base text-foreground">You’re now a BB Sports creator. Your voice belongs here.</DialogDescription>
+        <div className="space-y-3 border-y border-border py-4">
+          <p className="text-sm text-foreground">Your rankings. Your takes. Your next great post.</p>
+          <p className="flex items-start gap-2 text-sm text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-dynasty" />Your drafts stay private. App-wide publishing goes through Cory’s approval.</p>
+        </div>
+        <Button asChild className="h-11"><Link to="/admin/creator" onClick={dismiss}>Enter Creator Center<ArrowUpRight className="h-4 w-4" /></Link></Button>
+        <Button variant="ghost" onClick={dismiss}>Not now</Button>
+      </DialogContent>
+    </Dialog>
+  </>;
+}

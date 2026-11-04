@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, House, MessageCircle, Settings2, User as UserIcon } from "lucide-react";
 
@@ -11,6 +11,7 @@ import { FollowPopups, useNewFollowers } from "@/lib/new-followers";
 import { InboxButton } from "@/components/inbox/inbox-button";
 import { LeagueInvitePopup } from "@/lib/league-invites";
 import { AdminQuickMenu } from "@/components/admin/admin-shell";
+import { CreatorEntry } from "@/components/creator/creator-entry";
 
 /**
  * The one header shared by every section: top row = back, optional picker
@@ -34,6 +35,7 @@ export function AppTopBar({
 }) {
   void title; void subtitle;
   const { user, profile } = useAuth();
+  const [creatorWelcomeOpen, setCreatorWelcomeOpen] = useState(false);
   const path = useRouterState({ select: (r) => r.location.pathname });
   const home = sectionHome(path);
   const newFollowers = useNewFollowers();
@@ -64,7 +66,7 @@ export function AppTopBar({
         </div>
         {user ? (
           <div className="flex shrink-0 items-center gap-1.5">
-            <OnlinePill />
+            <span className="hidden sm:contents"><OnlinePill /></span>
             <AdminQuickMenu className={icon} />
             <InboxButton className={icon} />
             <Link to="/chat" aria-label="People and messages" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
@@ -74,6 +76,7 @@ export function AppTopBar({
             <Link to={settingsTo} aria-label="Settings" className={icon} activeProps={{ className: "border-primary/50 text-primary" }}>
               <Settings2 className="h-4 w-4" />
             </Link>
+            <CreatorEntry key={user.id} className={icon} onWelcomeChange={setCreatorWelcomeOpen} />
             <Link to="/profile" aria-label={unseen ? `Your profile, ${unseen} new followers` : "Your profile"} className="relative">
               <span className={`${icon} overflow-hidden`}>
                 {profile ? <UserAvatar name={profile.display_name || profile.username || "You"} path={profile.avatar_path} size={30} /> : <UserIcon className="h-4 w-4" />}
@@ -84,8 +87,8 @@ export function AppTopBar({
                 </span>
               )}
             </Link>
-            <FollowPopups />
-            <LeagueInvitePopup />
+            {!creatorWelcomeOpen && <FollowPopups />}
+            {!creatorWelcomeOpen && <LeagueInvitePopup />}
           </div>
         ) : (
           <Link to="/login" className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">Sign in</Link>
