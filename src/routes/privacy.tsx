@@ -24,7 +24,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalShell title="Privacy Policy" updated={APP_CONFIG.lastUpdated}>
+    <LegalShell title="Privacy Policy" updated={APP_CONFIG.privacyUpdated}>
       <h2>Who we are</h2>
       <p>
         {APP_NAME} is operated by {LEGAL_NAME}, an individual developer. It is a fantasy football
@@ -65,6 +65,18 @@ function PrivacyPage() {
           with the time they happened. Only the app owner can see this, it is used to understand how
           the app is used and to improve it, and it is deleted automatically after 90 days.
         </li>
+        <li>
+          <strong>Sign-in sessions</strong> — when a session started and was last active, the
+          platform (web, iPhone or Android) and your browser's user-agent string. Used for security
+          and to understand usage; deleted automatically after 90 days.
+        </li>
+        <li>
+          <strong>ESPN league connection (optional)</strong> — if a commissioner connects a private
+          ESPN league to import its history, the ESPN login cookies they paste (called SWID and
+          espn_s2) are stored in a locked database table that only our server can read. They are
+          used only to read that league from ESPN, never shown in the app, and never shared. Email
+          us to have them removed at any time.
+        </li>
       </ul>
 
       <h2>What we do not collect</h2>
@@ -91,8 +103,13 @@ function PrivacyPage() {
       <h2>Who else touches the data</h2>
       <ul>
         <li>
-          <strong>Our cloud hosting and database provider</strong> stores accounts, league data and
-          chat on our behalf.
+          <strong>Hosting</strong> — the app is built and hosted with Lovable. The database, sign-in
+          and file storage run on Supabase (through Lovable Cloud), and the app's servers run on
+          Cloudflare. They store and process accounts, league data and chat on our behalf.
+        </li>
+        <li>
+          <strong>GIPHY</strong> receives the words you type into the GIF search in chat, so it can
+          return matching GIFs. Your name and account are not sent.
         </li>
         <li>
           <strong>Sleeper</strong> supplies public NFL player names, schedules and statistics. Your
@@ -125,10 +142,17 @@ function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <p>
-        Account and league data is kept while your account is open. When you delete your account we
-        remove or anonymize your personal data right away, and in any case within 30 days, except
-        records we must keep for security, fraud prevention or legal reasons. League history,
-        scores and results stay with the league so it can keep playing.
+        Account and league data is kept while your account is open. In-app usage and sign-in
+        session records are deleted automatically after 90 days.
+      </p>
+      <p>
+        When you delete your account we immediately delete your profile, settings, notifications,
+        push tokens, follows, badges, picks, saved items, feedback, usage and session records. Your
+        league chat messages stay in the league's conversation with your name replaced by "Deleted
+        user", and your direct messages are replaced with "[message removed]". League history,
+        scores, trades and results stay with the league so it can keep playing, but are no longer
+        linked to you. Anything we could not remove right away is removed within 30 days, except
+        records we must keep for security, fraud prevention or legal reasons.
       </p>
 
       <h2>Your choices</h2>

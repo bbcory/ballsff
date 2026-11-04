@@ -78,6 +78,9 @@ export function GifPicker({
               ))}
             </div>
           )}
+          {configured && (
+            <p className="py-2 text-center text-[11px] uppercase tracking-widest text-muted-foreground">Powered by GIPHY</p>
+          )}
         </div>
       </SheetContent>
     </Sheet>

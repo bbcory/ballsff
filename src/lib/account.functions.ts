@@ -176,6 +176,18 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       .update({ body: "[message removed]" })
       .eq("user_id", userId);
 
+    // Everything else tied to the person: notifications, push tokens, activity,
+    // sessions, follows, badges, picks, feedback and more (see delete_user_data).
+    // Shared league records keep the row and lose only the link to this user.
+    {
+      const { data: cleanup, error: cleanupError } = await (
+        supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient
+      ).rpc("delete_user_data", { _user_id: userId });
+      if (cleanupError) console.error("[deleteMyAccount] cleanup failed", cleanupError.message);
+      const failures = (cleanup as { failures?: unknown[] } | null)?.failures ?? [];
+      if (failures.length) console.error("[deleteMyAccount] cleanup steps failed", failures);
+    }
+
     await supabaseAdmin.from("chat_reactions").delete().eq("user_id", userId);
     await supabaseAdmin.from("dm_reactions").delete().eq("user_id", userId);
     await supabaseAdmin.from("chat_reads").delete().eq("user_id", userId);
