@@ -184,8 +184,8 @@ export async function once(key: string) {
 export async function notifyCreatorAccess(userId: string) {
   if (!(await once(`creator-access-welcome-v1:${userId}`))) return;
   await notify([userId], "league_announcements", {
-    title: "You’re on the BB Sports creator team",
-    body: "Your Creator Center is ready. Bring your rankings and your voice.",
+    title: "You now have Creator access",
+    body: "You can use the Creator Center from your menu.",
     path: "/admin/creator",
   });
 }
