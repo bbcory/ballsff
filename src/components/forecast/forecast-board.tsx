@@ -1,31 +1,53 @@
 import { useMemo, useRef, useState } from "react";
-import { Copy, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Copy, ListFilter, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import type { LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
-import { buildForecasts, CALL_LABEL, forecastBoard, pickRating, pickTier, type EvidenceGroup, type Forecast, type ForecastCall } from "@/lib/prediction-engine";
+import { buildForecasts, CALL_LABEL, forecastBoard, pickRating, pickTier, type EvidenceGroup, type Forecast, type ForecastCall, type ForecastDepth, RELEVANCE_FLOORS } from "@/lib/prediction-engine";
 import { forecastWriteup } from "@/lib/forecast-narrative";
 import { PlayerPhoto } from "@/components/creator/player-photo";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 type Call = Exclude<ForecastCall, "hold">;
 const CALLS: Call[] = ["breakout", "buy_low", "sell_high"];
 const GROUPS: EvidenceGroup[] = ["Production", "Trend", "Usage", "Efficiency", "Advanced", "Context", "Game script", "Schedule"];
 
 export function ForecastBoard({ players, intel, initialCall, dense = false, calls = CALLS }: { players: LabPlayer[]; intel: LabIntel | null; initialCall?: Call; dense?: boolean; calls?: Call[] }) {
-  const [call, setCall] = useState<Call>(initialCall ?? calls[0]!), [pos, setPos] = useState("ALL"), [open, setOpen] = useState<string | null>(null);
+  const [call, setCall] = useState<Call>(initialCall ?? calls[0] ?? "breakout");
+  const [pos, setPos] = useState("ALL");
+  const [open, setOpen] = useState<string | null>(null);
+  const [depth, setDepth] = useState<ForecastDepth>(10);
   const all = useMemo(() => buildForecasts(players, intel), [players, intel]);
-  const list = useMemo(() => forecastBoard(all, call, pos, dense ? 20 : 40), [all, call, pos, dense]);
-  const selected = list.find((f) => f.id === open) ?? list[0] ?? null;
+  const list = useMemo(() => forecastBoard(all, call, pos, dense ? 20 : 40, depth), [all, call, pos, dense, depth]);
+  const selected = list.find((f) => f.id === open) ?? null;
+  const floors = RELEVANCE_FLOORS[depth];
   if (!intel) return <p className="py-8 text-sm text-muted-foreground">Usage data is still loading.</p>;
-  return <div className="space-y-3">
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Prediction type">{calls.length > 1 && calls.map((c) => <Button key={c} size="sm" variant={call === c ? "default" : "outline"} aria-pressed={call === c} onClick={() => { setCall(c); setOpen(null); }}>{CALL_LABEL[c]}</Button>)}<span className="mx-1 w-px bg-border" />{["ALL", "QB", "RB", "WR", "TE"].map((p) => <Button key={p} size="sm" variant={pos === p ? "secondary" : "ghost"} aria-pressed={pos === p} onClick={() => { setPos(p); setOpen(null); }}>{p}</Button>)}</div>
-    {!list.length ? <p className="py-8 text-sm text-muted-foreground">No {CALL_LABEL[call].toLowerCase()} calls clear the bar right now.</p> :
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-        <ol className="max-h-[70vh] divide-y divide-border overflow-y-auto rounded-md border border-border">{list.map((f, i) => { const rating = pickRating(f, call), tier = pickTier(rating), prev = i ? pickTier(pickRating(list[i - 1]!, call)) : null; return <li key={f.id}>{tier !== prev && <p className={`sticky top-0 z-10 bg-surface px-2 py-1 text-[10px] font-bold uppercase ${tier === "Best of the best" ? "text-dynasty" : tier === "Strong" ? "text-lab" : "text-muted-foreground"}`}>{tier} · {list.filter((x) => pickTier(pickRating(x, call)) === tier).length}</p>}<button type="button" onClick={() => setOpen(f.id)} aria-current={selected?.id === f.id} className={`flex w-full items-center gap-2 px-2 py-2 text-left ${selected?.id === f.id ? "bg-surface-2" : ""}`}><span className="w-5 text-xs tabular-nums text-muted-foreground">{i + 1}</span><PlayerPhoto player={f.player} className="h-9 w-9 shrink-0 rounded-full bg-surface-2" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{f.player.name}</span><span className="block truncate text-[11px] text-muted-foreground">{f.pos} · {f.player.team} · {f.confidence}% sure</span></span><span className="text-right"><span className="block font-display text-xl tabular-nums text-lab">{rating}</span><span className="block text-[9px] uppercase text-muted-foreground">rating</span></span></button></li>; })}</ol>
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Prediction type">{calls.length > 1 && calls.map((c) => <Button key={c} size="sm" variant={call === c ? "default" : "outline"} aria-pressed={call === c} onClick={() => { setCall(c); setOpen(null); }}>{CALL_LABEL[c]}</Button>)}</div>
+      <div className="flex items-center gap-2" role="group" aria-label="League size"><ListFilter className="h-4 w-4 text-muted-foreground" /><span className="text-xs text-muted-foreground">League size</span>{([10, 12] as const).map(n => <Button key={n} size="sm" variant={depth === n ? "secondary" : "ghost"} aria-pressed={depth === n} onClick={() => { setDepth(n); setOpen(null); }}>{n} teams</Button>)}</div>
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1" role="group" aria-label="Position">{["ALL", "QB", "RB", "WR", "TE"].map(p => <Button key={p} size="sm" variant={pos === p ? "secondary" : "ghost"} aria-pressed={pos === p} onClick={() => { setPos(p); setOpen(null); }}>{p}</Button>)}</div><span className="text-xs tabular-nums text-muted-foreground">{list.length} ranked picks · W{intel.week}</span></div>
+    <p className="text-xs text-muted-foreground">Minimum points/week: QB {floors.QB} · RB {floors.RB} · WR {floors.WR} · TE {floors.TE}{call === "breakout" ? " · Projection or workload-based expected PPR" : " · Rest-of-season projection"}</p>
+    {!list.length ? <p className="border-y border-border py-8 text-sm text-muted-foreground">No {CALL_LABEL[call].toLowerCase()} calls clear the {depth}-team bar right now.</p> :
+      <ol className="forecast-pick-list divide-y divide-border border-y border-border">{list.map((f, i) => {
+        const rating = pickRating(f, call), tier = pickTier(rating), previous = list[i - 1];
+        const prev = previous ? pickTier(pickRating(previous, call)) : null;
+        return <li key={f.id}>{tier !== prev && <p className={`flex items-center justify-between bg-surface px-3 py-2 text-[10px] font-bold uppercase ${tier === "Best of the best" ? "text-dynasty" : tier === "Strong" ? "text-lab" : "text-muted-foreground"}`}><span>{tier}</span><span>{list.filter(x => pickTier(pickRating(x, call)) === tier).length} picks</span></p>}
+          <Button variant="ghost" onClick={() => setOpen(f.id)} aria-label={`View ${f.player.name} analysis`} className="forecast-pick-row h-auto w-full justify-start gap-3 whitespace-normal rounded-none px-3 py-3 text-left">
+            <span className="w-6 shrink-0 font-mono text-sm tabular-nums text-muted-foreground">{String(i + 1).padStart(2, "0")}</span><PlayerPhoto player={f.player} className="h-12 w-12 shrink-0 rounded-full bg-surface-2" />
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{f.player.name}</span><span className="mt-0.5 block text-[11px] text-muted-foreground">{f.pos} · {f.player.team} · {f.player.perWeek.toFixed(1)} proj/wk</span><span className="mt-1 hidden truncate text-xs text-muted-foreground sm:block">{f.support[0]?.detail ?? `${f.metrics.games} games of evidence`}</span></span>
+            <span className="shrink-0 text-right"><span className="block font-mono text-xl font-bold tabular-nums text-lab">{rating}</span><span className="block text-[9px] uppercase text-muted-foreground">Rating</span></span><ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Button></li>;
+      })}</ol>}
+    <Dialog open={Boolean(selected)} onOpenChange={value => { if (!value) setOpen(null); }}>
+      <DialogContent className="creator-hub max-h-[90dvh] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto overscroll-contain p-0 sm:rounded-md">
+        <div className="sticky top-0 z-10 border-b border-border bg-background px-4 py-4 pr-12"><DialogTitle className="text-sm">{selected?.player.name} · {CALL_LABEL[call]}</DialogTitle><DialogDescription className="mt-1 text-xs">{depth}-team picks · W{intel.week} · Evidence & outlook</DialogDescription></div>
         {selected && <ForecastDetail key={`${selected.id}:${call}`} f={selected} call={call} />}
-      </div>}
-    <p className="text-[11px] text-muted-foreground">Scores blend recent production, usage and its trend, points vs expected, efficiency, role, upcoming game script and schedule — each compared within the position. Missing feeds are skipped, never guessed. Rating = call score (70%) plus confidence (30%), so the best-backed options rank first. Projections are unchanged.</p>
+      </DialogContent>
+    </Dialog>
+    <p className="text-[11px] leading-relaxed text-muted-foreground">Rating blends call score (70%) and evidence confidence (30%). Missing feeds are skipped. Historical production and expected points use PPR; projections retain the selected scoring. League size filters relevance, not projections.</p>
   </div>;
 }
 
@@ -35,10 +57,10 @@ export function ForecastDetail({ f, call }: { f: Forecast; call: Call }) {
   const w = useMemo(() => forecastWriteup(f, { call, variant, previous: used.current }), [f, call, variant]);
   const m = f.metrics;
   const stats: [string, string][] = ([
-    ["Last 3 avg", m.recent], ["Season PPG", m.season], ["Expected", m.expected], [f.pos === "RB" ? "Opp share" : "Tgt share", m.shareNow === null ? null : `${m.shareNow}%`], ["Snaps", m.snapNow === null ? null : `${m.snapNow}%`], ["WOPR", m.wopr], ["aDOT", m.adot], ["EPA/play", m.epa], ["RZ touches", m.rz], ["TD % of pts", m.tdShare === null ? null : `${m.tdShare}%`],
+    ["Last 3 PPR", m.recent], ["Season PPR", m.season], ["Expected PPR", m.expected], [f.pos === "RB" ? "Opp share" : "Tgt share", m.shareNow === null ? null : `${m.shareNow}%`], ["Snaps", m.snapNow === null ? null : `${m.snapNow}%`], ["WOPR", m.wopr], ["aDOT", m.adot], ["EPA/play", m.epa], ["RZ touches", m.rz], ["TD % of pts", m.tdShare === null ? null : `${m.tdShare}%`],
   ] as [string, unknown][]).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, String(v)]);
   async function copy() { try { await navigator.clipboard.writeText(w.full); toast.success("Summary copied"); } catch { toast.error("Couldn’t copy"); } }
-  return <article className="min-w-0 space-y-4 rounded-md border border-border p-4">
+  return <article className="min-w-0 space-y-5 p-4 sm:p-6">
     <header className="flex items-center gap-3"><PlayerPhoto player={f.player} className="h-14 w-14 shrink-0 rounded-full bg-surface-2" /><div className="min-w-0 flex-1"><p className="text-[11px] font-bold uppercase text-dynasty">{CALL_LABEL[call]} · {f.scores[call]}/100</p><h3 className="truncate text-xl font-semibold">{f.player.name}</h3><p className="text-xs text-muted-foreground">{f.pos} · {f.player.team} · {f.confidence}% confidence · {m.games} games sampled</p></div></header>
     <div className="grid grid-cols-3 gap-2">{CALLS.map((c) => <div key={c}><div className="flex justify-between text-[10px] uppercase text-muted-foreground"><span>{CALL_LABEL[c]}</span><span>{f.scores[c]}</span></div><div className="mt-1 h-1.5 rounded bg-surface-2"><div className={`h-1.5 rounded ${c === call ? "bg-lab" : "bg-muted-foreground"}`} style={{ width: `${f.scores[c]}%` }} /></div></div>)}</div>
     <section><div className="mb-2 flex items-center justify-between"><h4 className="text-xs font-bold uppercase text-lab">Summary</h4><div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => { used.current = [...used.current, w.full].slice(-30); setVariant((v) => v + 1); }}><RefreshCw className="h-3.5 w-3.5" />New take</Button><Button size="sm" variant="ghost" onClick={() => void copy()}><Copy className="h-3.5 w-3.5" />Copy</Button></div></div>
