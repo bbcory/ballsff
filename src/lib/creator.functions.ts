@@ -10,7 +10,7 @@ export const getCreatorQueue = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { history?: boolean }) => ({ history: Boolean(input.history) }))
   .handler(async ({ data, context }): Promise<StreamSubmission[]> => {
-    const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_creator_studio");
+    const { data: allowed, error: accessError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     assertStudioAccess(allowed, accessError);
     let query = context.supabase.from("stream_submissions").select("*");
     query = data.history ? query.neq("status", "pending").order("answered_at", { ascending: false }) : query.eq("status", "pending").order("is_app_user", { ascending: false }).order("ticket");
@@ -23,7 +23,7 @@ export const reviewCreatorQuestion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), status: z.enum(["pending", "answered", "skipped"]), verdict: z.string().max(40).nullable(), note: z.string().max(500) }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_creator_studio");
+    const { data: allowed, error: accessError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     assertStudioAccess(allowed, accessError);
     const { error } = await context.supabase.from("stream_submissions").update({ status: data.status, verdict: data.verdict, creator_note: data.note, answered_at: data.status === "pending" ? null : new Date().toISOString() }).eq("id", data.id);
     if (error) throw new Error("Could not save this review.");
@@ -33,7 +33,11 @@ export const reviewCreatorQuestion = createServerFn({ method: "POST" })
 export const getCreatorLibrary = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_creator_studio");
   assertStudioAccess(allowed, accessError);
-  const { data, error } = await context.supabase.from("creator_content").select("*").order("created_at", { ascending: false }).limit(100);
+  const { data: admin, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (roleError) throw new Error("Could not check library access.");
+  let query = context.supabase.from("creator_content").select("*");
+  query = admin ? query.or(`owner_id.eq.${context.userId},owner_id.is.null`) : query.eq("owner_id", context.userId);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
   if (error) throw new Error("Could not load saved content.");
   return data ?? [];
 });
@@ -42,7 +46,7 @@ export const saveCreatorContent = createServerFn({ method: "POST" }).middleware(
   .handler(async ({ data, context }) => {
     const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_creator_studio");
     assertStudioAccess(allowed, accessError);
-    const { error } = await context.supabase.from("creator_content").insert({ title: data.title, config: data.config });
+    const { error } = await context.supabase.from("creator_content").insert({ title: data.title, config: data.config, owner_id: context.userId });
     if (error) throw new Error("Could not save content.");
     return { ok: true };
   });

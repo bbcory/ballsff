@@ -93,7 +93,7 @@ function WeeklyRankingsPage() {
   const navigate = useNavigate();
   const addFn = useServerFn(rosterAddDrop);
   const [picked, setPos] = useState<string>("");
-  const pos = POS.includes(picked) ? picked : POS[0]!;
+  const pos = POS.includes(picked) ? picked : (POS[0] ?? "QB");
   const [open, setOpen] = useState<string | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
   const openPlayer = useOpenPlayer();
@@ -137,7 +137,7 @@ function WeeklyRankingsPage() {
         title="Weekly rankings"
         eyebrow={isNba ? (data?.startDay ? `Next 7 days · ${fmtDay(data.startDay)}–${fmtDay(data.endDay ?? "")}` : "Next 7 days") : data?.week ? `Week ${data.week} · updated ${new Date(data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week"}
       />
-      {!dailySport && data?.week && <ApprovedRankings season={bundle.data?.league.season ?? 2026} week={data.week} kind="week" preset="ppr"/>}
+      {!dailySport && data?.week && <ApprovedRankings season={bundle.data?.league?.season_year ?? 2026} week={data.week} kind="week" preset={Number((bundle.data?.settings?.scoring_json as Record<string, unknown> | undefined)?.['rec_te_bonus'] ?? 0)>0?"tep":Number((bundle.data?.settings?.scoring_json as Record<string, unknown> | undefined)?.['rec'] ?? 1)===0?"std":Number((bundle.data?.settings?.scoring_json as Record<string, unknown> | undefined)?.['rec'] ?? 1)===.5?"half":"ppr"}/>}
       {dailySport === "mlb" && pos === "SP" && (
         <button type="button" onClick={() => setTwoStart((v) => !v)}
           className={`min-h-9 rounded-md border px-3 text-[12px] font-bold ${twoStart ? "border-primary bg-primary/15 text-foreground" : "text-muted-foreground"}`}>

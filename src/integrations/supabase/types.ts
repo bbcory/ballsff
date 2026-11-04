@@ -665,18 +665,21 @@ export type Database = {
           config: Json
           created_at: string
           id: string
+          owner_id: string | null
           title: string
         }
         Insert: {
           config: Json
           created_at?: string
           id?: string
+          owner_id?: string | null
           title: string
         }
         Update: {
           config?: Json
           created_at?: string
           id?: string
+          owner_id?: string | null
           title?: string
         }
         Relationships: []

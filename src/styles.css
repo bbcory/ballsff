@@ -12,6 +12,8 @@
 .creator-graphic .creator-plot { min-height: 288px; }
 .creator-stamp { animation: creator-reveal 180ms ease-out; }
 .creator-hub { background: var(--creator-workspace); color: var(--foreground); }
+.creator-hub[role="dialog"] { background: var(--creator-ink); }
+.creator-graphic { background-color: var(--creator-ink); }
 .creator-masthead { background: var(--creator-masthead); border-bottom: 1px solid var(--border); }
 .creator-graphic { background: var(--creator-stage); box-shadow: var(--creator-shadow); border-top: 3px solid var(--lab); }
 /* Print/recording colors stay legible regardless of account appearance. */
@@ -49,6 +51,7 @@
 .creator-tools { border-left: 2px solid var(--lab); padding-left: 1rem; }
 .creator-navigation { border-bottom: 1px solid var(--border); }
 .creator-navigation { scrollbar-width: thin; }
+.creator-navigation { flex-wrap: wrap; overflow: visible; }
 .creator-hub :where(input, textarea, select) { color: var(--foreground); }
 .creator-hub :where(button, input, textarea, select):focus-visible { outline: 2px solid var(--lab); outline-offset: 3px; }
 .creator-navigation [aria-current="page"] { border-bottom: 3px solid var(--lab); color: var(--lab); background: var(--surface); }

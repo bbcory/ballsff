@@ -9,6 +9,7 @@ import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { LabProvider, useLab } from "@/components/lab/lab-context";
 import { LabShell } from "@/components/lab/lab-ui";
 import { AppError } from "@/components/app-error";
+import { GuestRankings } from "@/components/creator/guest-rankings";
 
 export const Route = createFileRoute("/lab")({
   head: () => ({
@@ -54,6 +55,7 @@ function LabLayout() {
   }, []);
   if (!ready && !timedOut) return <LabSplash />;
   if (!user) {
+    if (path === '/lab/rankings') return <GuestRankings />;
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
         <section className="w-full max-w-sm rounded-2xl border border-border bg-surface-1 p-6 text-center">
