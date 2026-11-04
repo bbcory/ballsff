@@ -31,7 +31,7 @@ export function CreatorEntry({ className, onWelcomeChange }: { className: string
     try { seen = localStorage.getItem(creatorWelcomeKey(user.id)); } catch { /* Cosmetic storage is optional. */ }
     if (!shouldWelcomeCreator(access.data, seen)) return;
     setOpen(true);
-    void announce().then(() => queryClient.invalidateQueries({ queryKey: ["user-notifications"] })).catch(() => { /* Access and onboarding remain available if delivery fails. */ });
+    void announce().then(() => queryClient.invalidateQueries({ queryKey: ["user-activity", user.id] })).catch(() => { /* Access and onboarding remain available if delivery fails. */ });
   }, [user, access.data, announce, queryClient]);
   useEffect(() => {
     onWelcomeChange(open && Boolean(access.data));
@@ -49,7 +49,7 @@ export function CreatorEntry({ className, onWelcomeChange }: { className: string
       <Link to="/admin/creator" aria-label="Creator Center" title="Creator Center"><Radio className="h-4 w-4" /></Link>
     </Button>
     <Dialog open={open} onOpenChange={(value) => { if (!value) dismiss(); }}>
-      <DialogContent className="creator-hub w-[calc(100%-2rem)] max-w-sm max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-lg border-lab/40 p-6">
+      <DialogContent className="creator-hub w-[calc(100%_-_2rem)] max-w-sm max-h-[calc(100dvh_-_4rem)] overflow-y-auto rounded-lg border-lab/40 p-6">
         <div className="flex items-center gap-3 pr-5"><BrandLogo className="h-16 w-16 shrink-0" /><div className="flex items-center gap-2 text-xs font-bold uppercase text-lab"><Radio className="h-4 w-4" />Creator team</div></div>
         <DialogTitle className="text-3xl leading-tight">Welcome to the studio.</DialogTitle>
         <DialogDescription className="text-base text-foreground">You’re now a BB Sports creator. Your voice belongs here.</DialogDescription>
