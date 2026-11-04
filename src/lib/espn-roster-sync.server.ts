@@ -85,6 +85,45 @@ export interface RosterSyncPlan {
   totalDrops: number;
 }
 
+export interface TeamRename {
+  teamId: string;
+  from: string;
+  to: string;
+}
+
+/**
+ * Pure: which mapped teams changed their name on ESPN. Whitespace-only
+ * differences don't count — ESPN pads some names with trailing spaces.
+ */
+export function teamNameRenames(teams: { teamId: string; teamName: string; espnTeamName: string }[]): TeamRename[] {
+  const out: TeamRename[] = [];
+  for (const t of teams) {
+    const to = t.espnTeamName.trim();
+    if (!to || !t.teamName) continue;
+    if (normalizeName(t.teamName) === normalizeName(to)) continue;
+    out.push({ teamId: t.teamId, from: t.teamName, to });
+  }
+  return out;
+}
+
+/**
+ * Rename our teams to their current ESPN names. Runs inside every roster
+ * sync so renames on ESPN show up in the app without a manual step. The
+ * legacy teams row (keyed by old name) moves with it so name matching keeps
+ * working next time.
+ */
+export async function syncEspnTeamNames(leagueId: string, plan: RosterSyncPlan): Promise<TeamRename[]> {
+  const renames = teamNameRenames(plan.teams);
+  if (renames.length === 0) return [];
+  const db = await admin();
+  for (const r of renames) {
+    const { error } = await db.from("teams_v2").update({ name: r.to }).eq("id", r.teamId).eq("league_id", leagueId);
+    if (error) throw new Error(error.message);
+    await db.from("teams").update({ name: r.to }).eq("name", r.from).not("espn_team_id", "is", null);
+  }
+  return renames;
+}
+
 /** Work out what would change, without writing anything. */
 export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPlan> {
   const db = await admin();
