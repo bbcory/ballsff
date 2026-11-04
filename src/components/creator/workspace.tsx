@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { CreatorTeamAccess } from "./team-access";
 
 export type StudioTab = "home" | "rankings" | "review" | "queue" | "content" | "intel" | "history" | "library";
-const tabs = [{ key:"home",label:"Overview",detail:"Your workspace",icon:LayoutDashboard, Menu, X }, { key:"rankings",label:"Rankings Desk",detail:"Personal boards & tiers",icon:ListOrdered }, { key: "content", label: "Content Studio", detail: "Cards, comparisons & charts", icon: Wand2 }, { key: "queue", label: "Live Stream Desk", detail: "Viewer decisions", icon: Radio }, { key: "intel", label: "Intel Research", detail: "Players & matchups", icon: Database }, { key: "library", label: "Library", detail: "Saved posts & reviews", icon: History }, {key:"review",label:"Editorial Review",detail:"App-wide approvals",icon:ShieldCheck}] as const;
+const tabs = [{ key:"home",label:"Overview",detail:"Your workspace",icon:LayoutDashboard }, { key:"rankings",label:"Rankings Desk",detail:"Personal boards & tiers",icon:ListOrdered }, { key: "content", label: "Content Studio", detail: "Cards, comparisons & charts", icon: Wand2 }, { key: "queue", label: "Live Stream Desk", detail: "Viewer decisions", icon: Radio }, { key: "intel", label: "Research Desk", detail: "Dossiers, metrics & data", icon: Database }, { key: "library", label: "Library", detail: "Saved posts & reviews", icon: History }, {key:"review",label:"Editorial Review",detail:"App-wide approvals",icon:ShieldCheck}] as const;
 
 export function CreatorWorkspace({ tab, onTab, children }: { tab: StudioTab; onTab: (tab: StudioTab) => void; children: ReactNode }) {
   const { isSiteAdmin } = useAuth();
