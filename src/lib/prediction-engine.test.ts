@@ -17,3 +17,12 @@ describe("prediction engine math", () => {
     expect(scriptFit("WR", { ...trailing, script: null })).toBeNull();
   });
 });
+
+import { pickTier } from "./prediction-engine";
+describe("pick tiers", () => {
+  it("80+ is best of the best, 70+ strong, else solid", () => {
+    expect(pickTier(80)).toBe("Best of the best");
+    expect(pickTier(79)).toBe("Strong");
+    expect(pickTier(69)).toBe("Solid");
+  });
+});

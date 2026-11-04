@@ -3,7 +3,7 @@ import { Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import type { LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
-import { buildForecasts, CALL_LABEL, forecastBoard, type EvidenceGroup, type Forecast, type ForecastCall } from "@/lib/prediction-engine";
+import { buildForecasts, CALL_LABEL, forecastBoard, pickRating, pickTier, type EvidenceGroup, type Forecast, type ForecastCall } from "@/lib/prediction-engine";
 import { forecastWriteup } from "@/lib/forecast-narrative";
 import { PlayerPhoto } from "@/components/creator/player-photo";
 import { Button } from "@/components/ui/button";
@@ -15,17 +15,17 @@ const GROUPS: EvidenceGroup[] = ["Production", "Trend", "Usage", "Efficiency", "
 export function ForecastBoard({ players, intel, initialCall = "breakout", dense = false }: { players: LabPlayer[]; intel: LabIntel | null; initialCall?: Call; dense?: boolean }) {
   const [call, setCall] = useState<Call>(initialCall), [pos, setPos] = useState("ALL"), [open, setOpen] = useState<string | null>(null);
   const all = useMemo(() => buildForecasts(players, intel), [players, intel]);
-  const list = useMemo(() => forecastBoard(all, call, pos, dense ? 10 : 15), [all, call, pos, dense]);
+  const list = useMemo(() => forecastBoard(all, call, pos, dense ? 20 : 40), [all, call, pos, dense]);
   const selected = list.find((f) => f.id === open) ?? list[0] ?? null;
   if (!intel) return <p className="py-8 text-sm text-muted-foreground">Usage data is still loading.</p>;
   return <div className="space-y-3">
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Prediction type">{CALLS.map((c) => <Button key={c} size="sm" variant={call === c ? "default" : "outline"} aria-pressed={call === c} onClick={() => { setCall(c); setOpen(null); }}>{CALL_LABEL[c]}</Button>)}<span className="mx-1 w-px bg-border" />{["ALL", "QB", "RB", "WR", "TE"].map((p) => <Button key={p} size="sm" variant={pos === p ? "secondary" : "ghost"} aria-pressed={pos === p} onClick={() => { setPos(p); setOpen(null); }}>{p}</Button>)}</div>
     {!list.length ? <p className="py-8 text-sm text-muted-foreground">No {CALL_LABEL[call].toLowerCase()} calls clear the bar right now.</p> :
       <div className="grid gap-3 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-        <ol className="divide-y divide-border rounded-md border border-border">{list.map((f, i) => <li key={f.id}><button type="button" onClick={() => setOpen(f.id)} aria-current={selected?.id === f.id} className={`flex w-full items-center gap-2 px-2 py-2 text-left ${selected?.id === f.id ? "bg-surface-2" : ""}`}><span className="w-5 text-xs tabular-nums text-muted-foreground">{i + 1}</span><PlayerPhoto player={f.player} className="h-9 w-9 shrink-0 rounded-full bg-surface-2" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{f.player.name}</span><span className="block truncate text-[11px] text-muted-foreground">{f.pos} · {f.player.team} · {f.confidence}% sure</span></span><span className="font-display text-xl tabular-nums text-lab">{f.scores[call]}</span></button></li>)}</ol>
+        <ol className="max-h-[70vh] divide-y divide-border overflow-y-auto rounded-md border border-border">{list.map((f, i) => { const rating = pickRating(f, call), tier = pickTier(rating), prev = i ? pickTier(pickRating(list[i - 1]!, call)) : null; return <li key={f.id}>{tier !== prev && <p className={`sticky top-0 z-10 bg-surface px-2 py-1 text-[10px] font-bold uppercase ${tier === "Best of the best" ? "text-dynasty" : tier === "Strong" ? "text-lab" : "text-muted-foreground"}`}>{tier} · {list.filter((x) => pickTier(pickRating(x, call)) === tier).length}</p>}<button type="button" onClick={() => setOpen(f.id)} aria-current={selected?.id === f.id} className={`flex w-full items-center gap-2 px-2 py-2 text-left ${selected?.id === f.id ? "bg-surface-2" : ""}`}><span className="w-5 text-xs tabular-nums text-muted-foreground">{i + 1}</span><PlayerPhoto player={f.player} className="h-9 w-9 shrink-0 rounded-full bg-surface-2" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{f.player.name}</span><span className="block truncate text-[11px] text-muted-foreground">{f.pos} · {f.player.team} · {f.confidence}% sure</span></span><span className="text-right"><span className="block font-display text-xl tabular-nums text-lab">{rating}</span><span className="block text-[9px] uppercase text-muted-foreground">rating</span></span></button></li>; })}</ol>
         {selected && <ForecastDetail key={`${selected.id}:${call}`} f={selected} call={call} />}
       </div>}
-    <p className="text-[11px] text-muted-foreground">Scores blend recent production, usage and its trend, points vs expected, efficiency, role, upcoming game script and schedule — each compared within the position. Missing feeds are skipped, never guessed. Projections are unchanged.</p>
+    <p className="text-[11px] text-muted-foreground">Scores blend recent production, usage and its trend, points vs expected, efficiency, role, upcoming game script and schedule — each compared within the position. Missing feeds are skipped, never guessed. Rating = call score (70%) plus confidence (30%), so the best-backed options rank first. Projections are unchanged.</p>
   </div>;
 }
 

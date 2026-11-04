@@ -314,7 +314,12 @@ function buildEvidence(sig: Partial<Record<SignalKey, number>>, r: Raw, sw: Scri
 
 function ord(n: number) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]!); }
 
-/** Top N per call, for boards and the creator desk. */
-export function forecastBoard(all: Forecast[], call: Exclude<ForecastCall, "hold">, pos = "ALL", n = 15) {
-  return all.filter((f) => (pos === "ALL" || f.pos === pos) && f.scores[call] >= 55).sort((a, b) => b.scores[call] - a.scores[call] || b.confidence - a.confidence).slice(0, n);
+/** Ranking value: the call's score weighted by how much evidence backs it, so thin samples don't top the list. */
+export const pickRating = (f: Forecast, call: Exclude<ForecastCall, "hold">) => Math.round(f.scores[call] * 0.7 + f.confidence * 0.3);
+export type PickTier = "Best of the best" | "Strong" | "Solid";
+export const pickTier = (rating: number): PickTier => (rating >= 80 ? "Best of the best" : rating >= 70 ? "Strong" : "Solid");
+
+/** Ranked candidates per call, best-backed first. */
+export function forecastBoard(all: Forecast[], call: Exclude<ForecastCall, "hold">, pos = "ALL", n = 40) {
+  return all.filter((f) => (pos === "ALL" || f.pos === pos) && f.scores[call] >= 55).sort((a, b) => pickRating(b, call) - pickRating(a, call) || b.scores[call] - a.scores[call]).slice(0, n);
 }
