@@ -94,6 +94,12 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
     await (await import("./rank-assist.server")).snapshotRankAssist();
     await (await import("./auto-rank.server")).runEnabledAutoRanks();
   });
+  // Breakout/buy/sell calls are computed from Lab intel; rebuild every public preset so they reflect MNF finals.
+  if (mode === "rollover") await step("Prediction model refresh", async () => {
+    const { SCORING_PRESETS } = await import("./lab");
+    const { refreshPublicLab } = await import("./public-lab.server");
+    for (const p of SCORING_PRESETS) await refreshPublicLab(p.key);
+  });
   if (mode === "rollover") await step("Breakout calls", async () => { await (await import("./breakout.server")).recordBreakoutCalls(); });
   // Touch-up re-writes after stat corrections; weeks the commissioner posted by hand are left alone.
   await step("Team strength snapshots", async () => {
