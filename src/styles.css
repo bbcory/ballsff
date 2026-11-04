@@ -868,3 +868,23 @@ body {
 .creator-masthead h1 { font-family: var(--font-sans); font-weight: 700; }
 .creator-data-strip strong { color: var(--lab); }
 .creator-hub .creator-desk-link:hover { border-color: var(--lab); background: var(--surface); }
+
+/* Editorial chrome: fine rules, measured texture and clear interactive detail. */
+.creator-masthead { border-top: 3px solid var(--creator-cyan); }
+.creator-brand-row { position: relative; }
+.creator-brand-row::after { content: ""; position: absolute; right: 0; bottom: 0; width: 88px; height: 3px; background: var(--creator-gold); pointer-events: none; }
+.creator-navigation > button { transition: background-color 160ms ease, border-color 160ms ease; border-bottom: 3px solid transparent; }
+.creator-navigation > button:hover { background: var(--surface-2); }
+.creator-work-surface { background-image: var(--creator-lines); }
+.creator-editorial-counts > div { border-left: 2px solid var(--border); padding-left: 14px; }
+.creator-desk-link { position: relative; background: var(--creator-player); margin-block: 16px; border-top: 1px solid var(--border); transition: background-color 160ms ease, border-color 160ms ease; }
+.creator-desk-link::before { content: ""; position: absolute; top: -1px; left: 12px; width: 28px; height: 2px; background: var(--lab); }
+.creator-desk-link:nth-child(2)::before { background: var(--dynasty); }
+.creator-desk-link:nth-child(3)::before { background: var(--success); }
+.creator-desk-link:nth-child(4)::before { background: var(--muted-foreground); }
+.creator-desk-link:hover > span > span:first-child > svg:last-child { color: var(--lab); }
+.creator-research-row img { background: var(--surface-2); border-radius: 6px; }
+.creator-hub .forecast-pick-row { border-left: 2px solid transparent; }
+.creator-hub .forecast-pick-row:hover, .creator-hub .forecast-pick-row:focus-visible { border-left-color: var(--lab); background: var(--surface); }
+.creator-hub .forecast-pick-list { background: var(--creator-player); }
+@media (prefers-reduced-motion: reduce) { .creator-navigation > button, .creator-desk-link { transition: none; } }
