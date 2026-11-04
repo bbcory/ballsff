@@ -23,7 +23,6 @@ export const LAB_TOOLS: LabTool[] = [
   { key: "start-sit", to: "/lab/start-sit", label: "Start/Sit", blurb: "Who plays this week", group: "Key", icon: Users, keywords: ["start", "sit", "lineup", "who should i start"] },
   { key: "range", to: "/lab/range", label: "Range", blurb: "Floor, median, ceiling", group: "Matchups", icon: Gauge, keywords: ["range", "floor", "ceiling", "outcomes"] },
   { key: "waivers", to: "/lab/waivers", label: "Waivers", blurb: "Best adds + FAAB", group: "Key", icon: Repeat, keywords: ["waiver", "pickup", "add", "faab", "free agent", "stream"] },
-  { key: "forecast", to: "/lab/forecast", label: "Prediction Engine", blurb: "Breakout, buy & sell calls", group: "Key", icon: Sparkles, keywords: ["prediction", "forecast", "model", "breakout", "buy low", "sell high", "script"] },
   { key: "breakouts", to: "/lab/breakouts", label: "Breakouts", blurb: "Bold calls, tiered", group: "Find players", icon: Rocket, keywords: ["breakout", "sleeper", "bold", "upside", "long shot"] },
   { key: "risers", to: "/lab/risers", label: "Risers", blurb: "Usage jumps", group: "Find players", icon: TrendingUp, keywords: ["riser", "rising", "usage", "snap", "jump"] },
   { key: "handcuffs", to: "/lab/handcuffs", label: "Handcuffs", blurb: "RB backups ranked", group: "Find players", icon: LifeBuoy, keywords: ["handcuff", "backup", "cuff", "rb2"] },

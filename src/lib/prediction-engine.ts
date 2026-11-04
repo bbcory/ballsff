@@ -187,6 +187,17 @@ function scoreCall(sig: Partial<Record<SignalKey, number>>, weights: Partial<Rec
   return { score: used ? total / used : 0, coverage: all ? used / all : 0 };
 }
 
+/** Weekly points a player must already average to carry trade value. */
+export const STARTER_FLOOR: Record<string, number> = { QB: 15, RB: 9, WR: 9, TE: 7 };
+/**
+ * Sell-high needs something to sell: a real weekly starter at his position, not a backup/handcuff whose value is
+ * only "in case the starter gets hurt". Fill-ins count only while they're producing like a starter.
+ */
+export function hasStarterValue(p: { pos: string; perWeek: number }, role: { role?: string; fillIn?: boolean } | undefined, rank: number, startable: number) {
+  if (role && role.role !== "lead" && !role.fillIn) return false;
+  return rank <= startable && p.perWeek >= (STARTER_FLOOR[p.pos] ?? 9);
+}
+
 export function buildForecasts(players: LabPlayer[], intel: LabIntel | null, opts: { teams?: number } = {}): Forecast[] {
   if (!intel?.lastWeek) return [];
   const roles = depthChart(players, intel.usage);
@@ -244,14 +255,14 @@ export function buildForecasts(players: LabPlayer[], intel: LabIntel | null, opt
       const eligible = {
         breakout: !elite && !role?.fillIn && !isOut(p.injury),
         buy_low: r.recent !== null && r.recent < p.perWeek * 1.02 && rank <= startable * 1.3 && !role?.fillIn,
-        sell_high: r.recent !== null && r.recent > p.perWeek * 1.05 && rank <= startable * 1.5,
+        sell_high: r.recent !== null && r.recent > p.perWeek * 1.05 && hasStarterValue(p, role, rank, startable),
       };
       let call: ForecastCall = "hold", strength = 0;
       for (const k of ["buy_low", "sell_high", "breakout"] as const) {
         const s = calls[k].score;
         if (eligible[k] && s >= 60 && s > strength) { call = k; strength = s; }
       }
-      if (role?.fillIn && r.recent !== null && r.recent >= 10) { call = "sell_high"; strength = Math.max(strength, 75); }
+      if (role?.fillIn && r.recent !== null && r.recent >= 10 && hasStarterValue(p, role, rank, startable)) { call = "sell_high"; strength = Math.max(strength, 75); }
 
       const games = r.u.length;
       const coverage = call === "hold" ? 0.5 : calls[call].coverage;

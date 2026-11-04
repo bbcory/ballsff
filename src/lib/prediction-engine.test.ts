@@ -26,3 +26,15 @@ describe("pick tiers", () => {
     expect(pickTier(69)).toBe("Solid");
   });
 });
+
+import { hasStarterValue } from "./prediction-engine";
+describe("sell-high starter requirement", () => {
+  it("never sells a backup/handcuff, even a productive one", () => {
+    expect(hasStarterValue({ pos: "RB", perWeek: 10 }, { role: "backup" }, 30, 40)).toBe(false);
+  });
+  it("needs a starter's weekly points and rank", () => {
+    expect(hasStarterValue({ pos: "RB", perWeek: 8.9 }, { role: "lead" }, 20, 40)).toBe(false);
+    expect(hasStarterValue({ pos: "RB", perWeek: 12 }, { role: "lead" }, 41, 40)).toBe(false);
+    expect(hasStarterValue({ pos: "RB", perWeek: 12 }, { role: "lead" }, 20, 40)).toBe(true);
+  });
+});

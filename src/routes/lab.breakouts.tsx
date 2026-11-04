@@ -7,6 +7,7 @@ import { Check, Minus, X } from "lucide-react";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { Card, Chip, Empty, Loading, Note, PlayerLine, PosChips, ToolPage } from "@/components/lab/lab-ui";
+import { ForecastBoard } from "@/components/forecast/forecast-board";
 import { BreakoutCard, TierHeader } from "@/components/lab/breakout-card";
 import { BACKTEST, dailyBreakouts, footballBreakouts, gradeCall, pickBoard, type BreakoutMode, type BreakoutPick, type BreakoutTier } from "@/lib/breakout-model";
 import { getBreakoutCalls, getLabDailyData } from "@/lib/lab.functions";
@@ -42,13 +43,13 @@ function BreakoutsPage() {
       chips={<>
         <Chip active={sport === "nfl"} onClick={() => void navigate({ search: {} })}>Football</Chip>
         {LAB_DAILY_SPORTS.map((s) => <Chip key={s.key} active={sport === s.key} onClick={() => void navigate({ search: { sport: s.key } })}>{s.label}</Chip>)}
-        <span className="mx-1 w-px shrink-0 bg-border" />
+        {sport !== "nfl" && <><span className="mx-1 w-px shrink-0 bg-border" />
         <Chip active={mode === "next"} onClick={() => setMode("next")}>{sport === "nfl" ? "Next 3 weeks" : "Next 2 weeks"}</Chip>
         <Chip active={mode === "ros"} onClick={() => setMode("ros")}>Rest of season</Chip>
-        <Chip active={longs} onClick={() => setLongs(!longs)}>Long shots</Chip>
+        <Chip active={longs} onClick={() => setLongs(!longs)}>Long shots</Chip></>}
       </>}>
       <StatsStamp />
-      {sport === "nfl" ? <Football mode={mode} longs={longs} /> : <Daily sport={sport} mode={mode} longs={longs} />}
+      {sport === "nfl" ? <Football /> : <Daily sport={sport} mode={mode} longs={longs} />}
     </ToolPage>
   );
 }
@@ -65,29 +66,11 @@ function Board<P>({ picks, longs, render, trendLabel }: { picks: BreakoutPick<P>
   ) : null)}</>;
 }
 
-function Football({ mode, longs }: { mode: BreakoutMode; longs: boolean }) {
+function Football() {
   const lab = useLab();
   const intelQ = useLabIntel();
-  const [pos, setPos] = useState("ALL");
-  const pool = lab.pool;
-  const picks = useMemo(() => (pool ? footballBreakouts(pool.players, intelQ.data ?? null, mode) : []), [pool, intelQ.data, mode]);
-  if (lab.poolLoading || !pool || intelQ.isLoading) return <Loading />;
-  const freeIds = lab.useMyTeam ? new Set(lab.free.map((p) => p.id)) : null;
-  const shown = picks.filter((p) => pos === "ALL" || p.pos === pos);
-  const rostered = intelQ.data?.rostered ?? {};
-  return (
-    <>
-      <div className="-mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3"><PosChips value={pos} onChange={setPos} options={["ALL", "WR", "RB", "TE", "QB"]} /></div>
-      <Note tone="good">Tested on {BACKTEST.seasons}: of {BACKTEST[mode].samples.toLocaleString()} past calls, a typical candidate broke out {BACKTEST[mode].base}% of the time — the model's top picks hit {BACKTEST[mode].top}%. Each % below is the real hit rate for that score.</Note>
-      <TrackRecord sport="nfl" mode={mode} grade={(id, week) => {
-        const u = (intelQ.data?.usage[id] ?? []).filter((x) => x.w >= week);
-        return u.length ? u.reduce((s, x) => s + x.ppr, 0) / u.length : null;
-      }} />
-      <Board picks={shown} longs={longs} trendLabel="share trend" render={(p) => (
-        <PlayerLine p={p.player as LabPlayer} sub={<>{p.pos} · {p.player.team}{rostered[p.id] !== undefined ? ` · ${Math.round(rostered[p.id]!)}% rostered` : ""}{freeIds?.has(p.id) ? <span className="ml-1 font-bold text-success">· Free agent</span> : null}</>} />
-      )} />
-    </>
-  );
+  if (lab.poolLoading || !lab.pool || intelQ.isLoading) return <Loading />;
+  return <ForecastBoard players={lab.pool.players} intel={intelQ.data ?? null} calls={["breakout"]} />;
 }
 
 function Daily({ sport, mode, longs }: { sport: LabDailySport; mode: BreakoutMode; longs: boolean }) {
