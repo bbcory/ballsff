@@ -33,7 +33,11 @@ export const reviewCreatorQuestion = createServerFn({ method: "POST" })
 export const getCreatorLibrary = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_creator_studio");
   assertStudioAccess(allowed, accessError);
-  const { data, error } = await context.supabase.from("creator_content").select("*").order("created_at", { ascending: false }).limit(100);
+  const { data: admin, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (roleError) throw new Error("Could not check library access.");
+  let query = context.supabase.from("creator_content").select("*");
+  query = admin ? query.or(`owner_id.eq.${context.userId},owner_id.is.null`) : query.eq("owner_id", context.userId);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
   if (error) throw new Error("Could not load saved content.");
   return data ?? [];
 });
