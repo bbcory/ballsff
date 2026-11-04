@@ -1,8 +1,12 @@
 # Open work
 
+## Player pull-depth filters
+- [x] Replaced league-size selectors with exclusive Starter-level / Deeper picks / Deep sleepers bands in shared Lab and Creator recommendations; ratings, sell-high gates and projections preserved. Nine prediction tests pass; preview build OK.
+- [ ] Signed-in phone filter walkthrough remains unverified: public Lab shows the sign-in boundary, and the earlier authorized self-session has no matching account. No other user's session used.
+
 ## Recommendation access, league depth and studio detail
 - [x] Player analysis opens in a portaled dialog above the current screen; pinned close control and Escape return to the list. Real-player phone/desktop opening and dismissal verified without overflow or page errors.
-- [x] Shared 10-team / 12-team relevance filters across Lab and Creator, default 10. Floors QB/RB/WR/TE: 18/12/12/9 vs 15/9/9/7. Breakouts may qualify via workload-based expected PPR; buys/sells require projected value. Scores, projections, weekly refresh and handcuff sell exclusions unchanged; 20 regressions pass.
+- [x] Initial league-size relevance filters superseded by the player pull-depth bands above; scores, projections, weekly refresh and handcuff sell exclusions unchanged.
 - [x] Refined masthead rules, navigation feedback, textured work surface, desk accents, editorial counts, portraits, point labels and recommendation data context. Real public snapshot verified in isolated components at 1280px/402px; preview build OK.
 - [ ] Full signed-in Studio walkthrough remains blocked: authorized self-session mint found no matching account. No role changes or another user's session used. Not published.
 
