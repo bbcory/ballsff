@@ -372,10 +372,54 @@ export async function ensureLineup(leagueId: string, teamId: string, week: numbe
   return { lineupId: lineup.id, status: lineup.status, slots };
 }
 
+const bestBallRecent = new Map<string, number>();
+
+/** Best ball leagues: does this league set lineups automatically? */
+export async function isBestBall(leagueId: string) {
+  const { getLeagueSettings } = await import("./engine.server");
+  return Boolean((await getLeagueSettings(leagueId)).schedule.best_ball);
+}
+
+/**
+ * Best ball: seat every team's top scorers for the week (points once a game
+ * starts, projection before). Runs at most every 30 seconds per league/week on
+ * each server, and only writes spots that changed.
+ */
+export async function applyBestBall(leagueId: string, week: number, teamIds?: string[]) {
+  const key = `${leagueId}:${week}:${teamIds?.join(",") ?? "all"}`;
+  if (Date.now() - (bestBallRecent.get(key) ?? 0) < 30_000) return;
+  bestBallRecent.set(key, Date.now());
+  if (!(await isBestBall(leagueId))) return;
+  const db = await admin();
+  const { season } = await currentWeek();
+  const ids = teamIds ?? ((await db.from("teams_v2").select("id").eq("league_id", leagueId)).data ?? []).map((t) => t.id as string);
+  const rosterMap = await rosterWithPoints(leagueId, ids, season, week);
+  const { bestBallLineup } = await import("./lineup-fill");
+  const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"];
+  const eligible = (slot: string) => POSITIONS.filter((p) => slotAccepts(slot, p)).length;
+  for (const teamId of ids) {
+    try {
+      const { lineupId } = await ensureLineup(leagueId, teamId, week);
+      const { data: rows } = await db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId);
+      const roster = rosterMap.get(teamId) ?? [];
+      const byId = new Map(roster.map((p) => [p.id, p]));
+      const value = new Map(roster.map((p) => [p.id, p.gameStatus === "pre" ? p.projected : p.gameStatus === "bye" ? -1 : p.points]));
+      const before = (rows ?? []).map((r) => ({ id: r.id as string, slot: r.slot_type as string, playerId: (r.player_id as string) ?? null }));
+      const after = bestBallLineup(before, value, (slot, pid) => slotAccepts(slot, byId.get(pid)?.position ?? ""), eligible);
+      for (const [i, a] of after.entries()) {
+        if (a.playerId !== before[i]!.playerId) await db.from("lineup_slots").update({ player_id: a.playerId }).eq("id", a.id).eq("lineup_id", lineupId);
+      }
+    } catch {
+      // One team's lineup never blocks the rest of the league.
+    }
+  }
+}
+
 /** One team's lineup for a week, with points and the bench pool. */
 export async function getTeamWeek(leagueId: string, teamId: string, week: number) {
   const db = await admin();
   const { season } = await currentWeek();
+  await applyBestBall(leagueId, week, [teamId]).catch(() => null);
   // Everything independent loads at once; only the slot rows wait on the lineup id.
   const [live, { lineupId, status, slots }, rosterMap, { data: team }] = await Promise.all([
     ensureWeekData(season, week),
@@ -558,6 +602,7 @@ export async function saveLineup(
   opts: { override?: boolean; userId?: string } = {},
 ) {
   const db = await admin();
+  if (await isBestBall(leagueId)) throw new Error("This is a best ball league — your highest scorers start automatically.");
   if (!opts.override) await (await import("./knockout.server")).assertNotEliminated(leagueId, teamId);
   const { lineupId } = await ensureLineup(leagueId, teamId, week);
 
@@ -757,6 +802,7 @@ export async function getScoreboard(leagueId: string, week: number) {
   ]);
 
   const teamIds = (teams ?? []).map((t) => t.id);
+  if (teamIds.length) await applyBestBall(leagueId, week).catch(() => null);
   if (teamIds.length === 0) return { week, season, live: live.live, liveStale: live.stale, liveSyncedAt: live.lastSyncedAt, games: [], teams: [], teamTotals: [], weeks: await leagueWeeks(leagueId) };
 
   // Every team needs a lineup for the week, otherwise its score would read

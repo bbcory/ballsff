@@ -41,6 +41,7 @@ import { MyPlayoffOddsCard } from "@/components/league/playoff-odds";
 import { TaxiSquadCard } from "@/components/league/my-team/taxi-squad";
 import {
   leagueBundleQuery,
+  leagueSettingsQuery,
   leagueWaiversQuery,
   leagueWatchlistQuery,
   myMatchupQuery,
@@ -148,6 +149,8 @@ function MyTeamPage() {
   const matchup = useQuery({ ...myMatchupQuery(activeLeagueId), enabled: Boolean(activeLeagueId && !editingOther && week === currentWeek) });
   const rosterNews = useQuery(breakingNewsQuery(30, sport));
   const watch = useQuery(leagueWatchlistQuery(activeLeagueId));
+  const leagueRules = useQuery(leagueSettingsQuery(activeLeagueId));
+  const bestBall = sport === "nfl" && Boolean(leagueRules.data?.settings?.schedule?.best_ball);
 
   const [draft, setDraft] = useState<Record<string, string | null>>({});
   const [sheet, setSheet] = useState<{ kind: "slot" | "free"; id: string } | null>(null);
@@ -521,7 +524,9 @@ function MyTeamPage() {
           )}
           <Link to="/lab/start-sit" search={{ ids: undefined }} className="shrink-0 px-1 text-[11px] font-semibold text-lab">Start/sit ›</Link>
         </div>
-        {teamId === myTeamId && <p className="px-3 pb-1 text-[10px] text-muted-foreground">Tap any player to move or swap them. Best lineup fills your starters — then tap Save.</p>}
+        {bestBall ? (
+          <p className="mx-3 mb-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1.5 text-[11px]">Best ball league: your highest scorers start automatically every week. No lineup to set.</p>
+        ) : teamId === myTeamId && <p className="px-3 pb-1 text-[10px] text-muted-foreground">Tap any player to move or swap them. Best lineup fills your starters — then tap Save.</p>}
         <div className="px-2 pb-1"><LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} /></div>
       </section>
 

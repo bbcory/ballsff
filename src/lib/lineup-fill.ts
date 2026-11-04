@@ -58,6 +58,21 @@ export function fillEmptyStarters(
   return out;
 }
 
+/**
+ * Best ball: start whoever scores (or, before their game, is projected to
+ * score) the most. Nothing is locked; IR stays put. `value` is points once a
+ * player's game has started and the projection before it.
+ */
+export function bestBallLineup(
+  slots: FillSlot[],
+  value: Map<string, number>,
+  accepts: (slot: string, playerId: string) => boolean,
+  eligibleCount: (slot: string) => number,
+): FillSlot[] {
+  const players = new Map([...value].map(([id, v]) => [id, { id, projected: v, available: true, locked: false }]));
+  return bestLineup(slots, players, accepts, eligibleCount);
+}
+
 export function bestLineup(
   slots: FillSlot[],
   players: Map<string, FillPlayer>,

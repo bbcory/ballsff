@@ -227,6 +227,8 @@ export interface ScheduleRules {
   playoff_weeks: number[];
   tiebreaker: "points_for" | "head_to_head" | "points_against";
   rivalry: RivalryWeekSettings;
+  /** Best ball: nobody sets lineups; each week's highest scorers start automatically. */
+  best_ball?: boolean;
 }
 
 export const DEFAULT_SCHEDULE: ScheduleRules = {
