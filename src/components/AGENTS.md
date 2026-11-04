@@ -1,0 +1,1 @@
+- StaleAppReload reloads on resume when the published bundle changed (not in drafts) — native wrapper keeps old builds.
