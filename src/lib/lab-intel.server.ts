@@ -24,7 +24,7 @@ function deepOf(j: unknown) {
 export async function buildIntel(raw: Partial<LabScoring> | null | undefined, options: { fresh?: boolean } = {}): Promise<LabIntel> {
   const scoring = normalizeScoring(raw);
   const st = await nflState();
-  const key = `${st.season}:${st.week}:${scoringKey(scoring)}`;
+  const key = `context-v1:${st.season}:${st.week}:${scoringKey(scoring)}`;
   // Scheduled snapshot writes must await current facts, not republish the
   // stale-while-rebuild result with a misleading new snapshot timestamp.
   if (options.fresh) {
@@ -70,6 +70,7 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
     const tc = teamCar.get(`${r.team}|${r.week}`) ?? 0;
     (usage[r.player_id] ??= []).push({
       w: r.week,
+      team: code(r.team),
       tgt: num(r.targets),
       tgtShare: num(r.target_share),
       air: num(r.air_yards_share),
