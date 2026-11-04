@@ -168,6 +168,7 @@ import { Route as ApiPublicHooksLeagueWeeklyRouteImport } from './routes/api/pub
 import { Route as ApiPublicHooksNflWeekRolloverRouteImport } from './routes/api/public/hooks/nfl-week-rollover'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 import { Route as ApiPublicHooksRebuildProjectionsRouteImport } from './routes/api/public/hooks/rebuild-projections'
+import { Route as ApiPublicHooksRecordWatchRouteImport } from './routes/api/public/hooks/record-watch'
 import { Route as ApiPublicHooksRefreshAlertsRouteImport } from './routes/api/public/hooks/refresh-alerts'
 import { Route as ApiPublicHooksRefreshCollegeRouteImport } from './routes/api/public/hooks/refresh-college'
 import { Route as ApiPublicHooksRefreshDailySportRouteImport } from './routes/api/public/hooks/refresh-daily-sport'
@@ -1002,6 +1003,12 @@ const ApiPublicHooksRebuildProjectionsRoute =
     path: '/api/public/hooks/rebuild-projections',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRecordWatchRoute =
+  ApiPublicHooksRecordWatchRouteImport.update({
+    id: '/api/public/hooks/record-watch',
+    path: '/api/public/hooks/record-watch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshAlertsRoute =
   ApiPublicHooksRefreshAlertsRouteImport.update({
     id: '/api/public/hooks/refresh-alerts',
@@ -1302,6 +1309,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
+  '/api/public/hooks/record-watch': typeof ApiPublicHooksRecordWatchRoute
   '/api/public/hooks/refresh-alerts': typeof ApiPublicHooksRefreshAlertsRoute
   '/api/public/hooks/refresh-college': typeof ApiPublicHooksRefreshCollegeRoute
   '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
@@ -1482,6 +1490,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
+  '/api/public/hooks/record-watch': typeof ApiPublicHooksRecordWatchRoute
   '/api/public/hooks/refresh-alerts': typeof ApiPublicHooksRefreshAlertsRoute
   '/api/public/hooks/refresh-college': typeof ApiPublicHooksRefreshCollegeRoute
   '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
@@ -1668,6 +1677,7 @@ export interface FileRoutesById {
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
+  '/api/public/hooks/record-watch': typeof ApiPublicHooksRecordWatchRoute
   '/api/public/hooks/refresh-alerts': typeof ApiPublicHooksRefreshAlertsRoute
   '/api/public/hooks/refresh-college': typeof ApiPublicHooksRefreshCollegeRoute
   '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
@@ -1854,6 +1864,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
+    | '/api/public/hooks/record-watch'
     | '/api/public/hooks/refresh-alerts'
     | '/api/public/hooks/refresh-college'
     | '/api/public/hooks/refresh-daily-sport'
@@ -2034,6 +2045,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
+    | '/api/public/hooks/record-watch'
     | '/api/public/hooks/refresh-alerts'
     | '/api/public/hooks/refresh-college'
     | '/api/public/hooks/refresh-daily-sport'
@@ -2219,6 +2231,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
+    | '/api/public/hooks/record-watch'
     | '/api/public/hooks/refresh-alerts'
     | '/api/public/hooks/refresh-college'
     | '/api/public/hooks/refresh-daily-sport'
@@ -2291,6 +2304,7 @@ export interface RootRouteChildren {
   ApiPublicHooksNflWeekRolloverRoute: typeof ApiPublicHooksNflWeekRolloverRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRebuildProjectionsRoute: typeof ApiPublicHooksRebuildProjectionsRoute
+  ApiPublicHooksRecordWatchRoute: typeof ApiPublicHooksRecordWatchRoute
   ApiPublicHooksRefreshAlertsRoute: typeof ApiPublicHooksRefreshAlertsRoute
   ApiPublicHooksRefreshCollegeRoute: typeof ApiPublicHooksRefreshCollegeRoute
   ApiPublicHooksRefreshDailySportRoute: typeof ApiPublicHooksRefreshDailySportRoute
@@ -3432,6 +3446,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRebuildProjectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/record-watch': {
+      id: '/api/public/hooks/record-watch'
+      path: '/api/public/hooks/record-watch'
+      fullPath: '/api/public/hooks/record-watch'
+      preLoaderRoute: typeof ApiPublicHooksRecordWatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-alerts': {
       id: '/api/public/hooks/refresh-alerts'
       path: '/api/public/hooks/refresh-alerts'
@@ -3943,6 +3964,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksNflWeekRolloverRoute: ApiPublicHooksNflWeekRolloverRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRebuildProjectionsRoute: ApiPublicHooksRebuildProjectionsRoute,
+  ApiPublicHooksRecordWatchRoute: ApiPublicHooksRecordWatchRoute,
   ApiPublicHooksRefreshAlertsRoute: ApiPublicHooksRefreshAlertsRoute,
   ApiPublicHooksRefreshCollegeRoute: ApiPublicHooksRefreshCollegeRoute,
   ApiPublicHooksRefreshDailySportRoute: ApiPublicHooksRefreshDailySportRoute,

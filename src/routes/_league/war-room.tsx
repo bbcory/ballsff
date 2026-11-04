@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/league/page-header";
 import { useActiveLeague } from "@/lib/active-league";
 import { warRoomQuery } from "@/lib/war-room.functions";
+import { RecordWatchCard } from "@/components/league/record-watch-card";
 
 export const Route = createFileRoute("/_league/war-room")({
   head: () => ({
@@ -45,6 +46,8 @@ function WarRoom() {
         <span className="text-[10px] font-semibold uppercase text-muted-foreground">vs</span>
         <div className="min-w-0 text-right"><p className="truncate text-xs font-semibold">{d.opp?.name ?? "No opponent"}</p><p className="num text-2xl font-black">{d.opp ? d.opp.points.toFixed(1) : "–"}</p>{d.opp && <p className="num text-[10px] text-muted-foreground">proj {d.opp.liveProjected.toFixed(1)}</p>}</div>
       </Link>
+
+      <RecordWatchCard leagueId={activeLeagueId} live={d.live} />
 
       {d.games.length > 0 && (
         <section className="mb-4">

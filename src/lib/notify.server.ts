@@ -760,3 +760,21 @@ export async function notifyDailyPicksLock(opts: {
     path: "/live",
   });
 }
+
+/** Record Watch: league history about to be made in a live game. Sent once per item per week. */
+export async function notifyRecordWatch(opts: {
+  leagueId: string;
+  season: number;
+  week: number;
+  key: string;
+  /** Team owners to tell; empty means the whole league. */
+  teamIds: string[];
+  title: string;
+  body: string;
+}) {
+  if (!(await once(`record-watch:${opts.leagueId}:${opts.season}:${opts.week}:${opts.key}`))) return;
+  const users = opts.teamIds.length
+    ? ((await Promise.all(opts.teamIds.map(teamOwner))).map((o) => o.userId).filter(Boolean) as string[])
+    : await leagueMemberIds(opts.leagueId);
+  if (users.length) await notify(users, "matchup_results", { title: opts.title, body: opts.body, path: "/war-room" });
+}
