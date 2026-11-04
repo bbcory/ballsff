@@ -306,9 +306,10 @@ export async function applyEspnRosters(leagueId: string, userId: string) {
   const lineups = await mirrorEspnLineups(leagueId, plan);
   return {
     ...plan,
+    renames,
     applied: true,
     lineups,
-    message: `Updated ${plan.teams.filter((t) => t.adds.length || t.drops.length).length} teams. ${lineupNote(lineups)}`,
+    message: `Updated ${plan.teams.filter((t) => t.adds.length || t.drops.length).length} teams.${renameNote} ${lineupNote(lineups)}`,
   };
 }
 
