@@ -16,6 +16,9 @@ dist-ssr
 .nitro
 *.local
 
+# Claude Code personal settings
+.claude/settings.local.json
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

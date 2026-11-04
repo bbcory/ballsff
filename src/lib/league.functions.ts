@@ -1,13 +1,21 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
   requireMember,
-  requireCommissioner,
   requireSiteAdmin,
   requireLeague,
   requireLeagueCommish,
   db,
 } from "./session.server";
 import { applyTrade } from "./league.server";
+import {
+  assertAllInLeague,
+  collectByIds,
+  pickInLeague,
+  pickYearRows,
+  storedTradeItemsProblem,
+  tradeScopeProblem,
+  type TradeScope,
+} from "./league-write-scope";
 
 import type {
   Team,
@@ -30,23 +38,62 @@ import type {
   PositionalEntry,
 } from "./league-types";
 
+/*
+ * Every write below uses the service-role client (db()), which skips RLS. So each
+ * one must prove the target rows belong to the caller's league first: tables with
+ * a league_id are filtered by it, and child tables (roster_players, draft_picks,
+ * ranking entries, trade_items) are checked through their parent team/week/trade.
+ */
+type Admin = Awaited<ReturnType<typeof db>>;
+
+async function leagueTeamIds(supabase: Admin, leagueId: string): Promise<Set<string>> {
+  const { data, error } = await supabase.from("teams").select("id").eq("league_id", leagueId);
+  if (error) throw new Error(error.message);
+  return new Set((data ?? []).map((t) => t.id));
+}
+
+/** Throws when an update/delete matched no row in this league. */
+function mustMatch(result: { data: unknown[] | null; error: { message: string } | null }, what: string) {
+  if (result.error) throw new Error(result.error.message);
+  if (!result.data || result.data.length === 0) throw new Error(`${what} not found in this league.`);
+}
+
+function pickLeagueFilter(teamIds: string[]) {
+  const list = teamIds.join(",");
+  return `original_team_id.in.(${list}),current_team_id.in.(${list})`;
+}
+
+async function loadTradeScope(supabase: Admin, leagueId: string): Promise<TradeScope> {
+  const teamIds = await leagueTeamIds(supabase, leagueId);
+  const ids = [...teamIds];
+  const [players, picks] = await Promise.all([
+    collectByIds(ids, (part, from, to) =>
+      supabase.from("roster_players").select("id").in("team_id", part).order("id").range(from, to),
+    ),
+    collectByIds(ids, (part, from, to) =>
+      supabase.from("draft_picks").select("id").or(pickLeagueFilter(part)).order("id").range(from, to),
+    ),
+  ]);
+  return {
+    teamIds,
+    playerIds: new Set(players.map((p) => p.id)),
+    pickIds: new Set(picks.map((p) => p.id)),
+  };
+}
+
 export const getLeagueData = createServerFn({ method: "GET" }).handler(async () => {
   const { role, leagueId } = await requireLeague();
   const supabase = await db();
-  const [teams, players, picks, weeks, entries, trades, items, history, announcements, news, rules] =
+  const [teams, weeks, trades, history, announcements, news, rules, recaps, posEditions] =
     await Promise.all([
       supabase.from("teams").select("*").eq("league_id", leagueId).order("sort_order"),
-      supabase.from("roster_players").select("*").order("sort_order"),
-      supabase.from("draft_picks").select("*").order("year").order("round"),
       supabase
         .from("power_ranking_weeks")
         .select("*")
         .eq("league_id", leagueId)
         .order("season", { ascending: false })
         .order("week", { ascending: false }),
-      supabase.from("power_ranking_entries").select("*").order("rank"),
       supabase.from("trades").select("*").eq("league_id", leagueId).order("created_at", { ascending: false }),
-      supabase.from("trade_items").select("*"),
       supabase
         .from("history_entries")
         .select("*")
@@ -64,48 +111,82 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
         .order("pinned", { ascending: false })
         .order("created_at", { ascending: false }),
       supabase.from("rules_sections").select("*").eq("league_id", leagueId).order("sort_order"),
+      supabase
+        .from("weekly_recaps")
+        .select("*")
+        .eq("league_id", leagueId)
+        .order("season", { ascending: false })
+        .order("week", { ascending: false }),
+      supabase
+        .from("positional_ranking_editions")
+        .select("*")
+        .eq("league_id", leagueId)
+        .order("created_at", { ascending: false }),
     ]);
 
+  // Child rows have no league column, so read them only through this league's
+  // teams, weeks, trades and editions — paged, so no rows are lost past the
+  // per-request row cap and other leagues' rows are never downloaded.
+  const teamIds = (teams.data ?? []).map((t) => t.id);
+  const weekIds = (weeks.data ?? []).map((w) => w.id);
+  const tradeIds = (trades.data ?? []).map((t) => t.id);
+  const editionIds = (posEditions.data ?? []).map((e) => e.id);
 
-  const [recaps, posEditions, posEntries] = await Promise.all([
-    supabase
-      .from("weekly_recaps")
-      .select("*")
-      .eq("league_id", leagueId)
-      .order("season", { ascending: false })
-      .order("week", { ascending: false }),
-
-    supabase
-      .from("positional_ranking_editions")
-      .select("*")
-      .eq("league_id", leagueId)
-      .order("created_at", { ascending: false }),
-    supabase.from("positional_ranking_entries").select("*").order("rank"),
+  const [players, picks, entries, items, posEntries] = await Promise.all([
+    collectByIds(teamIds, (ids, from, to) =>
+      supabase.from("roster_players").select("*").in("team_id", ids).order("sort_order").order("id").range(from, to),
+    ),
+    collectByIds(teamIds, (ids, from, to) =>
+      supabase
+        .from("draft_picks")
+        .select("*")
+        .or(pickLeagueFilter(ids))
+        .order("year")
+        .order("round")
+        .order("id")
+        .range(from, to),
+    ),
+    collectByIds(weekIds, (ids, from, to) =>
+      supabase.from("power_ranking_entries").select("*").in("week_id", ids).order("rank").order("id").range(from, to),
+    ),
+    collectByIds(tradeIds, (ids, from, to) =>
+      supabase.from("trade_items").select("*").in("trade_id", ids).order("id").range(from, to),
+    ),
+    collectByIds(editionIds, (ids, from, to) =>
+      supabase
+        .from("positional_ranking_entries")
+        .select("*")
+        .in("edition_id", ids)
+        .order("rank")
+        .order("id")
+        .range(from, to),
+    ),
   ]);
 
-  // Child rows have no league column, so keep only those tied to this league's
-  // teams, weeks, trades and editions — never another league's.
-  const teamIds = new Set((teams.data ?? []).map((t) => t.id));
-  const weekIds = new Set((weeks.data ?? []).map((w) => w.id));
-  const tradeIds = new Set((trades.data ?? []).map((t) => t.id));
-  const editionIds = new Set((posEditions.data ?? []).map((e) => e.id));
+  // Chunked reads come back in chunk order; restore the screen's ordering.
+  // (A pick traded between two of this league's teams can match both chunks.)
+  const uniquePicks = [...new Map(picks.map((p) => [p.id, p])).values()];
+  players.sort((a, b) => a.sort_order - b.sort_order);
+  uniquePicks.sort((a, b) => a.year - b.year || a.round - b.round);
+  entries.sort((a, b) => a.rank - b.rank);
+  posEntries.sort((a, b) => a.rank - b.rank);
 
   return {
     role: role as Role,
     teams: (teams.data ?? []) as unknown as Team[],
-    players: (players.data ?? []).filter((p) => teamIds.has(p.team_id)) as unknown as RosterPlayer[],
-    picks: (picks.data ?? []).filter((p) => teamIds.has(p.current_team_id) || teamIds.has(p.original_team_id)) as unknown as DraftPick[],
+    players: players as unknown as RosterPlayer[],
+    picks: uniquePicks as unknown as DraftPick[],
     weeks: (weeks.data ?? []) as unknown as RankingWeek[],
-    entries: (entries.data ?? []).filter((e) => weekIds.has(e.week_id)) as unknown as RankingEntry[],
+    entries: entries as unknown as RankingEntry[],
     trades: (trades.data ?? []) as unknown as Trade[],
-    tradeItems: (items.data ?? []).filter((i) => tradeIds.has(i.trade_id)) as unknown as TradeItem[],
+    tradeItems: items as unknown as TradeItem[],
     history: (history.data ?? []) as unknown as HistoryEntry[],
     announcements: (announcements.data ?? []) as unknown as Announcement[],
     news: (news.data ?? []) as unknown as NewsPost[],
     rules: (rules.data ?? []) as unknown as RuleSection[],
     recaps: (recaps.data ?? []) as unknown as WeeklyRecap[],
     posEditions: (posEditions.data ?? []) as unknown as PositionalEdition[],
-    posEntries: (posEntries.data ?? []).filter((e) => editionIds.has(e.edition_id)) as unknown as PositionalEntry[],
+    posEntries: posEntries as unknown as PositionalEntry[],
   };
 });
 
@@ -122,13 +203,16 @@ export const verifyCommishPin = createServerFn({ method: "POST" })
 export const setTeamDues = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string; dues_status: DuesStatus }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
+    if (!["paid", "unpaid", "commish"].includes(data.dues_status)) throw new Error("Unknown dues status.");
     const supabase = await db();
-    const { error } = await supabase
+    const result = await supabase
       .from("teams")
       .update({ dues_status: data.dues_status })
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
+      .eq("id", data.id)
+      .eq("league_id", leagueId)
+      .select("id");
+    mustMatch(result, "Team");
     return { ok: true };
   });
 
@@ -194,13 +278,15 @@ export const getPlayerRankings = createServerFn({ method: "GET" }).handler(async
 export const saveTeam = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string; name: string; abbrev: string; owner_name: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    const { error } = await supabase
+    const result = await supabase
       .from("teams")
       .update({ name: data.name, abbrev: data.abbrev, owner_name: data.owner_name })
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
+      .eq("id", data.id)
+      .eq("league_id", leagueId)
+      .select("id");
+    mustMatch(result, "Team");
     return { ok: true };
   });
 
@@ -216,8 +302,11 @@ export const savePlayer = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
+    const teamIds = await leagueTeamIds(supabase, leagueId);
+    // The destination team must be ours.
+    assertAllInLeague([data.team_id], teamIds, "That team isn't in this league.");
     const row = {
       team_id: data.team_id,
       name: data.name,
@@ -225,19 +314,35 @@ export const savePlayer = createServerFn({ method: "POST" })
       nfl_team: data.nfl_team,
       notes: data.notes,
     };
-    const { error } = data.id
-      ? await supabase.from("roster_players").update(row).eq("id", data.id)
-      : await supabase.from("roster_players").insert(row);
-    if (error) throw new Error(error.message);
+    if (data.id) {
+      // And so must the player being edited (only rows on our teams match).
+      const result = await supabase
+        .from("roster_players")
+        .update(row)
+        .eq("id", data.id)
+        .in("team_id", [...teamIds])
+        .select("id");
+      mustMatch(result, "Player");
+    } else {
+      const { error } = await supabase.from("roster_players").insert(row);
+      if (error) throw new Error(error.message);
+    }
     return { ok: true };
   });
 
 export const deletePlayer = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    await supabase.from("roster_players").delete().eq("id", data.id);
+    const teamIds = await leagueTeamIds(supabase, leagueId);
+    const result = await supabase
+      .from("roster_players")
+      .delete()
+      .eq("id", data.id)
+      .in("team_id", [...teamIds])
+      .select("id");
+    mustMatch(result, "Player");
     return { ok: true };
   });
 
@@ -246,8 +351,17 @@ export const deletePlayer = createServerFn({ method: "POST" })
 export const setPickOwner = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string; current_team_id: string; notes?: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
+    const teamIds = await leagueTeamIds(supabase, leagueId);
+    assertAllInLeague([data.current_team_id], teamIds, "That team isn't in this league.");
+    const { data: pick, error: readError } = await supabase
+      .from("draft_picks")
+      .select("original_team_id, current_team_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!pickInLeague(pick, teamIds)) throw new Error("Pick not found in this league.");
     const { error } = await supabase
       .from("draft_picks")
       .update({ current_team_id: data.current_team_id, ...(data.notes !== undefined ? { notes: data.notes } : {}) })
@@ -259,15 +373,11 @@ export const setPickOwner = createServerFn({ method: "POST" })
 export const addPickYear = createServerFn({ method: "POST" })
   .inputValidator((data: { year: number; rounds: number }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    const { data: teams } = await supabase.from("teams").select("id");
-    const rows: { year: number; round: number; original_team_id: string; current_team_id: string }[] = [];
-    for (const t of teams ?? []) {
-      for (let r = 1; r <= data.rounds; r++) {
-        rows.push({ year: data.year, round: r, original_team_id: t.id, current_team_id: t.id });
-      }
-    }
+    // Only this league's teams — never every team in the app.
+    const rows = pickYearRows([...(await leagueTeamIds(supabase, leagueId))], data.year, data.rounds);
+    if (rows.length === 0) return { ok: true };
     const { error } = await supabase.from("draft_picks").upsert(rows, {
       onConflict: "year,round,original_team_id",
       ignoreDuplicates: true,
@@ -291,13 +401,20 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
+    assertAllInLeague(
+      data.entries.map((e) => e.team_id),
+      await leagueTeamIds(supabase, leagueId),
+      "Rankings can only include this league's teams.",
+    );
     let weekId = data.id;
     if (weekId) {
-      const { error } = await supabase
+      const result = await supabase
         .from("power_ranking_weeks")
         .update({ season: data.season, week: data.week, intro: data.intro, auto_generated: false })
-        .eq("id", weekId);
-      if (error) throw new Error(error.message);
+        .eq("id", weekId)
+        .eq("league_id", leagueId)
+        .select("id");
+      mustMatch(result, "Ranking week");
       await supabase.from("power_ranking_entries").delete().eq("week_id", weekId);
     } else {
       const { data: created, error } = await supabase
@@ -326,9 +443,9 @@ export const generateRankingWeek = createServerFn({ method: "POST" })
 export const deleteRankingWeek = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    await supabase.from("power_ranking_weeks").delete().eq("id", data.id);
+    await supabase.from("power_ranking_weeks").delete().eq("id", data.id).eq("league_id", leagueId);
     return { ok: true };
   });
 
@@ -353,7 +470,11 @@ export const proposeTrade = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { leagueId } = await requireLeague();
     if (data.items.length === 0) throw new Error("Add at least one asset to the trade.");
+    if (data.items.length > 40) throw new Error("That trade has too many assets.");
     const supabase = await db();
+    // Both teams and every player/pick must be in this league.
+    const problem = tradeScopeProblem(data, await loadTradeScope(supabase, leagueId));
+    if (problem) throw new Error(problem);
     const { data: trade, error } = await supabase
       .from("trades")
       .insert({
@@ -385,26 +506,52 @@ export const proposeTrade = createServerFn({ method: "POST" })
 export const resolveTrade = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string; accept: boolean }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    if (data.accept) await applyTrade(supabase, data.id);
-    const { error } = await supabase
+    const { data: trade, error: readError } = await supabase
+      .from("trades")
+      .select("id, team_a_id, team_b_id, status")
+      .eq("id", data.id)
+      .eq("league_id", leagueId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!trade) throw new Error("Trade not found in this league.");
+    if (trade.status !== "pending") throw new Error("That trade has already been decided.");
+    if (data.accept) {
+      // Re-check the stored assets before moving anything (covers trades saved
+      // before proposals were checked).
+      const { data: items, error: itemsError } = await supabase
+        .from("trade_items")
+        .select("kind, player_id, pick_id, from_team_id, to_team_id")
+        .eq("trade_id", trade.id);
+      if (itemsError) throw new Error(itemsError.message);
+      const problem = storedTradeItemsProblem(trade, items ?? [], await loadTradeScope(supabase, leagueId));
+      if (problem) throw new Error(problem);
+    }
+    // Claim the decision first: only one request can move a trade out of
+    // "pending", so a double tap can never apply the same trade twice.
+    const claimed = await supabase
       .from("trades")
       .update({
         status: data.accept ? "accepted" : "rejected",
         resolved_at: new Date().toISOString(),
       })
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
+      .eq("id", trade.id)
+      .eq("league_id", leagueId)
+      .eq("status", "pending")
+      .select("id");
+    if (claimed.error) throw new Error(claimed.error.message);
+    if (!claimed.data?.length) throw new Error("That trade has already been decided.");
+    if (data.accept) await applyTrade(supabase, trade.id);
     return { ok: true };
   });
 
 export const deleteTrade = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    await supabase.from("trades").delete().eq("id", data.id);
+    await supabase.from("trades").delete().eq("id", data.id).eq("league_id", leagueId);
     return { ok: true };
   });
 
@@ -524,7 +671,9 @@ export const deleteAnnouncement = createServerFn({ method: "POST" })
 export const importPlayerRankings = createServerFn({ method: "POST" })
   .inputValidator((data: { text: string; source: string; replace: boolean }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    // player_rankings is one app-wide board (no league column), and "replace"
+    // wipes it — so this is a site-admin action, not a league commissioner one.
+    await requireSiteAdmin();
     const supabase = await db();
     const rows = data.text
       .split("\n")
@@ -716,10 +865,15 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
+    assertAllInLeague(
+      data.entries.map((e) => e.team_id),
+      await leagueTeamIds(supabase, leagueId),
+      "Rankings can only include this league's teams.",
+    );
     const label = data.label.trim().slice(0, 80) || "Position rankings";
     let editionId = data.id;
     if (editionId) {
-      const { error } = await supabase
+      const result = await supabase
         .from("positional_ranking_editions")
         .update({
           season: data.season,
@@ -727,8 +881,10 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
           intro: data.intro.trim().slice(0, 1000),
           ...(data.isPublished === undefined ? {} : { is_published: data.isPublished }),
         })
-        .eq("id", editionId);
-      if (error) throw new Error(error.message);
+        .eq("id", editionId)
+        .eq("league_id", leagueId)
+        .select("id");
+      mustMatch(result, "Ranking set");
       await supabase.from("positional_ranking_entries").delete().eq("edition_id", editionId);
     } else {
       const { data: created, error } = await supabase
@@ -756,7 +912,8 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
       await supabase
         .from("positional_ranking_editions")
         .update({ is_published: true })
-        .eq("id", editionId!);
+        .eq("id", editionId!)
+        .eq("league_id", leagueId);
       await supabase
         .from("positional_ranking_editions")
         .update({ is_published: false })
@@ -772,31 +929,34 @@ export const setPositionalPublished = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
+    // Confirm the set is ours before touching anything else in the league.
+    const { data: edition, error: readError } = await supabase
+      .from("positional_ranking_editions")
+      .select("id")
+      .eq("id", data.id)
+      .eq("league_id", leagueId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!edition) throw new Error("Ranking set not found in this league.");
     await supabase
       .from("positional_ranking_editions")
       .update({ is_published: false })
       .eq("league_id", leagueId)
       .neq("id", data.id);
-    if (data.published) {
-      const { error } = await supabase
-        .from("positional_ranking_editions")
-        .update({ is_published: true })
-        .eq("id", data.id);
-      if (error) throw new Error(error.message);
-    } else {
-      await supabase
-        .from("positional_ranking_editions")
-        .update({ is_published: false })
-        .eq("id", data.id);
-    }
+    const { error } = await supabase
+      .from("positional_ranking_editions")
+      .update({ is_published: data.published })
+      .eq("id", data.id)
+      .eq("league_id", leagueId);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
 
 export const deletePositionalEdition = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    await supabase.from("positional_ranking_editions").delete().eq("id", data.id);
+    await supabase.from("positional_ranking_editions").delete().eq("id", data.id).eq("league_id", leagueId);
     return { ok: true };
   });
