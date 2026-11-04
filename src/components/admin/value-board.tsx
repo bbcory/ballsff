@@ -2,9 +2,14 @@
  * Trade Lab value board — dense "data terminal" table of every asset's trade
  * value, split into this week / rest of season / playoffs, with the context
  * factors and remaining schedule behind each number.
+ *
+ * Navigation: the whole board collapses to a 3-row summary so the trade
+ * builder below is reachable without scrolling past hundreds of rows.
+ * Filters stay hidden until needed, and a name search jumps straight to a
+ * player. Adding a player to a trade collapses the board automatically.
  */
-import { useMemo, useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronRight, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { LabAsset, LabBoard } from "@/lib/trade-lab";
 
@@ -18,6 +23,8 @@ const SORTS: { id: SortKey; label: string }[] = [
 const sortVal = (a: LabAsset, k: SortKey) =>
   k === "value" ? a.value : k === "now" ? a.nowValue ?? 0 : k === "ros" ? a.rosValue ?? 0 : k === "po" ? a.playoffValue : -(a.sosRank ?? 999);
 
+const BOARD_OPEN_KEY = "bb-hq:board-open";
+
 export function ValueBoard({ board, myTeamId, onAdd }: { board: LabBoard; myTeamId: string; onAdd: (asset: LabAsset) => void }) {
   const [pos, setPos] = useState<(typeof POS)[number]>("ALL");
   const [scope, setScope] = useState<Scope>("all");
@@ -25,46 +32,122 @@ export function ValueBoard({ board, myTeamId, onAdd }: { board: LabBoard; myTeam
   const [open, setOpen] = useState<string | null>(null);
   const [limit, setLimit] = useState(40);
   const [team, setTeam] = useState("");
+  const [q, setQ] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [expanded, setExpandedRaw] = useState(true);
+  // Restoring the saved open/collapsed state after paint keeps SSR/hydration clean.
+  useEffect(() => { setExpandedRaw(localStorage.getItem(BOARD_OPEN_KEY) !== "0"); }, []);
+  const setExpanded = (v: boolean) => { setExpandedRaw(v); localStorage.setItem(BOARD_OPEN_KEY, v ? "1" : "0"); };
   const teamName = useMemo(() => new Map(board.teams.map((t) => [t.id, t.name])), [board]);
-  const rows = useMemo(() => board.assets
-    .filter((a) => a.kind !== "pick")
+
+  const pool = useMemo(() => board.assets.filter((a) => a.kind !== "pick"), [board]);
+  const topAssets = useMemo(() => [...pool].sort((x, y) => y.value - x.value).slice(0, 3), [pool]);
+
+  const rows = useMemo(() => pool
     .filter((a) => pos === "ALL" || a.position === pos || (pos === "DEF" && a.position === "DST"))
     .filter((a) => !team || a.teamId === team)
-    .filter((a) => !!team || scope === "all" || (scope === "mine" ? a.teamId === myTeamId : scope === "fa" ? a.kind === "fa" : a.kind === "player"))
-    .sort((a, b) => sortVal(b, sort) - sortVal(a, sort)), [board, pos, scope, sort, myTeamId, team]);
+    .filter((a) => !team && (scope === "all" || (scope === "mine" ? a.teamId === myTeamId : scope === "fa" ? a.kind === "fa" : a.kind === "player")))
+    .filter((a) => !q || a.name.toLowerCase().includes(q) || a.nflTeam.toLowerCase().includes(q))
+    .sort((a, b) => sortVal(b, sort) - sortVal(a, sort)), [pool, pos, scope, sort, myTeamId, team, q]);
   const max = Math.max(1, ...rows.map((r) => r.value));
+
+  const filtersActive = q !== "" || pos !== "ALL" || scope !== "all" || team !== "";
+  const filtersShown = expanded && (showFilters || filtersActive);
+
+  // Adding from the board should hand you to the builder, not leave you stuck
+  // mid-board — collapse and let the builder scroll itself into view.
+  const addToTrade = (a: LabAsset) => { onAdd(a); setOpen(null); setExpanded(false); window.scrollTo({ top: 0 }); };
+
+  if (!expanded) {
+    return (
+      <section className="terminal overflow-hidden rounded-md border border-border bg-surface-1">
+        <button onClick={() => setExpanded(true)} className="flex w-full items-center justify-between border-b border-border px-3 py-2 text-left">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-widest text-primary">Value board</p>
+            <p className="font-mono text-[10px] text-muted-foreground">WK {board.week} · {pool.length} assets · collapsed</p>
+          </div>
+          <span className="flex items-center gap-1 font-mono text-[10px] uppercase text-muted-foreground">Open <ChevronDown className="h-3.5 w-3.5" /></span>
+        </button>
+        <div className="divide-y divide-border/60">
+          {topAssets.map((a, i) => (
+            <button key={a.id} onClick={() => addToTrade(a)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-surface-2">
+              <span className="w-4 font-mono text-[10px] text-muted-foreground">{i + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 truncate text-[12px] font-semibold">{a.name}<Trend t={a.trend} /></span>
+                <span className="block truncate font-mono text-[9px] text-muted-foreground">{a.position} {a.nflTeam}{a.teamId ? ` · ${teamName.get(a.teamId)?.split(" ").slice(0, 2).join(" ") ?? ""}` : " · FA"}</span>
+              </span>
+              <span className="num font-mono text-[11px] font-bold">{a.value.toLocaleString()}</span>
+              <Plus className="h-3.5 w-3.5 text-primary" />
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="terminal overflow-hidden rounded-md border border-border bg-surface-1">
-      <header className="flex items-center justify-between border-b border-border px-3 py-2">
+      <button onClick={() => setExpanded(false)} className="flex w-full items-center justify-between border-b border-border px-3 py-2 text-left">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-widest text-primary">Value board</p>
           <p className="font-mono text-[10px] text-muted-foreground">WK {board.week} · {board.weeksLeft} WKS LEFT · PO {board.playoffWeeks.join("/")}</p>
         </div>
-        <p className="font-mono text-[10px] text-muted-foreground">{rows.length} rows</p>
-      </header>
+        <span className="flex items-center gap-2">
+          <span className="font-mono text-[10px] text-muted-foreground">{rows.length} rows</span>
+          <span className="flex items-center gap-1 font-mono text-[10px] uppercase text-muted-foreground">Collapse <ChevronRight className="h-3.5 w-3.5" /></span>
+        </span>
+      </button>
 
-      <div className="space-y-1.5 border-b border-border px-3 py-2">
-        <label className="block">
-          <span className="mb-0.5 block font-mono text-[9px] uppercase tracking-widest text-muted-foreground">Big Balls team</span>
-          <select
-            value={team}
-            onChange={(e) => setTeam(e.target.value)}
-            className={cn("w-full rounded-sm border bg-surface-2 px-2 py-2 font-mono text-[12px] font-bold uppercase", team ? "border-primary text-primary" : "border-border text-foreground")}
-          >
-            <option value="">All teams</option>
-            {[...board.teams].sort((x, y) => x.seed - y.seed).map((t) => (
-              <option key={t.id} value={t.id}>#{t.seed} {t.name} ({t.wins}-{t.losses}){t.id === myTeamId ? " · you" : ""}</option>
-            ))}
-          </select>
-        </label>
-        <div className="flex gap-1 overflow-x-auto">
-          {POS.map((p) => <Chip key={p} on={pos === p} onClick={() => setPos(p)}>{p}</Chip>)}
+      {filtersShown ? (
+        <div className="space-y-1.5 border-b border-border px-3 py-2">
+          <div className="flex items-center gap-1.5">
+            <label className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search player or NFL team…"
+                className="w-full rounded-sm border border-border bg-surface-2 py-1.5 pl-7 pr-7 font-mono text-[12px] text-foreground placeholder:text-muted-foreground/60"
+              />
+              {q && <button aria-label="Clear search" onClick={() => setQ("")} className="absolute right-1.5 top-1/2 -translate-y-1/2"><X className="h-3.5 w-3.5 text-muted-foreground" /></button>}
+            </label>
+            <button onClick={() => setShowFilters(false)} className="shrink-0 rounded-sm border border-border px-2 py-1.5 font-mono text-[10px] font-bold uppercase text-muted-foreground">
+              Filters{filtersActive ? ` ·${[pos !== "ALL" && pos, scope !== "all" && scope, team && teamName.get(team)?.split(" ")[0], q && "search"].filter(Boolean).length}` : ""}
+            </button>
+          </div>
+          <label className="block">
+            <span className="mb-0.5 block font-mono text-[9px] uppercase tracking-widest text-muted-foreground">Big Balls team</span>
+            <select
+              value={team}
+              onChange={(e) => setTeam(e.target.value)}
+              className={cn("w-full rounded-sm border bg-surface-2 px-2 py-2 font-mono text-[12px] font-bold uppercase", team ? "border-primary text-primary" : "border-border text-foreground")}
+            >
+              <option value="">All teams</option>
+              {[...board.teams].sort((x, y) => x.seed - y.seed).map((t) => (
+                <option key={t.id} value={t.id}>#{t.seed} {t.name} ({t.wins}-{t.losses}){t.id === myTeamId ? " · you" : ""}</option>
+              ))}
+            </select>
+          </label>
+          <div className="flex gap-1 overflow-x-auto">
+            {POS.map((p) => <Chip key={p} on={pos === p} onClick={() => setPos(p)}>{p}</Chip>)}
+          </div>
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {(["all", "mine", "rostered", "fa"] as Scope[]).map((s) => <Chip key={s} on={!team && scope === s} onClick={() => { setTeam(""); setScope(s); }}>{s === "fa" ? "FREE AGENTS" : s.toUpperCase()}</Chip>)}
+          </div>
+          {filtersActive && (
+            <button onClick={() => { setQ(""); setPos("ALL"); setScope("all"); setTeam(""); }} className="font-mono text-[10px] font-bold uppercase text-primary underline">
+              Reset filters
+            </button>
+          )}
         </div>
-        <div className="flex items-center gap-1 overflow-x-auto">
-          {(["all", "mine", "rostered", "fa"] as Scope[]).map((s) => <Chip key={s} on={!team && scope === s} onClick={() => { setTeam(""); setScope(s); }}>{s === "fa" ? "FREE AGENTS" : s.toUpperCase()}</Chip>)}
+      ) : (
+        <div className="flex items-center justify-between border-b border-border px-3 py-2">
+          <span className="font-mono text-[10px] uppercase text-muted-foreground">{filtersActive ? "Filters on" : "No filters"}</span>
+          <button onClick={() => setShowFilters(true)} className="rounded-sm border border-border px-2 py-1 font-mono text-[10px] font-bold uppercase text-primary">
+            Filters{filtersActive ? ` ·${[pos !== "ALL" && pos, scope !== "all" && scope, team && teamName.get(team)?.split(" ")[0], q && "search"].filter(Boolean).length}` : ""}
+          </button>
         </div>
-      </div>
+      )}
 
       <div className="grid grid-cols-[1.5rem_1fr_repeat(4,2.6rem)] items-center gap-x-1 border-b border-border bg-surface-2 px-2 py-1 font-mono text-[9px] uppercase text-muted-foreground">
         <span>#</span><span>Player</span>
@@ -99,7 +182,7 @@ export function ValueBoard({ board, myTeamId, onAdd }: { board: LabBoard; myTeam
                 <Num v={a.playoffValue} on={sort === "po"} />
                 <span className={cn("text-right font-mono text-[11px]", sort === "sos" && "font-bold text-primary", sosTone(a.sosRank))}>{a.sosRank ?? "—"}</span>
               </button>
-              {isOpen && <Detail asset={a} onAdd={() => onAdd(a)} />}
+              {isOpen && <Detail asset={a} onAdd={() => addToTrade(a)} />}
             </li>
           );
         })}
@@ -109,6 +192,7 @@ export function ValueBoard({ board, myTeamId, onAdd }: { board: LabBoard; myTeam
           Show more <ChevronDown className="h-3 w-3" />
         </button>
       )}
+      {rows.length === 0 && <p className="px-3 py-4 text-center font-mono text-[10px] text-muted-foreground">No players match — reset the filters above.</p>}
       <p className="border-t border-border px-3 py-2 font-mono text-[9px] leading-relaxed text-muted-foreground">
         VAL blends model, market and production. NOW = this week · ROS = later weeks · PO = playoff weeks · SOS = remaining schedule rank at position (1 = easiest).
       </p>
