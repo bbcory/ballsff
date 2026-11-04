@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { type StreamSubmission } from "./creator";
+import { tradePostSchema, gamePostSchema } from "./creator-config";
 import { assertStudioAccess } from "./creator-access";
 import { graphicConfigSchema } from "@/components/creator/graphic-model";
 
@@ -37,7 +38,7 @@ export const getCreatorLibrary = createServerFn({ method: "GET" }).middleware([r
   return data ?? [];
 });
 export const saveCreatorContent = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ title: z.string().trim().min(1).max(100), config: z.union([graphicConfigSchema, z.object({ template: z.enum(["start_sit", "trade", "spotlight", "buy_sell", "waivers", "rankings", "graph"]), preset: z.enum(["ppr", "half", "std", "sf", "tep"]), ids: z.array(z.string().max(40)).max(12), headline: z.string().max(100), caption: z.string().max(280), metric: z.string().max(40), position: z.string().max(8), window: z.number().int().min(0).max(5), top: z.number().int().min(1).max(50), selected: z.string().nullable().optional() })]) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ title: z.string().trim().min(1).max(100), config: z.union([tradePostSchema, gamePostSchema, graphicConfigSchema, z.object({ template: z.enum(["start_sit", "trade", "spotlight", "buy_sell", "waivers", "rankings", "graph"]), preset: z.enum(["ppr", "half", "std", "sf", "tep"]), ids: z.array(z.string().max(40)).max(12), headline: z.string().max(100), caption: z.string().max(280), metric: z.string().max(40), position: z.string().max(8), window: z.number().int().min(0).max(5), top: z.number().int().min(1).max(50), selected: z.string().nullable().optional() })]) }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_creator_studio");
     assertStudioAccess(allowed, accessError);
