@@ -1,0 +1,28 @@
+# Runs the tests and the type check on every push and pull request.
+# A red X on GitHub means: don't press Publish in Lovable until it's fixed.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Tests
+        run: bun x vitest run
+      - name: Type check
+        run: bun x --package @typescript/native-preview tsgo --noEmit -p tsconfig.json

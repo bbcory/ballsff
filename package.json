@@ -9,6 +9,8 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
+    "test": "vitest run",
+    "typecheck": "bun x --package @typescript/native-preview tsgo --noEmit -p tsconfig.json",
     "format": "prettier --write ."
   },
   "dependencies": {

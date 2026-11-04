@@ -162,6 +162,7 @@ import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/score
 import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/public/hooks/backfill-grades'
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
 import { Route as ApiPublicHooksDraftClockRouteImport } from './routes/api/public/hooks/draft-clock'
+import { Route as ApiPublicHooksHealthAlertsRouteImport } from './routes/api/public/hooks/health-alerts'
 import { Route as ApiPublicHooksLeagueWeeklyRouteImport } from './routes/api/public/hooks/league-weekly'
 import { Route as ApiPublicHooksNflWeekRolloverRouteImport } from './routes/api/public/hooks/nfl-week-rollover'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
@@ -965,6 +966,12 @@ const ApiPublicHooksDraftClockRoute =
     path: '/api/public/hooks/draft-clock',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksHealthAlertsRoute =
+  ApiPublicHooksHealthAlertsRouteImport.update({
+    id: '/api/public/hooks/health-alerts',
+    path: '/api/public/hooks/health-alerts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLeagueWeeklyRoute =
   ApiPublicHooksLeagueWeeklyRouteImport.update({
     id: '/api/public/hooks/league-weekly',
@@ -1283,6 +1290,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
+  '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
@@ -1461,6 +1469,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
+  '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
@@ -1645,6 +1654,7 @@ export interface FileRoutesById {
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
+  '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
@@ -1829,6 +1839,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/draft-clock'
+    | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
@@ -2007,6 +2018,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/draft-clock'
+    | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
@@ -2190,6 +2202,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/draft-clock'
+    | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
@@ -2260,6 +2273,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBackfillGradesRoute: typeof ApiPublicHooksBackfillGradesRoute
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksDraftClockRoute: typeof ApiPublicHooksDraftClockRoute
+  ApiPublicHooksHealthAlertsRoute: typeof ApiPublicHooksHealthAlertsRoute
   ApiPublicHooksLeagueWeeklyRoute: typeof ApiPublicHooksLeagueWeeklyRoute
   ApiPublicHooksNflWeekRolloverRoute: typeof ApiPublicHooksNflWeekRolloverRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
@@ -3363,6 +3377,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksDraftClockRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/health-alerts': {
+      id: '/api/public/hooks/health-alerts'
+      path: '/api/public/hooks/health-alerts'
+      fullPath: '/api/public/hooks/health-alerts'
+      preLoaderRoute: typeof ApiPublicHooksHealthAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/league-weekly': {
       id: '/api/public/hooks/league-weekly'
       path: '/api/public/hooks/league-weekly'
@@ -3896,6 +3917,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBackfillGradesRoute: ApiPublicHooksBackfillGradesRoute,
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksDraftClockRoute: ApiPublicHooksDraftClockRoute,
+  ApiPublicHooksHealthAlertsRoute: ApiPublicHooksHealthAlertsRoute,
   ApiPublicHooksLeagueWeeklyRoute: ApiPublicHooksLeagueWeeklyRoute,
   ApiPublicHooksNflWeekRolloverRoute: ApiPublicHooksNflWeekRolloverRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,

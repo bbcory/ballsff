@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+
+import { dueIssues, findIssues } from "./health-alerts";
+
+const now = Date.parse("2026-11-08T18:00:00Z");
+const ago = (min: number) => new Date(now - min * 60_000).toISOString();
+
+describe("findIssues", () => {
+  it("flags a recent job failure", () => {
+    const issues = findIssues({ now, jobs: [{ job: "process-waivers", last_run_at: ago(5), last_result: "boom" }], staleLiveGames: 0, liveGames: 0 });
+    expect(issues.map((i) => i.key)).toEqual(["job-failed:process-waivers"]);
+  });
+
+  it("ignores old failures and successful runs", () => {
+    const issues = findIssues({
+      now,
+      jobs: [
+        { job: "refresh-news", last_run_at: ago(120), last_result: "boom" },
+        { job: "refresh-scores", last_run_at: ago(1), last_result: "ok" },
+      ],
+      staleLiveGames: 0,
+      liveGames: 3,
+    });
+    expect(issues).toEqual([]);
+  });
+
+  it("flags a key job that went silent", () => {
+    const issues = findIssues({ now, jobs: [{ job: "draft-clock", last_run_at: ago(25), last_result: "ok" }], staleLiveGames: 0, liveGames: 0 });
+    expect(issues[0]?.key).toBe("job-silent:draft-clock");
+  });
+
+  it("flags stale live games only while games are live", () => {
+    expect(findIssues({ now, jobs: [], staleLiveGames: 2, liveGames: 6 })[0]?.key).toBe("live-stale");
+    expect(findIssues({ now, jobs: [], staleLiveGames: 0, liveGames: 6 })).toEqual([]);
+  });
+});
+
+describe("dueIssues", () => {
+  const issue = { key: "live-stale", title: "t", body: "b" };
+  it("holds repeats for an hour", () => {
+    expect(dueIssues([issue], { "live-stale": ago(20) }, now)).toEqual([]);
+    expect(dueIssues([issue], { "live-stale": ago(61) }, now)).toEqual([issue]);
+    expect(dueIssues([issue], {}, now)).toEqual([issue]);
+  });
+});

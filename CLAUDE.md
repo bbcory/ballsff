@@ -13,7 +13,7 @@ BB Sports (bbsports.app / ballsff.com) — native-feeling sports app (web + Medi
 Owner/site admin: Cory Rines. Only he has admin; creators never get admin powers. Anything posted app-wide by creators needs admin approval.
 
 ## 2. Stack
-- TanStack Start v1 + TanStack Router + React 19, Vite 7, TanStack Query v5.
+- TanStack Start v1 + TanStack Router + React 19, Vite 8, TanStack Query v5 (Nitro build is a beta version).
 - Tailwind v4 via `src/styles.css` (semantic tokens only — never hardcode colors like `text-white`, `bg-[#...]`).
 - shadcn/Radix UI, lucide icons, Recharts, three.js (body map), dnd-kit.
 - Backend: Lovable Cloud (Supabase Postgres, auth, storage, realtime). Server runs on **Cloudflare Workers (workerd), not Node** — no `fs`, `child_process`, Node-only libs.
@@ -27,7 +27,7 @@ Owner/site admin: Cory Rines. Only he has admin; creators never get admin powers
 - Auth'd server fns use `requireSupabaseAuth` middleware; admin client (`client.server.ts`) only inside handlers after role checks (`has_role`, `can_access_creator_studio`).
 - Loaders: `queryClient.ensureQueryData` + `useSuspenseQuery`.
 - Never edit auto-generated: `src/integrations/supabase/{client,client.server,auth-middleware,auth-attacher,types}.ts`, `.env`, `supabase/config.toml`.
-- Migrations: `supabase/migrations/`. Every public table: RLS on + policies + grants. Roles live in `user_roles`, never in profile metadata.
+- Migrations: `drizzle/migrations/` (Lovable applies these; add each new file to `meta/_journal.json` with a matching `meta/NNNN_snapshot.json`). `supabase/migrations/` is legacy — don't add to it. Every public table: RLS on + policies + grants. Roles live in `user_roles`, never in profile metadata.
 
 ## 4. Key modules
 - Live projections: `live-projection.ts` (2-min drill, comeback, clock-kill, OT, possession/red zone), `live-injuries.ts` (injury from play text, by athlete ID).
@@ -60,8 +60,8 @@ Owner/site admin: Cory Rines. Only he has admin; creators never get admin powers
 Stored in Lovable Cloud secrets, never in code or logs. Browser config only via `import.meta.env.VITE_*`; `process.env` read inside server handlers only.
 
 ## 7. Commands
-- Tests: `bunx vitest run`
-- Typecheck: `tsgo`
+- Tests: `bunx vitest run` (or `bun run test`); CI runs tests + typecheck on every push
+- Typecheck: `tsgo` (or `bun run typecheck`)
 - Packages: `bun add` / `bun remove`
 
 ## 8. Working style with Cory
