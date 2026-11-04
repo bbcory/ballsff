@@ -22,16 +22,25 @@ const C = {
   fg: "#f4f7fd", muted: "#93a3c4", cyan: "#3fd5ff", gold: "#ffc94a", green: "#3ee08f", red: "#ff6b6b",
 };
 const FONT = "'Archivo', 'Inter', system-ui, -apple-system, sans-serif";
+const photoCache = new Map<string, Promise<HTMLImageElement | null>>();
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
+  const cached = photoCache.get(src);
+  if (cached) return cached;
+  const pending = new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
-    const t = setTimeout(() => resolve(null), 4000);
+    const t = setTimeout(() => { photoCache.delete(src); resolve(null); }, 10000);
     img.onload = () => { clearTimeout(t); resolve(img.naturalWidth ? img : null); };
-    img.onerror = () => { clearTimeout(t); resolve(null); };
-    img.src = src;
+    img.onerror = () => { clearTimeout(t); photoCache.delete(src); resolve(null); };
+    // A normal on-screen portrait may be cached without CORS headers. Give the
+    // anonymous canvas request its own cache key rather than reusing that response.
+    const url = new URL(src, window.location.href);
+    if (url.protocol === "https:" || url.protocol === "http:") url.searchParams.set("bb-trade-export", "1");
+    img.src = url.href;
   });
+  photoCache.set(src, pending);
+  return pending;
 }
 async function firstImage(srcs: string[]) {
   for (const s of srcs) { const i = await loadImage(s); if (i) return i; }
