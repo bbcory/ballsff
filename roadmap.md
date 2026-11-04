@@ -1,5 +1,10 @@
 # Open work
 
+## Recommendation access, league depth and studio detail
+- [ ] Open recommendation player details above the screen with accessible close/return behavior.
+- [ ] Share tested 10-team / 12-team relevance filters across Lab and Creator picks; preserve scores, projections and sell-high starter rules.
+- [ ] Refine studio masthead, navigation, desk links and recommendation evidence details; verify phone and desktop with real snapshot data.
+
 ## Premium Creator Studio refinement
 - [x] Refined Broadcast Pro palette and button contrast, compact phone workspace menu, icon-led production selectors and overview with editorial counts and published PPR leaders.
 - [x] Research explorer exposes all 27 existing metrics over loaded preset evidence, position/window/minimum-sample filters, searchable sticky-identity tables and CSV with athlete IDs/source/paired weeks; exclusive admin powers and scoring unchanged.
