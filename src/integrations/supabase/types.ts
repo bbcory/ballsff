@@ -9779,6 +9779,15 @@ export type Database = {
         Args: { p_interval_ms: number; p_key: string }
         Returns: boolean
       }
+      creator_team_directory: {
+        Args: { search_text?: string }
+        Returns: {
+          display_name: string
+          studio_role: string
+          user_id: string
+          username: string
+        }[]
+      }
       delete_old_activity: { Args: never; Returns: number }
       expire_titles: { Args: never; Returns: number }
       finish_job_lock: {

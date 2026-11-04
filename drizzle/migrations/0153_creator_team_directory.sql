@@ -1,0 +1,6 @@
+CREATE OR REPLACE FUNCTION public.creator_team_directory(search_text text DEFAULT '') RETURNS TABLE(user_id uuid, display_name text, username text, studio_role text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$ BEGIN
+IF NOT public.has_role(auth.uid(),'admin') THEN RAISE EXCEPTION 'Site administrator required'; END IF;
+RETURN QUERY SELECT p.user_id,p.display_name,p.username,(CASE WHEN public.has_role(p.user_id,'admin') THEN 'admin' WHEN public.has_role(p.user_id,'creator') THEN 'creator' ELSE 'member' END)::text FROM public.profiles p LEFT JOIN auth.users u ON u.id=p.user_id WHERE (length(trim(search_text))=0 AND EXISTS(SELECT 1 FROM public.user_roles r WHERE r.user_id=p.user_id AND r.role IN ('admin','creator'))) OR (length(trim(search_text))>=2 AND (position(lower(trim(search_text)) in lower(p.username))>0 OR position(lower(trim(search_text)) in lower(p.display_name))>0 OR lower(u.email)=lower(trim(search_text)))) ORDER BY p.username LIMIT 40;
+END $$;
+REVOKE ALL ON FUNCTION public.creator_team_directory(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.creator_team_directory(text) TO authenticated;
