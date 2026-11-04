@@ -82,6 +82,13 @@ export const getCreatorAccess = createServerFn({ method: "GET" }).middleware([re
   if (error) throw new Error("Could not check Studio access.");
   return Boolean(data);
 });
+export const announceCreatorAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data: allowed, error } = await context.supabase.rpc("can_access_creator_studio");
+  assertStudioAccess(allowed, error);
+  const { notifyCreatorAccess } = await import("./notify.server");
+  await notifyCreatorAccess(context.userId);
+  return { ok: true };
+});
 export const getCreatorTeam = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ search: z.string().trim().max(100) }).parse(input))
   .handler(async ({ data, context }) => {
@@ -98,5 +105,9 @@ export const changeCreatorAccess = createServerFn({ method: "POST" }).middleware
     if (authError || !admin) throw new Error("Site administrator required.");
     const { error } = await context.supabase.rpc("set_creator_access", { target_user: data.userId, grant_access: data.grant });
     if (error) throw new Error("Could not change Studio access.");
+    if (data.grant) {
+      const { notifyCreatorAccess } = await import("./notify.server");
+      await notifyCreatorAccess(data.userId).catch(() => console.error("Creator access announcement could not be sent."));
+    }
     return { ok: true };
   });

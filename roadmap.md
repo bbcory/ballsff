@@ -1,5 +1,8 @@
 # Open work
 
+## Creator access welcome
+- [ ] Creator-access Activity/push alert, dedicated shared top-bar icon and account-scoped first-open welcome; preserve exclusive admin permissions and verify phone navigation.
+
 ## Expanded Creator Center
 - [x] Private NFL weekly/ROS personal boards with autosave, ordering, tiers, notes and BB/approved-board baselines.
 - [x] Admin-only rolling review, feedback, publish/unpublish, pending edit locks and revision-safe frozen snapshots; creator access never grants admin.

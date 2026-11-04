@@ -180,6 +180,16 @@ export async function once(key: string) {
 
 /* ---------- Recipient helpers ---------- */
 
+/** Includes existing creators on their next visit; repeated grants do not spam. */
+export async function notifyCreatorAccess(userId: string) {
+  if (!(await once(`creator-access-welcome-v1:${userId}`))) return;
+  await notify([userId], "league_announcements", {
+    title: "You’re on the BB Sports creator team",
+    body: "Your Creator Center is ready. Bring your rankings and your voice.",
+    path: "/admin/creator",
+  });
+}
+
 async function leagueMemberIds(leagueId: string, exclude?: string) {
   const db = await admin();
   const { data } = await db
