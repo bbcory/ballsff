@@ -1,11 +1,11 @@
 # Open work
 
 ## Creator Studio overhaul
-- [ ] Dedicated creator access, admin-only account search/grant/revoke, safe Studio entry.
-- [ ] Four unified hubs, categorized content, shared library, mobile preview and canvas actions.
-- [ ] Trade grade, panic meter, waiver tier sheet, matchup tiers, shock stats and weekly superlatives.
-- [ ] Cross-sport content from recorded game box scores, never invented fantasy intel.
-- [ ] Permission/evidence regressions and signed-in phone/desktop save/export walkthrough.
+- [x] Dedicated creator role, RLS and server checks; admin-only account/name/exact-email search, creator-only grant/revoke, safe Studio and Settings entry. No broader admin privileges granted.
+- [x] Four unified hubs, categorized content, shared typed library, immediate mobile preview and canvas save/caption/download actions.
+- [x] Trade grade reuses Lab package valuation; panic meter, waiver tiers/FAAB suggestions, matchup tiers, selectable recorded shock stats and under-50%-rostered weekly unsung heroes. Editorial ratings remain editable.
+- [x] NBA/MLB/NHL/NFL game-post builder uses exact provider game/athlete IDs and recorded box-score stats. NBA Heat–Lakers event 401909921 saved successfully; missing stats stay unavailable. Historical multi-game minutes/streak analytics not invented.
+- [x] 42 permission/evidence/summary regressions passed. Cory's signed-in Studio team search and waiver save/reopen verified; phone panic preview and real Jefferson/Chase trade save/export verified at 1080×1920, NBA post save verified, no page errors, preview build OK. Temporary trade/game test posts removed. Two-account grant/revoke session walkthrough not exercised; no real user's role changed for testing. Not published.
 
 ## Full ESPN basketball sync
 - [x] Shared ESPN history importer supports the linked basketball league, provider ending-year seasons, stable team IDs and daily scoring periods mapped to matchup weeks.
