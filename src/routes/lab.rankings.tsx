@@ -34,7 +34,7 @@ function RankingsPage() {
     const all = (pool?.players ?? []).filter((p) => pos === "ALL" ? p.pos !== "K" && p.pos !== "DEF" : p.pos === pos);
     return mode === "week" ? [...all].sort((a, b) => b.week - a.week) : all;
   }, [pool, pos, mode]);
-  if (poolLoading || !pool) return <Loading />;
+  if (poolLoading || !pool) return <div><PageTitle title="Rankings" sub="BB Sports analysts"/><ApprovedRankings season={2026} week={9} kind={mode==='week'?'week':'ros'} preset={preset}/><Loading /></div>;
   const grouped = mode === "ros" ? tiers(list.slice(0, 80)) : [list.slice(0, 80)];
   return (
     <div>
