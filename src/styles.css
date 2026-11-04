@@ -11,7 +11,7 @@
 .creator-graphic > footer { margin-top: auto; }
 .creator-graphic .creator-plot { min-height: 288px; }
 .creator-stamp { animation: creator-reveal 180ms ease-out; }
-.creator-hub { background: var(--creator-workspace); }
+.creator-hub { background: var(--creator-workspace); color: var(--foreground); }
 .creator-masthead { background: var(--creator-masthead); border-bottom: 1px solid var(--border); }
 .creator-graphic { background: var(--creator-stage); box-shadow: var(--creator-shadow); border-top: 3px solid var(--lab); }
 /* Print/recording colors stay legible regardless of account appearance. */
@@ -48,6 +48,9 @@
 .creator-player img { filter: drop-shadow(var(--creator-portrait-shadow)); }
 .creator-tools { border-left: 2px solid var(--lab); padding-left: 1rem; }
 .creator-navigation { border-bottom: 1px solid var(--border); }
+.creator-navigation { scrollbar-width: thin; }
+.creator-hub :where(input, textarea, select) { color: var(--foreground); }
+.creator-hub :where(button, input, textarea, select):focus-visible { outline: 2px solid var(--lab); outline-offset: 3px; }
 .creator-navigation [aria-current="page"] { border-bottom: 3px solid var(--lab); color: var(--lab); background: var(--surface); }
 .creator-stamp { background: var(--creator-selected); }
 .creator-presentation .creator-graphic { min-height: calc(100dvh - 6rem); max-width: 900px; }
@@ -209,7 +212,7 @@
   --primary: oklch(0.63 0.185 259);
 
   --dynasty: oklch(0.8 0.15 85);
-  --creator-ink: oklch(0.15 0.012 260);
+  --creator-ink: oklch(0.15 0.022 260);
   --creator-paper: oklch(0.98 0.005 250);
   --creator-secondary-text: oklch(0.84 0.015 250);
   --creator-panel: oklch(0.21 0.012 260);

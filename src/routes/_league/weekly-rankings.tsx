@@ -16,6 +16,7 @@ import { leagueBundleQuery, playerPoolQuery } from "@/lib/engine-queries";
 import { rosterAddDrop } from "@/lib/engine.functions";
 import { setPendingAdd } from "@/lib/pending-add";
 import { logAction } from "@/lib/activity";
+import { ApprovedRankings } from "@/components/creator/approved-rankings";
 
 export const Route = createFileRoute("/_league/weekly-rankings")({
   head: () => ({
@@ -136,6 +137,7 @@ function WeeklyRankingsPage() {
         title="Weekly rankings"
         eyebrow={isNba ? (data?.startDay ? `Next 7 days · ${fmtDay(data.startDay)}–${fmtDay(data.endDay ?? "")}` : "Next 7 days") : data?.week ? `Week ${data.week} · updated ${new Date(data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week"}
       />
+      {!dailySport && data?.week && <ApprovedRankings season={bundle.data?.league.season ?? 2026} week={data.week} kind="week" preset="ppr"/>}
       {dailySport === "mlb" && pos === "SP" && (
         <button type="button" onClick={() => setTwoStart((v) => !v)}
           className={`min-h-9 rounded-md border px-3 text-[12px] font-bold ${twoStart ? "border-primary bg-primary/15 text-foreground" : "text-muted-foreground"}`}>
