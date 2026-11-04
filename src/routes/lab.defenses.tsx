@@ -49,10 +49,8 @@ function DefensesPage() {
   const freeIds = new Set(free.filter((p) => p.pos === "DEF").map((p) => p.id));
   const hasLeague = !!league && league.provider !== "manual";
   const shown = rows.filter((r) => !freeOnly || freeIds.has(r.player.id)).sort((a, b) => sort === "playoffs" ? b.player.schedule - a.player.schedule || b.window - a.window || a.player.id.localeCompare(b.player.id) : sort === "next" ? (b.cells[1]?.proj ?? -1) - (a.cells[1]?.proj ?? -1) : b.window - a.window);
-  const n = rows.length || 32;
   const maxOpp = rows.find((r) => r.cells.some((c) => c.oppOf))?.cells.find((c) => c.oppOf)?.oppOf ?? 32;
   const matchTone = (rank: number | null | undefined, of: number | undefined) => !rank || !of ? "bg-surface-2/50 text-muted-foreground" : rank <= 8 ? "bg-success/25 text-success" : rank > of - 8 ? "bg-destructive/20 text-destructive" : "bg-surface-2 text-muted-foreground";
-  const playoffTone = (ease: number) => ease >= 70 ? "bg-success/25 text-success" : ease <= 30 ? "bg-destructive/20 text-destructive" : "bg-surface-2 text-muted-foreground";
 
   return (
     <ToolPage
