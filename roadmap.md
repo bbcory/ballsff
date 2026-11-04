@@ -1,5 +1,11 @@
 # Open work
 
+## Unified Lab and Creator workflows
+- [ ] Group discovery, schedule planning, outcomes, streaming, matchup context, rankings/production and trade tools into shared workspaces; preserve every existing tool and URL.
+- [ ] Redesign Lab home and tool navigation with compact destinations, loaded-data summaries and useful decision shortcuts rather than empty space.
+- [ ] Connect Creator model recommendations to editable content drafts and pair production with saved work; preserve evidence, exports and exclusive admin approvals.
+- [ ] Test shared navigation and data preservation, inspect phone/desktop interactions, and report verification limits.
+
 ## D/ST playoff sort and grouping review
 - [x] Added Playoffs to Defense streams: shared weeks 15–17 cells and schedule-ease order with Playoffs, projected playoff points break ties; weekly sorts and availability preserved.
 - [x] Twelve regressions pass; real public snapshot isolated phone/desktop Playoffs → This week verified with no overflow or page errors; preview build OK. Full signed-in league availability walkthrough is blocked by unavailable authorized self-session.

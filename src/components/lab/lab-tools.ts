@@ -37,6 +37,7 @@ export const LAB_TOOLS: LabTool[] = [
   { key: "byes", to: "/lab/byes", label: "Byes", blurb: "Plan every week", group: "Schedule", icon: CalendarDays, keywords: ["bye", "byes", "planner"] },
   { key: "points-allowed", to: "/lab/points-allowed", label: "Points allowed", blurb: "By defense", group: "Matchups", icon: Shield, keywords: ["dvp", "points allowed", "matchup"] },
   { key: "defenses", to: "/lab/defenses", label: "D/ST streams", blurb: "Defenses week by week", group: "Matchups", icon: Shield, keywords: ["dst", "d/st", "defense", "stream", "streaming", "def"] },
+  { key: "kickers", to: "/lab/kickers", label: "Kicker streams", blurb: "Weekly kicker options", group: "Matchups", icon: Target, keywords: ["kicker", "kickers", "stream", "streaming"] },
   { key: "totals", to: "/lab/totals", label: "Totals", blurb: "Implied points", group: "Matchups", icon: Crosshair, keywords: ["implied", "totals", "vegas", "stack", "odds"] },
   { key: "weather", to: "/lab/weather", label: "Weather", blurb: "Wind, rain, script", group: "Matchups", icon: CloudRain, keywords: ["weather", "wind", "rain", "spread", "script"] },
 ];
