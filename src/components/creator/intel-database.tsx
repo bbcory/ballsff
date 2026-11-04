@@ -1,4 +1,6 @@
 import ResearchExplorer from "./research-explorer";
+import { lazy, Suspense } from "react";
+import type { GraphicConfig } from "./graphic-model";
 import { CreatorStage } from "./stage";
 import { PlayerPhoto } from "./player-photo";
 import { useMemo, useState } from "react";
@@ -20,8 +22,9 @@ const EMPTY_PLAYERS: LabPlayer[] = [];
 const selectClass = "h-10 min-w-0 rounded-md border border-border bg-surface px-2 text-sm";
 const number = (n: number | null | undefined) => n == null ? "—" : n.toFixed(1);
 
-export default function IntelDatabase({ initial, onContent }: { initial?: IntelSelection; onContent: (selection: IntelSelection) => void }) {
-  const [view, setView] = useState<"dossiers" | "explorer">("dossiers");
+const ForecastDesk = lazy(() => import("./forecast-desk"));
+export default function IntelDatabase({ initial, onContent, onDraft }: { initial?: IntelSelection; onContent: (selection: IntelSelection) => void; onDraft?: (config: GraphicConfig) => void }) {
+  const [view, setView] = useState<"dossiers" | "explorer" | "picks">("dossiers");
   const [preset, setPreset] = useState(initial?.preset ?? "ppr");
   const [mode, setMode] = useState<"players" | "teams">("players");
   const [term, setTerm] = useState("");
