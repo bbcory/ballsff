@@ -50,21 +50,21 @@ describe("cross-position prediction context",()=> {
   });
   it("QB fit is receiver-specific rather than a blanket team multiplier",()=> {
     const s=qbScenario(true), second=player("second","WR");
-    s.data.usage.second=[1,2,3,4,5,6].map(w=>usage(w,.2,{tgt:w<=4?10:1}));
+    s.data.usage["second"]=[1,2,3,4,5,6].map(w=>usage(w,.2,{tgt:w<=4?10:1}));
     const c=playerForecastContext(second,[...s.players,second],s.data);
     expect(c.observations.find(x=>x.kind==="quarterback")?.direction).toBeLessThan(0);
   });
   it("sparse QB evidence stays neutral",()=> {
-    const s=qbScenario(true); s.data.usage.backup=s.data.usage.backup?.slice(0,1)??[];
+    const s=qbScenario(true); s.data.usage["backup"]=s.data.usage["backup"]?.slice(0,1)??[];
     const c=playerForecastContext(s.receiver,s.players,s.data);
     expect(c.observations.filter(x=>x.kind==="quarterback")).toEqual([]);
     expect(c.gaps.some(x=>x.includes("fewer than two"))).toBe(true);
   });
   it("does not borrow usage from a previous team or incomplete/future weeks",()=> {
     const s=qbScenario(true);
-    s.data.usage.backup=(s.data.usage.backup??[]).map(x=>({...x,team:"ARI"}));
+    s.data.usage["backup"]=(s.data.usage["backup"]??[]).map(x=>({...x,team:"ARI"}));
     expect(playerForecastContext(s.receiver,s.players,s.data).observations.filter(x=>x.kind==="quarterback")).toEqual([]);
-    s.data.usage.backup=[usage(7,0,{att:40,passEpa:12}),usage(8,0,{att:40,passEpa:12})];
+    s.data.usage["backup"]=[usage(7,0,{att:40,passEpa:12}),usage(8,0,{att:40,passEpa:12})];
     expect(playerForecastContext(s.receiver,s.players,s.data).observations.filter(x=>x.kind==="quarterback")).toEqual([]);
   });
   it("loss of pass-catching weapons affects the QB only when his own paired efficiency supports it",()=> {
