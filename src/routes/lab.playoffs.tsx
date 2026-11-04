@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { Card, Loading, MatchupDot, PageTitle, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
 import { playoffStrength, scheduleBoard, type LabPlayer } from "@/lib/lab";
-import { streamPlan } from "@/lib/stream-plan";
+import { playoffDefenseBoard, streamPlan } from "@/lib/stream-plan";
 
 export const Route = createFileRoute("/lab/playoffs")({
   head: () => ({
@@ -54,7 +54,7 @@ function PlayoffsPage() {
   if (poolLoading || !pool) return <Loading />;
 
   const available = pool.players.filter((p) => !rostered.has(p.id));
-  const best = scheduleBoard(pool.players)
+  const best = (pos === "DEF" ? playoffDefenseBoard(pool.players).map((p) => ({ p })) : scheduleBoard(pool.players))
     .filter(({ p }) => (pos === "ALL" ? !["DEF", "K"].includes(p.pos) : p.pos === pos))
     .filter(({ p }) => team === "ALL" || p.team === team)
     .filter(({ p }) => who === "all" || !league || (who === "available" ? !rostered.has(p.id) : rostered.has(p.id)))
