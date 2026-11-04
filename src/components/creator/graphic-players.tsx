@@ -72,7 +72,7 @@ export function GraphicPlayers({ players, intel, config, onDetail, rank, spotlig
       const sections = spotlight ? spotlightSections(p, intel, config, ctx.sections) : ctx.sections;
       const lead = players.length <= 1 || (config.layout === "hero" && i === 0);
       // Big lists keep one section per card so the post stays readable instead of shrinking.
-      const limit = spotlight ? 6 : players.length <= 1 ? 5 : players.length >= 4 ? (lead ? 2 : 1) : lead || players.length === 2 ? 3 : 2;
+      const limit = spotlight ? 6 : players.length <= 1 ? 5 : players.length >= 3 ? (lead ? 2 : 1) : 3;
       const ratingFirst = RATING_CENTRIC.has(config.template);
       const tone = toneClass[config.template];
       return <article key={p.id} className={`social-player social-player-rich social-t-${config.template} ${tone} ${lead && players.length > 1 ? "social-player-hero" : ""}`}>
