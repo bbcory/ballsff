@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS creator_team_content_read ON public.creator_content; DROP POLICY IF EXISTS creator_team_content_save ON public.creator_content;

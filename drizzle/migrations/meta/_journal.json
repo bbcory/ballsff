@@ -1100,6 +1100,13 @@
       "when": 1793766212385,
       "tag": "0156_creator_private_content_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1793766247272,
+      "tag": "0157_creator_remove_shared_draft_policies",
+      "breakpoints": true
     }
   ]
 }
