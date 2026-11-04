@@ -7,7 +7,7 @@ async function admin() {
 }
 
 /** Past games and franchise names; history only changes weekly, so cache it. */
-async function historyFor(leagueId: string) {
+export async function historyFor(leagueId: string) {
   const { durableLab } = await import("./lab-cache.server");
   return durableLab(`record-watch-lore:v1:${leagueId}`, 30 * 60_000, 12 * 3600_000, async () => {
     const { gather } = await import("./league-lore.server");

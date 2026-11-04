@@ -24,6 +24,7 @@ import { ManagerLink } from "@/components/account/manager-link";
 import { MatchupTalk } from "@/components/league/matchup-talk";
 import { SeriesRecord } from "@/components/league/series-record";
 import { useDesignMode } from "@/components/design-mode";
+import { StorylinesCard } from "@/components/league/storylines-card";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -276,6 +277,8 @@ function MatchupDetail() {
           <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench premium={premium} />
         </div>
         <SeriesRecord leagueId={activeLeagueId} homeId={home} awayId={awayId} />
+        {/* The series line above already covers the record and streak. */}
+        <div className="mt-3"><StorylinesCard leagueId={activeLeagueId} week={week} home={home} skip={["series", "streak"]} /></div>
         <MatchupTalk leagueId={activeLeagueId} week={week} homeTeamId={home} />
       </GamePager>
     </div>

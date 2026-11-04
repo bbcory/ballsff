@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { useActiveLeague } from "@/lib/active-league";
 import { warRoomQuery } from "@/lib/war-room.functions";
 import { RecordWatchCard } from "@/components/league/record-watch-card";
+import { StorylinesCard } from "@/components/league/storylines-card";
 
 export const Route = createFileRoute("/_league/war-room")({
   head: () => ({
@@ -48,6 +49,7 @@ function WarRoom() {
       </Link>
 
       <RecordWatchCard leagueId={activeLeagueId} live={d.live} />
+      <StorylinesCard leagueId={activeLeagueId} week={d.week} home={d.matchupHome} />
 
       {d.games.length > 0 && (
         <section className="mb-4">
