@@ -2,6 +2,21 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-05 — Phone session: premium redesign, Creator Studio v2, reconcile
+
+**Rules for future terminal changes**
+
+- Two looks: `html[data-design="premium"|"classic"]` (`src/lib/design.ts`, `components/design-mode.tsx`). Premium is the default; Site Admin sets the default and each person can pick their own in Appearance. Premium-only layout goes behind `useDesignMode() === "premium"` or the `[html[data-design=premium]_&]:` Tailwind variant. Classic must stay unchanged.
+- Shared premium pieces: `SectionCard` renders gold small-caps titles in premium; small uppercase muted `h2/h3` labels turn gold via CSS. Use `panel` and these headings and new screens match automatically.
+- Scores / game page premium components live in `components/live/premium-live.tsx` (FeaturedGame, PremiumGameRow, PremiumDayStrip, PremiumField, PremiumWinBar, TeamTile). `ScoreSchedule` has `variant="list"`.
+- Creator graphics v2 styles are the "Creator graphics v2" block in `styles.css`; TikTok safe area is padding on `.social-safe.creator-story`. New layout `"list"` (Ranked list) and template `"tough"` (Sit 'em) in `graphic-model.ts`; `starterConfig()` powers Quick create.
+- Logo files are in `public/brand/` via `src/lib/brand.ts` (gold bezel mark).
+
+**Reconciled with the terminal work (this push)**
+
+- Co-managers now count in BB Points fantasy rewards, taunt team names, Player Card lineup XP (`lineupStarters` in `cards.server.ts`) and Rivalries.
+- Best ball: the home hero shows "My team" instead of "Set lineup"; My Team shows "Lineup sets itself" instead of Best lineup.
+
 ## 2026-11-05 — From the terminal session (10 features, migrations 0167–0172)
 
 Rebased onto the phone session's main (through 0a5d4df). Phone migrations 0165/0166 kept their numbers; terminal migrations were renumbered to 0167–0172. Tests + tsgo pass on the combined tree.
