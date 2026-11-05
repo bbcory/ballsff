@@ -2,6 +2,8 @@ import { Shield } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SportGlyph } from "@/components/live/sport-glyph";
+import { useDesignMode } from "@/components/design-mode";
+import { PremiumRouteLoading, PremiumSplash } from "@/components/loading";
 
 const SPORTS = ["nfl", "nba", "mlb", "nhl", "soccer"] as const;
 
@@ -11,6 +13,8 @@ const SPORTS = ["nfl", "nba", "mlb", "nhl", "soccer"] as const;
  * Rich enough to feel like the product, light enough to load instantly.
  */
 export function BrandSplash() {
+  const premium = useDesignMode() === "premium";
+  if (premium) return <PremiumSplash />;
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background">
       {/* Field backdrop: faint yard lines with hash marks */}
@@ -78,6 +82,8 @@ export function BrandSplash() {
  * while the new screen's data loads — no full-screen takeover.
  */
 export function RouteLoading() {
+  const premium = useDesignMode() === "premium";
+  if (premium) return <PremiumRouteLoading />;
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6">
       <span className="bb-splash-mark flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2">

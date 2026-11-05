@@ -27,6 +27,7 @@ import { CardsIntro } from "@/components/cards/cards-intro";
 import { DesignMode } from "@/components/design-mode";
 import { GetAppBanner } from "@/components/get-app-banner";
 import { StaleAppReload } from "@/components/stale-app-reload";
+import { NavProgress } from "@/components/loading";
 
 function NotFoundComponent() {
   return (
@@ -116,6 +117,7 @@ function RootComponent() {
         <ActivityTracker />
         <LaunchReset />
         <StaleAppReload />
+        <NavProgress />
         <GetAppBanner />
         <Outlet />
         <WhatsNewPopup />

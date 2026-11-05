@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { adminLeagueActivityQuery } from "@/lib/admin-insights.functions";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/admin_/leagues")({
   head: () => ({
@@ -37,7 +38,7 @@ function LeaguesPage() {
         </Button>
       </div>
       {error && <p className="text-sm text-destructive">{error.message}</p>}
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading…</LoadingLine>}
       <div className="panel divide-y divide-border">
         {rows.map((l) => (
           <div key={l.id} className="px-3 py-2.5">

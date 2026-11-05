@@ -10,6 +10,7 @@ import { bbLeadersQuery } from "@/lib/bb-leaders-queries";
 import { LEADER_RANGES, RANGE_LABELS, isLeaderRange, type LeaderMode, type LeaderRange } from "@/lib/bb-leaders";
 import { BB_SPORTS, bbTier, bbTone, hasBBScore } from "@/lib/bb-score";
 import { dayLabel, SPORTS, type SportKey } from "@/lib/sports-config";
+import { LoadingLine } from "@/components/loading";
 
 const PAGE = 50;
 
@@ -166,7 +167,7 @@ function LeadersPage() {
         {/* Rows */}
         <div className="mt-2 border-t border-border/60">
           {leaders.isLoading ? (
-            <p className="py-4 text-[12px] text-muted-foreground">Loading leaders…</p>
+            <LoadingLine className="py-4 text-[12px] text-muted-foreground">Loading leaders…</LoadingLine>
           ) : rows.length === 0 ? (
             <p className="py-4 text-[12px] text-muted-foreground">
               Nothing graded in this span yet.

@@ -17,6 +17,7 @@ import { rosterAddDrop } from "@/lib/engine.functions";
 import { setPendingAdd } from "@/lib/pending-add";
 import { logAction } from "@/lib/activity";
 import { ApprovedRankings } from "@/components/creator/approved-rankings";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/weekly-rankings")({
   head: () => ({
@@ -166,7 +167,7 @@ function WeeklyRankingsPage() {
       <div className="grid grid-cols-[1.5rem_1fr_3rem_2.5rem_1rem] gap-2 px-2 text-[10px] font-semibold uppercase text-muted-foreground">
         <span>#</span><span>Player</span><span className="text-right">{isNba ? "Wk pts" : "Proj"}</span><span className="text-center">Mtch</span><span />
       </div>
-      {isLoading && <p className="px-2 text-sm text-muted-foreground">Loading rankings…</p>}
+      {isLoading && <LoadingLine className="px-2 text-sm text-muted-foreground">Loading rankings…</LoadingLine>}
       {!isLoading && rows.length === 0 && <p className="px-2 text-sm text-muted-foreground">No {LABEL[pos] ?? pos} rankings yet this week.</p>}
       <ol className="divide-y divide-border rounded-lg border border-border bg-surface">
         {rows.map((p) => {

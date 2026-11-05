@@ -30,6 +30,7 @@ import {
   type OffseasonStage,
   type Window,
 } from "@/lib/dynasty";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/dynasty")({
   head: () => ({
@@ -91,10 +92,10 @@ function DynastyPage() {
     [data],
   );
 
-  if (!leagueId) return <p className="panel px-6 py-10 text-center text-sm text-muted-foreground">Loading your leagues…</p>;
+  if (!leagueId) return <LoadingLine className="panel px-6 py-10 text-center text-sm text-muted-foreground">Loading your leagues…</LoadingLine>;
 
   if (overview.isLoading) {
-    return <p className="panel px-6 py-10 text-center text-sm text-muted-foreground">Loading dynasty HQ…</p>;
+    return <LoadingLine className="panel px-6 py-10 text-center text-sm text-muted-foreground">Loading dynasty HQ…</LoadingLine>;
   }
 
   if (!data?.enabled) {

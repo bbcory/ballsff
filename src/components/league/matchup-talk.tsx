@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth";
 import { deleteMatchupTalk, listMatchupTalk, postMatchupTalk } from "@/lib/matchup-talk.functions";
+import { LoadingLine } from "@/components/loading";
 
 function ago(iso: string) {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -47,7 +48,7 @@ export function MatchupTalk({ leagueId, week, homeTeamId }: { leagueId: string |
         <MessageCircle className="h-3.5 w-3.5" /> Matchup talk
       </h2>
       {q.isLoading ? (
-        <p className="py-3 text-center text-xs text-muted-foreground">Loading…</p>
+        <LoadingLine className="py-3 text-center text-xs text-muted-foreground">Loading…</LoadingLine>
       ) : rows.length === 0 ? (
         <p className="py-3 text-center text-xs text-muted-foreground">No talk yet. Say something to your opponent.</p>
       ) : (

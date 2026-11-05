@@ -4,6 +4,7 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, XAx
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { winHistoryQuery } from "@/lib/engine-queries";
+import { LoadingLine } from "@/components/loading";
 
 const ET = "America/New_York";
 
@@ -187,7 +188,7 @@ export function WinHistorySheet({
         </DialogHeader>
 
         {history.isLoading ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">Loading the timeline…</p>
+          <LoadingLine className="py-8 text-center text-xs text-muted-foreground">Loading the timeline…</LoadingLine>
         ) : points.length < 2 ? (
           <p className="py-8 text-center text-xs text-muted-foreground">
             We only have one reading so far. A new point is saved every hour through the week and every few minutes once games

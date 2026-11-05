@@ -12,6 +12,7 @@ import { deleteRankingSnapshot, getRankingSnapshot } from "@/lib/league.function
 import { PageHeader } from "@/components/league/page-header";
 import { Movement } from "@/components/league/movement";
 import { Button } from "@/components/ui/button";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/archive")({
   head: () => ({
@@ -205,7 +206,7 @@ function PlayerArchive() {
       </aside>
 
       <section className="panel p-5">
-        {detail.isPending && <p className="text-sm text-muted-foreground">Loading board…</p>}
+        {detail.isPending && <LoadingLine className="text-sm text-muted-foreground">Loading board…</LoadingLine>}
         {!detail.isPending && rows.length === 0 && (
           <p className="text-sm text-muted-foreground">Select a board to view it.</p>
         )}

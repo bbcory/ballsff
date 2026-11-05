@@ -4,6 +4,7 @@ import { Bell } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { LoadingLine } from "@/components/loading";
 
 export type ActivityRow = {
   id: string;
@@ -70,7 +71,7 @@ export function ActivitySection() {
         )}
       </h2>
       {q.isLoading ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">Loading…</p>
+        <LoadingLine className="px-4 pb-4 text-sm text-muted-foreground">Loading…</LoadingLine>
       ) : list.length === 0 ? (
         <p className="px-4 pb-4 text-sm text-muted-foreground">Alerts you receive will collect here.</p>
       ) : (

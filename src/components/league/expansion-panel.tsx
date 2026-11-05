@@ -16,6 +16,7 @@ import {
   startExpansionFn,
 } from "@/lib/expansion.functions";
 import { ROOKIE_ENTRY_LABELS, type RookieEntry } from "@/lib/expansion";
+import { LoadingLine } from "@/components/loading";
 
 const key = (leagueId: string) => ["engine", "expansion", leagueId];
 
@@ -63,7 +64,7 @@ export function ExpansionPanel({ leagueId, isCommish }: { leagueId: string | nul
     refetchInterval: (query) => (query.state.data?.expansion?.status === "draft" ? 3000 : false),
   });
   if (!leagueId) return null;
-  if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading expansion…</p>;
+  if (q.isLoading) return <LoadingLine className="text-sm text-muted-foreground">Loading expansion…</LoadingLine>;
   if (q.error || !q.data) return <p className="text-sm text-destructive">{(q.error as Error)?.message ?? "Couldn't load expansion."}</p>;
   const s = q.data;
   const exp = s.expansion;

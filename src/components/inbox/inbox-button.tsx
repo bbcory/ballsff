@@ -11,6 +11,7 @@ import { LeagueInviteItem, useMyLeagueInvites } from "@/lib/league-invites";
 import { SocialInbox } from "@/components/account/social-inbox";
 import { ActivitySection, useActivity } from "@/components/inbox/activity-section";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { LoadingLine } from "@/components/loading";
 
 /** League invites, shown at the top of every inbox. */
 export function LeagueInvitesSection() {
@@ -24,7 +25,7 @@ export function LeagueInvitesSection() {
         {list.length > 0 && <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{list.length}</span>}
       </h2>
       {invites.isLoading ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">Loading…</p>
+        <LoadingLine className="px-4 pb-4 text-sm text-muted-foreground">Loading…</LoadingLine>
       ) : list.length === 0 ? (
         <p className="px-4 pb-4 text-sm text-muted-foreground">No invites right now.</p>
       ) : (

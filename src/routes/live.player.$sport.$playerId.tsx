@@ -20,6 +20,7 @@ import { InjuryDetail } from "@/components/status/injury-detail";
 import { GameTrend } from "@/components/charts/game-trend";
 import { UsageTrend } from "@/components/charts/usage-trend";
 import { PlayerCardPanel } from "@/components/cards/player-card-panel";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/live/player/$sport/$playerId")({
   validateSearch: (search: { date?: string }) => ({
@@ -78,7 +79,7 @@ function PlayerProfilePage() {
       backSearch={{ sport, date }}
     >
       {query.isLoading ? (
-        <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading…</p>
+        <LoadingLine className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading…</LoadingLine>
       ) : !profile ? (
         <div className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
           <p>We could not load this player right now.</p>

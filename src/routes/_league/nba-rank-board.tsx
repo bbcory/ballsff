@@ -13,6 +13,7 @@ import { getNbaRankBoard, resetNbaRankBoard, saveNbaRankBoard, type NbaBoardRow 
 import { cn } from "@/lib/utils";
 import { positionFilters, sportNoun } from "@/lib/fantasy-sports";
 import { z } from "zod";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/nba-rank-board")({
   head: () => ({
@@ -141,7 +142,7 @@ function Editor() {
           <button key={p} onClick={() => setPos(p)} className={cn("h-7 shrink-0 rounded-full px-3 text-[11px] font-semibold", pos === p ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground")}>{p}</button>
         ))}
       </div>
-      {q.isLoading ? <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p> : (
+      {q.isLoading ? <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Loading…</LoadingLine> : (
         <div className="divide-y divide-border rounded-xl border border-border bg-card">
           {visible.map((id, i) => {
             const r = byId.get(id);

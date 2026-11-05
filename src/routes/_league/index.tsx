@@ -46,6 +46,7 @@ import { ConfirmButton } from "@/components/league/confirm-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { isDailySport } from "@/lib/fantasy-sports";
+import { LoadingLine } from "@/components/loading";
 
 
 export const Route = createFileRoute("/_league/")({
@@ -215,7 +216,7 @@ function PositionRankingsPanel() {
           </button>
         ))}
       </div>
-      {isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
+      {isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading rankings…</LoadingLine>}
 
       {!isLoading && !hasAny && (
         <p className="text-sm text-muted-foreground">{view === "week" ? "This week's board is updating. Rest-of-season rankings are still available." : "No players ranked yet."}</p>
@@ -423,7 +424,7 @@ function HoopsRankingsPanel({ leagueId, sport }: { leagueId: string | null; spor
   return (
     <SectionCard title="Player rankings" eyebrow="Projected points" icon={Star} collapsible defaultOpen={false} weight="quiet"
       action={<Link to="/weekly-rankings" className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary">This week <ArrowRight className="h-3.5 w-3.5" /></Link>}>
-      {isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
+      {isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading rankings…</LoadingLine>}
       <div className="grid gap-3 sm:grid-cols-3">
         {groups.map((group) => (
           <div key={group.pos} className="rounded-lg border border-border bg-surface-2 p-3">

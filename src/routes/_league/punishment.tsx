@@ -12,6 +12,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { useAuth } from "@/lib/auth";
 import { shrinkImage } from "@/lib/images";
 import { completePunishment, punishmentQuery, setPunishment, setPunishmentLoser, submitPunishmentProof } from "@/lib/punishment.functions";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/punishment")({
   head: () => ({
@@ -68,7 +69,7 @@ function PunishmentPage() {
 
   const d = q.data;
   if (!activeLeagueId) return <PageHeader eyebrow="Last place" title="Punishment" />;
-  if (q.isLoading || !d) return <><PageHeader eyebrow="Last place" title="Punishment" /><p className="panel p-6 text-center text-sm text-muted-foreground">Loading…</p></>;
+  if (q.isLoading || !d) return <><PageHeader eyebrow="Last place" title="Punishment" /><LoadingLine className="panel p-6 text-center text-sm text-muted-foreground">Loading…</LoadingLine></>;
   const cur = d.current;
 
   return (

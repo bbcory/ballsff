@@ -11,6 +11,7 @@ import { adminPersonSettingsQuery } from "@/lib/admin-insights.functions";
 import { AdminHonorEditor } from "@/components/honors/admin-honor-editor";
 import { ProfileHonors } from "@/components/honors/profile-honors";
 import { AdminPasswordReset } from "@/components/admin/admin-password-reset";
+import { LoadingLine } from "@/components/loading";
 
 function PersonSettings({ userId }: { userId: string }) {
   const { data } = useQuery(adminPersonSettingsQuery(userId));
@@ -172,7 +173,7 @@ function PersonPage() {
       </div>
 
       {error && <p className="text-sm text-red-400">{error.message}</p>}
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading…</LoadingLine>}
 
       {!isLoading && events.length === 0 && (
         <p className="panel p-4 text-sm text-muted-foreground">Nothing recorded yet for this person.</p>

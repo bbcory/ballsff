@@ -13,6 +13,7 @@ import { boardQuery } from "@/lib/predict-queries";
 import { PREDICT_SPORTS } from "@/lib/predict-config";
 import { sportConfig, type SportKey } from "@/lib/sports-config";
 import type { MarketRow } from "@/lib/predict.functions";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/predict/")({
   head: () => ({
@@ -108,7 +109,7 @@ function PredictBoard() {
           ))}
         </div>
 
-        {board.isLoading && <p className="py-8 text-center text-[12px] text-muted-foreground">Loading the board…</p>}
+        {board.isLoading && <LoadingLine className="py-8 text-center text-[12px] text-muted-foreground">Loading the board…</LoadingLine>}
 
         {!board.isLoading && !slate.length && (
           <div className="rounded-xl border border-border/70 bg-surface-2 p-4 text-center">

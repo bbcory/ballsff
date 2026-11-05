@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { adminDataHealthQuery, adminHealthQuery, nflRolloverQuery } from "@/lib/admin-insights.functions";
 import { AdminShell, timeAgo } from "@/components/admin/admin-shell";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/admin_/health")({
   head: () => ({
@@ -28,7 +29,7 @@ function HealthPage() {
   return (
     <AdminShell title="Health" description="Is everything updating like it should?">
       {error && <p className="text-sm text-destructive">{error.message}</p>}
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading…</LoadingLine>}
       {data && (
         <>
           <section className="panel divide-y divide-border">
@@ -55,7 +56,7 @@ function HealthPage() {
 
           <section className="panel divide-y divide-border">
             <p className="px-3 py-2 text-sm font-bold">Data sources</p>
-            {dh.isLoading && <p className="px-3 py-2 text-xs text-muted-foreground">Checking sources…</p>}
+            {dh.isLoading && <LoadingLine className="px-3 py-2 text-xs text-muted-foreground">Checking sources…</LoadingLine>}
             {dh.data?.sources.map((s) => (
               <div key={s.label} className="flex items-start gap-2 px-3 py-2 text-xs">
                 <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${s.stale ? "bg-destructive" : s.fallback ? "bg-warning" : "bg-success"}`} />

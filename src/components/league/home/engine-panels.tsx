@@ -33,6 +33,7 @@ import { RivalryBanner } from "@/components/league/rivalry-banner";
 import { useDesignMode } from "@/components/design-mode";
 import { ManagerLink } from "@/components/account/manager-link";
 import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
+import { LoadingLine } from "@/components/loading";
 
 function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -86,7 +87,7 @@ export function EngineHero() {
             <button type="button" onClick={() => mq.refetch()} className="text-sm font-semibold text-primary">Retry</button>
           </div>
         ) : mq.isFetching || mq.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading your matchup…</p>
+          <LoadingLine className="text-sm text-muted-foreground">Loading your matchup…</LoadingLine>
         ) : (
           <p className="text-sm text-muted-foreground">No matchup to show yet — check back once the schedule is set.</p>
         )}
@@ -455,7 +456,7 @@ export function EngineStandings() {
     >
       {tab === "standings" ? (
         <>
-          {standings.isLoading && <p className="text-sm text-muted-foreground">Loading standings…</p>}
+          {standings.isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading standings…</LoadingLine>}
           {!standings.isLoading && rows.length === 0 && (
             <p className="text-sm text-muted-foreground">Standings appear once teams are set up.</p>
           )}

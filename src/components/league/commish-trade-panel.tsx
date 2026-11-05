@@ -9,6 +9,7 @@ import { leagueBundleQuery, leagueRostersQuery } from "@/lib/engine-queries";
 import { commishExecuteLeagueTrade } from "@/lib/engine.functions";
 import { Button } from "@/components/ui/button";
 import { SectionCard } from "@/components/league/section-card";
+import { LoadingLine } from "@/components/loading";
 
 /**
  * Lets the commissioner record a trade the two managers already agreed on and
@@ -155,7 +156,7 @@ function TeamColumn({
       </select>
 
       {!value && <p className="text-xs text-muted-foreground">Pick a team to see its players.</p>}
-      {value && loading && <p className="text-xs text-muted-foreground">Loading roster…</p>}
+      {value && loading && <LoadingLine className="text-xs text-muted-foreground">Loading roster…</LoadingLine>}
       {value && !loading && roster.length === 0 && (
         <p className="text-xs text-muted-foreground">No players on that roster.</p>
       )}

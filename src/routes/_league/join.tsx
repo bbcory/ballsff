@@ -11,6 +11,7 @@ import { joinLeague } from "@/lib/engine.functions";
 import { previewLeagueCode } from "@/lib/invites.functions";
 import { Button } from "@/components/ui/button";
 import { DynastyCrown } from "@/components/league/dynasty-badge";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/join")({
   validateSearch: (s: Record<string, unknown>) => ({ code: typeof s["code"] === "string" ? s["code"] : "" }),
@@ -64,7 +65,7 @@ function JoinPage() {
   return (
     <div className="panel mx-auto mt-6 max-w-sm space-y-3 p-6 text-center">
       {q.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading invite…</p>
+        <LoadingLine className="text-sm text-muted-foreground">Loading invite…</LoadingLine>
       ) : !d ? (
         <p className="text-sm text-muted-foreground">That invite link isn't valid anymore. Ask for a new one.</p>
       ) : (

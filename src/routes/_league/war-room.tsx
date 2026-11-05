@@ -7,6 +7,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { warRoomQuery } from "@/lib/war-room.functions";
 import { RecordWatchCard } from "@/components/league/record-watch-card";
 import { StorylinesCard } from "@/components/league/storylines-card";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/war-room")({
   head: () => ({
@@ -30,7 +31,7 @@ function WarRoom() {
   const [filter, setFilter] = useState<Filter>("all");
   const d = q.data;
 
-  if (q.isLoading) return <><PageHeader eyebrow="Game day" title="War Room" /><p className="panel p-6 text-center text-sm text-muted-foreground">Loading your matchup…</p></>;
+  if (q.isLoading) return <><PageHeader eyebrow="Game day" title="War Room" /><LoadingLine className="panel p-6 text-center text-sm text-muted-foreground">Loading your matchup…</LoadingLine></>;
   if (q.isError || !d) return <><PageHeader eyebrow="Game day" title="War Room" /><p className="panel p-6 text-center text-sm text-muted-foreground">Couldn't load the War Room. <button className="font-semibold text-primary" onClick={() => q.refetch()}>Retry</button></p></>;
   if (!d.supported) return <><PageHeader eyebrow="Game day" title="War Room" /><p className="panel p-6 text-center text-sm text-muted-foreground">The War Room isn’t available for this sport yet.</p></>;
   if (!d.me) return <><PageHeader eyebrow="Game day" title="War Room" /><p className="panel p-6 text-center text-sm text-muted-foreground">You need a team in this league to use the War Room.</p></>;

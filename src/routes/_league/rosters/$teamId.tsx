@@ -12,6 +12,7 @@ import { InjuryTag } from "@/components/league/injury-tag";
 import { ContactMember } from "@/components/account/contact-member";
 import { tradeHistoryQuery } from "@/lib/trade-history.functions";
 import { tradeRecord } from "@/lib/trade-retro";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/rosters/$teamId")({
   head: () => ({
@@ -82,7 +83,7 @@ function TeamPage() {
           </h2>
         </div>
         {rosters.isLoading ? (
-          <p className="px-5 py-12 text-center text-sm text-muted-foreground">Loading roster…</p>
+          <LoadingLine className="px-5 py-12 text-center text-sm text-muted-foreground">Loading roster…</LoadingLine>
         ) : roster.length === 0 ? (
           <p className="px-5 py-12 text-center text-sm text-muted-foreground">
             No players on this roster yet — they arrive with the draft.

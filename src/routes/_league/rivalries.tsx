@@ -8,6 +8,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { useAuth } from "@/lib/auth";
 import { rivalriesQuery } from "@/lib/war-room.functions";
 import { buildSeries, fromSide } from "@/lib/rivalry-series";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/rivalries")({
   head: () => ({
@@ -40,7 +41,7 @@ function RivalriesPage() {
     <>
       <PageHeader eyebrow="Season" title="Rivalries" description="Head-to-head records between every team, from finished weeks." />
       {q.isLoading ? (
-        <p className="panel p-6 text-center text-sm text-muted-foreground">Loading rivalries…</p>
+        <LoadingLine className="panel p-6 text-center text-sm text-muted-foreground">Loading rivalries…</LoadingLine>
       ) : !q.data || series.length === 0 ? (
         <p className="panel p-6 text-center text-sm text-muted-foreground">No finished matchups yet. Records show up here after Week 1 is final.</p>
       ) : (

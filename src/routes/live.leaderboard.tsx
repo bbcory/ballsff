@@ -11,6 +11,7 @@ import { myAccuracyQuery, myPickHistoryQuery, predictionLeaderboardQuery } from 
 import { pickBoardQuery } from "@/lib/daily-picks-queries";
 import { miniGameBoardQuery } from "@/lib/mini-games-queries";
 import { easternDayKey, SPORT_KEYS, sportConfig, type SportKey } from "@/lib/sports-config";
+import { LoadingLine } from "@/components/loading";
 
 type Track = "pick5" | "props" | "mini";
 type Range = "day" | "week" | "season";
@@ -182,7 +183,7 @@ function LeaderboardPage() {
                 </div>
 
                 {history.isLoading ? (
-                  <p className="border-y border-border/60 py-3 text-[12px] text-muted-foreground">Loading your picks…</p>
+                  <LoadingLine className="border-y border-border/60 py-3 text-[12px] text-muted-foreground">Loading your picks…</LoadingLine>
                 ) : historyGames.length === 0 ? (
                   <p className="border-y border-border/60 py-3 text-[12px] text-muted-foreground">
                     {historyFilter === "correct" ? "No correct picks in this view yet." : "Your game picks will appear here."}

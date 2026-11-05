@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { searchGifs, type GifResult } from "@/lib/gif.functions";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { LoadingLine } from "@/components/loading";
 
 export function GifPicker({
   open,
@@ -58,7 +59,7 @@ export function GifPicker({
               this opens right up.
             </p>
           ) : loading && results.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+            <LoadingLine className="p-4 text-sm text-muted-foreground">Loading…</LoadingLine>
           ) : results.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">Nothing matched that.</p>
           ) : (

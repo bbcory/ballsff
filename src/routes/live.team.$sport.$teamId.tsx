@@ -16,6 +16,7 @@ import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
 import { FollowButton } from "@/components/live/follow-button";
 import { isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
+import { LoadingLine } from "@/components/loading";
 
 type RosterSort = "group" | "number" | "name" | "position";
 
@@ -122,7 +123,7 @@ function TeamProfilePage() {
           UFC fighters do not have team profile pages yet. Head back to the fight card for live results.
         </p>
       ) : page.isLoading ? (
-        <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading…</p>
+        <LoadingLine className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading…</LoadingLine>
       ) : !profile ? (
         <div className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
           <p>We could not load this team right now.</p>

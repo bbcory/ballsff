@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { projectionBacktest, projectionFactorReport, projectionEngineHealth, rebuildProjectionEngine } from "@/lib/projection.functions";
 import { Button } from "@/components/ui/button";
+import { LoadingLine } from "@/components/loading";
 
 interface Backtest {
   week: number;
@@ -91,7 +92,7 @@ export function ProjectionEnginePanel() {
           <Stat label="Last build" value={data.lastBuiltAt ? new Date(data.lastBuiltAt).toLocaleString() : "never"} />
         </dl>
       ) : (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <LoadingLine className="text-sm text-muted-foreground">Loading…</LoadingLine>
       )}
 
       <div className="flex flex-wrap gap-2">

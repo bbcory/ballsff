@@ -8,6 +8,7 @@ import { PredictShell, PredictSignedOut } from "@/components/predict/predict-she
 import { leadersQuery } from "@/lib/predict-queries";
 import { myLeaguesQuery } from "@/lib/engine-queries";
 import { UserAvatar } from "@/components/league/identity";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/predict/leaders")({
   head: () => ({
@@ -91,7 +92,7 @@ function LeadersPage() {
           <p className="py-6 text-center text-[12px] text-muted-foreground">Join a league to see this board.</p>
         )}
 
-        {rows.isLoading && <p className="py-8 text-center text-[12px] text-muted-foreground">Loading…</p>}
+        {rows.isLoading && <LoadingLine className="py-8 text-center text-[12px] text-muted-foreground">Loading…</LoadingLine>}
         {!rows.isLoading && !(rows.data ?? []).length && (
           <p className="py-8 text-center text-[12px] text-muted-foreground">
             Nobody has a graded pick in this window yet.

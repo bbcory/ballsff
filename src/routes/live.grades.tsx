@@ -9,6 +9,7 @@ import { BBScoreInfo } from "@/components/live/bb-score-info";
 import { dailyGradesQuery } from "@/lib/bb-score-queries";
 import { BB_SPORTS, bbTier, bbTone, hasBBScore } from "@/lib/bb-score";
 import { dayLabel, easternDayKey, SPORTS, type SportKey } from "@/lib/sports-config";
+import { LoadingLine } from "@/components/loading";
 
 type SortKey = "score" | "worst" | "name" | "team";
 
@@ -190,7 +191,7 @@ function GradesPage() {
         {/* Rows */}
         <div className="mt-2 border-t border-border/60">
           {grades.isLoading ? (
-            <p className="py-4 text-[12px] text-muted-foreground">Loading today&apos;s grades…</p>
+            <LoadingLine className="py-4 text-[12px] text-muted-foreground">Loading today&apos;s grades…</LoadingLine>
           ) : filtered.length === 0 ? (
             <p className="py-4 text-[12px] text-muted-foreground">
               No graded performances here yet. Scores appear once games get underway.

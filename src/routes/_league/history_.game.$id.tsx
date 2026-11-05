@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PageHeader } from "@/components/league/page-header";
 import { useActiveLeague } from "@/lib/active-league";
 import { getLoreGame } from "@/lib/league-lore.functions";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/history_/game/$id")({
   head: () => ({
@@ -32,7 +33,7 @@ function GamePage() {
     <>
       <Link to="/history" search={{ tab: "h2h" }} className="mb-2 inline-block text-xs text-muted-foreground hover:text-foreground">‹ Head-to-Head</Link>
       <PageHeader eyebrow={d ? `${d.season} · Week ${d.week}${d.playoff ? " · Playoffs" : ""}` : "Archive"} title={d ? `${d.home.name} vs ${d.away.name}` : "Box score"} />
-      {q.isLoading ? <p className="panel p-6 text-center text-sm text-muted-foreground">Loading box score…</p> : q.error || !d ? (
+      {q.isLoading ? <LoadingLine className="panel p-6 text-center text-sm text-muted-foreground">Loading box score…</LoadingLine> : q.error || !d ? (
         <p className="panel p-6 text-center text-sm text-muted-foreground">This box score isn't in the archive.</p>
       ) : (
         <>

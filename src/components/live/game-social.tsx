@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "@/components/league/identity";
+import { LoadingLine } from "@/components/loading";
 
 export function GameSocial({
   sport,
@@ -144,7 +145,7 @@ export function GameSocial({
       {expanded && (
         <div className="mt-3">
           {query.isLoading ? (
-            <p className="py-4 text-sm text-muted-foreground">Loading conversation…</p>
+            <LoadingLine className="py-4 text-sm text-muted-foreground">Loading conversation…</LoadingLine>
           ) : query.isError ? (
             <Button variant="outline" onClick={() => void query.refetch()}>
               Retry conversation

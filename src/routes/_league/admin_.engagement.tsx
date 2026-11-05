@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { adminEngagementQuery } from "@/lib/admin-insights.functions";
 import { AdminShell, Bars } from "@/components/admin/admin-shell";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/admin_/engagement")({
   head: () => ({
@@ -29,7 +30,7 @@ function EngagementPage() {
   return (
     <AdminShell title="Engagement" description="Last 30 days. Totals only.">
       {error && <p className="text-sm text-destructive">{error.message}</p>}
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading…</LoadingLine>}
       {data && (
         <>
           <section className="panel p-4">

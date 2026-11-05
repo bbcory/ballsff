@@ -18,6 +18,7 @@ import { dropsQuery, myLockerQuery, publicLockerQuery } from "@/lib/cards-querie
 import { setLockerSettings, type LockerCard, type OwnedMoment } from "@/lib/cards.functions";
 import { lockerImage } from "@/lib/card-art";
 import { CARD_SPORT_LABEL, TIER_LABEL, tierIndex, type CardSport } from "@/lib/cards";
+import { LoadingLine } from "@/components/loading";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -152,7 +153,7 @@ function MyLocker() {
       </div>
     );
   }
-  if (locker.isLoading) return <p className="py-10 text-center text-sm text-muted-foreground">Opening your Locker…</p>;
+  if (locker.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Opening your Locker…</LoadingLine>;
   const data = locker.data;
   if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">Couldn't load your Locker. Pull to refresh.</p>;
 
@@ -222,7 +223,7 @@ function PublicLocker({ userId }: { userId: string }) {
   const data = q.data;
   const cards = useMemo(() => (data && data.found && !data.hidden ? sortCards(data.cards.filter((c) => sport === "all" || c.sport === sport), sort) : []), [data, sport, sort]);
 
-  if (q.isLoading) return <p className="py-10 text-center text-sm text-muted-foreground">Opening Locker…</p>;
+  if (q.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Opening Locker…</LoadingLine>;
   if (!data || !data.found) return <p className="py-10 text-center text-sm text-muted-foreground">This Locker doesn't exist.</p>;
   if (data.hidden) return <p className="py-10 text-center text-sm text-muted-foreground">{data.owner.name} keeps their Locker private.</p>;
 
@@ -257,7 +258,7 @@ function Drops() {
         A Moment Card drops when a player has one of the biggest games of the night. Only 5 copies, one per person, open for 24 hours.
         Owners of that player's card get the first hour.
       </p>
-      {q.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading drops…</p>}
+      {q.isLoading && <LoadingLine className="py-6 text-center text-sm text-muted-foreground">Loading drops…</LoadingLine>}
       {!q.isLoading && live.length === 0 && (
         <p className="rounded-xl border border-border p-5 text-center text-sm text-muted-foreground">No drops open right now. They open after the night's games are final.</p>
       )}

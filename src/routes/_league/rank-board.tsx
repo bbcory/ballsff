@@ -39,6 +39,7 @@ import {
   getRankAssist,
   type BoardPlayer,
 } from "@/lib/rankings.functions";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/rank-board")({
   head: () => ({
@@ -367,7 +368,7 @@ function RankBoardEditor() {
         </button>
         {historyOpen && (
           <div className="mt-3 space-y-2">
-            {backups.isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
+            {backups.isLoading && <LoadingLine className="text-xs text-muted-foreground">Loading…</LoadingLine>}
             {backups.data?.length === 0 && <p className="text-xs text-muted-foreground">No earlier versions yet — one is kept every time the board gets replaced.</p>}
             {backups.data?.map((b) => (
               <div key={b.at} className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-2">
@@ -423,7 +424,7 @@ function RankBoardEditor() {
         )}
       </div>
 
-      {board.isLoading && <p className="text-sm text-muted-foreground">Loading the board…</p>}
+      {board.isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading the board…</LoadingLine>}
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={shown.map((p) => p.player_id)} strategy={verticalListSortingStrategy}>

@@ -12,6 +12,7 @@ import { ProfileHonors } from "@/components/honors/profile-honors";
 import { UserAvatar } from "@/components/league/identity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/admin_/honors")({
   head: () => ({ meta: [
@@ -33,7 +34,7 @@ function HonorsPage() {
     {member ? <><Button variant="ghost" size="sm" onClick={() => setMember(null)}>← All members</Button><div className="flex items-center gap-3"><UserAvatar name={member.name} path={member.avatarPath} size={48} /><div className="min-w-0 flex-1"><p className="truncate text-lg font-bold">{member.name}</p><p className="text-xs text-muted-foreground">@{member.username}</p></div><ProfileHonors userId={member.userId} /></div><AdminHonorEditor key={member.userId} userId={member.userId} name={member.name} /></> : <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{HONORS.map(h => <article key={h.key} className="honor-gallery-item rounded-lg border border-border p-4"><div className="flex items-center gap-3"><HonorMark honorKey={h.key} large /><div><h2 className="text-lg font-bold">{h.name}</h2><p className={`honor-label ${h.tone} text-[11px] font-semibold uppercase`}>{h.subtitle}</p></div></div><p className="mt-2 text-sm leading-relaxed">{h.description}</p><p className="mt-2 text-xs leading-relaxed text-muted-foreground">{h.detail}</p></article>)}</div>
       <section className="space-y-3 border-t border-border pt-5"><h2 className="text-base font-bold">Recognize a member</h2><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search members to recognize" placeholder="Search name or username" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" /></div>
-      {error && <p className="text-sm text-destructive">Members could not be loaded.</p>}{isLoading && <p className="text-sm text-muted-foreground">Loading members…</p>}
+      {error && <p className="text-sm text-destructive">Members could not be loaded.</p>}{isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading members…</LoadingLine>}
       <div className="divide-y divide-border">{members?.map(m => <Button key={m.user_id} variant="ghost" className="h-auto w-full justify-start gap-3 rounded-none px-1 py-3" onClick={() => setMember({ userId: m.user_id, name: m.display_name || m.username || "Member", username: m.username, avatarPath: m.avatar_path })}><UserAvatar name={m.display_name || m.username || "Member"} path={m.avatar_path} size={36} /><span className="min-w-0 flex-1 text-left"><span className="block truncate font-semibold">{m.display_name || m.username}</span><span className="block text-xs font-normal text-muted-foreground">@{m.username}{m.created_at ? ` · Joined ${new Date(m.created_at).toLocaleDateString()}` : ""}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" /></Button>)}{members?.length === 0 && <p className="py-4 text-sm text-muted-foreground">No members match that search.</p>}</div></section>
     </>}
   </AdminShell>;

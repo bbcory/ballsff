@@ -30,10 +30,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminTabs, Bars, Stat } from "@/components/admin/admin-shell";
 import { adminOverviewQuery } from "@/lib/admin-insights.functions";
+import { LoadingLine } from "@/components/loading";
 
 function OverviewPanel() {
   const { data, isLoading } = useQuery(adminOverviewQuery);
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading overview…</p>;
+  if (isLoading) return <LoadingLine className="text-sm text-muted-foreground">Loading overview…</LoadingLine>;
   if (!data) return null;
   return (
     <section className="panel space-y-3 p-4">
@@ -283,7 +284,7 @@ function LeagueDetail({ leagueId, editMode }: { leagueId: string; editMode: bool
   const [msg, setMsg] = useState("");
 
   if (error) return <p className="px-4 pb-4 text-sm text-red-400">{error.message}</p>;
-  if (!data) return <p className="px-4 pb-4 text-sm text-muted-foreground">Loading…</p>;
+  if (!data) return <LoadingLine className="px-4 pb-4 text-sm text-muted-foreground">Loading…</LoadingLine>;
 
   const { league, teams, members, draft, picksMade } = data;
   const commish = members.filter((m) => m.role !== "member" && m.status === "active").length;

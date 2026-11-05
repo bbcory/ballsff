@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueWatchlistQuery } from "@/lib/engine-queries";
 import { setPlayerTradeBlock, toggleWatchPlayer } from "@/lib/engine.functions";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/watchlist")({
   head: () => ({
@@ -84,7 +85,7 @@ function WatchlistPage() {
           <Star className="size-4 text-primary" /> My watchlist
         </h2>
         {data.isLoading ? (
-          <p className="px-1 text-sm text-muted-foreground">Loading…</p>
+          <LoadingLine className="px-1 text-sm text-muted-foreground">Loading…</LoadingLine>
         ) : watchlist.length === 0 ? (
           <p className="rounded-xl border border-border/60 bg-card/60 p-4 text-sm text-muted-foreground">
             Nothing here yet. Tap the star on any player to start tracking them.

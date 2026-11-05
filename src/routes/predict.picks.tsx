@@ -6,6 +6,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
 import { PredictShell, PredictSignedOut } from "@/components/predict/predict-shell";
 import { accuracyQuery, myPicksQuery } from "@/lib/predict-queries";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/predict/picks")({
   head: () => ({
@@ -105,7 +106,7 @@ function MyPicksPage() {
           ))}
         </div>
 
-        {picks.isLoading && <p className="py-8 text-center text-[12px] text-muted-foreground">Loading…</p>}
+        {picks.isLoading && <LoadingLine className="py-8 text-center text-[12px] text-muted-foreground">Loading…</LoadingLine>}
         {!picks.isLoading && !(picks.data ?? []).length && (
           <p className="py-8 text-center text-[12px] text-muted-foreground">Nothing here yet. Go make a call.</p>
         )}

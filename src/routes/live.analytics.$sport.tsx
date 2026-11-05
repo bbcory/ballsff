@@ -10,12 +10,13 @@ import { LiveShell } from '@/components/live/live-shell';
 import { ScoresAnalyticsBoard } from '@/components/live/scores-analytics';
 import { Button } from '@/components/ui/button';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { LoadingLine } from "@/components/loading";
 export const Route=createFileRoute('/live/analytics/$sport')({
  validateSearch:(input:Record<string,unknown>)=>({competition:typeof input['competition']==='string'?input['competition']:'',mode:input['mode']==='results'?'results':input['mode']==='teams'?'teams':input['mode']==='event'?'event':'players'}),
  loaderDeps:({search})=>search,
  loader:({context,params,deps})=>context.queryClient.ensureQueryData(scoresAnalyticsQuery(params.sport,normalizeCompetition(params.sport,deps.competition),deps.mode)),
  head:({params})=>{const sport=isSportKey(params.sport)?SPORT_LONG_NAMES[params.sport]:'Sports';const title=`${sport} Analytics | ${APP_NAME}`;const description=`Explore ${sport} published statistics with interactive graphs, metric profiles and clear data coverage. Real sport analytics, without fantasy scoring.`;return {meta:[{title},{name:'description',content:description},{property:'og:title',content:title},{property:'og:description',content:description},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]};},
- pendingComponent:()=> <LiveShell title="Analytics" back><p className="py-12 text-center text-sm text-muted-foreground">Loading published sport statistics…</p></LiveShell>,
+ pendingComponent:()=> <LiveShell title="Analytics" back><LoadingLine className="py-12 text-center text-sm text-muted-foreground">Loading published sport statistics…</LoadingLine></LiveShell>,
  errorComponent:({reset})=><LiveShell title="Analytics" back><p className="py-6 text-sm text-muted-foreground">Statistics could not be loaded. The source may be temporarily unavailable.</p><Button onClick={reset} variant="outline">Try again</Button></LiveShell>,
  component:AnalyticsPage,
 });

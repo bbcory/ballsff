@@ -18,6 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Link } from "@tanstack/react-router";
 import { usePredictEnabled } from "@/lib/predict-flag";
 import { CardsShop, MomentsShop } from "@/components/cards/cards-shop";
+import { LoadingLine } from "@/components/loading";
 
 
 const SECTIONS = [
@@ -224,7 +225,7 @@ function ShopPage() {
               </div>
             </div>
 
-            {bank.isLoading && <p className="py-8 text-center text-[12px] text-muted-foreground">Loading the shop…</p>}
+            {bank.isLoading && <LoadingLine className="py-8 text-center text-[12px] text-muted-foreground">Loading the shop…</LoadingLine>}
             {!bank.isLoading && shown.length === 0 && <p className="py-8 text-center text-[12px] text-muted-foreground">Nothing here yet.</p>}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {shown.map((it) => (

@@ -8,6 +8,7 @@ import { leagueBundleQuery, leagueRostersQuery } from "@/lib/engine-queries";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
 import { Input } from "@/components/ui/input";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/rosters/")({
   head: () => ({
@@ -57,7 +58,7 @@ function RostersPage() {
         />
       </div>
 
-      {bundle.isLoading && <p className="text-sm text-muted-foreground">Loading teams…</p>}
+      {bundle.isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading teams…</LoadingLine>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {teams.map((team) => {

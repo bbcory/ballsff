@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { adminNotificationsQuery, adminNotificationUsersQuery } from "@/lib/admin-insights.functions";
 import { AdminShell, Stat } from "@/components/admin/admin-shell";
 import { UserAvatar } from "@/components/league/identity";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/admin_/notifications")({
   head: () => ({
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/_league/admin_/notifications")({
 
 function WhoList({ typeKey, on }: { typeKey: string; on: boolean }) {
   const { data, isLoading } = useQuery(adminNotificationUsersQuery(typeKey, on));
-  if (isLoading) return <p className="px-3 pb-3 text-xs text-muted-foreground">Loading…</p>;
+  if (isLoading) return <LoadingLine className="px-3 pb-3 text-xs text-muted-foreground">Loading…</LoadingLine>;
   if (!data?.length) return <p className="px-3 pb-3 text-xs text-muted-foreground">Nobody.</p>;
   return (
     <div className="flex flex-wrap gap-1.5 px-3 pb-3">
@@ -51,7 +52,7 @@ function NotificationsPage() {
   return (
     <AdminShell title="Notifications" description="Tap a type to see who has it on or off.">
       {error && <p className="text-sm text-destructive">{error.message}</p>}
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading…</LoadingLine>}
       {data && (
         <>
           <section className="panel space-y-3 p-4">

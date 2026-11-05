@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { LoadingLine } from "@/components/loading";
 
 const PRESETS: { label: string; x: BasketballMetric; y: BasketballMetric }[] = [
   { label: "Opportunity", x: "min", y: "fantasy" }, { label: "Scoring efficiency", x: "fga", y: "ts" },
@@ -25,7 +26,7 @@ function Choice({ label, value, onChange, options }: { label: string; value: str
 export function BasketballAnalytics({ data }: { data: LabDaily }) {
   const fn = useServerFn(getBasketballAnalytics);
   const q = useQuery({ queryKey: ["lab", "basketball-analytics", "v1"], queryFn: () => fn(), staleTime: 15 * 60_000 });
-  if (q.isPending) return <p className="py-8 text-center text-sm text-muted-foreground">Loading recorded basketball games…</p>;
+  if (q.isPending) return <LoadingLine className="py-8 text-center text-sm text-muted-foreground">Loading recorded basketball games…</LoadingLine>;
   if (q.error || !q.data) return <div className="py-8 text-center"><p className="mb-3 text-sm text-muted-foreground">Couldn't load basketball game history.</p><Button variant="outline" onClick={() => void q.refetch()}>Try again</Button></div>;
   return <AnalyticsBoard data={data} history={q.data} />;
 }

@@ -14,6 +14,7 @@ import { PlayerCardArt } from "./card-art-view";
 import { DropCard } from "./drop-card";
 import { openCardsIntro } from "./cards-intro";
 import { useConfirm } from "./confirm-sheet";
+import { LoadingLine } from "@/components/loading";
 
 function CollectRow({ sport, athleteId, name, team, position, detail, owned, free, balance, image }: {
   image?: string | undefined;
@@ -163,7 +164,7 @@ export function CardsShop({ balance }: { balance: number }) {
 
       <CardPlayerSearch free={free} balance={balance} owns={owns} />
 
-      {home.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading players…</p>}
+      {home.isLoading && <LoadingLine className="py-6 text-center text-sm text-muted-foreground">Loading players…</LoadingLine>}
 
       {data && data.hot.length > 0 && (
         <section>
@@ -215,7 +216,7 @@ export function MomentsShop() {
       <p className="rounded-xl bg-surface-2 p-3 text-[12px] leading-relaxed text-muted-foreground">
         Moment Cards drop after the biggest games of the night. 5 copies, one per person, 24 hours. Card owners get the first hour.
       </p>
-      {q.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading drops…</p>}
+      {q.isLoading && <LoadingLine className="py-6 text-center text-sm text-muted-foreground">Loading drops…</LoadingLine>}
       {!q.isLoading && live.length === 0 && <p className="rounded-xl border border-border p-5 text-center text-sm text-muted-foreground">No drops open right now.</p>}
       {live.map((d) => <DropCard key={d.id} drop={d} />)}
       <Button asChild variant="secondary" className="w-full"><Link to="/cards" search={{ view: "drops", u: undefined }}>All drops</Link></Button>

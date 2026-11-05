@@ -9,6 +9,7 @@ import { getSocialInbox, respondMessage } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/league/identity";
+import { LoadingLine } from "@/components/loading";
 export function SocialInbox() {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -50,7 +51,7 @@ export function SocialInbox() {
         </h2>
         <div className="px-4 pb-1 [&>article:last-child]:border-b-0">
         {query.isLoading ? (
-          <p className="pb-3 text-sm text-muted-foreground">Loading…</p>
+          <LoadingLine className="pb-3 text-sm text-muted-foreground">Loading…</LoadingLine>
         ) : query.isError ? (
           <Button variant="outline" onClick={() => void query.refetch()}>
             Retry inbox

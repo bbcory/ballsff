@@ -11,6 +11,7 @@ import { getGuestLab } from '@/lib/guest-lab.functions';
 import { SCORING_PRESETS } from '@/lib/lab';
 import { playerInitials } from '@/lib/player-photo';
 import { CreatorStage } from './stage';
+import { LoadingLine } from "@/components/loading";
 
 const positions=['ALL','QB','RB','WR','TE','FLEX','K','DEF'];
 type Board=Awaited<ReturnType<typeof getPersonalRankingBoards>>['boards'][number];
@@ -20,7 +21,7 @@ export default function RankingsDesk({review=false}:{review?:boolean}) {
  const [selected,setSelected]=useState<string|null>(null);const [creating,setCreating]=useState(false);
  const mine=(q.data?.boards??[]).filter(b=>review?b.status==='pending'||b.publishedRevision!==null:b.creator_id===q.data?.userId);
  const active=mine.find(b=>b.id===selected)??(!creating?mine[0]:undefined);
- if(q.isPending)return <p className="py-12 text-muted-foreground">Opening rankings desk…</p>;
+ if(q.isPending)return <LoadingLine className="py-12 text-muted-foreground">Opening rankings desk…</LoadingLine>;
  if(q.isError)return <div role="alert">Couldn’t open rankings.<Button variant="outline" onClick={()=>void q.refetch()}>Retry</Button></div>;
  if(review&&!q.data?.admin)return <p>Site administrator required.</p>;
  return <div className="grid min-w-0 gap-6 xl:grid-cols-[240px_minmax(0,1fr)]"><aside className="min-w-0 border-b border-border pb-5 xl:border-b-0 xl:border-r xl:pr-5"><div className="mb-4 flex items-center justify-between"><h2 className="text-2xl">{review?'Editorial queue':'My boards'}</h2>{!review&&<Button size="icon" variant="outline" aria-label="New ranking board" title="New ranking board" onClick={()=>{setCreating(true);setSelected(null);}}><Plus className="h-4 w-4"/></Button>}</div><div className="flex gap-2 overflow-x-auto xl:block xl:space-y-2">{mine.map(b=><Button key={b.id} variant="ghost" onClick={()=>{setCreating(false);setSelected(b.id);}} className={`h-auto min-w-44 shrink-0 justify-start whitespace-normal border p-3 text-left xl:w-full ${active?.id===b.id?'border-lab bg-surface':'border-border'}`}><span><strong className="block text-sm">{b.title}</strong><span className="mt-1 block text-xs text-muted-foreground">{b.kind==='week'?`Week ${b.week}`:'ROS'} · {b.preset.toUpperCase()} · {b.status}</span>{b.publishedRevision!==null&&<span className="mt-1 block text-xs text-success">Published · v{b.publishedRevision}</span>}</span></Button>)}</div>{!mine.length&&<p className="py-5 text-sm text-muted-foreground">{review?'No submissions waiting.':'Your first board starts here.'}</p>}</aside><section className="min-w-0">{review?active?<ReviewBoard key={`${active.id}:${active.revision}`} board={active}/>:<div className="border-y border-border py-16"><ClipboardCheck className="h-10 w-10 text-success"/><h2 className="mt-4 text-4xl">Desk cleared.</h2></div>:<BoardEditor key={active?.id??'new'} board={active} onSaved={id=>{setSelected(id);setCreating(false);}}/>}</section></div>;

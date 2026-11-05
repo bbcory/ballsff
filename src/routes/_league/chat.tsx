@@ -21,6 +21,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/chat")({
   head: () => ({
@@ -107,7 +108,7 @@ function ChatListPage() {
               </span>
             </button>
           ))}
-          {rooms.isLoading && <p className="px-4 py-6 text-sm text-muted-foreground">Loading…</p>}
+          {rooms.isLoading && <LoadingLine className="px-4 py-6 text-sm text-muted-foreground">Loading…</LoadingLine>}
           {!rooms.isLoading && (rooms.data ?? []).length === 0 && (
             <p className="px-4 py-6 text-sm text-muted-foreground">
               You're not in a league yet. Join one to get a chat room.

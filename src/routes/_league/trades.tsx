@@ -19,6 +19,7 @@ import { HistoryTab } from "@/components/trade/history-tab";
 import { TradeCalculator } from "@/components/trade/calc-tab";
 import { MultiTeamBuilder } from "@/components/trade/multi-team-builder";
 import { FinderTab } from "@/components/trade/finder-tab";
+import { LoadingLine } from "@/components/loading";
 
 type TabKey = "deals" | "build" | "finder" | "market" | "history";
 type LegacyTab = "block" | "teams" | "mine" | "offers" | "calc" | "grades";
@@ -204,7 +205,7 @@ function TradeHqPage() {
       </nav>
 
       {hubQuery.isLoading || !hub ? (
-        <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">Loading the league…</p>
+        <LoadingLine className="panel px-4 py-10 text-center text-sm text-muted-foreground">Loading the league…</LoadingLine>
       ) : tab === "deals" ? (
         <OffersTab leagueId={leagueId} hub={hub} onNew={() => setTab("build")} />
       ) : tab === "build" ? (

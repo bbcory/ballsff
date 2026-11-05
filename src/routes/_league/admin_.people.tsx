@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { AdminTabs } from "@/components/admin/admin-shell";
 import { adminPeopleExtrasQuery } from "@/lib/admin-insights.functions";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/admin_/people")({
   head: () => ({
@@ -170,7 +171,7 @@ function PeoplePage() {
       {error && <p className="text-sm text-red-400">{error.message}</p>}
 
       <div className="panel divide-y divide-border">
-        {isLoading && <p className="px-4 py-6 text-sm text-muted-foreground">Loading…</p>}
+        {isLoading && <LoadingLine className="px-4 py-6 text-sm text-muted-foreground">Loading…</LoadingLine>}
         {users.map((u) => (
           <div
             key={u.userId}

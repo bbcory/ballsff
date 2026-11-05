@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { getDynastyRankings } from "@/lib/rankings.functions";
 import { cn } from "@/lib/utils";
 import { positionFilters } from "@/lib/fantasy-sports";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/dynasty-rankings")({
   head: () => ({
@@ -61,7 +62,7 @@ function DynastyRankingsPage() {
           <button key={p} className={chip(pos === p)} onClick={() => setPos(p)}>{p}</button>
         ))}
       </div>
-      {q.isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
+      {q.isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading rankings…</LoadingLine>}
       <ol className="divide-y divide-border rounded-xl border border-border bg-card">
         {rows.map((r) => {
           const diff = r.redraftRank - r.dynastyRank;
