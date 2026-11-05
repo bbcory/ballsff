@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, Loader2, Pin, PinOff, UserRound } from "lucide-react";
+import { Download, Loader2, Pin, PinOff, Table2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { MomentArt, PlayerCardArt, specFromCard, specFromMoment } from "./card-art-view";
+import { BoxScoreLink, MomentArt, PlayerCardArt, bestGameRef, momentGameRef, specFromCard, specFromMoment } from "./card-art-view";
 import { MOMENT_PALETTE, cardImage, momentImage } from "@/lib/card-art";
 import { MOMENT_LABEL, TIER_LABEL, editionStyle, seasonLabel, tierProgress } from "@/lib/cards";
 import { setCardEdition, setLockerSettings, type LockerCard, type OwnedMoment } from "@/lib/cards.functions";
@@ -114,7 +114,8 @@ export function CardSheet({
 
           {side === "front" ? (
             <div className="mt-4 flex flex-col items-center gap-4">
-              <PlayerCardArt spec={spec} width={300} className="mx-auto" />
+              <PlayerCardArt spec={spec} width={300} className="mx-auto" bestGame={bestGameRef(card)} />
+              {card.bestGameId && <p className="-mt-2 text-[11px] text-muted-foreground">Tap "Best game" on the card for that box score.</p>}
 
               <div className="w-full max-w-sm space-y-1.5">
                 <div className="flex items-baseline justify-between text-sm">
@@ -154,16 +155,25 @@ export function CardSheet({
           ) : (
             <div className="mt-4 space-y-3">
               <div className="grid grid-cols-3 gap-2 text-center">
-                {[
-                  { label: "Games owned", value: String(card.games) },
-                  { label: "Best game", value: card.bestScore > 0 ? card.bestScore.toFixed(1) : "—" },
-                  { label: "Since", value: new Date(card.acquiredAt).toLocaleDateString("en-US", { month: "short", year: "numeric" }) },
-                ].map((s) => (
-                  <div key={s.label} className="rounded-lg bg-surface-2 p-2">
-                    <p className="font-display text-xl">{s.value}</p>
-                    <p className="text-[10px] uppercase text-muted-foreground">{s.label}</p>
+                <div className="rounded-lg bg-surface-2 p-2">
+                  <p className="font-display text-xl">{card.games}</p>
+                  <p className="text-[10px] uppercase text-muted-foreground">Games owned</p>
+                </div>
+                {bestGameRef(card) ? (
+                  <BoxScoreLink game={bestGameRef(card)!} label="Open the box score from his best game" className="rounded-lg border border-primary/40 bg-surface-2 p-2">
+                    <p className="font-display text-xl">{card.bestScore.toFixed(1)}</p>
+                    <p className="flex items-center justify-center gap-1 text-[10px] uppercase text-primary"><Table2 className="h-3 w-3" /> Best game</p>
+                  </BoxScoreLink>
+                ) : (
+                  <div className="rounded-lg bg-surface-2 p-2">
+                    <p className="font-display text-xl">—</p>
+                    <p className="text-[10px] uppercase text-muted-foreground">Best game</p>
                   </div>
-                ))}
+                )}
+                <div className="rounded-lg bg-surface-2 p-2">
+                  <p className="font-display text-xl">{new Date(card.acquiredAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })}</p>
+                  <p className="text-[10px] uppercase text-muted-foreground">Since</p>
+                </div>
               </div>
               {card.moments.length === 0 ? (
                 <p className="rounded-lg border border-border bg-surface-2 p-4 text-center text-[12px] text-muted-foreground">
@@ -216,10 +226,14 @@ export function MomentSheet({ moment, copyNo, open, onOpenChange }: {
           <SheetTitle className="font-display text-2xl uppercase tracking-wide" style={{ color: MOMENT_PALETTE[moment.rarity].accent }}>{MOMENT_LABEL[moment.rarity]} Moment</SheetTitle>
         </SheetHeader>
         <div className="mt-3 flex flex-col items-center gap-3">
-          <MomentArt spec={spec} width={560} />
+          <MomentArt spec={spec} width={560} game={momentGameRef(moment)} />
+          <p className="text-[11px] text-muted-foreground">Tap the Moment for that game's box score.</p>
           <p className="text-center text-[12px] text-muted-foreground">
             {moment.athleteName} · {moment.finalScore}{copyNo ? ` · Copy #${copyNo} of ${moment.copies}` : ""}
           </p>
+          <BoxScoreLink game={momentGameRef(moment)} label="Open the box score" className="flex h-10 w-full max-w-sm items-center justify-center gap-2 rounded-md bg-secondary text-sm font-medium text-secondary-foreground">
+            <Table2 className="h-4 w-4" /> Box score
+          </BoxScoreLink>
           <SaveImageButton className="w-full max-w-sm" make={() => momentImage(spec)} filename={`${slug(moment.athleteName)}-moment.png`} title={`${moment.athleteName} Moment`} />
         </div>
       </SheetContent>

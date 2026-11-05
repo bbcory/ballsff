@@ -1,7 +1,34 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { paintCard, paintMoment, TIER_PALETTE, MOMENT_PALETTE, type CardArtSpec, type MomentArtSpec } from "@/lib/card-art";
-import { tierIndex, tierProgress } from "@/lib/cards";
+import { tierIndex, tierProgress, type CardSport } from "@/lib/cards";
 import type { DropRow, LockerCard, OwnedMoment } from "@/lib/cards.functions";
+
+/** A game to open from a card: its page lands on the player's team box score. */
+export interface GameRef { sport: CardSport; gameId: string; date: string | null; team: string }
+
+export function BoxScoreLink({ game, className = "", label, style, children }: { game: GameRef; className?: string; label: string; style?: CSSProperties; children?: ReactNode }) {
+  return (
+    <Link
+      {...(style ? { style } : {})}
+      to="/live/$gameId"
+      params={{ gameId: game.gameId }}
+      search={{ sport: game.sport, date: game.date ?? undefined, ...(game.team ? { box: game.team } : {}) }}
+      aria-label={label}
+      className={className}
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function bestGameRef(card: LockerCard): GameRef | null {
+  return card.bestGameId ? { sport: card.sport, gameId: card.bestGameId, date: card.bestGameDate, team: card.team } : null;
+}
+
+export function momentGameRef(m: OwnedMoment | DropRow): GameRef {
+  return { sport: m.sport, gameId: m.gameId, date: m.gameDate, team: m.team };
+}
 
 export function specFromCard(card: LockerCard, opts: { season?: string | undefined; owner?: string | undefined } = {}): CardArtSpec {
   return {
@@ -75,6 +102,7 @@ export function PlayerCardArt({
   interactive = true,
   reveal = false,
   className = "",
+  bestGame = null,
 }: {
   spec: CardArtSpec;
   width?: number;
@@ -82,6 +110,8 @@ export function PlayerCardArt({
   /** Play the short reveal (after buying or leveling up). */
   reveal?: boolean;
   className?: string;
+  /** Makes the card's "Best game" number open that game's box score. */
+  bestGame?: GameRef | null;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
@@ -137,6 +167,14 @@ export function PlayerCardArt({
           }}
         />
       )}
+      {bestGame && (
+        <BoxScoreLink
+          game={bestGame}
+          label="Open the box score from his best game"
+          className="absolute z-10 rounded-md outline-none ring-primary focus-visible:ring-2 active:bg-primary/15"
+          style={{ left: "35%", top: "82%", width: "27%", height: "12%" }}
+        />
+      )}
       {spec.tier === "legend" && !reduced && (
         <div
           aria-hidden
@@ -169,11 +207,14 @@ export function MomentArt({
   width = 340,
   interactive = true,
   className = "",
+  game = null,
 }: {
   spec: MomentArtSpec;
   width?: number;
   interactive?: boolean;
   className?: string;
+  /** Makes the whole Moment open that game's box score. */
+  game?: GameRef | null;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
@@ -200,6 +241,7 @@ export function MomentArt({
       onPointerCancel={reset}
     >
       <canvas ref={ref} className="block h-full w-full" role="img" aria-label={`${spec.name} ${spec.rarity} Moment`} />
+      {game && <BoxScoreLink game={game} label={`Open the box score from ${spec.name}'s game`} className="absolute inset-0 z-10 rounded-[2.8%] outline-none ring-primary focus-visible:ring-2" />}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"

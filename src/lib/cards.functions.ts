@@ -34,6 +34,8 @@ const athleteSchema = z.string().regex(/^[0-9A-Za-z_-]{1,40}$/);
 export interface OwnedMoment {
   id: string;
   sport: CardSport;
+  /** Feed game ID, for the box score link. */
+  gameId: string;
   athleteId: string;
   athleteName: string;
   team: string;
@@ -68,6 +70,7 @@ export interface LockerCard {
   tier: CardTier;
   games: number;
   bestScore: number;
+  bestGameId: string;
   bestGameDate: string | null;
   displaySeason: string;
   editions: string[];
@@ -79,6 +82,7 @@ export interface LockerCard {
 export interface DropRow {
   id: string;
   sport: CardSport;
+  gameId: string;
   athleteId: string;
   athleteName: string;
   team: string;
@@ -104,6 +108,7 @@ function toDrop(m: any): DropRow {
   return {
     id: m.id,
     sport: m.sport,
+    gameId: m.external_game_id,
     athleteId: m.athlete_id,
     athleteName: m.athlete_name,
     team: m.team_code,
@@ -127,7 +132,7 @@ function toDrop(m: any): DropRow {
 }
 
 const DROP_COLUMNS =
-  "id, sport, athlete_id, athlete_name, team_code, opponent_code, position, game_date, season, rarity, bb_score, headline, milestone, final_score, stat_line, price, copies, claimed, opens_at, owners_until, closes_at";
+  "id, sport, external_game_id, athlete_id, athlete_name, team_code, opponent_code, position, game_date, season, rarity, bb_score, headline, milestone, final_score, stat_line, price, copies, claimed, opens_at, owners_until, closes_at";
 
 const FRIENDLY: Record<string, string> = {
   NOT_ENOUGH_POINTS: "Not enough BB Points yet.",
@@ -150,7 +155,7 @@ function friendly(error: { message?: string } | null | undefined, fallback: stri
 /** Every card and Moment one person owns, newest first. */
 async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[]; moments: OwnedMoment[] }> {
   const [{ data: cardRows }, { data: owned }] = await Promise.all([
-    db.from("user_cards").select("id, sport, athlete_id, mint, xp, games, best_score, best_game_date, display_season, acquired_at, free")
+    db.from("user_cards").select("id, sport, athlete_id, mint, xp, games, best_score, best_game_id, best_game_date, display_season, acquired_at, free")
       .eq("user_id", userId).order("acquired_at", { ascending: false }).limit(500),
     db.from("user_moments").select("moment_id, copy_no, claimed_at").eq("user_id", userId).order("claimed_at", { ascending: false }).limit(500),
   ]);
@@ -163,7 +168,7 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
     const m = momentById.get(o.moment_id);
     if (!m) return [];
     const owned: OwnedMoment = {
-      id: m.id, sport: m.sport, athleteId: m.athleteId, athleteName: m.athleteName, team: m.team, opponent: m.opponent,
+      id: m.id, sport: m.sport, gameId: m.gameId, athleteId: m.athleteId, athleteName: m.athleteName, team: m.team, opponent: m.opponent,
       position: m.position, gameDate: m.gameDate, season: m.season, rarity: m.rarity, bbScore: m.bbScore, headline: m.headline,
       milestone: m.milestone, finalScore: m.finalScore, statLine: m.statLine, copyNo: Number(o.copy_no), copies: m.copies, claimed: m.claimed,
     };
@@ -200,6 +205,7 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
       tier: tierFor(xp),
       games: Number(r.games),
       bestScore: Number(r.best_score),
+      bestGameId: String(r.best_game_id ?? ""),
       bestGameDate: r.best_game_date ? String(r.best_game_date) : null,
       displaySeason: editions.includes(r.display_season) ? r.display_season : editions[editions.length - 1]!,
       editions,

@@ -47,12 +47,14 @@ import { UfcFightCenter } from "@/components/live/ufc";
 import { isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 
 export const Route = createFileRoute("/live/$gameId")({
-  validateSearch: (search: { sport?: string; competition?: string; date?: string }) => ({
+  validateSearch: (search: { sport?: string; competition?: string; date?: string; box?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
     date: typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
       ? (search["date"] as string)
       : undefined,
     ...(isScopedCompetition(search.competition) ? { competition: search.competition } : {}),
+    // Open straight to a team's box score (e.g. from a Player Card or Moment).
+    ...(typeof search["box"] === "string" && /^[A-Za-z0-9]{1,8}$/.test(search["box"]) ? { box: search["box"] as string } : {}),
   }),
   loaderDeps: ({ search }) => ({ sport: search.sport, competition: normalizeCompetition(search.sport, search.competition) }),
   loader: ({ context, params, deps }) => context.queryClient.ensureQueryData(scoreGameQuery(deps.sport, params.gameId, deps.competition)),
@@ -122,6 +124,14 @@ function GameCenterPage() {
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"feed" | "game" | "away" | "home">("feed");
+  const boxTeam = Route.useSearch().box;
+  const [boxApplied, setBoxApplied] = useState(false);
+  useEffect(() => {
+    if (!boxTeam || boxApplied || !game) return;
+    const code = boxTeam.toUpperCase();
+    setTab(code === game.home.code?.toUpperCase() ? "home" : code === game.away.code?.toUpperCase() ? "away" : "game");
+    setBoxApplied(true);
+  }, [boxTeam, boxApplied, game]);
   const [preTab, setPreTab] = useState<"overview" | "injuries" | "matchup" | "chat">("overview");
   const feedView = "all" as "all" | "recent" | "key";
   const highlights = useMemo(() => topPlays(sport, plays, 60), [sport, plays]);

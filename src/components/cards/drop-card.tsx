@@ -5,7 +5,7 @@ import { Clock, Coins, Crown, Lock } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { MomentArt, specFromMoment } from "./card-art-view";
+import { MomentArt, momentGameRef, specFromMoment } from "./card-art-view";
 import { MOMENT_PALETTE } from "@/lib/card-art";
 import { MOMENT_LABEL, dropPhase, timeLeft } from "@/lib/cards";
 import { claimMoment, type DropRow } from "@/lib/cards.functions";
@@ -80,14 +80,15 @@ export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: b
   return (
     <div className="rounded-2xl border border-border bg-surface-2/60 p-3">
       <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide">
-        <span style={{ color: pal.accent }}>{MOMENT_LABEL[drop.rarity]} · {drop.sport.toUpperCase()}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span style={{ color: pal.accent }}>{MOMENT_LABEL[drop.rarity]} · {drop.sport.toUpperCase()}</span>
+          <Link to="/live/player/$sport/$playerId" params={{ sport: drop.sport, playerId: drop.athleteId }} search={{ date: undefined }} className="truncate normal-case text-primary">{drop.athleteName}</Link>
+        </span>
         {phase === "owners" || phase === "open" ? (
           <span className="flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" /> {timeLeft(drop.closesAt, now)} left</span>
         ) : null}
       </div>
-      <Link to="/live/player/$sport/$playerId" params={{ sport: drop.sport, playerId: drop.athleteId }} search={{ date: undefined }} className="block">
-        <MomentArt spec={specFromMoment(drop, mine?.copyNo ?? null)} width={compact ? 360 : 560} interactive={false} className="mx-auto" />
-      </Link>
+      <MomentArt spec={specFromMoment(drop, mine?.copyNo ?? null)} width={compact ? 360 : 560} interactive={false} className="mx-auto" game={momentGameRef(drop)} />
       <div className="mt-2 flex items-center justify-between text-[12px]">
         <span className="font-semibold">{left > 0 && (phase === "owners" || phase === "open") ? `${left} of ${drop.copies} left` : `${drop.claimed} of ${drop.copies} claimed`}</span>
         {phase === "owners" && owns && !mine ? <span className="flex items-center gap-1 text-primary"><Crown className="h-3.5 w-3.5" /> Your owner head start</span> : null}
