@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Scores and game pages redesigned: the biggest live game up top, one game per row, a full-field drive tracker with win chance, play cards, and box scores split into Offense, Defense, Kicking and Returns | /live",
   "New look: BB Sports goes black and gold — deeper surfaces, metal accents and framed headshots everywhere. Pick Gold, Platinum, Rose Gold, Emerald or Sapphire in Appearance, or switch back to Classic there anytime | /profile-appearance",
   "Player Cards: collect any NFL or NBA player (your first is free). Cards level up from real games through 8 tiers, all-time, with a new design every season — plus 5-copy Moments from the biggest games, open for 24 hours | /cards",
   "BB Points: tap your balance in the top bar for this week's goals, what you've earned and the shop — plus a daily Scores check-in | /shop",

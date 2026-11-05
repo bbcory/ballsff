@@ -39,6 +39,7 @@ import { DriveHook } from "@/components/predict/drive-hook";
 import { IfPredict } from "@/components/predict/predict-gate";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
+import { useDesignMode } from "@/components/design-mode";
 import { GameHeader } from "@/components/live/game-header";
 import { FavoriteTeamsRow } from "@/components/live/favorite-teams-row";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
@@ -87,6 +88,7 @@ export const Route = createFileRoute("/live/$gameId")({
 
 
 function GameCenterPage() {
+  const premium = useDesignMode() === "premium";
   const { gameId } = Route.useParams();
   const { sport, competition, date } = Route.useSearch();
   const activeCompetition = normalizeCompetition(sport, competition);
@@ -301,11 +303,14 @@ function GameCenterPage() {
                await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
              })()}
              date={date}
+             stubsSearch={(game.status === "in" || game.status === "post") && !isEventSport(sport)
+               ? { ...(game.status === "in" ? { here: "1" } : {}), sport, date: game.gameDate, game: gameId, ...(activeCompetition ? { competition: activeCompetition } : {}) }
+               : null}
            />
 
           <FavoriteTeamsRow sport={sport} away={game.away} home={game.home} signedIn={Boolean(user)} />
 
-          {(game.status === "in" || game.status === "post") && !isEventSport(sport) && (
+          {!premium && (game.status === "in" || game.status === "post") && !isEventSport(sport) && (
             <Link
               to="/stubs/new"
               search={{ ...(game.status === "in" ? { here: "1" as const } : {}), sport, date: game.gameDate, game: gameId, ...(activeCompetition ? { competition: activeCompetition } : {}) }}

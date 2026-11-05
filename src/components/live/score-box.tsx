@@ -36,9 +36,18 @@ export interface ScoreBoxGame {
   away: ScoreBoxTeam;
 }
 
-function timeLabel(iso: string | null) {
+export function timeLabel(iso: string | null) {
   if (!iso) return "TBD";
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+/** "Q3 4:12", "Top 6th", "Final" or "7:30 PM" — the one-line state of a game. */
+export function gameStatusText(game: Pick<ScoreBoxGame, "sport" | "status" | "period" | "periodLabel" | "clock" | "statusDetail" | "startTime">) {
+  if (game.status === "post") return "Final";
+  if (game.status === "pre") return `${startEventLabel(game.sport)} ${timeLabel(game.startTime)}`.trim();
+  return sportHasClock(game.sport)
+    ? `${periodText(game.sport, game.period, game.periodLabel)} ${game.clock}`.trim()
+    : game.statusDetail || periodText(game.sport, game.period, game.periodLabel);
 }
 
 function Side({

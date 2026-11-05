@@ -2,12 +2,17 @@ import { Radio, CalendarClock, CheckCircle2, Star } from "lucide-react";
 
 import { ScoreBox, type ScoreBoxGame } from "@/components/live/score-box";
 import { usePinnedGames } from "@/lib/pinned-games";
+import { PremiumGameRow } from "@/components/live/premium-live";
 
 interface Props {
   games: ScoreBoxGame[];
   date?: string;
   favorites: string[];
   competition?: string;
+  /** "list" = premium one-row-per-game panels; "grid" = classic two-column boxes. */
+  variant?: "grid" | "list";
+  /** Game already shown as the featured card above the list. */
+  excludeId?: string | null;
 }
 
 const GROUPS = [
@@ -18,7 +23,8 @@ const GROUPS = [
 
 /** A full slate separated by game state so users can scan the day immediately.
  *  Favorite-team and pinned games lead in their own "My games" group. */
-export function ScoreSchedule({ games, date, favorites, competition = "" }: Props) {
+export function ScoreSchedule({ games: allGames, date, favorites, competition = "", variant = "grid", excludeId = null }: Props) {
+  const games = excludeId ? allGames.filter((g) => g.externalId !== excludeId) : allGames;
   const { pinned, toggle } = usePinnedGames();
   const isMine = (g: ScoreBoxGame) =>
     pinned.includes(g.externalId) || favorites.includes(g.home.code) || favorites.includes(g.away.code);
@@ -36,6 +42,38 @@ export function ScoreSchedule({ games, date, favorites, competition = "" }: Prop
       onTogglePin={() => toggle(game.externalId)}
     />
   );
+  if (variant === "list") {
+    const row = (game: ScoreBoxGame) => (
+      <PremiumGameRow
+        key={game.externalId}
+        game={game}
+        date={date}
+        competition={competition}
+        favoriteCodes={favorites}
+        pinned={pinned.includes(game.externalId)}
+        onTogglePin={() => toggle(game.externalId)}
+      />
+    );
+    const LIST_TITLES = { in: "Live", pre: "Later", post: "Final" } as const;
+    const groups = [
+      { key: "mine", title: "My games", tone: "text-primary", rows: mine },
+      ...GROUPS.map(({ status, tone }) => ({ key: status, title: LIST_TITLES[status], tone: status === "post" ? "text-muted-foreground" : tone, rows: rest.filter((g) => g.status === status) })),
+    ].filter((g) => g.rows.length > 0);
+    return (
+      <div className="space-y-4">
+        {groups.map((g) => (
+          <section key={g.key} aria-labelledby={`score-group-${g.key}`}>
+            <h2 id={`score-group-${g.key}`} className={`mb-2 flex items-center gap-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.2em] ${g.tone}`}>
+              {g.key === "in" ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" /> : null}
+              {g.title} · {g.rows.length} {g.rows.length === 1 ? "game" : "games"}
+            </h2>
+            <div className="panel divide-y divide-border/60 overflow-hidden p-0">{g.rows.map(row)}</div>
+          </section>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {mine.length > 0 && (

@@ -728,7 +728,7 @@ export function PlayRow({
   );
 
   return (
-    <li data-play-sequence={play.sequence}
+    <li data-play-sequence={play.sequence} data-major={major || playScore >= 7 ? "" : undefined} data-latest={latest ? "" : undefined}
       className={`group relative overflow-hidden border-b border-l-[3px] border-border/60 transition-colors ${firstDown ? "border-l-success" : cue.railClass} ${major ? "bg-primary/5" : "bg-surface-2/25"} ${latest ? `live-play-arrival live-play-arrival-${sport} bg-primary/5` : ""}`}
     >
       {topMilestone ? (

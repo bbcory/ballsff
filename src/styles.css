@@ -1046,3 +1046,19 @@ html[data-design="premium"] [role="dialog"] {
 
 /* Live red stays a clear signal on black. */
 html[data-design="premium"] .bg-destructive { background-image: none; }
+
+/* Premium: play-by-play as separate cards; big plays outlined in the metal. */
+html[data-design="premium"] li[data-play-sequence] {
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--surface-2), var(--card));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+html[data-design="premium"] li[data-play-sequence][data-major] {
+  border-color: color-mix(in oklab, var(--primary) 50%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 26px color-mix(in oklab, var(--primary) 10%, transparent);
+}
+html[data-design="premium"] li[data-play-sequence][data-latest] {
+  border-color: color-mix(in oklab, var(--primary) 70%, transparent);
+}

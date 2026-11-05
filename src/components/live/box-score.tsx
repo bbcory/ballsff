@@ -11,6 +11,22 @@ import { boxScoreQuery } from "@/lib/sports-scores-queries";
 import type { SportKey } from "@/lib/sports-config";
 import { TeamBoxTable } from "@/components/live/team-box-table";
 import { BoxScoreShare, type ShareGame } from "@/components/live/box-score-share";
+import { TeamTile } from "@/components/live/premium-live";
+import { useDesignMode } from "@/components/design-mode";
+
+/** Football box score categories, grouped the way the premium team view tabs them. */
+const FOOTBALL_GROUPS = [
+  { id: "offense", label: "Offense", test: /pass|rush|receiv|fumble/i },
+  { id: "defense", label: "Defense", test: /defen|tackl|sack|intercept/i },
+  { id: "kicking", label: "Kicking", test: /kicking|punting|field goal/i },
+  { id: "returns", label: "Returns", test: /return/i },
+] as const;
+type FootballGroup = (typeof FOOTBALL_GROUPS)[number]["id"];
+function footballGroup(title: string): FootballGroup {
+  // Returns first: "Kick Returns" must not land under Kicking.
+  if (/return/i.test(title)) return "returns";
+  return FOOTBALL_GROUPS.find((g) => g.test.test(title))?.id ?? "offense";
+}
 
 /** The full statistical view of a game, refreshed while it is being played. */
 /** "31-70" / "44.3" style values -> the leading number, main text and a percentage when present. */
@@ -32,6 +48,8 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
   const [shareOpen, setShareOpen] = useState(false);
   const [sharePlayerId, setSharePlayerId] = useState<string | null>(null);
   const [shareTop, setShareTop] = useState(false);
+  const premium = useDesignMode() === "premium";
+  const [category, setCategory] = useState<FootballGroup>("offense");
 
   const gradeRows = grades.data?.grades ?? [];
   const gradeByAthlete = useMemo(() => new Map(gradeRows.map(grade => [grade.athleteId, grade])), [gradeRows]);
@@ -56,7 +74,13 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
     ?? teams.find((t) => sideCode.toUpperCase().startsWith(t.toUpperCase()) || t.toUpperCase().startsWith(sideCode.toUpperCase()))
     ?? teams[view === "home" ? 1 : 0] ?? "";
   const activeTeam = sideTeam || (teams.includes(selectedTeam) ? selectedTeam : (teams[0] ?? ""));
-  const activeTables = activeTeam ? tables.filter((table) => table.team === activeTeam) : tables;
+  const teamTables = activeTeam ? tables.filter((table) => table.team === activeTeam) : tables;
+  // Premium football team view: Offense / Defense / Kicking / Returns tabs.
+  const footballTabs = premium && (sport === "nfl" || sport === "ncaaf") && view !== "game"
+    ? FOOTBALL_GROUPS.filter((g) => teamTables.some((t) => footballGroup(t.title) === g.id))
+    : [];
+  const activeCategory = footballTabs.some((g) => g.id === category) ? category : (footballTabs[0]?.id ?? "offense");
+  const activeTables = footballTabs.length > 1 ? teamTables.filter((t) => footballGroup(t.title) === activeCategory) : teamTables;
 
 
   if (!linescore && !teamStats && tables.length === 0) {
@@ -137,17 +161,34 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
       ) : null}
       {view !== "game" && activeTables.length > 0 && (
         <section data-team-view>
+          {premium ? (
+            <div className="mb-3 flex items-center gap-3">
+              <TeamTile team={view === "home" ? game.home : game.away} size={44} />
+              <h3 className="min-w-0 truncate font-display text-[28px] uppercase leading-none text-foreground">{(view === "home" ? game.home.name : game.away.name) || activeTeam}</h3>
+            </div>
+          ) : (
           <div className="mb-3 flex items-center gap-3 border-b border-border/60 pb-3">
             {(view === "home" ? game.home.logo : game.away.logo) ? <img src={view === "home" ? game.home.logo : game.away.logo} alt="" className="size-10 object-contain" /> : null}
             <h3 className="font-display text-[20px] text-foreground">{(view === "home" ? game.home.name : game.away.name) || activeTeam}</h3>
           </div>
+          )}
           {teamStats ? <div className="mb-3 flex gap-5 overflow-x-auto border-b border-border/60 pb-3 tabular-nums" aria-label="Team statistics">
             {h2hRows(teamStats.rows).map(row => {
               const index = teamStats.columns.findIndex(code => code === activeTeam);
               const value = splitStat(row.values[index] ?? "");
-              return value.main && value.main !== "—" ? <div key={row.label} className="shrink-0"><span className="block text-[18px] font-bold">{value.main} {value.pct ? <span className="text-[12px] text-muted-foreground">{value.pct}</span> : null}</span><span className="text-[10px] text-muted-foreground">{row.label}</span></div> : null;
+              return value.main && value.main !== "—" ? <div key={row.label} className="shrink-0"><span className={premium ? "block font-display text-[26px] leading-none" : "block text-[18px] font-bold"}>{value.main} {value.pct ? <span className="text-[12px] text-muted-foreground">{value.pct}</span> : null}</span><span className="text-[10px] text-muted-foreground">{row.label}</span></div> : null;
             })}
           </div> : null}
+          {footballTabs.length > 1 ? (
+            <div className="mb-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Stat category">
+              {footballTabs.map((g) => (
+                <button key={g.id} type="button" role="tab" aria-selected={activeCategory === g.id} onClick={() => setCategory(g.id)}
+                  className={`h-9 shrink-0 rounded-full border px-4 text-[13px] font-semibold ${activeCategory === g.id ? "border-transparent bg-primary text-primary-foreground" : "border-border bg-surface-2/60 text-muted-foreground"}`}>
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {activeTables.map((table, idx) => {
             const orderedRows = orderBoxScoreRows(table.rows, table.columns, table.title, sport, gradeRows);
             const hasStarters = orderedRows.some((r) => r.starter) && orderedRows.some((r) => !r.starter);
@@ -157,7 +198,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
             
             return (
               <section key={`${table.team}-${table.title}-${idx}`} className="mb-4 last:mb-0">
-                {table.totals.length > 0 && activeTables.length > 1 ? (
+                {premium ? null : table.totals.length > 0 && activeTables.length > 1 ? (
                   <div className="flex items-start gap-3 border-b border-border/60 pb-3">
                     
                     <div className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain">
@@ -168,7 +209,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
                 ) : activeTables.length > 1 ? (
                   <h3 className="border-b border-border/60 pb-2 font-display text-[16px] uppercase text-foreground">{table.title}</h3>
                 ) : null}
-                <TeamBoxTable sport={sport} table={table} groups={groups} grades={gradeByAthlete} onShare={(id) => { setShareTop(false); setSharePlayerId(id); setShareOpen(true); }} />
+                <TeamBoxTable title={premium ? table.title : ""} sport={sport} table={table} groups={groups} grades={gradeByAthlete} onShare={(id) => { setShareTop(false); setSharePlayerId(id); setShareOpen(true); }} />
               </section>
             );
           })}

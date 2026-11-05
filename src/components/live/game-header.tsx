@@ -6,11 +6,18 @@
  * as the rest of it.
  */
 import { Link } from "@tanstack/react-router";
+import { Bell, Share2, Star, Ticket } from "lucide-react";
+import { toast } from "sonner";
 
 import { sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
 import { GameActions } from "@/components/live/game-actions";
 import { MicroFootballField } from "@/components/live/field-map";
+import { GameAlertMenu } from "@/components/live/game-alert-menu";
+import { PremiumField, PremiumWinBar, TeamTile } from "@/components/live/premium-live";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useDesignMode } from "@/components/design-mode";
+import { cn } from "@/lib/utils";
 import type {
   BasketballSituation,
   FootballSituation,
@@ -280,7 +287,10 @@ export function GameHeader({
   onFollow,
   date,
   fallbackBallPct,
+  stubsSearch,
 }: {
+  /** Search params for the "I was there" Stubs link (premium header), or null to hide it. */
+  stubsSearch?: Record<string, string | undefined> | null | undefined;
   fallbackBallPct?: number | null | undefined;
   sport: SportKey;
   competition: string;
@@ -296,6 +306,7 @@ export function GameHeader({
   onFollow: () => void;
   date?: string | undefined;
 }) {
+  const premium = useDesignMode() === "premium";
   const ufc = sport === "ufc";
   const pre = game.status === "pre";
   const done = game.status === "post";
@@ -315,6 +326,30 @@ export function GameHeader({
 
   const seasonTag =
     game.seasonType === "preseason" ? "Preseason" : game.seasonType === "postseason" ? "Playoffs" : "";
+
+  if (premium) {
+    return (
+      <PremiumHeader
+        sport={sport}
+        competition={competition}
+        game={game}
+        status={status}
+        live={live}
+        pre={pre}
+        done={done}
+        ufc={ufc}
+        card={card}
+        gameId={gameId}
+        signedIn={signedIn}
+        following={following}
+        onFollow={onFollow}
+        date={date}
+        seasonTag={seasonTag}
+        fallbackBallPct={fallbackBallPct}
+        stubsSearch={stubsSearch ?? null}
+      />
+    );
+  }
 
   return (
     <section className="z-20 overflow-hidden rounded-md border border-border/70 bg-surface-2/95 shadow-sm backdrop-blur">
@@ -385,6 +420,160 @@ export function GameHeader({
       </div>
 
       <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} />
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Premium header: the big scoreboard card from the premium design.   */
+
+function PremiumTeam({ team, game, align, date, timeouts, hasBall }: {
+  team: GameHeaderSide;
+  game: GameHeaderGame;
+  align: "left" | "right";
+  date?: string | undefined;
+  timeouts: number | null;
+  hasBall: boolean;
+}) {
+  const body = (
+    <div className={cn("flex min-w-0 items-center gap-2.5", align === "right" && "flex-row-reverse text-right")}>
+      <TeamTile team={team} size={46} />
+      <div className="min-w-0">
+        <p className="flex items-center gap-1 truncate text-[15px] font-bold leading-tight">
+          {align === "right" && hasBall ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" /> : null}
+          <span className="truncate">{team.rank != null ? <span className="mr-1 text-[11px] text-muted-foreground">#{team.rank}</span> : null}{shortName(team)}</span>
+          {align === "left" && hasBall ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" /> : null}
+        </p>
+        <p className={cn("flex items-center gap-1 text-[11px] text-muted-foreground", align === "right" && "justify-end")}>
+          {team.record}
+          {timeouts != null ? (
+            <span className="ml-1 flex gap-0.5" aria-label={`${timeouts} timeouts left`}>
+              {[0, 1, 2].map((i) => <span key={i} className={cn("h-1.5 w-1.5 rounded-full", i < timeouts ? "bg-foreground/85" : "border border-muted-foreground/50")} />)}
+            </span>
+          ) : null}
+        </p>
+      </div>
+    </div>
+  );
+  if (!team.code || !sportHasTeamProfiles(game.sport)) return body;
+  return (
+    <Link to="/live/team/$sport/$teamId" params={{ sport: game.sport, teamId: team.code }} search={{ date }} className="min-w-0">
+      {body}
+    </Link>
+  );
+}
+
+/** "Kansas City Chiefs" -> "Chiefs" so both names fit beside a big score. */
+function shortName(team: GameHeaderSide) {
+  const name = team.name || team.code;
+  const words = name.split(" ");
+  return words.length > 1 && name.length > 12 ? words[words.length - 1] : name;
+}
+
+function PremiumHeader({
+  sport, competition, game, status, live, pre, done, ufc, card, gameId, signedIn, following, onFollow, date, seasonTag, fallbackBallPct, stubsSearch,
+}: {
+  sport: SportKey;
+  competition: string;
+  game: GameHeaderGame;
+  status: string;
+  live: boolean;
+  pre: boolean;
+  done: boolean;
+  ufc: boolean;
+  card: SituationCard | null;
+  gameId: string;
+  signedIn: boolean;
+  following: boolean;
+  onFollow: () => void;
+  date?: string | undefined;
+  seasonTag: string;
+  fallbackBallPct?: number | null | undefined;
+  stubsSearch: Record<string, string | undefined> | null;
+}) {
+  const tie = game.home.score === game.away.score;
+  const homeWin = game.home.score > game.away.score;
+  const football = card?.kind === "football" ? (card as FootballSituation) : null;
+  const ballPct = football ? football.ballPct ?? fallbackBallPct ?? null : null;
+  const situationDown = /^\s*(1st|2nd|3rd|4th)\s*&/i.test(game.situation ?? "") ? game.situation : "";
+  const down = (football?.downDistance || situationDown || "").trim();
+  const driveLine = football?.driveSummary ? `Drive: ${football.driveSummary}` : "";
+  const score = (t: GameHeaderSide) => (pre ? "–" : ufc ? (t.score > 0 ? "W" : "") : t.score);
+
+  const share = async () => {
+    const url = typeof window === "undefined" ? "" : window.location.href;
+    const title = `${game.away.code} ${game.away.score}, ${game.home.code} ${game.home.score}`;
+    try {
+      if (navigator.share) { await navigator.share({ title, url }); return; }
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied");
+    } catch { /* closed the share sheet */ }
+  };
+  const btn = "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2/60 px-2 text-[12px] font-semibold active:bg-surface-2";
+
+  return (
+    <section className="panel z-20 overflow-hidden p-4">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <span className="min-w-0 truncate">{[seasonTag, game.broadcast].filter(Boolean).join(" · ")}</span>
+        <GameViewers gameId={gameId} />
+      </div>
+
+      <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+        <PremiumTeam team={game.away} game={game} align="left" date={date} timeouts={live && football ? football.timeouts.away : null} hasBall={live && game.possession === game.away.code && Boolean(game.possession)} />
+        <div className="flex flex-col items-center">
+          <div className="flex items-center gap-2 font-display text-[46px] leading-none tabular-nums">
+            <span className={cn(!pre && !tie && homeWin && "text-muted-foreground")}>{score(game.away)}</span>
+            <span className="text-[26px] text-muted-foreground">–</span>
+            <span className={cn(!pre && !tie && !homeWin && "text-muted-foreground")}>{score(game.home)}</span>
+          </div>
+          <span className={cn("mt-1 flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-[0.12em]", live ? "text-destructive" : done ? "text-foreground" : "text-muted-foreground")}>
+            {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" /> : null}
+            {status}
+          </span>
+        </div>
+        <PremiumTeam team={game.home} game={game} align="right" date={date} timeouts={live && football ? football.timeouts.home : null} hasBall={live && game.possession === game.home.code && Boolean(game.possession)} />
+      </div>
+
+      {live && football && (down || ballPct != null) ? (
+        <div className="mt-3">
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-[12px]">
+            <span className={cn("font-bold", football.isRedZone ? "text-destructive" : "text-primary")}>
+              {down}{football.isRedZone ? " · Red zone" : ""}
+            </span>
+            {driveLine ? <span className="min-w-0 truncate text-muted-foreground">{driveLine}</span> : null}
+          </div>
+          <PremiumField ballPct={ballPct} firstDownPct={football.firstDownPct} away={game.away} home={game.home} redZone={football.isRedZone} />
+          {football.winPct != null ? <PremiumWinBar className="mt-2.5" homePct={football.winPct} away={game.away} home={game.home} /> : null}
+        </div>
+      ) : !pre && !football ? (
+        <div className="-mx-4 mt-3 [&>div]:rounded-none [&>div]:bg-transparent [&>div]:px-4">
+          <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} />
+        </div>
+      ) : null}
+
+      <div className="mt-3.5 flex gap-1.5">
+        {signedIn ? (
+          <button type="button" onClick={onFollow} aria-pressed={following} className={cn(btn, following && "border-primary/50 bg-primary/10 text-primary")}>
+            <Star className={cn("h-4 w-4", following && "fill-primary")} />{following ? "Following" : "Follow"}
+          </button>
+        ) : null}
+        {signedIn && sport !== "ufc" ? (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" className={btn}><Bell className="h-4 w-4" />Alerts</button>
+            </PopoverTrigger>
+            <PopoverContent align="center" className="w-64 p-2">
+              <GameAlertMenu sport={sport} competition={competition} externalGameId={gameId} compact />
+            </PopoverContent>
+          </Popover>
+        ) : null}
+        <button type="button" onClick={() => void share()} className={btn}><Share2 className="h-4 w-4" />Share</button>
+        {stubsSearch ? (
+          <Link to="/stubs/new" search={stubsSearch as never} className={btn}>
+            <Ticket className="h-4 w-4 -rotate-12" />{live ? "I'm here" : "I was there"}
+          </Link>
+        ) : null}
+      </div>
     </section>
   );
 }

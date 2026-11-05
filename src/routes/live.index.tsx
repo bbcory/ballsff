@@ -11,6 +11,7 @@ import {
   SPORTS,
   bracketInSeason,
   dayLabel,
+  easternDayKey,
   isCollege,
   isEventSport,
   isSportKey,
@@ -29,6 +30,9 @@ import { LiveDropsStrip } from "@/components/cards/live-drops-strip";
 import { isCardSport } from "@/lib/cards";
 import { LiveShell } from "@/components/live/live-shell";
 import { ScoreSchedule } from "@/components/live/score-schedule";
+import { FeaturedGame, PremiumDayStrip, pickFeatured } from "@/components/live/premium-live";
+import { useDesignMode } from "@/components/design-mode";
+import { usePinnedGames } from "@/lib/pinned-games";
 import { StandingsTable } from "@/components/live/standings-table";
 import { DateCalendar } from "@/components/live/date-calendar";
 import { LiveBoardExtras, QuietGameCards } from "@/components/live/live-extras";
@@ -98,6 +102,8 @@ function ScoreboardPage() {
   // Deliberately not saved: the Top 25 filter resets on every visit.
   const [top25Only, setTop25Only] = useState(false);
   const [slate, setSlate] = useState<"all" | "live" | "mine">("all");
+  const premium = useDesignMode() === "premium";
+  const { pinned } = usePinnedGames();
   useEffect(() => setSlate("all"), [sport, date]);
 
   const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
@@ -160,6 +166,8 @@ function ScoreboardPage() {
   }, [leagues, liveCounts]);
   // Next day in the feed's slate list after the one being viewed.
   const nextSlate = days.find((d) => d > day) ?? null;
+  // Premium leads the board with the most important live game as a big card.
+  const featured = premium && slate !== "mine" ? pickFeatured(shownGames, favorites, pinned) : null;
   const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0, activeCompetition), enabled: tab === "scores" && Boolean(day) });
   // Brackets stay hidden until a sport is within about a week of its postseason.
   const showBracket =
@@ -209,7 +217,7 @@ function ScoreboardPage() {
   return (
     <LiveShell title="Scores" subtitle={subtitle} controls>
       {/* One slim swipeable sport strip; sports with live games float forward. */}
-      <div className="-mx-1 mb-2 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Sport">
+      <div className={`-mx-1 ${premium ? "mb-3" : "mb-2"} overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Sport">
         <div className="flex w-max gap-1">
           {orderedLeagues.map((s) => {
             const active = s.key === sport;
@@ -221,12 +229,16 @@ function ScoreboardPage() {
                 aria-selected={active}
                 onClick={() => go({ sport: s.key })}
                 aria-label={SPORT_LONG_NAMES[s.key]}
-                className={`relative flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 transition-colors ${
-                  active ? "border-primary bg-primary/12 text-primary" : "border-border/70 bg-surface-2/75 text-muted-foreground"
-                }`}
+                className={premium
+                  ? `relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 transition-colors ${
+                      active ? "border-transparent bg-primary text-primary-foreground" : "border-border bg-surface-2/60 text-muted-foreground"
+                    }`
+                  : `relative flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 transition-colors ${
+                      active ? "border-primary bg-primary/12 text-primary" : "border-border/70 bg-surface-2/75 text-muted-foreground"
+                    }`}
               >
                 <SportGlyph sport={s.key} className="h-3.5 w-3.5" />
-                <span className="text-[10px] font-extrabold uppercase">{s.label}</span>
+                <span className={premium ? "text-[12px] font-bold uppercase" : "text-[10px] font-extrabold uppercase"}>{s.label}</span>
                 {liveCounts[s.key] > 0 && (
                   <span className="inline-flex items-center gap-0.5 rounded-full bg-destructive/15 px-1 text-[8px] font-bold text-destructive tabular-nums">
                     <span className="h-1 w-1 animate-pulse rounded-full bg-destructive" />
@@ -285,7 +297,7 @@ function ScoreboardPage() {
       )}
 
       {/* Scores / Standings, then the deeper league pages */}
-      <div className="mb-2 flex items-center gap-2 border-y border-border bg-surface-2/40 px-1 py-1">
+      <div className={premium ? "mb-3 flex items-center gap-2 rounded-2xl border border-border bg-surface-2/50 p-1" : "mb-2 flex items-center gap-2 border-y border-border bg-surface-2/40 px-1 py-1"}>
         <div className="flex shrink-0 gap-1">
           {(["scores", "standings"] as const).map((t) => (
             <button
@@ -293,7 +305,7 @@ function ScoreboardPage() {
               type="button"
               disabled={t === "standings" && !sportHasTeamProfiles(sport) && sport !== "ufc" && !isEventSport(sport)}
               onClick={() => go({ tab: t })}
-              className={`h-7 rounded-md px-3 text-[11px] font-semibold uppercase ${
+              className={`${premium ? "h-8 rounded-xl px-3.5" : "h-7 rounded-md px-3"} text-[11px] font-semibold uppercase ${
                 tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
               }`}
             >
@@ -372,6 +384,18 @@ function ScoreboardPage() {
         <>
           <IfPredict><ScoresGameStats sport={sport} /></IfPredict>
           {/* Days + calendar */}
+          {premium ? (
+            <PremiumDayStrip
+              days={days}
+              day={day}
+              today={easternDayKey()}
+              count={games.length}
+              onPick={(d) => go({ date: d })}
+              onCalendar={() => setCalendarOpen(true)}
+              onRefresh={() => void refreshNow()}
+              refreshing={refreshing}
+            />
+          ) : (
           <div className="mb-2 flex items-center gap-1.5">
             <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <div className="flex w-max gap-1.5">
@@ -408,6 +432,7 @@ function ScoreboardPage() {
               <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin text-primary" : ""}`} />
             </button>
           </div>
+          )}
 
           <div className="mb-1.5 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {sport !== "ufc" && games.length > 0 && ([
@@ -469,7 +494,10 @@ function ScoreboardPage() {
             <>
                {sport === "ufc" ? <UfcCardList date={day} /> : (
                  shownGames.length > 0 ? (
-                   <ScoreSchedule games={shownGames} date={day} favorites={favorites} competition={activeCompetition} />
+                   <>
+                     {featured ? <FeaturedGame game={featured} date={day} competition={activeCompetition} /> : null}
+                     <ScoreSchedule games={shownGames} date={day} favorites={favorites} competition={activeCompetition} variant={premium ? "list" : "grid"} excludeId={featured?.externalId ?? null} />
+                   </>
                  ) : (
                    <p className="rounded-md border border-border/60 bg-surface-2/50 p-3 text-center text-[11px] text-muted-foreground">No games match this filter.</p>
                  )
