@@ -217,7 +217,7 @@ function ScoreboardPage() {
   return (
     <LiveShell title="Scores" subtitle={subtitle} controls>
       {/* One slim swipeable sport strip; sports with live games float forward. */}
-      <div className={`-mx-1 ${premium ? "mb-3" : "mb-2"} overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Sport">
+      <div className={`-mx-1 ${premium ? "mb-3" : "mb-2"} overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`} role="tablist" aria-label="Sport">
         <div className="flex w-max gap-1">
           {orderedLeagues.map((s) => {
             const active = s.key === sport;

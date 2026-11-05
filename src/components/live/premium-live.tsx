@@ -28,7 +28,7 @@ function teamColor(color: string | undefined, fallback = "var(--primary)") {
 }
 
 /** Square team mark: logo on a team-color tile. */
-export function TeamTile({ team, size = 48 }: { team: Pick<ScoreBoxTeam, "logo" | "color" | "code">; size?: number }) {
+export function TeamTile({ team, size = 48 }: { team: { logo: string; code: string; color?: string | undefined }; size?: number }) {
   const c = teamColor(team.color, "var(--surface-2)");
   return (
     <span
