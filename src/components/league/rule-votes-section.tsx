@@ -53,7 +53,7 @@ export function RuleVotesSection({ leagueId }: { leagueId: string | null }) {
   return (
     <section className="panel mb-4 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-bold"><Vote className="h-4 w-4" />League votes</h2>
+        <h2 className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground"><Vote className="h-4 w-4" />League votes</h2>
         {!open && <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Propose a rule</Button>}
       </div>
 

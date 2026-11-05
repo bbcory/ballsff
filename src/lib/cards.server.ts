@@ -157,27 +157,40 @@ export async function awardCardXp(dates: string[]) {
   return out;
 }
 
-/** Keys "user:athlete:game" for players in a starting slot of one of the owner's lineups. */
+/** Keys "user:athlete:game" for players in a starting slot of a lineup the user manages (owner or co-manager). */
 async function lineupStarters(db: any, sport: CardSport, userIds: string[], scores: ScoreRow[], games: Map<string, GameRow>) {
   const hits = new Set<string>();
   if (!userIds.length) return hits;
-  const teams: Array<{ id: string; owner_user_id: string; league_id: string }> = [];
+  // Who manages each team: the owner plus any co-managers (team_managers).
+  const teams: Array<{ id: string; league_id: string }> = [];
+  const managers = new Map<string, Set<string>>();
+  const addManager = (teamId: string, uid: string) => { const m = managers.get(teamId) ?? new Set<string>(); m.add(uid); managers.set(teamId, m); };
   for (const part of chunks(userIds, 200)) {
-    const { data } = await db.from("teams_v2").select("id, owner_user_id, league_id").in("owner_user_id", part);
-    teams.push(...((data ?? []) as typeof teams));
+    const [{ data: owned }, { data: co }] = await Promise.all([
+      db.from("teams_v2").select("id, owner_user_id, league_id").in("owner_user_id", part),
+      db.from("team_managers").select("team_id, user_id").in("user_id", part),
+    ]);
+    for (const t of (owned ?? []) as Array<{ id: string; owner_user_id: string; league_id: string }>) { teams.push(t); addManager(t.id, t.owner_user_id); }
+    const coRows = (co ?? []) as Array<{ team_id: string; user_id: string }>;
+    for (const r of coRows) addManager(r.team_id, r.user_id);
+    const missing = [...new Set(coRows.map((r) => r.team_id))].filter((id) => !teams.some((t) => t.id === id));
+    if (missing.length) {
+      const { data: coTeams } = await db.from("teams_v2").select("id, league_id").in("id", missing);
+      teams.push(...((coTeams ?? []) as Array<{ id: string; league_id: string }>));
+    }
   }
   if (!teams.length) return hits;
   const { data: leagues } = await db.from("leagues").select("id, sport").in("id", [...new Set(teams.map((t) => t.league_id))]);
   const sportLeagues = new Set(((leagues ?? []) as Array<{ id: string; sport: string }>).filter((l) => l.sport === sport).map((l) => l.id));
   const myTeams = teams.filter((t) => sportLeagues.has(t.league_id));
   if (!myTeams.length) return hits;
-  const ownerOf = new Map(myTeams.map((t) => [t.id, t.owner_user_id]));
+  const managersOf = new Map(myTeams.map((t) => [t.id, [...(managers.get(t.id) ?? [])]]));
 
   if (sport === "nba") {
     const dates = [...new Set(scores.map((s) => s.game_date))];
-    const { data } = await db.from("daily_lineups").select("team_id, player_id, slot, lineup_date").in("team_id", [...ownerOf.keys()]).in("lineup_date", dates);
+    const { data } = await db.from("daily_lineups").select("team_id, player_id, slot, lineup_date").in("team_id", [...managersOf.keys()]).in("lineup_date", dates);
     const started = new Set<string>();
-    for (const r of data ?? []) if (!NOT_STARTER.has(String(r.slot))) started.add(`${ownerOf.get(r.team_id)}:${r.player_id}:${r.lineup_date}`);
+    for (const r of data ?? []) if (!NOT_STARTER.has(String(r.slot))) for (const uid of managersOf.get(r.team_id) ?? []) started.add(`${uid}:${r.player_id}:${r.lineup_date}`);
     for (const s of scores) for (const uid of userIds) if (started.has(`${uid}:${s.athlete_id}:${s.game_date}`)) hits.add(`${uid}:${s.athlete_id}:${s.external_game_id}`);
     return hits;
   }
@@ -188,7 +201,7 @@ async function lineupStarters(db: any, sport: CardSport, userIds: string[], scor
   const weekOf = new Map(((nflGames ?? []) as Array<{ external_id: string; week: number }>).map((g) => [g.external_id, g.week]));
   const weeks = [...new Set([...weekOf.values()])];
   if (!weeks.length) return hits;
-  const { data: lineups } = await db.from("lineups").select("id, team_id, week").in("team_id", [...ownerOf.keys()]).in("week", weeks);
+  const { data: lineups } = await db.from("lineups").select("id, team_id, week").in("team_id", [...managersOf.keys()]).in("week", weeks);
   const lineupInfo = new Map(((lineups ?? []) as Array<{ id: string; team_id: string; week: number }>).map((l) => [l.id, l]));
   if (!lineupInfo.size) return hits;
   const slots: Array<{ lineup_id: string; player_id: string | null; slot_type: string }> = [];
@@ -207,7 +220,7 @@ async function lineupStarters(db: any, sport: CardSport, userIds: string[], scor
     if (!s.player_id || NOT_STARTER.has(s.slot_type)) continue;
     const l = lineupInfo.get(s.lineup_id);
     const espn = espnOf.get(s.player_id);
-    if (l && espn) started.add(`${ownerOf.get(l.team_id)}:${espn}:${l.week}`);
+    if (l && espn) for (const uid of managersOf.get(l.team_id) ?? []) started.add(`${uid}:${espn}:${l.week}`);
   }
   for (const s of scores) {
     const week = weekOf.get(s.external_game_id);

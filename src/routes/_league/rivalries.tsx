@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { leagueBundleQuery } from "@/lib/engine-queries";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
@@ -26,7 +27,9 @@ function RivalriesPage() {
   const { activeLeagueId } = useActiveLeague();
   const { user } = useAuth();
   const q = useQuery(rivalriesQuery(activeLeagueId));
-  const myTeam = q.data?.teams.find((t) => t.owner_user_id === user?.id)?.id ?? null;
+  // The league bundle's myTeamId already counts co-managed teams.
+  const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const myTeam = bundle.data?.myTeamId ?? q.data?.teams.find((t) => t.owner_user_id === user?.id)?.id ?? null;
   const [teamId, setTeamId] = useState<string | null>(null);
   const focus = teamId ?? myTeam ?? q.data?.teams[0]?.id ?? null;
   const series = useMemo(() => buildSeries(q.data?.games ?? []), [q.data]);

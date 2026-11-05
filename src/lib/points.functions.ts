@@ -64,7 +64,8 @@ export const claimFantasyRewards = createServerFn({ method: "POST" })
     const db = await admin();
     const [{ data: league }, { data: team }] = await Promise.all([
       db.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle(),
-      db.from("teams_v2").select("id").eq("league_id", data.leagueId).eq("owner_user_id", context.userId).maybeSingle(),
+      // Owners and co-managers both earn their team's fantasy rewards.
+      import("./team-access.server").then(({ myTeamInLeague }) => myTeamInLeague<{ id: string }>(data.leagueId, context.userId)).then((t) => ({ data: t })),
     ]);
     if (!league || !team) return { earned: [] as { reason: string; amount: number }[] };
 
@@ -173,7 +174,7 @@ export const sendTaunt = createServerFn({ method: "POST" })
     if (data.context === "chat") {
       const [{ data: prof }, { data: myTeam }] = await Promise.all([
         db.from("profiles").select("display_name, username").eq("user_id" as any, context.userId).maybeSingle(),
-        db.from("teams_v2").select("name").eq("league_id", data.leagueId).eq("owner_user_id", context.userId).maybeSingle(),
+        import("./team-access.server").then(({ myTeamInLeague }) => myTeamInLeague<{ id: string; name: string }>(data.leagueId, context.userId, "id, name")).then((t) => ({ data: t })),
       ]);
       await db.from("chat_messages").insert({
         league_id: data.leagueId,

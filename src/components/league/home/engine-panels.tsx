@@ -159,7 +159,7 @@ export function EngineHero() {
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="flex h-11 items-center justify-center rounded-xl bg-primary text-[14px] font-bold text-primary-foreground">Matchup</Link>
-          <Link to="/roster" className="flex h-11 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 text-[14px] font-bold text-primary">Set lineup</Link>
+          <Link to="/roster" className="flex h-11 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 text-[14px] font-bold text-primary">{settings.data?.settings.schedule.best_ball ? "My team" : "Set lineup"}</Link>
         </div>
         <ReceivedTaunts leagueId={activeLeagueId} />
       </section>

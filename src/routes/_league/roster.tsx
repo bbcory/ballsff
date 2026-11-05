@@ -519,6 +519,8 @@ function MyTeamPage() {
               <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Today</Button>
               <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fillWeek.isPending ? "Filling…" : "Fill week"}</Button>
             </>
+          ) : bestBall ? (
+            <span className="flex h-8 flex-1 items-center justify-center rounded-md border border-border text-[11px] font-semibold text-muted-foreground">Lineup sets itself</span>
           ) : (
             <Button variant="outline" size="sm" className="h-8 flex-1 text-xs [html[data-design=premium]_&]:h-9 [html[data-design=premium]_&]:border-transparent [html[data-design=premium]_&]:bg-primary [html[data-design=premium]_&]:text-[13px] [html[data-design=premium]_&]:font-bold [html[data-design=premium]_&]:text-primary-foreground" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Best lineup</Button>
           )}
