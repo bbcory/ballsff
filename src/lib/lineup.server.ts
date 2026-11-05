@@ -1,4 +1,5 @@
 import { liveInjuryCode, situationalLiveProjection, LIVE_SCRIPT_LABEL } from "./live-projection";
+import { footballShareLeft } from "./win-probability";
 /**
  * Lineups, schedule and weekly scoring.
  * Our database owns all of this; Sleeper only supplies player stats.
@@ -478,11 +479,18 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     emptyStarters: starters.filter((s) => !s.player).length,
     yetToPlay: starters.filter((s) => s.player && s.player.gameStatus === "pre").length,
     inPlay: starters.filter((s) => s.player && s.player.gameStatus === "in").length,
+    inPlayShare: averageShareLeft(starters.flatMap((s) => (s.player && s.player.gameStatus === "in" ? [s.player] : []))),
   };
 }
 
 function round(n: number) {
   return Math.round(n * 100) / 100;
+}
+
+/** Average share of game time left for in-progress starters (undefined when none). */
+function averageShareLeft(players: { period: number; clock: string }[]): number | undefined {
+  if (!players.length) return undefined;
+  return Math.round((players.reduce((t, p) => t + footballShareLeft(p.period, p.clock), 0) / players.length) * 1000) / 1000;
 }
 
 /**
@@ -780,6 +788,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     started: boolean;
     yetToPlay: number;
     inPlay: number;
+    inPlayShare?: number | undefined;
     top: TopStarter[];
     lineup?: LineupMark[];
     bench?: number;
@@ -797,6 +806,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     let started = false;
     let yetToPlay = 0;
     let inPlay = 0;
+    const liveNow: { period: number; clock: string }[] = [];
     let bench = 0;
     const sideStarters: TopStarter[] = [];
     const marks: LineupMark[] = [];
@@ -814,7 +824,10 @@ export async function getScoreboard(leagueId: string, week: number) {
         liveProjected += p.liveProjected;
         actual += p.points;
         if (p.gameStatus === "pre") yetToPlay += 1;
-        if (p.gameStatus === "in") inPlay += 1;
+        if (p.gameStatus === "in") {
+          inPlay += 1;
+          liveNow.push(p);
+        }
         marks.push([p.id, p.name, round(p.liveProjected), round(p.points), p.injury ?? ""]);
         const entry: TopStarter = {
           id: p.id,
@@ -837,6 +850,7 @@ export async function getScoreboard(leagueId: string, week: number) {
       started,
       yetToPlay,
       inPlay,
+      inPlayShare: averageShareLeft(liveNow),
       top: sideStarters.slice(0, 3),
       lineup: marks,
       bench: round(bench),
@@ -986,6 +1000,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
     let started = false;
     let yetToPlay = 0;
     let inPlay = 0;
+    const liveNow: { period: number; clock: string }[] = [];
     let bench = 0;
     const sideStarters: TopStarter[] = [];
     if (lineup) {
@@ -1002,7 +1017,10 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
         liveProjected += p.liveProjected;
         actual += p.points;
         if (p.gameStatus === "pre") yetToPlay += 1;
-        if (p.gameStatus === "in") inPlay += 1;
+        if (p.gameStatus === "in") {
+          inPlay += 1;
+          liveNow.push(p);
+        }
         sideStarters.push({
           id: p.id,
           name: p.name,
@@ -1024,6 +1042,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
           started: true,
           yetToPlay: 0,
           inPlay: 0,
+          inPlayShare: undefined as number | undefined,
         }
       : {
           projected: round(projected),
@@ -1032,6 +1051,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
           started,
           yetToPlay,
           inPlay,
+          inPlayShare: averageShareLeft(liveNow),
         };
     return {
       id: teamId,

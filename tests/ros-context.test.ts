@@ -55,8 +55,17 @@ describe("weekly projections follow context", () => {
   it("keeps bye/out weeks at zero", () => {
     expect(contextAdjustedWeekly(0, 18, 5)).toBe(0);
   });
-  it("caps the swing at 30%", () => {
-    expect(contextAdjustedWeekly(10, 40, 10)).toBe(13);
+  it("caps the swing evenly both ways (x1.25 up, /1.25 down)", () => {
+    expect(contextAdjustedWeekly(10, 40, 10)).toBe(12.5);
+    expect(contextAdjustedWeekly(10, 1, 10)).toBe(8);
+  });
+  it("keeps an injury or matchup cut when compared with the healthy base", () => {
+    // Questionable: weekly 8.5 from a healthy base of 10; context agrees with the base.
+    expect(contextAdjustedWeekly(8.5, 10, 8, 10)).toBe(8.5);
+    // Context runs 20% above the base: the cut weekly number rises in proportion.
+    const up = contextAdjustedWeekly(8.5, 12, 8, 10);
+    expect(up).toBeGreaterThan(8.5);
+    expect(up).toBeLessThan(10);
   });
 });
 

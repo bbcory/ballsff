@@ -5,7 +5,7 @@
  */
 
 import type { LeagueSettings } from "./league-settings";
-import { scoreStatLine, type StatLine } from "./scoring";
+import { scoreStatLine, type StatLine, scoreProjection } from "./scoring";
 import { db } from "./session.server";
 import { contextRate, type AdvancedSignals, type ContextGame, type ContextRate } from "./ros-context";
 
@@ -180,7 +180,7 @@ async function loadPlayerValuesFresh(
     // healthy player it is a playing-time share already baked into the points,
     // and dividing it out doubled part-time weeks (a 9-pt week read as 22).
     const feedLine = feedPts.get(`${row.player_id}|${row.week}`);
-    const feedPoints = feedLine ? scoreStatLine(feedLine, position, settings.scoring) : null;
+    const feedPoints = feedLine ? scoreProjection(feedLine, position, settings.scoring) : null;
     let rate = injuredIds.has(row.player_id) && gp > 0.05 && gp < 0.999 ? points / gp : points;
     // Never let the availability divide invent a ceiling: stay within 20% of
     // the outside feed's healthy line for the same week when we have one.

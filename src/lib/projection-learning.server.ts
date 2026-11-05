@@ -26,8 +26,13 @@ const PIVOT = 8;
 
 const PRIOR_GRID = [1.5, 3, 5];
 const ANCHOR_GRID = [0.7, 0.85, 0.95];
-const MATCHUP_GRID = [0.2, 0.4, 0.6];
-const TOTAL_GRID = [0.6, 1, 1.4];
+// 0 is allowed: the market number already prices the matchup and the Vegas
+// total, so the learner must be able to switch our extra lift off entirely
+// when finished weeks say it's double counting.
+const MATCHUP_GRID = [0, 0.2, 0.4, 0.6];
+const TOTAL_GRID = [0, 0.6, 1, 1.4];
+/** A new setting must beat the current one on the unseen week by at least this much (MAE, points). */
+const ACCEPT_MARGIN = 0.05;
 
 const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"];
 
@@ -141,8 +146,10 @@ export interface LearnResult {
  */
 export async function learnFromWeeks(season: number, throughWeek: number): Promise<LearnResult> {
   const weeks = await finishedWeeks(season, throughWeek);
-  // One week is too little to learn from without overfitting.
-  if (weeks.length < 2) return { season, week: throughWeek + 1, weeksUsed: [], positions: [] };
+  // Learn on the older weeks, then prove it on the newest one, which the fit
+  // never sees. Needs two to learn from plus one to check.
+  if (weeks.length < 3) return { season, week: throughWeek + 1, weeksUsed: [], positions: [] };
+  const holdoutWeek = weeks[weeks.length - 1]!;
 
   const current = await loadParams(season, throughWeek);
 
@@ -164,35 +171,45 @@ export async function learnFromWeeks(season: number, throughWeek: number): Promi
     }
   }
 
-  const relevant = (projected: number, actual: number) => projected >= SCORED_FLOOR || actual >= SCORED_FLOOR;
-
-  // Baseline: what the settings we are already using would have scored.
+  // Which players count is fixed up front from the settings already in use,
+  // never from how they scored: picking players by their result (the old
+  // "projected 3+ OR scored 3+") kept surprise booms but not surprise duds and
+  // pushed every fit upward.
+  const relevantIds = new Map<number, Set<string>>();
   const baselinePairs = new Map<string, Pair[]>();
+  const baselineHoldout = new Map<string, Pair[]>();
   for (const { inputs, actual } of loaded) {
+    const ids = new Set<string>();
     for (const row of projectFromInputs(inputs, current)) {
       const real = actual.get(row.playerId);
-      if (real === undefined || !relevant(row.points, real)) continue;
-      const list = baselinePairs.get(row.position) ?? [];
+      if (real === undefined || row.points < SCORED_FLOOR) continue;
+      ids.add(row.playerId);
+      const target = inputs.week === holdoutWeek ? baselineHoldout : baselinePairs;
+      const list = target.get(row.position) ?? [];
       list.push({ projected: row.points, actual: real });
-      baselinePairs.set(row.position, list);
+      target.set(row.position, list);
     }
+    relevantIds.set(inputs.week, ids);
   }
 
   // Every candidate, scored per position — each position picks its own winner.
-  const byCandidate: Array<{ params: ModelParams; pairs: Map<string, Pair[]> }> = [];
+  const byCandidate: Array<{ params: ModelParams; pairs: Map<string, Pair[]>; holdout: Map<string, Pair[]> }> = [];
   for (const candidate of candidates) {
     const uniform = new Map<string, ModelParams>(POSITIONS.map((p) => [p, candidate]));
     const pairs = new Map<string, Pair[]>();
+    const holdout = new Map<string, Pair[]>();
     for (const { inputs, actual } of loaded) {
+      const ids = relevantIds.get(inputs.week) ?? new Set<string>();
       for (const row of projectFromInputs(inputs, uniform)) {
         const real = actual.get(row.playerId);
-        if (real === undefined || !relevant(row.points, real)) continue;
-        const list = pairs.get(row.position) ?? [];
+        if (real === undefined || !ids.has(row.playerId)) continue;
+        const target = inputs.week === holdoutWeek ? holdout : pairs;
+        const list = target.get(row.position) ?? [];
         list.push({ projected: row.points, actual: real });
-        pairs.set(row.position, list);
+        target.set(row.position, list);
       }
     }
-    byCandidate.push({ params: candidate, pairs });
+    byCandidate.push({ params: candidate, pairs, holdout });
   }
 
   const nextWeek = throughWeek + 1;
@@ -204,20 +221,18 @@ export async function learnFromWeeks(season: number, throughWeek: number): Promi
     const baselineMae = mae(base);
     const existing = current.get(position) ?? DEFAULT_MODEL_PARAMS;
 
-    let best: { params: ModelParams; score: number } | null = null;
+    const apply = (pairs: Pair[], cal: { stretch: number; bias: number }) =>
+      pairs.map((p) => ({ projected: p.projected > 0 ? Math.max(0, PIVOT + cal.stretch * (p.projected - PIVOT) + cal.bias) : 0, actual: p.actual }));
+    let best: { params: ModelParams; score: number; holdout: Pair[] } | null = null;
     for (const candidate of byCandidate) {
       const pairs = candidate.pairs.get(position) ?? [];
       if (pairs.length < MIN_SAMPLE) continue;
-      // Fit the correction on top of this candidate's structure, then score it.
+      // Fit the correction on top of this candidate's structure (older weeks only), then score it there.
       const cal = fitCalibration(pairs);
-      const calibrated = pairs.map((p) => ({
-        projected: Math.max(0, PIVOT + cal.stretch * (p.projected - PIVOT) + cal.bias),
-        actual: p.actual,
-      }));
-      const score = mae(calibrated);
+      const score = mae(apply(pairs, cal));
       if (score === null) continue;
       if (!best || score < best.score) {
-        best = { params: { ...candidate.params, ...cal }, score };
+        best = { params: { ...candidate.params, ...cal }, score, holdout: apply(candidate.holdout.get(position) ?? [], cal) };
       }
     }
 
@@ -233,15 +248,22 @@ export async function learnFromWeeks(season: number, throughWeek: number): Promi
       continue;
     }
 
-    // Guard rail: a change only sticks if it would have actually helped.
-    const accepted = best.score < baselineMae - 0.01;
+    // Guard rail: the winner was chosen on the older weeks, so it is judged on
+    // the newest week it never saw, against the settings already in use. The
+    // best of many tries always looks a little better on the weeks it was
+    // picked from; that alone is no reason to change anything.
+    const holdBase = mae(baselineHoldout.get(position) ?? []);
+    const holdBest = mae(best.holdout);
+    const accepted =
+      holdBase !== null && holdBest !== null && best.holdout.length >= Math.round(MIN_SAMPLE / 2) && holdBest < holdBase - ACCEPT_MARGIN;
     const params = accepted ? best.params : existing;
 
     results.push({
       position,
       sample: base.length,
-      baselineMae: round(baselineMae, 2),
-      fittedMae: round(best.score, 2),
+      // Shown numbers are the unseen-week check, the one that decided it.
+      baselineMae: round(holdBase ?? baselineMae, 2),
+      fittedMae: round(holdBest ?? best.score, 2),
       accepted,
       params,
     });
@@ -254,8 +276,8 @@ export async function learnFromWeeks(season: number, throughWeek: number): Promi
         position,
         windowWeeks: weeks.length,
         sampleSize: base.length,
-        baselineMae: round(baselineMae, 2),
-        fittedMae: round(best.score, 2),
+        baselineMae: round(holdBase ?? baselineMae, 2),
+        fittedMae: round(holdBest ?? best.score, 2),
         accepted: true,
         createdAt: new Date().toISOString(),
       });

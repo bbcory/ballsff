@@ -133,6 +133,7 @@ function MatchupDetail() {
         liveProjected: game.away.liveProjected,
         yetToPlay: game.away.yetToPlay,
         inPlay: game.away.inPlay,
+        inPlayShare: game.away.inPlayShare,
       },
       {
         actual: game.home.actual,
@@ -140,6 +141,7 @@ function MatchupDetail() {
         liveProjected: game.home.liveProjected,
         yetToPlay: game.home.yetToPlay,
         inPlay: game.home.inPlay,
+        inPlayShare: game.home.inPlayShare,
       },
     );
 

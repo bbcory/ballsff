@@ -203,8 +203,10 @@ export function contextRate(input: {
   let rate = priorRate * (1 - w) + observed * w;
 
   const pts = healthy.map((g) => g.points);
+  // Boom potential is reported (ceiling, factor note) but never added to the
+  // per-game rate: a ceiling belongs in the range, and adding it biased every
+  // volatile player's expected points upward.
   const boom = clamp(0.1 * (percentile(pts, 0.8) - observedRaw), 0, 1.5);
-  rate += boom;
 
   const adv = advancedMultiplier(position, input.advanced);
   const beforeAdv = rate;
@@ -215,20 +217,24 @@ export function contextRate(input: {
   if (Math.abs(observed - observedRaw) >= 0.3)
     factors.push({ label: observed > observedRaw ? "Touchdowns due based on usage" : "Touchdown luck priced out", points: r1((observed - observedRaw) * w) });
   factors.push({ label: `Preseason baseline kept at ${Math.round((1 - w) * 100)}%`, points: r1((priorRate - observed) * (1 - w)) });
-  if (boom >= 0.2) factors.push({ label: "Ceiling premium", points: r1(boom) });
+  if (boom >= 0.2) factors.push({ label: "Boom weeks (in his ceiling, not his average)", points: 0 });
 
   return { rate: Math.max(0, r1(rate)), healthyGames: healthy.length, droppedWeeks: dropped, floor: r1(percentile(pts, 0.2)), ceiling: r1(percentile(pts, 0.8)), factors };
 }
 
 /**
- * Pull a weekly projection toward the season-in-context outlook. The weekly
- * number keeps its matchup/injury/game-script shape; the context rate moves
- * its level. Zero (bye, out) stays zero. Ratio bounded to avoid wild swings.
+ * Move a weekly projection's LEVEL toward the season-in-context outlook while
+ * keeping its matchup / game-script / injury SHAPE. The context rate is a
+ * healthy per-game level, so it is compared with the model's healthy base
+ * (before matchup and injury), and the resulting ratio scales the finished
+ * weekly number. Blending the finished number toward the healthy rate (the old
+ * way) quietly undid part of every injury tag and tough-matchup cut.
+ * Zero (bye, out) stays zero. Bounds are even both ways (÷1.25 … ×1.25).
  */
-export function contextAdjustedWeekly(weeklyPoints: number, contextPerGame: number, healthyGames: number): number {
+export function contextAdjustedWeekly(weeklyPoints: number, contextPerGame: number, healthyGames: number, healthyBase?: number): number {
   if (weeklyPoints <= 0 || contextPerGame <= 0 || healthyGames <= 0) return weeklyPoints;
   const w = 0.45 * (healthyGames / (healthyGames + 2));
-  const target = weeklyPoints * (1 - w) + contextPerGame * w;
-  const ratio = clamp(target / weeklyPoints, 0.8, 1.3);
+  const base = healthyBase != null && healthyBase > 0 ? healthyBase : weeklyPoints;
+  const ratio = clamp(1 + w * (contextPerGame / base - 1), 0.8, 1.25);
   return Math.round(weeklyPoints * ratio * 100) / 100;
 }

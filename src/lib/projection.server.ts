@@ -21,7 +21,7 @@ import {
   type UnitMember,
   type UsageGame,
 } from "./projection-context";
-import { availabilityMultiplier, neutralPoints } from "./projection-model";
+import { availabilityMultiplier, dropPartialGames, neutralPoints } from "./projection-model";
 import { LAYER_KEYS, layerEffects, leagueBaselines, type LayerKey, type PbpContext } from "./projection-layers";
 import { loadPbpContext } from "./pbp-context.server";
 import { unitGrades } from "./pff-model";
@@ -52,7 +52,7 @@ import {
 } from "./projection-model";
 
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
-import { scoreStatLine, type StatLine } from "./scoring";
+import { scoreStatLine, type StatLine, scoreProjection } from "./scoring";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -170,6 +170,8 @@ export interface WeekInputs {
     matchupRatio: number | null;
     impliedTotal: number | null;
     spread: number | null;
+    /** Opponent's implied points (what a team defense should expect to allow). */
+    oppImplied: number | null;
     windMph: number | null;
     precipPct: number | null;
     dome: boolean;
@@ -383,11 +385,13 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
       matchupRatio: allowed && average ? allowed / average : null,
       impliedTotal: teamOdds?.implied ?? null,
       spread: teamOdds?.spread ?? null,
+      oppImplied: (opponent ? odds.get(canonicalTeamCode(opponent) ?? opponent)?.implied ?? odds.get(opponent)?.implied : null) ?? null,
       windMph: teamWeather?.windMph ?? null,
       precipPct: teamWeather?.precipPct ?? null,
       dome: teamWeather?.dome ?? false,
       bye: !game,
-      observed: (observed.get(player.id) ?? []).filter((w) => w.week >= lookbackFrom),
+      // Games he left early are judged against his whole season, then dropped.
+      observed: dropPartialGames(observed.get(player.id) ?? [], player.position).filter((w) => w.week >= lookbackFrom),
       style,
       styleEdge: edge && edge.games >= 2 ? edge.edge : null,
     });
@@ -400,12 +404,17 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
 function scaleStats(stats: StatLine, mult: number, keys?: string[]): StatLine {
   const out: StatLine = { ...stats };
   for (const [k, v] of Object.entries(stats)) {
-    if (typeof v !== "number" || k === "gp" || k === "pts_allow") continue;
+    if (typeof v !== "number" || k === "gp" || k === "pts_allow" || k === "yds_allow") continue;
     if (keys && !keys.some((p) => k.startsWith(p))) continue;
     out[k] = Math.round(v * mult * 100) / 100;
   }
   return out;
 }
+
+/** Layers that read the opponent (not the player's own role). */
+const OPPONENT_LAYERS = new Set<string>(["slot", "pace", "pressure", "trench"]);
+/** Largest combined move the style and opponent layers may make, either way. */
+export const OPPONENT_CAP = 0.12;
 
 /** Pure replay: run the model over gathered inputs with a given set of dials. */
 export function projectFromInputs(
@@ -428,6 +437,7 @@ export function projectFromInputs(
         matchupRatio: player.matchupRatio,
         impliedTotal: player.impliedTotal,
         spread: player.spread,
+        oppImplied: player.oppImplied,
         windMph: player.windMph,
         precipPct: player.precipPct,
         dome: player.dome,
@@ -438,6 +448,11 @@ export function projectFromInputs(
     });
     let { points, stats } = result;
     const contributions = { ...result.contributions, notes: [...result.contributions.notes] };
+    // Combined move from opponent-driven layers (style, slot/outside, pace,
+    // pressure, trench). Each is capped on its own; together they are capped
+    // too, because they partly measure the same defense the core matchup and
+    // the market number already priced in.
+    let oppRatio = 1;
     // Style-matched matchup: a slot-type receiver vs slot defense, a running
     // QB vs how this defense handles running QBs — on top of the position view.
     if (useStyle && player.styleEdge && points > 0 && Math.abs(player.styleEdge - 1) >= 0.02 && player.style) {
@@ -448,6 +463,7 @@ export function projectFromInputs(
       contributions.notes.push(
         `${player.opponent} ${mult > 1 ? "has struggled against" : "has handled"} ${STYLE_LABEL[player.style]}`,
       );
+      oppRatio *= points > 0 ? next / points : 1;
       points = next;
       contributions.total = points;
     }
@@ -478,10 +494,20 @@ export function projectFromInputs(
         if (Math.abs(np - points) < 0.05) continue;
         (contributions as unknown as Record<string, number>)[e.key] = Math.round((np - points) * 100) / 100;
         if (e.note) contributions.notes.push(e.note);
+        if (OPPONENT_LAYERS.has(e.key) && points > 0) oppRatio *= np / points;
         stats = next;
         points = np;
         contributions.total = points;
       }
+    }
+    if (points > 0 && (oppRatio > 1 + OPPONENT_CAP || oppRatio < 1 - OPPONENT_CAP)) {
+      const allowed = Math.min(1 + OPPONENT_CAP, Math.max(1 - OPPONENT_CAP, oppRatio));
+      const fix = allowed / oppRatio;
+      stats = scaleStats(stats, fix);
+      const np = Math.round(points * fix * 100) / 100;
+      (contributions as unknown as Record<string, number>)["oppCap"] = Math.round((np - points) * 100) / 100;
+      points = np;
+      contributions.total = points;
     }
     rows.push({
       playerId: player.id,
@@ -791,12 +817,14 @@ export async function rebuildProjections(season: number, week: number): Promise<
     for (const row of projected) {
       const ctx = rates.get(row.playerId);
       if (!ctx || row.points <= 0) continue;
-      const next = contextAdjustedWeekly(row.points, ctx.rate, ctx.healthyGames);
+      // Compare healthy level with healthy level: the model's base is before
+      // matchup, script and injury, so those cuts survive the context step.
+      const next = contextAdjustedWeekly(row.points, ctx.rate, ctx.healthyGames, row.contributions.base);
       const ratio = next / row.points;
       if (Math.abs(ratio - 1) < 0.005) continue;
       const stats: Record<string, number> = {};
       for (const [k, v] of Object.entries(row.stats as Record<string, number>))
-        stats[k] = typeof v === "number" && k !== "gp" ? Math.round(v * ratio * 100) / 100 : v;
+        stats[k] = typeof v === "number" && k !== "gp" && k !== "pts_allow" && k !== "yds_allow" ? Math.round(v * ratio * 100) / 100 : v;
       row.stats = stats as never;
       (row.contributions as unknown as Record<string, number>)["context"] = Math.round((next - row.points) * 100) / 100;
       row.points = next;
@@ -897,7 +925,7 @@ export async function appProjections(
         opponent: row.opponent,
         confidence: (row.confidence as ProjectionResult["confidence"]) ?? "low",
         contributions: (row.contributions as ProjectionResult["contributions"] | null) ?? null,
-        points: Math.round(scoreStatLine(stats, row.position, scoring) * 100) / 100,
+        points: Math.round(scoreProjection(stats, row.position, scoring) * 100) / 100,
       });
     }
     if (batch.length < 1000 || ids) break;

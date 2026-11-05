@@ -5,7 +5,7 @@ import { liveInjuryCode, situationalLiveProjection } from "./live-projection";
  * cached news headlines.
  */
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
-import { scoreStatLine, type StatLine } from "./scoring";
+import { scoreStatLine, type StatLine, scoreProjection } from "./scoring";
 import { currentWeek } from "./lineup.server";
 import { gameStateByTeam, type TeamGameState } from "./nfl-live.server";
 import { ensureDvp, getGradeTable, type GradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
@@ -245,7 +245,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const app = (appProj as Map<string, { points: number }>).get(playerId);
   const projected = app
     ? Math.round(app.points * 100) / 100
-    : Math.round(scoreStatLine((projRow?.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100;
+    : Math.round(scoreProjection((projRow?.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100;
   // Same situational engine as My Team / matchups so every screen agrees.
   const liveProjected =
     game?.status === "post" ? thisWeek : game?.status === "in" ? situationalLiveProjection({ points: thisWeek, projected, position: player.position, game, liveInjury: liveInjuryCode(((statRows ?? []).find((r) => r.week === week)?.stats_json ?? undefined) as Record<string, number> | undefined) }).liveProjected : projected;

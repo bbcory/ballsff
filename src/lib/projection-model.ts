@@ -15,8 +15,9 @@
 
 import { DEFAULT_SCORING } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
+import { partialGameWeeks } from "./ros-context";
 
-export const PROJECTION_MODEL_VERSION = "proj-v2.3";
+export const PROJECTION_MODEL_VERSION = "proj-v2.4";
 
 export type Confidence = "low" | "medium" | "high";
 
@@ -70,15 +71,31 @@ const REC_KEYS = ["rec_tgt", "rec", "rec_yd", "rec_td"];
 const KICK_KEYS = ["fgm_0_19", "fgm_20_29", "fgm_30_39", "fgm_40_49", "fgm_50_59", "fgm_60p", "fgmiss", "xpm"];
 const DEF_KEYS = ["sack", "int", "fum_rec", "def_td", "safe"];
 const TD_KEYS = new Set(["pass_td", "rush_td", "rec_td", "def_td"]);
+/** Team-allowed totals: levels, not counting stats, so volume multipliers never touch them. */
+export const ALLOWED_KEYS = ["pts_allow", "yds_allow"];
+/**
+ * How fast each kind of stat earns trust over the prior. Opportunity (attempts,
+ * targets, carries) settles in a few games; touchdowns and interceptions take
+ * far longer, so one multi-TD week can't move a player like a jump in targets.
+ */
+const VOLUME_KEYS = new Set(["pass_att", "pass_cmp", "rush_att", "rec_tgt", "rec"]);
+const SLOW_KEYS = new Set(["pass_td", "rush_td", "rec_td", "pass_int", "def_td", "fum", "fum_lost"]);
+export function priorStrengthFor(key: string, priorStrength: number) {
+  if (VOLUME_KEYS.has(key)) return priorStrength * 0.6;
+  if (SLOW_KEYS.has(key)) return priorStrength * 2;
+  return priorStrength;
+}
 
 /** Per-game archetype for each position, later rescaled to the prior. */
 const ARCHETYPES: Record<string, StatLine> = {
-  QB: { pass_att: 33, pass_cmp: 21, pass_yd: 235, pass_td: 1.5, pass_int: 0.7, rush_att: 4, rush_yd: 18, rush_td: 0.2 },
-  RB: { rush_att: 13, rush_yd: 55, rush_td: 0.4, rec_tgt: 3.3, rec: 2.6, rec_yd: 20, rec_td: 0.12 },
-  WR: { rec_tgt: 6.5, rec: 4.2, rec_yd: 52, rec_td: 0.33, rush_att: 0.2, rush_yd: 1.2 },
-  TE: { rec_tgt: 5, rec: 3.5, rec_yd: 38, rec_td: 0.28 },
+  // Fumbles and first downs are in every template so leagues that score them
+  // never see those stats shrunk toward zero by the prior.
+  QB: { pass_att: 33, pass_cmp: 21, pass_yd: 235, pass_td: 1.5, pass_int: 0.7, pass_fd: 11, rush_att: 4, rush_yd: 18, rush_td: 0.2, rush_fd: 1.2, fum: 0.35, fum_lost: 0.15 },
+  RB: { rush_att: 13, rush_yd: 55, rush_td: 0.4, rush_fd: 3, rec_tgt: 3.3, rec: 2.6, rec_yd: 20, rec_td: 0.12, rec_fd: 1, fum: 0.12, fum_lost: 0.06 },
+  WR: { rec_tgt: 6.5, rec: 4.2, rec_yd: 52, rec_td: 0.33, rec_fd: 2.5, rush_att: 0.2, rush_yd: 1.2, fum: 0.06, fum_lost: 0.03 },
+  TE: { rec_tgt: 5, rec: 3.5, rec_yd: 38, rec_td: 0.28, rec_fd: 1.9, fum: 0.05, fum_lost: 0.03 },
   K: { fgm_20_29: 0.4, fgm_30_39: 0.5, fgm_40_49: 0.4, fgm_50_59: 0.2, fgmiss: 0.2, xpm: 2.2 },
-  DEF: { sack: 2.3, int: 0.8, fum_rec: 0.6, def_td: 0.12, safe: 0.03, pts_allow: 21 },
+  DEF: { sack: 2.3, int: 0.8, fum_rec: 0.6, def_td: 0.12, safe: 0.03, pts_allow: 21, yds_allow: 330 },
 };
 
 export function neutralPoints(stats: StatLine, position: string) {
@@ -116,18 +133,18 @@ export function priorLine(position: string, points: number): StatLine {
   const line: StatLine = { ...base };
   if (position === "DEF") {
     const baseScore = neutralPoints(line, position);
-    const counting = neutralPoints({ ...line, pts_allow: undefined as unknown as number }, position);
+    const counting = neutralPoints({ ...line, pts_allow: undefined as unknown as number, yds_allow: undefined as unknown as number }, position);
     const floor = baseScore - counting;
     const target = Math.max(0.5, points - floor);
     const factor = counting > 0 ? clamp(target / counting, 0.3, 3) : 1;
-    return { ...scaleLine(line, DEF_KEYS, factor), pts_allow: line["pts_allow"] ?? 21 };
+    return { ...scaleLine(line, DEF_KEYS, factor), pts_allow: line["pts_allow"] ?? 21, yds_allow: line["yds_allow"] ?? 330 };
   }
   const baseScore = neutralPoints(line, position);
   if (baseScore <= 0) return line;
   // The floor has to go near zero: a third-string quarterback must be allowed
   // to project like a third-string quarterback, not like a starter's shadow.
   const factor = clamp(points / baseScore, 0.02, 3);
-  return multiplyLine(line, factor);
+  return multiplyLine(line, factor, ALLOWED_KEYS);
 }
 
 export interface ObservedWeek {
@@ -159,6 +176,25 @@ export function observedLine(weeks: ObservedWeek[], throughWeek: number): { line
   return { line, games: weeks.length };
 }
 
+/**
+ * Drop games a player clearly didn't finish (hurt early, ejected): usage and
+ * points both collapse far below his own norm. Counting them as full games
+ * dragged returning starters down for weeks. Same rule as the season context.
+ */
+export function dropPartialGames(weeks: ObservedWeek[], position: string): ObservedWeek[] {
+  if (weeks.length < 3 || !["QB", "RB", "WR", "TE"].includes(position)) return weeks;
+  const games = weeks.map((w) => ({
+    week: w.week,
+    points: neutralPoints(w.stats, position),
+    opportunities: Number(w.stats["rush_att"] ?? 0) + Number(w.stats["rec_tgt"] ?? 0) + (position === "QB" ? Number(w.stats["pass_att"] ?? 0) : 0),
+    rushAttempts: Number(w.stats["rush_att"] ?? 0),
+    targets: Number(w.stats["rec_tgt"] ?? 0),
+    touchdowns: 0,
+  }));
+  const dropped = new Set(partialGameWeeks(games));
+  return dropped.size ? weeks.filter((w) => !dropped.has(w.week)) : weeks;
+}
+
 /** Shrinkage blend: observed earns its weight as games pile up. */
 export function blendLines(
   prior: StatLine,
@@ -166,12 +202,12 @@ export function blendLines(
   games: number,
   priorStrength: number = DEFAULT_MODEL_PARAMS.priorStrength,
 ): StatLine {
-  const w = games / (games + priorStrength);
   const keys = new Set([...Object.keys(prior), ...Object.keys(observed)]);
   const out: StatLine = {};
   for (const key of keys) {
     const p = prior[key] ?? 0;
     const o = observed[key] ?? 0;
+    const w = games / (games + priorStrengthFor(key, priorStrength));
     out[key] = p * (1 - w) + o * w;
   }
   return out;
@@ -185,6 +221,8 @@ export interface GameContext {
   impliedTotal: number | null;
   /** This team's spread. Negative means favoured. */
   spread: number | null;
+  /** The opponent's implied points — what a team defense is expected to allow. */
+  oppImplied?: number | null;
   windMph: number | null;
   precipPct: number | null;
   dome: boolean;
@@ -264,7 +302,7 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
     const blendPts = neutralPoints(blended, position);
     const cap = priorPts + BREAKOUT_CAP;
     if (blendPts > cap && blendPts > 0) {
-      blended = multiplyLine(blended, cap / blendPts, ["pts_allow"]);
+      blended = multiplyLine(blended, cap / blendPts, ALLOWED_KEYS);
       notes.push("Small sample: breakout lift capped until the role holds");
     }
   }
@@ -276,7 +314,7 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   if (context.matchupRatio && Number.isFinite(context.matchupRatio)) {
     const span = clamp(0.45 * params.matchupWeight, 0.02, 0.4);
     const mult = clamp(1 + params.matchupWeight * (context.matchupRatio - 1), 1 - span, 1 + span);
-    line = multiplyLine(line, mult, ["pts_allow"]);
+    line = multiplyLine(line, mult, ALLOWED_KEYS);
     if (mult > 1.03) notes.push("Favourable matchup for the position");
     if (mult < 0.97) notes.push("Tough matchup for the position");
   }
@@ -290,7 +328,7 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
     const tdMult = clamp(1 + 0.8 * tw * (ratio - 1), 1 - 0.2 * tw, 1 + 0.25 * tw);
     const volMult = clamp(1 + 0.25 * tw * (ratio - 1), 1 - 0.08 * tw, 1 + 0.1 * tw);
 
-    line = multiplyLine(line, volMult, ["pts_allow", ...TD_KEYS]);
+    line = multiplyLine(line, volMult, [...ALLOWED_KEYS, ...TD_KEYS]);
     const withTd: StatLine = { ...line };
     for (const key of TD_KEYS) if (typeof withTd[key] === "number") withTd[key] = withTd[key]! * tdMult;
     line = withTd;
@@ -330,6 +368,27 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   }
   const afterWeather = neutralPoints(line, position);
 
+  // Stage 3a: a team defense allows roughly what the betting market expects the
+  // opponent to score. Without this every D/ST carried ~21 points allowed, so
+  // league points-allowed and yards-allowed brackets were nearly identical for
+  // every defense. Only the line's shape changes here; the market anchor below
+  // still sets the total, because the market already prices the opponent in.
+  if (position === "DEF" && context.oppImplied != null && Number.isFinite(context.oppImplied) && context.oppImplied > 0) {
+    const opp = context.oppImplied;
+    const own = line["pts_allow"] ?? 21;
+    const yards = line["yds_allow"] ?? 330;
+    line = {
+      ...line,
+      pts_allow: 0.75 * opp + 0.25 * own,
+      yds_allow: yards * clamp(Math.pow(opp / NEUTRAL_IMPLIED_TOTAL, 0.5), 0.85, 1.15),
+    };
+    if (opp <= 18.5) notes.push(`Opponent implied for only ${opp.toFixed(1)}`);
+    if (opp >= 26) notes.push(`Opponent implied for ${opp.toFixed(1)}`);
+  }
+  // Points that come from allowed-total brackets, which multipliers never scale.
+  const allowedPoints = (l: StatLine) =>
+    position === "DEF" ? neutralPoints(l, position) - neutralPoints({ ...l, pts_allow: undefined as unknown as number, yds_allow: undefined as unknown as number }, position) : 0;
+
   // Stage 3b: market anchor. The outside projection already knows the depth
   // chart and role; we keep our context edges by carrying the same relative
   // lift on top of it instead of replacing it.
@@ -339,8 +398,10 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
     const edge = clamp(afterWeather / Math.max(0.5, basePoints), 0.88, 1.15);
     const w = clamp(params.anchorWeight, 0, 1);
     const target = w * anchor * edge + (1 - w) * afterWeather;
-    const mult = clamp(target / afterWeather, 0.4, 3);
-    line = multiplyLine(line, mult, ["pts_allow"]);
+    const fixed = allowedPoints(line);
+    const counting = neutralPoints(line, position) - fixed;
+    const mult = counting > 0 ? clamp((target - fixed) / counting, 0.4, 3) : 1;
+    line = multiplyLine(line, mult, ALLOWED_KEYS);
     afterAnchor = neutralPoints(line, position);
   }
 
@@ -351,7 +412,9 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   else if (avail === 0) notes.push("Not expected to play");
   else if (role < 0.5) notes.push("Backup role, limited snaps expected");
   else if (avail < 1) notes.push("Injury tag applied");
-  if (avail !== 1) line = multiplyLine(line, avail);
+  // Not playing means no stat line at all — never a points-allowed bracket.
+  if (avail === 0) line = {};
+  else if (avail !== 1) line = multiplyLine(line, avail, ALLOWED_KEYS);
   const rawPoints = avail === 0 ? 0 : neutralPoints(line, position);
 
   // Stage 5: the learned correction. Finished weeks tell us how far off this
@@ -363,9 +426,10 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
     const bias = clamp(params.bias, -6, 6);
     const calibrated = CALIBRATION_PIVOT + stretch * (rawPoints - CALIBRATION_PIVOT) + bias;
     finalPoints = Math.max(0, calibrated);
-    const ratio = rawPoints > 0 ? finalPoints / rawPoints : 1;
-    if (Number.isFinite(ratio) && ratio > 0 && Math.abs(ratio - 1) > 0.001) {
-      line = multiplyLine(line, ratio, ["pts_allow"]);
+    const fixed = allowedPoints(line);
+    const ratio = rawPoints - fixed > 0 ? Math.max(0, finalPoints - fixed) / (rawPoints - fixed) : 1;
+    if (Number.isFinite(ratio) && ratio >= 0 && Math.abs(ratio - 1) > 0.001) {
+      line = multiplyLine(line, ratio, ALLOWED_KEYS);
     }
   }
 

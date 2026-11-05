@@ -2,7 +2,9 @@
  * Weekly player rankings: a one-week board blended from
  *   - our own projection for the week (player_projections_app)
  *   - the market projection for the week (player_projections, Sleeper-fed)
- *   - matchup difficulty (defense-vs-position grade, 1 easy .. 10 hard)
+ *   - matchup difficulty (defense-vs-position grade, 1 easy .. 10 hard), shown
+ *     as a badge — both projections already price the matchup in, so it no
+ *     longer moves the order
  *   - Sleeper's weekly position ranks (refreshed every week)
  * Built Tuesday morning and stored so the screen loads instantly.
  * Rest-of-season rankings (ranking_board_entries) are untouched.
@@ -87,8 +89,10 @@ export async function buildWeeklyRankings(season: number, week: number) {
     const base = our != null && mkt != null ? our * 0.6 + mkt * 0.4 : (our ?? mkt);
     if (base == null || base <= 0) continue;
     const grade = grades?.grade(o.team, pos, !o.home) ?? null;
-    // Easy matchup (1) lifts up to ~+11%, brutal one (10) trims up to ~-11%.
-    const adj = base * (grade == null ? 1 : 1 + (5.5 - grade) * 0.025);
+    // Both projections already price the matchup (ours through the matchup and
+    // style layers, Sleeper's in its own number). The grade is shown as a badge
+    // only; scaling by it again counted the same defense two or three times.
+    const adj = base;
     rows.push({
       player_id: p.id, position: pos, opponent: `${o.home ? "vs" : "@"} ${o.team}`, matchup_grade: grade,
       our_proj: our, market_proj: mkt,
@@ -257,7 +261,7 @@ export async function readNbaWeeklyRankings() {
 export async function leagueProjectionMap(season: number, week: number, ids: string[], leagueId: string | null) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
-  const { scoreStatLine } = await import("./scoring");
+  const { scoreProjection } = await import("./scoring");
   const { DEFAULT_SCORING } = await import("./league-settings");
   let scoring = { ...DEFAULT_SCORING };
   if (leagueId) {
@@ -284,7 +288,7 @@ export async function leagueProjectionMap(season: number, week: number, ids: str
   const feedBy = new Map((feed ?? []).map((r) => [r.player_id, r.stats_json]));
   for (const id of ids) {
     const a = app.get(id)?.points ?? 0;
-    const f = scoreStatLine((feedBy.get(id) ?? {}) as never, posBy.get(id) ?? "", scoring);
+    const f = scoreProjection((feedBy.get(id) ?? {}) as never, posBy.get(id) ?? "", scoring);
     const v = a > 0 ? a : f;
     if (v > 0) map.set(id, v);
   }

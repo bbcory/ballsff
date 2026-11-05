@@ -1,5 +1,5 @@
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
-import { scoreStatLine, type StatLine } from "./scoring";
+import { scoreStatLine, type StatLine, scoreProjection } from "./scoring";
 
 /** Keep every NFL weekly display on the same source and fallback policy. */
 export function selectWeeklyProjection(input: {
@@ -13,7 +13,7 @@ export function selectWeeklyProjection(input: {
 }) {
   if (input.onBye || /^(O|OUT|INACTIVE|IR|D|DOUBTFUL|PUP|NFI|SUS|SUSP|SUSPENDED|DNR)$/i.test((input.injury ?? "").trim())) return 0;
   if ((input.appPoints ?? 0) > 0) return input.appPoints ?? 0;
-  const feed = scoreStatLine(input.feedStats, input.position, input.scoring);
+  const feed = scoreProjection(input.feedStats, input.position, input.scoring);
   if (feed > 0) return feed;
   return projectionFallback(input.position, input.prior ?? []).points;
 }

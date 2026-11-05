@@ -355,8 +355,13 @@ export interface FactorSample {
 }
 
 export const FACTOR_MIN_SAMPLE = 30;
-/** Average miss must get worse by more than this to switch a factor off. */
-export const FACTOR_TOLERANCE = 0.05;
+/**
+ * How much worse the average miss may get before a factor is switched off.
+ * Was 0.05 points — larger than any single layer's whole effect, so a layer
+ * could never be switched off. 0.01 still lets a season of proven evidence ride
+ * out a short slump (see PRIOR_EVIDENCE) but turns off a layer that clearly hurts.
+ */
+export const FACTOR_TOLERANCE = 0.01;
 
 /**
  * Evidence from replaying a full past season (2025, weeks 2-18), pooled with

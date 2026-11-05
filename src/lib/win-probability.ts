@@ -14,6 +14,24 @@ export interface WinSide {
   liveProjected: number;
   yetToPlay: number;
   inPlay: number;
+  /**
+   * Average share of game time still left for the starters whose games are in
+   * progress (1 = just kicked off, 0 = final whistle). When known, an in-play
+   * starter's uncertainty shrinks with the clock instead of holding a fixed
+   * floor, so a lead late in the 4th quarter reads as nearly locked.
+   */
+  inPlayShare?: number | undefined;
+}
+
+/** Share of an NFL game still to play, from the quarter and its clock ("7:32"). */
+export function footballShareLeft(period: number, clock: string): number {
+  if (!(period > 0)) return 1;
+  const m = /^(\d+):(\d{2})/.exec((clock ?? "").trim());
+  const inQuarter = m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+  // Overtime: roughly one more possession each, worth ~1/11 of a game.
+  if (period >= 5) return Math.min(0.09, (inQuarter / 600) * 0.09 + 0.02);
+  const left = (4 - period) * 900 + Math.min(900, inQuarter);
+  return Math.max(0, Math.min(1, left / 3600));
 }
 
 /** Typical swing, in points, for one starter depending on where their game is. */
@@ -35,8 +53,14 @@ function sideVariance(side: WinSide) {
   const left = Math.max(0, side.liveProjected - side.actual);
   const perGame = left / units;
   const sdPre = Math.max(SD_NOT_STARTED, perGame * SD_SHARE_PER_GAME);
-  const sdIn = Math.max(SD_IN_PLAY, perGame * SD_SHARE_PER_GAME * 0.6);
-  return side.yetToPlay * sdPre ** 2 + side.inPlay * sdIn ** 2 + (left * SD_SHARE_SYSTEMATIC) ** 2;
+  // Variance of what's still to come grows with time left: a starter with half
+  // a game left carries about half a full game's variance (the old fixed floor
+  // of 4.75 matched mid-game), and one with a minute left carries almost none.
+  const varIn =
+    side.inPlayShare != null && Number.isFinite(side.inPlayShare)
+      ? sdPre ** 2 * Math.max(0, Math.min(1, side.inPlayShare))
+      : Math.max(SD_IN_PLAY, perGame * SD_SHARE_PER_GAME * 0.6) ** 2;
+  return side.yetToPlay * sdPre ** 2 + side.inPlay * varIn + (left * SD_SHARE_SYSTEMATIC) ** 2;
 }
 
 /** Standard normal cumulative distribution (Abramowitz & Stegun 7.1.26). */

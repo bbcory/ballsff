@@ -3,9 +3,55 @@
  * Stat keys come from our cached NFL feed (stats_json).
  */
 import type { ScoringRules } from "./league-settings";
-import { defenseYardsPoints } from "./defense-scoring";
+import { defenseYardsPoints, expectedDefenseYardsPoints, normalCdf } from "./defense-scoring";
 
 export type StatLine = Record<string, number>;
+
+/**
+ * `expected: true` scores a PROJECTED line. Bonuses and brackets are steps, and
+ * a step scored at the average is wrong in both directions: a 280-yard passing
+ * projection is not a 0% shot at a 300-yard bonus, and a 102-yard rushing
+ * projection is not a sure 100-yard game. Projected lines weight each bonus and
+ * bracket by its chance instead. Actual results are always scored exactly.
+ */
+export interface ScoreOptions {
+  expected?: boolean;
+}
+
+/** Typical one-game spread around a projected yardage total. */
+export function yardsSd(key: string, mean: number) {
+  if (key === "pass_yd") return Math.max(45, 0.28 * mean);
+  return Math.max(12, 0.55 * mean);
+}
+
+/** Chance a projected stat reaches a bonus threshold. */
+export function chanceAtLeast(key: string, mean: number, threshold: number) {
+  if (!(mean > 0)) return 0;
+  return 1 - normalCdf((threshold - 0.5 - mean) / yardsSd(key, mean));
+}
+
+/** Typical one-game spread of points a defense allows around its expectation. */
+export const POINTS_ALLOWED_SD = 9.5;
+
+const PA_BRACKETS: Array<[number, keyof ScoringRules]> = [
+  [0.5, "def_pa_0"], [6.5, "def_pa_1_6"], [13.5, "def_pa_7_13"], [17.5, "def_pa_14_17"],
+  [27.5, "def_pa_18_27"], [34.5, "def_pa_28_34"], [45.5, "def_pa_35_45"], [Infinity, "def_pa_46_plus"],
+];
+
+/** Points-allowed bracket points: exact for results, probability-weighted for projections. */
+export function pointsAllowedPoints(pa: number, s: ScoringRules, expected = false): number {
+  if (!expected) {
+    return pa === 0 ? s.def_pa_0 : pa <= 6 ? s.def_pa_1_6 : pa <= 13 ? s.def_pa_7_13 : pa <= 17 ? s.def_pa_14_17 : pa <= 27 ? s.def_pa_18_27 : pa <= 34 ? s.def_pa_28_34 : pa <= 45 ? s.def_pa_35_45 : s.def_pa_46_plus;
+  }
+  let prev = 0;
+  let total = 0;
+  for (const [upper, key] of PA_BRACKETS) {
+    const cdf = upper === Infinity ? 1 : normalCdf((upper - pa) / POINTS_ALLOWED_SD);
+    total += (cdf - prev) * (Number(s[key]) || 0);
+    prev = cdf;
+  }
+  return total;
+}
 
 function n(stats: StatLine, key: string) {
   const v = stats[key];
@@ -22,18 +68,19 @@ export function receptionValue(scoring: ScoringRules, position: string) {
  * extra points, all fumbles). Every rule defaults to 0, so leagues that never
  * set them score exactly as before. Each item is [label, count, points each].
  */
-function extraParts(st: StatLine, position: string, s: ScoringRules): [string, number, number][] {
+function extraParts(st: StatLine, position: string, s: ScoringRules, expected = false): [string, number, number][] {
   const r = (v: number | undefined) => v ?? 0;
+  const bonus = (key: string, threshold: number) => (expected ? chanceAtLeast(key, n(st, key), threshold) : n(st, key) >= threshold ? 1 : 0);
   const parts: [string, number, number][] = [
     ["Passing first downs", n(st, "pass_fd"), r(s.pass_fd)],
     ["Rushing first downs", n(st, "rush_fd"), r(s.rush_fd)],
     ["Receiving first downs", n(st, "rec_fd"), r(s.rec_fd)],
-    ["300+ passing yards", n(st, "pass_yd") >= 300 ? 1 : 0, r(s.bonus_pass_300)],
-    ["400+ passing yards", n(st, "pass_yd") >= 400 ? 1 : 0, r(s.bonus_pass_400)],
-    ["100+ rushing yards", n(st, "rush_yd") >= 100 ? 1 : 0, r(s.bonus_rush_100)],
-    ["200+ rushing yards", n(st, "rush_yd") >= 200 ? 1 : 0, r(s.bonus_rush_200)],
-    ["100+ receiving yards", n(st, "rec_yd") >= 100 ? 1 : 0, r(s.bonus_rec_100)],
-    ["200+ receiving yards", n(st, "rec_yd") >= 200 ? 1 : 0, r(s.bonus_rec_200)],
+    ["300+ passing yards", bonus("pass_yd", 300), r(s.bonus_pass_300)],
+    ["400+ passing yards", bonus("pass_yd", 400), r(s.bonus_pass_400)],
+    ["100+ rushing yards", bonus("rush_yd", 100), r(s.bonus_rush_100)],
+    ["200+ rushing yards", bonus("rush_yd", 200), r(s.bonus_rush_200)],
+    ["100+ receiving yards", bonus("rec_yd", 100), r(s.bonus_rec_100)],
+    ["200+ receiving yards", bonus("rec_yd", 200), r(s.bonus_rec_200)],
     ["Missed extra points", n(st, "xpmiss"), r(s.xp_miss)],
     ["Fumbles", n(st, "fum"), r(s.fum)],
   ];
@@ -45,12 +92,13 @@ function extraParts(st: StatLine, position: string, s: ScoringRules): [string, n
   return parts;
 }
 
-function extraPoints(st: StatLine, position: string, s: ScoringRules) {
-  return extraParts(st, position, s).reduce((sum, [, count, per]) => sum + count * per, 0);
+function extraPoints(st: StatLine, position: string, s: ScoringRules, expected = false) {
+  return extraParts(st, position, s, expected).reduce((sum, [, count, per]) => sum + count * per, 0);
 }
 
-export function scoreStatLine(stats: StatLine | null | undefined, position: string, s: ScoringRules): number {
+export function scoreStatLine(stats: StatLine | null | undefined, position: string, s: ScoringRules, opts: ScoreOptions = {}): number {
   if (!stats) return 0;
+  const expected = opts.expected === true;
   const st = stats;
   let pts = 0;
 
@@ -69,7 +117,7 @@ export function scoreStatLine(stats: StatLine | null | undefined, position: stri
   pts += n(st, "rec_2pt") * s.rush_rec_2pt;
 
   pts += n(st, "fum_lost") * s.fum_lost;
-  pts += extraPoints(st, position, s);
+  pts += extraPoints(st, position, s, expected);
 
   // Kicking
   const short = n(st, "fgm_0_19") + n(st, "fgm_20_29") + n(st, "fgm_30_39");
@@ -92,37 +140,25 @@ export function scoreStatLine(stats: StatLine | null | undefined, position: stri
     pts += tds * s.def_td;
     pts += n(st, "safe") * s.def_safety;
     pts += n(st, "blk_kick") * (s.def_block_kick ?? 0);
-    pts += defenseYardsPoints(st["yds_allow"], s);
+    pts += expected ? expectedDefenseYardsPoints(st["yds_allow"], s) : defenseYardsPoints(st["yds_allow"], s);
 
-    if (st["pts_allow"] !== undefined) {
-      const pa = n(st, "pts_allow");
-      pts +=
-        pa === 0
-          ? s.def_pa_0
-          : pa <= 6
-            ? s.def_pa_1_6
-            : pa <= 13
-              ? s.def_pa_7_13
-              : pa <= 17
-                ? s.def_pa_14_17
-                : pa <= 27
-                  ? s.def_pa_18_27
-                  : pa <= 34
-                    ? s.def_pa_28_34
-                    : pa <= 45
-                      ? s.def_pa_35_45
-                      : s.def_pa_46_plus;
-    }
+    if (st["pts_allow"] !== undefined) pts += pointsAllowedPoints(n(st, "pts_allow"), s, expected);
   }
 
   return Math.round(pts * 100) / 100;
 }
 
+/** Score a projected stat line (bonuses and brackets weighted by their chance). */
+export function scoreProjection(stats: StatLine | null | undefined, position: string, s: ScoringRules): number {
+  return scoreStatLine(stats, position, s, { expected: true });
+}
+
 export interface PointPart { label: string; value: string; points: number }
 
 /** The same math as scoreStatLine, itemised: each stat with the points it earned. */
-export function scoreBreakdown(stats: StatLine | null | undefined, position: string, s: ScoringRules): PointPart[] {
+export function scoreBreakdown(stats: StatLine | null | undefined, position: string, s: ScoringRules, opts: ScoreOptions = {}): PointPart[] {
   if (!stats) return [];
+  const expected = opts.expected === true;
   const out: PointPart[] = [];
   const add = (label: string, count: number, per: number, value = String(Math.round(count * 10) / 10)) => {
     if (!count) return;
@@ -142,7 +178,7 @@ export function scoreBreakdown(stats: StatLine | null | undefined, position: str
   add("Receiving TD", n(st, "rec_td"), s.rec_td);
   add("Receiving 2-pt", n(st, "rec_2pt"), s.rush_rec_2pt);
   add("Fumbles lost", n(st, "fum_lost"), s.fum_lost);
-  for (const [label, count, per] of extraParts(st, position, s)) add(label, count, per);
+  for (const [label, count, per] of extraParts(st, position, s, expected)) add(label, count, per);
   add("FG 0-39", n(st, "fgm_0_19") + n(st, "fgm_20_29") + n(st, "fgm_30_39"), s.fg_0_39);
   add("FG 40-49", n(st, "fgm_40_49"), s.fg_40_49);
   add("FG 50+", n(st, "fgm_50_59") + n(st, "fgm_60p"), s.fg_50_plus);
@@ -155,11 +191,14 @@ export function scoreBreakdown(stats: StatLine | null | undefined, position: str
     add("Defensive/ST TD", st["def_st_td"] !== undefined ? n(st, "def_st_td") : n(st, "def_td") + n(st, "st_td"), s.def_td);
     add("Safeties", n(st, "safe"), s.def_safety);
     add("Blocked kicks", n(st, "blk_kick"), s.def_block_kick ?? 0);
-    if (st["yds_allow"] !== undefined) out.push({ label: "Yards allowed", value: String(n(st, "yds_allow")), points: defenseYardsPoints(st["yds_allow"], s) });
+    if (st["yds_allow"] !== undefined) {
+      const ya = n(st, "yds_allow");
+      const pts = expected ? Math.round(expectedDefenseYardsPoints(ya, s) * 100) / 100 : defenseYardsPoints(st["yds_allow"], s);
+      out.push({ label: "Yards allowed", value: String(Math.round(ya)), points: pts });
+    }
     if (st["pts_allow"] !== undefined) {
       const pa = n(st, "pts_allow");
-      const pts = pa === 0 ? s.def_pa_0 : pa <= 6 ? s.def_pa_1_6 : pa <= 13 ? s.def_pa_7_13 : pa <= 17 ? s.def_pa_14_17 : pa <= 27 ? s.def_pa_18_27 : pa <= 34 ? s.def_pa_28_34 : pa <= 45 ? s.def_pa_35_45 : s.def_pa_46_plus;
-      out.push({ label: "Points allowed", value: String(pa), points: pts });
+      out.push({ label: "Points allowed", value: String(Math.round(pa * 10) / 10), points: Math.round(pointsAllowedPoints(pa, s, expected) * 100) / 100 });
     }
   }
   return out.filter((p) => p.points !== 0);
