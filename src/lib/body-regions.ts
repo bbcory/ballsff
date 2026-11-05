@@ -38,3 +38,39 @@ export function regionAt(x: number, y: number, z: number): BodyRegion {
   if (y > 0.055 && z < 0.03) return z < -0.035 ? "achilles" : "ankle";
   return "foot";
 }
+
+/** Areas that come in a left and a right; the rest sit on the body's midline. */
+export const PAIRED_REGIONS: ReadonlySet<BodyRegion> = new Set<BodyRegion>([
+  "shoulder", "upper_arm", "elbow", "forearm_wrist", "hand",
+  "hip_groin", "glute", "quad", "hamstring", "knee", "shin", "calf", "achilles", "ankle", "foot",
+]);
+
+/**
+ * The model faces +z, so the player's own left side is +x (it shows on the
+ * viewer's right in the front view). 0 = on the midline.
+ */
+export function sideAt(x: number): -1 | 0 | 1 {
+  if (x > 0.012) return 1;
+  if (x < -0.012) return -1;
+  return 0;
+}
+
+/** "Left"/"Right" from the report → the model's side sign, or 0 when no side is named. */
+export function sideSign(side: string | null | undefined): -1 | 0 | 1 {
+  const s = (side ?? "").trim().toLowerCase();
+  return s === "left" ? 1 : s === "right" ? -1 : 0;
+}
+
+const UPPER: BodyRegion[] = ["neck", "shoulder", "upper_arm", "elbow", "forearm_wrist", "hand", "chest", "abdomen", "upper_back", "lower_back"];
+const LOWER: BodyRegion[] = ["hip_groin", "glute", "quad", "hamstring", "knee", "shin", "calf", "achilles", "ankle", "foot"];
+
+/**
+ * Hockey reports often say only "Upper Body" or "Lower Body". Those name half
+ * the body, not a body part, so the whole half is shown rather than guessing one.
+ */
+export function vagueRegions(reason: string | null | undefined, detail?: string | null): { label: string; regions: BodyRegion[] } | null {
+  const text = `${reason ?? ""} ${detail ?? ""}`;
+  if (/\bupper[- ]body\b/i.test(text)) return { label: "Upper body", regions: UPPER };
+  if (/\blower[- ]body\b/i.test(text)) return { label: "Lower body", regions: LOWER };
+  return null;
+}

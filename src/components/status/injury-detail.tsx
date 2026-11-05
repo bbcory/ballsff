@@ -6,6 +6,7 @@ import { ChevronDown, HeartPulse } from "lucide-react";
 import type { SportKey } from "@/lib/sports-config";
 import { getInjuryDetailData } from "@/lib/status-board.functions";
 import { REGION_LABEL, injuryByKey, sportFamily, type BodyRegion } from "@/lib/injury-library";
+import { vagueRegions } from "@/lib/body-regions";
 import { LEVEL_LABEL, levelTone } from "@/lib/status-board";
 import { BodyViewer } from "./body-viewer";
 import { RangeBand, StageBars } from "@/components/charts/kit";
@@ -27,6 +28,7 @@ export function InjuryDetail({ sport, athleteId, status }: { sport: SportKey; at
   const fam = sportFamily(sport);
   const tone = levelTone(d.row.level);
   const title = entry?.name ?? (d.row.reason || "Injury");
+  const vague = entry ? null : vagueRegions(d.row.reason, d.row.detail);
 
   return (
     <section className="mx-2 my-2 rounded-xl border border-destructive/30 bg-surface-2/60">
@@ -40,9 +42,11 @@ export function InjuryDetail({ sport, athleteId, status }: { sport: SportKey; at
       </button>
       {open && (
         <div className="space-y-3 border-t border-border/60 px-3 pb-3 pt-3 text-[13px]">
-          {entry && (
-            <BodyViewer height="h-64" highlight={{ [entry.region]: tone }} selected={picked} onSelect={setPicked} />
-          )}
+          {entry ? (
+            <BodyViewer height="h-64" highlight={{ [entry.region]: tone }} side={d.row.side} selected={picked} onSelect={setPicked} />
+          ) : vague ? (
+            <BodyViewer height="h-64" highlight={Object.fromEntries(vague.regions.map((r) => [r, tone]))} selected={picked} onSelect={setPicked} />
+          ) : null}
           {picked && picked !== entry?.region && (
             <p className="text-[12px] text-muted-foreground">
               {REGION_LABEL[picked]} — <Link to="/status/body" search={{ sport, region: picked }} className="text-primary">see injuries in this area ›</Link>

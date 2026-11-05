@@ -16,7 +16,7 @@ class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode
   override render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-/** Lazy 3D body with front/back/side shortcuts and a reset. */
+/** Lazy 3D body with front/back/side shortcuts (the camera glides between them) and a reset. */
 export function BodyViewer({ height = "h-80", initialView = "front", ...props }: Omit<Body3DProps, "view" | "className"> & { height?: string; initialView?: NonNullable<Body3DProps["view"]> }) {
   const [view, setView] = useState<NonNullable<Body3DProps["view"]>>(initialView);
   const [nonce, setNonce] = useState(0);
@@ -26,7 +26,7 @@ export function BodyViewer({ height = "h-80", initialView = "front", ...props }:
       <ClientOnly fallback={<Fallback h={height} />}>
         <ModelBoundary key={nonce} fallback={<div className={`${height} flex items-center justify-center rounded-xl bg-surface-2 text-[12px] text-muted-foreground`}>Body view couldn't load. Tap reset to retry.</div>}>
           <Suspense fallback={<Fallback h={height} />}>
-            <Body3D key={`${view}-${nonce}`} {...props} view={view} className={`${height} w-full touch-none`} />
+            <Body3D key={nonce} {...props} view={view} className={`${height} w-full touch-none`} />
           </Suspense>
         </ModelBoundary>
       </ClientOnly>

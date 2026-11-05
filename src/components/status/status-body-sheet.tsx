@@ -3,13 +3,19 @@ import { X } from "lucide-react";
 
 import type { SportKey } from "@/lib/sports-config";
 import { LEVEL_LABEL, levelTone, returnLabel, type StatusEntry } from "@/lib/status-board";
-import { REGION_LABEL, matchInjury, sportFamily } from "@/lib/injury-library";
+import { REGION_LABEL, matchInjury, sportFamily, type BodyRegion } from "@/lib/injury-library";
+import { vagueRegions } from "@/lib/body-regions";
+import type { Tone } from "./body-3d";
 import { BodyViewer } from "./body-viewer";
 import { Thumb } from "./thumb";
 
 /** Bottom sheet: the player's injury lit up on the 3D body, plus the short guide. */
 export function StatusBodySheet({ sport, row, onClose }: { sport: SportKey; row: StatusEntry; onClose: () => void }) {
   const entry = matchInjury(row.reason, row.detail);
+  // Hockey often lists only "Upper Body"/"Lower Body": show that whole half instead of nothing.
+  const vague = entry ? null : vagueRegions(row.reason, row.detail);
+  const tone = levelTone(row.level);
+  const vagueHighlight = vague ? (Object.fromEntries(vague.regions.map((r) => [r, tone])) as Partial<Record<BodyRegion, Tone>>) : null;
   const fam = sportFamily(sport);
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/70 backdrop-blur-sm" onClick={onClose}>
@@ -33,7 +39,12 @@ export function StatusBodySheet({ sport, row, onClose }: { sport: SportKey; row:
         </div>
         <div className="space-y-3 px-3 pt-3 text-[13px]">
           {entry ? (
-            <BodyViewer height="h-[44dvh]" highlight={{ [entry.region]: levelTone(row.level) }} selected={null} initialView={["upper_back","lower_back","glute","hamstring","calf","achilles"].includes(entry.region) ? "back" : "front"} />
+            <BodyViewer height="h-[44dvh]" highlight={{ [entry.region]: tone }} side={row.side} selected={null} initialView={["upper_back","lower_back","glute","hamstring","calf","achilles"].includes(entry.region) ? "back" : "front"} />
+          ) : vagueHighlight ? (
+            <>
+              <BodyViewer height="h-[44dvh]" highlight={vagueHighlight} selected={null} />
+              <p className="text-[12px] text-muted-foreground">The team only says "{vague?.label.toLowerCase()}", so the whole area is lit.</p>
+            </>
           ) : (
             <p className="rounded-xl border border-border bg-surface-2 p-3 text-muted-foreground">
               The report doesn't say which body part, so there's nothing to highlight.
