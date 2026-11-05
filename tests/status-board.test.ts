@@ -36,7 +36,7 @@ describe("small ESPN images", () => {
   });
   it("leaves other images alone", () => {
     expect(smallEspnImage("https://sleepercdn.com/content/nfl/players/123.jpg", 48)).toBe("https://sleepercdn.com/content/nfl/players/123.jpg");
-    expect(smallEspnImage("https://a.espncdn.com/i/teamlogos/nfl/500/kc.png", 48)).toBe("https://a.espncdn.com/i/teamlogos/nfl/500/kc.png");
+    expect(smallEspnImage("https://a.espncdn.com/i/teamlogos/nfl/500/kc.png", 48)).toBe("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/kc.png&w=96&h=96");
     expect(smallEspnImage("", 48)).toBe("");
   });
 });
