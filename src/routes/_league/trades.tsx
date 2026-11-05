@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useActiveLeague } from "@/lib/active-league";
 import { tradeHubQuery } from "@/lib/trade-block-queries";
 import { leagueTradesQuery } from "@/lib/engine-queries";
+import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { toggleTargetFn } from "@/lib/trade-block.functions";
 import { BlockTab } from "@/components/trade/block-tab";
 import { TeamsTab } from "@/components/trade/teams-tab";
@@ -37,6 +38,14 @@ const LEGACY: Record<LegacyTab, TabKey> = {
 const ALL_TABS = ["deals", "build", "finder", "market", "history", ...Object.keys(LEGACY)];
 
 export const Route = createFileRoute("/_league/trades")({
+  // Start the Trade HQ reads when the tab is touched, alongside the screen's code.
+  loader: ({ context }) => {
+    if (typeof window === "undefined") return;
+    const leagueId = storedActiveLeagueId();
+    if (!leagueId) return;
+    void context.queryClient.prefetchQuery(tradeHubQuery(leagueId));
+    void context.queryClient.prefetchQuery(leagueTradesQuery(leagueId));
+  },
   head: () => ({
     meta: [
       { title: "Trade HQ — BB Sports" },

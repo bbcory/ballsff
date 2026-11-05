@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-05 (evening) — Phone session: faster screen switching
+
+Cory reported screens (Scores especially) holding the previous screen for about a second before switching. Causes and fixes:
+
+- `src/routes/live.$gameId.tsx`: the loader awaited the full game read (plays, preview, sometimes an ESPN pull) before the screen could switch. It now seeds the game from any cached slate with `seedScoreGameFromSlate` (new in `src/lib/sports-scores-queries.ts`; header-only copy marked stale with `updatedAt: 0`) and fetches the rest behind it. Server render and games with no cached slate still await. The feed shows "Loading plays…" until the full read lands.
+- `src/router.tsx`: `defaultPendingMs` 400 → 150 and `defaultPendingMinMs` 150 (library default 500 kept the loader up for half a second even after a screen was ready).
+- `src/components/warm-screens.tsx` (new, mounted in `__root.tsx`): after the app settles, downloads the code for the main screens one at a time in idle time (code only, no data reads; skipped on save-data), so the first open of each screen doesn't wait on its code. Add new main screens to `MAIN_SCREENS` by route id.
+- Loaders that start data reads when a tab is touched (same pattern as `roster.tsx`): `_league/scores.index.tsx` (seeds week + scoreboard from the device, starts week info, scoreboard, bundle and standings; `week` now starts from the cached week instead of waiting a render), `_league/trades.tsx` (trade hub + league trades), `_league/players.tsx` (bundle, watchlist, 5000 pool).
+- Not changed: server freshness rules (`score-freshness.ts`), query keys, polling, anything data-related.
+
 ## 2026-11-05 (later) — Phone session: premium feel pass
 
 - New shared pieces (all premium-only, classic untouched): `components/loading.tsx` (LoadingMark/LoadingBar/LoadingLine/Spinner/NavProgress), `page-transition.tsx` (wraps Outlet in _league, Lab, LiveShell, root), `pull-to-refresh.tsx`, `rolling-number.tsx`, `count-up.tsx`, `celebration.tsx` (`celebrate()` + `CelebrationHost` in root; used by `cards/card-celebrations.tsx` and `BadgeReveal`), `onboarding.tsx` (start screen, once per new account), `empty-state.tsx`, `live/scoreboard-skeleton.tsx`, `lib/haptics.ts`, `lib/app-badge.ts`.

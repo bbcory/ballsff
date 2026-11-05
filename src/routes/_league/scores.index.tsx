@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
+import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { ChevronRight, Flame, Trophy } from "lucide-react";
 
 import {
@@ -28,6 +29,26 @@ export const Route = createFileRoute("/_league/scores/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // Start the week and scoreboard reads the moment a Scores link is touched,
+  // painting the last-seen copy from the device so the screen switches at once.
+  loader: ({ context }) => {
+    if (typeof window === "undefined") return;
+    const leagueId = storedActiveLeagueId();
+    if (!leagueId) return;
+    const qc = context.queryClient;
+    const wk = weekInfoQuery(leagueId);
+    seedQuery(qc, wk.queryKey);
+    const cachedWeek = (qc.getQueryData(wk.queryKey) as { week?: number } | undefined)?.week;
+    if (cachedWeek) {
+      seedQuery(qc, scoreboardQuery(leagueId, cachedWeek).queryKey);
+      void qc.prefetchQuery(scoreboardQuery(leagueId, cachedWeek));
+    }
+    void qc.fetchQuery(wk).then((info) => {
+      if (info?.week && info.week !== cachedWeek) void qc.prefetchQuery(scoreboardQuery(leagueId, info.week));
+    }, () => null);
+    void qc.prefetchQuery(leagueBundleQuery(leagueId));
+    void qc.prefetchQuery(standingsQuery(leagueId));
+  },
   component: ScoresPage,
 });
 
@@ -49,7 +70,10 @@ function ScoresPage() {
   const info = useQuery(weekInfoQuery(activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const settings = useQuery(leagueSettingsQuery(activeLeagueId));
-  const [week, setWeek] = useState<number | null>(null);
+  // Start on the week already in memory so the scoreboard read doesn't wait a render.
+  const [week, setWeek] = useState<number | null>(
+    () => (queryClient.getQueryData(weekInfoQuery(activeLeagueId).queryKey) as { week?: number } | undefined)?.week ?? null,
+  );
 
   useEffect(() => {
     if (info.data && week === null) setWeek(info.data.week);

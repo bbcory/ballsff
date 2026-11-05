@@ -112,6 +112,27 @@ export const scoreGameQuery = (sport: SportKey, gameId: string, competition = ""
   });
 };
 
+/**
+ * Opening a game from Scores used to wait on the full game read (plays, preview,
+ * sometimes a fresh ESPN pull) before the screen could switch, so the old screen
+ * sat frozen. The slate already holds this game's header (teams, score, clock),
+ * so put that in place, marked stale, and let the full read fill in behind it.
+ * Returns true when the game page has something to show right away.
+ */
+export function seedScoreGameFromSlate(client: QueryClient, sport: SportKey, gameId: string, competition = ""): boolean {
+  const key = scoreGameQuery(sport, gameId, competition).queryKey;
+  if (client.getQueryData(key)) return true;
+  type Slate = Awaited<ReturnType<typeof getScoreboard>>;
+  for (const [, slate] of client.getQueriesData<Slate>({ queryKey: ["scoreboard", sport, competition] })) {
+    const game = slate?.games?.find((g) => g.externalId === gameId);
+    if (!game) continue;
+    const shell: ScoreGameData = { game, plays: [], preview: null, incremental: false };
+    client.setQueryData(key, shell, { updatedAt: 0 });
+    return true;
+  }
+  return false;
+}
+
 /** Live box score for one game. Refreshes quickly while the game is running. */
 export const boxScoreQuery = (sport: SportKey, gameId: string, live: boolean, competition = "") => {
   const key = ["box-score", sport, competition, gameId] as const;

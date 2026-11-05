@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useActiveLeague } from '@/lib/active-league';
 import { leagueBundleQuery, leagueWatchlistQuery, playerPoolQuery } from '@/lib/engine-queries';
+import { storedActiveLeagueId } from '@/lib/my-team-cache';
 import { refreshPlayerFeed, rosterAddDrop, toggleWatchPlayer } from '@/lib/engine.functions';
 import { marketRoster } from '@/lib/market-roster.functions';
 import { risingAvailable } from '@/lib/market-roster';
@@ -30,7 +31,17 @@ export const Route = createFileRoute('/_league/players')({
     { property: 'og:title', content: 'Available Players & Rising Pickups — BB Sports' },
     { property: 'og:description', content: 'A league-specific pickup board with market ownership, rising players and compact filters.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
-  ] }), component: PlayersPage,
+  ] }),
+  // Start the pickup board reads when the tab is touched, alongside the screen's code.
+  loader: ({ context }) => {
+    if (typeof window === 'undefined') return;
+    const leagueId = storedActiveLeagueId();
+    if (!leagueId) return;
+    void context.queryClient.prefetchQuery(leagueBundleQuery(leagueId));
+    void context.queryClient.prefetchQuery(leagueWatchlistQuery(leagueId));
+    void context.queryClient.prefetchQuery(playerPoolQuery(leagueId, 'ALL', '', 5000));
+  },
+  component: PlayersPage,
 });
 
 function PlayersPage() {

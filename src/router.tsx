@@ -34,7 +34,12 @@ export const getRouter = () => {
     // (top bar, tabs, bottom nav) stays visible and usable while a screen
     // loads, so there's always something on screen to interact with.
     defaultPendingComponent: RouteLoading,
-    defaultPendingMs: 400,
+    // If a screen isn't ready almost at once, switch to it and show its loader
+    // rather than leaving the old screen frozen on the display.
+    defaultPendingMs: 150,
+    // Once the loader shows, it only has to stay long enough not to flicker.
+    // The library default (500 ms) held finished screens back for no reason.
+    defaultPendingMinMs: 150,
     defaultPreloadDelay: 30,
     defaultPreloadStaleTime: 0,
   });

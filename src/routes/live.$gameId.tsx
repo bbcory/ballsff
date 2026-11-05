@@ -12,7 +12,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { isEventSport, isSportKey, periodText, sportHasClock, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
-import { scoreGameQuery, liveSituationQuery, boxScoreQuery } from "@/lib/sports-scores-queries";
+import { scoreGameQuery, liveSituationQuery, boxScoreQuery, seedScoreGameFromSlate } from "@/lib/sports-scores-queries";
 import { basketballFeedChips, footballPlayAthletes } from "@/lib/live-feed-details";
 import { buildStatLineIndex, playStatLine } from "@/lib/live-stat-lines";
 import { SituationPanel } from "@/components/live/situation";
@@ -26,6 +26,7 @@ import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
+import { LoadingLine } from "@/components/loading";
 import { tagPlays } from "@/lib/play-tags";
 import { PregameReady } from "@/components/live/pregame-ready";
 import { groupLivePlays, PlayRow, splitBasketballSubstitutions } from "@/components/live/play-row";
@@ -59,7 +60,17 @@ export const Route = createFileRoute("/live/$gameId")({
     ...(typeof search["box"] === "string" && /^[A-Za-z0-9]{1,8}$/.test(search["box"]) ? { box: search["box"] as string } : {}),
   }),
   loaderDeps: ({ search }) => ({ sport: search.sport, competition: normalizeCompetition(search.sport, search.competition) }),
-  loader: ({ context, params, deps }) => context.queryClient.ensureQueryData(scoreGameQuery(deps.sport, params.gameId, deps.competition)),
+  loader: ({ context, params, deps }) => {
+    const qc = context.queryClient;
+    const opts = scoreGameQuery(deps.sport, params.gameId, deps.competition);
+    // Server render (shared links, page titles) and games we know nothing about wait for the read.
+    if (typeof window === "undefined" || !seedScoreGameFromSlate(qc, deps.sport, params.gameId, deps.competition)) {
+      return qc.ensureQueryData(opts);
+    }
+    // Opened from a slate: switch screens now with the game header, fill in plays behind it.
+    void qc.prefetchQuery(opts);
+    return qc.getQueryData(opts.queryKey);
+  },
   head: ({ loaderData, params, match }) => {
     const game = loaderData?.game;
     const title = game ? `${game.away.name} vs ${game.home.name} — ${APP_NAME}` : `Live Game Tracker | ${APP_NAME}`;
@@ -95,6 +106,8 @@ function GameCenterPage() {
   const activeCompetition = normalizeCompetition(sport, competition);
   const gameQuery = useSuspenseQuery(scoreGameQuery(sport, gameId, activeCompetition));
   const { data } = gameQuery;
+  // Header-only copy from the slate while the full game read is on its way.
+  const loadingFeed = gameQuery.dataUpdatedAt === 0 && gameQuery.isFetching;
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const follows = useQuery({ ...myFollowsQuery, enabled: Boolean(user) });
@@ -551,7 +564,9 @@ function GameCenterPage() {
                     ) : null}
                     <LiveInjuryRibbon plays={plays} live={live} />
                     <BasketballSubstitutions sport={sport} plays={shownSubstitutions} />
-                     {shownPlays.length === 0 ? (
+                     {shownPlays.length === 0 && loadingFeed ? (
+                    <LoadingLine className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading plays…</LoadingLine>
+                  ) : shownPlays.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
                       {ufc
                         ? "Round starts, round ends and the result appear in the fight timeline above as they happen."
