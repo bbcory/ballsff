@@ -2,6 +2,30 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-05 — From the terminal session (10 features, migrations 0167–0172)
+
+Rebased onto the phone session's main (through 0a5d4df). Phone migrations 0165/0166 kept their numbers; terminal migrations were renumbered to 0167–0172. Tests + tsgo pass on the combined tree.
+
+**Rules for future phone changes**
+
+- **"Is this your team?" goes through `src/lib/team-access.server.ts`** (`managesTeam`, `myTeamInLeague`, `managedTeamIds`), never `owner_user_id === userId`. Co-managers (`team_managers` table) can do everything an owner can. Team notifications use `teamOwner(...).userIds` (owner + co-managers).
+- Best ball leagues (`schedule.best_ball`) reject `saveLineup`; `applyBestBall` reseats lineups from `getScoreboard`/`getTeamWeek`.
+- Auction drafts are `drafts.type = "auction"`; `makePick`/`autopickFor` refuse them and `sweepExpiredPick` delegates to `auction.server.ts`.
+- League lore loading moved to `src/lib/league-lore.server.ts` (`gather`, `all`).
+
+**Features**
+
+- Password recovery codes (`recovery.functions.ts`, migration 0167). Logins are usernames, so no email reset. A site-admin temporary password is on the member admin page.
+- Record Watch (`record-watch*.ts`, job `record-watch` every 10 min during live NFL games, migration 0168).
+- Co-managers (`co-managers.functions.ts`, migration 0169).
+- Rule-change votes (`rule-vote*.ts`, migration 0170). Expired votes are settled in the league-weekly hook alongside `queueDailySportWeeks`.
+- Auction drafts, football (`auction*.ts`, migration 0171).
+- Best ball, football (settings JSON, `bestBallLineup` in `lineup-fill.ts`).
+- Last Place punishment page `/punishment` (migration 0172).
+- Trade re-grade check-ins (`regradeMilestone`/`regradeLine` in `trade-retro.ts`, sent from `writeTradeRetros`).
+- Matchup storylines (`storylines*.ts`) on War Room and matchup screens.
+- Off-season home card (`offseason.ts`, `components/league/home/offseason-card.tsx`).
+
 ## 2026-11-04 — Trade history re-grade fixes
 
 - `src/lib/trade-retro.ts`:
