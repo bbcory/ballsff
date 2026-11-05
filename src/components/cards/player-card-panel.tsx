@@ -13,6 +13,7 @@ import { PlayerCardArt, specFromCard } from "./card-art-view";
 import { CardSheet } from "./card-sheet";
 import { DropCard } from "./drop-card";
 import { useConfirm } from "./confirm-sheet";
+import { haptic } from "@/lib/haptics";
 
 /** Player page: your copy of this player's card, or the chance to collect it, plus live Moment drops. */
 export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey, teamColor }: {
@@ -37,7 +38,7 @@ export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey
     mutationFn: () => buyPlayerCard({ data: { sport, athleteId } }),
     onSuccess: (r) => {
       setRevealed(true);
-      toast.success(r.free ? `Your free card: ${name}, mint #${r.mint}.` : `${name} is yours — mint #${r.mint}.`);
+      haptic("success"); toast.success(r.free ? `Your free card: ${name}, mint #${r.mint}.` : `${name} is yours — mint #${r.mint}.`);
       void qc.invalidateQueries({ queryKey: ["cards"] });
       void qc.invalidateQueries({ queryKey: ["points"] });
     },

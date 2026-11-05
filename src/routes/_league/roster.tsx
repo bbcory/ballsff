@@ -58,6 +58,7 @@ import type { PlayerRow } from "@/lib/lineup.server";
 import { breakingNewsQuery } from "@/lib/news-queries";
 import { winChance } from "@/lib/win-probability";
 import { canFill, isDailySport, startWord, type DailySport } from "@/lib/fantasy-sports";
+import { haptic } from "@/lib/haptics";
 
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
@@ -206,7 +207,7 @@ function MyTeamPage() {
       }),
     onSuccess: () => {
       logAction("Lineup saved", { week });
-      toast.success("Lineup saved.");
+      haptic("success"); toast.success("Lineup saved.");
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },
     onError: (e: Error) => toast.error(e.message),

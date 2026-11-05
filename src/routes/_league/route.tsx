@@ -1,5 +1,5 @@
 import { BrandSplash } from "@/components/brand-splash";
-import { useEffect, useState, type ReactNode } from "react";
+import { useRef, useEffect, useState, type ReactNode } from "react";
 import {
   createFileRoute,
   Link,
@@ -57,6 +57,8 @@ import { Axe, Skull } from "lucide-react";
 import { DraftRevealAuto } from "@/components/draft/order-reveal";
 import { PublicWelcome } from "@/components/public-welcome";
 import { safeReturnPath } from "@/lib/growth";
+import { PageTransition } from "@/components/page-transition";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -298,6 +300,7 @@ function LeagueLayout() {
   if (!ready || !user || pendingChooser) return <Splash />;
 
   const kbOpen = keyboard !== null;
+  const mainRef = useRef<HTMLElement>(null);
 
   return (
     <ActiveLeagueProvider>
@@ -317,13 +320,15 @@ function LeagueLayout() {
       )}
 
       {!isDraftRoom && <SportTabs />}
-      <main data-scroll-restoration-id="league-main" className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
+      <main ref={mainRef} data-scroll-restoration-id="league-main" className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
+        <PullToRefresh scrollRef={mainRef} className={isDraftRoom || pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}>
         <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : `px-3 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}`}>
           <LeagueGate>
-            <Outlet />
+            <PageTransition><Outlet /></PageTransition>
           </LeagueGate>
 
         </div>
+        </PullToRefresh>
       </main>
 
       <UsernameGate />

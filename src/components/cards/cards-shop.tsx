@@ -15,6 +15,7 @@ import { DropCard } from "./drop-card";
 import { openCardsIntro } from "./cards-intro";
 import { useConfirm } from "./confirm-sheet";
 import { LoadingLine } from "@/components/loading";
+import { haptic } from "@/lib/haptics";
 
 function CollectRow({ sport, athleteId, name, team, position, detail, owned, free, balance, image }: {
   image?: string | undefined;
@@ -35,7 +36,7 @@ function CollectRow({ sport, athleteId, name, team, position, detail, owned, fre
   const buy = useMutation({
     mutationFn: () => buyPlayerCard({ data: { sport, athleteId } }),
     onSuccess: (r) => {
-      toast.success(r.free ? `Your free card: ${name}, mint #${r.mint}.` : `${name} is yours — mint #${r.mint}.`);
+      haptic("success"); toast.success(r.free ? `Your free card: ${name}, mint #${r.mint}.` : `${name} is yours — mint #${r.mint}.`);
       void qc.invalidateQueries({ queryKey: ["cards"] });
       void qc.invalidateQueries({ queryKey: ["points"] });
       void qc.invalidateQueries({ queryKey: ["bank"] });

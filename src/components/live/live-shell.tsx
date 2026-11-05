@@ -3,6 +3,8 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { smartBack } from "@/lib/nav-history";
+import { PageTransition } from "@/components/page-transition";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 
 /** Frame for the public Live Scores area. Works signed out. */
 export function LiveShell({
@@ -45,7 +47,7 @@ export function LiveShell({
       </div>
 
       <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl">
-        {children}
+        <PullToRefresh><PageTransition>{children}</PageTransition></PullToRefresh>
       </main>
     </div>
   );

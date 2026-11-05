@@ -12,6 +12,7 @@ import { claimMoment, type DropRow } from "@/lib/cards.functions";
 import { myClaimsQuery } from "@/lib/cards-queries";
 import { useAuth } from "@/lib/auth";
 import { useConfirm } from "./confirm-sheet";
+import { haptic } from "@/lib/haptics";
 
 /** Re-render every 30 s so timers and phases stay current. */
 export function useNow(intervalMs = 30_000) {
@@ -39,7 +40,7 @@ export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: b
   const claim = useMutation({
     mutationFn: () => claimMoment({ data: { momentId: drop.id } }),
     onSuccess: (r) => {
-      toast.success(`Claimed copy #${r.copy_no} of ${r.copies}. It's in your Locker.`);
+      haptic("success"); toast.success(`Claimed copy #${r.copy_no} of ${r.copies}. It's in your Locker.`);
       void qc.invalidateQueries({ queryKey: ["cards"] });
       void qc.invalidateQueries({ queryKey: ["points"] });
     },

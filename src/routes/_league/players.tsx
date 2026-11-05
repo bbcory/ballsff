@@ -20,6 +20,7 @@ import { InjuryTag } from '@/components/league/injury-tag';
 import { injuryInfo } from '@/lib/injury';
 import { leagueAbbr, positionFilters, isDailySport } from '@/lib/fantasy-sports';
 import { LoadingLine } from "@/components/loading";
+import { haptic } from "@/lib/haptics";
 
 export const Route = createFileRoute('/_league/players')({
   validateSearch: (s: Record<string, unknown>): { q?: string } => (typeof s['q'] === 'string' && s['q'] ? { q: s['q'].slice(0, 60) } : {}),
@@ -95,7 +96,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     setAddingId(playerId);
     try {
       await addFn({ data: { leagueId, teamId, addPlayerId: playerId } });
-      logAction('Player added', { player: playerName }); toast.success(`${playerName} added to your team.`);
+      logAction('Player added', { player: playerName }); haptic("success"); toast.success(`${playerName} added to your team.`);
       await qc.invalidateQueries({ queryKey: ['engine'] });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Could not add that player.';

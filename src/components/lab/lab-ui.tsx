@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, Plus, Search, Share2, Users, X } from "lucide-react";
 
@@ -13,6 +14,8 @@ import { useLab } from "./lab-context";
 import { LAB_TOOLS } from "./lab-tools";
 import { LAB_WORKSPACES, STANDALONE_TOOLS, workspaceTools } from "./lab-workspaces";
 import { WorkspaceHeader } from "./workspace-header";
+import { PageTransition } from "@/components/page-transition";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 
 const TABS = [
   { to: "/lab", label: "Home", icon: Home, exact: true },
@@ -29,6 +32,7 @@ const MORE = [
 
 /** Lab's own frame: shared top bar with a team picker, lab-tinted, own bottom tabs. */
 export function LabShell({ children }: { children: ReactNode }) {
+  const labMain = useRef<HTMLElement>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [more, setMore] = useState(false);
   const moreActive = [...MORE, ...LAB_TOOLS.filter((t) => !["/lab/trade", "/lab/start-sit"].includes(t.to))].some((m) => pathname.startsWith(m.to));
@@ -36,8 +40,8 @@ export function LabShell({ children }: { children: ReactNode }) {
     <div className="lab-look flex h-[100dvh] flex-col overflow-hidden bg-background">
       <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
       <div className="h-0.5 shrink-0 bg-gradient-to-r from-lab/0 via-lab/80 to-lab/0" />
-      <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        <div className="mx-auto w-full max-w-4xl px-3 pb-8 pt-3"><WorkspaceHeader />{children}</div>
+      <main ref={labMain} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+        <PullToRefresh scrollRef={labMain}><div className="mx-auto w-full max-w-4xl px-3 pb-8 pt-3"><WorkspaceHeader /><PageTransition>{children}</PageTransition></div></PullToRefresh>
       </main>
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">

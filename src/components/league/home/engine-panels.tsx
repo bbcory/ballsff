@@ -34,6 +34,7 @@ import { useDesignMode } from "@/components/design-mode";
 import { ManagerLink } from "@/components/account/manager-link";
 import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
 import { LoadingLine } from "@/components/loading";
+import { RollingNumber } from "@/components/rolling-number";
 
 function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -278,7 +279,7 @@ function Side({
         {you && <span className="shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>}
       </span>
       {record && <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{record}</p>}
-      <p className={`font-display tabular-nums ${big ? "mt-1 text-[50px] leading-none" : "text-3xl leading-tight"}`}>{fmt(team.actual)}</p>
+      <p className={`font-display tabular-nums ${big ? "mt-1 text-[50px] leading-none" : "text-3xl leading-tight"}`}><RollingNumber value={fmt(team.actual)} /></p>
       <p className={`flex items-center gap-1 text-[11px] text-muted-foreground ${right ? "justify-end" : ""}`}>
         {fmt(projected)} live proj
         {delta !== 0 && (

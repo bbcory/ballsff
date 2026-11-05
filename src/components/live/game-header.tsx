@@ -26,6 +26,9 @@ import type {
   SoccerSituation,
   SituationCard,
 } from "@/lib/live-situation-types";
+import { RollingNumber } from "@/components/rolling-number";
+import { haptic } from "@/lib/haptics";
+import { useEffect, useRef } from "react";
 
 export interface GameHeaderSide {
   code: string;
@@ -499,6 +502,10 @@ function PremiumHeader({
   const down = (football?.downDistance || situationDown || "").trim();
   const driveLine = football?.driveSummary ? `Drive: ${football.driveSummary}` : "";
   const score = (t: GameHeaderSide) => (pre ? "–" : ufc ? (t.score > 0 ? "W" : "") : t.score);
+  // A score change in the game you're watching gets a small tap.
+  const scoreKey = `${game.away.score}-${game.home.score}`;
+  const lastScore = useRef(scoreKey);
+  useEffect(() => { if (lastScore.current !== scoreKey) { lastScore.current = scoreKey; if (live) haptic("medium"); } }, [scoreKey, live]);
 
   const share = async () => {
     const url = typeof window === "undefined" ? "" : window.location.href;
@@ -522,9 +529,9 @@ function PremiumHeader({
         <PremiumTeam team={game.away} game={game} align="left" date={date} timeouts={live && football ? football.timeouts.away : null} hasBall={live && game.possession === game.away.code && Boolean(game.possession)} />
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-2 font-display text-[46px] leading-none tabular-nums">
-            <span className={cn(!pre && !tie && homeWin && "text-muted-foreground")}>{score(game.away)}</span>
+            <span className={cn(!pre && !tie && homeWin && "text-muted-foreground")}><RollingNumber value={score(game.away)} /></span>
             <span className="text-[26px] text-muted-foreground">–</span>
-            <span className={cn(!pre && !tie && !homeWin && "text-muted-foreground")}>{score(game.home)}</span>
+            <span className={cn(!pre && !tie && !homeWin && "text-muted-foreground")}><RollingNumber value={score(game.home)} /></span>
           </div>
           <span className={cn("mt-1 flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-[0.12em]", live ? "text-destructive" : done ? "text-foreground" : "text-muted-foreground")}>
             {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" /> : null}

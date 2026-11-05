@@ -25,6 +25,7 @@ import { MatchupTalk } from "@/components/league/matchup-talk";
 import { SeriesRecord } from "@/components/league/series-record";
 import { useDesignMode } from "@/components/design-mode";
 import { StorylinesCard } from "@/components/league/storylines-card";
+import { RollingNumber } from "@/components/rolling-number";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -248,7 +249,7 @@ function MatchupDetail() {
                       {side && <ManagerLink teamId={side.id} />}
                     </span>
                     <p className={`mt-1 font-display leading-none tabular-nums ${premium ? "text-[44px]" : "text-2xl"}`}>
-                      {actual.toFixed(1)}
+                      <RollingNumber value={actual.toFixed(1)} />
                     </p>
                     <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
                       Proj {proj.toFixed(1)} · {left > 0 ? `${left} left` : "done"}

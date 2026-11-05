@@ -28,6 +28,7 @@ import { DesignMode } from "@/components/design-mode";
 import { GetAppBanner } from "@/components/get-app-banner";
 import { StaleAppReload } from "@/components/stale-app-reload";
 import { NavProgress } from "@/components/loading";
+import { PageTransition } from "@/components/page-transition";
 
 function NotFoundComponent() {
   return (
@@ -119,7 +120,7 @@ function RootComponent() {
         <StaleAppReload />
         <NavProgress />
         <GetAppBanner />
-        <Outlet />
+        <PageTransition scope="root"><Outlet /></PageTransition>
         <WhatsNewPopup />
         <CardsIntro />
         {/* Offset below the notch/status bar so native-app toasts are never

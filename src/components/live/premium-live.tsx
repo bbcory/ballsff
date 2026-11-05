@@ -13,6 +13,7 @@ import { liveSituationQuery } from "@/lib/sports-scores-queries";
 import type { FootballSituation } from "@/lib/live-situation-types";
 import { GameViewers } from "@/components/live/game-viewers";
 import { gameStatusText, type ScoreBoxGame, type ScoreBoxTeam } from "@/components/live/score-box";
+import { RollingNumber } from "@/components/rolling-number";
 
 const MOVE = "transition-[left,width] duration-700 ease-out motion-reduce:transition-none";
 
@@ -178,9 +179,9 @@ export function FeaturedGame({ game, date, competition = "" }: { game: ScoreBoxG
           </div>
         ))}
         <div className="order-2 flex items-center gap-3 px-1">
-          <span className={cn("font-display text-[52px] leading-none tabular-nums", !tie && homeWin ? "text-muted-foreground" : "text-foreground")}>{game.away.score}</span>
+          <span className={cn("font-display text-[52px] leading-none tabular-nums", !tie && homeWin ? "text-muted-foreground" : "text-foreground")}><RollingNumber value={game.away.score} /></span>
           <span className="h-9 w-px bg-border" />
-          <span className={cn("font-display text-[52px] leading-none tabular-nums", !tie && !homeWin ? "text-muted-foreground" : "text-foreground")}>{game.home.score}</span>
+          <span className={cn("font-display text-[52px] leading-none tabular-nums", !tie && !homeWin ? "text-muted-foreground" : "text-foreground")}><RollingNumber value={game.home.score} /></span>
         </div>
       </div>
       {football ? (
@@ -242,7 +243,7 @@ export function PremiumGameRow({
       <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">{t.record}</span>
       {!pre ? (
         <span className={cn("w-10 shrink-0 text-right font-display text-[26px] leading-none tabular-nums", winning ? "text-foreground" : "text-muted-foreground")}>
-          {ufc ? (winning ? "W" : "") : t.score}
+          {ufc ? (winning ? "W" : "") : <RollingNumber value={t.score} />}
         </span>
       ) : null}
     </div>

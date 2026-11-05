@@ -4,6 +4,7 @@ import { Pin, Star } from "lucide-react";
 
 import { periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
+import { RollingNumber } from "@/components/rolling-number";
 
 export interface ScoreBoxTeam {
   code: string;
@@ -117,7 +118,7 @@ function Side({
             bumped ? "font-extrabold text-primary" : winning ? "font-extrabold text-foreground" : "font-semibold text-muted-foreground"
           }`}
         >
-          {ufc ? (winning ? "W" : "") : team.score}
+          {ufc ? (winning ? "W" : "") : <RollingNumber value={team.score} />}
         </span>
       )}
       {done && decided && (
