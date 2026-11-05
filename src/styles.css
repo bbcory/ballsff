@@ -1355,10 +1355,11 @@ html[data-design="premium"] [data-bb-sheet="right"], html[data-design="premium"]
 html[data-design="premium"] [data-radix-dialog-overlay], html[data-design="premium"] [data-state][class*="bg-black/"] { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 
 /* Dialogs and confirms become bottom sheets on phones */
-@keyframes bbSheetUp { from { transform: translate(-50%, 24px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes bbSheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 640px) {
   html[data-design="premium"] [data-bb-dialog] {
-    top: auto !important; bottom: 0 !important; left: 50% !important; transform: translate(-50%, 0) !important; translate: none !important;
+    top: auto !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
+    transform: none !important; translate: none !important; --tw-translate-x: 0 !important; --tw-translate-y: 0 !important;
     max-height: calc(100dvh - 3rem); overflow-y: auto;
     width: 100% !important; max-width: 100% !important;
     border-radius: 26px 26px 0 0 !important; border: 1px solid color-mix(in oklab, var(--primary) 28%, var(--border)) !important; border-bottom: 0 !important;
