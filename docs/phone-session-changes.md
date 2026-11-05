@@ -17,7 +17,7 @@ Public league Trade Calculator / Trade Hub, the Lab Trade Calculator and the adm
 - `src/lib/fantasy-hq.ts`: `bestTradesFor` uses `packageValue`.
 - `src/routes/_league/admin_.trade-lab.tsx`: `grade()` uses the shared engine plus roster-spot cost. New admin-only `AdminRead` panel: model-only vs market-only verdict, accept chance per team, forced-drop cost.
 - `src/components/trade/offer-builder.tsx`: the client fallback total uses `packageValue`.
-- Tests: `tests/trade-engine.test.ts` (new).
+- Tests: `tests/trade-engine.test.ts` (new). `tests/creator-overhaul.test.ts` now asserts that creator posts use the shared `packageValue` (100 + 40 → 128.4, was 130).
 
 ## 2026-11-04 — Model audit fixes (commits 412639e, e77d92e)
 
