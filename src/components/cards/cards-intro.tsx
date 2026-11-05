@@ -82,7 +82,7 @@ function Steps({ onDone, onFree }: { onDone: () => void; onFree: () => void }) {
       ),
     },
     {
-      title: `Moments: ${MOMENT_COPIES} copies, 24 hours`,
+      title: `Moment Cards: ${MOMENT_COPIES} copies, 24 hours`,
       body: (
         <>
           <MomentArt
@@ -91,7 +91,7 @@ function Steps({ onDone, onFree }: { onDone: () => void; onFree: () => void }) {
             interactive={false}
             spec={{ sport: "nba", name: "Big Night", position: "PG", team: "BB", opponent: "OPP", gameDate: "2026-11-05", finalScore: "W 121-114", rarity: "historic", bbScore: 98.1, milestone: "Triple-double", headline: "", statLine: { pts: 44, reb: 12, ast: 11, stl: 3, fg3m: 7 }, copyNo: 1, copies: MOMENT_COPIES }}
           />
-          <p>When a player has one of the biggest games of the night, a Moment drops. One copy per person. If you own his card, you get the first hour to claim. After 24 hours it's gone for good.</p>
+          <p>When a player has one of the biggest games of the night, a Moment Card drops. One copy per person. If you own his card, you get the first hour to claim. After 24 hours it's gone for good.</p>
         </>
       ),
     },

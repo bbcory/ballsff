@@ -59,15 +59,25 @@ export function AdminTabs() {
 }
 
 /** Small shield in the top bar (site admin only) that opens every admin page in one tap. */
-export function AdminQuickMenu({ className }: { className: string }) {
+export function AdminQuickMenu({ className, open: openProp, onOpenChange, hideTrigger = false }: {
+  className: string;
+  /** Controlled use (e.g. opened from the profile menu). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+}) {
   const { isSiteAdmin } = useAuth();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = openProp ?? own;
+  const setOpen = (v: boolean) => { if (onOpenChange) onOpenChange(v); else setOwn(v); };
   if (!isSiteAdmin) return null;
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <button type="button" aria-label="Site admin tools" className={className}><Shield className="h-4 w-4" /></button>
-      </SheetTrigger>
+      {!hideTrigger && (
+        <SheetTrigger asChild>
+          <button type="button" aria-label="Site admin tools" className={className}><Shield className="h-4 w-4" /></button>
+        </SheetTrigger>
+      )}
       <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl pb-[calc(var(--safe-bottom,0px)+1rem)]">
         <SheetHeader><SheetTitle>Site admin</SheetTitle></SheetHeader>
         <div className="mt-3 space-y-4">

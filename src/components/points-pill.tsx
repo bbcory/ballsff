@@ -38,7 +38,7 @@ export function PointsPill({ className = "" }: { className?: string }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`BB Points: ${data?.balance ?? 0}${left ? `, ${left} goals left this week` : ""}`}
-        className={`relative flex h-8 shrink-0 items-center gap-1 rounded-full border border-warning/40 bg-surface-2 px-2 text-[11px] font-bold tabular-nums text-warning ${className}`}
+        className={`relative flex h-8 shrink-0 items-center gap-0.5 rounded-full border border-warning/40 bg-surface-2 px-1.5 text-[11px] font-bold tabular-nums text-warning ${className}`}
       >
         <Coins className="h-3.5 w-3.5" />
         {data ? short(data.balance) : "–"}

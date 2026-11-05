@@ -1,18 +1,22 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Coins, Flame, Gift, HelpCircle, Search, TrendingUp } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Coins, Flame, Gift, HelpCircle, Loader2, Search, TrendingUp, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { cardIntroQuery, cardsHomeQuery, dropsQuery, myClaimsQuery } from "@/lib/cards-queries";
 import { buyPlayerCard } from "@/lib/cards.functions";
-import { CARD_PRICE, CARD_SPORT_LABEL, cardSeason, type CardSport } from "@/lib/cards";
+import { CARD_PRICE, CARD_SPORT_LABEL, cardSeason, isCardSport, type CardSport } from "@/lib/cards";
+import { searchScores } from "@/lib/scores-search.functions";
 import { PlayerCardArt } from "./card-art-view";
 import { DropCard } from "./drop-card";
 import { openCardsIntro } from "./cards-intro";
+import { useConfirm } from "./confirm-sheet";
 
-function CollectRow({ sport, athleteId, name, team, position, detail, owned, free, balance }: {
+function CollectRow({ sport, athleteId, name, team, position, detail, owned, free, balance, image }: {
+  image?: string | undefined;
   sport: CardSport;
   athleteId: string;
   name: string;
@@ -26,6 +30,7 @@ function CollectRow({ sport, athleteId, name, team, position, detail, owned, fre
   const qc = useQueryClient();
   const { user } = useAuth();
   const price = CARD_PRICE[sport];
+  const [confirmNode, confirm] = useConfirm();
   const buy = useMutation({
     mutationFn: () => buyPlayerCard({ data: { sport, athleteId } }),
     onSuccess: (r) => {
@@ -39,7 +44,11 @@ function CollectRow({ sport, athleteId, name, team, position, detail, owned, fre
   return (
     <li className="flex items-center gap-3 py-2">
       <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: athleteId }} search={{ date: undefined }} className="w-12 shrink-0">
-        <PlayerCardArt width={48} interactive={false} spec={{ sport, name, position, team, jersey: "", tier: "base", progress: 0, xp: 0, mint: 1, minted: 1, season: cardSeason(sport, new Date()), games: 0, bestScore: 0, moments: [] }} />
+        {image ? (
+          <img src={image} alt="" loading="lazy" className="h-12 w-12 rounded-full border border-border bg-surface-2 object-cover object-top" />
+        ) : (
+          <PlayerCardArt width={48} interactive={false} spec={{ sport, name, position, team, jersey: "", tier: "base", progress: 0, xp: 0, mint: 1, minted: 1, season: cardSeason(sport, new Date()), games: 0, bestScore: 0, moments: [] }} />
+        )}
       </Link>
       <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: athleteId }} search={{ date: undefined }} className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-semibold">{name}</p>
@@ -53,12 +62,69 @@ function CollectRow({ sport, athleteId, name, team, position, detail, owned, fre
           size="sm"
           className="h-8 shrink-0"
           disabled={buy.isPending || (!free && balance < price)}
-          onClick={() => { if (window.confirm(free ? `Collect ${name} as your free first card?` : `Collect ${name} for ${price.toLocaleString()} BB Points?`)) buy.mutate(); }}
+          onClick={async () => {
+            const ok = await confirm({
+              title: free ? `Collect ${name} free?` : `Collect ${name}?`,
+              body: free ? "This is your free first card." : `${price.toLocaleString()} BB Points.`,
+              confirm: free ? "Collect free" : `Collect · ${price.toLocaleString()}`,
+            });
+            if (ok) buy.mutate();
+          }}
         >
           {free ? <><Gift className="h-3.5 w-3.5" /> Free</> : <><Coins className="h-3.5 w-3.5" /> {price}</>}
         </Button>
       )}
+      {confirmNode}
     </li>
+  );
+}
+
+function useDebounced(value: string, ms = 300) {
+  const [v, setV] = useState(value);
+  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t); }, [value, ms]);
+  return v;
+}
+
+/** Find any NFL or NBA player and collect him without leaving the Shop. */
+export function CardPlayerSearch({ free, balance, owns }: { free: boolean; balance: number; owns: Set<string> }) {
+  const [term, setTerm] = useState("");
+  const q = useDebounced(term.trim());
+  const search = useQuery({
+    queryKey: ["cards", "search", q],
+    queryFn: () => searchScores({ data: { q } }),
+    enabled: q.length >= 2,
+    staleTime: 5 * 60_000,
+  });
+  const hits = (search.data?.hits ?? []).filter((h) => h.kind === "player" && isCardSport(h.sport));
+  return (
+    <section className="space-y-2">
+      <label className="flex h-11 items-center gap-2 rounded-xl border border-border bg-surface-2 px-3 text-muted-foreground">
+        <Search className="h-4 w-4 shrink-0" />
+        <input
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder="Search any NFL or NBA player"
+          aria-label="Search players to collect"
+          enterKeyHint="search"
+          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        />
+        {term && <button type="button" aria-label="Clear search" onClick={() => setTerm("")} className="rounded p-1"><X className="h-4 w-4" /></button>}
+      </label>
+      {q.length >= 2 && (
+        search.isLoading ? (
+          <p className="flex items-center gap-2 px-1 text-[12px] text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching…</p>
+        ) : hits.length === 0 ? (
+          <p className="px-1 text-[12px] text-muted-foreground">No NFL or NBA players match "{q}".</p>
+        ) : (
+          <ul className="divide-y divide-border/60 rounded-xl border border-border bg-surface-2/50 px-3">
+            {hits.slice(0, 10).map((h) => (
+              <CollectRow key={`${h.sport}:${h.id}`} sport={h.sport as CardSport} athleteId={h.id} name={h.name} team="" position=""
+                detail={h.subtitle} image={h.image || undefined} owned={owns.has(`${h.sport}:${h.id}`)} free={free} balance={balance} />
+            ))}
+          </ul>
+        )
+      )}
+    </section>
   );
 }
 
@@ -68,7 +134,7 @@ export function CardsShop({ balance }: { balance: number }) {
   const home = useQuery(cardsHomeQuery());
   const claims = useQuery({ ...myClaimsQuery(), enabled: Boolean(user) });
   const intro = useQuery({ ...cardIntroQuery(), enabled: Boolean(user) });
-  const owns = new Set(claims.data?.owns ?? []);
+  const owns = new Set<string>(claims.data?.owns ?? []);
   const free = intro.data?.freeAvailable ?? false;
   const data = home.data;
 
@@ -90,11 +156,12 @@ export function CardsShop({ balance }: { balance: number }) {
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
           <Button asChild variant="secondary" size="sm"><Link to="/cards" search={{ view: "locker", u: undefined }}>My Locker</Link></Button>
-          <Button asChild variant="secondary" size="sm"><Link to="/live" search={{ sport: "nfl", tab: "scores" } as never}><Search className="h-3.5 w-3.5" /> Find</Link></Button>
+          <Button asChild variant="secondary" size="sm"><Link to="/cards" search={{ view: "drops", u: undefined }}>Moment Cards</Link></Button>
           <Button type="button" variant="secondary" size="sm" onClick={openCardsIntro}><HelpCircle className="h-3.5 w-3.5" /> How</Button>
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">Any player can be collected from his player page in Scores.</p>
       </section>
+
+      <CardPlayerSearch free={free} balance={balance} owns={owns} />
 
       {home.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading players…</p>}
 
@@ -146,7 +213,7 @@ export function MomentsShop() {
   return (
     <div className="space-y-3">
       <p className="rounded-xl bg-surface-2 p-3 text-[12px] leading-relaxed text-muted-foreground">
-        Moments drop after the biggest games of the night. 5 copies, one per person, 24 hours. Card owners get the first hour.
+        Moment Cards drop after the biggest games of the night. 5 copies, one per person, 24 hours. Card owners get the first hour.
       </p>
       {q.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading drops…</p>}
       {!q.isLoading && live.length === 0 && <p className="rounded-xl border border-border p-5 text-center text-sm text-muted-foreground">No drops open right now.</p>}

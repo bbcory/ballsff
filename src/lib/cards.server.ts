@@ -415,7 +415,7 @@ async function notifyDrops(db: any, sport: CardSport, created: Array<{ id: strin
     const users = [...new Set(((owners ?? []) as Array<{ user_id: string }>).map((o) => o.user_id))];
     if (!users.length) continue;
     await notify(users, "game_alerts", {
-      title: `${m.athlete_name} ${MOMENT_LABEL[m.rarity]} Moment`,
+      title: `${m.athlete_name} ${MOMENT_LABEL[m.rarity]} Moment Card`,
       body: `Only ${MOMENT_COPIES} copies. You own his card, so you get the first hour to claim one.`,
       path: "/cards/drops",
     });

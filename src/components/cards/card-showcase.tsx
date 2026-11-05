@@ -13,7 +13,7 @@ export function CardShowcase({ userId }: { userId: string }) {
     <section className="panel p-4">
       <Link to="/cards" search={{ view: "locker", u: userId }} className="mb-3 flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" /> Player Cards</span>
-        <span className="flex items-center gap-0.5 text-xs text-muted-foreground">{data.total} cards · {data.moments} Moments <ChevronRight className="h-3.5 w-3.5" /></span>
+        <span className="flex items-center gap-0.5 text-xs text-muted-foreground">{data.total} cards · {data.moments} Moment Cards <ChevronRight className="h-3.5 w-3.5" /></span>
       </Link>
       <div className="grid grid-cols-3 gap-2">
         {data.cards.map((c) => <PlayerCardArt key={c.id} spec={specFromCard(c)} width={140} interactive={false} />)}

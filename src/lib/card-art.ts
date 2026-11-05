@@ -567,7 +567,7 @@ export function drawMoment(g: Ctx, spec: MomentArtSpec) {
   g.textBaseline = "alphabetic";
   g.fillStyle = pal.accent;
   g.font = `52px ${DISPLAY_FONT}`;
-  g.fillText(`${MOMENT_LABEL[spec.rarity].toUpperCase()} MOMENT`, 90, 130);
+  g.fillText(`${MOMENT_LABEL[spec.rarity].toUpperCase()} MOMENT CARD`, 90, 130);
   g.fillStyle = pal.muted;
   g.font = `600 26px ${BODY_FONT}`;
   g.fillText(`${formatDate(spec.gameDate)}  ·  ${spec.finalScore}`, 92, 172);
@@ -638,7 +638,7 @@ export function drawMoment(g: Ctx, spec: MomentArtSpec) {
   g.textAlign = "center";
   g.fillStyle = alpha(pal.ink, 0.5);
   g.font = `28px ${DISPLAY_FONT}`;
-  g.fillText("BB SPORTS  ·  MOMENT", W / 2, H - 50);
+  g.fillText("BB SPORTS  ·  MOMENT CARD", W / 2, H - 50);
   g.restore();
 }
 
@@ -726,7 +726,7 @@ export async function momentImage(spec: MomentArtSpec): Promise<Blob | null> {
   g.textAlign = "center";
   g.fillStyle = pal.accent;
   g.font = `72px ${DISPLAY_FONT}`;
-  g.fillText(`${MOMENT_LABEL[spec.rarity].toUpperCase()} MOMENT`, 540, 250);
+  g.fillText(`${MOMENT_LABEL[spec.rarity].toUpperCase()} MOMENT CARD`, 540, 250);
   g.fillStyle = "#c9d2e0";
   g.font = `600 30px ${BODY_FONT}`;
   g.fillText(spec.copyNo ? `Copy #${spec.copyNo} of ${spec.copies}  ·  only ${spec.copies} exist` : `Only ${spec.copies} copies exist`, 540, 300);
@@ -752,7 +752,7 @@ export async function lockerImage(owner: string, cards: CardArtSpec[], totals: {
   g.fillText(clip(g, `${owner.toUpperCase()}'S LOCKER`, 960), 60, 140);
   g.fillStyle = "#9fb0c8";
   g.font = `600 32px ${BODY_FONT}`;
-  g.fillText(`${totals.cards} card${totals.cards === 1 ? "" : "s"}  ·  ${totals.moments} Moment${totals.moments === 1 ? "" : "s"}${totals.top ? `  ·  best tier ${TIER_LABEL[totals.top]}` : ""}`, 62, 190);
+  g.fillText(`${totals.cards} card${totals.cards === 1 ? "" : "s"}  ·  ${totals.moments} Moment Card${totals.moments === 1 ? "" : "s"}${totals.top ? `  ·  best tier ${TIER_LABEL[totals.top]}` : ""}`, 62, 190);
 
   const shown = cards.slice(0, 6);
   const cols = shown.length <= 2 ? shown.length || 1 : 3;
@@ -893,14 +893,14 @@ export async function explainerImage(): Promise<Blob | null> {
   y += 30;
 
   // Moment.
-  heading("MOMENTS");
+  heading("MOMENT CARDS");
   const ms = 0.6;
   g.setTransform(ms, 0, 0, ms, (W - MOMENT_W * ms) / 2, y);
   drawMoment(g, { sport: "nba", name: "Big Night", position: "PG", team: "BB", opponent: "OPP", gameDate: "2026-11-05", finalScore: "W 121-114", rarity: "historic", bbScore: 98.1, milestone: "Triple-double", headline: "", statLine: { pts: 44, reb: 12, ast: 11, stl: 3, fg3m: 7 }, copyNo: 1, copies: 5 });
   y += MOMENT_H * ms + 70;
-  bullet("Only 5 copies. 24 hours.", "When a player has one of the biggest games of the night, a Moment drops. One copy per person, first come first served — when the 24 hours are up, it's gone for good.");
+  bullet("Only 5 copies. 24 hours.", "When a player has one of the biggest games of the night, a Moment Card drops. One copy per person, first come first served — when the 24 hours are up, it's gone for good.");
   bullet("Owners go first", "If you own that player's card, you get the first hour to claim before everyone else.");
-  bullet("Rarity comes from the game", "Highlight, Signature or Historic — set by how big the game was, never by chance. Moments show on the back of your Player Card and add XP to it.");
+  bullet("Rarity comes from the game", "Highlight, Signature or Historic — set by how big the game was, never by chance. Moment Cards show on the back of your Player Card and add XP to it.");
   y += 10;
 
   // Footer.

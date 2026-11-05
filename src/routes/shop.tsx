@@ -22,7 +22,7 @@ import { CardsShop, MomentsShop } from "@/components/cards/cards-shop";
 
 const SECTIONS = [
   { key: "cards", label: "Player Cards" },
-  { key: "moments", label: "Moments" },
+  { key: "moments", label: "Moment Cards" },
   { key: "rewards", label: "Rewards" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["key"];
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/shop")({
   head: () => ({
     meta: [
       { title: `Shop | ${APP_NAME}` },
-      { name: "description", content: "Spend BB Points on Player Cards, Moments, taunts, frames, titles and more." },
+      { name: "description", content: "Spend BB Points on Player Cards, Moment Cards, taunts, frames, titles and more." },
       { property: "og:title", content: `Shop | ${APP_NAME}` },
       { property: "og:description", content: "Taunts, frames, titles and more — earned from fantasy and live scores." },
       { property: "og:type", content: "website" },

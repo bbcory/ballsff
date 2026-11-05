@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ImageDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StarterMark } from "./player-honor-marks";
 import { bbTone } from "@/lib/bb-score";
@@ -33,7 +34,7 @@ export function TeamBoxTable({ sport, table, groups, grades, onShare }: {
               <div className="flex items-center gap-2">
                 <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[10px] text-muted-foreground">{row.headshot ? <img src={row.headshot} alt="" className="size-full object-cover object-top" loading="lazy" /> : initials}</span>
                 <div className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center gap-1">{row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="block truncate text-[12px] font-semibold" aria-label={`Open ${row.name} profile`}>{row.name}</Link> : <span className="block truncate text-[12px] font-semibold">{row.name}</span>}<OwnedCardMark tier={owned.get(row.athleteId)} /></span>
+                  <span className="flex min-w-0 items-center gap-1">{row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="block truncate text-[12px] font-semibold" aria-label={`Open ${row.name} profile`}>{row.name}</Link> : <span className="block truncate text-[12px] font-semibold">{row.name}</span>}<OwnedCardMark tier={owned.get(row.athleteId)} />{row.athleteId ? <button type="button" onClick={() => onShare(row.athleteId)} aria-label={`Save ${row.name}'s stat line image`} title="Save stat line image" className="-my-1 ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"><ImageDown className="h-3.5 w-3.5" /></button> : null}</span>
                   <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
                     {row.detail}<span>{row.starter ? <StarterMark sport={sport} /> : null}</span>
                     {grade ? <span className={`rounded border px-1 text-[10px] font-bold ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>{grade.score}</span> : null}

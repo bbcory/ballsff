@@ -12,6 +12,8 @@ import { PlayerCardArt, MomentArt, specFromCard, specFromMoment } from "@/compon
 import { CardSheet, MomentSheet, SaveImageButton } from "@/components/cards/card-sheet";
 import { DropCard } from "@/components/cards/drop-card";
 import { openCardsIntro } from "@/components/cards/cards-intro";
+import { CardPlayerSearch } from "@/components/cards/cards-shop";
+import { myPointsQuery } from "@/components/points-pill";
 import { dropsQuery, myLockerQuery, publicLockerQuery } from "@/lib/cards-queries";
 import { setLockerSettings, type LockerCard, type OwnedMoment } from "@/lib/cards.functions";
 import { lockerImage } from "@/lib/card-art";
@@ -27,9 +29,9 @@ export const Route = createFileRoute("/cards")({
   head: () => ({
     meta: [
       { title: `Locker · Player Cards | ${APP_NAME}` },
-      { name: "description", content: "Your Player Cards and Moments, leveled up by real games." },
+      { name: "description", content: "Your Player Cards and Moment Cards, leveled up by real games." },
       { property: "og:title", content: `Player Cards | ${APP_NAME}` },
-      { property: "og:description", content: "Collect players. They level up from real games. Moments: 5 copies, 24 hours." },
+      { property: "og:description", content: "Collect players. They level up from real games. Moment Cards: 5 copies, 24 hours." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -54,7 +56,7 @@ function CardsPage() {
   const viewingOther = Boolean(u && u !== user?.id);
 
   return (
-    <LiveShell title={viewingOther ? "Locker" : "Player Cards"} subtitle={viewingOther ? undefined : "Your Locker and Moment drops"} back>
+    <LiveShell title={viewingOther ? "Locker" : "Player Cards"} subtitle={viewingOther ? undefined : "Your Locker and Moment Cards"} back>
       {!viewingOther && (
         <div className="mb-3 flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
           {(["locker", "drops"] as const).map((v) => (
@@ -64,7 +66,7 @@ function CardsPage() {
               onClick={() => void navigate({ to: "/cards", search: { view: v, u: undefined }, replace: true })}
               className={`h-8 flex-1 rounded-md ${view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
-              {v === "locker" ? "My Locker" : "Moment drops"}
+              {v === "locker" ? "My Locker" : "Moment Cards"}
             </button>
           ))}
         </div>
@@ -94,7 +96,7 @@ function MomentsRow({ moments, onOpen }: { moments: OwnedMoment[]; onOpen: (m: O
   if (!moments.length) return null;
   return (
     <section>
-      <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Moments ({moments.length})</h2>
+      <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Moment Cards ({moments.length})</h2>
       <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-1">
         {moments.map((m) => (
           <button key={m.id} type="button" onClick={() => onOpen(m)} className="w-64 shrink-0 snap-start text-left">
@@ -127,6 +129,7 @@ function MyLocker() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const locker = useQuery({ ...myLockerQuery(), enabled: Boolean(user) });
+  const points = useQuery({ ...myPointsQuery(), enabled: Boolean(user) });
   const [sport, setSport] = useState<CardSport | "all">("all");
   const [sort, setSort] = useState<SortKey>("tier");
   const [open, setOpen] = useState<LockerCard | null>(null);
@@ -164,7 +167,7 @@ function MyLocker() {
           <div>
             <p className="font-display text-2xl uppercase leading-none">{data.owner.name}'s Locker</p>
             <p className="mt-1 text-[12px] text-muted-foreground">
-              {all.length} card{all.length === 1 ? "" : "s"} · {data.moments.length} Moment{data.moments.length === 1 ? "" : "s"}
+              {all.length} card{all.length === 1 ? "" : "s"} · {data.moments.length} Moment Card{data.moments.length === 1 ? "" : "s"}
               {best ? ` · best tier ${TIER_LABEL[best.tier]}` : ""}
             </p>
           </div>
@@ -185,6 +188,8 @@ function MyLocker() {
           </Button>
         </div>
       </section>
+
+      <CardPlayerSearch free={data.settings.freeAvailable} balance={points.data?.balance ?? 0} owns={new Set(all.map((c) => `${c.sport}:${c.athleteId}`))} />
 
       {all.length === 0 ? (
         <section className="rounded-2xl border border-primary/40 bg-surface-2 p-5 text-center">
@@ -225,7 +230,7 @@ function PublicLocker({ userId }: { userId: string }) {
     <div className="space-y-4">
       <section className="rounded-2xl border border-border bg-surface-2/70 p-3">
         <p className="font-display text-2xl uppercase leading-none">{data.owner.name}'s Locker</p>
-        <p className="mt-1 text-[12px] text-muted-foreground">{data.cards.length} cards · {data.moments.length} Moments</p>
+        <p className="mt-1 text-[12px] text-muted-foreground">{data.cards.length} cards · {data.moments.length} Moment Cards</p>
       </section>
       {data.cards.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">No cards yet.</p>
@@ -249,7 +254,7 @@ function Drops() {
   return (
     <div className="space-y-4">
       <p className="rounded-xl bg-surface-2 p-3 text-[12px] leading-relaxed text-muted-foreground">
-        A Moment drops when a player has one of the biggest games of the night. Only 5 copies, one per person, open for 24 hours.
+        A Moment Card drops when a player has one of the biggest games of the night. Only 5 copies, one per person, open for 24 hours.
         Owners of that player's card get the first hour.
       </p>
       {q.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading drops…</p>}

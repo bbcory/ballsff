@@ -34,8 +34,19 @@ export async function toStory(source: Blob, opts: { kicker: string; link: string
   return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not create image"))), "image/png"));
 }
 
-/** Native share sheet with file + link, falling back to a download. */
+/**
+ * Save an image. In the app it goes straight to the camera roll with no share
+ * sheet; in a browser it opens the share sheet (phones) or downloads (computers).
+ */
 export async function shareImage(blob: Blob, filename: string, title: string, url?: string) {
+  try {
+    const { saveImageToPhotos } = await import("./median-native");
+    if (await saveImageToPhotos(blob)) {
+      const { toast } = await import("sonner");
+      toast.success("Saved to Photos");
+      return;
+    }
+  } catch { /* fall back to the browser */ }
   const file = new File([blob], filename, { type: "image/png" });
   const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
   if (nav.share && (!nav.canShare || nav.canShare({ files: [file] }))) {

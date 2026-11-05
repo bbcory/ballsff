@@ -240,7 +240,7 @@ export function MomentArt({
       onPointerUp={reset}
       onPointerCancel={reset}
     >
-      <canvas ref={ref} className="block h-full w-full" role="img" aria-label={`${spec.name} ${spec.rarity} Moment`} />
+      <canvas ref={ref} className="block h-full w-full" role="img" aria-label={`${spec.name} ${spec.rarity} Moment Card`} />
       {game && <BoxScoreLink game={game} label={`Open the box score from ${spec.name}'s game`} className="absolute inset-0 z-10 rounded-[2.8%] outline-none ring-primary focus-visible:ring-2" />}
       <div
         aria-hidden

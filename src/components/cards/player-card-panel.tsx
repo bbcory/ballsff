@@ -12,6 +12,7 @@ import { TIER_LABEL, cardSeason, isCardSport, tierProgress, type CardSport } fro
 import { PlayerCardArt, specFromCard } from "./card-art-view";
 import { CardSheet } from "./card-sheet";
 import { DropCard } from "./drop-card";
+import { useConfirm } from "./confirm-sheet";
 
 /** Player page: your copy of this player's card, or the chance to collect it, plus live Moment drops. */
 export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey }: {
@@ -29,6 +30,7 @@ export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey
   const mine = useQuery({ ...myCardForQuery(sport, athleteId), enabled: supported && Boolean(user) });
   const [open, setOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [confirmNode, confirm] = useConfirm();
 
   const buy = useMutation({
     mutationFn: () => buyPlayerCard({ data: { sport, athleteId } }),
@@ -63,7 +65,7 @@ export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
               <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round(tierProgress(card.xp).pct * 100)}%` }} />
             </div>
-            {card.moments.length > 0 && <p className="mt-1 text-[11px] text-muted-foreground">{card.moments.length} Moment{card.moments.length === 1 ? "" : "s"} owned</p>}
+            {card.moments.length > 0 && <p className="mt-1 text-[11px] text-muted-foreground">{card.moments.length} Moment Card{card.moments.length === 1 ? "" : "s"} owned</p>}
           </div>
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
         </button>
@@ -91,11 +93,15 @@ export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey
                   size="sm"
                   className="h-8"
                   disabled={buy.isPending || mine.isLoading || (!free && balance < price)}
-                  onClick={() => {
-                    const msg = free
-                      ? `Collect ${name} as your free first card? You'll be mint #${minted + 1}.`
-                      : `Collect ${name} for ${price.toLocaleString()} BB Points? You'll be mint #${minted + 1}.`;
-                    if (window.confirm(msg)) buy.mutate();
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: free ? `Collect ${name} free?` : `Collect ${name}?`,
+                      body: free
+                        ? `This is your free first card. You'll be mint #${minted + 1}.`
+                        : `${price.toLocaleString()} BB Points. You'll be mint #${minted + 1}.`,
+                      confirm: free ? "Collect free" : `Collect · ${price.toLocaleString()}`,
+                    });
+                    if (ok) buy.mutate();
                   }}
                 >
                   {free ? <><Gift className="h-3.5 w-3.5" /> Collect free</> : <><Coins className="h-3.5 w-3.5" /> Collect · {price.toLocaleString()}</>}
@@ -112,6 +118,7 @@ export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey
       {drops.map((d) => <DropCard key={d.id} drop={d} compact />)}
 
       <CardSheet card={card} open={open} onOpenChange={setOpen} editable />
+      {confirmNode}
     </section>
   );
 }

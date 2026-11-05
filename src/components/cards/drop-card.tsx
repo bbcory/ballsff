@@ -11,6 +11,7 @@ import { MOMENT_LABEL, dropPhase, timeLeft } from "@/lib/cards";
 import { claimMoment, type DropRow } from "@/lib/cards.functions";
 import { myClaimsQuery } from "@/lib/cards-queries";
 import { useAuth } from "@/lib/auth";
+import { useConfirm } from "./confirm-sheet";
 
 /** Re-render every 30 s so timers and phases stay current. */
 export function useNow(intervalMs = 30_000) {
@@ -33,6 +34,7 @@ export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: b
   const phase = dropPhase(drop, now);
   const left = Math.max(0, drop.copies - drop.claimed);
   const pal = MOMENT_PALETTE[drop.rarity];
+  const [confirmNode, confirm] = useConfirm();
 
   const claim = useMutation({
     mutationFn: () => claimMoment({ data: { momentId: drop.id } }),
@@ -68,8 +70,13 @@ export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: b
         type="button"
         className="h-10 w-full"
         disabled={claim.isPending}
-        onClick={() => {
-          if (window.confirm(`Claim 1 of ${drop.copies} copies of this ${MOMENT_LABEL[drop.rarity]} Moment for ${drop.price.toLocaleString()} BB Points?`)) claim.mutate();
+        onClick={async () => {
+          const ok = await confirm({
+            title: `Claim this ${MOMENT_LABEL[drop.rarity]} Moment Card?`,
+            body: `1 of ${drop.copies} copies of ${drop.athleteName}'s game, for ${drop.price.toLocaleString()} BB Points.`,
+            confirm: `Claim · ${drop.price.toLocaleString()}`,
+          });
+          if (ok) claim.mutate();
         }}
       >
         <Coins className="h-4 w-4" /> Claim for {drop.price.toLocaleString()}
@@ -100,6 +107,7 @@ export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: b
         ))}
       </div>
       <div className="mt-2.5">{action}</div>
+      {confirmNode}
     </div>
   );
 }

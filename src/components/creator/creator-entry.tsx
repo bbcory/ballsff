@@ -10,10 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { BrandLogo } from "@/components/brand-logo";
 
-export function CreatorEntry({ className, onWelcomeChange }: { className: string; onWelcomeChange: (open: boolean) => void }) {
+/** Whether this account can open the Creator Center (admins and creators). */
+export function useCreatorAllowed() {
   const { user, ready, isCreator, isSiteAdmin } = useAuth();
-  const queryClient = useQueryClient();
-  const announce = useServerFn(announceCreatorAccess);
   const access = useQuery({
     queryKey: ["creator-access", user?.id],
     queryFn: () => getCreatorAccess(),
@@ -22,8 +21,15 @@ export function CreatorEntry({ className, onWelcomeChange }: { className: string
     refetchInterval: 60_000,
     refetchOnWindowFocus: "always",
   });
-  // Role rows load with the account, so the icon still shows if the live check is slow or fails.
-  const allowed = Boolean(access.data) || isCreator || isSiteAdmin;
+  // Role rows load with the account, so the entry still shows if the live check is slow or fails.
+  return Boolean(user) && (Boolean(access.data) || isCreator || isSiteAdmin);
+}
+
+export function CreatorEntry({ className, onWelcomeChange, showButton = true }: { className: string; onWelcomeChange: (open: boolean) => void; showButton?: boolean }) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const announce = useServerFn(announceCreatorAccess);
+  const allowed = useCreatorAllowed();
   const [open, setOpen] = useState(false);
   const checked = useRef<string | null>(null);
   useEffect(() => {
@@ -47,9 +53,11 @@ export function CreatorEntry({ className, onWelcomeChange }: { className: string
   }
   if (!user || !allowed) return null;
   return <>
-    <Button asChild size="icon" variant="ghost" className={`${className} border-lab/40 text-lab`}>
-      <Link to="/admin/creator" aria-label="Creator Center" title="Creator Center"><Radio className="h-4 w-4" /></Link>
-    </Button>
+    {showButton && (
+      <Button asChild size="icon" variant="ghost" className={`${className} border-lab/40 text-lab`}>
+        <Link to="/admin/creator" aria-label="Creator Center" title="Creator Center"><Radio className="h-4 w-4" /></Link>
+      </Button>
+    )}
     <Dialog open={open} onOpenChange={(value) => { if (!value) dismiss(); }}>
       <DialogContent className="creator-hub w-[calc(100%_-_2rem)] max-w-sm max-h-[calc(100dvh_-_4rem)] overflow-y-auto rounded-lg border-lab/40 p-6">
         <div className="flex items-center gap-3 pr-5"><BrandLogo className="h-16 w-16 shrink-0" /><div className="flex items-center gap-2 text-xs font-bold uppercase text-lab"><Radio className="h-4 w-4" />Creator Center</div></div>

@@ -22,6 +22,17 @@ export const liveCountsQuery = queryOptions({
 });
 
 /** One league's slate for one day. Empty date = let the server pick the best day. */
+/**
+ * Keep the previous data on screen only while refreshing the SAME game (a new
+ * status for the live panel is fine). Never show one game's data on another's page.
+ */
+function sameGame<T>(gameIndex: number) {
+  return (prev: T | undefined, prevQuery?: { queryKey: readonly unknown[] }, current?: readonly unknown[]) =>
+    prevQuery && current && prevQuery.queryKey[1] === current[1] && prevQuery.queryKey[2] === current[2] && prevQuery.queryKey[gameIndex] === current[gameIndex]
+      ? prev
+      : undefined;
+}
+
 export const scoreboardQuery = (sport: SportKey, date: string, competition = "") =>
   queryOptions({
     queryKey: ["scoreboard", sport, competition, date],
@@ -34,7 +45,8 @@ export const scoreboardQuery = (sport: SportKey, date: string, competition = "")
     refetchOnWindowFocus: "always",
     refetchOnMount: "always",
     refetchOnReconnect: "always",
-    placeholderData: (prev: Awaited<ReturnType<typeof getScoreboard>> | undefined) => prev,
+    // No placeholder: showing the last screen's games while another sport or date loads put
+    // NFL games on the NBA screen. Each slate shows its own loading state instead.
   });
 
 /** Days with games in one month, for the calendar picker. */
@@ -77,9 +89,10 @@ async function fetchScoreGame(client: QueryClient, queryKey: readonly unknown[],
 }
 
 /** One game plus its running play feed. */
-export const scoreGameQuery = (sport: SportKey, gameId: string, competition = "") =>
-  queryOptions({
-    queryKey: ["score-game", sport, competition, gameId],
+export const scoreGameQuery = (sport: SportKey, gameId: string, competition = "") => {
+  const key = ["score-game", sport, competition, gameId] as const;
+  return queryOptions({
+    queryKey: key,
     queryFn: (ctx: QueryFunctionContext) => fetchScoreGame(ctx.client, ctx.queryKey, sport, gameId, competition),
     staleTime: 1_000,
     refetchInterval: (query) => {
@@ -94,28 +107,36 @@ export const scoreGameQuery = (sport: SportKey, gameId: string, competition = ""
     refetchOnWindowFocus: "always",
     refetchOnMount: "always",
     refetchOnReconnect: "always",
-    placeholderData: (prev: Awaited<ReturnType<typeof getScoreGame>> | undefined) => prev,
+    placeholderData: (prev: Awaited<ReturnType<typeof getScoreGame>> | undefined, prevQuery?: { queryKey: readonly unknown[] }) =>
+      sameGame<Awaited<ReturnType<typeof getScoreGame>>>(3)(prev, prevQuery, key),
   });
+};
 
 /** Live box score for one game. Refreshes quickly while the game is running. */
-export const boxScoreQuery = (sport: SportKey, gameId: string, live: boolean, competition = "") =>
-  queryOptions({
-    queryKey: ["box-score", sport, competition, gameId],
+export const boxScoreQuery = (sport: SportKey, gameId: string, live: boolean, competition = "") => {
+  const key = ["box-score", sport, competition, gameId] as const;
+  return queryOptions({
+    queryKey: key,
     queryFn: () => getGameBoxScore({ data: { sport, competition, gameId } }),
     staleTime: live ? 8_000 : 60_000,
     refetchInterval: live ? 15_000 : false,
     refetchIntervalInBackground: false,
-    placeholderData: (prev: Awaited<ReturnType<typeof getGameBoxScore>> | undefined) => prev,
+    placeholderData: (prev: Awaited<ReturnType<typeof getGameBoxScore>> | undefined, prevQuery?: { queryKey: readonly unknown[] }) =>
+      sameGame<Awaited<ReturnType<typeof getGameBoxScore>>>(3)(prev, prevQuery, key),
   });
+};
 
 /** The live situation panel for one game. Polls while the game is running. */
-export const liveSituationQuery = (sport: SportKey, gameId: string, status: "pre" | "in" | "post", competition = "") =>
-  queryOptions({
-    queryKey: ["live-situation", sport, competition, gameId, status],
+export const liveSituationQuery = (sport: SportKey, gameId: string, status: "pre" | "in" | "post", competition = "") => {
+  const key = ["live-situation", sport, competition, gameId, status] as const;
+  return queryOptions({
+    queryKey: key,
     queryFn: () => getLiveSituation({ data: { sport, competition, gameId, status } }),
     enabled: status !== "pre" && gameId.length > 0,
     staleTime: status === "in" ? 2_000 : 5 * 60_000,
     refetchInterval: status === "in" ? 10_000 : false,
     refetchIntervalInBackground: false,
-    placeholderData: (prev: Awaited<ReturnType<typeof getLiveSituation>> | undefined) => prev,
+    placeholderData: (prev: Awaited<ReturnType<typeof getLiveSituation>> | undefined, prevQuery?: { queryKey: readonly unknown[] }) =>
+      sameGame<Awaited<ReturnType<typeof getLiveSituation>>>(3)(prev, prevQuery, key),
   });
+};

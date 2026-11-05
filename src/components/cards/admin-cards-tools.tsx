@@ -37,7 +37,7 @@ export function AdminCardsTools() {
           {[
             ["Cards", stats.data.cards],
             ["Collectors", stats.data.collectors],
-            ["Moments", stats.data.moments],
+            ["Moment Cards", stats.data.moments],
             ["Claimed", stats.data.claims],
           ].map(([label, value]) => (
             <div key={String(label)} className="rounded-lg bg-surface-2 p-2">
@@ -47,7 +47,7 @@ export function AdminCardsTools() {
           ))}
         </div>
       )}
-      <p className="text-xs text-muted-foreground">A tall image that explains the whole card system — tiers, leveling, editions, mint numbers and Moments. Save it and send it to people.</p>
+      <p className="text-xs text-muted-foreground">A tall image that explains the whole card system — tiers, leveling, editions, mint numbers and Moment Cards. Save it and send it to people.</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <SaveImageButton make={explainerImage} filename="bb-sports-player-cards.png" title="BB Sports Player Cards" label="Save explainer image" />
         <Button type="button" variant="secondary" onClick={() => setShow((v) => !v)}>{show ? "Hide preview" : "Preview image"}</Button>

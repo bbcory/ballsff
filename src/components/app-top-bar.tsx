@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, House, MessageCircle, Settings2, User as UserIcon } from "lucide-react";
+import { ArrowLeft, ChevronRight, House, Layers, MessageCircle, Radio, Settings2, Shield, User as UserIcon } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 import { useAuth } from "@/lib/auth";
 import { UserAvatar } from "@/components/league/identity";
@@ -11,7 +12,7 @@ import { FollowPopups, useNewFollowers } from "@/lib/new-followers";
 import { InboxButton } from "@/components/inbox/inbox-button";
 import { LeagueInvitePopup } from "@/lib/league-invites";
 import { AdminQuickMenu } from "@/components/admin/admin-shell";
-import { CreatorEntry } from "@/components/creator/creator-entry";
+import { CreatorEntry, useCreatorAllowed } from "@/components/creator/creator-entry";
 import { PointsPill } from "@/components/points-pill";
 
 /**
@@ -62,15 +63,15 @@ export function AppTopBar({
             <House className="h-3.5 w-3.5" />
           </Link>
         )}
-        <div className="min-w-0 flex-1">
-          {middle ?? <Link to="/start" aria-label="Home" className="font-display text-lg uppercase leading-none tracking-tight">BB <span className="text-primary">Sports</span></Link>}
+        {/* Never squeezed to nothing: the right-hand buttons give way first. */}
+        <div className="min-w-[4.5rem] flex-1 overflow-hidden">
+          {middle ?? <Link to="/start" aria-label="Home" className="block truncate font-display text-lg uppercase leading-none tracking-tight">BB <span className="text-primary">Sports</span></Link>}
         </div>
         {user ? (
           <div className="flex shrink-0 items-center gap-1.5">
             <span className="hidden sm:contents"><OnlinePill /></span>
             {/* BB Points live in the bar wherever there's room (no picker in the middle). */}
             {!middle && <PointsPill />}
-            <AdminQuickMenu className={icon} />
             <InboxButton className={icon} />
             <Link to="/chat" aria-label="People and messages" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
               <MessageCircle className="h-4 w-4" />
@@ -79,17 +80,15 @@ export function AppTopBar({
             <Link to={settingsTo} aria-label="Settings" className={icon} activeProps={{ className: "border-primary/50 text-primary" }}>
               <Settings2 className="h-4 w-4" />
             </Link>
-            <CreatorEntry key={user.id} className={icon} onWelcomeChange={setCreatorWelcomeOpen} />
-            <Link to="/profile" aria-label={unseen ? `Your profile, ${unseen} new followers` : "Your profile"} className="relative">
-              <span className={`${icon} overflow-hidden`}>
-                {profile ? <UserAvatar name={profile.display_name || profile.username || "You"} path={profile.avatar_path} size={30} /> : <UserIcon className="h-4 w-4" />}
-              </span>
-              {unseen > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground">
-                  {unseen > 9 ? "9+" : unseen}
+            <CreatorEntry key={user.id} className={icon} onWelcomeChange={setCreatorWelcomeOpen} showButton={false} />
+            <ProfileMenu
+              unseen={unseen}
+              avatar={
+                <span className={`${icon} overflow-hidden`}>
+                  {profile ? <UserAvatar name={profile.display_name || profile.username || "You"} path={profile.avatar_path} size={30} /> : <UserIcon className="h-4 w-4" />}
                 </span>
-              )}
-            </Link>
+              }
+            />
             {!creatorWelcomeOpen && <FollowPopups />}
             {!creatorWelcomeOpen && <LeagueInvitePopup />}
           </div>
@@ -111,4 +110,61 @@ export function sectionHome(path: string): string | null {
   if (root) return root;
   if (["/start", "/login", "/unlock", "/privacy", "/terms", "/support", "/shop"].some((r) => path.startsWith(r))) return null;
   return "/";
+}
+
+/**
+ * Your picture opens one menu: profile, Locker, and (for those who have them)
+ * Creator Center and Site admin. Keeps the top bar short enough on a phone that
+ * nothing on the left gets covered, while those tools stay one tap away.
+ */
+function ProfileMenu({ avatar, unseen }: { avatar: ReactNode; unseen: number }) {
+  const { isSiteAdmin } = useAuth();
+  const creator = useCreatorAllowed();
+  const [open, setOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const extra = creator || isSiteAdmin;
+  const row = "flex h-12 w-full items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 text-left text-sm font-semibold active:bg-surface-1";
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={unseen ? `Your profile and tools, ${unseen} new followers` : "Your profile and tools"}
+        className="relative"
+      >
+        {avatar}
+        {unseen > 0 ? (
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground">
+            {unseen > 9 ? "9+" : unseen}
+          </span>
+        ) : extra ? (
+          <span aria-hidden className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-lab" />
+        ) : null}
+      </button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="bottom" className="rounded-t-2xl pb-[calc(var(--safe-bottom,0px)+1rem)]">
+          <SheetHeader><SheetTitle>You</SheetTitle></SheetHeader>
+          <div className="mt-3 space-y-2">
+            {creator && (
+              <Link to="/admin/creator" onClick={() => setOpen(false)} className={`${row} border-lab/40 text-lab`}>
+                <Radio className="h-4 w-4" /><span className="flex-1">Creator Center</span><ChevronRight className="h-4 w-4 opacity-60" />
+              </Link>
+            )}
+            {isSiteAdmin && (
+              <button type="button" onClick={() => { setOpen(false); setAdminOpen(true); }} className={row}>
+                <Shield className="h-4 w-4 text-primary" /><span className="flex-1">Site admin</span><ChevronRight className="h-4 w-4 opacity-60" />
+              </button>
+            )}
+            <Link to="/profile" onClick={() => setOpen(false)} className={row}>
+              <UserIcon className="h-4 w-4 text-primary" /><span className="flex-1">Your profile{unseen > 0 ? ` · ${unseen} new follower${unseen === 1 ? "" : "s"}` : ""}</span><ChevronRight className="h-4 w-4 opacity-60" />
+            </Link>
+            <Link to="/cards" search={{ view: "locker", u: undefined }} onClick={() => setOpen(false)} className={row}>
+              <Layers className="h-4 w-4 text-primary" /><span className="flex-1">Player Cards Locker</span><ChevronRight className="h-4 w-4 opacity-60" />
+            </Link>
+          </div>
+        </SheetContent>
+      </Sheet>
+      <AdminQuickMenu className="" open={adminOpen} onOpenChange={setAdminOpen} hideTrigger />
+    </>
+  );
 }

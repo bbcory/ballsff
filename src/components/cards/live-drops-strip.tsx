@@ -19,7 +19,7 @@ export function LiveDropsStrip({ sport }: { sport: string }) {
   return (
     <section className="mt-3">
       <Link to="/cards" search={{ view: "drops", u: undefined }} className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-primary">
-        <Sparkles className="h-3.5 w-3.5" /> Moment drops open
+        <Sparkles className="h-3.5 w-3.5" /> Moment Cards open
       </Link>
       <div className="-mx-2 flex gap-2 overflow-x-auto px-2 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {shown.map((d) => {

@@ -107,7 +107,7 @@ export function CardSheet({
           <div className="mx-auto mt-1 flex w-full max-w-xs gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
             {(["front", "back"] as const).map((s) => (
               <button key={s} type="button" onClick={() => setSide(s)} className={`h-8 flex-1 rounded-md ${side === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                {s === "front" ? "Card" : `Moments (${card.moments.length})`}
+                {s === "front" ? "Card" : `Moment Cards (${card.moments.length})`}
               </button>
             ))}
           </div>
@@ -177,7 +177,7 @@ export function CardSheet({
               </div>
               {card.moments.length === 0 ? (
                 <p className="rounded-lg border border-border bg-surface-2 p-4 text-center text-[12px] text-muted-foreground">
-                  No Moments of {card.name} yet. When he has a huge game, a 5-copy Moment drops — and as an owner you get the first hour to claim it.
+                  No Moment Cards of {card.name} yet. When he has a huge game, a 5-copy Moment Card drops — and as an owner you get the first hour to claim it.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -223,18 +223,18 @@ export function MomentSheet({ moment, copyNo, open, onOpenChange }: {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto pb-[max(1.25rem,var(--safe-bottom))]">
         <SheetHeader>
-          <SheetTitle className="font-display text-2xl uppercase tracking-wide" style={{ color: MOMENT_PALETTE[moment.rarity].accent }}>{MOMENT_LABEL[moment.rarity]} Moment</SheetTitle>
+          <SheetTitle className="font-display text-2xl uppercase tracking-wide" style={{ color: MOMENT_PALETTE[moment.rarity].accent }}>{MOMENT_LABEL[moment.rarity]} Moment Card</SheetTitle>
         </SheetHeader>
         <div className="mt-3 flex flex-col items-center gap-3">
           <MomentArt spec={spec} width={560} game={momentGameRef(moment)} />
-          <p className="text-[11px] text-muted-foreground">Tap the Moment for that game's box score.</p>
+          <p className="text-[11px] text-muted-foreground">Tap the card for that game's box score.</p>
           <p className="text-center text-[12px] text-muted-foreground">
             {moment.athleteName} · {moment.finalScore}{copyNo ? ` · Copy #${copyNo} of ${moment.copies}` : ""}
           </p>
           <BoxScoreLink game={momentGameRef(moment)} label="Open the box score" className="flex h-10 w-full max-w-sm items-center justify-center gap-2 rounded-md bg-secondary text-sm font-medium text-secondary-foreground">
             <Table2 className="h-4 w-4" /> Box score
           </BoxScoreLink>
-          <SaveImageButton className="w-full max-w-sm" make={() => momentImage(spec)} filename={`${slug(moment.athleteName)}-moment.png`} title={`${moment.athleteName} Moment`} />
+          <SaveImageButton className="w-full max-w-sm" make={() => momentImage(spec)} filename={`${slug(moment.athleteName)}-moment.png`} title={`${moment.athleteName} Moment Card`} />
         </div>
       </SheetContent>
     </Sheet>
