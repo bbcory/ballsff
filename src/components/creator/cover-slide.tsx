@@ -154,12 +154,6 @@ export async function paintCover(canvas: HTMLCanvasElement, opts: { title: strin
     spaced(2); const ss = fitText(ctx, stat, plateW - 40, 26, sans, "700 ");
     ctx.font = `700 ${ss}px ${sans}`; ctx.fillStyle = GOLD; ctx.fillText(stat, cx, floor + 22 + 92); spaced(0);
   });
-  if (opts.mystery) {
-    spaced(4); ctx.font = `800 28px ${sans}`; ctx.textAlign = "center";
-    const tag = "GUESS THE PLAYER", tw = ctx.measureText(tag).width + 64;
-    roundRect(ctx, (W - tw) / 2, 900, tw, 58, 29); ctx.fillStyle = metal(ctx, (W - tw) / 2, 0, (W + tw) / 2, 0); ctx.fill();
-    ctx.fillStyle = INK; ctx.fillText(tag, W / 2, 939); spaced(0);
-  }
 
   // Swipe prompt and site, above TikTok's caption block.
   const sy = 1660;
