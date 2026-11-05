@@ -125,7 +125,7 @@ export function PageTitle({ title, sub }: { title: string; sub?: string }) {
 
 export function Card({ title, right, children, className = "" }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`mb-3 rounded-2xl border border-border bg-surface-1 p-3 ${className}`}>
+    <section className={`mb-3 rounded-2xl border border-border bg-surface-1 p-3 [html[data-design=premium]_&]:panel [html[data-design=premium]_&]:p-4 ${className}`}>
       {(title || right) && (
         <div className="mb-2 flex items-center justify-between gap-2">
           {title && <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{title}</h2>}
@@ -374,7 +374,7 @@ export function BigStat({ label, value, tone }: { label: string; value: ReactNod
   const c = tone === "good" ? "text-success" : tone === "bad" ? "text-destructive" : tone === "accent" ? "text-primary" : "";
   return (
     <div className="min-w-0 rounded-xl bg-surface-2 px-2.5 py-2">
-      <span className={`block font-display text-xl leading-none tabular-nums ${c}`}>{value}</span>
+      <span className={`block font-display text-xl leading-none tabular-nums [html[data-design=premium]_&]:text-[28px] ${c}`}>{value}</span>
       <span className="mt-1 block truncate text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
     </div>
   );

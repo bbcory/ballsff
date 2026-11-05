@@ -1062,3 +1062,8 @@ html[data-design="premium"] li[data-play-sequence][data-major] {
 html[data-design="premium"] li[data-play-sequence][data-latest] {
   border-color: color-mix(in oklab, var(--primary) 70%, transparent);
 }
+
+/* Premium: small uppercase section labels read as gold eyebrows, like the design. */
+html[data-design="premium"] :is(h2, h3, summary).uppercase:is([class*="tracking-[0.1"], [class*="tracking-[0.2"], [class*="tracking-widest"]):is(.text-muted-foreground, [class*="text-muted-foreground"]) {
+  color: var(--primary);
+}

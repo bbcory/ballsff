@@ -30,6 +30,7 @@ import {
 import { autoTeamRanksQuery } from "@/lib/rankings-queries";
 import { setGameOfWeek } from "@/lib/engine.functions";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
+import { useDesignMode } from "@/components/design-mode";
 import { ManagerLink } from "@/components/account/manager-link";
 import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
 
@@ -61,6 +62,7 @@ export function EngineHero() {
   // Records are a nice-to-have, so they only load once your game is on screen.
   const standings = useQuery({ ...standingsQuery(activeLeagueId), enabled: Boolean(activeLeagueId && game) });
   const [historyOpen, setHistoryOpen] = useState(false);
+  const premium = useDesignMode() === "premium";
 
   if (!activeLeagueId) {
     return (
@@ -127,6 +129,53 @@ export function EngineHero() {
     const row = (standings.data?.standings ?? []).find((t) => t.id === id);
     return row ? `${row.wins}-${row.losses}${row.ties ? `-${row.ties}` : ""}` : "";
   };
+
+  if (premium) {
+    const live = mine.inPlay > 0 || them.inPlay > 0;
+    return (
+      <>
+      <section className={`panel relative mb-4 overflow-hidden p-4 shadow-[var(--shadow-glow)] ${isRivalryWeek ? "border-warning/50" : ""}`}>
+        {isRivalryWeek && <div className="mb-3"><RivalryBanner name={rivalry?.name} /></div>}
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-primary">Week {week} matchup</span>
+          <span className="flex items-center gap-2">
+            <TauntButton leagueId={activeLeagueId} targetTeamId={them.id} context="matchup" week={game.week} />
+            {live ? <span className="flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-destructive"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />Live</span> : null}
+          </span>
+        </div>
+        <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="mt-3 grid grid-cols-[1fr_auto_1fr] items-start gap-2" aria-label={`Open ${mine.name} versus ${them.name} matchup`}>
+          <Side team={mine} record={recordFor(mine.id)} you big />
+          <span className="mt-9 text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">vs</span>
+          <Side team={them} record={recordFor(them.id)} align="right" big />
+        </Link>
+        <div className="mt-3">
+          <WinBar chance={chance} mineLabel={mine.name} themLabel={them.name} onOpenHistory={() => setHistoryOpen(true)} />
+        </div>
+        <p className="mt-2 text-center text-[11.5px] text-muted-foreground">
+          {diff === 0 ? "Dead even right now" : diff > 0 ? `You're up ${fmt(Math.abs(diff))}` : `You're down ${fmt(Math.abs(diff))}`}
+          {" · "}
+          {mine.yetToPlay > 0 ? `${mine.yetToPlay} of your starters to play` : "all your starters have played"}
+          {mine.inPlay > 0 ? ` · ${mine.inPlay} on the field` : ""}
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="flex h-11 items-center justify-center rounded-xl bg-primary text-[14px] font-bold text-primary-foreground">Matchup</Link>
+          <Link to="/roster" className="flex h-11 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 text-[14px] font-bold text-primary">Set lineup</Link>
+        </div>
+        <ReceivedTaunts leagueId={activeLeagueId} />
+      </section>
+      <WinHistorySheet
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        leagueId={activeLeagueId}
+        week={game.week}
+        homeTeamId={game.home.id}
+        mineIsHome={game.home.id === myTeamId}
+        mineLabel={mine.name}
+        themLabel={them.name}
+      />
+      </>
+    );
+  }
 
   return (
     <>
@@ -206,11 +255,14 @@ function Side({
   record,
   you = false,
   align = "left",
+  big = false,
 }: {
   team: BoardSide;
   record: string;
   you?: boolean;
   align?: "left" | "right";
+  /** Premium hero: oversized score. */
+  big?: boolean;
 }) {
   const champions = useChampionTeams();
   const projected = team.liveProjected ?? team.projected;
@@ -225,7 +277,7 @@ function Side({
         {you && <span className="shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>}
       </span>
       {record && <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{record}</p>}
-      <p className="font-display text-3xl tabular-nums leading-tight">{fmt(team.actual)}</p>
+      <p className={`font-display tabular-nums ${big ? "mt-1 text-[50px] leading-none" : "text-3xl leading-tight"}`}>{fmt(team.actual)}</p>
       <p className={`flex items-center gap-1 text-[11px] text-muted-foreground ${right ? "justify-end" : ""}`}>
         {fmt(projected)} live proj
         {delta !== 0 && (

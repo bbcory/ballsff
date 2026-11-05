@@ -163,7 +163,7 @@ function ShopPage() {
             <div className="flex items-center gap-3 rounded-xl border border-amber-300/30 bg-surface-2 p-3">
               <Coins className="h-7 w-7 text-amber-300" />
               <div className="min-w-0 flex-1">
-                <p className="font-display text-2xl leading-none">{pointsLabel(balance)}</p>
+                <p className="font-display text-2xl leading-none [html[data-design=premium]_&]:text-[34px]">{pointsLabel(balance)}</p>
                 <p className="text-[11px] text-muted-foreground">BB Points · {pointsLabel(points.data?.todayEarned ?? 0)} earned today</p>
               </div>
               <button type="button" onClick={() => setHistoryOpen(true)} className="flex h-9 items-center gap-1 rounded-md border border-border px-2.5 text-[11px] font-semibold">

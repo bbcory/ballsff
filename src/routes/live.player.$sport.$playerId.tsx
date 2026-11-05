@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useDesignMode } from "@/components/design-mode";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Award, ExternalLink, Swords, Users } from "lucide-react";
@@ -53,6 +54,7 @@ const TABS = ["overview", "career", "gamelog", "moments", "news"] as const;
 type Tab = (typeof TABS)[number];
 
 function PlayerProfilePage() {
+  const premium = useDesignMode() === "premium";
   const params = Route.useParams();
   const { date } = Route.useSearch();
   const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
@@ -91,16 +93,19 @@ function PlayerProfilePage() {
       ) : (
         <>
           <section
-            className="flex items-center gap-3 border-b border-border/70 px-2 py-2.5"
-            style={profile.team?.color ? { backgroundColor: `${profile.team.color}1f` } : undefined}
+            className="relative flex items-center gap-3 overflow-hidden border-b border-border/70 px-2 py-2.5 [html[data-design=premium]_&]:mb-3 [html[data-design=premium]_&]:gap-4 [html[data-design=premium]_&]:rounded-[22px] [html[data-design=premium]_&]:border [html[data-design=premium]_&]:px-4 [html[data-design=premium]_&]:py-5"
+            style={profile.team?.color ? (premium ? { background: `linear-gradient(135deg, ${profile.team.color.startsWith("#") ? profile.team.color : `#${profile.team.color}`}55, transparent 75%), var(--color-card)` } : { backgroundColor: `${profile.team.color}1f` }) : undefined}
           >
+            {profile.jersey ? (
+              <span aria-hidden className="pointer-events-none absolute -right-2 -top-6 hidden font-display text-[150px] leading-none text-foreground/[0.07] [html[data-design=premium]_&]:block">{profile.jersey}</span>
+            ) : null}
             {profile.headshot ? (
-              <img src={profile.headshot} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+              <img src={profile.headshot} alt="" data-headshot className="h-14 w-14 shrink-0 rounded-full object-cover [html[data-design=premium]_&]:h-[84px] [html[data-design=premium]_&]:w-[84px] [html[data-design=premium]_&]:bg-surface-2" />
             ) : (
-              <span className="h-14 w-14 shrink-0 rounded-full bg-surface-2" />
+              <span className="h-14 w-14 shrink-0 rounded-full bg-surface-2 [html[data-design=premium]_&]:h-[84px] [html[data-design=premium]_&]:w-[84px]" />
             )}
-            <div className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-center gap-1.5"><h2 className="truncate font-display text-lg uppercase leading-tight">{profile.name}</h2><PlayerHonorMarks honors={honors} /></span>
+            <div className="relative min-w-0 flex-1">
+              <span className="flex min-w-0 items-center gap-1.5"><h2 className="truncate font-display text-lg uppercase leading-tight [html[data-design=premium]_&]:whitespace-normal [html[data-design=premium]_&]:text-[32px] [html[data-design=premium]_&]:leading-[0.92]">{profile.name}</h2><PlayerHonorMarks honors={honors} /></span>
               <p className="mt-0.5 text-[13px] text-muted-foreground">
                 {[profile.jersey ? `#${profile.jersey}` : "", profile.position].filter(Boolean).join(" · ")}
               </p>

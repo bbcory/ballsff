@@ -128,7 +128,7 @@ function LabHome() {
         <TrendingUp className="h-5 w-5 shrink-0 text-lab" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Fantasy Graphs</span><span className="block text-xs text-muted-foreground">Targets, air yards, opportunity & production</span></span><ChevronRight className="h-4 w-4 shrink-0 text-lab" />
       </Link>
 
-      <section className="mb-5 border-y border-border py-4">
+      <section className="mb-5 border-y border-border py-4 [html[data-design=premium]_&]:panel [html[data-design=premium]_&]:px-4">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">This week</h2>
           <span className="text-[11px] text-muted-foreground">Week {pool?.week ?? "—"}</span>
@@ -155,7 +155,7 @@ function LabHome() {
       </section>
 
       {league && useMyTeam && (
-        <section className="mb-4 border-b border-border pb-3">
+        <section className="mb-4 border-b border-border pb-3 [html[data-design=premium]_&]:panel [html[data-design=premium]_&]:px-4 [html[data-design=premium]_&]:pt-3">
           <h2 className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Week {pool?.week ?? "—"} checklist</h2>
           {[
             { to: "/lab/start-sit", label: "Set your lineup", sub: intel && intel.lineupGain > 0.5 ? `+${intel.lineupGain} pts available` : "Lineup looks optimal" },
@@ -188,7 +188,7 @@ function LabHome() {
       <FeaturedTools preview={preview} />
       <Spotlight items={spotlight} />
       <DecisionBrief players={pool?.players ?? []} intel={board} />
-      <section className="mt-6"><h2 className="mb-3 text-xs font-bold uppercase text-muted-foreground">Research workspaces</h2><div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">{LAB_WORKSPACES.filter((w) => w.key !== "trade").map((w) => <section key={w.key} className="border-t-2 border-lab/40 pt-3"><Link to={w.to} className="flex items-center gap-2"><w.icon className="h-5 w-5 text-lab" /><h3 className="text-lg font-semibold">{w.label}</h3><ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" /></Link><p className="mt-1 text-xs text-muted-foreground">{w.detail}</p><div className="mt-2 flex flex-wrap gap-1">{workspaceTools(w).map((t) => <Link key={t.key} to={t.to} className="min-h-9 rounded-md px-2 py-2 text-xs font-semibold hover:bg-surface-2">{t.label}</Link>)}</div></section>)}</div></section>
+      <section className="mt-6"><h2 className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Research workspaces</h2><div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">{LAB_WORKSPACES.filter((w) => w.key !== "trade").map((w) => <section key={w.key} className="border-t-2 border-lab/40 pt-3"><Link to={w.to} className="flex items-center gap-2"><w.icon className="h-5 w-5 text-lab" /><h3 className="text-lg font-semibold">{w.label}</h3><ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" /></Link><p className="mt-1 text-xs text-muted-foreground">{w.detail}</p><div className="mt-2 flex flex-wrap gap-1">{workspaceTools(w).map((t) => <Link key={t.key} to={t.to} className="min-h-9 rounded-md px-2 py-2 text-xs font-semibold hover:bg-surface-2">{t.label}</Link>)}</div></section>)}</div></section>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Card title={<span className="inline-flex items-center gap-1"><TrendingUp className="h-3.5 w-3.5" /> Trending</span>}>
@@ -222,10 +222,10 @@ function LabHome() {
 function FeaturedTools({ preview }: { preview: Record<string, string | null> }) {
   return (
     <section className="mb-4">
-      <h2 className="mb-2 text-[11px] font-bold uppercase text-primary">Quick decisions</h2>
+      <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">Quick decisions</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {LAB_TOOLS.filter((t) => ["trade", "start-sit", "waivers", "graphs"].includes(t.key)).map((t) => (
-          <Link key={t.key} to={t.to} className="flex min-h-24 flex-col justify-between gap-3 rounded-md border border-border bg-surface-1 p-3 hover:border-lab/50">
+          <Link key={t.key} to={t.to} className="flex min-h-24 flex-col justify-between gap-3 rounded-md border border-border bg-surface-1 p-3 hover:border-lab/50 [html[data-design=premium]_&]:rounded-2xl [html[data-design=premium]_&]:bg-surface-2/60">
             <t.icon className="h-5 w-5 text-lab" />
             <span className="min-w-0">
               <span className="block font-display text-lg uppercase leading-none">{t.label}</span>
@@ -242,7 +242,7 @@ function DecisionBrief({ players, intel }: { players: LabPlayer[]; intel: B.LabI
   const picks = useMemo(() => forecastBoard(buildForecasts(players, intel), "breakout", "ALL", 3, "starter"), [players, intel]);
   const defense = useMemo(() => playoffDefenseBoard(players)[0], [players]);
   if (!players.length) return null;
-  return <section className="mt-5 border-y border-border py-4"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold">Research brief</h2><Link to="/lab/breakouts" className="text-xs font-semibold text-lab">All model picks →</Link></div><div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_240px]"><div className="divide-y divide-border">{picks.map((f) => <Link key={f.id} to="/lab/breakouts" className="flex items-center gap-3 py-3"><PlayerPhoto player={f.player} className="h-11 w-11 shrink-0" /><span className="min-w-0"><span className="block text-sm font-semibold">{f.player.name}</span><span className="mt-1 block text-xs text-muted-foreground">{f.support[0]?.detail ?? `${f.confidence}% evidence confidence`}</span></span></Link>)}{!picks.length && <p className="py-3 text-xs text-muted-foreground">No starter-level breakout calls qualify right now.</p>}</div><Link to="/lab/defenses" className="border-l-2 border-lab pl-4"><p className="text-[10px] uppercase text-muted-foreground">Playoff defense schedule</p><p className="mt-2 font-display text-3xl">{defense?.team ?? "—"}</p><p className="mt-1 font-mono text-sm text-lab">{defense ? `${defense.schedule}/100 · ${defense.playoffTotal} pts` : "No playoff evidence"}</p><div className="mt-3 flex flex-wrap gap-2">{defense?.playoff.map((c) => <span key={c.week} className="text-[10px] text-muted-foreground">W{c.week} {c.opp ?? "BYE"}</span>)}</div></Link></div></section>;
+  return <section className="mt-5 border-y border-border py-4 [html[data-design=premium]_&]:panel [html[data-design=premium]_&]:px-4"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold [html[data-design=premium]_&]:text-[11.5px] [html[data-design=premium]_&]:uppercase [html[data-design=premium]_&]:tracking-[0.2em] [html[data-design=premium]_&]:text-primary">Research brief</h2><Link to="/lab/breakouts" className="text-xs font-semibold text-lab">All model picks →</Link></div><div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_240px]"><div className="divide-y divide-border">{picks.map((f) => <Link key={f.id} to="/lab/breakouts" className="flex items-center gap-3 py-3"><PlayerPhoto player={f.player} className="h-11 w-11 shrink-0" /><span className="min-w-0"><span className="block text-sm font-semibold">{f.player.name}</span><span className="mt-1 block text-xs text-muted-foreground">{f.support[0]?.detail ?? `${f.confidence}% evidence confidence`}</span></span></Link>)}{!picks.length && <p className="py-3 text-xs text-muted-foreground">No starter-level breakout calls qualify right now.</p>}</div><Link to="/lab/defenses" className="border-l-2 border-lab pl-4"><p className="text-[10px] uppercase text-muted-foreground">Playoff defense schedule</p><p className="mt-2 font-display text-3xl">{defense?.team ?? "—"}</p><p className="mt-1 font-mono text-sm text-lab">{defense ? `${defense.schedule}/100 · ${defense.playoffTotal} pts` : "No playoff evidence"}</p><div className="mt-3 flex flex-wrap gap-2">{defense?.playoff.map((c) => <span key={c.week} className="text-[10px] text-muted-foreground">W{c.week} {c.opp ?? "BYE"}</span>)}</div></Link></div></section>;
 }
 
 function Spotlight({ items }: { items: { to: string; kicker: string; title: string; sub: string }[] }) {

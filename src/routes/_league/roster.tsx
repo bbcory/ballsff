@@ -429,7 +429,7 @@ function MyTeamPage() {
           <TeamLogo name={teamName} path={logo} size={36} />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1">
-              <h1 className="truncate font-display text-xl leading-none tracking-wide">{teamName}</h1>
+              <h1 className="truncate font-display text-xl leading-none tracking-wide [html[data-design=premium]_&]:text-[26px] [html[data-design=premium]_&]:uppercase">{teamName}</h1>
               {canEditTeam && (
                 <button type="button" className="shrink-0 rounded-full p-1 text-muted-foreground active:bg-surface-2" onClick={() => setTeamEditOpen(true)} aria-label="Edit team">
                   <Pencil className="h-3.5 w-3.5" />
@@ -483,7 +483,7 @@ function MyTeamPage() {
         <div className="mx-3 mt-2 rounded-2xl bg-background/40 px-3 py-2">
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
             <div>
-              <div className="font-display text-3xl leading-none tabular-nums">{loadingFirst ? "—" : (data?.actual ?? mySide?.actual ?? 0).toFixed(1)}</div>
+              <div className="font-display text-3xl leading-none tabular-nums [html[data-design=premium]_&]:text-[42px]">{loadingFirst ? "—" : (data?.actual ?? mySide?.actual ?? 0).toFixed(1)}</div>
               <div className="text-[10px] tabular-nums text-muted-foreground">proj {loadingFirst ? "—" : (data?.liveProjected ?? data?.projected ?? 0).toFixed(1)}</div>
             </div>
             {chance && oppSide ? (
@@ -501,7 +501,7 @@ function MyTeamPage() {
             <div className="text-right">
               {oppSide ? (
                 <>
-                  <div className="font-display text-3xl leading-none tabular-nums text-muted-foreground">{oppSide.actual.toFixed(1)}</div>
+                  <div className="font-display text-3xl leading-none tabular-nums text-muted-foreground [html[data-design=premium]_&]:text-[42px]">{oppSide.actual.toFixed(1)}</div>
                   <div className="text-[10px] tabular-nums text-muted-foreground">proj {oppSide.liveProjected.toFixed(1)}</div>
                 </>
               ) : null}
@@ -517,7 +517,7 @@ function MyTeamPage() {
               <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fillWeek.isPending ? "Filling…" : "Fill week"}</Button>
             </>
           ) : (
-            <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Best lineup</Button>
+            <Button variant="outline" size="sm" className="h-8 flex-1 text-xs [html[data-design=premium]_&]:h-9 [html[data-design=premium]_&]:border-transparent [html[data-design=premium]_&]:bg-primary [html[data-design=premium]_&]:text-[13px] [html[data-design=premium]_&]:font-bold [html[data-design=premium]_&]:text-primary-foreground" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Best lineup</Button>
           )}
           <Link to="/lab/start-sit" search={{ ids: undefined }} className="shrink-0 px-1 text-[11px] font-semibold text-lab">Start/sit ›</Link>
         </div>

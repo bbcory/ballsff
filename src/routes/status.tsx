@@ -140,7 +140,7 @@ function StatusPage() {
             <HeartPulse className="h-[18px] w-[18px] text-destructive" />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-xl uppercase leading-none tracking-tight">Status</h1>
+            <h1 className="truncate font-display text-xl uppercase leading-none tracking-tight [html[data-design=premium]_&]:text-[26px]">Status</h1>
             <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Injury report</p>
           </div>
           <div className="flex shrink-0 rounded-lg border border-border bg-surface-2 p-0.5">
@@ -229,7 +229,7 @@ function StatusPage() {
                 const tone = k === "out" ? "text-destructive" : k === "fresh" ? "text-primary" : "text-warning";
                 return (
                   <div key={k} className="panel px-2 py-2 text-center">
-                    <div className={`font-display text-xl leading-none ${tone}`}>{n}</div>
+                    <div className={`font-display text-xl leading-none [html[data-design=premium]_&]:text-[30px] ${tone}`}>{n}</div>
                     <div className="mt-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{k === "fresh" ? "New 24h" : k === "questionable" ? "Game-time" : LEVEL_LABEL[k]}</div>
                   </div>
                 );

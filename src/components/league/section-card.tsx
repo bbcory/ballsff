@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useDesignMode } from "@/components/design-mode";
 
 type Weight = "hero" | "standard" | "quiet";
 
@@ -36,7 +37,18 @@ export function SectionCard({
   className?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const body = (
+  const premium = useDesignMode() === "premium";
+  // Premium: gold small-caps title like the design, helper text to the right.
+  const premiumBody = (
+    <div className="flex min-w-0 flex-1 items-baseline gap-2">
+      <h2 className="flex min-w-0 items-center gap-1.5 truncate text-[11.5px] font-bold uppercase tracking-[0.2em] text-primary">
+        {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+        <span className="truncate">{title}</span>
+      </h2>
+      {eyebrow ? <span className="ml-auto min-w-0 truncate pl-2 text-[11.5px] text-muted-foreground">{eyebrow}</span> : null}
+    </div>
+  );
+  const body = premium ? premiumBody : (
     <div className="min-w-0">
       {eyebrow && (
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{eyebrow}</p>
@@ -49,14 +61,14 @@ export function SectionCard({
   );
 
   return (
-    <section className={`${WEIGHT[weight]} mb-4 ${className}`}>
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
+    <section className={`${premium ? (weight === "hero" ? WEIGHT.hero : "panel") : WEIGHT[weight]} mb-4 ${className}`}>
+      <div className={`flex items-center justify-between gap-3 px-4 ${premium ? "pb-2 pt-3.5" : "py-3"}`}>
         {collapsible ? (
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"
+            className={`flex ${premium ? "min-h-8" : "min-h-11"} min-w-0 flex-1 items-center gap-2 text-left`}
           >
             {body}
             <ChevronDown className={`ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />

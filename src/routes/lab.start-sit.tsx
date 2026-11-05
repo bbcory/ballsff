@@ -332,7 +332,7 @@ function ShotView({ order, first, conf, take, reasoning, evidence, week, mr, usa
           <Button autoFocus variant="secondary" size="icon" onClick={onClose} aria-label="Close comparison" title="Close comparison"><X /></Button>
         </div>
 
-        <section className="relative border-b border-success/30 py-5">
+        <section className="relative border-b border-success/30 py-5 [html[data-design=premium]_&]:panel [html[data-design=premium]_&]:mb-3 [html[data-design=premium]_&]:border-success/40 [html[data-design=premium]_&]:px-4">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
               {first.headshot ? <img src={first.headshot} alt={first.name} className="h-20 w-20 rounded-full bg-surface-2 object-cover ring-2 ring-success/60 sm:h-24 sm:w-24" /> : <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-2 font-display text-2xl ring-2 ring-success/60">{first.pos}</div>}

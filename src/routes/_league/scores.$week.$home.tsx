@@ -23,6 +23,7 @@ import { GamePager } from "@/components/live/game-pager";
 import { ManagerLink } from "@/components/account/manager-link";
 import { MatchupTalk } from "@/components/league/matchup-talk";
 import { SeriesRecord } from "@/components/league/series-record";
+import { useDesignMode } from "@/components/design-mode";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -64,6 +65,7 @@ export const Route = createFileRoute("/_league/scores/$week/$home")({
 const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BN", IR: "IR" };
 
 function MatchupDetail() {
+  const premium = useDesignMode() === "premium";
   const { week: weekParam, home } = Route.useParams();
   const week = Number(weekParam);
   const { activeLeagueId } = useActiveLeague();
@@ -154,7 +156,7 @@ function MatchupDetail() {
   ];
 
   return (
-    <div className="pb-4">
+    <div className={`pb-4 ${premium ? "[&_[data-matchup-top]]:mb-0 [&_[data-matchup-top]]:rounded-b-none [&_[data-matchup-top]]:border-b-0 [&_[data-matchup-scores]]:rounded-t-none [&_[data-matchup-scores]]:border-t-0" : ""}`}>
       <GamePager
         index={pager.index}
         total={pager.total}
@@ -163,7 +165,7 @@ function MatchupDetail() {
         onPrev={() => pager.prevId && goTo(pager.prevId)}
         onNext={() => pager.nextId && goTo(pager.nextId)}
       >
-        <section className="panel mb-3 overflow-hidden">
+        <section data-matchup-top className="panel mb-3 overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2/60 px-3 py-2">
             <Link
               to="/scores"
@@ -220,8 +222,8 @@ function MatchupDetail() {
           )}
         </section>
 
-        <section className="panel mb-3 overflow-hidden">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2">
+        <section data-matchup-scores className={`panel mb-3 overflow-hidden`}>
+          <div className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 ${premium ? "py-3.5" : "py-2"}`}>
             {sides
               .map(({ data, board: side }, i) => {
                 const right = i === 1;
@@ -244,7 +246,7 @@ function MatchupDetail() {
                       </span>
                       {side && <ManagerLink teamId={side.id} />}
                     </span>
-                    <p className="mt-1 font-display text-2xl leading-none tabular-nums">
+                    <p className={`mt-1 font-display leading-none tabular-nums ${premium ? "text-[44px]" : "text-2xl"}`}>
                       {actual.toFixed(1)}
                     </p>
                     <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
@@ -269,9 +271,9 @@ function MatchupDetail() {
           </div>
         </section>
 
-        <MatchupSection title="Starters" away={awayStarters} home={homeStarters} />
+        <MatchupSection title="Starters" away={awayStarters} home={homeStarters} premium={premium} />
         <div className="mt-2">
-          <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench />
+          <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench premium={premium} />
         </div>
         <SeriesRecord leagueId={activeLeagueId} homeId={home} awayId={awayId} />
         <MatchupTalk leagueId={activeLeagueId} week={week} homeTeamId={home} />
@@ -287,18 +289,27 @@ function MatchupSection({
   away,
   home,
   bench = false,
+  premium = false,
 }: {
   title: string;
   away: Entry[];
   home: Entry[];
   bench?: boolean;
+  premium?: boolean;
 }) {
   const count = Math.max(away.length, home.length);
   return (
     <section className="panel overflow-hidden">
+      {premium ? (
+        <div className="flex items-center justify-between border-b border-border px-3 py-2">
+          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">{title}</span>
+          {!bench ? <span className="text-[10.5px] text-muted-foreground">Tap a player for the points breakdown</span> : null}
+        </div>
+      ) : (
       <div className="border-b border-border bg-surface-2 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-widest text-primary">
         {title}
       </div>
+      )}
       {Array.from({ length: count }, (_, i) => {
         const left = away[i];
         const right = home[i];
@@ -309,7 +320,7 @@ function MatchupSection({
             className="grid h-12 grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-center gap-1 border-b border-border/50 px-1.5 last:border-0 odd:bg-surface-2/25"
           >
             <PlayerCell entry={left} align="left" />
-            <span className="text-center text-[9px] font-bold uppercase text-muted-foreground">
+            <span className={premium ? "mx-auto rounded-md border border-primary/35 bg-primary/10 px-1 py-0.5 text-center text-[9px] font-bold uppercase leading-none text-primary" : "text-center text-[9px] font-bold uppercase text-muted-foreground"}>
               {SLOT_LABEL[slot] ?? slot}
             </span>
             <PlayerCell entry={right} align="right" />
@@ -321,6 +332,7 @@ function MatchupSection({
 }
 
 function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" }) {
+  const premium = useDesignMode() === "premium";
   const p = entry?.player ?? null;
   const openPlayer = useOpenPlayer();
   const right = align === "right";
@@ -345,7 +357,7 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
       </span>
       {p && (
         <span className="flex shrink-0 flex-col items-end leading-tight tabular-nums">
-          <strong className="text-[13px] text-foreground">
+          <strong className={premium ? "font-display text-[16px] font-normal leading-none text-foreground" : "text-[13px] text-foreground"}>
             {p.breakdown && (p.points !== 0 || p.gameStatus === "in" || p.gameStatus === "post") ? <PointsBreakdownButton player={p} /> : p.points.toFixed(1)}
           </strong>
           <span className="flex items-center gap-0.5 text-[9px] text-muted-foreground">

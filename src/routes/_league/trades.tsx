@@ -139,7 +139,7 @@ function TradeHqPage() {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-primary">League trade center</p>
-            <h1 className="font-display text-2xl uppercase leading-none">Trade HQ</h1>
+            <h1 className="font-display text-2xl uppercase leading-none [html[data-design=premium]_&]:text-[34px]">Trade HQ</h1>
             <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
               <Clock className="h-3 w-3" />
               {window
@@ -174,14 +174,14 @@ function TradeHqPage() {
               onClick={() => setTab(c.go)}
               className={`rounded-xl border px-1.5 py-2 text-center ${c.hot ? "border-primary bg-primary/15" : "border-border bg-background/40"}`}
             >
-              <p className={`num text-lg font-black leading-none ${c.hot ? "text-primary" : ""}`}>{c.value}</p>
+              <p className={`num text-lg font-black leading-none [html[data-design=premium]_&]:font-display [html[data-design=premium]_&]:text-[26px] [html[data-design=premium]_&]:font-normal ${c.hot ? "text-primary" : ""}`}>{c.value}</p>
               <p className="mt-1 text-[8.5px] font-bold uppercase tracking-wider text-muted-foreground">{c.label}</p>
             </button>
           ))}
         </div>
       </header>
 
-      <nav className="grid grid-cols-5 gap-1 rounded-xl border border-border bg-surface-2 p-1" aria-label="Trade HQ sections">
+      <nav className="grid grid-cols-5 gap-1 rounded-xl border border-border bg-surface-2 p-1 [html[data-design=premium]_&]:rounded-2xl [html[data-design=premium]_&]:bg-surface-2/50" aria-label="Trade HQ sections">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.key;
@@ -191,7 +191,7 @@ function TradeHqPage() {
               type="button"
               onClick={() => setTab(t.key)}
               aria-current={active ? "page" : undefined}
-              className={`relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-bold uppercase ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              className={`relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-bold uppercase [html[data-design=premium]_&]:rounded-xl ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
               <Icon className="h-4 w-4" />
               {t.label}
@@ -262,7 +262,7 @@ function SubPills<T extends string>({ value, onChange, options }: { value: T; on
   return (
     <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
       {options.map(([k, label]) => (
-        <button key={k} type="button" onClick={() => onChange(k)} className={`h-8 shrink-0 rounded-full px-3.5 text-[11px] font-semibold uppercase ${value === k ? "bg-foreground text-background" : "bg-surface-2 text-muted-foreground"}`}>
+        <button key={k} type="button" onClick={() => onChange(k)} className={`h-8 shrink-0 rounded-full px-3.5 text-[11px] font-semibold uppercase ${value === k ? "bg-foreground text-background [html[data-design=premium]_&]:bg-primary [html[data-design=premium]_&]:text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
           {label}
         </button>
       ))}

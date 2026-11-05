@@ -165,7 +165,7 @@ function StubsHome() {
 function Stat({ label, value, link }: { label: string; value: string; link?: boolean }) {
   return (
     <div className={`rounded-lg border bg-surface-2/70 px-2 py-2 text-center ${link ? "border-primary/30" : "border-border/70"}`}>
-      <p className="font-display text-lg leading-none tabular-nums">{value}</p>
+      <p className="font-display text-lg leading-none tabular-nums [html[data-design=premium]_&]:text-[26px]">{value}</p>
       <p className="mt-1 text-[8px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
     </div>
   );
