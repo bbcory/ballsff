@@ -1156,6 +1156,13 @@
       "when": 1793804730769,
       "tag": "0164_waiver_claim_rank",
       "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1793804790769,
+      "tag": "0165_weekly_rollover_schedule",
+      "breakpoints": true
     }
   ]
 }

@@ -43,3 +43,14 @@ describe("dueIssues", () => {
     expect(dueIssues([issue], {}, now)).toEqual([issue]);
   });
 });
+
+describe("weekly switchover alert", () => {
+  const base = { now: Date.parse("2026-11-10T12:00:00Z"), jobs: [], liveGames: 0, staleLiveGames: 0 };
+  it("flags a switchover that is hours late", () => {
+    expect(findIssues({ ...base, rollover: { behindWeeks: 1, hoursIntoWeek: 7 } }).map((i) => i.key)).toContain("rollover-late");
+  });
+  it("waits a few hours after the flip and stays quiet once it ran", () => {
+    expect(findIssues({ ...base, rollover: { behindWeeks: 1, hoursIntoWeek: 1 } })).toEqual([]);
+    expect(findIssues({ ...base, rollover: { behindWeeks: 0, hoursIntoWeek: 30 } })).toEqual([]);
+  });
+});

@@ -22,6 +22,8 @@ export const EXPECTED_JOBS: Record<string, number> = {
   "draft-clock": 10 * 60_000,
   "league-weekly": 30 * 60_000,
   "process-waivers": 60 * 60_000,
+  // Checked every 10 minutes all week; it only does work once per week.
+  "nfl-week-rollover": 40 * 60_000,
 };
 
 export function findIssues(opts: {
@@ -29,6 +31,8 @@ export function findIssues(opts: {
   jobs: JobRow[];
   staleLiveGames: number;
   liveGames: number;
+  /** NFL week switchover: weeks the last completed run is behind the app's week, and hours since this week's Tuesday 12 AM ET. */
+  rollover?: { behindWeeks: number; hoursIntoWeek: number } | undefined;
 }): Issue[] {
   const issues: Issue[] = [];
   const byJob = new Map(opts.jobs.map((j) => [j.job, j]));
@@ -54,6 +58,15 @@ export function findIssues(opts: {
         body: `Last ran ${Math.round(silent / 60_000)} minutes ago.`,
       });
     }
+  }
+
+  // The week flipped but the switchover hasn't finished: matchups, projections, values and Lab are still on last week.
+  if (opts.rollover && opts.rollover.behindWeeks > 0 && opts.rollover.hoursIntoWeek >= 3) {
+    issues.push({
+      key: "rollover-late",
+      title: "Weekly switchover hasn't run",
+      body: `The fantasy week changed ${Math.floor(opts.rollover.hoursIntoWeek)} hours ago, but projections, values, rankings and league weekly updates haven't switched yet.`,
+    });
   }
 
   if (opts.liveGames > 0 && opts.staleLiveGames > 0) {

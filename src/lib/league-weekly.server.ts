@@ -19,17 +19,52 @@ async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
 
-/** Queues this week's per-league work for every league. Safe to call twice. */
+/**
+ * Queues this NFL week's per-league work for every NFL league. Safe to call twice.
+ * Daily-sport leagues turn over on their own matchup weeks (queueDailySportWeeks).
+ */
 export async function queueLeagueWeekly(season: number, week: number, mode: "rollover" | "touchup") {
   const conn = await db();
-  const { data: leagues } = await conn.from("leagues").select("id");
-  const rows = (leagues ?? []).map((l) => ({ league_id: l.id as string, season, week, mode }));
+  const { data: leagues } = await conn.from("leagues").select("id, sport");
+  const rows = (leagues ?? [])
+    .filter((l) => !l.sport || l.sport === "nfl")
+    .map((l) => ({ league_id: l.id as string, season, week, mode }));
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await (await jobs())
       .upsert(rows.slice(i, i + 500), { onConflict: "league_id,season,week,mode", ignoreDuplicates: true });
     if (error) throw new Error(error.message);
   }
   return rows.length;
+}
+
+/**
+ * Daily-sport leagues (NBA, NHL, MLB, college): queue each league's weekly work at
+ * 12:00 AM ET the day after its matchup week ends. Cheap enough to run every few
+ * minutes: the queue's key (league, season, week, mode) makes repeats no-ops.
+ */
+export async function queueDailySportWeeks(now = new Date()) {
+  const { isDailySport } = await import("./fantasy-sports");
+  const { easternDayKey } = await import("./sports-config");
+  const { dailyRolloverWeek } = await import("./weekly-rollover");
+  const conn = await db();
+  const { data: leagues } = await conn.from("leagues").select("id, sport");
+  const ids = (leagues ?? []).filter((l) => isDailySport(l.sport)).map((l) => l.id as string);
+  if (!ids.length) return { queued: 0 };
+  const today = easternDayKey(now);
+  const rows: { league_id: string; season: number; week: number; mode: string }[] = [];
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data: states } = await conn.from("hoops_leagues").select("league_id, season, season_start, weeks").in("league_id", ids.slice(i, i + 300));
+    for (const s of states ?? []) {
+      const week = dailyRolloverWeek(s.season_start, today, s.weeks);
+      if (week) rows.push({ league_id: s.league_id, season: s.season, week, mode: "rollover" });
+    }
+  }
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await (await jobs())
+      .upsert(rows.slice(i, i + 500), { onConflict: "league_id,season,week,mode", ignoreDuplicates: true });
+    if (error) throw new Error(error.message);
+  }
+  return { queued: rows.length };
 }
 
 const FINALIZE_KEY = "nfl_week_finalized";

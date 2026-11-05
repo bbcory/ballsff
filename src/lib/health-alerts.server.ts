@@ -20,11 +20,22 @@ export async function runHealthAlerts(now = Date.now()) {
     supabaseAdmin.from("nfl_games").select("id", { count: "exact", head: true }).eq("status", "in").lt("updated_at", staleBefore),
   ]);
 
+  // Is the NFL week switchover keeping up with the app's week?
+  const rollover = await (async () => {
+    const { currentWeek } = await import("./lineup.server");
+    const { readRolloverMarker } = await import("./nfl-rollover.server");
+    const { periodStarts } = await import("./points");
+    const [{ season, week }, marker] = await Promise.all([currentWeek(), readRolloverMarker()]);
+    const behindWeeks = !marker || marker.season !== season ? (week > 1 ? 1 : 0) : Math.max(0, week - marker.week);
+    return { behindWeeks, hoursIntoWeek: (now - periodStarts(now).week) / 3_600_000 };
+  })().catch(() => undefined);
+
   const issues = findIssues({
     now,
     jobs: (jobs ?? []) as JobRow[],
     liveGames: (live ?? 0) + (nflLive ?? 0),
     staleLiveGames: (stale ?? 0) + (nflStale ?? 0),
+    rollover,
   });
 
   const { data: sentRow } = await supabaseAdmin.from("site_settings").select("value").eq("key", SENT_KEY).maybeSingle();
