@@ -1,26 +1,36 @@
 import { WorldToggle } from "@/components/live/world-toggle";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronDown, ClipboardList, HeartPulse, ListFilter, PersonStanding, Users } from "lucide-react";
+import { ArrowLeft, ChevronDown, ClipboardList, HeartPulse, ListFilter, PersonStanding, Search, Users, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { sportPrefsQuery } from "@/lib/sports-scores-queries";
 
 import { APP_NAME } from "@/lib/app-config";
-import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
-import { getMyStatusRoster, getStatusBoardData, getStatusExtrasData } from "@/lib/status-board.functions";
+import { sportConfig, type SportKey } from "@/lib/sports-config";
+import { getMyStatusRoster } from "@/lib/status-board.functions";
+import { statusBoardQuery, statusExtrasQuery } from "@/lib/status-queries";
 import { StatusBodySheet } from "@/components/status/status-body-sheet";
+import { Thumb } from "@/components/status/thumb";
 import { matchInjury } from "@/lib/injury-library";
-import { LEVEL_LABEL, LEVEL_ORDER, isJustUpdated, levelTone, returnLabel, type NextGame, type StatusEntry, type StatusExtra } from "@/lib/status-board";
+import { LEVEL_LABEL, LEVEL_ORDER, STATUS_SPORTS, isCollegeStatusSport, isJustUpdated, isStatusSport, levelTone, returnLabel, type NextGame, type StatusEntry, type StatusExtra } from "@/lib/status-board";
 
-const BOARD_SPORTS = SPORTS.filter((s) => s.key !== "ufc" && s.key !== "soccer");
+// Only leagues with a real injury feed — no tabs that can never show anything.
+const BOARD_SPORTS = STATUS_SPORTS.map((k) => sportConfig(k));
 
 export const Route = createFileRoute("/status")({
   validateSearch: (s: Record<string, unknown>) => ({
-    sport: (isSportKey(s["sport"]) ? s["sport"] : "nfl") as SportKey,
+    sport: (isStatusSport(s["sport"]) ? s["sport"] : "nfl") as SportKey,
     group: (s["group"] === "team" ? "team" : "status") as "team" | "status",
     player: typeof s["player"] === "string" ? (s["player"] as string).slice(0, 24) : undefined,
   }),
+  loaderDeps: ({ search }) => ({ sport: search.sport }),
+  // Start pulling the report the moment a Status link is touched, not after the screen mounts.
+  loader: ({ context, deps }) => {
+    if (typeof window === "undefined") return;
+    void context.queryClient.prefetchQuery(statusBoardQuery(deps.sport));
+    void context.queryClient.prefetchQuery(statusExtrasQuery(deps.sport));
+  },
   head: () => ({
     meta: [
       { title: `Status — Injury Report | ${APP_NAME}` },
@@ -52,11 +62,7 @@ function ago(iso: string) {
 function StatusPage() {
   const { sport, group, player } = Route.useSearch();
   const navigate = useNavigate({ from: "/status" });
-  const q = useQuery({
-    queryKey: ["status-board", sport],
-    queryFn: () => getStatusBoardData({ data: { sport } }),
-    staleTime: 5 * 60_000,
-  });
+  const q = useQuery(statusBoardQuery(sport));
   const allRows = q.data?.rows ?? [];
   const { user } = useAuth();
   const mineQ = useQuery({
@@ -73,21 +79,21 @@ function StatusPage() {
   const [scope, setScope] = useState<"all" | "players" | "teams">("all");
   const [level, setLevel] = useState<"any" | "out" | "doubtful" | "gtd" | "new">("any");
   const [sortBy, setSortBy] = useState<"status" | "rostered" | "recent">("status");
+  const [term, setTerm] = useState("");
+  useEffect(() => setTerm(""), [sport]);
+  const needle = term.trim().toLowerCase();
   const activeScope = scope === "players" && myCount === 0 ? "all" : scope === "teams" && teamCount === 0 ? "all" : scope;
   const rows = useMemo(() => allRows.filter((r) => {
     if (activeScope === "players" && !myIds.has(r.athleteId)) return false;
     if (activeScope === "teams" && !favTeams.has((r.teamCode ?? "").toUpperCase())) return false;
+    if (needle && !`${r.name} ${r.teamName} ${r.teamCode} ${r.position} ${r.reason}`.toLowerCase().includes(needle)) return false;
     if (level === "out") return r.level === "out";
     if (level === "doubtful") return r.level === "doubtful";
     if (level === "gtd") return r.level !== "out" && r.level !== "doubtful";
     if (level === "new") return isJustUpdated(r.updated);
     return true;
-  }), [allRows, activeScope, myIds, favTeams, level]);
-  const xq = useQuery({
-    queryKey: ["status-extras", sport],
-    queryFn: () => getStatusExtrasData({ data: { sport } }),
-    staleTime: 5 * 60_000,
-  });
+  }), [allRows, activeScope, myIds, favTeams, level, needle]);
+  const xq = useQuery(statusExtrasQuery(sport));
   const extras: Record<string, StatusExtra> = xq.data?.extras ?? {};
   const games: Record<string, NextGame> = xq.data?.games ?? {};
   const returning = xq.data?.returning ?? [];
@@ -175,6 +181,27 @@ function StatusPage() {
             </select>
           </div>
         )}
+        {allRows.length > 0 && (
+          <div className="px-3 pb-2">
+            <label className="flex h-8 items-center gap-2 rounded-lg border border-border bg-surface-2 px-2.5 text-muted-foreground">
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <input
+                type="search"
+                value={term}
+                onChange={(e) => setTerm(e.target.value)}
+                placeholder="Search player, team or injury"
+                aria-label="Search the injury report"
+                enterKeyHint="search"
+                className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+              />
+              {term && (
+                <button type="button" aria-label="Clear search" onClick={() => setTerm("")} className="-mr-1 rounded p-1">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </label>
+          </div>
+        )}
       </header>
 
       <div className="mx-auto max-w-2xl px-3 pt-3">
@@ -182,11 +209,11 @@ function StatusPage() {
           <div className="space-y-2 pt-2">{[0, 1, 2, 3].map((i) => <div key={i} className="panel h-28 animate-pulse" />)}</div>
         ) : allRows.length > 0 && rows.length === 0 ? (
           <div className="py-12 text-center text-sm text-muted-foreground">
-            <p className="font-semibold text-foreground">{activeScope === "players" ? "None of your players match" : activeScope === "teams" ? "None of your teams' players match" : "No players match these filters"}</p>
-            <button type="button" onClick={() => { setLevel("any"); setScope("all"); }} className="mt-3 h-8 rounded-md border border-primary/50 px-3 text-[11px] font-semibold uppercase text-primary">Show everyone</button>
+            <p className="font-semibold text-foreground">{needle ? `Nobody on the report matches "${term.trim()}"` : activeScope === "players" ? "None of your players match" : activeScope === "teams" ? "None of your teams' players match" : "No players match these filters"}</p>
+            <button type="button" onClick={() => { setLevel("any"); setScope("all"); setTerm(""); }} className="mt-3 h-8 rounded-md border border-primary/50 px-3 text-[11px] font-semibold uppercase text-primary">Show everyone</button>
           </div>
         ) : rows.length === 0 ? (
-          sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw" ? (
+          isCollegeStatusSport(sport) ? (
             <div className="py-16 text-center text-sm text-muted-foreground">
               <p className="font-semibold text-foreground">No college injury report available</p>
               <p className="mx-auto mt-1 max-w-xs">Colleges aren't required to publish injury reports, so ESPN doesn't have a list for them. Players will show here when one is posted.</p>
@@ -215,7 +242,7 @@ function StatusPage() {
                 {q.dataUpdatedAt ? ` Checked ${ago(new Date(q.dataUpdatedAt).toISOString())}.` : ""}
               </p>
             )}
-            {activeScope === "all" && level === "any" && (news.length > 0 || returning.length > 0) && (
+            {activeScope === "all" && level === "any" && !needle && (news.length > 0 || returning.length > 0) && (
               <section className="mb-5">
                 <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Biggest news</h2>
                 <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
@@ -253,7 +280,7 @@ function StatusPage() {
             {groups.map((g) => (
               <section key={g.title} className="mb-5">
                 <h2 className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-                  {g.logo && <img src={g.logo} alt="" className="h-4 w-4 object-contain" />}
+                  {g.logo && <img src={g.logo} alt="" loading="lazy" decoding="async" className="h-4 w-4 object-contain" />}
                   {g.title} <span className="text-muted-foreground/60">{g.rows.length}</span>
                 </h2>
                 <div className="space-y-2">
@@ -269,6 +296,11 @@ function StatusPage() {
       {bodyRow && <StatusBodySheet sport={sport} row={bodyRow} onClose={() => setBodyRow(null)} />}
     </main>
   );
+}
+
+/** Fetch the 3D body code on first touch so the sheet opens with it already loading. */
+function preloadBody() {
+  void import("@/components/status/body-3d").catch(() => null);
 }
 
 const BAR = { red: "bg-destructive", orange: "bg-warning", yellow: "bg-primary" } as const;
@@ -289,7 +321,7 @@ const PLAY_ODDS: Record<StatusEntry["level"], string> = { out: "Won't play", dou
 function Headshot({ row, size }: { row: StatusEntry; size: string }) {
   return (
     <span className={`${size} shrink-0 overflow-hidden rounded-full border border-border bg-surface-2`}>
-      {row.headshot ? <img src={row.headshot} alt="" className="h-full w-full object-cover" /> : null}
+      {row.headshot ? <Thumb src={row.headshot} px={48} /> : null}
     </span>
   );
 }
@@ -330,7 +362,7 @@ function PlayerCard({ sport, row: r, ex, game, highlight, mine, onBody }: { spor
             {mine && <span className="mt-1 block"><RosterFlag /></span>}
           </span>
         </PlayerLink>
-        <button type="button" aria-label={`Show ${r.name}'s injury on the body`} onClick={onBody} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-destructive">
+        <button type="button" aria-label={`Show ${r.name}'s injury on the body`} onPointerDown={preloadBody} onClick={onBody} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-destructive">
           <PersonStanding className={`h-4 w-4 ${matchInjury(r.reason, r.detail) ? "" : "opacity-40"}`} />
         </button>
       </div>

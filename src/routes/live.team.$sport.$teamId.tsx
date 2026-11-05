@@ -35,6 +35,13 @@ export const Route = createFileRoute("/live/team/$sport/$teamId")({
         : undefined,
     ...(isScopedCompetition(search.competition) ? { competition: search.competition } : {}),
   }),
+  loaderDeps: ({ search }) => ({ competition: search.competition }),
+  // Begin loading the team page when a team link is touched, in parallel with the screen's code.
+  loader: ({ context, params, deps }) => {
+    if (typeof window === "undefined") return;
+    const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
+    void context.queryClient.prefetchQuery(teamPageQuery(sport, params.teamId, normalizeCompetition(sport, deps.competition)));
+  },
   head: () => ({
     meta: [
       { title: `Team Profile | ${APP_NAME}` },

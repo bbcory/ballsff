@@ -1,3 +1,7 @@
+import { useState } from "react";
+
+import { smallEspnImage } from "@/lib/espn-image";
+
 const HEADSHOT = "https://a.espncdn.com/i/headshots/nfl/players/full";
 const TEAM_LOGO = "https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard";
 
@@ -24,6 +28,8 @@ export function PlayerAvatar({
         ? `${HEADSHOT}/${playerId}.png`
         : null);
 
+  // Thumbnail-sized ESPN headshot first; the full image if the thumbnail fails, then initials.
+  const [attempt, setAttempt] = useState(0);
   const initials = name
     .split(" ")
     .filter(Boolean)
@@ -37,17 +43,16 @@ export function PlayerAvatar({
       className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2 text-[10px] font-bold text-muted-foreground"
       style={{ width: size, height: size }}
     >
-      {src ? (
+      {src && attempt < 2 ? (
         <img
-          src={src}
+          src={attempt === 0 ? smallEspnImage(src, size) : src}
           alt={name}
           loading="lazy"
+          decoding="async"
           width={size}
           height={size}
           className="h-full w-full object-cover"
-          onError={(e) => {
-            e.currentTarget.style.display = "none";
-          }}
+          onError={() => setAttempt((a) => a + 1)}
         />
       ) : (
         initials

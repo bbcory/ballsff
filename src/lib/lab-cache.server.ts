@@ -12,6 +12,19 @@ async function db() {
 }
 
 export async function durableLab<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>): Promise<T> {
+  return durable(key, freshMs, staleMs, build, true);
+}
+
+/**
+ * Same durable stale-while-rebuild cache for feeds that don't depend on PFF
+ * data (e.g. the Status injury board): fresh copies are served as-is, older
+ * copies instantly while a rebuild runs, so cold servers never wait on ESPN.
+ */
+export async function durableFeed<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>): Promise<T> {
+  return durable(key, freshMs, staleMs, build, false);
+}
+
+async function durable<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>, checkSource: boolean): Promise<T> {
   const run = () => {
     const cur = inflight.get(key) as Promise<T> | undefined;
     if (cur) return cur;
@@ -29,7 +42,9 @@ export async function durableLab<T>(key: string, freshMs: number, staleMs: numbe
     const conn = await db();
     const { data } = await conn.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
     // Builds older than the latest source refresh (e.g. a PFF sync) are rebuilt.
-    const { data: src } = await conn.from("pff_season_cache").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: src } = checkSource
+      ? await conn.from("pff_season_cache").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle()
+      : { data: null };
     const srcAt = src?.updated_at ? new Date(src.updated_at).getTime() : 0;
     if (data?.payload && new Date(data.built_at).getTime() >= srcAt) {
       const age = Date.now() - new Date(data.built_at).getTime();

@@ -1,4 +1,38 @@
 /** Shared, browser-safe rules for the Status (injury) board. */
+import type { SportKey } from "./sports-config";
+
+/**
+ * Leagues that publish an injury report ESPN exposes. Racing, golf, tennis,
+ * soccer, UFC and college baseball have no feed, so they are not offered.
+ */
+export const STATUS_SPORTS = ["nfl", "nba", "mlb", "nhl", "wnba", "ncaaf", "ncaam", "ncaaw"] as const satisfies readonly SportKey[];
+export type StatusSport = (typeof STATUS_SPORTS)[number];
+
+export function isStatusSport(value: unknown): value is StatusSport {
+  return typeof value === "string" && (STATUS_SPORTS as readonly string[]).includes(value);
+}
+
+/** Colleges aren't required to publish injury reports, so their lists are often empty. */
+export function isCollegeStatusSport(sport: string) {
+  return sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw";
+}
+
+/**
+ * Plain injury label from the feed's structured fields, e.g. "Left Knee Sprain".
+ * Placeholder values ("Other", "Not Specified") are dropped, never guessed at.
+ */
+export function injuryLabel(type: string | null | undefined, detail?: string | null, side?: string | null): string {
+  const clean = (v: string | null | undefined) => {
+    const t = (v ?? "").trim();
+    return /^(other|not specified|unspecified|undisclosed|n\/a)$/i.test(t) ? "" : t;
+  };
+  const t = clean(type);
+  const d = clean(detail);
+  const s = /^(left|right)$/i.test((side ?? "").trim()) ? (side ?? "").trim() : "";
+  const extra = d && d.toLowerCase() !== t.toLowerCase() ? d : "";
+  if (!t) return extra;
+  return [s, t, extra].filter(Boolean).join(" ");
+}
 export type StatusLevel = "out" | "doubtful" | "questionable" | "probable" | "limited" | "dtd";
 
 export interface StatusEntry {
@@ -17,6 +51,8 @@ export interface StatusEntry {
   updated: string;
   /** ESPN's expected return date (YYYY-MM-DD), empty when not given. */
   returnDate: string;
+  /** "Left" or "Right" when the report names a side, else empty. */
+  side?: string;
 }
 
 /** Map a feed status word to one board level; null means not notable. */

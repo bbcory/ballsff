@@ -5,6 +5,7 @@ import type { SportKey } from "@/lib/sports-config";
 import { LEVEL_LABEL, levelTone, returnLabel, type StatusEntry } from "@/lib/status-board";
 import { REGION_LABEL, matchInjury, sportFamily } from "@/lib/injury-library";
 import { BodyViewer } from "./body-viewer";
+import { Thumb } from "./thumb";
 
 /** Bottom sheet: the player's injury lit up on the 3D body, plus the short guide. */
 export function StatusBodySheet({ sport, row, onClose }: { sport: SportKey; row: StatusEntry; onClose: () => void }) {
@@ -18,7 +19,7 @@ export function StatusBodySheet({ sport, row, onClose }: { sport: SportKey; row:
       >
         <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/60 bg-background px-3 py-2.5">
           <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
-            {row.headshot && <img src={row.headshot} alt="" className="h-full w-full object-cover" />}
+            {row.headshot && <Thumb src={row.headshot} px={40} />}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-semibold">{row.name}</span>

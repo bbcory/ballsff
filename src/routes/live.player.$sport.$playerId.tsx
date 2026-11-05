@@ -26,6 +26,12 @@ export const Route = createFileRoute("/live/player/$sport/$playerId")({
         ? (search["date"] as string)
         : undefined,
   }),
+  // Begin loading the profile when a player link is touched, in parallel with the screen's code.
+  loader: ({ context, params }) => {
+    if (typeof window === "undefined") return;
+    const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
+    void context.queryClient.prefetchQuery(playerPageQuery(sport, params.playerId));
+  },
   head: () => ({
     meta: [
       { title: `Player Profile | ${APP_NAME}` },

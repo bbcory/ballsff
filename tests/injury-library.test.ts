@@ -12,6 +12,23 @@ describe("injury guide", () => {
     expect(matchInjury("Ankle", "")?.key).toBe("ankle");
     expect(matchInjury("Knee", "Torn ACL")?.key).toBe("acl");
   });
+  it("trusts the report's injury field over loose words in the comment", () => {
+    expect(matchInjury("Left Knee Sprain", "Head coach said he'll miss time")?.key).toBe("knee");
+    expect(matchInjury("Hamstring Strain", "He came back to practice")?.key).toBe("hamstring");
+    expect(matchInjury("Knee", "Felt a pop in his hip")?.key).toBe("knee");
+  });
+  it("ignores everyday words that only look like body parts", () => {
+    expect(matchInjury("", "He scored twice before leaving")).toBeNull();
+    expect(matchInjury("", "Football operations confirmed he contributed in March")).toBeNull();
+    expect(matchInjury("", "Hit a three-pointer, then a jumper")).toBeNull();
+    expect(matchInjury("", "Expected back next week")).toBeNull();
+  });
+  it("still reads real injuries from the comment when the field is blank", () => {
+    expect(matchInjury("", "Suffered a concussion")?.key).toBe("concussion");
+    expect(matchInjury("Lower Back", "")?.key).toBe("back");
+    expect(matchInjury("Back Spasms", "")?.key).toBe("back");
+    expect(matchInjury("Foot", "")?.key).toBe("foot");
+  });
   it("does not guess for illness or rest", () => {
     expect(matchInjury("Illness", "")).toBeNull();
   });

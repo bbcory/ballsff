@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Status: search the injury report by player, team or injury, injuries now name the side and type (e.g. Left Knee Sprain), and the report loads instantly | /status",
   "Sharper projections: D/STs now project points and yards allowed from the opponent's Vegas total, yardage bonuses count by their real chance, and live win odds firm up as the clock runs down | /scores",
   "Waivers: rank your claims. Your top claim settles first, so a lower one never spends your budget or your drop before it | /waivers",
   "Scoring: optional first downs, 100/200-yard and 300/400-yard bonuses, return yards and TDs, missed extra points and all fumbles | /league-settings",

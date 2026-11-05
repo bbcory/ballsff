@@ -31,6 +31,12 @@ function heatColor(v: number) {
   return new THREE.Color(BASE).lerp(new THREE.Color("#ef4444"), Math.pow(Math.min(1, Math.max(0, v)), 1.6));
 }
 
+// Start the model download as soon as this chunk loads, in parallel with mounting the canvas.
+useGLTF.preload(bodyAsset.url, false, true);
+
+/** Region per vertex is the same for every mount — compute it once per loaded model. */
+const regionCache = new WeakMap<THREE.BufferGeometry, Uint8Array>();
+
 const CAM: Record<NonNullable<Body3DProps["view"]>, [number, number, number]> = {
   front: [0, 0.1, 3.4],
   back: [0, 0.1, -3.4],
@@ -52,8 +58,12 @@ function Model({ highlight, heat, selected, onSelect }: Omit<Body3DProps, "view"
   const { geom, regionIdx } = useMemo(() => {
     const geom = base.clone();
     const pos = geom.getAttribute("position");
-    const regionIdx = new Uint8Array(pos.count);
-    for (let i = 0; i < pos.count; i++) regionIdx[i] = BODY_REGIONS.indexOf(toReal(pos.getX(i), pos.getY(i), pos.getZ(i)));
+    let regionIdx = regionCache.get(base);
+    if (!regionIdx) {
+      regionIdx = new Uint8Array(pos.count);
+      for (let i = 0; i < pos.count; i++) regionIdx[i] = BODY_REGIONS.indexOf(toReal(pos.getX(i), pos.getY(i), pos.getZ(i)));
+      regionCache.set(base, regionIdx);
+    }
     geom.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
     return { geom, regionIdx };
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -57,6 +57,12 @@ export const Route = createFileRoute("/live/")({
     ...(isScopedCompetition(search["competition"]) ? { competition: search["competition"] } : {}),
     tab: search["tab"] === "standings" ? ("standings" as const) : ("scores" as const),
   }),
+  loaderDeps: ({ search }) => ({ sport: search.sport, date: search.date ?? "", competition: normalizeCompetition(search.sport, search.competition) }),
+  // Begin loading the slate when a Scores link is touched, in parallel with the screen's code.
+  loader: ({ context, deps }) => {
+    if (typeof window === "undefined") return;
+    void context.queryClient.prefetchQuery(scoreboardQuery(deps.sport, deps.date, deps.competition));
+  },
   head: () => ({
     meta: [
       { title: `Live Scores & Standings — NFL, NBA, MLB, NHL, WNBA, F1, Golf & more | ${APP_NAME}` },

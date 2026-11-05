@@ -4,20 +4,28 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, PersonStanding } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
-import { getStatusBoardData } from "@/lib/status-board.functions";
-import { LEVEL_LABEL } from "@/lib/status-board";
+import { sportConfig, type SportKey } from "@/lib/sports-config";
+import { statusBoardQuery } from "@/lib/status-queries";
+import { LEVEL_LABEL, STATUS_SPORTS, isStatusSport } from "@/lib/status-board";
 import { REGIONS, REGION_LABEL, injuriesInRegion, matchInjury, sportFamily, type BodyRegion } from "@/lib/injury-library";
 import { BodyViewer } from "@/components/status/body-viewer";
+import { Thumb } from "@/components/status/thumb";
 import { HBarList } from "@/components/charts/kit";
 
-const BOARD_SPORTS = SPORTS.filter((s) => s.key !== "ufc" && s.key !== "soccer");
+const BOARD_SPORTS = STATUS_SPORTS.map((k) => sportConfig(k));
 
 export const Route = createFileRoute("/status_/body")({
   validateSearch: (s: Record<string, unknown>) => ({
-    sport: (isSportKey(s["sport"]) ? s["sport"] : "nfl") as SportKey,
+    sport: (isStatusSport(s["sport"]) ? s["sport"] : "nfl") as SportKey,
     region: (REGIONS as string[]).includes(String(s["region"])) ? (s["region"] as BodyRegion) : undefined,
   }),
+  loaderDeps: ({ search }) => ({ sport: search.sport }),
+  loader: ({ context, deps }) => {
+    if (typeof window === "undefined") return;
+    void context.queryClient.prefetchQuery(statusBoardQuery(deps.sport));
+    // Start downloading the 3D body while the screen opens.
+    void import("@/components/status/body-3d").catch(() => null);
+  },
   head: () => ({
     meta: [
       { title: `Injury Body Map | ${APP_NAME}` },
@@ -34,7 +42,7 @@ export const Route = createFileRoute("/status_/body")({
 function BodyPage() {
   const { sport, region } = Route.useSearch();
   const navigate = useNavigate({ from: "/status/body" });
-  const q = useQuery({ queryKey: ["status-board", sport], queryFn: () => getStatusBoardData({ data: { sport } }), staleTime: 5 * 60_000 });
+  const q = useQuery(statusBoardQuery(sport));
   const fam = sportFamily(sport);
 
   const byRegion = useMemo(() => {
@@ -121,7 +129,7 @@ function BodyPage() {
               <div className="panel divide-y divide-border/60 overflow-hidden">
                 {players.map(({ row }) => (
                   <Link key={`${row.athleteId}-${row.name}`} to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId || "0" }} search={{ date: undefined }} className="flex items-center gap-3 px-3 py-2">
-                    <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-surface-2">{row.headshot && <img src={row.headshot} alt="" className="h-full w-full object-cover" />}</span>
+                    <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-surface-2">{row.headshot && <Thumb src={row.headshot} px={32} />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-semibold">{row.name}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">{[row.position, row.teamCode, row.reason].filter(Boolean).join(" · ")}</span>

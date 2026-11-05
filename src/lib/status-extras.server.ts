@@ -130,11 +130,17 @@ async function build(sport: SportKey, rows: StatusEntry[]) {
 
 /** Extra context for the Status board. Missing values stay null — never guessed. */
 export async function getStatusExtras(sport: SportKey) {
+  const empty = { extras: {} as Record<string, StatusExtra>, games: {} as Record<string, NextGame>, returning: [] as Returning[] };
+  const { isStatusSport } = await import("@/lib/status-board");
+  if (!isStatusSport(sport)) return empty;
   const hit = cache.get(sport);
   if (hit && Date.now() - hit.at < TTL) return hit.data;
   const { getStatusBoard } = await import("@/lib/status-board.server");
-  const rows = await getStatusBoard(sport).catch(() => [] as StatusEntry[]);
-  const data = await build(sport, rows);
+  const { durableFeed } = await import("@/lib/lab-cache.server");
+  // Durable copy (fresh 10 min, served instantly up to 3 h while it rebuilds) so a cold server never waits on ESPN + the database.
+  const data = await durableFeed(`status-extras:v2:${sport}`, TTL, 3 * 60 * 60_000, async () =>
+    build(sport, await getStatusBoard(sport).catch(() => [] as StatusEntry[])),
+  );
   cache.set(sport, { at: Date.now(), data });
   return data;
 }
