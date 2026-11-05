@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Creator Studio: black-and-gold graphics built for TikTok (safe areas, bigger type, stat tiles), a new TikTok cover, a Ranked list layout for Top 5 posts, a Sit 'em template, Quick create, and always-visible desk tabs | /admin/creator",
   "Scores and game pages redesigned: the biggest live game up top, one game per row, a full-field drive tracker with win chance, play cards, and box scores split into Offense, Defense, Kicking and Returns | /live",
   "New look: BB Sports goes black and gold — deeper surfaces, metal accents and framed headshots everywhere. Pick Gold, Platinum, Rose Gold, Emerald or Sapphire in Appearance, or switch back to Classic there anytime | /profile-appearance",
   "Player Cards: collect any NFL or NBA player (your first is free). Cards level up from real games through 8 tiers, all-time, with a new design every season — plus 5-copy Moments from the biggest games, open for 24 hours | /cards",

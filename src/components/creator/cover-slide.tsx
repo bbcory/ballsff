@@ -15,7 +15,7 @@ import { PlayerPhoto } from "./player-photo";
  * Canvas pixels can't read CSS tokens, so this artwork owns its own palette.
  */
 const W = 1080, H = 1920;
-const INK = "#060b1a", NAVY = "#0d1a3a", GOLD = "#f5c242", WHITE = "#ffffff", SOFT = "rgba(255,255,255,0.72)";
+const INK = "#070708", PANEL = "#141416", GOLD = "#e2be6a", GOLD_HI = "#fbeec4", GOLD_LO = "#9c7424", WHITE = "#f7f3ea", SOFT = "rgba(247,243,234,0.72)";
 export type CoverPlayer = { player: LabPlayer; stat: string };
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -26,113 +26,148 @@ async function headshot(p: LabPlayer) {
   return null;
 }
 
-function fitText(ctx: CanvasRenderingContext2D, text: string, max: number, start: number, family: string) {
+function fitText(ctx: CanvasRenderingContext2D, text: string, max: number, start: number, family: string, weight = "") {
   let size = start;
-  do { ctx.font = `${size}px ${family}`; size -= 4; } while (ctx.measureText(text).width > max && size > 40);
-  return size + 4;
+  do { ctx.font = `${weight}${size}px ${family}`; size -= 2; } while (ctx.measureText(text).width > max && size > 18);
+  return size + 2;
+}
+function metal(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, GOLD_HI); g.addColorStop(0.45, GOLD); g.addColorStop(1, GOLD_LO);
+  return g;
+}
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 /** Blacked-out cutout of the real headshot with a gold rim glow; the pose stays, the face doesn't. */
 function drawSilhouette(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
   const off = document.createElement("canvas"); off.width = Math.round(w); off.height = Math.round(h);
   const o = off.getContext("2d"); if (!o) return;
   o.drawImage(img, 0, 0, off.width, off.height);
-  o.globalCompositeOperation = "source-in"; o.fillStyle = "#02050d"; o.fillRect(0, 0, off.width, off.height);
-  ctx.save(); ctx.shadowColor = GOLD; ctx.shadowBlur = 38; ctx.drawImage(off, x, y, w, h); ctx.shadowBlur = 14; ctx.drawImage(off, x, y, w, h); ctx.restore();
+  o.globalCompositeOperation = "source-in"; o.fillStyle = "#050505"; o.fillRect(0, 0, off.width, off.height);
+  ctx.save(); ctx.shadowColor = GOLD; ctx.shadowBlur = 42; ctx.drawImage(off, x, y, w, h); ctx.shadowBlur = 14; ctx.drawImage(off, x, y, w, h); ctx.restore();
 }
 
+/**
+ * Black + metal cover. Layout keeps everything that matters inside TikTok's
+ * safe area: nothing under the top status zone, the headline and players clear
+ * of the right action rail, and the swipe prompt above the caption block.
+ */
 export async function paintCover(canvas: HTMLCanvasElement, opts: { title: string; kicker: string; players: CoverPlayer[]; mystery?: boolean }) {
   const ctx = canvas.getContext("2d"); if (!ctx) return;
   await document.fonts.load('100px "Bebas Neue"').catch(() => undefined);
   await document.fonts.load('700 40px "Barlow"').catch(() => undefined);
   const display = '"Bebas Neue", Impact, sans-serif', sans = '"Barlow", system-ui, sans-serif';
-  const [hero, ...rest] = opts.players;
-  const [heroImg, ...restImgs] = await Promise.all(opts.players.map((p) => headshot(p.player)));
+  const all = opts.players.slice(0, 3);
+  const imgs = await Promise.all(all.map((p) => headshot(p.player)));
   const logoImg = await loadImage(BRAND_MARK);
+  const spaced = (px: number) => { (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${px}px`; };
 
-  // Topic-first editorial cover: angular field markings, oversized type, supporting portraits.
+  // Ground: near-black, warm glow behind the players, faint pinstripes.
   ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = NAVY;
-  ctx.beginPath(); ctx.moveTo(0, 980); ctx.lineTo(W, 760); ctx.lineTo(W, 1570); ctx.lineTo(0, 1570); ctx.fill();
-  ctx.save(); ctx.strokeStyle = WHITE; ctx.globalAlpha = 0.09; ctx.lineWidth = 2;
-  for (let x = 72; x < W; x += 156) { ctx.beginPath(); ctx.moveTo(x, 950); ctx.lineTo(x, 1550); ctx.stroke(); }
-  for (let y = 980; y < 1550; y += 120) { ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(W - 60, y); ctx.stroke(); }
+  let glow = ctx.createRadialGradient(W / 2, 1230, 40, W / 2, 1230, 760);
+  glow.addColorStop(0, "rgba(226,190,106,0.34)"); glow.addColorStop(0.55, "rgba(226,190,106,0.08)"); glow.addColorStop(1, "rgba(226,190,106,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  glow = ctx.createRadialGradient(W * 0.85, 120, 10, W * 0.85, 120, 700);
+  glow.addColorStop(0, "rgba(226,190,106,0.16)"); glow.addColorStop(1, "rgba(226,190,106,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.strokeStyle = WHITE; ctx.globalAlpha = 0.03; ctx.lineWidth = 2;
+  for (let x = -H; x < W; x += 26) { ctx.beginPath(); ctx.moveTo(x, H); ctx.lineTo(x + H * 0.47, 0); ctx.stroke(); }
   ctx.restore();
-  // Corner brackets and diagonal rails give the headline a broadcast frame.
-  ctx.strokeStyle = GOLD; ctx.lineWidth = 8;
-  ctx.beginPath(); ctx.moveTo(62, 330); ctx.lineTo(62, 252); ctx.lineTo(180, 252);
-  ctx.moveTo(W - 180, 925); ctx.lineTo(W - 62, 925); ctx.lineTo(W - 62, 847); ctx.stroke();
-  ctx.fillStyle = GOLD;
-  for (let i = 0; i < 5; i++) {
-    const x = 76 + i * 40;
-    ctx.beginPath(); ctx.moveTo(x, 980); ctx.lineTo(x + 18, 980); ctx.lineTo(x + 54, 938); ctx.lineTo(x + 36, 938); ctx.fill();
-  }
-  ctx.font = `700 30px ${sans}`; ctx.textAlign = "left"; ctx.fillStyle = SOFT;
-  ctx.fillText("BB SPORTS / FANTASY FOOTBALL", 76, 150);
-  ctx.fillStyle = GOLD; ctx.fillRect(76, 187, W - 152, 5);
 
-  // Full headline is the focal point; wrap by measured width, never truncate words.
+  // Brand row.
+  const top = 176;
+  if (logoImg) { ctx.save(); ctx.beginPath(); ctx.arc(80 + 34, top - 20, 34, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(logoImg, 80, top - 54, 68, 68); ctx.restore(); }
+  ctx.textAlign = "left"; ctx.font = `60px ${display}`; spaced(4);
+  ctx.fillStyle = WHITE; ctx.fillText("BB", 166, top); const bbw = ctx.measureText("BB ").width;
+  ctx.fillStyle = metal(ctx, 166 + bbw, top - 50, 166 + bbw + 180, top); ctx.fillText("SPORTS", 166 + bbw, top);
+  spaced(3); ctx.font = `700 24px ${sans}`; ctx.fillStyle = SOFT; ctx.textAlign = "right";
+  ctx.fillText("SCORES · FANTASY · THE LAB", W - 80, top - 6); ctx.textAlign = "left"; spaced(0);
+  ctx.fillStyle = metal(ctx, 80, 0, W - 80, 0); ctx.fillRect(80, top + 34, W - 160, 3);
+
+  // Topic line.
+  const kickerText = (opts.kicker || "Fantasy football").toUpperCase();
+  spaced(8); const ks = fitText(ctx, kickerText, W - 260, 34, sans, "700 ");
+  ctx.font = `700 ${ks}px ${sans}`; ctx.fillStyle = GOLD; ctx.fillText(kickerText, 136, 318);
+  ctx.fillStyle = metal(ctx, 80, 0, 124, 0); ctx.fillRect(80, 306, 40, 4); spaced(0);
+
+  // Headline: the focal point. Wraps by measured width; never truncates a word.
   const words = (opts.title || "Top players this week").toUpperCase().split(/\s+/).filter(Boolean);
-  let titleSize = 208, lines: string[] = [];
+  const maxW = W - 180, boxH = 520;
+  let titleSize = 220, lines: string[] = [];
   while (titleSize >= 72) {
     ctx.font = `${titleSize}px ${display}`;
     lines = []; let line = "";
     for (const word of words) {
       const next = line ? `${line} ${word}` : word;
-      if (line && ctx.measureText(next).width > W - 184) { lines.push(line); line = word; }
-      else line = next;
+      if (line && ctx.measureText(next).width > maxW) { lines.push(line); line = word; } else line = next;
     }
     if (line) lines.push(line);
-    if (lines.length * titleSize * 0.96 <= 570 && lines.every((line) => ctx.measureText(line).width <= W - 184)) break;
+    if (lines.length * titleSize * 0.92 <= boxH && lines.every((l) => ctx.measureText(l).width <= maxW)) break;
     titleSize -= 4;
   }
-  const titleTop = 335 + (570 - lines.length * titleSize * 0.96) / 2;
-  ctx.textAlign = "left";
-  lines.forEach((line, i) => {
+  const titleTop = 360 + (boxH - lines.length * titleSize * 0.92) / 2;
+  lines.forEach((l, i) => {
     ctx.font = `${titleSize}px ${display}`;
-    ctx.fillStyle = i === lines.length - 1 ? GOLD : WHITE;
-    ctx.fillText(line, 92, titleTop + titleSize * 0.8 + i * titleSize * 0.96);
+    const y = titleTop + titleSize * 0.82 + i * titleSize * 0.92;
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
+    ctx.fillStyle = i === lines.length - 1 && lines.length > 1 ? metal(ctx, 0, y - titleSize * 0.8, 0, y) : WHITE;
+    ctx.fillText(l, 80, y); ctx.restore();
   });
 
-  // Smaller portraits support the post topic without revealing individual player details.
-  const all = hero ? [hero, ...rest] : [];
-  const imgs = [heroImg, ...restImgs];
-  const centers = all.length === 1 ? [540] : all.length === 2 ? [350, 730] : [250, 540, 830];
+  // Players: halo, portrait, name + stat plate.
+  const n = all.length;
+  const centers = n === 1 ? [540] : n === 2 ? [330, 750] : [210, 540, 870];
+  const floor = 1470;
   all.forEach((cp, i) => {
-    const img = imgs[i]; if (!img) return;
     const cx = centers[i] ?? 540;
-    const h = all.length === 1 ? 470 : i === 0 ? 450 : 380;
+    const h = n === 1 ? 520 : n === 2 ? 440 : i === 1 ? 420 : 360;
+    const halo = ctx.createRadialGradient(cx, floor - h * 0.48, 10, cx, floor - h * 0.48, h * 0.62);
+    halo.addColorStop(0, "rgba(251,238,196,0.30)"); halo.addColorStop(0.6, "rgba(226,190,106,0.10)"); halo.addColorStop(1, "rgba(226,190,106,0)");
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, floor - h * 0.48, h * 0.62, 0, Math.PI * 2); ctx.fill();
+    const img = imgs[i]; if (!img) return;
     const width = h * img.naturalWidth / img.naturalHeight;
-    ctx.save(); ctx.beginPath(); ctx.rect(50, 1030, W - 100, 510); ctx.clip();
-    if (opts.mystery) drawSilhouette(ctx, img, cx - width / 2, 1500 - h, width, h);
-    else ctx.drawImage(img, cx - width / 2, 1500 - h, width, h);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 960, W, floor - 960); ctx.clip();
+    if (opts.mystery) drawSilhouette(ctx, img, cx - width / 2, floor - h, width, h);
+    else { ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18; ctx.drawImage(img, cx - width / 2, floor - h, width, h); }
     ctx.restore();
     if (opts.mystery) {
-      ctx.textAlign = "center"; ctx.font = `${all.length === 1 ? 150 : 110}px ${display}`; ctx.fillStyle = GOLD;
-      ctx.shadowColor = INK; ctx.shadowBlur = 24; ctx.fillText("?", cx, 1500 - h * 0.42); ctx.shadowBlur = 0;
+      ctx.textAlign = "center"; ctx.font = `${n === 1 ? 170 : 120}px ${display}`; ctx.fillStyle = metal(ctx, 0, floor - h * 0.7, 0, floor - h * 0.3);
+      ctx.fillText("?", cx, floor - h * 0.38);
     }
   });
-  ctx.fillStyle = INK; ctx.fillRect(0, 1500, W, H - 1500);
-  ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(76, 1510); ctx.lineTo(W - 76, 1510); ctx.stroke();
+  // Floor line under the portraits.
+  const fl = ctx.createLinearGradient(80, 0, W - 80, 0);
+  fl.addColorStop(0, "rgba(226,190,106,0)"); fl.addColorStop(0.5, GOLD); fl.addColorStop(1, "rgba(226,190,106,0)");
+  ctx.fillStyle = fl; ctx.fillRect(80, floor, W - 160, 3);
+  // Name + stat plates.
+  all.forEach((cp, i) => {
+    const cx = centers[i] ?? 540;
+    const plateW = n === 1 ? 560 : n === 2 ? 380 : 300;
+    roundRect(ctx, cx - plateW / 2, floor + 22, plateW, 108, 22);
+    ctx.fillStyle = PANEL; ctx.fill(); ctx.strokeStyle = "rgba(226,190,106,0.55)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.textAlign = "center";
+    const name = opts.mystery ? "WHO IS IT?" : (n === 1 ? cp.player.name : cp.player.name.split(" ").slice(-1)[0] ?? cp.player.name).toUpperCase();
+    const ns = fitText(ctx, name, plateW - 40, n === 1 ? 60 : 48, display);
+    ctx.font = `${ns}px ${display}`; ctx.fillStyle = WHITE; ctx.fillText(name, cx, floor + 22 + 56);
+    const stat = opts.mystery ? "SWIPE TO FIND OUT" : (cp.stat || `${cp.player.pos} · ${cp.player.team}`).toUpperCase();
+    spaced(2); const ss = fitText(ctx, stat, plateW - 40, 26, sans, "700 ");
+    ctx.font = `700 ${ss}px ${sans}`; ctx.fillStyle = GOLD; ctx.fillText(stat, cx, floor + 22 + 92); spaced(0);
+  });
   if (opts.mystery) {
-    ctx.font = `700 30px ${sans}`; ctx.textAlign = "center";
-    const tag = "WHO ARE THEY?  ·  SWIPE TO REVEAL", tw = ctx.measureText(tag).width + 56;
-    ctx.fillStyle = GOLD; ctx.fillRect((W - tw) / 2, 1040, tw, 54); ctx.fillStyle = INK; ctx.fillText(tag, W / 2, 1078);
+    spaced(4); ctx.font = `800 28px ${sans}`; ctx.textAlign = "center";
+    const tag = "GUESS THE PLAYER", tw = ctx.measureText(tag).width + 64;
+    roundRect(ctx, (W - tw) / 2, 900, tw, 58, 29); ctx.fillStyle = metal(ctx, (W - tw) / 2, 0, (W + tw) / 2, 0); ctx.fill();
+    ctx.fillStyle = INK; ctx.fillText(tag, W / 2, 939); spaced(0);
   }
-  ctx.font = `700 36px ${sans}`;
-  const kickerText = opts.kicker.toUpperCase();
-  fitText(ctx, kickerText, W - 152, 36, sans);
-  ctx.textAlign = "center"; ctx.fillStyle = GOLD; ctx.fillText(kickerText, W / 2, 1580);
 
-  // Brought to you by BB Sports — kept above TikTok's bottom caption zone.
-  const by = 1690;
-  ctx.textAlign = "center"; ctx.font = `700 26px ${sans}`; ctx.fillStyle = SOFT;
-  ctx.fillText("BROUGHT TO YOU BY", W / 2, by);
-  const lw = 88, label = "BB SPORTS";
-  ctx.font = `76px ${display}`; const tw = ctx.measureText(label).width, total = lw + 22 + tw, lx = (W - total) / 2;
-  if (logoImg) { ctx.save(); ctx.beginPath(); ctx.arc(lx + lw / 2, by + 62, lw / 2, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(logoImg, lx, by + 18, lw, lw); ctx.restore(); }
-  ctx.textAlign = "left"; ctx.fillStyle = WHITE; ctx.fillText(label, logoImg ? lx + lw + 22 : (W - tw) / 2, by + 90);
-  ctx.textAlign = "center"; ctx.font = `700 30px ${sans}`; ctx.fillStyle = GOLD; ctx.fillText("bbsports.app  ·  SWIPE  →", W / 2, by + 150);
+  // Swipe prompt and site, above TikTok's caption block.
+  const sy = 1660;
+  ctx.font = `46px ${display}`; spaced(3);
+  const cta = "SWIPE FOR THE FULL BREAKDOWN  →", cw = ctx.measureText(cta).width + 80;
+  roundRect(ctx, (W - cw) / 2, sy, cw, 84, 42); ctx.fillStyle = metal(ctx, (W - cw) / 2, sy, (W + cw) / 2, sy + 84); ctx.fill();
+  ctx.textAlign = "center"; ctx.fillStyle = INK; ctx.fillText(cta, W / 2, sy + 58); spaced(4);
+  ctx.font = `700 26px ${sans}`; ctx.fillStyle = SOFT; ctx.fillText("BBSPORTS.APP  ·  FREE", W / 2, sy + 136); spaced(0);
 }
 
 export function CoverSlide({ players, title, kicker }: { players: CoverPlayer[]; title: string; kicker: string }) {

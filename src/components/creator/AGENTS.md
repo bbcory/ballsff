@@ -12,3 +12,4 @@
 - ResearchExplorer reuses GRAPH_METRICS and graphPoints over loaded public preset intel for tables and CSV; preserve paired completed-week samples and source labels without additional model or private-data fetches.
 - Model-pick handoffs use forecast-draft.ts to prefill a typed editable graphic from loaded evidence; creation never saves, publishes or approves automatically, and Research/Production/Saved work retain separate actions.
 - Creator walkthrough copy lives in lib/creator-guide.ts (admin-only pages filtered); CreatorGuide opens once per account and from the header Guide button — keep it in sync when desks change.
+- Graphics v2 styling lives in the "Creator graphics v2" block of styles.css (black + metal, TikTok safe area 66/70/126px on story). Ranked list layout (config.layout "list") renders compact rows in GraphicPlayers; Quick create uses starterConfig() from graphic-model.

@@ -5,7 +5,7 @@ import { PlayerPhoto } from "./player-photo";
 import { cardContext, FAAB_RANGE, ratingLabel, RATING_SCALES, suggestRating, type CardSection, type GraphicConfig, type GraphicRating, type Tone } from "./graphic-model";
 import { draftSummary } from "./graphic-summary";
 
-const toneClass = { booms: "text-success", duds: "text-destructive", top_performers: "text-lab", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", outlook: "text-dynasty", start_sit: "text-lab", waiver_tiers: "text-dynasty", matchup_tiers: "text-success", shock: "text-lab", superlatives: "text-dynasty" };
+const toneClass = { booms: "text-success", duds: "text-destructive", top_performers: "text-lab", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", tough: "text-destructive", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", outlook: "text-dynasty", start_sit: "text-lab", waiver_tiers: "text-dynasty", matchup_tiers: "text-success", shock: "text-lab", superlatives: "text-dynasty" };
 const toneText = (t?: Tone) => t === "good" ? "text-success" : t === "bad" ? "text-destructive" : "text-foreground";
 const RATING_CENTRIC = new Set(["buy_low", "sell_high", "panic"]);
 
@@ -63,6 +63,34 @@ function spotlightSections(p: LabPlayer, intel: LabIntel | null | undefined, con
 /** rank: position in the full post when this renders one carousel slide (keeps "02" on player two's slide). */
 export function GraphicPlayers({ players, intel, config, onDetail, rank, spotlight = false }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void; rank?: number | undefined; spotlight?: boolean }) {
   const ordered = ["waiver_tiers", "matchup_tiers"].includes(config.template) ? [...players].sort((a,b) => Number(playerRating(config,b,intel)) - Number(playerRating(config,a,intel))) : players;
+  // Ranked list: one compact row per player, built for "Top 5" posts that must read on a phone.
+  if (config.layout === "list" && !spotlight && ordered.length > 1) {
+    const tone = toneClass[config.template];
+    return <ol className={`social-rank-list social-t-${config.template}`}>
+      {ordered.map((p, i) => {
+        const ctx = cardContext(p, intel, config.template, config.week, config.stat);
+        const rating = config.ratings[p.id] ?? suggestRating(config.template, ctx.facts);
+        const n = rank ?? i;
+        const summary = config.notes[p.id] ?? draftSummary(config.template, ctx.facts, rating, 0, n);
+        const lead = ctx.sections.find((s) => s.kind === "facts");
+        const fact = lead?.kind === "facts" ? lead.facts[0] : undefined;
+        return <li key={p.id} className={`social-rank-row ${tone}`}>
+          <span className="social-rank-n font-display">{String(n + 1).padStart(2, "0")}</span>
+          <PlayerPhoto player={p} className="social-portrait" />
+          <div className="min-w-0 flex-1">
+            <Button variant="ghost" className="social-player-name h-auto w-full justify-start whitespace-normal p-0 text-left font-display hover:bg-transparent" onClick={() => onDetail(p.id)} aria-label={`Inspect ${p.name}`}>{p.name}</Button>
+            <p className="social-rank-meta">{p.pos} · {p.team}{fact ? <> · <b className={toneText(fact.tone)}>{fact.value}</b> {fact.label.toLowerCase()}</> : null}</p>
+            <p className={`social-rank-call ${typeof rating === "string" ? `social-call-${rating}` : ""}`}>{ratingLabel(config.template, rating)}</p>
+            {summary ? <p className="social-rank-take">{summary}</p> : null}
+          </div>
+          <div className="social-rank-number">
+            {RATING_CENTRIC.has(config.template) ? null : <strong className={`font-display ${ctx.headline.tone ? toneText(ctx.headline.tone) : tone}`}>{ctx.headline.value}</strong>}
+            <span>{RATING_CENTRIC.has(config.template) ? RATING_SCALES[config.template].name : ctx.headline.unit}</span>
+          </div>
+        </li>;
+      })}
+    </ol>;
+  }
   return <div className={`social-player-list ${config.layout === "hero" ? "social-hero-list" : ""}`}>
     {ordered.map((p, i) => {
       const ctx = cardContext(p, intel, config.template, config.week, config.stat);

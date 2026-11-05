@@ -10,6 +10,7 @@ export const GRAPHIC_TEMPLATES = [
   { key: "buy_low", title: "Top buy-low targets", category: "Trade radar", tone: "lab", cta: "Check the value. Analyze your trade on BB Sports." },
   { key: "sell_high", title: "Top sell-high candidates", category: "Trade radar", tone: "warning", cta: "Know what your players are worth. Try the trade analyzer." },
   { key: "smash", title: "Matchup watch", category: "Start / Sit", tone: "success", cta: "Better lineup decisions start with better intel." },
+  { key: "tough", title: "Sit 'em: tough matchups", category: "Start / Sit", tone: "destructive", cta: "Know when to bench a name. Free on BB Sports." },
   { key: "panic", title: "Panic meter", category: "Roster moves", tone: "destructive", cta: "See the workload behind the score on BB Sports." },
   { key: "plays", title: "My plays of the week", category: "Picks", tone: "dynasty", cta: "Set the lineup that wins. Free on BB Sports." },
   { key: "risers", title: "Players on the rise", category: "Rankings", tone: "lab", cta: "Follow ranking movement and the reasons behind it." },
@@ -35,7 +36,7 @@ export const graphicConfigSchema = z.object({
   template: z.preprocess((v) => (v === "rankings" ? "plays" : v), z.enum(TEMPLATE_KEYS)),
   preset: z.enum(["ppr", "half", "std", "sf", "tep"]), ids: z.array(z.string().min(1).max(40)).max(5),
   headline: z.string().max(100), caption: z.string().max(280), week: z.number().int().min(1).max(18),
-  format: z.enum(["story", "square"]), layout: z.enum(["stack", "hero"]), position: z.string().max(8),
+  format: z.enum(["story", "square"]), layout: z.enum(["stack", "hero", "list"]), position: z.string().max(8),
   notes: z.record(z.string().max(320)), tags: z.record(z.string().max(40)).default({}), ratings: z.record(ratingSchema).default({}), qr: z.boolean(), safe: z.boolean(),
   /** Outlook tiles the creator chose to call out (tile keys from outlook-model). */
   highlights: z.array(z.string().max(20)).max(8).default([]),
@@ -45,6 +46,11 @@ export const graphicConfigSchema = z.object({
   if (new Set(c.ids).size !== c.ids.length) ctx.addIssue({ code: "custom", message: "A player can only appear once." });
 });
 export type GraphicConfig = z.infer<typeof graphicConfigSchema>;
+/** A blank, valid post of one topic — used by Quick create. Players are picked in the builder. */
+export function starterConfig(template: GraphicTemplate): GraphicConfig {
+  const info = GRAPHIC_TEMPLATES.find((t) => t.key === template) ?? GRAPHIC_TEMPLATES[0];
+  return { kind: "social_graphic", template, preset: "ppr", ids: [], headline: info.title, caption: "", week: 1, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "", stat: "targets" };
+}
 export const templateInfo = (key: GraphicTemplate) => GRAPHIC_TEMPLATES.find((t) => t.key === key) ?? GRAPHIC_TEMPLATES[0];
 export const numberLabel = (n: number | null | undefined, suffix = "") => typeof n === "number" && Number.isFinite(n) ? `${n.toFixed(1)}${suffix}` : "—";
 export const percentLabel = (n: number | null | undefined) => typeof n === "number" && Number.isFinite(n) ? `${Math.round(n <= 1 ? n * 100 : n)}%` : "—";
@@ -61,6 +67,7 @@ export const RATING_SCALES: Record<GraphicTemplate, { name: string; labels: stri
   buy_low: { name: "Buy rating", labels: ["Kick the tires", "Light buy", "Solid buy", "Strong buy", "Smash buy"] },
   sell_high: { name: "Sell rating", labels: ["Hold firm", "Listen to offers", "Shop him", "Sell now", "Sell yesterday"] },
   smash: { name: "Spot rating", labels: ["Slight edge", "Good spot", "Strong spot", "Smash", "Elite smash"] },
+  tough: { name: "Fade level", labels: ["Slight downgrade", "Tough spot", "Lower expectations", "Sit if you can", "Must sit"] },
   panic: { name: "The call", labels: ["Hold", "Bench", "Move on"] },
   plays: { name: "Confidence", labels: ["Lean", "Like", "Love", "Lock", "Max confidence"] },
   risers: { name: "Rise level", labels: ["Watch", "Rising", "Surging", "Breakout", "Must-roster"] },
@@ -310,7 +317,7 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
     };
   }
 
-  if (template === "smash" || template === "start_sit" || template === "plays") {
+  if (template === "smash" || template === "tough" || template === "start_sit" || template === "plays") {
     const dv = defenseVs(intel, player.opp, player.pos), env = gameEnv(player, intel), wx = weatherLabel(env.weather);
     const envFacts: { label: string; value: string; tone?: Tone | undefined }[] = [];
     if (isNum(env.total)) envFacts.push({ label: "Game total", value: env.total.toFixed(1), tone: env.total >= 47 ? "good" : env.total <= 40 ? "bad" : undefined });
@@ -339,6 +346,7 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
     }
     return {
       headline: template === "smash" ? { value: dv?.grade ?? "—", unit: "Matchup grade", sub: player.opp ? `vs ${player.opp}${dv ? ` · ${ordinal(dv.rank)}-most to ${player.pos}s` : ""}` : "No matchup listed", tone: "good" }
+        : template === "tough" ? { value: dv?.grade ?? "—", unit: "Matchup grade", sub: player.opp ? `vs ${player.opp}${dv ? ` · ${ordinal(dv.of - dv.rank + 1)}-fewest to ${player.pos}s` : ""}` : "No matchup listed", tone: "bad" }
         : { value: numberLabel(player.week), unit: "Projected", sub: `Range ${numberLabel(Math.min(player.floor, player.week))}–${numberLabel(player.ceiling)}${player.opp ? ` · vs ${player.opp}` : ""}` },
       sections, caution: injuryNote,
       facts: { ...base, defense: dv, implied: env.implied, total: env.total, spread: env.spread, weather: wx, projection: player.week, ceiling: player.ceiling, floor: player.floor, boom: player.boom, recentTouches, recentPpr: recent.ppr },
@@ -427,6 +435,7 @@ export function suggestRating(template: GraphicTemplate, f: SummaryFacts): Graph
     case "buy_low": return clamp(1.5 + ((isNum(f.xfp) ? (f.xfp + (f.ppg ?? 0)) / 2 : f.ppg ?? 0) - (f.recentPpr ?? 0)) / 4 + (f.easyAhead ?? 0) * 0.4);
     case "sell_high": return clamp(1.5 + ((f.recentPpr ?? 0) - (isNum(f.xfp) ? (f.xfp + (f.ppg ?? 0)) / 2 : f.ppg ?? 0)) / 4 + (f.hardAhead ?? 0) * 0.4);
     case "smash": return clamp(f.defense ? 5.5 - (f.defense.rank / f.defense.of) * 5 : 2);
+    case "tough": return clamp(f.defense ? 0.5 + (f.defense.rank / f.defense.of) * 5 : 2);
     case "panic": return (f.injury && isOut(f.injury)) || (f.touchTrend ?? 0) <= -3 ? "move" : (f.slump ?? 0) >= 2 || (f.touchTrend ?? 0) <= -1.5 ? "bench" : "hold";
     case "plays": return clamp((f.projection ?? 0) / 5);
     case "risers": return clamp(1 + ((f.rankFrom ?? 0) - (f.rankTo ?? 0)) / 6 + ((f.rankTo ?? 99) <= 12 ? 1 : 0));
@@ -461,6 +470,8 @@ export function graphicCandidates(players: LabPlayer[], intel: LabIntel | null |
       .sort((a, b) => template === "sell_high" ? b.gap - a.gap : template === "panic" ? b.p.ppg - a.p.ppg : (a.gap + a.slump) - (b.gap + b.slump)).map(({ p }) => p);
   }
   if (template === "smash") return healthy.map((p) => ({ p, d: defenseVs(intel, p.opp, p.pos) })).filter(({ d, p }) => d && d.rank <= 8 && p.week >= 8).sort((a, b) => b.p.week - a.p.week).map(({ p }) => p);
+  // Fantasy starters walking into the stingiest defenses for their position.
+  if (template === "tough") return healthy.map((p) => ({ p, d: defenseVs(intel, p.opp, p.pos) })).filter(({ d, p }) => d && d.rank > d.of - 8 && p.week >= 8).sort((a, b) => b.p.week - a.p.week).map(({ p }) => p);
   if (template === "plays") return healthy.filter((p) => p.ceiling > p.week * 1.3).sort((a, b) => b.ceiling - a.ceiling);
   if (template === "playoffs") return healthy.filter((p) => p.playoff.length > 0).sort((a, b) => b.playoffTotal - a.playoffTotal);
   return healthy.sort((a, b) => b.week - a.week);

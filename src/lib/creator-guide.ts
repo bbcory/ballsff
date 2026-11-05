@@ -2,8 +2,8 @@ export type GuideTab = "home" | "rankings" | "content" | "intel" | "library" | "
 export type GuidePage = { title: string; lead: string; points: string[]; tab?: GuideTab; adminOnly?: boolean };
 
 const PAGES: GuidePage[] = [
-  { title: "Getting around", lead: "Creator Center is split into desks. Switch between them from the row of tabs under the logo.", points: [
-    "On a phone, tap Workspace (top right of the tab row) to open the desk list.",
+  { title: "Getting around", lead: "Creator Studio is split into desks. Switch between them from the gold row of tabs under the logo.", points: [
+    "The desk tabs stay pinned to the top as you scroll. On a phone, swipe the row sideways to see every desk.",
     "Get back here anytime from the Creator icon in the top bar, or Settings → Creator Studio.",
     "Copy bio link puts bbsports.app/ask on your clipboard so viewers can send you questions.",
     "Tap Guide in the header to reopen this walkthrough.",
@@ -12,6 +12,7 @@ const PAGES: GuidePage[] = [
     "Boards shows each of your rankings boards and its status: draft, submitted, approved or sent back.",
     "This week’s research lists top model picks you can jump straight into.",
     "Create a rankings board starts a new board in one tap.",
+    "Quick create opens Production with a topic already chosen — Waivers, Booms, Matchup watch, Sit 'em and more. You pick the players next.",
   ] },
   { title: "Rankings Desk", lead: "Build your own NFL rankings. Your boards are private until you submit them.", tab: "rankings", points: [
     "Pick Weekly or Rest of season, then the season, week and scoring.",
@@ -36,6 +37,9 @@ const PAGES: GuidePage[] = [
     "Choose a template, then pick players by tapping their cards.",
     "The summary text is written from the player’s real data. Edit it any way you want.",
     "Switch between post and story sizes, turn sections on or off, and check the phone preview.",
+    "Layouts: Equal rows, Lead spotlight, or Ranked list — compact numbered rows that keep a Top 5 readable on TikTok.",
+    "Keep TikTok safe area on for TikTok and Reels: it keeps the story clear of the app's buttons and caption.",
+    "The TikTok cover slide is your first slide: big headline, your players with a stat each, and a swipe prompt. Mystery mode hides who it is.",
     "Save image downloads the finished graphic. Saved copies show up in Saved work.",
   ] },
   { title: "Saved work", lead: "Everything you’ve made, in one place.", tab: "library", points: [

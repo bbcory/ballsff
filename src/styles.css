@@ -15,7 +15,7 @@
 .creator-hub[role="dialog"] { background: var(--creator-ink); }
 .creator-graphic { background-color: var(--creator-ink); }
 .creator-masthead { background: var(--creator-masthead); border-bottom: 1px solid var(--border); }
-.creator-graphic { background: var(--creator-stage); box-shadow: var(--creator-shadow); border-top: 3px solid var(--lab); }
+.creator-graphic { background: var(--creator-stage); box-shadow: var(--creator-shadow); border-top: 3px solid var(--creator-gold); }
 /* Print/recording colors stay legible regardless of account appearance. */
 .creator-hub, .creator-graphic, .creator-player, .creator-presentation {
   --background: var(--creator-ink);
@@ -25,14 +25,14 @@
   --surface-2: var(--creator-panel-raised);
   --muted: var(--creator-track);
   --border: var(--creator-rule);
-  --primary: var(--creator-cyan);
+  --primary: var(--creator-gold);
   --primary-foreground: var(--creator-ink);
   --secondary: var(--creator-panel-raised);
   --secondary-foreground: var(--creator-paper);
   --accent: var(--creator-panel-raised);
   --accent-foreground: var(--creator-paper);
   --input: var(--creator-rule);
-  --ring: var(--creator-cyan);
+  --ring: var(--creator-gold);
   --lab: var(--creator-cyan);
   --dynasty: var(--creator-gold);
   --success: var(--creator-positive);
@@ -222,25 +222,26 @@
   --primary: oklch(0.63 0.185 259);
 
   --dynasty: oklch(0.8 0.15 85);
-  --creator-ink: oklch(0.145 0.006 260);
-  --creator-paper: oklch(0.98 0.005 250);
-  --creator-secondary-text: oklch(0.84 0.015 250);
-  --creator-panel: oklch(0.205 0.007 260);
-  --creator-panel-raised: oklch(0.25 0.009 260);
-  --creator-track: oklch(0.34 0.018 260);
-  --creator-rule: oklch(0.355 0.009 260);
-  --creator-cyan: oklch(0.86 0.12 190);
-  --creator-gold: oklch(0.88 0.14 90);
-  --creator-positive: oklch(0.85 0.15 155);
-  --creator-negative: oklch(0.78 0.14 20);
-  --creator-workspace: linear-gradient(180deg, var(--surface) 0%, var(--background) 380px);
-  --creator-masthead: linear-gradient(115deg, var(--surface-2), var(--background));
-  --creator-stage: linear-gradient(155deg, color-mix(in oklab, var(--lab) 8%, var(--background)), var(--background) 45%, color-mix(in oklab, var(--dynasty) 6%, var(--background)));
-  --creator-player: linear-gradient(120deg, var(--surface-2), var(--surface) 60%);
-  --creator-selected: linear-gradient(115deg, color-mix(in oklab, var(--dynasty) 14%, var(--surface)), var(--surface));
-  --creator-lines: repeating-linear-gradient(135deg, transparent 0 35px, color-mix(in oklab, var(--foreground) 3%, transparent) 35px 36px);
+  --creator-ink: oklch(0.12 0.004 80);
+  --creator-paper: oklch(0.97 0.012 85);
+  --creator-secondary-text: oklch(0.8 0.018 80);
+  --creator-panel: oklch(0.175 0.005 80);
+  --creator-panel-raised: oklch(0.215 0.007 80);
+  --creator-track: oklch(0.3 0.01 80);
+  --creator-rule: oklch(0.32 0.014 80);
+  --creator-cyan: oklch(0.84 0.1 205);
+  --creator-gold: oklch(0.82 0.115 85);
+  --creator-positive: oklch(0.82 0.15 155);
+  --creator-negative: oklch(0.72 0.17 25);
+  --creator-metal: linear-gradient(135deg, oklch(0.95 0.06 92) 0%, oklch(0.8 0.12 85) 45%, oklch(0.62 0.11 75) 100%);
+  --creator-workspace: radial-gradient(900px 380px at 80% -120px, color-mix(in oklab, var(--creator-gold) 12%, transparent), transparent 70%), linear-gradient(180deg, var(--surface) 0%, var(--background) 380px);
+  --creator-masthead: radial-gradient(600px 200px at 100% 0%, color-mix(in oklab, var(--creator-gold) 16%, transparent), transparent 70%), linear-gradient(115deg, var(--surface-2), var(--background));
+  --creator-stage: radial-gradient(130% 55% at 50% -8%, color-mix(in oklab, var(--creator-gold) 22%, transparent), transparent 62%), radial-gradient(120% 40% at 50% 108%, color-mix(in oklab, var(--creator-gold) 9%, transparent), transparent 70%), var(--creator-ink);
+  --creator-player: linear-gradient(165deg, color-mix(in oklab, var(--creator-paper) 6%, var(--creator-panel)), var(--creator-panel) 55%);
+  --creator-selected: linear-gradient(115deg, color-mix(in oklab, var(--dynasty) 16%, var(--surface)), var(--surface));
+  --creator-lines: repeating-linear-gradient(115deg, transparent 0 9px, color-mix(in oklab, var(--foreground) 1.6%, transparent) 9px 10px);
   --creator-shadow: 0 18px 60px color-mix(in oklab, var(--background) 80%, transparent);
-  --creator-portrait-shadow: 0 8px 14px color-mix(in oklab, var(--background) 75%, transparent);
+  --creator-portrait-shadow: 0 10px 18px color-mix(in oklab, black 70%, transparent);
   --gradient-trade-hq: radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--primary) 26%, transparent), transparent 60%), linear-gradient(180deg, var(--card), var(--background));
   --primary-foreground: oklch(0.99 0.005 250);
 
@@ -887,7 +888,7 @@ body {
 .creator-hub .creator-desk-link:hover { border-color: var(--lab); background: var(--surface); }
 
 /* Editorial chrome: fine rules, measured texture and clear interactive detail. */
-.creator-masthead { border-top: 3px solid var(--creator-cyan); }
+.creator-masthead { border-top: 3px solid var(--creator-gold); }
 .creator-brand-row { position: relative; }
 .creator-brand-row::after { content: ""; position: absolute; right: 0; bottom: 0; width: 88px; height: 3px; background: var(--creator-gold); pointer-events: none; }
 .creator-navigation > button { transition: background-color 160ms ease, border-color 160ms ease; border-bottom: 3px solid transparent; }
@@ -1067,3 +1068,156 @@ html[data-design="premium"] li[data-play-sequence][data-latest] {
 html[data-design="premium"] :is(h2, h3, summary).uppercase:is([class*="tracking-[0.1"], [class*="tracking-[0.2"], [class*="tracking-widest"]):is(.text-muted-foreground, [class*="text-muted-foreground"]) {
   color: var(--primary);
 }
+
+/* ================================================================== */
+/* Creator graphics v2 — black + metal, built to read on a phone in a */
+/* TikTok/Reels feed. Overrides the earlier social rules above.       */
+/* ================================================================== */
+.creator-graphic.social-graphic { padding: 26px 26px 22px; border-top: 0; }
+.creator-graphic.social-graphic::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--creator-metal); pointer-events: none; }
+.creator-graphic.social-graphic { position: relative; }
+.creator-graphic.social-graphic::after { content: ""; position: absolute; inset: 0; background: var(--creator-lines); pointer-events: none; opacity: .9; }
+.creator-graphic.social-graphic > * { position: relative; z-index: 1; }
+/* TikTok/Reels overlay the top bar, the right action rail and the bottom caption. */
+.creator-graphic.social-graphic.social-safe.creator-story { padding: 66px 70px 126px 26px; }
+
+/* Header: logo mark, wordmark, site */
+.social-graphic header { border-bottom: 1px solid color-mix(in oklab, var(--creator-gold) 30%, transparent) !important; padding-bottom: 12px; }
+.social-graphic header img { width: 44px; height: 44px; }
+.social-graphic header .font-display { font-size: 25px; letter-spacing: .08em; line-height: 1; }
+.social-graphic .cg-word-gold { background: var(--creator-metal); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.social-graphic header .text-lab { color: var(--muted-foreground); letter-spacing: .22em; font-size: 9.5px; margin-top: 3px; }
+.social-graphic header .font-mono { color: var(--creator-gold); font-family: var(--font-sans); font-weight: 800; letter-spacing: .06em; font-size: 11px; }
+
+/* Topic line + title */
+.social-graphic .social-kicker { display: flex; align-items: center; gap: 10px; margin-top: 18px; font-size: 12.5px; letter-spacing: .3em; color: var(--creator-gold); }
+.social-graphic .social-kicker::before { content: ""; width: 26px; height: 2px; background: var(--creator-metal); flex-shrink: 0; }
+.social-graphic .social-title { margin-top: 8px; font-family: var(--font-display); font-size: 54px; line-height: .9; letter-spacing: .005em; text-transform: uppercase; background: linear-gradient(180deg, #fff 0%, var(--creator-paper) 52%, color-mix(in oklab, var(--creator-gold) 85%, white) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.social-graphic .social-caption { margin-top: 10px; font-size: 15px; line-height: 1.35; color: var(--muted-foreground); }
+
+/* Player cards */
+.social-graphic .social-player-list { gap: 12px; }
+.social-graphic .social-player { border: 1px solid color-mix(in oklab, var(--creator-gold) 20%, var(--border)); border-radius: 18px; background: var(--creator-player); padding: 12px 14px 12px; box-shadow: inset 0 1px 0 color-mix(in oklab, white 7%, transparent), 0 10px 26px color-mix(in oklab, black 45%, transparent); }
+.social-graphic .social-player-rich { border-left-width: 1px; }
+.social-graphic .social-player-rich::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 2px; border-radius: 2px; background: currentColor; opacity: .85; }
+.social-graphic .social-player-hero { border-color: color-mix(in oklab, var(--creator-gold) 45%, var(--border)); box-shadow: inset 0 1px 0 color-mix(in oklab, white 9%, transparent), 0 0 34px color-mix(in oklab, var(--creator-gold) 14%, transparent); }
+.social-graphic .social-player-top { border-bottom: 0; padding-bottom: 0; gap: 10px; }
+.social-graphic .social-player-top > span:first-child { font-size: 30px; line-height: 1; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px currentColor; letter-spacing: .02em; }
+.social-graphic .social-player-top > span:nth-child(2) { font-size: 11.5px; letter-spacing: .14em; color: var(--muted-foreground); }
+.social-graphic .social-player-top > span.text-destructive { font-size: 11px; border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; }
+.social-graphic .social-player-rich .social-player-identity { background: none; padding-block: 8px 4px; gap: 14px; }
+.social-graphic .social-player-rich .social-portrait { width: 86px; height: 86px; border-radius: 999px; object-fit: cover; object-position: 50% 12%; background: radial-gradient(circle at 50% 30%, color-mix(in oklab, currentColor 30%, var(--creator-panel-raised)), var(--creator-panel) 72%); box-shadow: 0 0 0 2px var(--creator-gold), 0 0 0 5px color-mix(in oklab, black 60%, transparent), 0 12px 26px color-mix(in oklab, black 55%, transparent); filter: none; }
+.social-graphic .social-player-hero .social-portrait { width: 104px; height: 104px; }
+.social-graphic .social-player-name { font-size: 31px; line-height: .92; text-transform: uppercase; letter-spacing: .01em; }
+.social-graphic .social-player-hero .social-player-name { font-size: 38px; }
+.social-graphic .social-player-identity .text-\[11px\] { font-size: 13px; }
+.social-graphic .social-player-rich .social-player-number strong { font-size: 58px; letter-spacing: -.01em; }
+.social-graphic .social-player-hero .social-player-number strong { font-size: 68px; }
+.social-graphic .social-player-number span { font-size: 10.5px !important; letter-spacing: .14em; }
+
+/* Rating chip + meter */
+.social-graphic .social-rating { margin-top: 8px; border-width: 1px; border-color: color-mix(in oklab, currentColor 60%, transparent); background: color-mix(in oklab, currentColor 12%, var(--creator-panel)); padding: 4px 12px; gap: 4px 10px; }
+.social-graphic .social-rating > span { font-size: 10.5px; letter-spacing: .14em; }
+.social-graphic .social-rating > b { font-size: 14px; letter-spacing: .04em; }
+.social-graphic .social-meter { gap: 3px; }
+.social-graphic .social-meter em { width: 15px; height: 7px; border-radius: 3px; }
+.social-graphic .social-number-rating .social-rating > b { font-size: 22px; }
+
+/* Evidence sections */
+.social-graphic .social-sections { gap: 10px; margin-top: 8px; }
+.social-graphic .social-section { border-top: 1px solid color-mix(in oklab, var(--creator-paper) 9%, transparent); padding-top: 8px; }
+.social-graphic .social-section-title { font-size: 11px; letter-spacing: .22em; color: color-mix(in oklab, var(--creator-gold) 80%, var(--creator-paper)); margin-bottom: 7px; }
+.social-graphic .social-facts { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 7px; }
+.social-graphic .social-facts > div { background: color-mix(in oklab, var(--creator-paper) 4.5%, transparent); border: 1px solid color-mix(in oklab, var(--creator-paper) 7%, transparent); border-radius: 12px; padding: 8px 10px; }
+.social-graphic .social-facts strong { font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1; letter-spacing: .01em; }
+.social-graphic .social-facts span { font-size: 11px; margin-top: 4px; letter-spacing: .02em; }
+.social-graphic .social-compare > div { grid-template-columns: 92px 1fr 58px; font-size: 13px; margin-top: 6px; }
+.social-graphic .social-bar { height: 12px; border-radius: 999px; background: var(--creator-track); overflow: hidden; display: block; }
+.social-graphic .social-bar i { display: block; height: 100%; border-radius: 999px; background: currentColor; box-shadow: inset 0 1px 0 color-mix(in oklab, white 30%, transparent); }
+.social-graphic .social-compare b { font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1; }
+.social-graphic .social-games > div { grid-template-columns: 38px 1fr 48px; font-size: 13px; padding-block: 5px; border-bottom: 1px solid color-mix(in oklab, var(--creator-paper) 6%, transparent); }
+.social-graphic .social-games > div:last-child { border-bottom: 0; }
+.social-graphic .social-games b { color: var(--creator-gold); }
+.social-graphic .social-games strong { font-family: var(--font-display); font-weight: 400; font-size: 20px; }
+.social-graphic .social-sched { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 7px; }
+.social-graphic .social-sched > div { border-radius: 12px; padding: 7px 9px; font-size: 12px; background: color-mix(in oklab, var(--creator-paper) 4%, transparent); }
+.social-graphic .social-sched > div b { font-size: 15px; }
+.social-graphic .social-sched small { font-size: 10px; }
+.social-graphic .social-bullets { font-size: 15px; gap: 6px; }
+.social-graphic .social-bullets li::before { background: var(--creator-gold); top: .45em; }
+.social-graphic .social-split { height: 14px; border-radius: 999px; gap: 2px; }
+.social-graphic .social-split-legend { font-size: 12px; gap: 12px; margin-top: 7px; }
+.social-graphic .social-split-legend b { font-family: var(--font-display); font-weight: 400; font-size: 16px; }
+.social-graphic .social-usage > div { font-size: 11px; }
+.social-graphic .social-usage-col { height: 56px; border-radius: 8px; width: 64%; }
+.social-graphic .social-usage-col i { border-radius: 8px 8px 0 0; background: linear-gradient(180deg, var(--creator-cyan), color-mix(in oklab, var(--creator-cyan) 55%, black)) !important; }
+.social-graphic .social-usage b { font-family: var(--font-display); font-weight: 400; font-size: 18px; }
+.social-graphic .social-chart-key { font-size: 12px; }
+
+/* The creator's take reads like a pull quote */
+.social-graphic .social-take { margin-top: 10px; font-size: 15.5px; line-height: 1.38; border-left: 3px solid var(--creator-gold); background: linear-gradient(90deg, color-mix(in oklab, var(--creator-gold) 10%, transparent), transparent 80%); padding: 8px 10px 8px 12px; border-radius: 0 10px 10px 0; }
+.social-graphic .social-caution { font-size: 10px; letter-spacing: .02em; opacity: .85; }
+
+/* Verdict stamp */
+.social-graphic .creator-stamp { border-color: var(--creator-gold) !important; background: radial-gradient(60% 100% at 50% 50%, color-mix(in oklab, var(--creator-gold) 14%, transparent), transparent); }
+
+/* Footer: call to action, site, QR */
+.social-graphic footer { border-top: 1px solid color-mix(in oklab, var(--creator-gold) 28%, transparent) !important; padding-top: 12px; }
+.social-graphic .social-promotion { border-left: 0; padding-left: 0; }
+.social-graphic .social-promotion p:first-child { font-size: 22px; line-height: 1.02; text-transform: uppercase; background: var(--creator-metal); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.social-graphic .social-promotion .font-mono { font-family: var(--font-sans); font-size: 14px; letter-spacing: .06em; color: var(--creator-paper); }
+.social-graphic .social-promotion img { width: 64px; height: 64px; border-radius: 10px; box-shadow: 0 0 0 2px var(--creator-gold); }
+.social-graphic footer > p { font-size: 10px; letter-spacing: .02em; }
+
+/* Square posts keep the earlier compact sizing so 5-player lists still fit. */
+.social-graphic.creator-square .social-title { font-size: 34px; }
+.social-graphic.creator-square .social-player { border-radius: 12px; padding: 6px 10px; }
+.social-graphic.creator-square .social-player-rich .social-portrait { width: 44px; height: 44px; box-shadow: 0 0 0 1.5px var(--creator-gold); }
+.social-graphic.creator-square .social-player-name { font-size: 22px; }
+.social-graphic.creator-square .social-player-rich .social-player-number strong { font-size: 34px; }
+.social-graphic.creator-square .social-player-top > span:first-child { font-size: 18px; }
+.social-graphic.creator-square .social-facts strong { font-size: 16px; }
+.social-graphic.creator-square .social-facts > div { padding: 4px 7px; border-radius: 8px; }
+.social-graphic.creator-square .social-take { font-size: 11px; padding: 4px 8px; margin-top: 4px; }
+.social-graphic.creator-square .social-kicker { margin-top: 10px; font-size: 10px; }
+
+/* Ranked list layout — "Top 5" posts */
+.social-rank-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.social-rank-row { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 16px; border: 1px solid color-mix(in oklab, var(--creator-gold) 20%, var(--border)); background: var(--creator-player); box-shadow: inset 0 1px 0 color-mix(in oklab, white 6%, transparent); }
+.social-rank-row:first-child { border-color: color-mix(in oklab, var(--creator-gold) 50%, var(--border)); box-shadow: inset 0 1px 0 color-mix(in oklab, white 8%, transparent), 0 0 28px color-mix(in oklab, var(--creator-gold) 12%, transparent); }
+.social-rank-n { width: 40px; flex-shrink: 0; text-align: center; font-size: 34px; line-height: 1; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px currentColor; }
+.social-rank-row:first-child .social-rank-n { -webkit-text-fill-color: currentColor; }
+.social-rank-row .social-portrait { width: 64px; height: 64px; border-radius: 999px; object-fit: cover; object-position: 50% 12%; background: radial-gradient(circle at 50% 30%, color-mix(in oklab, currentColor 28%, var(--creator-panel-raised)), var(--creator-panel) 72%); box-shadow: 0 0 0 2px var(--creator-gold), 0 8px 18px color-mix(in oklab, black 55%, transparent); flex-shrink: 0; }
+.social-rank-row .social-player-name { font-size: 25px; line-height: .95; text-transform: uppercase; color: var(--foreground); }
+.social-rank-meta { margin-top: 3px; font-size: 12px; color: var(--muted-foreground); letter-spacing: .02em; }
+.social-rank-meta b { font-weight: 800; }
+.social-rank-call { display: inline-block; margin-top: 5px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; padding: 2px 9px; border-radius: 999px; border: 1px solid color-mix(in oklab, currentColor 55%, transparent); background: color-mix(in oklab, currentColor 12%, transparent); }
+.social-rank-take { margin-top: 5px; font-size: 12.5px; line-height: 1.3; color: var(--foreground); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.social-rank-number { flex-shrink: 0; min-width: 70px; text-align: right; }
+.social-rank-number strong { display: block; font-size: 44px; line-height: .95; }
+.social-rank-number span { display: block; margin-top: 2px; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted-foreground); }
+.social-graphic.creator-square .social-rank-list { gap: 5px; }
+.social-graphic.creator-square .social-rank-row { padding: 5px 10px 5px 6px; gap: 8px; border-radius: 10px; }
+.social-graphic.creator-square .social-rank-row .social-portrait { width: 38px; height: 38px; }
+.social-graphic.creator-square .social-rank-row .social-player-name { font-size: 19px; }
+.social-graphic.creator-square .social-rank-n { font-size: 22px; width: 26px; }
+.social-graphic.creator-square .social-rank-take { display: none; }
+.social-graphic.creator-square .social-rank-number strong { font-size: 28px; }
+.social-t-tough { background-image: linear-gradient(110deg, color-mix(in oklab, var(--destructive) 14%, transparent), transparent 55%); }
+
+/* Creator Studio shell v2: premium masthead, always-visible sticky desk pills. */
+.creator-title { letter-spacing: .01em; }
+.creator-title-gold { background: var(--creator-metal); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.creator-nav-bar { background: color-mix(in oklab, var(--creator-ink) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid color-mix(in oklab, var(--creator-gold) 22%, transparent); }
+.creator-navigation.creator-pills { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; border-bottom: 0; padding-block: 8px; scrollbar-width: none; }
+.creator-navigation.creator-pills::-webkit-scrollbar { display: none; }
+.creator-navigation.creator-pills > button { border-radius: 999px; border: 1px solid var(--border); border-bottom-width: 1px; background: color-mix(in oklab, var(--creator-paper) 3%, transparent); }
+.creator-navigation.creator-pills > button:hover { background: var(--surface-2); }
+.creator-navigation.creator-pills [aria-current="page"] { border: 1px solid transparent; background: var(--creator-metal); color: var(--creator-ink); }
+.creator-navigation.creator-pills [aria-current="page"] .text-muted-foreground { color: color-mix(in oklab, var(--creator-ink) 70%, transparent); }
+.creator-hub .creator-masthead .creator-brand-row { padding-block: 18px; }
+.creator-hub .panel, .creator-hub .creator-desk-link { border-radius: 18px; }
+.creator-desk-link::before { background: var(--creator-gold) !important; }
+.creator-data-strip strong { color: var(--creator-gold); font-family: var(--font-display); font-weight: 400; font-size: 1.6em; }
+.creator-quick-tile { border-radius: 16px; border: 1px solid color-mix(in oklab, var(--creator-gold) 22%, var(--border)); background: var(--creator-player); box-shadow: inset 0 1px 0 color-mix(in oklab, white 5%, transparent); }
+.creator-quick-tile:hover { border-color: var(--creator-gold); background: var(--creator-selected); }
