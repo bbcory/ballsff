@@ -24,6 +24,7 @@ import { SwipeBackNavigator } from "@/components/swipe-back";
 import { LaunchReset } from "@/components/launch-reset";
 import { WhatsNewPopup } from "@/components/whats-new/whats-new-popup";
 import { CardsIntro } from "@/components/cards/cards-intro";
+import { DesignMode } from "@/components/design-mode";
 import { GetAppBanner } from "@/components/get-app-banner";
 import { StaleAppReload } from "@/components/stale-app-reload";
 
@@ -109,6 +110,7 @@ function RootComponent() {
       <AuthProvider>
         <ScreenCache />
         <ProfileAppearance />
+        <DesignMode />
         <MedianNative />
         <SwipeBackNavigator />
         <ActivityTracker />

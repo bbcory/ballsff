@@ -5,9 +5,17 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { updateMyProfile } from "@/lib/profile.functions";
+import { useDesignMode } from "@/components/design-mode";
+import { PremiumAppearanceEditor } from "./premium-appearance-editor";
 import { APPEARANCE_PRESETS, BACKGROUND_OPTIONS, TRIM_OPTIONS, appearanceSchema, savedAppearance } from "@/lib/appearance";
 
 export function AppearanceEditor() {
+  const design = useDesignMode();
+  if (design === "premium") return <PremiumAppearanceEditor />;
+  return <ClassicAppearanceEditor />;
+}
+
+function ClassicAppearanceEditor() {
   const { profile, refresh } = useAuth();
   const save = useServerFn(updateMyProfile);
   const [choice, setChoice] = useState(() => savedAppearance(profile));

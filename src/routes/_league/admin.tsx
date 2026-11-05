@@ -1,5 +1,6 @@
 import { getAutoRankSettings, setAutoRank } from "@/lib/auto-rank.functions";
 import { AdminCardsTools } from "@/components/cards/admin-cards-tools";
+import { DesignSwitch } from "@/components/admin/design-switch";
 import { PointsAdjuster } from "@/components/admin/points-adjuster";
 import { useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -468,6 +469,8 @@ function OwnerTools() {
           </Link>
         ))}
       </div>
+
+      <DesignSwitch />
 
       <AdminCardsTools />
 

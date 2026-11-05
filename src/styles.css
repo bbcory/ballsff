@@ -905,3 +905,144 @@ body {
 .creator-hub .forecast-pick-row:hover, .creator-hub .forecast-pick-row:focus-visible { border-left-color: var(--lab); background: var(--surface); }
 .creator-hub .forecast-pick-list { background: var(--creator-player); }
 @media (prefers-reduced-motion: reduce) { .creator-navigation > button, .creator-desk-link { transition: none; } }
+
+/* ===================================================================== *
+ * PREMIUM DESIGN (default). html[data-design="premium"]; the site admin   *
+ * can switch everyone back to the original look ("classic"), which these  *
+ * rules never touch. Only presentation lives here: colors, surfaces,     *
+ * depth and finish — no screen changes what it shows or does.            *
+ * Themes come from each person's saved trim (data-accent) and            *
+ * background (data-background); see src/lib/design.ts for the mapping.   *
+ * ===================================================================== */
+
+/* Ground: Obsidian (default). Fixed neutrals shared by every theme. */
+html[data-design="premium"] {
+  --radius: 0.9rem;
+  --background: #08080a;
+  --foreground: #f5f2ea;
+  --surface: #0f0f13;
+  --surface-2: #16161c;
+  --card: #111115;
+  --card-foreground: #f5f2ea;
+  --popover: #141419;
+  --popover-foreground: #f5f2ea;
+  --secondary: #1a1a20;
+  --secondary-foreground: #f1ede4;
+  --muted: #1d1d24;
+  --muted-foreground: #a29e95;
+  --accent-foreground: #f5f2ea;
+  --border: #25252c;
+  --input: #2b2b33;
+  --sidebar: #0c0c10;
+  --sidebar-foreground: #f1ede4;
+  --sidebar-accent: #1a1a20;
+  --sidebar-accent-foreground: #f5f2ea;
+  --sidebar-border: #25252c;
+  --success: oklch(0.79 0.14 158);
+  --destructive: oklch(0.68 0.2 26);
+
+  /* Gold (default theme; also the original blue default). */
+  --primary: #d6b25e;
+  --primary-foreground: #1a1405;
+  --metal: linear-gradient(135deg, #f6e6b0 0%, #d6b25e 46%, #9c7424 100%);
+  --metal-light: #f2dda0;
+  --metal-glow: rgba(214, 178, 94, 0.26);
+
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-ring: var(--primary);
+  --accent: color-mix(in oklab, var(--primary) 14%, var(--card));
+  --gradient-accent: var(--metal);
+  --gradient-hero: radial-gradient(120% 90% at 85% -20%, var(--metal-glow), transparent 60%), linear-gradient(180deg, var(--surface-2), var(--background));
+  --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.045) inset, 0 18px 40px -28px rgba(0, 0, 0, 0.95);
+  --shadow-glow: 0 0 0 1px color-mix(in oklab, var(--primary) 40%, transparent), 0 12px 36px -14px var(--metal-glow);
+}
+
+/* Backgrounds */
+html[data-design="premium"][data-background="graphite"] {
+  --background: #111216; --surface: #17181d; --surface-2: #1e1f25; --card: #18191e; --popover: #1c1d22;
+  --secondary: #202127; --muted: #23242b; --border: #2c2d34; --input: #33343c; --sidebar: #141519; --sidebar-border: #2c2d34;
+}
+html[data-design="premium"][data-background="ocean"] {
+  --background: #070a12; --surface: #0d1220; --surface-2: #141a2a; --card: #0f1524; --popover: #131a2b;
+  --secondary: #161d2e; --muted: #182033; --border: #222b40; --input: #2a3550; --sidebar: #0a0f1b; --sidebar-border: #222b40;
+}
+
+/* Themes */
+html[data-design="premium"][data-accent="silver"] {
+  --primary: #d4dce6; --primary-foreground: #0b0e12; --metal-light: #f5f8fb; --metal-glow: rgba(212, 220, 230, 0.2);
+  --metal: linear-gradient(135deg, #ffffff 0%, #d4dce6 45%, #7e8a99 100%);
+}
+html[data-design="premium"]:is([data-accent="pink"], [data-accent="coral"], [data-accent="red"], [data-accent="orange"], [data-accent="lavender"]) {
+  --primary: #e6a88f; --primary-foreground: #1c0d08; --metal-light: #f8d7c9; --metal-glow: rgba(230, 168, 143, 0.26);
+  --metal: linear-gradient(135deg, #fbe2d6 0%, #e6a88f 46%, #a5644d 100%);
+}
+html[data-design="premium"]:is([data-accent="green"], [data-accent="mint"], [data-accent="lime"], [data-accent="teal"]) {
+  --primary: #5ccb9b; --primary-foreground: #04140d; --metal-light: #bdefd8; --metal-glow: rgba(92, 203, 155, 0.22);
+  --metal: linear-gradient(135deg, #d3f7e6 0%, #5ccb9b 46%, #2e7d5b 100%);
+}
+html[data-design="premium"]:is([data-accent="ice"], [data-accent="violet"]) {
+  --primary: #7ea6ff; --primary-foreground: #050b1c; --metal-light: #d2e0ff; --metal-glow: rgba(126, 166, 255, 0.24);
+  --metal: linear-gradient(135deg, #e1eaff 0%, #7ea6ff 46%, #3d5fb8 100%);
+}
+
+/* ---------- finish ---------- */
+
+/* A soft metal glow at the top of every screen. */
+html[data-design="premium"] body {
+  background-image: radial-gradient(760px 340px at 85% -120px, var(--metal-glow), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+html[data-design="premium"] ::selection { background: color-mix(in oklab, var(--primary) 40%, transparent); }
+
+/* Panels and cards: layered dark surfaces with a faint top highlight. */
+html[data-design="premium"] .panel {
+  background-image: linear-gradient(180deg, var(--surface-2), var(--card));
+  border-color: color-mix(in oklab, var(--foreground) 8%, transparent);
+  border-radius: 1.15rem;
+}
+html[data-design="premium"] :is(.rounded-xl, .rounded-2xl, .rounded-lg):is(.bg-card, .bg-surface-2, .bg-surface-1, .bg-surface) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+/* Every solid accent fill becomes the theme's metal: buttons, active tabs and pills, bars. */
+html[data-design="premium"] .bg-primary {
+  background-image: var(--metal);
+}
+html[data-design="premium"] .bg-primary.text-primary-foreground {
+  box-shadow: 0 8px 22px -8px var(--metal-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+html[data-design="premium"] .bg-primary.text-primary-foreground:active { filter: brightness(0.95); }
+
+/* Accent borders read as a thin metal line. */
+html[data-design="premium"] .border-primary { border-color: color-mix(in oklab, var(--primary) 70%, transparent); }
+
+/* Headlines: a touch more air in the display face. */
+html[data-design="premium"] :is(h1, h2, h3, h4, .font-display) { letter-spacing: 0.015em; }
+
+/* Headshots: a thin metal ring, a spotlight behind the cut-out and depth. */
+html[data-design="premium"] :is(.rounded-full, [data-headshot]):has(> img[src*="headshots"]),
+html[data-design="premium"] [data-headshot] {
+  border-color: transparent;
+  background: radial-gradient(circle at 50% 32%, color-mix(in oklab, var(--foreground) 14%, var(--surface-2)), var(--card) 72%);
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--primary) 80%, transparent), 0 0 0 3px rgba(0, 0, 0, 0.55), 0 6px 14px -6px rgba(0, 0, 0, 0.8);
+}
+/* No photo: initials in the display face, in metal. */
+html[data-design="premium"] [data-headshot]:not(:has(img)) {
+  font-family: var(--font-display);
+  font-size: 1.05em;
+  color: var(--metal-light);
+  letter-spacing: 0.04em;
+}
+
+/* Sheets and dialogs: a metal hairline on top. */
+html[data-design="premium"] [role="dialog"] {
+  border-color: color-mix(in oklab, var(--primary) 22%, var(--border));
+}
+
+/* Live red stays a clear signal on black. */
+html[data-design="premium"] .bg-destructive { background-image: none; }

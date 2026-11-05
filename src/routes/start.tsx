@@ -1,5 +1,8 @@
 import { BrandLogo } from "@/components/brand-logo";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { liveCountsQuery } from "@/lib/sports-scores-queries";
+import { useDesignMode } from "@/components/design-mode";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { BarChart3, ChevronDown, FlaskConical, HeartPulse, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 
@@ -103,6 +106,7 @@ function StartPage() {
             checked={defaultPick === "live"}
             onCheck={() => saveDefault(defaultPick === "live" ? "choose" : "live")}
             onOpen={() => open("live")}
+            live={<LiveNow onOpen={() => open("live")} />}
           />
         </div>
 
@@ -174,7 +178,9 @@ function ChoiceCard({
   checked,
   onCheck,
   onOpen,
+  live,
 }: {
+  live?: ReactNode;
   icon: typeof Trophy;
   title: string;
   kicker: string;
@@ -204,6 +210,7 @@ function ChoiceCard({
           Set default
         </button>
       </div>
+      {live}
       <div className="mt-3 grid gap-1.5">
         {bullets.map((b) => (
           <p key={b} className="flex items-center gap-2 text-[12px] text-muted-foreground">
@@ -215,5 +222,22 @@ function ChoiceCard({
         Open {title}
       </Button>
     </section>
+  );
+}
+
+/** Premium design only: how many games are live right now, one tap into Scores. */
+function LiveNow({ onOpen }: { onOpen: () => void }) {
+  const design = useDesignMode();
+  const counts: Record<string, number> | undefined = useQuery({ ...liveCountsQuery, enabled: design === "premium" }).data;
+  if (design !== "premium" || !counts) return null;
+  const total = Object.values(counts).reduce((a, n) => a + n, 0);
+  if (!total) return null;
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([sport, n]) => `${sport.toUpperCase()} ${n}`).join(" · ");
+  return (
+    <button type="button" onClick={onOpen} className="mt-3 flex w-full items-center gap-2 rounded-xl border border-border bg-background/40 px-3 py-2 text-left">
+      <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-destructive" />
+      <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-destructive">{total} live</span>
+      <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">{top}</span>
+    </button>
   );
 }
