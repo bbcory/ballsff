@@ -1358,7 +1358,8 @@ html[data-design="premium"] [data-radix-dialog-overlay], html[data-design="premi
 @keyframes bbSheetUp { from { transform: translate(-50%, 24px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @media (max-width: 640px) {
   html[data-design="premium"] [data-bb-dialog] {
-    top: auto !important; bottom: 0 !important; left: 50% !important; transform: translate(-50%, 0) !important;
+    top: auto !important; bottom: 0 !important; left: 50% !important; transform: translate(-50%, 0) !important; translate: none !important;
+    max-height: calc(100dvh - 3rem); overflow-y: auto;
     width: 100% !important; max-width: 100% !important;
     border-radius: 26px 26px 0 0 !important; border: 1px solid color-mix(in oklab, var(--primary) 28%, var(--border)) !important; border-bottom: 0 !important;
     padding-bottom: max(1.5rem, var(--safe-bottom)) !important;
@@ -1407,3 +1408,5 @@ html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"
 @keyframes bbDotPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 60%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } }
 .bb-avatar-dot { animation: bbDotPulse 2.2s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .bb-avatar-dot { animation: none; } }
+@keyframes bbSplashOut { from { opacity: 1; } to { opacity: 0; } }
+.bb-splash-handoff { animation: bbSplashOut .4s ease-out both; }

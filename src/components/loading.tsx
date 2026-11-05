@@ -54,20 +54,53 @@ export function LoadingLine({ children, className, delay = 150 }: { children: Re
 
 /**
  * Full-screen branded loader for the moments the app has nothing to show yet.
- * Premium: real logo on black with a gold glow. Classic: handled by the caller.
+ * It is drawn exactly like the native app's splash (centered mark on black),
+ * so a cold launch reads as one continuous screen: native splash → this → the
+ * start screen, which this fades into. The wordmark and bar only appear if the
+ * wait drags on past a second.
  */
+const SPLASH_EVENT = "bb:splash-hidden";
+
 export function PremiumSplash({ tagline = "Scores · Fantasy · The Lab" }: { tagline?: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 1100);
+    return () => { clearTimeout(t); window.dispatchEvent(new Event(SPLASH_EVENT)); };
+  }, []);
   return (
-    <div className="bb-splash-premium relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background">
-      <div aria-hidden className="bb-splash-glow pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+    <div className="bb-splash-premium relative flex min-h-screen flex-col items-center justify-center overflow-hidden" style={{ background: "#08080A" }}>
+      <div aria-hidden className={cn("bb-splash-glow pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity duration-700", slow ? "opacity-100" : "opacity-0")} />
       <div className="relative flex flex-col items-center px-6">
-        <LoadingMark size={112} />
-        <h1 className="mt-6 font-display text-[40px] uppercase leading-none tracking-[0.08em]">
-          BB <span className="bb-metal-text">Sports</span>
-        </h1>
-        <p className="mt-2 text-[10.5px] font-semibold uppercase tracking-[0.34em] text-muted-foreground">{tagline}</p>
-        <LoadingBar className="mt-9 w-44" />
+        <LoadingMark size={112} className={slow ? "" : "[animation:none]"} />
+        <div className={cn("flex flex-col items-center transition-opacity duration-500", slow ? "opacity-100" : "opacity-0")}>
+          <h1 className="mt-6 font-display text-[40px] uppercase leading-none tracking-[0.08em]">
+            BB <span className="bb-metal-text">Sports</span>
+          </h1>
+          <p className="mt-2 text-[10.5px] font-semibold uppercase tracking-[0.34em] text-muted-foreground">{tagline}</p>
+          <LoadingBar className="mt-9 w-44" />
+        </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Mounted once at the root: when a splash leaves, this paints a copy over the
+ * new screen and fades it out, so the start screen appears underneath instead
+ * of cutting in. Premium only.
+ */
+export function SplashHandoff() {
+  const premium = useDesignMode() === "premium";
+  const [fading, setFading] = useState(false);
+  useEffect(() => {
+    const on = () => { setFading(true); const t = setTimeout(() => setFading(false), 420); return () => clearTimeout(t); };
+    window.addEventListener(SPLASH_EVENT, on);
+    return () => window.removeEventListener(SPLASH_EVENT, on);
+  }, []);
+  if (!premium || !fading) return null;
+  return (
+    <div aria-hidden className="bb-splash-handoff pointer-events-none fixed inset-0 z-[300] flex items-center justify-center" style={{ background: "#08080A" }}>
+      <img src={BRAND_MARK} alt="" width={112} height={112} className="rounded-full" />
     </div>
   );
 }

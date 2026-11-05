@@ -26,7 +26,8 @@ export function PageTransition({ children, scope = "page" }: { children: ReactNo
   const dirRef = useRef<Direction | null>(null);
   if (prev.current !== null && prev.current !== key) {
     const a = depth(prev.current), b = depth(key);
-    dirRef.current = scope === "root" ? "cross" : b > a ? "forward" : b < a ? "back" : "cross";
+    const launchHop = scope === "root" && (prev.current === "" || prev.current === "start" || key === "start");
+    dirRef.current = launchHop ? null : scope === "root" ? "cross" : b > a ? "forward" : b < a ? "back" : "cross";
   }
   useEffect(() => { prev.current = key; }, [key]);
   const dir = prev.current === null || prev.current === key ? null : dirRef.current;

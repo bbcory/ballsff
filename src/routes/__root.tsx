@@ -27,7 +27,7 @@ import { CardsIntro } from "@/components/cards/cards-intro";
 import { DesignMode } from "@/components/design-mode";
 import { GetAppBanner } from "@/components/get-app-banner";
 import { StaleAppReload } from "@/components/stale-app-reload";
-import { NavProgress } from "@/components/loading";
+import { NavProgress, SplashHandoff } from "@/components/loading";
 import { PageTransition } from "@/components/page-transition";
 import { CelebrationHost } from "@/components/celebration";
 
@@ -120,6 +120,7 @@ function RootComponent() {
         <LaunchReset />
         <StaleAppReload />
         <NavProgress />
+        <SplashHandoff />
         <CelebrationHost />
         <GetAppBanner />
         <PageTransition scope="root"><Outlet /></PageTransition>
