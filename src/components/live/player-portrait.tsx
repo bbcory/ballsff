@@ -1,3 +1,4 @@
+import { EspnImg } from "@/components/espn-img";
 import { useEffect, useState } from "react";
 import type { SportKey } from "@/lib/sports-config";
 
@@ -10,6 +11,6 @@ export function PlayerPortrait({ sport, id, headshot, name }: { sport: SportKey;
   const src = sources[index];
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("");
   return <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[11px] font-bold text-muted-foreground">
-    {src ? <img src={src} alt={name} className="h-full w-full object-cover" onError={() => setIndex((current) => current + 1)} /> : initials}
+    {src ? <EspnImg src={src} px={40} alt={name} className="h-full w-full object-cover" onError={() => setIndex((current) => current + 1)} /> : initials}
   </span>;
 }

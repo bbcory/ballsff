@@ -1,3 +1,4 @@
+import { EspnImg } from "@/components/espn-img";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -201,7 +202,7 @@ export function StatTable({
                   <td className="sticky left-0 z-10 bg-surface-2 px-3 py-2 group-even:bg-background">
                     <span className="flex items-center gap-2">
                       <span className="w-4 shrink-0 text-[10px] text-muted-foreground">{rowIndex + 1}</span>
-                       {r.logo && <img src={r.logo} alt="" loading="lazy" className="h-6 w-6 shrink-0 object-contain" />}
+                       {r.logo && <EspnImg src={r.logo} px={24} alt="" className="h-6 w-6 shrink-0 object-contain" />}
                       {linkTeams && r.teamCode ? (
                         <Link
                           to="/live/team/$sport/$teamId"

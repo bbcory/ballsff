@@ -1,0 +1,7 @@
+# Hashed build files never change once published: let phones keep them for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The app worker must always be checked fresh so a Publish reaches phones.
+/sw.js
+  Cache-Control: no-cache

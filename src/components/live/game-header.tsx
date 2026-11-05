@@ -5,6 +5,7 @@
  * bonus, power play…) so the top of the screen carries as much information
  * as the rest of it.
  */
+import { EspnImg } from "@/components/espn-img";
 import { Link } from "@tanstack/react-router";
 import { Bell, Share2, Star, Ticket } from "lucide-react";
 import { toast } from "sonner";
@@ -102,7 +103,7 @@ function TeamSide({
         style={team.color ? { backgroundColor: `${team.color}1f` } : undefined}
       >
         {team.logo ? (
-          <img src={team.logo} alt="" loading="lazy" className="h-8 w-8 object-contain" />
+          <EspnImg src={team.logo} px={32} alt="" className="h-8 w-8 object-contain" />
         ) : (
           <span className="h-6 w-6 rounded-full bg-surface-2" />
         )}

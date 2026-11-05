@@ -1,3 +1,4 @@
+import { EspnImg } from "@/components/espn-img";
 import { Link } from "@tanstack/react-router";
 import { ImageDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ export function TeamBoxTable({ sport, table, groups, grades, onShare, title = ""
           return <tr key={`${row.athleteId || row.name}-${i}`} className="border-b border-border/40">
             <td className={`sticky left-0 z-10 w-40 min-w-40 max-w-40 ${pin} py-2 pr-2 ${premium ? "pl-3.5" : ""}`}>
               <div className="flex items-center gap-2">
-                <span data-headshot className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[10px] text-muted-foreground">{row.headshot ? <img src={row.headshot} alt="" className="size-full object-cover object-top" loading="lazy" /> : initials}</span>
+                <span data-headshot className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[10px] text-muted-foreground">{row.headshot ? <EspnImg src={row.headshot} px={36} alt="" className="size-full object-cover object-top" /> : initials}</span>
                 <div className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-1">{row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="block truncate text-[12px] font-semibold" aria-label={`Open ${row.name} profile`}>{row.name}</Link> : <span className="block truncate text-[12px] font-semibold">{row.name}</span>}<OwnedCardMark tier={owned.get(row.athleteId)} />{row.athleteId ? <button type="button" onClick={() => onShare(row.athleteId)} aria-label={`Save ${row.name}'s stat line image`} title="Save stat line image" className="-my-1 ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"><ImageDown className="h-3.5 w-3.5" /></button> : null}</span>
                   <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">

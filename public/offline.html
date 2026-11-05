@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#08080A" />
+<title>BB Sports — offline</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #08080A; color: #F4F1EA; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 24px calc(32px + env(safe-area-inset-bottom)); text-align: center; }
+  .mark { width: 88px; height: 88px; border-radius: 22px; display: grid; place-items: center; background: radial-gradient(120% 120% at 30% 20%, #1c1a16 0%, #0d0c0b 70%); box-shadow: 0 0 0 1px rgba(212,175,55,.35), 0 18px 40px rgba(0,0,0,.6); }
+  .mark span { font-weight: 900; font-size: 34px; letter-spacing: -2px; background: linear-gradient(180deg, #F6E3A1, #C9A23A 60%, #8C6A1C); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h1 { margin: 6px 0 0; font-size: 20px; font-weight: 700; }
+  p { margin: 0; max-width: 300px; font-size: 14px; line-height: 1.45; color: #A9A397; }
+  button { margin-top: 6px; appearance: none; border: 0; border-radius: 999px; padding: 13px 28px; font: inherit; font-weight: 700; font-size: 15px; color: #0B0A08; background: linear-gradient(180deg, #F2D97F, #C9A23A); }
+  button:active { transform: scale(.97); }
+  small { font-size: 12px; color: #6F6A61; }
+</style>
+</head>
+<body>
+<main>
+  <div class="mark" aria-hidden="true"><span>BB</span></div>
+  <h1>You're offline</h1>
+  <p>BB Sports needs a connection for scores and leagues. It'll pick up where you left off once you're back.</p>
+  <button type="button" id="retry">Try again</button>
+  <small id="status">Waiting for a connection…</small>
+</main>
+<script>
+  (function () {
+    var status = document.getElementById("status");
+    function go() {
+      status.textContent = "Reconnecting…";
+      if (window.median && window.median.webview && typeof window.median.webview.reload === "function") {
+        try { window.median.webview.reload(); return; } catch (e) {}
+      }
+      if (location.protocol === "file:") { location.href = "https://bbsports.app/start"; return; }
+      location.reload();
+    }
+    document.getElementById("retry").addEventListener("click", go);
+    window.addEventListener("online", go);
+  })();
+</script>
+</body>
+</html>

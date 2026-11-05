@@ -104,3 +104,16 @@ Full reasoning is in the audit doc Cory has. CI (vitest + tsgo) passed.
 - Tests: `tests/model-audit-fixes.test.ts` (new), `tests/ros-context.test.ts` (cap test updated).
 
 **Deliberately unchanged:** game script and live-script logic, weather, all play-by-play layers, power-score weights, playoff D/ST board order.
+
+## 2026-11-05 — Speed: app worker, small images, tab warm-up (phone session)
+
+**Files touched**
+
+- `public/sw.js` (new): one site worker. Cache-first for hashed `/assets/*`, Google fonts and `/brand`, `/media`; pages network-first with a 2.5 s fallback to the last copy, then `/offline.html`. Never caches data, server fns or `/api`. Carries the Firebase push handlers that were in `firebase-messaging-sw.js` (that file is left in place for old registrations). Messages: `warm` (cache listed asset URLs), `off`/`on` (kill switch).
+- `src/lib/app-worker.ts` (new, tested): `appWorkerUrl(config)` (shared by push and start-up so neither replaces the other), `shouldRegisterAppWorker`, `loadedAssetUrls`, `APP_CACHE_ENABLED`.
+- `src/lib/push.ts`: registers `appWorkerUrl(firebaseConfig)` instead of `/firebase-messaging-sw.js`; `firebaseConfig` exported.
+- `src/components/app-worker.tsx` (new): registers after first paint/idle, warms loaded code files, preloads main tab route chunks, speed tracker + admin readout overlay.
+- `src/components/admin/design-switch.tsx` + `_league/admin.tsx`: "Speed readout" toggle (device only).
+- `src/lib/espn-image.ts`: team logos shrink too. `src/components/espn-img.tsx` (new): thumbnail first, original on error. Used in TeamTile, game header, score boxes, box-score rows, standings, play rows, player portraits, slow-day lists.
+- `public/offline.html` (new, branded, for Median's offline page too), `public/_headers` (immutable `/assets`, `no-cache` `/sw.js`).
+- `AGENTS.md`: replaced "Manifest-only; no offline shell cache" with the worker rule.
