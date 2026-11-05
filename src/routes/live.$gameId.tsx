@@ -3,11 +3,12 @@ import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
 import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ChevronRight, Ticket } from "lucide-react";
 import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 
 import { APP_NAME } from "@/lib/app-config";
-import { isSportKey, periodText, sportHasClock, startEventLabel, type SportKey } from "@/lib/sports-config";
+import { isEventSport, isSportKey, periodText, sportHasClock, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
 import { scoreGameQuery, liveSituationQuery, boxScoreQuery } from "@/lib/sports-scores-queries";
@@ -293,6 +294,18 @@ function GameCenterPage() {
            />
 
           <FavoriteTeamsRow sport={sport} away={game.away} home={game.home} signedIn={Boolean(user)} />
+
+          {(game.status === "in" || game.status === "post") && !isEventSport(sport) && (
+            <Link
+              to="/stubs/new"
+              search={{ ...(game.status === "in" ? { here: "1" as const } : {}), sport, date: game.gameDate, game: gameId, ...(activeCompetition ? { competition: activeCompetition } : {}) }}
+              className="mt-2 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/8 px-3 py-2 text-[12px] font-semibold text-primary"
+            >
+              <Ticket className="h-4 w-4 -rotate-12" />
+              <span className="min-w-0 flex-1 truncate">{game.status === "in" ? "At this game? Check in to Stubs" : "Were you there? Add it to your Stubs"}</span>
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            </Link>
+          )}
 
           {game.status === "pre" && !ufc && (
             <div role="tablist" aria-label="Game sections" className="sticky top-0 z-20 mb-2 mt-2 grid grid-cols-4 border-b border-border bg-background/95 backdrop-blur">

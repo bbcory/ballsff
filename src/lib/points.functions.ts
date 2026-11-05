@@ -32,13 +32,25 @@ export const myPoints = createServerFn({ method: "GET" })
     const db = await admin();
     const [{ data: w }, { data: ledger }] = await Promise.all([
       db.rpc("predict_wallet", { _uid: context.userId }),
-      db.from("predict_ledger").select("id, amount, reason, created_at").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(15),
+      // Enough recent entries to show this week's goals as well as the history list.
+      db.from("predict_ledger").select("id, amount, reason, created_at").eq("user_id", context.userId)
+        .order("created_at", { ascending: false }).limit(80),
     ]);
     return {
       balance: Number((w as any)?.balance ?? 0),
       todayEarned: Number((w as any)?.daily_earned ?? 0),
       history: (ledger ?? []).map((r: any) => ({ id: r.id as string, amount: Number(r.amount), reason: String(r.reason), at: String(r.created_at) })),
     };
+  });
+
+/** Small daily reward for opening Scores, paid once per Eastern day. */
+export const claimScoresCheckin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    const { easternDayKey } = await import("./sports-config");
+    const amount = await award(db, context.userId, 5, "scores_checkin", "scores_day", easternDayKey());
+    return { amount };
   });
 
 /**

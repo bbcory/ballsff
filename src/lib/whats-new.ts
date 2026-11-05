@@ -6,6 +6,8 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "BB Points: tap your balance in the top bar for this week's goals, what you've earned and the shop — plus a daily Scores check-in | /shop",
+  "Stubs: a stadium passport for every NFL, NBA, MLB and NHL building you've been to, On This Day memories, and \"Were you there?\" on every game page | /stubs",
   "Body map: injuries light up on the hurt side (left or right), hockey's upper/lower body listings show the whole area, and Front/Back/Side now turn smoothly | /status/body",
   "Status: search the injury report by player, team or injury, injuries now name the side and type (e.g. Left Knee Sprain), and the report loads instantly | /status",
   "Sharper projections: D/STs now project points and yards allowed from the opponent's Vegas total, yardage bonuses count by their real chance, and live win odds firm up as the clock runs down | /scores",

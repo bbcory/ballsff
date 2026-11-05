@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, MapPin, Plus, Radio, Ticket, Medal } from "lucide-react";
+import { CalendarHeart, ChevronRight, MapPin, Plus, Radio, Ticket, Medal, Stamp } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { recordText, stubResult, stubStats, stubWinner, teamKey, type Stub } from "@/lib/stubs";
+import { onThisDay, recordText, stubPassport, stubResult, stubStats, stubWinner, teamKey, type Stub } from "@/lib/stubs";
+import { easternDayKey } from "@/lib/sports-config";
 import { Button } from "@/components/ui/button";
 import { StubBadgeProgress, StubHighlights } from "@/components/stubs/stubs-extras";
 import { sportLabel, StubCard, StubSkeleton, StubsShell, stubsQuery } from "@/components/stubs/stubs-ui";
@@ -44,6 +45,8 @@ function StubsHome() {
   const stats = useMemo(() => stubStats(stubs), [stubs]);
   const last = stubs.find((s) => s.status === "post") ?? stubs[0];
   const live = stubs.filter((s) => s.status === "in");
+  const memories = useMemo(() => onThisDay(stubs, easternDayKey()), [stubs]);
+  const passport = useMemo(() => stubPassport(stubs), [stubs]);
 
   return (
     <StubsShell title="Stubs" subtitle="Every game you've been in the building for">
@@ -94,9 +97,44 @@ function StubsHome() {
         </Link>
       )}
 
+      {memories.length > 0 && (
+        <section className="mt-4">
+          <h2 className="mb-2 flex items-center gap-1.5 px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
+            <CalendarHeart className="h-3.5 w-3.5" /> On this day
+          </h2>
+          <div className="space-y-2">
+            {memories.slice(0, 3).map(({ stub, yearsAgo }) => (
+              <StubCard key={stub.id} stub={stub} fact={`${yearsAgo} ${yearsAgo === 1 ? "year" : "years"} ago today`} />
+            ))}
+          </div>
+        </section>
+      )}
+
       {stubs.length > 0 ? (
         <>
           <StubHighlights stubs={stubs} />
+          {passport.length > 0 && (
+            <section className="mt-4 rounded-2xl border border-border bg-surface-1 p-3">
+              <h2 className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+                <Stamp className="h-3.5 w-3.5 text-primary" /> Stadium passport
+              </h2>
+              <div className="space-y-2.5">
+                {passport.map((p) => (
+                  <div key={p.sport}>
+                    <div className="flex items-baseline justify-between text-[12px]">
+                      <span className="font-semibold">{p.label} {p.place}</span>
+                      <span className="tabular-nums text-muted-foreground"><span className="font-bold text-foreground">{p.visited}</span>/{p.total}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${(p.visited / p.total) * 100}%` }} />
+                    </div>
+                    <p className="mt-1 truncate text-[10px] text-muted-foreground">{p.homes.join(" · ")}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] text-muted-foreground">Counts each team's home building once. See every game from your stadiums list.</p>
+            </section>
+          )}
           <StubBadgeProgress stubs={stubs} />
         </>
       ) : (

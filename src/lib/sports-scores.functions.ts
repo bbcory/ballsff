@@ -6,7 +6,6 @@ import { normalizeCompetition } from "@/lib/college-divisions";
 
 /** Public Live Scores endpoints. Everything here works signed out. */
 
-const STALE_LIVE_MS = 5_000;
 /** Full schedule reads are heavier; live score/clock uses the league's own feed in between. */
 const FULL_SYNC_MS = 20_000;
 const STALE_IDLE_MS = 120_000;
@@ -39,14 +38,10 @@ export const getScoreboard = createServerFn({ method: "GET" })
     let games = await listGames(data.sport, date, data.competition);
     const newest = games.reduce((max, g) => Math.max(max, new Date(g.updatedAt).getTime()), 0);
     const live = games.some((g) => g.status === "in");
-    // A game that is about to start deserves live-grade freshness too.
-    const soon = games.some(
-      (g) =>
-        g.status === "pre" &&
-        g.startTime !== null &&
-        new Date(g.startTime).getTime() - Date.now() < 20 * 60_000,
-    );
-    const limit = live || soon ? STALE_LIVE_MS : STALE_IDLE_MS;
+    // Live/soon slates stay on the live pace; finished and far-off slates don't make the reader wait on ESPN.
+    const { slateRefreshMs } = await import("@/lib/score-freshness");
+    const { easternDayKey } = await import("@/lib/sports-config");
+    const limit = slateRefreshMs(games, date, easternDayKey());
     // A browser "force" counts at most once every 3 s per slate across all servers.
     const force = data.force && (await (await import("@/lib/shared-refresh.server")).claimRefresh(`force:board:${data.sport}:${data.competition}:${date}`, 3_000));
     if (force || games.length === 0 || Date.now() - newest > limit) {
@@ -151,17 +146,26 @@ export const getScoreGame = createServerFn({ method: "GET" })
 
     let game = await getSportGameRow(data.sport, data.gameId, data.competition);
     if (!game) game = await getGameById(data.sport, data.gameId, data.competition).catch(() => null);
+    const readPlays = () => {
+      if (!game) return Promise.resolve([] as Awaited<ReturnType<typeof listGamePlays>>);
+      // While live, the page sends the newest play it already has, so only new plays travel.
+      const incremental = game.status === "in" && data.afterSequence !== undefined;
+      return listGamePlays(data.sport, data.gameId, game.status === "post" ? 600 : 100, data.competition, incremental ? data.afterSequence : undefined);
+    };
+    let plays = await readPlays();
     if (game) {
       // A browser "force" counts at most once every 3 s per game across all servers.
       const force = data.force && (await (await import("@/lib/shared-refresh.server")).claimRefresh(`force:game:${data.sport}:${data.competition}:${data.gameId}`, 3_000));
-      await pullGame(data.sport, data.competition, data.gameId, game, force);
-      if (game.status !== "post") game = (await getSportGameRow(data.sport, data.gameId, data.competition)) ?? game;
+      // Watched live games are kept current by the viewers' heartbeat and realtime, and long-final
+      // games don't change — answer those from storage instead of waiting on ESPN.
+      const { gameNeedsPull } = await import("@/lib/score-freshness");
+      if (force || gameNeedsPull(game, plays.length > 0 || data.afterSequence !== undefined)) {
+        await pullGame(data.sport, data.competition, data.gameId, game, force);
+        if (game.status !== "post") game = (await getSportGameRow(data.sport, data.gameId, data.competition)) ?? game;
+        plays = await readPlays();
+      }
     }
-    // While live, the page sends the newest play it already has, so only new plays travel.
     const incremental = Boolean(game && game.status === "in" && data.afterSequence !== undefined);
-    const plays = game
-      ? await listGamePlays(data.sport, data.gameId, game.status === "post" ? 600 : 100, data.competition, incremental ? data.afterSequence : undefined)
-      : [];
     // A game that has not started still deserves a screen worth looking at.
     const preview =
       game && game.status === "pre" ? await getGamePreview(data.sport, data.gameId, data.competition).catch(() => null) : null;

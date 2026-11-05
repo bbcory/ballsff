@@ -119,3 +119,43 @@ export function stubDate(d: string, style: "short" | "long" = "short") {
 }
 
 export const SPORT_LABEL_OTHER = "Other";
+
+/** Leagues with a fixed set of home buildings to collect. */
+export const PASSPORT_LEAGUES: Record<string, { label: string; teams: number; place: string }> = {
+  nfl: { label: "NFL", teams: 32, place: "stadiums" },
+  nba: { label: "NBA", teams: 30, place: "arenas" },
+  mlb: { label: "MLB", teams: 30, place: "ballparks" },
+  nhl: { label: "NHL", teams: 32, place: "arenas" },
+};
+
+export interface PassportRow { sport: string; label: string; place: string; visited: number; total: number; homes: string[] }
+
+/**
+ * Stadium passport: how many teams' home buildings you've seen a game in,
+ * per league. Counted by home team, so a team's new stadium still counts once.
+ */
+export function stubPassport(stubs: Stub[]): PassportRow[] {
+  const by = new Map<string, Map<string, string>>();
+  for (const s of stubs) {
+    if (!PASSPORT_LEAGUES[s.sport] || !s.home_team) continue;
+    const homes = by.get(s.sport) ?? new Map<string, string>();
+    homes.set(teamKey(s.home_team, s.home_code), s.home_team);
+    by.set(s.sport, homes);
+  }
+  return [...by.entries()]
+    .map(([sport, homes]) => {
+      const lg = PASSPORT_LEAGUES[sport]!;
+      return { sport, label: lg.label, place: lg.place, visited: Math.min(homes.size, lg.teams), total: lg.teams, homes: [...homes.values()].sort() };
+    })
+    .sort((a, b) => b.visited / b.total - a.visited / a.total);
+}
+
+/** Games you were at on today's date in earlier years, newest first. */
+export function onThisDay(stubs: Stub[], today: string): Array<{ stub: Stub; yearsAgo: number }> {
+  const md = today.slice(5, 10);
+  const year = Number(today.slice(0, 4));
+  return stubs
+    .filter((s) => s.game_date.slice(5, 10) === md && Number(s.game_date.slice(0, 4)) < year)
+    .map((stub) => ({ stub, yearsAgo: year - Number(stub.game_date.slice(0, 4)) }))
+    .sort((a, b) => a.yearsAgo - b.yearsAgo);
+}

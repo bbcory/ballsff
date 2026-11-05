@@ -12,6 +12,7 @@ import { InboxButton } from "@/components/inbox/inbox-button";
 import { LeagueInvitePopup } from "@/lib/league-invites";
 import { AdminQuickMenu } from "@/components/admin/admin-shell";
 import { CreatorEntry } from "@/components/creator/creator-entry";
+import { PointsPill } from "@/components/points-pill";
 
 /**
  * The one header shared by every section: top row = back, optional picker
@@ -67,6 +68,8 @@ export function AppTopBar({
         {user ? (
           <div className="flex shrink-0 items-center gap-1.5">
             <span className="hidden sm:contents"><OnlinePill /></span>
+            {/* BB Points live in the bar wherever there's room (no picker in the middle). */}
+            {!middle && <PointsPill />}
             <AdminQuickMenu className={icon} />
             <InboxButton className={icon} />
             <Link to="/chat" aria-label="People and messages" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>

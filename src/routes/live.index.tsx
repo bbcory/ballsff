@@ -24,6 +24,7 @@ import { liveCountsQuery, scoreboardQuery, sportPrefsQuery, standingsQuery } fro
 import { getScoreboard, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
+import { useScoresCheckin } from "@/components/points-pill";
 import { LiveShell } from "@/components/live/live-shell";
 import { ScoreSchedule } from "@/components/live/score-schedule";
 import { StandingsTable } from "@/components/live/standings-table";
@@ -98,6 +99,7 @@ function ScoreboardPage() {
   useEffect(() => setSlate("all"), [sport, date]);
 
   const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
+  useScoresCheckin(Boolean(user));
   const favorites = useMemo(
     () => (prefs.data?.favorites?.[sport] ?? []) as string[],
     [prefs.data, sport],

@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { AppTopBar } from "@/components/app-top-bar";
 import { smartBack } from "@/lib/nav-history";
 import { pointsLabel } from "@/components/predict/bank";
+import { pointsReasonLabel } from "@/lib/points";
 import { bankQuery } from "@/lib/mini-queries";
 import { buyItem, equipItem, type ShopItemRow } from "@/lib/bank.functions";
 import { ItemPreview } from "@/components/shop/item-preview";
@@ -52,8 +53,8 @@ const RARITY_STYLE: Record<string, { text: string; border: string; label: string
 };
 
 const EARN = [
-  ["Fantasy", "Weekly check-in 15 · matchup win 40 · top score 25"],
-  ["Scores", "Daily check-in · turn on game alerts 5"],
+  ["Fantasy", "League check-in 15 · roster move 10 · trade 20 · matchup win 40 · top score 25"],
+  ["Scores & Stubs", "Daily Scores check-in 5 · log a game you went to 15"],
 ] as const;
 
 function ShopCard({ item, balance, name, busy, onBuy, onEquip }: {
@@ -217,7 +218,7 @@ function ShopPage() {
           <ul className="mt-2 divide-y divide-border">
             {(points.data?.history ?? []).map((h) => (
               <li key={h.id} className="flex items-center justify-between py-2 text-sm">
-                <span className="min-w-0 truncate">{h.reason.replace(/_/g, " ")}</span>
+                <span className="min-w-0 truncate">{pointsReasonLabel(h.reason)}</span>
                 <span className={`shrink-0 font-semibold tabular-nums ${h.amount >= 0 ? "text-success" : "text-muted-foreground"}`}>{h.amount >= 0 ? "+" : ""}{h.amount}</span>
               </li>
             ))}

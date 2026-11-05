@@ -18,7 +18,14 @@ import { sportPrefsQuery } from "@/lib/sports-scores-queries";
 import { MatchupFinder } from "@/components/stubs/matchup-finder";
 
 export const Route = createFileRoute("/stubs/new")({
-  validateSearch: (s: Record<string, unknown>): { here?: "1" | undefined } => (s["here"] === "1" ? { here: "1" } : {}),
+  // `sport`/`date`/`game` arrive from a game page's "Were you there?" link and pre-select that game.
+  validateSearch: (s: Record<string, unknown>): { here?: "1" | undefined; sport?: string | undefined; date?: string | undefined; game?: string | undefined; competition?: string | undefined } => ({
+    ...(s["here"] === "1" ? { here: "1" as const } : {}),
+    ...(isSportKey(s["sport"]) ? { sport: s["sport"] as string } : {}),
+    ...(typeof s["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s["date"]) ? { date: s["date"] } : {}),
+    ...(typeof s["game"] === "string" && /^[\w-]{1,40}$/.test(s["game"]) ? { game: s["game"] } : {}),
+    ...(typeof s["competition"] === "string" && s["competition"].length <= 40 ? { competition: s["competition"] } : {}),
+  }),
   head: () => ({
     meta: [
       { title: `Log a Game — Stubs | ${APP_NAME}` },
@@ -35,15 +42,15 @@ export const Route = createFileRoute("/stubs/new")({
 type Found = Awaited<ReturnType<typeof findStubGames>>["games"][number];
 
 function LogGame() {
-  const { here } = Route.useSearch();
+  const { here, sport: presetSport, date: presetDate, game: presetGame, competition: presetCompetition } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [sport, setSport] = useState<string>("nfl");
-  const [competition, setCompetition] = useState(DEFAULT_SOCCER_COMPETITION);
-  const [division, setDivision] = useState("");
-  const [date, setDate] = useState(here ? easternDayKey() : "");
+  const [sport, setSport] = useState<string>(presetSport ?? "nfl");
+  const [competition, setCompetition] = useState(presetSport === "soccer" && presetCompetition ? presetCompetition : DEFAULT_SOCCER_COMPETITION);
+  const [division, setDivision] = useState(presetSport === "ncaaf" ? presetCompetition ?? "" : "");
+  const [date, setDate] = useState(presetDate ?? (here ? easternDayKey() : ""));
   const [picked, setPicked] = useState<Found | null>(null);
-  const [mode, setMode] = useState<"matchup" | "date" | "manual">(here ? "date" : "matchup");
+  const [mode, setMode] = useState<"matchup" | "date" | "manual">(here || presetGame ? "date" : "matchup");
   const [manual, setManual] = useState(false);
   const [m, setM] = useState({ away: "", home: "", venue: "", awayScore: "", homeScore: "", stage: "" });
   const [side, setSide] = useState<StubSide>("neutral");
@@ -55,7 +62,7 @@ function LogGame() {
   const prefs = useQuery({ ...sportPrefsQuery });
   const mine = useQuery(stubsQuery());
   // Check-ins start on the sport you log most, when you haven't picked one.
-  const [sportTouched, setSportTouched] = useState(false);
+  const [sportTouched, setSportTouched] = useState(Boolean(presetSport));
   useEffect(() => {
     if (!here || sportTouched) return;
     const counts = new Map<string, number>();
@@ -72,6 +79,16 @@ function LogGame() {
     enabled: canSearch && mode === "date",
     staleTime: 5 * 60_000,
   });
+  // Coming from a game page: pick that game as soon as the day's list arrives (once).
+  const [presetUsed, setPresetUsed] = useState(false);
+  useEffect(() => {
+    if (!presetGame || presetUsed) return;
+    const hit = (games.data?.games ?? []).find((g) => g.externalId === presetGame);
+    if (hit) {
+      setPicked(hit);
+      setPresetUsed(true);
+    }
+  }, [presetGame, presetUsed, games.data]);
   const list = useMemo(() => {
     const q = teamFilter.trim().toLowerCase();
     const all = games.data?.games ?? [];
