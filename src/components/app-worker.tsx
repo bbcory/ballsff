@@ -8,26 +8,7 @@ import { firebaseConfig } from "@/lib/push";
  * it the code files this visit loaded so the next launch reads them from the phone.
  * Also records launch and screen timings for the admin speed readout.
  */
-/** Main tabs: their code is fetched in the background so the first tap on each doesn't wait. */
-const WARM_ROUTES = ["/", "/scores", "/roster", "/trades", "/players", "/live", "/live/", "/lab", "/lab/"];
-
-type ChunkRouter = { routesByPath?: Record<string, unknown>; loadRouteChunk?: (route: unknown) => Promise<unknown> };
-
 export function AppWorker() {
-  const router = useRouter();
-  useEffect(() => {
-    if (import.meta.env.DEV) return;
-    const r = router as unknown as ChunkRouter;
-    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    const warm = () => {
-      for (const path of WARM_ROUTES) {
-        const route = r.routesByPath?.[path];
-        if (route && r.loadRouteChunk) void r.loadRouteChunk(route).catch(() => null);
-      }
-    };
-    const t = setTimeout(() => (idle ? idle(warm, { timeout: 6000 }) : warm()), 3500);
-    return () => clearTimeout(t);
-  }, [router]);
   useEffect(() => {
     const ok = shouldRegisterAppWorker({
       dev: import.meta.env.DEV,

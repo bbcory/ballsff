@@ -6,7 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
-  "Faster app: BB Sports now keeps its own code on your phone, so it opens faster after the first launch, team logos and headshots load at the size they're shown, and the main tabs are ready before you tap them",
+  "Faster app: BB Sports now keeps its own code on your phone, so it opens faster after the first launch, team logos and headshots load at the size they're shown",
   "Premium feel: page transitions, rolling scores, haptic taps, pull to refresh, frosted bars, bottom sheets, a celebration screen for new cards, Moments, level-ups and badges, a welcome flow for new accounts, and the real logo on every loading screen | /live",
   "Creator Studio: black-and-gold graphics built for TikTok (safe areas, bigger type, stat tiles), a new TikTok cover, a Ranked list layout for Top 5 posts, a Sit 'em template, Quick create, and always-visible desk tabs | /admin/creator",
   "Scores and game pages redesigned: the biggest live game up top, one game per row, a full-field drive tracker with win chance, play cards, and box scores split into Offense, Defense, Kicking and Returns | /live",
