@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, Inbox, Trophy } from "lucide-react";
@@ -12,6 +12,7 @@ import { SocialInbox } from "@/components/account/social-inbox";
 import { ActivitySection, useActivity } from "@/components/inbox/activity-section";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { LoadingLine } from "@/components/loading";
+import { setAppBadge } from "@/lib/app-badge";
 
 /** League invites, shown at the top of every inbox. */
 export function LeagueInvitesSection() {
@@ -104,6 +105,7 @@ export function useInboxCount() {
 export function InboxButton({ className }: { className: string }) {
   const [open, setOpen] = useState(false);
   const count = useInboxCount();
+  useEffect(() => { setAppBadge(count); }, [count]);
   return (
     <>
       <button type="button" aria-label={count ? `Inbox, ${count} new` : "Inbox"} onClick={() => setOpen(true)} className={`relative ${className}`}>

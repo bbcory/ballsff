@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Premium feel: page transitions, rolling scores, haptic taps, pull to refresh, frosted bars, bottom sheets, a celebration screen for new cards, Moments, level-ups and badges, a welcome flow for new accounts, and the real logo on every loading screen | /live",
   "Creator Studio: black-and-gold graphics built for TikTok (safe areas, bigger type, stat tiles), a new TikTok cover, a Ranked list layout for Top 5 posts, a Sit 'em template, Quick create, and always-visible desk tabs | /admin/creator",
   "Scores and game pages redesigned: the biggest live game up top, one game per row, a full-field drive tracker with win chance, play cards, and box scores split into Offense, Defense, Kicking and Returns | /live",
   "New look: BB Sports goes black and gold — deeper surfaces, metal accents and framed headshots everywhere. Pick Gold, Platinum, Rose Gold, Emerald or Sapphire in Appearance, or switch back to Classic there anytime | /profile-appearance",

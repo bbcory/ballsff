@@ -55,6 +55,7 @@ import {
   SOCCER_COMPETITIONS,
 } from "@/lib/soccer-competitions";
 import { EmptyState, daysAway } from "@/components/empty-state";
+import { ScoreboardSkeleton } from "@/components/live/scoreboard-skeleton";
 
 export const Route = createFileRoute("/live/")({
   validateSearch: (search: { sport?: string; competition?: string; date?: string; tab?: string }) => ({
@@ -468,11 +469,13 @@ function ScoreboardPage() {
           </div>
 
           {isLoading && !data ? (
+            <ScoreboardSkeleton fallback={
             <div className="grid grid-cols-2 gap-1.5">
               {[0, 1, 2, 3].map((i) => (
                  <div key={i} className="h-[104px] animate-pulse rounded-md border border-border/60 bg-surface-2/50" />
               ))}
             </div>
+            } />
           ) : games.length === 0 ? (
             <>
               <EmptyState

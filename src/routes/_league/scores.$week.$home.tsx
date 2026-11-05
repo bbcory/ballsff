@@ -26,6 +26,8 @@ import { SeriesRecord } from "@/components/league/series-record";
 import { useDesignMode } from "@/components/design-mode";
 import { StorylinesCard } from "@/components/league/storylines-card";
 import { RollingNumber } from "@/components/rolling-number";
+import { MatchupSkeleton } from "@/components/live/scoreboard-skeleton";
+import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -156,6 +158,10 @@ function MatchupDetail() {
     { data: awayWeek.data, board: game?.away, side: "away" as const },
     { data: homeWeek.data, board: game?.home, side: "home" as const },
   ];
+
+  if (!game && !homeWeek.data && !awayWeek.data && (board.isPending || homeWeek.isPending)) {
+    return <div className="pb-4"><MatchupSkeleton fallback={<LoadingLine className="py-10 text-center text-sm text-muted-foreground">Loading the matchup…</LoadingLine>} /></div>;
+  }
 
   return (
     <div className={`pb-4 ${premium ? "[&_[data-matchup-top]]:mb-0 [&_[data-matchup-top]]:rounded-b-none [&_[data-matchup-top]]:border-b-0 [&_[data-matchup-scores]]:rounded-t-none [&_[data-matchup-scores]]:border-t-0" : ""}`}>

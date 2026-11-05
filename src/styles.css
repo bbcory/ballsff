@@ -1404,3 +1404,6 @@ html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"
 .bb-celebrate-sub { animation: bbTextIn .45s .45s ease-out both; }
 .bb-celebrate-actions { animation: bbTextIn .45s .6s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .bb-celebrate-rays, .bb-celebrate-glow, .bb-spark, .bb-celebrate-kicker, .bb-celebrate-hero, .bb-celebrate-title, .bb-celebrate-sub, .bb-celebrate-actions { animation: none !important; opacity: 1; } }
+@keyframes bbDotPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 60%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } }
+.bb-avatar-dot { animation: bbDotPulse 2.2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bb-avatar-dot { animation: none; } }

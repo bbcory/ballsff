@@ -2,6 +2,12 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-05 (later) — Phone session: premium feel pass
+
+- New shared pieces (all premium-only, classic untouched): `components/loading.tsx` (LoadingMark/LoadingBar/LoadingLine/Spinner/NavProgress), `page-transition.tsx` (wraps Outlet in _league, Lab, LiveShell, root), `pull-to-refresh.tsx`, `rolling-number.tsx`, `count-up.tsx`, `celebration.tsx` (`celebrate()` + `CelebrationHost` in root; used by `cards/card-celebrations.tsx` and `BadgeReveal`), `onboarding.tsx` (start screen, once per new account), `empty-state.tsx`, `live/scoreboard-skeleton.tsx`, `lib/haptics.ts`, `lib/app-badge.ts`.
+- Use `LoadingLine` instead of a plain "Loading…" `<p>`; use `RollingNumber` for live scores and `CountUp` for big figures.
+- `data-app-bar` / `data-app-nav` / `data-bb-sheet` / `data-bb-dialog` attributes drive the frosted bars and bottom-sheet styling in styles.css.
+
 ## 2026-11-05 — Phone session: premium redesign, Creator Studio v2, reconcile
 
 **Rules for future terminal changes**

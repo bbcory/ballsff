@@ -27,6 +27,7 @@ const ALLOW: string[][] = [
   ["status-board"], ["status-extras"], ["usage-trend"], ["postseason"], ["member-profile"], ["profile-honors"],
   ["stubs"], ["ufc", "rankings"], ["ufc", "fighter"], ["news", "scores"], ["news", "player"],
   ["projection-accuracy"], ["auto-team-ranks"], ["team-branding"], ["sport-prefs"],
+  ["cards", "locker"], ["cards", "home"], ["cards", "showcase"], ["cards", "public"], ["cards", "owned"],
 ];
 
 /** Never saved, even if a prefix above matches (live, private, exact-state data). */

@@ -14,6 +14,7 @@ import { LeagueInvitePopup } from "@/lib/league-invites";
 import { AdminQuickMenu } from "@/components/admin/admin-shell";
 import { CreatorEntry, useCreatorAllowed } from "@/components/creator/creator-entry";
 import { PointsPill } from "@/components/points-pill";
+import { useInboxCount } from "@/components/inbox/inbox-button";
 
 /**
  * The one header shared by every section: top row = back, optional picker
@@ -119,6 +120,7 @@ export function sectionHome(path: string): string | null {
  */
 function ProfileMenu({ avatar, unseen }: { avatar: ReactNode; unseen: number }) {
   const { isSiteAdmin } = useAuth();
+  const inbox = useInboxCount();
   const creator = useCreatorAllowed();
   const [open, setOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
@@ -137,6 +139,8 @@ function ProfileMenu({ avatar, unseen }: { avatar: ReactNode; unseen: number }) 
           <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground">
             {unseen > 9 ? "9+" : unseen}
           </span>
+        ) : inbox > 0 ? (
+          <span aria-hidden className="bb-avatar-dot absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary" />
         ) : extra ? (
           <span aria-hidden className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-lab" />
         ) : null}
