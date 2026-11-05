@@ -1,3 +1,4 @@
+import { EspnImg } from "@/components/espn-img";
 import { isHoops, isBaseball } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
 import {
@@ -170,13 +171,13 @@ function Face({
     <span className={`relative shrink-0 ${featured ? "size-12" : "size-10"}`}>
       <span className={`flex items-center justify-center overflow-hidden bg-surface-2 text-[10px] font-bold text-muted-foreground ${featured ? "size-12 border-2 border-primary/50 shadow-md" : "size-10 border border-border/70"} ${playerLed ? "rounded-full" : "rounded-md p-1"}`}>
         {src ? (
-          <img
+          <EspnImg
+            key={src}
             src={src}
+            px={featured ? 48 : 40}
             alt=""
             width={featured ? 48 : 40}
             height={featured ? 48 : 40}
-            loading="lazy"
-            decoding="async"
             onError={() => {
               if (src === playerSrc) setPlayerFailed(true);
               else setTeamFailed(true);
@@ -720,7 +721,7 @@ export function PlayRow({
   if (isFoulRibbon(sport, play)) return (
     <li className="border-b border-border/60 bg-surface-2/35 px-3 py-2">
       <div className="flex items-start gap-2 text-[12px]">
-        {logoFor(play.team) ? <img src={logoFor(play.team)} alt={play.team} className="size-5 shrink-0 object-contain" /> : <TriangleAlert className="size-4 shrink-0 text-warning" />}
+        {logoFor(play.team) ? <EspnImg src={logoFor(play.team)} px={20} alt={play.team} className="size-5 shrink-0 object-contain" /> : <TriangleAlert className="size-4 shrink-0 text-warning" />}
         <div className="min-w-0 flex-1"><span className="break-words text-foreground/90">{mainText}</span>{statLine ? <span className="ml-1 text-muted-foreground"> · {statLine}</span> : null}</div>
         <span className="shrink-0 text-[9px] tabular-nums text-muted-foreground">{when}</span>
       </div>

@@ -4,6 +4,7 @@
  * bars. Classic keeps its original components; these only render when the
  * app design is "premium".
  */
+import { EspnImg } from "@/components/espn-img";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Pin, RefreshCw, Star } from "lucide-react";
@@ -37,7 +38,7 @@ export function TeamTile({ team, size = 48 }: { team: { logo: string; code: stri
       style={{ width: size, height: size, background: `linear-gradient(160deg, ${c}, color-mix(in oklab, ${c} 70%, black))` }}
     >
       {team.logo ? (
-        <img src={team.logo} alt="" loading="lazy" style={{ width: size * 0.7, height: size * 0.7 }} className="object-contain drop-shadow" />
+        <EspnImg src={team.logo} px={Math.round(size * 0.7)} alt="" style={{ width: size * 0.7, height: size * 0.7 }} className="object-contain drop-shadow" />
       ) : (
         <span className="text-[11px] font-extrabold text-foreground">{team.code}</span>
       )}

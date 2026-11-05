@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Palette } from "lucide-react";
+import { Gauge, Palette } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { setAppDesign } from "@/lib/design.functions";
 import { setSiteDesign, useDesignChoice } from "@/components/design-mode";
+import { SPEED_READOUT_KEY, setSpeedReadout } from "@/components/app-worker";
 
 /** Site Admin: the default look (Premium unless changed). Personal picks still win. */
 export function DesignSwitch() {
@@ -35,6 +36,20 @@ export function DesignSwitch() {
           </Button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Site Admin: on-screen launch/screen timings for this device only. */
+export function SpeedReadoutSwitch() {
+  const [on, setOn] = useState(false);
+  useEffect(() => { try { setOn(localStorage.getItem(SPEED_READOUT_KEY) === "1"); } catch { /* ignore */ } }, []);
+  const toggle = () => { const next = !on; setOn(next); setSpeedReadout(next); };
+  return (
+    <div className="panel space-y-3 p-4">
+      <div className="flex items-center gap-2"><Gauge className="h-4.5 w-4.5 text-primary" /><p className="font-bold">Speed readout</p></div>
+      <p className="text-xs text-muted-foreground">Shows a small box on this device with how long the app took to open, the last screen's load time, and how many code files came from the phone instead of the internet. Only you see it.</p>
+      <Button type="button" variant={on ? "default" : "outline"} aria-pressed={on} onClick={toggle}>{on ? "On — tap to hide" : "Show speed readout"}</Button>
     </div>
   );
 }

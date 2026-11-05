@@ -1,3 +1,4 @@
+import { EspnImg } from "@/components/espn-img";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Pin, Star } from "lucide-react";
@@ -92,7 +93,7 @@ function Side({
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
       >
         {team.logo ? (
-          <img src={team.logo} alt="" loading="lazy" className="h-6 w-6 object-contain" />
+          <EspnImg src={team.logo} px={24} alt="" className="h-6 w-6 object-contain" />
         ) : (
           <span className="h-5 w-5 rounded-full bg-surface-2" />
         )}
@@ -272,7 +273,7 @@ export function ScoreBox({
           {topLeaders.map((l) => (
             <div key={`${l.team}-${l.player}`} className="flex min-w-0 items-center gap-1 text-[9px] leading-tight">
               {l.headshot ? (
-                <img src={l.headshot} alt="" loading="lazy" className="h-3.5 w-3.5 shrink-0 rounded-full bg-surface object-cover" />
+                <EspnImg src={l.headshot} px={14} alt="" className="h-3.5 w-3.5 shrink-0 rounded-full bg-surface object-cover" />
               ) : (
                 <span className="h-3.5 w-3.5 shrink-0 rounded-full bg-surface" />
               )}

@@ -63,5 +63,5 @@
 - Read nested AGENTS.md (src/lib, src/components/*) before edits.
 - Read src/components/lab/AGENTS.md for shared Lab workspace navigation.
 - Public welcome lives at the existing root league index's signed-out boundary; never create a second index route or mount league data for guests.
-- Manifest-only; no offline shell cache. BrandLogo shares CDN branding across chrome/exports; manifest/push use CDN icons, favicon is a file. BrandSplash/RouteLoading keep separate artwork to avoid logo coupling.
+- One site worker, public/sw.js (src/lib/app-worker.ts, components/app-worker.tsx): cache-first only for hashed /assets, fonts and brand art; pages network-first (2.5 s, then last copy, then /offline.html); never data, server fns or /api. Push and start-up register the same appWorkerUrl() so neither replaces the other; APP_CACHE_ENABLED=false + Publish is the kill switch. BrandLogo shares CDN branding across chrome/exports; manifest/push use CDN icons, favicon is a file. BrandSplash/RouteLoading keep separate artwork to avoid logo coupling.
 - public_lab_snapshots has a DB trigger that rejects updates whose recorded usage weeks go backwards within a season — stops stale/older deployments from erasing newer weeks.

@@ -5,6 +5,8 @@
  * The Firebase library loads only when someone turns on web push, not with every page.
  */
 
+import { appWorkerUrl } from "./app-worker";
+
 const appId = import.meta.env["VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_APP_ID"] as
   | string
   | undefined;
@@ -12,7 +14,7 @@ const vapidKey = import.meta.env["VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_VAPI
   | string
   | undefined;
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: import.meta.env["VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_WEB_API_KEY"] as
     | string
     | undefined,
@@ -368,13 +370,11 @@ export async function enablePush(): Promise<PushResult> {
       : await Notification.requestPermission();
   if (permission !== "granted") return { status: "denied" };
 
-  const query = new URLSearchParams(
-    Object.fromEntries(
-      Object.entries(firebaseConfig).filter(([, v]) => Boolean(v)),
-    ) as Record<string, string>,
-  ).toString();
+  // One worker carries both push and the app's device cache: the same URL the app
+  // registers at start-up, so neither replaces the other.
   const serviceWorkerRegistration = await navigator.serviceWorker.register(
-    `/firebase-messaging-sw.js?${query}`,
+    appWorkerUrl(firebaseConfig),
+    { updateViaCache: "none" },
   );
   const apiKey = firebaseConfig.apiKey;
   const projectId = firebaseConfig.projectId;

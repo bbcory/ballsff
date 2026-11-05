@@ -1,3 +1,4 @@
+import { EspnImg } from "@/components/espn-img";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
@@ -104,7 +105,8 @@ export function SlowDaySection({
                     className="flex min-h-8 min-w-0 items-center gap-1.5 active:opacity-70"
                   >
                     <span className="w-2.5 shrink-0 text-[9px] tabular-nums text-muted-foreground">{i + 1}</span>
-                    <img
+                    <EspnImg
+                      px={24}
                       src={l.headshot || headshotUrl(sport, l.id)}
                       alt=""
                       loading="lazy"
@@ -146,7 +148,8 @@ export function SlowDaySection({
                   {i + 1}
                 </span>
                 <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border/70 bg-surface-2">
-                  <img
+                  <EspnImg
+                    px={32}
                     src={headshotUrl(sport, row.athleteId)}
                     alt=""
                     loading="lazy"
