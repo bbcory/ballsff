@@ -15,7 +15,8 @@ import { DropCard } from "./drop-card";
 import { useConfirm } from "./confirm-sheet";
 
 /** Player page: your copy of this player's card, or the chance to collect it, plus live Moment drops. */
-export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey }: {
+export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey, teamColor }: {
+  teamColor?: string | undefined;
   sport: string;
   athleteId: string;
   name: string;
@@ -75,7 +76,7 @@ export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey
             <PlayerCardArt
               width={80}
               interactive={false}
-              spec={{ sport: sport as CardSport, name, position, team, jersey, tier: "base", progress: 0, xp: 0, mint: minted + 1, minted: minted + 1, season: cardSeason(sport as CardSport, new Date()), games: 0, bestScore: 0, moments: [] }}
+              spec={{ sport: sport as CardSport, name, position, team, jersey, tier: "base", progress: 0, xp: 0, mint: minted + 1, minted: minted + 1, season: cardSeason(sport as CardSport, new Date()), games: 0, bestScore: 0, moments: [], teamColor }}
             />
           </div>
           <div className="min-w-0 flex-1">

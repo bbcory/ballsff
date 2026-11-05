@@ -47,6 +47,7 @@ export function specFromCard(card: LockerCard, opts: { season?: string | undefin
     bestScore: card.bestScore,
     moments: card.moments.map((m) => m.rarity),
     owner: opts.owner,
+    teamColor: card.teamColor || undefined,
   };
 }
 

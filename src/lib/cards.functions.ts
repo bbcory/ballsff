@@ -62,6 +62,8 @@ export interface LockerCard {
   team: string;
   position: string;
   jersey: string;
+  /** Team's primary color, for the card's stage ("" when unknown). */
+  teamColor: string;
   mint: number;
   minted: number;
   /** Total XP including the flat Moment bonus. */
@@ -183,6 +185,7 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
     const { data } = await db.from("card_players").select("sport, athlete_id, name, team_code, position, jersey, minted").eq("sport", sport).in("athlete_id", ids);
     for (const p of data ?? []) players.set(`${p.sport}:${p.athlete_id}`, p);
   }
+  const colors = await teamColors(db, rows.map((r) => ({ sport: r.sport, team: players.get(`${r.sport}:${r.athlete_id}`)?.team_code ?? "" })));
   const now = new Date();
   const cards: LockerCard[] = rows.filter((r) => isCardSport(r.sport)).map((r) => {
     const p = players.get(`${r.sport}:${r.athlete_id}`) ?? {};
@@ -198,6 +201,7 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
       team: p.team_code ?? "",
       position: p.position ?? "",
       jersey: p.jersey ?? "",
+      teamColor: colors.get(`${r.sport}:${p.team_code ?? ""}`) ?? "",
       mint: Number(r.mint),
       minted: Number(p.minted ?? r.mint),
       xp,
@@ -215,6 +219,22 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
     };
   });
   return { cards, moments };
+}
+
+/** Latest team colors seen on the scoreboard, keyed "sport:CODE". */
+async function teamColors(db: any, teams: Array<{ sport: string; team: string }>) {
+  const out = new Map<string, string>();
+  for (const sport of CARD_SPORTS) {
+    const codes = [...new Set(teams.filter((t) => t.sport === sport && t.team).map((t) => t.team))];
+    if (!codes.length) continue;
+    const [{ data: home }, { data: away }] = await Promise.all([
+      db.from("sport_games").select("home_code, home_color").eq("sport", sport).in("home_code", codes).neq("home_color", "").order("game_date", { ascending: false }).limit(200),
+      db.from("sport_games").select("away_code, away_color").eq("sport", sport).in("away_code", codes).neq("away_color", "").order("game_date", { ascending: false }).limit(200),
+    ]);
+    for (const r of (home ?? []) as any[]) if (!out.has(`${sport}:${r.home_code}`)) out.set(`${sport}:${r.home_code}`, r.home_color);
+    for (const r of (away ?? []) as any[]) if (!out.has(`${sport}:${r.away_code}`)) out.set(`${sport}:${r.away_code}`, r.away_color);
+  }
+  return out;
 }
 
 async function settingsFor(db: any, userId: string) {

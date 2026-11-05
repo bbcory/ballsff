@@ -205,6 +205,11 @@ export function ShareStubButton({ stub }: { stub: Stub }) {
   const share = async () => {
     const blob = await drawStub(stub).catch(() => null);
     if (!blob) { toast.error("Couldn't make the card."); return; }
+    // In the app, straight to the camera roll; elsewhere the share sheet or a download.
+    try {
+      const { saveImageToPhotos } = await import("@/lib/median-native");
+      if (await saveImageToPhotos(blob)) { toast.success("Saved to Photos"); return; }
+    } catch { /* fall back */ }
     const file = new File([blob], `stub-${stub.game_date}.png`, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
     if (nav.canShare?.({ files: [file] })) {
@@ -218,7 +223,7 @@ export function ShareStubButton({ stub }: { stub: Stub }) {
   };
   return (
     <button type="button" onClick={() => void share()} className="mt-3 flex h-11 w-full items-center justify-center gap-1.5 rounded-md border border-primary/40 text-sm font-semibold text-primary">
-      <Share2 className="h-4 w-4" />Share stub card
+      <Share2 className="h-4 w-4" />Save stub card
     </button>
   );
 }

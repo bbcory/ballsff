@@ -134,6 +134,7 @@ function PlayerProfilePage() {
             position={profile.position}
             team={profile.team?.code ?? ""}
             jersey={profile.jersey}
+            teamColor={profile.team?.color ? `#${profile.team.color.replace("#", "")}` : undefined}
           />
 
           {sport !== "ufc" && (

@@ -76,6 +76,11 @@ export function RecapShareButton({ league, week, matchups }: { league: string; w
   const share = async () => {
     const blob = await draw(league, week, items).catch(() => null);
     if (!blob) { toast.error("Couldn't make the card."); return; }
+    // In the app, straight to the camera roll; elsewhere the share sheet or a download.
+    try {
+      const { saveImageToPhotos } = await import("@/lib/median-native");
+      if (await saveImageToPhotos(blob)) { toast.success("Saved to Photos"); return; }
+    } catch { /* fall back */ }
     const file = new File([blob], `week-${week}-recap.png`, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
     if (nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], title: `Week ${week} recap` }).catch(() => null); return; }
@@ -85,7 +90,7 @@ export function RecapShareButton({ league, week, matchups }: { league: string; w
   };
   return (
     <button type="button" onClick={() => void share()} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-md border border-primary/40 text-sm font-semibold text-primary">
-      <Share2 className="h-4 w-4" /> Share recap card
+      <Share2 className="h-4 w-4" /> Save recap card
     </button>
   );
 }

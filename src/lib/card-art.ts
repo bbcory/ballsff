@@ -69,6 +69,8 @@ export interface CardArtSpec {
   bestScore: number;
   moments: MomentRarity[];
   owner?: string | undefined;
+  /** Team's primary color ("#RRGGBB"); lights the stage behind the silhouette. */
+  teamColor?: string | undefined;
 }
 
 export interface MomentArtSpec {
@@ -293,6 +295,125 @@ function drawCrest(g: Ctx, tier: CardTier, x: number, y: number, size: number, m
   g.restore();
 }
 
+/* ---------------------------------------------------- stage + silhouette */
+
+function validHex(c: string | undefined): string | null {
+  return c && /^#[0-9a-f]{6}$/i.test(c) ? c : null;
+}
+
+function drawStage(g: Ctx, W: number, teamColor: string | undefined, accent: string) {
+  const c = validHex(teamColor) ?? accent;
+  const glow = g.createRadialGradient(W * 0.56, 470, 30, W * 0.56, 470, 470);
+  glow.addColorStop(0, alpha(c, 0.62));
+  glow.addColorStop(0.45, alpha(c, 0.22));
+  glow.addColorStop(1, alpha(c, 0));
+  g.fillStyle = glow;
+  g.fillRect(0, 0, W, 900);
+  // Spotlight beams from above.
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (const [x, w, a] of [[0.42, 120, 0.05], [0.6, 170, 0.06], [0.76, 90, 0.04]] as const) {
+    const beam = g.createLinearGradient(0, 0, 0, 820);
+    beam.addColorStop(0, `rgba(255,255,255,${a})`);
+    beam.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = beam;
+    g.beginPath();
+    g.moveTo(W * x - 18, 0);
+    g.lineTo(W * x + 18, 0);
+    g.lineTo(W * x + w, 820);
+    g.lineTo(W * x - w, 820);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+  // Floor light under the feet.
+  const floor = g.createRadialGradient(W * 0.56, 800, 10, W * 0.56, 800, 300);
+  floor.addColorStop(0, alpha(c, 0.45));
+  floor.addColorStop(1, alpha(c, 0));
+  g.fillStyle = floor;
+  g.beginPath();
+  g.ellipse(W * 0.56, 800, 300, 46, 0, 0, Math.PI * 2);
+  g.fill();
+}
+
+type Pt = [number, number];
+interface Pose {
+  head: [number, number, number];
+  /** Polylines drawn as thick rounded limbs: [points, width]. */
+  limbs: Array<[Pt[], number]>;
+  ball?: { at: Pt; kind: "football" | "basketball" };
+}
+
+/** Generic pictogram poses in a 400 × 600 box, facing right. */
+export const POSES: Record<string, Pose> = {
+  qb: { head: [210, 70, 34], limbs: [[[[205, 112], [192, 288]], 74], [[[215, 132], [290, 96], [300, 28]], 30], [[[200, 136], [132, 162], [96, 132]], 28], [[[196, 290], [250, 400], [272, 520], [300, 528]], 44], [[[186, 290], [140, 400], [92, 500], [70, 512]], 44]], ball: { at: [306, 10], kind: "football" } },
+  rb: { head: [236, 82, 34], limbs: [[[[226, 122], [182, 286]], 74], [[[228, 142], [262, 206], [232, 232]], 30], [[[212, 142], [152, 122], [122, 72]], 28], [[[188, 288], [270, 352], [252, 462], [280, 470]], 44], [[[178, 288], [130, 392], [62, 430]], 44]], ball: { at: [244, 214], kind: "football" } },
+  wr: { head: [200, 92, 34], limbs: [[[[200, 132], [205, 302]], 72], [[[212, 142], [252, 72], [272, 14]], 28], [[[192, 142], [164, 72], [184, 8]], 28], [[[212, 302], [270, 382], [240, 482], [266, 494]], 44], [[[200, 302], [160, 412], [172, 532]], 44]], ball: { at: [230, -6], kind: "football" } },
+  line: { head: [300, 250, 34], limbs: [[[[268, 268], [140, 282]], 78], [[[252, 282], [282, 422]], 32], [[[240, 284], [252, 336], [226, 362]], 30], [[[142, 286], [194, 382], [152, 472], [176, 480]], 48], [[[130, 286], [72, 392], [62, 482]], 48]] },
+  defense: { head: [200, 92, 34], limbs: [[[[198, 132], [188, 292]], 74], [[[206, 148], [252, 212], [292, 202]], 28], [[[190, 148], [226, 228], [266, 242]], 28], [[[196, 292], [252, 382], [226, 492], [254, 500]], 44], [[[184, 292], [130, 382], [150, 496], [124, 504]], 44]] },
+  k: { head: [190, 82, 34], limbs: [[[[190, 120], [200, 292]], 72], [[[196, 142], [92, 202]], 26], [[[196, 142], [300, 162]], 26], [[[196, 292], [170, 402], [182, 520], [210, 528]], 44], [[[206, 292], [290, 332], [372, 282]], 44]], ball: { at: [390, 268], kind: "football" } },
+  guard: { head: [210, 72, 34], limbs: [[[[205, 110], [190, 282]], 72], [[[202, 132], [252, 212], [272, 292]], 28], [[[200, 132], [140, 182], [110, 152]], 28], [[[196, 282], [252, 382], [240, 502], [268, 510]], 44], [[[184, 282], [130, 382], [110, 492], [86, 500]], 44]], ball: { at: [276, 386], kind: "basketball" } },
+  forward: { head: [232, 62, 34], limbs: [[[[230, 100], [202, 262]], 72], [[[238, 122], [292, 62], [322, 2]], 28], [[[222, 122], [182, 172], [152, 142]], 28], [[[208, 262], [272, 322], [222, 402]], 44], [[[196, 262], [152, 342], [182, 442]], 44]], ball: { at: [334, -18], kind: "basketball" } },
+  center: { head: [200, 82, 34], limbs: [[[[200, 120], [200, 292]], 76], [[[212, 132], [262, 62], [276, 2]], 28], [[[188, 132], [140, 62], [126, 2]], 28], [[[210, 292], [230, 402], [236, 522], [262, 530]], 46], [[[190, 292], [170, 402], [164, 522], [138, 530]], 46]] },
+};
+
+export function poseFor(sport: CardSport, position: string): Pose {
+  const p = position.toUpperCase();
+  if (sport === "nba") {
+    if (/^C|-C$/.test(p)) return POSES["center"]!;
+    if (/G$|^G/.test(p) && !/F/.test(p)) return POSES["guard"]!;
+    return POSES["forward"]!;
+  }
+  if (p === "QB") return POSES["qb"]!;
+  if (p === "RB" || p === "FB") return POSES["rb"]!;
+  if (p === "K" || p === "P" || p === "PK") return POSES["k"]!;
+  if (/^(OT|OG|C|OL|G|T|DT|DE|NT|DL|EDGE)$/.test(p)) return POSES["line"]!;
+  if (/^(LB|OLB|ILB|MLB|CB|S|FS|SS|DB|SAF)$/.test(p)) return POSES["defense"]!;
+  return POSES["wr"]!;
+}
+
+function drawSilhouette(g: Ctx, pose: Pose, metal: string[], x: number, y: number, scale: number) {
+  g.save();
+  g.translate(x, y);
+  g.scale(scale, scale);
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  const paint = (offset: number, style: string | CanvasGradient, grow: number) => {
+    for (const [pts, w] of pose.limbs) {
+      g.beginPath();
+      g.moveTo(pts[0]![0] + offset, pts[0]![1] + offset);
+      for (const pt of pts.slice(1)) g.lineTo(pt[0] + offset, pt[1] + offset);
+      g.strokeStyle = style;
+      g.lineWidth = w * 1.3 + grow;
+      g.stroke();
+    }
+    const [hx, hy, hr] = pose.head;
+    g.beginPath();
+    g.arc(hx + offset, hy + offset, hr * 1.15 + grow / 2, 0, Math.PI * 2);
+    g.fillStyle = style;
+    g.fill();
+  };
+  // Drop shadow, dark rim, then the metal body with a light edge.
+  paint(14, "rgba(0,0,0,0.45)", 0);
+  paint(0, "rgba(0,0,0,0.65)", 10);
+  paint(0, metalGradient(g, 60, -20, 340, 560, metal), 0);
+  g.globalAlpha = 0.35;
+  paint(-3, "rgba(255,255,255,0.35)", -18);
+  g.globalAlpha = 1;
+  if (pose.ball) {
+    const [bx, by] = pose.ball.at;
+    g.beginPath();
+    if (pose.ball.kind === "football") g.ellipse(bx, by, 30, 18, -0.6, 0, Math.PI * 2);
+    else g.arc(bx, by, 30, 0, Math.PI * 2);
+    g.fillStyle = "rgba(0,0,0,0.65)";
+    g.fill();
+    g.lineWidth = 5;
+    g.strokeStyle = metal[0] ?? "#ffffff";
+    g.stroke();
+  }
+  g.restore();
+}
+
 /* ------------------------------------------------------------- Player Card */
 
 export const CARD_W = 1000;
@@ -330,17 +451,23 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   drawMotif(g, edition.motif, W, H, alpha(accent, tierIndex(spec.tier) >= 3 ? 0.11 : 0.08));
   drawTierLight(g, spec.tier, W, H, seed, accent);
 
-  // Jersey number watermark.
+  // Team-color stage: the team's color lights the space behind the player.
+  drawStage(g, W, spec.teamColor, accent);
+
+  // Jersey number carved in metal behind the silhouette.
   if (spec.jersey) {
-    g.font = `640px ${DISPLAY_FONT}`;
-    g.textAlign = "right";
+    g.font = `560px ${DISPLAY_FONT}`;
+    g.textAlign = "left";
     g.textBaseline = "alphabetic";
     g.lineWidth = 4;
-    g.strokeStyle = alpha(accent, 0.28);
-    g.fillStyle = alpha(accent, 0.06);
-    g.fillText(spec.jersey, W - 70, 760);
-    g.strokeText(spec.jersey, W - 70, 760);
+    g.strokeStyle = alpha(accent, 0.3);
+    g.fillStyle = alpha(accent, 0.07);
+    g.fillText(spec.jersey, 70, 760);
+    g.strokeText(spec.jersey, 70, 760);
   }
+
+  // App-drawn action silhouette for the position (a generic figure, never a likeness).
+  drawSilhouette(g, poseFor(spec.sport, spec.position), pal.metal, 280, 215, 1.12);
 
   // Vignette for depth.
   const vig = g.createRadialGradient(W / 2, H * 0.42, H * 0.2, W / 2, H * 0.5, H * 0.75);
