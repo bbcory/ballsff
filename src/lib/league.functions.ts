@@ -468,7 +468,11 @@ export const proposeTrade = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    const { leagueId } = await requireLeague();
+    // Legacy endpoint (the app proposes trades through proposeLeagueTrade, which checks team
+    // ownership). Server functions are reachable directly, so only a commissioner may use this
+    // one, and the proposer is always the signed-in caller, never a value from the request.
+    const { leagueId, userId } = await requireLeagueCommish();
+    data.proposed_by = userId;
     if (data.items.length === 0) throw new Error("Add at least one asset to the trade.");
     if (data.items.length > 40) throw new Error("That trade has too many assets.");
     const supabase = await db();
