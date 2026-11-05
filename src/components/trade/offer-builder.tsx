@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { packageValue } from "@/lib/trade-engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -76,8 +77,9 @@ function teamName(hub: TradeHubData, id: string) {
   return hub.teams.find((team) => team.id === id)?.name ?? "Team";
 }
 
+/** Same consolidation-aware package math the server grades with (trade-engine). */
 function packageTotal(hub: TradeHubData, ids: string[]) {
-  return ids.reduce((sum, id) => sum + playerValue(hub, id), 0);
+  return packageValue(ids.map((id) => playerValue(hub, id)));
 }
 
 function packagePieces(ids: string[], picks: string[]) {

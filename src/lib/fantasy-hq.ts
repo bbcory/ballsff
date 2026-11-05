@@ -1,4 +1,5 @@
 import { tradeCallWhy } from "./trade-target-story";
+import { packageValue } from "./trade-engine";
 /**
  * Pure math for the private Fantasy HQ. Client-safe: the server ships the lab
  * board plus schedule extras, and every grade, simulation and suggestion is
@@ -367,7 +368,8 @@ export function bestTradesFor(board: LabBoard, myId: string, limit = 12): TradeI
         const giveAssets = mine.filter((a) => give.includes(a.id));
         const myGain = lineupGain(mine, board, [target], give);
         const theirGain = lineupGain(theirs, board, giveAssets, [target.id]);
-        const got = giveAssets.reduce((s, a) => s + a.value, 0);
+        // Same consolidation-aware package math as every calculator.
+        const got = packageValue(giveAssets.map((a) => a.value), target.value);
         if (myGain < 0.8 || got < target.value * 0.95 || theirGain < -2.5) continue;
         ideas.push({ partnerId: t.id, get: [target.id], give, myGain, theirGain, valueGap: got - target.value });
         break;

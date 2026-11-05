@@ -24,7 +24,6 @@ import {
   bestLineup,
   dealLenses,
   findPackages,
-  labVerdict,
   makeItFair,
   playoffOdds,
   scarcityPremium,
@@ -35,6 +34,9 @@ import {
   type LabAsset,
   type LabBoard,
 } from "@/lib/trade-lab";
+import { acceptChance, packageValue, readDeal } from "@/lib/trade-engine";
+import { rosterCapacity } from "@/lib/player-value";
+import { rosterSpotCost } from "@/lib/trade-scale";
 
 export const Route = createFileRoute("/_league/admin_/trade-lab")({
   head: () => ({
@@ -234,6 +236,7 @@ function Builder({ board, extras, myTeamId, preset, pick }: { board: LabBoard; e
               ))}
             </div>
             <LensGrid lenses={result.lenses} nameA={nameA} nameB={nameB} />
+            <AdminRead result={result} nameA={nameA} nameB={nameB} />
             {extras && <TitleShift board={board} extras={extras} deal={{ a, b, sendA, sendB, addA, addB }} names={{ [a]: nameA, [b]: nameB }} />}
             {result.balance.length > 0 && (
               <div className="space-y-1.5 rounded-md border border-primary/30 bg-primary/10 p-2 text-xs">
@@ -305,18 +308,39 @@ type Deal = { a: string; b: string; sendA: string[]; sendB: string[]; addA: stri
 function grade(board: LabBoard, d: Deal, val: (x: LabAsset) => number) {
   if (!d.a || !d.b || (!d.sendA.length && !d.sendB.length)) return null;
   const byId = new Map(board.assets.map((x) => [x.id, x]));
-  const sum = (ids: string[], k: "low" | "likely" | "high") => ids.reduce((s, id) => {
-    const x = byId.get(id); if (!x) return s;
-    const v = val(x); return s + (k === "likely" ? v : k === "low" ? v * (x.low / Math.max(1, x.value)) : v * (x.high / Math.max(1, x.value)));
-  }, 0);
-  const pack = (ids: string[]) => ({ low: sum(ids, "low"), likely: sum(ids, "likely"), high: sum(ids, "high") });
-  const recvA = pack(d.sendB);
-  const recvB = pack(d.sendA);
-  const total = recvA.likely + recvB.likely;
-  const shareA = total > 0 ? Math.round((recvA.likely / total) * 100) : 50;
-  const gapShare = total > 0 ? Math.abs(recvA.likely - recvB.likely) / Math.max(recvA.likely, recvB.likely) : 0;
-  const verdict = labVerdict(gapShare);
-  const favors = verdict === "Fair" ? null : recvA.likely > recvB.likely ? "a" : "b";
+  // Shared trade engine (same as the public Trade Calculator): consolidation-
+  // aware packages, roster-spot cost, one set of verdict thresholds.
+  const vals = (ids: string[], k: "low" | "likely" | "high") => ids.map((id) => byId.get(id)).filter((x): x is LabAsset => !!x).map((x) => {
+    const v = val(x); return k === "likely" ? v : k === "low" ? v * (x.low / Math.max(1, x.value)) : v * (x.high / Math.max(1, x.value));
+  });
+  const dealTop = Math.max(0, ...vals([...d.sendA, ...d.sendB], "likely"));
+  const limit = rosterCapacity(board.slots);
+  const spotCost = (teamId: string, out: string[], incoming: string[]) => {
+    const roster = board.assets.filter((x) => x.teamId === teamId && x.kind === "player");
+    const keep = roster.filter((x) => !out.includes(x.id)).map(val);
+    const added = incoming.map((id) => byId.get(id)).filter((x): x is LabAsset => !!x && x.kind === "player").map(val);
+    return Math.max(0, rosterSpotCost([...keep, ...added], limit) - rosterSpotCost(roster.map(val), limit));
+  };
+  const costA = spotCost(d.a, d.sendA, d.sendB);
+  const costB = spotCost(d.b, d.sendB, d.sendA);
+  const pack = (ids: string[], cost: number) => ({
+    low: Math.max(0, packageValue(vals(ids, "low"), dealTop) - cost),
+    likely: Math.max(0, packageValue(vals(ids, "likely"), dealTop) - cost),
+    high: Math.max(0, packageValue(vals(ids, "high"), dealTop) - cost),
+  });
+  const recvA = pack(d.sendB, costA);
+  const recvB = pack(d.sendA, costB);
+  const deal = readDeal(vals(d.sendA, "likely"), vals(d.sendB, "likely"), { costA, costB });
+  const shareA = deal.share.a;
+  const verdict = deal.verdict;
+  const favors = deal.favors;
+  // Admin extra: the same deal read by our model alone and by the market alone.
+  const lensRead = (f: (x: LabAsset) => number | null | undefined) => {
+    const v = (ids: string[]) => ids.map((id) => byId.get(id)).filter((x): x is LabAsset => !!x).map((x) => Math.max(0, f(x) ?? x.value));
+    return readDeal(v(d.sendA), v(d.sendB));
+  };
+  const modelRead = lensRead((x) => x.model);
+  const marketRead = lensRead((x) => x.market);
 
   const avgLineup = (() => {
     const totals = board.teams.map((t) => bestLineup(board.assets.filter((x) => x.teamId === t.id && x.kind === "player").map((x) => ({ id: x.id, position: x.position, points: x.weekly })), board.slots).total);
@@ -378,10 +402,16 @@ function grade(board: LabBoard, d: Deal, val: (x: LabAsset) => number) {
   const assetsOf = (ids: string[]) => ids.map((id) => byId.get(id)).filter((x): x is LabAsset => !!x);
   const lenses = dealLenses(assetsOf(d.sendB), assetsOf(d.sendA));
   const balance = verdict === "Fair" ? [] : balanceOptions(gap, candidates, 3).map((o) => ({ ...o, fromA: !shortA, from: nameOf(fromTeam) }));
+  // Admin extra: would they say yes? Value share they see + their lineup change.
+  const accept = {
+    a: acceptChance({ theirShare: shareA, theirLineupDelta: impactA.delta }),
+    b: acceptChance({ theirShare: 100 - shareA, theirLineupDelta: impactB.delta }),
+  };
   return {
     lenses, balance,
     recvA, recvB, share: { a: shareA, b: 100 - shareA }, verdict, favors, impactA, impactB, fair, counter,
     playoffDelta: Math.round((impactA.playoffGain - impactB.playoffGain) * 10) / 10,
+    modelRead, marketRead, accept, spot: { a: Math.round(costA), b: Math.round(costB) },
   };
 }
 
@@ -601,6 +631,32 @@ function BalanceMeter({ nameA, nameB, shareA }: { nameA: string; nameB: string; 
       <div className="mt-1 flex justify-between text-[10px] font-semibold text-muted-foreground">
         <span className="truncate">{nameA} gets {shareA}%</span><span className="text-success">fair zone</span><span className="truncate">{nameB} gets {100 - shareA}%</span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Admin-only read on a deal: the same trade judged by our model alone and by
+ * the market alone (where they split is where an edge lives), how likely each
+ * manager is to accept, and any forced-drop cost. The public calculator shows
+ * the blended verdict only.
+ */
+function AdminRead({ result, nameA, nameB }: { result: NonNullable<ReturnType<typeof grade>>; nameA: string; nameB: string }) {
+  const who = (f: "a" | "b" | null) => (f === "a" ? nameA : f === "b" ? nameB : "Even");
+  const split = result.modelRead.favors !== result.marketRead.favors;
+  return (
+    <div className="space-y-1.5 rounded-md border border-border bg-surface-2 p-2 text-xs">
+      <p className="text-[10px] font-bold uppercase text-muted-foreground">Admin read</p>
+      <div className="grid grid-cols-2 gap-1.5">
+        <div><p className="text-[10px] text-muted-foreground">Our model alone</p><p className="font-bold">{result.modelRead.verdict} · {who(result.modelRead.favors)}</p><p className="num text-[10px] text-muted-foreground">{result.modelRead.share.a}/{result.modelRead.share.b}</p></div>
+        <div><p className="text-[10px] text-muted-foreground">Market alone</p><p className="font-bold">{result.marketRead.verdict} · {who(result.marketRead.favors)}</p><p className="num text-[10px] text-muted-foreground">{result.marketRead.share.a}/{result.marketRead.share.b}</p></div>
+      </div>
+      {split && <p className="text-[11px] font-semibold text-primary">Model and market disagree on who wins: that gap is the edge — the market side is what most managers will believe.</p>}
+      <div className="grid grid-cols-2 gap-1.5">
+        <div><p className="text-[10px] text-muted-foreground">{nameA} says yes</p><p className="num font-bold">~{result.accept.a}%</p></div>
+        <div><p className="text-[10px] text-muted-foreground">{nameB} says yes</p><p className="num font-bold">~{result.accept.b}%</p></div>
+      </div>
+      {(result.spot.a > 0 || result.spot.b > 0) && <p className="text-[11px] text-muted-foreground">Forced-drop cost counted: {result.spot.a > 0 ? `${nameA} −${result.spot.a}` : ""}{result.spot.a > 0 && result.spot.b > 0 ? " · " : ""}{result.spot.b > 0 ? `${nameB} −${result.spot.b}` : ""} trade points.</p>}
     </div>
   );
 }

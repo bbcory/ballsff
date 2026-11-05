@@ -6,6 +6,7 @@
  * can be tested and reused across sports via adapters later.
  */
 
+import { dealVerdict, packageValue as enginePackageValue, readDeal, type DealVerdict } from "./trade-engine";
 import { availability, positionRanks, worthRostering, type RoleInfo } from "./player-context";
 
 export type LabSport = "nfl";
@@ -185,6 +186,30 @@ export function assignValues<T extends { pos: string; perWeek: number; vor?: num
 }
 
 /**
+ * Anchor pool values to the real-trade market, the same rule the league value
+ * board uses for the Trade Calculator and the admin Trade Lab: the market sets
+ * the base and our model may move it at most ±25%. `market` holds the feed's
+ * values; the unit gap between the two scales is the median model ÷ market.
+ * Superflex quarterbacks keep the model (the feed prices one-QB leagues), as do
+ * kickers, defenses and anyone the market doesn't cover.
+ */
+export function anchorPoolToMarket<T extends { id: string; pos: string; vor: number; value: number }>(players: T[], market: Map<string, number>, s: LabScoring) {
+  const priced = (p: T) => (market.get(p.id) ?? 0) > 0 && p.vor > 0 && !["K", "DEF"].includes(p.pos) && !(p.pos === "QB" && s.superflex);
+  const ratios = players.filter(priced).map((p) => p.vor / market.get(p.id)!).sort((a, b) => a - b);
+  if (ratios.length < 20) return players;
+  const scale = ratios[Math.floor(ratios.length / 2)]!;
+  for (const p of players) {
+    if (!priced(p)) continue;
+    const m = market.get(p.id)!;
+    p.vor = round1(Math.min(m * scale * 1.25, Math.max(m * scale * 0.75, p.vor)));
+  }
+  const sorted = players.map((p) => p.vor ?? 0).sort((a, b) => b - a);
+  const ref = Math.max(1, sorted[2] ?? sorted[0] ?? 1);
+  for (const p of players) p.value = Math.max(1, Math.min(99, Math.round(99 * Math.pow(Math.max(0, p.vor ?? 0) / ref, 0.55))));
+  return players;
+}
+
+/**
  * One-QB leagues: quarterbacks score the most but the 12th QB is nearly as
  * startable as the 3rd, so their surplus is discounted. Superflex is honest.
  */
@@ -314,20 +339,16 @@ export function lineupSwaps(roster: LabPlayer[], slots: string[], currentStarter
  * Package value with a consolidation tax: the best piece counts fully, extra
  * pieces count less, so 3 quarters never beat a dollar.
  */
-export function packageValue(players: { vor: number }[]) {
-  const sorted = [...players].map((p) => p.vor).sort((a, b) => b - a);
-  const weights = [1, 0.75, 0.55, 0.4, 0.3];
-  return round1(sorted.reduce((s, v, i) => s + v * (weights[i] ?? 0.25), 0));
+/** Consolidation-aware package value — the shared trade engine every calculator uses. */
+export function packageValue(players: { vor: number }[], dealTop?: number) {
+  return enginePackageValue(players.map((p) => p.vor), dealTop);
 }
 
-export type TradeVerdict = "Fair" | "Slight edge" | "Clear win" | "Lopsided";
+export type TradeVerdict = DealVerdict;
 
+/** Same verdict thresholds as the league Trade Calculator and the admin Trade Lab. */
 export function tradeVerdict(gapShare: number): TradeVerdict {
-  const g = Math.abs(gapShare);
-  if (g <= 0.06) return "Fair";
-  if (g <= 0.12) return "Slight edge";
-  if (g <= 0.22) return "Clear win";
-  return "Lopsided";
+  return dealVerdict(gapShare);
 }
 
 export interface TradeCheck {
@@ -350,13 +371,13 @@ export interface TradeCheck {
 }
 
 export function checkTrade(myRoster: LabPlayer[], give: LabPlayer[], get: LabPlayer[], slots: string[], weeksLeft: number): TradeCheck {
-  const giveValue = packageValue(give);
-  const getValue = packageValue(get);
-  const total = giveValue + getValue;
-  const myShare = total > 0 ? Math.round((getValue / total) * 100) : 50;
-  const gap = total > 0 ? (getValue - giveValue) / total : 0;
-  const verdict = tradeVerdict(gap);
-  const favors = verdict === "Fair" ? null : gap > 0 ? "me" : "them";
+  // Shared engine: "a" is me (sending `give`), "b" is them (sending `get`).
+  const deal = readDeal(give.map((p) => p.vor), get.map((p) => p.vor));
+  const giveValue = deal.sentA;
+  const getValue = deal.sentB;
+  const myShare = deal.share.a;
+  const verdict = deal.verdict;
+  const favors = deal.favors === null ? null : deal.favors === "a" ? "me" : "them";
   const giveIds = new Set(give.map((p) => p.id));
   const after = [...myRoster.filter((p) => !giveIds.has(p.id)), ...get];
   const per = (p: LabPlayer) => p.perWeek;
@@ -425,9 +446,9 @@ export function findTrades(
       const candidates: LabPlayer[][] = gives1.map((p) => [p]);
       if (!opts.move) for (let i = 0; i < mineTradeable.length; i++) for (let j = i + 1; j < mineTradeable.length; j++) candidates.push([mineTradeable[i]!, mineTradeable[j]!]);
       for (const give of candidates) {
-        const gv = packageValue(give), tv = packageValue([g]);
-        const share = (tv - gv) / Math.max(0.1, tv + gv);
-        if (Math.abs(share) > 0.12) continue;
+        const deal = readDeal(give.map((p) => p.vor), [g.vor]);
+        const share = (deal.sentB - deal.sentA) / Math.max(0.1, Math.max(deal.sentA, deal.sentB));
+        if (deal.verdict !== "Fair" && deal.verdict !== "Slight edge") continue;
         const giveIds = new Set(give.map((p) => p.id));
         const myAfter = bestLineup([...me.filter((p) => !giveIds.has(p.id)), g], slots, per).total;
         const theirAfter = bestLineup([...t.roster.filter((p) => p.id !== g.id), ...give], slots, per).total;

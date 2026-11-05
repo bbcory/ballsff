@@ -4,6 +4,7 @@
  * suggestion and lineup comparison is computed from it in the browser.
  */
 import { tradeValueGrade, TRADE_SCALE_MAX } from "./trade-scale";
+import { packageValue } from "./trade-engine";
 
 export type Trend = "up" | "down" | "flat";
 export type MarketSignal = "sell-high" | "buy-low" | null;
@@ -62,6 +63,18 @@ export interface LabAsset {
   sosRank?: number | null;
   /** Last season's PPG in league scoring, when he played 6+ games. */
   priorPpg?: number | null;
+  /** Our model alone, on the trade scale (before the market anchor). */
+  model?: number;
+  /** The real-trade market (or consensus rank) on the trade scale; null when unpriced. */
+  market?: number | null;
+  /** Real production this season on the trade scale; null under 2 games. */
+  production?: number | null;
+  /** Handcuff value inside `value` (trade scale). */
+  insurance?: number;
+  /** Share of model value earned in the fantasy playoff weeks (0–1). */
+  playoffShare?: number;
+  /** Rest-of-season projected points in league scoring. */
+  ros?: number;
 }
 
 export interface LabTeam {
@@ -258,7 +271,7 @@ export function findPackages(targetValue: number, roster: { id: string; value: n
   const pool = roster.filter((r) => r.value > targetValue * 0.08).sort((a, b) => b.value - a.value).slice(0, 14);
   const out: { ids: string[]; value: number; diff: number }[] = [];
   const push = (ids: string[]) => {
-    const value = ids.reduce((s, id) => s + (pool.find((p) => p.id === id)?.value ?? 0), 0);
+    const value = packageValue(ids.map((id) => pool.find((p) => p.id === id)?.value ?? 0), targetValue);
     const diff = (value - targetValue) / Math.max(1, targetValue);
     if (Math.abs(diff) <= 0.12) out.push({ ids, value, diff: Math.round(diff * 1000) / 10 });
   };
@@ -298,7 +311,8 @@ type LensAsset = Pick<LabAsset, "value" | "playoffValue" | "nowValue" | "rosValu
  * gets more than 8% extra there.
  */
 export function dealLenses(recvA: LensAsset[], recvB: LensAsset[]): DealLens[] {
-  const sum = (xs: LensAsset[], f: (x: LensAsset) => number) => xs.reduce((n, x) => n + Math.max(0, f(x)), 0);
+  // Same consolidation-aware package math as every trade calculator.
+  const sum = (xs: LensAsset[], f: (x: LensAsset) => number) => packageValue(xs.map((x) => Math.max(0, f(x))));
   const defs: { key: LensKey; label: string; hint: string; f: (x: LensAsset) => number }[] = [
     { key: "now", label: "This week", hint: "Value from the upcoming game only", f: (x) => x.nowValue ?? 0 },
     { key: "ros", label: "Rest of season", hint: "Later regular-season and playoff weeks", f: (x) => x.rosValue ?? x.value },
@@ -325,7 +339,7 @@ export function balanceOptions(gap: number, roster: { id: string; value: number 
   };
   pool.forEach((p, i) => {
     push([p.id], p.value);
-    for (let j = i + 1; j < pool.length; j += 1) push([p.id, pool[j]!.id], p.value + pool[j]!.value);
+    for (let j = i + 1; j < pool.length; j += 1) push([p.id, pool[j]!.id], packageValue([p.value, pool[j]!.value]));
   });
   const seen = new Set<string>();
   return out

@@ -12,14 +12,13 @@ import { contextSeries, lineFactor, offenseFactor, paceFactor, redZoneFactor, ro
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { unitGrades } from "./pff-model";
 import { scoreStatLine, type StatLine } from "./scoring";
-import { expectedMissedWeeks, injuryPhase, RETURN_UNCERTAINTY, toTradePoints, weekValue, weeklyTradeValue } from "./trade-scale";
+import { expectedMissedWeeks, injuryPhase, insuranceValue, RETURN_UNCERTAINTY, toTradePoints, weekValue, weeklyTradeValue } from "./trade-scale";
 import type { LabIntel } from "./lab-boards";
 import {
   confidenceBand,
   consensusRank,
   anchoredValue,
   marketSignal,
-  pickValue,
   rankGap,
   spearman,
   usageTrend,
@@ -110,9 +109,22 @@ async function nflSchedule(season: number, fromWeek: number, toWeek: number) {
   return all.filter((g) => g.week >= fromWeek && g.week <= toWeek);
 }
 
-export async function buildLabBoard(): Promise<LabBoard> {
+/**
+ * The league value board: one value per player (and draft pick) for a league,
+ * in its own scoring and lineup rules. The admin Trade Lab reads it with every
+ * extra; the public league Trade Calculator grades from the same values, so
+ * the two can never disagree on what a player is worth. Cached per league.
+ */
+export async function cachedValueBoard(leagueId: string): Promise<LabBoard> {
+  const { durableLab } = await import("./lab-cache.server");
+  const { upcomingNflWeek } = await import("./weekly-rankings.server");
+  const { season, week } = await upcomingNflWeek().catch(() => ({ season: 0, week: 0 }));
+  return durableLab(`value-board:${leagueId}:${season}:${week}`, 10 * 60_000, 6 * 60 * 60_000, () => buildLabBoard(leagueId));
+}
+
+export async function buildLabBoard(forLeagueId?: string): Promise<LabBoard> {
   const db = await admin();
-  const leagueId = await bigBallsLeagueId();
+  const leagueId = forLeagueId ?? (await bigBallsLeagueId());
   const settings = await getLeagueSettings(leagueId);
   const { getStandings } = await import("./lineup.server");
 
@@ -127,7 +139,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
     loadPlayerValues(settings, lastPlayoff ? { throughWeek: lastPlayoff } : undefined),
     marketValuesByPlayer(),
     getStandings(leagueId).catch(() => null),
-    db.from("dynasty_pick_assets").select("id, current_team_id, original_team_id, season, round").eq("league_id", leagueId).eq("voided", false).is("used_player_id", null),
+    db.from("dynasty_pick_assets").select("id, current_team_id, original_team_id, season, round, slot").eq("league_id", leagueId).eq("voided", false).is("used_player_id", null),
     db.from("weekly_player_rankings").select("player_id, pos_rank, matchup_grade, week").order("week", { ascending: false }).limit(2000),
   ]);
 
@@ -341,6 +353,45 @@ export async function buildLabBoard(): Promise<LabBoard> {
     r.laterVor *= m;
     if (r.prodVor !== null) r.prodVor *= m;
   }
+  // Handcuffs: a backup carries part of the starter ahead of him on the same
+  // NFL team, because he inherits the job if the starter goes down. Running
+  // backs carry the most. Capped below a marginal starter (trade-scale).
+  const insuranceOf = new Map<string, number>();
+  {
+    const units = new Map<string, (typeof raw)[number][]>();
+    for (const r of raw) {
+      if (!["QB", "RB", "WR", "TE"].includes(r.pos) || !r.p.nfl_team) continue;
+      const key = `${teamOf(r.p)}|${r.pos}`;
+      (units.get(key) ?? units.set(key, []).get(key)!).push(r);
+    }
+    for (const list of units.values()) {
+      // Healthy role decides the order, so an injured starter keeps his place in line.
+      list.sort((x, y) => y.t.rate - x.t.rate);
+      const lead = list[0];
+      if (!lead) continue;
+      const leadOut = ["out", "ir", "doubtful"].includes(injuryPhase(lead.p.injury_status));
+      const line = lines[lead.pos] ?? 0;
+      const repl = ctx.weeksLeft > 0 ? (levels[lead.pos] ?? 0) / ctx.weeksLeft : 0;
+      const cap = Math.max(0, line - repl) * ctx.weeksLeft * 0.75;
+      list.forEach((r, i) => {
+        if (i === 0) return;
+        const ins = insuranceValue(r.pos, i + 1, lead.modelVor, leadOut, cap);
+        if (ins > 0) {
+          insuranceOf.set(r.p.id, ins);
+          r.modelVor += ins;
+        }
+      });
+    }
+  }
+  // Dynasty leagues: age and long-term outlook reshape every player's value.
+  const dynastyMult = new Map<string, number>();
+  {
+    const { isDynastyLeague, nflDynastyMultipliers } = await import("./dynasty-rank.server");
+    if (await isDynastyLeague(leagueId).catch(() => false)) {
+      const mult = await nflDynastyMultipliers(superflex).catch(() => new Map<string, number>());
+      for (const [id, m] of mult) dynastyMult.set(id, m);
+    }
+  }
   const maxVor = Math.max(1, ...raw.map((r) => r.modelVor));
   const maxPlayoff = Math.max(1, ...raw.map((r) => r.playoffVor));
 
@@ -374,9 +425,10 @@ export async function buildLabBoard(): Promise<LabBoard> {
     // Market (FantasyCalc real trades) anchors; model + production nudge ±25%.
     // Sleeper consensus rank only guards players the trade market doesn't price.
     const own = prod === null ? model : model * 0.8 + prod * 0.2;
-    const value = r.market
+    const dyn = dynastyMult.get(r.p.id) ?? 1;
+    const value = dyn * (r.market
       ? anchoredValue(own, mkt, null, modelScale)
-      : anchoredValue(own / Math.max(0.01, modelScale), null, mkt);
+      : anchoredValue(own / Math.max(0.01, modelScale), null, mkt));
     const disagreement = mkt === null ? 0.1 : Math.min(0.25, Math.abs(model - mkt) / Math.max(1, model + mkt));
     const vol = 0.12 + (injuryRisk === "high" ? 0.2 : injuryRisk === "medium" ? 0.08 : 0) + (r.games < 3 ? 0.08 : 0) + disagreement;
     const band = confidenceBand(value, vol);
@@ -417,6 +469,12 @@ export async function buildLabBoard(): Promise<LabBoard> {
       priorPpg: r.priorPpg === null ? null : round1(r.priorPpg),
       ...gameSpread(r.pts, ctx.weeksLeft ? r.ros / ctx.weeksLeft : 0),
       recent: r.pts.slice(-5).map(round1),
+      model: Math.round(model),
+      market: mkt,
+      production: prod === null ? null : Math.round(prod),
+      insurance: insuranceOf.has(r.p.id) ? Math.round(toTradePoints(insuranceOf.get(r.p.id)!, maxVor)) : 0,
+      playoffShare: r.modelVor > 0 ? Math.round((r.playoffVor / r.modelVor) * 100) / 100 : 0,
+      ros: round1(r.ros),
     } satisfies LabAsset;
   });
 
@@ -424,9 +482,14 @@ export async function buildLabBoard(): Promise<LabBoard> {
   const teams: LabTeam[] = standingRows.map((t) => ({ id: t.id, name: t.name, wins: t.wins, losses: t.losses, ties: t.ties, pointsFor: t.pointsFor, pointsAgainst: t.pointsAgainst ?? 0, seed: t.seed, ownerUserId: t.owner_user_id ?? null }));
   const seedOf = new Map(teams.map((t) => [t.id, t.seed]));
   const nameOf = new Map(teams.map((t) => [t.id, t.name]));
+  const { pickValue: futurePickValue } = await import("./dynasty");
+  const teamCount = teams.length || settings.teamCount;
   for (const pk of (picksRes.data ?? []) as any[]) {
-    const seed = seedOf.get(pk.original_team_id ?? pk.current_team_id) ?? Math.ceil(teams.length / 2);
-    const v = pickValue(pk.round, seed, teams.length || settings.teamCount);
+    const seed = seedOf.get(pk.original_team_id ?? pk.current_team_id) ?? Math.ceil(teamCount / 2);
+    // Slot known: use it. Otherwise the original owner's standing guesses it
+    // (best record picks last). Future seasons are discounted.
+    const slotPct = pk.slot ? (pk.slot - 1) / Math.max(1, teamCount - 1) : teams.length ? 1 - (seed - 1) / Math.max(1, teamCount - 1) : null;
+    const v = toTradePoints(futurePickValue(pk.round, slotPct, Math.max(0, Number(pk.season) - ctx.season)), 10000);
     const band = confidenceBand(v, 0.3);
     assets.push({
       id: `pick:${pk.id}`, kind: "pick", teamId: pk.current_team_id, name: `${pk.season} Round ${pk.round}`,

@@ -12,6 +12,7 @@ import { scoreStatLine, type StatLine } from "./scoring";
 import type { ScoringRules } from "./league-settings";
 import {
   DEFAULT_SLOTS,
+  anchorPoolToMarket,
   assignValues,
   easeScore,
   matchupFactor,
@@ -267,6 +268,15 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rule
   }
   const weeksLeft = Math.max(1, LAST_WEEK - week + 1);
   assignValues(out, scoring);
+  // Same market anchor as the league value board, so the Lab calculator and the
+  // league Trade Calculator read players the same way.
+  try {
+    const { marketValuesByPlayer } = await import("./player-value.server");
+    const market = await marketValuesByPlayer();
+    anchorPoolToMarket(out, new Map([...market].map(([id, m]) => [id, m.value])), scoring);
+  } catch {
+    /* market feed unavailable: model values stand */
+  }
   for (const p of out) p.ros = round1(p.perWeek * weeksLeft);
   out.sort((a, b) => b.value - a.value || b.perWeek - a.perWeek);
   await applyMovement(out, `${season}:${week}:${scoringKey(scoring)}`);

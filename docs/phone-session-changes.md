@@ -2,6 +2,23 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-04 — One trade engine for every calculator
+
+Public league Trade Calculator / Trade Hub, the Lab Trade Calculator and the admin Trade Lab now share player values and package math. Cory chose model + market for value, so the Rankings board no longer reorders trade values.
+
+**Files touched**
+
+- `src/lib/trade-engine.ts` (new): `packageValue` is consolidation-aware (best piece full, extras weighted 0.55 + 0.4 × value ÷ deal's best). Also `readDeal` (one verdict scale: 5/10/18%, spot costs off the receiver's side), `dealVerdict` and `acceptChance` (admin).
+- `src/lib/admin-trade-lab.server.ts`: `buildLabBoard(leagueId?)` works for any league, with Big Balls as the default. New `cachedValueBoard(leagueId)` (durable lab_cache, fresh 10 min / stale 6 h). Adds handcuff insurance (insuranceValue by healthy depth order) and the dynasty age multiplier. Picks use `dynasty.pickValue` on the 10,000 scale. Assets gain `model`, `market`, `production`, `insurance`, `playoffShare` and `ros` (added to the `LabAsset` type in `trade-lab.ts`).
+- `src/lib/trade-grade.server.ts`: the NFL grade is rewritten to read board values. No more rankings-board reordering, market double count (anchor + 25% blend), separate legacy formula or addPickValue. The `legacy` column now carries model-only value. The NBA path uses `readDeal`.
+- `src/lib/trade-block.server.ts`: Trade Hub NFL values come from the board. The package finder uses `packageValue`.
+- `src/lib/lab.ts`, `src/lib/lab.server.ts`: `packageValue`, `tradeVerdict` and `checkTrade` delegate to the trade engine (the verdict denominator changed from total to bigger side). New `anchorPoolToMarket` (±25% around market, median-scaled) runs in `buildPool`.
+- `src/lib/trade-lab.ts`: `dealLenses`, `findPackages` and `balanceOptions` use `packageValue`.
+- `src/lib/fantasy-hq.ts`: `bestTradesFor` uses `packageValue`.
+- `src/routes/_league/admin_.trade-lab.tsx`: `grade()` uses the shared engine plus roster-spot cost. New admin-only `AdminRead` panel: model-only vs market-only verdict, accept chance per team, forced-drop cost.
+- `src/components/trade/offer-builder.tsx`: the client fallback total uses `packageValue`.
+- Tests: `tests/trade-engine.test.ts` (new).
+
 ## 2026-11-04 — Model audit fixes (commits 412639e, e77d92e)
 
 Full reasoning is in the audit doc Cory has. CI (vitest + tsgo) passed.
