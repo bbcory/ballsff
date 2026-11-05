@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import type { LabPlayer } from "@/lib/lab";
 import { playerPhotoSources } from "@/lib/player-photo";
 import { saveImageToPhotos } from "@/lib/median-native";
-import logo from "@/assets/bb-sports-logo.jpeg.asset.json";
+import { BRAND_MARK } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PlayerPhoto } from "./player-photo";
@@ -47,7 +47,7 @@ export async function paintCover(canvas: HTMLCanvasElement, opts: { title: strin
   const display = '"Bebas Neue", Impact, sans-serif', sans = '"Barlow", system-ui, sans-serif';
   const [hero, ...rest] = opts.players;
   const [heroImg, ...restImgs] = await Promise.all(opts.players.map((p) => headshot(p.player)));
-  const logoImg = await loadImage(logo.url);
+  const logoImg = await loadImage(BRAND_MARK);
 
   // Topic-first editorial cover: angular field markings, oversized type, supporting portraits.
   ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);

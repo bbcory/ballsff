@@ -5,17 +5,17 @@
   "start_url": "/start",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#050A15",
-  "theme_color": "#050A15",
+  "background_color": "#08080A",
+  "theme_color": "#08080A",
   "icons": [
     {
-      "src": "/__l5e/assets-v1/8ef83b9f-bb58-4772-bce8-d575686b87f2/bb-sports-logo-192.png",
+      "src": "/brand/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/__l5e/assets-v1/dbf1582a-239a-431a-b6cf-e2322b4def0a/bb-sports-logo-512.png",
+      "src": "/brand/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

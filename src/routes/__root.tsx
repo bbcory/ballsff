@@ -10,7 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 
-import brandLogo from "@/assets/bb-sports-logo-192.png.asset.json";
+import { BRAND_APPLE_ICON } from "@/lib/brand";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth";
@@ -64,7 +64,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" },
       { name: "robots", content: "noindex, nofollow" },
-      { name: "theme-color", content: "#050A15" },
+      { name: "theme-color", content: "#08080A" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -77,7 +77,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@500;600&display=swap",
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "apple-touch-icon", href: brandLogo.url },
+      { rel: "apple-touch-icon", href: BRAND_APPLE_ICON },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
