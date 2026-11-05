@@ -880,6 +880,8 @@ type SharedSide = {
   started: boolean;
   yetToPlay: number;
   inPlay: number;
+  /** Football clock share for live win odds; basketball keeps the per-game spread model. */
+  inPlayShare?: number | undefined;
   top: TopStarter[];
 };
 
