@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { isBaseball } from "@/lib/sports-config";
 import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
 import { GameFlowSections } from "@/components/live/game-flow";
@@ -266,6 +267,7 @@ function GameCenterPage() {
       back
       backSearch={{ sport, competition, date }}
     >
+      {premium && game ? <div className="relative -mx-3 -mt-2"><div aria-hidden className="bb-team-wash" style={{ "--team-a": game.away.color ? `#${game.away.color.replace("#", "")}` : "transparent", "--team-b": game.home.color ? `#${game.home.color.replace("#", "")}` : "transparent" } as CSSProperties} /></div> : null}
       <GamePager
         index={index}
         total={total}

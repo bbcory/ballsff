@@ -389,7 +389,7 @@ function LeagueLayout() {
       </Sheet>
 
       {!isDraftRoom && !keyboard && (
-      <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
+      <nav data-app-nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
           {TABS.map((tab) => (
             <li key={tab.to} className="flex-1">

@@ -46,7 +46,7 @@ export function AppTopBar({
     "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground";
 
   return (
-    <header className="shrink-0 border-b border-border bg-background/95 pt-[var(--safe-top)] backdrop-blur-md">
+    <header data-app-bar className="shrink-0 border-b border-border bg-background/95 pt-[var(--safe-top)] backdrop-blur-md">
       <div className="mx-auto flex h-12 max-w-6xl items-center gap-2 px-3">
         {(onBack || backTo) &&
           (onBack ? (

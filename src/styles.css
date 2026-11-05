@@ -1317,3 +1317,62 @@ html[data-design="premium"] .border-dashed { border-color: color-mix(in oklab, v
 @media (prefers-reduced-motion: reduce) {
   .bb-page[data-page-anim], .bb-roll-in, .bb-roll-out, .bb-ptr-busy { animation: none !important; }
 }
+
+/* ================================================================== */
+/* Surfaces — frosted bars, bottom sheets, dialogs as sheets on phones */
+/* ================================================================== */
+html[data-design="premium"] [data-app-bar] {
+  background: color-mix(in oklab, var(--background) 72%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  border-bottom: 1px solid color-mix(in oklab, var(--primary) 26%, var(--border)) !important;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 30px rgb(0 0 0 / 0.35);
+}
+html[data-design="premium"] [data-app-nav] {
+  background: color-mix(in oklab, var(--background) 72%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  border-top: 1px solid color-mix(in oklab, var(--primary) 26%, var(--border)) !important;
+  box-shadow: 0 -8px 30px rgb(0 0 0 / 0.35);
+}
+html[data-design="premium"] [data-app-nav] a[aria-current="page"], html[data-design="premium"] [data-app-nav] a[data-status="active"] { color: var(--primary); }
+html[data-design="premium"] [data-app-nav] a[data-status="active"] > span:first-child::after, html[data-design="premium"] [data-app-nav] a[aria-current="page"] > span:first-child::after {
+  content: ""; position: absolute; left: 50%; top: -9px; width: 18px; height: 3px; border-radius: 2px; transform: translateX(-50%); background: var(--metal);
+}
+
+/* Bottom sheets: rounded top, grab handle, spring */
+.bb-grab { background: color-mix(in oklab, var(--foreground) 22%, transparent); }
+html[data-design="premium"] [data-bb-sheet="bottom"] {
+  border: 1px solid color-mix(in oklab, var(--primary) 28%, var(--border)) !important; border-bottom: 0 !important;
+  border-radius: 26px 26px 0 0; padding-top: 14px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--surface-2) 70%, var(--background)), var(--background) 120px) !important;
+  box-shadow: 0 -20px 60px rgb(0 0 0 / 0.55);
+  animation-timing-function: cubic-bezier(.2,.9,.25,1.05) !important;
+}
+html[data-design="premium"] [data-bb-sheet="bottom"] .bb-grab { background: color-mix(in oklab, var(--primary) 55%, transparent); }
+html[data-design="premium"] [data-bb-sheet="right"], html[data-design="premium"] [data-bb-sheet="left"] {
+  background: color-mix(in oklab, var(--background) 92%, transparent) !important; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  border-color: color-mix(in oklab, var(--primary) 26%, var(--border)) !important;
+}
+html[data-design="premium"] [data-radix-dialog-overlay], html[data-design="premium"] [data-state][class*="bg-black/"] { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+
+/* Dialogs and confirms become bottom sheets on phones */
+@keyframes bbSheetUp { from { transform: translate(-50%, 24px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@media (max-width: 640px) {
+  html[data-design="premium"] [data-bb-dialog] {
+    top: auto !important; bottom: 0 !important; left: 50% !important; transform: translate(-50%, 0) !important;
+    width: 100% !important; max-width: 100% !important;
+    border-radius: 26px 26px 0 0 !important; border: 1px solid color-mix(in oklab, var(--primary) 28%, var(--border)) !important; border-bottom: 0 !important;
+    padding-bottom: max(1.5rem, var(--safe-bottom)) !important;
+    background: linear-gradient(180deg, color-mix(in oklab, var(--surface-2) 70%, var(--background)), var(--background) 120px) !important;
+    box-shadow: 0 -20px 60px rgb(0 0 0 / 0.55) !important;
+    animation: bbSheetUp .28s cubic-bezier(.2,.9,.25,1.05) both !important;
+  }
+  html[data-design="premium"] [data-bb-dialog]::before { content: ""; display: block; width: 44px; height: 6px; border-radius: 3px; margin: -8px auto 10px; background: color-mix(in oklab, var(--primary) 55%, transparent); }
+  html[data-design="premium"] [data-bb-dialog][data-state="closed"] { animation: none !important; opacity: 0; transition: opacity .15s; }
+}
+html[data-design="premium"] [data-bb-dialog] { border-radius: 22px; border-color: color-mix(in oklab, var(--primary) 28%, var(--border)); }
+
+/* Team-color wash behind a game page */
+.bb-team-wash { position: absolute; inset: 0 0 auto; height: 420px; pointer-events: none; z-index: 0;
+  background: radial-gradient(70% 60% at 0% 0%, color-mix(in oklab, var(--team-a, transparent) 38%, transparent), transparent 70%), radial-gradient(70% 60% at 100% 0%, color-mix(in oklab, var(--team-b, transparent) 38%, transparent), transparent 70%);
+  mask-image: linear-gradient(180deg, black 30%, transparent); -webkit-mask-image: linear-gradient(180deg, black 30%, transparent); }
+@media (prefers-reduced-motion: reduce) { html[data-design="premium"] [data-bb-dialog] { animation: none !important; } }
