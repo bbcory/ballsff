@@ -69,3 +69,32 @@ describe("Lab market anchor", () => {
     expect(players[1]!.vor).toBe(10);
   });
 });
+
+import { retroTrade, type RetroPlayerFacts } from "../src/lib/trade-retro";
+
+describe("trade history re-grade", () => {
+  const weeks = (from: number, to: number, v: number) => Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => [from + i, v]));
+  const f = (id: string, pos: string, proj: Record<number, number>, pts: Record<number, number>, injury: string | null = null): RetroPlayerFacts => ({ id, name: id, position: pos, nflTeam: null, headshot: null, injury, bye: null, proj, pts });
+  const run = (loveInjury: string | null) => {
+    const facts = new Map<string, RetroPlayerFacts>([
+      ["star", f("star", "WR", weeks(1, 10, 14), weeks(8, 9, 14))],
+      ["hurt", f("hurt", "RB", { ...weeks(1, 7, 13), 8: 0, 9: 0, 10: 0 }, {}, loveInjury)],
+      ["d1", f("d1", "WR", weeks(1, 10, 11), weeks(8, 9, 11))],
+      ["d2", f("d2", "WR", weeks(1, 10, 10.5), weeks(8, 9, 10.5))],
+      ["d3", f("d3", "WR", weeks(1, 10, 9.5), weeks(8, 9, 9.5))],
+    ]);
+    return retroTrade({ id: "t", date: "", effectiveWeek: 8, teamA: "me", teamB: "them", items: [
+      { playerId: "star", from: "them", to: "me" }, { playerId: "hurt", from: "them", to: "me" },
+      { playerId: "d1", from: "me", to: "them" }, { playerId: "d2", from: "me", to: "them" }, { playerId: "d3", from: "me", to: "them" },
+    ] }, facts, { lastFinal: 9, currentWeek: 10, finalWeek: 17 });
+  };
+  it("a hurt player keeps his healthy value after his expected return", () => {
+    const hurt = run("IR").sides[0].receives.find((p) => p.id === "hurt")!;
+    expect(hurt.rosNow).toBeGreaterThan(0);
+  });
+  it("the best player for three depth pieces is not graded as a loss", () => {
+    const me = run("IR").sides[0];
+    expect(me.nowIn).toBeGreaterThan(me.nowOut);
+    expect(["F", "D", "C-", "C"]).not.toContain(me.letterNow);
+  });
+});

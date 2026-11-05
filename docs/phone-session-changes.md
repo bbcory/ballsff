@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-04 — Trade history re-grade fixes
+
+- `src/lib/trade-retro.ts`:
+    - Side totals (then/now in/out, letters, margins) use the shared `packageValue`, so three depth pieces neither team would start no longer outweigh a star.
+    - An injured player's `rosNow` is his healthy rate × `RETURN_UNCERTAINTY` after `expectedMissedWeeks(injuryPhase(injury))`, never zero for the rest of the season.
+    - A player hurt at the trade week is valued at his healthy rate minus 3 weeks for "then".
+    - New helper `healthyRate`.
+- Tests: retro cases added to `tests/trade-engine.test.ts`.
+
 ## 2026-11-04 — One trade engine for every calculator
 
 Public league Trade Calculator / Trade Hub, the Lab Trade Calculator and the admin Trade Lab now share player values and package math. Cory chose model + market for value, so the Rankings board no longer reorders trade values.

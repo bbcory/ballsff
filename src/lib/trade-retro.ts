@@ -3,9 +3,15 @@
  *
  * "Then"  = each player's pre-game weekly projection at the trade week × weeks left.
  * "Now"   = real fantasy points scored since the trade + today's projection × weeks left.
- * Only points above a waiver-level pickup count, so a 3-for-1 isn't won by bench bodies.
+ * Only points above a waiver-level pickup count, and each side's players add up
+ * through the shared trade engine's package math, so a 3-for-1 isn't won by
+ * bench bodies that neither team would start.
+ * An injured player is valued at his healthy rate after his expected return,
+ * never at zero for the rest of the season.
  * Both use the same points scale, so the swing between them is apples to apples.
  */
+import { packageValue } from "./trade-engine";
+import { expectedMissedWeeks, injuryPhase, RETURN_UNCERTAINTY } from "./trade-scale";
 
 export interface RetroPlayerFacts {
   id: string;
@@ -155,11 +161,35 @@ export function verdictFor(margin: number): RetroVerdict {
   return m > 60 ? "heist" : m >= 25 ? "clear" : "even";
 }
 
+/**
+ * His healthy weekly rate near a week: the latest real (non-zero) projection
+ * at or before it, else his scoring average before it. Used when the
+ * projection around a week is zero because he's hurt, not because he's bad.
+ */
+function healthyRate(p: RetroPlayerFacts, week: number) {
+  for (let w = week; w >= 1; w--) {
+    const v = p.proj[w];
+    if (w !== p.bye && typeof v === "number" && v > 0.5) return v;
+  }
+  for (let w = week + 1; w <= week + 3; w++) {
+    const v = p.proj[w];
+    if (w !== p.bye && typeof v === "number" && v > 0.5) return v;
+  }
+  return priorAvg(p, week + 1);
+}
+
 function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroContext): RetroPlayer {
   const repl = (ctx.replacement ?? DEFAULT_REPLACEMENT)[p.position] ?? 0;
   const above = (x: number) => Math.max(0, x - repl);
-  const rateThen = rateAt(p, eff);
-  const valueThen = above(rateThen) * weeksLeft(eff, ctx.finalWeek, p.bye);
+  // A zero projection at the trade week usually means he was hurt then; the
+  // deal was still priced on him coming back, with some doubt.
+  const nearThen = rateAt(p, eff);
+  const hurtThen = nearThen <= 0.5;
+  const rateThen = hurtThen ? healthyRate(p, eff) * RETURN_UNCERTAINTY : nearThen;
+  // Hurt at the deal: the price assumed a few missed weeks first (between a
+  // one-week Out and a four-week IR stint), then his healthy rate.
+  const HURT_AT_TRADE_WEEKS = 3;
+  const valueThen = above(rateThen) * Math.max(0, weeksLeft(eff, ctx.finalWeek, p.bye) - (hurtThen ? HURT_AT_TRADE_WEEKS : 0));
   let aboveSince = 0;
   let pointsSince = 0;
   let expectedSince = 0;
@@ -179,8 +209,15 @@ function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroCon
     weekly.push({ week: w, pts: typeof pts === "number" ? r1(pts) : null, proj: r1(proj) });
   }
   const nowStart = Math.max(ctx.lastFinal + 1, eff);
-  const rateNow = rateAt(p, nowStart);
-  const rosNow = above(rateNow) * weeksLeft(nowStart, ctx.finalWeek, p.bye);
+  const nearNow = rateAt(p, nowStart);
+  const remaining = weeksLeft(nowStart, ctx.finalWeek, p.bye);
+  // Hurt now: zero for the weeks he's expected to miss, then his healthy rate
+  // (with return doubt) — not zero for the rest of the season.
+  const missedAhead = Math.min(remaining, expectedMissedWeeks(injuryPhase(p.injury)));
+  const hurt = nearNow <= 0.5 && (missedAhead > 0 || injuryPhase(p.injury) !== "healthy");
+  const healthyNow = hurt ? healthyRate(p, nowStart) * RETURN_UNCERTAINTY : nearNow;
+  const rateNow = hurt ? healthyNow : nearNow;
+  const rosNow = hurt ? above(healthyNow) * Math.max(0, remaining - Math.max(1, missedAhead)) : above(rateNow) * remaining;
   const ppgSince = played ? pointsSince / played : 0;
 
   const drivers: RetroDriver[] = [];
@@ -218,13 +255,18 @@ export function retroTrade(t: RetroTradeInput, facts: Map<string, RetroPlayerFac
     })
     .filter((p): p is RetroPlayer => !!p);
 
+  // Packages add up like every trade calculator: the best piece counts in full,
+  // extra pieces count less unless they're near his level.
+  const topThen = Math.max(0, ...players.map((p) => p.valueThen));
+  const topNow = Math.max(0, ...players.map((p) => p.valueNow));
+  const pack = (xs: RetroPlayer[], k: "valueThen" | "valueNow") => packageValue(xs.map((p) => p[k]), k === "valueThen" ? topThen : topNow);
   const side = (teamId: string): RetroSide => {
     const receives = players.filter((p) => p.to === teamId);
     const gives = players.filter((p) => p.to !== teamId);
-    const thenIn = sum(receives, "valueThen");
-    const thenOut = sum(gives, "valueThen");
-    const nowIn = sum(receives, "valueNow");
-    const nowOut = sum(gives, "valueNow");
+    const thenIn = pack(receives, "valueThen");
+    const thenOut = pack(gives, "valueThen");
+    const nowIn = pack(receives, "valueNow");
+    const nowOut = pack(gives, "valueNow");
     return {
       teamId, receives, gives,
       thenIn: r1(thenIn), thenOut: r1(thenOut), thenNet: r1(thenIn - thenOut),
