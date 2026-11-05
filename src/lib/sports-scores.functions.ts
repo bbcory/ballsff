@@ -18,9 +18,11 @@ function clean(input: { sport?: string; date?: string; competition?: string }) {
 }
 
 export const getScoreboard = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; date?: string; competition?: string; force?: boolean }) => ({
+  .inputValidator((input: { sport?: string; date?: string; competition?: string; force?: boolean; quick?: boolean }) => ({
     ...clean(input ?? {}),
     force: Boolean(input?.force),
+    // Stored copy only, no feed pull: the first paint when switching sports. The normal read follows.
+    quick: Boolean(input?.quick) && !input?.force,
   }))
   .handler(async ({ data }) => {
     const { listGames, syncScoreboard, resolveBestDate, gameDaysAround } = await import(
@@ -44,7 +46,7 @@ export const getScoreboard = createServerFn({ method: "GET" })
     const limit = slateRefreshMs(games, date, easternDayKey());
     // A browser "force" counts at most once every 3 s per slate across all servers.
     const force = data.force && (await (await import("@/lib/shared-refresh.server")).claimRefresh(`force:board:${data.sport}:${data.competition}:${date}`, 3_000));
-    if (force || games.length === 0 || Date.now() - newest > limit) {
+    if (!(data.quick && games.length > 0) && (force || games.length === 0 || Date.now() - newest > limit)) {
       const { gated } = await import("@/lib/refresh-gate.server");
       const { overlayFastLive } = await import("@/lib/sports-scores.server");
       const { hasFastScores } = await import("@/lib/fast-live.server");

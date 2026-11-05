@@ -403,7 +403,8 @@ function Basketball({ card, plays = [], homeCode = "Home", awayCode = "Away" }: 
         </>
       }
     >
-      {shots.length ? <CourtMap shots={shots} homeCode={homeCode ?? "Home"} awayCode={awayCode ?? "Away"} caption={shots[0]?.label ?? ""} /> : null}
+      {/* The play feed is the main event: the shot chart only opens with the header. */}
+      {shots.length ? <div className="live-visual-detail mb-1.5"><CourtMap shots={shots} homeCode={homeCode ?? "Home"} awayCode={awayCode ?? "Away"} caption={shots[0]?.label ?? ""} /></div> : null}
       <LineTable
         labels={card.periods.labels}
         rows={[
@@ -459,6 +460,7 @@ function Hockey({
   return (
     <Shell title="On the ice" note={card.strength}>
       {puck || shots.length ? (
+        <div className="live-visual-detail">
         <RinkMap
           x={puck?.x ?? null}
           y={puck?.y ?? null}
@@ -467,6 +469,7 @@ function Hockey({
           awayCode={awayCode ?? ""}
           className="mb-1.5"
         />
+        </div>
       ) : null}
 
       {card.goalies.length ? (

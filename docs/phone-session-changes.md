@@ -117,3 +117,11 @@ Full reasoning is in the audit doc Cory has. CI (vitest + tsgo) passed.
 - `src/lib/espn-image.ts`: team logos shrink too. `src/components/espn-img.tsx` (new): thumbnail first, original on error. Used in TeamTile, game header, score boxes, box-score rows, standings, play rows, player portraits, slow-day lists.
 - `public/offline.html` (new, branded, for Median's offline page too), `public/_headers` (immutable `/assets`, `no-cache` `/sw.js`).
 - `AGENTS.md`: replaced "Manifest-only; no offline shell cache" with the worker rule.
+
+## 2026-11-05 — Scores showed the wrong sport; feed first (phone session)
+
+- `src/lib/league-scope.ts`: the app-wide placeholder (router default `sameLeaguePlaceholder`) kept the previous query's data for public sport screens, so the NFL slate showed on the WCBB tab until WCBB loaded. Now it never keeps a sport-keyed key outside `engine`/`lab` (news paging excepted), and knows every `SPORT_KEYS` sport (was five). Tests in `tests/league-scope.test.ts`.
+- `src/lib/sports-scores-queries.ts`: scoreboard/game-days/standings set `placeholderData: () => undefined` explicitly. First open of a slate requests the stored copy (`quick`) alongside the fresh read and shows it first.
+- `src/lib/sports-scores.functions.ts`: `getScoreboard` takes `quick` (stored rows only, no ESPN wait when rows exist).
+- `src/routes/live.index.tsx`: sport chips prefetch on pointer-down.
+- `src/components/live/situation.tsx`: basketball shot chart and hockey rink only show when the situation card is expanded — the play feed stays first.

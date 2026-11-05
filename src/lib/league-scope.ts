@@ -3,10 +3,17 @@
  * screen's data while the next one loads; that must never carry one league's
  * data (trades, rosters, awards…) into another league.
  */
+import { SPORT_KEYS } from "./sports-config";
+
 let currentLeagueId: string | null = null;
 let currentSport: string | null = null;
 const knownLeagueIds = new Set<string>();
-const KNOWN_SPORTS = new Set(["nfl", "nba", "nhl", "mlb", "ncaaf"]);
+// Every sport the app covers (was only five, so women's college hoops, soccer etc. slipped through).
+const KNOWN_SPORTS = new Set<string>(SPORT_KEYS);
+/** Fantasy caches: scoped by the league on screen. Everything else sport-keyed is a public screen. */
+const FANTASY_PREFIXES = new Set(["engine", "lab"]);
+/** Public keys whose only change is paging (load more), safe to keep within the same sport. */
+const PAGED_PREFIXES = new Set(["news"]);
 
 export function setScopeLeague(id: string | null, all: string[] = []) {
   currentLeagueId = id;
@@ -47,6 +54,11 @@ function keyLeagues(key: readonly unknown[]): string[] {
 export function sameLeaguePlaceholder<T>(prev: T | undefined, prevQuery?: { queryKey: readonly unknown[] }) {
   if (prev === undefined || !prevQuery) return prev;
   const sports = keySports(prevQuery.queryKey);
+  const head = String(prevQuery.queryKey[0] ?? "");
+  // Public sport screens (scores, game days, standings, players, teams) switch sport, date and
+  // team through the URL, which this scope can't see — keeping the last one put NFL games on
+  // the women's college basketball tab. They show their own loading state instead.
+  if (sports.length > 0 && !FANTASY_PREFIXES.has(head) && !PAGED_PREFIXES.has(head)) return undefined;
   if (currentSport && sports.length > 0 && !sports.includes(currentSport)) return undefined;
   const leagues = keyLeagues(prevQuery.queryKey);
   if (leagues.length === 0) return prev;

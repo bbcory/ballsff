@@ -23,3 +23,24 @@ describe("sameLeaguePlaceholder sport scoping", () => {
     expect(sameLeaguePlaceholder(NFL_NEWS, { queryKey: ["some", "other"] })).toBe(NFL_NEWS);
   });
 });
+
+describe("sameLeaguePlaceholder on public sport screens", () => {
+  const NFL_SLATE = { games: [{ id: "jax-bal" }] };
+  it("never shows the previous sport's scores while another sport loads", () => {
+    setScopeLeague("league-nfl", ["league-nfl"]);
+    setScopeSport("nfl");
+    expect(sameLeaguePlaceholder(NFL_SLATE, { queryKey: ["scoreboard", "nfl", "", ""] })).toBeUndefined();
+    expect(sameLeaguePlaceholder(NFL_SLATE, { queryKey: ["game-days", "nfl", "", "2026-11"] })).toBeUndefined();
+    expect(sameLeaguePlaceholder(NFL_SLATE, { queryKey: ["player-stats", "ncaaw", "123"] })).toBeUndefined();
+  });
+  it("knows every covered sport, not just the big five", () => {
+    setScopeSport("nfl");
+    expect(sameLeaguePlaceholder(NFL_NEWS, { queryKey: ["news", "breaking", "ncaaw", 8] })).toBeUndefined();
+    expect(sameLeaguePlaceholder(NFL_NEWS, { queryKey: ["news", "breaking", "soccer", 8] })).toBeUndefined();
+  });
+  it("still keeps the fantasy week on screen while the next week loads", () => {
+    setScopeLeague("league-nfl", ["league-nfl"]);
+    setScopeSport("nfl");
+    expect(sameLeaguePlaceholder(NFL_SLATE, { queryKey: ["engine", "scoreboard", "league-nfl", 9] })).toBe(NFL_SLATE);
+  });
+});

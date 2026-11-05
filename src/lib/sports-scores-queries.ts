@@ -36,7 +36,7 @@ function sameGame<T>(gameIndex: number) {
 export const scoreboardQuery = (sport: SportKey, date: string, competition = "") =>
   queryOptions({
     queryKey: ["scoreboard", sport, competition, date],
-    queryFn: () => getScoreboard({ data: { sport, date, competition } }),
+    queryFn: (ctx: QueryFunctionContext) => fetchScoreboard(ctx.client, ctx.queryKey, sport, date, competition),
     staleTime: 2_000,
     gcTime: 10 * 60_000,
     // Realtime pushes score changes into this cache; polling is the fallback and what nudges a fresh pull.
@@ -46,8 +46,34 @@ export const scoreboardQuery = (sport: SportKey, date: string, competition = "")
     refetchOnMount: "always",
     refetchOnReconnect: "always",
     // No placeholder: showing the last screen's games while another sport or date loads put
-    // NFL games on the NBA screen. Each slate shows its own loading state instead.
+    // NFL games on the NBA screen. Each slate shows its own loading state instead. Set
+    // explicitly so the app-wide default can never apply here.
+    placeholderData: () => undefined,
   });
+
+type Slate = Awaited<ReturnType<typeof getScoreboard>>;
+
+/**
+ * A live slate normally waits on ESPN before answering, which is what made
+ * switching sports slow. The first time a slate opens, ask for the stored copy
+ * (answers right away) alongside the fresh one, show the stored copy first,
+ * and swap in the fresh one when it lands.
+ */
+async function fetchScoreboard(client: QueryClient, queryKey: readonly unknown[], sport: SportKey, date: string, competition: string): Promise<Slate> {
+  const full = getScoreboard({ data: { sport, date, competition } });
+  if (client.getQueryData(queryKey) === undefined) {
+    let done = false;
+    void full.then(() => { done = true; }, () => { done = true; });
+    void getScoreboard({ data: { sport, date, competition, quick: true } })
+      .then((stored) => {
+        if (!done && stored.games.length > 0 && client.getQueryData(queryKey) === undefined) {
+          client.setQueryData(queryKey, stored, { updatedAt: 0 });
+        }
+      })
+      .catch(() => null);
+  }
+  return full;
+}
 
 /** Days with games in one month, for the calendar picker. */
 export const gameDaysQuery = (sport: SportKey, month: string, competition = "") =>
@@ -55,6 +81,7 @@ export const gameDaysQuery = (sport: SportKey, month: string, competition = "") 
     queryKey: ["game-days", sport, competition, month],
     queryFn: () => getGameDays({ data: { sport, month, competition } }),
     staleTime: 10 * 60_000,
+    placeholderData: () => undefined,
   });
 
 /** One league's standings, rebuilt nightly on the server. */
@@ -64,6 +91,7 @@ export const standingsQuery = (sport: SportKey, competition = "") =>
     queryFn: () => getStandings({ data: { sport, competition } }),
     staleTime: 30 * 60_000,
     gcTime: 60 * 60_000,
+    placeholderData: () => undefined,
   });
 
 /** Favourite teams and league order for the signed-in user. */

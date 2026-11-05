@@ -230,6 +230,12 @@ function ScoreboardPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => go({ sport: s.key })}
+                // Start the read the moment a finger lands, before the tap finishes.
+                onPointerDown={() => {
+                  if (s.key === sport) return;
+                  const c = normalizeCompetition(s.key, s.key === "soccer" ? DEFAULT_SOCCER_COMPETITION : undefined);
+                  void queryClient.prefetchQuery(scoreboardQuery(s.key, "", c));
+                }}
                 aria-label={SPORT_LONG_NAMES[s.key]}
                 className={premium
                   ? `relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 transition-colors ${
