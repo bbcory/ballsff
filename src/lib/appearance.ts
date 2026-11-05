@@ -46,8 +46,10 @@ export const APPEARANCE_CACHE_KEY = "bb-saved-appearance";
 export const APPEARANCE_BOOT_SCRIPT = `(() => {
   try {
     // App-wide design (premium by default; site admin can switch everyone to classic).
-    document.documentElement.dataset.design = localStorage.getItem("bb-app-design") === "classic" ? "classic" : "premium";
-  } catch { document.documentElement.dataset.design = "premium"; }
+    const r = document.documentElement;
+    try { r.dataset.design = localStorage.getItem("bb-app-design") === "classic" ? "classic" : "premium"; }
+    catch { r.dataset.design = "premium"; }
+  } catch {}
   try {
     const saved = JSON.parse(localStorage.getItem(${JSON.stringify(APPEARANCE_CACHE_KEY)}) || "null");
     if (!saved) return;

@@ -22,14 +22,22 @@ describe("appearance choices", () => {
     const root = { dataset: {} as Record<string, string> };
     const storage = { getItem: (key: string) => key === APPEARANCE_CACHE_KEY ? JSON.stringify({ profileAccent: "mint", profileBackground: "forest", displayDensity: "comfortable" }) : null };
     new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)(storage, { documentElement: root });
-    expect(root.dataset).toEqual({ accent: "mint", background: "forest", density: "comfortable" });
+    expect(root.dataset).toEqual({ design: "premium", accent: "mint", background: "forest", density: "comfortable" });
   });
   it("ignores corrupt, unsupported or unavailable cached colors", () => {
     for (const value of ["broken json", JSON.stringify({ profileAccent: "invalid", profileBackground: "invalid", displayDensity: "invalid" })]) {
       const root = { dataset: {} };
       new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)({ getItem: () => value }, { documentElement: root });
-      expect(root.dataset).toEqual({});
+      expect(root.dataset).toEqual({ design: "premium" });
     }
     expect(() => new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)({ getItem: () => { throw new Error("Blocked"); } }, {})).not.toThrow();
+  });
+  it("applies the site-wide design before paint, premium unless classic was cached", () => {
+    const classic = { dataset: {} as Record<string, string> };
+    new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)({ getItem: (k: string) => (k === "bb-app-design" ? "classic" : null) }, { documentElement: classic });
+    expect(classic.dataset).toEqual({ design: "classic" });
+    const blocked = { dataset: {} as Record<string, string> };
+    new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)({ getItem: () => { throw new Error("Blocked"); } }, { documentElement: blocked });
+    expect(blocked.dataset).toEqual({ design: "premium" });
   });
 });
