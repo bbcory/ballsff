@@ -40,4 +40,15 @@ describe("appearance choices", () => {
     new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)({ getItem: () => { throw new Error("Blocked"); } }, { documentElement: blocked });
     expect(blocked.dataset).toEqual({ design: "premium" });
   });
+  it("lets a person's own design pick beat the site default", () => {
+    const run = (store: Record<string, string>) => {
+      const root = { dataset: {} as Record<string, string> };
+      new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)({ getItem: (k: string) => store[k] ?? null }, { documentElement: root });
+      return root.dataset["design"];
+    };
+    expect(run({})).toBe("premium");
+    expect(run({ "bb-app-design": "classic", "bb-app-design-mine": "premium" })).toBe("premium");
+    expect(run({ "bb-app-design-mine": "classic" })).toBe("classic");
+    expect(run({ "bb-app-design-mine": "junk", "bb-app-design": "classic" })).toBe("classic");
+  });
 });

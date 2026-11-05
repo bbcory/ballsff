@@ -45,10 +45,12 @@ export const APPEARANCE_CACHE_KEY = "bb-saved-appearance";
 // Executes in the document head before paint; only cosmetic values are cached.
 export const APPEARANCE_BOOT_SCRIPT = `(() => {
   try {
-    // App-wide design (premium by default; site admin can switch everyone to classic).
+    // Design: the person's own pick, else the site default, else premium.
     const r = document.documentElement;
-    try { r.dataset.design = localStorage.getItem("bb-app-design") === "classic" ? "classic" : "premium"; }
-    catch { r.dataset.design = "premium"; }
+    try {
+      const mine = localStorage.getItem("bb-app-design-mine");
+      r.dataset.design = mine === "classic" || mine === "premium" ? mine : localStorage.getItem("bb-app-design") === "classic" ? "classic" : "premium";
+    } catch { r.dataset.design = "premium"; }
   } catch {}
   try {
     const saved = JSON.parse(localStorage.getItem(${JSON.stringify(APPEARANCE_CACHE_KEY)}) || "null");

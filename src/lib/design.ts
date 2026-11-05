@@ -1,7 +1,8 @@
 /**
  * App-wide design: "premium" (black + metal, the default) or "classic" (the
- * original look). Site admin flips it for everyone in Site Admin; it is pure
- * presentation — the same screens, data and features in both.
+ * original look). Everyone starts on the site default (premium unless Site
+ * Admin changes it); each person can pick their own look in Appearance, which
+ * wins on that device. Pure presentation — same screens, data and features.
  *
  * Premium themes reuse each person's saved appearance columns, so nothing new
  * is stored: the classic trim/background they picked maps to the closest
@@ -12,7 +13,18 @@ import type { ProfileAccent, ProfileBackground } from "./appearance";
 export type DesignMode = "premium" | "classic";
 export const DESIGN_SETTING_KEY = "app_design";
 export const DESIGN_CACHE_KEY = "bb-app-design";
+export const DESIGN_USER_KEY = "bb-app-design-mine";
 export const DESIGN_EVENT = "bb:design";
+
+/** A person's own pick, or null when they follow the site default. */
+export function parseMyDesign(value: unknown): DesignMode | null {
+  return value === "classic" || value === "premium" ? value : null;
+}
+
+/** Their own pick wins; otherwise the site default. */
+export function resolveDesign(mine: unknown, site: unknown): DesignMode {
+  return parseMyDesign(mine) ?? parseDesign(site);
+}
 
 export function parseDesign(value: unknown): DesignMode {
   return value === "classic" ? "classic" : "premium";

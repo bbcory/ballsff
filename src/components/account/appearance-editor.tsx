@@ -5,14 +5,38 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { updateMyProfile } from "@/lib/profile.functions";
-import { useDesignMode } from "@/components/design-mode";
+import { setMyDesign, useDesignChoice, useDesignMode } from "@/components/design-mode";
 import { PremiumAppearanceEditor } from "./premium-appearance-editor";
 import { APPEARANCE_PRESETS, BACKGROUND_OPTIONS, TRIM_OPTIONS, appearanceSchema, savedAppearance } from "@/lib/appearance";
 
 export function AppearanceEditor() {
   const design = useDesignMode();
-  if (design === "premium") return <PremiumAppearanceEditor />;
-  return <ClassicAppearanceEditor />;
+  return <div className="space-y-6">
+    <DesignPicker />
+    {design === "premium" ? <PremiumAppearanceEditor /> : <ClassicAppearanceEditor />}
+  </div>;
+}
+
+/** Premium (default) or the original Classic look, just for this person on this device. */
+function DesignPicker() {
+  const { site, mine } = useDesignChoice();
+  const active = mine ?? site;
+  const options = [
+    { id: "premium", name: "Premium", blurb: "Black and metal" },
+    { id: "classic", name: "Classic", blurb: "The original look" },
+  ] as const;
+  return <section>
+    <h2 className="mb-1 text-base">App style</h2>
+    <p className="mb-3 text-xs text-muted-foreground">Everything works the same in both. Changes right away.</p>
+    <div className="grid grid-cols-2 gap-2">
+      {options.map((o) => <Button key={o.id} type="button" variant={active === o.id ? "default" : "outline"} aria-pressed={active === o.id}
+        className="h-auto flex-col items-start gap-0.5 px-3 py-2.5 text-left"
+        onClick={() => setMyDesign(o.id === site ? null : o.id)}>
+        <span className="text-sm font-semibold">{o.name}{o.id === site ? " · Default" : ""}</span>
+        <span className="text-xs font-normal opacity-80">{o.blurb}</span>
+      </Button>)}
+    </div>
+  </section>;
 }
 
 function ClassicAppearanceEditor() {
