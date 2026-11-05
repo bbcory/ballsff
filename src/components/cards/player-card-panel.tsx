@@ -14,6 +14,7 @@ import { CardSheet } from "./card-sheet";
 import { DropCard } from "./drop-card";
 import { useConfirm } from "./confirm-sheet";
 import { haptic } from "@/lib/haptics";
+import { useNewCardCelebration } from "@/components/cards/card-celebrations";
 
 /** Player page: your copy of this player's card, or the chance to collect it, plus live Moment drops. */
 export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey, teamColor }: {
@@ -33,6 +34,7 @@ export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey
   const [open, setOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [confirmNode, confirm] = useConfirm();
+  useNewCardCelebration(sport, athleteId, revealed);
 
   const buy = useMutation({
     mutationFn: () => buyPlayerCard({ data: { sport, athleteId } }),

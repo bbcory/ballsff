@@ -29,6 +29,7 @@ import { GetAppBanner } from "@/components/get-app-banner";
 import { StaleAppReload } from "@/components/stale-app-reload";
 import { NavProgress } from "@/components/loading";
 import { PageTransition } from "@/components/page-transition";
+import { CelebrationHost } from "@/components/celebration";
 
 function NotFoundComponent() {
   return (
@@ -119,6 +120,7 @@ function RootComponent() {
         <LaunchReset />
         <StaleAppReload />
         <NavProgress />
+        <CelebrationHost />
         <GetAppBanner />
         <PageTransition scope="root"><Outlet /></PageTransition>
         <WhatsNewPopup />

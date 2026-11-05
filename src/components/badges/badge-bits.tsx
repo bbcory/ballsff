@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ElementType } from "react";
+import { useCallback, useEffect, useRef, useState, type ElementType } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
@@ -30,6 +30,8 @@ import {
   type BadgeSource,
   type BadgeView,
 } from "@/lib/badges";
+import { celebrate } from "@/components/celebration";
+import { useDesignMode } from "@/components/design-mode";
 
 const ICONS: Record<string, ElementType> = {
   award: Award,
@@ -180,14 +182,30 @@ export function BadgeReveal() {
     }, 180);
   }, [badge, leaving, index, list, queryClient]);
 
+  const premium = useDesignMode() === "premium";
+  // Premium: a full-screen moment with Save; the slug guards against repeats.
+  const shownFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!premium || !badge || shownFor.current === badge.slug) return;
+    shownFor.current = badge.slug;
+    const style = tierStyle(badge.tier);
+    celebrate({
+      kicker: `${style.label} badge`,
+      title: badge.name,
+      sub: `${SOURCE_LABEL[badge.source]} · ${badge.detail || badge.description}`,
+      hero: <div className="flex justify-center"><BadgeMark name={badge.name} tier={badge.tier} source={badge.source} size="reveal" /></div>,
+      onClose: advance,
+    });
+  }, [premium, badge, advance]);
+
   // Auto-dismiss: a new achievement shows briefly, then gets out of the way.
   useEffect(() => {
-    if (!badge) return;
+    if (!badge || premium) return;
     const t = window.setTimeout(advance, BADGE_TOAST_MS);
     return () => window.clearTimeout(t);
-  }, [badge, advance]);
+  }, [badge, advance, premium]);
 
-  if (!badge) return null;
+  if (!badge || premium) return null;
   const style = tierStyle(badge.tier);
   const more = index + 1 < list.length;
   return (

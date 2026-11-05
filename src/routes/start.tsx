@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { BrandSplash } from "@/components/brand-splash";
 import { PublicWelcome } from "@/components/public-welcome";
+import { Onboarding } from "@/components/onboarding";
 
 export const Route = createFileRoute("/start")({
   head: () => ({
@@ -81,6 +82,7 @@ function StartPage() {
 
   return (
     <main className="min-h-[100dvh] bg-background px-5 pb-[max(2rem,var(--safe-bottom))] pt-[max(2rem,var(--safe-top))]">
+      <Onboarding />
       <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center">
         <div className="mb-6 text-center">
           <BrandLogo className="h-20 w-20" />

@@ -54,6 +54,7 @@ import {
   soccerCompetition,
   SOCCER_COMPETITIONS,
 } from "@/lib/soccer-competitions";
+import { EmptyState, daysAway } from "@/components/empty-state";
 
 export const Route = createFileRoute("/live/")({
   validateSearch: (search: { sport?: string; competition?: string; date?: string; tab?: string }) => ({
@@ -474,6 +475,14 @@ function ScoreboardPage() {
             </div>
           ) : games.length === 0 ? (
             <>
+              <EmptyState
+                title={isCollege(sport) && top25Only ? "No ranked teams playing" : data?.seasonOver ? "Season's over" : `No ${sportConfig(sport).label} games ${day ? (dayLabel(day).toLowerCase() === "today" ? "today" : "on " + dayLabel(day)) : "today"}`}
+                detail={nextSlate ? <>Next games <b className="text-foreground">{dayLabel(nextSlate)}</b> · {daysAway(nextSlate, easternDayKey())}</> : data?.seasonOver ? "Standings and history are still here." : "Check another day or another sport."}
+                action={isCollege(sport) && top25Only ? <button type="button" onClick={() => setTop25Only(false)} className="h-10 rounded-xl border border-primary/50 px-4 text-[12px] font-bold uppercase text-primary">Show all games</button>
+                  : nextSlate ? <button type="button" onClick={() => go({ date: nextSlate })} className="h-10 rounded-xl bg-primary px-4 text-[12px] font-bold uppercase text-primary-foreground">Jump to {dayLabel(nextSlate)}</button>
+                  : <button type="button" onClick={() => setCalendarOpen(true)} className="h-10 rounded-xl border border-border px-4 text-[12px] font-bold uppercase">Pick a date</button>}
+                className="mb-3"
+                fallback={
               <div className="rounded-xl border border-border bg-surface-2 p-4 text-center">
                 <CalendarDays className="mx-auto mb-1.5 h-5 w-5 text-muted-foreground" />
                 <p className="text-sm font-semibold">
@@ -487,6 +496,8 @@ function ScoreboardPage() {
                   <button type="button" onClick={() => setCalendarOpen(true)} className="mt-2 h-8 rounded-md border border-border px-3 text-[11px] font-semibold uppercase text-foreground">Pick a date</button>
                 )}
               </div>
+                }
+              />
               <QuietGameCards sport={sport} />
               {sport === "ufc" && <UfcQuietFiller />}
             </>

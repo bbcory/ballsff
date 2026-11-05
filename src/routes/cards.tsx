@@ -19,6 +19,7 @@ import { setLockerSettings, type LockerCard, type OwnedMoment } from "@/lib/card
 import { lockerImage } from "@/lib/card-art";
 import { CARD_SPORT_LABEL, TIER_LABEL, tierIndex, type CardSport } from "@/lib/cards";
 import { LoadingLine } from "@/components/loading";
+import { useLevelUpWatch } from "@/components/cards/card-celebrations";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -130,6 +131,7 @@ function MyLocker() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const locker = useQuery({ ...myLockerQuery(), enabled: Boolean(user) });
+  useLevelUpWatch(locker.data?.cards);
   const points = useQuery({ ...myPointsQuery(), enabled: Boolean(user) });
   const [sport, setSport] = useState<CardSport | "all">("all");
   const [sort, setSort] = useState<SortKey>("tier");

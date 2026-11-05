@@ -1386,3 +1386,21 @@ html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"
   content: ""; flex: 1 1 12px; min-width: 12px; height: 1px; margin-left: 10px; background: color-mix(in oklab, var(--primary) 26%, transparent);
 }
 html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"], [class*="tracking-[0.2em]"], [class*="tracking-widest"]):not(.bb-rule):not([class*="justify-between"]) { display: flex; align-items: center; }
+
+/* ================================================================== */
+/* Celebration overlay                                                */
+/* ================================================================== */
+@keyframes bbRays { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes bbBurst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.2); } 40% { opacity: .9; } 100% { opacity: .55; transform: translate(-50%, -50%) scale(1); } }
+@keyframes bbHeroIn { 0% { opacity: 0; transform: translateY(40px) scale(.8); } 60% { opacity: 1; transform: translateY(-6px) scale(1.03); } 100% { transform: none; } }
+@keyframes bbTextIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes bbSpark { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(1); } }
+.bb-celebrate-rays { background: repeating-conic-gradient(from 0deg, color-mix(in oklab, var(--primary) 9%, transparent) 0 6deg, transparent 6deg 18deg); animation: bbRays 60s linear infinite; mask-image: radial-gradient(circle, black 0%, transparent 55%); -webkit-mask-image: radial-gradient(circle, black 0%, transparent 55%); }
+.bb-celebrate-glow { background: radial-gradient(circle, color-mix(in oklab, var(--primary) 55%, transparent), color-mix(in oklab, var(--primary) 12%, transparent) 45%, transparent 70%); animation: bbBurst .7s cubic-bezier(.2,.8,.2,1) both; }
+.bb-spark { background: var(--metal-light, #f2dda0); box-shadow: 0 0 10px var(--primary); animation: bbSpark .9s cubic-bezier(.2,.7,.2,1) both; }
+.bb-celebrate-kicker { animation: bbTextIn .4s .15s ease-out both; }
+.bb-celebrate-hero { animation: bbHeroIn .7s .1s cubic-bezier(.2,.8,.2,1) both; }
+.bb-celebrate-title { animation: bbTextIn .45s .35s ease-out both; background: linear-gradient(180deg, #fff 0%, var(--metal-light, #f2dda0) 60%, var(--primary) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.bb-celebrate-sub { animation: bbTextIn .45s .45s ease-out both; }
+.bb-celebrate-actions { animation: bbTextIn .45s .6s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .bb-celebrate-rays, .bb-celebrate-glow, .bb-spark, .bb-celebrate-kicker, .bb-celebrate-hero, .bb-celebrate-title, .bb-celebrate-sub, .bb-celebrate-actions { animation: none !important; opacity: 1; } }
