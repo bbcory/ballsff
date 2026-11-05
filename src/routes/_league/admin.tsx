@@ -1,4 +1,5 @@
 import { getAutoRankSettings, setAutoRank } from "@/lib/auto-rank.functions";
+import { AdminCardsTools } from "@/components/cards/admin-cards-tools";
 import { PointsAdjuster } from "@/components/admin/points-adjuster";
 import { useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -467,6 +468,8 @@ function OwnerTools() {
           </Link>
         ))}
       </div>
+
+      <AdminCardsTools />
 
       <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0">

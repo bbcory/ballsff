@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
 import { Route as AskRouteImport } from './routes/ask'
+import { Route as CardsRouteImport } from './routes/cards'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as LabRouteImport } from './routes/lab'
@@ -199,6 +200,11 @@ const LeagueRouteRoute = LeagueRouteRouteImport.update({
 const AskRoute = AskRouteImport.update({
   id: '/ask',
   path: '/ask',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CardsRoute = CardsRouteImport.update({
+  id: '/cards',
+  path: '/cards',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExploreRoute = ExploreRouteImport.update({
@@ -1140,6 +1146,7 @@ const LiveUfcFighterIdRoute = LiveUfcFighterIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
   '/ask': typeof AskRoute
+  '/cards': typeof CardsRoute
   '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/lab': typeof LabRouteWithChildren
@@ -1322,6 +1329,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/ask': typeof AskRoute
+  '/cards': typeof CardsRoute
   '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/league': typeof LeagueRoute
@@ -1503,6 +1511,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_league': typeof LeagueRouteRouteWithChildren
   '/ask': typeof AskRoute
+  '/cards': typeof CardsRoute
   '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/lab': typeof LabRouteWithChildren
@@ -1689,6 +1698,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ask'
+    | '/cards'
     | '/explore'
     | '/feedback'
     | '/lab'
@@ -1871,6 +1881,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/ask'
+    | '/cards'
     | '/explore'
     | '/feedback'
     | '/league'
@@ -2051,6 +2062,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_league'
     | '/ask'
+    | '/cards'
     | '/explore'
     | '/feedback'
     | '/lab'
@@ -2236,6 +2248,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
   AskRoute: typeof AskRoute
+  CardsRoute: typeof CardsRoute
   ExploreRoute: typeof ExploreRoute
   FeedbackRoute: typeof FeedbackRoute
   LabRoute: typeof LabRouteWithChildren
@@ -2318,6 +2331,13 @@ declare module '@tanstack/react-router' {
       path: '/ask'
       fullPath: '/ask'
       preLoaderRoute: typeof AskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cards': {
+      id: '/cards'
+      path: '/cards'
+      fullPath: '/cards'
+      preLoaderRoute: typeof CardsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explore': {
@@ -3880,6 +3900,7 @@ const PredictMiniRouteWithChildren = PredictMiniRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
   AskRoute: AskRoute,
+  CardsRoute: CardsRoute,
   ExploreRoute: ExploreRoute,
   FeedbackRoute: FeedbackRoute,
   LabRoute: LabRouteWithChildren,

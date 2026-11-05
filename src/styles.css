@@ -595,6 +595,23 @@ body {
   text-decoration: underline;
 }
 
+/* Player Cards: reveal after buying, Legend aurora drift, GOAT gold dust. */
+@keyframes cardReveal {
+  0% { opacity: 0; transform: perspective(900px) rotateY(-75deg) scale(0.85); filter: brightness(2.2) blur(6px); }
+  60% { opacity: 1; transform: perspective(900px) rotateY(8deg) scale(1.02); filter: brightness(1.3) blur(0); }
+  100% { opacity: 1; transform: perspective(900px) rotateY(0) scale(1); filter: none; }
+}
+
+@keyframes cardAurora {
+  0%, 100% { background-position: 0% 30%; }
+  50% { background-position: 100% 70%; }
+}
+
+@keyframes cardSparkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
 @keyframes badgeShift {
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }

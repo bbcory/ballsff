@@ -1,0 +1,104 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Clock, Coins, Crown, Lock } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { MomentArt, specFromMoment } from "./card-art-view";
+import { MOMENT_PALETTE } from "@/lib/card-art";
+import { MOMENT_LABEL, dropPhase, timeLeft } from "@/lib/cards";
+import { claimMoment, type DropRow } from "@/lib/cards.functions";
+import { myClaimsQuery } from "@/lib/cards-queries";
+import { useAuth } from "@/lib/auth";
+
+/** Re-render every 30 s so timers and phases stay current. */
+export function useNow(intervalMs = 30_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+/** One Moment drop: art, copies left, timer and the claim button. */
+export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: boolean }) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const now = useNow();
+  const claims = useQuery({ ...myClaimsQuery(), enabled: Boolean(user) });
+  const mine = claims.data?.claims.find((c) => c.momentId === drop.id) ?? null;
+  const owns = claims.data?.owns.includes(`${drop.sport}:${drop.athleteId}`) ?? false;
+  const phase = dropPhase(drop, now);
+  const left = Math.max(0, drop.copies - drop.claimed);
+  const pal = MOMENT_PALETTE[drop.rarity];
+
+  const claim = useMutation({
+    mutationFn: () => claimMoment({ data: { momentId: drop.id } }),
+    onSuccess: (r) => {
+      toast.success(`Claimed copy #${r.copy_no} of ${r.copies}. It's in your Locker.`);
+      void qc.invalidateQueries({ queryKey: ["cards"] });
+      void qc.invalidateQueries({ queryKey: ["points"] });
+    },
+    onError: (e: Error) => {
+      toast.error(e.message);
+      void qc.invalidateQueries({ queryKey: ["cards", "drops"] });
+    },
+  });
+
+  let action: ReactNode;
+  if (mine) {
+    action = <p className="flex h-10 items-center justify-center rounded-md bg-muted text-[12px] font-semibold">Yours · #{mine.copyNo} of {drop.copies}</p>;
+  } else if (phase === "sold_out") {
+    action = <p className="flex h-10 items-center justify-center rounded-md bg-muted text-[12px] font-semibold text-muted-foreground">All {drop.copies} copies claimed</p>;
+  } else if (phase === "closed") {
+    action = <p className="flex h-10 items-center justify-center rounded-md bg-muted text-[12px] font-semibold text-muted-foreground">Closed · {drop.claimed} of {drop.copies} claimed</p>;
+  } else if (!user) {
+    action = <Button asChild className="h-10 w-full"><Link to="/login">Sign in to claim</Link></Button>;
+  } else if (phase === "owners" && !owns) {
+    action = (
+      <p className="flex h-10 items-center justify-center gap-1.5 rounded-md bg-muted text-[12px] font-semibold text-muted-foreground">
+        <Lock className="h-3.5 w-3.5" /> Card owners only for {timeLeft(drop.ownersUntil, now)}
+      </p>
+    );
+  } else {
+    action = (
+      <Button
+        type="button"
+        className="h-10 w-full"
+        disabled={claim.isPending}
+        onClick={() => {
+          if (window.confirm(`Claim 1 of ${drop.copies} copies of this ${MOMENT_LABEL[drop.rarity]} Moment for ${drop.price.toLocaleString()} BB Points?`)) claim.mutate();
+        }}
+      >
+        <Coins className="h-4 w-4" /> Claim for {drop.price.toLocaleString()}
+      </Button>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl border border-border bg-surface-2/60 p-3">
+      <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide">
+        <span style={{ color: pal.accent }}>{MOMENT_LABEL[drop.rarity]} · {drop.sport.toUpperCase()}</span>
+        {phase === "owners" || phase === "open" ? (
+          <span className="flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" /> {timeLeft(drop.closesAt, now)} left</span>
+        ) : null}
+      </div>
+      <Link to="/live/player/$sport/$playerId" params={{ sport: drop.sport, playerId: drop.athleteId }} search={{ date: undefined }} className="block">
+        <MomentArt spec={specFromMoment(drop, mine?.copyNo ?? null)} width={compact ? 360 : 560} interactive={false} className="mx-auto" />
+      </Link>
+      <div className="mt-2 flex items-center justify-between text-[12px]">
+        <span className="font-semibold">{left > 0 && (phase === "owners" || phase === "open") ? `${left} of ${drop.copies} left` : `${drop.claimed} of ${drop.copies} claimed`}</span>
+        {phase === "owners" && owns && !mine ? <span className="flex items-center gap-1 text-primary"><Crown className="h-3.5 w-3.5" /> Your owner head start</span> : null}
+      </div>
+      {/* Copy slots */}
+      <div className="mt-1.5 flex gap-1" aria-hidden>
+        {Array.from({ length: drop.copies }, (_, i) => (
+          <span key={i} className="h-1.5 flex-1 rounded-full" style={{ background: i < drop.claimed ? pal.accent : "var(--muted)" }} />
+        ))}
+      </div>
+      <div className="mt-2.5">{action}</div>
+    </div>
+  );
+}

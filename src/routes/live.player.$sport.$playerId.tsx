@@ -18,6 +18,7 @@ import { PlayerJumps } from "@/components/live/player-jumps";
 import { InjuryDetail } from "@/components/status/injury-detail";
 import { GameTrend } from "@/components/charts/game-trend";
 import { UsageTrend } from "@/components/charts/usage-trend";
+import { PlayerCardPanel } from "@/components/cards/player-card-panel";
 
 export const Route = createFileRoute("/live/player/$sport/$playerId")({
   validateSearch: (search: { date?: string }) => ({
@@ -125,6 +126,15 @@ function PlayerProfilePage() {
               logo={profile.headshot}
             />
           </section>
+
+          <PlayerCardPanel
+            sport={sport}
+            athleteId={profile.id || playerId}
+            name={profile.name}
+            position={profile.position}
+            team={profile.team?.code ?? ""}
+            jersey={profile.jersey}
+          />
 
           {sport !== "ufc" && (
             <div className="grid grid-cols-2 gap-2">

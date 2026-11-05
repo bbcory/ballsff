@@ -58,6 +58,7 @@
 - What's New: notable user-facing features get a line in RECENT_HIGHLIGHTS (src/lib/whats-new.ts, "Text | /path" adds Take me there) when shipped; admin editor surfaces unpublished ones as "Ready to announce" — skip minor fixes.
 - League invites: league_invites is read-only to clients (RLS select); all writes go through invites.functions.ts so membership/blocks are checked server-side.
 - Notifications: every alert goes through notify()/notifyDigest() in notify.server.ts, which saves it to user_notifications (inbox Activity) and pushes only when prefs, quiet hours and the pure burst cap in notify-burst.ts allow; news pushes are bundled per user per run — stops alert dumps without losing history.
+- Player Cards (NFL/NBA): pure rules in src/lib/cards.ts (tested), I/O in cards.server.ts, art in card-art.ts (one canvas renderer for screen and saved images, no photos/logos, fixed colors). Buying/claiming only via card_buy/moment_claim (locked mint/copy numbers, BB Points only, no randomness, no trading); XP via card_log_xp once per card+game from player_game_scores by athlete ID, games after purchase only; Moments decided once per sport-night after every game is final and graded. Cards stay separate from badges.
 - Read nested AGENTS.md (src/lib, src/components/*) before edits.
 - Read src/components/lab/AGENTS.md for shared Lab workspace navigation.
 - Public welcome lives at the existing root league index's signed-out boundary; never create a second index route or mount league data for guests.

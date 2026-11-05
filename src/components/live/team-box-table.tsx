@@ -4,6 +4,7 @@ import { StarterMark } from "./player-honor-marks";
 import { bbTone } from "@/lib/bb-score";
 import type { SportKey } from "@/lib/sports-config";
 import type { BoxScoreTable } from "@/lib/sports-scores.server";
+import { OwnedCardMark, useOwnedCards } from "@/components/cards/owned-mark";
 
 type Row = BoxScoreTable["rows"][number];
 
@@ -15,6 +16,7 @@ export function TeamBoxTable({ sport, table, groups, grades, onShare }: {
   grades: Map<string, { score: number }>;
   onShare: (id: string) => void;
 }) {
+  const owned = useOwnedCards(sport);
   return <div className="max-w-full overflow-x-auto overscroll-x-contain" data-team-stat-scroll tabIndex={0} role="region" aria-label={`${table.team} ${table.title} player statistics`}>
     <table className="w-full min-w-max border-collapse text-[13px] tabular-nums">
       <thead><tr className="border-b border-border/60 text-[10px] text-muted-foreground">
@@ -31,7 +33,7 @@ export function TeamBoxTable({ sport, table, groups, grades, onShare }: {
               <div className="flex items-center gap-2">
                 <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[10px] text-muted-foreground">{row.headshot ? <img src={row.headshot} alt="" className="size-full object-cover object-top" loading="lazy" /> : initials}</span>
                 <div className="min-w-0 flex-1">
-                  {row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="block truncate text-[12px] font-semibold" aria-label={`Open ${row.name} profile`}>{row.name}</Link> : <span className="block truncate text-[12px] font-semibold">{row.name}</span>}
+                  <span className="flex min-w-0 items-center gap-1">{row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="block truncate text-[12px] font-semibold" aria-label={`Open ${row.name} profile`}>{row.name}</Link> : <span className="block truncate text-[12px] font-semibold">{row.name}</span>}<OwnedCardMark tier={owned.get(row.athleteId)} /></span>
                   <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
                     {row.detail}<span>{row.starter ? <StarterMark sport={sport} /> : null}</span>
                     {grade ? <span className={`rounded border px-1 text-[10px] font-bold ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>{grade.score}</span> : null}

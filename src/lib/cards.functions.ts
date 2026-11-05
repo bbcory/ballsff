@@ -1,0 +1,474 @@
+/**
+ * Player Cards and Moments: the client → server bridge.
+ * Buying and claiming go through SECURITY DEFINER functions (card_buy,
+ * moment_claim) so prices, mint numbers and copy numbers are decided in one
+ * locked transaction. BB Points have no cash value; nothing here is random.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  CARD_PRICE,
+  CARD_SPORTS,
+  MOMENT_MIN_ACCOUNT_DAYS,
+  cardSeason,
+  isCardSport,
+  momentBonus,
+  ownedEditions,
+  tierFor,
+  type CardSport,
+  type CardTier,
+  type MomentRarity,
+} from "./cards";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+async function admin(): Promise<any> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+const sportSchema = z.enum(CARD_SPORTS);
+const athleteSchema = z.string().regex(/^[0-9A-Za-z_-]{1,40}$/);
+
+export interface OwnedMoment {
+  id: string;
+  sport: CardSport;
+  athleteId: string;
+  athleteName: string;
+  team: string;
+  opponent: string;
+  position: string;
+  gameDate: string;
+  season: string;
+  rarity: MomentRarity;
+  bbScore: number;
+  headline: string;
+  milestone: string;
+  finalScore: string;
+  statLine: Record<string, number>;
+  copyNo: number;
+  copies: number;
+  claimed: number;
+}
+
+export interface LockerCard {
+  id: string;
+  sport: CardSport;
+  athleteId: string;
+  name: string;
+  team: string;
+  position: string;
+  jersey: string;
+  mint: number;
+  minted: number;
+  /** Total XP including the flat Moment bonus. */
+  xp: number;
+  gameXp: number;
+  tier: CardTier;
+  games: number;
+  bestScore: number;
+  bestGameDate: string | null;
+  displaySeason: string;
+  editions: string[];
+  acquiredAt: string;
+  free: boolean;
+  moments: OwnedMoment[];
+}
+
+export interface DropRow {
+  id: string;
+  sport: CardSport;
+  athleteId: string;
+  athleteName: string;
+  team: string;
+  opponent: string;
+  position: string;
+  gameDate: string;
+  season: string;
+  rarity: MomentRarity;
+  bbScore: number;
+  headline: string;
+  milestone: string;
+  finalScore: string;
+  statLine: Record<string, number>;
+  price: number;
+  copies: number;
+  claimed: number;
+  opensAt: string;
+  ownersUntil: string;
+  closesAt: string;
+}
+
+function toDrop(m: any): DropRow {
+  return {
+    id: m.id,
+    sport: m.sport,
+    athleteId: m.athlete_id,
+    athleteName: m.athlete_name,
+    team: m.team_code,
+    opponent: m.opponent_code,
+    position: m.position,
+    gameDate: String(m.game_date),
+    season: m.season,
+    rarity: m.rarity,
+    bbScore: Number(m.bb_score),
+    headline: m.headline,
+    milestone: m.milestone,
+    finalScore: m.final_score,
+    statLine: (m.stat_line ?? {}) as Record<string, number>,
+    price: Number(m.price),
+    copies: Number(m.copies),
+    claimed: Number(m.claimed),
+    opensAt: m.opens_at,
+    ownersUntil: m.owners_until,
+    closesAt: m.closes_at,
+  };
+}
+
+const DROP_COLUMNS =
+  "id, sport, athlete_id, athlete_name, team_code, opponent_code, position, game_date, season, rarity, bb_score, headline, milestone, final_score, stat_line, price, copies, claimed, opens_at, owners_until, closes_at";
+
+const FRIENDLY: Record<string, string> = {
+  NOT_ENOUGH_POINTS: "Not enough BB Points yet.",
+  ALREADY_OWNED: "You already own this card.",
+  SOLD_OUT: "All copies are claimed.",
+  CLOSED: "This drop has closed.",
+  NOT_OPEN: "This drop isn't open yet.",
+  ALREADY_CLAIMED: "You already claimed a copy.",
+  OWNERS_ONLY: "Card owners get the first hour. It opens to everyone soon.",
+  ACCOUNT_TOO_NEW: `Accounts need to be ${MOMENT_MIN_ACCOUNT_DAYS} days old to claim Moments.`,
+  NO_MOMENT: "That Moment doesn't exist.",
+};
+
+function friendly(error: { message?: string } | null | undefined, fallback: string): Error {
+  const msg = String(error?.message ?? "");
+  const code = Object.keys(FRIENDLY).find((k) => msg.includes(k));
+  return new Error(code ? FRIENDLY[code]! : fallback);
+}
+
+/** Every card and Moment one person owns, newest first. */
+async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[]; moments: OwnedMoment[] }> {
+  const [{ data: cardRows }, { data: owned }] = await Promise.all([
+    db.from("user_cards").select("id, sport, athlete_id, mint, xp, games, best_score, best_game_date, display_season, acquired_at, free")
+      .eq("user_id", userId).order("acquired_at", { ascending: false }).limit(500),
+    db.from("user_moments").select("moment_id, copy_no, claimed_at").eq("user_id", userId).order("claimed_at", { ascending: false }).limit(500),
+  ]);
+  const momentIds = ((owned ?? []) as any[]).map((o) => o.moment_id);
+  const { data: momentRows } = momentIds.length
+    ? await db.from("card_moments").select(DROP_COLUMNS).in("id", momentIds)
+    : { data: [] };
+  const momentById = new Map(((momentRows ?? []) as any[]).map((m) => [m.id, toDrop(m)]));
+  const moments: OwnedMoment[] = ((owned ?? []) as any[]).flatMap((o) => {
+    const m = momentById.get(o.moment_id);
+    if (!m) return [];
+    const owned: OwnedMoment = {
+      id: m.id, sport: m.sport, athleteId: m.athleteId, athleteName: m.athleteName, team: m.team, opponent: m.opponent,
+      position: m.position, gameDate: m.gameDate, season: m.season, rarity: m.rarity, bbScore: m.bbScore, headline: m.headline,
+      milestone: m.milestone, finalScore: m.finalScore, statLine: m.statLine, copyNo: Number(o.copy_no), copies: m.copies, claimed: m.claimed,
+    };
+    return [owned];
+  });
+
+  const rows = (cardRows ?? []) as any[];
+  const players = new Map<string, any>();
+  for (const sport of CARD_SPORTS) {
+    const ids = rows.filter((r) => r.sport === sport).map((r) => r.athlete_id);
+    if (!ids.length) continue;
+    const { data } = await db.from("card_players").select("sport, athlete_id, name, team_code, position, jersey, minted").eq("sport", sport).in("athlete_id", ids);
+    for (const p of data ?? []) players.set(`${p.sport}:${p.athlete_id}`, p);
+  }
+  const now = new Date();
+  const cards: LockerCard[] = rows.filter((r) => isCardSport(r.sport)).map((r) => {
+    const p = players.get(`${r.sport}:${r.athlete_id}`) ?? {};
+    const mine = moments.filter((m) => m.sport === r.sport && m.athleteId === r.athlete_id);
+    const base = Number(r.xp);
+    const xp = Math.round((base + momentBonus(r.sport, mine.map((m) => m.rarity))) * 10) / 10;
+    const editions = ownedEditions(r.sport, r.acquired_at, now);
+    return {
+      id: r.id,
+      sport: r.sport,
+      athleteId: r.athlete_id,
+      name: p.name ?? "",
+      team: p.team_code ?? "",
+      position: p.position ?? "",
+      jersey: p.jersey ?? "",
+      mint: Number(r.mint),
+      minted: Number(p.minted ?? r.mint),
+      xp,
+      gameXp: base,
+      tier: tierFor(xp),
+      games: Number(r.games),
+      bestScore: Number(r.best_score),
+      bestGameDate: r.best_game_date ? String(r.best_game_date) : null,
+      displaySeason: editions.includes(r.display_season) ? r.display_season : editions[editions.length - 1]!,
+      editions,
+      acquiredAt: r.acquired_at,
+      free: Boolean(r.free),
+      moments: mine,
+    };
+  });
+  return { cards, moments };
+}
+
+async function settingsFor(db: any, userId: string) {
+  const { data } = await db.from("card_settings").select("locker_public, showcase, intro_seen_at, free_card_used").eq("user_id", userId).maybeSingle();
+  return {
+    lockerPublic: data ? Boolean(data.locker_public) : true,
+    showcase: ((data?.showcase ?? []) as string[]).slice(0, 3),
+    introSeen: Boolean(data?.intro_seen_at),
+    freeAvailable: !data?.free_card_used,
+  };
+}
+
+/* ---------------------------------------------------------------- reads */
+
+/** Public card facts for a player page: price, copies minted, live Moment drops. */
+export const getCardMarket = createServerFn({ method: "GET" })
+  .inputValidator((d: { sport: string; athleteId: string }) => ({ sport: String(d.sport), athleteId: athleteSchema.parse(String(d.athleteId)) }))
+  .handler(async ({ data }) => {
+    if (!isCardSport(data.sport)) return { supported: false as const };
+    const db = await admin();
+    const [{ data: player }, { data: drops }] = await Promise.all([
+      db.from("card_players").select("minted").eq("sport", data.sport).eq("athlete_id", data.athleteId).maybeSingle(),
+      db.from("card_moments").select(DROP_COLUMNS).eq("sport", data.sport).eq("athlete_id", data.athleteId)
+        .gt("closes_at", new Date().toISOString()).order("closes_at", { ascending: true }).limit(5),
+    ]);
+    return {
+      supported: true as const,
+      price: CARD_PRICE[data.sport],
+      minted: Number(player?.minted ?? 0),
+      drops: ((drops ?? []) as any[]).map(toDrop),
+    };
+  });
+
+/** Your copy of one player's card (or null), plus whether your free first card is still unused. */
+export const getMyCardFor = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; athleteId: string }) => ({ sport: sportSchema.parse(d.sport), athleteId: athleteSchema.parse(String(d.athleteId)) }))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const [{ cards }, settings, { data: wallet }] = await Promise.all([
+      loadLocker(db, context.userId),
+      settingsFor(db, context.userId),
+      db.rpc("predict_wallet", { _uid: context.userId }),
+    ]);
+    return {
+      card: cards.find((c) => c.sport === data.sport && c.athleteId === data.athleteId) ?? null,
+      freeAvailable: settings.freeAvailable,
+      balance: Number((wallet as any)?.balance ?? 0),
+    };
+  });
+
+export const getMyLocker = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    const [locker, settings, { data: profile }] = await Promise.all([
+      loadLocker(db, context.userId),
+      settingsFor(db, context.userId),
+      db.from("profiles").select("display_name, username").eq("user_id", context.userId).maybeSingle(),
+    ]);
+    return { ...locker, settings, owner: { name: profile?.display_name || profile?.username || "You", username: profile?.username ?? "" } };
+  });
+
+/** Someone else's Locker, when they keep it public (the default). */
+export const getPublicLocker = createServerFn({ method: "GET" })
+  .inputValidator((d: { userId: string }) => ({ userId: z.string().uuid().parse(d.userId) }))
+  .handler(async ({ data }) => {
+    const db = await admin();
+    const settings = await settingsFor(db, data.userId);
+    const { data: profile } = await db.from("profiles").select("display_name, username").eq("user_id", data.userId).maybeSingle();
+    if (!profile) return { found: false as const };
+    if (!settings.lockerPublic) return { found: true as const, hidden: true as const, owner: { name: profile.display_name || profile.username, username: profile.username } };
+    const locker = await loadLocker(db, data.userId);
+    return { found: true as const, hidden: false as const, ...locker, showcase: settings.showcase, owner: { name: profile.display_name || profile.username, username: profile.username } };
+  });
+
+/** Top 3 showcase cards for a profile, if the Locker is public. */
+export const getCardShowcase = createServerFn({ method: "GET" })
+  .inputValidator((d: { userId: string }) => ({ userId: z.string().uuid().parse(d.userId) }))
+  .handler(async ({ data }) => {
+    const db = await admin();
+    const settings = await settingsFor(db, data.userId);
+    if (!settings.lockerPublic) return { cards: [] as LockerCard[], total: 0, moments: 0 };
+    const { cards, moments } = await loadLocker(db, data.userId);
+    const picked = settings.showcase.map((id) => cards.find((c) => c.id === id)).filter(Boolean) as LockerCard[];
+    const rest = [...cards].sort((a, b) => b.xp - a.xp).filter((c) => !picked.includes(c));
+    return { cards: [...picked, ...rest].slice(0, 3), total: cards.length, moments: moments.length };
+  });
+
+/** Athlete IDs you own in a sport, with tier — drives the ownership marks in Scores. */
+export const getOwnedAthletes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string }) => ({ sport: String(d.sport) }))
+  .handler(async ({ data, context }) => {
+    if (!isCardSport(data.sport)) return { owned: [] as Array<{ athleteId: string; tier: CardTier }> };
+    const db = await admin();
+    const { cards } = await loadLocker(db, context.userId);
+    return { owned: cards.filter((c) => c.sport === data.sport).map((c) => ({ athleteId: c.athleteId, tier: c.tier })) };
+  });
+
+/** Open Moment drops and the latest finished ones. */
+export const getDrops = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const db = await admin();
+    const nowIso = new Date().toISOString();
+    const [{ data: live }, { data: past }] = await Promise.all([
+      db.from("card_moments").select(DROP_COLUMNS).gt("closes_at", nowIso).order("opens_at", { ascending: false }).limit(40),
+      db.from("card_moments").select(DROP_COLUMNS).lte("closes_at", nowIso).order("closes_at", { ascending: false }).limit(20),
+    ]);
+    return { live: ((live ?? []) as any[]).map(toDrop), past: ((past ?? []) as any[]).map(toDrop) };
+  });
+
+/** Moments you've claimed among a set of drops (to show "Yours · #2 of 5"). */
+export const getMyClaims = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    const { data } = await db.from("user_moments").select("moment_id, copy_no").eq("user_id", context.userId).limit(1000);
+    const { data: cards } = await db.from("user_cards").select("sport, athlete_id").eq("user_id", context.userId).limit(1000);
+    return {
+      claims: ((data ?? []) as any[]).map((r) => ({ momentId: String(r.moment_id), copyNo: Number(r.copy_no) })),
+      owns: ((cards ?? []) as any[]).map((c) => `${c.sport}:${c.athlete_id}`),
+    };
+  });
+
+/** Shop front: most-collected players, latest mints and the biggest recent games. */
+export const getCardsHome = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const db = await admin();
+    const { easternDayKey } = await import("./sports-config");
+    const days = [easternDayKey(new Date(), -3), easternDayKey(new Date(), -2), easternDayKey(new Date(), -1), easternDayKey()];
+    const [{ data: trending }, { data: recent }, ...hot] = await Promise.all([
+      db.from("card_players").select("sport, athlete_id, name, team_code, position, minted").gt("minted", 0).order("minted", { ascending: false }).limit(12),
+      db.from("user_cards").select("sport, athlete_id, mint, acquired_at").order("acquired_at", { ascending: false }).limit(12),
+      ...CARD_SPORTS.map((sport) =>
+        db.from("player_game_scores").select("sport, athlete_id, athlete_name, team_code, position, bb_score, headline, game_date")
+          .eq("sport", sport).eq("is_final", true).in("game_date", days).order("bb_score", { ascending: false }).limit(10)),
+    ]);
+    const recentRows = (recent ?? []) as any[];
+    const names = new Map<string, any>();
+    for (const sport of CARD_SPORTS) {
+      const ids = recentRows.filter((r) => r.sport === sport).map((r) => r.athlete_id);
+      if (!ids.length) continue;
+      const { data } = await db.from("card_players").select("sport, athlete_id, name, team_code, position, minted").eq("sport", sport).in("athlete_id", ids);
+      for (const p of data ?? []) names.set(`${p.sport}:${p.athlete_id}`, p);
+    }
+    const seen = new Set<string>();
+    const hotRows = hot.flatMap((h: any) => (h.data ?? []) as any[])
+      .filter((r) => { const k = `${r.sport}:${r.athlete_id}`; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map((r) => ({ sport: r.sport as CardSport, athleteId: r.athlete_id, name: r.athlete_name, team: r.team_code, position: r.position, bbScore: Number(r.bb_score), headline: r.headline, gameDate: String(r.game_date), price: CARD_PRICE[r.sport as CardSport] }));
+    return {
+      trending: ((trending ?? []) as any[]).map((p) => ({ sport: p.sport as CardSport, athleteId: p.athlete_id, name: p.name, team: p.team_code, position: p.position, minted: Number(p.minted), price: CARD_PRICE[p.sport as CardSport] })),
+      recent: recentRows.map((r) => {
+        const p = names.get(`${r.sport}:${r.athlete_id}`) ?? {};
+        return { sport: r.sport as CardSport, athleteId: r.athlete_id, name: p.name ?? "", team: p.team_code ?? "", position: p.position ?? "", mint: Number(r.mint), at: r.acquired_at };
+      }),
+      hot: hotRows,
+      prices: CARD_PRICE,
+    };
+  });
+
+export const getCardIntro = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    const s = await settingsFor(db, context.userId);
+    return { seen: s.introSeen, freeAvailable: s.freeAvailable };
+  });
+
+/* --------------------------------------------------------------- writes */
+
+export const buyPlayerCard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; athleteId: string }) => ({ sport: sportSchema.parse(d.sport), athleteId: athleteSchema.parse(String(d.athleteId)) }))
+  .handler(async ({ data, context }) => {
+    const { getPlayerPage } = await import("./sports-players.server");
+    const page = await getPlayerPage(data.sport, data.athleteId).catch(() => null);
+    const p = page?.profile;
+    if (!p || !p.name) throw new Error("We couldn't load this player right now. Try again in a moment.");
+    const db = await admin();
+    const { data: res, error } = await db.rpc("card_buy", {
+      _uid: context.userId,
+      _sport: data.sport,
+      _athlete: data.athleteId,
+      _name: p.name.slice(0, 80),
+      _team: (p.team?.code ?? "").slice(0, 8),
+      _position: (p.position ?? "").slice(0, 12),
+      _jersey: (p.jersey ?? "").slice(0, 4),
+      _price: CARD_PRICE[data.sport],
+      _season: cardSeason(data.sport, new Date()),
+    });
+    if (error) throw friendly(error, "Couldn't buy this card. Try again.");
+    return res as { card_id: string; mint: number; free: boolean; balance: number };
+  });
+
+export const claimMoment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { momentId: string }) => ({ momentId: z.string().uuid().parse(d.momentId) }))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { data: res, error } = await db.rpc("moment_claim", { _uid: context.userId, _moment: data.momentId, _min_account_days: MOMENT_MIN_ACCOUNT_DAYS });
+    if (error) throw friendly(error, "Couldn't claim this Moment. Try again.");
+    return res as { copy_no: number; copies: number; balance: number };
+  });
+
+/** Pick which season's design your card shows. */
+export const setCardEdition = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { cardId: string; season: string }) => ({ cardId: z.string().uuid().parse(d.cardId), season: z.string().regex(/^\d{4}$/).parse(d.season) }))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { data: card } = await db.from("user_cards").select("id, sport, acquired_at").eq("id", data.cardId).eq("user_id", context.userId).maybeSingle();
+    if (!card) throw new Error("Card not found.");
+    if (!ownedEditions(card.sport, card.acquired_at).includes(data.season)) throw new Error("You haven't unlocked that edition yet.");
+    await db.from("user_cards").update({ display_season: data.season }).eq("id", data.cardId).eq("user_id", context.userId);
+    return { ok: true };
+  });
+
+export const setLockerSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { lockerPublic?: boolean; showcase?: string[] }) =>
+    z.object({ lockerPublic: z.boolean().optional(), showcase: z.array(z.string().uuid()).max(3).optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    let showcase = data.showcase;
+    if (showcase) {
+      const { data: mine } = await db.from("user_cards").select("id").eq("user_id", context.userId).in("id", showcase.length ? showcase : ["00000000-0000-0000-0000-000000000000"]);
+      const ok = new Set(((mine ?? []) as any[]).map((r) => r.id));
+      showcase = showcase.filter((id) => ok.has(id));
+    }
+    await db.from("card_settings").upsert({
+      user_id: context.userId,
+      ...(data.lockerPublic === undefined ? {} : { locker_public: data.lockerPublic }),
+      ...(showcase ? { showcase } : {}),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "user_id" });
+    return { ok: true };
+  });
+
+export const markCardIntroSeen = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    await db.from("card_settings").upsert({ user_id: context.userId, intro_seen_at: new Date().toISOString(), updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    return { ok: true };
+  });
+
+/* ------------------------------------------------------------ site admin */
+
+export const getCardAdminStats = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (!isAdmin) throw new Error("Site admin only.");
+    const db = await admin();
+    const [cards, moments, claims, collectors] = await Promise.all([
+      db.from("user_cards").select("id", { count: "exact", head: true }),
+      db.from("card_moments").select("id", { count: "exact", head: true }),
+      db.from("user_moments").select("moment_id", { count: "exact", head: true }),
+      db.from("card_settings").select("user_id", { count: "exact", head: true }).eq("free_card_used", true),
+    ]);
+    return { cards: cards.count ?? 0, moments: moments.count ?? 0, claims: claims.count ?? 0, collectors: collectors.count ?? 0 };
+  });

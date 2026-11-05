@@ -39,6 +39,18 @@ export const Route = createFileRoute("/api/public/hooks/refresh-grading")({
             }
           }
 
+          // Player Cards level up from the BB Scores just stored; Moments drop once a night is final.
+          // Both are applied once per card/game and once per sport-night, so frequent runs are safe.
+          const cardsJob = await import("@/lib/cards.server");
+          const cardXp = await cardsJob.awardCardXp(allDates).catch((error) => {
+            console.error("[cards] xp failed", error);
+            return {};
+          });
+          const cardDrops = await cardsJob.dropMoments(allDates.slice(0, 2)).catch((error) => {
+            console.error("[cards] drops failed", error);
+            return [];
+          });
+
           // Live achievements; upserts are deduplicated so frequent runs are safe.
           const { detectSportMoments } = await import("@/lib/sports-moments.server");
           const moments = await Promise.all(
@@ -51,7 +63,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-grading")({
             })),
           );
 
-          return { graded, gradedLive, scoring, moments };
+          return { graded, gradedLive, scoring, cardXp, cardDrops, moments };
         });
 
         if (outcome.skipped) {

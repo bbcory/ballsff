@@ -17,13 +17,24 @@ import { myPointsQuery } from "@/components/points-pill";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Link } from "@tanstack/react-router";
 import { usePredictEnabled } from "@/lib/predict-flag";
+import { CardsShop, MomentsShop } from "@/components/cards/cards-shop";
 
+
+const SECTIONS = [
+  { key: "cards", label: "Player Cards" },
+  { key: "moments", label: "Moments" },
+  { key: "rewards", label: "Rewards" },
+] as const;
+type Section = (typeof SECTIONS)[number]["key"];
 
 export const Route = createFileRoute("/shop")({
+  validateSearch: (search: { section?: string }): { section?: Section | undefined } => ({
+    section: search["section"] === "moments" || search["section"] === "rewards" || search["section"] === "cards" ? (search["section"] as Section) : undefined,
+  }),
   head: () => ({
     meta: [
       { title: `Shop | ${APP_NAME}` },
-      { name: "description", content: "Spend BB Points on taunts, frames, titles, banners and chat styles." },
+      { name: "description", content: "Spend BB Points on Player Cards, Moments, taunts, frames, titles and more." },
       { property: "og:title", content: `Shop | ${APP_NAME}` },
       { property: "og:description", content: "Taunts, frames, titles and more — earned from fantasy and live scores." },
       { property: "og:type", content: "website" },
@@ -105,6 +116,9 @@ function ShopPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("all");
   const [rarity, setRarity] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const search = Route.useSearch();
+  const section: Section = search.section ?? "cards";
+  const setSection = (next: Section) => void router.navigate({ to: "/shop", search: { section: next }, replace: true });
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["bank"] });
@@ -157,6 +171,18 @@ function ShopPage() {
               </button>
             </div>
 
+            <div className="flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
+              {SECTIONS.map((x) => (
+                <button key={x.key} type="button" onClick={() => setSection(x.key)}
+                  className={`h-9 flex-1 rounded-md ${section === x.key ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
+
+            {section === "cards" && <CardsShop balance={balance} />}
+            {section === "moments" && <MomentsShop />}
+            {section === "rewards" && <>
             <div className="grid grid-cols-2 gap-1.5">
               {EARN.map(([k, v]) => (
                 <div key={k} className="rounded-lg bg-surface-2 p-2">
@@ -205,6 +231,7 @@ function ShopPage() {
                 <ShopCard key={it.id} item={it} balance={balance} name={name} busy={buy.isPending || equip.isPending} onBuy={() => buy.mutate(it.id)} onEquip={(on) => equip.mutate({ itemId: it.id, on })} />
               ))}
             </div>
+            </>}
             <p className="pt-1 text-center text-[10px] text-muted-foreground">
               Everything you buy is yours for good. BB Points are free, have no cash value, and never change fantasy or live results.
             </p>

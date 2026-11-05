@@ -414,10 +414,26 @@ export async function harvestSlate(sport: SportKey, date: string, limit = 12) {
     .eq("sport", sport)
     .eq("game_date", date)
     .in("status", ["in", "post"])
-    .limit(limit);
+    .limit(200);
+
+  // Live games and finals without final grades go first, so a 15-game night never leaves
+  // the same few games ungraded; already-final games refresh with whatever room is left.
+  const { data: done } = await db
+    .from("player_game_scores")
+    .select("external_game_id")
+    .eq("sport", sport)
+    .eq("game_date", date)
+    .eq("is_final", true)
+    .limit(5000);
+  const finalGraded = new Set((done ?? []).map((r) => String(r.external_game_id)));
+  const ordered = [...(data ?? [])].sort((a, b) => {
+    const rank = (r: { external_id: unknown; status: unknown }) =>
+      r.status === "in" ? 0 : finalGraded.has(String(r.external_id)) ? 2 : 1;
+    return rank(a) - rank(b);
+  }).slice(0, limit);
 
   let graded = 0;
-  for (const row of data ?? []) {
+  for (const row of ordered) {
     try {
       const res = await harvestGame(sport, row.external_id as string, String((row as { competition?: string }).competition ?? ""));
       graded += res.graded;

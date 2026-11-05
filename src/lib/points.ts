@@ -26,6 +26,8 @@ const LABELS: Record<string, string> = {
   mini_play_streak: "Mini game streak",
   mini_refund: "Mini game refund",
   shop: "Shop purchase",
+  card_buy: "Player Card",
+  moment_claim: "Moment claimed",
 };
 
 /** Friendly wording for a ledger reason; unknown codes are tidied, never hidden. */

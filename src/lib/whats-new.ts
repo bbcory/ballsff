@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Player Cards: collect any NFL or NBA player (your first is free). Cards level up from real games through 8 tiers, all-time, with a new design every season — plus 5-copy Moments from the biggest games, open for 24 hours | /cards",
   "BB Points: tap your balance in the top bar for this week's goals, what you've earned and the shop — plus a daily Scores check-in | /shop",
   "Stubs: a stadium passport for every NFL, NBA, MLB and NHL building you've been to, On This Day memories, and \"Were you there?\" on every game page | /stubs",
   "Body map: injuries light up on the hurt side (left or right), hockey's upper/lower body listings show the whole area, and Front/Back/Side now turn smoothly | /status/body",

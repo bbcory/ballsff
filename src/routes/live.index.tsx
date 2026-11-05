@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronDown, RefreshCw, Search } from "lucide-react";
+import { CalendarDays, ChevronDown, RefreshCw, Search, Sparkles } from "lucide-react";
 import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 import { ScoresSearch } from "@/components/live/scores-search";
 import { ChartNoAxesCombined } from "lucide-react";
@@ -25,6 +25,8 @@ import { getScoreboard, toggleFavoriteTeam } from "@/lib/sports-scores.functions
 import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
 import { useScoresCheckin } from "@/components/points-pill";
+import { LiveDropsStrip } from "@/components/cards/live-drops-strip";
+import { isCardSport } from "@/lib/cards";
 import { LiveShell } from "@/components/live/live-shell";
 import { ScoreSchedule } from "@/components/live/score-schedule";
 import { StandingsTable } from "@/components/live/standings-table";
@@ -303,6 +305,11 @@ function ScoreboardPage() {
           <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
             <Search className="h-3.5 w-3.5" />
           </button>
+          {isCardSport(sport) && (
+            <Link to="/cards" search={{ view: "locker", u: undefined }} className="flex items-center gap-1 text-primary active:opacity-70">
+              <Sparkles className="h-3.5 w-3.5" />Cards
+            </Link>
+          )}
           <Link to="/live/analytics/$sport" params={{ sport }} search={{ competition: activeCompetition, mode: "players" }} className="flex items-center gap-1 text-primary active:opacity-70">
             <ChartNoAxesCombined className="h-3.5 w-3.5" />Graphs
           </Link>
@@ -472,6 +479,7 @@ function ScoreboardPage() {
                 <TopPlaysRail sport={sport} competition={activeCompetition} />
                 <MomentRail moments={moments.data?.moments ?? []} />
               </div>
+              <LiveDropsStrip sport={sport} />
               {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
               <LiveBoardExtras sport={sport} date={day} games={games} />
               {/* Thin slates leave a lot of open screen, so quietly fill it. */}
