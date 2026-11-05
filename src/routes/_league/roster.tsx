@@ -59,6 +59,7 @@ import { breakingNewsQuery } from "@/lib/news-queries";
 import { winChance } from "@/lib/win-probability";
 import { canFill, isDailySport, startWord, type DailySport } from "@/lib/fantasy-sports";
 import { haptic } from "@/lib/haptics";
+import { CountUp } from "@/components/count-up";
 
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
@@ -487,7 +488,7 @@ function MyTeamPage() {
         <div className="mx-3 mt-2 rounded-2xl bg-background/40 px-3 py-2">
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
             <div>
-              <div className="font-display text-3xl leading-none tabular-nums [html[data-design=premium]_&]:text-[42px]">{loadingFirst ? "—" : (data?.actual ?? mySide?.actual ?? 0).toFixed(1)}</div>
+              <div className="font-display text-3xl leading-none tabular-nums [html[data-design=premium]_&]:text-[42px]">{loadingFirst ? "—" : <CountUp value={data?.actual ?? mySide?.actual ?? 0} decimals={1} />}</div>
               <div className="text-[10px] tabular-nums text-muted-foreground">proj {loadingFirst ? "—" : (data?.liveProjected ?? data?.projected ?? 0).toFixed(1)}</div>
             </div>
             {chance && oppSide ? (

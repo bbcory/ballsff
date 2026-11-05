@@ -46,7 +46,7 @@ export function LiveShell({
         />
       </div>
 
-      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl">
+      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 [html[data-design=premium]_&]:px-4 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl">
         <PullToRefresh><PageTransition>{children}</PageTransition></PullToRefresh>
       </main>
     </div>

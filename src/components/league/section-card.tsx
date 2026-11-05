@@ -41,7 +41,7 @@ export function SectionCard({
   // Premium: gold small-caps title like the design, helper text to the right.
   const premiumBody = (
     <div className="flex min-w-0 flex-1 items-baseline gap-2">
-      <h2 className="flex min-w-0 items-center gap-1.5 truncate text-[11.5px] font-bold uppercase tracking-[0.2em] text-primary">
+      <h2 className="bb-rule flex min-w-0 flex-1 items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.2em] text-primary">
         {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
         <span className="truncate">{title}</span>
       </h2>

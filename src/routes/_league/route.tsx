@@ -322,7 +322,7 @@ function LeagueLayout() {
       {!isDraftRoom && <SportTabs />}
       <main ref={mainRef} data-scroll-restoration-id="league-main" className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
         <PullToRefresh scrollRef={mainRef} className={isDraftRoom || pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}>
-        <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : `px-3 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}`}>
+        <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : `px-3 [html[data-design=premium]_&]:px-4 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}`}>
           <LeagueGate>
             <PageTransition><Outlet /></PageTransition>
           </LeagueGate>

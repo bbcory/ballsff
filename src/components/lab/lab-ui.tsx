@@ -16,6 +16,7 @@ import { LAB_WORKSPACES, STANDALONE_TOOLS, workspaceTools } from "./lab-workspac
 import { WorkspaceHeader } from "./workspace-header";
 import { PageTransition } from "@/components/page-transition";
 import { PullToRefresh } from "@/components/pull-to-refresh";
+import { CountUp } from "@/components/count-up";
 
 const TABS = [
   { to: "/lab", label: "Home", icon: Home, exact: true },
@@ -41,7 +42,7 @@ export function LabShell({ children }: { children: ReactNode }) {
       <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
       <div className="h-0.5 shrink-0 bg-gradient-to-r from-lab/0 via-lab/80 to-lab/0" />
       <main ref={labMain} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        <PullToRefresh scrollRef={labMain}><div className="mx-auto w-full max-w-4xl px-3 pb-8 pt-3"><WorkspaceHeader /><PageTransition>{children}</PageTransition></div></PullToRefresh>
+        <PullToRefresh scrollRef={labMain}><div className="mx-auto w-full max-w-4xl px-3 [html[data-design=premium]_&]:px-4 pb-8 pt-3"><WorkspaceHeader /><PageTransition>{children}</PageTransition></div></PullToRefresh>
       </main>
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
@@ -378,7 +379,7 @@ export function BigStat({ label, value, tone }: { label: string; value: ReactNod
   const c = tone === "good" ? "text-success" : tone === "bad" ? "text-destructive" : tone === "accent" ? "text-primary" : "";
   return (
     <div className="min-w-0 rounded-xl bg-surface-2 px-2.5 py-2">
-      <span className={`block font-display text-xl leading-none tabular-nums [html[data-design=premium]_&]:text-[28px] ${c}`}>{value}</span>
+      <span className={`block font-display text-xl leading-none tabular-nums [html[data-design=premium]_&]:text-[28px] ${c}`}>{typeof value === "number" ? <CountUp value={value} decimals={Number.isInteger(value) ? 0 : 1} /> : typeof value === "string" && /^[+-]?\d+(\.\d+)?$/.test(value) ? <CountUp value={Number(value)} decimals={value.includes(".") ? 1 : 0} format={(n) => (value.startsWith("+") && n >= 0 ? "+" : "") + n.toFixed(value.includes(".") ? 1 : 0)} /> : value}</span>
       <span className="mt-1 block truncate text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
     </div>
   );
