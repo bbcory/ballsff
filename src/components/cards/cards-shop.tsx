@@ -13,6 +13,7 @@ import { searchScores } from "@/lib/scores-search.functions";
 import { PlayerCardArt } from "./card-art-view";
 import { DropCard } from "./drop-card";
 import { openCardsIntro } from "./cards-intro";
+import { PackReadyStrip } from "./pack-ready-strip";
 import { useConfirm } from "./confirm-sheet";
 import { LoadingLine } from "@/components/loading";
 import { haptic } from "@/lib/haptics";
@@ -146,6 +147,7 @@ export function CardsShop({ balance }: { balance: number }) {
 
   return (
     <div className="space-y-4">
+      <PackReadyStrip />
       <section className="overflow-hidden rounded-2xl border border-primary/40 bg-surface-2 p-3">
         <div className="flex items-center gap-3">
           <div className="relative h-24 w-24 shrink-0">
@@ -155,14 +157,14 @@ export function CardsShop({ balance }: { balance: number }) {
           <div className="min-w-0 flex-1">
             <p className="font-display text-2xl uppercase leading-none">Player Cards</p>
             <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
-              Collect any player. Your card levels up from his real games, all-time. {CARD_PRICE.nfl} pts NFL · {CARD_PRICE.nba} pts NBA.
+              Collect any player. His card levels up from his real games and every Set Card of him you pull from packs. {CARD_PRICE.nfl} pts NFL · {CARD_PRICE.nba} pts NBA.
             </p>
             {user && free && <p className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-primary"><Gift className="h-3.5 w-3.5" /> Your first card is free</p>}
           </div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
+          <Button asChild size="sm"><Link to="/cards" search={{ view: "packs", u: undefined }}>Open packs</Link></Button>
           <Button asChild variant="secondary" size="sm"><Link to="/cards" search={{ view: "locker", u: undefined }}>My Locker</Link></Button>
-          <Button asChild variant="secondary" size="sm"><Link to="/cards" search={{ view: "drops", u: undefined }}>Moment Cards</Link></Button>
           <Button type="button" variant="secondary" size="sm" onClick={openCardsIntro}><HelpCircle className="h-3.5 w-3.5" /> How</Button>
         </div>
       </section>

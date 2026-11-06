@@ -4,7 +4,6 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { AppTopBar } from "@/components/app-top-bar";
 import { smartBack } from "@/lib/nav-history";
 import { PageTransition } from "@/components/page-transition";
-import { PullToRefresh } from "@/components/pull-to-refresh";
 
 /** Frame for the public Live Scores area. Works signed out. */
 export function LiveShell({
@@ -47,7 +46,10 @@ export function LiveShell({
       </div>
 
       <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 [html[data-design=premium]_&]:px-4 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl">
-        <PullToRefresh><PageTransition>{children}</PageTransition></PullToRefresh>
+        {/* No pull-to-refresh here: Scores screens are full of sideways swipes (sport chips,
+            card carousels, stat comparisons) that a vertical pull gesture fights with. Live
+            data already refreshes on its own. */}
+        <PageTransition>{children}</PageTransition>
       </main>
     </div>
   );

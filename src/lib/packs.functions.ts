@@ -33,6 +33,25 @@ export const getLiveSet = createServerFn({ method: "GET" }).handler(async () => 
   return { set: state.set, next: state.next, day: state.day };
 });
 
+/** Cheap check for the nav dot and banners: is today's free pack waiting? */
+export const getPackBadge = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const packs = await import("./packs.server");
+    const { activeSet, FREE_PACKS_PER_DAY } = await import("./packs");
+    const db = await admin();
+    try {
+      const day = await packs.today();
+      const sets = await packs.loadSets(db);
+      const set = activeSet(sets, day);
+      if (!set) return { ready: false as const, set: null };
+      const { count } = await db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("day", day).eq("free", true);
+      return { ready: (count ?? 0) < FREE_PACKS_PER_DAY, set: { name: set.name, number: set.number, color: set.color, design: set.design, tagline: set.tagline } };
+    } catch {
+      return { ready: false as const, set: null };
+    }
+  });
+
 /** The pack store: live set, packs left today, guarantees, Set Points. */
 export const getPackStore = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

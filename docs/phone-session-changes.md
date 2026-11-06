@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Cards up front; no pull-to-refresh on Scores (phone session)
+
+- Card database still not applied: the server error was `Could not find the function public.card_buy(...)` — the 0177/0179/0180 migrations haven't run. They're applied on **Publish** in Lovable; Site Admin → Player Cards shows a health panel.
+- `src/components/live/world-toggle.tsx`: new **Cards** section tab (Fantasy · Scores · Cards · Lab · Status · Stubs) with a pulsing dot while today's free pack is unopened (`getPackBadge` in `packs.functions.ts`, `packBadgeQuery`).
+- `src/components/cards/pack-ready-strip.tsx` (new): "Your free pack is ready" banner (auto-opens the pack) on Fantasy home, Scores home and the Shop's Player Cards section. Shop buttons now lead with "Open packs". Top-bar menu item renamed "My cards". `/cards` added to `MAIN_SCREENS`.
+- `src/components/live/live-shell.tsx`: removed `PullToRefresh` from every LiveShell screen (Scores, game, player, team, compare, cards…) — it fought sideways swipes. Fantasy and Lab keep theirs.
+
 ## 2026-11-06 — Cards: database ensure, new walkthrough, new explainer (phone session)
 
 - `drizzle/migrations/0180_cards_ensure.sql` (+ journal with a real current `when`, snapshot): repeats 0177 + 0179 (all idempotent). Root cause of "Cards are still being set up": 0166 was added to the journal with an older `when` than 0167/0168, which had already been applied, so the migrator skipped it. Tested on a fresh local Postgres and on top of an existing one.

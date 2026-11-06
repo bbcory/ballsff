@@ -1,4 +1,5 @@
 import { KnockoutHomeCard } from "@/components/league/knockout-panels";
+import { PackReadyStrip } from "@/components/cards/pack-ready-strip";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -96,6 +97,7 @@ function FootballDashboard() {
   return (
     <>
       <PinnedNote />
+      <PackReadyStrip className="mb-3" />
       <OffseasonCard />
       <KnockoutHomeCard />
       {!activeLeague?.isKnockout && <EngineHero />}

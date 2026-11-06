@@ -1,10 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { FlaskConical, HeartPulse, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { FlaskConical, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { packBadgeQuery } from "@/lib/packs-queries";
 
 import { usePredictEnabled } from "@/lib/predict-flag";
 import { useActiveLeague } from "@/lib/active-league";
 
-/** Full-width section switcher: Fantasy, Scores, Lab, Status, Stubs (and Predict when on). Even tabs, icon + label. */
+/** Full-width section switcher: Fantasy, Scores, Cards, Lab, Status, Stubs (and Predict when on). Even tabs, icon + label. Cards shows a dot when today's free pack is waiting. */
 export function WorldToggle() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const scores = pathname.startsWith("/live");
@@ -12,7 +15,11 @@ export function WorldToggle() {
   const stubs = pathname.startsWith("/stubs");
   const lab = pathname.startsWith("/lab");
   const status = pathname.startsWith("/status");
-  const fantasy = !scores && !predict && !stubs && !lab && !status;
+  const cards = pathname.startsWith("/cards");
+  const fantasy = !scores && !predict && !stubs && !lab && !status && !cards;
+  const { user } = useAuth();
+  const badge = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });
+  const packReady = Boolean(badge.data?.ready);
   const showPredict = usePredictEnabled();
   const scoresSport = useActiveLeague().activeLeague?.sport ?? "nfl";
 
@@ -25,6 +32,10 @@ export function WorldToggle() {
     <nav aria-label="Sections" className="flex w-full items-center gap-1">
       <Link to="/" aria-label="Fantasy" className={`${base} ${fantasy ? on : off}`}><Trophy className={ic} />Fantasy</Link>
       <Link to="/live" aria-label="Scores" search={{ sport: scoresSport, date: undefined, tab: "scores" as const }} className={`${base} ${scores ? on : off}`}><Radio className={ic} />Scores</Link>
+      <Link to="/cards" search={{ view: "packs", u: undefined }} aria-label={packReady ? "Cards — free pack ready" : "Cards"} className={`${base} relative ${cards ? on : off}`}>
+        <Layers className={ic} />Cards
+        {packReady && !cards && <span aria-hidden className="absolute right-[22%] top-1 h-2 w-2 rounded-full bg-primary ring-2 ring-background animate-pulse" />}
+      </Link>
       <Link to="/lab" aria-label="Lab" className={`${base} ${lab ? "bg-lab/15 text-lab" : off}`}><FlaskConical className={ic} />Lab</Link>
       <Link to="/status" search={{ sport: "nfl", group: "status", player: undefined }} aria-label="Status" className={`${base} ${status ? "bg-destructive/15 text-destructive" : off}`}><HeartPulse className={ic} />Status</Link>
       <Link to="/stubs" aria-label="Stubs" className={`${base} ${stubs ? on : off}`}><Ticket className={ic} />Stubs</Link>

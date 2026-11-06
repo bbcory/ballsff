@@ -27,6 +27,7 @@ import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
 import { useScoresCheckin } from "@/components/points-pill";
 import { LiveDropsStrip } from "@/components/cards/live-drops-strip";
+import { PackReadyStrip } from "@/components/cards/pack-ready-strip";
 import { isCardSport } from "@/lib/cards";
 import { LiveShell } from "@/components/live/live-shell";
 import { ScoreSchedule } from "@/components/live/score-schedule";
@@ -527,6 +528,7 @@ function ScoreboardPage() {
                 <TopPlaysRail sport={sport} competition={activeCompetition} />
                 <MomentRail moments={moments.data?.moments ?? []} />
               </div>
+              <PackReadyStrip className="mt-3" />
               <LiveDropsStrip sport={sport} />
               {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
               <LiveBoardExtras sport={sport} date={day} games={games} />

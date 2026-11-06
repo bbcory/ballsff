@@ -163,7 +163,7 @@ function ProfileMenu({ avatar, unseen }: { avatar: ReactNode; unseen: number }) 
               <UserIcon className="h-4 w-4 text-primary" /><span className="flex-1">Your profile{unseen > 0 ? ` · ${unseen} new follower${unseen === 1 ? "" : "s"}` : ""}</span><ChevronRight className="h-4 w-4 opacity-60" />
             </Link>
             <Link to="/cards" search={{ view: "locker", u: undefined }} onClick={() => setOpen(false)} className={row}>
-              <Layers className="h-4 w-4 text-primary" /><span className="flex-1">Player Cards Locker</span><ChevronRight className="h-4 w-4 opacity-60" />
+              <Layers className="h-4 w-4 text-primary" /><span className="flex-1">My cards</span><ChevronRight className="h-4 w-4 opacity-60" />
             </Link>
           </div>
         </SheetContent>

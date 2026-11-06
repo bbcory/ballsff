@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getBinder, getCraftOptions, getLiveSet, getPackStore, getSetStudio } from "./packs.functions";
+import { getBinder, getCraftOptions, getLiveSet, getPackBadge, getPackStore, getSetStudio } from "./packs.functions";
 
 /** Under ["cards", ...] so one invalidate refreshes every card screen. */
 export const packStoreQuery = () =>
@@ -16,3 +16,6 @@ export const craftOptionsQuery = (sport: string, athleteId: string) =>
 
 export const setStudioQuery = () =>
   queryOptions({ queryKey: ["cards", "set-studio"], queryFn: () => getSetStudio(), staleTime: 30_000 });
+
+export const packBadgeQuery = () =>
+  queryOptions({ queryKey: ["cards", "pack-badge"], queryFn: () => getPackBadge(), staleTime: 60_000, refetchOnWindowFocus: true });
