@@ -527,7 +527,7 @@ async function loadHoopsPool(conn: Db, weights: Record<string, number>): Promise
   const recentBy = new Map<string, { d: string; s: StatLine }[]>();
   for (const r of recent) (recentBy.get(r.player_id) ?? recentBy.set(r.player_id, []).get(r.player_id)!).push({ d: r.game_date, s: r.stats });
   for (const list of recentBy.values()) list.sort((a, b) => (a.d < b.d ? 1 : -1));
-  const players = rows.map((r) => {
+  const players: HoopsPlayer[] = rows.map((r) => {
     const intel = (r.intel ?? {}) as import("./espn-hoops-intel.server").HoopsIntel;
     const seasonAvg = (r.season_avg ?? {}) as StatLine;
     // Season averages: ESPN's season split when it is fresh, else the stats feed's.
@@ -553,7 +553,7 @@ async function loadHoopsPool(conn: Db, weights: Record<string, number>): Promise
       availability,
       basis: proj.basis,
       market: { owned: intel.owned ?? null, started: intel.started ?? null, adp: intel.adp ?? null, rank: intelRank?.rank ?? null, posRank: intelRank?.posRank ?? null, draftRank: intel.draftRank ?? null },
-    } satisfies HoopsPlayer;
+    };
   });
   players.sort((a, b) => b.value - a.value);
   const ranks = positionRanks(players);
