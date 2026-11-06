@@ -15,6 +15,7 @@ import { MatchupGradeChip } from "./matchup-grade-chip";
 import { Bell, BellRing } from "lucide-react";
 import { playerNewsQuery } from "@/lib/news-queries";
 import { togglePlayerNewsFollow } from "@/lib/news.functions";
+import { QbSplitsPanel } from "@/components/qb-splits/qb-splits-panel";
 
 
 function statusChip(status: string, period: number, clock: string, opponent: string) {
@@ -48,6 +49,8 @@ export function PlayerCardSheet({
   const isCommish = role === "commissioner" || role === "co_commissioner";
   const leagueTeams = bundle.data?.teams ?? [];
   const [moveTeamId, setMoveTeamId] = useState("");
+  // QB splits: pass catchers, backs and quarterbacks.
+  const qbTab = Boolean(d && playerId && ["WR", "TE", "RB", "QB", "FB"].includes(d.player.position));
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["engine"] });
@@ -316,10 +319,11 @@ export function PlayerCardSheet({
             </div>
 
             <Tabs defaultValue="news" className="mt-4">
-              <TabsList className="grid w-full grid-cols-3">
+              <TabsList className={`grid w-full ${qbTab ? "grid-cols-4" : "grid-cols-3"}`}>
                 <TabsTrigger value="news">News</TabsTrigger>
                 <TabsTrigger value="log">Game log</TabsTrigger>
-                <TabsTrigger value="sched">Full schedule</TabsTrigger>
+                <TabsTrigger value="sched">{qbTab ? "Schedule" : "Full schedule"}</TabsTrigger>
+                {qbTab ? <TabsTrigger value="qb">QB splits</TabsTrigger> : null}
               </TabsList>
 
               <TabsContent value="news" className="space-y-2 pt-3">
@@ -368,6 +372,12 @@ export function PlayerCardSheet({
 
                 )}
               </TabsContent>
+
+              {qbTab && playerId ? (
+                <TabsContent value="qb" className="pt-3">
+                  <QbSplitsPanel playerId={playerId} leagueId={leagueId} />
+                </TabsContent>
+              ) : null}
             </Tabs>
           </>
         )}
