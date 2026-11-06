@@ -13,7 +13,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { setMyTeamId } from "./my-team";
 import { usernameToEmail } from "./account.functions";
-import { LAUNCH_LIMITS, signInMessage, withTimeout } from "./auth-errors";
+import { LAUNCH_LIMITS, signInMessage, withTimeout, type AuthErrorLike } from "./auth-errors";
 
 export type Profile = {
   user_id: string;
@@ -176,14 +176,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [hydrate]);
 
   const signIn = useCallback(async (username: string, password: string, remember = true) => {
-    let error: Parameters<typeof signInMessage>[0] = null;
+    let error: AuthErrorLike = null;
     try {
       const res = await withTimeout(
         supabase.auth.signInWithPassword({ email: usernameToEmail(username), password }),
         LAUNCH_LIMITS.signInMs,
         "sign-in",
       );
-      error = res.error;
+      if (res.error) error = { name: res.error.name, status: res.error.status, code: res.error.code, message: res.error.message };
     } catch (e) {
       error = e as Error;
     }

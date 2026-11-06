@@ -9,7 +9,10 @@
 
 export type SignInProblem = "wrong" | "busy" | "unreachable" | "unknown";
 
-type AuthErrorLike = { name?: string; status?: number; code?: string; message?: string } | null | undefined;
+export type AuthErrorLike =
+  | { name?: string | undefined; status?: number | undefined; code?: string | undefined; message?: string | undefined }
+  | null
+  | undefined;
 
 /** What actually went wrong with a sign-in attempt. */
 export function signInProblem(err: AuthErrorLike): SignInProblem {
