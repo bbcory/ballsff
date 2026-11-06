@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * QB splits data: backfills one missing past season of nflverse weekly game
- * lines per run, then refreshes the current season when its copy is over 20
- * hours old (`?force=1` refreshes it now). Leased so runs never pile up.
+ * QB splits data (every 10 minutes): refreshes the current season of nflverse
+ * weekly game lines when its copy is over 20 hours old (`?force=1` refreshes it
+ * now), then loads every missing past season that fits in about a minute.
+ * Leased so runs never pile up.
  */
 export const Route = createFileRoute("/api/public/hooks/refresh-qb-splits")({
   server: {

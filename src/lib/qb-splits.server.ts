@@ -26,6 +26,8 @@ import {
 const BASE = "https://github.com/nflverse/nflverse-data/releases/download";
 const MARKER_KEY = "qb-splits:marker";
 const CURRENT_MAX_AGE = 20 * 3600_000;
+/** Stop starting new seasons after this long, so a run stays inside its lease. */
+const RUN_BUDGET_MS = 60_000;
 const UA = { "user-agent": "bb-sports-qb-splits" };
 
 // The generated database types don't list this table yet.
@@ -89,9 +91,11 @@ export async function importGameLines(season: number): Promise<number> {
 }
 
 /**
- * Scheduled sync: backfills one missing past season per run, then refreshes
- * the current season when its copy is over 20 hours old. Seasons that fell out
- * of the window are deleted.
+ * Scheduled sync (every 10 minutes): refreshes the current season when its
+ * copy is over 20 hours old, then loads every missing past season that fits in
+ * the run's time budget — normally all of them on the first run. Seasons that
+ * fell out of the window are deleted. Runs with nothing to do exit after two
+ * small reads.
  */
 export async function syncQbSplits(opts: { force?: boolean } = {}) {
   const { currentWeek } = await import("./lineup.server");
@@ -100,22 +104,30 @@ export async function syncQbSplits(opts: { force?: boolean } = {}) {
   const done: { season: number; rows: number }[] = [];
   const first = season - SPLIT_SEASONS_BACK;
   const missing = Array.from({ length: SPLIT_SEASONS_BACK }, (_, i) => season - 1 - i).filter((s) => !marker.seasons[String(s)]);
-  const past = missing[0];
-  if (past !== undefined) {
-    done.push({ season: past, rows: await importGameLines(past) });
-    marker.seasons[String(past)] = new Date().toISOString();
-    await writeMarker(marker);
-  }
+  const started = Date.now();
   const cur = marker.seasons[String(season)];
+  // Current season first (it's what most screens need), then every missing past
+  // season, newest first, as long as the run has time left.
   if (opts.force || !cur || Date.now() - Date.parse(cur) > CURRENT_MAX_AGE) {
     done.push({ season, rows: await importGameLines(season) });
     marker.seasons[String(season)] = new Date().toISOString();
+    await writeMarker(marker);
   }
-  for (const k of Object.keys(marker.seasons)) if (Number(k) < first) delete marker.seasons[k];
+  let filled = 0;
+  for (const past of missing) {
+    if (Date.now() - started > RUN_BUDGET_MS) break;
+    done.push({ season: past, rows: await importGameLines(past) });
+    marker.seasons[String(past)] = new Date().toISOString();
+    await writeMarker(marker);
+    filled += 1;
+  }
+  const stale = Object.keys(marker.seasons).filter((k) => Number(k) < first);
+  if (!done.length && !stale.length) return { season, imported: done, remaining: 0 };
+  for (const k of stale) delete marker.seasons[k];
   await writeMarker(marker);
-  await (await db()).from("nfl_game_lines").delete().lt("season", first);
+  if (stale.length) await (await db()).from("nfl_game_lines").delete().lt("season", first);
   rawCache.clear();
-  return { season, imported: done, remaining: Math.max(0, missing.length - (past !== undefined ? 1 : 0)) };
+  return { season, imported: done, remaining: missing.length - filled };
 }
 
 /* --------------------------------- Reads --------------------------------- */

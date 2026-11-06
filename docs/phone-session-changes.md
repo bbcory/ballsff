@@ -2,16 +2,21 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — QB splits data loads faster (phone session)
+
+- `drizzle/migrations/0175_qb_splits_faster.sql` (+ journal, `meta/0175_snapshot.json`): cron `refresh-qb-splits` now every 10 minutes.
+- `src/lib/qb-splits.server.ts` `syncQbSplits`: current season first (when 20 h old), then every missing past season while under a 60 s budget (`RUN_BUDGET_MS`); runs with nothing to do return after two reads, no writes.
+
 ## 2026-11-06 — QB splits: player stats with each quarterback (phone session)
 
-- `drizzle/migrations/0174_qb_splits.sql` (new, added to `meta/_journal.json` + `meta/0174_snapshot.json`): table `nfl_game_lines` (one row per QB/RB/WR/TE per game, `team_game` = `game_id|team`, ESPN + gsis ids, `stats` jsonb in our stat keys; RLS read for signed-in, writes service role) and cron `refresh-qb-splits` hourly at :23. **If the terminal session also added a 0174 migration, renumber one of them.**
+- `drizzle/migrations/0174_qb_splits.sql` (new, added to `meta/_journal.json` + `meta/0174_snapshot.json`): table `nfl_game_lines` (one row per QB/RB/WR/TE per game, `team_game` = `game_id|team`, ESPN + gsis ids, `stats` jsonb in our stat keys; RLS read for signed-in, writes service role) and cron `refresh-qb-splits` (hourly at :23; changed to every 10 min in 0175). **If the terminal session also added a 0174 migration, renumber one of them.**
 - `src/lib/qb-splits.ts` (new, pure, tested in `tests/qb-splits.test.ts`): nflverse CSV parsing, `teamGames` (primary QB = most dropbacks; a game counts for him at 75%+, else "mixed"), `playerQbSplits` (per-QB summaries scored with league rules, usual QB weighted to the current team/season), `qbProfile` (a QB's starts: volume, efficiency, EPA/dropback, catch rate/yards/TD rate by position, WR1/WR2/TE1/RB1 averages, top targets per team-season), `qbOutlook` (player's line with the usual QB × shrunk ratios of the two QBs' offenses: pass volume, catch rate, yards per catch, TDs per target; rushing unchanged; scored with `scoreProjection`).
 - `src/lib/qb-splits.server.ts` (new): `importGameLines(season)`, `syncQbSplits()` (one missing past season per run, current season when 20 h old, drops seasons outside the window; marker in `lab_cache` key `qb-splits:marker`), `getQbSplitsView(playerId, rules, customQb)`.
 - `src/lib/qb-splits.functions.ts` (new): `getQbSplits` (scores with the app league's `scoring_json` when given, else Lab scoring) and `listQbOptions`.
 - `src/routes/api/public/hooks/refresh-qb-splits.ts` (new, job token + lease; `?force=1` re-pulls the current season).
 - UI: `src/components/qb-splits/qb-splits-panel.tsx` (new, shared). Player card (`player-card-sheet.tsx`) gets a "QB splits" tab for QB/RB/WR/TE ("Full schedule" tab label shortened to "Schedule" when it shows). New Lab tool `/lab/qb-splits` (`src/routes/lab.qb-splits.tsx`, in `lab-tools.ts` and the discovery workspace). `src/routeTree.gen.ts` got the generator's entries by hand — keep the generator's output if it rewrites it.
 - What's New line, root `AGENTS.md` rule.
-- Data: the first hourly run after publishing loads this season and last season; the other three past seasons follow one per hour.
+- Data: see the "loads faster" entry above (all seasons on the first 10-minute run).
 
 ## 2026-11-06 — Site Admin switch for PFF data (phone session)
 
