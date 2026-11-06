@@ -165,6 +165,7 @@ import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
 import { Route as ApiPublicHooksDraftClockRouteImport } from './routes/api/public/hooks/draft-clock'
 import { Route as ApiPublicHooksErrorDigestRouteImport } from './routes/api/public/hooks/error-digest'
+import { Route as ApiPublicStatusRouteImport } from './routes/api/public/status'
 import { Route as ApiPublicHooksHealthAlertsRouteImport } from './routes/api/public/hooks/health-alerts'
 import { Route as ApiPublicHooksLeagueWeeklyRouteImport } from './routes/api/public/hooks/league-weekly'
 import { Route as ApiPublicHooksNflWeekRolloverRouteImport } from './routes/api/public/hooks/nfl-week-rollover'
@@ -989,6 +990,12 @@ const ApiPublicHooksErrorDigestRoute =
     path: '/api/public/hooks/error-digest',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicStatusRoute =
+  ApiPublicStatusRouteImport.update({
+    id: '/api/public/status',
+    path: '/api/public/status',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksHealthAlertsRoute =
   ApiPublicHooksHealthAlertsRouteImport.update({
     id: '/api/public/hooks/health-alerts',
@@ -1340,6 +1347,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
+  '/api/public/status': typeof ApiPublicStatusRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
@@ -1526,6 +1534,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
+  '/api/public/status': typeof ApiPublicStatusRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
@@ -1718,6 +1727,7 @@ export interface FileRoutesById {
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
+  '/api/public/status': typeof ApiPublicStatusRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
@@ -1910,6 +1920,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
+    | '/api/public/status'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
@@ -2096,6 +2107,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
+    | '/api/public/status'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
@@ -2287,6 +2299,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
+    | '/api/public/status'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
@@ -2364,6 +2377,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksDraftClockRoute: typeof ApiPublicHooksDraftClockRoute
   ApiPublicHooksErrorDigestRoute: typeof ApiPublicHooksErrorDigestRoute
+  ApiPublicStatusRoute: typeof ApiPublicStatusRoute
   ApiPublicHooksHealthAlertsRoute: typeof ApiPublicHooksHealthAlertsRoute
   ApiPublicHooksLeagueWeeklyRoute: typeof ApiPublicHooksLeagueWeeklyRoute
   ApiPublicHooksNflWeekRolloverRoute: typeof ApiPublicHooksNflWeekRolloverRoute
@@ -3493,6 +3507,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksErrorDigestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/status': {
+      id: '/api/public/status'
+      path: '/api/public/status'
+      fullPath: '/api/public/status'
+      preLoaderRoute: typeof ApiPublicStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/health-alerts': {
       id: '/api/public/hooks/health-alerts'
       path: '/api/public/hooks/health-alerts'
@@ -4065,6 +4086,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksDraftClockRoute: ApiPublicHooksDraftClockRoute,
   ApiPublicHooksErrorDigestRoute: ApiPublicHooksErrorDigestRoute,
+  ApiPublicStatusRoute: ApiPublicStatusRoute,
   ApiPublicHooksHealthAlertsRoute: ApiPublicHooksHealthAlertsRoute,
   ApiPublicHooksLeagueWeeklyRoute: ApiPublicHooksLeagueWeeklyRoute,
   ApiPublicHooksNflWeekRolloverRoute: ApiPublicHooksNflWeekRolloverRoute,

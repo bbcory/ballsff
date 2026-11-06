@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Backend stall safeguards (phone session)
+
+Cory's app sat on the splash ~38 s, came up signed out, and sign-in said "Wrong username or password" while the backend wasn't answering. Fixed on the Lovable side by Cory; these changes stop a repeat from looking like that and make sure he hears about it.
+
+- `src/lib/auth-errors.ts` (new, tested in `tests/auth-errors.test.ts`): `signInProblem`/`signInMessage` only say "wrong password" for `invalid_credentials`; timeouts, network failures and 5xx say the server can't be reached; 429 says too many attempts. `withTimeout` + `LAUNCH_LIMITS` (session 6 s × 2, profile 6 s, sign-in 15 s).
+- `src/lib/auth.tsx`: session restore and profile/roles read are capped, so the splash can't hang on a stalled backend. A profile read that times out leaves the person signed in and retries in the background. A login that restores late still arrives through `onAuthStateChange` (unchanged). Sign-in uses the new messages.
+- `/api/public/status` (new, `src/routes/api/public/status.ts` + `src/lib/health-check.ts`): GET, no token, times one `site_settings` read and the auth service health endpoint; 200 healthy, 503 down or slower than 4 s. Returns only up/down and timings. Meant for an outside uptime monitor (alerts still work when the backend can't send its own). `src/routeTree.gen.ts` got the same entries the generator writes — keep the generator's output if it rewrites it.
+
 ## 2026-11-06 — Nightly check: earlier 11-05 changes not logged above
 
 Added by the nightly check so every change from 11-05 has an entry here.

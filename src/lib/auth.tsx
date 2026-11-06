@@ -13,6 +13,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { setMyTeamId } from "./my-team";
 import { usernameToEmail } from "./account.functions";
+import { LAUNCH_LIMITS, signInMessage, withTimeout } from "./auth-errors";
 
 export type Profile = {
   user_id: string;
@@ -99,12 +100,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsCreator(false);
       return;
     }
-    const result = await loadProfile(nextUser.id);
-    setProfile(result.profile);
-    setIsCommish(result.isCommish);
-    setIsSiteAdmin(result.isSiteAdmin);
-    setIsCreator(result.isCreator);
-    if (result.profile?.espn_team_id != null) setMyTeamId(result.profile.espn_team_id);
+    // A stalled backend must not hold the splash: cap the read, show the app
+    // signed in, and keep retrying the profile in the background.
+    const apply = (result: Awaited<ReturnType<typeof loadProfile>>) => {
+      if (userIdRef.current !== nextUser.id) return;
+      setProfile(result.profile);
+      setIsCommish(result.isCommish);
+      setIsSiteAdmin(result.isSiteAdmin);
+      setIsCreator(result.isCreator);
+      if (result.profile?.espn_team_id != null) setMyTeamId(result.profile.espn_team_id);
+    };
+    try {
+      apply(await withTimeout(loadProfile(nextUser.id), LAUNCH_LIMITS.profileMs, "profile"));
+    } catch {
+      void (async () => {
+        for (let attempt = 1; attempt <= 6; attempt++) {
+          await new Promise((r) => setTimeout(r, 5_000 * attempt));
+          if (userIdRef.current !== nextUser.id) return;
+          try {
+            apply(await withTimeout(loadProfile(nextUser.id), 15_000, "profile"));
+            return;
+          } catch {
+            /* backend still slow: try again */
+          }
+        }
+      })();
+    }
   }, []);
 
   useEffect(() => {
@@ -114,9 +135,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // even though a valid login is stored. Retry instead of showing the
       // signed-out screen; supabase keeps the stored session on network errors.
       let session = null as Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"];
-      for (let attempt = 0; attempt < 4; attempt++) {
-        const { data, error } = await supabase.auth.getSession();
-        session = data.session;
+      // Each attempt is capped so a stalled backend can't hold the splash; a
+      // login that restores late still arrives through onAuthStateChange below.
+      for (let attempt = 0; attempt < LAUNCH_LIMITS.sessionAttempts; attempt++) {
+        let error: unknown = null;
+        try {
+          const res = await withTimeout(supabase.auth.getSession(), LAUNCH_LIMITS.sessionMs, "session");
+          session = res.data.session;
+          error = res.error;
+        } catch (e) {
+          error = e;
+        }
         if (session || !error) break;
         await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
         if (!active) return;
@@ -147,11 +176,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [hydrate]);
 
   const signIn = useCallback(async (username: string, password: string, remember = true) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: usernameToEmail(username),
-      password,
-    });
-    if (error) throw new Error("Wrong username or password.");
+    let error: Parameters<typeof signInMessage>[0] = null;
+    try {
+      const res = await withTimeout(
+        supabase.auth.signInWithPassword({ email: usernameToEmail(username), password }),
+        LAUNCH_LIMITS.signInMs,
+        "sign-in",
+      );
+      error = res.error;
+    } catch (e) {
+      error = e as Error;
+    }
+    // Only blame the password when the server actually said it was wrong.
+    if (error) throw new Error(signInMessage(error));
     if (typeof window !== "undefined") {
       window.localStorage.setItem(REMEMBER_KEY, remember ? "1" : "0");
       window.localStorage.setItem(LAST_USER_KEY, remember ? username.trim() : "");
