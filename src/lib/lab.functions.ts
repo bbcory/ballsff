@@ -211,10 +211,31 @@ export const getLabTotals = createServerFn({ method: "POST" })
 /** Lab board for basketball, baseball and hockey. */
 export const getLabDailyData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sport?: string }) => ({ sport: (["nba", "mlb", "nhl"].includes(String(d?.sport)) ? d.sport : "nba") as "nba" | "mlb" | "nhl" }))
-  .handler(async ({ data }) => {
+  .inputValidator((d: { sport?: string; leagueId?: string | null }) => ({
+    sport: (["nba", "mlb", "nhl"].includes(String(d?.sport)) ? d.sport : "nba") as "nba" | "mlb" | "nhl",
+    leagueId: typeof d?.leagueId === "string" && d.leagueId.length <= 64 ? d.leagueId : null,
+  }))
+  .handler(async ({ data, context }) => {
     const { getLabDaily } = await import("./lab-daily.server");
+    // A league of the caller's: its scoring, slots and team count shape the numbers.
+    if (data.leagueId) {
+      const { data: member } = await context.supabase.from("league_members").select("role").eq("league_id", data.leagueId).eq("user_id", context.userId).eq("status", "active").maybeSingle();
+      if (member) return getLabDaily(data.sport, data.leagueId);
+    }
     return getLabDaily(data.sport);
+  });
+
+/** The caller's leagues in a daily sport, for the sport Lab's scoring picker. */
+export const listMyDailyLeagues = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport?: string }) => ({ sport: (["nba", "mlb", "nhl"].includes(String(d?.sport)) ? d.sport : "nba") as "nba" | "mlb" | "nhl" }))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin.from("league_members").select("league_id, leagues!inner(id, name, sport)").eq("user_id", context.userId).eq("status", "active");
+    return (rows ?? [])
+      .map((r) => (r as unknown as { leagues: { id: string; name: string; sport: string | null } }).leagues)
+      .filter((l) => l.sport === data.sport)
+      .map((l) => ({ id: l.id, name: l.name }));
   });
 
 /** Earlier breakout calls for grading hits and misses. Public track record. */

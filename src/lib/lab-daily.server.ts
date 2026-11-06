@@ -1,6 +1,6 @@
 import type { LabDaily, LabDailyPlayer, LabDailySport } from "./lab-daily";
 
-const cache = new Map<LabDailySport, { at: number; data: LabDaily }>();
+const cache = new Map<string, { at: number; data: LabDaily }>();
 const TTL = 15 * 60_000;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const avg = (xs: number[]) => (xs.length ? r1(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
@@ -17,8 +17,9 @@ function usageOf(g: { pts: number; use: number | null }[]) {
 }
 
 /** Lab board for basketball, baseball and hockey, built on the same player pool the leagues use. Missing values stay null. */
-export async function getLabDaily(sport: LabDailySport): Promise<LabDaily> {
-  const hit = cache.get(sport);
+export async function getLabDaily(sport: LabDailySport, leagueId: string | null = null): Promise<LabDaily> {
+  const cacheKey = `${sport}:${leagueId ?? ""}`;
+  const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL) return hit.data;
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { loadPool } = await import("./hoops.server");
@@ -27,7 +28,22 @@ export async function getLabDaily(sport: LabDailySport): Promise<LabDaily> {
   const { nextGames } = await import("./status-extras.server");
   const { easternDayKey, shiftDate } = await import("./sports-config");
   const def = FANTASY_SPORTS[sport];
-  const weights = def.defaultPoints;
+  let weights: Record<string, number> = def.defaultPoints;
+  let slots: { slot: string; count: number }[] = def.defaultSlots;
+  let teamCount = 12;
+  let scoringFrom: { leagueId: string; name: string } | null = null;
+  if (leagueId) {
+    const [{ data: ls }, { data: lg }, { count }] = await Promise.all([
+      db.from("league_settings").select("scoring_json, roster_slots_json").eq("league_id", leagueId).maybeSingle(),
+      db.from("leagues").select("name").eq("id", leagueId).maybeSingle(),
+      db.from("teams_v2").select("id", { count: "exact", head: true }).eq("league_id", leagueId),
+    ]);
+    const sj = ls?.scoring_json as Record<string, number> | null;
+    if (sj && typeof sj === "object" && Object.keys(def.defaultPoints).some((k) => k in sj)) weights = sj;
+    if (Array.isArray(ls?.roster_slots_json) && ls!.roster_slots_json.length) slots = ls!.roster_slots_json as { slot: string; count: number }[];
+    if (count) teamCount = count;
+    scoringFrom = { leagueId, name: lg?.name ?? "your league" };
+  }
 
   const [pool, market, games] = await Promise.all([
     loadPool(db, weights, sport),
@@ -59,6 +75,8 @@ export async function getLabDaily(sport: LabDailySport): Promise<LabDaily> {
   const statKeys = def.categories.filter((c) => !c.ratio).map((c) => c.key);
   const mk = market?.players ?? {};
   const extras = sport === "nba" ? await hoopsExtras(db, pool) : null;
+  const { availabilityOf, tradeValue, waiverLines } = await import("./hoops-model");
+  const lines = sport === "nba" ? waiverLines(pool.map((p) => ({ id: p.id, positions: p.positions, proj: p.proj, availability: p.availability ?? availabilityOf(p.injury) })), teamCount, slots, def.slotEligibility) : null;
   const players: LabDailyPlayer[] = top.map((p) => {
     const g = (logs.get(p.id) ?? []).sort((a, b) => b.d.localeCompare(a.d));
     const ng = (games as Record<string, { date: string; opp: string; home: boolean }>)[teamIds.get(p.id) ?? ""];
@@ -90,6 +108,8 @@ export async function getLabDaily(sport: LabDailySport): Promise<LabDaily> {
         basis: p.basis ?? "none",
         games7: extras?.schedule.find((t) => t.team === p.team)?.games7 ?? 0,
         games14: extras?.schedule.find((t) => t.team === p.team)?.games14 ?? 0,
+        trade: lines ? tradeValue({ id: p.id, positions: p.positions, proj: p.proj, availability: p.availability ?? availabilityOf(p.injury) }, lines) : 0,
+        last10Delta: g.length >= 6 ? r1(avg(g.slice(0, 10).map((x) => x.pts))! - p.proj) : null,
       } : {}),
     };
   });
@@ -100,9 +120,10 @@ export async function getLabDaily(sport: LabDailySport): Promise<LabDaily> {
     statLabels: Object.fromEntries(statKeys.map((k) => [k, def.statLabels[k] ?? k.toUpperCase()])),
     marketSource: market?.updatedAt ? "ESPN" : null,
     players,
+    scoringFrom,
     ...(extras ? { schedule: extras.schedule, dvp: extras.dvp, outByTeam: extras.outByTeam, today: extras.today } : {}),
   };
-  cache.set(sport, { at: Date.now(), data });
+  cache.set(cacheKey, { at: Date.now(), data });
   return data;
 }
 

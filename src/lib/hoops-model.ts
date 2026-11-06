@@ -267,3 +267,35 @@ export function strengthScores(rows: TeamStrength[]): { teamId: string; rank: nu
  * the points still to come — far more than football's few starters.
  */
 export const HOOPS_WIN = { sdShare: 0.4, sdFloor: 9, systematic: 0.12 } as const;
+
+/* ------------------------------ Trade values ------------------------------ */
+
+export interface TradeValueInput { id: string; positions: string[]; proj: number; availability: Availability }
+
+/**
+ * League-wide waiver lines: fill every team's starting slots at once from the
+ * best healthy players (one big lineup), and what's left over is the best free
+ * player at each position — the line a starter is measured against.
+ */
+export function waiverLines(pool: TradeValueInput[], teams: number, slots: SlotDef[], eligibility: Record<string, string[]>): Record<string, number> {
+  const healthy = pool.filter((p) => p.availability !== "out" && p.proj > 0).sort((a, b) => b.proj - a.proj).slice(0, teams * 14);
+  const leagueSlots = slots.filter((s) => s.slot !== "BN" && s.slot !== "IR").map((s) => ({ slot: s.slot, count: s.count * teams }));
+  const best = bestLineup(leagueSlots, healthy.map((p) => ({ id: p.id, positions: p.positions, value: p.proj })), eligibility);
+  const out: Record<string, number> = {};
+  for (const pos of NBA_POSITIONS) out[pos] = best.bench.find((p) => p.positions.includes(pos))?.value ?? 0;
+  return out;
+}
+
+/**
+ * Trade value per week: per-game projection above the waiver line at his best
+ * position, times games per week, plus a small depth credit (a 20-point player
+ * on the wire is not worth zero). Out players keep half; same scale across
+ * positions so the package math (trade-engine.readDeal) works unchanged.
+ */
+export function tradeValue(p: TradeValueInput, lines: Record<string, number>): number {
+  if (p.proj <= 0) return 0;
+  const line = Math.min(...p.positions.map((x) => lines[x] ?? 0).filter((x) => x > 0), p.proj);
+  const above = Math.max(0, p.proj - line) * AVG_GAMES_PER_WEEK;
+  const depth = Math.min(p.proj, line) * AVG_GAMES_PER_WEEK * 0.15;
+  return Math.round((above + depth) * seasonFactor(p.availability) * 10) / 10;
+}

@@ -266,15 +266,25 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
   const { dynastyScore } = await import("./hoops.server");
   const { FANTASY_SPORTS } = await import("./fantasy-sports");
   const { loadPool } = await import("./hoops.server");
-  const [{ data: teams }, { data: roster }, pool] = await Promise.all([
+  const { availabilityOf, rosterStrength, tradeValue, waiverLines } = await import("./hoops-model");
+  const def = FANTASY_SPORTS[sport];
+  const [{ data: teams }, { data: roster }, { data: ls }] = await Promise.all([
     db.from("teams_v2").select("id, name").eq("league_id", data.leagueId),
     db.from("fantasy_rosters").select("team_id, player_id").eq("league_id", data.leagueId),
-    loadPool(db, FANTASY_SPORTS[sport].defaultPoints, sport),
+    db.from("league_settings").select("scoring_json, roster_slots_json").eq("league_id", data.leagueId).maybeSingle(),
   ]);
+  // This league's own scoring and slots, never the default board.
+  const sj = ls?.scoring_json as Record<string, number> | null;
+  const weights = sj && typeof sj === "object" && Object.keys(def.defaultPoints).some((k) => k in sj) ? sj : (def.defaultPoints as Record<string, number>);
+  const slotsRaw = ls?.roster_slots_json;
+  const slots: { slot: string; count: number }[] = Array.isArray(slotsRaw) && slotsRaw.length ? slotsRaw : def.defaultSlots;
+  const pool = await loadPool(db, weights, sport);
   const poolById = new Map(pool.map((player: any) => [player.id, player]));
   const owner = new Map((roster ?? []).map((row: any) => [row.player_id, row.team_id]));
+  const teamCount = Math.max(2, (teams ?? []).length);
   const ordered = [...pool].sort((a: any, b: any) => b.value - a.value);
-  const replacement = ordered[Math.min(ordered.length - 1, Math.max(0, (teams ?? []).length * 12))]?.value ?? 0;
+  const replacement = ordered[Math.min(ordered.length - 1, Math.max(0, teamCount * 12))]?.value ?? 0;
+  const lines = sport === "nba" ? waiverLines(pool.map((p: any) => ({ id: p.id, positions: p.positions, proj: p.proj, availability: p.availability ?? availabilityOf(p.injury) })), teamCount, slots, def.slotEligibility) : null;
   const dynastyModule = await import("./dynasty-rank.server");
   const dynasty = await dynastyModule.isDynastyLeague(data.leagueId);
   const dynastyValues = dynasty
@@ -285,11 +295,13 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
   const nameOf = (teamId: string) => (teams ?? []).find((team: any) => team.id === teamId)?.name ?? "Team";
   const rawNba = (player: any): number => {
     if (dynasty) return dynastyValues.get(player.id) ?? 0;
+    if (lines) return tradeValue({ id: player.id, positions: player.positions, proj: player.proj, availability: player.availability ?? availabilityOf(player.injury) }, lines);
     const phase = injuryPhase(player.injury);
     const avail = phase === "ir" ? 0.55 : phase === "out" ? 0.85 : phase === "doubtful" ? 0.92 : 1;
     return (Math.max(0, player.value - replacement) + depthCredit(player.value, replacement)) * avail;
   };
   const nbaMax = pool.filter((p: any) => owner.has(p.id)).reduce((m: number, p: any) => Math.max(m, rawNba(p)), 0);
+  const lineOf = (player: any) => (lines ? Math.min(...player.positions.map((x: string) => lines[x] ?? 0).filter((x: number) => x > 0), player.proj) : replacement);
   const describe = (id: string): TradePlayerValue | null => {
     const player: any = poolById.get(id);
     if (!player || !owner.has(id)) return null;
@@ -302,14 +314,14 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
       headshot: player.headshot ?? null,
       injury: player.injury ?? "",
       ros: round1(player.proj),
-      replacement: round1(replacement),
+      replacement: round1(lineOf(player)),
       vor: round1(value),
       market: round1(value),
       marketRaw: 0,
       marketRank: null,
       legacy: round1(value),
       boardRank: player.rank ?? 0,
-      role: player.rank <= (teams ?? []).length * 10 ? "starter" : "insurance",
+      role: player.rank <= teamCount * 10 ? "starter" : "insurance",
       offMarket: false,
       playoffShare: 0,
     };
@@ -326,10 +338,22 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
   a.blended = deal.sentA;
   b.blended = deal.sentB;
   const { gap, verdict, favors } = deal;
+  // Lineup impact: each team's best daily lineup (points per week) before and after the deal.
+  const weekly = (ids: string[]) => {
+    if (sport !== "nba") return 0;
+    const ps = ids.map((id) => poolById.get(id)).filter(Boolean).map((p: any) => ({ id: p.id, name: p.name, positions: p.positions, value: p.proj, perGame: p.proj, availability: p.availability ?? availabilityOf(p.injury), gamesThisWeek: null }));
+    return rosterStrength("x", ps, slots, def.slotEligibility).starters;
+  };
+  const rosterLimit = slots.reduce((n, s) => n + s.count, 0);
   const impact = (teamId: string, sent: TradeSideTotals, received: TradeSideTotals): LineupImpact => {
-    const before = (roster ?? []).filter((row: any) => row.team_id === teamId).length;
-    const delta = round1(received.league - sent.league);
-    return { teamId, teamName: nameOf(teamId), beforePerWeek: 0, afterPerWeek: delta, deltaPerWeek: delta, beforeRos: 0, afterRos: delta, groups: [], rosterBefore: before, rosterAfter: before - sent.players.length + received.players.length, rosterLimit: 15, starterGain: delta, depthLoss: round1(sent.league - received.league), warning: "" };
+    const mine = (roster ?? []).filter((row: any) => row.team_id === teamId).map((row: any) => row.player_id as string);
+    const sentIds = new Set(sent.players.map((p) => p.id));
+    const after = [...mine.filter((id) => !sentIds.has(id)), ...received.players.map((p) => p.id)];
+    const beforePerWeek = round1(weekly(mine));
+    const afterPerWeek = round1(weekly(after));
+    const delta = round1(afterPerWeek - beforePerWeek);
+    const over = after.length - rosterLimit;
+    return { teamId, teamName: nameOf(teamId), beforePerWeek, afterPerWeek, deltaPerWeek: delta, beforeRos: beforePerWeek, afterRos: afterPerWeek, groups: [], rosterBefore: mine.length, rosterAfter: after.length, rosterLimit, starterGain: delta, depthLoss: round1(sent.league - received.league), warning: over > 0 ? `Would need to drop ${over} player${over === 1 ? "" : "s"}.` : "" };
   };
   const impactA = impact(data.teamAId, a, b);
   const impactB = impact(data.teamBId, b, a);

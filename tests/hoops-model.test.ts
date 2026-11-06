@@ -136,3 +136,19 @@ describe("rosterStrength", () => {
     expect(strengthScores(rows)).toEqual([{ teamId: "a", rank: 1, score: 100 }, { teamId: "b", rank: 2, score: 55 }]);
   });
 });
+
+import { tradeValue, waiverLines } from "../src/lib/hoops-model";
+
+describe("trade values", () => {
+  const slots = FANTASY_SPORTS.nba.defaultSlots;
+  const pool = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, positions: [["PG", "SG", "SF", "PF", "C"][i % 5]!], proj: 60 - i, availability: "healthy" as const }));
+  it("finds a waiver line per position and values players above it", () => {
+    const lines = waiverLines(pool, 2, slots, ELIG);
+    for (const pos of ["PG", "SG", "SF", "PF", "C"]) expect(lines[pos]).toBeGreaterThan(0);
+    const star = tradeValue({ id: "s", positions: ["C"], proj: 60, availability: "healthy" }, lines);
+    const scrub = tradeValue({ id: "x", positions: ["C"], proj: lines["C"]! - 5, availability: "healthy" }, lines);
+    expect(star).toBeGreaterThan(scrub * 3);
+    expect(scrub).toBeGreaterThan(0);
+    expect(tradeValue({ id: "o", positions: ["C"], proj: 60, availability: "out" }, lines)).toBeCloseTo(star / 2, 0);
+  });
+});

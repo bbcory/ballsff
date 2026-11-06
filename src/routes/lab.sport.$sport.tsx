@@ -1,19 +1,20 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowDownRight, ArrowUpRight, Plus, X } from "lucide-react";
 
-import { getLabDailyData } from "@/lib/lab.functions";
-import { LAB_DAILY_SPORTS, dvpGroup, isHurtOut, isLabDailySport, startScore, streamScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
+import { getLabDailyData, listMyDailyLeagues } from "@/lib/lab.functions";
+import { readDeal } from "@/lib/trade-engine";
+import { LAB_DAILY_SPORTS, buySellBoard, dvpGroup, isHurtOut, isLabDailySport, startScore, streamScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
 import { BigStat, Card, Chip, Empty, Loading, Note, Segmented, ToolPage, Verdict } from "@/components/lab/lab-ui";
 import { Input } from "@/components/ui/input";
 import { BasketballAnalytics } from "@/components/lab/basketball-analytics";
 
-const TABS = ["rankings", "schedule", "matchups", "opportunity", "analytics", "pickups", "trade", "start-sit", "trends", "leaders"] as const;
+const TABS = ["rankings", "schedule", "matchups", "opportunity", "buy-sell", "analytics", "pickups", "trade", "start-sit", "trends", "leaders"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", schedule: "Schedule", matchups: "Matchups", opportunity: "Opportunity", analytics: "Analytics", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
-const NBA_ONLY: Tab[] = ["analytics", "schedule", "matchups", "opportunity"];
+const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", schedule: "Schedule", matchups: "Matchups", opportunity: "Opportunity", "buy-sell": "Buy / Sell", analytics: "Analytics", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
+const NBA_ONLY: Tab[] = ["analytics", "schedule", "matchups", "opportunity", "buy-sell"];
 
 export const Route = createFileRoute("/lab/sport/$sport")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; player?: string } => ({
@@ -44,13 +45,19 @@ function SportLab() {
   const { tab = "rankings", player } = Route.useSearch();
   const navigate = Route.useNavigate();
   const fn = useServerFn(getLabDailyData);
-  const q = useQuery({ queryKey: ["lab", "daily", sport], queryFn: () => fn({ data: { sport } }), staleTime: 10 * 60_000 });
+  const leaguesFn = useServerFn(listMyDailyLeagues);
+  const STORE = `bb-lab-${sport}-league`;
+  const [leagueId, setLeagueId] = useState<string | null>(null);
+  useEffect(() => { setLeagueId(localStorage.getItem(STORE)); }, [STORE]);
+  const leagues = useQuery({ queryKey: ["lab", "daily-leagues", sport], queryFn: () => leaguesFn({ data: { sport } }), staleTime: 10 * 60_000 });
+  const pickLeague = (id: string | null) => { setLeagueId(id); if (id) localStorage.setItem(STORE, id); else localStorage.removeItem(STORE); };
+  const q = useQuery({ queryKey: ["lab", "daily", sport, leagueId], queryFn: () => fn({ data: { sport, leagueId } }), staleTime: 10 * 60_000 });
   const label = LAB_DAILY_SPORTS.find((s) => s.key === sport)?.label ?? "Sport";
 
   return (
     <ToolPage
       title={`${label} Lab`}
-      blurb={sport === "nba" ? "Default points scoring. Projections blend ESPN's season projection, this season's averages and the last 10 games; positions are ESPN's fantasy eligibility." : "Default points scoring. Values blend season averages with the last three weeks."}
+      blurb={sport === "nba" ? `${q.data?.scoringFrom ? `${q.data.scoringFrom.name} scoring, slots and team count.` : "Default points scoring."} Projections blend ESPN's season projection, this season's averages and the last 10 games; positions are ESPN's fantasy eligibility.` : "Default points scoring. Values blend season averages with the last three weeks."}
       chips={
         <>
           <Link to="/lab" className="flex h-8 shrink-0 items-center rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold text-muted-foreground">Football</Link>
@@ -60,6 +67,13 @@ function SportLab() {
         </>
       }
     >
+      {(leagues.data?.length ?? 0) > 0 && (
+        <div className="-mx-3 mb-2 flex items-center gap-1.5 overflow-x-auto px-3">
+          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Scoring</span>
+          <Chip active={!leagueId} onClick={() => pickLeague(null)}>Default</Chip>
+          {leagues.data!.map((l) => <Chip key={l.id} active={leagueId === l.id} onClick={() => pickLeague(l.id)}>{l.name}</Chip>)}
+        </div>
+      )}
       <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3">
         {TABS.filter((t) => !NBA_ONLY.includes(t) || sport === "nba").map((t) => (
           <Chip key={t} active={tab === t} onClick={() => void navigate({ search: { tab: t } })}>{TAB_LABEL[t]}</Chip>
@@ -71,6 +85,7 @@ function SportLab() {
           {tab === "schedule" && <Schedule d={q.data} />}
           {tab === "matchups" && <Matchups d={q.data} />}
           {tab === "opportunity" && <Opportunity d={q.data} />}
+          {tab === "buy-sell" && <BuySell d={q.data} />}
           {tab === "analytics" && (sport === "nba" ? <BasketballAnalytics data={q.data} /> : <Empty>Basketball analytics are available in the Basketball Lab.</Empty>)}
           {tab === "pickups" && <Pickups d={q.data} />}
           {tab === "trade" && <Trade d={q.data} />}
@@ -327,14 +342,14 @@ function Picker({ d, onPick, exclude, label }: { d: LabDaily; onPick: (p: LabDai
   );
 }
 
-function Side({ d, title, list, set, exclude }: { d: LabDaily; title: string; list: LabDailyPlayer[]; set: (l: LabDailyPlayer[]) => void; exclude: Set<string> }) {
+function Side({ d, title, list, set, exclude, nba = false }: { d: LabDaily; title: string; list: LabDailyPlayer[]; set: (l: LabDailyPlayer[]) => void; exclude: Set<string>; nba?: boolean }) {
   return (
     <Card title={title}>
       <div className="space-y-1.5">
         {list.map((p) => (
           <div key={p.id} className="flex items-center gap-2 rounded-lg bg-surface-2 px-2 py-1.5">
             <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">{p.name}</span>
-            <span className="text-[11px] tabular-nums text-muted-foreground">{p.value}</span>
+            <span className="text-[11px] tabular-nums text-muted-foreground">{nba ? p.trade ?? 0 : p.value}</span>
             <button type="button" aria-label={`Remove ${p.name}`} onClick={() => set(list.filter((x) => x.id !== p.id))}><X className="h-3.5 w-3.5 text-muted-foreground" /></button>
           </div>
         ))}
@@ -348,12 +363,40 @@ function Trade({ d }: { d: LabDaily }) {
   const [give, setGive] = useState<LabDailyPlayer[]>([]);
   const [get, setGet] = useState<LabDailyPlayer[]>([]);
   const exclude = new Set([...give, ...get].map((p) => p.id));
+  const nba = d.sport === "nba";
+  const ready = give.length > 0 && get.length > 0;
+  if (nba) {
+    // Same package math and verdict as the league Trade Calculator (trade-engine.readDeal), on per-week value above the waiver line.
+    const deal = readDeal(give.map((p) => p.trade ?? 0), get.map((p) => p.trade ?? 0));
+    const diff = Math.round((deal.sentB - deal.sentA) * 10) / 10;
+    const tone = deal.verdict === "Fair" ? "ok" : deal.favors === "a" ? "good" : "bad";
+    return (
+      <>
+        <div className="grid grid-cols-2 gap-2">
+          <Side d={d} title="You give" list={give} set={setGive} exclude={exclude} nba />
+          <Side d={d} title="You get" list={get} set={setGet} exclude={exclude} nba />
+        </div>
+        {ready && (
+          <div className="mt-3 space-y-3">
+            <div className="h-2.5 overflow-hidden rounded-full bg-destructive/40"><div className="h-full bg-success" style={{ width: `${deal.share.a}%` }} /></div>
+            <div className="grid grid-cols-3 gap-2">
+              <BigStat label="Give value" value={deal.sentA} />
+              <BigStat label="Get value" value={deal.sentB} />
+              <BigStat label="Net / week" value={diff > 0 ? `+${diff}` : diff} tone={diff > 0 ? "good" : diff < 0 ? "bad" : undefined} />
+            </div>
+            <Verdict tone={tone} title={deal.verdict === "Fair" ? "Fair deal" : deal.favors === "a" ? `${deal.verdict} — you win this trade` : `${deal.verdict} — you give up more`}>
+              Value = points per week above the best free player at his position{d.scoringFrom ? ` in ${d.scoringFrom.name}` : ""}; the best piece counts fully and extra pieces count in part, since lineup spots are limited. Players listed Out keep half their value.
+            </Verdict>
+          </div>
+        )}
+      </>
+    );
+  }
   const a = tradeScore(give, get);
   const b = tradeScore(get, give);
   const diff = Math.round((b.adjusted - a.adjusted) * 10) / 10;
   const total = Math.max(1, a.adjusted + b.adjusted);
   const pct = Math.round((b.adjusted / total) * 100);
-  const ready = give.length > 0 && get.length > 0;
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
@@ -373,6 +416,24 @@ function Trade({ d }: { d: LabDaily }) {
           </Verdict>
         </div>
       )}
+    </>
+  );
+}
+
+function BuySell({ d }: { d: LabDaily }) {
+  const [kind, setKind] = useState<"buy" | "sell">("buy");
+  const rows = buySellBoard(d.players, kind);
+  return (
+    <>
+      <Segmented value={kind} onChange={setKind} options={[{ value: "buy", label: "Buy low" }, { value: "sell", label: "Sell high" }]} />
+      <Card className="mt-3" title={kind === "buy" ? "Under their projection lately" : "Running hot on a short sample"} right={<span className="text-[10px] text-muted-foreground">last 10 vs projection · schedule</span>}>
+        {rows.length ? (
+          <div className="-mx-3 divide-y divide-border/60">
+            {rows.map(({ p, why }) => <Row key={p.id} p={p} sport={d.sport} sub={why} right={<span className="flex items-center gap-3"><Num v={p.trade ?? 0} label="trade/wk" />{p.market?.owned != null ? <Num v={`${p.market.owned}%`} label="rostered" /> : null}</span>} />)}
+          </div>
+        ) : <Empty>Nothing stands out right now.</Empty>}
+      </Card>
+      <p className="mt-2 text-[10px] text-muted-foreground">{kind === "buy" ? "Healthy players whose last 10 games sit 10%+ under their projection, ranked by the gap and games over the next two weeks. The projection already blends ESPN's season number with this season, so a gap here is a slump, not a role change." : "Players 12%+ over their projection on their last 10, ranked by the gap and a light upcoming schedule. Hot streaks fade; a role change shows up in minutes (see Opportunity)."}</p>
     </>
   );
 }

@@ -2,6 +2,12 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Basketball fantasy overhaul, part 2 (phone session)
+
+- `src/lib/hoops-model.ts`: `waiverLines` (league-wide best lineup → best free player per position) and `tradeValue` (per-week value above the line + 15% depth credit, Out = half). Tests added.
+- `src/lib/trade-grade.server.ts` `computeNbaTradeGrade`: the league's own scoring/slots (was default points), values from `tradeValue`, lineup impact = `rosterStrength(...).starters` before/after, roster-limit warning.
+- Lab: `getLabDailyData` takes `leagueId` (member check) → `getLabDaily(sport, leagueId)` uses that league's scoring, slots and team count (cache per league); new `listMyDailyLeagues`. `LabDailyPlayer.trade`, `last10Delta`; `LabDaily.scoringFrom`; `buySellBoard` in `lab-daily.ts`. `lab.sport.$sport.tsx`: scoring picker chips, Trade tab on `readDeal` + trade values (NBA), new Buy / Sell tab.
+
 ## 2026-11-06 — Basketball fantasy overhaul, part 1 (phone session)
 
 - `drizzle/migrations/0176_hoops_overhaul.sql` (+ journal/snapshot): `fantasy_players.intel` jsonb + `intel_at`; new `hoops_team_weeks` (league/team/week → points, totals; RLS members read); cron `refresh-hoops-intel` every 2 h at :37.

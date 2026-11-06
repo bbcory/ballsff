@@ -45,6 +45,10 @@ export interface LabDailyPlayer {
   /** Games his NBA team plays in the next 7 days and the 7 after that. */
   games7?: number;
   games14?: number;
+  /** Basketball: trade value per week above the waiver line at his best position (hoops-model.tradeValue). */
+  trade?: number;
+  /** Basketball: last 10 games vs the projection, per game. */
+  last10Delta?: number | null;
 }
 
 export interface LabDailyTeamSchedule {
@@ -75,6 +79,8 @@ export interface LabDaily {
   statLabels: Record<string, string>;
   marketSource: string | null;
   players: LabDailyPlayer[];
+  /** Scoring in use: a league of the user's, or the sport default. */
+  scoringFrom?: { leagueId: string; name: string } | null;
   /** Basketball extras (absent for other sports). */
   schedule?: LabDailyTeamSchedule[];
   dvp?: LabDailyDvp[];
@@ -134,4 +140,31 @@ export function trendBoard(players: LabDailyPlayer[], dir: "up" | "down") {
     .filter((x) => (dir === "up" ? x.diff > 0 : x.diff < 0))
     .sort((a, b) => (dir === "up" ? b.diff - a.diff : a.diff - b.diff))
     .slice(0, 25);
+}
+
+export type BuySell = { p: LabDailyPlayer; score: number; why: string };
+
+/**
+ * Buy low: healthy, well-projected players whose last 10 games sit well under
+ * their projection (rate of return), better with a heavy schedule ahead.
+ * Sell high: players running well above projection on a short sample,
+ * better with a light schedule ahead. Observational, not a prediction.
+ */
+export function buySellBoard(players: LabDailyPlayer[], kind: "buy" | "sell"): BuySell[] {
+  const out: BuySell[] = [];
+  for (const p of players) {
+    if (p.last10 == null || p.recent < 5 || p.proj < 12 || isHurtOut(p.injury)) continue;
+    const delta = (p.last10 - p.proj) / p.proj;
+    const games = p.games14 ?? 7;
+    if (kind === "buy") {
+      if (delta > -0.1) continue;
+      const score = Math.round((-delta * 100 * (p.proj / 30) + (games - 7) * 4) * 10) / 10;
+      out.push({ p, score, why: `${p.last10} last 10 vs ${p.proj} projected (${Math.round(delta * 100)}%)${games >= 8 ? ` · ${games} games next 2 weeks` : ""}` });
+    } else {
+      if (delta < 0.12) continue;
+      const score = Math.round((delta * 100 * (p.proj / 30) - (games - 7) * 4) * 10) / 10;
+      out.push({ p, score, why: `${p.last10} last 10 vs ${p.proj} projected (+${Math.round(delta * 100)}%)${games <= 6 ? ` · only ${games} games next 2 weeks` : ""}` });
+    }
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 25);
 }

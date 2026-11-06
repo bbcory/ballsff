@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Basketball Lab: pick your league's scoring, a trade calculator on the same value engine as football, and a Buy low / Sell high board | /lab/sport/nba",
   "Basketball overhaul: real fantasy positions (PG/SG/SF/PF/C from ESPN), projections built on ESPN season projections plus this season and the last 10 games, lineup-first roster rankings, basketball-sized win odds, today's points per player on the matchup page, and a bigger Basketball Lab (schedule, matchups, opportunity) | /lab/sport/nba",
   "New Lab stats: deep target rate, deep catches and yards, end-zone targets, air yards not caught, third-down targets, high-value touches for backs, and QB deep-throw rate and scrambles — in Leaders (new Deep & scoring tab), Player Trends and Graphs | /lab/leaders",
   "QB splits: see any receiver or back's numbers with every quarterback he's played with over five seasons — tap his backup to see what happens if the starter goes down, with an outlook for a QB he's never played with. Also on every player card | /lab/qb-splits",
