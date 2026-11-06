@@ -94,6 +94,7 @@ import { Route as LabOverUnderRouteImport } from './routes/lab.over-under'
 import { Route as LabPlayoffsRouteImport } from './routes/lab.playoffs'
 import { Route as LabPointsAllowedRouteImport } from './routes/lab.points-allowed'
 import { Route as LabPollsRouteImport } from './routes/lab.polls'
+import { Route as LabQbSplitsRouteImport } from './routes/lab.qb-splits'
 import { Route as LabRangeRouteImport } from './routes/lab.range'
 import { Route as LabRankingsRouteImport } from './routes/lab.rankings'
 import { Route as LabRisersRouteImport } from './routes/lab.risers'
@@ -101,12 +102,11 @@ import { Route as LabRosRouteImport } from './routes/lab.ros'
 import { Route as LabSearchRouteImport } from './routes/lab.search'
 import { Route as LabSosRouteImport } from './routes/lab.sos'
 import { Route as LabStartSitRouteImport } from './routes/lab.start-sit'
+import { Route as LabTdLuckRouteImport } from './routes/lab.td-luck'
 import { Route as LabTotalsRouteImport } from './routes/lab.totals'
 import { Route as LabTradeRouteImport } from './routes/lab.trade'
 import { Route as LabTradeTargetsRouteImport } from './routes/lab.trade-targets'
 import { Route as LabTrendsRouteImport } from './routes/lab.trends'
-import { Route as LabTdLuckRouteImport } from './routes/lab.td-luck'
-import { Route as LabQbSplitsRouteImport } from './routes/lab.qb-splits'
 import { Route as LabWaiversRouteImport } from './routes/lab.waivers'
 import { Route as LabWeatherRouteImport } from './routes/lab.weather'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
@@ -129,11 +129,11 @@ import { Route as StubsIdRouteImport } from './routes/stubs.$id'
 import { Route as StubsNewRouteImport } from './routes/stubs.new'
 import { Route as StubsVenuesRouteImport } from './routes/stubs.venues'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
+import { Route as LeagueAdminCardsRouteImport } from './routes/_league/admin_.cards'
 import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admin_.engagement'
 import { Route as LeagueAdminFeedbackRouteImport } from './routes/_league/admin_.feedback'
 import { Route as LeagueAdminHealthRouteImport } from './routes/_league/admin_.health'
 import { Route as LeagueAdminHonorsRouteImport } from './routes/_league/admin_.honors'
-import { Route as LeagueAdminCardsRouteImport } from './routes/_league/admin_.cards'
 import { Route as LeagueAdminLeagueHistoryRouteImport } from './routes/_league/admin_.league-history'
 import { Route as LeagueAdminLeaguesRouteImport } from './routes/_league/admin_.leagues'
 import { Route as LeagueAdminNotificationsRouteImport } from './routes/_league/admin_.notifications'
@@ -149,6 +149,7 @@ import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/roster
 import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.index'
 import { Route as LeagueSettingsIndexRouteImport } from './routes/_league/settings.index'
 import { Route as LeagueSettingsNotificationsRouteImport } from './routes/_league/settings.notifications'
+import { Route as ApiPublicStatusRouteImport } from './routes/api/public/status'
 import { Route as LabSportSportRouteImport } from './routes/lab.sport.$sport'
 import { Route as LiveAnalyticsSportRouteImport } from './routes/live.analytics.$sport'
 import { Route as LivePostseasonSportRouteImport } from './routes/live.postseason.$sport'
@@ -168,7 +169,6 @@ import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
 import { Route as ApiPublicHooksDraftClockRouteImport } from './routes/api/public/hooks/draft-clock'
 import { Route as ApiPublicHooksErrorDigestRouteImport } from './routes/api/public/hooks/error-digest'
-import { Route as ApiPublicStatusRouteImport } from './routes/api/public/status'
 import { Route as ApiPublicHooksHealthAlertsRouteImport } from './routes/api/public/hooks/health-alerts'
 import { Route as ApiPublicHooksLeagueWeeklyRouteImport } from './routes/api/public/hooks/league-weekly'
 import { Route as ApiPublicHooksNflWeekRolloverRouteImport } from './routes/api/public/hooks/nfl-week-rollover'
@@ -181,15 +181,15 @@ import { Route as ApiPublicHooksRefreshCollegeRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksRefreshDailySportRouteImport } from './routes/api/public/hooks/refresh-daily-sport'
 import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
 import { Route as ApiPublicHooksRefreshGradingRouteImport } from './routes/api/public/hooks/refresh-grading'
+import { Route as ApiPublicHooksRefreshHoopsIntelRouteImport } from './routes/api/public/hooks/refresh-hoops-intel'
 import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/public/hooks/refresh-live'
 import { Route as ApiPublicHooksRefreshNbaRouteImport } from './routes/api/public/hooks/refresh-nba'
 import { Route as ApiPublicHooksRefreshNbaProjectionsRouteImport } from './routes/api/public/hooks/refresh-nba-projections'
 import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/public/hooks/refresh-news'
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshPffRouteImport } from './routes/api/public/hooks/refresh-pff'
-import { Route as ApiPublicHooksRefreshQbSplitsRouteImport } from './routes/api/public/hooks/refresh-qb-splits'
-import { Route as ApiPublicHooksRefreshHoopsIntelRouteImport } from './routes/api/public/hooks/refresh-hoops-intel'
 import { Route as ApiPublicHooksRefreshPublicLabRouteImport } from './routes/api/public/hooks/refresh-public-lab'
+import { Route as ApiPublicHooksRefreshQbSplitsRouteImport } from './routes/api/public/hooks/refresh-qb-splits'
 import { Route as ApiPublicHooksRefreshRemindersRouteImport } from './routes/api/public/hooks/refresh-reminders'
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
@@ -630,6 +630,11 @@ const LabPollsRoute = LabPollsRouteImport.update({
   path: '/polls',
   getParentRoute: () => LabRoute,
 } as any)
+const LabQbSplitsRoute = LabQbSplitsRouteImport.update({
+  id: '/qb-splits',
+  path: '/qb-splits',
+  getParentRoute: () => LabRoute,
+} as any)
 const LabRangeRoute = LabRangeRouteImport.update({
   id: '/range',
   path: '/range',
@@ -665,6 +670,11 @@ const LabStartSitRoute = LabStartSitRouteImport.update({
   path: '/start-sit',
   getParentRoute: () => LabRoute,
 } as any)
+const LabTdLuckRoute = LabTdLuckRouteImport.update({
+  id: '/td-luck',
+  path: '/td-luck',
+  getParentRoute: () => LabRoute,
+} as any)
 const LabTotalsRoute = LabTotalsRouteImport.update({
   id: '/totals',
   path: '/totals',
@@ -683,16 +693,6 @@ const LabTradeTargetsRoute = LabTradeTargetsRouteImport.update({
 const LabTrendsRoute = LabTrendsRouteImport.update({
   id: '/trends',
   path: '/trends',
-  getParentRoute: () => LabRoute,
-} as any)
-const LabTdLuckRoute = LabTdLuckRouteImport.update({
-  id: '/td-luck',
-  path: '/td-luck',
-  getParentRoute: () => LabRoute,
-} as any)
-const LabQbSplitsRoute = LabQbSplitsRouteImport.update({
-  id: '/qb-splits',
-  path: '/qb-splits',
   getParentRoute: () => LabRoute,
 } as any)
 const LabWaiversRoute = LabWaiversRouteImport.update({
@@ -805,6 +805,11 @@ const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   path: '/support/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LeagueAdminCardsRoute = LeagueAdminCardsRouteImport.update({
+  id: '/admin_/cards',
+  path: '/admin/cards',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueAdminEngagementRoute = LeagueAdminEngagementRouteImport.update({
   id: '/admin_/engagement',
   path: '/admin/engagement',
@@ -823,11 +828,6 @@ const LeagueAdminHealthRoute = LeagueAdminHealthRouteImport.update({
 const LeagueAdminHonorsRoute = LeagueAdminHonorsRouteImport.update({
   id: '/admin_/honors',
   path: '/admin/honors',
-  getParentRoute: () => LeagueRouteRoute,
-} as any)
-const LeagueAdminCardsRoute = LeagueAdminCardsRouteImport.update({
-  id: '/admin_/cards',
-  path: '/admin/cards',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueAdminLeagueHistoryRoute =
@@ -908,6 +908,11 @@ const LeagueSettingsNotificationsRoute =
     path: '/settings/notifications',
     getParentRoute: () => LeagueRouteRoute,
   } as any)
+const ApiPublicStatusRoute = ApiPublicStatusRouteImport.update({
+  id: '/api/public/status',
+  path: '/api/public/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LabSportSportRoute = LabSportSportRouteImport.update({
   id: '/sport/$sport',
   path: '/sport/$sport',
@@ -1010,12 +1015,6 @@ const ApiPublicHooksErrorDigestRoute =
     path: '/api/public/hooks/error-digest',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicStatusRoute =
-  ApiPublicStatusRouteImport.update({
-    id: '/api/public/status',
-    path: '/api/public/status',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicHooksHealthAlertsRoute =
   ApiPublicHooksHealthAlertsRouteImport.update({
     id: '/api/public/hooks/health-alerts',
@@ -1088,6 +1087,12 @@ const ApiPublicHooksRefreshGradingRoute =
     path: '/api/public/hooks/refresh-grading',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshHoopsIntelRoute =
+  ApiPublicHooksRefreshHoopsIntelRouteImport.update({
+    id: '/api/public/hooks/refresh-hoops-intel',
+    path: '/api/public/hooks/refresh-hoops-intel',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshLiveRoute =
   ApiPublicHooksRefreshLiveRouteImport.update({
     id: '/api/public/hooks/refresh-live',
@@ -1124,22 +1129,16 @@ const ApiPublicHooksRefreshPffRoute =
     path: '/api/public/hooks/refresh-pff',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicHooksRefreshQbSplitsRoute =
-  ApiPublicHooksRefreshQbSplitsRouteImport.update({
-    id: '/api/public/hooks/refresh-qb-splits',
-    path: '/api/public/hooks/refresh-qb-splits',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksRefreshHoopsIntelRoute =
-  ApiPublicHooksRefreshHoopsIntelRouteImport.update({
-    id: '/api/public/hooks/refresh-hoops-intel',
-    path: '/api/public/hooks/refresh-hoops-intel',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicHooksRefreshPublicLabRoute =
   ApiPublicHooksRefreshPublicLabRouteImport.update({
     id: '/api/public/hooks/refresh-public-lab',
     path: '/api/public/hooks/refresh-public-lab',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksRefreshQbSplitsRoute =
+  ApiPublicHooksRefreshQbSplitsRouteImport.update({
+    id: '/api/public/hooks/refresh-qb-splits',
+    path: '/api/public/hooks/refresh-qb-splits',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksRefreshRemindersRoute =
@@ -1307,6 +1306,7 @@ export interface FileRoutesByFullPath {
   '/lab/playoffs': typeof LabPlayoffsRoute
   '/lab/points-allowed': typeof LabPointsAllowedRoute
   '/lab/polls': typeof LabPollsRoute
+  '/lab/qb-splits': typeof LabQbSplitsRoute
   '/lab/range': typeof LabRangeRoute
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
@@ -1314,12 +1314,11 @@ export interface FileRoutesByFullPath {
   '/lab/search': typeof LabSearchRoute
   '/lab/sos': typeof LabSosRoute
   '/lab/start-sit': typeof LabStartSitRoute
+  '/lab/td-luck': typeof LabTdLuckRoute
   '/lab/totals': typeof LabTotalsRoute
   '/lab/trade': typeof LabTradeRoute
   '/lab/trade-targets': typeof LabTradeTargetsRoute
   '/lab/trends': typeof LabTrendsRoute
-  '/lab/td-luck': typeof LabTdLuckRoute
-  '/lab/qb-splits': typeof LabQbSplitsRoute
   '/lab/waivers': typeof LabWaiversRoute
   '/lab/weather': typeof LabWeatherRoute
   '/live/$gameId': typeof LiveGameIdRoute
@@ -1343,11 +1342,11 @@ export interface FileRoutesByFullPath {
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
+  '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
-  '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
@@ -1360,6 +1359,7 @@ export interface FileRoutesByFullPath {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/api/public/status': typeof ApiPublicStatusRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
@@ -1382,7 +1382,6 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
-  '/api/public/status': typeof ApiPublicStatusRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
@@ -1395,15 +1394,15 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
+  '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
   '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
-  '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
-  '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
+  '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
@@ -1499,6 +1498,7 @@ export interface FileRoutesByTo {
   '/lab/playoffs': typeof LabPlayoffsRoute
   '/lab/points-allowed': typeof LabPointsAllowedRoute
   '/lab/polls': typeof LabPollsRoute
+  '/lab/qb-splits': typeof LabQbSplitsRoute
   '/lab/range': typeof LabRangeRoute
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
@@ -1506,12 +1506,11 @@ export interface FileRoutesByTo {
   '/lab/search': typeof LabSearchRoute
   '/lab/sos': typeof LabSosRoute
   '/lab/start-sit': typeof LabStartSitRoute
+  '/lab/td-luck': typeof LabTdLuckRoute
   '/lab/totals': typeof LabTotalsRoute
   '/lab/trade': typeof LabTradeRoute
   '/lab/trade-targets': typeof LabTradeTargetsRoute
   '/lab/trends': typeof LabTrendsRoute
-  '/lab/td-luck': typeof LabTdLuckRoute
-  '/lab/qb-splits': typeof LabQbSplitsRoute
   '/lab/waivers': typeof LabWaiversRoute
   '/lab/weather': typeof LabWeatherRoute
   '/live/$gameId': typeof LiveGameIdRoute
@@ -1535,11 +1534,11 @@ export interface FileRoutesByTo {
   '/live': typeof LiveIndexRoute
   '/predict': typeof PredictIndexRoute
   '/stubs': typeof StubsIndexRoute
+  '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
-  '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
@@ -1552,6 +1551,7 @@ export interface FileRoutesByTo {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/api/public/status': typeof ApiPublicStatusRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
@@ -1574,7 +1574,6 @@ export interface FileRoutesByTo {
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
-  '/api/public/status': typeof ApiPublicStatusRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
@@ -1587,15 +1586,15 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
+  '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
   '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
-  '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
-  '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
+  '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
@@ -1696,6 +1695,7 @@ export interface FileRoutesById {
   '/lab/playoffs': typeof LabPlayoffsRoute
   '/lab/points-allowed': typeof LabPointsAllowedRoute
   '/lab/polls': typeof LabPollsRoute
+  '/lab/qb-splits': typeof LabQbSplitsRoute
   '/lab/range': typeof LabRangeRoute
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
@@ -1703,12 +1703,11 @@ export interface FileRoutesById {
   '/lab/search': typeof LabSearchRoute
   '/lab/sos': typeof LabSosRoute
   '/lab/start-sit': typeof LabStartSitRoute
+  '/lab/td-luck': typeof LabTdLuckRoute
   '/lab/totals': typeof LabTotalsRoute
   '/lab/trade': typeof LabTradeRoute
   '/lab/trade-targets': typeof LabTradeTargetsRoute
   '/lab/trends': typeof LabTrendsRoute
-  '/lab/td-luck': typeof LabTdLuckRoute
-  '/lab/qb-splits': typeof LabQbSplitsRoute
   '/lab/waivers': typeof LabWaiversRoute
   '/lab/weather': typeof LabWeatherRoute
   '/live/$gameId': typeof LiveGameIdRoute
@@ -1733,11 +1732,11 @@ export interface FileRoutesById {
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
+  '/_league/admin_/cards': typeof LeagueAdminCardsRoute
   '/_league/admin_/engagement': typeof LeagueAdminEngagementRoute
   '/_league/admin_/feedback': typeof LeagueAdminFeedbackRoute
   '/_league/admin_/health': typeof LeagueAdminHealthRoute
   '/_league/admin_/honors': typeof LeagueAdminHonorsRoute
-  '/_league/admin_/cards': typeof LeagueAdminCardsRoute
   '/_league/admin_/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/_league/admin_/leagues': typeof LeagueAdminLeaguesRoute
   '/_league/admin_/notifications': typeof LeagueAdminNotificationsRoute
@@ -1750,6 +1749,7 @@ export interface FileRoutesById {
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/api/public/status': typeof ApiPublicStatusRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
@@ -1772,7 +1772,6 @@ export interface FileRoutesById {
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
-  '/api/public/status': typeof ApiPublicStatusRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
@@ -1785,15 +1784,15 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
+  '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
   '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
-  '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
-  '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
+  '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
@@ -1895,6 +1894,7 @@ export interface FileRouteTypes {
     | '/lab/playoffs'
     | '/lab/points-allowed'
     | '/lab/polls'
+    | '/lab/qb-splits'
     | '/lab/range'
     | '/lab/rankings'
     | '/lab/risers'
@@ -1902,12 +1902,11 @@ export interface FileRouteTypes {
     | '/lab/search'
     | '/lab/sos'
     | '/lab/start-sit'
+    | '/lab/td-luck'
     | '/lab/totals'
     | '/lab/trade'
     | '/lab/trade-targets'
     | '/lab/trends'
-    | '/lab/td-luck'
-    | '/lab/qb-splits'
     | '/lab/waivers'
     | '/lab/weather'
     | '/live/$gameId'
@@ -1931,11 +1930,11 @@ export interface FileRouteTypes {
     | '/live/'
     | '/predict/'
     | '/stubs/'
+    | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
     | '/admin/health'
     | '/admin/honors'
-    | '/admin/cards'
     | '/admin/league-history'
     | '/admin/leagues'
     | '/admin/notifications'
@@ -1948,6 +1947,7 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
+    | '/api/public/status'
     | '/lab/sport/$sport'
     | '/live/analytics/$sport'
     | '/live/postseason/$sport'
@@ -1970,7 +1970,6 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
-    | '/api/public/status'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
@@ -1983,15 +1982,15 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-daily-sport'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-grading'
+    | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-nba'
     | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
-    | '/api/public/hooks/refresh-qb-splits'
-    | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-public-lab'
+    | '/api/public/hooks/refresh-qb-splits'
     | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
@@ -2087,6 +2086,7 @@ export interface FileRouteTypes {
     | '/lab/playoffs'
     | '/lab/points-allowed'
     | '/lab/polls'
+    | '/lab/qb-splits'
     | '/lab/range'
     | '/lab/rankings'
     | '/lab/risers'
@@ -2094,12 +2094,11 @@ export interface FileRouteTypes {
     | '/lab/search'
     | '/lab/sos'
     | '/lab/start-sit'
+    | '/lab/td-luck'
     | '/lab/totals'
     | '/lab/trade'
     | '/lab/trade-targets'
     | '/lab/trends'
-    | '/lab/td-luck'
-    | '/lab/qb-splits'
     | '/lab/waivers'
     | '/lab/weather'
     | '/live/$gameId'
@@ -2123,11 +2122,11 @@ export interface FileRouteTypes {
     | '/live'
     | '/predict'
     | '/stubs'
+    | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
     | '/admin/health'
     | '/admin/honors'
-    | '/admin/cards'
     | '/admin/league-history'
     | '/admin/leagues'
     | '/admin/notifications'
@@ -2140,6 +2139,7 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
+    | '/api/public/status'
     | '/lab/sport/$sport'
     | '/live/analytics/$sport'
     | '/live/postseason/$sport'
@@ -2162,7 +2162,6 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
-    | '/api/public/status'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
@@ -2175,15 +2174,15 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-daily-sport'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-grading'
+    | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-nba'
     | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
-    | '/api/public/hooks/refresh-qb-splits'
-    | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-public-lab'
+    | '/api/public/hooks/refresh-qb-splits'
     | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
@@ -2283,6 +2282,7 @@ export interface FileRouteTypes {
     | '/lab/playoffs'
     | '/lab/points-allowed'
     | '/lab/polls'
+    | '/lab/qb-splits'
     | '/lab/range'
     | '/lab/rankings'
     | '/lab/risers'
@@ -2290,12 +2290,11 @@ export interface FileRouteTypes {
     | '/lab/search'
     | '/lab/sos'
     | '/lab/start-sit'
+    | '/lab/td-luck'
     | '/lab/totals'
     | '/lab/trade'
     | '/lab/trade-targets'
     | '/lab/trends'
-    | '/lab/td-luck'
-    | '/lab/qb-splits'
     | '/lab/waivers'
     | '/lab/weather'
     | '/live/$gameId'
@@ -2320,11 +2319,11 @@ export interface FileRouteTypes {
     | '/live/'
     | '/predict/'
     | '/stubs/'
+    | '/_league/admin_/cards'
     | '/_league/admin_/engagement'
     | '/_league/admin_/feedback'
     | '/_league/admin_/health'
     | '/_league/admin_/honors'
-    | '/_league/admin_/cards'
     | '/_league/admin_/league-history'
     | '/_league/admin_/leagues'
     | '/_league/admin_/notifications'
@@ -2337,6 +2336,7 @@ export interface FileRouteTypes {
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
     | '/_league/settings/notifications'
+    | '/api/public/status'
     | '/lab/sport/$sport'
     | '/live/analytics/$sport'
     | '/live/postseason/$sport'
@@ -2359,7 +2359,6 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
-    | '/api/public/status'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
@@ -2372,15 +2371,15 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-daily-sport'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-grading'
+    | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-nba'
     | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
-    | '/api/public/hooks/refresh-qb-splits'
-    | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-public-lab'
+    | '/api/public/hooks/refresh-qb-splits'
     | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
@@ -2431,6 +2430,7 @@ export interface RootRouteChildren {
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
   PredictIndexRoute: typeof PredictIndexRoute
+  ApiPublicStatusRoute: typeof ApiPublicStatusRoute
   LiveAnalyticsSportRoute: typeof LiveAnalyticsSportRoute
   LivePostseasonSportRoute: typeof LivePostseasonSportRoute
   LiveStatsSportRoute: typeof LiveStatsSportRoute
@@ -2439,7 +2439,6 @@ export interface RootRouteChildren {
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksDraftClockRoute: typeof ApiPublicHooksDraftClockRoute
   ApiPublicHooksErrorDigestRoute: typeof ApiPublicHooksErrorDigestRoute
-  ApiPublicStatusRoute: typeof ApiPublicStatusRoute
   ApiPublicHooksHealthAlertsRoute: typeof ApiPublicHooksHealthAlertsRoute
   ApiPublicHooksLeagueWeeklyRoute: typeof ApiPublicHooksLeagueWeeklyRoute
   ApiPublicHooksNflWeekRolloverRoute: typeof ApiPublicHooksNflWeekRolloverRoute
@@ -2452,15 +2451,15 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshDailySportRoute: typeof ApiPublicHooksRefreshDailySportRoute
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
   ApiPublicHooksRefreshGradingRoute: typeof ApiPublicHooksRefreshGradingRoute
+  ApiPublicHooksRefreshHoopsIntelRoute: typeof ApiPublicHooksRefreshHoopsIntelRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
   ApiPublicHooksRefreshNbaRoute: typeof ApiPublicHooksRefreshNbaRoute
   ApiPublicHooksRefreshNbaProjectionsRoute: typeof ApiPublicHooksRefreshNbaProjectionsRoute
   ApiPublicHooksRefreshNewsRoute: typeof ApiPublicHooksRefreshNewsRoute
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshPffRoute: typeof ApiPublicHooksRefreshPffRoute
-  ApiPublicHooksRefreshQbSplitsRoute: typeof ApiPublicHooksRefreshQbSplitsRoute
-  ApiPublicHooksRefreshHoopsIntelRoute: typeof ApiPublicHooksRefreshHoopsIntelRoute
   ApiPublicHooksRefreshPublicLabRoute: typeof ApiPublicHooksRefreshPublicLabRoute
+  ApiPublicHooksRefreshQbSplitsRoute: typeof ApiPublicHooksRefreshQbSplitsRoute
   ApiPublicHooksRefreshRemindersRoute: typeof ApiPublicHooksRefreshRemindersRoute
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
@@ -3074,6 +3073,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabPollsRouteImport
       parentRoute: typeof LabRoute
     }
+    '/lab/qb-splits': {
+      id: '/lab/qb-splits'
+      path: '/qb-splits'
+      fullPath: '/lab/qb-splits'
+      preLoaderRoute: typeof LabQbSplitsRouteImport
+      parentRoute: typeof LabRoute
+    }
     '/lab/range': {
       id: '/lab/range'
       path: '/range'
@@ -3123,6 +3129,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabStartSitRouteImport
       parentRoute: typeof LabRoute
     }
+    '/lab/td-luck': {
+      id: '/lab/td-luck'
+      path: '/td-luck'
+      fullPath: '/lab/td-luck'
+      preLoaderRoute: typeof LabTdLuckRouteImport
+      parentRoute: typeof LabRoute
+    }
     '/lab/totals': {
       id: '/lab/totals'
       path: '/totals'
@@ -3149,20 +3162,6 @@ declare module '@tanstack/react-router' {
       path: '/trends'
       fullPath: '/lab/trends'
       preLoaderRoute: typeof LabTrendsRouteImport
-      parentRoute: typeof LabRoute
-    }
-    '/lab/td-luck': {
-      id: '/lab/td-luck'
-      path: '/td-luck'
-      fullPath: '/lab/td-luck'
-      preLoaderRoute: typeof LabTdLuckRouteImport
-      parentRoute: typeof LabRoute
-    }
-    '/lab/qb-splits': {
-      id: '/lab/qb-splits'
-      path: '/qb-splits'
-      fullPath: '/lab/qb-splits'
-      preLoaderRoute: typeof LabQbSplitsRouteImport
       parentRoute: typeof LabRoute
     }
     '/lab/waivers': {
@@ -3319,6 +3318,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupportDeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_league/admin_/cards': {
+      id: '/_league/admin_/cards'
+      path: '/admin/cards'
+      fullPath: '/admin/cards'
+      preLoaderRoute: typeof LeagueAdminCardsRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/admin_/engagement': {
       id: '/_league/admin_/engagement'
       path: '/admin/engagement'
@@ -3345,13 +3351,6 @@ declare module '@tanstack/react-router' {
       path: '/admin/honors'
       fullPath: '/admin/honors'
       preLoaderRoute: typeof LeagueAdminHonorsRouteImport
-      parentRoute: typeof LeagueRouteRoute
-    }
-    '/_league/admin_/cards': {
-      id: '/_league/admin_/cards'
-      path: '/admin/cards'
-      fullPath: '/admin/cards'
-      preLoaderRoute: typeof LeagueAdminCardsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/admin_/league-history': {
@@ -3458,6 +3457,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/notifications'
       preLoaderRoute: typeof LeagueSettingsNotificationsRouteImport
       parentRoute: typeof LeagueRouteRoute
+    }
+    '/api/public/status': {
+      id: '/api/public/status'
+      path: '/api/public/status'
+      fullPath: '/api/public/status'
+      preLoaderRoute: typeof ApiPublicStatusRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/lab/sport/$sport': {
       id: '/lab/sport/$sport'
@@ -3592,13 +3598,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksErrorDigestRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/status': {
-      id: '/api/public/status'
-      path: '/api/public/status'
-      fullPath: '/api/public/status'
-      preLoaderRoute: typeof ApiPublicStatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/hooks/health-alerts': {
       id: '/api/public/hooks/health-alerts'
       path: '/api/public/hooks/health-alerts'
@@ -3683,6 +3682,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshGradingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-hoops-intel': {
+      id: '/api/public/hooks/refresh-hoops-intel'
+      path: '/api/public/hooks/refresh-hoops-intel'
+      fullPath: '/api/public/hooks/refresh-hoops-intel'
+      preLoaderRoute: typeof ApiPublicHooksRefreshHoopsIntelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-live': {
       id: '/api/public/hooks/refresh-live'
       path: '/api/public/hooks/refresh-live'
@@ -3725,25 +3731,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshPffRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/refresh-qb-splits': {
-      id: '/api/public/hooks/refresh-qb-splits'
-      path: '/api/public/hooks/refresh-qb-splits'
-      fullPath: '/api/public/hooks/refresh-qb-splits'
-      preLoaderRoute: typeof ApiPublicHooksRefreshQbSplitsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/refresh-hoops-intel': {
-      id: '/api/public/hooks/refresh-hoops-intel'
-      path: '/api/public/hooks/refresh-hoops-intel'
-      fullPath: '/api/public/hooks/refresh-hoops-intel'
-      preLoaderRoute: typeof ApiPublicHooksRefreshHoopsIntelRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/hooks/refresh-public-lab': {
       id: '/api/public/hooks/refresh-public-lab'
       path: '/api/public/hooks/refresh-public-lab'
       fullPath: '/api/public/hooks/refresh-public-lab'
       preLoaderRoute: typeof ApiPublicHooksRefreshPublicLabRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/refresh-qb-splits': {
+      id: '/api/public/hooks/refresh-qb-splits'
+      path: '/api/public/hooks/refresh-qb-splits'
+      fullPath: '/api/public/hooks/refresh-qb-splits'
+      preLoaderRoute: typeof ApiPublicHooksRefreshQbSplitsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/refresh-reminders': {
@@ -3927,11 +3926,11 @@ interface LeagueRouteRouteChildren {
   LeagueWeeklyRankingsRoute: typeof LeagueWeeklyRankingsRoute
   LeagueWhatsNewRoute: typeof LeagueWhatsNewRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
+  LeagueAdminCardsRoute: typeof LeagueAdminCardsRoute
   LeagueAdminEngagementRoute: typeof LeagueAdminEngagementRoute
   LeagueAdminFeedbackRoute: typeof LeagueAdminFeedbackRoute
   LeagueAdminHealthRoute: typeof LeagueAdminHealthRoute
   LeagueAdminHonorsRoute: typeof LeagueAdminHonorsRoute
-  LeagueAdminCardsRoute: typeof LeagueAdminCardsRoute
   LeagueAdminLeagueHistoryRoute: typeof LeagueAdminLeagueHistoryRoute
   LeagueAdminLeaguesRoute: typeof LeagueAdminLeaguesRoute
   LeagueAdminNotificationsRoute: typeof LeagueAdminNotificationsRoute
@@ -4007,11 +4006,11 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueWeeklyRankingsRoute: LeagueWeeklyRankingsRoute,
   LeagueWhatsNewRoute: LeagueWhatsNewRoute,
   LeagueIndexRoute: LeagueIndexRoute,
+  LeagueAdminCardsRoute: LeagueAdminCardsRoute,
   LeagueAdminEngagementRoute: LeagueAdminEngagementRoute,
   LeagueAdminFeedbackRoute: LeagueAdminFeedbackRoute,
   LeagueAdminHealthRoute: LeagueAdminHealthRoute,
   LeagueAdminHonorsRoute: LeagueAdminHonorsRoute,
-  LeagueAdminCardsRoute: LeagueAdminCardsRoute,
   LeagueAdminLeagueHistoryRoute: LeagueAdminLeagueHistoryRoute,
   LeagueAdminLeaguesRoute: LeagueAdminLeaguesRoute,
   LeagueAdminNotificationsRoute: LeagueAdminNotificationsRoute,
@@ -4052,6 +4051,7 @@ interface LabRouteChildren {
   LabPlayoffsRoute: typeof LabPlayoffsRoute
   LabPointsAllowedRoute: typeof LabPointsAllowedRoute
   LabPollsRoute: typeof LabPollsRoute
+  LabQbSplitsRoute: typeof LabQbSplitsRoute
   LabRangeRoute: typeof LabRangeRoute
   LabRankingsRoute: typeof LabRankingsRoute
   LabRisersRoute: typeof LabRisersRoute
@@ -4059,12 +4059,11 @@ interface LabRouteChildren {
   LabSearchRoute: typeof LabSearchRoute
   LabSosRoute: typeof LabSosRoute
   LabStartSitRoute: typeof LabStartSitRoute
+  LabTdLuckRoute: typeof LabTdLuckRoute
   LabTotalsRoute: typeof LabTotalsRoute
   LabTradeRoute: typeof LabTradeRoute
   LabTradeTargetsRoute: typeof LabTradeTargetsRoute
   LabTrendsRoute: typeof LabTrendsRoute
-  LabTdLuckRoute: typeof LabTdLuckRoute
-  LabQbSplitsRoute: typeof LabQbSplitsRoute
   LabWaiversRoute: typeof LabWaiversRoute
   LabWeatherRoute: typeof LabWeatherRoute
   LabIndexRoute: typeof LabIndexRoute
@@ -4086,6 +4085,7 @@ const LabRouteChildren: LabRouteChildren = {
   LabPlayoffsRoute: LabPlayoffsRoute,
   LabPointsAllowedRoute: LabPointsAllowedRoute,
   LabPollsRoute: LabPollsRoute,
+  LabQbSplitsRoute: LabQbSplitsRoute,
   LabRangeRoute: LabRangeRoute,
   LabRankingsRoute: LabRankingsRoute,
   LabRisersRoute: LabRisersRoute,
@@ -4093,12 +4093,11 @@ const LabRouteChildren: LabRouteChildren = {
   LabSearchRoute: LabSearchRoute,
   LabSosRoute: LabSosRoute,
   LabStartSitRoute: LabStartSitRoute,
+  LabTdLuckRoute: LabTdLuckRoute,
   LabTotalsRoute: LabTotalsRoute,
   LabTradeRoute: LabTradeRoute,
   LabTradeTargetsRoute: LabTradeTargetsRoute,
   LabTrendsRoute: LabTrendsRoute,
-  LabTdLuckRoute: LabTdLuckRoute,
-  LabQbSplitsRoute: LabQbSplitsRoute,
   LabWaiversRoute: LabWaiversRoute,
   LabWeatherRoute: LabWeatherRoute,
   LabIndexRoute: LabIndexRoute,
@@ -4183,6 +4182,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
   PredictIndexRoute: PredictIndexRoute,
+  ApiPublicStatusRoute: ApiPublicStatusRoute,
   LiveAnalyticsSportRoute: LiveAnalyticsSportRoute,
   LivePostseasonSportRoute: LivePostseasonSportRoute,
   LiveStatsSportRoute: LiveStatsSportRoute,
@@ -4191,7 +4191,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksDraftClockRoute: ApiPublicHooksDraftClockRoute,
   ApiPublicHooksErrorDigestRoute: ApiPublicHooksErrorDigestRoute,
-  ApiPublicStatusRoute: ApiPublicStatusRoute,
   ApiPublicHooksHealthAlertsRoute: ApiPublicHooksHealthAlertsRoute,
   ApiPublicHooksLeagueWeeklyRoute: ApiPublicHooksLeagueWeeklyRoute,
   ApiPublicHooksNflWeekRolloverRoute: ApiPublicHooksNflWeekRolloverRoute,
@@ -4204,6 +4203,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshDailySportRoute: ApiPublicHooksRefreshDailySportRoute,
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
   ApiPublicHooksRefreshGradingRoute: ApiPublicHooksRefreshGradingRoute,
+  ApiPublicHooksRefreshHoopsIntelRoute: ApiPublicHooksRefreshHoopsIntelRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,
   ApiPublicHooksRefreshNbaRoute: ApiPublicHooksRefreshNbaRoute,
   ApiPublicHooksRefreshNbaProjectionsRoute:
@@ -4211,9 +4211,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshNewsRoute: ApiPublicHooksRefreshNewsRoute,
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshPffRoute: ApiPublicHooksRefreshPffRoute,
-  ApiPublicHooksRefreshQbSplitsRoute: ApiPublicHooksRefreshQbSplitsRoute,
-  ApiPublicHooksRefreshHoopsIntelRoute: ApiPublicHooksRefreshHoopsIntelRoute,
   ApiPublicHooksRefreshPublicLabRoute: ApiPublicHooksRefreshPublicLabRoute,
+  ApiPublicHooksRefreshQbSplitsRoute: ApiPublicHooksRefreshQbSplitsRoute,
   ApiPublicHooksRefreshRemindersRoute: ApiPublicHooksRefreshRemindersRoute,
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
