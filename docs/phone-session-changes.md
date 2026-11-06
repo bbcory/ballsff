@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Lab upgrades: TD luck, D/ST model, weather effects, handcuffs (phone session)
+
+- `src/lib/team-context.ts` (new, tested in `tests/team-context.test.ts`): `TeamAgg`/`TeamContext` (per team offense/defense: plays, run/pass EPA, success, red-zone trips/TDs, sacks, INTs, fumbles lost, points, yards, defensive/return TDs), `ScoringAgg` (carries/targets, red-zone, goal-line, expected TDs from `XTD_RATES` by yard line, TDs), `tdLuck` with `TD_CARRYOVER` 0.385, `weatherImpact` with fitted `WEATHER_EFFECTS`.
+- `src/lib/dst-streams.ts` (new, tested): component D/ST model (sacks, INTs, fumble recoveries, TDs, safeties, points and yards allowed) scored with league rules via `pointsAllowedPoints(..., true)` and `expectedDefenseYardsPoints`. Fitted on nflverse 2021–2026 wk 9.
+- `src/lib/pbp-context.server.ts`: the weekly import also stores `teams` and `scoring` (new columns read: rusher/td player, td_team, touchdown, two_point_attempt, success, interception, fumble_lost, passing/rushing yards, home/away team, running scores). `backfillKickingContext` now also re-imports when `teams` is missing. `PbpContext` gains `teams`/`scoring`.
+- `src/lib/lab-intel.server.ts`: `LabIntel.teams` and `LabIntel.scoring`. `src/lib/lab.server.ts`: `LabPool.rules` (full league scoring).
+- `src/lib/lab-boards.ts`: `defenseStreams(..., rules?, counted?)` uses the D/ST model for every week when `intel.teams` exists (cell `model`, `expected`, `parts`, `venue`; official projection stays in `proj`); `defCellPoints`. `handcuffBoard(players, intel, weeksLeft)` uses fitted `HANDCUFF_MODEL` (1.39× own + 0.35 × gap, 11% miss rate) and ranks by `rosValue`; adds `expStarts`.
+- Pages: new `/lab/td-luck` (`src/routes/lab.td-luck.tsx`, added to `lab-tools.ts` and the discovery workspace; `src/routeTree.gen.ts` got the generator's entries — keep the generator's output if it rewrites it). `/lab/defenses` shows the model with Proj and a tap-open box score. `/lab/weather` shows expected effect per position. `/lab/handcuffs` shows expected starts and rest-of-season points.
+- Tested and NOT shipped: EPA allowed per play doesn't predict later points allowed better than points allowed itself (WR −0.05 vs 0.13, RB 0.13 vs 0.25 correlation), so Points allowed / Schedule are unchanged. Route participation is PFF data (licensed) — not shown publicly.
+
 ## 2026-11-06 — Kicker streams rebuilt (phone session)
 
 - `src/lib/kicker-streams.ts` (new, tested in `tests/kicker-streams.test.ts`): expected kicker points per week from team total (line this week, drive-profile estimate later), dome/outdoors, Denver altitude, cold and wind (forecast this week, `STADIUM_CLIMATE` typical weather later), and a heavily shrunk kicker edge; converted to league kicking rules. Weights fitted on nflverse pbp 2021–2026 wk 9 (2,386 team-games, season-to-date inputs only) — see the file header for the replay results.

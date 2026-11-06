@@ -4,7 +4,10 @@ import { tradeTargetStory } from "./trade-target-story";
  * pool plus raw usage/schedule facts from getLabIntel. Missing data stays
  * null so the UI shows a dash — nothing is invented.
  */
-import type { KickingContext } from "./kicker-streams";
+import type { KickingContext, KickVenue } from "./kicker-streams";
+import { dstWeeks, type DstExpected, type DstPointParts } from "./dst-streams";
+import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
+import type { ScoringAgg, TeamContext } from "./team-context";
 import { faabRange, isOut, round1, type LabPlayer } from "./lab";
 import { availability, depthChart } from "./player-context";
 
@@ -65,6 +68,10 @@ export interface LabIntel {
   projByWeek?: Record<string, Record<string, number>>;
   /** Season-to-date drive and kick totals by team, for Kicker streams (src/lib/kicker-streams.ts). */
   kicking?: KickingContext;
+  /** Season-to-date team efficiency / takeaways (offense and defense), from the weekly pbp import. */
+  teams?: TeamContext;
+  /** Scoring chances and expected TDs by pool id, from the weekly pbp import. */
+  scoring?: Record<string, ScoringAgg>;
 }
 
 export const SKILL = ["QB", "RB", "WR", "TE"] as const;
@@ -128,6 +135,10 @@ export interface Handcuff {
   backupTgt: number | null;
   /** Projected weekly points for the backup if the starter misses time. */
   ifOut: number;
+  /** Games the lead back is expected to miss over the rest of the season. */
+  expStarts: number;
+  /** Backup's expected points over the rest of the season, counting those starts. */
+  rosValue: number;
   /** Backup is starting right now because the lead is out short-term. */
   startingNow: boolean;
   risk: string | null;
@@ -139,7 +150,7 @@ export interface Handcuff {
  * recent games weighted up). Players on IR are off the chart, so the next
  * man up becomes the lead instead of being listed as a handcuff.
  */
-export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null): Handcuff[] {
+export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null, weeksLeft = 8): Handcuff[] {
   const roles = depthChart(players, intel?.usage);
   const byTeam = new Map<string, LabPlayer[]>();
   for (const p of players) {
@@ -164,20 +175,12 @@ export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null): Han
     const tr = third0 ? roles.get(third0.id)! : null;
     const third = third0 && (tr?.share ?? 0) >= 12 ? third0 : null;
     const bu = usageSummary(intel?.usage[backup.id]);
-    const b = br.share ?? 0, t = third ? tr?.share ?? 0 : 0;
-    const inherit = b + t > 0 ? b / (b + t) : 0.7;
-    // NFL backs are replaceable: the next man up usually inherits most of the
-    // vacated work. Behind a bell-cow (one back owning the room) there's no
-    // committee waiting, so the cuff takes even more. A real current role and
-    // receiving work add a little more; a third back splits the rest.
+    // Fitted on 237 games a lead back missed (nflverse 2021–2026): the next back
+    // scores about 1.39× his usual plus 35% of the gap to the lead. Room shape
+    // (bell-cow, committee) added nothing reliable on top.
     const gap = Math.max(0, starter.perWeek - backup.perWeek);
-    const roleShare = Math.min(1, Math.max(0, ((br.share ?? 0) - 10) / 30));
-    const bellCow = Math.min(1, Math.max(0, ((sr.share ?? 0) - 55) / 25));
-    const take = Math.min(0.9, 0.6 + 0.15 * bellCow + 0.1 * roleShare + ((bu.tgt ?? 0) >= 3 ? 0.05 : 0));
     const cap = Math.max(starter.perWeek * 0.95, backup.perWeek * 1.4);
-    // A backup already producing with the starter healthy only gains work when he sits.
-    const floor = backup.perWeek * 1.2;
-    const ifOut = round1(Math.max(floor, Math.min(cap, backup.perWeek + gap * take * inherit)));
+    const ifOut = round1(Math.max(backup.perWeek, Math.min(cap, HANDCUFF_MODEL.ownScale * backup.perWeek + HANDCUFF_MODEL.gapShare * gap)));
     const startingNow = br.fillIn;
     const reason = startingNow
       ? `Starting while ${starter.name} is out — a waiver add for now, a handcuff once he's back.`
@@ -189,13 +192,20 @@ export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null): Han
             ? `Would likely split work with ${third.name}.`
             : `Clear next man up behind ${starter.name}.`;
     const risk = sr.note && sr.leadOnIr ? sr.note : starter.injury ? `${starter.name}: ${starter.injury}` : null;
-    out.push({ starter, backup, third, backupShare: br.share, starterShare: sr.share, backupTgt: bu.tgt, ifOut, startingNow, risk, reason });
+    // Lead backs miss about 11% of games (same replay); an Out/Doubtful lead adds this week.
+    const outNow = startingNow || /^(out|doubtful)$/i.test(starter.injury.trim());
+    const left = Math.max(1, weeksLeft);
+    const expStarts = round1(Math.min(left, (outNow ? 1 : 0) + (left - (outNow ? 1 : 0)) * HANDCUFF_MODEL.missRate));
+    const rosValue = round1(backup.perWeek * (left - expStarts) + ifOut * expStarts);
+    out.push({ starter, backup, third, backupShare: br.share, starterShare: sr.share, backupTgt: bu.tgt, ifOut, expStarts, rosValue, startingNow, risk, reason });
   }
-  // Rank by upside if the lead sits, plus the weekly value he already brings
-  // with the starter healthy — a stash that also plays now beats a pure reserve.
-  const worth = (h: Handcuff) => h.ifOut + 0.4 * Math.max(0, h.backup.perWeek);
-  return out.sort((a, b) => worth(b) - worth(a));
+  // Rank by the backup's expected points the rest of the way: his own weekly
+  // points plus the bump in the games the lead is expected to miss.
+  return out.sort((a, b) => b.rosValue - a.rosValue || b.ifOut - a.ifOut);
 }
+
+/** Fitted on nflverse play-by-play 2021 through week 9 of 2026 (237 missed games by a lead back). */
+export const HANDCUFF_MODEL = { ownScale: 1.39, gapShare: 0.35, missRate: 0.11 } as const;
 
 /* ------------------------------- Usage movers ------------------------------- */
 
@@ -916,15 +926,22 @@ export interface DefWeekCell {
   week: number; opp: string | null; home: boolean; proj: number | null; source: "projection" | "estimate" | "bye";
   /** 1 = the offense that gives up the most points to defenses (best matchup), of `oppOf`. */
   oppRank?: number | null; oppOf?: number; oppAllowed?: number | null;
+  /** D/ST model (src/lib/dst-streams.ts): expected points, box score and what made them. Absent without drive data. */
+  model?: number | null; expected?: DstExpected | null; parts?: DstPointParts | null; venue?: KickVenue | null;
 }
 export interface DefStreamRow { team: string; player: LabPlayer; ppg: number; cells: DefWeekCell[]; window: number }
 
+/** The number a defense board ranks and shows for one week: the model when it has data, else the projection/estimate. */
+export const defCellPoints = (c: DefWeekCell) => (c.model ?? c.proj);
+
 /**
- * Every defense, week by week. The current week uses the real projection; later
- * weeks blend the defense's own scoring with what the opponent's offense gives up
- * to defenses (both per game), plus a small home edge. Missing facts stay null.
+ * Every defense, week by week. With season play-by-play loaded, every week uses
+ * the D/ST model (sacks, takeaways, return TDs, points and yards allowed, scored
+ * with league rules); the current week's official projection stays on the cell
+ * as `proj`. Without it, the current week uses the projection and later weeks
+ * blend the defense's own scoring with what the opponent gives up to defenses.
  */
-export function defenseStreams(players: LabPlayer[], intel: LabIntel | null, fromWeek: number, weeks: number, windowSize = 3): DefStreamRow[] {
+export function defenseStreams(players: LabPlayer[], intel: LabIntel | null, fromWeek: number, weeks: number, windowSize = 3, rules?: ScoringRules, counted?: number[]): DefStreamRow[] {
   const defs = players.filter((p) => p.pos === "DEF" && p.team);
   const given = new Map((intel?.allowed ?? []).filter((a) => a.pos === "DEF" && a.season !== null).map((a) => [a.team, a.last3 !== null ? a.season! * 0.6 + a.last3 * 0.4 : a.season!]));
   const sched = new Map<string, { opp: string; home: boolean }>();
@@ -937,16 +954,22 @@ export function defenseStreams(players: LabPlayer[], intel: LabIntel | null, fro
   const oppRank = new Map(oppOrder.map(([t], i) => [t, i + 1]));
   const oppOf = oppOrder.length;
   const withOpp = (c: DefWeekCell): DefWeekCell => (c.opp ? { ...c, oppRank: oppRank.get(c.opp) ?? null, oppOf, oppAllowed: given.has(c.opp) ? round1(given.get(c.opp)!) : null } : c);
+  const useModel = !!intel?.teams;
+  const scoringRules = rules ?? DEFAULT_SCORING;
+  const inWindow = new Set(counted ?? span.slice(0, windowSize));
   const rows = defs.map((p) => {
+    const model = useModel ? new Map(dstWeeks(intel!.teams, p.team, span, fromWeek, intel!.games, intel!.odds, intel!.weather, scoringRules).map((c) => [c.week, c])) : null;
     const cells: DefWeekCell[] = span.map((week) => withOpp((() => {
       const s = sched.get(`${p.team}|${week}`);
       if (!s) return { week, opp: null, home: false, proj: null, source: "bye" } as DefWeekCell;
-      if (week === fromWeek && p.week > 0) return { week, opp: s.opp, home: s.home, proj: round1(p.week), source: "projection" } as DefWeekCell;
+      const m = model?.get(week);
+      const extra = m && m.points !== null ? { model: m.points, expected: m.expected, parts: m.parts, venue: m.venue } : {};
+      if (week === fromWeek && p.week > 0) return { week, opp: s.opp, home: s.home, proj: round1(p.week), source: "projection", ...extra } as DefWeekCell;
       const allowedByOpp = given.get(s.opp);
-      if (allowedByOpp === undefined || !p.games) return { week, opp: s.opp, home: s.home, proj: null, source: "estimate" } as DefWeekCell;
-      return { week, opp: s.opp, home: s.home, proj: round1(p.ppg * 0.5 + allowedByOpp * 0.5 + (s.home ? 0.4 : -0.4)), source: "estimate" } as DefWeekCell;
+      if (allowedByOpp === undefined || !p.games) return { week, opp: s.opp, home: s.home, proj: null, source: "estimate", ...extra } as DefWeekCell;
+      return { week, opp: s.opp, home: s.home, proj: round1(p.ppg * 0.5 + allowedByOpp * 0.5 + (s.home ? 0.4 : -0.4)), source: "estimate", ...extra } as DefWeekCell;
     })()));
-    const win = cells.slice(0, windowSize).map((c) => c.proj ?? 0);
+    const win = cells.filter((c) => inWindow.has(c.week)).map((c) => defCellPoints(c) ?? 0);
     return { team: p.team, player: p, ppg: round1(p.ppg), cells, window: round1(win.reduce((a, b) => a + b, 0)) };
   });
   return rows;

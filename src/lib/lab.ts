@@ -7,6 +7,7 @@
  */
 
 import type { KickRules } from "./kicker-streams";
+import type { ScoringRules } from "./league-settings";
 import { dealVerdict, packageValue as enginePackageValue, readDeal, type DealVerdict } from "./trade-engine";
 import { availability, positionRanks, worthRostering, type RoleInfo } from "./player-context";
 
@@ -126,6 +127,8 @@ export interface LabPool {
   builtAt: string;
   /** Kicking rules of the selected scoring, for Kicker streams. */
   kick?: KickRules;
+  /** Full scoring rules of the selected scoring (D/ST model scoring). */
+  rules?: ScoringRules;
 }
 
 export function isOut(injury: string) {

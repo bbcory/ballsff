@@ -217,11 +217,15 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
   // Drive and kick context for Kicker streams; missing until the weekly play-by-play import has run.
   const pbp = week > 1 ? await import("./pbp-context.server").then((m) => m.loadPbpContext(season, week - 1)).catch(() => null) : null;
   const kicking = pbp?.kicking && Object.keys(pbp.kicking.off).length ? pbp.kicking : undefined;
+  const teamCtx = pbp?.teams && Object.keys(pbp.teams.def).length ? pbp.teams : undefined;
+  const chances = pbp?.scoring && Object.keys(pbp.scoring).length ? pbp.scoring : undefined;
   const intel: LabIntel = {
     statsThrough, statsPulledAt: timestamps[0] ?? null, expectedThrough: expected > 0 && finalWeeks.has(expected) ? expected : null,
     season, week, lastWeek, usage, ...(partialWeeks.length ? { partialWeeks } : {}), allowed, games, odds, weather,
     rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile, projByWeek,
     ...(kicking ? { kicking } : {}),
+    ...(teamCtx ? { teams: teamCtx } : {}),
+    ...(chances ? { scoring: chances } : {}),
   };
   return intel;
 }

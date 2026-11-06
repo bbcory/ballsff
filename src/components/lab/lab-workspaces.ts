@@ -2,7 +2,7 @@ import { Activity, ArrowLeftRight, CalendarRange, Gauge, ListOrdered, Shield, Ta
 import { LAB_TOOLS } from "./lab-tools";
 
 export const LAB_WORKSPACES = [
-  { key: "discovery", label: "Player discovery", to: "/lab/breakouts", icon: Activity, tools: ["breakouts", "trade-targets", "risers", "trends", "handcuffs", "over-under"], detail: "Model picks, usage changes & emerging roles" },
+  { key: "discovery", label: "Player discovery", to: "/lab/breakouts", icon: Activity, tools: ["breakouts", "trade-targets", "risers", "trends", "td-luck", "handcuffs", "over-under"], detail: "Model picks, usage changes & emerging roles" },
   { key: "schedule", label: "Schedule planner", to: "/lab/sos", icon: CalendarRange, tools: ["sos", "byes", "playoffs"], detail: "Opponent difficulty, bye coverage & playoffs" },
   { key: "outcomes", label: "Player outcomes", to: "/lab/range", icon: Gauge, tools: ["range", "boom-bust"], detail: "Projected ranges & recorded consistency" },
   { key: "streaming", label: "Streaming", to: "/lab/defenses", icon: Shield, tools: ["defenses", "kickers"], detail: "Defense and kicker options, now & ahead" },

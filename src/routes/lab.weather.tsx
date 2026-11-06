@@ -5,6 +5,8 @@ import { CloudRain, Home, Thermometer, Wind } from "lucide-react";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { Empty, Loading, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
+import { kickPoints, kickVenue } from "@/lib/kicker-streams";
+import { weatherImpact } from "@/lib/team-context";
 
 export const Route = createFileRoute("/lab/weather")({
   head: () => ({
@@ -34,21 +36,27 @@ function WeatherPage() {
     const g = data?.games?.find((x) => x.week === data.week && x.home === w.home);
     games.push({ home: w.home, away: g?.away ?? "—", total: null, spreadHome: null, impliedHome: null, impliedAway: null, w, flags: [] });
   }
-  games.sort((a, b) => b.flags.length - a.flags.length);
+  // Biggest expected weather effect first, then flags.
+  const hit = (g: (typeof games)[number]) => { const i = weatherImpact(g.w); return i ? Math.abs(i.pass) : 0; };
+  games.sort((a, b) => hit(b) - hit(a) || b.flags.length - a.flags.length);
   const flagged = games.filter((g) => g.flags.length).length;
 
   return (
     <ToolPage
       title="Weather & script"
-      blurb={`Week ${lab.pool.week}: kickoff forecast and lines for every game. Flagged: wind 15+ mph, 50%+ rain, 32°F or colder, or a 7+ point spread.`}
+      blurb={`Week ${lab.pool.week}: kickoff forecast and lines for every game, with what the weather should do to fantasy scoring. Flagged: wind 15+ mph, 50%+ rain, 32°F or colder, or a 7+ point spread.`}
     >
       {!games.length ? (
         <Empty>No lines or forecasts posted for this week yet — forecasts open about two weeks before kickoff.</Empty>
       ) : (
         <>
-          <p className="mb-3 text-xs text-muted-foreground">
+          <p className="mb-2 text-xs text-muted-foreground">
             {flagged ? `${flagged} of ${games.length} games flagged` : `All ${games.length} games look neutral — no weather or blowout worries.`}
           </p>
+          <div className="panel mb-3 p-3 text-[12px] leading-snug text-muted-foreground">
+            <h2 className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">What weather actually does</h2>
+            <p>From five seasons of outdoor games, against each team's other games: every mph of wind over 10 costs passing about 1.3% and receiving about 1%; rain or snow costs passing about 15% and receiving about 12%; cold below 45°F trims a little more. Rushing barely moves. Kickers lose about 0.06 pts per mph over 10 and per degree below 45. The expected effect below already weighs the rain chance.</p>
+          </div>
           <div className="space-y-2">
             {games.map((g) => {
               const w = g.w;
@@ -79,6 +87,21 @@ function WeatherPage() {
                       </>
                     )}
                   </div>
+                  {w && !w.dome && (() => {
+                    const i = weatherImpact(w);
+                    if (!i || (i.pass > -0.03 && (w.windMph ?? 0) <= 12 && (w.tempF ?? 60) >= 45)) return null;
+                    const neutral = kickPoints({ implied: 22.2, venue: { indoor: false, tempF: 60, windMph: 8, altitude: false, source: "forecast" }, kickerEdge: 0 }).points;
+                    const here = kickPoints({ implied: 22.2, venue: kickVenue(g.home, lab.pool!.week, w), kickerEdge: 0 }).points;
+                    const pctTxt = (x: number) => (Math.abs(x) < 0.02 ? "about the same" : `${x > 0 ? "+" : ""}${Math.round(x * 100)}%`);
+                    return (
+                      <div className="mt-2 grid grid-cols-4 gap-1 text-center text-[10px]">
+                        <Effect label="Passing" value={pctTxt(i.pass)} bad={i.pass <= -0.05} />
+                        <Effect label="Receiving" value={pctTxt(i.receiving)} bad={i.receiving <= -0.05} />
+                        <Effect label="Rushing" value={pctTxt(i.rush)} bad={false} />
+                        <Effect label="Kickers" value={`${here - neutral > 0 ? "+" : ""}${Math.round((here - neutral) * 10) / 10} pts`} bad={here - neutral <= -0.5} />
+                      </div>
+                    );
+                  })()}
                   {all.length > 0 && (
                     <ul className="mt-2 space-y-0.5 text-xs">
                       {all.map((f) => <li key={f} className="text-warning">• {f}</li>)}
@@ -98,6 +121,15 @@ function Pill({ icon, text, hot }: { icon: ReactNode; text: string; hot: boolean
   return (
     <span className={`num flex items-center gap-1 rounded-md px-2 py-1 ${hot ? "bg-warning/15 text-warning" : "bg-surface-2"}`}>
       {icon} {text}
+    </span>
+  );
+}
+
+function Effect({ label, value, bad }: { label: string; value: string; bad: boolean }) {
+  return (
+    <span className={`rounded-md px-1 py-1 leading-tight ${bad ? "bg-warning/15 text-warning" : "bg-surface-2"}`}>
+      <span className="block text-[9px] uppercase opacity-70">{label}</span>
+      <span className="num font-semibold">{value}</span>
     </span>
   );
 }

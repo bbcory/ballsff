@@ -6,6 +6,10 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Touchdown luck: every player's touchdowns against what his carries and targets should have scored — who's due and who's running hot | /lab/td-luck",
+  "D/ST streams rebuilt: a full defense box-score forecast — sacks, takeaways, return TDs, points and yards allowed — from the opposing QB, the betting line and the weather, scored with your league's rules | /lab/defenses",
+  "Weather: each outdoor game now shows what the forecast should do to passing, receiving, rushing and kickers | /lab/weather",
+  "Handcuffs: ranked by each backup's expected points the rest of the way, counting the games the lead back should miss | /lab/handcuffs",
   "Kicker streams rebuilt: rank kickers this week, next week, the next 3 or 5, or the playoffs — from team scoring chances, how often drives stall in field-goal range, domes, altitude, cold and wind | /lab/kickers",
   "Lab track record: every Tuesday the Breakout, Buy low and Sell high calls are saved and graded against what actually happened — each board shows its hit rate this season | /lab/breakouts",
   "Smarter alerts: a push when a player on your roster loses a big chunk of his projection before kickoff, and a waiver pick the night before waivers with a FAAB bid range and who to drop",

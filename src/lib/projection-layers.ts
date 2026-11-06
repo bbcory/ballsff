@@ -15,6 +15,7 @@
  */
 
 import type { KickingContext } from "./kicker-streams";
+import type { ScoringAgg, TeamContext } from "./team-context";
 export interface DefenseAgg {
   midTgt: number;
   midEpa: number;
@@ -51,6 +52,10 @@ export interface PbpContext {
   pff?: PffContext;
   /** Drive and kick totals for the kicker model (src/lib/kicker-streams.ts), by team. */
   kicking?: KickingContext;
+  /** Team offense/defense efficiency and takeaway totals (src/lib/team-context.ts). */
+  teams?: TeamContext;
+  /** Scoring chances and expected TDs by our nfl_players id. */
+  scoring?: Record<string, ScoringAgg>;
 }
 
 /** PFF season-to-date context; player weeks keyed by our nfl_players id, oldest first. */
