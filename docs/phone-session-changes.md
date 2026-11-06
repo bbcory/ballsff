@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Game screen: feed starts higher (phone session)
+
+- `src/components/live/game-header.tsx` (premium header): Follow / Alerts / Share / Stubs moved from the row of four big buttons to small round icons in the top line (beside TV and viewers); team tiles 46 → 38 px, score 46 → 38 px, tighter padding. The alerts popover also holds the favorite-team toggles.
+- `src/components/live/game-actions.tsx` (classic header menu): optional `teams` prop shows the favorite-team toggles there too.
+- `src/routes/live.$gameId.tsx`: the standalone "Favorite" team row under the header is gone (it's in those menus); tab bar margin 3 → 2.
+- `src/components/live/situation.tsx` `Shell`: collapsed = header line only (momentum run, bonus, timeouts / strength / formation still in it); tap to open the full card. The "Tap header for full situation" footer is gone. `forceOpen` keeps soccer's Lineups toggle working; Final summary shows the deciding moment in its header.
+- Applies to every sport (all game pages share these). No data or behavior changes.
+
 ## 2026-11-06 — Lab depth stats: don't cache a copy without them (phone session)
 
 - `src/lib/lab-usage-extra.server.ts` `readUsageExtra`: when another request holds the rebuild lease and the cached copy predates the depth stats, waits (polls every 3 s, up to 60 s) for that rebuild instead of returning the old copy.

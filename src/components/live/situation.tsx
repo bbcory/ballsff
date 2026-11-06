@@ -41,17 +41,21 @@ function Shell({
   note,
   right,
   children,
+  forceOpen = false,
 }: {
   title: string;
   note?: string | undefined;
   right?: React.ReactNode;
   children: React.ReactNode;
+  /** Open regardless of the header toggle (e.g. soccer lineups picked). */
+  forceOpen?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [open, setExpanded] = useState(false);
+  const expanded = open || forceOpen;
   return (
     <section className="overflow-hidden rounded-md border border-border/70 bg-card/70 shadow-sm">
       {/* The header doubles as a stat line so it never costs a row of its own. */}
-      <header className="flex min-h-9 w-full items-center gap-1.5 px-2.5 py-1.5">
+      <header className="flex min-h-8 w-full items-center gap-1.5 px-2.5 py-1">
         <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
         <h2 className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
           {title}
@@ -61,8 +65,8 @@ function Shell({
         </button>
         {right ? <div className="flex shrink-0 items-center gap-1">{right}</div> : null}
       </header>
-      <div className={`border-t border-border/50 px-2.5 py-2 ${expanded ? "[&_.live-visual-detail]:block" : "[&_.live-visual-detail]:hidden"}`}>{children}</div>
-      <p className="border-t border-border/40 px-2.5 py-1 text-center text-[9px] font-semibold uppercase text-muted-foreground">{expanded ? "Tap header to collapse" : "Tap header for full situation"}</p>
+      {/* Collapsed it's one line, so the play feed starts right under it; tap to open the full card. */}
+      {expanded ? <div className="border-t border-border/50 px-2.5 py-2 [&_.live-visual-detail]:block">{children}</div> : null}
     </section>
   );
 }
@@ -510,7 +514,7 @@ function Hockey({
 function Soccer({ card, homeCode = "Home", awayCode = "Away" }: { card: SoccerSituation; homeCode?: string | undefined; awayCode?: string | undefined }) {
   const [lineups, setLineups] = useState(false);
   return (
-    <Shell title="Match flow" note={card.formation.away || card.formation.home ? `${card.formation.away || "—"} · ${card.formation.home || "—"}` : "Live team stats"} right={<button type="button" onClick={() => setLineups((value) => !value)} className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase text-foreground">{lineups ? "Stats" : "Lineups"}</button>}>
+    <Shell title="Match flow" forceOpen={lineups} note={card.formation.away || card.formation.home ? `${card.formation.away || "—"} · ${card.formation.home || "—"}` : "Live team stats"} right={<button type="button" onClick={() => setLineups((value) => !value)} className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase text-foreground">{lineups ? "Stats" : "Lineups"}</button>}>
       {lineups ? (
         <div className="grid grid-cols-2 gap-3"><div><p className="mb-1 text-[9px] font-bold uppercase text-muted-foreground">{awayCode}</p>{card.lineups.away.map((player) => <Chip key={player.id} player={player} />)}</div><div><p className="mb-1 text-[9px] font-bold uppercase text-muted-foreground">{homeCode}</p>{card.lineups.home.map((player) => <Chip key={player.id} player={player} />)}</div></div>
       ) : (
@@ -527,7 +531,7 @@ function Soccer({ card, homeCode = "Home", awayCode = "Away" }: { card: SoccerSi
 
 function Final({ card }: { card: FinalSummary }) {
   return (
-    <Shell title="Final summary">
+    <Shell title="Final summary" note={card.moment || undefined}>
       <LineTable
         labels={card.periods.labels}
         rows={[

@@ -15,6 +15,7 @@ import { GameViewers } from "@/components/live/game-viewers";
 import { GameActions } from "@/components/live/game-actions";
 import { MicroFootballField } from "@/components/live/field-map";
 import { GameAlertMenu } from "@/components/live/game-alert-menu";
+import { FavoriteTeamsRow } from "@/components/live/favorite-teams-row";
 import { PremiumField, PremiumWinBar, TeamTile } from "@/components/live/premium-live";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDesignMode } from "@/components/design-mode";
@@ -388,6 +389,7 @@ export function GameHeader({
               onRefresh={onRefresh}
               onFollow={onFollow}
               iconOnly
+              teams={{ away: game.away, home: game.home }}
             />
           </span>
         </div>
@@ -441,7 +443,7 @@ function PremiumTeam({ team, game, align, date, timeouts, hasBall }: {
 }) {
   const body = (
     <div className={cn("flex min-w-0 items-center gap-2.5", align === "right" && "flex-row-reverse text-right")}>
-      <TeamTile team={team} size={46} />
+      <TeamTile team={team} size={38} />
       <div className="min-w-0">
         <p className="flex items-center gap-1 truncate text-[15px] font-bold leading-tight">
           {align === "right" && hasBall ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" /> : null}
@@ -517,24 +519,47 @@ function PremiumHeader({
       toast.success("Link copied");
     } catch { /* closed the share sheet */ }
   };
-  const btn = "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2/60 px-2 text-[12px] font-semibold active:bg-surface-2";
+  const icon = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2/60 text-muted-foreground active:bg-surface-2";
 
   return (
-    <section className="panel z-20 overflow-hidden p-4">
-      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-        <span className="min-w-0 truncate">{[seasonTag, game.broadcast].filter(Boolean).join(" · ")}</span>
+    <section className="panel z-20 overflow-hidden px-3 pb-2.5 pt-2">
+      {/* One slim row for the extras (TV, viewers, follow, alerts, share, Stubs), so the score sits high and the feed starts right below. */}
+      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate">{[seasonTag, game.broadcast].filter(Boolean).join(" · ")}</span>
         <GameViewers gameId={gameId} />
+        {signedIn ? (
+          <button type="button" onClick={onFollow} aria-pressed={following} aria-label={following ? "Following game" : "Follow game"} className={cn(icon, following && "border-primary/50 bg-primary/10 text-primary")}>
+            <Star className={cn("h-4 w-4", following && "fill-primary")} />
+          </button>
+        ) : null}
+        {signedIn && sport !== "ufc" ? (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label="Alerts and favorite teams" className={icon}><Bell className="h-4 w-4" /></button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64 p-2">
+              <GameAlertMenu sport={sport} competition={competition} externalGameId={gameId} compact />
+              <div className="mt-1 border-t border-border/70 px-1 pb-1"><FavoriteTeamsRow sport={sport} away={game.away} home={game.home} signedIn={signedIn} /></div>
+            </PopoverContent>
+          </Popover>
+        ) : null}
+        <button type="button" onClick={() => void share()} aria-label="Share game" className={icon}><Share2 className="h-4 w-4" /></button>
+        {stubsSearch ? (
+          <Link to="/stubs/new" search={stubsSearch as never} aria-label={live ? "I'm here — check in to Stubs" : "I was there — add to Stubs"} className={icon}>
+            <Ticket className="h-4 w-4 -rotate-12" />
+          </Link>
+        ) : null}
       </div>
 
-      <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+      <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <PremiumTeam team={game.away} game={game} align="left" date={date} timeouts={live && football ? football.timeouts.away : null} hasBall={live && game.possession === game.away.code && Boolean(game.possession)} />
         <div className="flex flex-col items-center">
-          <div className="flex items-center gap-2 font-display text-[46px] leading-none tabular-nums">
+          <div className="flex items-center gap-1.5 font-display text-[38px] leading-none tabular-nums">
             <span className={cn(!pre && !tie && homeWin && "text-muted-foreground")}><RollingNumber value={score(game.away)} /></span>
-            <span className="text-[26px] text-muted-foreground">–</span>
+            <span className="text-[22px] text-muted-foreground">–</span>
             <span className={cn(!pre && !tie && !homeWin && "text-muted-foreground")}><RollingNumber value={score(game.home)} /></span>
           </div>
-          <span className={cn("mt-1 flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-[0.12em]", live ? "text-destructive" : done ? "text-foreground" : "text-muted-foreground")}>
+          <span className={cn("mt-0.5 flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-[0.12em]", live ? "text-destructive" : done ? "text-foreground" : "text-muted-foreground")}>
             {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" /> : null}
             {status}
           </span>
@@ -543,45 +568,21 @@ function PremiumHeader({
       </div>
 
       {live && football && (down || ballPct != null) ? (
-        <div className="mt-3">
-          <div className="mb-1.5 flex items-center justify-between gap-2 text-[12px]">
+        <div className="mt-2">
+          <div className="mb-1 flex items-center justify-between gap-2 text-[12px]">
             <span className={cn("font-bold", football.isRedZone ? "text-destructive" : "text-primary")}>
               {down}{football.isRedZone ? " · Red zone" : ""}
             </span>
             {driveLine ? <span className="min-w-0 truncate text-muted-foreground">{driveLine}</span> : null}
           </div>
           <PremiumField ballPct={ballPct} firstDownPct={football.firstDownPct} away={game.away} home={game.home} redZone={football.isRedZone} />
-          {football.winPct != null ? <PremiumWinBar className="mt-2.5" homePct={football.winPct} away={game.away} home={game.home} /> : null}
+          {football.winPct != null ? <PremiumWinBar className="mt-2" homePct={football.winPct} away={game.away} home={game.home} /> : null}
         </div>
       ) : !pre && !football ? (
-        <div className="-mx-4 mt-3 [&>div]:rounded-none [&>div]:bg-transparent [&>div]:px-4">
+        <div className="-mx-3 -mb-2.5 mt-2 [&>div]:rounded-none [&>div]:bg-transparent [&>div]:px-3">
           <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} />
         </div>
       ) : null}
-
-      <div className="mt-3.5 flex gap-1.5">
-        {signedIn ? (
-          <button type="button" onClick={onFollow} aria-pressed={following} className={cn(btn, following && "border-primary/50 bg-primary/10 text-primary")}>
-            <Star className={cn("h-4 w-4", following && "fill-primary")} />{following ? "Following" : "Follow"}
-          </button>
-        ) : null}
-        {signedIn && sport !== "ufc" ? (
-          <Popover>
-            <PopoverTrigger asChild>
-              <button type="button" className={btn}><Bell className="h-4 w-4" />Alerts</button>
-            </PopoverTrigger>
-            <PopoverContent align="center" className="w-64 p-2">
-              <GameAlertMenu sport={sport} competition={competition} externalGameId={gameId} compact />
-            </PopoverContent>
-          </Popover>
-        ) : null}
-        <button type="button" onClick={() => void share()} className={btn}><Share2 className="h-4 w-4" />Share</button>
-        {stubsSearch ? (
-          <Link to="/stubs/new" search={stubsSearch as never} className={btn}>
-            <Ticket className="h-4 w-4 -rotate-12" />{live ? "I'm here" : "I was there"}
-          </Link>
-        ) : null}
-      </div>
     </section>
   );
 }

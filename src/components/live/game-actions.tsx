@@ -3,6 +3,8 @@ import { BellRing, MoreHorizontal, RefreshCw, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { GameAlertMenu } from "@/components/live/game-alert-menu";
+import { FavoriteTeamsRow } from "@/components/live/favorite-teams-row";
+import type { SportKey } from "@/lib/sports-config";
 
 export function GameActions({
   sport,
@@ -14,7 +16,10 @@ export function GameActions({
   onFollow,
   onRefresh,
   iconOnly = false,
+  teams,
 }: {
+  /** Both teams, for the favorite-team toggles. */
+  teams?: { away: { code: string; name?: string; logo?: string }; home: { code: string; name?: string; logo?: string } } | undefined;
   sport: string;
   competition?: string;
   gameId: string;
@@ -58,6 +63,7 @@ export function GameActions({
             <GameAlertMenu sport={sport} competition={competition} externalGameId={gameId} compact />
           </div>
         )}
+        {teams ? <div className="border-t border-border/70 px-2 pb-1"><FavoriteTeamsRow sport={sport as SportKey} away={teams.away} home={teams.home} signedIn={signedIn} /></div> : null}
       </PopoverContent>
     </Popover>
   );

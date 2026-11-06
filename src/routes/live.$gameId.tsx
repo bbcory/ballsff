@@ -43,7 +43,6 @@ import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
 import { useDesignMode } from "@/components/design-mode";
 import { GameHeader } from "@/components/live/game-header";
-import { FavoriteTeamsRow } from "@/components/live/favorite-teams-row";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
 import { UfcFightCenter } from "@/components/live/ufc";
@@ -323,7 +322,7 @@ function GameCenterPage() {
                : null}
            />
 
-          <FavoriteTeamsRow sport={sport} away={game.away} home={game.home} signedIn={Boolean(user)} />
+          {/* Favorite-team toggles live in the header's alerts / actions menu, so the feed starts higher. */}
 
           {!premium && (game.status === "in" || game.status === "post") && !isEventSport(sport) && (
             <Link
@@ -501,7 +500,7 @@ function GameCenterPage() {
                    <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{highlights[0].text}</p>
                  </section>
                ) : null}
-                <div role="tablist" className="sticky top-0 z-20 mb-3 grid grid-cols-4 border-b border-border bg-background/95 backdrop-blur">
+                <div role="tablist" className="sticky top-0 z-20 mb-2 grid grid-cols-4 border-b border-border bg-background/95 backdrop-blur">
                   {(["feed", "game", "away", "home"] as const).map((t) => (
                     <button
                       key={t}
