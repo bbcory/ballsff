@@ -346,9 +346,9 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
   };
   const rosterLimit = slots.reduce((n, s) => n + s.count, 0);
   const impact = (teamId: string, sent: TradeSideTotals, received: TradeSideTotals): LineupImpact => {
-    const mine = (roster ?? []).filter((row: any) => row.team_id === teamId).map((row: any) => row.player_id as string);
+    const mine = (roster ?? []).filter((row: any) => row.team_id === teamId).map((row: any): string => String(row.player_id));
     const sentIds = new Set(sent.players.map((p) => p.id));
-    const after = [...mine.filter((id) => !sentIds.has(id)), ...received.players.map((p) => p.id)];
+    const after = [...mine.filter((id: string) => !sentIds.has(id)), ...received.players.map((p) => p.id)];
     const beforePerWeek = round1(weekly(mine));
     const afterPerWeek = round1(weekly(after));
     const delta = round1(afterPerWeek - beforePerWeek);
