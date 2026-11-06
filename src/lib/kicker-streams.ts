@@ -259,7 +259,7 @@ export interface KickWeekInput {
   venue: KickVenue;
   /** Kicker's season points per game above kicker average (already shrunk). */
   kickerEdge: number;
-  rules?: KickRules;
+  rules?: KickRules | undefined;
 }
 
 /** Expected kicker points for one game, in the league's scoring, with what moved it. */
@@ -347,7 +347,7 @@ export function teamKickers<P extends KickPlayer>(players: readonly P[]): P[] {
   return [...by.values()];
 }
 
-export function kickerStreams<P extends KickPlayer>(players: readonly P[], intel: KickIntel | null, fromWeek: number, weeks: number, opts: { windowWeeks?: number[]; rules?: KickRules } = {}): KickRow<P>[] {
+export function kickerStreams<P extends KickPlayer>(players: readonly P[], intel: KickIntel | null, fromWeek: number, weeks: number, opts: { windowWeeks?: number[] | undefined; rules?: KickRules | undefined } = {}): KickRow<P>[] {
   const kickers = teamKickers(players);
   const rated = kickers.filter((p) => p.games >= 3);
   const lgPpg = rated.length ? rated.reduce((s, p) => s + p.ppg, 0) / rated.length : 0;
