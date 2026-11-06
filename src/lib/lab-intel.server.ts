@@ -9,6 +9,8 @@ import { pointsFor, scoringKey, normalizeScoring, type LabScoring } from "./lab"
 import { rosRanks, type LabIntel, type UsageWeek } from "./lab-boards";
 
 const cache = new Map<string, { at: number; intel: LabIntel }>();
+/** Last background rebuild per key for builds missing the depth stats (at most one per 2 min). */
+const reprimed = new Map<string, number>();
 const TTL = 10 * 60_000;
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 const code = (t: string | null | undefined) => canonicalTeamCode(t) ?? (t ?? "");
@@ -37,8 +39,22 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined, op
   if (hit && Date.now() - hit.at < TTL) return hit.intel;
   const { durableLab } = await import("./lab-cache.server");
   const built = await durableLab<LabIntel>("intel:" + key, 10 * 60_000, 6 * 3600_000, () => buildIntelFresh(scoring, pffOn));
+  // A build missing the play-by-play depth stats (the nflverse rebuild failed or
+  // was still running) is not kept in memory, and the next request rebuilds it.
+  if (!hasDepthStats(built)) {
+    if (Date.now() - (reprimed.get(key) ?? 0) < 2 * 60_000) return built;
+    reprimed.set(key, Date.now());
+    void import("./lab-cache.server").then(({ primeLab }) => primeLab("intel:" + key, () => buildIntelFresh(scoring, pffOn))).catch(() => null);
+    return built;
+  }
   cache.set(key, { at: Date.now(), intel: built });
   return built;
+}
+
+/** True once any player-week carries the play-by-play depth stats (deep targets etc.). */
+function hasDepthStats(intel: LabIntel): boolean {
+  if (!intel.lastWeek) return true;
+  return Object.values(intel.extra ?? {}).some((e) => e.adv?.["deepTgt"] !== undefined);
 }
 
 async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>, pffOn = true): Promise<LabIntel> {

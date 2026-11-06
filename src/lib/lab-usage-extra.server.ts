@@ -203,7 +203,19 @@ export async function readUsageExtra(season: number): Promise<Record<string, Usa
       await db.from("lab_usage_extra").upsert({ season, players: players as unknown as Json, fetched_at: new Date().toISOString() });
       return players;
     });
-    return r.skipped ? cached : r.result;
+    if (!r.skipped) return r.result;
+    // Another request is already rebuilding. If our copy predates the depth
+    // stats, wait for that rebuild (up to ~60 s) instead of handing back a copy
+    // without them — the Lab would cache that for hours.
+    if (!current) {
+      const since = data?.fetched_at ?? "";
+      for (let i = 0; i < 20; i += 1) {
+        await new Promise((ok) => setTimeout(ok, 3000));
+        const { data: next } = await db.from("lab_usage_extra").select("players, fetched_at").eq("season", season).maybeSingle();
+        if (next && next.fetched_at !== since) return (next.players ?? {}) as unknown as Record<string, UsageExtra>;
+      }
+    }
+    return cached;
   } catch (e) {
     console.error("[lab] usage extra failed", e instanceof Error ? e.message : e);
     return cached;

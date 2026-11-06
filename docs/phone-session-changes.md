@@ -2,6 +2,11 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Lab depth stats: don't cache a copy without them (phone session)
+
+- `src/lib/lab-usage-extra.server.ts` `readUsageExtra`: when another request holds the rebuild lease and the cached copy predates the depth stats, waits (polls every 3 s, up to 60 s) for that rebuild instead of returning the old copy.
+- `src/lib/lab-intel.server.ts` `buildIntel`: an intel build with no `deepTgt` anywhere isn't kept in memory and triggers one background rebuild (`primeLab`, at most every 2 min per key).
+
 ## 2026-11-06 — Lab intel cache key bumped to context-v2 (phone session)
 
 - `src/lib/lab-intel.server.ts`: intel cache key `context-v1` → `context-v2`, so the first Lab load after publishing builds fresh intel (with the new depth stats) instead of serving the old cached copy for up to 6 hours while it rebuilds.
