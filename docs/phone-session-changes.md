@@ -2,6 +2,12 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Superlatives: durable cache, ESPN timeout (phone session)
+
+- `src/lib/superlatives.server.ts`: `getSuperlatives` now goes through `durableFeed` (`lab_cache` key `superlatives:v1:<leagueId>`, fresh 15 min, last copy served up to 7 days while it rebuilds); the old body is `buildSuperlatives`.
+- `src/lib/trade-history.server.ts` `espnJson`: 10 s timeout (`AbortSignal.timeout`) so one hung ESPN request can't hang Superlatives / trade history.
+- `src/lib/trade-history.functions.ts` `leagueSuperlatives`: `recordSuperlatives` runs without holding up the response.
+
 ## 2026-11-06 — Game screen: feed starts higher (phone session)
 
 - `src/components/live/game-header.tsx` (premium header): Follow / Alerts / Share / Stubs moved from the row of four big buttons to small round icons in the top line (beside TV and viewers); team tiles 46 → 38 px, score 46 → 38 px, tighter padding. The alerts popover also holds the favorite-team toggles.

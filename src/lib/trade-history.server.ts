@@ -247,7 +247,8 @@ export async function buildDraftWhatIf(leagueId: string): Promise<DraftWhatIf> {
 // ---------------------------------------------------------------- ESPN import
 
 export async function espnJson(url: string) {
-  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", accept: "application/json" } });
+  // A hung ESPN request must not hang the screen waiting on it (Superlatives, Trade history).
+  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`ESPN returned ${res.status}`);
   return (await res.json()) as Record<string, any>;
 }

@@ -63,8 +63,9 @@ export const leagueSuperlatives = createServerFn({ method: "POST" })
     await memberRole(data.leagueId, context.userId);
     const { getSuperlatives, recordSuperlatives } = await import("./superlatives.server");
     const out = await getSuperlatives(data.leagueId);
-    // Idempotent: records winners and pays each reward once.
-    await recordSuperlatives(data.leagueId).catch(() => null);
+    // Idempotent: records winners and pays each reward once. Runs after the
+    // answer is ready so it never holds up the screen.
+    void recordSuperlatives(data.leagueId).catch(() => null);
     return out;
   });
 

@@ -23,13 +23,21 @@ const TTL = 15 * 60_000;
 export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlatives> {
   const hit = cache.get(leagueId);
   if (hit && Date.now() - hit.at < TTL) return hit.data;
+  // The full tally is heavy (trade history, draft what-ifs, every lineup, ESPN's
+  // move log). Keep the last copy in the database so a cold server answers at
+  // once and rebuilds in the background instead of timing out the screen.
+  const { durableFeed } = await import("./lab-cache.server");
+  const data = await durableFeed<LeagueSuperlatives>(`superlatives:v1:${leagueId}`, TTL, 7 * 24 * 3600_000, () => buildSuperlatives(leagueId));
+  cache.set(leagueId, { at: Date.now(), data });
+  return data;
+}
+
+async function buildSuperlatives(leagueId: string): Promise<LeagueSuperlatives> {
   const db = await admin();
   const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
   const { isDailySport } = await import("./fantasy-sports");
   if (isDailySport(lg?.sport)) {
-    const data = await dailySuperlatives(leagueId);
-    cache.set(leagueId, { at: Date.now(), data });
-    return data;
+    return dailySuperlatives(leagueId);
   }
   const { season, week } = await currentWeek();
   const lastFinal = await lastFinalWeek(leagueId, week);
@@ -85,9 +93,7 @@ export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlati
   const awards = computeSuperlatives(input);
   const weekly = [...weeks].reverse().map((w) => ({ week: w, awards: computeWeekAwards(input, w) }));
   const regularWeeks = Number((settings as any)?.schedule?.regular_season_weeks ?? 14) || 14;
-  const data: LeagueSuperlatives = { season, throughWeek: lastFinal, teams: history.teams, awards, weekly, regularWeeks };
-  cache.set(leagueId, { at: Date.now(), data });
-  return data;
+  return { season, throughWeek: lastFinal, teams: history.teams, awards, weekly, regularWeeks };
 }
 
 type Drop = { teamId: string; playerId: string; week: number };
