@@ -136,7 +136,26 @@ export function CardPlayerSearch({ free, balance, owns }: { free: boolean; balan
 }
 
 /** Shop → Cards: free first card, hot players from recent games, most collected. */
-export function CardsShop({ balance }: { balance: number }) {
+/** Header for the Players tab inside Cards. */
+function PlayersIntro({ free }: { free: boolean }) {
+  return (
+    <section className="relative overflow-hidden rounded-2xl border border-border bg-surface-2/80 p-3">
+      <div className="flex items-center gap-3">
+        <div className="relative h-24 w-24 shrink-0">
+          <div className="absolute left-0 top-1 w-14 -rotate-6"><PlayerCardArt width={56} interactive={false} spec={{ sport: "nfl", name: "Your Player", position: "WR", team: "", jersey: "1", tier: "diamond", progress: 0.6, xp: 0, mint: 27, minted: 300, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#fb4f14" }} /></div>
+          <div className="absolute right-0 top-0 w-14 rotate-6"><PlayerCardArt width={56} interactive={false} spec={{ sport: "nba", name: "Any Player", position: "SF", team: "", jersey: "23", tier: "goat", progress: 1, xp: 0, mint: 4, minted: 900, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#552583" }} /></div>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-2xl uppercase leading-none">Collect a player</p>
+          <p className="mt-1 text-[12px] leading-snug text-muted-foreground">His Player Card is yours forever, with your mint number. It levels up from his real games and every Set Card of him you pull. {CARD_PRICE.nfl} NFL · {CARD_PRICE.nba} NBA.</p>
+          {free && <p className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-primary"><Gift className="h-3.5 w-3.5" /> Your first one is free — pick anyone</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function CardsShop({ balance, inCards = false }: { balance: number; inCards?: boolean }) {
   const { user } = useAuth();
   const home = useQuery(cardsHomeQuery());
   const claims = useQuery({ ...myClaimsQuery(), enabled: Boolean(user) });
@@ -148,6 +167,7 @@ export function CardsShop({ balance }: { balance: number }) {
   return (
     <div className="space-y-4">
       <PackReadyStrip />
+      {inCards ? <PlayersIntro free={Boolean(user && free)} /> : (
       <section className="overflow-hidden rounded-2xl border border-primary/40 bg-surface-2 p-3">
         <div className="flex items-center gap-3">
           <div className="relative h-24 w-24 shrink-0">
@@ -168,6 +188,7 @@ export function CardsShop({ balance }: { balance: number }) {
           <Button type="button" variant="secondary" size="sm" onClick={openCardsIntro}><HelpCircle className="h-3.5 w-3.5" /> How</Button>
         </div>
       </section>
+      )}
 
       <CardPlayerSearch free={free} balance={balance} owns={owns} />
 

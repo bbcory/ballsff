@@ -104,7 +104,7 @@ export function AppTopBar({
   );
 }
 
-const ROOTS = ["/lab", "/live", "/status", "/stubs", "/predict"];
+const ROOTS = ["/lab", "/live", "/status", "/stubs", "/predict", "/cards"];
 /** Start screen of the section the user is in; fantasy pages fall back to "/". */
 export function sectionHome(path: string): string | null {
   const root = ROOTS.find((r) => path === r || path.startsWith(r + "/"));

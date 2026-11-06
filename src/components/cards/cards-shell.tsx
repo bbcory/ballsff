@@ -1,0 +1,108 @@
+/**
+ * The Cards section frame: its own top bar state (Cards tab lit), a backdrop
+ * lit by the live set's color with fine engraved rings, a header with your
+ * numbers, and the section tabs. Makes Cards feel like its own place rather
+ * than a page inside Scores or Fantasy.
+ */
+import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { BookOpen, Coins, Gem, Layers, Package, Sparkles, Users } from "lucide-react";
+
+import { AppTopBar } from "@/components/app-top-bar";
+import { PageTransition } from "@/components/page-transition";
+import { useAuth } from "@/lib/auth";
+import { packBadgeQuery } from "@/lib/packs-queries";
+import { myLockerQuery } from "@/lib/cards-queries";
+import { myPointsQuery } from "@/components/points-pill";
+import { openCardsIntro } from "./cards-intro";
+
+export const CARD_VIEWS = ["packs", "players", "locker", "binder", "drops"] as const;
+export type CardView = (typeof CARD_VIEWS)[number];
+
+const TABS: Record<CardView, { label: string; icon: typeof Layers }> = {
+  packs: { label: "Packs", icon: Package },
+  players: { label: "Players", icon: Users },
+  locker: { label: "Locker", icon: Layers },
+  binder: { label: "Binder", icon: BookOpen },
+  drops: { label: "Moments", icon: Gem },
+};
+
+const FALLBACK_COLOR = "#ff7a1a";
+
+export function CardsShell({ view, title, children, tabs = true }: { view: CardView | null; title?: string; children: ReactNode; tabs?: boolean }) {
+  const { user } = useAuth();
+  const badge = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });
+  const locker = useQuery({ ...myLockerQuery(), enabled: Boolean(user) });
+  const points = useQuery({ ...myPointsQuery(), enabled: Boolean(user) });
+  const set = badge.data?.set ?? null;
+  const color = set?.color ?? FALLBACK_COLOR;
+  const cards = locker.data?.cards ?? [];
+  const setCards = cards.reduce((a, c) => a + c.collection.cards, 0);
+
+  return (
+    <div className="relative flex min-h-[100dvh] flex-col bg-background">
+      {/* Backdrop: the live set's light from above, plus engraved rings. */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 z-0">
+        <div className="absolute inset-0" style={{ background: `radial-gradient(120% 60% at 50% -10%, ${color}40, transparent 60%), radial-gradient(80% 50% at 100% 100%, ${color}1f, transparent 70%)` }} />
+        <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: `repeating-radial-gradient(circle at 50% 0%, ${color} 0 1px, transparent 1px 14px)` }} />
+      </div>
+
+      <div className="sticky top-0 z-40">
+        <AppTopBar title={title ?? "Cards"} subtitle={set ? `${set.name} · Set ${String(set.number).padStart(2, "0")}` : "Packs · Players · Locker"} settingsTo="/live/settings" />
+      </div>
+
+      <main className="relative z-10 mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl [html[data-design=premium]_&]:px-4">
+        {tabs && (
+          <>
+            <header className="mb-3 flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color }}>{set ? `Set ${String(set.number).padStart(2, "0")} · live now` : "BB Sports"}</p>
+                <h1 className="font-display text-4xl uppercase leading-none">{set ? set.name : "Cards"}</h1>
+              </div>
+              <button type="button" onClick={openCardsIntro} className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface-2/80 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <Sparkles className="h-3.5 w-3.5" /> How it works
+              </button>
+            </header>
+            {user && (
+              <div className="mb-3 grid grid-cols-4 gap-1.5 text-center">
+                {[
+                  { label: "Player Cards", value: cards.length },
+                  { label: "Set Cards", value: setCards },
+                  { label: "Free pack", value: badge.data?.ready ? "Ready" : "Opened" },
+                  { label: "BB Points", value: points.data?.balance ?? 0, icon: Coins },
+                ].map((s) => (
+                  <div key={s.label} className="rounded-xl border border-border/70 bg-surface-2/70 px-1 py-2 backdrop-blur">
+                    <p className="font-display text-lg leading-none" style={s.label === "Free pack" && badge.data?.ready ? { color } : undefined}>{typeof s.value === "number" ? s.value.toLocaleString() : s.value}</p>
+                    <p className="mt-1 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            <nav aria-label="Cards" className="-mx-3 mb-4 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {CARD_VIEWS.map((v) => {
+                const t = TABS[v];
+                const on = view === v;
+                return (
+                  <Link
+                    key={v}
+                    to="/cards"
+                    search={{ view: v, u: undefined }}
+                    replace
+                    className={`relative flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[12px] font-bold uppercase tracking-wide transition-colors ${on ? "border-transparent text-background" : "border-border bg-surface-2/80 text-muted-foreground"}`}
+                    style={on ? { background: `linear-gradient(135deg, ${color}, color-mix(in oklab, ${color} 55%, white))` } : undefined}
+                  >
+                    <t.icon className="h-4 w-4" />
+                    {t.label}
+                    {v === "packs" && badge.data?.ready && !on && <span aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 animate-pulse rounded-full" style={{ background: color }} />}
+                  </Link>
+                );
+              })}
+            </nav>
+          </>
+        )}
+        <PageTransition>{children}</PageTransition>
+      </main>
+    </div>
+  );
+}

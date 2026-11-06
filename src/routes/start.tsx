@@ -4,7 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { liveCountsQuery } from "@/lib/sports-scores-queries";
 import { useDesignMode } from "@/components/design-mode";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronDown, FlaskConical, HeartPulse, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { BarChart3, ChevronDown, FlaskConical, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { packBadgeQuery } from "@/lib/packs-queries";
 
 import { APP_NAME } from "@/lib/app-config";
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
@@ -30,13 +31,39 @@ export const Route = createFileRoute("/start")({
   component: StartPage,
 });
 
+type SectionKey = "cards" | "lab" | "status" | "stubs";
+
+const SECTION_TAGS: Array<{ key: SectionKey; label: string; icon: typeof Trophy; go: object; tone: string; panel: string; dot: string; blurb: string; points?: string[] }> = [
+  {
+    key: "cards", label: "Cards", icon: Layers, go: { to: "/cards", search: { view: "packs", u: undefined } },
+    tone: "border-cards/50 bg-cards/10 text-cards", panel: "border-cards/30", dot: "bg-cards",
+    blurb: "Collect NFL and NBA players and level them up from real games.",
+    points: ["A free pack every day: 3 Set Cards from real games + a Multiplier", "Your first Player Card is free", "A new set with its own design every two weeks"],
+  },
+  {
+    key: "lab", label: "Lab", icon: FlaskConical, go: { to: "/lab" },
+    tone: "border-lab/50 bg-lab/10 text-lab", panel: "border-lab/30", dot: "bg-lab",
+    blurb: "Fantasy advice for any team — trade checks, start/sit, pickups and rankings, including Sleeper and ESPN leagues.",
+  },
+  {
+    key: "status", label: "Status", icon: HeartPulse, go: { to: "/status", search: { sport: "nfl", group: "status", player: undefined } },
+    tone: "border-destructive/50 bg-destructive/10 text-destructive", panel: "border-destructive/30", dot: "bg-destructive",
+    blurb: "The live injury report for every sport — who's out, questionable or back, with injury details and a body view.",
+  },
+  {
+    key: "stubs", label: "Stubs", icon: Ticket, go: { to: "/stubs" },
+    tone: "border-primary/50 bg-primary/10 text-primary", panel: "border-border", dot: "bg-primary",
+    blurb: "Your own log of every game you've been to — the score, the stadium and how it turned out.",
+  },
+];
+
 function StartPage() {
   const { ready, user } = useAuth();
   const navigate = useNavigate();
   const [defaultPick, setDefaultPick] = useState<EntryDestination>("choose");
-  const [stubsInfoOpen, setStubsInfoOpen] = useState(false);
-  const [labInfoOpen, setLabInfoOpen] = useState(false);
-  const [statusInfoOpen, setStatusInfoOpen] = useState(false);
+  const [info, setInfo] = useState<SectionKey | null>(null);
+  const badge = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });
+  const packReady = Boolean(badge.data?.ready);
 
   const [timedOut, setTimedOut] = useState(false);
 
@@ -112,51 +139,39 @@ function StartPage() {
           />
         </div>
 
-        {/* Lab, Status and Stubs are add-ons, so they get small tags, not big cards. */}
-        <div className="mt-4 flex items-center justify-center gap-3">
-          <div className="flex items-stretch overflow-hidden rounded-lg border border-lab/50 bg-lab/10 text-lab transition-transform active:scale-95">
-              <button type="button" onClick={() => void navigate({ to: "/lab" })} className="flex items-center gap-1.5 px-3 py-1.5">
-                <FlaskConical className="h-3.5 w-3.5" />
-                <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Lab</span>
+        {/* Cards, Lab, Status and Stubs: four equal tags, each with a dropdown that says what it is. */}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {SECTION_TAGS.map((t) => (
+            <div key={t.key} className={`flex items-stretch overflow-hidden rounded-lg border transition-transform active:scale-95 ${t.tone}`}>
+              <button type="button" onClick={() => void navigate(t.go as never)} className="flex min-w-0 flex-1 items-center justify-center gap-1.5 py-2">
+                <t.icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="text-[11px] font-bold uppercase tracking-[0.18em]">{t.label}</span>
+                {t.key === "cards" && packReady && <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-cards" />}
               </button>
-              <button type="button" aria-label={labInfoOpen ? "Hide what Lab is" : "What is Lab?"} aria-expanded={labInfoOpen} onClick={() => { setLabInfoOpen((v) => !v); setStubsInfoOpen(false); setStatusInfoOpen(false); }} className="flex items-center border-l border-lab/50 px-2 py-1.5">
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${labInfoOpen ? "rotate-180" : ""}`} />
-              </button>
-            </div>
-          <div className="flex items-stretch overflow-hidden rounded-lg border border-destructive/50 bg-destructive/10 text-destructive transition-transform active:scale-95">
-              <button type="button" onClick={() => void navigate({ to: "/status", search: { sport: "nfl", group: "status", player: undefined } })} className="flex items-center gap-1.5 px-3 py-1.5">
-                <HeartPulse className="h-3.5 w-3.5" />
-                <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Status</span>
-              </button>
-              <button type="button" aria-label={statusInfoOpen ? "Hide what Status is" : "What is Status?"} aria-expanded={statusInfoOpen} onClick={() => { setStatusInfoOpen((v) => !v); setLabInfoOpen(false); setStubsInfoOpen(false); }} className="flex items-center border-l border-destructive/50 px-2 py-1.5">
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${statusInfoOpen ? "rotate-180" : ""}`} />
+              <button type="button" aria-label={info === t.key ? `Hide what ${t.label} is` : `What is ${t.label}?`} aria-expanded={info === t.key} onClick={() => setInfo((v) => (v === t.key ? null : t.key))} className="flex w-9 shrink-0 items-center justify-center border-l" style={{ borderLeftColor: "inherit" }}>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${info === t.key ? "rotate-180" : ""}`} />
               </button>
             </div>
-          <div className="flex items-stretch overflow-hidden rounded-lg border border-primary/50 bg-primary/10 text-primary transition-transform active:scale-95">
-              <button type="button" onClick={() => void navigate({ to: "/stubs" })} className="flex items-center gap-1.5 px-3 py-1.5">
-                <Ticket className="h-3.5 w-3.5" />
-                <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Stubs</span>
-              </button>
-              <button type="button" aria-label={stubsInfoOpen ? "Hide what Stubs is" : "What is Stubs?"} aria-expanded={stubsInfoOpen} onClick={() => { setStubsInfoOpen((v) => !v); setLabInfoOpen(false); setStatusInfoOpen(false); }} className="flex items-center border-l border-primary/50 px-2 py-1.5">
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${stubsInfoOpen ? "rotate-180" : ""}`} />
-              </button>
-            </div>
+          ))}
         </div>
-        {labInfoOpen && (
-          <p className="mx-auto mt-2 max-w-xs rounded-lg border border-lab/30 bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
-            Fantasy advice for any team — trade checks, start/sit, pickups and rankings, including Sleeper and ESPN leagues.
-          </p>
-        )}
-        {statusInfoOpen && (
-          <p className="mx-auto mt-2 max-w-xs rounded-lg border border-destructive/30 bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
-            The live injury report for every sport — who's out, questionable or back, with injury details and a body view.
-          </p>
-        )}
-        {stubsInfoOpen && (
-          <p className="mx-auto mt-2 max-w-xs rounded-lg border border-border bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
-            Your own log of every game you've been to — the score, the stadium and how it turned out.
-          </p>
-        )}
+        {info && (() => {
+          const t = SECTION_TAGS.find((x) => x.key === info)!;
+          return (
+            <div className={`mx-auto mt-2 w-full rounded-lg border bg-surface-2 px-3 py-2.5 text-[12px] leading-snug text-muted-foreground ${t.panel}`}>
+              <p>{t.blurb}</p>
+              {t.points && (
+                <ul className="mt-1.5 space-y-1">
+                  {t.points.map((p) => <li key={p} className="flex gap-1.5"><span className={`mt-1.5 h-1 w-1 shrink-0 rounded-full ${t.dot}`} />{p}</li>)}
+                </ul>
+              )}
+              {t.key === "cards" && (
+                <Button className="mt-2.5 h-9 w-full" onClick={() => void navigate({ to: "/cards", search: { view: "packs", u: undefined } })}>
+                  {packReady ? "Open today's free pack" : "Go to Cards"}
+                </Button>
+              )}
+            </div>
+          );
+        })()}
 
         {defaultPick !== "choose" && (
           <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-center text-[11px] text-primary">

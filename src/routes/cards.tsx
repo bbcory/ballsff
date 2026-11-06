@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, HelpCircle, ShoppingBag, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
-import { LiveShell } from "@/components/live/live-shell";
+import { CardsShell, CARD_VIEWS, type CardView } from "@/components/cards/cards-shell";
+import { CardsShop } from "@/components/cards/cards-shop";
 import { Button } from "@/components/ui/button";
 import { PlayerCardArt, MomentArt, specFromCard, specFromMoment } from "@/components/cards/card-art-view";
 import { CardSheet, MomentSheet, SaveImageButton } from "@/components/cards/card-sheet";
@@ -24,9 +25,8 @@ import { PacksStore } from "@/components/cards/packs-store";
 import { Binder } from "@/components/cards/binder";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const VIEWS = ["packs", "locker", "binder", "drops"] as const;
-type View = (typeof VIEWS)[number];
-const VIEW_LABEL: Record<View, string> = { packs: "Packs", locker: "Locker", binder: "Binder", drops: "Moments" };
+const VIEWS = CARD_VIEWS;
+type View = CardView;
 
 export const Route = createFileRoute("/cards")({
   validateSearch: (search: { view?: string; u?: string }) => ({
@@ -58,29 +58,21 @@ function sortCards(cards: LockerCard[], sort: SortKey) {
 
 function CardsPage() {
   const { view, u } = Route.useSearch();
-  const navigate = useNavigate();
   const { user } = useAuth();
   const viewingOther = Boolean(u && u !== user?.id);
 
   return (
-    <LiveShell title={viewingOther ? "Locker" : "Cards"} subtitle={viewingOther ? undefined : "Packs, Player Cards and Set Cards"} back>
-      {!viewingOther && (
-        <div className="mb-3 flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
-          {VIEWS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => void navigate({ to: "/cards", search: { view: v, u: undefined }, replace: true })}
-              className={`h-8 flex-1 rounded-md ${view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-            >
-              {VIEW_LABEL[v]}
-            </button>
-          ))}
-        </div>
-      )}
-      {viewingOther ? <PublicLocker userId={u!} /> : view === "drops" ? <Drops /> : view === "packs" ? <PacksStore /> : view === "binder" ? <Binder /> : <MyLocker />}
-    </LiveShell>
+    <CardsShell view={viewingOther ? null : view} tabs={!viewingOther} title={viewingOther ? "Locker" : "Cards"}>
+      {viewingOther ? <PublicLocker userId={u!} /> : view === "drops" ? <Drops /> : view === "packs" ? <PacksStore /> : view === "binder" ? <Binder /> : view === "players" ? <PlayersView /> : <MyLocker />}
+    </CardsShell>
   );
+}
+
+/** Players: find anyone and collect his Player Card, without leaving Cards. */
+function PlayersView() {
+  const { user } = useAuth();
+  const points = useQuery({ ...myPointsQuery(), enabled: Boolean(user) });
+  return <CardsShop balance={points.data?.balance ?? 0} inCards />;
 }
 
 function LockerGrid({ cards, onOpen }: { cards: LockerCard[]; onOpen: (c: LockerCard) => void }) {
@@ -200,11 +192,18 @@ function MyLocker() {
       <CardPlayerSearch free={data.settings.freeAvailable} balance={points.data?.balance ?? 0} owns={new Set(all.map((c) => `${c.sport}:${c.athleteId}`))} />
 
       {all.length === 0 ? (
-        <section className="rounded-2xl border border-primary/40 bg-surface-2 p-5 text-center">
-          <Sparkles className="mx-auto h-6 w-6 text-primary" />
-          <p className="mt-2 font-display text-2xl uppercase">{data.settings.freeAvailable ? "Your first card is free" : "Start your collection"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">Pick any NFL or NBA player from the shop or their player page.</p>
-          <Button asChild className="mt-3"><Link to="/shop" search={{ section: "cards" } as never}><ShoppingBag className="h-4 w-4" /> Browse players</Link></Button>
+        <section className="relative overflow-hidden rounded-2xl border border-primary/40 bg-surface-2/80 p-5 text-center">
+          <div className="relative mx-auto mb-3 flex h-40 w-full max-w-[260px] items-end justify-center">
+            <div className="absolute left-3 top-3 w-20 -rotate-12 opacity-80"><PlayerCardArt spec={{ sport: "nfl", name: "Your Player", position: "WR", team: "", jersey: "1", tier: "gold", progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#fb4f14" }} width={80} interactive={false} /></div>
+            <div className="absolute right-3 top-3 w-20 rotate-12 opacity-80"><PlayerCardArt spec={{ sport: "nba", name: "Any Player", position: "C", team: "", jersey: "21", tier: "diamond", progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#007a33" }} width={80} interactive={false} /></div>
+            <div className="relative z-10 w-24"><PlayerCardArt spec={{ sport: "nba", name: "First Pick", position: "SF", team: "", jersey: "23", tier: "goat", progress: 1, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#552583" }} width={96} interactive={false} /></div>
+          </div>
+          <p className="font-display text-2xl uppercase">{data.settings.freeAvailable ? "Your first Player Card is free" : "Start your collection"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Pick any NFL or NBA player. His card levels up from his real games and every Set Card of him you pull.</p>
+          <div className="mt-3 grid gap-2">
+            <Button asChild><Link to="/cards" search={{ view: "players", u: undefined }}><ShoppingBag className="h-4 w-4" /> {data.settings.freeAvailable ? "Pick my free player" : "Browse players"}</Link></Button>
+            <Button asChild variant="secondary"><Link to="/cards" search={{ view: "packs", u: undefined }}><Sparkles className="h-4 w-4" /> Open a pack</Link></Button>
+          </div>
         </section>
       ) : (
         <>
@@ -267,7 +266,13 @@ function Drops() {
       </p>
       {q.isLoading && <LoadingLine className="py-6 text-center text-sm text-muted-foreground">Loading drops…</LoadingLine>}
       {!q.isLoading && live.length === 0 && (
-        <p className="rounded-xl border border-border p-5 text-center text-sm text-muted-foreground">No drops open right now. They open after the night's games are final.</p>
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-surface-2/70 p-4 text-center">
+          <div className="pointer-events-none mx-auto mb-3 max-w-[300px] opacity-60">
+            <MomentArt interactive={false} width={300} spec={{ sport: "nba", name: "Next Big Night", position: "", team: "", opponent: "", gameDate: new Date().toISOString().slice(0, 10), finalScore: "Tonight?", rarity: "historic", bbScore: 97.5, milestone: "Could be yours", headline: "", statLine: { pts: 50, reb: 10, ast: 10 }, copyNo: null, copies: 10 }} />
+          </div>
+          <p className="font-display text-xl uppercase">No drops open right now</p>
+          <p className="mt-1 text-[12px] text-muted-foreground">Moments drop after the night's games are final — the biggest performances only. Own a player's card and you'll hear about his an hour before claiming opens.</p>
+        </div>
       )}
       {live.map((d) => <DropCard key={d.id} drop={d} />)}
       {past.length > 0 && (

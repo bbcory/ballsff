@@ -229,7 +229,7 @@ export function CardsIntro() {
           }}
           onFreeCard={() => {
             close();
-            void navigate({ to: "/shop", search: { section: "cards" } as never });
+            void navigate({ to: "/cards", search: { view: "players", u: undefined } });
           }}
         />
       </div>

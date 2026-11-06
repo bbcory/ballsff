@@ -180,6 +180,7 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-lab: var(--lab);
+  --color-cards: var(--cards);
   --color-lab-foreground: var(--lab-foreground);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
@@ -258,6 +259,8 @@
   --destructive-foreground: oklch(0.98 0.005 250);
   --success: oklch(0.68 0.16 158);
   --lab: oklch(0.8 0.13 185);
+  /* Cards section accent: a warm prism orange, distinct from gold primary. */
+  --cards: oklch(0.76 0.16 50);
   --lab-foreground: oklch(0.18 0.03 220);
   --success-foreground: oklch(0.16 0.02 264);
   --warning: oklch(0.78 0.15 78);

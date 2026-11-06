@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Cards as its own area (phone session)
+
+- `src/components/cards/cards-shell.tsx` (new): Cards' own frame (replaces LiveShell on `/cards`): live-set-colored backdrop with engraved rings, header with set name, stats row (Player Cards, Set Cards, free pack, BB Points), pill tabs Packs · Players · Locker · Binder · Moments. No pull-to-refresh.
+- `src/routes/cards.tsx`: new `players` view (CardsShop with `inCards`), "Browse players" stays in Cards (was `/shop`, which lit Fantasy), richer Locker/Moments empty states. Walkthrough's free-card button → `/cards?view=players`.
+- `src/components/cards/cards-shop.tsx`: `inCards` prop with a Players header.
+- `src/components/app-top-bar.tsx`: `/cards` is a section root (home button no longer jumps to Fantasy).
+- `src/routes/start.tsx`: Cards joins Lab/Status/Stubs as four equal tags (2×2), each with a dropdown; Cards' dropdown lists the details and an "Open today's free pack" button, plus a dot when the pack is waiting.
+- `src/styles.css`: new semantic token `--cards` / `bg-cards`, `text-cards`, `border-cards`.
+
 ## 2026-11-06 — Cards up front; no pull-to-refresh on Scores (phone session)
 
 - Card database still not applied: the server error was `Could not find the function public.card_buy(...)` — the 0177/0179/0180 migrations haven't run. They're applied on **Publish** in Lovable; Site Admin → Player Cards shows a health panel.
