@@ -5,6 +5,7 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 ## 2026-11-06 — Cards up front; no pull-to-refresh on Scores (phone session)
 
 - Card database still not applied: the server error was `Could not find the function public.card_buy(...)` — the 0177/0179/0180 migrations haven't run. They're applied on **Publish** in Lovable; Site Admin → Player Cards shows a health panel.
+- Site Admin → Content → **Cards** (`/admin/cards`, new `src/routes/_league/admin_.cards.tsx`, route tree entries added by hand like honors): card health panel, explainer image, Set Studio. Removed from the Overview page.
 - `src/components/live/world-toggle.tsx`: new **Cards** section tab (Fantasy · Scores · Cards · Lab · Status · Stubs) with a pulsing dot while today's free pack is unopened (`getPackBadge` in `packs.functions.ts`, `packBadgeQuery`).
 - `src/components/cards/pack-ready-strip.tsx` (new): "Your free pack is ready" banner (auto-opens the pack) on Fantasy home, Scores home and the Shop's Player Cards section. Shop buttons now lead with "Open packs". Top-bar menu item renamed "My cards". `/cards` added to `MAIN_SCREENS`.
 - `src/components/live/live-shell.tsx`: removed `PullToRefresh` from every LiveShell screen (Scores, game, player, team, compare, cards…) — it fought sideways swipes. Fantasy and Lab keep theirs.

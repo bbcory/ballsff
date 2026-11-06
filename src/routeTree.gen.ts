@@ -133,6 +133,7 @@ import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admi
 import { Route as LeagueAdminFeedbackRouteImport } from './routes/_league/admin_.feedback'
 import { Route as LeagueAdminHealthRouteImport } from './routes/_league/admin_.health'
 import { Route as LeagueAdminHonorsRouteImport } from './routes/_league/admin_.honors'
+import { Route as LeagueAdminCardsRouteImport } from './routes/_league/admin_.cards'
 import { Route as LeagueAdminLeagueHistoryRouteImport } from './routes/_league/admin_.league-history'
 import { Route as LeagueAdminLeaguesRouteImport } from './routes/_league/admin_.leagues'
 import { Route as LeagueAdminNotificationsRouteImport } from './routes/_league/admin_.notifications'
@@ -824,6 +825,11 @@ const LeagueAdminHonorsRoute = LeagueAdminHonorsRouteImport.update({
   path: '/admin/honors',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueAdminCardsRoute = LeagueAdminCardsRouteImport.update({
+  id: '/admin_/cards',
+  path: '/admin/cards',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueAdminLeagueHistoryRoute =
   LeagueAdminLeagueHistoryRouteImport.update({
     id: '/admin_/league-history',
@@ -1341,6 +1347,7 @@ export interface FileRoutesByFullPath {
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
+  '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
@@ -1532,6 +1539,7 @@ export interface FileRoutesByTo {
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
+  '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
@@ -1729,6 +1737,7 @@ export interface FileRoutesById {
   '/_league/admin_/feedback': typeof LeagueAdminFeedbackRoute
   '/_league/admin_/health': typeof LeagueAdminHealthRoute
   '/_league/admin_/honors': typeof LeagueAdminHonorsRoute
+  '/_league/admin_/cards': typeof LeagueAdminCardsRoute
   '/_league/admin_/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/_league/admin_/leagues': typeof LeagueAdminLeaguesRoute
   '/_league/admin_/notifications': typeof LeagueAdminNotificationsRoute
@@ -1926,6 +1935,7 @@ export interface FileRouteTypes {
     | '/admin/feedback'
     | '/admin/health'
     | '/admin/honors'
+    | '/admin/cards'
     | '/admin/league-history'
     | '/admin/leagues'
     | '/admin/notifications'
@@ -2117,6 +2127,7 @@ export interface FileRouteTypes {
     | '/admin/feedback'
     | '/admin/health'
     | '/admin/honors'
+    | '/admin/cards'
     | '/admin/league-history'
     | '/admin/leagues'
     | '/admin/notifications'
@@ -2313,6 +2324,7 @@ export interface FileRouteTypes {
     | '/_league/admin_/feedback'
     | '/_league/admin_/health'
     | '/_league/admin_/honors'
+    | '/_league/admin_/cards'
     | '/_league/admin_/league-history'
     | '/_league/admin_/leagues'
     | '/_league/admin_/notifications'
@@ -3335,6 +3347,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueAdminHonorsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/admin_/cards': {
+      id: '/_league/admin_/cards'
+      path: '/admin/cards'
+      fullPath: '/admin/cards'
+      preLoaderRoute: typeof LeagueAdminCardsRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/admin_/league-history': {
       id: '/_league/admin_/league-history'
       path: '/admin/league-history'
@@ -3912,6 +3931,7 @@ interface LeagueRouteRouteChildren {
   LeagueAdminFeedbackRoute: typeof LeagueAdminFeedbackRoute
   LeagueAdminHealthRoute: typeof LeagueAdminHealthRoute
   LeagueAdminHonorsRoute: typeof LeagueAdminHonorsRoute
+  LeagueAdminCardsRoute: typeof LeagueAdminCardsRoute
   LeagueAdminLeagueHistoryRoute: typeof LeagueAdminLeagueHistoryRoute
   LeagueAdminLeaguesRoute: typeof LeagueAdminLeaguesRoute
   LeagueAdminNotificationsRoute: typeof LeagueAdminNotificationsRoute
@@ -3991,6 +4011,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminFeedbackRoute: LeagueAdminFeedbackRoute,
   LeagueAdminHealthRoute: LeagueAdminHealthRoute,
   LeagueAdminHonorsRoute: LeagueAdminHonorsRoute,
+  LeagueAdminCardsRoute: LeagueAdminCardsRoute,
   LeagueAdminLeagueHistoryRoute: LeagueAdminLeagueHistoryRoute,
   LeagueAdminLeaguesRoute: LeagueAdminLeaguesRoute,
   LeagueAdminNotificationsRoute: LeagueAdminNotificationsRoute,
