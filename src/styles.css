@@ -1282,6 +1282,13 @@ html[data-design="premium"] [data-sonner-toast] [data-icon] { color: var(--prima
 html[data-design="premium"] [data-sonner-toast][data-type="success"] [data-icon] { color: var(--success); }
 html[data-design="premium"] [data-sonner-toast][data-type="error"] [data-icon] { color: var(--destructive); }
 html[data-design="premium"] [data-sonner-toast] [data-title] { font-weight: 700; }
+/* Toast text always uses the app's light text color (Sonner's own theme colors could
+   draw dark text on the dark glass), and the glass is solid enough that nothing
+   behind it shows through the words. */
+[data-sonner-toast], [data-sonner-toast] [data-title] { color: var(--foreground) !important; }
+[data-sonner-toast] [data-description] { color: var(--muted-foreground) !important; }
+html[data-design="premium"] [data-sonner-toast] { background: color-mix(in oklab, var(--background) 96%, transparent) !important; }
+html[data-design="premium"] [data-sonner-toast][data-type="error"] { border-color: color-mix(in oklab, var(--destructive) 55%, var(--border)) !important; }
 
 /* Premium buttons: a touch of press feedback */
 html[data-design="premium"] button:not(:disabled):active, html[data-design="premium"] a[class*="rounded"]:active { transform: scale(.985); }

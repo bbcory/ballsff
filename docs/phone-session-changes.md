@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Free card claim fix, readable toasts, card redesign (phone session)
+
+- `drizzle/migrations/0177_cards_repair.sql` (+ journal/snapshot): re-runs the whole 0166 Player Cards setup (all idempotent) and `NOTIFY pgrst, 'reload schema'`. Claiming the free card failed with the generic "Couldn't buy this card" — the card tables/`card_buy` were most likely never created or not visible to the API (the generated `types.ts` has no card tables, and `settingsFor` hides read errors so "Free" still showed).
+- `src/lib/cards.functions.ts` `friendly()`: unknown errors are logged server-side (`[cards]`), missing-schema errors get a "still being set up" message, others show `(ref CODE)`.
+- Toasts: `Toaster theme="dark"` in `__root.tsx`; `styles.css` forces toast text to `--foreground` and makes the premium glass nearly solid (Sonner's light theme drew dark text on the dark glass).
+- `src/lib/card-art.ts`: the stick-figure silhouette (`POSES`, `poseFor`, `drawStage`, `drawSilhouette`, `drawMotif`) is gone. Hero = extruded metal jersey number (`heroText`: number, else initials) via `drawNumeral`. `EDITION_ART` gives each season motif its own frame cut, full background, hero treatment and name plate: Genesis prizm burst, Meridian orbit medallion, Circuit neon grid, Monolith slab, Halo cathedral window, Tide ribbons. Team color via `vividColor`; colors rotate per six-season cycle. `CardArtSpec`, exports and sizes unchanged. Tests: `tests/card-art.test.ts`.
+- `src/lib/whats-new.ts`: one highlight line. `AGENTS.md`: Player Cards art rule updated.
+
 ## 2026-11-06 — Basketball fantasy overhaul, part 2 (phone session)
 
 - `src/lib/hoops-model.ts`: `waiverLines` (league-wide best lineup → best free player per position) and `tradeValue` (per-week value above the line + 15% depth credit, Out = half). Tests added.

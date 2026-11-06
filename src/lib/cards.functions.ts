@@ -148,10 +148,17 @@ const FRIENDLY: Record<string, string> = {
   NO_MOMENT: "That Moment doesn't exist.",
 };
 
-function friendly(error: { message?: string } | null | undefined, fallback: string): Error {
+function friendly(error: { message?: string; code?: string } | null | undefined, fallback: string): Error {
   const msg = String(error?.message ?? "");
   const code = Object.keys(FRIENDLY).find((k) => msg.includes(k));
-  return new Error(code ? FRIENDLY[code]! : fallback);
+  if (code) return new Error(FRIENDLY[code]!);
+  // Unexpected failure: keep the real reason in the server log and show a short
+  // reference so the cause can be found from a screenshot.
+  console.error("[cards]", error?.code ?? "", msg);
+  if (/schema cache|does not exist|Could not find the function/i.test(msg)) {
+    return new Error("Cards are still being set up on the server. Try again in a few minutes.");
+  }
+  return new Error(error?.code ? `${fallback} (ref ${String(error.code).slice(0, 12)})` : fallback);
 }
 
 /** Every card and Moment one person owns, newest first. */

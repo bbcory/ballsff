@@ -1240,6 +1240,13 @@
       "when": 1793883794723,
       "tag": "0176_hoops_overhaul",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1793883854723,
+      "tag": "0177_cards_repair",
+      "breakpoints": true
     }
   ]
 }

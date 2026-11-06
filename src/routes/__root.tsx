@@ -142,6 +142,7 @@ function RootComponent() {
         {/* Offset below the notch/status bar so native-app toasts are never
             clipped by the top of the screen (Median full-screen WebView). */}
         <Toaster
+          theme="dark"
           position="top-center"
           offset={{ top: "calc(var(--safe-top, 0px) + 12px)" }}
           mobileOffset={{ top: "calc(var(--safe-top, 0px) + 12px)", left: 12, right: 12 }}

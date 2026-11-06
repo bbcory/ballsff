@@ -2,8 +2,9 @@
  * Player Card and Moment artwork, drawn on a canvas by the app. One renderer
  * for the screen and for saved images, so exports always match what you see.
  *
- * No player photos, no team or league logos: premium comes from materials,
- * light and type. Fixed colors (not CSS theme vars) so exports never go black.
+ * No player photos, no team or league logos, no figures: the hero is the
+ * player's number, sculpted in the tier's metal inside a full-card design that
+ * changes every season. Premium comes from materials, light and type. Fixed colors (not CSS theme vars) so exports never go black.
  */
 import {
   MOMENT_LABEL,
@@ -69,7 +70,7 @@ export interface CardArtSpec {
   bestScore: number;
   moments: MomentRarity[];
   owner?: string | undefined;
-  /** Team's primary color ("#RRGGBB"); lights the stage behind the silhouette. */
+  /** Team's primary color ("#RRGGBB"); colors the edition artwork. */
   teamColor?: string | undefined;
 }
 
@@ -174,42 +175,47 @@ function seeded(seed: string) {
   };
 }
 
-/* ----------------------------------------------------------------- motifs */
+/* ---------------------------------------------------------- color helpers */
 
-function drawMotif(g: Ctx, motif: ReturnType<typeof editionStyle>["motif"], w: number, h: number, color: string) {
-  g.save();
-  g.strokeStyle = color;
-  g.fillStyle = color;
-  g.lineWidth = 2;
-  if (motif === "pinstripe") {
-    for (let x = -h; x < w + h; x += 34) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + h * 0.55, h); g.stroke(); }
-  } else if (motif === "rings") {
-    for (let r = 60; r < h * 1.2; r += 44) { g.beginPath(); g.arc(w * 0.78, h * 0.32, r, 0, Math.PI * 2); g.stroke(); }
-  } else if (motif === "circuit") {
-    const rnd = seeded("circuit");
-    for (let y = 40; y < h; y += 70) {
-      for (let x = 40; x < w; x += 70) {
-        if (rnd() < 0.45) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() < 0.5 ? 70 : 0), y + (rnd() < 0.5 ? 70 : 0)); g.stroke(); }
-        if (rnd() < 0.25) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); }
-      }
-    }
-  } else if (motif === "monolith") {
-    for (let x = 0; x < w; x += 58) { g.globalAlpha = 0.2 + ((x / 58) % 3) * 0.15; g.fillRect(x, 0, 14, h); }
-  } else if (motif === "halo") {
-    const cx = w * 0.5, cy = h * 0.36;
-    for (let i = 0; i < 72; i += 1) {
-      const a = (i / 72) * Math.PI * 2;
-      g.beginPath(); g.moveTo(cx + Math.cos(a) * 120, cy + Math.sin(a) * 120); g.lineTo(cx + Math.cos(a) * h, cy + Math.sin(a) * h); g.stroke();
-    }
-  } else {
-    for (let y = 30; y < h; y += 46) {
-      g.beginPath();
-      for (let x = 0; x <= w; x += 10) { const yy = y + Math.sin(x / 70 + y / 90) * 16; if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy); }
-      g.stroke();
-    }
-  }
-  g.restore();
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  return [h, s, l];
 }
+
+function hslToHex(h: number, s: number, l: number) {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  const to = (v: number) => Math.round(Math.max(0, Math.min(1, v + m)) * 255).toString(16).padStart(2, "0");
+  return `#${to(r1)}${to(g1)}${to(b1)}`;
+}
+
+/** A team color bright enough to glow (navy and black teams still light up). */
+export function vividColor(hex: string): string {
+  const [h, s, l] = rgbToHsl(...hexToRgb(hex));
+  if (s < 0.12) return hslToHex(h, s, Math.max(l, 0.62));
+  return hslToHex(h, Math.max(s, 0.6), Math.min(0.62, Math.max(l, 0.5)));
+}
+
+/** The same color, much darker (for deep backgrounds). */
+function deepColor(hex: string, l = 0.12): string {
+  const [h, s] = rgbToHsl(...hexToRgb(hex));
+  return hslToHex(h, Math.min(s, 0.7), l);
+}
+
+function validHex(c: string | undefined): string | null {
+  return c && /^#[0-9a-f]{6}$/i.test(c) ? c : null;
+}
+
+/* ------------------------------------------------------------- tier extras */
 
 /* ------------------------------------------------------------- tier extras */
 
@@ -295,123 +301,628 @@ function drawCrest(g: Ctx, tier: CardTier, x: number, y: number, size: number, m
   g.restore();
 }
 
-/* ---------------------------------------------------- stage + silhouette */
+/* ------------------------------------------------------- season editions */
 
-function validHex(c: string | undefined): string | null {
-  return c && /^#[0-9a-f]{6}$/i.test(c) ? c : null;
+/**
+ * Every season edition is a full card design of its own — different frame cut,
+ * background artwork, hero number treatment and name plate — not just a tint.
+ * The six designs cycle; each pass around the cycle shifts the colors so a
+ * repeat season still looks new.
+ */
+type EditionKey = ReturnType<typeof editionStyle>["motif"];
+type FrameKind = "round" | "chamfer" | "square";
+
+interface Scene {
+  g: Ctx;
+  spec: CardArtSpec;
+  pal: TierPalette;
+  /** Tier highlight after the edition's hue shift. */
+  accent: string;
+  /** Glow-ready team color (falls back to the accent). */
+  team: string;
+  /** Dark version of the team color for backgrounds. */
+  teamDeep: string;
+  seed: string;
+  level: number;
+  W: number;
+  H: number;
 }
 
-function drawStage(g: Ctx, W: number, teamColor: string | undefined, accent: string) {
-  const c = validHex(teamColor) ?? accent;
-  const glow = g.createRadialGradient(W * 0.56, 470, 30, W * 0.56, 470, 470);
-  glow.addColorStop(0, alpha(c, 0.62));
-  glow.addColorStop(0.45, alpha(c, 0.22));
-  glow.addColorStop(1, alpha(c, 0));
-  g.fillStyle = glow;
-  g.fillRect(0, 0, W, 900);
-  // Spotlight beams from above.
+interface EditionArt {
+  frame: FrameKind;
+  /** Name block alignment. */
+  align: "left" | "center";
+  /** Full-face background artwork (drawn under the tier light). */
+  background: (s: Scene) => void;
+  /** The hero: the player's number as a big sculpted piece. */
+  hero: (s: Scene, text: string) => void;
+  /** Optional art behind the surname. */
+  plate?: (s: Scene) => void;
+}
+
+function framePath(g: Ctx, kind: FrameKind, x: number, y: number, w: number, h: number, r: number) {
+  if (kind === "chamfer") {
+    const c = Math.max(8, r * 1.15);
+    g.beginPath();
+    g.moveTo(x + c, y);
+    g.lineTo(x + w - c, y);
+    g.lineTo(x + w, y + c);
+    g.lineTo(x + w, y + h - c);
+    g.lineTo(x + w - c, y + h);
+    g.lineTo(x + c, y + h);
+    g.lineTo(x, y + h - c);
+    g.lineTo(x, y + c);
+    g.closePath();
+    return;
+  }
+  rr(g, x, y, w, h, kind === "square" ? Math.max(6, r * 0.32) : r);
+}
+
+/** What the hero shows: jersey number, else initials. */
+export function heroText(spec: Pick<CardArtSpec, "jersey" | "name">): string {
+  const j = (spec.jersey ?? "").replace(/[^0-9]/g, "").slice(0, 2);
+  if (j) return j;
+  const parts = spec.name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? `${parts[0]![0]}${parts[parts.length - 1]![0]}` : (parts[0] ?? "BB").slice(0, 2);
+  return letters.replace(/[^A-Za-z0-9]/g, "").toUpperCase() || "BB";
+}
+
+interface NumeralOpts {
+  /** Target cap height-ish size in px; shrinks to fit maxW. */
+  size: number;
+  maxW: number;
+  /** Extrusion depth in px (down-right). */
+  depth: number;
+  /** Italic lean (canvas skew; negative leans right). */
+  skew?: number;
+  face: string[];
+  side: [string, string];
+  rim: string;
+  glow?: string | null;
+  glowBlur?: number;
+  /** Neon tube look: glowing outline instead of solid metal. */
+  neon?: { tube: string; core: string } | undefined;
+}
+
+/** A big extruded, beveled, lit numeral centered on cx with its baseline at base. */
+function drawNumeral(g: Ctx, text: string, cx: number, base: number, o: NumeralOpts) {
+  g.save();
+  g.textAlign = "center";
+  g.textBaseline = "alphabetic";
+  let size = o.size;
+  g.font = `${size}px ${DISPLAY_FONT}`;
+  const wide = g.measureText(text).width;
+  if (wide > o.maxW) { size = Math.floor((size * o.maxW) / wide); g.font = `${size}px ${DISPLAY_FONT}`; }
+  g.translate(cx, base);
+  if (o.skew) g.transform(1, 0, o.skew, 1, 0, 0);
+  const top = -size * 0.74;
+
+  // Cast shadow on the stage.
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.7)";
+  g.shadowBlur = 50;
+  g.shadowOffsetX = o.depth * 0.6;
+  g.shadowOffsetY = o.depth * 1.1 + 10;
+  g.fillStyle = "rgba(0,0,0,0.6)";
+  g.fillText(text, 0, 0);
+  g.restore();
+
+  if (o.neon) {
+    // Dark glass body with glowing tubes.
+    g.fillStyle = "rgba(0,0,0,0.55)";
+    g.fillText(text, 0, 0);
+    g.lineJoin = "round";
+    g.shadowColor = o.neon.tube;
+    for (const [w, blur, a] of [[22, 60, 0.35], [12, 30, 0.7], [6, 12, 1]] as const) {
+      g.shadowBlur = blur;
+      g.lineWidth = w;
+      g.strokeStyle = alpha(o.neon.tube, a);
+      g.strokeText(text, 0, 0);
+    }
+    g.shadowBlur = 8;
+    g.shadowColor = "#ffffff";
+    g.lineWidth = 3;
+    g.strokeStyle = o.neon.core;
+    g.strokeText(text, 0, 0);
+    g.restore();
+    return;
+  }
+
+  // Extrusion: stacked layers, darkest at the back.
+  const steps = Math.max(1, Math.round(o.depth / 2));
+  for (let i = steps; i >= 1; i -= 1) {
+    const t = i / steps;
+    const side = g.createLinearGradient(0, top, 0, 0);
+    side.addColorStop(0, o.side[0]);
+    side.addColorStop(1, o.side[1]);
+    g.fillStyle = side;
+    g.globalAlpha = 1 - t * 0.25;
+    g.fillText(text, i * 2 * 0.62, i * 2);
+  }
+  g.globalAlpha = 1;
+  // Dark seam between side and face.
+  g.lineJoin = "round";
+  g.lineWidth = 8;
+  g.strokeStyle = "rgba(0,0,0,0.55)";
+  g.strokeText(text, 0, 0);
+
+  // Face in polished metal, with a glow for higher tiers.
+  if (o.glow) { g.shadowColor = o.glow; g.shadowBlur = o.glowBlur ?? 70; }
+  g.fillStyle = metalGradient(g, -size * 0.3, top, size * 0.25, 0, o.face);
+  g.fillText(text, 0, 0);
+  g.shadowBlur = 0;
+
+  // Specular band across the upper face.
+  const spec = g.createLinearGradient(0, top, 0, 0);
+  spec.addColorStop(0, "rgba(255,255,255,0.0)");
+  spec.addColorStop(0.18, "rgba(255,255,255,0.55)");
+  spec.addColorStop(0.3, "rgba(255,255,255,0.05)");
+  spec.addColorStop(0.62, "rgba(255,255,255,0)");
+  spec.addColorStop(0.86, "rgba(0,0,0,0.18)");
+  spec.addColorStop(1, "rgba(0,0,0,0.32)");
+  g.fillStyle = spec;
+  g.fillText(text, 0, 0);
+
+  // Bevel: bright rim, then a fine inner line.
+  g.lineWidth = 4;
+  g.strokeStyle = o.rim;
+  g.strokeText(text, 0, 0);
+  g.lineWidth = 1.5;
+  g.strokeStyle = "rgba(255,255,255,0.65)";
+  g.strokeText(text, -1.5, -1.5);
+  g.restore();
+}
+
+function numeralFor(s: Scene, extra: Partial<NumeralOpts> = {}): NumeralOpts {
+  const m = s.pal.metal;
+  return {
+    size: 640,
+    maxW: s.W - 220,
+    depth: 22 + s.level * 2,
+    face: m,
+    side: [deepColor(s.team, 0.22), "#050608"],
+    rim: alpha(m[0] ?? "#ffffff", 0.9),
+    glow: s.pal.glow,
+    glowBlur: 60 + s.level * 6,
+    ...extra,
+  };
+}
+
+/** Thin light streaks (speed lines) used by several editions. */
+function streaks(g: Ctx, s: Scene, count: number, angle: number, color: string, y0: number, y1: number) {
+  const rnd = seeded(`${s.seed}-streaks`);
   g.save();
   g.globalCompositeOperation = "lighter";
-  for (const [x, w, a] of [[0.42, 120, 0.05], [0.6, 170, 0.06], [0.76, 90, 0.04]] as const) {
-    const beam = g.createLinearGradient(0, 0, 0, 820);
-    beam.addColorStop(0, `rgba(255,255,255,${a})`);
-    beam.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = beam;
+  for (let i = 0; i < count; i += 1) {
+    const y = y0 + rnd() * (y1 - y0);
+    const x = rnd() * s.W;
+    const len = 120 + rnd() * 380;
+    const grad = g.createLinearGradient(x, y, x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+    grad.addColorStop(0, alpha(color, 0));
+    grad.addColorStop(0.5, alpha(color, 0.18 + rnd() * 0.3));
+    grad.addColorStop(1, alpha(color, 0));
+    g.strokeStyle = grad;
+    g.lineWidth = 1 + rnd() * 3;
     g.beginPath();
-    g.moveTo(W * x - 18, 0);
-    g.lineTo(W * x + 18, 0);
-    g.lineTo(W * x + w, 820);
-    g.lineTo(W * x - w, 820);
-    g.closePath();
-    g.fill();
-  }
-  g.restore();
-  // Floor light under the feet.
-  const floor = g.createRadialGradient(W * 0.56, 800, 10, W * 0.56, 800, 300);
-  floor.addColorStop(0, alpha(c, 0.45));
-  floor.addColorStop(1, alpha(c, 0));
-  g.fillStyle = floor;
-  g.beginPath();
-  g.ellipse(W * 0.56, 800, 300, 46, 0, 0, Math.PI * 2);
-  g.fill();
-}
-
-type Pt = [number, number];
-interface Pose {
-  head: [number, number, number];
-  /** Polylines drawn as thick rounded limbs: [points, width]. */
-  limbs: Array<[Pt[], number]>;
-  ball?: { at: Pt; kind: "football" | "basketball" };
-}
-
-/** Generic pictogram poses in a 400 × 600 box, facing right. */
-export const POSES: Record<string, Pose> = {
-  qb: { head: [210, 70, 34], limbs: [[[[205, 112], [192, 288]], 74], [[[215, 132], [290, 96], [300, 28]], 30], [[[200, 136], [132, 162], [96, 132]], 28], [[[196, 290], [250, 400], [272, 520], [300, 528]], 44], [[[186, 290], [140, 400], [92, 500], [70, 512]], 44]], ball: { at: [306, 10], kind: "football" } },
-  rb: { head: [236, 82, 34], limbs: [[[[226, 122], [182, 286]], 74], [[[228, 142], [262, 206], [232, 232]], 30], [[[212, 142], [152, 122], [122, 72]], 28], [[[188, 288], [270, 352], [252, 462], [280, 470]], 44], [[[178, 288], [130, 392], [62, 430]], 44]], ball: { at: [244, 214], kind: "football" } },
-  wr: { head: [200, 92, 34], limbs: [[[[200, 132], [205, 302]], 72], [[[212, 142], [252, 72], [272, 14]], 28], [[[192, 142], [164, 72], [184, 8]], 28], [[[212, 302], [270, 382], [240, 482], [266, 494]], 44], [[[200, 302], [160, 412], [172, 532]], 44]], ball: { at: [230, -6], kind: "football" } },
-  line: { head: [300, 250, 34], limbs: [[[[268, 268], [140, 282]], 78], [[[252, 282], [282, 422]], 32], [[[240, 284], [252, 336], [226, 362]], 30], [[[142, 286], [194, 382], [152, 472], [176, 480]], 48], [[[130, 286], [72, 392], [62, 482]], 48]] },
-  defense: { head: [200, 92, 34], limbs: [[[[198, 132], [188, 292]], 74], [[[206, 148], [252, 212], [292, 202]], 28], [[[190, 148], [226, 228], [266, 242]], 28], [[[196, 292], [252, 382], [226, 492], [254, 500]], 44], [[[184, 292], [130, 382], [150, 496], [124, 504]], 44]] },
-  k: { head: [190, 82, 34], limbs: [[[[190, 120], [200, 292]], 72], [[[196, 142], [92, 202]], 26], [[[196, 142], [300, 162]], 26], [[[196, 292], [170, 402], [182, 520], [210, 528]], 44], [[[206, 292], [290, 332], [372, 282]], 44]], ball: { at: [390, 268], kind: "football" } },
-  guard: { head: [210, 72, 34], limbs: [[[[205, 110], [190, 282]], 72], [[[202, 132], [252, 212], [272, 292]], 28], [[[200, 132], [140, 182], [110, 152]], 28], [[[196, 282], [252, 382], [240, 502], [268, 510]], 44], [[[184, 282], [130, 382], [110, 492], [86, 500]], 44]], ball: { at: [276, 386], kind: "basketball" } },
-  forward: { head: [232, 62, 34], limbs: [[[[230, 100], [202, 262]], 72], [[[238, 122], [292, 62], [322, 2]], 28], [[[222, 122], [182, 172], [152, 142]], 28], [[[208, 262], [272, 322], [222, 402]], 44], [[[196, 262], [152, 342], [182, 442]], 44]], ball: { at: [334, -18], kind: "basketball" } },
-  center: { head: [200, 82, 34], limbs: [[[[200, 120], [200, 292]], 76], [[[212, 132], [262, 62], [276, 2]], 28], [[[188, 132], [140, 62], [126, 2]], 28], [[[210, 292], [230, 402], [236, 522], [262, 530]], 46], [[[190, 292], [170, 402], [164, 522], [138, 530]], 46]] },
-};
-
-export function poseFor(sport: CardSport, position: string): Pose {
-  const p = position.toUpperCase();
-  if (sport === "nba") {
-    if (/^C|-C$/.test(p)) return POSES["center"]!;
-    if (/G$|^G/.test(p) && !/F/.test(p)) return POSES["guard"]!;
-    return POSES["forward"]!;
-  }
-  if (p === "QB") return POSES["qb"]!;
-  if (p === "RB" || p === "FB") return POSES["rb"]!;
-  if (p === "K" || p === "P" || p === "PK") return POSES["k"]!;
-  if (/^(OT|OG|C|OL|G|T|DT|DE|NT|DL|EDGE)$/.test(p)) return POSES["line"]!;
-  if (/^(LB|OLB|ILB|MLB|CB|S|FS|SS|DB|SAF)$/.test(p)) return POSES["defense"]!;
-  return POSES["wr"]!;
-}
-
-function drawSilhouette(g: Ctx, pose: Pose, metal: string[], x: number, y: number, scale: number) {
-  g.save();
-  g.translate(x, y);
-  g.scale(scale, scale);
-  g.lineCap = "round";
-  g.lineJoin = "round";
-  const paint = (offset: number, style: string | CanvasGradient, grow: number) => {
-    for (const [pts, w] of pose.limbs) {
-      g.beginPath();
-      g.moveTo(pts[0]![0] + offset, pts[0]![1] + offset);
-      for (const pt of pts.slice(1)) g.lineTo(pt[0] + offset, pt[1] + offset);
-      g.strokeStyle = style;
-      g.lineWidth = w * 1.3 + grow;
-      g.stroke();
-    }
-    const [hx, hy, hr] = pose.head;
-    g.beginPath();
-    g.arc(hx + offset, hy + offset, hr * 1.15 + grow / 2, 0, Math.PI * 2);
-    g.fillStyle = style;
-    g.fill();
-  };
-  // Drop shadow, dark rim, then the metal body with a light edge.
-  paint(14, "rgba(0,0,0,0.45)", 0);
-  paint(0, "rgba(0,0,0,0.65)", 10);
-  paint(0, metalGradient(g, 60, -20, 340, 560, metal), 0);
-  g.globalAlpha = 0.35;
-  paint(-3, "rgba(255,255,255,0.35)", -18);
-  g.globalAlpha = 1;
-  if (pose.ball) {
-    const [bx, by] = pose.ball.at;
-    g.beginPath();
-    if (pose.ball.kind === "football") g.ellipse(bx, by, 30, 18, -0.6, 0, Math.PI * 2);
-    else g.arc(bx, by, 30, 0, Math.PI * 2);
-    g.fillStyle = "rgba(0,0,0,0.65)";
-    g.fill();
-    g.lineWidth = 5;
-    g.strokeStyle = metal[0] ?? "#ffffff";
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
     g.stroke();
   }
   g.restore();
+}
+
+function glowAt(g: Ctx, x: number, y: number, r: number, color: string, a: number) {
+  const grad = g.createRadialGradient(x, y, 0, x, y, r);
+  grad.addColorStop(0, alpha(color, a));
+  grad.addColorStop(0.5, alpha(color, a * 0.35));
+  grad.addColorStop(1, alpha(color, 0));
+  g.fillStyle = grad;
+  g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+const HERO_Y = 790;
+
+const EDITION_ART: Record<EditionKey, EditionArt> = {
+  /* Genesis — "Prizm Burst": shards of light explode from behind a leaning chrome number. */
+  pinstripe: {
+    frame: "chamfer",
+    align: "left",
+    background(s) {
+      const { g, W, H } = s;
+      const cx = W * 0.5, cy = 520;
+      const rnd = seeded(`${s.seed}-burst`);
+      g.save();
+      const rays = 30;
+      for (let i = 0; i < rays; i += 1) {
+        const a0 = (i / rays) * Math.PI * 2 + rnd() * 0.05;
+        const a1 = a0 + (Math.PI * 2) / rays * (0.35 + rnd() * 0.4);
+        const R = H * 1.2;
+        g.beginPath();
+        g.moveTo(cx, cy);
+        g.lineTo(cx + Math.cos(a0) * R, cy + Math.sin(a0) * R);
+        g.lineTo(cx + Math.cos(a1) * R, cy + Math.sin(a1) * R);
+        g.closePath();
+        const grad = g.createRadialGradient(cx, cy, 40, cx, cy, R * 0.7);
+        const c = i % 3 === 0 ? s.team : i % 3 === 1 ? s.accent : "#ffffff";
+        grad.addColorStop(0, alpha(c, 0.42));
+        grad.addColorStop(0.45, alpha(c, 0.1));
+        grad.addColorStop(1, alpha(c, 0));
+        g.fillStyle = grad;
+        g.fill();
+      }
+      g.restore();
+      glowAt(g, cx, cy, 420, s.team, 0.75);
+      glowAt(g, cx, cy, 170, "#ffffff", 0.35);
+      // Prism shards floating in front of the burst.
+      for (let i = 0; i < 16; i += 1) {
+        const x = rnd() * W, y = 180 + rnd() * 700, z = 30 + rnd() * 90;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + z, y + z * 0.35);
+        g.lineTo(x + z * 0.4, y + z * 1.3);
+        g.closePath();
+        const grad = g.createLinearGradient(x, y, x + z, y + z);
+        grad.addColorStop(0, alpha("#ffffff", 0.22));
+        grad.addColorStop(1, alpha(i % 2 ? s.accent : s.team, 0.05));
+        g.fillStyle = grad;
+        g.fill();
+      }
+      streaks(g, s, 26, -0.42, "#ffffff", 200, 900);
+    },
+    hero(s, text) {
+      drawNumeral(s.g, text, s.W * 0.52, HERO_Y, numeralFor(s, { skew: -0.16, size: 620, maxW: 660 }));
+    },
+    plate(s) {
+      const { g, W } = s;
+      g.save();
+      g.beginPath();
+      g.moveTo(40, 892);
+      g.lineTo(W - 40, 862);
+      g.lineTo(W - 40, 1072);
+      g.lineTo(40, 1102);
+      g.closePath();
+      const band = g.createLinearGradient(0, 862, W, 1102);
+      band.addColorStop(0, alpha(s.teamDeep, 0.95));
+      band.addColorStop(0.6, alpha(deepColor(s.team, 0.2), 0.85));
+      band.addColorStop(1, alpha(s.teamDeep, 0.4));
+      g.fillStyle = band;
+      g.fill();
+      g.lineWidth = 4;
+      g.strokeStyle = metalGradient(g, 0, 0, W, 0, s.pal.metal);
+      g.beginPath(); g.moveTo(40, 892); g.lineTo(W - 40, 862); g.stroke();
+      g.beginPath(); g.moveTo(40, 1102); g.lineTo(W - 40, 1072); g.stroke();
+      g.restore();
+    },
+  },
+
+  /* Meridian — "Orbit": the number sits in a huge watch-bezel medallion with orbiting rings. */
+  rings: {
+    frame: "round",
+    align: "center",
+    background(s) {
+      const { g, W } = s;
+      const cx = W / 2, cy = 570, R = 315;
+      const rnd = seeded(`${s.seed}-stars`);
+      for (let i = 0; i < 120; i += 1) {
+        g.fillStyle = alpha("#ffffff", 0.15 + rnd() * 0.6);
+        g.beginPath(); g.arc(rnd() * W, rnd() * 1150, 0.6 + rnd() * 1.8, 0, Math.PI * 2); g.fill();
+      }
+      glowAt(g, cx, cy, R * 1.6, s.team, 0.55);
+      // Medallion body.
+      const disc = g.createRadialGradient(cx - 90, cy - 120, 30, cx, cy, R);
+      disc.addColorStop(0, deepColor(s.team, 0.34));
+      disc.addColorStop(0.7, deepColor(s.team, 0.13));
+      disc.addColorStop(1, "#05060a");
+      g.fillStyle = disc;
+      g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+      // Bezel ring in metal with ticks.
+      g.lineWidth = 26;
+      g.strokeStyle = metalGradient(g, cx - R, cy - R, cx + R, cy + R, s.pal.metal);
+      g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 3;
+      g.strokeStyle = "rgba(0,0,0,0.5)";
+      g.beginPath(); g.arc(cx, cy, R - 14, 0, Math.PI * 2); g.stroke();
+      for (let i = 0; i < 60; i += 1) {
+        const a = (i / 60) * Math.PI * 2;
+        const long = i % 5 === 0;
+        g.strokeStyle = alpha(s.accent, long ? 0.9 : 0.45);
+        g.lineWidth = long ? 5 : 2;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * (R - 26), cy + Math.sin(a) * (R - 26));
+        g.lineTo(cx + Math.cos(a) * (R - (long ? 62 : 44)), cy + Math.sin(a) * (R - (long ? 62 : 44)));
+        g.stroke();
+      }
+      // Orbits: tilted ellipses with riding dots.
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      for (const [rx, ry, rot, c, dot] of [[470, 120, -0.32, s.accent, 0.2], [430, 95, 0.4, s.team, 2.4], [520, 150, 0.08, "#ffffff", 4.1]] as const) {
+        g.lineWidth = 3;
+        g.strokeStyle = alpha(c, 0.5);
+        g.beginPath(); g.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2); g.stroke();
+        const px = cx + Math.cos(dot) * rx * Math.cos(rot) - Math.sin(dot) * ry * Math.sin(rot);
+        const py = cy + Math.cos(dot) * rx * Math.sin(rot) + Math.sin(dot) * ry * Math.cos(rot);
+        glowAt(g, px, py, 40, c, 0.9);
+        g.fillStyle = "#ffffff";
+        g.beginPath(); g.arc(px, py, 6, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    },
+    hero(s, text) {
+      drawNumeral(s.g, text, s.W / 2, 570 + 165, numeralFor(s, { size: 440, maxW: 470, depth: 16 + s.level * 2 }));
+    },
+  },
+
+  /* Circuit — "Neon Grid": a glowing tube number over a sunset disc and a racing grid floor. */
+  circuit: {
+    frame: "chamfer",
+    align: "left",
+    background(s) {
+      const { g, W } = s;
+      const horizon = 700;
+      const sky = g.createLinearGradient(0, 0, 0, horizon);
+      sky.addColorStop(0, "#04040a");
+      sky.addColorStop(1, deepColor(s.team, 0.2));
+      g.fillStyle = sky;
+      g.fillRect(0, 0, W, horizon);
+      // Sliced sun disc.
+      const sun = g.createLinearGradient(0, 260, 0, horizon);
+      sun.addColorStop(0, s.accent);
+      sun.addColorStop(1, s.team);
+      g.save();
+      g.beginPath(); g.arc(W / 2, horizon, 330, Math.PI, 0); g.closePath(); g.clip();
+      g.fillStyle = sun;
+      g.globalAlpha = 0.85;
+      g.fillRect(0, 300, W, horizon);
+      g.globalAlpha = 1;
+      g.fillStyle = "#04040a";
+      for (let k = 0; k < 8; k += 1) { const y = horizon - 30 - k * 34; g.fillRect(0, y, W, 4 + (7 - k) * 1.6); }
+      g.restore();
+      glowAt(g, W / 2, horizon, 520, s.team, 0.5);
+      // Grid floor in perspective.
+      const floor = g.createLinearGradient(0, horizon, 0, 1200);
+      floor.addColorStop(0, deepColor(s.team, 0.14));
+      floor.addColorStop(1, "#020205");
+      g.fillStyle = floor;
+      g.fillRect(0, horizon, W, 600);
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.strokeStyle = alpha(s.accent, 0.55);
+      g.shadowColor = s.accent;
+      g.shadowBlur = 10;
+      g.lineWidth = 2;
+      for (let i = -14; i <= 14; i += 1) {
+        g.beginPath(); g.moveTo(W / 2 + i * 22, horizon); g.lineTo(W / 2 + i * 150, 1260); g.stroke();
+      }
+      for (let k = 1; k < 14; k += 1) {
+        const y = horizon + Math.pow(k / 13, 2.1) * 560;
+        g.globalAlpha = 0.25 + (k / 13) * 0.75;
+        g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+      }
+      g.restore();
+      g.fillStyle = alpha("#ffffff", 0.9);
+      g.fillRect(0, horizon - 1, W, 2);
+      // HUD brackets around the hero.
+      g.strokeStyle = alpha(s.accent, 0.85);
+      g.lineWidth = 5;
+      for (const [x, y, dx, dy] of [[110, 230, 1, 1], [W - 110, 230, -1, 1], [110, 820, 1, -1], [W - 110, 820, -1, -1]] as const) {
+        g.beginPath(); g.moveTo(x, y + dy * 60); g.lineTo(x, y); g.lineTo(x + dx * 60, y); g.stroke();
+      }
+    },
+    hero(s, text) {
+      drawNumeral(s.g, text, s.W / 2, 720, numeralFor(s, { size: 560, maxW: s.W - 300, skew: -0.08, neon: { tube: s.team, core: "#ffffff" } }));
+    },
+    plate(s) {
+      const { g } = s;
+      g.fillStyle = alpha(s.accent, 0.9);
+      g.fillRect(70, 905, 10, 150);
+      g.fillStyle = alpha("#000000", 0.45);
+      g.fillRect(80, 905, s.W - 150, 150);
+    },
+  },
+
+  /* Monolith — the surname stacked as a giant engraved wall, the number in a lit stone slab. */
+  monolith: {
+    frame: "square",
+    align: "left",
+    background(s) {
+      const { g, W, H, spec } = s;
+      const last = (spec.name.trim().split(/\s+/).pop() ?? "BB").toUpperCase();
+      g.save();
+      g.font = `300px ${DISPLAY_FONT}`;
+      g.textAlign = "left";
+      g.textBaseline = "alphabetic";
+      for (let row = 0; row < 6; row += 1) {
+        const y = 250 + row * 240;
+        const off = (row % 2) * -180;
+        g.fillStyle = alpha(s.accent, row % 2 ? 0.05 : 0.08);
+        g.strokeStyle = alpha(s.accent, 0.12);
+        g.lineWidth = 2;
+        let x = off;
+        while (x < W) { g.fillText(last, x, y); g.strokeText(last, x, y); x += g.measureText(last).width + 60; }
+      }
+      g.restore();
+      // Slab.
+      const sx = W / 2 - 230, sw = 460, sy = 250, sh = 650;
+      glowAt(g, W / 2, 260, 520, s.team, 0.6);
+      g.save();
+      g.shadowColor = "rgba(0,0,0,0.8)";
+      g.shadowBlur = 60;
+      g.shadowOffsetY = 30;
+      const slab = g.createLinearGradient(sx, 0, sx + sw, 0);
+      slab.addColorStop(0, deepColor(s.team, 0.1));
+      slab.addColorStop(0.5, deepColor(s.team, 0.24));
+      slab.addColorStop(1, deepColor(s.team, 0.07));
+      g.fillStyle = slab;
+      g.fillRect(sx, sy, sw, sh);
+      g.restore();
+      g.fillStyle = metalGradient(g, sx, sy, sx + sw, sy, s.pal.metal);
+      g.fillRect(sx - 6, sy, 12, sh);
+      g.fillRect(sx + sw - 6, sy, 12, sh);
+      g.fillRect(sx - 6, sy - 6, sw + 12, 14);
+      // Light shaft down the slab.
+      const shaft = g.createLinearGradient(0, sy, 0, sy + sh);
+      shaft.addColorStop(0, "rgba(255,255,255,0.28)");
+      shaft.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = shaft;
+      g.beginPath(); g.moveTo(W / 2 - 60, sy); g.lineTo(W / 2 + 60, sy); g.lineTo(W / 2 + 200, sy + sh); g.lineTo(W / 2 - 200, sy + sh); g.closePath(); g.fill();
+      void H;
+    },
+    hero(s, text) {
+      drawNumeral(s.g, text, s.W / 2, 790, numeralFor(s, { size: 560, maxW: 400, depth: 30 + s.level * 2 }));
+    },
+  },
+
+  /* Halo — a cathedral window: stained-glass panes, light rays and a glowing halo ring. */
+  halo: {
+    frame: "round",
+    align: "center",
+    background(s) {
+      const { g, W } = s;
+      const cx = W / 2, top = 250, bottom = 870, half = 330;
+      const arch = () => {
+        g.beginPath();
+        g.moveTo(cx - half, bottom);
+        g.lineTo(cx - half, top + 300);
+        g.quadraticCurveTo(cx - half, top, cx, top - 20);
+        g.quadraticCurveTo(cx + half, top, cx + half, top + 300);
+        g.lineTo(cx + half, bottom);
+        g.closePath();
+      };
+      // Rays falling out of the window.
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      for (let i = -5; i <= 5; i += 1) {
+        const beam = g.createLinearGradient(0, top, 0, 1250);
+        beam.addColorStop(0, alpha(i % 2 ? s.accent : s.team, 0.16));
+        beam.addColorStop(1, alpha(s.team, 0));
+        g.fillStyle = beam;
+        g.beginPath();
+        g.moveTo(cx + i * 60 - 20, top + 200);
+        g.lineTo(cx + i * 60 + 20, top + 200);
+        g.lineTo(cx + i * 150 + 70, 1250);
+        g.lineTo(cx + i * 150 - 70, 1250);
+        g.closePath();
+        g.fill();
+      }
+      g.restore();
+      // Stained glass panes inside the arch.
+      g.save();
+      arch();
+      g.clip();
+      const pcx = cx, pcy = 560;
+      const rnd = seeded(`${s.seed}-glass`);
+      const colors = [s.team, s.accent, vividColor(shiftHue(s.team, 40)), "#ffffff", vividColor(shiftHue(s.accent, -50))];
+      for (let ring = 0; ring < 5; ring += 1) {
+        const n = 8 + ring * 4;
+        for (let i = 0; i < n; i += 1) {
+          const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+          const r0 = ring * 110, r1 = (ring + 1) * 110;
+          g.beginPath();
+          g.arc(pcx, pcy, r1, a0, a1);
+          g.arc(pcx, pcy, r0, a1, a0, true);
+          g.closePath();
+          g.fillStyle = alpha(colors[Math.floor(rnd() * colors.length)]!, 0.16 + rnd() * 0.28 - ring * 0.02);
+          g.fill();
+          g.strokeStyle = "rgba(0,0,0,0.75)";
+          g.lineWidth = 7;
+          g.stroke();
+        }
+      }
+      glowAt(g, pcx, pcy, 300, "#ffffff", 0.25);
+      g.restore();
+      // Stone/metal tracery around the arch.
+      g.lineWidth = 22;
+      g.strokeStyle = metalGradient(g, cx - half, top, cx + half, bottom, s.pal.metal);
+      arch();
+      g.stroke();
+      g.lineWidth = 3;
+      g.strokeStyle = "rgba(0,0,0,0.5)";
+      arch();
+      g.stroke();
+      // Halo ring.
+      g.save();
+      g.shadowColor = s.accent;
+      g.shadowBlur = 40;
+      g.lineWidth = 10;
+      g.strokeStyle = alpha(s.accent, 0.95);
+      g.beginPath(); g.ellipse(cx, 345, 140, 30, 0, 0, Math.PI * 2); g.stroke();
+      g.restore();
+    },
+    hero(s, text) {
+      drawNumeral(s.g, text, s.W / 2, 830, numeralFor(s, { size: 520, maxW: 520, glow: s.pal.glow ?? alpha(s.accent, 0.4), glowBlur: 90 }));
+    },
+  },
+
+  /* Tide — sweeping ribbons of team color pour across the card; the number surges with a motion trail. */
+  wave: {
+    frame: "round",
+    align: "left",
+    background(s) {
+      const { g, W } = s;
+      glowAt(g, W * 0.7, 380, 600, s.team, 0.45);
+      const ribbons: Array<[number, number, string, number]> = [
+        [260, 140, s.team, 0.55], [430, 120, s.accent, 0.35], [600, 170, s.team, 0.7], [790, 110, "#ffffff", 0.18], [930, 150, s.accent, 0.4],
+      ];
+      ribbons.forEach(([y, thick, c, a], i) => {
+        const amp = 120 + i * 18;
+        const path = (off: number) => {
+          g.beginPath();
+          g.moveTo(-40, y + off);
+          g.bezierCurveTo(W * 0.3, y - amp + off, W * 0.6, y + amp + off, W + 40, y - 40 + off);
+        };
+        g.save();
+        g.lineCap = "round";
+        const grad = g.createLinearGradient(0, 0, W, 0);
+        grad.addColorStop(0, alpha(c, 0));
+        grad.addColorStop(0.35, alpha(c, a));
+        grad.addColorStop(1, alpha(c, a * 0.5));
+        g.strokeStyle = grad;
+        g.lineWidth = thick;
+        path(0);
+        g.stroke();
+        // Crest highlight on each ribbon.
+        g.strokeStyle = alpha("#ffffff", 0.35 * a + 0.05);
+        g.lineWidth = 3;
+        path(-thick / 2 + 4);
+        g.stroke();
+        g.restore();
+      });
+      // Spray.
+      const rnd = seeded(`${s.seed}-spray`);
+      for (let i = 0; i < 90; i += 1) {
+        g.fillStyle = alpha(i % 3 ? "#ffffff" : s.accent, 0.2 + rnd() * 0.5);
+        g.beginPath(); g.arc(rnd() * W, 160 + rnd() * 800, 1 + rnd() * 3.5, 0, Math.PI * 2); g.fill();
+      }
+      streaks(g, s, 30, 0.05, "#ffffff", 250, 850);
+    },
+    hero(s, text) {
+      const o = numeralFor(s, { skew: -0.24, size: 600, maxW: 600 });
+      const g = s.g;
+      // Motion trail.
+      g.save();
+      g.textAlign = "center";
+      g.font = `${o.size}px ${DISPLAY_FONT}`;
+      const wide = g.measureText(text).width;
+      const size = wide > o.maxW ? Math.floor((o.size * o.maxW) / wide) : o.size;
+      g.font = `${size}px ${DISPLAY_FONT}`;
+      for (let k = 4; k >= 1; k -= 1) {
+        g.save();
+        g.translate(s.W * 0.55 - k * 46, HERO_Y);
+        g.transform(1, 0, -0.24, 1, 0, 0);
+        g.fillStyle = alpha(s.team, 0.1 + (4 - k) * 0.05);
+        g.fillText(text, 0, 0);
+        g.restore();
+      }
+      g.restore();
+      drawNumeral(g, text, s.W * 0.55, HERO_Y, o);
+    },
+  },
+};
+
+/** Six designs cycle; each full cycle rotates the colors so repeats still look new. */
+function editionCycle(season: string): number {
+  const y = Number(season);
+  return Number.isFinite(y) ? Math.floor((y - 2026) / 6) : 0;
 }
 
 /* ------------------------------------------------------------- Player Card */
@@ -423,9 +934,15 @@ export const CARD_H = 1400;
 export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   const pal = TIER_PALETTE[spec.tier];
   const edition = editionStyle(spec.season);
-  const accent = shiftHue(pal.accent, edition.hue);
+  const art = EDITION_ART[edition.motif];
+  const cycle = editionCycle(spec.season);
+  const accent = shiftHue(pal.accent, edition.hue + cycle * 47);
   const W = CARD_W, H = CARD_H, R = 56, F = 26;
   const seed = `${spec.sport}:${spec.name}:${spec.season}`;
+  const level = tierIndex(spec.tier);
+  const teamBase = validHex(spec.teamColor) ?? accent;
+  const team = vividColor(cycle ? shiftHue(teamBase, cycle * 23) : teamBase);
+  const scene: Scene = { g, spec, pal, accent, team, teamDeep: deepColor(team, 0.1), seed, level, W, H };
 
   g.save();
   // Outer glow (bronze and up).
@@ -433,13 +950,22 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
     g.shadowColor = pal.glow;
     g.shadowBlur = 50;
   }
-  rr(g, 0, 0, W, H, R);
+  framePath(g, art.frame, 0, 0, W, H, R);
   g.fillStyle = metalGradient(g, 0, 0, W, H, pal.metal);
   g.fill();
   g.shadowBlur = 0;
+  // Brushed texture on the frame.
+  g.save();
+  framePath(g, art.frame, 0, 0, W, H, R);
+  g.clip();
+  g.globalAlpha = 0.08;
+  g.strokeStyle = "#000000";
+  g.lineWidth = 1;
+  for (let y = 0; y < H; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y + 30); g.stroke(); }
+  g.restore();
 
   // Face.
-  rr(g, F, F, W - F * 2, H - F * 2, R - 16);
+  framePath(g, art.frame, F, F, W - F * 2, H - F * 2, R - 16);
   g.save();
   g.clip();
   const bg = g.createLinearGradient(0, 0, W * 0.3, H);
@@ -448,31 +974,36 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   bg.addColorStop(1, pal.bg[2]);
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
-  drawMotif(g, edition.motif, W, H, alpha(accent, tierIndex(spec.tier) >= 3 ? 0.11 : 0.08));
+  // Team color washes the upper face so every team's card feels like theirs.
+  const wash = g.createLinearGradient(0, 0, 0, H * 0.75);
+  wash.addColorStop(0, alpha(scene.teamDeep, 0.85));
+  wash.addColorStop(1, alpha(scene.teamDeep, 0));
+  g.fillStyle = wash;
+  g.fillRect(0, 0, W, H);
+
+  art.background(scene);
   drawTierLight(g, spec.tier, W, H, seed, accent);
+  art.hero(scene, heroText(spec));
 
-  // Team-color stage: the team's color lights the space behind the player.
-  drawStage(g, W, spec.teamColor, accent);
-
-  // Jersey number carved in metal behind the silhouette.
-  if (spec.jersey) {
-    g.font = `560px ${DISPLAY_FONT}`;
-    g.textAlign = "left";
-    g.textBaseline = "alphabetic";
-    g.lineWidth = 4;
-    g.strokeStyle = alpha(accent, 0.3);
-    g.fillStyle = alpha(accent, 0.07);
-    g.fillText(spec.jersey, 70, 760);
-    g.strokeText(spec.jersey, 70, 760);
-  }
-
-  // App-drawn action silhouette for the position (a generic figure, never a likeness).
-  drawSilhouette(g, poseFor(spec.sport, spec.position), pal.metal, 280, 215, 1.12);
+  // Fade the lower face so the name and stats read cleanly.
+  const fade = g.createLinearGradient(0, 820, 0, H);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0.35, "rgba(0,0,0,0.55)");
+  fade.addColorStop(1, "rgba(0,0,0,0.85)");
+  g.fillStyle = fade;
+  g.fillRect(0, 820, W, H - 820);
+  art.plate?.(scene);
+  // Darken behind the header so tier and edition always read.
+  const head = g.createLinearGradient(0, 0, 0, 260);
+  head.addColorStop(0, "rgba(0,0,0,0.6)");
+  head.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = head;
+  g.fillRect(0, 0, W, 260);
 
   // Vignette for depth.
-  const vig = g.createRadialGradient(W / 2, H * 0.42, H * 0.2, W / 2, H * 0.5, H * 0.75);
+  const vig = g.createRadialGradient(W / 2, H * 0.42, H * 0.25, W / 2, H * 0.5, H * 0.78);
   vig.addColorStop(0, "rgba(0,0,0,0)");
-  vig.addColorStop(1, "rgba(0,0,0,0.55)");
+  vig.addColorStop(1, "rgba(0,0,0,0.5)");
   g.fillStyle = vig;
   g.fillRect(0, 0, W, H);
   g.restore();
@@ -480,24 +1011,27 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   // Inner hairline (Gold and up get a double line).
   g.lineWidth = 3;
   g.strokeStyle = alpha(accent, 0.7);
-  rr(g, F + 14, F + 14, W - (F + 14) * 2, H - (F + 14) * 2, R - 26);
+  framePath(g, art.frame, F + 14, F + 14, W - (F + 14) * 2, H - (F + 14) * 2, R - 26);
   g.stroke();
-  if (tierIndex(spec.tier) >= 3) {
+  if (level >= 3) {
     g.lineWidth = 1.5;
     g.strokeStyle = alpha(accent, 0.45);
-    rr(g, F + 26, F + 26, W - (F + 26) * 2, H - (F + 26) * 2, R - 34);
+    framePath(g, art.frame, F + 26, F + 26, W - (F + 26) * 2, H - (F + 26) * 2, R - 34);
     g.stroke();
   }
   if (spec.tier === "platinum" || spec.tier === "diamond") {
     g.lineWidth = 4;
     g.strokeStyle = metalGradient(g, 0, 0, W, H, ["#ff9ad5", "#9ad7ff", "#b6ffcf", "#fff2a6", "#c9a6ff"]);
     g.globalAlpha = 0.55;
-    rr(g, F + 6, F + 6, W - (F + 6) * 2, H - (F + 6) * 2, R - 20);
+    framePath(g, art.frame, F + 6, F + 6, W - (F + 6) * 2, H - (F + 6) * 2, R - 20);
     g.stroke();
     g.globalAlpha = 1;
   }
 
   // Header: crest + tier, edition + sport.
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.6)";
+  g.shadowBlur = 14;
   drawCrest(g, spec.tier, 140, 150, 110, pal.metal, pal.ink);
   g.textAlign = "left";
   g.textBaseline = "alphabetic";
@@ -508,62 +1042,72 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   g.font = `600 26px ${BODY_FONT}`;
   g.fillText("PLAYER CARD", 217, 188);
 
+  const editionText = `${seasonLabel(spec.sport, spec.season)} ${edition.name.toUpperCase()}`;
   g.textAlign = "right";
   g.fillStyle = accent;
-  fit(g, `${seasonLabel(spec.sport, spec.season)} ${edition.name.toUpperCase()}`, (s) => `${s}px ${DISPLAY_FONT}`, 44, 330, 24);
-  g.fillText(`${seasonLabel(spec.sport, spec.season)} ${edition.name.toUpperCase()}`, W - 90, 140);
+  fit(g, editionText, (sz) => `${sz}px ${DISPLAY_FONT}`, 44, 330, 24);
+  g.fillText(editionText, W - 90, 140);
   g.fillStyle = pal.muted;
   g.font = `600 26px ${BODY_FONT}`;
   g.fillText(`${spec.sport.toUpperCase()} EDITION`, W - 90, 180);
+  g.restore();
 
   // Name block.
   const parts = spec.name.trim().split(/\s+/);
   const first = parts.length > 1 ? parts.slice(0, -1).join(" ") : "";
   const last = parts.length > 1 ? parts[parts.length - 1]! : parts[0] ?? "";
-  g.textAlign = "left";
-  g.fillStyle = pal.muted;
-  g.font = `600 44px ${BODY_FONT}`;
-  if (first) g.fillText(clip(g, first.toUpperCase(), W - 180), 90, 880);
-  g.fillStyle = pal.ink;
-  fit(g, last.toUpperCase(), (s) => `${s}px ${DISPLAY_FONT}`, 190, W - 180, 40);
-  g.shadowColor = "rgba(0,0,0,0.5)";
-  g.shadowBlur = 18;
-  g.fillText(last.toUpperCase(), 86, 1040);
-  g.shadowBlur = 0;
-
+  const centered = art.align === "center";
+  const nx = centered ? W / 2 : 90;
+  g.textAlign = centered ? "center" : "left";
   g.fillStyle = accent;
-  g.fillRect(90, 1070, 120, 6);
+  g.font = `600 44px ${BODY_FONT}`;
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.7)";
+  g.shadowBlur = 10;
+  if (first) g.fillText(clip(g, first.toUpperCase(), W - 180), nx, 932);
+  g.restore();
+  fit(g, last.toUpperCase(), (sz) => `${sz}px ${DISPLAY_FONT}`, 170, W - 180, 40);
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.75)";
+  g.shadowBlur = 20;
+  g.shadowOffsetY = 6;
+  g.fillStyle = metalGradient(g, 0, 940, 0, 1060, [pal.ink, pal.ink, pal.muted]);
+  g.fillText(last.toUpperCase(), centered ? nx : 86, 1088);
+  g.restore();
+
+  g.fillStyle = metalGradient(g, 0, 0, 200, 0, pal.metal);
+  g.fillRect(centered ? W / 2 - 60 : 90, 1104, 120, 6);
   g.fillStyle = pal.ink;
-  g.font = `600 36px ${BODY_FONT}`;
-  g.fillText([spec.position, spec.team, spec.jersey ? `#${spec.jersey}` : ""].filter(Boolean).join("  ·  "), 90, 1122);
+  g.font = `600 34px ${BODY_FONT}`;
+  g.fillText([spec.position, spec.team, spec.jersey ? `#${spec.jersey}` : ""].filter(Boolean).join("  ·  "), nx, 1146);
 
   // Footer panel: XP bar, mint, stats, Moment pips.
-  const py = 1160;
-  rr(g, 70, py, W - 140, 150, 26);
-  g.fillStyle = "rgba(0,0,0,0.38)";
+  const py = 1170;
+  rr(g, 70, py, W - 140, 142, 24);
+  g.fillStyle = "rgba(0,0,0,0.5)";
   g.fill();
-  g.strokeStyle = alpha(accent, 0.25);
+  g.strokeStyle = alpha(accent, 0.3);
   g.lineWidth = 2;
   g.stroke();
 
   g.fillStyle = pal.muted;
   g.font = `600 22px ${BODY_FONT}`;
   g.textAlign = "left";
-  g.fillText("MINT", 100, py + 42);
-  g.fillText("BEST GAME", 380, py + 42);
-  g.fillText("XP", 640, py + 42);
+  g.fillText("MINT", 100, py + 38);
+  g.fillText("BEST GAME", 380, py + 38);
+  g.fillText("XP", 640, py + 38);
   g.fillStyle = pal.ink;
   g.font = `50px ${DISPLAY_FONT}`;
-  g.fillText(`#${spec.mint.toLocaleString("en-US")}`, 100, py + 92);
-  g.fillText(spec.bestScore > 0 ? spec.bestScore.toFixed(1) : "—", 380, py + 92);
-  g.fillText(Math.floor(spec.xp).toLocaleString("en-US"), 640, py + 92);
+  g.fillText(`#${spec.mint.toLocaleString("en-US")}`, 100, py + 86);
+  g.fillText(spec.bestScore > 0 ? spec.bestScore.toFixed(1) : "—", 380, py + 86);
+  g.fillText(Math.floor(spec.xp).toLocaleString("en-US"), 640, py + 86);
   g.fillStyle = pal.muted;
   g.font = `500 20px ${BODY_FONT}`;
-  g.fillText(`of ${Math.max(spec.mint, spec.minted).toLocaleString("en-US")}`, 100, py + 120);
-  g.fillText(`${spec.games} game${spec.games === 1 ? "" : "s"} owned`, 380, py + 120);
+  g.fillText(`of ${Math.max(spec.mint, spec.minted).toLocaleString("en-US")}`, 100, py + 112);
+  g.fillText(`${spec.games} game${spec.games === 1 ? "" : "s"} owned`, 380, py + 112);
 
   // XP bar.
-  const bx = 100, bw = W - 200, by = py + 134;
+  const bx = 100, bw = W - 200, by = py + 124;
   rr(g, bx, by, bw, 8, 4);
   g.fillStyle = "rgba(255,255,255,0.12)";
   g.fill();
@@ -578,7 +1122,7 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
     for (const r of pips) {
       const mp = MOMENT_PALETTE[r];
       g.save();
-      g.translate(x, py + 46);
+      g.translate(x, py + 44);
       g.rotate(Math.PI / 4);
       g.fillStyle = metalGradient(g, -12, -12, 12, 12, mp.metal);
       g.fillRect(-12, -12, 24, 24);
@@ -589,7 +1133,7 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
       g.textAlign = "right";
       g.fillStyle = pal.muted;
       g.font = `600 20px ${BODY_FONT}`;
-      g.fillText(`+${spec.moments.length - pips.length}`, x + 6, py + 54);
+      g.fillText(`+${spec.moments.length - pips.length}`, x + 6, py + 52);
     }
   }
 
