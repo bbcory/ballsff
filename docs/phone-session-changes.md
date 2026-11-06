@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Lab depth stats: deep targets, end-zone targets and more (phone session)
+
+- `src/lib/lab-usage-extra.server.ts`: the play-by-play pass also stores (in `extra.adv`, per ESPN id, per week) `deepTgt`, `deepRec`, `deepYd` (20+ air yards, `DEEP_AIR`), `ezTgt` (air yards ≥ yardline_100), `uay` (air yards on incompletions), `tgt3d` (third-down targets) for receivers, and `deepAtt` + `scr` (scrambles) for QBs. Targets/attempts write 0s first so "none" is a recorded 0. `readUsageExtra` rebuilds once early if the cached copy has no `deepTgt` (so it shows up without waiting 12 h).
+- `src/lib/trends-board.ts`: new trend keys (labels, per-position lists, boards, volume floors) incl. derived `deepRate`, `deepAttRate`, `hvt` (targets + carries inside 10).
+- `src/lib/lab-boards.ts`: Leaders stats `deepTgt`, `deepRate` (ratio), `deepRec`, `deepYd`, `ezTgt`, `uay`, `tgt3d`, `hvt`, `deepAttRate` (ratio), `scr`; new group "Deep & scoring" (`src/routes/lab.leaders.tsx` GROUPS); combo presets "Deep threat", "TD upside". `ratioParts` takes optional intel/id.
+- `src/lib/lab-graphs.ts`: graph metrics `deep`, `endZone`, `unrealized`, `hvt`, `deepThrows`, `scrambles`.
+- Tests: `tests/depth-stats.test.ts`. What's New line; `src/lib/AGENTS.md` rule.
+
 ## 2026-11-06 — QB splits data loads faster (phone session)
 
 - `drizzle/migrations/0175_qb_splits_faster.sql` (+ journal, `meta/0175_snapshot.json`): cron `refresh-qb-splits` now every 10 minutes.

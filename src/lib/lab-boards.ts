@@ -689,7 +689,8 @@ export type LeaderStat =
   | "tgt" | "tgtShare" | "air" | "wopr" | "car" | "carShare" | "touches" | "rz" | "gl" | "snap" | "ppr"
   | "pprTouch" | "ydsTouch" | "ydsTgt" | "ypc" | "catch" | "recEpa" | "rushEpa" | "explosive" | "tds"
   | "passEpa" | "cpoe"
-  | "xfp" | "sep" | "yacoe" | "ryoe" | "adot" | "yacoAtt" | "btk" | "dropRate" | "fd" | "big20";
+  | "xfp" | "sep" | "yacoe" | "ryoe" | "adot" | "yacoAtt" | "btk" | "dropRate" | "fd" | "big20"
+  | "deepTgt" | "deepRate" | "deepRec" | "deepYd" | "ezTgt" | "uay" | "tgt3d" | "hvt" | "deepAttRate" | "scr";
 /** 1 = last week, 3 = last 3, 0 = season. */
 export type LeaderWindow = 1 | 3 | 0;
 
@@ -710,7 +711,7 @@ export function snapPct(intel: LabIntel | null, id: string, week: number | null 
 
 export interface LeaderRow { player: LabPlayer; value: number; perGame: number; games: number; trend: number | null; ppg: number | null }
 
-export type LeaderGroup = "Usage" | "Efficiency" | "Next Gen" | "Passing";
+export type LeaderGroup = "Usage" | "Deep & scoring" | "Efficiency" | "Next Gen" | "Passing";
 export const LEADER_META: Record<LeaderStat, { label: string; unit: string; total: boolean; group: LeaderGroup; ratio?: boolean; hint: string; pos?: string[] }> = {
   tgt: { label: "Targets", unit: "targets", total: true, group: "Usage", hint: "Passes thrown his way." },
   tgtShare: { label: "Target share", unit: "% share", total: false, group: "Usage", hint: "Share of his team's targets." },
@@ -744,6 +745,16 @@ export const LEADER_META: Record<LeaderStat, { label: string; unit: string; tota
   dropRate: { label: "Drop %", unit: "% drops", total: false, ratio: true, group: "Next Gen", hint: "Pro Football Reference: drops per target, most drops first. Lower is better.", pos: ["WR", "TE", "RB"] },
   fd: { label: "First downs", unit: "1st downs", total: true, group: "Next Gen", hint: "Rushing + receiving first downs." },
   big20: { label: "20+ yd plays", unit: "big plays", total: true, group: "Next Gen", hint: "Runs and catches of 20+ yards." },
+  deepTgt: { label: "Deep targets", unit: "deep tgts", total: true, group: "Deep & scoring", hint: "Targets thrown 20+ yards past the line of scrimmage (nflverse play-by-play).", pos: ["WR", "TE", "RB"] },
+  deepRate: { label: "Deep target %", unit: "% deep", total: false, ratio: true, group: "Deep & scoring", hint: "Share of his targets thrown 20+ yards downfield. High = boom weeks; low = steadier PPR volume.", pos: ["WR", "TE", "RB"] },
+  deepRec: { label: "Deep catches", unit: "deep rec", total: true, group: "Deep & scoring", hint: "Catches on passes thrown 20+ yards downfield.", pos: ["WR", "TE", "RB"] },
+  deepYd: { label: "Deep yards", unit: "deep yds", total: true, group: "Deep & scoring", hint: "Receiving yards on catches thrown 20+ yards downfield.", pos: ["WR", "TE", "RB"] },
+  ezTgt: { label: "End-zone targets", unit: "EZ tgts", total: true, group: "Deep & scoring", hint: "Targets thrown into the end zone — the most touchdown-heavy look a receiver gets.", pos: ["WR", "TE", "RB"] },
+  uay: { label: "Air yds not caught", unit: "air yds", total: true, group: "Deep & scoring", hint: "Air yards on his targets that fell incomplete. Lots of these = he's getting the looks; if the catches come, the points follow.", pos: ["WR", "TE", "RB"] },
+  tgt3d: { label: "Third-down targets", unit: "3rd-down tgts", total: true, group: "Deep & scoring", hint: "Targets on third down — who the offense trusts when it needs a conversion.", pos: ["WR", "TE", "RB"] },
+  hvt: { label: "High-value touches", unit: "HVT", total: true, group: "Deep & scoring", hint: "Targets plus carries inside the 10 — the touches worth the most fantasy points for a running back.", pos: ["RB"] },
+  deepAttRate: { label: "Deep throw %", unit: "% deep", total: false, ratio: true, group: "Passing", hint: "Share of his pass attempts thrown 20+ yards downfield.", pos: ["QB"] },
+  scr: { label: "Scrambles", unit: "scrambles", total: true, group: "Passing", hint: "Called passes he turned into runs — free rushing yards for fantasy.", pos: ["QB"] },
 };
 const LEADER_TOTAL: LeaderStat[] = (Object.keys(LEADER_META) as LeaderStat[]).filter((k) => LEADER_META[k].total);
 
@@ -751,7 +762,13 @@ const nz = (v: number | null | undefined) => (v === null || v === undefined ? nu
 /** Ratio stats: [numerator, denominator] for one game (null when missing). */
 const xv = (x: UsageWeek, k: string) => { const v = x.x?.[k]; return typeof v === "number" && Number.isFinite(v) ? v : null; };
 const xsum = (x: UsageWeek, ...ks: string[]) => { const v = ks.map((k) => xv(x, k)); return v.every((n) => n === null) ? null : v.reduce<number>((a, n) => a + (n ?? 0), 0); };
-function ratioParts(x: UsageWeek, stat: LeaderStat): [number, number] | null {
+/** One play-by-play stat (extra.adv) for a player-week; null when the week has no play-by-play record. */
+function advAt(intel: LabIntel | null | undefined, id: string, k: string, w: number): number | null {
+  const v = intel?.extra?.[id]?.adv?.[k]?.[String(w)];
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+function ratioParts(x: UsageWeek, stat: LeaderStat, intel?: LabIntel, id?: string): [number, number] | null {
   const tgt = x.tgt ?? 0, touch = x.car + tgt;
   const yds = (x.recYd ?? null) === null && (x.rushYd ?? null) === null ? null : (x.recYd ?? 0) + (x.rushYd ?? 0);
   switch (stat) {
@@ -765,6 +782,8 @@ function ratioParts(x: UsageWeek, stat: LeaderStat): [number, number] | null {
     case "passEpa": return nz(x.passEpa) === null || !x.att ? null : [x.passEpa!, x.att!];
     case "yacoAtt": return xv(x, "yaco") === null || !x.car ? null : [xv(x, "yaco")!, x.car];
     case "dropRate": return xv(x, "drops") === null || !tgt ? null : [xv(x, "drops")! * 100, tgt];
+    case "deepRate": { const d = id ? advAt(intel, id, "deepTgt", x.w) : null; return d === null || !tgt ? null : [Math.min(d, tgt) * 100, tgt]; }
+    case "deepAttRate": { const d = id ? advAt(intel, id, "deepAtt", x.w) : null; return d === null || !x.att ? null : [Math.min(d, x.att) * 100, x.att]; }
     default: return null;
   }
 }
@@ -789,7 +808,9 @@ function statFor(intel: LabIntel, id: string, x: UsageWeek, stat: LeaderStat): n
     case "btk": return xsum(x, "rec_btk", "rush_btk");
     case "fd": return xsum(x, "rec_fd", "rush_fd");
     case "big20": return xsum(x, "rec_20", "rush_20");
-    default: { const r = ratioParts(x, stat); return r ? r[0] / r[1] : null; }
+    case "deepTgt": case "deepRec": case "deepYd": case "ezTgt": case "uay": case "tgt3d": case "scr": return advAt(intel, id, stat, x.w);
+    case "hvt": return intel.extra?.[id] ? (x.tgt ?? 0) + (advAt(intel, id, "in10", x.w) ?? 0) : null;
+    default: { const r = ratioParts(x, stat, intel, id); return r ? r[0] / r[1] : null; }
   }
 }
 
@@ -803,7 +824,8 @@ function enoughVolume(list: UsageWeek[], stat: LeaderStat): boolean {
     case "pprTouch": case "ydsTouch": return sum((x) => x.car + (x.tgt ?? 0)) >= 5 * g;
     case "passEpa": case "cpoe": return sum((x) => x.att ?? 0) >= 15 * g;
     case "yacoAtt": return sum((x) => x.car) >= 6 * g;
-    case "dropRate": case "sep": case "adot": case "yacoe": return sum((x) => x.tgt ?? 0) >= 3 * g;
+    case "dropRate": case "sep": case "adot": case "yacoe": case "deepRate": return sum((x) => x.tgt ?? 0) >= 3 * g;
+    case "deepAttRate": return sum((x) => x.att ?? 0) >= 15 * g;
     case "ryoe": return sum((x) => x.car) >= 6 * g;
     default: return true;
   }
@@ -819,7 +841,7 @@ function windowValue(intel: LabIntel, id: string, list: UsageWeek[], stat: Leade
   if (!list.length || !enoughVolume(list, stat)) return null;
   if (LEADER_META[stat].ratio) {
     let n = 0, d = 0, g = 0;
-    for (const x of list) { const r = ratioParts(x, stat); if (r) { n += r[0]; d += r[1]; g++; } }
+    for (const x of list) { const r = ratioParts(x, stat, intel, id); if (r) { n += r[0]; d += r[1]; g++; } }
     return d > 0 ? { per: n / d, total: n / d, games: g } : null;
   }
   const vals = list.map((x) => statFor(intel, id, x, stat)).filter((v): v is number => v !== null);
@@ -906,6 +928,8 @@ export function comboLeaders(players: LabPlayer[], intel: LabIntel | null, stats
 export const COMBO_PRESETS: { label: string; stats: LeaderStat[]; hint: string }[] = [
   { label: "Volume", stats: ["tgtShare", "snap"], hint: "On the field and getting looks." },
   { label: "Alpha WR", stats: ["wopr", "air", "rz"], hint: "Earns targets, deep looks and scoring chances." },
+  { label: "Deep threat", stats: ["deepRate", "deepTgt", "air"], hint: "Gets the downfield shots — boom-week upside." },
+  { label: "TD upside", stats: ["ezTgt", "rz", "deepTgt"], hint: "End-zone and red-zone looks plus deep shots." },
   { label: "Bellcow", stats: ["carShare", "snap", "gl"], hint: "Owns the backfield, including at the goal line." },
   { label: "Efficient + used", stats: ["touches", "pprTouch"], hint: "Gets the ball and does something with it." },
   { label: "Breakout", stats: ["snap", "ydsTouch", "explosive"], hint: "Playing time plus big-play juice." },

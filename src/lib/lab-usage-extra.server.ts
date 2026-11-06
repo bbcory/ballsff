@@ -1,6 +1,8 @@
 /**
- * Snap share, red-zone touches and goal-line carries from the public nflverse
- * data releases (our main feed lacks them). Players link by ESPN id through the
+ * Snap share, red-zone touches, goal-line carries and play-by-play depth stats
+ * (deep / end-zone / third-down targets, air yards on incompletions, QB deep
+ * throws and scrambles) from the public nflverse data releases (our main feed
+ * lacks them). Players link by ESPN id through the
  * nflverse player map — never by name. Durable per-season cache + job lease.
  */
 import { runJob } from "./job-guard.server";
@@ -8,6 +10,10 @@ import type { Json } from "@/integrations/supabase/types";
 
 const BASE = "https://github.com/nflverse/nflverse-data/releases/download";
 const FRESH = 12 * 3600_000;
+/** Air yards that make a target "deep". */
+export const DEEP_AIR = 20;
+/** Receiver keys from play-by-play (adv): deep targets/catches/yards, end-zone targets, air yards on incompletions, third-down targets. */
+const RECEIVER_KEYS = ["deepTgt", "deepRec", "deepYd", "ezTgt", "uay", "tgt3d"] as const;
 
 /** Per ESPN id: week -> value. */
 export type UsageExtra = {
@@ -80,15 +86,41 @@ export async function buildUsageExtra(season: number): Promise<Record<string, Us
   let iG = 0, iP = 0, iPa = 0;
   const plays = new Map<string, { rec?: string | undefined; qb?: string | undefined; w: string }>();
   let iW = 0, iY = 0, iT = 0, iR = 0, iRu = 0, iS = 0;
+  let iAir = 0, iCmp = 0, iRecYd = 0, iDown = 0, iScr = 0, i2pt = 0, iAtt = 0, iSack = 0;
+  // Target depth & role counts. Every target (or pass attempt) writes 0s for its
+  // week first, so "no deep targets" is a recorded 0, not a missing value.
+  const bump = (espn: string, w: string, k: string, by: number) => { const a = (get(espn).adv ??= {}); const m = (a[k] ??= {}); m[w] = Math.round(((m[w] ?? 0) + by) * 10) / 10; };
   for await (const l of lines(`${BASE}/pbp/play_by_play_${season}.csv.gz`, true)) {
-    if (!h) { h = splitCsv(l); iW = h.indexOf("week"); iY = h.indexOf("yardline_100"); iT = h.indexOf("play_type"); iR = h.indexOf("receiver_player_id"); iRu = h.indexOf("rusher_player_id"); iS = h.indexOf("season_type"); iG = h.indexOf("game_id"); iP = h.indexOf("play_id"); iPa = h.indexOf("passer_player_id"); continue; }
+    if (!h) {
+      h = splitCsv(l); iW = h.indexOf("week"); iY = h.indexOf("yardline_100"); iT = h.indexOf("play_type"); iR = h.indexOf("receiver_player_id"); iRu = h.indexOf("rusher_player_id"); iS = h.indexOf("season_type"); iG = h.indexOf("game_id"); iP = h.indexOf("play_id"); iPa = h.indexOf("passer_player_id");
+      iAir = h.indexOf("air_yards"); iCmp = h.indexOf("complete_pass"); iRecYd = h.indexOf("receiving_yards"); iDown = h.indexOf("down"); iScr = h.indexOf("qb_scramble"); i2pt = h.indexOf("two_point_attempt"); iAtt = h.indexOf("pass_attempt"); iSack = h.indexOf("sack");
+      continue;
+    }
     if (!l.includes(",pass,") && !l.includes(",run,")) continue; // cheap prefilter
     const f = splitCsv(l);
     if (f[iS] !== "REG") continue;
     if (f[iT] === "pass") {
       const rec = gsis.get(f[iR] ?? ""), qb = gsis.get(f[iPa] ?? "");
       if (rec || qb) plays.set(`${f[iG]}#${f[iP]}`, { rec, qb, w: f[iW]! });
+      const w = f[iW]!, air = num(f[iAir]), yl = num(f[iY]);
+      if (f[i2pt] !== "1" && f[iSack] !== "1" && f[iAtt] === "1") {
+        if (rec) {
+          for (const k of RECEIVER_KEYS) bump(rec, w, k, 0);
+          if (f[iDown] === "3") bump(rec, w, "tgt3d", 1);
+          if (air !== null) {
+            const caught = f[iCmp] === "1";
+            if (air >= DEEP_AIR) { bump(rec, w, "deepTgt", 1); if (caught) { bump(rec, w, "deepRec", 1); bump(rec, w, "deepYd", num(f[iRecYd]) ?? 0); } }
+            if (yl !== null && air >= yl) bump(rec, w, "ezTgt", 1);
+            if (!caught && air > 0) bump(rec, w, "uay", air);
+          }
+        }
+        if (qb) {
+          bump(qb, w, "deepAtt", air !== null && air >= DEEP_AIR ? 1 : 0);
+          bump(qb, w, "scr", 0);
+        }
+      }
     }
+    if (f[iT] === "run" && f[iScr] === "1") { const e = gsis.get(f[iRu] ?? ""); if (e) bump(e, f[iW]!, "scr", 1); }
     if (f[iT] === "run" && Number(f[iY]) <= 10) { const e = gsis.get(f[iRu] ?? ""); if (e) { const a = (get(e).adv ??= {}); (a["in10"] ??= {})[f[iW]!] = (a["in10"][f[iW]!] ?? 0) + 1; } }
     const yl = Number(f[iY]);
     if (!Number.isFinite(yl) || yl > 20) continue;
@@ -161,7 +193,9 @@ export async function readUsageExtra(season: number): Promise<Record<string, Usa
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { data } = await db.from("lab_usage_extra").select("players, fetched_at").eq("season", season).maybeSingle();
   const cached = (data?.players ?? {}) as unknown as Record<string, UsageExtra>;
-  if (data && Date.now() - Date.parse(data.fetched_at) < FRESH) return cached;
+  // Rebuild early once when the cached copy predates the depth stats (deep/end-zone targets).
+  const current = Object.values(cached).some((p) => p.adv?.["deepTgt"] !== undefined);
+  if (data && Date.now() - Date.parse(data.fetched_at) < FRESH && (current || Object.keys(cached).length === 0)) return cached;
   try {
     const r = await runJob(`lab-usage-extra-${season}`, 120_000, async () => {
       const players = await buildUsageExtra(season);

@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "New Lab stats: deep target rate, deep catches and yards, end-zone targets, air yards not caught, third-down targets, high-value touches for backs, and QB deep-throw rate and scrambles — in Leaders (new Deep & scoring tab), Player Trends and Graphs | /lab/leaders",
   "QB splits: see any receiver or back's numbers with every quarterback he's played with over five seasons — tap his backup to see what happens if the starter goes down, with an outlook for a QB he's never played with. Also on every player card | /lab/qb-splits",
   "Touchdown luck: every player's touchdowns against what his carries and targets should have scored — who's due and who's running hot | /lab/td-luck",
   "D/ST streams rebuilt: a full defense box-score forecast — sacks, takeaways, return TDs, points and yards allowed — from the opposing QB, the betting line and the weather, scored with your league's rules | /lab/defenses",

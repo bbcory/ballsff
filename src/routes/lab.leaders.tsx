@@ -30,7 +30,7 @@ function useBoard() {
 }
 
 const ALL_STATS = Object.keys(B.LEADER_META) as B.LeaderStat[];
-const GROUPS: B.LeaderGroup[] = ["Usage", "Efficiency", "Next Gen", "Passing"];
+const GROUPS: B.LeaderGroup[] = ["Usage", "Deep & scoring", "Efficiency", "Next Gen", "Passing"];
 const winLabel = (win: B.LeaderWindow, last: number | null | undefined) => (win === 1 ? `week ${last ?? "—"}` : win === 3 ? "last 3 games" : "season");
 
 function LeadersPage() {
