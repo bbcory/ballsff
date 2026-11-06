@@ -300,6 +300,12 @@ export async function refreshDailySport(sport: DailySport, opts: { players?: boo
       out.dynasty = await refreshDynastyValues();
     }
   }
+  if (sport === "nba" && !opts.players) {
+    // First run after the overhaul: pull ESPN fantasy intel right away instead of waiting for its 2-hour job.
+    const conn = await db();
+    const { count } = await conn.from("fantasy_players").select("id", { count: "exact", head: true }).eq("sport", "nba").not("intel_at", "is", null);
+    if (!count) out.intel = await (await import("./espn-hoops-intel.server")).syncHoopsIntel().catch((e) => ({ error: String(e) }));
+  }
   out.yesterday = await syncDailyDay(sport, shiftDate(today, -1));
   out.today = await syncDailyDay(sport, today);
   for (let i = 1; i <= 7; i++) await syncDailyDay(sport, shiftDate(today, i));
