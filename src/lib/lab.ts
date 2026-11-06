@@ -6,6 +6,7 @@
  * can be tested and reused across sports via adapters later.
  */
 
+import type { KickRules } from "./kicker-streams";
 import { dealVerdict, packageValue as enginePackageValue, readDeal, type DealVerdict } from "./trade-engine";
 import { availability, positionRanks, worthRostering, type RoleInfo } from "./player-context";
 
@@ -123,6 +124,8 @@ export interface LabPool {
   scoring: LabScoring;
   players: LabPlayer[];
   builtAt: string;
+  /** Kicking rules of the selected scoring, for Kicker streams. */
+  kick?: KickRules;
 }
 
 export function isOut(injury: string) {

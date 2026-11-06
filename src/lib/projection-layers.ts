@@ -14,6 +14,7 @@
  * so there is no coverage layer.
  */
 
+import type { KickingContext } from "./kicker-streams";
 export interface DefenseAgg {
   midTgt: number;
   midEpa: number;
@@ -48,6 +49,8 @@ export interface PbpContext {
   receivers: Record<string, ReceiverAgg>;
   /** PFF Pro charting through the same week (optional). */
   pff?: PffContext;
+  /** Drive and kick totals for the kicker model (src/lib/kicker-streams.ts), by team. */
+  kicking?: KickingContext;
 }
 
 /** PFF season-to-date context; player weeks keyed by our nfl_players id, oldest first. */

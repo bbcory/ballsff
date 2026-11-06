@@ -6,11 +6,13 @@
  */
 import { canonicalTeamCode } from "./nfl-team-codes";
 import type { DefenseAgg, OffenseAgg, PbpContext, ReceiverAgg } from "./projection-layers";
+import { emptyKickAgg, KICK_RANGE_YARDLINE, type KickAgg } from "./kicker-streams";
 
 const BASE = "https://github.com/nflverse/nflverse-data/releases/download";
 const COLS = [
   "game_id", "week", "season_type", "posteam", "defteam", "yardline_100", "play_type",
   "pass_location", "air_yards", "epa", "qb_hit", "pass_attempt", "sack", "receiver_player_id",
+  "fixed_drive", "fixed_drive_result", "field_goal_result", "kick_distance", "extra_point_result",
 ] as const;
 type Col = (typeof COLS)[number];
 
@@ -78,6 +80,11 @@ export async function importPbpContext(season: number): Promise<{ plays: number;
   const games = new Map<number, Set<string>>();
   let idx: Record<Col, number> | null = null;
   let plays = 0;
+  // Kicking context: every drive, whether it reached field-goal range (a snap at
+  // the opponent's 35 or closer) and how it ended; kicks by team.
+  type Drive = { week: number; game: string; off: string; def: string; inRange: boolean; result: string; fga: boolean };
+  const drives = new Map<string, Drive>();
+  const kicks = new Map<string, { week: number; game: string; off: string; def: string; fga: number; fgm: number; xpa: number; xpm: number }>();
   for await (const line of lines(res.body)) {
     const row = splitCsv(line);
     if (!idx) {
@@ -87,10 +94,27 @@ export async function importPbpContext(season: number): Promise<{ plays: number;
     const g = (c: Col) => row[idx![c]];
     if (g("season_type") !== "REG") continue;
     const type = g("play_type");
-    if (type !== "pass" && type !== "run") continue;
     const week = Number(g("week"));
     const off = team(g("posteam") ?? ""), def = team(g("defteam") ?? "");
     if (!week || !off || !def) continue;
+    const driveNo = g("fixed_drive");
+    const driveKey = driveNo && driveNo !== "NA" ? `${g("game_id")}|${off}|${driveNo}` : null;
+    if (driveKey) {
+      const d = drives.get(driveKey) ?? { week, game: `${g("game_id")}`, off, def, inRange: false, result: "", fga: false };
+      const result = g("fixed_drive_result");
+      if (!d.result && result && result !== "NA") d.result = result;
+      if ((type === "pass" || type === "run") && (num(g("yardline_100")) ?? 100) <= KICK_RANGE_YARDLINE) d.inRange = true;
+      if (type === "field_goal") d.fga = true;
+      drives.set(driveKey, d);
+    }
+    if (type === "field_goal" || type === "extra_point") {
+      const kk = `${g("game_id")}|${off}`;
+      const k = kicks.get(kk) ?? { week, game: `${g("game_id")}`, off, def, fga: 0, fgm: 0, xpa: 0, xpm: 0 };
+      if (type === "field_goal") { k.fga += 1; if (g("field_goal_result") === "made") k.fgm += 1; }
+      else { k.xpa += 1; if (g("extra_point_result") === "good") k.xpm += 1; }
+      kicks.set(kk, k);
+    }
+    if (type !== "pass" && type !== "run") continue;
     plays += 1;
     let w = weeks.get(week);
     if (!w) weeks.set(week, (w = { defense: new Map(), offense: new Map(), receivers: new Map() }));
@@ -131,8 +155,36 @@ export async function importPbpContext(season: number): Promise<{ plays: number;
     }
   }
 
+  // Kicking aggregates per week: offense keyed by the team with the ball, defense by the team allowing it.
+  const kickWeeks = new Map<number, { off: Map<string, KickAgg>; def: Map<string, KickAgg> }>();
+  const kickSide = (week: number) => {
+    let k = kickWeeks.get(week);
+    if (!k) kickWeeks.set(week, (k = { off: new Map(), def: new Map() }));
+    return k;
+  };
+  const counted = new Set<string>();
+  const bump = (week: number, game: string, off: string, def: string, f: (a: KickAgg) => void) => {
+    const k = kickSide(week);
+    for (const [side, t] of [["off", off], ["def", def]] as const) {
+      const map = k[side];
+      const a = map.get(t) ?? emptyKickAgg();
+      if (!counted.has(`${side}|${game}|${t}`)) { counted.add(`${side}|${game}|${t}`); a.games += 1; }
+      f(a);
+      map.set(t, a);
+    }
+  };
+  for (const d of drives.values()) {
+    const td = d.result === "Touchdown";
+    bump(d.week, d.game, d.off, d.def, (a) => {
+      a.drives += 1;
+      if (d.inRange) { a.rng += 1; if (td) a.rngTd += 1; if (d.fga) a.rngFga += 1; }
+      else { if (td) a.outTd += 1; if (d.fga) a.outFga += 1; }
+    });
+  }
+  for (const k of kicks.values()) bump(k.week, k.game, k.off, k.def, (a) => { a.fga += k.fga; a.fgm += k.fgm; a.xpa += k.xpa; a.xpm += k.xpm; });
+
   // Season-to-date snapshots through each week.
-  const total: PbpContext = { defense: {}, offense: {}, receivers: {} };
+  const total: PbpContext = { defense: {}, offense: {}, receivers: {}, kicking: { off: {}, def: {} } };
   const add = <T extends object>(into: Record<string, T>, from: Map<string, T>) => {
     for (const [k, v] of from) {
       const cur = (into[k] ?? {}) as Record<string, unknown>;
@@ -147,6 +199,8 @@ export async function importPbpContext(season: number): Promise<{ plays: number;
     add(total.defense, w.defense);
     add(total.offense, w.offense);
     add(total.receivers, w.receivers);
+    const kw = kickWeeks.get(wk);
+    if (kw) { add(total.kicking!.off, kw.off); add(total.kicking!.def, kw.def); }
     rows.push({ season, through_week: wk, data: JSON.parse(JSON.stringify(total)) as never, updated_at: now });
   }
   for (const r of rows) {
@@ -168,4 +222,19 @@ export async function loadPbpContext(season: number, throughWeek: number): Promi
     .limit(1)
     .maybeSingle();
   return (data?.data as unknown as PbpContext) ?? null;
+}
+
+/**
+ * One-time catch-up: if this season's latest snapshot predates the kicking
+ * fields, re-import so Kicker streams has drive data before the next Tuesday.
+ * Cheap check on every call; the import itself runs at most once.
+ */
+export async function backfillKickingContext(season: number): Promise<"imported" | "current" | "none"> {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  // Read only the kicking field, not the whole snapshot.
+  const { data } = await db.from("nfl_pbp_context").select("through_week, kicking:data->kicking").eq("season", season).order("through_week", { ascending: false }).limit(1).maybeSingle();
+  if (!data) return "none";
+  if ((data as { kicking?: unknown }).kicking) return "current";
+  await importPbpContext(season);
+  return "imported";
 }

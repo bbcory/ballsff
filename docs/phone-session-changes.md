@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Kicker streams rebuilt (phone session)
+
+- `src/lib/kicker-streams.ts` (new, tested in `tests/kicker-streams.test.ts`): expected kicker points per week from team total (line this week, drive-profile estimate later), dome/outdoors, Denver altitude, cold and wind (forecast this week, `STADIUM_CLIMATE` typical weather later), and a heavily shrunk kicker edge; converted to league kicking rules. Weights fitted on nflverse pbp 2021–2026 wk 9 (2,386 team-games, season-to-date inputs only) — see the file header for the replay results.
+- `src/lib/pbp-context.server.ts`: the weekly import also stores `kicking` (per team offense/defense: drives, range drives = snap at opp 35 or closer, range TDs, range FG tries/stalls, long TDs/FGs, FG and XP made/tried). New `backfillKickingContext` re-imports once if the season's latest snapshot predates it; called from the `nfl-week-rollover` hook (leased, cheap check). `PbpContext.kicking` added in `projection-layers.ts`.
+- `src/lib/lab-intel.server.ts`: `LabIntel.kicking` from the latest snapshot. `src/lib/lab.server.ts`: `LabPool.kick` (league kicking rules) added in `refreshWeeklyPoints`.
+- `src/routes/lab.kickers.tsx`: rebuilt like Defense streams — This week / Next week / Next 3 / Next 5 / Playoffs, Available, week boxes with opponent, points and venue/weather, tap a kicker for the breakdown and his offense's range/TD/stall rates. Official projection shown as "Proj"; it is unchanged.
+- What's New line added.
+
 ## 2026-11-06 — Backend stall safeguards (phone session)
 
 Cory's app sat on the splash ~38 s, came up signed out, and sign-in said "Wrong username or password" while the backend wasn't answering. Fixed on the Lovable side by Cory; these changes stop a repeat from looking like that and make sure he hears about it.

@@ -134,7 +134,8 @@ async function refreshWeeklyPoints(pool: LabPool, rules: ScoringRules, useApp: b
     return { ...p, week, next: valueAt(1), trend: round1(week - valueAt(2)), why: whyFrom(apps[0]?.get(p.id)?.contributions) };
   });
   await applyMovement(players, key);
-  return { ...pool, players };
+  const kick = { fg_0_39: rules.fg_0_39, fg_40_49: rules.fg_40_49, fg_50_plus: rules.fg_50_plus, fg_miss: rules.fg_miss, xp: rules.xp, xp_miss: rules.xp_miss ?? 0 };
+  return { ...pool, players, kick };
 }
 
 async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rules: ScoringRules, useApp: boolean): Promise<LabPool> {

@@ -4,6 +4,7 @@ import { tradeTargetStory } from "./trade-target-story";
  * pool plus raw usage/schedule facts from getLabIntel. Missing data stays
  * null so the UI shows a dash — nothing is invented.
  */
+import type { KickingContext } from "./kicker-streams";
 import { faabRange, isOut, round1, type LabPlayer } from "./lab";
 import { availability, depthChart } from "./player-context";
 
@@ -62,6 +63,8 @@ export interface LabIntel {
   profile?: Record<string, { age: number | null; exp: number | null }>;
   /** Pre-game projection we saved per played week (week -> pts, this scoring), by pool id. */
   projByWeek?: Record<string, Record<string, number>>;
+  /** Season-to-date drive and kick totals by team, for Kicker streams (src/lib/kicker-streams.ts). */
+  kicking?: KickingContext;
 }
 
 export const SKILL = ["QB", "RB", "WR", "TE"] as const;

@@ -214,10 +214,14 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
   }));
   const statsThrough = [...new Set(adv.map(r => r.week))].filter(w => finalWeeks.has(w)).sort((a,b) => b-a)[0] ?? null;
   const timestamps = [latest.data?.[0]?.updated_at, extraFetch.data?.fetched_at].filter((v): v is string => Boolean(v)).sort((a,b) => Date.parse(b)-Date.parse(a));
+  // Drive and kick context for Kicker streams; missing until the weekly play-by-play import has run.
+  const pbp = week > 1 ? await import("./pbp-context.server").then((m) => m.loadPbpContext(season, week - 1)).catch(() => null) : null;
+  const kicking = pbp?.kicking && Object.keys(pbp.kicking.off).length ? pbp.kicking : undefined;
   const intel: LabIntel = {
     statsThrough, statsPulledAt: timestamps[0] ?? null, expectedThrough: expected > 0 && finalWeeks.has(expected) ? expected : null,
     season, week, lastWeek, usage, ...(partialWeeks.length ? { partialWeeks } : {}), allowed, games, odds, weather,
     rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile, projByWeek,
+    ...(kicking ? { kicking } : {}),
   };
   return intel;
 }

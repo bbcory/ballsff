@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Kicker streams rebuilt: rank kickers this week, next week, the next 3 or 5, or the playoffs — from team scoring chances, how often drives stall in field-goal range, domes, altitude, cold and wind | /lab/kickers",
   "Lab track record: every Tuesday the Breakout, Buy low and Sell high calls are saved and graded against what actually happened — each board shows its hit rate this season | /lab/breakouts",
   "Smarter alerts: a push when a player on your roster loses a big chunk of his projection before kickoff, and a waiver pick the night before waivers with a FAAB bid range and who to drop",
   "Faster app: team logos and headshots load at the size they're shown",
