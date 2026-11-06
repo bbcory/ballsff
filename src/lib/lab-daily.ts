@@ -36,6 +36,36 @@ export interface LabDailyPlayer {
   use?: { now: number; before: number | null; series: number[] } | null;
   /** Fantasy points per unit of playing time over recent games. */
   rate?: number | null;
+  /** Basketball: rank at each eligible position (1 = best). */
+  posRanks?: Record<string, number>;
+  /** Basketball: ESPN ownership (% rostered / started), ADP and player-rater ranks. */
+  market?: { owned: number | null; started: number | null; adp: number | null; rank: number | null; posRank: number | null } | null;
+  /** Basketball: where the projection comes from. */
+  basis?: string;
+  /** Games his NBA team plays in the next 7 days and the 7 after that. */
+  games7?: number;
+  games14?: number;
+}
+
+export interface LabDailyTeamSchedule {
+  team: string;
+  /** Games by day for the next 14 days, from today. */
+  days: { day: string; opp: string; home: boolean }[];
+  games7: number;
+  games14: number;
+}
+
+export interface LabDailyDvp {
+  team: string;
+  /** Fantasy points allowed per game to each group (default scoring) and the league rank (1 = allows most). */
+  allowed: Record<string, { perGame: number; rank: number; games: number }>;
+}
+
+export interface LabDailyOut {
+  team: string;
+  /** Rotation players currently out, with the per-game value sidelined. */
+  out: { id: string; name: string; proj: number; injury: string }[];
+  minutesOut: number;
 }
 
 export interface LabDaily {
@@ -45,6 +75,24 @@ export interface LabDaily {
   statLabels: Record<string, string>;
   marketSource: string | null;
   players: LabDailyPlayer[];
+  /** Basketball extras (absent for other sports). */
+  schedule?: LabDailyTeamSchedule[];
+  dvp?: LabDailyDvp[];
+  outByTeam?: LabDailyOut[];
+  today?: string;
+}
+
+/** Points allowed group for a player's eligible positions (any C → C, guards only → G, else F). */
+export function dvpGroup(pos: string[]): "G" | "F" | "C" {
+  if (pos.includes("C")) return "C";
+  if (pos.length && pos.every((x) => x === "PG" || x === "SG")) return "G";
+  return "F";
+}
+
+/** Streaming value: per-game projection times games in the window. */
+export function streamScore(p: LabDailyPlayer, games: number) {
+  if (isHurtOut(p.injury)) return 0;
+  return Math.round(p.proj * games * 10) / 10;
 }
 
 /** What "playing time" means per sport. */

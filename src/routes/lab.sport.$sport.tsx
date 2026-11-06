@@ -5,14 +5,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowDownRight, ArrowUpRight, Plus, X } from "lucide-react";
 
 import { getLabDailyData } from "@/lib/lab.functions";
-import { LAB_DAILY_SPORTS, isHurtOut, isLabDailySport, startScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
+import { LAB_DAILY_SPORTS, dvpGroup, isHurtOut, isLabDailySport, startScore, streamScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
 import { BigStat, Card, Chip, Empty, Loading, Note, Segmented, ToolPage, Verdict } from "@/components/lab/lab-ui";
 import { Input } from "@/components/ui/input";
 import { BasketballAnalytics } from "@/components/lab/basketball-analytics";
 
-const TABS = ["rankings", "analytics", "pickups", "trade", "start-sit", "trends", "leaders"] as const;
+const TABS = ["rankings", "schedule", "matchups", "opportunity", "analytics", "pickups", "trade", "start-sit", "trends", "leaders"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", analytics: "Analytics", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
+const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", schedule: "Schedule", matchups: "Matchups", opportunity: "Opportunity", analytics: "Analytics", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
+const NBA_ONLY: Tab[] = ["analytics", "schedule", "matchups", "opportunity"];
 
 export const Route = createFileRoute("/lab/sport/$sport")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; player?: string } => ({
@@ -49,7 +50,7 @@ function SportLab() {
   return (
     <ToolPage
       title={`${label} Lab`}
-      blurb="Default points scoring. Values blend season averages with the last three weeks."
+      blurb={sport === "nba" ? "Default points scoring. Projections blend ESPN's season projection, this season's averages and the last 10 games; positions are ESPN's fantasy eligibility." : "Default points scoring. Values blend season averages with the last three weeks."}
       chips={
         <>
           <Link to="/lab" className="flex h-8 shrink-0 items-center rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold text-muted-foreground">Football</Link>
@@ -60,13 +61,16 @@ function SportLab() {
       }
     >
       <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3">
-        {TABS.filter((t) => t !== "analytics" || sport === "nba").map((t) => (
+        {TABS.filter((t) => !NBA_ONLY.includes(t) || sport === "nba").map((t) => (
           <Chip key={t} active={tab === t} onClick={() => void navigate({ search: { tab: t } })}>{TAB_LABEL[t]}</Chip>
         ))}
       </div>
       {q.isLoading ? <Loading /> : q.error || !q.data ? <Empty>Couldn't load {label.toLowerCase()} players right now.</Empty> : (
         <>
           {tab === "rankings" && <Rankings d={q.data} highlight={player} />}
+          {tab === "schedule" && <Schedule d={q.data} />}
+          {tab === "matchups" && <Matchups d={q.data} />}
+          {tab === "opportunity" && <Opportunity d={q.data} />}
           {tab === "analytics" && (sport === "nba" ? <BasketballAnalytics data={q.data} /> : <Empty>Basketball analytics are available in the Basketball Lab.</Empty>)}
           {tab === "pickups" && <Pickups d={q.data} />}
           {tab === "trade" && <Trade d={q.data} />}
@@ -115,52 +119,185 @@ function usePos(d: LabDaily) {
     </div>
   );
   const keep = (p: LabDailyPlayer) => pos === "ALL" || p.pos.includes(pos);
-  return { chips, keep };
+  return { pos, chips, keep };
 }
 
 function Rankings({ d, highlight }: { d: LabDaily; highlight?: string | undefined }) {
-  const { chips, keep } = usePos(d);
+  const { pos, chips, keep } = usePos(d);
   const [n, setN] = useState(60);
+  const nba = d.sport === "nba";
   const list = d.players.filter(keep);
   const idx = highlight ? list.findIndex((p) => p.id === highlight) : -1;
   const shown = list.slice(0, Math.max(n, idx + 5));
+  const owned = (p: LabDailyPlayer) => (nba ? p.market?.owned : p.rostered) ?? null;
   return (
     <>
       {chips}
-      <Card title="Season value" right={<span className="text-[10px] text-muted-foreground">proj pts/g · rostered</span>}>
+      <Card title={pos === "ALL" ? "Season value" : `${pos} rankings`} right={<span className="text-[10px] text-muted-foreground">{nba ? "proj pts/g · ESPN rank" : "proj pts/g · rostered"}</span>}>
         <div className="-mx-3 divide-y divide-border/60">
           {shown.map((p, i) => (
-            <Row key={p.id} p={p} sport={d.sport} highlight={p.id === highlight} sub={p.rostered != null ? `${p.rostered}% rostered` : undefined}
-              right={<span className="flex items-center gap-3"><Num v={p.proj} label="proj/g" /><span className="w-7 text-right font-display text-lg text-muted-foreground">{i + 1}</span></span>} />
+            <Row key={p.id} p={p} sport={d.sport} highlight={p.id === highlight}
+              sub={[owned(p) != null ? `${owned(p)}% rostered` : "", nba && p.market?.adp ? `ADP ${p.market.adp}` : "", nba && pos === "ALL" && p.posRanks ? Object.entries(p.posRanks).map(([k, v]) => `${k}${v}`).join(" · ") : ""].filter(Boolean).join(" · ") || undefined}
+              right={<span className="flex items-center gap-3">
+                {nba && p.market?.rank ? <Num v={`#${p.market.rank}`} label="ESPN" /> : null}
+                <Num v={p.proj} label="proj/g" />
+                <span className="w-7 text-right font-display text-lg text-muted-foreground">{pos === "ALL" ? i + 1 : p.posRanks?.[pos] ?? i + 1}</span>
+              </span>} />
           ))}
         </div>
         {list.length > shown.length && <button type="button" onClick={() => setN(n + 60)} className="mt-2 w-full rounded-lg bg-surface-2 py-2 text-[12px] font-semibold">Show more</button>}
       </Card>
-      <p className="mt-2 text-[10px] text-muted-foreground">Ranked by season value — per-game projection scaled by how often he actually plays, so a part-timer doesn't outrank an everyday starter.</p>
+      <p className="mt-2 text-[10px] text-muted-foreground">{nba ? "Ranked by season value: per-game projection, with players listed Out kept at half value. A player ranks at every position he's eligible for (PF/C counts at both). ESPN = ESPN's player rater, for reference." : "Ranked by season value — per-game projection scaled by how often he actually plays, so a part-timer doesn't outrank an everyday starter."}</p>
+    </>
+  );
+}
+
+function Schedule({ d }: { d: LabDaily }) {
+  const { chips, keep } = usePos(d);
+  const [win, setWin] = useState<"7" | "14">("7");
+  const sched = d.schedule ?? [];
+  if (!sched.length) return <Empty>Schedule not loaded yet.</Empty>;
+  const games = (p: LabDailyPlayer) => (win === "7" ? p.games7 : p.games14) ?? 0;
+  const streamers = d.players.filter((p) => keep(p) && (p.market?.owned ?? p.rostered ?? 100) < 60).map((p) => ({ p, s: streamScore(p, games(p)) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 25);
+  const dayList = win === "7" ? 7 : 14;
+  const days = Array.from({ length: dayList }, (_, i) => { const dt = new Date(`${d.today ?? new Date().toISOString().slice(0, 10)}T12:00:00Z`); dt.setUTCDate(dt.getUTCDate() + i); return dt.toISOString().slice(0, 10); });
+  return (
+    <>
+      <Segmented value={win} onChange={setWin} options={[{ value: "7", label: "Next 7 days" }, { value: "14", label: "Next 14 days" }]} />
+      <Card className="mt-3" title="Games by team" right={<span className="text-[10px] text-muted-foreground">most games first</span>}>
+        <div className="-mx-1 overflow-x-auto">
+          <table className="w-full text-[11px] tabular-nums">
+            <thead><tr className="text-[9px] uppercase text-muted-foreground"><th className="px-1 text-left">Team</th><th className="px-1 text-right">G</th>{days.map((day) => <th key={day} className="px-0.5 text-center font-normal">{new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "narrow", timeZone: "UTC" })}</th>)}</tr></thead>
+            <tbody>
+              {[...sched].sort((a, b) => (win === "7" ? b.games7 - a.games7 : b.games14 - a.games14) || a.team.localeCompare(b.team)).map((t) => (
+                <tr key={t.team} className="border-t border-border/50">
+                  <td className="px-1 py-1 font-semibold">{t.team}</td>
+                  <td className="px-1 text-right font-display text-sm">{win === "7" ? t.games7 : t.games14}</td>
+                  {days.map((day) => { const g = t.days.find((x) => x.day === day); return <td key={day} className="px-0.5 text-center"><span className={`inline-block h-5 min-w-5 rounded px-0.5 text-[9px] leading-5 ${g ? (g.home ? "bg-lab/25 text-foreground" : "bg-surface-2 text-foreground") : "text-muted-foreground/40"}`}>{g ? g.opp.slice(0, 3) : "·"}</span></td>; })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-1 text-[10px] text-muted-foreground">Shaded = home game.</p>
+      </Card>
+      {chips}
+      <Card title={`Best streamers · next ${win} days`} right={<span className="text-[10px] text-muted-foreground">under 60% rostered · proj × games</span>}>
+        {streamers.length ? (
+          <div className="-mx-3 divide-y divide-border/60">
+            {streamers.map(({ p, s }) => <Row key={p.id} p={p} sport={d.sport} sub={`${games(p)} game${games(p) === 1 ? "" : "s"} · ${p.proj}/g${p.market?.owned != null ? ` · ${p.market.owned}% rostered` : ""}`} right={<Num v={s} label="total" />} />)}
+          </div>
+        ) : <Empty>No streamers at this position in the window.</Empty>}
+      </Card>
+    </>
+  );
+}
+
+function Matchups({ d }: { d: LabDaily }) {
+  const dvp = d.dvp ?? [];
+  const [group, setGroup] = useState<"G" | "F" | "C">("G");
+  if (!dvp.length) return <Empty>Points allowed needs a few weeks of box scores.</Empty>;
+  const rows = [...dvp].filter((t) => t.allowed[group]).sort((a, b) => (b.allowed[group]?.perGame ?? 0) - (a.allowed[group]?.perGame ?? 0));
+  const byTeam = new Map(dvp.map((t) => [t.team, t]));
+  const today = d.today ?? "";
+  const playing = d.players.filter((p) => p.next && p.next.date.slice(0, 10) === today && !isHurtOut(p.injury)).map((p) => {
+    const g = dvpGroup(p.pos);
+    const a = byTeam.get(p.next!.opp)?.allowed[g];
+    return { p, g, a };
+  }).filter((x) => x.a && x.a.games >= 4);
+  const best = [...playing].sort((a, b) => a.a!.rank - b.a!.rank).slice(0, 12);
+  const worst = [...playing].sort((a, b) => b.a!.rank - a.a!.rank).slice(0, 12);
+  return (
+    <>
+      <div className="-mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3">
+        {(["G", "F", "C"] as const).map((g) => <Chip key={g} active={group === g} onClick={() => setGroup(g)}>{g === "G" ? "Guards" : g === "F" ? "Forwards" : "Centers"}</Chip>)}
+      </div>
+      <Card title={`Fantasy points allowed to ${group === "G" ? "guards" : group === "F" ? "forwards" : "centers"}`} right={<span className="text-[10px] text-muted-foreground">last 30 days · per game</span>}>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[12px] tabular-nums">
+          {rows.map((t) => (
+            <div key={t.team} className="flex items-center justify-between border-b border-border/40 py-1">
+              <span><span className="mr-1.5 text-[10px] text-muted-foreground">{t.allowed[group]!.rank}</span><span className="font-semibold">{t.team}</span></span>
+              <span className={t.allowed[group]!.rank <= 8 ? "text-success" : t.allowed[group]!.rank > rows.length - 8 ? "text-destructive" : ""}>{t.allowed[group]!.perGame}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-1 text-[10px] text-muted-foreground">1 = gives up the most (best matchup). Guards = PG/SG only, Centers = anyone C-eligible, Forwards = everyone else.</p>
+      </Card>
+      {best.length > 0 && (
+        <Card className="mt-3" title="Best matchups today">
+          <div className="-mx-3 divide-y divide-border/60">
+            {best.map(({ p, a }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.next!.home ? "vs" : "@"} ${p.next!.opp} · allows #${a!.rank} to ${dvpGroup(p.pos)}`} right={<Num v={p.proj} label="proj/g" />} />)}
+          </div>
+        </Card>
+      )}
+      {worst.length > 0 && (
+        <Card className="mt-3" title="Toughest matchups today">
+          <div className="-mx-3 divide-y divide-border/60">
+            {worst.map(({ p, a }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.next!.home ? "vs" : "@"} ${p.next!.opp} · allows #${a!.rank} to ${dvpGroup(p.pos)}`} right={<Num v={p.proj} label="proj/g" />} />)}
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Opportunity({ d }: { d: LabDaily }) {
+  const outs = d.outByTeam ?? [];
+  const minutesUp = d.players.filter((p) => p.use && p.use.before != null && p.use.now - p.use.before >= 4 && !isHurtOut(p.injury)).map((p) => ({ p, delta: Math.round((p.use!.now - p.use!.before!) * 10) / 10 })).sort((a, b) => b.delta - a.delta).slice(0, 20);
+  const beneficiaries = outs.flatMap((t) => d.players.filter((p) => p.team === t.team && !isHurtOut(p.injury) && (p.market?.owned ?? p.rostered ?? 100) < 70 && p.proj >= 10).sort((a, b) => b.proj - a.proj).slice(0, 2).map((p) => ({ p, t }))).slice(0, 20);
+  return (
+    <>
+      <Card title="Teams missing rotation players" right={<span className="text-[10px] text-muted-foreground">most minutes out first</span>}>
+        {outs.length ? (
+          <div className="space-y-1.5">
+            {outs.slice(0, 16).map((t) => (
+              <div key={t.team} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[12px]">
+                <span className="flex items-center justify-between"><span className="font-semibold">{t.team}</span><span className="text-[10px] text-muted-foreground">{t.minutesOut} min/g out</span></span>
+                <span className="block truncate text-[11px] text-muted-foreground">{t.out.map((o) => `${o.name} (${o.proj})`).join(", ")}</span>
+              </div>
+            ))}
+          </div>
+        ) : <Empty>No rotation players listed Out right now.</Empty>}
+      </Card>
+      {beneficiaries.length > 0 && (
+        <Card className="mt-3" title="Available players on those teams" right={<span className="text-[10px] text-muted-foreground">under 70% rostered</span>}>
+          <div className="-mx-3 divide-y divide-border/60">
+            {beneficiaries.map(({ p, t }) => <Row key={p.id} p={p} sport={d.sport} sub={`${t.team} missing ${t.out.map((o) => o.name.split(" ").slice(-1)[0]).slice(0, 2).join(", ")}`} right={<Num v={p.proj} label="proj/g" />} />)}
+          </div>
+        </Card>
+      )}
+      <Card className="mt-3" title="Minutes going up" right={<span className="text-[10px] text-muted-foreground">last 5 vs before</span>}>
+        {minutesUp.length ? (
+          <div className="-mx-3 divide-y divide-border/60">
+            {minutesUp.map(({ p, delta }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.use!.before} → ${p.use!.now} min${p.market?.owned != null ? ` · ${p.market.owned}% rostered` : ""}`} right={<span className="flex items-center gap-0.5 text-[13px] font-bold text-success"><ArrowUpRight className="h-3.5 w-3.5" />{delta}</span>} />)}
+          </div>
+        ) : <Empty>No big minutes changes in the last five games.</Empty>}
+      </Card>
     </>
   );
 }
 
 function Pickups({ d }: { d: LabDaily }) {
   const { chips, keep } = usePos(d);
-  const free = d.players.filter((p) => keep(p) && p.rostered != null && p.rostered < 50 && !isHurtOut(p.injury));
+  const own = (p: LabDailyPlayer) => p.market?.owned ?? p.rostered;
+  const free = d.players.filter((p) => keep(p) && own(p) != null && own(p)! < 50 && !isHurtOut(p.injury));
   const best = [...free].sort((a, b) => b.value - a.value).slice(0, 20);
   const rising = [...free].filter((p) => (p.change ?? 0) > 0).sort((a, b) => (b.change ?? 0) - (a.change ?? 0)).slice(0, 10);
-  if (d.players.every((p) => p.rostered == null)) return <Note tone="info">ESPN roster percentages aren't available for this sport right now, so pickups can't be sorted by availability.</Note>;
+  if (d.players.every((p) => own(p) == null)) return <Note tone="info">ESPN roster percentages aren't available for this sport right now, so pickups can't be sorted by availability.</Note>;
   return (
     <>
       {chips}
       <Card title="Best usually-available" right={<span className="text-[10px] text-muted-foreground">under 50% rostered on ESPN</span>}>
         {best.length ? (
           <div className="-mx-3 divide-y divide-border/60">
-            {best.map((p) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.rostered}% rostered`} right={<Num v={p.proj} label="proj/g" />} />)}
+            {best.map((p) => <Row key={p.id} p={p} sport={d.sport} sub={`${own(p)}% rostered`} right={<Num v={p.proj} label="proj/g" />} />)}
           </div>
         ) : <Empty>No good adds at this position right now.</Empty>}
       </Card>
       {rising.length > 0 && (
         <Card title="Rising pickups" className="mt-3">
           <div className="-mx-3 divide-y divide-border/60">
-            {rising.map((p) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.rostered}% rostered`} right={<span className="flex items-center gap-0.5 text-[12px] font-bold text-success"><ArrowUpRight className="h-3.5 w-3.5" />{p.change}%</span>} />)}
+            {rising.map((p) => <Row key={p.id} p={p} sport={d.sport} sub={`${own(p)}% rostered`} right={<span className="flex items-center gap-0.5 text-[12px] font-bold text-success"><ArrowUpRight className="h-3.5 w-3.5" />{p.change}%</span>} />)}
           </div>
         </Card>
       )}

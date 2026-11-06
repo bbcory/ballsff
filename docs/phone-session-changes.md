@@ -2,6 +2,17 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Basketball fantasy overhaul, part 1 (phone session)
+
+- `drizzle/migrations/0176_hoops_overhaul.sql` (+ journal/snapshot): `fantasy_players.intel` jsonb + `intel_at`; new `hoops_team_weeks` (league/team/week → points, totals; RLS members read); cron `refresh-hoops-intel` every 2 h at :37.
+- `src/lib/espn-hoops-intel.server.ts` (new): ESPN fantasy basketball `kona_player_info` (x-fantasy-filter, 1200 players, season `currentSeason("nba")`) → true eligible positions (slots 0–4 → PG/SG/SF/PF/C), injury status, ownership/ADP, ESPN season projection per game, last 7/15/30 splits, player-rater ranks. `src/routes/api/public/hooks/refresh-hoops-intel.ts` (new; routeTree entries added by hand). `syncDailyPlayers("nba")` no longer overwrites positions/injury for players with intel < 3 days old and runs the intel sync after the roster sync.
+- `src/lib/hoops-model.ts` (new, pure, tested in `tests/hoops-model.test.ts`): `projectLine`, `availabilityOf`/`todayFactor`/`seasonFactor`, `positionRanks`, `positionLabel`, `bestLineup`, `rosterStrength`/`strengthScores`, `HOOPS_WIN`.
+- `src/lib/hoops.server.ts`: `loadPool("nba")` → `loadHoopsPool` (projectLine with ESPN prior; `value` = proj × season availability × evidence; `posRanks`, `availability`, `basis`, `market` on HoopsPlayer). `teamWeek`: future days use `bestLineup` over players with games (rest-of-week projection); returns `days[]` per-day totals. `getHoopsTeamWeek` player rows: `points` = today's points, `projected`/`liveProjected` = today's, `statLine` = week total. `sharedSide` sets `swing: HOOPS_WIN`; hub `winA` via `winChance` (`hoopsWinPct`). `finishedWeeks` caches closed weeks in `hoops_team_weeks` (standings, lore). `getHoopsTeamRanks("nba")` → `hoopsTeamRanks` (lineup-first, rooms G/F/C + "UTIL + bench", waiver line per position).
+- `src/lib/win-probability.ts`: optional `WinSide.swing` {sdShare, sdFloor, systematic} overrides football defaults.
+- `src/lib/nba-projections.server.ts`: season baseline from `projectLine` (ESPN prior + season); `posGroup` from true eligibility.
+- `src/lib/engine.functions.ts` `teamRoster` (daily sports): uses `loadPool` (was `Number(season_avg)` → NaN).
+- Lab: `lab-daily.ts` (+ `posRanks`, `market`, `basis`, `games7/14`, `schedule`, `dvp`, `outByTeam`, `dvpGroup`, `streamScore`), `lab-daily.server.ts` `hoopsExtras`, `lab.sport.$sport.tsx` new Schedule / Matchups / Opportunity tabs (NBA), position ranks + ESPN rank/ADP in Rankings, Pickups use ESPN ownership.
+
 ## 2026-11-06 — Superlatives: durable cache, ESPN timeout (phone session)
 
 - `src/lib/superlatives.server.ts`: `getSuperlatives` now goes through `durableFeed` (`lab_cache` key `superlatives:v1:<leagueId>`, fresh 15 min, last copy served up to 7 days while it rebuilds); the old body is `buildSuperlatives`.

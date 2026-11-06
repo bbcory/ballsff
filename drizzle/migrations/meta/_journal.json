@@ -1233,6 +1233,13 @@
       "when": 1793883734723,
       "tag": "0175_qb_splits_faster",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1793883794723,
+      "tag": "0176_hoops_overhaul",
+      "breakpoints": true
     }
   ]
 }

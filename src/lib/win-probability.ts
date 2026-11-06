@@ -21,6 +21,11 @@ export interface WinSide {
    * floor, so a lead late in the 4th quarter reads as nearly locked.
    */
   inPlayShare?: number | undefined;
+  /**
+   * Sport-specific swing sizes, set by the engine that built the side (the
+   * basketball adapter uses hoops-model.HOOPS_WIN). Absent = football defaults.
+   */
+  swing?: { sdShare: number; sdFloor: number; systematic: number } | undefined;
 }
 
 /** Share of an NFL game still to play, from the quarter and its clock ("7:32"). */
@@ -52,15 +57,18 @@ function sideVariance(side: WinSide) {
   if (units === 0) return 0;
   const left = Math.max(0, side.liveProjected - side.actual);
   const perGame = left / units;
-  const sdPre = Math.max(SD_NOT_STARTED, perGame * SD_SHARE_PER_GAME);
+  const share = side.swing?.sdShare ?? SD_SHARE_PER_GAME;
+  const floor = side.swing?.sdFloor ?? SD_NOT_STARTED;
+  const systematic = side.swing?.systematic ?? SD_SHARE_SYSTEMATIC;
+  const sdPre = Math.max(floor, perGame * share);
   // Variance of what's still to come grows with time left: a starter with half
   // a game left carries about half a full game's variance (the old fixed floor
   // of 4.75 matched mid-game), and one with a minute left carries almost none.
   const varIn =
     side.inPlayShare != null && Number.isFinite(side.inPlayShare)
       ? sdPre ** 2 * Math.max(0, Math.min(1, side.inPlayShare))
-      : Math.max(SD_IN_PLAY, perGame * SD_SHARE_PER_GAME * 0.6) ** 2;
-  return side.yetToPlay * sdPre ** 2 + side.inPlay * varIn + (left * SD_SHARE_SYSTEMATIC) ** 2;
+      : Math.max(side.swing ? floor * 0.6 : SD_IN_PLAY, perGame * share * 0.6) ** 2;
+  return side.yetToPlay * sdPre ** 2 + side.inPlay * varIn + (left * systematic) ** 2;
 }
 
 /** Standard normal cumulative distribution (Abramowitz & Stegun 7.1.26). */

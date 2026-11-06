@@ -9,6 +9,7 @@
  * that learns from how completed days actually graded.
  */
 import { FANTASY_SPORTS, fantasyPoints, type StatLine } from "./fantasy-sports";
+import { projectLine } from "./hoops-model";
 import { easternDayKey, shiftDate } from "./sports-config";
 
 type Db = { from: (t: string) => any };
@@ -31,9 +32,12 @@ async function paged<T>(build: (from: number, to: number) => any): Promise<T[]> 
   return out;
 }
 
+/** Defense-vs-position group from true eligibility: any C → C, guards-only → G, otherwise F. */
 export function posGroup(positions: string[] | null | undefined): "G" | "F" | "C" {
-  const p = positions?.[0] ?? "SF";
-  return p === "C" ? "C" : p === "PG" || p === "SG" ? "G" : "F";
+  const p = positions ?? [];
+  if (p.includes("C")) return "C";
+  if (p.length && p.every((x) => x === "PG" || x === "SG")) return "G";
+  return p.length ? "F" : "F";
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -71,7 +75,7 @@ export async function buildNbaDailyProjections(daysAhead = 6) {
   const today = easternDayKey();
   const days = Array.from({ length: daysAhead + 1 }, (_, i) => shiftDate(today, i));
   const [players, games, logs, params] = await Promise.all([
-    paged<any>((f, t) => conn.from("fantasy_players").select("id,team_code,positions,injury_status,season_avg,games_played").eq("sport", "nba").eq("active", true).range(f, t)),
+    paged<any>((f, t) => conn.from("fantasy_players").select("id,team_code,positions,injury_status,season_avg,games_played,intel").eq("sport", "nba").eq("active", true).range(f, t)),
     paged<any>((f, t) => conn.from("hoops_game_times").select("game_id,game_date,starts_at,home_code,away_code").gte("game_date", shiftDate(today, -1)).lte("game_date", days[days.length - 1]).range(f, t)),
     paged<Log>((f, t) => conn.from("fantasy_player_games").select("player_id,game_date,team_code,opp_code,stats").eq("sport", "nba").eq("final", true).gte("game_date", shiftDate(today, -60)).range(f, t)),
     conn.from("nba_projection_params").select("pos_group,calib"),
@@ -130,7 +134,14 @@ export async function buildNbaDailyProjections(daysAhead = 6) {
   // ---- Base projection per player (independent of the game).
   const base = new Map<string, { min: number; rates: StatLine; form: number; sd: number; sample: number }>();
   for (const p of players) {
-    const season = (p.season_avg ?? {}) as StatLine;
+    // Season baseline: ESPN's season projection blended with this season's
+    // averages by games played (hoops-model), so early-season lines don't
+    // hang on a handful of games or last year's role.
+    const intel = (p.intel ?? {}) as { proj?: StatLine | null; season?: { avg: StatLine; gp: number } | null };
+    const feedSeason = (p.season_avg ?? {}) as StatLine;
+    const seasonIn = intel.season?.gp ? intel.season : (feedSeason["min"] ?? 0) > 0 && (p.games_played ?? 0) > 0 ? { avg: feedSeason, gp: p.games_played as number } : null;
+    const baseline = projectLine({ prior: intel.proj ?? null, season: seasonIn, recent: [] });
+    const season = baseline.basis === "none" ? feedSeason : baseline.line;
     const sMin = season["min"] ?? 0;
     const recent = (byPlayer.get(p.id) ?? []).slice(0, 10);
     let rw = 0, rMin = 0;

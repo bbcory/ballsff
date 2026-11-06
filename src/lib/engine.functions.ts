@@ -524,24 +524,31 @@ export const teamRoster = createServerFn({ method: "POST" })
     await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (isDailySport(await leagueSport(data.leagueId))) {
-      const [{ data: rows }, { data: players }] = await Promise.all([
+      const sport = (await leagueSport(data.leagueId)) as "nba" | "nhl" | "mlb";
+      const { FANTASY_SPORTS } = await import("./fantasy-sports");
+      const { loadPool } = await import("./hoops.server");
+      const { data: ls } = await supabaseAdmin.from("league_settings").select("scoring_json").eq("league_id", data.leagueId).maybeSingle();
+      const def = FANTASY_SPORTS[sport];
+      const sj = ls?.scoring_json as Record<string, number> | null;
+      const weights = sj && typeof sj === "object" && Object.keys(def.defaultPoints).some((k) => k in sj) ? sj : def.defaultPoints;
+      const [{ data: rows }, pool] = await Promise.all([
         supabaseAdmin.from("fantasy_rosters").select("team_id, player_id, acquired_via").eq("league_id", data.leagueId),
-        supabaseAdmin.from("fantasy_players").select("id, full_name, positions, team_code, injury_status, headshot_url, season_avg").eq("sport", await leagueSport(data.leagueId)),
+        loadPool(supabaseAdmin, weights, sport),
       ]);
-      const byId = new Map((players ?? []).map((player) => [player.id, player]));
+      const byId = new Map(pool.map((player) => [player.id, player]));
       return {
         rows: (rows ?? []).flatMap((row) => {
           const player = byId.get(row.player_id);
           return player ? [{
             teamId: row.team_id,
             playerId: player.id,
-            name: player.full_name,
-            position: player.positions?.join("/") ?? "UTIL",
-            nflTeam: player.team_code ?? "",
-            injury: player.injury_status ?? "",
-            headshot: player.headshot_url,
-            rank: 9999 - Number(player.season_avg ?? 0),
-            proj: Number(player.season_avg ?? 0),
+            name: player.name,
+            position: player.positions.join("/") || "UTIL",
+            nflTeam: player.team ?? "",
+            injury: player.injury ?? "",
+            headshot: player.headshot,
+            rank: player.rank,
+            proj: player.proj,
           }] : [];
         }),
       };

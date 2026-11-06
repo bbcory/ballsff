@@ -187,6 +187,7 @@ import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshPffRouteImport } from './routes/api/public/hooks/refresh-pff'
 import { Route as ApiPublicHooksRefreshQbSplitsRouteImport } from './routes/api/public/hooks/refresh-qb-splits'
+import { Route as ApiPublicHooksRefreshHoopsIntelRouteImport } from './routes/api/public/hooks/refresh-hoops-intel'
 import { Route as ApiPublicHooksRefreshPublicLabRouteImport } from './routes/api/public/hooks/refresh-public-lab'
 import { Route as ApiPublicHooksRefreshRemindersRouteImport } from './routes/api/public/hooks/refresh-reminders'
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
@@ -1123,6 +1124,12 @@ const ApiPublicHooksRefreshQbSplitsRoute =
     path: '/api/public/hooks/refresh-qb-splits',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshHoopsIntelRoute =
+  ApiPublicHooksRefreshHoopsIntelRouteImport.update({
+    id: '/api/public/hooks/refresh-hoops-intel',
+    path: '/api/public/hooks/refresh-hoops-intel',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshPublicLabRoute =
   ApiPublicHooksRefreshPublicLabRouteImport.update({
     id: '/api/public/hooks/refresh-public-lab',
@@ -1388,6 +1395,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
   '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
+  '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
@@ -1578,6 +1586,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
   '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
+  '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
@@ -1774,6 +1783,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
   '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
+  '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
@@ -1970,6 +1980,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
     | '/api/public/hooks/refresh-qb-splits'
+    | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
@@ -2160,6 +2171,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
     | '/api/public/hooks/refresh-qb-splits'
+    | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
@@ -2355,6 +2367,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
     | '/api/public/hooks/refresh-qb-splits'
+    | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
@@ -2434,6 +2447,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshPffRoute: typeof ApiPublicHooksRefreshPffRoute
   ApiPublicHooksRefreshQbSplitsRoute: typeof ApiPublicHooksRefreshQbSplitsRoute
+  ApiPublicHooksRefreshHoopsIntelRoute: typeof ApiPublicHooksRefreshHoopsIntelRoute
   ApiPublicHooksRefreshPublicLabRoute: typeof ApiPublicHooksRefreshPublicLabRoute
   ApiPublicHooksRefreshRemindersRoute: typeof ApiPublicHooksRefreshRemindersRoute
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
@@ -3699,6 +3713,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshQbSplitsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-hoops-intel': {
+      id: '/api/public/hooks/refresh-hoops-intel'
+      path: '/api/public/hooks/refresh-hoops-intel'
+      fullPath: '/api/public/hooks/refresh-hoops-intel'
+      preLoaderRoute: typeof ApiPublicHooksRefreshHoopsIntelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-public-lab': {
       id: '/api/public/hooks/refresh-public-lab'
       path: '/api/public/hooks/refresh-public-lab'
@@ -4170,6 +4191,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshPffRoute: ApiPublicHooksRefreshPffRoute,
   ApiPublicHooksRefreshQbSplitsRoute: ApiPublicHooksRefreshQbSplitsRoute,
+  ApiPublicHooksRefreshHoopsIntelRoute: ApiPublicHooksRefreshHoopsIntelRoute,
   ApiPublicHooksRefreshPublicLabRoute: ApiPublicHooksRefreshPublicLabRoute,
   ApiPublicHooksRefreshRemindersRoute: ApiPublicHooksRefreshRemindersRoute,
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
