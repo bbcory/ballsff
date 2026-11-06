@@ -9,13 +9,21 @@
 import {
   MOMENT_LABEL,
   TIER_LABEL,
-  editionStyle,
-  seasonLabel,
   tierIndex,
   type CardSport,
   type CardTier,
   type MomentRarity,
 } from "./cards";
+import {
+  FINISH_LABEL,
+  MULTIPLIER_STATS,
+  STAMPS,
+  setCode,
+  type Finish,
+  type MultiplierFinish,
+  type SetDesign,
+  type StampKey,
+} from "./packs";
 
 export const DISPLAY_FONT = "'Bebas Neue', 'Archivo', 'Impact', sans-serif";
 export const BODY_FONT = "'Barlow', 'Inter', system-ui, -apple-system, sans-serif";
@@ -70,8 +78,10 @@ export interface CardArtSpec {
   bestScore: number;
   moments: MomentRarity[];
   owner?: string | undefined;
-  /** Team's primary color ("#RRGGBB"); colors the edition artwork. */
+  /** Team's primary color ("#RRGGBB"); colors the artwork. */
   teamColor?: string | undefined;
+  /** Set Cards of this player you own (shown on the card when given). */
+  setCards?: number | undefined;
 }
 
 export interface MomentArtSpec {
@@ -301,20 +311,19 @@ function drawCrest(g: Ctx, tier: CardTier, x: number, y: number, size: number, m
   g.restore();
 }
 
-/* ------------------------------------------------------- season editions */
+/* ------------------------------------------------------------ set designs */
 
 /**
- * Every season edition is a full card design of its own — different frame cut,
- * background artwork, hero number treatment and name plate — not just a tint.
- * The six designs cycle; each pass around the cycle shifts the colors so a
- * repeat season still looks new.
+ * Every set is a full card design of its own — frame cut, background artwork,
+ * hero number treatment and name plate — not just a tint. Set Cards (from
+ * packs) use these; the Player Card has its own permanent Signature design.
  */
-type EditionKey = ReturnType<typeof editionStyle>["motif"];
+type EditionKey = SetDesign;
 type FrameKind = "round" | "chamfer" | "square";
 
 interface Scene {
   g: Ctx;
-  spec: CardArtSpec;
+  spec: { name: string };
   pal: TierPalette;
   /** Tier highlight after the edition's hue shift. */
   accent: string;
@@ -919,53 +928,126 @@ const EDITION_ART: Record<EditionKey, EditionArt> = {
   },
 };
 
-/** Six designs cycle; each full cycle rotates the colors so repeats still look new. */
-function editionCycle(season: string): number {
-  const y = Number(season);
-  return Number.isFinite(y) ? Math.floor((y - 2026) / 6) : 0;
+/* ------------------------------------------------------ engraved details */
+
+/** Guilloche rosette: fine rotated loops, like the engraving on a banknote. */
+function drawGuilloche(g: Ctx, cx: number, cy: number, R: number, stroke: string | CanvasGradient, opts: { loops?: number; ratio?: number; width?: number } = {}) {
+  const loops = opts.loops ?? 36;
+  const ratio = opts.ratio ?? 0.38;
+  g.save();
+  g.strokeStyle = stroke;
+  g.lineWidth = opts.width ?? 1.4;
+  for (let k = 0; k < loops; k += 1) {
+    g.beginPath();
+    g.ellipse(cx, cy, R, R * ratio, (k / loops) * Math.PI, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.restore();
 }
 
-/* ------------------------------------------------------------- Player Card */
-
-export const CARD_W = 1000;
-export const CARD_H = 1400;
-
-/** Draw a Player Card filling (0,0)–(CARD_W,CARD_H) of the current transform. */
-export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
-  const pal = TIER_PALETTE[spec.tier];
-  const edition = editionStyle(spec.season);
-  const art = EDITION_ART[edition.motif];
-  const cycle = editionCycle(spec.season);
-  const accent = shiftHue(pal.accent, edition.hue + cycle * 47);
-  const W = CARD_W, H = CARD_H, R = 56, F = 26;
-  const seed = `${spec.sport}:${spec.name}:${spec.season}`;
-  const level = tierIndex(spec.tier);
-  const teamBase = validHex(spec.teamColor) ?? accent;
-  const team = vividColor(cycle ? shiftHue(teamBase, cycle * 23) : teamBase);
-  const scene: Scene = { g, spec, pal, accent, team, teamDeep: deepColor(team, 0.1), seed, level, W, H };
-
+/** Text set around a circle (engraved ring lettering). */
+function ringText(g: Ctx, text: string, cx: number, cy: number, r: number, size: number, color: string) {
   g.save();
-  // Outer glow (bronze and up).
-  if (pal.glow) {
-    g.shadowColor = pal.glow;
-    g.shadowBlur = 50;
+  g.font = `${size}px ${DISPLAY_FONT}`;
+  g.fillStyle = color;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const chars = text.split("");
+  const step = (Math.PI * 2) / chars.length;
+  chars.forEach((ch, i) => {
+    const a = -Math.PI / 2 + i * step;
+    g.save();
+    g.translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    g.rotate(a + Math.PI / 2);
+    g.fillText(ch, 0, 0);
+    g.restore();
+  });
+  g.restore();
+}
+
+/** A laurel wreath around (cx, cy): a stem arc on each side with pointed leaves, in metal. */
+function drawLaurel(g: Ctx, cx: number, cy: number, r: number, metal: string[]) {
+  g.save();
+  const fill = metalGradient(g, cx - r, cy - r, cx + r, cy + r, metal);
+  for (const side of [-1, 1]) {
+    const a0 = Math.PI / 2 + side * 0.32, a1 = Math.PI / 2 + side * 2.5;
+    g.beginPath();
+    g.arc(cx, cy, r, Math.min(a0, a1), Math.max(a0, a1));
+    g.lineWidth = 5;
+    g.strokeStyle = fill;
+    g.stroke();
+    for (let i = 0; i < 12; i += 1) {
+      const t = i / 11;
+      const a = a0 + (a1 - a0) * t;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      const len = 46 - t * 16;
+      for (const out of [1, -1]) {
+        g.save();
+        g.translate(x, y);
+        // Leaves point along the stem toward the top, alternating outward and inward.
+        g.rotate(a + side * Math.PI / 2 + out * side * 0.55);
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.quadraticCurveTo(len * 0.5, -len * 0.28, len, 0);
+        g.quadraticCurveTo(len * 0.5, len * 0.28, 0, 0);
+        g.fillStyle = fill;
+        g.fill();
+        g.lineWidth = 1.2;
+        g.strokeStyle = "rgba(0,0,0,0.45)";
+        g.stroke();
+        g.restore();
+      }
+    }
   }
-  framePath(g, art.frame, 0, 0, W, H, R);
-  g.fillStyle = metalGradient(g, 0, 0, W, H, pal.metal);
-  g.fill();
-  g.shadowBlur = 0;
-  // Brushed texture on the frame.
+  g.restore();
+}
+
+/** Brushed lines on a frame, inside its own path. */
+function brushFrame(g: Ctx, kind: FrameKind, W: number, H: number, R: number) {
   g.save();
-  framePath(g, art.frame, 0, 0, W, H, R);
+  framePath(g, kind, 0, 0, W, H, R);
   g.clip();
   g.globalAlpha = 0.08;
   g.strokeStyle = "#000000";
   g.lineWidth = 1;
   for (let y = 0; y < H; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y + 30); g.stroke(); }
   g.restore();
+}
+
+const PRISM = ["#ff9ad5", "#9ad7ff", "#b6ffcf", "#fff2a6", "#c9a6ff"];
+
+/* ------------------------------------------------- Player Card (Signature) */
+
+export const CARD_W = 1000;
+export const CARD_H = 1400;
+
+/**
+ * Draw a Player Card filling (0,0)–(CARD_W,CARD_H) of the current transform.
+ * One permanent Signature design: the number sculpted in the tier's metal over
+ * an engraved rosette. Each tier adds more — glow, light burst, prism
+ * engraving, a laurel wreath, living light — so leveling up is the reward.
+ */
+export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
+  const pal = TIER_PALETTE[spec.tier];
+  const accent = pal.accent;
+  const W = CARD_W, H = CARD_H, R = 56, F = 26;
+  const seed = `${spec.sport}:${spec.name}`;
+  const level = tierIndex(spec.tier);
+  const teamBase = validHex(spec.teamColor) ?? accent;
+  const team = vividColor(teamBase);
+  const scene: Scene = { g, spec, pal, accent, team, teamDeep: deepColor(team, 0.1), seed, level, W, H };
+  const cx = W / 2, cy = 560;
+
+  g.save();
+  if (pal.glow) { g.shadowColor = pal.glow; g.shadowBlur = 50; }
+  framePath(g, "round", 0, 0, W, H, R);
+  g.fillStyle = metalGradient(g, 0, 0, W, H, pal.metal);
+  g.fill();
+  g.shadowBlur = 0;
+  brushFrame(g, "round", W, H, R);
 
   // Face.
-  framePath(g, art.frame, F, F, W - F * 2, H - F * 2, R - 16);
+  framePath(g, "round", F, F, W - F * 2, H - F * 2, R - 16);
   g.save();
   g.clip();
   const bg = g.createLinearGradient(0, 0, W * 0.3, H);
@@ -974,33 +1056,76 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   bg.addColorStop(1, pal.bg[2]);
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
-  // Team color washes the upper face so every team's card feels like theirs.
   const wash = g.createLinearGradient(0, 0, 0, H * 0.75);
-  wash.addColorStop(0, alpha(scene.teamDeep, 0.85));
+  wash.addColorStop(0, alpha(scene.teamDeep, 0.8));
   wash.addColorStop(1, alpha(scene.teamDeep, 0));
   g.fillStyle = wash;
   g.fillRect(0, 0, W, H);
 
-  art.background(scene);
-  drawTierLight(g, spec.tier, W, H, seed, accent);
-  art.hero(scene, heroText(spec));
+  // Fine background engraving across the whole face.
+  g.save();
+  g.globalAlpha = 0.5;
+  for (let y = 60; y < H; y += 9) {
+    g.strokeStyle = alpha(accent, 0.035 + level * 0.004);
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let x = 0; x <= W; x += 14) { const yy = y + Math.sin(x / 38 + y / 60) * 3; if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy); }
+    g.stroke();
+  }
+  g.restore();
 
-  // Fade the lower face so the name and stats read cleanly.
-  const fade = g.createLinearGradient(0, 820, 0, H);
+  // Team glow (Bronze and up) and a light burst (Gold and up).
+  if (level >= 1) glowAt(g, cx, cy, 460, team, 0.32 + level * 0.05);
+  if (level >= 3) {
+    const rnd = seeded(`${seed}-sig`);
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    const rays = 24;
+    for (let i = 0; i < rays; i += 1) {
+      const a0 = (i / rays) * Math.PI * 2 + rnd() * 0.04;
+      const a1 = a0 + ((Math.PI * 2) / rays) * 0.42;
+      g.beginPath();
+      g.moveTo(cx, cy);
+      g.lineTo(cx + Math.cos(a0) * 900, cy + Math.sin(a0) * 900);
+      g.lineTo(cx + Math.cos(a1) * 900, cy + Math.sin(a1) * 900);
+      g.closePath();
+      const grad = g.createRadialGradient(cx, cy, 60, cx, cy, 640);
+      grad.addColorStop(0, alpha(i % 2 ? accent : team, 0.18 + (level - 3) * 0.03));
+      grad.addColorStop(1, alpha(accent, 0));
+      g.fillStyle = grad;
+      g.fill();
+    }
+    g.restore();
+  }
+
+  // The engraved rosette and ring: prism engraving at Platinum and Diamond.
+  const engrave: string | CanvasGradient = level === 4 || level === 5
+    ? metalGradient(g, cx - 340, cy - 340, cx + 340, cy + 340, PRISM.map((c) => alpha(c, 0.38)))
+    : alpha(accent, 0.12 + level * 0.025);
+  drawGuilloche(g, cx, cy, 330, engrave, { loops: 40, ratio: 0.36, width: 1.3 });
+  drawGuilloche(g, cx, cy, 250, engrave, { loops: 28, ratio: 0.6, width: 1 });
+  g.lineWidth = 2;
+  g.strokeStyle = alpha(accent, 0.45);
+  g.beginPath(); g.arc(cx, cy, 372, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 1;
+  g.beginPath(); g.arc(cx, cy, 352, 0, Math.PI * 2); g.stroke();
+  ringText(g, `BB SIGNATURE · ${spec.sport.toUpperCase()} · BB SIGNATURE · ${spec.sport.toUpperCase()} · `, cx, cy, 362, 18, alpha(accent, 0.6));
+  if (level >= 6) drawLaurel(g, cx, cy + 10, 300, pal.metal);
+
+  drawTierLight(g, spec.tier, W, H, seed, accent);
+  drawNumeral(g, heroText(spec), cx, cy + 220, numeralFor(scene, { size: 560, maxW: 600 }));
+
+  const fade = g.createLinearGradient(0, 860, 0, H);
   fade.addColorStop(0, "rgba(0,0,0,0)");
   fade.addColorStop(0.35, "rgba(0,0,0,0.55)");
   fade.addColorStop(1, "rgba(0,0,0,0.85)");
   g.fillStyle = fade;
-  g.fillRect(0, 820, W, H - 820);
-  art.plate?.(scene);
-  // Darken behind the header so tier and edition always read.
+  g.fillRect(0, 860, W, H - 860);
   const head = g.createLinearGradient(0, 0, 0, 260);
-  head.addColorStop(0, "rgba(0,0,0,0.6)");
+  head.addColorStop(0, "rgba(0,0,0,0.55)");
   head.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = head;
   g.fillRect(0, 0, W, 260);
-
-  // Vignette for depth.
   const vig = g.createRadialGradient(W / 2, H * 0.42, H * 0.25, W / 2, H * 0.5, H * 0.78);
   vig.addColorStop(0, "rgba(0,0,0,0)");
   vig.addColorStop(1, "rgba(0,0,0,0.5)");
@@ -1008,27 +1133,9 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   g.fillRect(0, 0, W, H);
   g.restore();
 
-  // Inner hairline (Gold and up get a double line).
-  g.lineWidth = 3;
-  g.strokeStyle = alpha(accent, 0.7);
-  framePath(g, art.frame, F + 14, F + 14, W - (F + 14) * 2, H - (F + 14) * 2, R - 26);
-  g.stroke();
-  if (level >= 3) {
-    g.lineWidth = 1.5;
-    g.strokeStyle = alpha(accent, 0.45);
-    framePath(g, art.frame, F + 26, F + 26, W - (F + 26) * 2, H - (F + 26) * 2, R - 34);
-    g.stroke();
-  }
-  if (spec.tier === "platinum" || spec.tier === "diamond") {
-    g.lineWidth = 4;
-    g.strokeStyle = metalGradient(g, 0, 0, W, H, ["#ff9ad5", "#9ad7ff", "#b6ffcf", "#fff2a6", "#c9a6ff"]);
-    g.globalAlpha = 0.55;
-    framePath(g, art.frame, F + 6, F + 6, W - (F + 6) * 2, H - (F + 6) * 2, R - 20);
-    g.stroke();
-    g.globalAlpha = 1;
-  }
+  drawHairlines(g, "round", spec.tier, accent, W, H, F, R);
 
-  // Header: crest + tier, edition + sport.
+  // Header.
   g.save();
   g.shadowColor = "rgba(0,0,0,0.6)";
   g.shadowBlur = 14;
@@ -1041,47 +1148,18 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   g.fillStyle = pal.muted;
   g.font = `600 26px ${BODY_FONT}`;
   g.fillText("PLAYER CARD", 217, 188);
-
-  const editionText = `${seasonLabel(spec.sport, spec.season)} ${edition.name.toUpperCase()}`;
   g.textAlign = "right";
   g.fillStyle = accent;
-  fit(g, editionText, (sz) => `${sz}px ${DISPLAY_FONT}`, 44, 330, 24);
-  g.fillText(editionText, W - 90, 140);
+  g.font = `44px ${DISPLAY_FONT}`;
+  g.fillText("SIGNATURE", W - 90, 140);
   g.fillStyle = pal.muted;
   g.font = `600 26px ${BODY_FONT}`;
-  g.fillText(`${spec.sport.toUpperCase()} EDITION`, W - 90, 180);
+  g.fillText(`${spec.sport.toUpperCase()} · MINT #${spec.mint.toLocaleString("en-US")}`, W - 90, 180);
   g.restore();
 
-  // Name block.
-  const parts = spec.name.trim().split(/\s+/);
-  const first = parts.length > 1 ? parts.slice(0, -1).join(" ") : "";
-  const last = parts.length > 1 ? parts[parts.length - 1]! : parts[0] ?? "";
-  const centered = art.align === "center";
-  const nx = centered ? W / 2 : 90;
-  g.textAlign = centered ? "center" : "left";
-  g.fillStyle = accent;
-  g.font = `600 44px ${BODY_FONT}`;
-  g.save();
-  g.shadowColor = "rgba(0,0,0,0.7)";
-  g.shadowBlur = 10;
-  if (first) g.fillText(clip(g, first.toUpperCase(), W - 180), nx, 932);
-  g.restore();
-  fit(g, last.toUpperCase(), (sz) => `${sz}px ${DISPLAY_FONT}`, 170, W - 180, 40);
-  g.save();
-  g.shadowColor = "rgba(0,0,0,0.75)";
-  g.shadowBlur = 20;
-  g.shadowOffsetY = 6;
-  g.fillStyle = metalGradient(g, 0, 940, 0, 1060, [pal.ink, pal.ink, pal.muted]);
-  g.fillText(last.toUpperCase(), centered ? nx : 86, 1088);
-  g.restore();
+  drawNameBlock(g, spec.name, [spec.position, spec.team, spec.jersey ? `#${spec.jersey}` : ""].filter(Boolean).join("  ·  "), "center", pal, accent);
 
-  g.fillStyle = metalGradient(g, 0, 0, 200, 0, pal.metal);
-  g.fillRect(centered ? W / 2 - 60 : 90, 1104, 120, 6);
-  g.fillStyle = pal.ink;
-  g.font = `600 34px ${BODY_FONT}`;
-  g.fillText([spec.position, spec.team, spec.jersey ? `#${spec.jersey}` : ""].filter(Boolean).join("  ·  "), nx, 1146);
-
-  // Footer panel: XP bar, mint, stats, Moment pips.
+  // Footer panel.
   const py = 1170;
   rr(g, 70, py, W - 140, 142, 24);
   g.fillStyle = "rgba(0,0,0,0.5)";
@@ -1089,7 +1167,6 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   g.strokeStyle = alpha(accent, 0.3);
   g.lineWidth = 2;
   g.stroke();
-
   g.fillStyle = pal.muted;
   g.font = `600 22px ${BODY_FONT}`;
   g.textAlign = "left";
@@ -1105,8 +1182,7 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   g.font = `500 20px ${BODY_FONT}`;
   g.fillText(`of ${Math.max(spec.mint, spec.minted).toLocaleString("en-US")}`, 100, py + 112);
   g.fillText(`${spec.games} game${spec.games === 1 ? "" : "s"} owned`, 380, py + 112);
-
-  // XP bar.
+  if (typeof spec.setCards === "number") g.fillText(`${spec.setCards} Set Card${spec.setCards === 1 ? "" : "s"}`, 640, py + 112);
   const bx = 100, bw = W - 200, by = py + 124;
   rr(g, bx, by, bw, 8, 4);
   g.fillStyle = "rgba(255,255,255,0.12)";
@@ -1114,8 +1190,6 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
   rr(g, bx, by, Math.max(8, bw * Math.max(0, Math.min(1, spec.progress))), 8, 4);
   g.fillStyle = metalGradient(g, bx, 0, bx + bw, 0, pal.metal);
   g.fill();
-
-  // Moment pips (top right of the panel).
   if (spec.moments.length) {
     const pips = spec.moments.slice(0, 8);
     let x = W - 100;
@@ -1129,19 +1203,586 @@ export function drawPlayerCard(g: Ctx, spec: CardArtSpec) {
       g.restore();
       x -= 36;
     }
-    if (spec.moments.length > pips.length) {
-      g.textAlign = "right";
-      g.fillStyle = pal.muted;
-      g.font = `600 20px ${BODY_FONT}`;
-      g.fillText(`+${spec.moments.length - pips.length}`, x + 6, py + 52);
-    }
   }
 
-  // Brand mark.
   g.textAlign = "center";
   g.fillStyle = alpha(pal.ink, 0.55);
   g.font = `28px ${DISPLAY_FONT}`;
   g.fillText(spec.owner ? `BB SPORTS  ·  ${spec.owner.toUpperCase()}` : "BB SPORTS", W / 2, H - 46);
+  g.restore();
+}
+
+/** Inner hairlines (double at Gold+, prism at Platinum/Diamond). */
+function drawHairlines(g: Ctx, kind: FrameKind, tier: CardTier | null, accent: string, W: number, H: number, F: number, R: number, prism = false) {
+  const level = tier ? tierIndex(tier) : 3;
+  g.lineWidth = 3;
+  g.strokeStyle = alpha(accent, 0.7);
+  framePath(g, kind, F + 14, F + 14, W - (F + 14) * 2, H - (F + 14) * 2, R - 26);
+  g.stroke();
+  if (level >= 3) {
+    g.lineWidth = 1.5;
+    g.strokeStyle = alpha(accent, 0.45);
+    framePath(g, kind, F + 26, F + 26, W - (F + 26) * 2, H - (F + 26) * 2, R - 34);
+    g.stroke();
+  }
+  if (prism || tier === "platinum" || tier === "diamond") {
+    g.lineWidth = 4;
+    g.strokeStyle = metalGradient(g, 0, 0, W, H, PRISM);
+    g.globalAlpha = 0.6;
+    framePath(g, kind, F + 6, F + 6, W - (F + 6) * 2, H - (F + 6) * 2, R - 20);
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+}
+
+/** First name small, surname big in polished ink, then one info line. */
+function drawNameBlock(g: Ctx, name: string, info: string, align: "left" | "center", pal: { ink: string; muted: string; metal: string[] }, accent: string, W = CARD_W) {
+  const parts = name.trim().split(/\s+/);
+  const first = parts.length > 1 ? parts.slice(0, -1).join(" ") : "";
+  const last = parts.length > 1 ? parts[parts.length - 1]! : parts[0] ?? "";
+  const centered = align === "center";
+  const nx = centered ? W / 2 : 90;
+  g.save();
+  g.textAlign = centered ? "center" : "left";
+  g.textBaseline = "alphabetic";
+  g.fillStyle = accent;
+  g.font = `600 44px ${BODY_FONT}`;
+  g.shadowColor = "rgba(0,0,0,0.7)";
+  g.shadowBlur = 10;
+  if (first) g.fillText(clip(g, first.toUpperCase(), W - 180), nx, 932);
+  g.restore();
+  g.save();
+  g.textAlign = centered ? "center" : "left";
+  g.textBaseline = "alphabetic";
+  fit(g, last.toUpperCase(), (sz) => `${sz}px ${DISPLAY_FONT}`, 170, W - 180, 40);
+  g.shadowColor = "rgba(0,0,0,0.75)";
+  g.shadowBlur = 20;
+  g.shadowOffsetY = 6;
+  g.fillStyle = metalGradient(g, 0, 940, 0, 1060, [pal.ink, pal.ink, pal.muted]);
+  g.fillText(last.toUpperCase(), centered ? nx : 86, 1088);
+  g.restore();
+  g.save();
+  g.fillStyle = metalGradient(g, 0, 0, 200, 0, pal.metal);
+  g.fillRect(centered ? W / 2 - 60 : 90, 1104, 120, 6);
+  g.textAlign = centered ? "center" : "left";
+  g.fillStyle = pal.ink;
+  g.font = `600 32px ${BODY_FONT}`;
+  g.fillText(clip(g, info, W - 180), nx, 1146);
+  g.restore();
+}
+
+/* --------------------------------------------------------------- Set Cards */
+
+export interface SetCardArtSpec {
+  design: SetDesign;
+  setName: string;
+  setNumber: number;
+  /** The set's signature color ("#RRGGBB"). */
+  setColor: string;
+  sport: CardSport;
+  name: string;
+  position: string;
+  team: string;
+  opponent: string;
+  jersey: string;
+  teamColor?: string | undefined;
+  gameDate: string;
+  finalScore: string;
+  statLine: Record<string, number>;
+  bbScore: number;
+  finish: Finish;
+  serial: number | null;
+  printRun: number | null;
+  stamps: StampKey[];
+}
+
+interface FinishLook {
+  metal: string[];
+  ink: string;
+  muted: string;
+  glow: string | null;
+}
+
+function finishLook(finish: Finish | MultiplierFinish, setColor: string): FinishLook {
+  if (finish === "foil") return { metal: PRISM, ink: "#ffffff", muted: "#d6e2f2", glow: "rgba(170,210,255,0.45)" };
+  if (finish === "gold") return { metal: TIER_PALETTE.gold.metal, ink: "#fffaf0", muted: "#e9cf86", glow: "rgba(255,200,70,0.5)" };
+  if (finish === "moment") return { metal: TIER_PALETTE.goat.metal, ink: "#fff8e1", muted: "#cdb26a", glow: "rgba(245,205,87,0.65)" };
+  const c = vividColor(setColor);
+  return { metal: ["#e9eef4", "#7c8692", c, "#4e5762", "#d7dde4"], ink: "#ffffff", muted: "#b9c3cf", glow: null };
+}
+
+/** Palette for a Set Card or pack: the set's color carries the art, the finish carries the frame. */
+function setPalette(finish: Finish | MultiplierFinish, setColor: string): TierPalette {
+  const look = finishLook(finish, setColor);
+  const deep = deepColor(vividColor(setColor), 0.14);
+  const bg: [string, string, string] = finish === "moment" ? ["#14110a", "#070604", "#020202"] : [deep, deepColor(vividColor(setColor), 0.08), "#05060a"];
+  const accent = finish === "gold" || finish === "moment" ? "#f5cd57" : vividColor(setColor);
+  return { bg, metal: look.metal, accent, ink: look.ink, muted: look.muted, glow: look.glow };
+}
+
+/** A foil seal for a stamp: serrated edge, metal face, two lines of lettering. */
+function drawStamp(g: Ctx, key: StampKey, x: number, y: number, r: number) {
+  const playoff = key === "playoffs";
+  const metal = playoff ? ["#ffd0d0", "#c0262d", "#ff8a8a", "#7a1016"] : TIER_PALETTE.gold.metal;
+  g.save();
+  g.translate(x, y);
+  g.rotate(-0.18);
+  g.shadowColor = "rgba(0,0,0,0.6)";
+  g.shadowBlur = 16;
+  g.shadowOffsetY = 6;
+  g.beginPath();
+  const teeth = 28;
+  for (let i = 0; i <= teeth * 2; i += 1) {
+    const a = (i / (teeth * 2)) * Math.PI * 2;
+    const rr2 = i % 2 ? r : r * 0.9;
+    if (i === 0) g.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2); else g.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2);
+  }
+  g.closePath();
+  g.fillStyle = metalGradient(g, -r, -r, r, r, metal);
+  g.fill();
+  g.shadowBlur = 0;
+  g.shadowOffsetY = 0;
+  g.beginPath(); g.arc(0, 0, r * 0.74, 0, Math.PI * 2);
+  g.fillStyle = playoff ? "#2a0507" : "#1a1305";
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = alpha(playoff ? "#ff8a8a" : "#ffd766", 0.8);
+  g.beginPath(); g.arc(0, 0, r * 0.66, 0, Math.PI * 2); g.stroke();
+  const words = STAMPS[key].toUpperCase().split(" ");
+  const lines = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(" "), words.slice(Math.ceil(words.length / 2)).join(" ")] : [words[0]!];
+  g.fillStyle = playoff ? "#ffd0d0" : "#ffe9a8";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  lines.forEach((line, i) => {
+    fit(g, line, (sz) => `${sz}px ${DISPLAY_FONT}`, Math.round(r * 0.42), r * 1.2, 12);
+    g.fillText(line, 0, (i - (lines.length - 1) / 2) * r * 0.4);
+  });
+  g.restore();
+}
+
+const SET_STATS: Record<CardSport, Array<[string, string]>> = {
+  nfl: [["pass_yd", "PASS YDS"], ["pass_td", "PASS TD"], ["rush_yd", "RUSH YDS"], ["rush_td", "RUSH TD"], ["rec", "REC"], ["rec_yd", "REC YDS"], ["rec_td", "REC TD"], ["sacks", "SACKS"], ["def_int", "INT"], ["tackles", "TKL"], ["fgm", "FG"]],
+  nba: [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["fg3m", "3PM"]],
+};
+
+function setCardStats(sport: CardSport, stats: Record<string, number>, max: number) {
+  const out: Array<{ label: string; value: string }> = [];
+  for (const [key, label] of SET_STATS[sport]) {
+    const v = stats[key];
+    if (typeof v !== "number" || !Number.isFinite(v) || v === 0) continue;
+    out.push({ label, value: Number.isInteger(v) ? String(v) : v.toFixed(1) });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+function shortDate(date: string) {
+  const d = new Date(`${date.slice(0, 10)}T12:00:00Z`);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).toUpperCase();
+}
+
+/** Draw a Set Card filling (0,0)–(CARD_W,CARD_H): the set's design, the game, the finish. */
+export function drawSetCard(g: Ctx, spec: SetCardArtSpec) {
+  const art = EDITION_ART[spec.design];
+  const pal = setPalette(spec.finish, spec.setColor);
+  const W = CARD_W, H = CARD_H, R = 56, F = 26;
+  const seed = `${spec.sport}:${spec.name}:${spec.gameDate}`;
+  const level = spec.finish === "moment" ? 7 : spec.finish === "gold" ? 3 : spec.finish === "foil" ? 2 : 0;
+  const team = vividColor(validHex(spec.teamColor) ?? spec.setColor);
+  const scene: Scene = { g, spec, pal, accent: pal.accent, team, teamDeep: deepColor(team, 0.1), seed, level, W, H };
+
+  g.save();
+  if (pal.glow) { g.shadowColor = pal.glow; g.shadowBlur = 50; }
+  framePath(g, art.frame, 0, 0, W, H, R);
+  g.fillStyle = metalGradient(g, 0, 0, W, H, pal.metal);
+  g.fill();
+  g.shadowBlur = 0;
+  brushFrame(g, art.frame, W, H, R);
+
+  framePath(g, art.frame, F, F, W - F * 2, H - F * 2, R - 16);
+  g.save();
+  g.clip();
+  const bg = g.createLinearGradient(0, 0, W * 0.3, H);
+  bg.addColorStop(0, pal.bg[0]);
+  bg.addColorStop(0.55, pal.bg[1]);
+  bg.addColorStop(1, pal.bg[2]);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+  const wash = g.createLinearGradient(0, 0, 0, H * 0.75);
+  wash.addColorStop(0, alpha(scene.teamDeep, 0.7));
+  wash.addColorStop(1, alpha(scene.teamDeep, 0));
+  g.fillStyle = wash;
+  g.fillRect(0, 0, W, H);
+  art.background(scene);
+
+  // Finish light.
+  if (spec.finish === "foil") {
+    g.save();
+    g.globalCompositeOperation = "screen";
+    for (let i = 0; i < 5; i += 1) {
+      const band = g.createLinearGradient(0, 0, W, H);
+      const o = 0.12 + i * 0.17;
+      band.addColorStop(Math.max(0, o - 0.06), "rgba(0,0,0,0)");
+      band.addColorStop(o, alpha(PRISM[i]!, 0.22));
+      band.addColorStop(Math.min(1, o + 0.06), "rgba(0,0,0,0)");
+      g.fillStyle = band;
+      g.fillRect(0, 0, W, H);
+    }
+    g.restore();
+  } else if (spec.finish === "gold") {
+    drawTierLight(g, "gold", W, H, seed, pal.accent);
+    const rnd = seeded(`${seed}-leaf`);
+    for (let i = 0; i < 40; i += 1) {
+      const x = rnd() * W, y = rnd() * H * 0.8, s = 4 + rnd() * 14;
+      g.save(); g.translate(x, y); g.rotate(rnd() * Math.PI);
+      g.fillStyle = alpha("#ffd766", 0.25 + rnd() * 0.45);
+      g.fillRect(-s / 2, -s / 3, s, s * 0.66);
+      g.restore();
+    }
+  } else if (spec.finish === "moment") {
+    drawTierLight(g, "goat", W, H, seed, pal.accent);
+  }
+
+  art.hero(scene, heroText(spec));
+
+  const fade = g.createLinearGradient(0, 820, 0, H);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0.35, "rgba(0,0,0,0.55)");
+  fade.addColorStop(1, "rgba(0,0,0,0.85)");
+  g.fillStyle = fade;
+  g.fillRect(0, 820, W, H - 820);
+  art.plate?.(scene);
+  const head = g.createLinearGradient(0, 0, 0, 260);
+  head.addColorStop(0, "rgba(0,0,0,0.6)");
+  head.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = head;
+  g.fillRect(0, 0, W, 260);
+
+  g.restore();
+
+  drawHairlines(g, art.frame, null, pal.accent, W, H, F, R, spec.finish === "foil");
+
+  // Header: set name + number, finish + serial.
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.7)";
+  g.shadowBlur = 14;
+  g.textAlign = "left";
+  g.textBaseline = "alphabetic";
+  g.fillStyle = pal.ink;
+  fit(g, spec.setName.toUpperCase(), (sz) => `${sz}px ${DISPLAY_FONT}`, 70, 420, 30);
+  g.fillText(spec.setName.toUpperCase(), 90, 150);
+  g.fillStyle = pal.muted;
+  g.font = `600 26px ${BODY_FONT}`;
+  g.fillText(`SET ${String(spec.setNumber).padStart(2, "0")}  ·  ${spec.sport.toUpperCase()}`, 92, 188);
+  g.restore();
+
+  {
+    const label = FINISH_LABEL[spec.finish].toUpperCase();
+    g.save();
+    g.font = `38px ${DISPLAY_FONT}`;
+    const tw = g.measureText(label).width + 44;
+    rr(g, W - 90 - tw, 104, tw, 54, 27);
+    g.fillStyle = metalGradient(g, W - 90 - tw, 104, W - 90, 158, pal.metal);
+    g.fill();
+    g.fillStyle = "rgba(0,0,0,0.78)";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(label, W - 90 - tw / 2, 133);
+    g.restore();
+  }
+  if (spec.serial && spec.printRun) {
+    g.save();
+    g.textAlign = "right";
+    g.fillStyle = pal.ink;
+    g.font = `40px ${DISPLAY_FONT}`;
+    g.shadowColor = "rgba(0,0,0,0.7)";
+    g.shadowBlur = 10;
+    g.fillText(`#${spec.serial} / ${spec.printRun}`, W - 92, 200);
+    g.restore();
+  }
+
+  // Stamps down the right side.
+  spec.stamps.slice(0, 3).forEach((k, i) => drawStamp(g, k, W - 120, 300 + i * 124, 54));
+
+  const info = [spec.position, spec.team, `${shortDate(spec.gameDate)}  ${spec.finalScore}`].filter(Boolean).join("  ·  ");
+  drawNameBlock(g, spec.name, info, art.align, { ink: pal.ink, muted: pal.muted, metal: pal.metal }, pal.accent);
+
+  // Stat panel: the box score line plus BB Score.
+  const py = 1170;
+  rr(g, 70, py, W - 140, 142, 24);
+  g.fillStyle = "rgba(0,0,0,0.5)";
+  g.fill();
+  g.strokeStyle = alpha(pal.accent, 0.35);
+  g.lineWidth = 2;
+  g.stroke();
+  const stats = setCardStats(spec.sport, spec.statLine, 4);
+  const cols = [...stats, { label: "BB SCORE", value: spec.bbScore.toFixed(1) }];
+  const colW = (W - 200) / cols.length;
+  cols.forEach((c, i) => {
+    const x = 100 + i * colW;
+    g.textAlign = "left";
+    g.fillStyle = i === cols.length - 1 ? pal.accent : pal.muted;
+    g.font = `600 22px ${BODY_FONT}`;
+    g.fillText(c.label, x, py + 44);
+    g.fillStyle = pal.ink;
+    g.font = `60px ${DISPLAY_FONT}`;
+    g.fillText(c.value, x, py + 108);
+  });
+
+  g.textAlign = "center";
+  g.fillStyle = alpha(pal.ink, 0.55);
+  g.font = `28px ${DISPLAY_FONT}`;
+  g.fillText(`BB SPORTS  ·  ${setCode(spec.setName, spec.setNumber)}`, W / 2, H - 46);
+  g.restore();
+}
+
+/* -------------------------------------------------------- Multiplier Cards */
+
+export interface MultiplierArtSpec {
+  sport: CardSport;
+  stat: string;
+  finish: MultiplierFinish;
+  strength: number;
+  setColor: string;
+  design?: SetDesign | undefined;
+}
+
+export function multiplierText(strength: number) {
+  return `×${Number.isInteger(strength) ? strength : strength.toFixed(2).replace(/0$/, "")}`;
+}
+
+/** Draw a Multiplier Card filling (0,0)–(CARD_W,CARD_H). */
+export function drawMultiplierCard(g: Ctx, spec: MultiplierArtSpec) {
+  const pal = setPalette(spec.finish, spec.setColor);
+  const W = CARD_W, H = CARD_H, R = 56, F = 26;
+  const stat = MULTIPLIER_STATS[spec.sport].find((s) => s.key === spec.stat) ?? MULTIPLIER_STATS[spec.sport][0]!;
+  const accent = pal.accent;
+  g.save();
+  if (pal.glow) { g.shadowColor = pal.glow; g.shadowBlur = 50; }
+  framePath(g, "chamfer", 0, 0, W, H, R);
+  g.fillStyle = metalGradient(g, 0, 0, W, H, pal.metal);
+  g.fill();
+  g.shadowBlur = 0;
+  brushFrame(g, "chamfer", W, H, R);
+  framePath(g, "chamfer", F, F, W - F * 2, H - F * 2, R - 16);
+  g.save();
+  g.clip();
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#07080d");
+  bg.addColorStop(1, deepColor(accent, 0.1));
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = 600;
+  // Energy rings and charge lines.
+  glowAt(g, cx, cy, 520, accent, 0.55);
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 9; i += 1) {
+    g.lineWidth = 2 + (i % 3);
+    g.strokeStyle = alpha(i % 2 ? accent : "#ffffff", 0.12 + (i % 3) * 0.06);
+    g.beginPath(); g.arc(cx, cy, 120 + i * 48, -0.3 + i * 0.4, Math.PI * 1.4 + i * 0.4); g.stroke();
+  }
+  const rnd = seeded(`${spec.sport}-${spec.stat}`);
+  for (let i = 0; i < 48; i += 1) {
+    const a = rnd() * Math.PI * 2, r0 = 200 + rnd() * 120, r1 = r0 + 80 + rnd() * 240;
+    g.strokeStyle = alpha(accent, 0.15 + rnd() * 0.35);
+    g.lineWidth = 1 + rnd() * 2.5;
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke();
+  }
+  g.restore();
+  if (spec.finish === "foil") drawTierLight(g, "platinum", W, H, "mult", accent);
+  if (spec.finish === "gold") drawTierLight(g, "goat", W, H, "mult", accent);
+  drawGuilloche(g, cx, cy, 300, alpha(accent, 0.16), { loops: 32, ratio: 0.4, width: 1.2 });
+  const scene: Scene = { g, spec: { name: stat.label }, pal, accent, team: accent, teamDeep: deepColor(accent, 0.1), seed: spec.stat, level: 3, W, H };
+  drawNumeral(g, multiplierText(spec.strength), cx, cy + 150, numeralFor(scene, { size: 400, maxW: 700, skew: -0.1 }));
+  g.restore();
+
+  drawHairlines(g, "chamfer", null, accent, W, H, F, R, spec.finish === "foil");
+
+  g.save();
+  g.textAlign = "left";
+  g.textBaseline = "alphabetic";
+  g.fillStyle = pal.ink;
+  g.font = `64px ${DISPLAY_FONT}`;
+  g.fillText("MULTIPLIER", 90, 150);
+  g.fillStyle = pal.muted;
+  g.font = `600 26px ${BODY_FONT}`;
+  g.fillText(`${spec.sport.toUpperCase()}  ·  NEXT GAME ONLY`, 92, 188);
+  const label = FINISH_LABEL[spec.finish].toUpperCase();
+  g.font = `38px ${DISPLAY_FONT}`;
+  const tw = g.measureText(label).width + 44;
+  rr(g, W - 90 - tw, 104, tw, 54, 27);
+  g.fillStyle = metalGradient(g, W - 90 - tw, 104, W - 90, 158, pal.metal);
+  g.fill();
+  g.fillStyle = "rgba(0,0,0,0.78)";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(label, W - 90 - tw / 2, 133);
+  g.restore();
+
+  g.save();
+  g.textAlign = "center";
+  g.textBaseline = "alphabetic";
+  g.fillStyle = accent;
+  fit(g, stat.short, (sz) => `${sz}px ${DISPLAY_FONT}`, 200, W - 200, 60);
+  g.shadowColor = "rgba(0,0,0,0.7)";
+  g.shadowBlur = 18;
+  g.fillText(stat.short, W / 2, 1080);
+  g.shadowBlur = 0;
+  g.fillStyle = pal.ink;
+  g.font = `600 38px ${BODY_FONT}`;
+  g.fillText(`${stat.label.toUpperCase()} MULTIPLIER`, W / 2, 1140);
+  g.fillStyle = pal.muted;
+  g.font = `500 28px ${BODY_FONT}`;
+  g.fillText(`Put it on a Player Card. His ${stat.label.toLowerCase()} next game`, W / 2, 1210);
+  g.fillText(`earn ${multiplierText(spec.strength)} bonus XP.`, W / 2, 1250);
+  g.fillStyle = alpha(pal.ink, 0.55);
+  g.font = `28px ${DISPLAY_FONT}`;
+  g.fillText("BB SPORTS", W / 2, H - 46);
+  g.restore();
+  g.restore();
+}
+
+/* -------------------------------------------------------- packs and backs */
+
+export const PACK_W = 1000;
+export const PACK_H = 1600;
+
+export interface PackArtSpec {
+  design: SetDesign;
+  setName: string;
+  setNumber: number;
+  setColor: string;
+  tagline: string;
+  sport: CardSport;
+}
+
+/** The sealed pack's wrapper: the set's art, foil crimps, and the set name. */
+export function drawPackWrapper(g: Ctx, spec: PackArtSpec) {
+  const W = PACK_W, H = PACK_H;
+  const art = EDITION_ART[spec.design];
+  const pal = setPalette("foil", spec.setColor);
+  const color = vividColor(spec.setColor);
+  const scene: Scene = { g, spec: { name: spec.setName }, pal: { ...pal, accent: color }, accent: color, team: color, teamDeep: deepColor(color, 0.1), seed: `pack-${spec.setName}`, level: 4, W, H: 1400 };
+  g.save();
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, deepColor(color, 0.16));
+  bg.addColorStop(1, "#04050a");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+  // Set art fills the middle of the wrapper.
+  g.save();
+  g.translate(0, 110);
+  art.background(scene);
+  g.restore();
+  drawGuilloche(g, W / 2, 700, 420, alpha(color, 0.14), { loops: 44, ratio: 0.34, width: 1.4 });
+  drawNumeral(g, String(spec.setNumber).padStart(2, "0"), W / 2, 930, numeralFor(scene, { size: 640, maxW: 640, face: ["#ffffff", "#c7d3df", color, "#eef4fb", "#9fb0c2"], glow: alpha(color, 0.6), glowBlur: 90 }));
+
+  // Foil sheen across the whole wrapper.
+  g.save();
+  g.globalCompositeOperation = "screen";
+  const sheen = g.createLinearGradient(0, 0, W, H);
+  sheen.addColorStop(0.2, "rgba(255,255,255,0)");
+  sheen.addColorStop(0.38, "rgba(255,255,255,0.18)");
+  sheen.addColorStop(0.46, "rgba(255,255,255,0)");
+  sheen.addColorStop(0.62, alpha(PRISM[1]!, 0.12));
+  sheen.addColorStop(0.7, "rgba(255,255,255,0)");
+  g.fillStyle = sheen;
+  g.fillRect(0, 0, W, H);
+  g.restore();
+
+  // Name block.
+  const plate = g.createLinearGradient(0, 1010, 0, 1420);
+  plate.addColorStop(0, "rgba(0,0,0,0)");
+  plate.addColorStop(0.3, "rgba(0,0,0,0.6)");
+  plate.addColorStop(1, "rgba(0,0,0,0.75)");
+  g.fillStyle = plate;
+  g.fillRect(0, 1010, W, 420);
+  g.textAlign = "center";
+  g.textBaseline = "alphabetic";
+  g.fillStyle = metalGradient(g, 0, 1060, 0, 1230, ["#ffffff", "#ffffff", vividColor(spec.setColor)]);
+  fit(g, spec.setName.toUpperCase(), (sz) => `${sz}px ${DISPLAY_FONT}`, 230, W - 160, 80);
+  g.shadowColor = "rgba(0,0,0,0.7)";
+  g.shadowBlur = 24;
+  g.fillText(spec.setName.toUpperCase(), W / 2, 1220);
+  g.shadowBlur = 0;
+  g.fillStyle = "#ffffff";
+  g.font = `52px ${DISPLAY_FONT}`;
+  g.fillText(`${spec.sport.toUpperCase()} PACK  ·  SET ${String(spec.setNumber).padStart(2, "0")}`, W / 2, 1290);
+  g.fillStyle = "rgba(255,255,255,0.75)";
+  g.font = `600 30px ${BODY_FONT}`;
+  g.fillText("3 SET CARDS  +  1 MULTIPLIER CARD", W / 2, 1345);
+  if (spec.tagline) {
+    g.fillStyle = "rgba(255,255,255,0.6)";
+    g.font = `500 26px ${BODY_FONT}`;
+    g.fillText(clip(g, spec.tagline, W - 180), W / 2, 1392);
+  }
+
+  // Foil crimps, top and bottom.
+  for (const [y0, h] of [[0, 120], [H - 120, 120]] as const) {
+    const foil = g.createLinearGradient(0, y0, W, y0 + h);
+    ["#f4f7fa", "#9aa3ae", "#ffffff", color, "#7d8691", "#eef1f5"].forEach((c, i, arr) => foil.addColorStop(i / (arr.length - 1), c));
+    g.fillStyle = foil;
+    g.fillRect(0, y0, W, h);
+    g.strokeStyle = "rgba(0,0,0,0.22)";
+    g.lineWidth = 2;
+    for (let x = 6; x < W; x += 12) { g.beginPath(); g.moveTo(x, y0 + 8); g.lineTo(x, y0 + h - 8); g.stroke(); }
+    // Saw-tooth seal edge.
+    g.fillStyle = "rgba(0,0,0,0.35)";
+    const edge = y0 === 0 ? h : y0;
+    g.beginPath();
+    for (let x = 0; x <= W; x += 24) { g.lineTo(x, edge); g.lineTo(x + 12, edge + (y0 === 0 ? 10 : -10)); }
+    g.lineTo(W, edge);
+    g.closePath();
+    g.fill();
+  }
+  g.fillStyle = "rgba(0,0,0,0.75)";
+  g.font = `56px ${DISPLAY_FONT}`;
+  g.textAlign = "center";
+  g.fillText("BB SPORTS", W / 2, 80);
+  g.font = `600 26px ${BODY_FONT}`;
+  g.fillText("TEAR HERE", W / 2, H - 48);
+  g.restore();
+}
+
+/** The back of every Set Card in a set (face-down in the reveal). */
+export function drawCardBack(g: Ctx, spec: { setName: string; setNumber: number; setColor: string }) {
+  const W = CARD_W, H = CARD_H, R = 56, F = 26;
+  const color = vividColor(spec.setColor);
+  g.save();
+  framePath(g, "round", 0, 0, W, H, R);
+  g.fillStyle = metalGradient(g, 0, 0, W, H, ["#e9eef4", "#7c8692", color, "#4e5762", "#d7dde4"]);
+  g.fill();
+  framePath(g, "round", F, F, W - F * 2, H - F * 2, R - 16);
+  g.save();
+  g.clip();
+  const bg = g.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, H * 0.7);
+  bg.addColorStop(0, deepColor(color, 0.24));
+  bg.addColorStop(1, "#04050a");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+  for (let y = 40; y < H; y += 10) {
+    g.strokeStyle = alpha(color, 0.06);
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let x = 0; x <= W; x += 14) { const yy = y + Math.sin(x / 40 + y / 70) * 4; if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy); }
+    g.stroke();
+  }
+  drawGuilloche(g, W / 2, H / 2, 380, alpha(color, 0.35), { loops: 48, ratio: 0.34, width: 1.4 });
+  drawGuilloche(g, W / 2, H / 2, 260, alpha("#ffffff", 0.18), { loops: 32, ratio: 0.62, width: 1 });
+  g.restore();
+  g.lineWidth = 3;
+  g.strokeStyle = alpha(color, 0.8);
+  framePath(g, "round", F + 14, F + 14, W - (F + 14) * 2, H - (F + 14) * 2, R - 26);
+  g.stroke();
+  ringText(g, `${spec.setName.toUpperCase()} · SET ${String(spec.setNumber).padStart(2, "0")} · BB SPORTS · `, W / 2, H / 2, 300, 30, alpha("#ffffff", 0.7));
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = metalGradient(g, W / 2 - 160, H / 2 - 160, W / 2 + 160, H / 2 + 160, ["#ffffff", "#c7d3df", color, "#eef4fb"]);
+  g.shadowColor = alpha(color, 0.8);
+  g.shadowBlur = 40;
+  g.font = `300px ${DISPLAY_FONT}`;
+  g.fillText("BB", W / 2, H / 2 + 20);
   g.restore();
 }
 
@@ -1377,6 +2018,47 @@ export async function paintMoment(target: HTMLCanvasElement, spec: MomentArtSpec
   drawMoment(g, spec);
 }
 
+/** Paint any 1000-wide card art onto an on-screen canvas at its CSS size × device pixels. */
+async function paintScaled(target: HTMLCanvasElement, cssWidth: number, w0: number, h0: number, draw: (g: Ctx) => void) {
+  await fontsReady();
+  const ratio = Math.min(3, typeof window === "undefined" ? 2 : window.devicePixelRatio || 2);
+  const w = Math.round(cssWidth * ratio);
+  target.width = w;
+  target.height = Math.round((w * h0) / w0);
+  const g = target.getContext("2d");
+  if (!g) return;
+  g.setTransform(w / w0, 0, 0, w / w0, 0, 0);
+  g.clearRect(0, 0, w0, h0);
+  draw(g);
+}
+
+export function paintSetCard(target: HTMLCanvasElement, spec: SetCardArtSpec, cssWidth: number) {
+  return paintScaled(target, cssWidth, CARD_W, CARD_H, (g) => drawSetCard(g, spec));
+}
+
+export function paintMultiplierCard(target: HTMLCanvasElement, spec: MultiplierArtSpec, cssWidth: number) {
+  return paintScaled(target, cssWidth, CARD_W, CARD_H, (g) => drawMultiplierCard(g, spec));
+}
+
+export function paintPack(target: HTMLCanvasElement, spec: PackArtSpec, cssWidth: number) {
+  return paintScaled(target, cssWidth, PACK_W, PACK_H, (g) => drawPackWrapper(g, spec));
+}
+
+export function paintCardBack(target: HTMLCanvasElement, spec: { setName: string; setNumber: number; setColor: string }, cssWidth: number) {
+  return paintScaled(target, cssWidth, CARD_W, CARD_H, (g) => drawCardBack(g, spec));
+}
+
+/** 1080×1350 image of one Set Card. */
+export async function setCardImage(spec: SetCardArtSpec): Promise<Blob | null> {
+  await fontsReady();
+  const { c, g } = canvas(1080, 1350);
+  backdrop(g, 1080, 1350, alpha(vividColor(spec.setColor), 0.3));
+  const scale = 0.86;
+  g.setTransform(scale, 0, 0, scale, (1080 - CARD_W * scale) / 2, (1350 - CARD_H * scale) / 2);
+  drawSetCard(g, spec);
+  return toBlob(c);
+}
+
 /** 1080×1350 (Instagram portrait) image of one card. */
 export async function cardImage(spec: CardArtSpec): Promise<Blob | null> {
   await fontsReady();
@@ -1536,11 +2218,12 @@ export async function explainerImage(): Promise<Blob | null> {
   y = heroY + CARD_H * hs + 130;
 
   heading("HOW IT WORKS");
-  bullet("1. Collect any player", "Every NFL and NBA player has a card. Same price for everyone in a sport — 500 BB Points for NFL, 400 for NBA. Your first card is free.");
-  bullet("2. It levels up from real games", "Every game he plays after you get the card adds XP equal to his BB Score. Great games add more; games he misses add nothing.");
-  bullet("3. Boosts", "Playoff game ×2 · Primetime ×1.25 · In your fantasy lineup ×1.25 · Milestone game +100 XP.");
-  bullet("4. All-time, every season", "Cards never reset. XP keeps stacking year after year, and each season you hold the card unlocks that season's new design. Swipe through them and show off your favorite.");
-  bullet("5. Your mint number", "Each copy shows the order it was collected — #1 is the first person ever to own that player. It never changes.");
+  bullet("1. Collect any player", "Every NFL and NBA player has a Player Card. 500 BB Points for NFL, 400 for NBA. Your first card is free. It keeps your mint number forever.");
+  bullet("2. It levels up from real games", "Every game he plays after you get the card adds XP from his BB Score. Playoffs ×2, primetime ×1.25, in your fantasy lineup ×1.25.");
+  bullet("3. Open packs", "1 free pack a day, plus up to 3 more for BB Points. Each has 3 Set Cards from real games and 1 Multiplier Card. Odds are shown before you open.");
+  bullet("4. Set Cards level him up", "Every Set Card you own of a player adds XP to his Player Card. Foil, Gold and Moment finishes add more, and collecting more cards and more sets multiplies it.");
+  bullet("5. Multipliers", "Put a Multiplier on a Player Card — blocks, assists, rushing yards and more. His next game, that stat earns bonus XP.");
+  bullet("6. A new set every two weeks", "Each set has its own design and retires for good when it ends.");
   y += 10;
 
   // Tier ladder.
@@ -1569,9 +2252,9 @@ export async function explainerImage(): Promise<Blob | null> {
   g.setTransform(ms, 0, 0, ms, (W - MOMENT_W * ms) / 2, y);
   drawMoment(g, { sport: "nba", name: "Big Night", position: "PG", team: "BB", opponent: "OPP", gameDate: "2026-11-05", finalScore: "W 121-114", rarity: "historic", bbScore: 98.1, milestone: "Triple-double", headline: "", statLine: { pts: 44, reb: 12, ast: 11, stl: 3, fg3m: 7 }, copyNo: 1, copies: 5 });
   y += MOMENT_H * ms + 70;
-  bullet("Only 5 copies. 24 hours.", "When a player has one of the biggest games of the night, a Moment Card drops. One copy per person, first come first served — when the 24 hours are up, it's gone for good.");
-  bullet("Owners go first", "If you own that player's card, you get the first hour to claim before everyone else.");
-  bullet("Rarity comes from the game", "Highlight, Signature or Historic — set by how big the game was, never by chance. Moment Cards show on the back of your Player Card and add XP to it.");
+  bullet("Only 10 copies.", "When a player has one of the biggest games of the night, a Moment Card drops: 5 copies to claim for 24 hours, 5 hidden in packs. When they're gone, they're gone.");
+  bullet("Owners get a heads-up", "If you own that player's card, you hear about it an hour before claiming opens.");
+  bullet("Rarity comes from the game", "Highlight, Signature or Historic — set by how big the game was. Moment Cards add the most XP to that player's card.");
   y += 10;
 
   // Footer.
@@ -1579,7 +2262,7 @@ export async function explainerImage(): Promise<Blob | null> {
   g.fillStyle = "rgba(255,255,255,0.08)";
   g.fillRect(70, y, W - 140, 2);
   y += 60;
-  body("No packs, no random pulls, no trading. BB Points are free, earned in the app, and have no cash value.", "#d6deea", 30);
+  body("Pack odds are published and the same for everyone. No trading. BB Points are free, earned in the app, can't be bought, and have no cash value.", "#d6deea", 30);
   y += 60;
   g.textAlign = "center";
   g.fillStyle = gold;

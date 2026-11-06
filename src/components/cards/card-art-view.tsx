@@ -70,7 +70,7 @@ export function specFromMoment(m: OwnedMoment | DropRow, copyNo: number | null):
   };
 }
 
-function useReducedMotion() {
+export function useReducedMotion() {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -84,7 +84,7 @@ function useReducedMotion() {
 }
 
 /** Tilt + moving shine, shared by cards and Moments. Touch-drag works on phones. */
-function useTilt(enabled: boolean) {
+export function useTilt(enabled: boolean) {
   const [state, setState] = useState({ rx: 0, ry: 0, x: 50, y: 30, active: false });
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     if (!enabled) return;

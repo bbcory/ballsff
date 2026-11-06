@@ -1,5 +1,6 @@
 import { getAutoRankSettings, setAutoRank } from "@/lib/auto-rank.functions";
 import { AdminCardsTools } from "@/components/cards/admin-cards-tools";
+import { SetStudio } from "@/components/cards/set-studio";
 import { DesignSwitch, SpeedReadoutSwitch } from "@/components/admin/design-switch";
 import { PffSwitch } from "@/components/admin/pff-switch";
 import { PointsAdjuster } from "@/components/admin/points-adjuster";
@@ -477,6 +478,7 @@ function OwnerTools() {
       <PffSwitch />
 
       <AdminCardsTools />
+      <SetStudio />
 
       <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0">

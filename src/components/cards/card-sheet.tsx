@@ -1,56 +1,32 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, Loader2, Pin, PinOff, Table2, UserRound } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pin, PinOff, Table2, UserRound, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { BoxScoreLink, MomentArt, PlayerCardArt, bestGameRef, momentGameRef, specFromCard, specFromMoment } from "./card-art-view";
 import { MOMENT_PALETTE, cardImage, momentImage } from "@/lib/card-art";
-import { MOMENT_LABEL, TIER_LABEL, editionStyle, seasonLabel, tierProgress } from "@/lib/cards";
-import { setCardEdition, setLockerSettings, type LockerCard, type OwnedMoment } from "@/lib/cards.functions";
+import { MOMENT_LABEL, TIER_LABEL, tierProgress } from "@/lib/cards";
+import { setLockerSettings, type LockerCard, type OwnedMoment } from "@/lib/cards.functions";
+import { CRAFT_COST, FINISH_LABEL, multiplierStat } from "@/lib/packs";
+import { craftSetCard } from "@/lib/packs.functions";
+import { binderQuery, craftOptionsQuery } from "@/lib/packs-queries";
+import type { SetCardView } from "@/lib/packs.server";
+import { haptic } from "@/lib/haptics";
+import { SetCardArt, specFromSetCard } from "./set-card-art";
+import { SetCardSheet } from "./binder";
 
 
-/** Save a canvas image through the share sheet (phone) or a download (desktop). */
-export function SaveImageButton({ make, filename, title, label = "Save image", className = "" }: {
-  make: () => Promise<Blob | null>;
-  filename: string;
-  title: string;
-  label?: string;
-  className?: string;
-}) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <Button
-      type="button"
-      variant="secondary"
-      className={className}
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          const blob = await make();
-          if (!blob) throw new Error("no image");
-          const { shareImage } = await import("@/lib/story-card");
-          await shareImage(blob, filename, title);
-        } catch {
-          toast.error("Couldn't make the image. Try again.");
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} {label}
-    </Button>
-  );
-}
+export { SaveImageButton } from "./save-image-button";
+import { SaveImageButton } from "./save-image-button";
 
 function slug(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "card";
 }
 
-/** Full view of one Player Card: front with editions, back with Moments. */
+/** Full view of one Player Card: the card, how it levels, its Set Cards, Multipliers and Moments. */
 export function CardSheet({
   card,
   owner,
@@ -68,18 +44,16 @@ export function CardSheet({
 }) {
   const qc = useQueryClient();
   const [side, setSide] = useState<"front" | "back">("front");
-  const [season, setSeason] = useState<string>("");
   const [moment, setMoment] = useState<OwnedMoment | null>(null);
+  const [setCard, setSetCard] = useState<SetCardView | null>(null);
+  const [crafting, setCrafting] = useState(false);
+  const binder = useQuery({ ...binderQuery(), enabled: open && editable });
+  const craft = useQuery({ ...craftOptionsQuery(card?.sport ?? "nba", card?.athleteId ?? "0"), enabled: open && editable && crafting && Boolean(card) });
 
   useEffect(() => {
-    if (card) { setSeason(card.displaySeason); setSide("front"); }
+    if (card) { setSide("front"); setCrafting(false); }
   }, [card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const display = useMutation({
-    mutationFn: (s: string) => setCardEdition({ data: { cardId: card!.id, season: s } }),
-    onSuccess: () => { toast.success("Edition set."); void qc.invalidateQueries({ queryKey: ["cards"] }); },
-    onError: (e: Error) => toast.error(e.message),
-  });
   const pinned = card ? showcase.includes(card.id) : false;
   const pin = useMutation({
     mutationFn: () => {
@@ -89,12 +63,16 @@ export function CardSheet({
     onSuccess: () => { toast.success(pinned ? "Removed from your profile." : "Pinned to your profile."); void qc.invalidateQueries({ queryKey: ["cards"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const make = useMutation({
+    mutationFn: (gameId: string) => craftSetCard({ data: { sport: card!.sport, athleteId: card!.athleteId, gameId } }),
+    onSuccess: () => { haptic("success"); toast.success("Card made. It's in your binder."); void qc.invalidateQueries({ queryKey: ["cards"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   if (!card) return null;
-  const chosen = season || card.displaySeason;
-  const spec = specFromCard(card, { season: chosen, owner });
+  const spec = { ...specFromCard(card, { owner }), setCards: card.collection.cards };
   const prog = tierProgress(card.xp);
-  const edition = editionStyle(chosen);
+  const mySetCards = (binder.data?.cards ?? []).filter((c) => c.sport === card.sport && c.athleteId === card.athleteId);
 
   return (
     <>
@@ -107,7 +85,7 @@ export function CardSheet({
           <div className="mx-auto mt-1 flex w-full max-w-xs gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
             {(["front", "back"] as const).map((s) => (
               <button key={s} type="button" onClick={() => setSide(s)} className={`h-8 flex-1 rounded-md ${side === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                {s === "front" ? "Card" : `Moment Cards (${card.moments.length})`}
+                {s === "front" ? "Card" : `Moments (${card.moments.length})`}
               </button>
             ))}
           </div>
@@ -115,7 +93,6 @@ export function CardSheet({
           {side === "front" ? (
             <div className="mt-4 flex flex-col items-center gap-4">
               <PlayerCardArt spec={spec} width={300} className="mx-auto" bestGame={bestGameRef(card)} />
-              {card.bestGameId && <p className="-mt-2 text-[11px] text-muted-foreground">Tap "Best game" on the card for that box score.</p>}
 
               <div className="w-full max-w-sm space-y-1.5">
                 <div className="flex items-baseline justify-between text-sm">
@@ -131,23 +108,68 @@ export function CardSheet({
                 </p>
               </div>
 
-              {card.editions.length > 0 && (
+              <div className="grid w-full max-w-sm grid-cols-2 gap-2 text-[12px]">
+                <div className="rounded-xl bg-surface-2 p-2.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">From his games</p>
+                  <p className="font-display text-2xl">{Math.floor(card.liveXp).toLocaleString()}</p>
+                  <p className="text-muted-foreground">{card.games} game{card.games === 1 ? "" : "s"} since you got him</p>
+                </div>
+                <div className="rounded-xl bg-surface-2 p-2.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">From Set Cards</p>
+                  <p className="font-display text-2xl">{Math.floor(card.collection.xp).toLocaleString()}</p>
+                  <p className="text-muted-foreground">{card.collection.cards} card{card.collection.cards === 1 ? "" : "s"} · {card.collection.sets} set{card.collection.sets === 1 ? "" : "s"} · ×{card.collection.multiplier.toFixed(2)}</p>
+                </div>
+              </div>
+
+              <div className="w-full max-w-sm rounded-xl border border-border p-2.5 text-[12px]">
+                <p className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className="flex items-center gap-1"><Zap className="h-3.5 w-3.5" /> Multipliers</span>
+                  <span>{card.multipliers.length}/{card.slots} slots</span>
+                </p>
+                {card.multipliers.length === 0 ? (
+                  <p className="mt-1 text-muted-foreground">None placed. {editable ? "Place one from your binder — it counts for his next game." : ""}</p>
+                ) : (
+                  <ul className="mt-1 space-y-0.5">
+                    {card.multipliers.map((m) => <li key={m.id} className="font-semibold">{multiplierStat(m.sport, m.stat)?.label} ×{m.strength} · next game</li>)}
+                  </ul>
+                )}
+                <p className="mt-1 text-[11px] text-muted-foreground">Gold adds a 2nd slot, Diamond a 3rd.</p>
+              </div>
+
+              {editable && (
                 <div className="w-full">
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Season editions</p>
-                  <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
-                    {card.editions.map((s) => (
-                      <button key={s} type="button" onClick={() => setSeason(s)} className={`w-24 shrink-0 snap-start rounded-xl p-1 text-left ${s === chosen ? "ring-2 ring-primary" : ""}`}>
-                        <PlayerCardArt spec={specFromCard(card, { season: s })} width={88} interactive={false} />
-                        <p className="mt-1 truncate text-[10px] font-semibold uppercase">{seasonLabel(card.sport, s)}</p>
-                        <p className="truncate text-[10px] text-muted-foreground">{editionStyle(s).name}{s === card.displaySeason ? " · showing" : ""}</p>
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground">Every season you hold this card unlocks that season's design.</p>
-                  {editable && chosen !== card.displaySeason && (
-                    <Button type="button" className="mt-2 w-full" disabled={display.isPending} onClick={() => display.mutate(chosen)}>
-                      Show the {seasonLabel(card.sport, chosen)} {edition.name} edition
-                    </Button>
+                  <p className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                    <span>His Set Cards ({mySetCards.length})</span>
+                    <button type="button" onClick={() => setCrafting((v) => !v)} className="normal-case tracking-normal text-primary">{crafting ? "Close" : "Make a card"}</button>
+                  </p>
+                  {crafting && (
+                    <div className="mb-2 rounded-xl bg-surface-2 p-2.5 text-[12px]">
+                      <p className="text-muted-foreground">Spend {CRAFT_COST} Set Points on a Standard card of one of his games in the live set{binder.data ? ` · you have ${binder.data.setPoints}` : ""}.</p>
+                      {craft.isLoading ? <p className="mt-2 text-muted-foreground">Loading his games…</p> : !craft.data?.set ? <p className="mt-2 text-muted-foreground">No set is live right now.</p> : craft.data.options.length === 0 ? (
+                        <p className="mt-2 text-muted-foreground">No games of his left to make in {craft.data.set.name}.</p>
+                      ) : (
+                        <ul className="mt-2 space-y-1.5">
+                          {craft.data.options.map((o) => (
+                            <li key={o.gameId} className="flex items-center justify-between gap-2">
+                              <span className="min-w-0 truncate">{new Date(`${o.gameDate}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} · {o.finalScore || "Final"} · BB {o.bbScore.toFixed(1)}</span>
+                              <Button type="button" size="sm" className="h-7 shrink-0" disabled={make.isPending || (binder.data?.setPoints ?? 0) < CRAFT_COST} onClick={() => make.mutate(o.gameId)}>Make · {CRAFT_COST}</Button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  {mySetCards.length === 0 ? (
+                    <p className="rounded-xl bg-surface-2 p-3 text-center text-[12px] text-muted-foreground">No Set Cards of {card.name} yet. Open packs — every one you pull levels this card up.</p>
+                  ) : (
+                    <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1">
+                      {mySetCards.map((c) => (
+                        <button key={c.id} type="button" onClick={() => setSetCard(c)} className="w-24 shrink-0 snap-start text-left">
+                          <SetCardArt spec={specFromSetCard(c)} width={96} interactive={false} />
+                          <p className="mt-0.5 truncate text-[10px] font-semibold uppercase">{c.setName} · {FINISH_LABEL[c.finish]}</p>
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
               )}
@@ -177,7 +199,7 @@ export function CardSheet({
               </div>
               {card.moments.length === 0 ? (
                 <p className="rounded-lg border border-border bg-surface-2 p-4 text-center text-[12px] text-muted-foreground">
-                  No Moment Cards of {card.name} yet. When he has a huge game, a 5-copy Moment Card drops — and as an owner you get the first hour to claim it.
+                  No claimed Moment Cards of {card.name} yet. When he has a huge game, a Moment drops — owners hear about it an hour before claiming opens.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -207,6 +229,7 @@ export function CardSheet({
         </SheetContent>
       </Sheet>
       <MomentSheet moment={moment} copyNo={moment?.copyNo ?? null} open={Boolean(moment)} onOpenChange={(o) => { if (!o) setMoment(null); }} />
+      <SetCardSheet card={setCard} open={Boolean(setCard)} onOpenChange={(o) => { if (!o) setSetCard(null); }} />
     </>
   );
 }

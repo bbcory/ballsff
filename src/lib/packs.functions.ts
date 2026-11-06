@@ -1,0 +1,207 @@
+/**
+ * Cards 2.0: client → server bridge for packs, the binder, crafting,
+ * Multiplier Cards and Set Studio. Rolls and writes happen server-side only
+ * (packs.server.ts + the 0179 SQL functions). BB Points have no cash value.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { CARD_SPORTS, tierFor, type CardTier } from "./cards";
+import { SET_DESIGNS, collectionXp, tierChange, type CardSetInfo } from "./packs";
+import { friendly } from "./cards.functions";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+async function admin(): Promise<any> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+const sportSchema = z.enum(CARD_SPORTS);
+const athleteSchema = z.string().regex(/^[0-9A-Za-z_-]{1,40}$/);
+
+async function requireAdmin(context: any) {
+  const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (!isAdmin) throw new Error("Site admin only.");
+}
+
+/** Live set (public): for signed-out visitors and the intro. */
+export const getLiveSet = createServerFn({ method: "GET" }).handler(async () => {
+  const packs = await import("./packs.server");
+  const db = await admin();
+  const state = await packs.packState(db, null);
+  return { set: state.set, next: state.next, day: state.day };
+});
+
+/** The pack store: live set, packs left today, guarantees, Set Points. */
+export const getPackStore = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const packs = await import("./packs.server");
+    const db = await admin();
+    const [state, { data: wallet }] = await Promise.all([packs.packState(db, context.userId), db.rpc("predict_wallet", { _uid: context.userId })]);
+    return { ...state, balance: Number((wallet as any)?.balance ?? 0) };
+  });
+
+/** Player Card XP per athlete (live + collection), for level-up detection around a pack. */
+async function cardXpFor(db: any, userId: string, sport: string, athleteIds: string[]) {
+  const packs = await import("./packs.server");
+  const out = new Map<string, { cardId: string; xp: number }>();
+  if (!athleteIds.length) return out;
+  const { data: cards } = await db.from("user_cards").select("id, athlete_id, xp").eq("user_id", userId).eq("sport", sport).in("athlete_id", athleteIds);
+  if (!(cards ?? []).length) return out;
+  const setCards = (await packs.loadSetCards(db, userId)).filter((c) => c.sport === sport && athleteIds.includes(c.athleteId));
+  for (const c of (cards ?? []) as any[]) {
+    const mine = setCards.filter((s) => s.athleteId === c.athlete_id);
+    const col = collectionXp(mine.map((s) => ({ setId: s.setId, finish: s.finish, bbScore: s.bbScore, stamps: s.stamps.length })));
+    out.set(c.athlete_id, { cardId: c.id, xp: Math.round((Number(c.xp) + col.xp) * 10) / 10 });
+  }
+  return out;
+}
+
+export interface PackLevelUp {
+  athleteId: string;
+  cardId: string;
+  from: CardTier;
+  to: CardTier;
+  xpBefore: number;
+  xpAfter: number;
+}
+
+export const openPackFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; free: boolean }) => ({ sport: sportSchema.parse(d.sport), free: Boolean(d.free) }))
+  .handler(async ({ data, context }) => {
+    const packs = await import("./packs.server");
+    const db = await admin();
+    try {
+      const { data: owned } = await db.from("user_cards").select("athlete_id").eq("user_id", context.userId).eq("sport", data.sport).limit(2000);
+      const ownedIds = ((owned ?? []) as any[]).map((r) => String(r.athlete_id));
+      const before = await cardXpFor(db, context.userId, data.sport, ownedIds);
+      const res = await packs.openPack(context.userId, data.sport, data.free);
+      const touched = [...new Set(res.cards.map((c) => c.athleteId))].filter((id) => before.has(id));
+      const after = await cardXpFor(db, context.userId, data.sport, touched);
+      const levelUps: PackLevelUp[] = [];
+      const gains: Record<string, { cardId: string; xpBefore: number; xpAfter: number; tier: CardTier }> = {};
+      for (const id of touched) {
+        const b = before.get(id)!;
+        const a = after.get(id);
+        if (!a) continue;
+        gains[id] = { cardId: a.cardId, xpBefore: b.xp, xpAfter: a.xp, tier: tierFor(a.xp) };
+        const change = tierChange(b.xp, a.xp);
+        if (change) levelUps.push({ athleteId: id, cardId: a.cardId, ...change, xpBefore: b.xp, xpAfter: a.xp });
+      }
+      return { ...res, levelUps, gains };
+    } catch (e: any) {
+      throw friendly(e, "Couldn't open this pack. Try again.");
+    }
+  });
+
+/** Your binder: every Set Card, Multiplier Cards, sets and Set Points. */
+export const getBinder = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const packs = await import("./packs.server");
+    const db = await admin();
+    const sets = await packs.loadSets(db);
+    const [cards, multipliers, { data: s }] = await Promise.all([
+      packs.loadSetCards(db, context.userId, sets),
+      packs.loadMultipliers(db, context.userId),
+      db.from("card_settings").select("set_points").eq("user_id", context.userId).maybeSingle(),
+    ]);
+    return { cards, multipliers, sets, setPoints: Number(s?.set_points ?? 0) };
+  });
+
+export const getCraftOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; athleteId: string }) => ({ sport: sportSchema.parse(d.sport), athleteId: athleteSchema.parse(String(d.athleteId)) }))
+  .handler(async ({ data, context }) => {
+    const packs = await import("./packs.server");
+    return packs.craftOptions(context.userId, data.sport, data.athleteId);
+  });
+
+export const craftSetCard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; athleteId: string; gameId: string }) => ({
+    sport: sportSchema.parse(d.sport),
+    athleteId: athleteSchema.parse(String(d.athleteId)),
+    gameId: z.string().regex(/^[0-9A-Za-z_:-]{1,60}$/).parse(String(d.gameId)),
+  }))
+  .handler(async ({ data, context }) => {
+    const packs = await import("./packs.server");
+    try {
+      return await packs.craftCard(context.userId, data.sport, data.athleteId, data.gameId);
+    } catch (e: any) {
+      throw friendly(e, "Couldn't make this card. Try again.");
+    }
+  });
+
+export const applyMultiplier = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { multiplierId: string; cardId: string }) => ({ multiplierId: z.string().uuid().parse(d.multiplierId), cardId: z.string().uuid().parse(d.cardId) }))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { data: card } = await db.from("user_cards").select("id, sport, athlete_id, xp").eq("id", data.cardId).eq("user_id", context.userId).maybeSingle();
+    if (!card) throw new Error(friendly({ message: "NO_CARD" }, "").message);
+    const xp = await cardXpFor(db, context.userId, card.sport, [card.athlete_id]);
+    const { multiplierSlots } = await import("./packs");
+    const slots = multiplierSlots(tierFor(xp.get(card.athlete_id)?.xp ?? Number(card.xp)));
+    const { error } = await db.rpc("multiplier_apply", { _uid: context.userId, _mult: data.multiplierId, _card: data.cardId, _slots: slots });
+    if (error) throw friendly(error, "Couldn't place this Multiplier. Try again.");
+    return { ok: true };
+  });
+
+export const removeMultiplier = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { multiplierId: string }) => ({ multiplierId: z.string().uuid().parse(d.multiplierId) }))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { error } = await db.rpc("multiplier_remove", { _uid: context.userId, _mult: data.multiplierId });
+    if (error) throw friendly(error, "Couldn't remove this Multiplier. Try again.");
+    return { ok: true };
+  });
+
+/* ------------------------------------------------------------ Set Studio */
+
+export const getSetStudio = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const packs = await import("./packs.server");
+    const db = await admin();
+    const [sets, audit, day] = await Promise.all([packs.loadSets(db, true), packs.packAudit(db), packs.today()]);
+    return { sets, audit, day };
+  });
+
+const setSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{2,30}$/),
+  number: z.number().int().min(0).max(999),
+  name: z.string().trim().min(2).max(24),
+  design: z.enum(SET_DESIGNS),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  tagline: z.string().trim().max(120),
+  startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  approved: z.boolean(),
+});
+
+export const saveCardSet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: Omit<CardSetInfo, "legacy">) => setSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    if (data.endsOn < data.startsOn) throw new Error("The end date is before the start date.");
+    const db = await admin();
+    const { data: existing } = await db.from("card_sets").select("legacy").eq("id", data.id).maybeSingle();
+    if (existing?.legacy) throw new Error("Legacy sets can't be edited.");
+    // Live windows can't overlap, so one set is live on any day.
+    const { data: overlap } = await db.from("card_sets").select("id, name").eq("approved", true).eq("legacy", false).neq("id", data.id)
+      .lte("starts_on", data.endsOn).gte("ends_on", data.startsOn).limit(1);
+    if (data.approved && (overlap ?? []).length) throw new Error(`Those dates overlap ${(overlap as any[])[0].name}.`);
+    const { error } = await db.from("card_sets").upsert({
+      id: data.id, number: data.number, name: data.name, design: data.design, color: data.color, tagline: data.tagline,
+      starts_on: data.startsOn, ends_on: data.endsOn, approved: data.approved, updated_at: new Date().toISOString(),
+    }, { onConflict: "id" });
+    if (error) throw new Error("Couldn't save this set.");
+    return { ok: true };
+  });

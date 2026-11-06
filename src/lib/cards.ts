@@ -2,14 +2,16 @@
  * Player Cards and Moments: the pure rules. Client-safe and tested.
  *
  * - A Player Card is one copy per person per player, bought for a flat price
- *   per sport. It is all-time: XP keeps adding up season after season, and
- *   every season you hold it unlocks that season's edition design.
- * - XP comes only from the real player's games after you bought the card:
- *   that game's BB Score, with small boosts. NBA games are scaled so an
- *   82-game season levels at the same pace as 17 NFL games.
- * - Moments are 5-copy cards for one huge game, open for 24 hours.
+ *   per sport. It is all-time and has one permanent Signature design.
+ * - Live XP comes from the real player's games after you bought the card:
+ *   that game's BB Score, with small boosts (and Multiplier Cards). NBA games
+ *   are scaled so an 82-game season levels at the same pace as 17 NFL games.
+ *   Set Cards from packs add collection XP on top (see packs.ts).
+ * - Moments are 10-copy cards for one huge game: 5 claimable for 24 hours,
+ *   5 in packs.
  *
- * BB Points have no cash value. Nothing here is random.
+ * BB Points have no cash value. Nothing in this file is random; packs.ts holds
+ * the only randomness (published odds, rolled on the server).
  */
 
 export const CARD_SPORTS = ["nfl", "nba"] as const;
@@ -39,10 +41,13 @@ export const MOMENT_LABEL: Record<MomentRarity, string> = {
   historic: "Historic",
 };
 
-/** Copies per Moment, claim window and the owners-only head start. */
+/** Claimable copies per Moment (5 more are in packs), claim window, and the wait before claiming opens. */
 export const MOMENT_COPIES = 5;
 export const MOMENT_WINDOW_HOURS = 24;
-export const MOMENT_OWNER_HOURS = 1;
+/** No owners-first window any more: owners get a heads-up instead. */
+export const MOMENT_OWNER_HOURS = 0;
+/** Claiming opens this long after a drop is created; owners are notified at creation. */
+export const MOMENT_OPEN_DELAY_HOURS = 1;
 /** Accounts must be this old to claim, so 5-copy drops go to real people. */
 export const MOMENT_MIN_ACCOUNT_DAYS = 7;
 
@@ -127,13 +132,14 @@ export const XP_BOOSTS = {
   milestone: 100,
 } as const;
 
-export type XpBoost = "playoffs" | "primetime" | "lineup" | "milestone";
+export type XpBoost = "playoffs" | "primetime" | "lineup" | "milestone" | "multiplier";
 
 export const BOOST_LABEL: Record<XpBoost, string> = {
   playoffs: "Playoff game ×2",
   primetime: "Primetime ×1.25",
   lineup: "In your fantasy lineup ×1.25",
   milestone: "Milestone +100",
+  multiplier: "Multiplier Card",
 };
 
 export interface GameFacts {
@@ -256,11 +262,12 @@ export function pickMoments<T extends MomentCandidate>(candidates: T[], room: nu
   return out;
 }
 
-export type DropPhase = "owners" | "open" | "sold_out" | "closed";
+export type DropPhase = "soon" | "owners" | "open" | "sold_out" | "closed";
 
-export function dropPhase(m: { ownersUntil: string; closesAt: string; claimed: number; copies: number }, now = Date.now()): DropPhase {
+export function dropPhase(m: { opensAt?: string; ownersUntil: string; closesAt: string; claimed: number; copies: number }, now = Date.now()): DropPhase {
   if (m.claimed >= m.copies) return "sold_out";
   if (now >= Date.parse(m.closesAt)) return "closed";
+  if (m.opensAt && now < Date.parse(m.opensAt)) return "soon";
   if (now < Date.parse(m.ownersUntil)) return "owners";
   return "open";
 }

@@ -1,0 +1,240 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarClock, Coins, Gift, Info, ShieldCheck, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useAuth } from "@/lib/auth";
+import { packStoreQuery, liveSetQuery } from "@/lib/packs-queries";
+import { openPackFn } from "@/lib/packs.functions";
+import {
+  BOUGHT_PACKS_PER_DAY,
+  CRAFT_COST,
+  DUPE_POINTS,
+  FINISHES,
+  FINISH_LABEL,
+  FINISH_ODDS,
+  FINISH_POOL_MIN,
+  FOIL_PITY,
+  FREE_PACKS_PER_DAY,
+  GOLD_PITY,
+  GOLD_PRINT,
+  MOMENT_PACK_COPIES,
+  MULTIPLIER_ODDS,
+  MULTIPLIER_STATS,
+  MULTIPLIER_STRENGTH,
+  daysLeft,
+  pityStatus,
+  type CardSetInfo,
+} from "@/lib/packs";
+import { CARD_SPORT_LABEL, type CardSport } from "@/lib/cards";
+import { haptic } from "@/lib/haptics";
+import { PackArt, packSpec } from "./set-card-art";
+import { PackOpening, type PackResult } from "./pack-opening";
+import { useConfirm } from "./confirm-sheet";
+import { LoadingLine } from "@/components/loading";
+
+function pct(n: number) {
+  const v = n * 100;
+  return `${v >= 1 ? v.toFixed(v % 1 ? 1 : 0) : v.toFixed(1)}%`;
+}
+
+/** Published odds and every rule that decides what's in a pack. */
+export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto pb-[max(1.25rem,var(--safe-bottom))]">
+        <SheetHeader><SheetTitle className="font-display text-2xl uppercase">Pack odds</SheetTitle></SheetHeader>
+        <div className="mt-2 space-y-4 text-[13px] leading-relaxed text-muted-foreground">
+          <p>Every pack has <strong className="text-foreground">3 Set Cards and 1 Multiplier Card</strong>. These are the exact odds the server rolls from — the same for everyone, every pack.</p>
+          <table className="w-full text-left text-[13px]">
+            <thead className="text-[11px] uppercase tracking-wide"><tr><th className="py-1">Set Card finish</th><th className="py-1 text-right">Chance per card</th><th className="py-1 text-right">Games</th></tr></thead>
+            <tbody>
+              {[...FINISHES].reverse().map((f) => (
+                <tr key={f} className="border-t border-border">
+                  <td className="py-1.5 font-semibold text-foreground">{FINISH_LABEL[f]}</td>
+                  <td className="py-1.5 text-right tabular-nums">{pct(FINISH_ODDS[f])}</td>
+                  <td className="py-1.5 text-right">{f === "moment" ? "Moment drops" : `BB ${FINISH_POOL_MIN[f]}+`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>Gold cards have {GOLD_PRINT} numbered copies per game. Moments have {MOMENT_PACK_COPIES} pack copies (#6–#10); the other 5 are claimed from drops.</li>
+            <li>If every copy of a finish is gone, or there's no game for it yet, that card drops one finish (Moment → Gold → Foil → Standard).</li>
+            <li>Bigger games show up more often within a finish. The same player never appears twice in one pack.</li>
+            <li><strong className="text-foreground">Guarantees:</strong> Foil or better after {FOIL_PITY} packs in a row without one; Gold or better on the {GOLD_PITY}th pack without one.</li>
+            <li>Duplicates turn into Set Points ({FINISHES.map((f) => `${FINISH_LABEL[f]} ${DUPE_POINTS[f]}`).join(", ")}). {CRAFT_COST} Set Points makes a Standard card of any game you're missing from the live set.</li>
+          </ul>
+          <table className="w-full text-left text-[13px]">
+            <thead className="text-[11px] uppercase tracking-wide"><tr><th className="py-1">Multiplier</th><th className="py-1 text-right">Chance</th><th className="py-1 text-right">Strength</th></tr></thead>
+            <tbody>
+              {(["gold", "foil", "standard"] as const).map((f) => (
+                <tr key={f} className="border-t border-border">
+                  <td className="py-1.5 font-semibold text-foreground">{FINISH_LABEL[f]}</td>
+                  <td className="py-1.5 text-right tabular-nums">{pct(MULTIPLIER_ODDS[f])}</td>
+                  <td className="py-1.5 text-right">×{MULTIPLIER_STRENGTH[f]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>Each stat is equally likely. NBA: {MULTIPLIER_STATS.nba.map((s) => s.label).join(", ")}. NFL: {MULTIPLIER_STATS.nfl.map((s) => s.label).join(", ")}. A Multiplier counts for one game: the next game that starts after you place it.</p>
+          <p>{FREE_PACKS_PER_DAY} free pack a day, plus up to {BOUGHT_PACKS_PER_DAY} more with BB Points. BB Points are earned in the app, can't be bought and have no cash value. Cards can't be traded.</p>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function SetBanner({ set, day }: { set: CardSetInfo; day: string }) {
+  const left = daysLeft(set.endsOn, day);
+  return (
+    <div className="rounded-2xl border p-3" style={{ borderColor: `${set.color}66`, background: `linear-gradient(135deg, ${set.color}26, transparent 70%)` }}>
+      <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: set.color }}>Set {String(set.number).padStart(2, "0")} · live now</p>
+      <p className="font-display text-3xl uppercase leading-none">{set.name}</p>
+      {set.tagline && <p className="mt-1 text-[12px] text-muted-foreground">{set.tagline}</p>}
+      <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold"><CalendarClock className="h-3.5 w-3.5" /> {left} day{left === 1 ? "" : "s"} left · retires for good after {new Date(`${set.endsOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</p>
+    </div>
+  );
+}
+
+/** The Packs tab: live set, a pack per sport, guarantees and the open buttons. */
+export function PacksStore() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const store = useQuery({ ...packStoreQuery(), enabled: Boolean(user) });
+  const live = useQuery({ ...liveSetQuery(), enabled: !user });
+  const [sport, setSport] = useState<CardSport>("nba");
+  const [odds, setOdds] = useState(false);
+  const [opening, setOpening] = useState<{ set: CardSetInfo; sport: CardSport; free: boolean; result: PackResult | null; failed: boolean } | null>(null);
+  const [confirmNode, confirm] = useConfirm();
+
+  if (!user) {
+    const set = live.data?.set;
+    return (
+      <div className="space-y-4">
+        {set && <SetBanner set={set} day={live.data!.day} />}
+        {set && <div className="mx-auto w-48"><PackArt spec={packSpec(set, "nba")} width={192} /></div>}
+        <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
+          <p className="font-display text-2xl uppercase">A free pack every day</p>
+          <p className="mt-1 text-sm text-muted-foreground">3 Set Cards from real games and a Multiplier Card. Sign in to open yours.</p>
+          <Button asChild className="mt-3"><Link to="/login">Sign in</Link></Button>
+        </div>
+      </div>
+    );
+  }
+  if (store.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Loading packs…</LoadingLine>;
+  const data = store.data;
+  if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">Couldn't load packs. Pull to refresh.</p>;
+  const set = data.set;
+
+  const open = async (free: boolean) => {
+    if (!set) return;
+    if (!free) {
+      const ok = await confirm({
+        title: `Open a ${set.name} ${CARD_SPORT_LABEL[sport]} pack?`,
+        body: `${data.prices[sport].toLocaleString()} BB Points · ${data.boughtLeft} of ${BOUGHT_PACKS_PER_DAY} left today. Odds are on the Pack odds page.`,
+        confirm: `Open · ${data.prices[sport].toLocaleString()}`,
+      });
+      if (!ok) return;
+    }
+    haptic("medium");
+    setOpening({ set, sport, free, result: null, failed: false });
+    try {
+      const result = await openPackFn({ data: { sport, free } });
+      setOpening((o) => (o ? { ...o, result } : o));
+    } catch (e) {
+      toast.error((e as Error).message);
+      setOpening((o) => (o ? { ...o, failed: true } : o));
+    } finally {
+      void qc.invalidateQueries({ queryKey: ["cards"] });
+      void qc.invalidateQueries({ queryKey: ["points"] });
+    }
+  };
+
+  const pity = pityStatus(data.pity);
+  const canBuy = data.boughtLeft > 0 && data.balance >= data.prices[sport];
+
+  return (
+    <div className="space-y-4">
+      {set ? <SetBanner set={set} day={data.day} /> : (
+        <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
+          <p className="font-display text-2xl uppercase">No set is live</p>
+          <p className="mt-1 text-sm text-muted-foreground">{data.next ? `${data.next.name} opens ${new Date(`${data.next.startsOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}.` : "The next set is on the way."}</p>
+        </div>
+      )}
+
+      {set && (
+        <>
+          <div className="flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
+            {(["nba", "nfl"] as const).map((s) => (
+              <button key={s} type="button" onClick={() => setSport(s)} className={`h-8 flex-1 rounded-md ${sport === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{CARD_SPORT_LABEL[s]} pack</button>
+            ))}
+          </div>
+
+          <div className="relative mx-auto w-full max-w-[230px]">
+            <div aria-hidden className="absolute -inset-6 -z-10 rounded-full blur-2xl" style={{ background: `radial-gradient(circle, ${set.color}55, transparent 70%)` }} />
+            <PackArt spec={packSpec(set, sport)} width={230} className="mx-auto animate-[packFloat_3.4s_ease-in-out_infinite]" />
+          </div>
+
+          {!data.available[sport] ? (
+            <p className="rounded-xl bg-surface-2 p-3 text-center text-[12px] text-muted-foreground">No {CARD_SPORT_LABEL[sport]} games in this set yet. Packs open once the first games are final.</p>
+          ) : (
+            <div className="grid gap-2">
+              <Button type="button" className="h-12 text-base" disabled={data.freeLeft <= 0} onClick={() => void open(true)}>
+                <Gift className="h-5 w-5" /> {data.freeLeft > 0 ? "Open today's free pack" : "Free pack opened · back tomorrow"}
+              </Button>
+              <Button type="button" variant="secondary" className="h-12" disabled={!canBuy} onClick={() => void open(false)}>
+                <Coins className="h-4 w-4" /> Open a pack · {data.prices[sport].toLocaleString()} BB
+                <span className="ml-1 text-[11px] font-normal text-muted-foreground">({data.boughtLeft} of {BOUGHT_PACKS_PER_DAY} left today)</span>
+              </Button>
+              {data.boughtLeft > 0 && data.balance < data.prices[sport] && <p className="text-center text-[11px] text-muted-foreground">You have {data.balance.toLocaleString()} BB Points.</p>}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 text-[12px]">
+            <div className="rounded-xl bg-surface-2 p-2.5">
+              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" /> Guarantees</p>
+              <p className="mt-0.5 font-semibold">{pity.goldGuaranteed ? "Gold guaranteed next pack" : `Gold guaranteed in ${pity.goldIn} packs`}</p>
+              <p className="text-muted-foreground">{pity.foilGuaranteed ? "Foil guaranteed next pack" : "Foil within 3 packs"}</p>
+            </div>
+            <div className="rounded-xl bg-surface-2 p-2.5">
+              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><Sparkles className="h-3.5 w-3.5" /> Set Points</p>
+              <p className="mt-0.5 font-semibold">{data.setPoints.toLocaleString()}</p>
+              <p className="text-muted-foreground">{CRAFT_COST} makes a card you're missing</p>
+            </div>
+          </div>
+          <Button type="button" variant="ghost" className="w-full" onClick={() => setOdds(true)}><Info className="h-4 w-4" /> Pack odds and rules</Button>
+        </>
+      )}
+
+      {data.next && set && (
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2/60 p-3">
+          <div className="w-14 shrink-0"><PackArt spec={packSpec(data.next, sport)} width={56} interactive={false} /></div>
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Next set</p>
+            <p className="font-display text-xl uppercase leading-none">{data.next.name}</p>
+            <p className="text-[12px] text-muted-foreground">Opens {new Date(`${data.next.startsOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</p>
+          </div>
+        </div>
+      )}
+
+      <OddsSheet open={odds} onOpenChange={setOdds} />
+      {confirmNode}
+      {opening && (
+        <PackOpening
+          set={opening.set}
+          sport={opening.sport}
+          result={opening.result}
+          failed={opening.failed}
+          onClose={() => setOpening(null)}
+          {...(data.boughtLeft - (opening.free ? 0 : 1) > 0 && opening.result
+            ? { onAgain: () => { setOpening(null); setTimeout(() => void open(false), 50); }, againLabel: `Open another · ${data.prices[opening.sport].toLocaleString()} BB` }
+            : {})}
+        />
+      )}
+    </div>
+  );
+}

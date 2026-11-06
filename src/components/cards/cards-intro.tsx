@@ -10,6 +10,19 @@ import { markCardIntroSeen } from "@/lib/cards.functions";
 import { CARD_PRICE, CARD_TIERS, MOMENT_COPIES, TIER_LABEL, type CardTier } from "@/lib/cards";
 import type { CardArtSpec } from "@/lib/card-art";
 import { MomentArt, PlayerCardArt } from "./card-art-view";
+import { SetCardArt } from "./set-card-art";
+import { BOUGHT_PACKS_PER_DAY, type Finish } from "@/lib/packs";
+import type { SetCardArtSpec } from "@/lib/card-art";
+
+function sampleSet(finish: Finish): SetCardArtSpec {
+  return {
+    design: finish === "moment" ? "halo" : finish === "gold" ? "circuit" : "pinstripe", setName: finish === "moment" ? "Halo" : finish === "gold" ? "Circuit" : "Genesis",
+    setNumber: finish === "moment" ? 5 : finish === "gold" ? 3 : 1, setColor: finish === "moment" ? "#7dd3fc" : finish === "gold" ? "#22d3ee" : "#ff7a1a",
+    sport: "nba", name: "Your Player", position: "G", team: "BB", opponent: "OPP", jersey: "7", gameDate: "2026-11-05", finalScore: "W 118-110",
+    statLine: { pts: 41, reb: 8, ast: 9 }, bbScore: 94.2, finish, serial: finish === "moment" ? 7 : finish === "gold" ? 12 : null,
+    printRun: finish === "moment" ? 10 : finish === "gold" ? 50 : null, stamps: finish === "standard" ? [] : ["pts40"],
+  };
+}
 
 const LOCAL_KEY = "bb-cards-intro-seen";
 const OPEN_EVENT = "bb:cards-intro";
@@ -51,7 +64,7 @@ function Steps({ onDone, onFree }: { onDone: () => void; onFree: () => void }) {
         <ul className="space-y-2 text-left">
           <li><strong className="text-foreground">Every game counts.</strong> Each game he plays after you get the card adds XP equal to his BB Score.</li>
           <li><strong className="text-foreground">Boosts:</strong> playoff game ×2, primetime ×1.25, in your fantasy lineup ×1.25, milestone game +100.</li>
-          <li><strong className="text-foreground">Get in early.</strong> XP starts the day you collect him.</li>
+          <li><strong className="text-foreground">Get in early.</strong> XP starts the day you collect him — and Set Cards you already own count right away.</li>
         </ul>
       ),
     },
@@ -72,17 +85,34 @@ function Steps({ onDone, onFree }: { onDone: () => void; onFree: () => void }) {
       ),
     },
     {
-      title: "All-time cards, a new look every season",
+      title: "Open packs every day",
+      body: (
+        <>
+          <div className="relative mx-auto mb-3 flex h-40 w-full max-w-[260px] items-end justify-center">
+            <div className="absolute left-4 top-3 w-20 -rotate-6"><SetCardArt spec={sampleSet("foil")} width={80} interactive={false} /></div>
+            <div className="absolute right-4 top-3 w-20 rotate-6"><SetCardArt spec={sampleSet("gold")} width={80} interactive={false} /></div>
+            <div className="relative z-10 w-24"><SetCardArt spec={sampleSet("moment")} width={96} interactive={false} /></div>
+          </div>
+          <ul className="space-y-2 text-left">
+            <li><strong className="text-foreground">1 free pack a day,</strong> plus up to {BOUGHT_PACKS_PER_DAY} more for BB Points. Odds are shown before you open.</li>
+            <li><strong className="text-foreground">3 Set Cards + 1 Multiplier.</strong> Set Cards are real games — Standard, Foil, Gold or Moment.</li>
+            <li><strong className="text-foreground">They level up his Player Card.</strong> More cards and more sets multiply it.</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      title: "A new set every two weeks",
       body: (
         <ul className="space-y-2 text-left">
-          <li><strong className="text-foreground">Never resets.</strong> XP keeps stacking season after season.</li>
-          <li><strong className="text-foreground">New design each season.</strong> Every season you hold a card unlocks that season's edition. Swipe through them and show your favorite.</li>
-          <li><strong className="text-foreground">Your mint number.</strong> Each copy shows the order it was collected. #1 is the first person ever to own that player.</li>
+          <li><strong className="text-foreground">Every set has its own design</strong> and retires for good when it ends.</li>
+          <li><strong className="text-foreground">Multiplier Cards</strong> boost one stat for a player's next game — put a Blocks card on your best shot-blocker.</li>
+          <li><strong className="text-foreground">Your mint number</strong> on a Player Card never changes. #1 is the first person ever to own that player.</li>
         </ul>
       ),
     },
     {
-      title: `Moment Cards: ${MOMENT_COPIES} copies, 24 hours`,
+      title: "Moment Cards: 10 copies",
       body: (
         <>
           <MomentArt
@@ -91,7 +121,7 @@ function Steps({ onDone, onFree }: { onDone: () => void; onFree: () => void }) {
             interactive={false}
             spec={{ sport: "nba", name: "Big Night", position: "PG", team: "BB", opponent: "OPP", gameDate: "2026-11-05", finalScore: "W 121-114", rarity: "historic", bbScore: 98.1, milestone: "Triple-double", headline: "", statLine: { pts: 44, reb: 12, ast: 11, stl: 3, fg3m: 7 }, copyNo: 1, copies: MOMENT_COPIES }}
           />
-          <p>When a player has one of the biggest games of the night, a Moment Card drops. One copy per person. If you own his card, you get the first hour to claim. After 24 hours it's gone for good.</p>
+          <p>When a player has one of the biggest games of the night, a Moment Card drops: {MOMENT_COPIES} copies to claim for 24 hours and 5 hidden in packs. Own his card and you'll hear about it an hour before claiming opens.</p>
         </>
       ),
     },
@@ -100,7 +130,7 @@ function Steps({ onDone, onFree }: { onDone: () => void; onFree: () => void }) {
       body: (
         <p>
           Pick any player — it's on us. After that, cards are {CARD_PRICE.nfl} BB Points for NFL and {CARD_PRICE.nba} for NBA.
-          No packs, no random pulls, and BB Points have no cash value.
+          BB Points are earned in the app, can't be bought and have no cash value. Cards can't be traded.
         </p>
       ),
     },

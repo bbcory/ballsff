@@ -13,13 +13,13 @@ import {
   MOMENT_MIN_ACCOUNT_DAYS,
   cardSeason,
   isCardSport,
-  momentBonus,
-  ownedEditions,
   tierFor,
   type CardSport,
   type CardTier,
   type MomentRarity,
 } from "./cards";
+import { multiplierSlots, type CollectionXp } from "./packs";
+import type { MultiplierView } from "./packs.server";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -75,7 +75,12 @@ export interface LockerCard {
   bestGameId: string;
   bestGameDate: string | null;
   displaySeason: string;
-  editions: string[];
+  /** Live XP (games + Multipliers) plus collection XP from Set Cards. */
+  liveXp: number;
+  collection: CollectionXp;
+  /** Multiplier Cards placed on this card, waiting for his next game. */
+  multipliers: MultiplierView[];
+  slots: number;
   acquiredAt: string;
   free: boolean;
   moments: OwnedMoment[];
@@ -101,6 +106,8 @@ export interface DropRow {
   price: number;
   copies: number;
   claimed: number;
+  packCopies: number;
+  packPulled: number;
   opensAt: string;
   ownersUntil: string;
   closesAt: string;
@@ -127,6 +134,8 @@ function toDrop(m: any): DropRow {
     price: Number(m.price),
     copies: Number(m.copies),
     claimed: Number(m.claimed),
+    packCopies: Number(m.pack_copies ?? 5),
+    packPulled: Number(m.pack_pulled ?? 0),
     opensAt: m.opens_at,
     ownersUntil: m.owners_until,
     closesAt: m.closes_at,
@@ -134,7 +143,7 @@ function toDrop(m: any): DropRow {
 }
 
 const DROP_COLUMNS =
-  "id, sport, external_game_id, athlete_id, athlete_name, team_code, opponent_code, position, game_date, season, rarity, bb_score, headline, milestone, final_score, stat_line, price, copies, claimed, opens_at, owners_until, closes_at";
+  "id, sport, external_game_id, athlete_id, athlete_name, team_code, opponent_code, position, game_date, season, rarity, bb_score, headline, milestone, final_score, stat_line, price, copies, claimed, pack_copies, pack_pulled, opens_at, owners_until, closes_at";
 
 const FRIENDLY: Record<string, string> = {
   NOT_ENOUGH_POINTS: "Not enough BB Points yet.",
@@ -146,9 +155,20 @@ const FRIENDLY: Record<string, string> = {
   OWNERS_ONLY: "Card owners get the first hour. It opens to everyone soon.",
   ACCOUNT_TOO_NEW: `Accounts need to be ${MOMENT_MIN_ACCOUNT_DAYS} days old to claim Moments.`,
   NO_MOMENT: "That Moment doesn't exist.",
+  NO_ACTIVE_SET: "No set is live right now. The next one is on the way.",
+  NO_GAMES: "No games in this set yet. Packs open after the first games are final.",
+  NO_FREE_PACK: "You've opened today's free pack. A new one is ready tomorrow.",
+  PACK_LIMIT: "That's 3 packs today — the daily limit. More tomorrow.",
+  NOT_ENOUGH_SET_POINTS: "Not enough Set Points yet. Duplicates add Set Points.",
+  NOT_IN_SET: "That game isn't part of the live set.",
+  NO_MULTIPLIER: "That Multiplier Card doesn't exist.",
+  MULTIPLIER_USED: "That Multiplier Card is already used.",
+  NO_CARD: "You need his Player Card first.",
+  WRONG_SPORT: "Multipliers only work on Player Cards from the same sport.",
+  NO_SLOT: "Every Multiplier slot on this card is full. Higher tiers add slots.",
 };
 
-function friendly(error: { message?: string; code?: string } | null | undefined, fallback: string): Error {
+export function friendly(error: { message?: string; code?: string } | null | undefined, fallback: string): Error {
   const msg = String(error?.message ?? "");
   const code = Object.keys(FRIENDLY).find((k) => msg.includes(k));
   if (code) return new Error(FRIENDLY[code]!);
@@ -192,14 +212,21 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
     const { data } = await db.from("card_players").select("sport, athlete_id, name, team_code, position, jersey, minted").eq("sport", sport).in("athlete_id", ids);
     for (const p of data ?? []) players.set(`${p.sport}:${p.athlete_id}`, p);
   }
-  const colors = await teamColors(db, rows.map((r) => ({ sport: r.sport, team: players.get(`${r.sport}:${r.athlete_id}`)?.team_code ?? "" })));
-  const now = new Date();
+  const packs = await import("./packs.server");
+  const [colors, setCards, mults] = await Promise.all([
+    teamColors(db, rows.map((r) => ({ sport: r.sport, team: players.get(`${r.sport}:${r.athlete_id}`)?.team_code ?? "" }))),
+    packs.loadSetCards(db, userId).catch(() => []),
+    packs.loadMultipliers(db, userId).catch(() => []),
+  ]);
+  const collections = packs.collectionByAthlete(setCards);
+  const empty: CollectionXp = { xp: 0, base: 0, multiplier: 1, cards: 0, sets: 0 };
   const cards: LockerCard[] = rows.filter((r) => isCardSport(r.sport)).map((r) => {
     const p = players.get(`${r.sport}:${r.athlete_id}`) ?? {};
     const mine = moments.filter((m) => m.sport === r.sport && m.athleteId === r.athlete_id);
     const base = Number(r.xp);
-    const xp = Math.round((base + momentBonus(r.sport, mine.map((m) => m.rarity))) * 10) / 10;
-    const editions = ownedEditions(r.sport, r.acquired_at, now);
+    const collection = collections.get(`${r.sport}:${r.athlete_id}`) ?? empty;
+    const xp = Math.round((base + collection.xp) * 10) / 10;
+    const tier = tierFor(xp);
     return {
       id: r.id,
       sport: r.sport,
@@ -213,13 +240,16 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
       minted: Number(p.minted ?? r.mint),
       xp,
       gameXp: base,
-      tier: tierFor(xp),
+      liveXp: base,
+      collection,
+      multipliers: mults.filter((m) => m.status === "applied" && m.cardId === r.id),
+      slots: multiplierSlots(tier),
+      tier,
       games: Number(r.games),
       bestScore: Number(r.best_score),
       bestGameId: String(r.best_game_id ?? ""),
       bestGameDate: r.best_game_date ? String(r.best_game_date) : null,
-      displaySeason: editions.includes(r.display_season) ? r.display_season : editions[editions.length - 1]!,
-      editions,
+      displaySeason: String(r.display_season || ""),
       acquiredAt: r.acquired_at,
       free: Boolean(r.free),
       moments: mine,
@@ -444,20 +474,10 @@ export const claimMoment = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: res, error } = await db.rpc("moment_claim", { _uid: context.userId, _moment: data.momentId, _min_account_days: MOMENT_MIN_ACCOUNT_DAYS });
     if (error) throw friendly(error, "Couldn't claim this Moment. Try again.");
-    return res as { copy_no: number; copies: number; balance: number };
-  });
-
-/** Pick which season's design your card shows. */
-export const setCardEdition = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { cardId: string; season: string }) => ({ cardId: z.string().uuid().parse(d.cardId), season: z.string().regex(/^\d{4}$/).parse(d.season) }))
-  .handler(async ({ data, context }) => {
-    const db = await admin();
-    const { data: card } = await db.from("user_cards").select("id, sport, acquired_at").eq("id", data.cardId).eq("user_id", context.userId).maybeSingle();
-    if (!card) throw new Error("Card not found.");
-    if (!ownedEditions(card.sport, card.acquired_at).includes(data.season)) throw new Error("You haven't unlocked that edition yet.");
-    await db.from("user_cards").update({ display_season: data.season }).eq("id", data.cardId).eq("user_id", context.userId);
-    return { ok: true };
+    const out = res as { copy_no: number; copies: number; balance: number };
+    const { addClaimedMomentCard } = await import("./packs.server");
+    await addClaimedMomentCard(context.userId, data.momentId, out.copy_no).catch((e) => console.error("[cards] claim set card", e));
+    return out;
   });
 
 export const setLockerSettings = createServerFn({ method: "POST" })

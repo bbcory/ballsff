@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, Coins, Crown, Lock } from "lucide-react";
+import { BellRing, Clock, Coins, Package } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,6 @@ export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: b
   const now = useNow();
   const claims = useQuery({ ...myClaimsQuery(), enabled: Boolean(user) });
   const mine = claims.data?.claims.find((c) => c.momentId === drop.id) ?? null;
-  const owns = claims.data?.owns.includes(`${drop.sport}:${drop.athleteId}`) ?? false;
   const phase = dropPhase(drop, now);
   const left = Math.max(0, drop.copies - drop.claimed);
   const pal = MOMENT_PALETTE[drop.rarity];
@@ -60,10 +59,10 @@ export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: b
     action = <p className="flex h-10 items-center justify-center rounded-md bg-muted text-[12px] font-semibold text-muted-foreground">Closed · {drop.claimed} of {drop.copies} claimed</p>;
   } else if (!user) {
     action = <Button asChild className="h-10 w-full"><Link to="/login">Sign in to claim</Link></Button>;
-  } else if (phase === "owners" && !owns) {
+  } else if (phase === "soon") {
     action = (
       <p className="flex h-10 items-center justify-center gap-1.5 rounded-md bg-muted text-[12px] font-semibold text-muted-foreground">
-        <Lock className="h-3.5 w-3.5" /> Card owners only for {timeLeft(drop.ownersUntil, now)}
+        <BellRing className="h-3.5 w-3.5" /> Claiming opens in {timeLeft(drop.opensAt, now)}
       </p>
     );
   } else {
@@ -95,12 +94,14 @@ export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: b
         </span>
         {phase === "owners" || phase === "open" ? (
           <span className="flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" /> {timeLeft(drop.closesAt, now)} left</span>
+        ) : phase === "soon" ? (
+          <span className="flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" /> Opens in {timeLeft(drop.opensAt, now)}</span>
         ) : null}
       </div>
       <MomentArt spec={specFromMoment(drop, mine?.copyNo ?? null)} width={compact ? 360 : 560} interactive={false} className="mx-auto" game={momentGameRef(drop)} />
       <div className="mt-2 flex items-center justify-between text-[12px]">
-        <span className="font-semibold">{left > 0 && (phase === "owners" || phase === "open") ? `${left} of ${drop.copies} left` : `${drop.claimed} of ${drop.copies} claimed`}</span>
-        {phase === "owners" && owns && !mine ? <span className="flex items-center gap-1 text-primary"><Crown className="h-3.5 w-3.5" /> Your owner head start</span> : null}
+        <span className="font-semibold">{left > 0 && phase !== "sold_out" && phase !== "closed" ? `${left} of ${drop.copies} claimable left` : `${drop.claimed} of ${drop.copies} claimed`}</span>
+        <span className="flex items-center gap-1 text-muted-foreground"><Package className="h-3.5 w-3.5" /> {Math.max(0, drop.packCopies - drop.packPulled)} of {drop.packCopies} still in packs</span>
       </div>
       {/* Copy slots */}
       <div className="mt-1.5 flex gap-1" aria-hidden>

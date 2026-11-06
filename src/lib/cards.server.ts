@@ -5,7 +5,9 @@
  *   player bought before kickoff (matched by athlete ID, never names). Applied
  *   once per card + game by card_log_xp, so repeated runs are safe.
  * - dropMoments: once every game on a sport's date is final, picks that night's
- *   biggest games (under the per-sport cap) and opens 5-copy Moments for 24 hours.
+ *   biggest games (under the per-sport cap) and creates Moments: 5 claimable
+ *   copies (claiming opens an hour later, for 24 hours) plus 5 copies in packs.
+ * - Multiplier Cards placed on a card add bonus XP to its next logged game.
  * Both run from the refresh-grading hook right after BB Scores are harvested.
  */
 import {
@@ -13,14 +15,13 @@ import {
   MOMENT_CAP,
   MOMENT_COPIES,
   MOMENT_LABEL,
-  MOMENT_OWNER_HOURS,
+  MOMENT_OPEN_DELAY_HOURS,
   MOMENT_PRICE,
   MOMENT_WINDOW_HOURS,
   TIER_LABEL,
   cardSeason,
   gameXp,
   milestoneFor,
-  momentBonus,
   momentRarity,
   ownedBeforeGame,
   pickMoments,
@@ -121,6 +122,15 @@ export async function awardCardXp(dates: string[]) {
 
     const starters = await lineupStarters(db, sport, [...new Set(pending.map((p) => p.card.user_id))], pending.map((p) => p.score), games);
 
+    const { multiplierBonuses, markMultipliersUsed } = await import("./packs.server");
+    const multi = await multiplierBonuses(db, sport, pending.map(({ card, score }) => ({
+      cardId: card.id,
+      gameId: score.external_game_id,
+      startTime: games.get(score.external_game_id)?.start_time ?? null,
+      gameDate: score.game_date,
+      stats: score.stat_line ?? {},
+    }))).catch((e) => { console.error("[cards] multipliers", e); return new Map<string, { xp: number; ids: string[] }>(); });
+
     const rows = pending.map(({ card, score }) => {
       const g = games.get(score.external_game_id);
       const res = gameXp({
@@ -132,6 +142,7 @@ export async function awardCardXp(dates: string[]) {
         broadcast: g?.broadcast,
         inLineup: starters.has(`${card.user_id}:${score.athlete_id}:${score.external_game_id}`),
       });
+      const bonus = multi.get(`${card.id}:${score.external_game_id}`);
       return {
         card_id: card.id,
         game_id: score.external_game_id,
@@ -139,8 +150,8 @@ export async function awardCardXp(dates: string[]) {
         game_date: score.game_date,
         season: cardSeason(sport, score.game_date),
         bb_score: Number(score.bb_score),
-        xp: res.xp,
-        boosts: res.boosts,
+        xp: bonus ? Math.round((res.xp + bonus.xp) * 10) / 10 : res.xp,
+        boosts: bonus ? [...res.boosts, "multiplier"] : res.boosts,
         milestone: res.milestone ?? "",
       };
     });
@@ -152,6 +163,10 @@ export async function awardCardXp(dates: string[]) {
       applied.push(...((data ?? []) as typeof applied));
     }
     out[sport] = applied.length;
+    // Multipliers are spent only when their game's XP was actually applied.
+    const appliedKeys = new Set(applied.map((a) => a.card_id));
+    const spent = [...multi.entries()].filter(([key]) => appliedKeys.has(key.split(":")[0]!)).flatMap(([, v]) => v.ids);
+    await markMultipliersUsed(db, spent).catch((e) => console.error("[cards] multipliers used", e));
     await notifyLevelUps(db, sport, cards, applied).catch((e) => console.error("[cards] level-up alerts", e));
   }
   return out;
@@ -239,18 +254,19 @@ async function notifyLevelUps(
 ) {
   if (!applied.length) return;
   const byId = new Map(cards.map((c) => [c.id, c]));
-  // Net change per card across this run, with each owner's Moment bonus included.
+  // Net change per card across this run, with each owner's collection XP (Set Cards) included.
   const net = new Map<string, { before: number; after: number }>();
   for (const a of applied) {
     const cur = net.get(a.card_id);
     net.set(a.card_id, { before: cur ? cur.before : Number(a.before), after: Number(a.after) });
   }
-  const bonus = await momentBonusFor(db, sport, [...net.keys()].map((id) => byId.get(id)!).filter(Boolean));
+  const { collectionXpFor } = await import("./packs.server");
+  const collection = await collectionXpFor(db, sport, [...net.keys()].map((id) => byId.get(id)!).filter(Boolean));
   const ups: Array<{ card: (typeof cards)[number]; tier: ReturnType<typeof tierFor> }> = [];
   for (const [id, n] of net) {
     const card = byId.get(id);
     if (!card) continue;
-    const extra = bonus.get(id) ?? 0;
+    const extra = collection.get(`${card.user_id}:${card.athlete_id}`) ?? 0;
     const from = tierFor(n.before + extra);
     const to = tierFor(n.after + extra);
     if (tierIndex(to) > tierIndex(from)) ups.push({ card, tier: to });
@@ -267,33 +283,6 @@ async function notifyLevelUps(
       path: "/cards",
     });
   }
-}
-
-/** Flat Moment XP per card (owner's Moments of the same player). */
-export async function momentBonusFor(db: any, sport: CardSport, cards: Array<{ id: string; user_id: string; athlete_id: string }>) {
-  const out = new Map<string, number>();
-  if (!cards.length) return out;
-  const users = [...new Set(cards.map((c) => c.user_id))];
-  const owned: Array<{ user_id: string; moment_id: string }> = [];
-  for (const part of chunks(users, 200)) {
-    const { data } = await db.from("user_moments").select("user_id, moment_id").in("user_id", part);
-    owned.push(...((data ?? []) as typeof owned));
-  }
-  if (!owned.length) return out;
-  const moments = new Map<string, { athlete_id: string; rarity: MomentRarity }>();
-  for (const part of chunks([...new Set(owned.map((o) => o.moment_id))], 200)) {
-    const { data } = await db.from("card_moments").select("id, athlete_id, rarity").eq("sport", sport).in("id", part);
-    for (const m of data ?? []) moments.set(m.id, { athlete_id: m.athlete_id, rarity: m.rarity });
-  }
-  const per = new Map<string, MomentRarity[]>();
-  for (const o of owned) {
-    const m = moments.get(o.moment_id);
-    if (!m) continue;
-    const key = `${o.user_id}:${m.athlete_id}`;
-    (per.get(key) ?? per.set(key, []).get(key)!).push(m.rarity);
-  }
-  for (const c of cards) out.set(c.id, momentBonus(sport, per.get(`${c.user_id}:${c.athlete_id}`) ?? []));
-  return out;
 }
 
 /* ------------------------------------------------------------ Moment drops */
@@ -375,7 +364,8 @@ async function dropForSlate(db: any, sport: CardSport, date: string, finals: Map
   const picked = pickMoments(candidates, room);
   if (!picked.length) return 0;
 
-  const opens = now.getTime();
+  // Claiming opens an hour after the drop is created; owners hear about it now.
+  const opens = now.getTime() + MOMENT_OPEN_DELAY_HOURS * 3_600_000;
   const inserts = picked.map((p) => {
     const g = finals.get(p.gameId)!;
     const home = p.team_code === g.home_code;
@@ -401,7 +391,8 @@ async function dropForSlate(db: any, sport: CardSport, date: string, finals: Map
       price: MOMENT_PRICE[sport][p.rarity],
       copies: MOMENT_COPIES,
       opens_at: new Date(opens).toISOString(),
-      owners_until: new Date(opens + MOMENT_OWNER_HOURS * 3_600_000).toISOString(),
+      owners_until: new Date(opens).toISOString(),
+      pack_copies: 5,
       closes_at: new Date(opens + MOMENT_WINDOW_HOURS * 3_600_000).toISOString(),
     };
   });
@@ -419,7 +410,7 @@ function seasonStart(sport: CardSport, season: string) {
   return sport === "nfl" ? `${season}-03-01` : `${season}-08-01`;
 }
 
-/** Owners of that player's card get first claim, so they hear about it first. */
+/** Owners of that player's card get a heads-up before claiming opens. */
 async function notifyDrops(db: any, sport: CardSport, created: Array<{ id: string; athlete_id: string; athlete_name: string; rarity: MomentRarity }>) {
   if (!created.length) return;
   const { notify } = await import("./notify.server");
@@ -429,8 +420,8 @@ async function notifyDrops(db: any, sport: CardSport, created: Array<{ id: strin
     if (!users.length) continue;
     await notify(users, "game_alerts", {
       title: `${m.athlete_name} ${MOMENT_LABEL[m.rarity]} Moment Card`,
-      body: `Only ${MOMENT_COPIES} copies. You own his card, so you get the first hour to claim one.`,
-      path: "/cards/drops",
+      body: `Claiming opens in ${MOMENT_OPEN_DELAY_HOURS} hour — ${MOMENT_COPIES} claimable copies, 5 more in packs.`,
+      path: "/cards?view=drops",
     });
   }
 }

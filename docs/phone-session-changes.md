@@ -2,6 +2,21 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Cards 2.0: packs, sets, Set Cards, Multipliers (phone session)
+
+Full plan: `docs/cards-2-plan.md`.
+
+- `drizzle/migrations/0179_card_packs.sql` (+ journal/snapshot; renumbered after `0178_hoops_extras`): `card_sets` (seeded Founders + Sets 1–6 Genesis→Tide, two weeks each from Nov 6), `set_prints`, `user_set_cards`, `pack_opens`, `user_multipliers`; `card_settings` + `packs_since_foil/packs_since_gold/set_points`; `card_moments` + `pack_copies/pack_pulled`. SQL functions `set_print_lock`, `pack_commit`, `pack_craft`, `multiplier_apply`, `multiplier_remove` (service_role only). Existing claimed Moments copied into the Founders set. Verified on a local Postgres 16 with stubs (limits, BB Points, Gold run → Foil, Moment pack copies, dupes → Set Points, craft, multipliers, rerun-safe).
+- `src/lib/packs.ts` (new, pure, `tests/packs.test.ts`): finishes + odds, pity, pools, pack picking, Multiplier stats/strength/bonus/slots, stamps, collection XP, set helpers.
+- `src/lib/packs.server.ts` (new): pools from `player_game_scores` in the set window, crypto RNG roll, `openPack`, binder loaders, `collectionByAthlete`/`collectionXpFor`, crafting, `addClaimedMomentCard`, Multiplier bonuses for `awardCardXp`, pack audit. Jerseys: NBA `fantasy_players.jersey`, NFL `nfl_players.number` by ESPN id.
+- `src/lib/packs.functions.ts` (new): `getLiveSet`, `getPackStore`, `openPackFn` (returns level-ups), `getBinder`, `getCraftOptions`, `craftSetCard`, `applyMultiplier`, `removeMultiplier`, `getSetStudio`, `saveCardSet` (admin, no overlapping live windows). `src/lib/packs-queries.ts` (new).
+- `src/lib/cards.functions.ts`: Locker XP = live XP + collection XP (`LockerCard.liveXp/collection/multipliers/slots`; `editions` and `setCardEdition` removed); claimed Moments also become Set Cards; `DropRow.packCopies/packPulled`; `friendly` exported with pack error codes.
+- `src/lib/cards.server.ts`: Multiplier bonus folded into the logged game's XP (boost `multiplier`), marked used after apply; level-up alerts use collection XP (momentBonusFor removed); Moments open 1 h after creation, `owners_until = opens_at`, owners notified "opens in 1 hour", `pack_copies: 5`.
+- `src/lib/cards.ts`: `MOMENT_OWNER_HOURS = 0`, `MOMENT_OPEN_DELAY_HOURS`, `XpBoost` + `multiplier`, `dropPhase` "soon".
+- `src/lib/card-art.ts`: Player Card is now one Signature design (guilloche rosette, engraved ring, tier glow/burst/prism/laurel); `drawSetCard`, `drawMultiplierCard`, `drawPackWrapper`, `drawCardBack`, stamps, paint helpers, `setCardImage`; explainer text updated. EDITION_ART now keyed by `SetDesign`.
+- UI: `/cards` tabs Packs (default) · Locker · Binder · Moments. New `packs-store.tsx`, `pack-opening.tsx` (tear-to-open pack, rarity reveals, particles), `binder.tsx`, `set-card-art.tsx`, `set-studio.tsx` (mounted in Site Admin), `save-image-button.tsx`. `card-sheet.tsx` rebuilt (XP breakdown, Multipliers, his Set Cards, Make a card). `drop-card.tsx`/`live-drops-strip.tsx` show "opens in" and pack copies. `cards-intro.tsx` pages rewritten. Keyframes in `styles.css`.
+- `AGENTS.md`, `src/lib/AGENTS.md`, `src/lib/whats-new.ts` updated.
+
 ## 2026-11-06 — Free card claim fix, readable toasts, card redesign (phone session)
 
 - `drizzle/migrations/0177_cards_repair.sql` (+ journal/snapshot): re-runs the whole 0166 Player Cards setup (all idempotent) and `NOTIFY pgrst, 'reload schema'`. Claiming the free card failed with the generic "Couldn't buy this card" — the card tables/`card_buy` were most likely never created or not visible to the API (the generated `types.ts` has no card tables, and `settingsFor` hides read errors so "Free" still showed).

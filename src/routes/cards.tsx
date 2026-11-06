@@ -20,20 +20,25 @@ import { lockerImage } from "@/lib/card-art";
 import { CARD_SPORT_LABEL, TIER_LABEL, tierIndex, type CardSport } from "@/lib/cards";
 import { LoadingLine } from "@/components/loading";
 import { useLevelUpWatch } from "@/components/cards/card-celebrations";
+import { PacksStore } from "@/components/cards/packs-store";
+import { Binder } from "@/components/cards/binder";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VIEWS = ["packs", "locker", "binder", "drops"] as const;
+type View = (typeof VIEWS)[number];
+const VIEW_LABEL: Record<View, string> = { packs: "Packs", locker: "Locker", binder: "Binder", drops: "Moments" };
 
 export const Route = createFileRoute("/cards")({
   validateSearch: (search: { view?: string; u?: string }) => ({
-    view: search["view"] === "drops" ? ("drops" as const) : ("locker" as const),
+    view: (VIEWS as readonly string[]).includes(String(search["view"])) ? (search["view"] as View) : ("packs" as const),
     u: typeof search["u"] === "string" && UUID.test(search["u"]) ? (search["u"] as string) : undefined,
   }),
   head: () => ({
     meta: [
-      { title: `Locker · Player Cards | ${APP_NAME}` },
-      { name: "description", content: "Your Player Cards and Moment Cards, leveled up by real games." },
+      { title: `Cards · Packs, Locker and Binder | ${APP_NAME}` },
+      { name: "description", content: "Open a free pack every day. Set Cards from real games level up your Player Cards." },
       { property: "og:title", content: `Player Cards | ${APP_NAME}` },
-      { property: "og:description", content: "Collect players. They level up from real games. Moment Cards: 5 copies, 24 hours." },
+      { property: "og:description", content: "A free pack every day: 3 Set Cards from real games and a Multiplier. A new set every two weeks." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -58,22 +63,22 @@ function CardsPage() {
   const viewingOther = Boolean(u && u !== user?.id);
 
   return (
-    <LiveShell title={viewingOther ? "Locker" : "Player Cards"} subtitle={viewingOther ? undefined : "Your Locker and Moment Cards"} back>
+    <LiveShell title={viewingOther ? "Locker" : "Cards"} subtitle={viewingOther ? undefined : "Packs, Player Cards and Set Cards"} back>
       {!viewingOther && (
         <div className="mb-3 flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
-          {(["locker", "drops"] as const).map((v) => (
+          {VIEWS.map((v) => (
             <button
               key={v}
               type="button"
               onClick={() => void navigate({ to: "/cards", search: { view: v, u: undefined }, replace: true })}
               className={`h-8 flex-1 rounded-md ${view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
-              {v === "locker" ? "My Locker" : "Moment Cards"}
+              {VIEW_LABEL[v]}
             </button>
           ))}
         </div>
       )}
-      {viewingOther ? <PublicLocker userId={u!} /> : view === "drops" ? <Drops /> : <MyLocker />}
+      {viewingOther ? <PublicLocker userId={u!} /> : view === "drops" ? <Drops /> : view === "packs" ? <PacksStore /> : view === "binder" ? <Binder /> : <MyLocker />}
     </LiveShell>
   );
 }
@@ -83,7 +88,7 @@ function LockerGrid({ cards, onOpen }: { cards: LockerCard[]; onOpen: (c: Locker
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {cards.map((c) => (
         <button key={c.id} type="button" onClick={() => onOpen(c)} className="text-left">
-          <PlayerCardArt spec={specFromCard(c)} width={200} interactive={false} />
+          <PlayerCardArt spec={{ ...specFromCard(c), setCards: c.collection.cards }} width={200} interactive={false} />
           <p className="mt-1 truncate text-[12px] font-semibold">{c.name}</p>
           <p className="truncate text-[10px] text-muted-foreground">
             {TIER_LABEL[c.tier]} · #{c.mint.toLocaleString()} · {CARD_SPORT_LABEL[c.sport]}
@@ -257,8 +262,8 @@ function Drops() {
   return (
     <div className="space-y-4">
       <p className="rounded-xl bg-surface-2 p-3 text-[12px] leading-relaxed text-muted-foreground">
-        A Moment Card drops when a player has one of the biggest games of the night. Only 5 copies, one per person, open for 24 hours.
-        Owners of that player's card get the first hour.
+        A Moment Card drops when a player has one of the biggest games of the night: 10 copies — 5 to claim (one per person, for 24 hours) and 5 hidden in packs.
+        Claiming opens an hour after the drop; owners of that player's card get a heads-up.
       </p>
       {q.isLoading && <LoadingLine className="py-6 text-center text-sm text-muted-foreground">Loading drops…</LoadingLine>}
       {!q.isLoading && live.length === 0 && (

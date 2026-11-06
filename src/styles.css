@@ -613,6 +613,57 @@ body {
   50% { opacity: 1; }
 }
 
+/* Packs: float, shake (a Moment inside), tear flash, light beams, reveals. */
+@keyframes packFloat {
+  0%, 100% { transform: translateY(0) rotate(-0.6deg); }
+  50% { transform: translateY(-10px) rotate(0.6deg); }
+}
+
+@keyframes packShake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  10% { transform: translate(-6px, 2px) rotate(-3deg); }
+  20% { transform: translate(7px, -2px) rotate(3deg); }
+  30% { transform: translate(-8px, 1px) rotate(-4deg); }
+  40% { transform: translate(8px, -1px) rotate(4deg); }
+  50% { transform: translate(-6px, 2px) rotate(-3deg) scale(1.02); }
+  60% { transform: translate(6px, -2px) rotate(3deg) scale(1.03); }
+  70% { transform: translate(-4px, 1px) rotate(-2deg) scale(1.04); }
+  85% { transform: translate(3px, 0) rotate(1deg) scale(1.05); }
+}
+
+@keyframes burstFlash {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.4); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(5); }
+}
+
+@keyframes beamSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes momentSpin {
+  0% { transform: rotateY(0deg) scale(0.7); }
+  55% { transform: rotateY(900deg) scale(1.16); }
+  80% { transform: rotateY(1060deg) scale(1.04); }
+  100% { transform: rotateY(1080deg) rotateY(180deg) scale(1); }
+}
+
+@keyframes foilSweep {
+  from { transform: translateX(0); }
+  to { transform: translateX(400%); }
+}
+
+@keyframes stampSlam {
+  0% { opacity: 0; transform: scale(3) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(0.92) rotate(-8deg); }
+  100% { opacity: 0; transform: scale(1) rotate(-8deg); }
+}
+
+@keyframes levelUpPop {
+  0% { opacity: 0; transform: scale(0.6); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
 @keyframes badgeShift {
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }

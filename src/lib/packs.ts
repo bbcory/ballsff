@@ -1,0 +1,399 @@
+/**
+ * Cards 2.0 — packs, Set Cards, Multiplier Cards and collection XP. Pure rules,
+ * client-safe and tested. See docs/cards-2-plan.md.
+ *
+ * Randomness exists only in packs. The odds below are the exact table the app
+ * shows before opening and the table the server rolls from (with a crypto RNG
+ * passed in as `rng`). BB Points can't be bought; cards can't be traded.
+ */
+import { SPORT_XP_SCALE, tierFor, tierIndex, type CardSport, type CardTier } from "./cards";
+
+/* --------------------------------------------------------------- finishes */
+
+export const FINISHES = ["standard", "foil", "gold", "moment"] as const;
+export type Finish = (typeof FINISHES)[number];
+
+export const FINISH_LABEL: Record<Finish, string> = { standard: "Standard", foil: "Foil", gold: "Gold", moment: "Moment" };
+
+/** Chance per Set Card slot. Sums to 1. */
+export const FINISH_ODDS: Record<Finish, number> = { standard: 0.82, foil: 0.15, gold: 0.028, moment: 0.002 };
+
+/** Minimum BB Score for a game to be in each finish's pool. Moments come from that window's Moment drops. */
+export const FINISH_POOL_MIN: Record<Exclude<Finish, "moment">, number> = { standard: 30, foil: 72, gold: 82 };
+
+/** Copies printed per game: Gold 50, Moment 10 (5 claimable + 5 in packs). Standard and Foil are unlimited. */
+export const GOLD_PRINT = 50;
+export const MOMENT_PACK_COPIES = 5;
+
+export const FINISH_XP_MULT: Record<Finish, number> = { standard: 1, foil: 1.5, gold: 2.5, moment: 5 };
+
+export function finishRank(f: Finish): number {
+  return FINISHES.indexOf(f);
+}
+
+/** One finish down, used when a pool is empty or sold out. */
+export function finishBelow(f: Finish): Finish | null {
+  const i = finishRank(f);
+  return i > 0 ? FINISHES[i - 1]! : null;
+}
+
+/* ------------------------------------------------------------------ packs */
+
+export const PACK_SET_CARDS = 3;
+export const PACK_PRICE: Record<CardSport, number> = { nfl: 400, nba: 400 };
+export const FREE_PACKS_PER_DAY = 1;
+export const BOUGHT_PACKS_PER_DAY = 3;
+
+/** Bad-luck protection: Foil+ after 2 packs without one; Gold+ on the 20th pack without one. */
+export const FOIL_PITY = 2;
+export const GOLD_PITY = 20;
+
+/** Set Points for a duplicate, and the cost to make a Standard card you're missing. */
+export const DUPE_POINTS: Record<Finish, number> = { standard: 5, foil: 15, gold: 50, moment: 150 };
+export const CRAFT_COST = 40;
+
+export interface PityState {
+  /** Packs opened in a row with no Foil or better. */
+  sinceFoil: number;
+  /** Packs opened in a row with no Gold or better. */
+  sinceGold: number;
+}
+
+export function pityStatus(p: PityState) {
+  return {
+    foilGuaranteed: p.sinceFoil >= FOIL_PITY,
+    goldGuaranteed: p.sinceGold >= GOLD_PITY - 1,
+    /** Packs until a Gold is guaranteed, counting the next one (1 = next pack). */
+    goldIn: Math.max(1, GOLD_PITY - p.sinceGold),
+  };
+}
+
+/** Pity counters after a pack with these finishes. */
+export function nextPity(p: PityState, finishes: Finish[]): PityState {
+  const best = Math.max(...finishes.map(finishRank), 0);
+  return {
+    sinceFoil: best >= finishRank("foil") ? 0 : p.sinceFoil + 1,
+    sinceGold: best >= finishRank("gold") ? 0 : p.sinceGold + 1,
+  };
+}
+
+export type Rng = () => number;
+
+/** One finish from the published odds. */
+export function rollFinish(rng: Rng): Finish {
+  let r = rng();
+  for (const f of [...FINISHES].reverse()) {
+    if (r < FINISH_ODDS[f]) return f;
+    r -= FINISH_ODDS[f];
+  }
+  return "standard";
+}
+
+/**
+ * The finishes for one pack, before pools are checked. The last slot carries
+ * any guarantee: it is raised to Gold (20th pack) or Foil (after 2 empty packs)
+ * when the roll came in lower.
+ */
+export function rollPackFinishes(rng: Rng, pity: PityState): Finish[] {
+  const out = Array.from({ length: PACK_SET_CARDS }, () => rollFinish(rng));
+  const best = Math.max(...out.map(finishRank));
+  const status = pityStatus(pity);
+  const last = out.length - 1;
+  if (status.goldGuaranteed && best < finishRank("gold")) out[last] = "gold";
+  else if (status.foilGuaranteed && best < finishRank("foil")) out[last] = "foil";
+  return out;
+}
+
+export interface PoolGame {
+  athleteId: string;
+  gameId: string;
+  bbScore: number;
+  /** Set for Moment pool rows. */
+  momentId?: string | undefined;
+}
+
+export type Pools<T extends PoolGame> = Record<Finish, T[]>;
+
+/** Split eligible games into finish pools (a Gold-worthy game is also in Foil and Standard). */
+export function buildPools<T extends PoolGame>(games: T[], moments: T[]): Pools<T> {
+  return {
+    standard: games.filter((g) => g.bbScore >= FINISH_POOL_MIN.standard),
+    foil: games.filter((g) => g.bbScore >= FINISH_POOL_MIN.foil),
+    gold: games.filter((g) => g.bbScore >= FINISH_POOL_MIN.gold),
+    moment: moments,
+  };
+}
+
+/** Weighted pick (bigger games show up more often); Moments are equal weight. */
+function pickFrom<T extends PoolGame>(rng: Rng, pool: T[], finish: Finish): T | null {
+  if (!pool.length) return null;
+  const weight = (g: T) => (finish === "moment" ? 1 : Math.max(1, g.bbScore) ** 2);
+  const total = pool.reduce((a, g) => a + weight(g), 0);
+  let r = rng() * total;
+  for (const g of pool) {
+    r -= weight(g);
+    if (r <= 0) return g;
+  }
+  return pool[pool.length - 1]!;
+}
+
+export interface RolledCard<T extends PoolGame> {
+  finish: Finish;
+  game: T;
+}
+
+/**
+ * Turn rolled finishes into cards. Each card drops a finish when its pool is
+ * empty (or every candidate is excluded); the same player never appears twice
+ * in one pack. `exclude` lets the server drop sold-out Gold/Moment prints.
+ */
+export function pickPackCards<T extends PoolGame>(rng: Rng, finishes: Finish[], pools: Pools<T>, exclude: (finish: Finish, g: T) => boolean = () => false): Array<RolledCard<T>> {
+  const used = new Set<string>();
+  const out: Array<RolledCard<T>> = [];
+  for (const rolled of finishes) {
+    let f: Finish | null = rolled;
+    while (f) {
+      const finish: Finish = f;
+      const pool = pools[finish].filter((g) => !used.has(g.athleteId) && !exclude(finish, g));
+      const g = pickFrom(rng, pool, finish);
+      if (g) { out.push({ finish, game: g }); used.add(g.athleteId); break; }
+      f = finishBelow(finish);
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------- Multiplier Cards */
+
+export interface MultiplierStat {
+  key: string;
+  label: string;
+  short: string;
+  /** Box-score keys that count toward this stat. */
+  keys: string[];
+  /** Bonus XP per unit at ×1 (before the sport scale). */
+  rate: number;
+}
+
+export const MULTIPLIER_STATS: Record<CardSport, MultiplierStat[]> = {
+  nba: [
+    { key: "pts", label: "Points", short: "PTS", keys: ["pts"], rate: 1.5 },
+    { key: "reb", label: "Rebounds", short: "REB", keys: ["reb"], rate: 3 },
+    { key: "ast", label: "Assists", short: "AST", keys: ["ast"], rate: 3.5 },
+    { key: "stl", label: "Steals", short: "STL", keys: ["stl"], rate: 8 },
+    { key: "blk", label: "Blocks", short: "BLK", keys: ["blk"], rate: 8 },
+    { key: "fg3m", label: "3-Pointers", short: "3PM", keys: ["fg3m"], rate: 6 },
+  ],
+  nfl: [
+    { key: "pass_yd", label: "Passing Yards", short: "PASS YDS", keys: ["pass_yd"], rate: 0.1 },
+    { key: "pass_td", label: "Passing TDs", short: "PASS TD", keys: ["pass_td"], rate: 8 },
+    { key: "rush_yd", label: "Rushing Yards", short: "RUSH YDS", keys: ["rush_yd"], rate: 0.25 },
+    { key: "rec", label: "Receptions", short: "REC", keys: ["rec"], rate: 4 },
+    { key: "rec_yd", label: "Receiving Yards", short: "REC YDS", keys: ["rec_yd"], rate: 0.25 },
+    { key: "td", label: "Total TDs", short: "TD", keys: ["rush_td", "rec_td", "def_td"], rate: 10 },
+    { key: "sacks", label: "Sacks", short: "SACK", keys: ["sacks"], rate: 15 },
+    { key: "takeaways", label: "Takeaways", short: "TAKE", keys: ["def_int", "fum_rec"], rate: 15 },
+    { key: "tackles", label: "Tackles", short: "TKL", keys: ["tackles"], rate: 3 },
+    { key: "fgm", label: "Field Goals", short: "FG", keys: ["fgm", "fg_made"], rate: 6 },
+  ],
+};
+
+export const MULTIPLIER_ODDS: Record<Exclude<Finish, "moment">, number> = { standard: 0.75, foil: 0.2, gold: 0.05 };
+export const MULTIPLIER_STRENGTH: Record<Exclude<Finish, "moment">, number> = { standard: 1.25, foil: 1.5, gold: 2 };
+export type MultiplierFinish = Exclude<Finish, "moment">;
+
+export function multiplierStat(sport: CardSport, key: string): MultiplierStat | null {
+  return MULTIPLIER_STATS[sport].find((s) => s.key === key) ?? null;
+}
+
+export function rollMultiplier(rng: Rng, sport: CardSport): { stat: string; finish: MultiplierFinish; strength: number } {
+  const stats = MULTIPLIER_STATS[sport];
+  const stat = stats[Math.min(stats.length - 1, Math.floor(rng() * stats.length))]!.key;
+  let r = rng();
+  let finish: MultiplierFinish = "standard";
+  for (const f of ["gold", "foil", "standard"] as const) {
+    if (r < MULTIPLIER_ODDS[f]) { finish = f; break; }
+    r -= MULTIPLIER_ODDS[f];
+  }
+  return { stat, finish, strength: MULTIPLIER_STRENGTH[finish] };
+}
+
+/** Stat units a game produced for a Multiplier stat. */
+export function statUnits(stat: MultiplierStat, stats: Record<string, number>): number {
+  return stat.keys.reduce((a, k) => a + (typeof stats[k] === "number" && Number.isFinite(stats[k]) ? Math.max(0, stats[k]!) : 0), 0);
+}
+
+/** Bonus XP a Multiplier adds for one game. */
+export function multiplierBonus(sport: CardSport, statKey: string, strength: number, stats: Record<string, number>): number {
+  const stat = multiplierStat(sport, statKey);
+  if (!stat) return 0;
+  return round1(statUnits(stat, stats) * stat.rate * strength * SPORT_XP_SCALE[sport]);
+}
+
+/** Multiplier slots on a Player Card: 1, +1 at Gold, +1 at Diamond. */
+export function multiplierSlots(tier: CardTier): number {
+  const i = tierIndex(tier);
+  return 1 + (i >= tierIndex("gold") ? 1 : 0) + (i >= tierIndex("diamond") ? 1 : 0);
+}
+
+/* ----------------------------------------------------------------- stamps */
+
+export const STAMPS = {
+  playoffs: "Playoff Game",
+  primetime: "Primetime",
+  pts50: "50-Point Game",
+  pts40: "40-Point Game",
+  tripledouble: "Triple-Double",
+  reb20: "20 Rebounds",
+  ast15: "15 Assists",
+  blk7: "7 Blocks",
+  stl6: "6 Steals",
+  threes9: "9 Threes",
+  pass400: "400 Yards",
+  passtd5: "5 TD Passes",
+  rush150: "150 Rushing",
+  rec150: "150 Receiving",
+  scrim200: "200 Scrimmage",
+  td3: "3 Touchdowns",
+  sacks3: "3 Sacks",
+  deftd: "Defensive TD",
+  int2: "2 Interceptions",
+} as const;
+export type StampKey = keyof typeof STAMPS;
+
+export const MAX_STAMPS = 3;
+
+/** Stamps a game earns, from its box score and game facts only. Biggest first, at most 3. */
+export function stampsFor(sport: CardSport, s: Record<string, number>, facts: { playoff?: boolean; primetime?: boolean } = {}): StampKey[] {
+  const n = (k: string) => (typeof s[k] === "number" && Number.isFinite(s[k]) ? s[k]! : 0);
+  const out: StampKey[] = [];
+  if (sport === "nba") {
+    if (n("pts") >= 50) out.push("pts50");
+    else if (n("pts") >= 40) out.push("pts40");
+    if (["pts", "reb", "ast", "stl", "blk"].filter((k) => n(k) >= 10).length >= 3) out.push("tripledouble");
+    if (n("reb") >= 20) out.push("reb20");
+    if (n("ast") >= 15) out.push("ast15");
+    if (n("blk") >= 7) out.push("blk7");
+    if (n("stl") >= 6) out.push("stl6");
+    if (n("fg3m") >= 9) out.push("threes9");
+  } else {
+    if (n("pass_yd") >= 400) out.push("pass400");
+    if (n("pass_td") >= 5) out.push("passtd5");
+    if (n("rush_yd") >= 150) out.push("rush150");
+    if (n("rec_yd") >= 150) out.push("rec150");
+    if (n("rush_yd") + n("rec_yd") >= 200 && n("rush_yd") < 150 && n("rec_yd") < 150) out.push("scrim200");
+    if (n("rush_td") + n("rec_td") >= 3) out.push("td3");
+    if (n("sacks") >= 3) out.push("sacks3");
+    if (n("def_td") >= 1) out.push("deftd");
+    if (n("def_int") >= 2) out.push("int2");
+  }
+  if (facts.playoff) out.unshift("playoffs");
+  else if (facts.primetime) out.push("primetime");
+  return out.slice(0, MAX_STAMPS);
+}
+
+/* ---------------------------------------------------------- collection XP */
+
+export const SET_CARD_XP_RATE = 0.5;
+
+/** XP one Set Card adds to that player's Player Card (before the collection multiplier). */
+export function setCardXp(bbScore: number, finish: Finish, stamps: number): number {
+  const base = Math.max(0, Number.isFinite(bbScore) ? bbScore : 0);
+  return round1(base * SET_CARD_XP_RATE * FINISH_XP_MULT[finish] * (1 + 0.1 * Math.min(MAX_STAMPS, Math.max(0, stamps))));
+}
+
+/** +4% per extra card (max +40%) and +10% per extra set (max +30%). */
+export function collectionMultiplier(cards: number, sets: number): number {
+  if (cards <= 0) return 1;
+  return round2(1 + Math.min(0.4, 0.04 * (cards - 1)) + Math.min(0.3, 0.1 * (Math.max(1, sets) - 1)));
+}
+
+export interface OwnedSetCard {
+  setId: string;
+  finish: Finish;
+  bbScore: number;
+  stamps: number;
+}
+
+export interface CollectionXp {
+  xp: number;
+  base: number;
+  multiplier: number;
+  cards: number;
+  sets: number;
+}
+
+/** Collection XP from one player's Set Cards. */
+export function collectionXp(cards: OwnedSetCard[]): CollectionXp {
+  const base = round1(cards.reduce((a, c) => a + setCardXp(c.bbScore, c.finish, c.stamps), 0));
+  const sets = new Set(cards.map((c) => c.setId)).size;
+  const multiplier = collectionMultiplier(cards.length, sets);
+  return { xp: round1(base * multiplier), base, multiplier, cards: cards.length, sets };
+}
+
+/** Did adding cards move a Player Card up a tier? */
+export function tierChange(before: number, after: number): { from: CardTier; to: CardTier } | null {
+  const from = tierFor(before);
+  const to = tierFor(after);
+  return tierIndex(to) > tierIndex(from) ? { from, to } : null;
+}
+
+/* ------------------------------------------------------------------- sets */
+
+/** Designs a set can use (the six built first; more get added here). */
+export const SET_DESIGNS = ["pinstripe", "rings", "circuit", "monolith", "halo", "wave"] as const;
+export type SetDesign = (typeof SET_DESIGNS)[number];
+
+export const SET_DESIGN_LABEL: Record<SetDesign, string> = {
+  pinstripe: "Prizm Burst",
+  rings: "Orbit",
+  circuit: "Neon Grid",
+  monolith: "Monolith",
+  halo: "Cathedral",
+  wave: "Tide",
+};
+
+export interface CardSetInfo {
+  id: string;
+  number: number;
+  name: string;
+  design: SetDesign;
+  color: string;
+  tagline: string;
+  startsOn: string;
+  endsOn: string;
+  approved: boolean;
+  legacy: boolean;
+}
+
+/** The live set on a date (approved, not legacy, window covers the date). */
+export function activeSet<T extends Pick<CardSetInfo, "startsOn" | "endsOn" | "approved" | "legacy">>(sets: T[], day: string): T | null {
+  return sets.filter((s) => s.approved && !s.legacy && s.startsOn <= day && day <= s.endsOn).sort((a, b) => b.startsOn.localeCompare(a.startsOn))[0] ?? null;
+}
+
+/** The next approved set after a date. */
+export function nextSet<T extends Pick<CardSetInfo, "startsOn" | "approved" | "legacy">>(sets: T[], day: string): T | null {
+  return sets.filter((s) => s.approved && !s.legacy && s.startsOn > day).sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0] ?? null;
+}
+
+/** Days left in a set, counting today (ends at the end of its last Eastern day). */
+export function daysLeft(endsOn: string, today: string): number {
+  const ms = Date.parse(`${endsOn}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`);
+  return Math.max(0, Math.round(ms / 86_400_000) + 1);
+}
+
+/** Short code printed on a Set Card, e.g. "CIR-07". */
+export function setCode(name: string, number: number): string {
+  const letters = name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "SET";
+  return `${letters}-${String(number).padStart(2, "0")}`;
+}
+
+/* ---------------------------------------------------------------- helpers */
+
+function round1(n: number) {
+  return Math.round(n * 10) / 10;
+}
+
+function round2(n: number) {
+  return Math.round(n * 100) / 100;
+}
