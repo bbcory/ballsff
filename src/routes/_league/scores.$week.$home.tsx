@@ -140,6 +140,7 @@ function MatchupDetail() {
         yetToPlay: game.away.yetToPlay,
         inPlay: game.away.inPlay,
         inPlayShare: game.away.inPlayShare,
+        swing: "swing" in game.away ? game.away.swing : undefined,
       },
       {
         actual: game.home.actual,
@@ -148,6 +149,7 @@ function MatchupDetail() {
         yetToPlay: game.home.yetToPlay,
         inPlay: game.home.inPlay,
         inPlayShare: game.home.inPlayShare,
+        swing: "swing" in game.home ? game.home.swing : undefined,
       },
     );
 
@@ -239,6 +241,7 @@ function MatchupDetail() {
                 const actual = data?.actual ?? side?.actual ?? 0;
                 const proj = data?.liveProjected ?? side?.liveProjected ?? 0;
                 const left = (side?.yetToPlay ?? 0) + (side?.inPlay ?? 0);
+                const g = side && "games" in side ? side.games : undefined;
                 return (
                   <div key={i} className={`min-w-0 ${right ? "text-right" : ""}`}>
                     <span
@@ -258,8 +261,9 @@ function MatchupDetail() {
                       <RollingNumber value={actual.toFixed(1)} />
                     </p>
                     <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                      Proj {proj.toFixed(1)} · {left > 0 ? `${left} left` : "done"}
+                      Proj {proj.toFixed(1)} · {g ? `${g.left} of ${g.played + g.left} games left` : left > 0 ? `${left} left` : "done"}
                     </p>
+                    {g?.cap != null ? <p className="truncate text-[10px] text-muted-foreground">{g.played + g.left}/{g.cap} cap{g.capped ? ` · ${g.capped} over` : ""}</p> : null}
                   </div>
                 );
               })
@@ -279,6 +283,9 @@ function MatchupDetail() {
           </div>
         </section>
 
+        {game && "days" in game.away && game.away.days && "days" in game.home && game.home.days ? (
+          <WeekByDay away={game.away.days} home={game.home.days} awayName={awayName} homeName={homeName} />
+        ) : null}
         <MatchupSection title="Starters" away={awayStarters} home={homeStarters} premium={premium} />
         <div className="mt-2">
           <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench premium={premium} />
@@ -289,6 +296,42 @@ function MatchupDetail() {
         <MatchupTalk leagueId={activeLeagueId} week={week} homeTeamId={home} />
       </GamePager>
     </div>
+  );
+}
+
+type DayTotal = { day: string; points: number; projected: number; games: number };
+
+/** Basketball week planner: each day's points (or projection) and games for both teams. */
+function WeekByDay({ away, home, awayName, homeName }: { away: DayTotal[]; home: DayTotal[]; awayName: string; homeName: string }) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const cell = (d: DayTotal | undefined, mine: DayTotal | undefined) => {
+    if (!d) return <span className="text-muted-foreground">—</span>;
+    const done = d.day < today;
+    const v = done ? d.points : d.points + d.projected;
+    const other = mine ? (mine.day < today ? mine.points : mine.points + mine.projected) : 0;
+    return (
+      <span className="flex flex-col items-center leading-tight">
+        <span className={`tabular-nums ${!done ? "text-muted-foreground" : v > other ? "font-semibold text-foreground" : ""}`}>{v.toFixed(0)}<span className="ml-0.5 text-[9px] text-muted-foreground">{done ? "" : "p"}</span></span>
+        <span className="text-[9px] text-muted-foreground">{d.games}g</span>
+      </span>
+    );
+  };
+  const games = (list: DayTotal[], day: string) => list.find((x) => x.day === day);
+  return (
+    <section className="panel mb-3 overflow-hidden">
+      <div className="flex items-center justify-between border-b border-border/60 px-3 py-1.5">
+        <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Week by day</h3>
+        <span className="text-[9px] text-muted-foreground">p = projected</span>
+      </div>
+      <div className="grid grid-cols-[3.2rem_repeat(7,minmax(0,1fr))] gap-y-1 px-2 py-2 text-center text-[11px]">
+        <span />
+        {home.map((d) => <span key={d.day} className={`text-[9px] uppercase ${d.day === today ? "font-bold text-primary" : "text-muted-foreground"}`}>{new Date(`${d.day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" })}</span>)}
+        <span className="truncate text-left text-[10px] font-semibold">{awayName}</span>
+        {home.map((d) => <span key={d.day}>{cell(games(away, d.day), games(home, d.day))}</span>)}
+        <span className="truncate text-left text-[10px] font-semibold">{homeName}</span>
+        {home.map((d) => <span key={d.day}>{cell(games(home, d.day), games(away, d.day))}</span>)}
+      </div>
+    </section>
   );
 }
 

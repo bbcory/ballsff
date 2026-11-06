@@ -18,7 +18,7 @@ import {
   type StatLine,
 } from "./fantasy-sports";
 import { easternDayKey, shiftDate } from "./sports-config";
-import { AVG_GAMES_PER_WEEK, HOOPS_WIN, availabilityOf, bestLineup, positionLabel, positionRanks, projectLine, rosterStrength, seasonFactor, strengthScores, todayFactor, type Availability } from "./hoops-model";
+import { AVG_GAMES_PER_WEEK, HOOPS_WIN, availabilityOf, bestLineup, cappedGames, positionLabel, positionRanks, projectLine, rosterStrength, seasonFactor, strengthScores, todayFactor, type Availability } from "./hoops-model";
 import { collegeTeamAssetId, currentSeason, espnBase, headshotFor, mapPositions as feedPositions, parseSummary, probablesFrom, rosterAthletes, seasonAverages, seasonStartFloor } from "./daily-feeds.server";
 
 type Db = { from: (t: string) => any };
@@ -301,10 +301,17 @@ export async function refreshDailySport(sport: DailySport, opts: { players?: boo
     }
   }
   if (sport === "nba" && !opts.players) {
-    // First run after the overhaul: pull ESPN fantasy intel right away instead of waiting for its 2-hour job.
+    // First run after the overhaul: pull ESPN fantasy intel right away instead of waiting for its job.
     const conn = await db();
     const { count } = await conn.from("fantasy_players").select("id", { count: "exact", head: true }).eq("sport", "nba").not("intel_at", "is", null);
     if (!count) out.intel = await (await import("./espn-hoops-intel.server")).syncHoopsIntel().catch((e) => ({ error: String(e) }));
+    // Full-season schedule once (week grid, future weeks, fantasy-playoff games), then nightly.
+    const { count: future } = await conn.from("hoops_game_times").select("game_id", { count: "exact", head: true }).eq("sport", "nba").gte("game_date", shiftDate(today, 30));
+    if (!future) out.season = await syncNbaSeasonSchedule().catch((e) => ({ error: String(e) }));
+  }
+  if (sport === "nba" && opts.players) {
+    out.season = await syncNbaSeasonSchedule().catch((e) => ({ error: String(e) }));
+    out.minutes = await (await import("./hoops-alerts.server")).sendMinutesAlerts().catch((e) => ({ error: String(e) }));
   }
   out.yesterday = await syncDailyDay(sport, shiftDate(today, -1));
   out.today = await syncDailyDay(sport, today);
@@ -317,6 +324,49 @@ export async function refreshDailySport(sport: DailySport, opts: { players?: boo
   return out;
 }
 export const refreshNba = (opts: { players?: boolean } = {}) => refreshDailySport("nba", opts);
+
+/**
+ * Every NBA team's full regular-season schedule (30 team feeds) into
+ * hoops_game_times, so week grids, future weeks and fantasy-playoff schedules
+ * know every game. New games are inserted as "pre"; existing rows only get a
+ * moved tip time while still upcoming — live/final state is never touched.
+ */
+export async function syncNbaSeasonSchedule() {
+  const conn = await db();
+  const teams = await espnJson<any>(`${BASE}/teams`);
+  const list: any[] = teams?.sports?.[0]?.leagues?.[0]?.teams ?? [];
+  const games = new Map<string, { game_id: string; sport: string; game_date: string; starts_at: string; home_code: string; away_code: string; state: string }>();
+  for (let i = 0; i < list.length; i += 6) {
+    await Promise.all(list.slice(i, i + 6).map(async (t) => {
+      const sched = await espnJson<any>(`${BASE}/teams/${t.team.id}/schedule?seasontype=2`, { timeoutMs: 15_000 });
+      for (const ev of sched?.events ?? []) {
+        const comp = ev.competitions?.[0];
+        const home = comp?.competitors?.find((c: any) => c.homeAway === "home")?.team?.abbreviation;
+        const away = comp?.competitors?.find((c: any) => c.homeAway === "away")?.team?.abbreviation;
+        if (!ev.id || !ev.date || !home || !away) continue;
+        games.set(String(ev.id), { game_id: String(ev.id), sport: "nba", game_date: easternDayKey(new Date(ev.date)), starts_at: ev.date, home_code: home, away_code: away, state: comp?.status?.type?.state ?? "pre" });
+      }
+    }));
+  }
+  if (games.size < 500) return { games: games.size, inserted: 0 };
+  const have = new Map<string, { starts_at: string; state: string }>();
+  for (let from = 0; from < 10000; from += 1000) {
+    const { data } = await conn.from("hoops_game_times").select("game_id, starts_at, state").eq("sport", "nba").range(from, from + 999);
+    for (const r of data ?? []) have.set(r.game_id, { starts_at: r.starts_at, state: r.state });
+    if (!data || data.length < 1000) break;
+  }
+  const insert = [...games.values()].filter((g) => !have.has(g.game_id)).map((g) => ({ ...g, state: "pre" }));
+  for (let i = 0; i < insert.length; i += 500) await conn.from("hoops_game_times").upsert(insert.slice(i, i + 500), { onConflict: "game_id", ignoreDuplicates: true });
+  let moved = 0;
+  for (const g of games.values()) {
+    const h = have.get(g.game_id);
+    if (h && h.state === "pre" && Date.parse(h.starts_at) !== Date.parse(g.starts_at)) {
+      await conn.from("hoops_game_times").update({ starts_at: g.starts_at, game_date: g.game_date }).eq("game_id", g.game_id);
+      moved += 1;
+    }
+  }
+  return { games: games.size, inserted: insert.length, moved };
+}
 
 /* ------------------------------ League helpers ------------------------------ */
 
@@ -909,6 +959,8 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
   const focusDay = today < days[0]! ? days[0]! : today > days[6]! ? days[6]! : today;
   let focusLineup: Lineup = [];
   const dayTotals: { day: string; points: number; projected: number; games: number }[] = [];
+  const entries: { key: string; day: string; pid: string; starts: string; proj: number; played: boolean; stats: StatLine | null; pts: number; state: string }[] = [];
+  let capped = 0;
   for (const d of days) {
     const playing = new Set([...(sched.get(d)?.keys() ?? [])]);
     let lineup: Lineup;
@@ -926,34 +978,44 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
     }
     if (d === focusDay) focusLineup = lineup;
     const starters = lineup.filter((l) => l.playerId && l.slot !== "BN" && l.slot !== "IR").map((l) => l.playerId!);
-    const dayTotal = { day: d, points: 0, projected: 0, games: 0 };
-    dayTotals.push(dayTotal);
+    dayTotals.push({ day: d, points: 0, projected: 0, games: 0 });
     for (const pid of starters) {
+      const p = pool.get(pid);
+      const game = p?.team ? sched.get(d)?.get(p.team) : undefined;
       const g = (games ?? []).find((x: any) => x.player_id === pid && x.game_date === d);
       if (g) {
-        lines.push(g.stats);
-        const pts = fantasyPoints(g.stats, b.weights);
-        weekPts.set(pid, (weekPts.get(pid) ?? 0) + pts);
-        weekLines.set(pid, [...(weekLines.get(pid) ?? []), g.stats]);
-        dayTotal.points += pts;
-        dayTotal.games += 1;
-      } else if (d >= today) {
-        const p = pool.get(pid);
-        const game = p?.team ? sched.get(d)?.get(p.team) : undefined;
-        if (game && game.state !== "post") {
-          remaining++;
-          if (game.state === "in") inPlay++;
-          else yetToPlay++;
-          const dp = dproj.get(`${d}|${pid}`);
-          const est = dp ? fantasyPoints(dp.stats, b.weights) : dayAdjusted(b.sport, p!, game);
-          projRest += est;
-          dayTotal.projected += est;
-        }
+        entries.push({ key: `${d}|${pid}`, day: d, pid, starts: game?.starts ?? `${d}T23:00:00Z`, proj: 0, played: true, stats: g.stats, pts: fantasyPoints(g.stats, b.weights), state: game?.state ?? "post" });
+      } else if (d >= today && game && game.state !== "post") {
+        const dp = dproj.get(`${d}|${pid}`);
+        const est = dp ? fantasyPoints(dp.stats, b.weights) : dayAdjusted(b.sport, p!, game);
+        entries.push({ key: `${d}|${pid}`, day: d, pid, starts: game.starts, proj: est, played: false, stats: null, pts: 0, state: game.state });
       }
     }
-    dayTotal.points = r1(dayTotal.points);
-    dayTotal.projected = r1(dayTotal.projected);
   }
+  // Weekly games cap (league setting): starter games count in tip order until the cap; later games don't score.
+  const counted = cappedGames(entries.map((e) => ({ key: e.key, starts: e.starts, proj: e.played ? 1e6 : e.proj })), (state.max_games_week as number | null) ?? null);
+  for (const e of entries) {
+    const dayTotal = dayTotals.find((x) => x.day === e.day)!;
+    if (!counted.has(e.key)) { capped += 1; continue; }
+    if (e.played) {
+      lines.push(e.stats!);
+      weekPts.set(e.pid, (weekPts.get(e.pid) ?? 0) + e.pts);
+      weekLines.set(e.pid, [...(weekLines.get(e.pid) ?? []), e.stats!]);
+      dayTotal.points += e.pts;
+      dayTotal.games += 1;
+      // A live game already has some points; what's left of it still counts as in play.
+      if (e.state === "in") { remaining++; inPlay++; }
+    } else {
+      remaining++;
+      if (e.state === "in") inPlay++;
+      else yetToPlay++;
+      projRest += e.proj;
+      dayTotal.projected += e.proj;
+      dayTotal.games += 1;
+    }
+  }
+  for (const t of dayTotals) { t.points = r1(t.points); t.projected = r1(t.projected); }
+  const gamesLeft = entries.filter((e) => !e.played && counted.has(e.key)).length;
   const totals = sumStats(lines);
   const rows = focusLineup.map((l) => {
     const p = l.playerId ? pool.get(l.playerId) ?? null : null;
@@ -971,7 +1033,7 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
       game: game ? { opp: game.opp, home: game.home, state: game.state, starts: game.starts } : null,
     };
   });
-  return { totals, points: fantasyPoints(totals, b.weights), remaining, yetToPlay, inPlay, projRest: r1(projRest), gamesPlayed: lines.length, rows, focusDay, days: dayTotals };
+  return { totals, points: fantasyPoints(totals, b.weights), remaining, yetToPlay, inPlay, projRest: r1(projRest), gamesPlayed: lines.length, gamesLeft, gamesCap: (state.max_games_week as number | null) ?? null, capped, rows, focusDay, days: dayTotals };
 }
 
 type SharedSide = {
@@ -990,6 +1052,9 @@ type SharedSide = {
   inPlayShare?: number | undefined;
   /** Basketball swing sizes for win odds (hoops-model.HOOPS_WIN). */
   swing?: { sdShare: number; sdFloor: number; systematic: number } | undefined;
+  /** Daily sports: starter games played / still to play this week, the weekly cap, and day-by-day totals. */
+  games?: { played: number; left: number; cap: number | null; capped: number } | undefined;
+  days?: { day: string; points: number; projected: number; games: number }[] | undefined;
   top: TopStarter[];
 };
 
@@ -1022,6 +1087,8 @@ function sharedSide(team: Team, week: Awaited<ReturnType<typeof teamWeek>>): Sha
     yetToPlay: week.yetToPlay,
     inPlay: week.inPlay,
     swing: HOOPS_WIN,
+    games: { played: week.gamesPlayed, left: week.gamesLeft, cap: week.gamesCap, capped: week.capped },
+    days: week.days,
     top,
   };
 }
@@ -1500,6 +1567,7 @@ export async function saveHoopsLineup(leagueId: string, userId: string, teamId: 
     seen.add(s.playerId);
     const p = pool.get(s.playerId);
     if (!p || !canFill(b.sport, s.slot, p.positions)) throw new Error(`${p?.name ?? "Player"} can't play ${s.slot}.`);
+    if (b.sport === "nba" && s.slot === "IR" && availabilityOf(p.injury) !== "out") throw new Error(`${p.name} isn't listed Out — only injured players can go on IR.`);
     const before = prev.find((x) => x.playerId === s.playerId);
     if (isLocked(s.playerId) && before && (before.slot !== s.slot)) throw new Error(`${p.name} is locked — his game started.`);
   }
@@ -1535,8 +1603,33 @@ export async function startActiveHoops(leagueId: string, userId: string, teamId:
   const prev = (await lineupFor(conn, leagueId, teamId, day, b.slots, roster, null, b.sport)).lineup;
   // Keep locked players where they are; auto-fill around them.
   const lockedSlots = prev.filter((l) => l.playerId && !unlocked.some((u) => u.id === l.playerId));
-  const auto = autoLineup(b.slots, unlocked, new Set(sched.keys()), b.sport);
-  const merged = auto.map((a) => lockedSlots.find((l) => l.slot === a.slot && l.index === a.index) ?? a);
+  let auto = autoLineup(b.slots, unlocked, new Set(sched.keys()), b.sport);
+  if (b.sport === "nba") {
+    // Optimal lineup over the open slots: players with a game today, by today's projection
+    // (restrictive slots first, then swaps that raise the total). Out players and IR stay put.
+    const lockedIds = new Set(lockedSlots.map((l) => l.playerId!));
+    const openSlots = b.slots.map((x) => ({ slot: x.slot, count: x.slot === "BN" || x.slot === "IR" ? x.count : x.count - lockedSlots.filter((l) => l.slot === x.slot).length }));
+    const irKeep = prev.filter((l) => l.slot === "IR" && l.playerId && !lockedIds.has(l.playerId)).map((l) => l.playerId!);
+    const cands = unlocked.filter((p) => !irKeep.includes(p.id) && p.team && sched.has(p.team) && availabilityOf(p.injury) !== "out").map((p) => ({ id: p.id, positions: p.positions, value: p.proj * todayFactor(availabilityOf(p.injury)) }));
+    const best = bestLineup(openSlots, cands, FANTASY_SPORTS.nba.slotEligibility);
+    const startIds = new Set(best.starters.map((x) => x.id).filter(Boolean) as string[]);
+    const counters: Record<string, number> = {};
+    const out: Lineup = [];
+    for (const x of best.starters) {
+      // Slot indexes skip those taken by locked players.
+      let idx = counters[x.slot] ?? 0;
+      while (lockedSlots.some((l) => l.slot === x.slot && l.index === idx)) idx += 1;
+      counters[x.slot] = idx + 1;
+      out.push({ slot: x.slot, index: idx, playerId: x.id });
+    }
+    const bench = unlocked.filter((p) => !startIds.has(p.id) && !irKeep.includes(p.id) && !lockedIds.has(p.id));
+    let bi = 0;
+    for (const sl of expandSlots(b.slots).filter((x) => x.slot === "BN")) out.push({ slot: "BN", index: sl.index, playerId: bench[bi++]?.id ?? null });
+    while (bi < bench.length) out.push({ slot: "BN", index: 100 + bi, playerId: bench[bi++]!.id });
+    irKeep.forEach((id, i) => out.push({ slot: "IR", index: i, playerId: id }));
+    auto = [...out, ...lockedSlots];
+  }
+  const merged = b.sport === "nba" ? auto : auto.map((a) => lockedSlots.find((l) => l.slot === a.slot && l.index === a.index) ?? a);
   const dedup = new Set<string>();
   const clean = merged.map((m) => { if (m.playerId && dedup.has(m.playerId)) return { ...m, playerId: null }; if (m.playerId) dedup.add(m.playerId); return m; });
   return saveHoopsLineup(leagueId, userId, teamId, day, clean);
@@ -1568,6 +1661,17 @@ export async function hoopsAddDrop(leagueId: string, userId: string, teamId: str
   }
   if (dropId && !ros.includes(dropId)) throw new Error("You don't have the player you're dropping.");
   if (ros.length - (dropId ? 1 : 0) >= rosterCap(b.slots)) throw new Error("Roster full — pick someone to drop.");
+  if (b.sport === "nba") {
+    // Weekly acquisitions cap (league setting); waiver claims count too.
+    const cap = (b.state.max_adds_week as number | null) ?? null;
+    if (cap != null && b.state.season_start) {
+      const used = await addsThisWeek(conn, leagueId, teamId, b.state.season_start as string);
+      if (used >= cap) throw new Error(`You've used all ${cap} adds this week. They reset Monday.`);
+    }
+    // IR: a player who's no longer out must come off IR before any add.
+    const irBlock = await healthyOnIr(conn, b, leagueId, teamId);
+    if (irBlock && irBlock.split("|")[0] !== dropId) throw new Error(`${irBlock.split("|")[1] ?? "A player"} is back from injury — move him out of IR (or drop him) before adding.`);
+  }
   await assertTeamOffenseLimit(b, teamId, addId, dropId);
   if (b.eligible) {
     const { data: fp } = await conn.from("fantasy_players").select("team_code,positions").eq("sport", b.sport).eq("id", addId).maybeSingle();
@@ -1580,7 +1684,32 @@ export async function hoopsAddDrop(leagueId: string, userId: string, teamId: str
   }
   const { error } = await conn.from("fantasy_rosters").insert({ league_id: leagueId, team_id: teamId, player_id: addId, acquired_via: viaWaiver ? "waiver" : "free_agent" });
   if (error) throw new Error(error.message);
+  // Logged so weekly add limits count every add (even if he's dropped again) and Superlatives credit pickups.
+  if (b.sport === "nba" && b.state.season_start) {
+    await conn.from("league_transactions").insert({ league_id: leagueId, team_id: teamId, created_by: userId, kind: "add", summary: "Added a player", detail: { addPlayerId: addId, dropPlayerId: dropId, week: weekOf(b.state.season_start, easternDayKey()), via: viaWaiver ? "waiver" : "free_agent" } }).then(() => null, () => null);
+  }
   return { ok: true };
+}
+
+/** Adds made this fantasy week (Monday–Sunday, ET) by a team. */
+async function addsThisWeek(conn: Db, leagueId: string, teamId: string, seasonStart: string) {
+  const week = weekOf(seasonStart, easternDayKey());
+  const { data } = await conn.from("league_transactions").select("detail").eq("league_id", leagueId).eq("team_id", teamId).eq("kind", "add").gte("created_at", new Date(Date.now() - 8 * 86_400_000).toISOString());
+  return ((data ?? []) as { detail: { week?: number } }[]).filter((r) => Number(r.detail?.week) === week).length;
+}
+
+/** "id|name" of a player sitting in IR today who isn't listed Out (IR is only for injured players). */
+async function healthyOnIr(conn: Db, b: Bundle, leagueId: string, teamId: string): Promise<string | null> {
+  const today = easternDayKey();
+  const { data } = await conn.from("daily_lineups").select("lineup_date, slot, player_id").eq("team_id", teamId).lte("lineup_date", today).order("lineup_date", { ascending: false }).limit(40);
+  const rows = (data ?? []) as { lineup_date: string; slot: string; player_id: string }[];
+  const latest = rows[0]?.lineup_date;
+  const ir = rows.filter((r) => r.lineup_date === latest && r.slot === "IR").map((r) => r.player_id);
+  if (!ir.length) return null;
+  const { data: ps } = await conn.from("fantasy_players").select("id, full_name, injury_status").eq("sport", b.sport).in("id", ir);
+  const healthy = ((ps ?? []) as { id: string; full_name: string; injury_status: string | null }[]).find((p) => availabilityOf(p.injury_status) !== "out");
+  void leagueId;
+  return healthy ? `${healthy.id}|${healthy.full_name}` : null;
 }
 
 export async function proposeHoopsTrade(leagueId: string, userId: string, fromTeam: string, toTeam: string, send: string[], receive: string[], note: string, sendPicks: string[] = [], receivePicks: string[] = []) {
@@ -2156,4 +2285,209 @@ export async function hoopsTradeFacts(leagueId: string, ids: string[]) {
     for (let w = 1; w <= (b.state.weeks as number) + 3; w++) f.proj[w] = Math.round(avg * 10) / 10;
   }
   return { facts, week, finalWeek: b.state.weeks as number, season: b.state.season as number, weekAt: (d: string) => weekOf(start, d) };
+}
+
+/* ------------------------------ Planner (basketball) ------------------------------ */
+
+export interface WeekGridCell {
+  opp: string;
+  home: boolean;
+  starts: string;
+  state: string;
+  /** Lineup slot that day (null = not on the roster's lineup that day). */
+  slot: string | null;
+  proj: number | null;
+  pts: number | null;
+  locked: boolean;
+}
+
+/** Roster × days of a week: each player's game, lineup spot, projection and points; plus missed starts. */
+export async function getHoopsWeekGrid(leagueId: string, userId: string, teamId: string, weekArg?: number) {
+  await assertMember(leagueId, userId);
+  const b = await leagueBundle(leagueId);
+  if (!b.state.season_start) throw new Error("The season hasn't started.");
+  const today = easternDayKey();
+  const week = weekArg ?? Math.min(b.state.weeks as number, weekOf(b.state.season_start, today));
+  const days = weekDays(b.state.season_start, week);
+  const pool = await loadPool(b.conn, b.weights, b.sport);
+  const poolMap = new Map(pool.map((p) => [p.id, p]));
+  const ids = (await rosters(b.conn, leagueId)).get(teamId) ?? [];
+  const roster = ids.map((id) => poolMap.get(id)).filter((p): p is HoopsPlayer => Boolean(p)).sort((a, x) => x.proj - a.proj);
+  const sched = await gamesOn(b.conn, days, b.sport);
+  const dproj = await dayProjections(b.sport, b.conn, days.filter((d) => d >= today), roster.map((p) => p.id));
+  const { data: lines } = roster.length ? await b.conn.from("fantasy_player_games").select("player_id,game_date,stats").eq("sport", b.sport).in("player_id", roster.map((p) => p.id)).gte("game_date", days[0]).lte("game_date", days[6]) : { data: [] };
+  const now = Date.now();
+  const players = roster.map((p) => ({ id: p.id, name: p.name, team: p.team, positions: p.positions, headshot: p.headshot, injury: p.injury, proj: p.proj, cells: {} as Record<string, WeekGridCell | null> }));
+  const summary: { day: string; starts: number; missed: number; empty: number }[] = [];
+  for (const d of days) {
+    const playing = new Set([...(sched.get(d)?.keys() ?? [])]);
+    const { lineup } = await lineupFor(b.conn, leagueId, teamId, d, b.slots, roster, playing, b.sport);
+    const slotOf = new Map(lineup.filter((l) => l.playerId).map((l) => [l.playerId!, l.slot]));
+    let starts = 0, missed = 0;
+    for (const row of players) {
+      const p = poolMap.get(row.id)!;
+      const g = p.team ? sched.get(d)?.get(p.team) : undefined;
+      if (!g) { row.cells[d] = null; continue; }
+      const line = (lines ?? []).find((x: any) => x.player_id === p.id && x.game_date === d);
+      const dp = dproj.get(`${d}|${p.id}`);
+      const slot = slotOf.get(p.id) ?? null;
+      const starting = slot != null && slot !== "BN" && slot !== "IR";
+      if (starting) starts += 1;
+      else if (availabilityOf(p.injury) !== "out" && (d >= today)) missed += 1;
+      row.cells[d] = {
+        opp: g.opp, home: g.home, starts: g.starts, state: g.state, slot,
+        proj: d >= today && g.state !== "post" ? Math.round((dp ? fantasyPoints(dp.stats, b.weights) : p.proj * todayFactor(availabilityOf(p.injury))) * 10) / 10 : null,
+        pts: line ? Math.round(fantasyPoints(line.stats, b.weights) * 10) / 10 : null,
+        locked: Date.parse(g.starts) <= now || d < today,
+      };
+    }
+    const empty = lineup.filter((l) => l.slot !== "BN" && l.slot !== "IR" && (!l.playerId || !playing.has(poolMap.get(l.playerId)?.team ?? ""))).length;
+    summary.push({ day: d, starts, missed, empty });
+  }
+  const used = b.state.max_adds_week != null ? await addsThisWeek(b.conn, leagueId, teamId, b.state.season_start) : null;
+  return { week, days, today, players, summary, limits: { maxAdds: (b.state.max_adds_week as number | null) ?? null, addsUsed: used, maxGames: (b.state.max_games_week as number | null) ?? null } };
+}
+
+/**
+ * Start or bench one player for one day from the week grid. Starting puts him
+ * in the most restrictive open slot he fits, else replaces the lowest-projected
+ * unlocked starter he can replace; benching moves him to BN and fills the spot
+ * with the best eligible bench player who has a game.
+ */
+export async function setHoopsDayStart(leagueId: string, userId: string, teamId: string, day: string, playerId: string, start: boolean) {
+  const conn = await assertOwnsTeam(leagueId, userId, teamId);
+  const b = await leagueBundle(leagueId);
+  const pool = new Map((await loadPool(conn, b.weights, b.sport)).map((p) => [p.id, p]));
+  const roster = ((await rosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
+  if (!roster.some((p) => p.id === playerId)) throw new Error("He isn't on your roster.");
+  const sched = (await gamesOn(conn, [day], b.sport)).get(day) ?? new Map();
+  const dproj = await dayProjections(b.sport, conn, [day], roster.map((p) => p.id));
+  const projOf = (p: HoopsPlayer) => { const dp = dproj.get(`${day}|${p.id}`); return dp ? fantasyPoints(dp.stats, b.weights) : p.proj; };
+  const locked = (id: string | null) => { const t = id ? pool.get(id)?.team : null; const g = t ? sched.get(t) : null; return !!g && Date.parse(g.starts) <= Date.now(); };
+  if (locked(playerId)) throw new Error("His game already started.");
+  const ELIG = FANTASY_SPORTS[b.sport].slotEligibility;
+  const lineup = (await lineupFor(conn, leagueId, teamId, day, b.slots, roster, new Set(sched.keys()), b.sport)).lineup.map((l) => ({ ...l }));
+  const p = pool.get(playerId)!;
+  const cur = lineup.find((l) => l.playerId === playerId);
+  const isStarter = (l: { slot: string }) => l.slot !== "BN" && l.slot !== "IR";
+  if (start) {
+    if (cur && isStarter(cur)) return { ok: true };
+    const open = lineup.filter((l) => isStarter(l) && !l.playerId && canFill(b.sport, l.slot, p.positions)).sort((a, x) => (ELIG[a.slot]?.length ?? 9) - (ELIG[x.slot]?.length ?? 9))[0];
+    let target = open;
+    if (!target) {
+      // Replace the weakest unlocked starter he can replace (no game today counts as weakest).
+      target = lineup.filter((l) => isStarter(l) && l.playerId && !locked(l.playerId) && canFill(b.sport, l.slot, p.positions))
+        .map((l) => ({ l, v: sched.has(pool.get(l.playerId!)?.team ?? "") ? projOf(pool.get(l.playerId!)!) : -1 }))
+        .sort((a, x) => a.v - x.v)[0]?.l;
+    }
+    if (!target) throw new Error(`No ${p.positions.join("/")} spot he can take today.`);
+    const bumped = target.playerId;
+    if (cur) cur.playerId = bumped; else if (bumped) lineup.push({ slot: "BN", index: 100 + lineup.length, playerId: bumped });
+    target.playerId = playerId;
+  } else {
+    if (!cur || !isStarter(cur)) return { ok: true };
+    const bench = lineup.filter((l) => l.slot === "BN" && l.playerId && !locked(l.playerId))
+      .map((l) => ({ l, q: pool.get(l.playerId!)! }))
+      .filter(({ q }) => q.team && sched.has(q.team) && availabilityOf(q.injury) !== "out" && canFill(b.sport, cur.slot, q.positions))
+      .sort((a, x) => projOf(x.q) - projOf(a.q))[0];
+    if (bench) { bench.l.playerId = playerId; cur.playerId = bench.q.id; }
+    else { cur.playerId = null; lineup.push({ slot: "BN", index: 100 + lineup.length, playerId }); }
+  }
+  return saveHoopsLineup(leagueId, userId, teamId, day, lineup);
+}
+
+/**
+ * Streaming planner: free agents ranked by the lineup points they'd add over
+ * the rest of this week if they replaced your weakest healthy player (games
+ * on days you have an open spot or a weaker starter at their position).
+ */
+export async function getHoopsStreams(leagueId: string, userId: string, teamId: string) {
+  await assertMember(leagueId, userId);
+  const b = await leagueBundle(leagueId);
+  if (b.sport !== "nba" || !b.state.season_start) return { streams: [], drop: null, days: [], limits: null };
+  const { streamGain } = await import("./hoops-model");
+  const today = easternDayKey();
+  const week = Math.min(b.state.weeks as number, weekOf(b.state.season_start, today));
+  // Today's games count only while they haven't tipped.
+  const days = weekDays(b.state.season_start, week).filter((d) => d >= today);
+  const pool = await loadPool(b.conn, b.weights, b.sport);
+  const ros = await rosters(b.conn, leagueId);
+  const taken = new Set([...ros.values()].flat());
+  const mine = (ros.get(teamId) ?? []).map((id) => pool.find((p) => p.id === id)).filter((p): p is HoopsPlayer => Boolean(p));
+  const sched = await gamesOn(b.conn, days, b.sport);
+  const now = Date.now();
+  const free = pool.filter((p) => !taken.has(p.id) && p.team && availabilityOf(p.injury) !== "out" && p.proj > 0).slice(0, 150);
+  const dproj = await dayProjections(b.sport, b.conn, days, [...mine, ...free].map((p) => p.id));
+  const val = (p: HoopsPlayer, d: string) => {
+    const g = p.team ? sched.get(d)?.get(p.team) : undefined;
+    if (!g || Date.parse(g.starts) <= now) return null;
+    const dp = dproj.get(`${d}|${p.id}`);
+    return (dp ? fantasyPoints(dp.stats, b.weights) : p.proj) * todayFactor(availabilityOf(p.injury));
+  };
+  const streamDays = days.map((d) => ({ day: d, playing: mine.map((p) => ({ p, v: val(p, d) })).filter((x) => x.v != null).map((x) => ({ id: x.p.id, positions: x.p.positions, value: x.v! })) }));
+  // Drop candidate: lowest season value among healthy players not stashed on IR.
+  const drop = [...mine].filter((p) => availabilityOf(p.injury) !== "out").sort((a, x) => a.value - x.value)[0] ?? null;
+  const streams = free.map((p) => {
+    const byDay: Record<string, number> = {};
+    for (const d of days) { const v = val(p, d); if (v != null) byDay[d] = v; }
+    const r = streamGain(streamDays, { id: p.id, positions: p.positions, byDay }, drop?.id ?? null, b.slots, FANTASY_SPORTS.nba.slotEligibility);
+    return { id: p.id, name: p.name, team: p.team, positions: p.positions, headshot: p.headshot, injury: p.injury, proj: p.proj, owned: p.market?.owned ?? null, games: Object.keys(byDay).length, gain: r.gain, days: r.days };
+  }).filter((x) => x.gain > 0).sort((a, x) => x.gain - a.gain).slice(0, 15);
+  const used = b.state.max_adds_week != null ? await addsThisWeek(b.conn, leagueId, teamId, b.state.season_start) : null;
+  return { streams, drop: drop ? { id: drop.id, name: drop.name, proj: drop.proj } : null, days, limits: { maxAdds: (b.state.max_adds_week as number | null) ?? null, addsUsed: used } };
+}
+
+/** Tonight: my starters' games today — live line, points, minutes, game score and blowout risk. */
+export async function getHoopsTonight(leagueId: string, userId: string) {
+  await assertMember(leagueId, userId);
+  const b = await leagueBundle(leagueId);
+  const mineIds = await (await import("./team-access.server")).managedTeamIds(userId, leagueId);
+  const teamId = b.teams.find((t) => mineIds.includes(t.id))?.id;
+  if (!teamId || b.sport !== "nba") return { day: easternDayKey(), players: [], bench: [] };
+  const { blowoutRisk } = await import("./hoops-model");
+  const day = easternDayKey();
+  const pool = await loadPool(b.conn, b.weights, b.sport);
+  const poolMap = new Map(pool.map((p) => [p.id, p]));
+  const roster = ((await rosters(b.conn, leagueId)).get(teamId) ?? []).map((id) => poolMap.get(id)).filter(Boolean) as HoopsPlayer[];
+  const sched = (await gamesOn(b.conn, [day], b.sport)).get(day) ?? new Map();
+  const { lineup } = await lineupFor(b.conn, leagueId, teamId, day, b.slots, roster, new Set(sched.keys()), b.sport);
+  const dproj = await dayProjections(b.sport, b.conn, [day], roster.map((p) => p.id));
+  const { data: lines } = roster.length ? await b.conn.from("fantasy_player_games").select("player_id,stats,final").eq("sport", b.sport).eq("game_date", day).in("player_id", roster.map((p) => p.id)) : { data: [] };
+  const { data: times } = await b.conn.from("hoops_game_times").select("game_id, home_code, away_code").eq("sport", "nba").eq("game_date", day);
+  const idByTeam = new Map<string, string>();
+  for (const t of (times ?? []) as any[]) { idByTeam.set(t.home_code, t.game_id); idByTeam.set(t.away_code, t.game_id); }
+  const { data: scores } = await b.conn.from("sport_games").select("external_id, home_code, away_code, home_score, away_score, period, clock, status").eq("sport", "nba").in("external_id", [...new Set(idByTeam.values())].length ? [...new Set(idByTeam.values())] : ["-"]);
+  const scoreBy = new Map(((scores ?? []) as any[]).map((r) => [String(r.external_id), r]));
+  const row = (l: { slot: string; playerId: string | null }) => {
+    const p = l.playerId ? poolMap.get(l.playerId) : undefined;
+    if (!p) return null;
+    const g = p.team ? sched.get(p.team) : undefined;
+    const line = (lines ?? []).find((x: any) => x.player_id === p.id);
+    const dp = dproj.get(`${day}|${p.id}`);
+    const sc = p.team ? scoreBy.get(idByTeam.get(p.team) ?? "") : undefined;
+    const margin = sc ? (sc.home_code === p.team ? sc.home_score - sc.away_score : sc.away_score - sc.home_score) : 0;
+    return {
+      slot: l.slot,
+      id: p.id, name: p.name, team: p.team, positions: p.positions, headshot: p.headshot, injury: p.injury,
+      game: g ? { opp: g.opp, home: g.home, starts: g.starts, state: g.state } : null,
+      score: sc ? { mine: p.team === sc.home_code ? sc.home_score : sc.away_score, theirs: p.team === sc.home_code ? sc.away_score : sc.home_score, period: Number(sc.period ?? 0), clock: String(sc.clock ?? "") } : null,
+      blowout: sc && g?.state === "in" ? blowoutRisk(Number(sc.period ?? 0), margin) : null,
+      line: line?.stats ?? null,
+      pts: line ? Math.round(fantasyPoints(line.stats, b.weights) * 10) / 10 : null,
+      proj: g ? Math.round((dp ? fantasyPoints(dp.stats, b.weights) : p.proj) * 10) / 10 : null,
+    };
+  };
+  const starters = lineup.filter((l) => l.slot !== "BN" && l.slot !== "IR").map(row).filter(Boolean);
+  const bench = lineup.filter((l) => l.slot === "BN").map(row).filter((r) => r && r.game);
+  return { day, teamId, players: starters, bench };
+}
+
+/** Commissioner: weekly adds and games-played caps (null = no limit). */
+export async function saveHoopsLimits(leagueId: string, userId: string, maxAdds: number | null, maxGames: number | null) {
+  const role = await assertMember(leagueId, userId);
+  if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+  const conn = await db();
+  const { error } = await conn.from("hoops_leagues").update({ max_adds_week: maxAdds, max_games_week: maxGames }).eq("league_id", leagueId);
+  if (error) throw new Error(error.message);
+  return { ok: true };
 }

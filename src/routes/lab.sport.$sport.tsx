@@ -169,16 +169,17 @@ function Rankings({ d, highlight }: { d: LabDaily; highlight?: string | undefine
 
 function Schedule({ d }: { d: LabDaily }) {
   const { chips, keep } = usePos(d);
-  const [win, setWin] = useState<"7" | "14">("7");
+  const [win, setWin] = useState<"7" | "14" | "po">("7");
   const sched = d.schedule ?? [];
   if (!sched.length) return <Empty>Schedule not loaded yet.</Empty>;
+  if (win === "po") return <PlayoffSchedule d={d} setWin={setWin} />;
   const games = (p: LabDailyPlayer) => (win === "7" ? p.games7 : p.games14) ?? 0;
   const streamers = d.players.filter((p) => keep(p) && (p.market?.owned ?? p.rostered ?? 100) < 60).map((p) => ({ p, s: streamScore(p, games(p)) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 25);
   const dayList = win === "7" ? 7 : 14;
   const days = Array.from({ length: dayList }, (_, i) => { const dt = new Date(`${d.today ?? new Date().toISOString().slice(0, 10)}T12:00:00Z`); dt.setUTCDate(dt.getUTCDate() + i); return dt.toISOString().slice(0, 10); });
   return (
     <>
-      <Segmented value={win} onChange={setWin} options={[{ value: "7", label: "Next 7 days" }, { value: "14", label: "Next 14 days" }]} />
+      <Segmented value={win} onChange={setWin} options={[{ value: "7", label: "Next 7 days" }, { value: "14", label: "Next 14 days" }, { value: "po", label: "Playoffs" }]} />
       <Card className="mt-3" title="Games by team" right={<span className="text-[10px] text-muted-foreground">most games first</span>}>
         <div className="-mx-1 overflow-x-auto">
           <table className="w-full text-[11px] tabular-nums">
@@ -204,6 +205,38 @@ function Schedule({ d }: { d: LabDaily }) {
           </div>
         ) : <Empty>No streamers at this position in the window.</Empty>}
       </Card>
+    </>
+  );
+}
+
+function PlayoffSchedule({ d, setWin }: { d: LabDaily; setWin: (v: "7" | "14" | "po") => void }) {
+  const { chips, keep } = usePos(d);
+  const po = d.playoffs;
+  const teams = Object.entries(po?.byTeam ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const best = d.players.filter((p) => keep(p) && !isHurtOut(p.injury) && (p.playoffGames ?? 0) > 0).map((p) => ({ p, total: Math.round(p.proj * (p.playoffGames ?? 0)) })).sort((a, b) => b.total - a.total).slice(0, 40);
+  return (
+    <>
+      <Segmented<"7" | "14" | "po"> value="po" onChange={setWin} options={[{ value: "7", label: "Next 7 days" }, { value: "14", label: "Next 14 days" }, { value: "po", label: "Playoffs" }]} />
+      {!po?.from || !teams.length ? <Empty>The full season schedule isn't loaded yet — it fills in on the next nightly refresh.</Empty> : (
+        <>
+          <Card className="mt-3" title={po.label} right={<span className="text-[10px] text-muted-foreground">{po.from} → {po.to}</span>}>
+            <div className="grid grid-cols-3 gap-1.5 text-[12px] tabular-nums sm:grid-cols-5">
+              {teams.map(([team, n]) => (
+                <div key={team} className={`flex items-center justify-between rounded-lg px-2 py-1 ${n >= (teams[0]?.[1] ?? 0) ? "bg-success/15" : n <= (teams[teams.length - 1]?.[1] ?? 0) ? "bg-destructive/10" : "bg-surface-2"}`}>
+                  <span className="font-semibold">{team}</span><span className="font-display">{n}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-1 text-[10px] text-muted-foreground">Games each NBA team plays in the window. {d.scoringFrom ? "" : "Pick your league under Scoring to use your exact playoff weeks."}</p>
+          </Card>
+          {chips}
+          <Card title="Best playoff schedules" right={<span className="text-[10px] text-muted-foreground">proj × playoff games</span>}>
+            <div className="-mx-3 divide-y divide-border/60">
+              {best.map(({ p, total }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.playoffGames} games · ${p.proj}/g`} right={<Num v={total} label="total" />} />)}
+            </div>
+          </Card>
+        </>
+      )}
     </>
   );
 }

@@ -58,6 +58,7 @@ import type { PlayerRow } from "@/lib/lineup.server";
 import { breakingNewsQuery } from "@/lib/news-queries";
 import { winChance } from "@/lib/win-probability";
 import { canFill, isDailySport, startWord, type DailySport } from "@/lib/fantasy-sports";
+import { HoopsStreams, HoopsWeekGrid } from "@/components/league/hoops-planner";
 import { haptic } from "@/lib/haptics";
 import { CountUp } from "@/components/count-up";
 
@@ -125,6 +126,7 @@ function MyTeamPage() {
     }
   }, [activeLeagueId, qc]);
 
+  const [hoopsView, setHoopsView] = useState<"day" | "week">("day");
   const open = useQuery(myTeamOpenQuery(qc, activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const info = useQuery(weekInfoQuery(activeLeagueId));
@@ -218,7 +220,7 @@ function MyTeamPage() {
   const fillWeek = useMutation({
     mutationFn: () => fillWeekFn({ data: { leagueId: activeLeagueId!, teamId: teamId!, week: week! } }),
     onSuccess: (r) => {
-      toast.success(r.days ? `Started active players for ${r.days} day${r.days === 1 ? "" : "s"}.` : "This week is already over.");
+      toast.success(r.days ? `Best lineup set for ${r.days} day${r.days === 1 ? "" : "s"}.` : "This week is already over.");
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -518,8 +520,8 @@ function MyTeamPage() {
           <Button variant="outline" size="sm" className="h-8 w-8 shrink-0 p-0" asChild aria-label="Add player"><Link to="/players"><Plus className="h-4 w-4" /></Link></Button>
           {sport !== "nfl" ? (
             <>
-              <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Today</Button>
-              <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fillWeek.isPending ? "Filling…" : "Fill week"}</Button>
+              <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Optimize today</Button>
+              <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fillWeek.isPending ? "Setting…" : "Optimize week"}</Button>
             </>
           ) : bestBall ? (
             <span className="flex h-8 flex-1 items-center justify-center rounded-md border border-border text-[11px] font-semibold text-muted-foreground">Lineup sets itself</span>
@@ -554,7 +556,17 @@ function MyTeamPage() {
         </ul>
       )}
 
-      {loadingFirst ? (
+      {sport === "nba" && teamId && week && activeLeagueId ? (
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2/60 p-1">
+          {(["day", "week"] as const).map((v) => (
+            <button key={v} type="button" onClick={() => setHoopsView(v)} className={`h-8 rounded-lg text-xs font-semibold ${hoopsView === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{v === "day" ? "Today's lineup" : "Week grid"}</button>
+          ))}
+        </div>
+      ) : null}
+
+      {sport === "nba" && hoopsView === "week" && teamId && week && activeLeagueId ? (
+        <HoopsWeekGrid leagueId={activeLeagueId} teamId={teamId} week={week} canEdit={teamId === myTeamId || isCommish} />
+      ) : loadingFirst ? (
         <MyTeamSkeleton rowsOnly />
       ) : (
         <>
@@ -593,6 +605,8 @@ function MyTeamPage() {
           )}
         </>
       )}
+
+      {sport === "nba" && teamId === myTeamId && activeLeagueId && myTeamId && week === currentWeek ? <HoopsStreams leagueId={activeLeagueId} teamId={myTeamId} canEdit /> : null}
 
       {teamId === myTeamId && <MyPlayoffOddsCard leagueId={activeLeagueId} teamId={myTeamId} />}
 

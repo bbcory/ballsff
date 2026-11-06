@@ -10,6 +10,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { DEFAULT_SETTINGS, type LeagueSettings } from "@/lib/league-settings";
 import { PageHeader } from "@/components/league/page-header";
+import { HoopsLimitsCard } from "@/components/league/hoops-planner";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_league/league-settings")({
@@ -74,6 +75,8 @@ function LeagueSettingsPage() {
         sport={activeLeague?.sport ?? "nfl"}
         scoringFormat={activeLeague?.scoringFormat ?? "points"}
       />
+
+      {activeLeague?.sport === "nba" && activeId ? <HoopsLimitsCard leagueId={activeId} canEdit={isCommish} /> : null}
 
       {status && <p className="text-sm text-muted-foreground">{status}</p>}
 

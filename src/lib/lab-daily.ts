@@ -49,6 +49,8 @@ export interface LabDailyPlayer {
   trade?: number;
   /** Basketball: last 10 games vs the projection, per game. */
   last10Delta?: number | null;
+  /** Basketball: games his NBA team plays in the fantasy playoff window. */
+  playoffGames?: number;
 }
 
 export interface LabDailyTeamSchedule {
@@ -86,6 +88,8 @@ export interface LabDaily {
   dvp?: LabDailyDvp[];
   outByTeam?: LabDailyOut[];
   today?: string;
+  /** Fantasy playoff window and games per NBA team in it. */
+  playoffs?: { from: string | null; to: string | null; label: string; byTeam: Record<string, number> };
 }
 
 /** Points allowed group for a player's eligible positions (any C → C, guards only → G, else F). */

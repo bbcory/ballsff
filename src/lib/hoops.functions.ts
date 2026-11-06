@@ -106,3 +106,56 @@ export const hoopsDraftActionFn = createServerFn({ method: "POST" })
     await hoopsDraftAction(data.leagueId, context.userId, data.action);
     return { ok: true };
   });
+
+/* ------------------------------ Basketball planner ------------------------------ */
+
+export const getHoopsWeekGridFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ leagueId: id, teamId: id, week: z.number().int().min(1).max(40).optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { getHoopsWeekGrid } = await import("./hoops.server");
+    return getHoopsWeekGrid(data.leagueId, context.userId, data.teamId, data.week);
+  });
+
+export const setHoopsDayStartFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ leagueId: id, teamId: id, day, playerId: z.string().min(1).max(32), start: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { setHoopsDayStart } = await import("./hoops.server");
+    return setHoopsDayStart(data.leagueId, context.userId, data.teamId, data.day, data.playerId, data.start);
+  });
+
+export const getHoopsStreamsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ leagueId: id, teamId: id }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { getHoopsStreams } = await import("./hoops.server");
+    return getHoopsStreams(data.leagueId, context.userId, data.teamId);
+  });
+
+export const getHoopsTonightFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ leagueId: id }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { getHoopsTonight } = await import("./hoops.server");
+    return JSON.parse(JSON.stringify(await getHoopsTonight(data.leagueId, context.userId)));
+  });
+
+export const getHoopsLimitsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ leagueId: id }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { assertMember } = await import("./hoops.server");
+    await assertMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await (supabaseAdmin as any).from("hoops_leagues").select("max_adds_week, max_games_week").eq("league_id", data.leagueId).maybeSingle();
+    return { maxAdds: (row?.max_adds_week as number | null) ?? null, maxGames: (row?.max_games_week as number | null) ?? null };
+  });
+
+export const saveHoopsLimitsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ leagueId: id, maxAdds: z.number().int().min(0).max(50).nullable(), maxGames: z.number().int().min(1).max(200).nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { saveHoopsLimits } = await import("./hoops.server");
+    return saveHoopsLimits(data.leagueId, context.userId, data.maxAdds, data.maxGames);
+  });

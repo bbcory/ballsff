@@ -46,6 +46,7 @@ import { ConfirmButton } from "@/components/league/confirm-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { isDailySport } from "@/lib/fantasy-sports";
+import { HoopsTonight } from "@/components/league/hoops-planner";
 import { LoadingLine } from "@/components/loading";
 
 
@@ -98,6 +99,7 @@ function FootballDashboard() {
       <OffseasonCard />
       <KnockoutHomeCard />
       {!activeLeague?.isKnockout && <EngineHero />}
+      {sport === "nba" && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       <TradeOffersStrip leagueId={activeLeagueId} />
       <ChampionBanner />
       <ExpansionLiveBanner leagueId={activeLeagueId} />

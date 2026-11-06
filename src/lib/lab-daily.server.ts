@@ -74,7 +74,7 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
 
   const statKeys = def.categories.filter((c) => !c.ratio).map((c) => c.key);
   const mk = market?.players ?? {};
-  const extras = sport === "nba" ? await hoopsExtras(db, pool) : null;
+  const extras = sport === "nba" ? await hoopsExtras(db, pool, leagueId) : null;
   const { availabilityOf, tradeValue, waiverLines } = await import("./hoops-model");
   const lines = sport === "nba" ? waiverLines(pool.map((p) => ({ id: p.id, positions: p.positions, proj: p.proj, availability: p.availability ?? availabilityOf(p.injury) })), teamCount, slots, def.slotEligibility) : null;
   const players: LabDailyPlayer[] = top.map((p) => {
@@ -108,6 +108,7 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
         basis: p.basis ?? "none",
         games7: extras?.schedule.find((t) => t.team === p.team)?.games7 ?? 0,
         games14: extras?.schedule.find((t) => t.team === p.team)?.games14 ?? 0,
+        playoffGames: extras?.playoffs.byTeam[p.team ?? ""] ?? 0,
         trade: lines ? tradeValue({ id: p.id, positions: p.positions, proj: p.proj, availability: p.availability ?? availabilityOf(p.injury) }, lines) : 0,
         last10Delta: g.length >= 6 ? r1(avg(g.slice(0, 10).map((x) => x.pts))! - p.proj) : null,
       } : {}),
@@ -121,14 +122,14 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
     marketSource: market?.updatedAt ? "ESPN" : null,
     players,
     scoringFrom,
-    ...(extras ? { schedule: extras.schedule, dvp: extras.dvp, outByTeam: extras.outByTeam, today: extras.today } : {}),
+    ...(extras ? { schedule: extras.schedule, dvp: extras.dvp, outByTeam: extras.outByTeam, today: extras.today, playoffs: extras.playoffs } : {}),
   };
   cache.set(cacheKey, { at: Date.now(), data });
   return data;
 }
 
 /** Basketball-only boards: team schedules (next 14 days), points allowed by position, rotation players out. */
-async function hoopsExtras(db: any, pool: import("./hoops.server").HoopsPlayer[]) {
+async function hoopsExtras(db: any, pool: import("./hoops.server").HoopsPlayer[], leagueId: string | null = null) {
   const { easternDayKey, shiftDate } = await import("./sports-config");
   const { FANTASY_SPORTS, fantasyPoints } = await import("./fantasy-sports");
   const { dvpGroup } = await import("./lab-daily");
@@ -182,5 +183,29 @@ async function hoopsExtras(db: any, pool: import("./hoops.server").HoopsPlayer[]
     const minutesOut = pool.filter((p) => p.team === team && p.availability === "out").reduce((s, p) => s + (p.avg["min"] ?? 0), 0);
     return { team: team as string, out, minutesOut: Math.round(minutesOut) };
   }).filter((t) => t.out.length).sort((a, b) => b.minutesOut - a.minutesOut);
-  return { schedule, dvp, outByTeam, today };
+  // Fantasy playoffs: the league's playoff weeks when a league is picked, else the
+  // last three weeks of the NBA regular season (most leagues' playoff window).
+  let pFrom = "", pTo = "", label = "Last 3 weeks of the season";
+  if (leagueId) {
+    const [{ data: hl }, { count }] = await Promise.all([
+      db.from("hoops_leagues").select("season_start, weeks, playoff_teams").eq("league_id", leagueId).maybeSingle(),
+      db.from("teams_v2").select("id", { count: "exact", head: true }).eq("league_id", leagueId),
+    ]);
+    if (hl?.season_start) {
+      const rounds = Math.max(1, Math.ceil(Math.log2(Math.max(2, Math.min(hl.playoff_teams ?? 4, count ?? 8)))));
+      pFrom = shiftDate(hl.season_start, (hl.weeks as number) * 7);
+      pTo = shiftDate(pFrom, rounds * 7 - 1);
+      label = `Your playoffs (weeks ${(hl.weeks as number) + 1}–${(hl.weeks as number) + rounds})`;
+    }
+  }
+  if (!pFrom) {
+    const { data: lastGame } = await db.from("hoops_game_times").select("game_date").eq("sport", "nba").order("game_date", { ascending: false }).limit(1).maybeSingle();
+    if (lastGame?.game_date) { pTo = lastGame.game_date; pFrom = shiftDate(pTo, -20); }
+  }
+  const byTeam: Record<string, number> = {};
+  if (pFrom && pTo) {
+    const { data: pg } = await db.from("hoops_game_times").select("home_code, away_code").eq("sport", "nba").gte("game_date", pFrom).lte("game_date", pTo).limit(2000);
+    for (const g of (pg ?? []) as any[]) { byTeam[g.home_code] = (byTeam[g.home_code] ?? 0) + 1; byTeam[g.away_code] = (byTeam[g.away_code] ?? 0) + 1; }
+  }
+  return { schedule, dvp, outByTeam, today, playoffs: { from: pFrom || null, to: pTo || null, label, byTeam } };
 }

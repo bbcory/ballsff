@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Basketball: week grid (start or bench anyone any day), Optimize today / week, games-left counter and a week-by-day planner on matchups, a streaming planner, a Tonight board with blowout warnings, late-scratch and injury alerts, minutes-change alerts, fantasy-playoff schedules in the Lab, weekly add / games-played limits for commissioners, and new basketball badges | /roster",
   "Player Cards redesigned: every card now shows the player's number sculpted in its tier's metal inside a full-card design, and every season gets a completely different look — Prizm Burst, Orbit, Neon Grid, Monolith, Cathedral and Tide | /cards",
   "Basketball Lab: pick your league's scoring, a trade calculator on the same value engine as football, and a Buy low / Sell high board | /lab/sport/nba",
   "Basketball overhaul: real fantasy positions (PG/SG/SF/PF/C from ESPN), projections built on ESPN season projections plus this season and the last 10 games, lineup-first roster rankings, basketball-sized win odds, today's points per player on the matchup page, and a bigger Basketball Lab (schedule, matchups, opportunity) | /lab/sport/nba",

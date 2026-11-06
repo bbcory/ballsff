@@ -195,6 +195,42 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
     if ((drafted ?? 0) > 0) await add("ff_draft");
   }
 
+  /* ------------------------------------------------------- basketball */
+  // Finished basketball weeks (hoops_team_weeks) against the league schedule (hoops_matchups).
+  if (teamIds.length) {
+    const { data: hoopsWeeks } = await (db as any).from("hoops_team_weeks").select("league_id, team_id, week, points").in("team_id", teamIds).limit(500);
+    const mineWeeks = (hoopsWeeks ?? []) as { league_id: string; team_id: string; week: number; points: number }[];
+    if (mineWeeks.length) {
+      const hLeagues = [...new Set(mineWeeks.map((w) => w.league_id))];
+      const [{ data: allWeeks }, { data: hGames }] = await Promise.all([
+        (db as any).from("hoops_team_weeks").select("league_id, team_id, week, points").in("league_id", hLeagues).limit(5000),
+        (db as any).from("hoops_matchups").select("league_id, week, team_a, team_b").in("league_id", hLeagues).limit(2000),
+      ]);
+      const pts = new Map<string, number>();
+      for (const w of (allWeeks ?? []) as any[]) pts.set(`${w.league_id}|${w.week}|${w.team_id}`, Number(w.points));
+      const top = new Map<string, number>();
+      for (const w of (allWeeks ?? []) as any[]) top.set(`${w.league_id}|${w.week}`, Math.max(top.get(`${w.league_id}|${w.week}`) ?? 0, Number(w.points)));
+      let hWins = 0, streak = 0, bestStreak = 0, bestMargin = 0, bestWeek = 0;
+      const mine = new Set(teamIds);
+      const games = ((hGames ?? []) as any[]).filter((g) => g.team_b && (mine.has(g.team_a) || mine.has(g.team_b))).sort((a, b) => a.week - b.week);
+      for (const g of games) {
+        const me = mine.has(g.team_a) ? g.team_a : g.team_b;
+        const them = me === g.team_a ? g.team_b : g.team_a;
+        const a = pts.get(`${g.league_id}|${g.week}|${me}`), b = pts.get(`${g.league_id}|${g.week}|${them}`);
+        if (a === undefined || b === undefined) continue;
+        if (a > b) { hWins += 1; streak += 1; bestStreak = Math.max(bestStreak, streak); bestMargin = Math.max(bestMargin, a - b); } else streak = 0;
+      }
+      for (const w of mineWeeks) {
+        bestWeek = Math.max(bestWeek, Number(w.points));
+        if (Number(w.points) > 0 && Number(w.points) >= (top.get(`${w.league_id}|${w.week}`) ?? Infinity)) await add("hb_high", `Week ${w.week}: ${Math.round(Number(w.points))}`, w.league_id);
+      }
+      if (hWins > 0) await add("hb_win");
+      if (bestStreak >= 3) await add("hb_streak3", `${bestStreak} in a row`);
+      if (bestWeek >= 1500) await add("hb_1500", `${Math.round(bestWeek)} points`);
+      if (bestMargin >= 400) await add("hb_blowout", `Won by ${Math.round(bestMargin)}`);
+    }
+  }
+
   /* ------------------------------------------------------------ stubs */
   const { data: stubs } = await db
     .from("attendance")

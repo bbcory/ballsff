@@ -152,3 +152,36 @@ describe("trade values", () => {
     expect(tradeValue({ id: "o", positions: ["C"], proj: 60, availability: "out" }, lines)).toBeCloseTo(star / 2, 0);
   });
 });
+
+import { blowoutRisk, cappedGames, minutesShift, streamGain } from "../src/lib/hoops-model";
+
+describe("games cap, blowouts, minutes, streaming", () => {
+  it("counts games in tip order up to the cap", () => {
+    const g = [
+      { key: "b", starts: "2026-11-03T00:00Z", proj: 20 },
+      { key: "a", starts: "2026-11-02T00:00Z", proj: 10 },
+      { key: "c", starts: "2026-11-04T00:00Z", proj: 30 },
+    ];
+    expect([...cappedGames(g, 2)]).toEqual(["a", "b"]);
+    expect(cappedGames(g, null).size).toBe(3);
+  });
+  it("flags blowouts late", () => {
+    expect(blowoutRisk(4, -22)).toBe("high");
+    expect(blowoutRisk(3, 26)).toBe("high");
+    expect(blowoutRisk(4, 16)).toBe("watch");
+    expect(blowoutRisk(2, 30)).toBeNull();
+  });
+  it("measures minutes shifts", () => {
+    expect(minutesShift([34, 33, 35, 24, 25, 23, 24])).toEqual({ recent: 34, before: 24, delta: 10 });
+    expect(minutesShift([30, 30])).toBeNull();
+  });
+  it("values a stream by the lineup points he adds on his game days", () => {
+    const slots = [{ slot: "C", count: 1 }, { slot: "UTIL", count: 1 }, { slot: "BN", count: 2 }];
+    const days = [
+      { day: "mon", playing: [{ id: "c1", positions: ["C"], value: 30 }] },
+      { day: "tue", playing: [{ id: "c1", positions: ["C"], value: 30 }, { id: "g1", positions: ["PG"], value: 25 }] },
+    ];
+    const r = streamGain(days, { id: "fa", positions: ["SF"], byDay: { mon: 20, tue: 20 } }, null, slots, ELIG);
+    expect(r).toEqual({ gain: 20, days: ["mon"] });
+  });
+});

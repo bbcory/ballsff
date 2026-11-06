@@ -132,21 +132,38 @@ export async function fetchHoopsIntel(season = currentSeason("nba")) {
 /**
  * Write intel into fantasy_players. Positions and injury status come from
  * ESPN's fantasy game from now on; the nightly roster sync leaves them alone
- * for players refreshed here within the last 3 days.
+ * for players refreshed here within the last 3 days. Runs every 20 minutes:
+ * a row is written only when its injury or positions changed, or its intel is
+ * over 2 hours old. Injury changes go to hoops-alerts (owner alerts, late scratches).
  */
 export async function syncHoopsIntel() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const conn = supabaseAdmin as any;
   const { season, rows } = await fetchHoopsIntel();
   if (rows.length < 200) throw new Error(`ESPN fantasy returned only ${rows.length} players`);
-  const { data: existing } = await conn.from("fantasy_players").select("id").eq("sport", "nba");
-  const known = new Set(((existing ?? []) as { id: string }[]).map((r) => r.id));
+  const existing: { id: string; full_name: string; team_code: string | null; injury_status: string | null; positions: string[] | null; intel_at: string | null }[] = [];
+  for (let from = 0; from < 10000; from += 1000) {
+    const { data } = await conn.from("fantasy_players").select("id, full_name, team_code, injury_status, positions, intel_at").eq("sport", "nba").range(from, from + 999);
+    existing.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const known = new Map(existing.map((r) => [r.id, r]));
   const now = new Date().toISOString();
+  const stale = Date.now() - 2 * 3600_000;
+  const changes: import("./hoops-alerts.server").InjuryChange[] = [];
   let updated = 0;
-  for (let i = 0; i < rows.length; i += 25) {
+  const todo = rows.filter((r) => {
+    const old = known.get(r.id);
+    if (!old) return false;
+    const injuryChanged = (old.injury_status ?? null) !== (r.injury ?? null);
+    const posChanged = r.positions.length > 0 && (old.positions ?? []).join("/") !== r.positions.join("/");
+    // Only after the first sync: before it, every "change" is the old roster-feed tag.
+    if (injuryChanged && old.intel_at) changes.push({ id: r.id, name: old.full_name, team: old.team_code, from: old.injury_status, to: r.injury });
+    return injuryChanged || posChanged || !old.intel_at || Date.parse(old.intel_at) < stale;
+  });
+  for (let i = 0; i < todo.length; i += 25) {
     await Promise.all(
-      rows.slice(i, i + 25).map(async (r) => {
-        if (!known.has(r.id)) return;
+      todo.slice(i, i + 25).map(async (r) => {
         const patch: Record<string, unknown> = { intel: r.intel, intel_at: now, injury_status: r.injury };
         if (r.positions.length) patch["positions"] = r.positions;
         const { error } = await conn.from("fantasy_players").update(patch).eq("sport", "nba").eq("id", r.id);
@@ -154,5 +171,6 @@ export async function syncHoopsIntel() {
       }),
     );
   }
-  return { season, players: rows.length, updated };
+  const alerts = changes.length ? await (await import("./hoops-alerts.server")).sendInjuryAlerts(changes).catch((e) => ({ error: String(e) })) : null;
+  return { season, players: rows.length, updated, injuryChanges: changes.length, alerts };
 }

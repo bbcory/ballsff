@@ -10,6 +10,17 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - `src/lib/card-art.ts`: the stick-figure silhouette (`POSES`, `poseFor`, `drawStage`, `drawSilhouette`, `drawMotif`) is gone. Hero = extruded metal jersey number (`heroText`: number, else initials) via `drawNumeral`. `EDITION_ART` gives each season motif its own frame cut, full background, hero treatment and name plate: Genesis prizm burst, Meridian orbit medallion, Circuit neon grid, Monolith slab, Halo cathedral window, Tide ribbons. Team color via `vividColor`; colors rotate per six-season cycle. `CardArtSpec`, exports and sizes unchanged. Tests: `tests/card-art.test.ts`.
 - `src/lib/whats-new.ts`: one highlight line. `AGENTS.md`: Player Cards art rule updated.
 
+## 2026-11-06 — Basketball part 3: planner, limits, alerts, badges (phone session)
+
+- `drizzle/migrations/0178_hoops_extras.sql` (+ journal/snapshot; 0177 was taken by cards): `hoops_leagues.max_adds_week`, `max_games_week`; `hoops_alert_log` (server-only dedupe); `refresh-hoops-intel` cron every 20 min; basketball badges `hb_win`, `hb_high`, `hb_streak3`, `hb_1500`, `hb_blowout`.
+- `src/lib/hoops-model.ts`: `cappedGames`, `blowoutRisk`, `minutesShift`, `streamGain` (+ tests).
+- `src/lib/hoops.server.ts`: `teamWeek` collects starter games then applies the weekly games cap; returns `gamesLeft`, `gamesCap`, `capped`, per-day `games`. `SharedSide.games` + `days`. `hoopsAddDrop`: weekly add cap, healthy-on-IR block, logs `league_transactions` kind `add`. `saveHoopsLineup`: IR only for Out. `startActiveHoops` (nba): optimal lineup via `bestLineup` around locked players. New: `syncNbaSeasonSchedule`, `getHoopsWeekGrid`, `setHoopsDayStart`, `getHoopsStreams`, `getHoopsTonight`, `saveHoopsLimits`. `refreshDailySport("nba")`: season schedule once/nightly, minutes alerts nightly.
+- `src/lib/espn-hoops-intel.server.ts`: writes only changed/stale rows; injury changes → `hoops-alerts.server.ts` (new: injury alerts, late scratches, minutes alerts).
+- `src/lib/hoops.functions.ts`: week grid, day start, streams, tonight, limits get/save.
+- UI: `src/components/league/hoops-planner.tsx` (new: HoopsWeekGrid, HoopsStreams, HoopsTonight, HoopsLimitsCard). `roster.tsx`: Today's lineup / Week grid toggle, streams card, buttons renamed Optimize today / Optimize week. `index.tsx`: Tonight card (nba). `league-settings.tsx`: Weekly limits card (nba). `scores.$week.$home.tsx`: passes `swing` to win odds (basketball odds on this page were using football swings), games-left line, Week by day planner.
+- Lab: `hoopsExtras` playoff window (league playoff weeks or the season's last 3 weeks) → `LabDaily.playoffs`, `LabDailyPlayer.playoffGames`; Schedule tab gets a Playoffs view.
+- `src/lib/badges.server.ts`: basketball badges from `hoops_team_weeks` + `hoops_matchups`.
+
 ## 2026-11-06 — Basketball fantasy overhaul, part 2 (phone session)
 
 - `src/lib/hoops-model.ts`: `waiverLines` (league-wide best lineup → best free player per position) and `tradeValue` (per-week value above the line + 15% depth credit, Out = half). Tests added.

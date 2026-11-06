@@ -299,3 +299,72 @@ export function tradeValue(p: TradeValueInput, lines: Record<string, number>): n
   const depth = Math.min(p.proj, line) * AVG_GAMES_PER_WEEK * 0.15;
   return Math.round((above + depth) * seasonFactor(p.availability) * 10) / 10;
 }
+
+/* ------------------------------ Games cap ------------------------------ */
+
+/**
+ * Weekly games-played cap: starters' games count in the order they're played
+ * (by tip time, then projection) until the cap is reached; later games don't
+ * score. `null` = no cap. Returns the keys of games that count.
+ */
+export function cappedGames<T extends { key: string; starts: string; proj: number }>(games: T[], cap: number | null): Set<string> {
+  const ordered = [...games].sort((a, b) => a.starts.localeCompare(b.starts) || b.proj - a.proj);
+  const take = cap == null ? ordered : ordered.slice(0, Math.max(0, cap));
+  return new Set(take.map((g) => g.key));
+}
+
+/* ------------------------------ Live game risk ------------------------------ */
+
+/**
+ * Blowout risk for a live NBA game: starters lose fourth-quarter minutes when
+ * the margin is big late. "high" = 20+ in the 4th or 25+ in the 3rd.
+ */
+export function blowoutRisk(period: number, margin: number): "high" | "watch" | null {
+  const m = Math.abs(margin);
+  if (period >= 4 && m >= 20) return "high";
+  if (period === 3 && m >= 25) return "high";
+  if ((period === 3 && m >= 18) || (period >= 4 && m >= 15)) return "watch";
+  return null;
+}
+
+/* ------------------------------ Role changes ------------------------------ */
+
+/**
+ * Minutes shift: average of the last 3 games vs the 7 before (newest first).
+ * Needs 3 recent and 4 earlier games; null otherwise.
+ */
+export function minutesShift(minutesNewestFirst: number[]): { recent: number; before: number; delta: number } | null {
+  const m = minutesNewestFirst.filter((x) => x > 0);
+  if (m.length < 7) return null;
+  const recent = m.slice(0, 3), before = m.slice(3, 10);
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const r = avg(recent), b = avg(before);
+  return { recent: Math.round(r * 10) / 10, before: Math.round(b * 10) / 10, delta: Math.round((r - b) * 10) / 10 };
+}
+
+/* ------------------------------ Streaming ------------------------------ */
+
+export interface StreamDay {
+  day: string;
+  /** Players with a game that day: id, positions, that day's projection. */
+  playing: LineupPlayer[];
+}
+
+/**
+ * What a free agent adds over the rest of the week if he replaces `dropId`
+ * on the roster: sum over days of (best lineup with him) − (best lineup now).
+ * Only days he plays can change, so other days are skipped.
+ */
+export function streamGain(days: StreamDay[], add: { id: string; positions: string[]; byDay: Record<string, number> }, dropId: string | null, slots: SlotDef[], eligibility: Record<string, string[]>): { gain: number; days: string[] } {
+  let gain = 0;
+  const used: string[] = [];
+  for (const d of days) {
+    const v = add.byDay[d.day];
+    if (v == null) continue;
+    const now = bestLineup(slots, d.playing, eligibility).total;
+    const next = bestLineup(slots, [...d.playing.filter((p) => p.id !== dropId), { id: add.id, positions: add.positions, value: v }], eligibility).total;
+    const g = next - now;
+    if (g > 0.05) { gain += g; used.push(d.day); }
+  }
+  return { gain: Math.round(gain * 10) / 10, days: used };
+}
