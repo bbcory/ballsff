@@ -226,7 +226,9 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
     observedByPlayer(season, week),
   ]);
   const pbpBase = week > 1 ? await loadPbpContext(season, week - 1).catch(() => null) : null;
-  const pffCtx = week > 1 ? await loadPffContext(season, week - 1).catch(() => null) : null;
+  // PFF layers only when the Site Admin switch allows PFF in public projections.
+  const pffOn = await import("./pff-access.server").then((m) => m.pffPublic()).catch(() => true);
+  const pffCtx = week > 1 && pffOn ? await loadPffContext(season, week - 1).catch(() => null) : null;
   const pbp: PbpContext | null = pbpBase || pffCtx ? { defense: {}, offense: {}, receivers: {}, ...(pbpBase ?? {}), ...(pffCtx ? { pff: pffCtx } : {}) } : null;
 
   // League-average points allowed per position, so a matchup can be compared.

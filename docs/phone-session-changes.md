@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Site Admin switch for PFF data (phone session)
+
+- `src/lib/pff-access.server.ts` (new): `pffPublic()` reads `site_settings` key `pff_public` (`{ enabled }`, default on, 60 s memo).
+- `src/lib/site-settings.functions.ts`: `setPffPublic` (site admin only). `src/lib/site-settings.ts`: `pffPublicQuery`.
+- `src/lib/lab-intel.server.ts`: skips `readPffSeason` when off; intel cache key gets `:nopff`. `src/lib/projection.server.ts` (`gatherWeekInputs`): no PFF layers when off. Admin Trade Lab unchanged (always uses PFF).
+- `src/components/admin/pff-switch.tsx` (new) in Site Admin → owner tools; flipping it saves, then calls `rebuildProjectionEngine` for this week.
+
 ## 2026-11-06 — Lab upgrades: TD luck, D/ST model, weather effects, handcuffs (phone session)
 
 - `src/lib/team-context.ts` (new, tested in `tests/team-context.test.ts`): `TeamAgg`/`TeamContext` (per team offense/defense: plays, run/pass EPA, success, red-zone trips/TDs, sacks, INTs, fumbles lost, points, yards, defensive/return TDs), `ScoringAgg` (carries/targets, red-zone, goal-line, expected TDs from `XTD_RATES` by yard line, TDs), `tdLuck` with `TD_CARRYOVER` 0.385, `weatherImpact` with fitted `WEATHER_EFFECTS`.

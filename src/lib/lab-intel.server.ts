@@ -24,23 +24,24 @@ function deepOf(j: unknown) {
 export async function buildIntel(raw: Partial<LabScoring> | null | undefined, options: { fresh?: boolean } = {}): Promise<LabIntel> {
   const scoring = normalizeScoring(raw);
   const st = await nflState();
-  const key = `context-v1:${st.season}:${st.week}:${scoringKey(scoring)}`;
+  const pffOn = await import("./pff-access.server").then((m) => m.pffPublic()).catch(() => true);
+  const key = `context-v1:${st.season}:${st.week}:${scoringKey(scoring)}${pffOn ? "" : ":nopff"}`;
   // Scheduled snapshot writes must await current facts, not republish the
   // stale-while-rebuild result with a misleading new snapshot timestamp.
   if (options.fresh) {
-    const built = await buildIntelFresh(scoring);
+    const built = await buildIntelFresh(scoring, pffOn);
     cache.set(key, { at: Date.now(), intel: built });
     return built;
   }
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.intel;
   const { durableLab } = await import("./lab-cache.server");
-  const built = await durableLab<LabIntel>("intel:" + key, 10 * 60_000, 6 * 3600_000, () => buildIntelFresh(scoring));
+  const built = await durableLab<LabIntel>("intel:" + key, 10 * 60_000, 6 * 3600_000, () => buildIntelFresh(scoring, pffOn));
   cache.set(key, { at: Date.now(), intel: built });
   return built;
 }
 
-async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Promise<LabIntel> {
+async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>, pffOn = true): Promise<LabIntel> {
 
   const db = await admin();
   const { season, week } = await nflState();
@@ -158,7 +159,8 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
   // Snaps / red zone / goal line from nflverse, linked by ESPN id.
   const extraRaw = await import("./lab-usage-extra.server").then((m) => m.readUsageExtra(season)).catch(() => ({}) as Record<string, never>);
   const extra: NonNullable<LabIntel["extra"]> = {};
-  const pffSeason = await import("./pff.server").then((m) => m.readPffSeason("nfl", season)).catch(() => null);
+  // PFF is licensed data; the Site Admin switch can keep it out of the public Lab.
+  const pffSeason = pffOn ? await import("./pff.server").then((m) => m.readPffSeason("nfl", season)).catch(() => null) : null;
   for (const p of pool.players) {
     const base = p.espnId ? extraRaw[p.espnId] : undefined;
     const pf = p.espnId ? pffSeason?.players[p.espnId] : undefined;

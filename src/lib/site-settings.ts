@@ -25,3 +25,18 @@ export const formulasPublishedQuery = queryOptions({
 export function useFormulasPublished() {
   return useQuery(formulasPublishedQuery).data ?? false;
 }
+
+export const PFF_PUBLIC_KEY = "pff_public";
+
+async function fetchPffPublic() {
+  const { data } = await supabase.from("site_settings").select("value").eq("key", PFF_PUBLIC_KEY).maybeSingle();
+  const value = (data?.value ?? null) as { enabled?: boolean } | null;
+  return value?.enabled !== false;
+}
+
+/** Whether PFF data is used on public pages and projections (default on). */
+export const pffPublicQuery = queryOptions({
+  queryKey: ["site-settings", PFF_PUBLIC_KEY],
+  queryFn: fetchPffPublic,
+  staleTime: 60_000,
+});
