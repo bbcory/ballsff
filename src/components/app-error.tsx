@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 
 import { supabase } from "@/integrations/supabase/client";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
+import { reportClientError } from "@/lib/client-error-report";
 
 function errorText(error: unknown): string {
   if (error instanceof Response) return `Request failed (${error.status})`;
@@ -42,6 +43,7 @@ export function AppError({
   useEffect(() => {
     console.error(error);
     reportLovableError(error, { boundary });
+    if (!looksLikeAuthProblem(error)) reportClientError(error, { boundary });
   }, [error, boundary]);
 
   const authProblem = looksLikeAuthProblem(error);

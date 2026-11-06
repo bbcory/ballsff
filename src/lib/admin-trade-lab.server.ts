@@ -117,9 +117,13 @@ async function nflSchedule(season: number, fromWeek: number, toWeek: number) {
  */
 export async function cachedValueBoard(leagueId: string): Promise<LabBoard> {
   const { durableLab } = await import("./lab-cache.server");
+  return durableLab(await valueBoardKey(leagueId), 10 * 60_000, 6 * 60 * 60_000, () => buildLabBoard(leagueId));
+}
+
+export async function valueBoardKey(leagueId: string) {
   const { upcomingNflWeek } = await import("./weekly-rankings.server");
   const { season, week } = await upcomingNflWeek().catch(() => ({ season: 0, week: 0 }));
-  return durableLab(`value-board:${leagueId}:${season}:${week}`, 10 * 60_000, 6 * 60 * 60_000, () => buildLabBoard(leagueId));
+  return `value-board:${leagueId}:${season}:${week}`;
 }
 
 export async function buildLabBoard(forLeagueId?: string): Promise<LabBoard> {

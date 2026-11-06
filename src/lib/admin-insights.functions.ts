@@ -95,3 +95,19 @@ export const getNflRollover = createServerFn({ method: "GET" })
     return m ? { week: m.week, rolledAt: m.rolledAt, touchupWeek: m.touchupWeek, touchupAt: m.touchupAt, errors: m.errors } : null;
   });
 export const nflRolloverQuery = queryOptions({ queryKey: ["admin", "nfl-rollover"], queryFn: () => getNflRollover(), staleTime: 60_000 });
+
+/** App errors from the last day, plus win-chance calibration and graded Lab calls. */
+export const getAdminModelHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertOwner(context.userId, context.supabase as never);
+    const a = await import("./automation.server");
+    const [errors, calibration, calls] = await Promise.all([
+      a.recentClientErrors(24),
+      a.winCalibration().catch(() => null),
+      a.callTrackRecord().catch(() => null),
+    ]);
+    return { errors, calibration, calls };
+  });
+
+export const adminModelHealthQuery = queryOptions({ queryKey: ["admin", "model-health"], queryFn: () => getAdminModelHealth(), staleTime: 5 * 60_000 });

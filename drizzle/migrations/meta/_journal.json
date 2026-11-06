@@ -1212,6 +1212,13 @@
       "when": 1793883554723,
       "tag": "0172_league_punishments",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1793883614723,
+      "tag": "0173_automation",
+      "breakpoints": true
     }
   ]
 }

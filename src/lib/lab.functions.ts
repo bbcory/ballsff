@@ -273,3 +273,11 @@ export const startSitTake = createServerFn({ method: "POST" })
     }
     return { take: text.trim() };
   });
+
+/** Season hit rates for the Lab's Breakout / Buy low / Sell high calls. Public track record. */
+export const getCallTrackRecord = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { callTrackRecord } = await import("./automation.server");
+    return callTrackRecord();
+  });

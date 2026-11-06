@@ -2,6 +2,18 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-05 (late night): Automation — background jobs, graded Lab calls, error capture
+
+- **Migration `0173_automation.sql`** (journal + snapshot added): tables `forecast_calls` (signed-in read) and `client_errors` (admin read), both server-written only with RLS/grants; function `record_client_error` (service role only, groups repeats, max 500 new kinds/day); cron jobs `value-board-warm` (every 2h), `projection-watch` (every 30 min, Tue night–Mon), `waiver-digest` (Tue ~7:41 PM ET + retry 8:41), `error-digest` (daily ~8:13 AM ET).
+- **New hooks** in `src/routes/api/public/hooks/`: value-board-warm, projection-watch, waiver-digest, error-digest. `src/routeTree.gen.ts` updated with the same 11 entries per route the generator writes (as done for record-watch) — if your local generator rewrites it, keep its output.
+- **`src/lib/automation.server.ts`** (all job logic): warmValueBoards, runProjectionWatch, runWaiverDigest, recordForecastCalls, callTrackRecord, winCalibration, recordClientError / recentClientErrors / runErrorDigest. Pure logic with tests: `win-calibration.ts`, `call-grades.ts`, `client-errors.ts`, `projection-watch.ts` (`tests/automation.test.ts`).
+- `weekly-rankings` hook now also calls `recordForecastCalls()` (top 15 per call × pull depth, default PPR).
+- `lab.server.ts`: `fetchAppLeague` split; new `appLeagueCore(leagueId)` loads a BB league with no viewer (used by the waiver digest). `lab-cache.server.ts`: `labCacheBuiltAt`, `primeLab`. `admin-trade-lab.server.ts`: `valueBoardKey`.
+- UI: Forecast board shows the season hit rate for the selected call (`getCallTrackRecord` in lab.functions). Admin → Health gains App errors, Win-chance accuracy and Lab call track record (`getAdminModelHealth`).
+- Error capture: `client-error-report.ts` installed from `__root.tsx` (`ErrorReporter`) and called from `AppError`; server fn `client-errors.functions.ts` (no auth, Zod-validated).
+- Notifications all go through `notify()` / `notifyDigest()` with `once()` keys, so repeat runs never double-send.
+- Also: removed the "keeps its own code on your phone" What's New claim, since the device cache is switched off.
+
 ## 2026-11-05 (night): App not loading, device cache switched off
 
 - `public/sw.js`: `PASS_THROUGH = true`. The fetch handler never answers, so every request goes to the network as if no worker existed. Activate deletes every `bb-*` cache and disables navigation preload. Warm messages are ignored. Web push and notification clicks are unchanged.

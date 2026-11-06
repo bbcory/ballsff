@@ -59,3 +59,17 @@ async function durable<T>(key: string, freshMs: number, staleMs: number, build: 
   }
   return run();
 }
+
+/** When a cached build was last saved (ms), or null if never. */
+export async function labCacheBuiltAt(key: string): Promise<number | null> {
+  const conn = await db();
+  const { data } = await conn.from("lab_cache").select("built_at").eq("key", key).maybeSingle();
+  return data?.built_at ? new Date(data.built_at).getTime() : null;
+}
+
+/** Build now and save, so the next visitor gets a fresh copy without waiting (background warm-up). */
+export async function primeLab<T>(key: string, build: () => Promise<T>): Promise<void> {
+  const value = await build();
+  const conn = await db();
+  await conn.from("lab_cache").upsert({ key, payload: value, built_at: new Date().toISOString() }, { onConflict: "key" });
+}

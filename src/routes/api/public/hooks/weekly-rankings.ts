@@ -26,7 +26,10 @@ export const Route = createFileRoute("/api/public/hooks/weekly-rankings")({
         // Snapshot breakout calls for every sport so the Lab can grade them later.
         const { recordBreakoutCalls } = await import("@/lib/breakout.server");
         const breakouts = await recordBreakoutCalls().catch((err) => ({ error: String(err) }));
-        return new Response(JSON.stringify({ ok: true, season, week, ...out, autoBoards, advanced, breakouts }), {
+        // Save the Lab's Breakout / Buy low / Sell high boards so they're graded in later weeks.
+        const { recordForecastCalls } = await import("@/lib/automation.server");
+        const forecastCalls = await recordForecastCalls().catch((err) => ({ error: String(err) }));
+        return new Response(JSON.stringify({ ok: true, season, week, ...out, autoBoards, advanced, breakouts, forecastCalls }), {
           headers: { "Content-Type": "application/json" },
         });
       },

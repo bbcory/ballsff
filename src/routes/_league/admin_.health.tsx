@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/lib/auth";
-import { adminDataHealthQuery, adminHealthQuery, nflRolloverQuery } from "@/lib/admin-insights.functions";
+import { adminDataHealthQuery, adminHealthQuery, adminModelHealthQuery, nflRolloverQuery } from "@/lib/admin-insights.functions";
 import { AdminShell, timeAgo } from "@/components/admin/admin-shell";
 import { LoadingLine } from "@/components/loading";
 
@@ -25,6 +25,7 @@ function HealthPage() {
   const { data, error, isLoading } = useQuery({ ...adminHealthQuery, enabled: ready && isSiteAdmin, refetchInterval: 30_000 });
   const dh = useQuery({ ...adminDataHealthQuery, enabled: ready && isSiteAdmin });
   const ro = useQuery({ ...nflRolloverQuery, enabled: ready && isSiteAdmin });
+  const mh = useQuery({ ...adminModelHealthQuery, enabled: ready && isSiteAdmin });
 
   return (
     <AdminShell title="Health" description="Is everything updating like it should?">
@@ -83,6 +84,8 @@ function HealthPage() {
             </section>
           )}
 
+          <ModelHealth data={mh.data} loading={mh.isLoading} />
+
           <section className="panel divide-y divide-border">
             <p className="px-3 py-2 text-sm font-bold">Background jobs</p>
             {data.jobs.map((j) => (
@@ -115,5 +118,85 @@ function HealthPage() {
         </>
       )}
     </AdminShell>
+  );
+}
+
+const CALL_NAMES: Record<string, string> = { breakout: "Breakout", buy_low: "Buy low", sell_high: "Sell high" };
+
+type ModelHealthData = Awaited<ReturnType<typeof import("@/lib/admin-insights.functions").getAdminModelHealth>>;
+
+/** App errors, win-chance accuracy and graded Lab calls. */
+function ModelHealth({ data, loading }: { data: ModelHealthData | undefined; loading: boolean }) {
+  if (loading) return <LoadingLine className="text-sm text-muted-foreground">Checking accuracy…</LoadingLine>;
+  if (!data) return null;
+  const { errors, calibration: cal, calls } = data;
+  const total = errors.reduce((n, e) => n + e.count, 0);
+  return (
+    <>
+      <section className="panel divide-y divide-border">
+        <p className="px-3 py-2 text-sm font-bold">App errors <span className="font-normal text-muted-foreground">· last 24 hours · {total}</span></p>
+        {errors.length === 0 && <p className="px-3 py-2 text-xs text-muted-foreground">No errors on anyone's screen.</p>}
+        {errors.slice(0, 15).map((e) => (
+          <details key={`${e.message}|${e.route}`} className="px-3 py-2 text-xs">
+            <summary className="flex cursor-pointer gap-2"><span className="w-8 shrink-0 font-mono tabular-nums text-destructive">{e.count}×</span><span className="min-w-0 flex-1 truncate">{e.message}</span><span className="shrink-0 text-muted-foreground">{e.route}</span></summary>
+            <p className="mt-1 text-muted-foreground">Last seen {timeAgo(e.last_seen)}{e.user_agent ? ` · ${e.user_agent}` : ""}</p>
+            {e.stack && <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2 text-[10px] text-muted-foreground">{e.stack}</pre>}
+          </details>
+        ))}
+      </section>
+
+      <section className="panel divide-y divide-border">
+        <p className="px-3 py-2 text-sm font-bold">Win-chance accuracy <span className="font-normal text-muted-foreground">· {cal?.matchups ?? 0} finished matchups</span></p>
+        {!cal || cal.matchups === 0 ? (
+          <p className="px-3 py-2 text-xs text-muted-foreground">Needs finished matchups with saved win history.</p>
+        ) : (
+          <>
+            <p className="px-3 py-2 text-xs text-muted-foreground">
+              Opening favorite won {cal.openingHitRate ?? "—"}% of the time. Error score {cal.brier ?? "—"} across every reading ({cal.openingBrier ?? "—"} before games) — lower is better, 0.25 is a coin flip.
+            </p>
+            {cal.buckets.map((b) => {
+              const off = Math.round(b.actual - b.predicted);
+              return (
+                <div key={b.lo} className="flex items-center gap-2 px-3 py-1.5 text-xs">
+                  <span className="w-16 shrink-0 tabular-nums">{b.lo}–{b.hi}%</span>
+                  <span className="relative h-2 flex-1 rounded bg-surface-2"><span className="absolute inset-y-0 left-0 rounded bg-primary" style={{ width: `${b.actual}%` }} /><span className="absolute inset-y-[-2px] w-0.5 bg-foreground" style={{ left: `${b.predicted}%` }} /></span>
+                  <span className="w-28 shrink-0 text-right tabular-nums text-muted-foreground">won {b.actual}% <span className={Math.abs(off) >= 8 ? "text-warning" : ""}>({off >= 0 ? "+" : ""}{off})</span> · {b.weight}</span>
+                </div>
+              );
+            })}
+            <p className="px-3 py-2 text-[11px] text-muted-foreground">Bar = how often that side actually won; line = what the bar said. A gap of 8+ points in a busy row means the win chance is too confident or too timid there.</p>
+          </>
+        )}
+      </section>
+
+      <section className="panel divide-y divide-border">
+        <p className="px-3 py-2 text-sm font-bold">Lab call track record <span className="font-normal text-muted-foreground">· {calls?.season ?? ""} season, PPR</span></p>
+        {!calls ? <p className="px-3 py-2 text-xs text-muted-foreground">Calls are saved every Tuesday; grading starts once players log games.</p> : (
+          <>
+            {(["breakout", "buy_low", "sell_high"] as const).map((c) => {
+              const s = calls.summary[c];
+              return (
+                <div key={c} className="flex justify-between px-3 py-2 text-xs">
+                  <span>{CALL_NAMES[c]}</span>
+                  <span className="text-muted-foreground">{s.hitRate === null ? "not graded yet" : `${s.hitRate}% · ${s.hits} of ${s.graded}`}{s.pending ? ` · ${s.pending} pending` : ""}</span>
+                </div>
+              );
+            })}
+            {calls.recent.length > 0 && (
+              <details className="px-3 py-2 text-xs">
+                <summary className="cursor-pointer font-semibold">Recent graded calls</summary>
+                {calls.recent.map((r) => (
+                  <p key={`${r.call}:${r.week}:${r.name}`} className="mt-1 flex gap-2">
+                    <span className={`w-8 shrink-0 font-semibold ${r.result === "hit" ? "text-success" : "text-destructive"}`}>{r.result === "hit" ? "Hit" : "Miss"}</span>
+                    <span className="min-w-0 flex-1 truncate">{r.name} <span className="text-muted-foreground">· {r.pos} · {CALL_NAMES[r.call]} W{r.week}</span></span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{r.before} → {r.since ?? "—"}</span>
+                  </p>
+                ))}
+              </details>
+            )}
+          </>
+        )}
+      </section>
+    </>
   );
 }

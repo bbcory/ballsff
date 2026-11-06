@@ -8,7 +8,7 @@ import {
   ScriptOnce,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import { BRAND_APPLE_ICON } from "@/lib/brand";
 import appCss from "../styles.css?url";
@@ -107,6 +107,14 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Sends uncaught browser errors to the admin's daily error summary. */
+function ErrorReporter() {
+  useEffect(() => {
+    void import("@/lib/client-error-report").then((m) => m.installClientErrorReporting());
+  }, []);
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -127,6 +135,7 @@ function RootComponent() {
         <SplashHandoff />
         <CelebrationHost />
         <GetAppBanner />
+        <ErrorReporter />
         <PageTransition scope="root"><Outlet /></PageTransition>
         <WhatsNewPopup />
         <CardsIntro />

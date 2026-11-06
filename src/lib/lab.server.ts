@@ -489,6 +489,14 @@ export async function fetchAppLeague(userId: string, leagueId: string): Promise<
   const db = await admin();
   const { data: member } = await db.from("league_members").select("role").eq("league_id", leagueId).eq("user_id", userId).eq("status", "active").maybeSingle();
   if (!member) throw new Error("You are not in this league.");
+  const league = await appLeagueCore(leagueId);
+  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
+  return { ...league, myTeamId: league.teams.find((t) => mineIds.has(t.id))?.id ?? null };
+}
+
+/** A BB league as the Lab sees it, with no viewer (background jobs). */
+export async function appLeagueCore(leagueId: string): Promise<LabLeague> {
+  const db = await admin();
   const [{ data: league }, { data: settings }, { data: teams }, { data: spots }] = await Promise.all([
     db.from("leagues").select("name, sport").eq("id", leagueId).maybeSingle(),
     db.from("league_settings").select("roster_slots_json, scoring_json, waiver_json, team_count").eq("league_id", leagueId).maybeSingle(),
@@ -505,7 +513,5 @@ export async function fetchAppLeague(userId: string, leagueId: string): Promise<
   const byTeam = new Map<string, string[]>();
   for (const s of spots ?? []) (byTeam.get(s.team_id) ?? byTeam.set(s.team_id, []).get(s.team_id)!).push(s.player_id);
   const labTeams: LabTeam[] = (teams ?? []).map((t) => ({ id: t.id, name: t.name, owner: "", playerIds: byTeam.get(t.id) ?? [], starters: [], faabLeft: faabBudget !== null ? n(t.faab_balance) : null }));
-  const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
-  const mine = (teams ?? []).find((t) => mineIds.has(t.id));
-  return { key: `app:${leagueId}`, provider: "app", name: league?.name ?? "My league", sport: "nfl", scoring, slots: slots.length ? slots : DEFAULT_SLOTS, teams: labTeams, myTeamId: mine?.id ?? null, faabBudget, unmatched: 0, refreshedAt: new Date().toISOString() };
+  return { key: `app:${leagueId}`, provider: "app", name: league?.name ?? "My league", sport: "nfl", scoring, slots: slots.length ? slots : DEFAULT_SLOTS, teams: labTeams, myTeamId: null, faabBudget, unmatched: 0, refreshedAt: new Date().toISOString() };
 }

@@ -1,10 +1,14 @@
 import { useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { ArrowUpRight, Copy, ListFilter, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 import type { LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
 import { buildForecasts, CALL_LABEL, FORECAST_DEPTH_LABEL, forecastBoard, pickRating, pickTier, type EvidenceGroup, type Forecast, type ForecastCall, type ForecastDepth, RELEVANCE_FLOORS } from "@/lib/prediction-engine";
 import { forecastWriteup } from "@/lib/forecast-narrative";
+import { getCallTrackRecord } from "@/lib/lab.functions";
+import { CALL_RULE } from "@/lib/call-grades";
 import { PlayerPhoto } from "@/components/creator/player-photo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -30,6 +34,7 @@ export function ForecastBoard({ players, intel, initialCall, dense = false, call
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1" role="group" aria-label="Position">{["ALL", "QB", "RB", "WR", "TE"].map(p => <Button key={p} size="sm" variant={pos === p ? "secondary" : "ghost"} aria-pressed={pos === p} onClick={() => { setPos(p); setOpen(null); }}>{p}</Button>)}</div><span className="text-xs tabular-nums text-muted-foreground">{list.length} ranked picks · W{intel.week}</span></div>
     <p className="text-xs text-muted-foreground">{depth === "starter" ? "Established weekly options" : depth === "deeper" ? "Borderline starters and depth options" : "Lower-projected players with evidence-backed upside"} · {depth === "sleeper" && call === "breakout" ? "Projection or expected PPR floor" : "Projected points/week"}: QB {floors["QB"]}+ · RB {floors["RB"]}+ · WR {floors["WR"]}+ · TE {floors["TE"]}+{depth !== "starter" ? " · Below the next depth tier" : ""}</p>
+    <CallTrack call={call} />
     {!list.length ? <p className="border-y border-border py-8 text-sm text-muted-foreground">No {CALL_LABEL[call].toLowerCase()} calls qualify as {FORECAST_DEPTH_LABEL[depth].toLowerCase()} right now.{call === "sell_high" ? " Sell-high picks still require existing starter value." : ""}</p> :
       <ol className="forecast-pick-list divide-y divide-border border-y border-border">{list.map((f, i) => {
         const rating = pickRating(f, call), tier = pickTier(rating), previous = list[i - 1];
@@ -49,6 +54,16 @@ export function ForecastBoard({ players, intel, initialCall, dense = false, call
     </Dialog>
     <p className="text-[11px] leading-relaxed text-muted-foreground">Rating blends call score (70%) and evidence confidence (30%). Missing feeds are skipped. Historical production and expected points use PPR; projections retain the selected scoring. Pull depth reflects current projected value, not prediction confidence.</p>
   </div>;
+}
+
+/** Season hit rate for this call type, graded against what actually happened. */
+function CallTrack({ call }: { call: Call }) {
+  const fn = useServerFn(getCallTrackRecord);
+  const q = useQuery({ queryKey: ["lab", "call-track"], queryFn: () => fn(), staleTime: 30 * 60_000, retry: false });
+  const s = q.data?.summary[call];
+  if (!s) return null;
+  if (!s.graded) return <p className="text-xs text-muted-foreground">Track record: {CALL_LABEL[call]} calls are saved every Tuesday and graded once players log games{s.pending ? ` · ${s.pending} waiting on games` : ""}.</p>;
+  return <p className="text-xs text-muted-foreground"><span className="font-semibold text-foreground">{CALL_LABEL[call]} track record: {s.hitRate}%</span> · {s.hits} of {s.graded} hit this season{s.pending ? ` · ${s.pending} waiting on games` : ""}. {CALL_RULE[call]}</p>;
 }
 
 export function ForecastDetail({ f, call }: { f: Forecast; call: Call }) {
