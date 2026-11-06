@@ -572,10 +572,30 @@ export async function loadPool(conn: Db, weights: Record<string, number>, sport:
  * value used for ranks and trades (Out players keep half); ranks are by value,
  * overall and at every eligible position.
  */
+let intelTried = 0;
+async function readHoopsRows(conn: Db): Promise<any[]> {
+  try {
+    return await paged<any>((f, t) =>
+      conn.from("fantasy_players").select("id,full_name,team_code,positions,headshot_url,injury_status,season_avg,games_played,age,experience,intel,intel_at").eq("sport", "nba").eq("active", true).range(f, t),
+    );
+  } catch {
+    // The intel columns arrive with migration 0176; until it's applied, run on the old columns.
+    return paged<any>((f, t) =>
+      conn.from("fantasy_players").select("id,full_name,team_code,positions,headshot_url,injury_status,season_avg,games_played,age,experience").eq("sport", "nba").eq("active", true).range(f, t),
+    );
+  }
+}
+
 async function loadHoopsPool(conn: Db, weights: Record<string, number>): Promise<HoopsPlayer[]> {
-  const rows = await paged<any>((f, t) =>
-    conn.from("fantasy_players").select("id,full_name,team_code,positions,headshot_url,injury_status,season_avg,games_played,age,experience,intel,intel_at").eq("sport", "nba").eq("active", true).range(f, t),
-  );
+  let rows = await readHoopsRows(conn);
+  // First open after the overhaul: no player has ESPN fantasy intel (true positions,
+  // projections) yet — pull it now instead of waiting for the scheduled job. Once per 10 min per server.
+  if (rows.length && rows.every((r) => !r.intel_at) && "intel_at" in rows[0] && Date.now() - intelTried > 10 * 60_000) {
+    intelTried = Date.now();
+    const { runJob } = await import("./job-guard.server");
+    const r = await runJob("refresh-hoops-intel", 110_000, async () => (await import("./espn-hoops-intel.server")).syncHoopsIntel()).catch((e) => { console.error("[hoops] first intel sync", e); return null; });
+    if (r && !r.skipped) rows = await readHoopsRows(conn);
+  }
   const since = shiftDate(easternDayKey(), -30);
   const recent = await paged<any>((f, t) =>
     conn.from("fantasy_player_games").select("player_id,game_date,stats").eq("sport", "nba").eq("final", true).gte("game_date", since).range(f, t),

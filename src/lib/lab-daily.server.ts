@@ -202,10 +202,10 @@ async function hoopsExtras(db: any, pool: import("./hoops.server").HoopsPlayer[]
     const { data: lastGame } = await db.from("hoops_game_times").select("game_date").eq("sport", "nba").order("game_date", { ascending: false }).limit(1).maybeSingle();
     if (lastGame?.game_date) { pTo = lastGame.game_date; pFrom = shiftDate(pTo, -20); }
   }
-  const byTeam: Record<string, number> = {};
+  const poByTeam: Record<string, number> = {};
   if (pFrom && pTo) {
     const { data: pg } = await db.from("hoops_game_times").select("home_code, away_code").eq("sport", "nba").gte("game_date", pFrom).lte("game_date", pTo).limit(2000);
-    for (const g of (pg ?? []) as any[]) { byTeam[g.home_code] = (byTeam[g.home_code] ?? 0) + 1; byTeam[g.away_code] = (byTeam[g.away_code] ?? 0) + 1; }
+    for (const g of (pg ?? []) as any[]) { poByTeam[g.home_code] = (poByTeam[g.home_code] ?? 0) + 1; poByTeam[g.away_code] = (poByTeam[g.away_code] ?? 0) + 1; }
   }
-  return { schedule, dvp, outByTeam, today, playoffs: { from: pFrom || null, to: pTo || null, label, byTeam } };
+  return { schedule, dvp, outByTeam, today, playoffs: { from: pFrom || null, to: pTo || null, label, byTeam: poByTeam } };
 }

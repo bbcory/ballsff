@@ -13,6 +13,12 @@ export const Route = createFileRoute("/api/public/hooks/refresh-nba")({
         // Linked ESPN leagues: mirror rosters + daily lineups on the same 5-minute pass.
         const espn = players ? null : await (await import("@/lib/espn-hoops-sync.server")).syncAllEspnHoops().catch((e) => ({ error: String(e) }));
         if (espn && Array.isArray(espn) && espn.length) console.log("espn hoops sync", JSON.stringify(espn));
+        // ESPN fantasy intel and the full season schedule must exist even on days with no games live.
+        if (!players) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { count } = await (supabaseAdmin as any).from("fantasy_players").select("id", { count: "exact", head: true }).eq("sport", "nba").not("intel_at", "is", null);
+          if (count === 0) await (await import("@/lib/espn-hoops-intel.server")).syncHoopsIntel().catch((e) => console.error("hoops intel", String(e)));
+        }
         if (!players && (await (await import("@/lib/job-idle.server")).sportIdle("nba"))) {
           return new Response(JSON.stringify({ ok: true, skipped: "no games" }), { headers: { "Content-Type": "application/json" } });
         }
