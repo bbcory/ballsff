@@ -15,7 +15,17 @@
  *
  * Kill switch: the page can send { type: "off" } (see src/components/app-worker.tsx);
  * the worker then clears its caches and passes everything through.
+ *
+ * PASS-THROUGH MODE (2026-11-05): the app stopped loading for users after this
+ * worker shipped. A phone on a slow connection got the page saved from the
+ * previous Publish, whose code no longer matches the live server, and the
+ * stale-app reload could land on the same saved copy again. Until that is
+ * reworked, the worker caches nothing: every request goes to the network
+ * exactly as if there were no worker, old caches are deleted on activate, and
+ * web push keeps working. This file is re-checked on every launch
+ * (Cache-Control: no-cache), so stuck phones pick this up on their own.
  */
+const PASS_THROUGH = true;
 const ASSETS = "bb-assets-v1";
 const PAGES = "bb-pages-v1";
 const STATIC = "bb-static-v1";
@@ -71,9 +81,12 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter((n) => n.startsWith("bb-") && !KEEP.includes(n)).map((n) => caches.delete(n)));
+    await Promise.all(names.filter((n) => n.startsWith("bb-") && (PASS_THROUGH || !KEEP.includes(n))).map((n) => caches.delete(n)));
     if (self.registration.navigationPreload) {
-      try { await self.registration.navigationPreload.enable(); } catch (e) { /* unsupported */ }
+      try {
+        if (PASS_THROUGH) await self.registration.navigationPreload.disable();
+        else await self.registration.navigationPreload.enable();
+      } catch (e) { /* unsupported */ }
     }
     await self.clients.claim();
   })());
@@ -98,7 +111,7 @@ self.addEventListener("message", (event) => {
   } else if (msg.type === "on") {
     offPromise = Promise.resolve(false);
     event.waitUntil(caches.open(FLAGS).then((c) => c.delete(OFF_KEY)));
-  } else if (msg.type === "warm" && Array.isArray(msg.urls)) {
+  } else if (msg.type === "warm" && Array.isArray(msg.urls) && !PASS_THROUGH) {
     // The page lists the code files it already loaded; keep them for next launch.
     event.waitUntil((async () => {
       if (await isOff()) return;
@@ -120,6 +133,8 @@ self.addEventListener("message", (event) => {
 
 /* ---------- Fetch ---------- */
 self.addEventListener("fetch", (event) => {
+  // Pass-through: never answer a request; the browser fetches it normally.
+  if (PASS_THROUGH) return;
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);

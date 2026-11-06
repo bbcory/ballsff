@@ -2,6 +2,12 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-05 (night): App not loading, device cache switched off
+
+- `public/sw.js`: `PASS_THROUGH = true`. The fetch handler never answers, so every request goes to the network as if no worker existed. Activate deletes every `bb-*` cache and disables navigation preload. Warm messages are ignored. Web push and notification clicks are unchanged.
+- `src/lib/app-worker.ts`: `APP_CACHE_ENABLED = false`.
+- Why: with a navigation over 2.5 s, the worker served the page saved from the previous Publish. That page's code doesn't match the live server, and the stale-app reload could land on the same saved copy again. Re-enable only with HTML that is never served from a previous build, or not cached at all.
+
 ## 2026-11-05 (evening) — Phone session: faster screen switching
 
 Cory reported screens (Scores especially) holding the previous screen for about a second before switching. Causes and fixes:

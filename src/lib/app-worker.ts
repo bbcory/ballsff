@@ -6,7 +6,9 @@
  */
 
 /** Flip to false and Publish to switch the device cache off everywhere (push keeps working). */
-export const APP_CACHE_ENABLED = true;
+// Off since 2026-11-05: the device cache could serve a page from an older Publish
+// and the app stopped loading. public/sw.js is in pass-through mode too.
+export const APP_CACHE_ENABLED = false;
 
 export type FirebaseWorkerConfig = Record<string, string | undefined>;
 
