@@ -11,8 +11,8 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpCircle, Loader2, X } from "lucide-react";
 
 import { paintPack } from "@/lib/card-art";
-import { FINISH_LABEL, finishRank, multiplierStat, type CardSetInfo, type Finish } from "@/lib/packs";
-import { TIER_LABEL, type CardSport } from "@/lib/cards";
+import { FINISH_LABEL, PACK_KIND_LABEL, finishRank, multiplierStat, type CardSetInfo, type Finish, type PackKind } from "@/lib/packs";
+import { TIER_LABEL } from "@/lib/cards";
 import { haptic } from "@/lib/haptics";
 import type { openPackFn } from "@/lib/packs.functions";
 import { CardBackCanvas, MultiplierArt, SetCardArt, packSpec, specFromMultiplier, specFromSetCard } from "./set-card-art";
@@ -77,7 +77,7 @@ function Burst({ colors, count, power = 1 }: { colors: string[]; count: number; 
 
 /* -------------------------------------------------------------- the pack */
 
-function useImage(set: CardSetInfo, sport: CardSport, width: number) {
+function useImage(set: CardSetInfo, sport: PackKind, width: number) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -96,7 +96,7 @@ function SealedPack({
   onOpened,
 }: {
   set: CardSetInfo;
-  sport: CardSport;
+  sport: PackKind;
   ready: boolean;
   bestFinish: Finish | null;
   onOpened: () => void;
@@ -141,23 +141,24 @@ function SealedPack({
     const r = e.currentTarget.getBoundingClientRect();
     setTilt({ rx: (0.5 - (e.clientY - r.top) / r.height) * 14, ry: ((e.clientX - r.left) / r.width - 0.5) * 18 });
     if (!dragging || start.current == null || done) return;
-    const p = Math.max(0, Math.min(1, (e.clientY - start.current) / (height * 0.85)));
+    // A short pull is enough: about a quarter of the pack's height opens it.
+    const p = Math.max(0, Math.min(1, (e.clientY - start.current) / (height * 0.4)));
     // Hold just short of the end until the server has the cards.
-    const capped = ready ? p : Math.min(p, 0.82);
+    const capped = ready ? p : Math.min(p, 0.85);
     setProgress(capped);
     if (capped - lastBuzz.current > 0.12) { lastBuzz.current = capped; haptic("light"); }
-    if (ready && capped >= 0.78) finish();
+    if (ready && capped >= 0.7) finish();
   };
   const end = () => {
     setDragging(false);
     start.current = null;
     if (done) return;
-    if (ready && progress >= 0.5) finish();
+    if (ready && progress >= 0.35) finish();
     else { setProgress(0); lastBuzz.current = 0; }
   };
 
   useEffect(() => {
-    if (ready && !dragging && progress >= 0.5 && !done) finish();
+    if (ready && !dragging && progress >= 0.35 && !done) finish();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The tear: a jagged line from the top down to the finger.
@@ -245,7 +246,7 @@ function SealedPack({
         {done && !reduced && <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 animate-[burstFlash_700ms_ease-out_forwards] rounded-full" style={{ background: `radial-gradient(circle, ${glow}, transparent 70%)` }} />}
       </div>
       <p className="mt-6 text-center text-sm font-semibold text-white/80">
-        {done ? "" : shaking ? "Something big is in here…" : !ready && progress > 0.6 ? "Almost…" : "Swipe down the middle to open"}
+        {done ? "" : shaking ? "Something big is in here…" : !ready && progress > 0.6 ? "Almost…" : "Swipe down on the pack to open"}
       </p>
       {!done && (
         <button type="button" onClick={() => { if (moment && !shook && !reduced) { setShaking(true); haptic("warning"); setTimeout(() => { setShaking(false); setShook(true); setProgress(1); if (ready) finish(); }, 950); } else if (ready) finish(); }} className="mt-2 text-[12px] font-semibold uppercase tracking-widest text-white/50 underline-offset-4 hover:underline" disabled={!ready}>
@@ -372,7 +373,8 @@ export function PackOpening({
   againLabel,
 }: {
   set: CardSetInfo;
-  sport: CardSport;
+  /** Pack kind: nba, nfl_off or nfl_def. */
+  sport: PackKind;
   result: PackResult | null;
   failed: boolean;
   onClose: () => void;
@@ -428,7 +430,7 @@ export function PackOpening({
       <div className="relative z-[4] flex items-center justify-between px-4 pt-[max(1rem,var(--safe-top))]">
         <div>
           <p className="font-display text-2xl uppercase leading-none">{set.name}</p>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60">{sport.toUpperCase()} pack · Set {String(set.number).padStart(2, "0")}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60">{PACK_KIND_LABEL[sport]} pack · Set {String(set.number).padStart(2, "0")}</p>
         </div>
         <div className="flex items-center gap-2">
           {phase === "reveal" && <button type="button" onClick={() => { setShown(items.map(() => true)); setPhase("summary"); }} className="h-9 rounded-full bg-white/10 px-4 text-[12px] font-semibold uppercase tracking-wide">Skip</button>}

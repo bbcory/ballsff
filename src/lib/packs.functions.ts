@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CARD_SPORTS, tierFor, type CardTier } from "./cards";
-import { SET_DESIGNS, collectionXp, tierChange, type CardSetInfo } from "./packs";
+import { PACK_KINDS, SET_DESIGNS, collectionXp, packSport, tierChange, type CardSetInfo } from "./packs";
 import { explained, friendly } from "./cards.functions";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -89,17 +89,18 @@ export interface PackLevelUp {
 
 export const openPackFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sport: string; free: boolean }) => ({ sport: sportSchema.parse(d.sport), free: Boolean(d.free) }))
+  .inputValidator((d: { kind: string; free: boolean }) => ({ kind: z.enum(PACK_KINDS).parse(d.kind), free: Boolean(d.free) }))
   .handler(async ({ data, context }) => {
     const packs = await import("./packs.server");
     const db = await admin();
     try {
-      const { data: owned } = await db.from("user_cards").select("athlete_id").eq("user_id", context.userId).eq("sport", data.sport).limit(2000);
+      const sport = packSport(data.kind);
+      const { data: owned } = await db.from("user_cards").select("athlete_id").eq("user_id", context.userId).eq("sport", sport).limit(2000);
       const ownedIds = ((owned ?? []) as any[]).map((r) => String(r.athlete_id));
-      const before = await cardXpFor(db, context.userId, data.sport, ownedIds);
-      const res = await packs.openPack(context.userId, data.sport, data.free);
+      const before = await cardXpFor(db, context.userId, sport, ownedIds);
+      const res = await packs.openPack(context.userId, data.kind, data.free);
       const touched = [...new Set(res.cards.map((c) => c.athleteId))].filter((id) => before.has(id));
-      const after = await cardXpFor(db, context.userId, data.sport, touched);
+      const after = await cardXpFor(db, context.userId, sport, touched);
       const levelUps: PackLevelUp[] = [];
       const gains: Record<string, { cardId: string; xpBefore: number; xpAfter: number; tier: CardTier }> = {};
       for (const id of touched) {

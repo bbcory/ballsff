@@ -18,10 +18,12 @@ import {
   FINISH_LABEL,
   FINISH_ODDS,
   MULTIPLIER_STATS,
+  PACK_KIND_LABEL,
   STAMPS,
   setCode,
   type Finish,
   type MultiplierFinish,
+  type PackKind,
   type SetDesign,
   type StampKey,
 } from "./packs";
@@ -368,13 +370,13 @@ function framePath(g: Ctx, kind: FrameKind, x: number, y: number, w: number, h: 
   rr(g, x, y, w, h, kind === "square" ? Math.max(6, r * 0.32) : r);
 }
 
-/** What the hero shows: jersey number, else initials. */
+/** What the hero shows: jersey number, else his last name (never initials — they read as a code). */
 export function heroText(spec: Pick<CardArtSpec, "jersey" | "name">): string {
   const j = (spec.jersey ?? "").replace(/[^0-9]/g, "").slice(0, 2);
   if (j) return j;
   const parts = spec.name.trim().split(/\s+/).filter(Boolean);
-  const letters = parts.length > 1 ? `${parts[0]![0]}${parts[parts.length - 1]![0]}` : (parts[0] ?? "BB").slice(0, 2);
-  return letters.replace(/[^A-Za-z0-9]/g, "").toUpperCase() || "BB";
+  const last = parts.filter((p) => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(p)).pop() ?? parts[0] ?? "";
+  return last.replace(/[^A-Za-z0-9'-]/g, "").toUpperCase() || "BB";
 }
 
 interface NumeralOpts {
@@ -1656,6 +1658,8 @@ export interface PackArtSpec {
   setColor: string;
   tagline: string;
   sport: CardSport;
+  /** NFL packs come as Offense or Defense. */
+  kind?: PackKind | undefined;
 }
 
 /** The sealed pack's wrapper: the set's art, foil crimps, and the set name. */
@@ -1709,7 +1713,9 @@ export function drawPackWrapper(g: Ctx, spec: PackArtSpec) {
   g.shadowBlur = 0;
   g.fillStyle = "#ffffff";
   g.font = `52px ${DISPLAY_FONT}`;
-  g.fillText(`${spec.sport.toUpperCase()} PACK  ·  SET ${String(spec.setNumber).padStart(2, "0")}`, W / 2, 1290);
+  const packLabel = `${(spec.kind ? PACK_KIND_LABEL[spec.kind] : spec.sport).toUpperCase()} PACK  ·  SET ${String(spec.setNumber).padStart(2, "0")}`;
+  fit(g, packLabel, (sz) => `${sz}px ${DISPLAY_FONT}`, 52, W - 160, 30);
+  g.fillText(packLabel, W / 2, 1290);
   g.fillStyle = "rgba(255,255,255,0.75)";
   g.font = `600 30px ${BODY_FONT}`;
   g.fillText("3 SET CARDS  +  1 MULTIPLIER CARD", W / 2, 1345);
@@ -2252,7 +2258,7 @@ export async function explainerImage(): Promise<Blob | null> {
 
   // Free pack.
   heading("Every day", "A FREE PACK, EVERY DAY");
-  body("Open 1 free pack every day, plus up to 3 more with BB Points. Every pack has 3 Set Cards from real NFL and NBA games and 1 Multiplier Card. Swipe to rip it open — the rarer the card, the bigger the reveal.");
+  body("Open 1 free pack every day, plus up to 3 more with BB Points. Pick an NBA pack, an NFL Offense pack (QBs, backs, receivers, kickers) or an NFL Defense pack (100 BB Points cheaper). Every pack has 3 Set Cards from real games and 1 Multiplier Card. Swipe to rip it open — the rarer the card, the bigger the reveal.");
 
   // Inside a pack.
   heading("Inside a pack", "3 SET CARDS + 1 MULTIPLIER");
@@ -2312,7 +2318,7 @@ export async function explainerImage(): Promise<Blob | null> {
   // Sets.
   heading("Sets", "A NEW SET EVERY TWO WEEKS");
   const ps = 0.15, pw = PACK_W * ps, pgap = (W - 140 - pw * 6) / 5;
-  EXPLAINER_SETS.forEach((st, i) => place((gg) => drawPackWrapper(gg, { ...st, tagline: "", sport: i % 2 ? "nfl" : "nba" }), 70 + i * (pw + pgap), y, ps));
+  EXPLAINER_SETS.forEach((st, i) => place((gg) => drawPackWrapper(gg, { ...st, tagline: "", sport: i % 3 ? "nfl" : "nba", kind: (["nba", "nfl_off", "nfl_def"] as const)[i % 3] }), 70 + i * (pw + pgap), y, ps));
   y += PACK_H * ps + 40;
   EXPLAINER_SETS.forEach((st, i) => label(st.setName.toUpperCase(), 70 + i * (pw + pgap) + pw / 2, y, vividColor(st.setColor), 20));
   y += 60;

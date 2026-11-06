@@ -19,8 +19,9 @@ import { LoadingLine } from "@/components/loading";
 import { haptic } from "@/lib/haptics";
 import { useNewCardCelebration } from "@/components/cards/card-celebrations";
 
-function CollectRow({ sport, athleteId, name, team, position, detail, owned, free, balance, image }: {
+function CollectRow({ sport, athleteId, name, team, position, detail, owned, free, balance, image, jersey = "" }: {
   image?: string | undefined;
+  jersey?: string;
   sport: CardSport;
   athleteId: string;
   name: string;
@@ -54,7 +55,7 @@ function CollectRow({ sport, athleteId, name, team, position, detail, owned, fre
         {image ? (
           <img src={image} alt="" loading="lazy" className="h-12 w-12 rounded-full border border-border bg-surface-2 object-cover object-top" />
         ) : (
-          <PlayerCardArt width={48} interactive={false} spec={{ sport, name, position, team, jersey: "", tier: "base", progress: 0, xp: 0, mint: 1, minted: 1, season: cardSeason(sport, new Date()), games: 0, bestScore: 0, moments: [] }} />
+          <PlayerCardArt width={48} interactive={false} spec={{ sport, name, position, team, jersey, tier: "base", progress: 0, xp: 0, mint: 1, minted: 1, season: cardSeason(sport, new Date()), games: 0, bestScore: 0, moments: [] }} />
         )}
       </Link>
       <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: athleteId }} search={{ date: undefined }} className="min-w-0 flex-1">
@@ -200,7 +201,7 @@ export function CardsShop({ balance, inCards = false }: { balance: number; inCar
           <ul className="divide-y divide-border/60">
             {data.hot.slice(0, 12).map((p) => (
               <CollectRow key={`${p.sport}:${p.athleteId}`} sport={p.sport} athleteId={p.athleteId} name={p.name} team={p.team} position={p.position}
-                detail={`BB ${p.bbScore.toFixed(1)}`} owned={owns.has(`${p.sport}:${p.athleteId}`)} free={free} balance={balance} />
+                jersey={p.jersey} detail={`BB ${p.bbScore.toFixed(1)}`} owned={owns.has(`${p.sport}:${p.athleteId}`)} free={free} balance={balance} />
             ))}
           </ul>
         </section>
@@ -212,7 +213,7 @@ export function CardsShop({ balance, inCards = false }: { balance: number; inCar
           <ul className="divide-y divide-border/60">
             {data.trending.map((p) => (
               <CollectRow key={`${p.sport}:${p.athleteId}`} sport={p.sport} athleteId={p.athleteId} name={p.name} team={p.team} position={p.position}
-                detail={`${p.minted.toLocaleString()} minted`} owned={owns.has(`${p.sport}:${p.athleteId}`)} free={free} balance={balance} />
+                jersey={p.jersey} detail={`${p.minted.toLocaleString()} minted`} owned={owns.has(`${p.sport}:${p.athleteId}`)} free={free} balance={balance} />
             ))}
           </ul>
         </section>

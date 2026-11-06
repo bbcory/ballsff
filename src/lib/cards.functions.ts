@@ -228,6 +228,19 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
     for (const p of data ?? []) players.set(`${p.sport}:${p.athlete_id}`, p);
   }
   const packs = await import("./packs.server");
+  // Player Cards bought before a number was known: fill it in once.
+  for (const sport of CARD_SPORTS) {
+    const blank = rows.filter((r) => r.sport === sport && !players.get(`${sport}:${r.athlete_id}`)?.jersey).map((r) => r.athlete_id);
+    if (!blank.length) continue;
+    const nums = await packs.jerseysFor(db, sport, blank).catch(() => new Map<string, string>());
+    for (const id of blank) {
+      const j = nums.get(id);
+      const p = players.get(`${sport}:${id}`);
+      if (!j || !p) continue;
+      p.jersey = j;
+      await db.from("card_players").update({ jersey: j }).eq("sport", sport).eq("athlete_id", id);
+    }
+  }
   const [colors, setCards, mults] = await Promise.all([
     teamColors(db, rows.map((r) => ({ sport: r.sport, team: players.get(`${r.sport}:${r.athlete_id}`)?.team_code ?? "" }))),
     packs.loadSetCards(db, userId).catch(() => []),
@@ -437,13 +450,24 @@ export const getCardsHome = createServerFn({ method: "GET" })
     const hotRows = hot.flatMap((h: any) => (h.data ?? []) as any[])
       .filter((r) => { const k = `${r.sport}:${r.athlete_id}`; if (seen.has(k)) return false; seen.add(k); return true; })
       .map((r) => ({ sport: r.sport as CardSport, athleteId: r.athlete_id, name: r.athlete_name, team: r.team_code, position: r.position, bbScore: Number(r.bb_score), headline: r.headline, gameDate: String(r.game_date), price: CARD_PRICE[r.sport as CardSport] }));
+    // Jersey numbers so each card shows his number, not a placeholder.
+    const { jerseysFor } = await import("./packs.server");
+    const jersey = new Map<string, string>();
+    for (const sport of CARD_SPORTS) {
+      const ids = [
+        ...hotRows.filter((r) => r.sport === sport).map((r) => r.athleteId),
+        ...((trending ?? []) as any[]).filter((r) => r.sport === sport).map((r) => r.athlete_id),
+      ];
+      const m = await jerseysFor(db, sport, ids).catch(() => new Map<string, string>());
+      for (const [id, j] of m) jersey.set(`${sport}:${id}`, j);
+    }
     return {
-      trending: ((trending ?? []) as any[]).map((p) => ({ sport: p.sport as CardSport, athleteId: p.athlete_id, name: p.name, team: p.team_code, position: p.position, minted: Number(p.minted), price: CARD_PRICE[p.sport as CardSport] })),
+      trending: ((trending ?? []) as any[]).map((p) => ({ sport: p.sport as CardSport, athleteId: p.athlete_id, name: p.name, team: p.team_code, position: p.position, jersey: jersey.get(`${p.sport}:${p.athlete_id}`) ?? "", minted: Number(p.minted), price: CARD_PRICE[p.sport as CardSport] })),
       recent: recentRows.map((r) => {
         const p = names.get(`${r.sport}:${r.athlete_id}`) ?? {};
         return { sport: r.sport as CardSport, athleteId: r.athlete_id, name: p.name ?? "", team: p.team_code ?? "", position: p.position ?? "", mint: Number(r.mint), at: r.acquired_at };
       }),
-      hot: hotRows,
+      hot: hotRows.map((r) => ({ ...r, jersey: jersey.get(`${r.sport}:${r.athleteId}`) ?? "" })),
       prices: CARD_PRICE,
     };
   });
@@ -480,6 +504,11 @@ export const buyPlayerCard = createServerFn({ method: "POST" })
     const p = page?.profile;
     if (!p || !p.name) throw new Error("We couldn't load this player right now. Try again in a moment.");
     const db = await admin();
+    let jersey = (p.jersey ?? "").replace(/[^0-9]/g, "");
+    if (!jersey) {
+      const { jerseysFor } = await import("./packs.server");
+      jersey = (await jerseysFor(db, data.sport, [data.athleteId]).catch(() => new Map<string, string>())).get(data.athleteId) ?? "";
+    }
     const { data: res, error } = await db.rpc("card_buy", {
       _uid: context.userId,
       _sport: data.sport,
@@ -487,7 +516,7 @@ export const buyPlayerCard = createServerFn({ method: "POST" })
       _name: p.name.slice(0, 80),
       _team: (p.team?.code ?? "").slice(0, 8),
       _position: (p.position ?? "").slice(0, 12),
-      _jersey: (p.jersey ?? "").slice(0, 4),
+      _jersey: jersey.slice(0, 4),
       _price: CARD_PRICE[data.sport],
       _season: cardSeason(data.sport, new Date()),
     });

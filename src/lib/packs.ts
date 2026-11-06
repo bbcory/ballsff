@@ -40,7 +40,39 @@ export function finishBelow(f: Finish): Finish | null {
 /* ------------------------------------------------------------------ packs */
 
 export const PACK_SET_CARDS = 3;
-export const PACK_PRICE: Record<CardSport, number> = { nfl: 400, nba: 400 };
+
+/**
+ * Pack kinds. NFL is split into Offense (QB, RB, WR/TE, K) and Defense packs;
+ * offensive linemen are never in packs (box scores carry no stats for them).
+ * Defense packs cost 100 less.
+ */
+export const PACK_KINDS = ["nba", "nfl_off", "nfl_def"] as const;
+export type PackKind = (typeof PACK_KINDS)[number];
+
+export const PACK_KIND_LABEL: Record<PackKind, string> = { nba: "NBA", nfl_off: "NFL Offense", nfl_def: "NFL Defense" };
+export const PACK_KIND_SHORT: Record<PackKind, string> = { nba: "NBA", nfl_off: "Offense", nfl_def: "Defense" };
+
+export const PACK_PRICES: Record<PackKind, number> = { nba: 400, nfl_off: 400, nfl_def: 300 };
+/** Lowest pack price per sport (kept for older callers). */
+export const PACK_PRICE: Record<CardSport, number> = { nfl: 300, nba: 400 };
+
+export function packSport(kind: PackKind): CardSport {
+  return kind === "nba" ? "nba" : "nfl";
+}
+
+export function isPackKind(k: string): k is PackKind {
+  return (PACK_KINDS as readonly string[]).includes(k);
+}
+
+/** BB Score position groups allowed in each pack. NFL positions come from footballPosition(): QB, RB, WR (incl. TE), K, DEF. */
+const OFFENSE = new Set(["QB", "RB", "FB", "WR", "TE", "K", "PK"]);
+const DEFENSE = new Set(["DEF", "DE", "DT", "NT", "DL", "EDGE", "LB", "OLB", "ILB", "MLB", "CB", "S", "FS", "SS", "DB", "SAF"]);
+
+export function positionInPack(kind: PackKind, position: string): boolean {
+  if (kind === "nba") return true;
+  const p = position.toUpperCase();
+  return kind === "nfl_off" ? OFFENSE.has(p) : DEFENSE.has(p);
+}
 export const FREE_PACKS_PER_DAY = 1;
 export const BOUGHT_PACKS_PER_DAY = 3;
 
@@ -190,10 +222,11 @@ export const MULTIPLIER_STATS: Record<CardSport, MultiplierStat[]> = {
     { key: "rush_yd", label: "Rushing Yards", short: "RUSH YDS", keys: ["rush_yd"], rate: 0.25 },
     { key: "rec", label: "Receptions", short: "REC", keys: ["rec"], rate: 4 },
     { key: "rec_yd", label: "Receiving Yards", short: "REC YDS", keys: ["rec_yd"], rate: 0.25 },
-    { key: "td", label: "Total TDs", short: "TD", keys: ["rush_td", "rec_td", "def_td"], rate: 10 },
+    { key: "td", label: "Scrimmage TDs", short: "TD", keys: ["rush_td", "rec_td"], rate: 10 },
     { key: "sacks", label: "Sacks", short: "SACK", keys: ["sacks"], rate: 15 },
     { key: "takeaways", label: "Takeaways", short: "TAKE", keys: ["def_int", "fum_rec"], rate: 15 },
     { key: "tackles", label: "Tackles", short: "TKL", keys: ["tackles"], rate: 3 },
+    { key: "pass_def", label: "Passes Defended", short: "PD", keys: ["pass_def"], rate: 7 },
     { key: "fgm", label: "Field Goals", short: "FG", keys: ["fgm", "fg_made"], rate: 6 },
   ],
 };
@@ -206,8 +239,16 @@ export function multiplierStat(sport: CardSport, key: string): MultiplierStat | 
   return MULTIPLIER_STATS[sport].find((s) => s.key === key) ?? null;
 }
 
-export function rollMultiplier(rng: Rng, sport: CardSport): { stat: string; finish: MultiplierFinish; strength: number } {
-  const stats = MULTIPLIER_STATS[sport];
+/** Multiplier stats a pack can hold: Offense packs get offensive stats, Defense packs defensive ones. */
+const DEFENSE_STATS = new Set(["sacks", "takeaways", "tackles", "pass_def"]);
+
+export function multiplierStatsFor(kind: PackKind): MultiplierStat[] {
+  if (kind === "nba") return MULTIPLIER_STATS.nba;
+  return MULTIPLIER_STATS.nfl.filter((s) => (kind === "nfl_def" ? DEFENSE_STATS.has(s.key) : !DEFENSE_STATS.has(s.key)));
+}
+
+export function rollMultiplier(rng: Rng, sportOrKind: CardSport | PackKind): { stat: string; finish: MultiplierFinish; strength: number } {
+  const stats = sportOrKind === "nfl" ? MULTIPLIER_STATS.nfl : multiplierStatsFor(sportOrKind === "nba" ? "nba" : sportOrKind);
   const stat = stats[Math.min(stats.length - 1, Math.floor(rng() * stats.length))]!.key;
   let r = rng();
   let finish: MultiplierFinish = "standard";

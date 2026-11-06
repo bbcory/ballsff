@@ -38,7 +38,7 @@ const SECTION_TAGS: Array<{ key: SectionKey; label: string; icon: typeof Trophy;
     key: "cards", label: "Cards", icon: Layers, go: { to: "/cards", search: { view: "packs", u: undefined } },
     tone: "border-cards/50 bg-cards/10 text-cards", panel: "border-cards/30", dot: "bg-cards",
     blurb: "Collect NFL and NBA players and level them up from real games.",
-    points: ["A free pack every day: 3 Set Cards from real games + a Multiplier", "Your first Player Card is free", "A new set with its own design every two weeks"],
+    points: ["A free pack every day: NBA, NFL Offense or NFL Defense — 3 Set Cards + a Multiplier", "Your first Player Card is free", "A new set with its own design every two weeks"],
   },
   {
     key: "lab", label: "Lab", icon: FlaskConical, go: { to: "/lab" },
@@ -108,13 +108,16 @@ function StartPage() {
   if (!user) return <PublicWelcome />;
 
   return (
-    <main className="min-h-[100dvh] bg-background px-5 pb-[max(2rem,var(--safe-bottom))] pt-[max(2rem,var(--safe-top))]">
+    <main className="h-[100dvh] overflow-y-auto overscroll-contain bg-background px-5 pb-[max(1.5rem,var(--safe-bottom))] pt-[calc(var(--safe-top,0px)+0.75rem)]">
       <Onboarding />
-      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center">
-        <div className="mb-6 text-center">
-          <BrandLogo className="h-20 w-20" />
-          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">Welcome back</p>
-          <h1 className="mt-1 text-3xl font-extrabold uppercase tracking-tight">Where do you want to start?</h1>
+      <div className="mx-auto flex max-w-md flex-col">
+        {/* Compact header so the four section tags and their dropdowns fit on one screen. */}
+        <div className="mb-3 flex items-center justify-center gap-3 text-center">
+          <BrandLogo className="h-11 w-11" />
+          <div className="text-left">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">Welcome back</p>
+            <h1 className="text-2xl font-extrabold uppercase leading-none tracking-tight">Where to start?</h1>
+          </div>
         </div>
 
         <div className="grid gap-3">

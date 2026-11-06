@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — NFL Offense/Defense packs, numbers on every card, easier tear, compact start (phone session)
+
+- `src/lib/packs.ts`: `PACK_KINDS` nba / nfl_off / nfl_def, `PACK_PRICES` (Defense 100 less), `positionInPack` (Offense QB/RB/WR/TE/K, Defense DEF; O-line never — no box-score stats), `multiplierStatsFor` per kind (new `pass_def`; TD multiplier = rush + rec TDs). Tests added.
+- `src/lib/packs.server.ts`: `poolFor(kind)` filters positions; `packState.available/prices` per kind; `openPack(kind)` (kind stored in the pack's multiplier json — no schema change). `jerseysFor` now falls back to ESPN's athlete record (`athleteJersey` in sports-players.server.ts), caches, and backfills `set_prints.jersey`; Locker backfills `card_players.jersey`; buying stores the number. Shop lists carry `jersey`.
+- `packs.functions.ts` `openPackFn` takes `{ kind, free }`.
+- UI: pack store has NBA · NFL Offense · NFL Defense (price under each); wrappers say "NFL OFFENSE PACK" etc.; odds sheet explains sides. Tear opens after ~a quarter of the pack's height. `heroText` falls back to the last name (never initials). Start screen header compacted and the page scrolls.
+
 ## 2026-11-06 — Cards as its own area (phone session)
 
 - `src/components/cards/cards-shell.tsx` (new): Cards' own frame (replaces LiveShell on `/cards`): live-set-colored backdrop with engraved rings, header with set name, stats row (Player Cards, Set Cards, free pack, BB Points), pill tabs Packs · Players · Locker · Binder · Moments. No pull-to-refresh.

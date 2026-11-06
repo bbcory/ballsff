@@ -13,7 +13,11 @@ import {
   FINISH_POOL_MIN,
   FREE_PACKS_PER_DAY,
   GOLD_PRINT,
-  PACK_PRICE,
+  PACK_KINDS,
+  PACK_PRICES,
+  packSport,
+  positionInPack,
+  type PackKind,
   activeSet,
   buildPools,
   collectionXp,
@@ -101,8 +105,9 @@ export interface PoolRow extends PoolGame {
   statLine: Record<string, number>;
 }
 
-/** Eligible games for a set's packs: finals in the window so far (padded back 7 days early in a set). */
-export async function poolFor(db: any, sport: CardSport, set: CardSetInfo, day: string) {
+/** Eligible games for a set's packs: finals in the window so far (padded back 7 days early in a set), limited to the pack's positions. */
+export async function poolFor(db: any, kind: PackKind, set: CardSetInfo, day: string) {
+  const sport = packSport(kind);
   const load = async (from: string) => {
     const { data } = await db
       .from("player_game_scores")
@@ -124,7 +129,7 @@ export async function poolFor(db: any, sport: CardSport, set: CardSetInfo, day: 
       position: r.position ?? "",
       gameDate: String(r.game_date),
       statLine: (r.stat_line ?? {}) as Record<string, number>,
-    }));
+    })).filter((g) => positionInPack(kind, g.position));
   };
   let games = await load(set.startsOn);
   if (games.length < 40) {
@@ -141,7 +146,7 @@ export async function poolFor(db: any, sport: CardSport, set: CardSetInfo, day: 
     .lte("game_date", set.endsOn)
     .limit(200);
   const momentRows = ((moments ?? []) as any[])
-    .filter((m) => Number(m.pack_pulled) < Number(m.pack_copies))
+    .filter((m) => Number(m.pack_pulled) < Number(m.pack_copies) && positionInPack(kind, String(m.position ?? "")))
     .map((m): PoolRow => ({
       sport,
       athleteId: String(m.athlete_id),
@@ -191,20 +196,42 @@ async function gamesFor(db: any, sport: CardSport, ids: string[]) {
   return out;
 }
 
-/** Jersey numbers by athlete ID (NBA: fantasy_players; NFL: nfl_players.number by ESPN id). */
+/** Jersey numbers already looked up on this server (ESPN reads are the slow part). */
+const JERSEY_CACHE = new Map<string, string>();
+
+/**
+ * Jersey numbers by athlete ID, so every card shows his number. Stored rosters
+ * first (NBA: fantasy_players; NFL: nfl_players.number by ESPN id), then ESPN's
+ * athlete record for anyone still missing (capped per call), remembered after.
+ */
 export async function jerseysFor(db: any, sport: CardSport, ids: string[]) {
   const out = new Map<string, string>();
-  const list = [...new Set(ids)];
+  const list = [...new Set(ids)].filter(Boolean);
   if (!list.length) return out;
-  for (const part of chunks(list, 200)) {
+  const need: string[] = [];
+  for (const id of list) {
+    const hit = JERSEY_CACHE.get(`${sport}:${id}`);
+    if (hit) out.set(id, hit); else need.push(id);
+  }
+  for (const part of chunks(need, 200)) {
     if (sport === "nba") {
       const { data } = await db.from("fantasy_players").select("id, jersey").eq("sport", "nba").in("id", part);
-      for (const r of (data ?? []) as any[]) if (r.jersey) out.set(String(r.id), String(r.jersey));
+      for (const r of (data ?? []) as any[]) if (r.jersey) out.set(String(r.id), String(r.jersey).replace(/[^0-9]/g, "").slice(0, 2));
     } else {
       const { data } = await db.from("nfl_players").select("espn_id, number").in("espn_id", part);
-      for (const r of (data ?? []) as any[]) if (r.number != null && r.number !== "") out.set(String(r.espn_id), String(r.number));
+      for (const r of (data ?? []) as any[]) if (r.number != null && r.number !== "") out.set(String(r.espn_id), String(r.number).replace(/[^0-9]/g, "").slice(0, 2));
     }
   }
+  const missing = need.filter((id) => !out.get(id)).slice(0, 30);
+  if (missing.length) {
+    const { athleteJersey } = await import("./sports-players.server");
+    const found = await Promise.all(missing.map((id) => Promise.race([
+      athleteJersey(sport, id).catch(() => ""),
+      new Promise<string>((r) => setTimeout(() => r(""), 2500)),
+    ])));
+    missing.forEach((id, i) => { if (found[i]) out.set(id, found[i]!); });
+  }
+  for (const [id, j] of out) if (j) JERSEY_CACHE.set(`${sport}:${id}`, j);
   return out;
 }
 
@@ -328,6 +355,18 @@ export async function loadSetCards(db: any, userId: string, sets?: CardSetInfo[]
     const { data } = await db.from("set_prints").select(PRINT_COLUMNS).in("id", part);
     for (const p of (data ?? []) as any[]) prints.set(p.id, p);
   }
+  // Older prints made before a number was known: fill it in once.
+  for (const sport of CARD_SPORTS) {
+    const blank = [...prints.values()].filter((p) => p.sport === sport && !p.jersey);
+    if (!blank.length) continue;
+    const nums = await jerseysFor(db, sport, blank.map((p) => p.athlete_id)).catch(() => new Map<string, string>());
+    for (const p of blank) {
+      const j = nums.get(p.athlete_id);
+      if (!j) continue;
+      p.jersey = j;
+      await db.from("set_prints").update({ jersey: j }).eq("id", p.id);
+    }
+  }
   const setMap = new Map((sets ?? (await loadSets(db, true))).map((s) => [s.id, s]));
   return rows.flatMap((o) => {
     const p = prints.get(o.print_id);
@@ -392,18 +431,24 @@ export async function packState(db: any, userId: string | null) {
     pity = { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) };
     setPoints = Number(s?.set_points ?? 0);
   }
-  const available: Record<CardSport, boolean> = { nfl: false, nba: false };
+  const available: Record<PackKind, boolean> = { nba: false, nfl_off: false, nfl_def: false };
   if (live) {
+    const from = new Date(Date.parse(`${live.startsOn}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
     for (const sport of CARD_SPORTS) {
-      const { count } = await db
+      const { data } = await db
         .from("player_game_scores")
-        .select("athlete_id", { count: "exact", head: true })
+        .select("position")
         .eq("sport", sport)
         .eq("is_final", true)
-        .gte("game_date", new Date(Date.parse(`${live.startsOn}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10))
+        .gte("game_date", from)
         .lte("game_date", day)
-        .gte("bb_score", FINISH_POOL_MIN.standard);
-      available[sport] = (count ?? 0) >= 3;
+        .gte("bb_score", FINISH_POOL_MIN.standard)
+        .limit(400);
+      const rows = (data ?? []) as Array<{ position: string | null }>;
+      for (const kind of PACK_KINDS) {
+        if (packSport(kind) !== sport) continue;
+        available[kind] = rows.filter((r) => positionInPack(kind, String(r.position ?? ""))).length >= 3;
+      }
     }
   }
   return {
@@ -415,7 +460,7 @@ export async function packState(db: any, userId: string | null) {
     boughtLeft: Math.max(0, BOUGHT_PACKS_PER_DAY - used.bought),
     pity,
     setPoints,
-    prices: PACK_PRICE,
+    prices: PACK_PRICES,
   };
 }
 
@@ -435,7 +480,8 @@ export interface OpenedMultiplier {
 }
 
 /** Roll and commit one pack. */
-export async function openPack(userId: string, sport: CardSport, free: boolean) {
+export async function openPack(userId: string, kind: PackKind, free: boolean) {
+  const sport = packSport(kind);
   const db = await admin();
   const day = await today();
   const sets = await loadSets(db);
@@ -444,14 +490,14 @@ export async function openPack(userId: string, sport: CardSport, free: boolean) 
 
   const [{ data: s }, pools, gone] = await Promise.all([
     db.from("card_settings").select("packs_since_foil, packs_since_gold").eq("user_id", userId).maybeSingle(),
-    poolFor(db, sport, set, day),
+    poolFor(db, kind, set, day),
     soldOutGold(db, set.id, sport),
   ]);
   if (!pools.standard.length) throw new Error("NO_GAMES");
   const rng = cryptoRng();
   const finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) });
   const picked = pickPackCards(rng, finishes, pools, (f, g) => f === "gold" && gone.has(`${g.gameId}:${g.athleteId}`));
-  const mult = rollMultiplier(rng, sport);
+  const mult = rollMultiplier(rng, kind);
 
   const [games, jerseys] = await Promise.all([
     gamesFor(db, sport, picked.map((p) => p.game.gameId)),
@@ -465,9 +511,9 @@ export async function openPack(userId: string, sport: CardSport, free: boolean) 
     _set: set.id,
     _day: day,
     _free: free,
-    _price: PACK_PRICE[sport],
+    _price: PACK_PRICES[kind],
     _cards: cards,
-    _mult: { sport, ...mult },
+    _mult: { sport, kind, ...mult },
     _max_free: FREE_PACKS_PER_DAY,
     _max_bought: BOUGHT_PACKS_PER_DAY,
     _gold_run: GOLD_PRINT,
@@ -487,7 +533,7 @@ export async function openPack(userId: string, sport: CardSport, free: boolean) 
     return [{ ...view, duplicate: Boolean(c.duplicate), setPointsEarned: Number(c.set_points ?? 0), downgraded: c.rolled !== c.finish }];
   });
   const multiplier: OpenedMultiplier | null = r.multiplier_id ? { id: r.multiplier_id, sport, stat: mult.stat, finish: mult.finish, strength: mult.strength } : null;
-  return { packId: r.pack_id, set, sport, cards: opened, multiplier, setPoints: r.set_points, pity: { sinceFoil: r.since_foil, sinceGold: r.since_gold }, balance: r.balance };
+  return { packId: r.pack_id, set, sport, kind, cards: opened, multiplier, setPoints: r.set_points, pity: { sinceFoil: r.since_foil, sinceGold: r.since_gold }, balance: r.balance };
 }
 
 /* ------------------------------------------------------------- crafting */

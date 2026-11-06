@@ -133,7 +133,7 @@ function Steps({
           <div className="rounded-2xl border p-3" style={{ borderColor: `${s.color}88`, background: `linear-gradient(135deg, ${s.color}33, transparent 75%)` }}>
             <p className="flex items-center gap-1.5 font-semibold text-foreground"><Gift className="h-4 w-4" style={{ color: s.color }} /> Daily free pack</p>
             <p className="mt-0.5 text-[13px]">{packReady ? `Today's ${s.name} pack is waiting. Open it now — a new free one every day.` : set ? "You've opened today's free pack. A new one is ready tomorrow." : "Packs open as soon as the first set goes live."}</p>
-            <p className="mt-1 text-[11px]">Up to {BOUGHT_PACKS_PER_DAY} more a day with BB Points.</p>
+            <p className="mt-1 text-[11px]">Pick an NBA, NFL Offense or NFL Defense pack. Up to {BOUGHT_PACKS_PER_DAY} more a day with BB Points — Defense packs cost 100 less.</p>
           </div>
           {freeCard && (
             <div className="rounded-2xl border border-primary/60 bg-primary/10 p-3">

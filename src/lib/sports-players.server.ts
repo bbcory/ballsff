@@ -170,6 +170,13 @@ type GameLogFeed = {
 };
 
 /** Everything the player screen shows, for any sport we cover. */
+/** Just the jersey number (one small ESPN read) — used so every card shows his number. */
+export async function athleteJersey(sport: SportKey, playerId: string): Promise<string> {
+  const base = await espnJsonAny<{ athlete?: RawAthlete }>(athleteUrls(sport, playerId)).catch(() => null);
+  const j = (base?.athlete as { jersey?: string } | undefined)?.jersey;
+  return typeof j === "string" ? j.replace(/[^0-9]/g, "").slice(0, 2) : "";
+}
+
 export async function getPlayerPage(sport: SportKey, playerId: string): Promise<PlayerPage | null> {
   const base = await espnJsonAny<{ athlete?: RawAthlete }>(athleteUrls(sport, playerId));
   const athlete = base?.athlete;

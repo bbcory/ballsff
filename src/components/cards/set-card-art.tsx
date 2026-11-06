@@ -8,7 +8,7 @@ import {
   type PackArtSpec,
   type SetCardArtSpec,
 } from "@/lib/card-art";
-import type { CardSetInfo } from "@/lib/packs";
+import { packSport, type CardSetInfo, type PackKind } from "@/lib/packs";
 import type { MultiplierView, SetCardView } from "@/lib/packs.server";
 import { useReducedMotion, useTilt } from "./card-art-view";
 
@@ -40,8 +40,9 @@ export function specFromMultiplier(m: Pick<MultiplierView, "sport" | "stat" | "f
   return { sport: m.sport, stat: m.stat, finish: m.finish, strength: m.strength, setColor: set?.color ?? "#d4a32a", design: set?.design };
 }
 
-export function packSpec(set: CardSetInfo, sport: "nfl" | "nba"): PackArtSpec {
-  return { design: set.design, setName: set.name, setNumber: set.number, setColor: set.color, tagline: set.tagline, sport };
+export function packSpec(set: CardSetInfo, kindOrSport: PackKind | "nfl"): PackArtSpec {
+  const kind: PackKind = kindOrSport === "nfl" ? "nfl_off" : kindOrSport;
+  return { design: set.design, setName: set.name, setNumber: set.number, setColor: set.color, tagline: set.tagline, sport: packSport(kind), kind };
 }
 
 /** Shared shell: canvas + tilt light. `paint` draws into the canvas. */

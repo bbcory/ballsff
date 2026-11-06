@@ -23,13 +23,13 @@ import {
   GOLD_PRINT,
   MOMENT_PACK_COPIES,
   MULTIPLIER_ODDS,
-  MULTIPLIER_STATS,
+  multiplierStatsFor,
   MULTIPLIER_STRENGTH,
   daysLeft,
   pityStatus,
   type CardSetInfo,
 } from "@/lib/packs";
-import { CARD_SPORT_LABEL, type CardSport } from "@/lib/cards";
+import { PACK_KINDS, PACK_KIND_LABEL, type PackKind } from "@/lib/packs";
 import { haptic } from "@/lib/haptics";
 import { PackArt, packSpec } from "./set-card-art";
 import { PackOpening, type PackResult } from "./pack-opening";
@@ -66,6 +66,7 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             <li>Gold cards have {GOLD_PRINT} numbered copies per game. Moments have {MOMENT_PACK_COPIES} pack copies (#6–#10); the other 5 are claimed from drops.</li>
             <li>If every copy of a finish is gone, or there's no game for it yet, that card drops one finish (Moment → Gold → Foil → Standard).</li>
             <li>Bigger games show up more often within a finish. The same player never appears twice in one pack.</li>
+            <li>NFL packs come two ways: <strong className="text-foreground">Offense</strong> (QBs, running backs, receivers and tight ends, kickers) and <strong className="text-foreground">Defense</strong> (every defensive player, 100 BB Points cheaper). Offensive linemen aren't in packs. Each pack's Multiplier matches its side.</li>
             <li><strong className="text-foreground">Guarantees:</strong> Foil or better after {FOIL_PITY} packs in a row without one; Gold or better on the {GOLD_PITY}th pack without one.</li>
             <li>Duplicates turn into Set Points ({FINISHES.map((f) => `${FINISH_LABEL[f]} ${DUPE_POINTS[f]}`).join(", ")}). {CRAFT_COST} Set Points makes a Standard card of any game you're missing from the live set.</li>
           </ul>
@@ -81,7 +82,7 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
               ))}
             </tbody>
           </table>
-          <p>Each stat is equally likely. NBA: {MULTIPLIER_STATS.nba.map((s) => s.label).join(", ")}. NFL: {MULTIPLIER_STATS.nfl.map((s) => s.label).join(", ")}. A Multiplier counts for one game: the next game that starts after you place it.</p>
+          <p>Each stat is equally likely. NBA: {multiplierStatsFor("nba").map((s) => s.label).join(", ")}. NFL Offense: {multiplierStatsFor("nfl_off").map((s) => s.label).join(", ")}. NFL Defense: {multiplierStatsFor("nfl_def").map((s) => s.label).join(", ")}. A Multiplier counts for one game: the next game that starts after you place it.</p>
           <p>{FREE_PACKS_PER_DAY} free pack a day, plus up to {BOUGHT_PACKS_PER_DAY} more with BB Points. BB Points are earned in the app, can't be bought and have no cash value. Cards can't be traded.</p>
         </div>
       </SheetContent>
@@ -107,9 +108,9 @@ export function PacksStore() {
   const qc = useQueryClient();
   const store = useQuery({ ...packStoreQuery(), enabled: Boolean(user) });
   const live = useQuery({ ...liveSetQuery(), enabled: !user });
-  const [sport, setSport] = useState<CardSport>("nba");
+  const [sport, setSport] = useState<PackKind>("nba");
   const [odds, setOdds] = useState(false);
-  const [opening, setOpening] = useState<{ set: CardSetInfo; sport: CardSport; free: boolean; result: PackResult | null; failed: boolean } | null>(null);
+  const [opening, setOpening] = useState<{ set: CardSetInfo; sport: PackKind; free: boolean; result: PackResult | null; failed: boolean } | null>(null);
   const [confirmNode, confirm] = useConfirm();
   const autoTried = useRef(false);
 
@@ -121,18 +122,18 @@ export function PacksStore() {
     try { wanted = sessionStorage.getItem(AUTO_OPEN_KEY) === "1"; sessionStorage.removeItem(AUTO_OPEN_KEY); } catch { /* private mode */ }
     autoTried.current = true;
     if (!wanted || !d.set || d.freeLeft <= 0) return;
-    const pick: CardSport | null = d.available[sport] ? sport : d.available.nba ? "nba" : d.available.nfl ? "nfl" : null;
+    const pick: PackKind | null = d.available[sport] ? sport : PACK_KINDS.find((k) => d.available[k]) ?? null;
     if (!pick) return;
     setSport(pick);
     void openPack(true, pick, d.set);
   }, [store.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function openPack(free: boolean, sport: CardSport, set: CardSetInfo | null | undefined) {
+  async function openPack(free: boolean, sport: PackKind, set: CardSetInfo | null | undefined) {
     const data = store.data;
     if (!set || !data) return;
     if (!free) {
       const ok = await confirm({
-        title: `Open a ${set.name} ${CARD_SPORT_LABEL[sport]} pack?`,
+        title: `Open a ${set.name} ${PACK_KIND_LABEL[sport]} pack?`,
         body: `${data.prices[sport].toLocaleString()} BB Points · ${data.boughtLeft} of ${BOUGHT_PACKS_PER_DAY} left today. Odds are on the Pack odds page.`,
         confirm: `Open · ${data.prices[sport].toLocaleString()}`,
       });
@@ -141,7 +142,7 @@ export function PacksStore() {
     haptic("medium");
     setOpening({ set, sport, free, result: null, failed: false });
     try {
-      const result = await openPackFn({ data: { sport, free } });
+      const result = await openPackFn({ data: { kind: sport, free } });
       setOpening((o) => (o ? { ...o, result } : o));
     } catch (e) {
       toast.error((e as Error).message);
@@ -188,8 +189,11 @@ export function PacksStore() {
       {set && (
         <>
           <div className="flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
-            {(["nba", "nfl"] as const).map((s) => (
-              <button key={s} type="button" onClick={() => setSport(s)} className={`h-8 flex-1 rounded-md ${sport === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{CARD_SPORT_LABEL[s]} pack</button>
+            {PACK_KINDS.map((s) => (
+              <button key={s} type="button" onClick={() => setSport(s)} className={`flex h-10 flex-1 flex-col items-center justify-center rounded-md leading-tight ${sport === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                <span>{PACK_KIND_LABEL[s]}</span>
+                <span className="text-[9px] font-semibold opacity-80">{data.prices[s].toLocaleString()} BB</span>
+              </button>
             ))}
           </div>
 
@@ -199,7 +203,7 @@ export function PacksStore() {
           </div>
 
           {!data.available[sport] ? (
-            <p className="rounded-xl bg-surface-2 p-3 text-center text-[12px] text-muted-foreground">No {CARD_SPORT_LABEL[sport]} games in this set yet. Packs open once the first games are final.</p>
+            <p className="rounded-xl bg-surface-2 p-3 text-center text-[12px] text-muted-foreground">No {PACK_KIND_LABEL[sport]} games in this set yet. Packs open once the first games are final.</p>
           ) : (
             <div className="grid gap-2">
               <Button type="button" className="h-12 text-base" disabled={data.freeLeft <= 0} onClick={() => void open(true)}>

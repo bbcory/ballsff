@@ -4,6 +4,9 @@ import {
   FINISH_ODDS,
   GOLD_PITY,
   MULTIPLIER_ODDS,
+  PACK_PRICES,
+  positionInPack,
+  multiplierStatsFor,
   activeSet,
   buildPools,
   collectionMultiplier,
@@ -128,6 +131,24 @@ describe("multipliers", () => {
     expect(multiplierSlots("base")).toBe(1);
     expect(multiplierSlots("gold")).toBe(2);
     expect(multiplierSlots("goat")).toBe(3);
+  });
+});
+
+describe("pack kinds", () => {
+  it("splits NFL into offense and defense, with offensive linemen in neither", () => {
+    expect(positionInPack("nfl_off", "QB")).toBe(true);
+    expect(positionInPack("nfl_off", "K")).toBe(true);
+    expect(positionInPack("nfl_off", "DEF")).toBe(false);
+    expect(positionInPack("nfl_def", "DEF")).toBe(true);
+    expect(positionInPack("nfl_def", "WR")).toBe(false);
+    for (const k of ["nfl_off", "nfl_def"] as const) for (const ol of ["OT", "OG", "C", "OL", ""]) expect(positionInPack(k, ol)).toBe(false);
+    expect(PACK_PRICES.nfl_def).toBe(PACK_PRICES.nfl_off - 100);
+  });
+
+  it("gives each side its own Multiplier stats", () => {
+    expect(multiplierStatsFor("nfl_def").map((s) => s.key).sort()).toEqual(["pass_def", "sacks", "tackles", "takeaways"]);
+    expect(multiplierStatsFor("nfl_off").some((s) => s.key === "sacks")).toBe(false);
+    expect(rollMultiplier(() => 0.99, "nfl_def").stat).toBe("pass_def");
   });
 });
 
