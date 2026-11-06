@@ -2,6 +2,18 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Nightly check: earlier 11-05 changes not logged above
+
+Added by the nightly check so every change from 11-05 has an entry here.
+
+- Status board (ac66743): only leagues with an ESPN injury feed get a tab; injury labels come from ESPN's side/type/detail fields; loose words in play text no longer count as injuries; board cached on the server; injury search; smaller headshots.
+- Body map (8d99301): Front/Back/Side glide in one 3D scene; only the injured side lights up; hockey "Upper/Lower Body" lights that half; glow stops pulsing after 4 s to save battery.
+- Scores, Stubs, BB Points (6fb6d81): finished and far-off slates load from storage; Stubs passport, On This Day and "Were you there?" link on game pages; BB Points pill in the top bar with weekly goals and a daily Scores check-in.
+- Trades (e6a51f1): the old trade endpoint now only works for commissioners and the signed-in person proposing.
+- Weekly turnover (dfe54b8, migration 0165): the NFL week switchover and 6 AM touch-up are scheduled in the database; NBA/NHL/MLB/college leagues roll over at 12 AM ET after their own week; health alert if the switchover is 3+ hours late.
+- Player Cards and Moments, NFL + NBA (4ffb8c1, 06872e8, 801f2b6, 4178aeb, migration 0166): collect players with BB Points, cards level up from real BB Scores, 5-copy Moment Cards for big games; tap a Moment to open its box score (`?box=TEAM`); in-app confirm sheets; Admin/Creator moved into the profile menu; saved images go straight to Photos; position silhouettes on a team-color stage.
+- Look (e0d5bb2, 3657a31, cc60ea9, caed4ad): new signed-out welcome page; new gold bezel logo and app icons; premium Scores, game page and box score layouts; premium pass across league home, matchup, My Team, trades, players, Lab, Start/Sit, Status, player page, shop and Stubs (Classic unchanged).
+- Phone dialogs (308b8e3, 120edde): dialogs no longer slide off-screen on phones; the splash screen matches the native one.
 ## 2026-11-05 (late night): Automation — background jobs, graded Lab calls, error capture
 
 - **Migration `0173_automation.sql`** (journal + snapshot added): tables `forecast_calls` (signed-in read) and `client_errors` (admin read), both server-written only with RLS/grants; function `record_client_error` (service role only, groups repeats, max 500 new kinds/day); cron jobs `value-board-warm` (every 2h), `projection-watch` (every 30 min, Tue night–Mon), `waiver-digest` (Tue ~7:41 PM ET + retry 8:41), `error-digest` (daily ~8:13 AM ET).
