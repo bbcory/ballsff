@@ -2,6 +2,10 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Lab intel cache key bumped to context-v2 (phone session)
+
+- `src/lib/lab-intel.server.ts`: intel cache key `context-v1` → `context-v2`, so the first Lab load after publishing builds fresh intel (with the new depth stats) instead of serving the old cached copy for up to 6 hours while it rebuilds.
+
 ## 2026-11-06 — Lab depth stats: deep targets, end-zone targets and more (phone session)
 
 - `src/lib/lab-usage-extra.server.ts`: the play-by-play pass also stores (in `extra.adv`, per ESPN id, per week) `deepTgt`, `deepRec`, `deepYd` (20+ air yards, `DEEP_AIR`), `ezTgt` (air yards ≥ yardline_100), `uay` (air yards on incompletions), `tgt3d` (third-down targets) for receivers, and `deepAtt` + `scr` (scrambles) for QBs. Targets/attempts write 0s first so "none" is a recorded 0. `readUsageExtra` rebuilds once early if the cached copy has no `deepTgt` (so it shows up without waiting 12 h).

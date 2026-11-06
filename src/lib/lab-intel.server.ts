@@ -25,7 +25,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined, op
   const scoring = normalizeScoring(raw);
   const st = await nflState();
   const pffOn = await import("./pff-access.server").then((m) => m.pffPublic()).catch(() => true);
-  const key = `context-v1:${st.season}:${st.week}:${scoringKey(scoring)}${pffOn ? "" : ":nopff"}`;
+  const key = `context-v2:${st.season}:${st.week}:${scoringKey(scoring)}${pffOn ? "" : ":nopff"}`;
   // Scheduled snapshot writes must await current facts, not republish the
   // stale-while-rebuild result with a misleading new snapshot timestamp.
   if (options.fresh) {
