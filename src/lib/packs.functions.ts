@@ -8,7 +8,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CARD_SPORTS, tierFor, type CardTier } from "./cards";
 import { SET_DESIGNS, collectionXp, tierChange, type CardSetInfo } from "./packs";
-import { friendly } from "./cards.functions";
+import { explained, friendly } from "./cards.functions";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -93,7 +93,7 @@ export const openPackFn = createServerFn({ method: "POST" })
       }
       return { ...res, levelUps, gains };
     } catch (e: any) {
-      throw friendly(e, "Couldn't open this pack. Try again.");
+      throw await explained(context, e, "Couldn't open this pack. Try again.");
     }
   });
 
@@ -132,7 +132,7 @@ export const craftSetCard = createServerFn({ method: "POST" })
     try {
       return await packs.craftCard(context.userId, data.sport, data.athleteId, data.gameId);
     } catch (e: any) {
-      throw friendly(e, "Couldn't make this card. Try again.");
+      throw await explained(context, e, "Couldn't make this card. Try again.");
     }
   });
 
@@ -147,7 +147,7 @@ export const applyMultiplier = createServerFn({ method: "POST" })
     const { multiplierSlots } = await import("./packs");
     const slots = multiplierSlots(tierFor(xp.get(card.athlete_id)?.xp ?? Number(card.xp)));
     const { error } = await db.rpc("multiplier_apply", { _uid: context.userId, _mult: data.multiplierId, _card: data.cardId, _slots: slots });
-    if (error) throw friendly(error, "Couldn't place this Multiplier. Try again.");
+    if (error) throw await explained(context, error, "Couldn't place this Multiplier. Try again.");
     return { ok: true };
   });
 
@@ -157,7 +157,7 @@ export const removeMultiplier = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = await admin();
     const { error } = await db.rpc("multiplier_remove", { _uid: context.userId, _mult: data.multiplierId });
-    if (error) throw friendly(error, "Couldn't remove this Multiplier. Try again.");
+    if (error) throw await explained(context, error, "Couldn't remove this Multiplier. Try again.");
     return { ok: true };
   });
 

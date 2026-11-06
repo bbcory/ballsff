@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Coins, Gift, Info, ShieldCheck, Sparkles } from "lucide-react";
@@ -35,6 +35,7 @@ import { PackArt, packSpec } from "./set-card-art";
 import { PackOpening, type PackResult } from "./pack-opening";
 import { useConfirm } from "./confirm-sheet";
 import { LoadingLine } from "@/components/loading";
+import { AUTO_OPEN_KEY } from "./cards-intro";
 
 function pct(n: number) {
   const v = n * 100;
@@ -110,28 +111,25 @@ export function PacksStore() {
   const [odds, setOdds] = useState(false);
   const [opening, setOpening] = useState<{ set: CardSetInfo; sport: CardSport; free: boolean; result: PackResult | null; failed: boolean } | null>(null);
   const [confirmNode, confirm] = useConfirm();
+  const autoTried = useRef(false);
 
-  if (!user) {
-    const set = live.data?.set;
-    return (
-      <div className="space-y-4">
-        {set && <SetBanner set={set} day={live.data!.day} />}
-        {set && <div className="mx-auto w-48"><PackArt spec={packSpec(set, "nba")} width={192} /></div>}
-        <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
-          <p className="font-display text-2xl uppercase">A free pack every day</p>
-          <p className="mt-1 text-sm text-muted-foreground">3 Set Cards from real games and a Multiplier Card. Sign in to open yours.</p>
-          <Button asChild className="mt-3"><Link to="/login">Sign in</Link></Button>
-        </div>
-      </div>
-    );
-  }
-  if (store.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Loading packs…</LoadingLine>;
-  const data = store.data;
-  if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">Couldn't load packs. Pull to refresh.</p>;
-  const set = data.set;
+  // Coming from the walkthrough's "Open my free pack": open it right away.
+  useEffect(() => {
+    const d = store.data;
+    if (!d || autoTried.current) return;
+    let wanted = false;
+    try { wanted = sessionStorage.getItem(AUTO_OPEN_KEY) === "1"; sessionStorage.removeItem(AUTO_OPEN_KEY); } catch { /* private mode */ }
+    autoTried.current = true;
+    if (!wanted || !d.set || d.freeLeft <= 0) return;
+    const pick: CardSport | null = d.available[sport] ? sport : d.available.nba ? "nba" : d.available.nfl ? "nfl" : null;
+    if (!pick) return;
+    setSport(pick);
+    void openPack(true, pick, d.set);
+  }, [store.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const open = async (free: boolean) => {
-    if (!set) return;
+  async function openPack(free: boolean, sport: CardSport, set: CardSetInfo | null | undefined) {
+    const data = store.data;
+    if (!set || !data) return;
     if (!free) {
       const ok = await confirm({
         title: `Open a ${set.name} ${CARD_SPORT_LABEL[sport]} pack?`,
@@ -152,7 +150,28 @@ export function PacksStore() {
       void qc.invalidateQueries({ queryKey: ["cards"] });
       void qc.invalidateQueries({ queryKey: ["points"] });
     }
-  };
+  }
+
+  if (!user) {
+    const set = live.data?.set;
+    return (
+      <div className="space-y-4">
+        {set && <SetBanner set={set} day={live.data!.day} />}
+        {set && <div className="mx-auto w-48"><PackArt spec={packSpec(set, "nba")} width={192} /></div>}
+        <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
+          <p className="font-display text-2xl uppercase">A free pack every day</p>
+          <p className="mt-1 text-sm text-muted-foreground">3 Set Cards from real games and a Multiplier Card. Sign in to open yours.</p>
+          <Button asChild className="mt-3"><Link to="/login">Sign in</Link></Button>
+        </div>
+      </div>
+    );
+  }
+  if (store.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Loading packs…</LoadingLine>;
+  const data = store.data;
+  if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">Couldn't load packs. Pull to refresh.</p>;
+  const set = data.set;
+
+  const open = (free: boolean) => openPack(free, sport, set);
 
   const pity = pityStatus(data.pity);
   const canBuy = data.boughtLeft > 0 && data.balance >= data.prices[sport];

@@ -168,6 +168,21 @@ const FRIENDLY: Record<string, string> = {
   NO_SLOT: "Every Multiplier slot on this card is full. Higher tiers add slots.",
 };
 
+/**
+ * Like friendly(), but the site admin also sees the database's own words, so a
+ * setup problem can be read straight off the screen.
+ */
+export async function explained(context: { supabase: any; userId: string }, error: { message?: string; code?: string } | null | undefined, fallback: string): Promise<Error> {
+  const out = friendly(error, fallback);
+  try {
+    const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (isAdmin && error?.message && !Object.keys(FRIENDLY).some((k) => String(error.message).includes(k))) {
+      return new Error(`${out.message} [admin: ${String(error.message).slice(0, 160)}]`);
+    }
+  } catch { /* keep the plain message */ }
+  return out;
+}
+
 export function friendly(error: { message?: string; code?: string } | null | undefined, fallback: string): Error {
   const msg = String(error?.message ?? "");
   const code = Object.keys(FRIENDLY).find((k) => msg.includes(k));
@@ -433,12 +448,25 @@ export const getCardsHome = createServerFn({ method: "GET" })
     };
   });
 
+/** The Cards 2.0 walkthrough shows again for everyone who saw the old one before this. */
+export const CARDS_INTRO_SINCE = "2026-11-06T21:00:00Z";
+
 export const getCardIntro = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = await admin();
-    const s = await settingsFor(db, context.userId);
-    return { seen: s.introSeen, freeAvailable: s.freeAvailable };
+    const [s, { data: row }] = await Promise.all([
+      settingsFor(db, context.userId),
+      db.from("card_settings").select("intro_seen_at").eq("user_id", context.userId).maybeSingle(),
+    ]);
+    const seenAt = row?.intro_seen_at ? Date.parse(row.intro_seen_at) : 0;
+    let pack: { set: { name: string; number: number; color: string; design: string; tagline: string } | null; freeLeft: number } = { set: null, freeLeft: 0 };
+    try {
+      const { packState } = await import("./packs.server");
+      const st = await packState(db, context.userId);
+      pack = { set: st.set ? { name: st.set.name, number: st.set.number, color: st.set.color, design: st.set.design, tagline: st.set.tagline } : null, freeLeft: st.freeLeft };
+    } catch { /* packs not set up yet */ }
+    return { seen: seenAt >= Date.parse(CARDS_INTRO_SINCE), freeAvailable: s.freeAvailable, pack };
   });
 
 /* --------------------------------------------------------------- writes */
@@ -463,7 +491,7 @@ export const buyPlayerCard = createServerFn({ method: "POST" })
       _price: CARD_PRICE[data.sport],
       _season: cardSeason(data.sport, new Date()),
     });
-    if (error) throw friendly(error, "Couldn't buy this card. Try again.");
+    if (error) throw await explained(context, error, "Couldn't buy this card. Try again.");
     return res as { card_id: string; mint: number; free: boolean; balance: number };
   });
 
@@ -473,7 +501,7 @@ export const claimMoment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = await admin();
     const { data: res, error } = await db.rpc("moment_claim", { _uid: context.userId, _moment: data.momentId, _min_account_days: MOMENT_MIN_ACCOUNT_DAYS });
-    if (error) throw friendly(error, "Couldn't claim this Moment. Try again.");
+    if (error) throw await explained(context, error, "Couldn't claim this Moment. Try again.");
     const out = res as { copy_no: number; copies: number; balance: number };
     const { addClaimedMomentCard } = await import("./packs.server");
     await addClaimedMomentCard(context.userId, data.momentId, out.copy_no).catch((e) => console.error("[cards] claim set card", e));
@@ -523,5 +551,37 @@ export const getCardAdminStats = createServerFn({ method: "GET" })
       db.from("user_moments").select("moment_id", { count: "exact", head: true }),
       db.from("card_settings").select("user_id", { count: "exact", head: true }).eq("free_card_used", true),
     ]);
-    return { cards: cards.count ?? 0, moments: moments.count ?? 0, claims: claims.count ?? 0, collectors: collectors.count ?? 0 };
+    return { cards: cards.count ?? 0, moments: moments.count ?? 0, claims: claims.count ?? 0, collectors: collectors.count ?? 0, health: await cardsHealth(db) };
   });
+
+/**
+ * Is every card table, column and database function in place? Each check is a
+ * read, or a function call with arguments it rejects before writing anything.
+ */
+async function cardsHealth(db: any): Promise<Array<{ name: string; ok: boolean; detail: string }>> {
+  const table = async (name: string, cols: string) => {
+    const { error } = await db.from(name).select(cols, { count: "exact", head: true });
+    return { name: `${name} (${cols})`, ok: !error, detail: error ? String(error.message ?? error.code ?? "error") : "" };
+  };
+  const fn = async (name: string, args: Record<string, unknown>, expect: string) => {
+    const { error } = await db.rpc(name, args);
+    const msg = String(error?.message ?? "");
+    return { name: `${name}()`, ok: msg.includes(expect), detail: msg.includes(expect) ? "" : msg || "returned without the expected check" };
+  };
+  const zero = "00000000-0000-0000-0000-000000000000";
+  return Promise.all([
+    table("card_players", "athlete_id, minted"),
+    table("user_cards", "id, free, display_season"),
+    table("card_settings", "user_id, free_card_used, packs_since_foil, set_points"),
+    table("card_moments", "id, pack_copies, pack_pulled"),
+    table("card_sets", "id, design, approved"),
+    table("set_prints", "id, finish, pulled"),
+    table("user_set_cards", "id, serial"),
+    table("pack_opens", "id, results"),
+    table("user_multipliers", "id, status"),
+    fn("card_buy", { _uid: zero, _sport: "nba", _athlete: "0", _name: "", _team: "", _position: "", _jersey: "", _price: 0, _season: "2026" }, "BAD_PRICE"),
+    fn("pack_commit", { _uid: zero, _sport: "nba", _set: "__health__", _day: "2026-01-01", _free: true, _price: 0, _cards: [], _mult: {}, _max_free: 0, _max_bought: 0, _gold_run: 50, _dupe: {} }, "NO_ACTIVE_SET"),
+    fn("pack_craft", { _uid: zero, _set: "__health__", _card: {}, _cost: 0 }, "BAD_PRICE"),
+    fn("multiplier_apply", { _uid: zero, _mult: zero, _card: zero, _slots: 1 }, "NO_MULTIPLIER"),
+  ]);
+}

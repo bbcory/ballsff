@@ -32,6 +32,20 @@ export function AdminCardsTools() {
         <Sparkles className="h-4.5 w-4.5 text-primary" />
         <p className="font-bold">Player Cards</p>
       </div>
+      {stats.data && (() => {
+        const broken = stats.data.health.filter((h) => !h.ok);
+        return broken.length === 0 ? (
+          <p className="rounded-lg bg-surface-2 p-2.5 text-[12px] font-semibold text-success">Card database: every table and function is in place.</p>
+        ) : (
+          <div className="rounded-lg border border-destructive/60 bg-destructive/10 p-2.5 text-[12px]">
+            <p className="font-semibold text-destructive">Card database isn't fully set up — {broken.length} missing piece{broken.length === 1 ? "" : "s"}</p>
+            <p className="mt-1 text-muted-foreground">The database updates in drizzle/migrations (0177_cards_repair, 0179_card_packs, 0180_cards_ensure) haven't been applied. In Lovable, ask it to apply pending database migrations, then reload this page.</p>
+            <ul className="mt-1.5 space-y-0.5 font-mono text-[11px]">
+              {broken.map((h) => <li key={h.name}><strong>{h.name}</strong>: {h.detail}</li>)}
+            </ul>
+          </div>
+        );
+      })()}
       {stats.data && (
         <div className="grid grid-cols-4 gap-2 text-center">
           {[

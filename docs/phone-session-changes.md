@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-06 — Cards: database ensure, new walkthrough, new explainer (phone session)
+
+- `drizzle/migrations/0180_cards_ensure.sql` (+ journal with a real current `when`, snapshot): repeats 0177 + 0179 (all idempotent). Root cause of "Cards are still being set up": 0166 was added to the journal with an older `when` than 0167/0168, which had already been applied, so the migrator skipped it. Tested on a fresh local Postgres and on top of an existing one.
+- `src/lib/cards.functions.ts`: `explained()` — admins see the raw database message after the friendly one; `cardsHealth()` in `getCardAdminStats` checks every card table/column and function (reads, or calls rejected before any write); `getCardIntro` now versioned (`CARDS_INTRO_SINCE`, shows again for everyone) and returns the live set + free packs left.
+- `src/components/cards/admin-cards-tools.tsx`: health panel. `src/lib/packs.functions.ts`: uses `explained()`.
+- `src/components/cards/cards-intro.tsx`: rewritten (Packs are here → How it works → Four finishes → Today: open free pack / claim free Player Card). Local key `bb-cards-intro-seen-v2`. "Open my free pack" sets `AUTO_OPEN_KEY` and `packs-store.tsx` opens the free pack on arrival.
+- `src/lib/card-art.ts`: `explainerImage()` rewritten for Cards 2.0.
+- `AGENTS.md`: migration timestamp rule.
+
 ## 2026-11-06 — Cards 2.0: packs, sets, Set Cards, Multipliers (phone session)
 
 Full plan: `docs/cards-2-plan.md`.

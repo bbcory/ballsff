@@ -16,6 +16,7 @@ import {
 } from "./cards";
 import {
   FINISH_LABEL,
+  FINISH_ODDS,
   MULTIPLIER_STATS,
   STAMPS,
   setCode,
@@ -2139,140 +2140,212 @@ export async function lockerImage(owner: string, cards: CardArtSpec[], totals: {
 
 const SAMPLE_TIERS: CardTier[] = ["base", "bronze", "silver", "gold", "platinum", "diamond", "legend", "goat"];
 
+const EXPLAINER_SETS: Array<{ design: SetDesign; setName: string; setNumber: number; setColor: string }> = [
+  { design: "pinstripe", setName: "Genesis", setNumber: 1, setColor: "#ff7a1a" },
+  { design: "rings", setName: "Meridian", setNumber: 2, setColor: "#8a6bff" },
+  { design: "circuit", setName: "Circuit", setNumber: 3, setColor: "#22d3ee" },
+  { design: "monolith", setName: "Monolith", setNumber: 4, setColor: "#c9a26b" },
+  { design: "halo", setName: "Halo", setNumber: 5, setColor: "#7dd3fc" },
+  { design: "wave", setName: "Tide", setNumber: 6, setColor: "#2dd4bf" },
+];
+
+function explainerSetCard(i: number, finish: Finish, set = EXPLAINER_SETS[0]!): SetCardArtSpec {
+  const people = [
+    { name: "Big Night", position: "PG", jersey: "7", teamColor: "#1d428a", statLine: { pts: 44, reb: 7, ast: 11, fg3m: 8 } },
+    { name: "Your Guy", position: "WR", jersey: "18", teamColor: "#fb4f14", statLine: { rec: 11, rec_yd: 187, rec_td: 2 }, sport: "nfl" as const },
+    { name: "Glass Cleaner", position: "C", jersey: "21", teamColor: "#007a33", statLine: { pts: 24, reb: 21, blk: 6 } },
+    { name: "Career High", position: "SG", jersey: "3", teamColor: "#ce1141", statLine: { pts: 52, reb: 6, ast: 5, fg3m: 10 } },
+  ];
+  const p = people[i % people.length]!;
+  return {
+    ...set, sport: p.sport ?? "nba", name: p.name, position: p.position, team: "BB", opponent: "OPP", jersey: p.jersey, teamColor: p.teamColor,
+    gameDate: "2026-11-05", finalScore: "W 118-110 vs OPP", statLine: p.statLine, bbScore: [71.4, 86.9, 90.3, 98.6][i % 4]!, finish,
+    serial: finish === "gold" ? 12 : finish === "moment" ? 7 : null, printRun: finish === "gold" ? 50 : finish === "moment" ? 10 : null,
+    stamps: finish === "moment" ? ["pts50", "threes9"] : finish === "gold" ? ["reb20"] : finish === "foil" ? ["rec150"] : [],
+  };
+}
+
 /**
- * A tall, shareable guide to the whole system (1080 wide), drawn with real
+ * A tall, shareable guide to the whole card system (1080 wide), drawn with real
  * card art. Saved from Site Admin to send to people.
  */
 export async function explainerImage(): Promise<Blob | null> {
   await fontsReady();
-  const W = 1080, H = 3800;
+  const W = 1080, H = 7400;
   const { c, g } = canvas(W, H);
-  backdrop(g, W, H, "rgba(245,205,87,0.18)");
+  backdrop(g, W, H, "rgba(245,205,87,0.16)");
   const ink = "#ffffff", muted = "#a9b6ca", gold = "#f5cd57";
   let y = 0;
-
-  const heading = (text: string, sub?: string) => {
-    y += 40;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.textAlign = "left";
-    g.fillStyle = gold;
-    g.font = `64px ${DISPLAY_FONT}`;
-    g.fillText(text, 70, y);
-    y += 14;
-    g.fillStyle = gold;
-    g.fillRect(72, y, 90, 5);
-    y += 44;
-    if (sub) { body(sub); }
+  const reset = () => g.setTransform(1, 0, 0, 1, 0, 0);
+  const place = (draw: (g: Ctx) => void, x: number, top: number, scale: number, rot = 0) => {
+    g.setTransform(scale * Math.cos(rot), scale * Math.sin(rot), -scale * Math.sin(rot), scale * Math.cos(rot), x, top);
+    draw(g);
+    reset();
   };
-  const body = (text: string, color = muted, size = 32) => {
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.textAlign = "left";
+  const glow = (cx: number, cy: number, r: number, color: string) => {
+    const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+    grad.addColorStop(0, alpha(color, 0.35));
+    grad.addColorStop(1, alpha(color, 0));
+    g.fillStyle = grad;
+    g.fillRect(cx - r, cy - r, r * 2, r * 2);
+  };
+  const body = (text: string, color = muted, size = 32, center = false) => {
+    reset();
+    g.textAlign = center ? "center" : "left";
     g.fillStyle = color;
     g.font = `500 ${size}px ${BODY_FONT}`;
     const words = text.split(/\s+/);
     let line = "";
+    const x = center ? W / 2 : 70;
     for (const w of words) {
       const t = line ? `${line} ${w}` : w;
-      if (g.measureText(t).width > W - 140 && line) { g.fillText(line, 70, y); y += size * 1.35; line = w; } else line = t;
+      if (g.measureText(t).width > W - 140 && line) { g.fillText(line, x, y); y += size * 1.38; line = w; } else line = t;
     }
-    if (line) { g.fillText(line, 70, y); y += size * 1.35; }
+    if (line) { g.fillText(line, x, y); y += size * 1.38; }
   };
-  const bullet = (title: string, text: string) => {
-    g.setTransform(1, 0, 0, 1, 0, 0);
+  const heading = (kicker: string, text: string) => {
+    y += 70;
+    reset();
     g.textAlign = "left";
+    g.fillStyle = gold;
+    g.font = `600 24px ${BODY_FONT}`;
+    g.fillText(kicker.toUpperCase(), 72, y);
+    y += 70;
     g.fillStyle = ink;
-    g.font = `600 32px ${BODY_FONT}`;
-    g.fillText(title, 70, y);
-    y += 42;
-    body(text, muted, 29);
-    y += 10;
+    fit(g, text, (s) => `${s}px ${DISPLAY_FONT}`, 84, W - 140, 40);
+    g.fillText(text, 68, y);
+    y += 18;
+    g.fillStyle = metalGradient(g, 72, 0, 200, 0, TIER_PALETTE.gold.metal);
+    g.fillRect(72, y, 110, 6);
+    y += 56;
+  };
+  const label = (text: string, x: number, top: number, color = ink, size = 22) => {
+    g.textAlign = "center";
+    g.fillStyle = color;
+    g.font = `700 ${size}px ${BODY_FONT}`;
+    g.fillText(text, x, top);
   };
 
   // Title.
   y = 150;
-  g.textAlign = "left";
-  g.fillStyle = ink;
-  fit(g, "PLAYER CARDS", (s) => `${s}px ${DISPLAY_FONT}`, 160, W - 140, 60);
-  g.fillText("PLAYER CARDS", 66, y);
-  y += 70;
-  g.fillStyle = muted;
-  g.font = `600 36px ${BODY_FONT}`;
-  g.fillText("New in BB Sports  ·  NFL + NBA", 70, y);
-  y += 70;
-
-  // Hero: three sample cards fanned.
-  const heroSpecs: CardArtSpec[] = (["gold", "goat", "diamond"] as CardTier[]).map((tier, i) => ({
-    sport: i === 1 ? "nba" : "nfl", name: ["Your Player", "Any Player", "Your Pick"][i]!, position: ["WR", "SF", "QB"][i]!, team: "BB",
-    jersey: ["11", "23", "9"][i]!, tier, progress: [0.6, 1, 0.35][i]!, xp: [1460, 6400, 3380][i]!, mint: [27, 4, 112][i]!, minted: [340, 980, 512][i]!,
-    season: "2026", games: [14, 70, 31][i]!, bestScore: [91.4, 98.2, 94.6][i]!, moments: i === 1 ? ["historic", "signature", "highlight"] : i === 0 ? ["highlight"] : [],
-  }));
-  const hs = 0.3;
-  const heroY = y;
-  const place = (spec: CardArtSpec, x: number, dy: number, rot: number) => {
-    g.setTransform(hs * Math.cos(rot), hs * Math.sin(rot), -hs * Math.sin(rot), hs * Math.cos(rot), x, heroY + dy);
-    drawPlayerCard(g, spec);
-  };
-  place(heroSpecs[0]!, 120, 60, -0.12);
-  place(heroSpecs[2]!, 640, 24, 0.12);
-  place(heroSpecs[1]!, 390, 0, 0);
-  y = heroY + CARD_H * hs + 130;
-
-  heading("HOW IT WORKS");
-  bullet("1. Collect any player", "Every NFL and NBA player has a Player Card. 500 BB Points for NFL, 400 for NBA. Your first card is free. It keeps your mint number forever.");
-  bullet("2. It levels up from real games", "Every game he plays after you get the card adds XP from his BB Score. Playoffs ×2, primetime ×1.25, in your fantasy lineup ×1.25.");
-  bullet("3. Open packs", "1 free pack a day, plus up to 3 more for BB Points. Each has 3 Set Cards from real games and 1 Multiplier Card. Odds are shown before you open.");
-  bullet("4. Set Cards level him up", "Every Set Card you own of a player adds XP to his Player Card. Foil, Gold and Moment finishes add more, and collecting more cards and more sets multiplies it.");
-  bullet("5. Multipliers", "Put a Multiplier on a Player Card — blocks, assists, rushing yards and more. His next game, that stat earns bonus XP.");
-  bullet("6. A new set every two weeks", "Each set has its own design and retires for good when it ends.");
-  y += 10;
-
-  // Tier ladder.
-  heading("8 TIERS");
-  const ts = 0.105, tw = CARD_W * ts, tgap = (W - 140 - tw * 8) / 7;
-  SAMPLE_TIERS.forEach((tier, i) => {
-    g.setTransform(ts, 0, 0, ts, 70 + i * (tw + tgap), y);
-    drawPlayerCard(g, { sport: "nfl", name: "Player", position: "", team: "", jersey: "", tier, progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [] });
-  });
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  y += CARD_H * ts + 40;
-  g.textAlign = "left";
-  g.font = `600 18px ${BODY_FONT}`;
-  SAMPLE_TIERS.forEach((tier, i) => {
-    g.fillStyle = TIER_PALETTE[tier].accent;
-    g.textAlign = "center";
-    g.fillText(TIER_LABEL[tier].toUpperCase(), 70 + i * (tw + tgap) + tw / 2, y);
-  });
-  y += 56;
-  body("Base → Bronze → Silver → Gold → Platinum → Diamond → Legend → GOAT. Each tier has its own finish, and the top tiers move. A star reaches Gold in about a season; GOAT takes years.");
-  y += 30;
-
-  // Moment.
-  heading("MOMENT CARDS");
-  const ms = 0.6;
-  g.setTransform(ms, 0, 0, ms, (W - MOMENT_W * ms) / 2, y);
-  drawMoment(g, { sport: "nba", name: "Big Night", position: "PG", team: "BB", opponent: "OPP", gameDate: "2026-11-05", finalScore: "W 121-114", rarity: "historic", bbScore: 98.1, milestone: "Triple-double", headline: "", statLine: { pts: 44, reb: 12, ast: 11, stl: 3, fg3m: 7 }, copyNo: 1, copies: 5 });
-  y += MOMENT_H * ms + 70;
-  bullet("Only 10 copies.", "When a player has one of the biggest games of the night, a Moment Card drops: 5 copies to claim for 24 hours, 5 hidden in packs. When they're gone, they're gone.");
-  bullet("Owners get a heads-up", "If you own that player's card, you hear about it an hour before claiming opens.");
-  bullet("Rarity comes from the game", "Highlight, Signature or Historic — set by how big the game was. Moment Cards add the most XP to that player's card.");
-  y += 10;
-
-  // Footer.
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.fillStyle = "rgba(255,255,255,0.08)";
-  g.fillRect(70, y, W - 140, 2);
-  y += 60;
-  body("Pack odds are published and the same for everyone. No trading. BB Points are free, earned in the app, can't be bought, and have no cash value.", "#d6deea", 30);
-  y += 60;
   g.textAlign = "center";
   g.fillStyle = gold;
-  g.font = `72px ${DISPLAY_FONT}`;
+  g.font = `600 28px ${BODY_FONT}`;
+  g.fillText("NEW IN BB SPORTS  ·  NFL + NBA", W / 2, y);
+  y += 150;
+  g.fillStyle = metalGradient(g, 0, y - 140, 0, y, ["#ffffff", "#ffffff", "#e9cf86"]);
+  fit(g, "CARDS ARE HERE", (s) => `${s}px ${DISPLAY_FONT}`, 170, W - 120, 60);
+  g.fillText("CARDS ARE HERE", W / 2, y);
+  y += 64;
+  g.fillStyle = muted;
+  g.font = `500 32px ${BODY_FONT}`;
+  g.fillText("Open packs. Collect real games. Level up your players.", W / 2, y);
+  y += 60;
+
+  // Hero: Player Card, the pack, a Moment.
+  const heroTop = y;
+  glow(W / 2, heroTop + 330, 520, EXPLAINER_SETS[0]!.setColor);
+  place((gg) => drawPlayerCard(gg, { sport: "nba", name: "Your Player", position: "SF", team: "BB", jersey: "23", tier: "legend", progress: 0.7, xp: 4810, mint: 4, minted: 980, season: "2026", games: 60, bestScore: 97.2, moments: [], teamColor: "#552583" }), 40, heroTop + 120, 0.36, -0.12);
+  place((gg) => drawSetCard(gg, explainerSetCard(3, "moment", EXPLAINER_SETS[0])), 690, heroTop + 80, 0.36, 0.12);
+  place((gg) => drawPackWrapper(gg, { ...EXPLAINER_SETS[0]!, tagline: "Where it starts.", sport: "nba" }), W / 2 - 190, heroTop, 0.38);
+  y = heroTop + PACK_H * 0.38 + 40;
+
+  // Free pack.
+  heading("Every day", "A FREE PACK, EVERY DAY");
+  body("Open 1 free pack every day, plus up to 3 more with BB Points. Every pack has 3 Set Cards from real NFL and NBA games and 1 Multiplier Card. Swipe to rip it open — the rarer the card, the bigger the reveal.");
+
+  // Inside a pack.
+  heading("Inside a pack", "3 SET CARDS + 1 MULTIPLIER");
+  const row = y, cw = 230, gap = (W - 140 - cw * 4) / 3, s = cw / CARD_W;
+  (["standard", "foil", "gold"] as const).forEach((f, i) => place((gg) => drawSetCard(gg, explainerSetCard(i, f, EXPLAINER_SETS[i]!)), 70 + i * (cw + gap), row, s));
+  place((gg) => drawMultiplierCard(gg, { sport: "nba", stat: "blk", finish: "foil", strength: 1.5, setColor: EXPLAINER_SETS[2]!.setColor }), 70 + 3 * (cw + gap), row, s);
+  y = row + CARD_H * s + 46;
+  (["standard", "foil", "gold"] as const).forEach((f, i) => {
+    label(FINISH_LABEL[f].toUpperCase(), 70 + i * (cw + gap) + cw / 2, y);
+    label(`${(FINISH_ODDS[f] * 100).toFixed(f === "gold" ? 1 : 0)}% per card`, 70 + i * (cw + gap) + cw / 2, y + 32, muted, 20);
+  });
+  label("MULTIPLIER", 70 + 3 * (cw + gap) + cw / 2, y);
+  label("1 in every pack", 70 + 3 * (cw + gap) + cw / 2, y + 32, muted, 20);
+  y += 90;
+  body("Set Cards are real games — date, final score, box score and BB Score. Big games get foil stamps like 50-Point Game or Playoff Game. Gold cards have only 50 numbered copies. Moments (0.2%) are the biggest games of the night. Odds are published and the same for everyone.");
+
+  // Player Card.
+  heading("Your Player Card", "LEVEL UP FROM BASE TO GOAT");
+  const ts = 0.112, tw = CARD_W * ts, tgap = (W - 140 - tw * 4) / 3;
+  SAMPLE_TIERS.forEach((tier, i) => {
+    const col = i % 4, rowN = Math.floor(i / 4);
+    place((gg) => drawPlayerCard(gg, { sport: i % 2 ? "nba" : "nfl", name: "Your Player", position: "", team: "", jersey: String([1, 23, 9, 11, 30, 99, 0, 17][i]), tier, progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: ["#fb4f14", "#552583", "#006778", "#003594", "#1d428a", "#d3bc8d", "#c4ced4", "#ce1141"][i] }), 70 + col * (tw * 2.05 + 0), y + rowN * (CARD_H * ts * 2 + 70), ts * 2);
+    void tgap;
+  });
+  for (let i = 0; i < 8; i += 1) {
+    const col = i % 4, rowN = Math.floor(i / 4);
+    label(TIER_LABEL[SAMPLE_TIERS[i]!].toUpperCase(), 70 + col * tw * 2.05 + tw, y + rowN * (CARD_H * ts * 2 + 70) + CARD_H * ts * 2 + 40, TIER_PALETTE[SAMPLE_TIERS[i]!].accent);
+  }
+  y += 2 * (CARD_H * ts * 2 + 70) + 30;
+  body("Collect any NFL or NBA player — your first Player Card is free, and its mint number is yours forever. It levels up three ways: his real games, every Set Card of him you own (more cards and more sets multiply it), and Multiplier Cards. Every tier looks better than the last.");
+
+  // Multipliers.
+  heading("Multipliers", "BOOST HIS NEXT GAME");
+  const mr = y, ms = 0.3;
+  place((gg) => drawMultiplierCard(gg, { sport: "nba", stat: "blk", finish: "gold", strength: 2, setColor: EXPLAINER_SETS[3]!.setColor }), 70, mr, ms);
+  place((gg) => drawMultiplierCard(gg, { sport: "nfl", stat: "rush_yd", finish: "standard", strength: 1.25, setColor: EXPLAINER_SETS[2]!.setColor }), 70 + CARD_W * ms + 30, mr, ms);
+  const textX = 70 + CARD_W * ms * 2 + 70;
+  reset();
+  g.textAlign = "left";
+  let ty = mr + 60;
+  for (const [t, d] of [["Pick a stat", "Points, rebounds, blocks, rushing yards, sacks and more."], ["Place it", "Put it on one of your Player Cards."], ["Next game", "That stat earns ×1.25, ×1.5 or ×2 bonus XP."]] as const) {
+    g.fillStyle = ink; g.font = `700 32px ${BODY_FONT}`; g.fillText(t, textX, ty);
+    g.fillStyle = muted; g.font = `500 26px ${BODY_FONT}`;
+    const words = d.split(" "); let line = ""; ty += 38;
+    for (const w of words) { const tt = line ? `${line} ${w}` : w; if (g.measureText(tt).width > W - textX - 50 && line) { g.fillText(line, textX, ty); ty += 34; line = w; } else line = tt; }
+    g.fillText(line, textX, ty); ty += 64;
+  }
+  y = mr + CARD_H * ms + 30;
+
+  // Moments.
+  heading("Moments", "THE BIGGEST GAMES. 10 COPIES.");
+  const mms = 0.68;
+  place((gg) => drawMoment(gg, { sport: "nba", name: "Big Night", position: "PG", team: "BB", opponent: "OPP", gameDate: "2026-11-05", finalScore: "W 121-114", rarity: "historic", bbScore: 98.1, milestone: "Triple-double", headline: "", statLine: { pts: 44, reb: 12, ast: 11, stl: 3, fg3m: 7 }, copyNo: 7, copies: 10 }), (W - MOMENT_W * mms) / 2, y, mms);
+  y += MOMENT_H * mms + 60;
+  body("When a player has one of the biggest games of the night, a Moment drops: 5 copies to claim for 24 hours and 5 hidden in packs. Own his Player Card and you hear about it an hour before claiming opens.");
+
+  // Sets.
+  heading("Sets", "A NEW SET EVERY TWO WEEKS");
+  const ps = 0.15, pw = PACK_W * ps, pgap = (W - 140 - pw * 6) / 5;
+  EXPLAINER_SETS.forEach((st, i) => place((gg) => drawPackWrapper(gg, { ...st, tagline: "", sport: i % 2 ? "nfl" : "nba" }), 70 + i * (pw + pgap), y, ps));
+  y += PACK_H * ps + 40;
+  EXPLAINER_SETS.forEach((st, i) => label(st.setName.toUpperCase(), 70 + i * (pw + pgap) + pw / 2, y, vividColor(st.setColor), 20));
+  y += 60;
+  body("Every set has its own card design and retires for good when it ends — collect it while it's live.");
+
+  // Footer.
+  y += 50;
+  reset();
+  rr(g, 70, y, W - 140, 300, 36);
+  g.fillStyle = "rgba(245,205,87,0.1)";
+  g.fill();
+  g.strokeStyle = alpha(gold, 0.6);
+  g.lineWidth = 3;
+  g.stroke();
+  g.textAlign = "center";
+  g.fillStyle = gold;
+  fit(g, "YOUR FREE PACK IS WAITING", (s2) => `${s2}px ${DISPLAY_FONT}`, 72, W - 220, 40);
+  g.fillText("YOUR FREE PACK IS WAITING", W / 2, y + 100);
+  g.fillStyle = ink;
+  g.font = `600 32px ${BODY_FONT}`;
+  g.fillText("Plus your first Player Card — free.", W / 2, y + 160);
+  g.fillStyle = muted;
+  g.font = `500 24px ${BODY_FONT}`;
+  g.fillText("BB Points are earned in the app, can't be bought and have no cash value.", W / 2, y + 215);
+  g.fillText("Cards can't be traded. Odds are published.", W / 2, y + 250);
+  y += 380;
+  g.fillStyle = gold;
+  g.font = `80px ${DISPLAY_FONT}`;
   g.fillText("BB SPORTS", W / 2, y);
   g.fillStyle = muted;
-  g.font = `600 28px ${BODY_FONT}`;
-  g.fillText("bbsports.app", W / 2, y + 46);
+  g.font = `600 30px ${BODY_FONT}`;
+  g.fillText("bbsports.app  ·  Cards", W / 2, y + 50);
 
-  // Trim the canvas to what was drawn.
   const used = Math.min(H, Math.ceil(y + 110));
   const out = canvas(W, used);
   out.g.drawImage(c, 0, 0);
