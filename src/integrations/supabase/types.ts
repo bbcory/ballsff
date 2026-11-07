@@ -658,6 +658,7 @@ export type Database = {
       card_settings: {
         Row: {
           free_card_used: boolean
+          hide_pulls: boolean
           intro_seen_at: string | null
           locker_public: boolean
           packs_since_foil: number
@@ -669,6 +670,7 @@ export type Database = {
         }
         Insert: {
           free_card_used?: boolean
+          hide_pulls?: boolean
           intro_seen_at?: string | null
           locker_public?: boolean
           packs_since_foil?: number
@@ -680,6 +682,7 @@ export type Database = {
         }
         Update: {
           free_card_used?: boolean
+          hide_pulls?: boolean
           intro_seen_at?: string | null
           locker_public?: boolean
           packs_since_foil?: number
@@ -8475,15 +8478,24 @@ export type Database = {
           athlete_id: string
           athlete_name: string
           bb_score: number
+          big_label: string
+          big_value: string
+          card_type: string
           created_at: string
           external_game_id: string
           final_score: string
           finish: string
           game_date: string
+          headline: string
           id: string
           jersey: string
           moment_id: string | null
           opponent_code: string
+          partner_bb_score: number
+          partner_id: string | null
+          partner_jersey: string
+          partner_name: string
+          partner_stat_line: Json
           playoff: boolean
           position: string
           primetime: boolean
@@ -8499,15 +8511,24 @@ export type Database = {
           athlete_id: string
           athlete_name?: string
           bb_score?: number
+          big_label?: string
+          big_value?: string
+          card_type?: string
           created_at?: string
           external_game_id: string
           final_score?: string
           finish: string
           game_date: string
+          headline?: string
           id?: string
           jersey?: string
           moment_id?: string | null
           opponent_code?: string
+          partner_bb_score?: number
+          partner_id?: string | null
+          partner_jersey?: string
+          partner_name?: string
+          partner_stat_line?: Json
           playoff?: boolean
           position?: string
           primetime?: boolean
@@ -8523,15 +8544,24 @@ export type Database = {
           athlete_id?: string
           athlete_name?: string
           bb_score?: number
+          big_label?: string
+          big_value?: string
+          card_type?: string
           created_at?: string
           external_game_id?: string
           final_score?: string
           finish?: string
           game_date?: string
+          headline?: string
           id?: string
           jersey?: string
           moment_id?: string | null
           opponent_code?: string
+          partner_bb_score?: number
+          partner_id?: string | null
+          partner_jersey?: string
+          partner_name?: string
+          partner_stat_line?: Json
           playoff?: boolean
           position?: string
           primetime?: boolean
@@ -11262,15 +11292,24 @@ export type Database = {
           athlete_id: string
           athlete_name: string
           bb_score: number
+          big_label: string
+          big_value: string
+          card_type: string
           created_at: string
           external_game_id: string
           final_score: string
           finish: string
           game_date: string
+          headline: string
           id: string
           jersey: string
           moment_id: string | null
           opponent_code: string
+          partner_bb_score: number
+          partner_id: string | null
+          partner_jersey: string
+          partner_name: string
+          partner_stat_line: Json
           playoff: boolean
           position: string
           primetime: boolean
