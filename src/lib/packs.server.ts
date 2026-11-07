@@ -1231,3 +1231,89 @@ export async function packAudit(db: any) {
   }
   return { packs, cards: Object.values(counts).reduce((a, b) => a + b, 0), counts, rolled };
 }
+
+/* ------------------------------------------------------------ binder value */
+
+export interface BinderRank {
+  rank: number;
+  userId: string;
+  username: string;
+  displayName: string;
+  value: number;
+  cards: number;
+  players: number;
+  best: { name: string; finish: Finish; cardType: CardType; serial: number | null } | null;
+  private: boolean;
+}
+
+let RANKS: { at: number; list: BinderRank[] } | null = null;
+
+/** Everyone's Binder Value, highest first. Cached 5 minutes. Private binders are ranked but can't be opened. */
+export async function binderRankings(db: any, force = false): Promise<BinderRank[]> {
+  if (!force && RANKS && Date.now() - RANKS.at < 300_000) return RANKS.list;
+  const { binderValue } = await import("./binder-value");
+  const owned: Array<{ user_id: string; print_id: string; serial: number | null }> = [];
+  for (let page = 0; page < 40; page += 1) {
+    const { data } = await db.from("user_set_cards").select("user_id, print_id, serial").order("id", { ascending: true }).range(page * 1000, page * 1000 + 999);
+    const rows = (data ?? []) as any[];
+    owned.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  if (!owned.length) { RANKS = { at: Date.now(), list: [] }; return []; }
+  const ready = await expansionReady(db);
+  const prints = new Map<string, any>();
+  const ids = [...new Set(owned.map((o) => o.print_id))];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db.from("set_prints").select(`id, sport, athlete_id, athlete_name, finish, bb_score${ready ? ", card_type" : ""}`).in("id", ids.slice(i, i + 200));
+    for (const p of (data ?? []) as any[]) prints.set(p.id, p);
+  }
+  const byUser = new Map<string, Array<{ finish: Finish; cardType: CardType; serial: number | null; bbScore: number; athleteId: string; sport: string; name: string }>>();
+  for (const o of owned) {
+    const p = prints.get(o.print_id);
+    if (!p) continue;
+    const list = byUser.get(o.user_id) ?? [];
+    list.push({ finish: normalizeFinish(String(p.finish)), cardType: normalizeCardType(p.card_type), serial: o.serial, bbScore: Number(p.bb_score), athleteId: String(p.athlete_id), sport: String(p.sport), name: String(p.athlete_name ?? "") });
+    byUser.set(o.user_id, list);
+  }
+  const users = [...byUser.keys()];
+  const prof = new Map<string, any>(), priv = new Set<string>();
+  for (let i = 0; i < users.length; i += 200) {
+    const part = users.slice(i, i + 200);
+    const [{ data: pr }, { data: st }] = await Promise.all([
+      db.from("profiles").select("user_id, username, display_name").in("user_id", part),
+      db.from("card_settings").select("user_id, locker_public").in("user_id", part),
+    ]);
+    for (const p of (pr ?? []) as any[]) prof.set(p.user_id, p);
+    for (const s of (st ?? []) as any[]) if (s.locker_public === false) priv.add(s.user_id);
+  }
+  const list = users.map((u) => {
+    const cards = byUser.get(u)!;
+    const v = binderValue(cards);
+    const best = v.best as (typeof cards)[number] | null;
+    return {
+      rank: 0, userId: u, username: String(prof.get(u)?.username ?? ""), displayName: String(prof.get(u)?.display_name ?? ""),
+      value: v.value, cards: v.cards, players: v.players,
+      best: best ? { name: best.name, finish: best.finish, cardType: best.cardType, serial: best.serial } : null,
+      private: priv.has(u),
+    };
+  }).sort((a, b) => b.value - a.value || b.cards - a.cards);
+  list.forEach((r, i) => { r.rank = i + 1; });
+  RANKS = { at: Date.now(), list };
+  return list;
+}
+
+/** Someone's binder, read-only (null cards when it's private). */
+export async function userBinder(db: any, userId: string) {
+  const [{ data: st }, { data: prof }, ranks, sets] = await Promise.all([
+    db.from("card_settings").select("locker_public").eq("user_id", userId).maybeSingle(),
+    db.from("profiles").select("username, display_name").eq("user_id", userId).maybeSingle(),
+    binderRankings(db),
+    loadSets(db, true),
+  ]);
+  if (!prof) return { found: false as const };
+  const owner = { userId, username: String(prof.username ?? ""), name: String(prof.display_name || prof.username || "Collector") };
+  const rank = ranks.find((r) => r.userId === userId) ?? null;
+  if (st && st.locker_public === false) return { found: true as const, hidden: true as const, owner, rank };
+  const cards = await loadSetCards(db, userId, sets);
+  return { found: true as const, hidden: false as const, owner, rank, cards, sets };
+}

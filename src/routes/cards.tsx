@@ -23,6 +23,7 @@ import { LoadingLine } from "@/components/loading";
 import { useLevelUpWatch } from "@/components/cards/card-celebrations";
 import { PacksStore } from "@/components/cards/packs-store";
 import { Binder } from "@/components/cards/binder";
+import { BinderRankings } from "@/components/cards/binder-rankings";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VIEWS = CARD_VIEWS;
@@ -63,8 +64,27 @@ function CardsPage() {
 
   return (
     <CardsShell view={viewingOther ? null : view} tabs={!viewingOther} title={viewingOther ? "Locker" : "Cards"}>
-      {viewingOther ? <PublicLocker userId={u!} /> : view === "drops" ? <Drops /> : view === "packs" ? <PacksStore /> : view === "binder" ? <Binder /> : view === "players" ? <PlayersView /> : <MyLocker />}
+      {viewingOther ? (
+        <>
+          <OtherSwitch userId={u!} view={view === "binder" ? "binder" : "locker"} />
+          {view === "binder" ? <Binder userId={u!} /> : <PublicLocker userId={u!} />}
+        </>
+      ) : view === "drops" ? <Drops /> : view === "packs" ? <PacksStore /> : view === "binder" ? <Binder /> : view === "rankings" ? <BinderRankings /> : view === "players" ? <PlayersView /> : <MyLocker />}
     </CardsShell>
+  );
+}
+
+/** Someone else's Cards: switch between their Locker and Binder. */
+function OtherSwitch({ userId, view }: { userId: string; view: "locker" | "binder" }) {
+  const tab = (v: "locker" | "binder", label: string) => (
+    <Link to="/cards" search={{ view: v, u: userId }} replace className={`h-8 flex-1 rounded-full text-center text-[12px] font-bold uppercase leading-8 tracking-wide ${view === v ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>{label}</Link>
+  );
+  return (
+    <div className="mb-3 flex items-center gap-1.5">
+      {tab("locker", "Locker")}
+      {tab("binder", "Binder")}
+      <Link to="/cards" search={{ view: "rankings", u: undefined }} className="h-8 rounded-full bg-surface-2 px-3 text-[12px] font-bold uppercase leading-8 text-muted-foreground">Rankings</Link>
+    </div>
   );
 }
 
@@ -138,7 +158,7 @@ function MyLocker() {
 
   const visibility = useMutation({
     mutationFn: (lockerPublic: boolean) => setLockerSettings({ data: { lockerPublic } }),
-    onSuccess: (_r, lockerPublic) => { toast.success(lockerPublic ? "Your Locker is public." : "Your Locker is private."); void qc.invalidateQueries({ queryKey: ["cards"] }); },
+    onSuccess: (_r, lockerPublic) => { toast.success(lockerPublic ? "Your Locker and Binder are public." : "Your Locker and Binder are private. You still show in Binder rankings, but nobody can open them."); void qc.invalidateQueries({ queryKey: ["cards"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Layers, Package, Sparkles, Table2, X, Zap } from "lucide-react";
+import { Layers, Package, Sparkles, Table2, Trophy, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { useAuth } from "@/lib/auth";
 import { binderQuery } from "@/lib/packs-queries";
 import { myLockerQuery } from "@/lib/cards-queries";
-import { applyMultiplier, removeMultiplier } from "@/lib/packs.functions";
+import { applyMultiplier, getUserBinder, removeMultiplier } from "@/lib/packs.functions";
+import { binderValue } from "@/lib/binder-value";
+import { binderRankingsQuery } from "./binder-rankings";
 import { CARD_SPORT_LABEL, TIER_LABEL, type CardSport } from "@/lib/cards";
 import { FINISH_LABEL, finishRank, multiplierStat, type CardSetInfo } from "@/lib/packs";
 import { setCardImage } from "@/lib/card-art";
@@ -159,14 +161,24 @@ function MultiplierRow({ list, sets, cards }: { list: MultiplierView[]; sets: Ca
 }
 
 /** Your binder: Multiplier Cards and every Set Card, by set. */
-export function Binder() {
+/** Your binder, or someone else's (read-only) when `userId` is given. */
+export function Binder({ userId }: { userId?: string } = {}) {
   const { user } = useAuth();
-  const binder = useQuery({ ...binderQuery(), enabled: Boolean(user) });
-  const locker = useQuery({ ...myLockerQuery(), enabled: Boolean(user) });
+  const other = Boolean(userId);
+  const binder = useQuery({ ...binderQuery(), enabled: Boolean(user) && !other });
+  const theirs = useQuery({ queryKey: ["cards", "user-binder", userId], queryFn: () => getUserBinder({ data: { userId: userId! } }), enabled: other, staleTime: 60_000 });
+  const ranks = useQuery(binderRankingsQuery());
+  const locker = useQuery({ ...myLockerQuery(), enabled: Boolean(user) && !other });
   const [setFilter, setSetFilter] = useState<string>("all");
   const [sport, setSport] = useState<CardSport | "all">("all");
   const [open, setOpen] = useState<SetCardView | null>(null);
-  const data = binder.data;
+  const t = theirs.data;
+  const data = other
+    ? (t && t.found && !t.hidden ? { cards: t.cards, sets: t.sets, multipliers: [] as MultiplierView[], setPoints: 0 } : undefined)
+    : binder.data;
+  const value = useMemo(() => (data ? binderValue(data.cards) : null), [data]);
+  const myRank = (ranks.data?.ranks ?? []).find((r) => r.userId === (other ? userId : user?.id));
+  const total = ranks.data?.ranks.length ?? 0;
 
   const groups = useMemo(() => {
     if (!data) return [];
@@ -177,20 +189,36 @@ export function Binder() {
     return order.filter((s) => bySet.has(s.id)).map((s) => ({ set: s, cards: bySet.get(s.id)!.sort((a, b) => finishRank(b.finish) - finishRank(a.finish) || b.bbScore - a.bbScore) }));
   }, [data, setFilter, sport]);
 
-  if (!user) return <p className="py-10 text-center text-sm text-muted-foreground"><Link to="/login" className="text-primary">Sign in</Link> to see your binder.</p>;
-  if (binder.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Opening your binder…</LoadingLine>;
-  if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">Couldn't load your binder. Pull to refresh.</p>;
+  if (other) {
+    if (theirs.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Opening binder…</LoadingLine>;
+    if (!t || !t.found) return <p className="py-10 text-center text-sm text-muted-foreground">This binder doesn't exist.</p>;
+    if (t.hidden) return <p className="py-10 text-center text-sm text-muted-foreground">{t.owner.name} keeps their cards private.</p>;
+  } else {
+    if (!user) return <p className="py-10 text-center text-sm text-muted-foreground"><Link to="/login" className="text-primary">Sign in</Link> to see your binder.</p>;
+    if (binder.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Opening your binder…</LoadingLine>;
+  }
+  if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">Couldn't load this binder. Pull to refresh.</p>;
   const setsWithCards = data.sets.filter((s) => data.cards.some((c) => c.setId === s.id));
   const numbered = data.cards.filter((c) => finishRank(c.finish) >= finishRank("ice")).length;
 
   return (
     <div className="space-y-4">
+      <Link to="/cards" search={{ view: "rankings", u: undefined }} className="flex items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-gradient-to-r from-primary/15 to-transparent px-3 py-2.5">
+        <span className="min-w-0">
+          <span className="block text-[10px] font-bold uppercase tracking-[0.24em] text-primary">{other && t && t.found ? `${t.owner.username ? `@${t.owner.username}` : t.owner.name}'s binder` : "Binder Value"}</span>
+          <span className="block font-display text-3xl leading-none tabular-nums">{(myRank?.value ?? value?.value ?? 0).toLocaleString()}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5 text-right">
+          <span><span className="block font-display text-2xl leading-none">{myRank ? `#${myRank.rank}` : "—"}</span><span className="text-[10px] uppercase text-muted-foreground">{total ? `of ${total}` : "rank"}</span></span>
+          <Trophy className="h-5 w-5 text-primary" />
+        </span>
+      </Link>
       <section className="grid grid-cols-4 gap-2 text-center">
         {[
           ["Set Cards", data.cards.length],
           ["Sets", setsWithCards.length],
           ["Numbered", numbered],
-          ["Set Points", data.setPoints],
+          other ? ["Players", value?.players ?? 0] : ["Set Points", data.setPoints],
         ].map(([label, value]) => (
           <div key={String(label)} className="rounded-lg bg-surface-2 p-2">
             <p className="font-display text-xl">{Number(value).toLocaleString()}</p>
@@ -199,11 +227,13 @@ export function Binder() {
         ))}
       </section>
 
-      <MultiplierRow list={data.multipliers} sets={data.sets} cards={locker.data?.cards ?? []} />
+      {!other && <MultiplierRow list={data.multipliers} sets={data.sets} cards={locker.data?.cards ?? []} />}
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"><Layers className="h-3.5 w-3.5" /> Set Cards</h2>
-        {data.cards.length === 0 ? (
+        {data.cards.length === 0 && other ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">No Set Cards yet.</p>
+        ) : data.cards.length === 0 ? (
           <div className="rounded-2xl border border-primary/40 bg-surface-2 p-5 text-center">
             <Package className="mx-auto h-6 w-6 text-primary" />
             <p className="mt-2 font-display text-2xl uppercase">Your binder is empty</p>
@@ -244,7 +274,7 @@ export function Binder() {
           </>
         )}
       </section>
-      <SetCardSheet card={open} open={Boolean(open)} onOpenChange={(o) => { if (!o) setOpen(null); }} />
+      <SetCardSheet card={open} owned={!other} open={Boolean(open)} onOpenChange={(o) => { if (!o) setOpen(null); }} />
     </div>
   );
 }

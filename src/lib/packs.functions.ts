@@ -342,3 +342,17 @@ export const removeOddsBoost = createServerFn({ method: "POST" })
     await packs.removeBoost(await admin(), data.userId);
     return { ok: true };
   });
+
+/** Binder rankings (public): everyone's Binder Value, highest first. */
+export const getBinderRankings = createServerFn({ method: "GET" }).handler(async () => {
+  const packs = await import("./packs.server");
+  return { ranks: await packs.binderRankings(await admin()) };
+});
+
+/** Someone's binder, read-only. Private binders return hidden. */
+export const getUserBinder = createServerFn({ method: "GET" })
+  .inputValidator((d: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const packs = await import("./packs.server");
+    return packs.userBinder(await admin(), data.userId);
+  });

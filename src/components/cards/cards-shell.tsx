@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Coins, Gem, Layers, Move3d, Package, Sparkles, Users, Volume2, VolumeX } from "lucide-react";
+import { BookOpen, Coins, Gem, Layers, Move3d, Package, Sparkles, Trophy, Users, Volume2, VolumeX } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { PageTransition } from "@/components/page-transition";
@@ -44,7 +44,7 @@ function CardControls() {
   );
 }
 
-export const CARD_VIEWS = ["packs", "players", "locker", "binder", "drops"] as const;
+export const CARD_VIEWS = ["packs", "players", "locker", "binder", "rankings", "drops"] as const;
 export type CardView = (typeof CARD_VIEWS)[number];
 
 const TABS: Record<CardView, { label: string; icon: typeof Layers }> = {
@@ -52,6 +52,7 @@ const TABS: Record<CardView, { label: string; icon: typeof Layers }> = {
   players: { label: "Players", icon: Users },
   locker: { label: "Locker", icon: Layers },
   binder: { label: "Binder", icon: BookOpen },
+  rankings: { label: "Rankings", icon: Trophy },
   drops: { label: "Moments", icon: Gem },
 };
 

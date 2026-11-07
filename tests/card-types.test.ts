@@ -101,3 +101,22 @@ describe("odds boosts", () => {
     expect(rollInsert(() => 0.1, { city: true }, false, 10)).toBe("city");
   });
 });
+
+import { binderValue, cardPoints } from "../src/lib/binder-value";
+describe("binder value", () => {
+  const c = (finish: any, extra: Partial<{ serial: number | null; cardType: string; athleteId: string }> = {}) => ({ finish, serial: null, bbScore: 80, athleteId: "a", sport: "nba", ...extra });
+  it("rarer finishes are worth far more", () => {
+    expect(cardPoints(c("black"))).toBeGreaterThan(cardPoints(c("super")) * 4);
+    expect(cardPoints(c("holo"))).toBeGreaterThan(cardPoints(c("base")));
+  });
+  it("serial #1 and inserts add value", () => {
+    expect(cardPoints(c("goldfoil", { serial: 1 }))).toBeGreaterThan(cardPoints(c("goldfoil", { serial: 30 })));
+    expect(cardPoints(c("holo", { cardType: "city" }))).toBeGreaterThan(cardPoints(c("holo")));
+  });
+  it("adds variety and picks the best card", () => {
+    const v = binderValue([c("base"), c("base", { athleteId: "b" }), c("molten", { serial: 3 })]);
+    expect(v.players).toBe(2);
+    expect(v.best?.finish).toBe("molten");
+    expect(v.value).toBe(Math.round(1.8 + 1.8 + 90 * 1.2 + 0.8 + 4));
+  });
+});
