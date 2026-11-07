@@ -10,11 +10,11 @@
  * Everything here is 2D canvas at CARD_W×CARD_H with fixed colors, so the same
  * code feeds live cards, stills and exported images.
  */
-import { heroText, type CardArtSpec, type SetCardArtSpec } from "./card-art";
+import { heroText, type CardArtSpec, type PackArtSpec, type SetCardArtSpec } from "./card-art";
 import { FOILS, MATERIALS, SKY, type SkyPreset } from "./card-materials";
 import { TIER_LABEL, type CardSport } from "./cards";
-import { STAMPS, type StampKey } from "./packs";
-import { drawSkyline, skylineFor } from "./skylines";
+import { FINISH_ODDS, PACK_KIND_LABEL, STAMPS, type StampKey } from "./packs";
+import { CITIES, drawSkyline, skylineFor } from "./skylines";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -346,4 +346,85 @@ export function drawSetBack(g: Ctx, spec: SetCardArtSpec, owner?: string) {
   eng(g, owner ? `PULLED FROM A ${spec.setName.toUpperCase()} PACK   ·   ${owner.toUpperCase()}` : `PULLED FROM A ${spec.setName.toUpperCase()} PACK`, W / 2, 1200, `500 13px ${BODY_FONT}`, "rgba(246,239,224,0.45)", "center", "0.3em");
   eng(g, "BB SPORTS   ·   NO CASH VALUE   ·   FIXED ODDS PRINTED ON EVERY PACK", W / 2, 1330, `500 11px ${BODY_FONT}`, "rgba(246,239,224,0.35)", "center", "0.3em");
   g.restore();
+}
+
+/* ================================================================== PACK */
+
+export const PACK_PW = 1000, PACK_PH = 1600;
+const CRIMP_TOP = 0.06, CRIMP_BOTTOM = 0.05;
+
+/**
+ * The sealed pack's printed wrapper: the set's sky over a skyline montage, the
+ * arch, the set name stamped big, what's inside, and printed crimp bands top
+ * and bottom. The GPU lays foil, creases and plastic gloss over this.
+ */
+export function drawPackPrint(g: Ctx, spec: PackArtSpec) {
+  const Wp = PACK_PW, Hp = PACK_PH;
+  const sky = SKY[spec.design];
+  const accent = sky.accent;
+  const horizon = Hp * 0.66;
+  g.save();
+  // sky
+  let gr = g.createLinearGradient(0, 0, 0, Hp); gr.addColorStop(0, sky.sky[0]); gr.addColorStop(0.36, sky.sky[1]); gr.addColorStop(0.62, sky.sky[2]); gr.addColorStop(0.68, sky.sky[2]); gr.addColorStop(0.72, sky.sky[3]); gr.addColorStop(1, "#07080d"); g.fillStyle = gr; g.fillRect(0, 0, Wp, Hp);
+  const dx = Wp * (sky.disc ? sky.discX : 0.5);
+  gr = g.createRadialGradient(dx, horizon, 0, dx, horizon, 640); gr.addColorStop(0, a(sky.disc ?? accent, 0.85)); gr.addColorStop(0.3, a(sky.disc ?? accent, 0.25)); gr.addColorStop(1, a(sky.disc ?? accent, 0)); g.fillStyle = gr; g.fillRect(0, 0, Wp, Hp);
+  if (sky.rays) { g.save(); g.translate(dx, horizon); g.globalAlpha = 0.13; for (let i = 0; i < 22; i += 1) { g.rotate(Math.PI / 22); g.fillStyle = sky.disc ?? accent; g.beginPath(); g.moveTo(0, 0); g.lineTo(-20, -1100); g.lineTo(20, -1100); g.closePath(); g.fill(); } g.restore(); }
+  // arch
+  g.strokeStyle = a(accent, 0.55); g.lineWidth = 4; g.beginPath(); g.arc(Wp / 2, 760, 420, Math.PI, 0); g.lineTo(Wp / 2 + 420, horizon + 40); g.moveTo(Wp / 2 - 420, 760); g.lineTo(Wp / 2 - 420, horizon + 40); g.stroke();
+  g.strokeStyle = a(accent, 0.22); g.lineWidth = 20; g.beginPath(); g.arc(Wp / 2, 760, 444, Math.PI, 0); g.stroke();
+  // a skyline montage: three cities shoulder to shoulder, quiet
+  const pick = spec.sport === "nfl" ? ["kansas_city", "seattle", "philadelphia"] : ["oklahoma_city", "new_york", "chicago"];
+  pick.forEach((k, i) => drawSkyline(g, CITIES[k]!, (i - 1) * Wp * 0.62 - Wp * 0.06, horizon, Wp * 1.12, 0.6, sky.silhouette, { color: sky.windows, density: sky.windowDensity }));
+  gr = g.createLinearGradient(0, horizon, 0, horizon + 300); gr.addColorStop(0, sky.floor); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, horizon, Wp, 300);
+  weather(g, sky, spec.setNumber * 17);
+  // set name, stamped
+  const name = spec.setName.toUpperCase();
+  g.save(); g.textAlign = "center"; g.textBaseline = "middle";
+  const nsz = fit(g, name, (sz) => `${sz}px ${DISPLAY_FONT}`, 250, Wp - 160, 90); g.font = `${nsz}px ${DISPLAY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.08em";
+  g.shadowColor = "rgba(0,0,0,0.75)"; g.shadowBlur = 30; g.shadowOffsetY = 12; g.fillStyle = "#2b1d08"; g.fillText(name, Wp / 2, 520); g.shadowBlur = 0; g.shadowOffsetY = 0;
+  gr = g.createLinearGradient(0, 520 - nsz / 2, 0, 520 + nsz / 2); gr.addColorStop(0, "#fff7dc"); gr.addColorStop(0.45, GOLD); gr.addColorStop(0.55, "#fff3cf"); gr.addColorStop(1, GOLD_DEEP); g.fillStyle = gr; g.fillText(name, Wp / 2, 516);
+  g.lineWidth = 2; g.strokeStyle = "rgba(255,250,230,0.8)"; g.strokeText(name, Wp / 2, 515);
+  g.restore();
+  eng(g, `SET ${String(spec.setNumber).padStart(2, "0")}   ·   BB SPORTS`, Wp / 2, 680, `600 30px ${BODY_FONT}`, IVORY, "center", "0.4em");
+  if (spec.tagline) { const t = spec.tagline.toUpperCase(); const tsz = fit(g, t, (sz) => `500 ${sz}px ${BODY_FONT}`, 22, Wp - 220, 12); eng(g, t, Wp / 2, 725, `500 ${tsz}px ${BODY_FONT}`, "rgba(246,239,224,0.65)", "center", "0.25em"); }
+  // what's inside: a plate low on the pack
+  gr = g.createLinearGradient(0, Hp * 0.74, 0, Hp * (1 - CRIMP_BOTTOM)); gr.addColorStop(0, "rgba(6,7,12,0)"); gr.addColorStop(0.25, "rgba(6,7,12,0.82)"); gr.addColorStop(1, "rgba(6,7,12,0.95)"); g.fillStyle = gr; g.fillRect(0, Hp * 0.74, Wp, Hp * (0.26 - CRIMP_BOTTOM));
+  const kind = (spec.kind ? PACK_KIND_LABEL[spec.kind] : spec.sport.toUpperCase()).toUpperCase();
+  g.save(); g.textAlign = "center"; g.font = `120px ${DISPLAY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.12em"; g.fillStyle = IVORY; g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = 16; g.fillText(kind, Wp / 2 + 8, 1290); g.restore();
+  g.fillStyle = a(accent, 0.7); g.fillRect(Wp / 2 - 190, 1318, 380, 2);
+  eng(g, "3 SET CARDS  +  1 MULTIPLIER", Wp / 2, 1372, `700 30px ${BODY_FONT}`, accent, "center", "0.22em");
+  const sup = `SUPERFRACTOR ${(FINISH_ODDS.super * 100).toFixed(1)}%   ·   GOLD FOIL ${(FINISH_ODDS.goldfoil * 100).toFixed(1)}%   ·   ODDS ON EVERY PACK`;
+  const ssz = fit(g, sup, (sz) => `500 ${sz}px ${BODY_FONT}`, 18, Wp - 160, 10);
+  eng(g, sup, Wp / 2, 1418, `500 ${ssz}px ${BODY_FONT}`, "rgba(246,239,224,0.55)", "center", "0.2em");
+  // printed crimp bands: metallic strips with ridges and a tear notch
+  const crimpBand = (y0: number, h: number) => {
+    gr = g.createLinearGradient(0, y0, 0, y0 + h); gr.addColorStop(0, "#9aa4b2"); gr.addColorStop(0.5, "#eef2f7"); gr.addColorStop(1, "#7d8796"); g.fillStyle = gr; g.fillRect(0, y0, Wp, h);
+    g.fillStyle = "rgba(0,0,0,0.18)"; for (let y = y0 + 3; y < y0 + h; y += 7) g.fillRect(0, y, Wp, 2);
+    g.fillStyle = a(accent, 0.9); g.fillRect(0, y0 + (y0 === 0 ? h - 6 : 0), Wp, 6);
+  };
+  crimpBand(0, Hp * CRIMP_TOP);
+  crimpBand(Hp * (1 - CRIMP_BOTTOM), Hp * CRIMP_BOTTOM);
+  g.save(); g.fillStyle = "#1a1d26"; g.beginPath(); g.moveTo(Wp / 2 - 18, Hp * CRIMP_TOP); g.lineTo(Wp / 2, Hp * CRIMP_TOP + 22); g.lineTo(Wp / 2 + 18, Hp * CRIMP_TOP); g.closePath(); g.fill(); g.restore();
+  eng(g, "TEAR HERE", Wp / 2, Hp * CRIMP_TOP + 52, `700 16px ${BODY_FONT}`, "rgba(246,239,224,0.6)", "center", "0.4em");
+  g.restore();
+}
+
+/** Masks for the pack: R/G the stamped set name (embossed), A the crimp bands. */
+export function packMasks(spec: PackArtSpec): { width: number; height: number; data: Uint8Array } {
+  const w = 500, h = 800, k = w / PACK_PW;
+  const name = spec.setName.toUpperCase();
+  const text = (g: Ctx) => { g.save(); g.scale(k, k); g.textAlign = "center"; g.textBaseline = "middle"; const nsz = fit(g, name, (sz) => `${sz}px ${DISPLAY_FONT}`, 250, PACK_PW - 160, 90); g.font = `${nsz}px ${DISPLAY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.08em"; g.fillStyle = "#fff"; g.fillText(name, PACK_PW / 2, 516); g.restore(); };
+  const r = layerData(w, h, text), s2 = layerData(w, h, text, 2);
+  const al = layerData(w, h, (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, w, h * CRIMP_TOP); g.fillRect(0, h * (1 - CRIMP_BOTTOM), w, h * CRIMP_BOTTOM); });
+  const data = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i += 1) { data[i * 4] = r[i * 4 + 3]!; data[i * 4 + 1] = s2[i * 4 + 3]!; data[i * 4 + 2] = 0; data[i * 4 + 3] = al[i * 4 + 3]!; }
+  return { width: w, height: h, data };
+}
+
+/** CSS clip-path for the pack's serrated crimp edges (top and bottom), in % of the box. */
+export function packClipPath(teeth = 22, depth = 1.1): string {
+  const pts: string[] = [];
+  for (let i = 0; i <= teeth; i += 1) pts.push(`${((i / teeth) * 100).toFixed(2)}% ${i % 2 ? depth : 0}%`);
+  for (let i = teeth; i >= 0; i -= 1) pts.push(`${((i / teeth) * 100).toFixed(2)}% ${i % 2 ? 100 - depth : 100}%`);
+  return `polygon(${pts.join(",")})`;
 }

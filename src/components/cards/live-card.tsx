@@ -241,11 +241,13 @@ export function LiveCard(props: LiveCardProps & Common) {
 
   return (
     <div className={`w-full ${reveal && !reduced ? "animate-[cardReveal_900ms_cubic-bezier(.2,.8,.2,1)_both]" : ""} ${className}`} style={{ maxWidth: width, ...style }}>
-      <div ref={wrapRef} className="relative select-none" style={{ width: "100%", aspectRatio: "1000 / 1400", perspective: 1400, touchAction: live ? "none" : undefined }}>
+      <div ref={wrapRef} className="relative select-none" style={{ width: "100%", aspectRatio: "1000 / 1400", touchAction: live ? "none" : undefined }}>
         {live && (
           <div aria-hidden className="pointer-events-none absolute inset-[-14%] -z-10 rounded-full opacity-40 blur-3xl transition-colors duration-700" style={{ background: glow }} />
         )}
-        <div ref={tiltRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d", willChange: live ? "transform" : undefined, transform: flipped ? "rotateY(180deg)" : undefined, transition: live ? undefined : "transform 400ms ease", filter: `drop-shadow(0 ${width * 0.08}px ${width * 0.12}px rgba(0,0,0,0.6))` }}>
+        {/* The shadow and perspective live on this box: a filter on the 3D layer itself would flatten it and show the back through the front. */}
+        <div className="absolute inset-0" style={{ perspective: 1400, filter: `drop-shadow(0 ${width * 0.08}px ${width * 0.12}px rgba(0,0,0,0.6))` }}>
+        <div ref={tiltRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d", willChange: live ? "transform" : undefined, transform: flipped ? "rotateY(180deg)" : undefined, transition: live ? undefined : "transform 400ms ease" }}>
           {/* Thin body behind the face, so the card has an edge when tilted. */}
           {gl && live && [9, 6, 3].map((z) => (
             <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: "#15171f", borderRadius: radius, clipPath: isPlayer ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
@@ -254,6 +256,7 @@ export function LiveCard(props: LiveCardProps & Common) {
           {isPlayer && gl && <canvas ref={uiRef} aria-hidden className="pointer-events-none absolute inset-0 block h-full w-full" style={{ clipPath: CLIP_OCTO, backfaceVisibility: "hidden" }} />}
           {!isPlayer && gl && <canvas ref={backRef} aria-hidden className="absolute inset-0 block h-full w-full" style={{ borderRadius: radius, transform: "rotateY(180deg) translateZ(1px)", backfaceVisibility: "hidden" }} />}
           {children}
+        </div>
         </div>
         {/* Level-up: shockwave, screen flash, tier stamp. */}
         {wave > 0 && <span key={`w${wave}`} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 animate-[cardShockwave_900ms_cubic-bezier(.1,.7,.2,1)_forwards]" style={{ borderColor: glow }} />}

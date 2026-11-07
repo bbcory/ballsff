@@ -534,7 +534,7 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
     const p = prints.get(c.print_id);
     if (!p) return [];
     const view = toSetCard(p, { id: c.print_id, serial: c.serial ?? null, acquired_at: new Date().toISOString(), source: "pack" }, setMap);
-    return [{ ...view, duplicate: Boolean(c.duplicate), setPointsEarned: Number(c.set_points ?? 0), downgraded: c.rolled !== c.finish }];
+    return [{ ...view, duplicate: Boolean(c.duplicate), setPointsEarned: Number(c.set_points ?? 0), downgraded: normalizeFinish(String(c.rolled ?? c.finish)) !== c.finish }];
   });
   const multiplier: OpenedMultiplier | null = r.multiplier_id ? { id: r.multiplier_id, sport, stat: mult.stat, finish: mult.finish, strength: mult.strength } : null;
   return { packId: r.pack_id, set, sport, kind, cards: opened, multiplier, setPoints: r.set_points, pity: { sinceFoil: r.since_foil, sinceGold: r.since_gold }, balance: r.balance };

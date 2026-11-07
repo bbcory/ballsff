@@ -8,15 +8,15 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpCircle, Loader2, X } from "lucide-react";
+import { ArrowUpCircle, X } from "lucide-react";
 
-import { paintPack } from "@/lib/card-art";
 import { FINISH_LABEL, PACK_KIND_LABEL, finishRank, multiplierStat, type CardSetInfo, type Finish, type PackKind } from "@/lib/packs";
 import { TIER_LABEL } from "@/lib/cards";
 import { FOILS } from "@/lib/card-materials";
 import { haptic } from "@/lib/haptics";
 import type { openPackFn } from "@/lib/packs.functions";
 import { CardBackCanvas, MultiplierArt, SetCardArt, packSpec, specFromMultiplier, specFromSetCard } from "./set-card-art";
+import { PACK_CLIP, usePackFrames } from "./live-pack";
 import { useReducedMotion } from "./card-art-view";
 import { celebrateLevelUp } from "./card-celebrations";
 import { useQuery } from "@tanstack/react-query";
@@ -87,17 +87,6 @@ function Burst({ colors, count, power = 1 }: { colors: string[]; count: number; 
 
 /* -------------------------------------------------------------- the pack */
 
-function useImage(set: CardSetInfo, sport: PackKind, width: number) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const c = document.createElement("canvas");
-    void paintPack(c, packSpec(set, sport), width).then(() => { if (alive) setUrl(c.toDataURL("image/png")); });
-    return () => { alive = false; };
-  }, [set, sport, width]);
-  return url;
-}
-
 function SealedPack({
   set,
   sport,
@@ -114,8 +103,11 @@ function SealedPack({
   const reduced = useReducedMotion();
   const width = Math.min(260, Math.round((typeof window === "undefined" ? 360 : window.innerWidth) * 0.66));
   const height = Math.round((width * 1600) / 1000);
-  const url = useImage(set, sport, width);
+  const leftRef = useRef<HTMLCanvasElement>(null);
+  const rightRef = useRef<HTMLCanvasElement>(null);
+  const tiltRef = useRef<{ x: number; y: number } | null>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  usePackFrames(packSpec(set, sport), width, height, [leftRef, rightRef], tiltRef, !reduced);
   const [progress, setProgress] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [shaking, setShaking] = useState(false);
@@ -149,7 +141,9 @@ function SealedPack({
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    setTilt({ rx: (0.5 - (e.clientY - r.top) / r.height) * 14, ry: ((e.clientX - r.left) / r.width - 0.5) * 18 });
+    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+    setTilt({ rx: (0.5 - py) * 14, ry: (px - 0.5) * 18 });
+    tiltRef.current = { x: (px - 0.5) * 2, y: (0.5 - py) * 2 };
     if (!dragging || start.current == null || done) return;
     // A short pull is enough: about a quarter of the pack's height opens it.
     const p = Math.max(0, Math.min(1, (e.clientY - start.current) / (height * 0.4)));
@@ -191,17 +185,13 @@ function SealedPack({
       bottom: 0,
       width: "50%",
       [side < 0 ? "left" : "right"]: 0,
-      backgroundImage: url ? `url(${url})` : undefined,
-      backgroundSize: `${width}px ${height}px`,
-      backgroundPosition: side < 0 ? "left top" : "right top",
+      overflow: "hidden",
       transformOrigin: side < 0 ? "100% 100%" : "0% 100%",
       transform: done
         ? `translateX(${side * 140}%) translateY(30%) rotate(${side * 28}deg) rotateY(${side * 50}deg)`
         : `rotate(${side * open * 7}deg) translateX(${side * open * 8}px)`,
       opacity: done ? 0 : 1,
       transition: done ? "transform 700ms cubic-bezier(.3,.7,.2,1), opacity 700ms ease" : dragging ? "none" : "transform 300ms ease",
-      boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)",
-      borderRadius: side < 0 ? "10px 0 0 10px" : "0 10px 10px 0",
     };
   };
 
@@ -214,7 +204,7 @@ function SealedPack({
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
-        onPointerLeave={() => !dragging && setTilt({ rx: 0, ry: 0 })}
+        onPointerLeave={() => { if (!dragging) { setTilt({ rx: 0, ry: 0 }); tiltRef.current = null; } }}
       >
         <div
           className="relative h-full w-full"
@@ -231,22 +221,9 @@ function SealedPack({
             className="absolute inset-y-0 left-1/2 w-24 -translate-x-1/2"
             style={{ background: `radial-gradient(ellipse at 50% ${Math.max(10, progress * 100)}%, ${glow}cc, transparent 70%)`, opacity: Math.min(1, progress * 1.6), filter: "blur(6px)" }}
           />
-          {url ? (
-            <>
-              <div style={halfStyle(-1)} />
-              <div style={halfStyle(1)} />
-            </>
-          ) : (
-            <div className="flex h-full w-full items-center justify-center rounded-xl bg-surface-2"><Loader2 className="h-6 w-6 animate-spin" /></div>
-          )}
-          {/* Moving foil sheen. */}
-          {!done && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 rounded-[10px]"
-              style={{ background: `linear-gradient(${110 + tilt.ry * 4}deg, rgba(255,255,255,0) 30%, rgba(255,255,255,0.22) 45%, rgba(160,220,255,0.18) 52%, rgba(255,255,255,0) 66%)`, mixBlendMode: "screen" }}
-            />
-          )}
+          {/* The wrapper, torn down the middle: each half shows its side of the same live frame. */}
+          <div style={halfStyle(-1)}><canvas ref={leftRef} aria-hidden className="absolute left-0 top-0 block" style={{ width, height, clipPath: PACK_CLIP }} /></div>
+          <div style={halfStyle(1)}><canvas ref={rightRef} aria-hidden className="absolute right-0 top-0 block" style={{ width, height, clipPath: PACK_CLIP }} /></div>
           {progress > 0 && !done && (
             <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden>
               <polyline points={tearPath} fill="none" stroke="#ffffff" strokeWidth={3} strokeLinejoin="bevel" style={{ filter: `drop-shadow(0 0 6px ${glow})` }} />

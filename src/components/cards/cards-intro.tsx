@@ -18,7 +18,7 @@ import type { CardArtSpec, SetCardArtSpec } from "@/lib/card-art";
 import { PlayerCardArt } from "./card-art-view";
 import { MultiplierArt, PackArt, SetCardArt } from "./set-card-art";
 
-const LOCAL_KEY = "bb-cards-intro-seen-v2";
+const LOCAL_KEY = "bb-cards-intro-seen-v3";
 const OPEN_EVENT = "bb:cards-intro";
 /** Packs tab opens today's free pack right away when this is set. */
 export const AUTO_OPEN_KEY = "bb-open-free-pack";

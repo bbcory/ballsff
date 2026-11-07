@@ -384,3 +384,12 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 - `creator.functions.ts`: `getCreatorLibrary` takes `{ search, limit }` (title search, up to 500). `content-studio.tsx`: search box + Load more. Callers pass `{ data: {} }`.
 - `src/lib/creator-guide.ts`: Production / Saved work copy updated.
 - Tests: `tests/graphic-summary.test.ts` rewritten for the new writer.
+
+## 2026-11-06 (late) — Cards fixed + full card reset, foil packs, login resilience (phone session)
+
+- `drizzle/migrations/0183_cards_reset.sql` (+ journal/snapshot): repeats 0182 (it never took on the live DB, so packs failed with "Cards are still being set up") and then **resets every card**: user_multipliers, user_set_cards, pack_opens, set_prints, user_moments, card_xp_log, user_cards, card_settings deleted; card_moments claimed/pack_pulled = 0; card_players.minted = 0. BB Points untouched (owner refunds by hand). Verified on local Postgres 16: runs on a pre-0182 DB and after 0182; new pack_commit numbers Superfractor serials, maps legacy names.
+- `CARDS_INTRO_SINCE` → 2026-11-07T03:00Z, intro local key v3, level-up watch key v2: everyone gets the intro + free card + free pack again.
+- Admin Cards health checks the new pack_commit signature and that no old finish names remain.
+- `live-card.tsx`: drop-shadow moved off the preserve-3d layer (it flattened the card and could show the back mirrored over the front).
+- Packs: `card-print.ts` drawPackPrint/packMasks/packClipPath (set sky + arch + skyline montage, stamped set name, contents plate, printed crimp bands, tear notch); `card-gl.ts` foil finish 7 = plastic wrapper (creases, curved body, ridged crimps, gloss); `components/cards/live-pack.tsx` (usePackFrames, LivePack). Store packs and the rip use it; the rip draws one live frame into both torn halves.
+- Auth: `session-keeper.ts` (stay signed in through outages, sign-out that works offline), StaleAppReload waits for login renewal before reloading, sign-in retries when unreachable.

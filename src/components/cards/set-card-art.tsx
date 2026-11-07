@@ -2,7 +2,6 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import {
   paintCardBack,
   paintMultiplierCard,
-  paintPack,
   paintSetCard,
   type MultiplierArtSpec,
   type PackArtSpec,
@@ -13,6 +12,7 @@ import type { CardSport } from "@/lib/cards";
 import type { SetCardView } from "@/lib/packs.server";
 import { useReducedMotion, useTilt } from "./card-art-view";
 import { LiveCard } from "./live-card";
+import { LivePack } from "./live-pack";
 
 export function specFromSetCard(c: SetCardView): SetCardArtSpec {
   return {
@@ -136,19 +136,7 @@ export function MultiplierArt({ spec, width = 260, interactive = true, className
 }
 
 export function PackArt({ spec, width = 220, interactive = true, className = "" }: { spec: PackArtSpec; width?: number; interactive?: boolean; className?: string }) {
-  return (
-    <ArtCanvas
-      paintKey={JSON.stringify(spec)}
-      paint={(c, w) => void paintPack(c, spec, w)}
-      width={width}
-      aspect="1000 / 1600"
-      interactive={interactive}
-      className={className}
-      label={`${spec.setName} ${spec.sport.toUpperCase()} pack`}
-      shine={0.2}
-      holo
-    />
-  );
+  return <LivePack spec={spec} width={width} interactive={interactive} className={className} />;
 }
 
 /** A canvas painted with the card back — used face-down in the reveal. */

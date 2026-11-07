@@ -261,6 +261,15 @@ void main(){
  else if(uFin==3){vec4 v=vor(pc*vec2(26.0,26.0)+vec2(2.1),4.0);vec2 h=hash2(v.zw)-0.5;pert=vec3(h*0.3,0.0);hue=fract(hash1(v.zw)*0.6+uTilt.x*0.3+dot(N,V)*0.4+pc.x*0.3);cover=0.6;strength=1.0;sat=0.7;float edge=smoothstep(0.0,0.03,v.y-v.x);cover+=(1.0-edge)*0.5;}
  else if(uFin==4){cover=max(max(M.a,M.r),M.b);metal=true;strength=1.3;}
  else if(uFin==5||uFin==6){float band=(pc.x*0.7-pc.y*0.7)*5.0+uTilt.x*1.8;float a=sin((pc.x+pc.y)*180.0+uTilt.x*5.0),b=sin((pc.x-pc.y)*180.0-uTilt.y*5.0);hue=fract(band*0.2+dot(N,V)*0.6+a*b*0.05);cover=(uFin==6)?0.55:0.7;strength=1.2;sat=(uFin==6)?0.6:0.95;pert=vec3(sin(band*50.0)*0.06+a*0.03,b*0.03,0.0);}
+ if(uFin==7){ // sealed pack: foil-lined plastic wrapper with crimped seals, creases and a curved body
+  float crimp=max(step(1.0-uv.y,0.06),step(uv.y,0.05)); // top 6% and bottom 5% (uv.y runs up)
+  float ridge=sin(uv.y*uRes.y*0.9)*crimp;
+  float bow=(uv.x-0.5)*1.1; // the wrapper bulges: edges turn away
+  float crease=(fbm(vec2(uv.x*9.0,uv.y*2.2)+vec2(3.1))-0.5)*0.9+(fbm(vec2(uv.x*28.0,uv.y*6.0))-0.5)*0.35;
+  pert=vec3(bow*0.55+crease*0.35,ridge*0.6+(fbm(uv*vec2(4.0,12.0))-0.5)*0.25,0.0);
+  float band=(pc.x*0.8-pc.y*0.45)*6.0+uTilt.x*1.7+uTilt.y*0.5;
+  hue=fract(band*0.22+crease*0.5+uTime*0.01); cover=0.42+crimp*0.35; strength=1.15; sat=0.8;
+ }
  vec3 Nf=normalize(N+pert);
  vec3 R=reflect(-V,Nf); vec3 refl=env(R);
  float cNV=max(dot(Nf,V),0.0); float F=0.04+0.96*pow(1.0-cNV,5.0);
@@ -278,6 +287,14 @@ void main(){
  col+=vec3(1.0)*gl*0.18+refl*F*0.35;
  if(uFin>0&&!metal){float sp=pow(max(dot(R,normalize(vec3(0.4,0.8,0.4))),0.0),400.0)+pow(max(dot(R,normalize(vec3(-0.8,0.1,0.55))),0.0),400.0);col+=vec3(1.0)*sp*cover*3.0;}
  col+=grain;
+ if(uFin==7){
+  // clear plastic over the print: hard white streaks along the creases, brighter crimps
+  float sp=pow(max(dot(R,normalize(vec3(-0.45,0.65,0.6))),0.0),60.0)*1.6+pow(max(dot(R,normalize(vec3(0.75,0.25,0.6))),0.0),90.0)*1.2;
+  col+=vec3(1.0)*sp*0.55+refl*F*0.6;
+  float crimp=step(1.0-uv.y,0.06)+step(uv.y,0.05);
+  col=mix(col,refl*vec3(0.92,0.94,1.0)*0.9+hsv(hue,0.5,1.0)*0.25,crimp*0.55);
+  col*=1.0-0.35*smoothstep(0.32,0.5,abs(uv.x-0.5)); // the curved sides fall into shadow
+ }
  float rim=smoothstep(0.47,0.5,max(abs(uv.x-0.5),abs(uv.y-0.5)));col*=1.0-rim*0.35;
  col=aces(col*1.1); col=pow(col,vec3(1.0/2.2));
  O=vec4(col,1.0);

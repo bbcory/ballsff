@@ -48,7 +48,7 @@ export function celebrateMoment(drop: DropRow, copyNo: number, copies: number) {
   });
 }
 
-const KEY = "bb-card-tiers";
+const KEY = "bb-card-tiers-v2";
 /** In the Locker: a card whose tier rose since the last visit gets a level-up. */
 export function useLevelUpWatch(cards: LockerCard[] | undefined) {
   useEffect(() => {

@@ -190,7 +190,7 @@ export function friendly(error: { message?: string; code?: string } | null | und
   // Unexpected failure: keep the real reason in the server log and show a short
   // reference so the cause can be found from a screenshot.
   console.error("[cards]", error?.code ?? "", msg);
-  if (/schema cache|does not exist|Could not find the function/i.test(msg)) {
+  if (/schema cache|does not exist|Could not find the function|violates check constraint/i.test(msg)) {
     return new Error("Cards are still being set up on the server. Try again in a few minutes.");
   }
   return new Error(error?.code ? `${fallback} (ref ${String(error.code).slice(0, 12)})` : fallback);
@@ -473,7 +473,8 @@ export const getCardsHome = createServerFn({ method: "GET" })
   });
 
 /** The Cards 2.0 walkthrough shows again for everyone who saw the old one before this. */
-export const CARDS_INTRO_SINCE = "2026-11-06T21:00:00Z";
+/** Cards were reset for a fresh start (0183); everyone sees the intro again. */
+export const CARDS_INTRO_SINCE = "2026-11-07T03:00:00Z";
 
 export const getCardIntro = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -605,11 +606,18 @@ async function cardsHealth(db: any): Promise<Array<{ name: string; ok: boolean; 
     table("card_moments", "id, pack_copies, pack_pulled"),
     table("card_sets", "id, design, approved"),
     table("set_prints", "id, finish, pulled"),
+    // Cards 2.1 finishes (0183): the constraint accepts the new names.
+    (async () => {
+      const { error } = await db.from("set_prints").select("id", { count: "exact", head: true }).eq("finish", "goldfoil");
+      const { data: legacy } = await db.from("set_prints").select("id").in("finish", ["standard", "foil", "gold"]).limit(1);
+      const bad = (legacy ?? []).length > 0;
+      return { name: "Cards 2.1 finishes (0183)", ok: !error && !bad, detail: error ? String(error.message) : bad ? "old finish names still in set_prints: 0183 hasn't run" : "" };
+    })(),
     table("user_set_cards", "id, serial"),
     table("pack_opens", "id, results"),
     table("user_multipliers", "id, status"),
     fn("card_buy", { _uid: zero, _sport: "nba", _athlete: "0", _name: "", _team: "", _position: "", _jersey: "", _price: 0, _season: "2026" }, "BAD_PRICE"),
-    fn("pack_commit", { _uid: zero, _sport: "nba", _set: "__health__", _day: "2026-01-01", _free: true, _price: 0, _cards: [], _mult: {}, _max_free: 0, _max_bought: 0, _gold_run: 50, _dupe: {} }, "NO_ACTIVE_SET"),
+    fn("pack_commit", { _uid: zero, _sport: "nba", _set: "__health__", _day: "2026-01-01", _free: true, _price: 0, _cards: [], _mult: {}, _max_free: 0, _max_bought: 0, _runs: {}, _dupe: {} }, "NO_ACTIVE_SET"),
     fn("pack_craft", { _uid: zero, _set: "__health__", _card: {}, _cost: 0 }, "BAD_PRICE"),
     fn("multiplier_apply", { _uid: zero, _mult: zero, _card: zero, _slots: 1 }, "NO_MULTIPLIER"),
   ]);
