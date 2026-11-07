@@ -8,7 +8,8 @@ import {
   type PackArtSpec,
   type SetCardArtSpec,
 } from "@/lib/card-art";
-import { normalizeMultiplierFinish, packSport, type CardSetInfo, type CardSport, type PackKind } from "@/lib/packs";
+import { normalizeMultiplierFinish, packSport, type CardSetInfo, type PackKind } from "@/lib/packs";
+import type { CardSport } from "@/lib/cards";
 import type { SetCardView } from "@/lib/packs.server";
 import { useReducedMotion, useTilt } from "./card-art-view";
 import { LiveCard } from "./live-card";
