@@ -1,1 +1,1 @@
-- StaleAppReload reloads on resume when the published bundle changed (not in drafts) — native wrapper keeps old builds.
+- StaleAppReload reloads on resume when the published bundle changed (not in drafts) — native wrapper keeps old builds. It awaits supabase.auth.getSession() first so a login renewal in flight is saved before the reload (reloading mid-renewal signed people out).

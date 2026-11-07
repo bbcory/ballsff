@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 /**
  * The native wrapper can keep an old copy of the app open for days, so new
@@ -43,7 +44,14 @@ export function StaleAppReload() {
         if (!res.ok) return;
         const doc = new DOMParser().parseFromString(await res.text(), "text/html");
         const live = bundleIds(doc);
-        if (live.length && !live.some((id) => loaded.includes(id)) && !busyOnScreen()) location.reload();
+        if (live.length && !live.some((id) => loaded.includes(id)) && !busyOnScreen()) {
+          // Coming back to the foreground also renews the login in the background.
+          // Reloading in the middle of that renewal throws away the new login, and
+          // the server then rejects the old one and signs the person out. getSession
+          // waits for any renewal in flight to finish and be saved before we reload.
+          try { await Promise.race([supabase.auth.getSession(), new Promise((r) => setTimeout(r, 8000))]); } catch { /* reload anyway */ }
+          location.reload();
+        }
       } catch { /* Offline: keep the current copy. */ } finally { busy = false; }
     }
     // Visibility only: window "focus" also fires when a native pop-up or the keyboard closes,
