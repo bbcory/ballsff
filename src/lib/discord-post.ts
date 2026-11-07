@@ -69,6 +69,7 @@ export function defaultDiscordMessage(title: string, caption?: string | null) {
 /** How long to wait after a 429, capped so a request never hangs. */
 export function retryAfterMs(body: unknown, header: string | null) {
   const fromBody = body && typeof body === "object" && "retry_after" in body ? Number((body as { retry_after: unknown }).retry_after) : NaN;
-  const seconds = Number.isFinite(fromBody) ? fromBody : Number(header);
+  const fromHeader = header === null || header.trim() === "" ? NaN : Number(header);
+  const seconds = Number.isFinite(fromBody) ? fromBody : fromHeader;
   return Number.isFinite(seconds) && seconds >= 0 ? Math.min(5000, Math.ceil(seconds * 1000) + 250) : 1000;
 }
