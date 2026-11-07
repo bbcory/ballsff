@@ -787,7 +787,8 @@ function get(): Shared | null {
 
 /* --------------------------------------------------------------- textures */
 
-const MAX_TEXTURES = 48;
+/** GPU textures kept (full-size prints are ~5.6 MB each; thumbnails a quarter of that). */
+const MAX_TEXTURES = 28;
 let tick = 0;
 
 function texture(s: Shared, key: string, make: () => TexImageSource | { width: number; height: number; data: Uint8Array }): WebGLTexture {

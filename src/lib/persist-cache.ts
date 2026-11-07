@@ -7,6 +7,22 @@ import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
 export const PERSIST_KEY = "bb.screen-cache";
 export const PERSIST_VERSION = 1;
+
+/**
+ * The published build this copy came from (the app's script bundle path). Copies
+ * from an older build are dropped: a screen's data can change shape between
+ * builds, and an old copy painted into new code crashes the page.
+ */
+export function currentBuild(): string {
+  if (typeof document === "undefined") return "";
+  try {
+    const src = Array.from(document.querySelectorAll<HTMLScriptElement>("script[src*='/assets/']")).map((x) => new URL(x.src, location.origin).pathname).sort();
+    return src[0] ?? "";
+  } catch {
+    return "";
+  }
+}
+const BUILD = currentBuild();
 const MAX_AGE = 3 * 24 * 60 * 60_000;
 const MAX_ENTRY_CHARS = 350_000;
 const MAX_TOTAL_CHARS = 3_000_000;
@@ -41,7 +57,7 @@ export function isPersistable(key: QueryKey): boolean {
 }
 
 type Entry = { key: QueryKey; at: number; data: unknown };
-export type Blob = { v: number; owner: string; entries: Record<string, Entry> };
+export type Blob = { v: number; owner: string; build?: string; entries: Record<string, Entry> };
 
 export function readBlob(): Blob | null {
   if (typeof window === "undefined") return null;
@@ -54,7 +70,7 @@ export function readBlob(): Blob | null {
 
 /** Entries usable for this account right now (version, owner and age checked). */
 export function usableEntries(blob: Blob | null, owner: string, now = Date.now()): Entry[] {
-  if (!blob || blob.v !== PERSIST_VERSION || blob.owner !== owner) return [];
+  if (!blob || blob.v !== PERSIST_VERSION || blob.owner !== owner || (blob.build ?? "") !== BUILD) return [];
   return Object.values(blob.entries ?? {}).filter((e) => now - e.at < MAX_AGE && isPersistable(e.key));
 }
 
@@ -85,13 +101,13 @@ function idb(): Promise<IDBDatabase | null> {
   });
 }
 
-async function bigPut(id: string, value: { owner: string; v: number; entry: Entry }) {
+async function bigPut(id: string, value: { owner: string; v: number; build?: string; entry: Entry }) {
   const db = await idb();
   if (!db) return;
   try { db.transaction("entries", "readwrite").objectStore("entries").put(value, id); } catch { /* ignore */ }
 }
 
-async function bigAll(): Promise<Array<{ owner: string; v: number; entry: Entry }>> {
+async function bigAll(): Promise<Array<{ owner: string; v: number; build?: string; entry: Entry }>> {
   const db = await idb();
   if (!db) return [];
   return new Promise((resolve) => {
@@ -119,7 +135,7 @@ export function restore(qc: QueryClient, owner: string) {
   void bigAll().then((rows) => {
     const now = Date.now();
     for (const r of rows) {
-      if (r.owner !== owner || r.v !== PERSIST_VERSION || now - r.entry.at >= MAX_AGE) continue;
+      if (r.owner !== owner || r.v !== PERSIST_VERSION || (r.build ?? "") !== BUILD || now - r.entry.at >= MAX_AGE) continue;
       if (qc.getQueryData(r.entry.key) === undefined) qc.setQueryData(r.entry.key, r.entry.data, { updatedAt: 0 });
     }
   });
@@ -134,13 +150,13 @@ export function startPersisting(qc: QueryClient, owner: string): () => void {
     timer = null;
     if (!pending.size) return;
     const prev = readBlob();
-    const entries = prev && prev.v === PERSIST_VERSION && prev.owner === owner ? { ...prev.entries } : {};
+    const entries = prev && prev.v === PERSIST_VERSION && prev.owner === owner && (prev.build ?? "") === BUILD ? { ...prev.entries } : {};
     for (const [id, e] of pending) entries[id] = e;
     pending.clear();
     let list = Object.entries(entries).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_ENTRIES);
     let json = "";
     while (list.length) {
-      json = JSON.stringify({ v: PERSIST_VERSION, owner, entries: Object.fromEntries(list) } satisfies Blob);
+      json = JSON.stringify({ v: PERSIST_VERSION, owner, build: BUILD, entries: Object.fromEntries(list) } satisfies Blob);
       if (json.length <= MAX_TOTAL_CHARS) break;
       list = list.slice(0, Math.floor(list.length * 0.75));
     }
@@ -158,7 +174,7 @@ export function startPersisting(qc: QueryClient, owner: string): () => void {
     let size = 0;
     try { size = JSON.stringify(q.state.data).length; } catch { return; }
     if (isBig(q.queryKey)) {
-      if (size <= BIG_MAX_CHARS) void bigPut(q.queryHash, { owner, v: PERSIST_VERSION, entry: { key: q.queryKey, at: Date.now(), data: q.state.data } });
+      if (size <= BIG_MAX_CHARS) void bigPut(q.queryHash, { owner, v: PERSIST_VERSION, build: BUILD, entry: { key: q.queryKey, at: Date.now(), data: q.state.data } });
       return;
     }
     if (size > MAX_ENTRY_CHARS) return;

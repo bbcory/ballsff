@@ -75,28 +75,34 @@ export function LiveCard(props: LiveCardProps & Common) {
   const lvToken = useRef(0);
 
   // Static overlay for the Player Card (hallmarks, name, stats) and the Set Card back.
+  // Drawn at the card's on-screen resolution (a full 1000×1400 canvas per thumbnail ran
+  // phones out of canvas memory and blanked the screen), and the back only once flipped.
   useEffect(() => {
     if (!gl) return;
+    const [ow, oh] = livePixels(width);
     const ui = uiRef.current;
     if (props.kind === "player" && ui) {
-      ui.width = CARD_W; ui.height = CARD_H;
+      ui.width = ow; ui.height = oh;
       const g = ui.getContext("2d");
-      if (g) { g.clearRect(0, 0, CARD_W, CARD_H); drawPlayerOverlay(g, props.spec); }
+      if (g) { g.setTransform(ow / CARD_W, 0, 0, oh / CARD_H, 0, 0); g.clearRect(0, 0, CARD_W, CARD_H); drawPlayerOverlay(g, props.spec); }
     }
     const back = backRef.current;
     if (props.kind === "set" && back) {
-      back.width = CARD_W; back.height = CARD_H;
+      if (!flipped) { back.width = 1; back.height = 1; return; }
+      back.width = ow; back.height = oh;
       const g = back.getContext("2d");
-      if (g) { g.clearRect(0, 0, CARD_W, CARD_H); drawSetBack(g, props.spec, props.owner); }
+      if (g) { g.setTransform(ow / CARD_W, 0, 0, oh / CARD_H, 0, 0); g.clearRect(0, 0, CARD_W, CARD_H); drawSetBack(g, props.spec, props.owner); }
     }
-  }, [specKey, gl]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [specKey, gl, width, flipped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Textures are keyed by what they depend on, so a jersey or finish change rebuilds them.
   const keys = useMemo(() => {
     if (props.kind === "player") return { mask: `pm:${props.spec.jersey}:${props.spec.name}` };
     const s = props.spec;
-    return { print: `sp:${specKey}`, masks: `sm:${s.jersey}:${s.name}:${s.finish}:${s.stamps.join(",")}:${s.cardType ?? "base"}:${s.bigValue ?? ""}:${s.partnerJersey ?? ""}:${s.headline ?? ""}` };
-  }, [specKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    const res = width < 200 ? ":s" : "";
+    return { print: `sp:${specKey}${res}`, masks: `sm:${s.jersey}:${s.name}:${s.finish}:${s.stamps.join(",")}:${s.cardType ?? "base"}:${s.bigValue ?? ""}:${s.partnerJersey ?? ""}:${s.headline ?? ""}${res}` };
+  }, [specKey, width < 200]); // eslint-disable-line react-hooks/exhaustive-deps
+  const small = width < 200;
 
   // The render loop (or the one still render).
   useEffect(() => {
@@ -129,20 +135,34 @@ export function LiveCard(props: LiveCardProps & Common) {
         level: lvF ? { charge: lvF.charge, crack: lvF.crack, shatter: lvF.shatter, burst: lvF.burst, void: lvF.void, grow: lvF.grow } : undefined,
       }, keys.mask!, () => playerMask(spec));
     };
+    // Thumbnails get half-resolution textures: a quarter of the memory, no visible difference at that size.
+    const printTex = (spec: SetCardArtSpec) => {
+      const full = document.createElement("canvas"); full.width = CARD_W; full.height = CARD_H;
+      drawSetPrint(full.getContext("2d")!, spec);
+      if (!small) return full;
+      const half = document.createElement("canvas"); half.width = CARD_W / 2; half.height = CARD_H / 2;
+      half.getContext("2d")!.drawImage(full, 0, 0, CARD_W / 2, CARD_H / 2);
+      full.width = 1; full.height = 1;
+      return half;
+    };
+    const maskTex = (spec: SetCardArtSpec) => {
+      const m = setMasks(spec);
+      if (!small) return m;
+      const w = m.width / 2, h = m.height / 2, out = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+        const o = (y * w + x) * 4, i0 = ((y * 2) * m.width + x * 2) * 4, i1 = i0 + m.width * 4;
+        for (let c = 0; c < 4; c += 1) out[o + c] = (m.data[i0 + c]! + m.data[i0 + 4 + c]! + m.data[i1 + c]! + m.data[i1 + 4 + c]!) >> 2;
+      }
+      return { width: w, height: h, data: out };
+    };
     const drawSet = (spec: SetCardArtSpec, time: number) => {
       const x = expansionMode(spec.finish, spec.cardType);
       if (x) {
         const team = /^#?[0-9a-f]{6}$/i.test(spec.teamColor ?? "") ? (spec.teamColor!.startsWith("#") ? spec.teamColor! : `#${spec.teamColor}`) : "#2f6fd6";
-        drawExpansion(target, pw, ph, { ...x, tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep, team, team2: shiftHue(team, 35, -0.08), bulbs: BULBS_UV }, keys.print!, () => {
-          const c = document.createElement("canvas"); c.width = CARD_W; c.height = CARD_H;
-          const g = c.getContext("2d")!; drawSetPrint(g, spec); return c;
-        }, keys.masks!, () => setMasks(spec));
+        drawExpansion(target, pw, ph, { ...x, tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep, team, team2: shiftHue(team, 35, -0.08), bulbs: BULBS_UV }, keys.print!, () => printTex(spec), keys.masks!, () => maskTex(spec));
         return;
       }
-      drawFoil(target, pw, ph, { finish: FOILS[spec.finish].index, tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep }, keys.print!, () => {
-        const c = document.createElement("canvas"); c.width = CARD_W; c.height = CARD_H;
-        const g = c.getContext("2d")!; drawSetPrint(g, spec); return c;
-      }, keys.masks!, () => setMasks(spec));
+      drawFoil(target, pw, ph, { finish: FOILS[spec.finish].index, tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep }, keys.print!, () => printTex(spec), keys.masks!, () => maskTex(spec));
     };
 
     if (!live || liveCount >= MAX_LIVE) {

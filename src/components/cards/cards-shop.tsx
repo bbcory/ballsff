@@ -196,7 +196,7 @@ export function CardsShop({ balance, inCards = false }: { balance: number; inCar
 
       {home.isLoading && <LoadingLine className="py-6 text-center text-sm text-muted-foreground">Loading players…</LoadingLine>}
 
-      {data && data.hot.length > 0 && (
+      {(data?.hot?.length ?? 0) > 0 && data && (
         <section>
           <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"><Flame className="h-3.5 w-3.5 text-primary" /> Hot from the last few days</h2>
           <ul className="divide-y divide-border/60">
@@ -210,7 +210,7 @@ export function CardsShop({ balance, inCards = false }: { balance: number; inCar
 
       <TopPulls compact />
 
-      {data && data.top.length > 0 && (
+      {(data?.top?.length ?? 0) > 0 && data && (
         <section>
           <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"><TrendingUp className="h-3.5 w-3.5 text-primary" /> Top players</h2>
           <ul className="divide-y divide-border/60">
@@ -222,7 +222,7 @@ export function CardsShop({ balance, inCards = false }: { balance: number; inCar
         </section>
       )}
 
-      {data && data.recent.length > 0 && (
+      {(data?.recent?.length ?? 0) > 0 && data && (
         <section>
           <h2 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Just minted</h2>
           <div className="-mx-3 mt-1 flex gap-2 overflow-x-auto px-3 pb-1 text-[11px]">
