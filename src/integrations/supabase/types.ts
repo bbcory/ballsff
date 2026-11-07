@@ -6590,6 +6590,7 @@ export type Database = {
           athlete_id: string
           athlete_name: string
           bb_score: number
+          bb_version: number
           components: Json
           external_game_id: string
           game_date: string
@@ -6597,6 +6598,7 @@ export type Database = {
           id: string
           impact: number
           is_final: boolean
+          pos_group: string
           position: string
           role: string
           sport: string
@@ -6608,6 +6610,7 @@ export type Database = {
           athlete_id: string
           athlete_name?: string
           bb_score?: number
+          bb_version?: number
           components?: Json
           external_game_id: string
           game_date: string
@@ -6615,6 +6618,7 @@ export type Database = {
           id?: string
           impact?: number
           is_final?: boolean
+          pos_group?: string
           position?: string
           role?: string
           sport: string
@@ -6626,6 +6630,7 @@ export type Database = {
           athlete_id?: string
           athlete_name?: string
           bb_score?: number
+          bb_version?: number
           components?: Json
           external_game_id?: string
           game_date?: string
@@ -6633,6 +6638,7 @@ export type Database = {
           id?: string
           impact?: number
           is_final?: boolean
+          pos_group?: string
           position?: string
           role?: string
           sport?: string
@@ -11090,6 +11096,7 @@ export type Database = {
           team_code: string
         }[]
       }
+      bb_regrade_xp: { Args: { _rows: Json }; Returns: number }
       bb_week_key: { Args: never; Returns: string }
       can_access_creator_studio: { Args: never; Returns: boolean }
       can_message: { Args: { _me: string; _other: string }; Returns: boolean }
