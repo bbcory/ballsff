@@ -481,7 +481,7 @@ export async function harvestGame(sport: SportKey, externalId: string, competiti
   const db = await admin();
   const { error } = await db
     .from("player_game_scores")
-    .upsert(rows, { onConflict: "sport,external_game_id,athlete_id" });
+    .upsert(rows as never, { onConflict: "sport,external_game_id,athlete_id" });
   if (error) throw error;
   return { graded: rows.length };
 }
