@@ -126,17 +126,25 @@ function SealedPack({
     setTimeout(onOpened, reduced ? 150 : 650);
   };
 
+  // Any touch counts: a swipe in any direction, a short drag, or a tap. Once the pull
+  // has started it stays armed, so letting go while the server is still sending the
+  // cards opens the pack the moment they arrive (no snapping back).
+  const startX = useRef(0);
+  const startAt = useRef(0);
+  const armed = useRef(false);
+  const shake = () => {
+    if (!moment || shook || reduced || shaking) return;
+    setShaking(true);
+    haptic("warning");
+    setTimeout(() => { setShaking(false); setShook(true); }, 950);
+  };
   const begin = (e: PointerEvent<HTMLDivElement>) => {
     if (done) return;
-    if (moment && !shook && !reduced) {
-      // A Moment inside: the pack fights back before it tears.
-      setShaking(true);
-      haptic("warning");
-      setTimeout(() => { setShaking(false); setShook(true); }, 950);
-      return;
-    }
+    shake(); // a Moment fights back, but the pull still counts
     e.currentTarget.setPointerCapture?.(e.pointerId);
     start.current = e.clientY;
+    startX.current = e.clientX;
+    startAt.current = performance.now();
     setDragging(true);
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
@@ -145,24 +153,28 @@ function SealedPack({
     setTilt({ rx: (0.5 - py) * 14, ry: (px - 0.5) * 18 });
     tiltRef.current = { x: (px - 0.5) * 2, y: (0.5 - py) * 2 };
     if (!dragging || start.current == null || done) return;
-    // A short pull is enough: about a quarter of the pack's height opens it.
-    const p = Math.max(0, Math.min(1, (e.clientY - start.current) / (height * 0.4)));
-    // Hold just short of the end until the server has the cards.
+    const dist = Math.max(Math.abs(e.clientY - start.current), Math.abs(e.clientX - startX.current));
+    // About a sixth of the pack's height is a full pull.
+    const p = Math.max(0, Math.min(1, dist / (height * 0.18)));
     const capped = ready ? p : Math.min(p, 0.85);
-    setProgress(capped);
+    setProgress((cur) => Math.max(cur, capped));
+    if (capped > 0.12) armed.current = true;
     if (capped - lastBuzz.current > 0.12) { lastBuzz.current = capped; haptic("light"); }
-    if (ready && capped >= 0.7) finish();
+    if (ready && capped >= 0.55) finish();
   };
-  const end = () => {
+  const end = (e?: PointerEvent<HTMLDivElement>) => {
+    const tapped = e && start.current != null && performance.now() - startAt.current < 350 && Math.hypot(e.clientX - startX.current, e.clientY - start.current) < 10;
     setDragging(false);
     start.current = null;
     if (done) return;
-    if (ready && progress >= 0.35) finish();
-    else { setProgress(0); lastBuzz.current = 0; }
+    if (tapped) armed.current = true; // a tap rips it too
+    if (!armed.current) { setProgress(0); lastBuzz.current = 0; return; }
+    if (ready) finish();
+    else setProgress((cur) => Math.max(cur, 0.6));
   };
 
   useEffect(() => {
-    if (ready && !dragging && progress >= 0.35 && !done) finish();
+    if (ready && !dragging && armed.current && !done) finish();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The tear: a jagged line from the top down to the finger.
@@ -203,7 +215,7 @@ function SealedPack({
         onPointerDown={begin}
         onPointerMove={move}
         onPointerUp={end}
-        onPointerCancel={end}
+        onPointerCancel={() => end()}
         onPointerLeave={() => { if (!dragging) { setTilt({ rx: 0, ry: 0 }); tiltRef.current = null; } }}
       >
         <div
@@ -233,11 +245,11 @@ function SealedPack({
         {done && !reduced && <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 animate-[burstFlash_700ms_ease-out_forwards] rounded-full" style={{ background: `radial-gradient(circle, ${glow}, transparent 70%)` }} />}
       </div>
       <p className="mt-6 text-center text-sm font-semibold text-white/80">
-        {done ? "" : shaking ? "Something big is in here…" : !ready && progress > 0.6 ? "Almost…" : "Swipe down on the pack to open"}
+        {done ? "" : shaking ? "Something big is in here…" : !ready && armed.current ? "Almost…" : "Swipe or tap the pack to rip it"}
       </p>
       {!done && (
-        <button type="button" onClick={() => { if (moment && !shook && !reduced) { setShaking(true); haptic("warning"); setTimeout(() => { setShaking(false); setShook(true); setProgress(1); if (ready) finish(); }, 950); } else if (ready) finish(); }} className="mt-2 text-[12px] font-semibold uppercase tracking-widest text-white/50 underline-offset-4 hover:underline" disabled={!ready}>
-          {ready ? "Tap to open" : "Getting your cards…"}
+        <button type="button" onClick={() => { armed.current = true; setProgress((cur) => Math.max(cur, 0.6)); if (ready) finish(); }} className="mt-2 text-[12px] font-semibold uppercase tracking-widest text-white/50 underline-offset-4 hover:underline">
+          {ready ? "Open it" : "Getting your cards…"}
         </button>
       )}
     </div>

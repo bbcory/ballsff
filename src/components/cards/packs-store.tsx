@@ -242,7 +242,7 @@ export function PacksStore() {
           ) : (
             <div className="grid gap-2">
               <Button type="button" className="h-12 text-base" disabled={data.freeLeft <= 0} onClick={() => void open(true)}>
-                <Gift className="h-5 w-5" /> {data.freeLeft > 0 ? "Open today's free pack" : "Free pack opened · back tomorrow"}
+                <Gift className="h-5 w-5" /> {data.freeLeft > 50 ? "Open a free pack" : data.freeLeft > 1 ? `Open a free pack · ${data.freeLeft} left today` : data.freeLeft > 0 ? "Open today's free pack" : "Free pack opened · back tomorrow"}
               </Button>
               <Button type="button" variant="secondary" className="h-12" disabled={!canBuy} onClick={() => void open(false)}>
                 <Coins className="h-4 w-4" /> Open a pack · {data.prices[sport].toLocaleString()} BB
@@ -291,9 +291,14 @@ export function PacksStore() {
           result={opening.result}
           failed={opening.failed}
           onClose={() => setOpening(null)}
-          {...(data.boughtLeft - (opening.free ? 0 : 1) > 0 && opening.result
-            ? { onAgain: () => { setOpening(null); setTimeout(() => void open(false), 50); }, againLabel: `Open another · ${data.prices[opening.sport].toLocaleString()} BB` }
-            : {})}
+          {...(!opening.result
+            ? {}
+            : data.freeLeft - (opening.free ? 1 : 0) > 0
+              // Free packs left (or free packs unlimited): the next one is free too.
+              ? { onAgain: () => { setOpening(null); setTimeout(() => void open(true), 50); }, againLabel: "Open another · free" }
+              : data.boughtLeft - (opening.free ? 0 : 1) > 0
+                ? { onAgain: () => { setOpening(null); setTimeout(() => void open(false), 50); }, againLabel: `Open another · ${data.prices[opening.sport].toLocaleString()} BB` }
+                : {})}
         />
       )}
     </div>
