@@ -8,47 +8,80 @@ interface Leader {
   headshot: string;
 }
 
-/** Live/final top performers, grouped by team, from the scoreboard feed. */
+function color(c: string | undefined, fallback: string) {
+  if (!c) return fallback;
+  return c.startsWith("#") ? c : `#${c}`;
+}
+
+/** The leading number in a stat line ("45" from "45 PTS, 17-26 FG"). */
+function lead(stat: string): number {
+  const m = stat.match(/-?\d+(\.\d+)?/);
+  return m ? Number(m[0]) : 0;
+}
+
+/**
+ * Game leaders as a face-off: each category the feed leads with (points,
+ * rebounds, assists / passing, rushing, receiving…) puts the two teams' leaders
+ * side by side, the bigger number in gold.
+ */
 export function GameLeaders({
   leaders,
   awayCode,
   homeCode,
   live,
+  awayColor,
+  homeColor,
 }: {
   leaders: Leader[];
   awayCode: string;
   homeCode: string;
   live: boolean;
+  awayColor?: string | undefined;
+  homeColor?: string | undefined;
 }) {
   if (leaders.length === 0) return null;
-  const sides = [awayCode, homeCode].map((code) => ({ code, rows: leaders.filter((l) => l.team === code).slice(0, 3) }));
-  if (sides.every((s) => s.rows.length === 0)) return null;
+  const labels: string[] = [];
+  for (const l of leaders) if (!labels.includes(l.label)) labels.push(l.label);
+  const rows = labels.slice(0, 3).map((label) => ({
+    label,
+    away: leaders.find((l) => l.team === awayCode && l.label === label) ?? null,
+    home: leaders.find((l) => l.team === homeCode && l.label === label) ?? null,
+  })).filter((r) => r.away || r.home);
+  if (rows.length === 0) return null;
+  const ca = color(awayColor, "var(--primary)");
+  const cb = color(homeColor, "var(--chart-5)");
+  const side = (l: Leader | null, c: string, right: boolean, gold: boolean) => (
+    <div className={`flex min-w-0 items-center gap-2.5 ${right ? "flex-row-reverse text-right" : ""}`}>
+      {l?.headshot ? (
+        <img src={l.headshot} alt="" loading="lazy" className="size-10 shrink-0 rounded-full bg-surface-1 object-cover object-top" style={{ boxShadow: `0 0 0 2px ${c}` }} />
+      ) : (
+        <span className="size-10 shrink-0 rounded-full bg-surface-1" style={{ boxShadow: `0 0 0 2px ${c}` }} />
+      )}
+      {l ? (
+        <span className="min-w-0">
+          <span className={`block font-display text-[28px] leading-[0.9] ${gold ? "text-primary" : "text-foreground"}`}>{lead(l.stat) || l.stat}</span>
+          <span className="block truncate text-[12px] font-bold leading-tight">{l.player}</span>
+          <span className="block truncate text-[10px] leading-tight text-muted-foreground">{l.stat.replace(/^-?\d+(\.\d+)?\s*/, "") || l.label}</span>
+        </span>
+      ) : <span className="text-[11px] text-muted-foreground">—</span>}
+    </div>
+  );
   return (
-    <section className="mt-2 border-t border-border/70 pt-2">
-      <h2 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        {live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
+    <section className="overflow-hidden rounded-[18px] border border-border bg-surface-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
+      <h2 className="flex items-center gap-1.5 px-3.5 pb-2 pt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+        {live && <span className="size-1.5 animate-pulse rounded-full bg-destructive" />}
         Game leaders
       </h2>
-      <div className="grid grid-cols-2 gap-2">
-        {sides.map((s) => (
-          <ul key={s.code} className="min-w-0 space-y-1.5">
-            <li className="text-[10px] font-semibold uppercase text-muted-foreground">{s.code}</li>
-            {s.rows.map((l) => (
-              <li key={`${l.label}-${l.player}`} className="flex min-w-0 items-center gap-1.5">
-                {l.headshot ? (
-                  <img src={l.headshot} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full bg-surface-2 object-cover" />
-                ) : (
-                  <span className="h-8 w-8 shrink-0 rounded-full bg-surface-2" />
-                )}
-                <span className="min-w-0">
-                  <span className="block truncate text-[12px] font-semibold leading-tight">{l.player}</span>
-                  <span className="block truncate text-[10px] leading-tight text-muted-foreground">{l.stat}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ))}
-      </div>
+      {rows.map((r) => {
+        const a = r.away ? lead(r.away.stat) : -1, h = r.home ? lead(r.home.stat) : -1;
+        return (
+          <div key={r.label} className="grid grid-cols-[1fr_56px_1fr] items-center border-t border-border/70 px-3.5 py-2.5">
+            {side(r.away, ca, false, a > h)}
+            <span className="text-center text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{r.label}</span>
+            {side(r.home, cb, true, h > a)}
+          </div>
+        );
+      })}
     </section>
   );
 }

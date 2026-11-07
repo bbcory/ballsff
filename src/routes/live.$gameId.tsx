@@ -524,7 +524,7 @@ function GameCenterPage() {
                   {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} broadcast={game.broadcast ?? ""} slot="top" /> : null}
                   <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="stats" />
                   {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} slot="bottom" /> : null}
-                  {!ufc ? <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} /> : null}
+                  {!ufc ? <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} awayColor={game.away.color} homeColor={game.home.color} /> : null}
                   {hasBBScore(sport) ? (
                     <section>
                       <div className="mb-1 flex items-center justify-between"><h3 className="font-display text-[15px] uppercase">BB Scores</h3><BBScoreInfo /></div>

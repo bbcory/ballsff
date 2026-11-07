@@ -12,7 +12,6 @@ import type { SportKey } from "@/lib/sports-config";
 import { TeamBoxTable } from "@/components/live/team-box-table";
 import { BoxScoreShare, type ShareGame } from "@/components/live/box-score-share";
 import { TeamTile } from "@/components/live/premium-live";
-import { useDesignMode } from "@/components/design-mode";
 
 /** Football box score categories, grouped the way the premium team view tabs them. */
 const FOOTBALL_GROUPS = [
@@ -41,6 +40,18 @@ function splitStat(value: string) {
   return { main: v, pct: "", n: Number.isFinite(n) ? Math.max(0, n) : 0 };
 }
 
+/** Stats where the smaller number wins (the bar and the bold go to the team with fewer). */
+const LOWER_IS_BETTER = /turnover|foul|penalt|sacked|giveaway|lost|interceptions? thrown|times sacked/i;
+
+/** A team's color from the scoreboard feed, or a token when the feed has none. */
+function sideColor(team: { color?: string | undefined }, fallback: string) {
+  const c = team.color?.trim();
+  if (!c) return fallback;
+  return c.startsWith("#") ? c : `#${c}`;
+}
+
+type ColoredSide = ShareGame["home"] & { color?: string | undefined };
+
 export function BoxScore({ sport, gameId, live, game, competition = "", view = "game", part }: { sport: SportKey; gameId: string; live: boolean; game: ShareGame; competition?: string; view?: "game" | "away" | "home"; part?: "linescore" | "stats" }) {
   const { data, isPending } = useQuery(boxScoreQuery(sport, gameId, live, competition));
   const grades = useQuery({ ...gameGradesQuery(sport, gameId, live), enabled: hasBBScore(sport) });
@@ -48,7 +59,6 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
   const [shareOpen, setShareOpen] = useState(false);
   const [sharePlayerId, setSharePlayerId] = useState<string | null>(null);
   const [shareTop, setShareTop] = useState(false);
-  const premium = useDesignMode() === "premium";
   const [category, setCategory] = useState<FootballGroup>("offense");
 
   const gradeRows = grades.data?.grades ?? [];
@@ -76,7 +86,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
   const activeTeam = sideTeam || (teams.includes(selectedTeam) ? selectedTeam : (teams[0] ?? ""));
   const teamTables = activeTeam ? tables.filter((table) => table.team === activeTeam) : tables;
   // Premium football team view: Offense / Defense / Kicking / Returns tabs.
-  const footballTabs = premium && (sport === "nfl" || sport === "ncaaf") && view !== "game"
+  const footballTabs = (sport === "nfl" || sport === "ncaaf") && view !== "game"
     ? FOOTBALL_GROUPS.filter((g) => teamTables.some((t) => footballGroup(t.title) === g.id))
     : [];
   const activeCategory = footballTabs.some((g) => g.id === category) ? category : (footballTabs[0]?.id ?? "offense");
@@ -109,7 +119,70 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
 
   return (
     <div className="space-y-4" data-no-game-swipe data-no-swipe-back>
-      {view === "game" && part !== "stats" ? (
+      {view === "game" && part !== "stats" && linescore && (() => {
+        const sides = [game.away as ColoredSide, game.home as ColoredSide];
+        const totals = linescore.rows.map((r) => Number(r.total));
+        const decided = game.status === "post" && totals.length === 2 && totals[0] !== totals[1];
+        return (
+          <section className="overflow-hidden rounded-[18px] border border-border bg-surface-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
+            <div className="flex items-center justify-between px-3.5 pb-1 pt-3">
+              <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+                {game.status === "in" ? <span className="size-1.5 animate-pulse rounded-full bg-destructive" /> : null}
+                {game.status === "post" ? "Final" : game.status === "in" ? (game.statusDetail || "Live") : "Line score"}
+              </h3>
+              <div className="flex">
+                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-muted-foreground" onClick={() => { setSharePlayerId(null); setShareTop(false); setShareOpen(true); }}>
+                  <Share2 />Share
+                </Button>
+                {tables.length > 0 ? <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-muted-foreground" onClick={() => { setSharePlayerId(null); setShareTop(true); setShareOpen(true); }}>
+                  <Trophy />Top performers
+                </Button> : null}
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse tabular-nums">
+                <thead>
+                  <tr className="text-[11px] text-muted-foreground">
+                    <th className="pb-2 pl-3.5 text-left font-semibold">Team</th>
+                    {linescore.periods.map((p) => <th key={p} className="min-w-7 px-1 pb-2 text-center font-semibold">{p}</th>)}
+                    <th className="pb-2 pr-3.5 text-right font-semibold">T</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {linescore.rows.map((row, ri) => {
+                    const other = linescore.rows[1 - ri];
+                    const side = sides[ri] ?? sides[0]!;
+                    const won = decided && Number(row.total) > Number(other?.total ?? 0);
+                    const ahead = other ? Number(row.total) > Number(other.total) : false;
+                    return (
+                      <tr key={row.team} className="border-t border-border/70">
+                        <td className="py-2.5 pl-3.5 pr-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <TeamTile team={{ logo: row.logo || side.logo, code: row.team, color: side.color }} size={32} />
+                            <span className="min-w-0">
+                              <span className="flex items-center gap-1.5 font-display text-[19px] uppercase leading-none tracking-wide">
+                                <span className="truncate">{side.name || row.team}</span>
+                                {won ? <span aria-label="Winner" className="size-0 border-y-[5px] border-l-[6px] border-y-transparent border-l-primary" /> : null}
+                              </span>
+                              <span className="mt-0.5 block text-[10px] font-semibold uppercase text-muted-foreground">{row.team}</span>
+                            </span>
+                          </div>
+                        </td>
+                        {row.values.map((v, i) => {
+                          const better = other ? Number(v) > Number(other.values[i]) : false;
+                          return <td key={i} className={`px-1 py-2.5 text-center text-[15px] ${better ? "font-bold text-foreground" : "text-muted-foreground"}`}>{v || "–"}</td>;
+                        })}
+                        <td className={`py-2.5 pr-3.5 text-right font-display text-[30px] leading-none ${ahead || (!decided && game.status !== "post") ? "text-foreground" : "text-muted-foreground"}`}>{row.total}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })()}
+      {view === "game" && part !== "stats" && !linescore ? (
         <div className="flex justify-end px-1">
           <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => { setSharePlayerId(null); setShareTop(false); setShareOpen(true); }}>
             <Share2 />Share game
@@ -119,64 +192,40 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
           </Button> : null}
         </div>
       ) : null}
-      {view === "game" && part !== "stats" && linescore && (
-        <section className="overflow-x-auto">
-          <table className="w-full border-collapse tabular-nums">
-            <thead>
-              <tr className="text-[14px] text-muted-foreground">
-                <th className="w-12 border-r border-border/60 px-1 pb-1.5 text-left font-semibold">Box</th>
-                {linescore.periods.map((p) => (
-                  <th key={p} className="border-r border-border/60 px-1 pb-1.5 text-center font-semibold last:border-r-0">{p}</th>
-                ))}
-                <th className="px-2 pb-1.5 text-center font-semibold text-foreground">T</th>
-              </tr>
-            </thead>
-            <tbody>
-              {linescore.rows.map((row, ri) => {
-                const other = linescore.rows[1 - ri];
-                return (
-                  <tr key={row.team}>
-                    <td className="border-r border-border/60 px-1 py-1.5">
-                      {row.logo ? <img src={row.logo} alt={row.team} className="size-7 object-contain" /> : <span className="font-display text-[13px] uppercase">{row.team}</span>}
-                    </td>
-                    {row.values.map((v, i) => {
-                      const won = other ? Number(v) > Number(other.values[i]) : false;
-                      return (
-                        <td key={i} className={`border-r border-border/60 px-1 py-1.5 text-center text-[16px] last:border-r-0 ${won ? "font-bold text-foreground" : "text-muted-foreground"}`}>
-                          {v || "–"}
-                        </td>
-                      );
-                    })}
-                    <td className={`px-2 py-1.5 text-center font-display text-[18px] ${other && Number(row.total) > Number(other.total) ? "text-foreground" : "text-muted-foreground"}`}>{row.total}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
-      )}
 
       {view !== "game" && activeTables.length === 0 ? (
         <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">No player stats yet for this team.</p>
       ) : null}
       {view !== "game" && activeTables.length > 0 && (
         <section data-team-view>
-          {premium ? (
-            <div className="mb-3 flex items-center gap-3">
-              <TeamTile team={view === "home" ? game.home : game.away} size={44} />
-              <h3 className="min-w-0 truncate font-display text-[28px] uppercase leading-none text-foreground">{(view === "home" ? game.home.name : game.away.name) || activeTeam}</h3>
-            </div>
-          ) : (
-          <div className="mb-3 flex items-center gap-3 border-b border-border/60 pb-3">
-            {(view === "home" ? game.home.logo : game.away.logo) ? <img src={view === "home" ? game.home.logo : game.away.logo} alt="" className="size-10 object-contain" /> : null}
-            <h3 className="font-display text-[20px] text-foreground">{(view === "home" ? game.home.name : game.away.name) || activeTeam}</h3>
-          </div>
-          )}
-          {teamStats ? <div className="mb-3 flex gap-5 overflow-x-auto border-b border-border/60 pb-3 tabular-nums" aria-label="Team statistics">
-            {h2hRows(teamStats.rows).map(row => {
+          {(() => {
+            const me = (view === "home" ? game.home : game.away) as ColoredSide;
+            const them = (view === "home" ? game.away : game.home) as ColoredSide;
+            const result = game.status === "post"
+              ? `${me.score > them.score ? "Won" : me.score < them.score ? "Lost" : "Tied"} ${me.score}–${them.score} ${view === "home" ? "vs" : "at"} ${them.code}`
+              : game.status === "in" ? `${me.score}–${them.score} · ${game.statusDetail || "Live"}` : `${view === "home" ? "vs" : "at"} ${them.code}`;
+            return (
+              <div className="mb-3 flex items-center gap-3">
+                <TeamTile team={{ logo: me.logo, code: me.code, color: me.color }} size={46} />
+                <div className="min-w-0">
+                  <h3 className="truncate font-display text-[28px] uppercase leading-[0.95] text-foreground">{me.name || activeTeam}</h3>
+                  <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{result}</p>
+                </div>
+              </div>
+            );
+          })()}
+          {teamStats ? <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 tabular-nums [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Team statistics">
+            {h2hRows(teamStats.rows).slice(0, 8).map(row => {
               const index = teamStats.columns.findIndex(code => code === activeTeam);
               const value = splitStat(row.values[index] ?? "");
-              return value.main && value.main !== "—" ? <div key={row.label} className="shrink-0"><span className={premium ? "block font-display text-[26px] leading-none" : "block text-[18px] font-bold"}>{value.main} {value.pct ? <span className="text-[12px] text-muted-foreground">{value.pct}</span> : null}</span><span className="text-[10px] text-muted-foreground">{row.label}</span></div> : null;
+              if (!value.main || value.main === "—") return null;
+              const big = value.pct ? value.pct.replace("%", "") : value.main;
+              return (
+                <div key={row.label} className="min-w-[76px] shrink-0 rounded-xl border border-border bg-surface-2 px-2.5 py-2">
+                  <span className="block font-display text-[22px] leading-none text-foreground">{big}{value.pct ? <span className="ml-0.5 text-[11px] text-muted-foreground">%</span> : null}</span>
+                  <span className="mt-1 block truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{row.label}{value.pct ? ` · ${value.main}` : ""}</span>
+                </div>
+              );
             })}
           </div> : null}
           {footballTabs.length > 1 ? (
@@ -198,54 +247,50 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
             
             return (
               <section key={`${table.team}-${table.title}-${idx}`} className="mb-4 last:mb-0">
-                {premium ? null : table.totals.length > 0 && activeTables.length > 1 ? (
-                  <div className="flex items-start gap-3 border-b border-border/60 pb-3">
-                    
-                    <div className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain">
-                      <p className="text-[12px] font-semibold text-muted-foreground">{activeTables.length > 1 ? table.title : (view === "home" ? game.home.name : game.away.name) || table.team}</p>
-                      <StatLine columns={table.columns} values={table.totals} big />
-                    </div>
-                  </div>
-                ) : activeTables.length > 1 ? (
-                  <h3 className="border-b border-border/60 pb-2 font-display text-[16px] uppercase text-foreground">{table.title}</h3>
-                ) : null}
-                <TeamBoxTable title={premium ? table.title : ""} sport={sport} table={table} groups={groups} grades={gradeByAthlete} onShare={(id) => { setShareTop(false); setSharePlayerId(id); setShareOpen(true); }} />
+                <TeamBoxTable title={table.title} sport={sport} table={table} groups={groups} grades={gradeByAthlete} teamColor={sideColor((view === "home" ? game.home : game.away) as ColoredSide, "var(--border)")} onShare={(id) => { setShareTop(false); setSharePlayerId(id); setShareOpen(true); }} />
               </section>
             );
           })}
         </section>
       )}
 
-      {view === "game" && part !== "linescore" && teamStats && (
-        <section className="border-t border-border/60 pt-3">
-          <h3 className="px-1 text-[15px] font-semibold text-muted-foreground">Head-to-head</h3>
-          <div className="mt-2 flex items-center justify-between px-1">
-            {game.away.logo ? <img src={game.away.logo} alt={game.away.code} className="size-9 object-contain" /> : <span className="font-display text-sm">{game.away.code}</span>}
-            {game.home.logo ? <img src={game.home.logo} alt={game.home.code} className="size-9 object-contain" /> : <span className="font-display text-sm">{game.home.code}</span>}
-          </div>
-          <div className="mt-1">
+      {view === "game" && part !== "linescore" && teamStats && (() => {
+        const ca = sideColor(game.away as ColoredSide, "var(--primary)");
+        const cb = sideColor(game.home as ColoredSide, "var(--chart-5)");
+        return (
+          <section className="overflow-hidden rounded-[18px] border border-border bg-surface-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
+            <div className="flex items-center justify-between px-3.5 pb-2 pt-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Team stats</h3>
+              <div className="flex items-center gap-3 text-[10px] font-bold uppercase text-muted-foreground">
+                <span className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: ca }} />{game.away.code}</span>
+                <span className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: cb }} />{game.home.code}</span>
+              </div>
+            </div>
             {h2hRows(teamStats.rows).map((row) => {
               const a = splitStat(row.values[0] ?? "");
               const b = splitStat(row.values[1] ?? "");
-              const share = a.n + b.n > 0 ? (a.n / (a.n + b.n)) * 100 : 50;
+              const lower = LOWER_IS_BETTER.test(row.label);
+              const aBetter = lower ? a.n < b.n : a.n > b.n;
+              const bBetter = lower ? b.n < a.n : b.n > a.n;
+              const wa = lower ? b.n : a.n, wb = lower ? a.n : b.n;
+              const share = wa + wb > 0 ? (wa / (wa + wb)) * 100 : 50;
               return (
-                <div key={row.label} className="px-1 py-2">
+                <div key={row.label} className="border-t border-border/70 px-3.5 py-2.5">
                   <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 tabular-nums">
-                    <span className="truncate text-left"><span className="text-[16px] font-bold text-foreground">{a.main || "–"}</span>{a.pct ? <span className="ml-1.5 text-[13px] text-muted-foreground">{a.pct}</span> : null}</span>
-                    <span className="text-center text-[12px] text-muted-foreground">{row.label}</span>
-                    <span className="truncate text-right">{b.pct ? <span className="mr-1.5 text-[13px] text-muted-foreground">{b.pct}</span> : null}<span className="text-[16px] font-bold text-foreground">{b.main || "–"}</span></span>
+                    <span className="truncate text-left"><span className={`text-[16px] ${aBetter ? "font-bold text-foreground" : "font-semibold text-muted-foreground"}`}>{a.main || "–"}</span>{a.pct ? <span className="ml-1.5 text-[11px] text-muted-foreground">{a.pct}</span> : null}</span>
+                    <span className="text-center text-[11px] font-semibold text-muted-foreground">{row.label}</span>
+                    <span className="truncate text-right">{b.pct ? <span className="mr-1.5 text-[11px] text-muted-foreground">{b.pct}</span> : null}<span className={`text-[16px] ${bBetter ? "font-bold text-foreground" : "font-semibold text-muted-foreground"}`}>{b.main || "–"}</span></span>
                   </div>
-                  <div className="relative mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
-                    <span className="absolute inset-y-0 left-0 bg-primary/70" style={{ width: `${share}%` }} />
-                    <span className="absolute inset-y-0 right-0 bg-chart-5/70" style={{ width: `${100 - share}%` }} />
-                    <span className="absolute inset-y-0 w-0.5 bg-background" style={{ left: `calc(${share}% - 1px)` }} />
+                  <div className="mt-1.5 flex h-[5px] gap-[3px]">
+                    <span className="rounded-full transition-[flex] duration-500" style={{ flex: share, background: ca, opacity: aBetter ? 1 : 0.38 }} />
+                    <span className="rounded-full transition-[flex] duration-500" style={{ flex: 100 - share, background: cb, opacity: bBetter ? 1 : 0.38 }} />
                   </div>
                 </div>
               );
             })}
-          </div>
-        </section>
-      )}
+          </section>
+        );
+      })()}
       {part !== "stats" ? <BoxScoreShare sport={sport} competition={competition} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} grades={gradeRows} initialTop={shareTop && !sharePlayerId} /> : null}
     </div>
   );
