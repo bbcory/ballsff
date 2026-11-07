@@ -155,27 +155,62 @@ export function nextPity(p: PityState, finishes: Finish[]): PityState {
 export type Rng = () => number;
 
 /** One finish from the published odds. */
-export function rollFinish(rng: Rng): Finish {
+export function rollFinish(rng: Rng, odds: Record<Finish, number> = FINISH_ODDS): Finish {
   let r = rng();
   for (const f of [...FINISHES].reverse()) {
-    if (r < FINISH_ODDS[f]) return f;
-    r -= FINISH_ODDS[f];
+    if (r < odds[f]) return f;
+    r -= odds[f];
   }
   return "base";
 }
 
+/* ------------------------------------------------------------- odds boost */
+
+/** Site admin's per-person pack boost (card_odds_boosts). */
+export interface OddsBoost {
+  /** Every finish above Base is this many times likelier (1 = normal). */
+  luck: number;
+  /** The best card in each pack is at least this finish. */
+  floor: Finish | null;
+  /** Inserts are this many times likelier (1 = normal). */
+  inserts: number;
+}
+
+export const LUCK_STEPS = [1, 2, 3, 5, 10, 25, 50] as const;
+export const INSERT_STEPS = [1, 2, 5, 10, 25] as const;
+export const FLOOR_STEPS: Array<Finish | null> = [null, "holo", "refractor", "ice", "glass", "nebula", "goldfoil", "molten", "super", "black"];
+
 /**
- * The finishes for one pack, before pools are checked. The last slot carries
- * any guarantee: it is raised to Gold Foil (20th pack) or Holo (after 2 empty
- * packs) when the roll came in lower.
+ * The odds table with luck applied: every finish above Base is `luck`× likelier.
+ * The rarest finishes get the full multiplier first; if the total would pass 98%,
+ * the common finishes (Holo, Refractor) absorb the cap, and Base keeps the rest
+ * (at least 2%). Sums to 1.
  */
-export function rollPackFinishes(rng: Rng, pity: PityState): Finish[] {
-  const out = Array.from({ length: PACK_SET_CARDS }, () => rollFinish(rng));
+export function boostedOdds(luck: number): Record<Finish, number> {
+  const l = Math.max(1, Math.min(100, Number.isFinite(luck) ? luck : 1));
+  if (l === 1) return FINISH_ODDS;
+  const out = { ...FINISH_ODDS };
+  let used = 0;
+  for (const f of [...FINISHES].reverse()) {
+    if (f === "base") continue;
+    const v = Math.min(FINISH_ODDS[f] * l, Math.max(0, 0.98 - used));
+    out[f] = v;
+    used += v;
+  }
+  out.base = 1 - used;
+  return out;
+}
+
+export function rollPackFinishes(rng: Rng, pity: PityState, boost?: OddsBoost | null): Finish[] {
+  const odds = boost ? boostedOdds(boost.luck) : FINISH_ODDS;
+  const out = Array.from({ length: PACK_SET_CARDS }, () => rollFinish(rng, odds));
   const best = Math.max(...out.map(finishRank));
   const status = pityStatus(pity);
   const last = out.length - 1;
   if (status.goldGuaranteed && best < finishRank("goldfoil")) out[last] = "goldfoil";
   else if (status.foilGuaranteed && best < finishRank("holo")) out[last] = "holo";
+  // A boost floor raises the best card when the roll (and the guarantees) came in lower.
+  if (boost?.floor && Math.max(...out.map(finishRank)) < finishRank(boost.floor)) out[last] = boost.floor;
   return out;
 }
 

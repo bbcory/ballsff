@@ -262,6 +262,81 @@ export async function poolFor(db: any, kind: PackKind, _set: CardSetInfo, day: s
   return buildPools(games, momentRows);
 }
 
+/* ------------------------------------------------------------ odds boosts */
+
+export interface BoostRow {
+  userId: string;
+  luck: number;
+  floor: Finish | null;
+  inserts: number;
+  freePerDay: number | null;
+  packsLeft: number | null;
+  expiresAt: string | null;
+  note: string;
+  packsUsed: number;
+  updatedAt: string;
+}
+
+function toBoost(r: any): BoostRow {
+  return {
+    userId: String(r.user_id),
+    luck: Number(r.luck ?? 1),
+    floor: r.floor_finish ? normalizeFinish(String(r.floor_finish)) : null,
+    inserts: Number(r.insert_boost ?? 1),
+    freePerDay: r.free_per_day == null ? null : Number(r.free_per_day),
+    packsLeft: r.packs_left == null ? null : Number(r.packs_left),
+    expiresAt: r.expires_at ? String(r.expires_at) : null,
+    note: String(r.note ?? ""),
+    packsUsed: Number(r.packs_used ?? 0),
+    updatedAt: String(r.updated_at ?? ""),
+  };
+}
+
+/** Is this boost still running? (packs left, not expired) */
+export function boostActive(b: BoostRow, now = Date.now()): boolean {
+  if (b.packsLeft != null && b.packsLeft <= 0) return false;
+  if (b.expiresAt && Date.parse(b.expiresAt) <= now) return false;
+  return true;
+}
+
+/** One person's running boost, or null (also null before migration 0188). */
+export async function activeBoost(db: any, userId: string): Promise<BoostRow | null> {
+  const { data, error } = await db.from("card_odds_boosts").select("*").eq("user_id", userId).maybeSingle();
+  if (error || !data) return null;
+  const b = toBoost(data);
+  return boostActive(b) ? b : null;
+}
+
+export async function listBoosts(db: any): Promise<Array<BoostRow & { username: string; displayName: string; active: boolean }>> {
+  const { data, error } = await db.from("card_odds_boosts").select("*").order("updated_at", { ascending: false }).limit(200);
+  if (error) throw new Error("BOOSTS_NOT_READY");
+  const rows = ((data ?? []) as any[]).map(toBoost);
+  if (!rows.length) return [];
+  const { data: profiles } = await db.from("profiles").select("user_id, username, display_name").in("user_id", rows.map((r) => r.userId));
+  const prof = new Map(((profiles ?? []) as any[]).map((p) => [p.user_id, p]));
+  return rows.map((r) => ({ ...r, username: String(prof.get(r.userId)?.username ?? ""), displayName: String(prof.get(r.userId)?.display_name ?? ""), active: boostActive(r) }));
+}
+
+export async function saveBoost(db: any, adminId: string, b: { userId: string; luck: number; floor: Finish | null; inserts: number; freePerDay: number | null; packsLeft: number | null; expiresAt: string | null; note: string }) {
+  const { error } = await db.from("card_odds_boosts").upsert({
+    user_id: b.userId, luck: b.luck, floor_finish: b.floor, insert_boost: b.inserts, free_per_day: b.freePerDay,
+    packs_left: b.packsLeft, expires_at: b.expiresAt, note: b.note.slice(0, 120), packs_used: 0, created_by: adminId, updated_at: new Date().toISOString(),
+  }, { onConflict: "user_id" });
+  if (error) throw new Error(error.message?.includes("card_odds_boosts") ? "BOOSTS_NOT_READY" : error.message);
+}
+
+export async function removeBoost(db: any, userId: string) {
+  await db.from("card_odds_boosts").delete().eq("user_id", userId);
+}
+
+/** Count a pack against a boost (packs left down by one). */
+async function useBoost(db: any, b: BoostRow) {
+  await db.from("card_odds_boosts").update({
+    packs_used: b.packsUsed + 1,
+    ...(b.packsLeft != null ? { packs_left: Math.max(0, b.packsLeft - 1) } : {}),
+  }).eq("user_id", b.userId);
+}
+
 /* ------------------------------------------------------------- limits */
 
 const LIMITS_KEY = "cards_pack_limits";
@@ -296,7 +371,15 @@ export async function savePackLimits(db: any, next: PackLimits) {
 
 /** The limits that apply to one person today. */
 export async function limitsFor(db: any, userId: string): Promise<{ free: number; bought: number; unlimited: boolean }> {
-  const lim = await packLimits(db);
+  const [lim, boost] = await Promise.all([packLimits(db), activeBoost(db, userId).catch(() => null)]);
+  if (boost?.freePerDay != null) {
+    const base = await limitsWithout(db, userId, lim);
+    return { ...base, free: boost.freePerDay };
+  }
+  return limitsWithout(db, userId, lim);
+}
+
+async function limitsWithout(db: any, userId: string, lim: PackLimits): Promise<{ free: number; bought: number; unlimited: boolean }> {
   if (!lim.adminOn) {
     const { data: isAdmin } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
     if (isAdmin) return { free: UNLIMITED, bought: UNLIMITED, unlimited: true };
@@ -745,7 +828,7 @@ function weighted<T extends { bbScore: number }>(rng: () => number, list: T[]): 
  * counts when the season pool has a game that qualifies; Milestones are checked
  * against the player's earlier games after the roll.
  */
-async function rollInsertCard(db: any, kind: PackKind, day: string, pool: PoolRow[], taken: string[], rng: () => number): Promise<{ row: PoolRow; facts: InsertFacts } | null> {
+async function rollInsertCard(db: any, kind: PackKind, day: string, pool: PoolRow[], taken: string[], rng: () => number, insertBoost = 1): Promise<{ row: PoolRow; facts: InsertFacts } | null> {
   const sport = packSport(kind);
   const free = pool.filter((g) => !taken.includes(g.athleteId));
   const city = free.filter((g) => g.bbScore >= CITY_MIN);
@@ -767,7 +850,7 @@ async function rollInsertCard(db: any, kind: PackKind, day: string, pool: PoolRo
   }
   const type: InsertType | null = rollInsert(rng, {
     city: city.length > 0, boom: boom.length > 0, duo: duos.length > 0, rookie: rook.length > 0, milestone: milestoneCands.length > 0, holiday: holidayRows.length > 0,
-  }, Boolean(hDay));
+  }, Boolean(hDay), insertBoost);
   if (!type) return null;
 
   if (type === "city") { const g = weighted(rng, city)!; return { row: g, facts: { card_type: "city" } }; }
@@ -889,21 +972,22 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
   const rng = cryptoRng();
 
   const ready = await expansionReady(db);
-  const [{ data: s }, pools, gone, lim] = await Promise.all([
+  const [{ data: s }, pools, gone, lim, boost] = await Promise.all([
     db.from("card_settings").select("packs_since_foil, packs_since_gold").eq("user_id", userId).maybeSingle(),
     poolFor(db, kind, set, day, rng),
     soldOutNumbered(db, set.id, sport, ready),
     limitsFor(db, userId),
+    activeBoost(db, userId).catch(() => null),
   ]);
   if (!pools.base.length) throw new Error("NO_GAMES");
-  let finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) });
+  let finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) }, boost ? { luck: boost.luck, floor: boost.floor, inserts: boost.inserts } : null);
   if (!ready) finishes = finishes.map((f) => LEGACY_FINISH[f] ?? f);
   const picked = pickPackCards(rng, finishes, pools, (f, g) => gone.has(`${f}:${g.gameId}:${g.athleteId}`));
   const mult = rollMultiplier(rng, kind);
 
   // One insert (card type) at most, in place of the lowest card in the pack.
   const extras: Array<InsertFacts | undefined> = picked.map(() => undefined);
-  const insert = ready && picked.length ? await rollInsertCard(db, kind, day, pools.base, picked.map((p) => p.game.athleteId), rng).catch(() => null) : null;
+  const insert = ready && picked.length ? await rollInsertCard(db, kind, day, pools.base, picked.map((p) => p.game.athleteId), rng, boost?.inserts ?? 1).catch(() => null) : null;
   if (insert) {
     let slot = 0;
     picked.forEach((p, i) => { if (FINISHES.indexOf(p.finish) < FINISHES.indexOf(picked[slot]!.finish)) slot = i; });
@@ -940,6 +1024,7 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
     _dupe: DUPE_POINTS,
   });
   if (error) throw error;
+  if (boost) await useBoost(db, boost).catch(() => undefined);
   const r = res as { pack_id: string; cards: any[]; multiplier_id: string | null; set_points: number; since_foil: number; since_gold: number; balance: number };
 
   const printIds = r.cards.map((c) => c.print_id);

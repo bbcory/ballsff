@@ -1324,6 +1324,13 @@
       "when": 1794028978814,
       "tag": "0187_0186_cards_expansion",
       "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1794029545480,
+      "tag": "0188_card_odds_boosts",
+      "breakpoints": true
     }
   ]
 }

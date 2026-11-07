@@ -62,11 +62,12 @@ export function normalizeCardType(t: unknown): CardType {
 }
 
 /** Roll which insert (if any) this pack gets, given which types have a qualifying game. */
-export function rollInsert(rng: () => number, available: Partial<Record<InsertType, boolean>>, holidayWeek: boolean): InsertType | null {
+export function rollInsert(rng: () => number, available: Partial<Record<InsertType, boolean>>, holidayWeek: boolean, boost = 1): InsertType | null {
+  const b = Math.max(1, Math.min(50, Number.isFinite(boost) ? boost : 1));
   for (const t of INSERT_ORDER) {
     if (t === "holiday" && !holidayWeek) continue;
     if (!available[t]) continue;
-    if (rng() < INSERT_ODDS[t]) return t;
+    if (rng() < Math.min(0.9, INSERT_ODDS[t] * b)) return t;
   }
   return null;
 }

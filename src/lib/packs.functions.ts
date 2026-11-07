@@ -275,3 +275,70 @@ export const setHidePulls = createServerFn({ method: "POST" })
     await packs.setHidePulls(db, context.userId, data.hide);
     return { hide: data.hide };
   });
+
+/* --------------------------------------------- site admin: pack odds boosts */
+
+const FLOORS = ["holo", "refractor", "ice", "glass", "nebula", "goldfoil", "molten", "super", "black"] as const;
+
+/** Site admin only: every boost (running or used up), plus who "me" is. */
+export const getOddsBoosts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const packs = await import("./packs.server");
+    const db = await admin();
+    const { data: me } = await db.from("profiles").select("username, display_name").eq("user_id", context.userId).maybeSingle();
+    try {
+      return { ready: true, me: { userId: context.userId, username: String(me?.username ?? ""), displayName: String(me?.display_name ?? "") }, boosts: await packs.listBoosts(db) };
+    } catch {
+      return { ready: false, me: { userId: context.userId, username: String(me?.username ?? ""), displayName: String(me?.display_name ?? "") }, boosts: [] };
+    }
+  });
+
+/** Site admin only: find people by username or display name. */
+export const searchCardUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { q: string }) => z.object({ q: z.string().trim().min(1).max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const db = await admin();
+    const q = data.q.replace(/[%_,()]/g, "");
+    const { data: rows } = await db.from("profiles").select("user_id, username, display_name").or(`username.ilike.%${q}%,display_name.ilike.%${q}%`).limit(12);
+    return ((rows ?? []) as any[]).map((r) => ({ userId: String(r.user_id), username: String(r.username ?? ""), displayName: String(r.display_name ?? "") }));
+  });
+
+/** Site admin only: set (or replace) one person's boost. */
+export const saveOddsBoost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string; luck: number; floor: string | null; inserts: number; freePerDay: number | null; packsLeft: number | null; days: number | null; note: string }) =>
+    z.object({
+      userId: z.string().uuid(),
+      luck: z.number().min(1).max(100),
+      floor: z.enum(FLOORS).nullable(),
+      inserts: z.number().min(1).max(50),
+      freePerDay: z.number().int().min(0).max(999).nullable(),
+      packsLeft: z.number().int().min(1).max(10000).nullable(),
+      days: z.number().int().min(1).max(365).nullable(),
+      note: z.string().max(120),
+    }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const packs = await import("./packs.server");
+    const expiresAt = data.days ? new Date(Date.now() + data.days * 86_400_000).toISOString() : null;
+    try {
+      await packs.saveBoost(await admin(), context.userId, { userId: data.userId, luck: data.luck, floor: data.floor, inserts: data.inserts, freePerDay: data.freePerDay, packsLeft: data.packsLeft, expiresAt, note: data.note });
+    } catch (e: any) {
+      throw new Error(String(e?.message) === "BOOSTS_NOT_READY" ? "Ask Lovable to apply pending database migrations first." : "Couldn't save that boost.");
+    }
+    return { ok: true };
+  });
+
+export const removeOddsBoost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const packs = await import("./packs.server");
+    await packs.removeBoost(await admin(), data.userId);
+    return { ok: true };
+  });

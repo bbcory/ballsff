@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Coins, Gem, Gift, Info, ShieldCheck, Sparkles } from "lucide-react";
+import { CalendarClock, Coins, Gem, Gift, Info, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ import { haptic } from "@/lib/haptics";
 import { PackArt, packSpec } from "./set-card-art";
 import { PackOpening, type PackResult } from "./pack-opening";
 import { openRarityGuide } from "./rarity-guide";
+import { AdminOddsSheet } from "./admin-odds";
 import { CARD_TYPE_LABEL, CITY_MIN, DUO_MIN, INSERT_ODDS, INSERT_ORDER } from "@/lib/card-types";
 import { TopPulls } from "./top-pulls";
 import { useConfirm } from "./confirm-sheet";
@@ -118,6 +119,7 @@ function AdminPackLimits() {
     onError: (e: Error) => { toast.error(e.message); void qc.invalidateQueries({ queryKey: ["cards", "pack-limits"] }); },
   });
   const lim = q.data;
+  const [boosts, setBoosts] = useState(false);
   if (!lim) return null;
   const rows = [
     { key: "boughtOn" as const, label: "Purchase limit", hint: lim.boughtOn ? `${BOUGHT_PACKS_PER_DAY} a day` : "Unlimited" },
@@ -135,6 +137,10 @@ function AdminPackLimits() {
           <Switch checked={lim[r.key]} disabled={save.isPending} onCheckedChange={(on) => save.mutate({ ...lim, [r.key]: on })} aria-label={r.label} />
         </label>
       ))}
+      <button type="button" onClick={() => setBoosts(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2.5 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Pack boosts">
+        <Wand2 className="h-4 w-4" /> Boosts
+      </button>
+      <AdminOddsSheet open={boosts} onOpenChange={setBoosts} />
     </section>
   );
 }

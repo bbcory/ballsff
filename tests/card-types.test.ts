@@ -80,3 +80,24 @@ describe("card types", () => {
     expect(list.map((x) => `${x.finish}${x.serial}`)).toEqual(["black1", "goldfoil1", "goldfoil3", "ice2"]);
   });
 });
+
+import { boostedOdds, rollPackFinishes, finishRank as rankOf } from "../src/lib/packs";
+describe("odds boosts", () => {
+  it("scales every rare finish and keeps the table summing to 1", () => {
+    const b = boostedOdds(10);
+    expect(Object.values(b).reduce((a, x) => a + x, 0)).toBeCloseTo(1, 9);
+    expect(b.black).toBeCloseTo(0.004, 6);
+    expect(b.base).toBeLessThan(0.67);
+    const huge = boostedOdds(100);
+    expect(huge.base).toBeCloseTo(0.02, 6);
+    expect(boostedOdds(1)).toEqual(FINISH_ODDS);
+  });
+  it("a floor raises the best card", () => {
+    const out = rollPackFinishes(() => 0.99, { sinceFoil: 0, sinceGold: 0 }, { luck: 1, floor: "goldfoil", inserts: 1 });
+    expect(Math.max(...out.map(rankOf))).toBe(rankOf("goldfoil"));
+  });
+  it("boosts inserts", () => {
+    expect(rollInsert(() => 0.1, { city: true }, false, 1)).toBeNull();
+    expect(rollInsert(() => 0.1, { city: true }, false, 10)).toBe("city");
+  });
+});
