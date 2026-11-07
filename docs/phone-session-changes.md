@@ -319,3 +319,18 @@ Full reasoning is in the audit doc Cory has. CI (vitest + tsgo) passed.
 - `src/lib/sports-scores.functions.ts`: `getScoreboard` takes `quick` (stored rows only, no ESPN wait when rows exist).
 - `src/routes/live.index.tsx`: sport chips prefetch on pointer-down.
 - `src/components/live/situation.tsx`: basketball shot chart and hockey rink only show when the situation card is expanded — the play feed stays first.
+
+## 2026-11-06 — Post to Discord from Creator Studio (phone session)
+
+Every Creator Stage graphic (social cards, comparisons, trade grades, game posts, rankings exports) gets a **Post to Discord** button beside Download PNG. Site admin only.
+
+**Files touched**
+
+- `src/lib/discord-post.ts` (new, tested): channel list and the secret for each (`DISCORD_WEBHOOK_ANALYST_PICKS`, `_ANNOUNCEMENTS`, `_START_SIT`, `_TRADE_TALK`, `_WAIVERS`, `_RANKINGS_TALK`, `_SHOW_YOUR_SQUAD`, `_SUNDAY_SWEAT`), webhook URL check (only real discord.com webhooks), message cleanup (defuses @everyone/@here, 2,000-char limit), PNG and size checks, 429 wait.
+- `src/lib/discord.functions.ts` (new): `getDiscordChannels` (names of connected channels only) and `postGraphicToDiscord` (has_role admin check, PNG upload via webhook with `allowed_mentions` none, one retry on 429). Optional `DISCORD_GUILD_ID` secret adds an "Open" link to the success toast.
+- `src/components/creator/discord-post.tsx` (new): button + dialog (channel, editable message, remembers last channel on the device).
+- `src/components/creator/stage.tsx`: export split into `renderPng()` shared by Download and Discord, so both send the identical image. No change to how the image is drawn.
+- `src/components/creator/AGENTS.md`: rule line.
+- Tests: `tests/discord-post.test.ts` (new).
+
+**Not done on purpose:** creators can't post to Discord (needs the admin-approval flow first; it's in the Creator Studio overhaul plan). No database changes.
