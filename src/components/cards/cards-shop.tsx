@@ -207,13 +207,13 @@ export function CardsShop({ balance, inCards = false }: { balance: number; inCar
         </section>
       )}
 
-      {data && data.trending.length > 0 && (
+      {data && data.top.length > 0 && (
         <section>
-          <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"><TrendingUp className="h-3.5 w-3.5 text-primary" /> Most collected</h2>
+          <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"><TrendingUp className="h-3.5 w-3.5 text-primary" /> Top players</h2>
           <ul className="divide-y divide-border/60">
-            {data.trending.map((p) => (
+            {data.top.map((p) => (
               <CollectRow key={`${p.sport}:${p.athleteId}`} sport={p.sport} athleteId={p.athleteId} name={p.name} team={p.team} position={p.position}
-                jersey={p.jersey} detail={`${p.minted.toLocaleString()} minted`} owned={owns.has(`${p.sport}:${p.athleteId}`)} free={free} balance={balance} />
+                jersey={p.jersey} detail={p.detail} owned={owns.has(`${p.sport}:${p.athleteId}`)} free={free} balance={balance} />
             ))}
           </ul>
         </section>

@@ -366,6 +366,10 @@ async function dropForSlate(db: any, sport: CardSport, date: string, finals: Map
 
   // Claiming opens an hour after the drop is created; owners hear about it now.
   const opens = now.getTime() + MOMENT_OPEN_DELAY_HOURS * 3_600_000;
+  // Full names (box scores carry "S. Gilgeous-Alexander"), matched by athlete ID.
+  const { fullNamesFor } = await import("./packs.server");
+  const { bestName } = await import("./packs");
+  const fullNames = await fullNamesFor(db, sport, picked.map((p) => p.athleteId)).catch(() => new Map<string, string>());
   const inserts = picked.map((p) => {
     const g = finals.get(p.gameId)!;
     const home = p.team_code === g.home_code;
@@ -376,7 +380,7 @@ async function dropForSlate(db: any, sport: CardSport, date: string, finals: Map
       sport,
       external_game_id: p.gameId,
       athlete_id: p.athleteId,
-      athlete_name: p.athlete_name,
+      athlete_name: bestName(p.athlete_name, fullNames.get(p.athleteId)).slice(0, 80),
       team_code: p.team_code,
       opponent_code: opp,
       position: p.position,

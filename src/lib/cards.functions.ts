@@ -241,6 +241,19 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
       await db.from("card_players").update({ jersey: j }).eq("sport", sport).eq("athlete_id", id);
     }
   }
+  // Player Cards bought with a box-score short name: use the full name, once.
+  for (const sport of CARD_SPORTS) {
+    const short = rows.filter((r) => r.sport === sport && packs.isShortNameRow(players.get(`${sport}:${r.athlete_id}`)?.name)).map((r) => r.athlete_id);
+    if (!short.length) continue;
+    const names = await packs.fullNamesFor(db, sport, short).catch(() => new Map<string, string>());
+    for (const id of short) {
+      const p = players.get(`${sport}:${id}`);
+      const n = p ? packs.bestNameRow(String(p.name ?? ""), names.get(id)) : "";
+      if (!p || !n || n === p.name) continue;
+      p.name = n;
+      await db.from("card_players").update({ name: n.slice(0, 80) }).eq("sport", sport).eq("athlete_id", id);
+    }
+  }
   const [colors, setCards, mults] = await Promise.all([
     teamColors(db, rows.map((r) => ({ sport: r.sport, team: players.get(`${r.sport}:${r.athlete_id}`)?.team_code ?? "" }))),
     packs.loadSetCards(db, userId).catch(() => []),
@@ -431,8 +444,11 @@ export const getCardsHome = createServerFn({ method: "GET" })
     const db = await admin();
     const { easternDayKey } = await import("./sports-config");
     const days = [easternDayKey(new Date(), -3), easternDayKey(new Date(), -2), easternDayKey(new Date(), -1), easternDayKey()];
-    const [{ data: trending }, { data: recent }, ...hot] = await Promise.all([
-      db.from("card_players").select("sport, athlete_id, name, team_code, position, minted").gt("minted", 0).order("minted", { ascending: false }).limit(12),
+    // Top players: the league's best-known stars, not whoever happened to be collected.
+    // NBA by ESPN fantasy ownership; NFL by overall popularity rank. Matched by athlete ID.
+    const [{ data: topNba }, { data: topNfl }, { data: recent }, ...hot] = await Promise.all([
+      db.from("fantasy_players").select("id, full_name, team_code, positions, jersey, intel").eq("sport", "nba").eq("active", true).not("intel->owned", "is", null).order("intel->owned", { ascending: false }).limit(12),
+      db.from("nfl_players").select("espn_id, full_name, nfl_team, position, number, search_rank").eq("is_active", true).not("espn_id", "is", null).not("search_rank", "is", null).order("search_rank", { ascending: true }).limit(12),
       db.from("user_cards").select("sport, athlete_id, mint, acquired_at").order("acquired_at", { ascending: false }).limit(12),
       ...CARD_SPORTS.map((sport) =>
         db.from("player_game_scores").select("sport, athlete_id, athlete_name, team_code, position, bb_score, headline, game_date")
@@ -446,28 +462,35 @@ export const getCardsHome = createServerFn({ method: "GET" })
       const { data } = await db.from("card_players").select("sport, athlete_id, name, team_code, position, minted").eq("sport", sport).in("athlete_id", ids);
       for (const p of data ?? []) names.set(`${p.sport}:${p.athlete_id}`, p);
     }
+    const nbaTop = ((topNba ?? []) as any[]).map((p) => ({ sport: "nba" as CardSport, athleteId: String(p.id), name: String(p.full_name ?? ""), team: String(p.team_code ?? ""), position: String((p.positions ?? [])[0] ?? ""), jersey: String(p.jersey ?? "").replace(/[^0-9]/g, "").slice(0, 2), detail: p.intel?.owned != null ? `${Number(p.intel.owned).toFixed(0)}% owned` : "" }));
+    const nflTop = ((topNfl ?? []) as any[]).map((p, i) => ({ sport: "nfl" as CardSport, athleteId: String(p.espn_id), name: String(p.full_name ?? ""), team: String(p.nfl_team ?? ""), position: String(p.position ?? ""), jersey: p.number != null ? String(p.number) : "", detail: `NFL #${i + 1}` }));
+    const top: typeof nbaTop = [];
+    for (let i = 0; i < 12; i += 1) { if (nbaTop[i]) top.push({ ...nbaTop[i]!, detail: nbaTop[i]!.detail || `NBA #${i + 1}` }); if (nflTop[i]) top.push(nflTop[i]!); }
     const seen = new Set<string>();
     const hotRows = hot.flatMap((h: any) => (h.data ?? []) as any[])
       .filter((r) => { const k = `${r.sport}:${r.athlete_id}`; if (seen.has(k)) return false; seen.add(k); return true; })
       .map((r) => ({ sport: r.sport as CardSport, athleteId: r.athlete_id, name: r.athlete_name, team: r.team_code, position: r.position, bbScore: Number(r.bb_score), headline: r.headline, gameDate: String(r.game_date), price: CARD_PRICE[r.sport as CardSport] }));
-    // Jersey numbers so each card shows his number, not a placeholder.
-    const { jerseysFor } = await import("./packs.server");
+    // Jersey numbers so each card shows his number, and full names in place of box-score short names.
+    const { jerseysFor, fullNamesFor } = await import("./packs.server");
+    const { bestName } = await import("./packs");
     const jersey = new Map<string, string>();
+    const full = new Map<string, string>();
     for (const sport of CARD_SPORTS) {
-      const ids = [
-        ...hotRows.filter((r) => r.sport === sport).map((r) => r.athleteId),
-        ...((trending ?? []) as any[]).filter((r) => r.sport === sport).map((r) => r.athlete_id),
-      ];
-      const m = await jerseysFor(db, sport, ids).catch(() => new Map<string, string>());
+      const ids = hotRows.filter((r) => r.sport === sport).map((r) => r.athleteId);
+      const [m, n] = await Promise.all([
+        jerseysFor(db, sport, ids).catch(() => new Map<string, string>()),
+        fullNamesFor(db, sport, [...ids, ...recentRows.filter((r) => r.sport === sport).map((r) => r.athlete_id)]).catch(() => new Map<string, string>()),
+      ]);
       for (const [id, j] of m) jersey.set(`${sport}:${id}`, j);
+      for (const [id, nm] of n) full.set(`${sport}:${id}`, nm);
     }
     return {
-      trending: ((trending ?? []) as any[]).map((p) => ({ sport: p.sport as CardSport, athleteId: p.athlete_id, name: p.name, team: p.team_code, position: p.position, jersey: jersey.get(`${p.sport}:${p.athlete_id}`) ?? "", minted: Number(p.minted), price: CARD_PRICE[p.sport as CardSport] })),
+      top: top.map((p) => ({ ...p, price: CARD_PRICE[p.sport] })),
       recent: recentRows.map((r) => {
         const p = names.get(`${r.sport}:${r.athlete_id}`) ?? {};
-        return { sport: r.sport as CardSport, athleteId: r.athlete_id, name: p.name ?? "", team: p.team_code ?? "", position: p.position ?? "", mint: Number(r.mint), at: r.acquired_at };
+        return { sport: r.sport as CardSport, athleteId: r.athlete_id, name: bestName(p.name ?? "", full.get(`${r.sport}:${r.athlete_id}`)), team: p.team_code ?? "", position: p.position ?? "", mint: Number(r.mint), at: r.acquired_at };
       }),
-      hot: hotRows.map((r) => ({ ...r, jersey: jersey.get(`${r.sport}:${r.athleteId}`) ?? "" })),
+      hot: hotRows.map((r) => ({ ...r, name: bestName(String(r.name ?? ""), full.get(`${r.sport}:${r.athleteId}`)), jersey: jersey.get(`${r.sport}:${r.athleteId}`) ?? "" })),
       prices: CARD_PRICE,
     };
   });

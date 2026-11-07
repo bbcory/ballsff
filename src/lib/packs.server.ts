@@ -15,6 +15,8 @@ import {
   FINISHES,
   PRINT_RUN,
   normalizeFinish,
+  bestName,
+  isShortName,
   normalizeMultiplierFinish,
   PACK_KINDS,
   PACK_PRICES,
@@ -208,6 +210,40 @@ const JERSEY_CACHE = new Map<string, string>();
  * first (NBA: fantasy_players; NFL: nfl_players.number by ESPN id), then ESPN's
  * athlete record for anyone still missing (capped per call), remembered after.
  */
+const NAME_CACHE = new Map<string, string>();
+
+/**
+ * Full names by athlete ID (box scores only carry "S. Gilgeous-Alexander").
+ * Matched by ID, never by name: fantasy_players / nfl_players first, then ESPN.
+ */
+export async function fullNamesFor(db: any, sport: CardSport, ids: string[]) {
+  const out = new Map<string, string>();
+  const list = [...new Set(ids)].filter(Boolean);
+  const need: string[] = [];
+  for (const id of list) { const hit = NAME_CACHE.get(`${sport}:${id}`); if (hit) out.set(id, hit); else need.push(id); }
+  for (const part of chunks(need, 200)) {
+    if (sport === "nba") {
+      const { data } = await db.from("fantasy_players").select("id, full_name").eq("sport", "nba").in("id", part);
+      for (const r of (data ?? []) as any[]) if (r.full_name) out.set(String(r.id), String(r.full_name));
+    } else {
+      const { data } = await db.from("nfl_players").select("espn_id, full_name").in("espn_id", part);
+      for (const r of (data ?? []) as any[]) if (r.full_name) out.set(String(r.espn_id), String(r.full_name));
+    }
+  }
+  const missing = need.filter((id) => !out.get(id)).slice(0, 30);
+  if (missing.length) {
+    const { athleteFullName } = await import("./sports-players.server");
+    const found = await Promise.all(missing.map((id) => Promise.race([athleteFullName(sport, id).catch(() => ""), new Promise<string>((r) => setTimeout(() => r(""), 2500))])));
+    missing.forEach((id, i) => { if (found[i]) out.set(id, found[i]!); });
+  }
+  for (const [id, n] of out) if (n) NAME_CACHE.set(`${sport}:${id}`, n);
+  return out;
+}
+
+/** Re-exported for cards.functions (which loads this module lazily). */
+export const isShortNameRow = (n: unknown) => isShortName(String(n ?? ""));
+export const bestNameRow = bestName;
+
 export async function jerseysFor(db: any, sport: CardSport, ids: string[]) {
   const out = new Map<string, string>();
   const list = [...new Set(ids)].filter(Boolean);
@@ -371,6 +407,18 @@ export async function loadSetCards(db: any, userId: string, sets?: CardSetInfo[]
       await db.from("set_prints").update({ jersey: j }).eq("id", p.id);
     }
   }
+  // Prints made from box-score short names ("S. Gilgeous-Alexander"): use the full name, once.
+  for (const sport of CARD_SPORTS) {
+    const short = [...prints.values()].filter((p) => p.sport === sport && isShortName(String(p.athlete_name ?? "")));
+    if (!short.length) continue;
+    const names = await fullNamesFor(db, sport, short.map((p) => p.athlete_id)).catch(() => new Map<string, string>());
+    for (const p of short) {
+      const n = bestName(String(p.athlete_name), names.get(p.athlete_id));
+      if (n === p.athlete_name) continue;
+      p.athlete_name = n;
+      await db.from("set_prints").update({ athlete_name: n.slice(0, 80) }).eq("id", p.id);
+    }
+  }
   const setMap = new Map((sets ?? (await loadSets(db, true))).map((s) => [s.id, s]));
   return rows.flatMap((o) => {
     const p = prints.get(o.print_id);
@@ -503,11 +551,12 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
   const picked = pickPackCards(rng, finishes, pools, (f, g) => gone.has(`${f}:${g.gameId}:${g.athleteId}`));
   const mult = rollMultiplier(rng, kind);
 
-  const [games, jerseys] = await Promise.all([
+  const [games, jerseys, names] = await Promise.all([
     gamesFor(db, sport, picked.map((p) => p.game.gameId)),
     jerseysFor(db, sport, picked.map((p) => p.game.athleteId)),
+    fullNamesFor(db, sport, picked.map((p) => p.game.athleteId)).catch(() => new Map<string, string>()),
   ]);
-  const cards = picked.map((p) => printFacts(p.game, p.finish, games.get(p.game.gameId), jerseys.get(p.game.athleteId) ?? ""));
+  const cards = picked.map((p) => printFacts({ ...p.game, athleteName: bestName(p.game.athleteName, names.get(p.game.athleteId)) }, p.finish, games.get(p.game.gameId), jerseys.get(p.game.athleteId) ?? ""));
 
   const { data: res, error } = await db.rpc("pack_commit", {
     _uid: userId,
@@ -598,7 +647,8 @@ export async function craftCard(userId: string, sport: CardSport, athleteId: str
     sport, athleteId, gameId, bbScore: Number(score.bb_score), athleteName: score.athlete_name ?? "", teamCode: score.team_code ?? "",
     position: score.position ?? "", gameDate: String(score.game_date), statLine: (score.stat_line ?? {}) as Record<string, number>,
   };
-  const [games, jerseys] = await Promise.all([gamesFor(db, sport, [gameId]), jerseysFor(db, sport, [athleteId])]);
+  const [games, jerseys, names] = await Promise.all([gamesFor(db, sport, [gameId]), jerseysFor(db, sport, [athleteId]), fullNamesFor(db, sport, [athleteId]).catch(() => new Map<string, string>())]);
+  row.athleteName = bestName(row.athleteName, names.get(athleteId));
   const { data, error } = await db.rpc("pack_craft", { _uid: userId, _set: set.id, _card: printFacts(row, "base", games.get(gameId), jerseys.get(athleteId) ?? ""), _cost: CRAFT_COST });
   if (error) throw error;
   return data as { print_id: string; set_points: number };

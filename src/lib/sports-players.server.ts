@@ -171,6 +171,13 @@ type GameLogFeed = {
 
 /** Everything the player screen shows, for any sport we cover. */
 /** Just the jersey number (one small ESPN read) — used so every card shows his number. */
+/** The player's full display name from ESPN ("Shai Gilgeous-Alexander"), or "". */
+export async function athleteFullName(sport: SportKey, playerId: string): Promise<string> {
+  const base = await espnJsonAny<{ athlete?: RawAthlete }>(athleteUrls(sport, playerId)).catch(() => null);
+  const n = (base?.athlete as { displayName?: string; fullName?: string } | undefined);
+  return (n?.displayName ?? n?.fullName ?? "").trim();
+}
+
 export async function athleteJersey(sport: SportKey, playerId: string): Promise<string> {
   const base = await espnJsonAny<{ athlete?: RawAthlete }>(athleteUrls(sport, playerId)).catch(() => null);
   const j = (base?.athlete as { jersey?: string } | undefined)?.jersey;

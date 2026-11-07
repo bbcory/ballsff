@@ -218,3 +218,19 @@ describe("sets", () => {
     expect(setCode("Circuit", 3)).toBe("CIR-03");
   });
 });
+
+describe("player names", () => {
+  it("spots box-score short names and swaps in the full name only for the same player", async () => {
+    const { isShortName, bestName } = await import("../src/lib/packs");
+    expect(isShortName("S. Gilgeous-Alexander")).toBe(true);
+    expect(isShortName("S.Gilgeous-Alexander")).toBe(true);
+    expect(isShortName("Shai Gilgeous-Alexander")).toBe(false);
+    expect(isShortName("CJ McCollum")).toBe(false);
+    expect(isShortName("AJ Brown")).toBe(false);
+    expect(bestName("S. Gilgeous-Alexander", "Shai Gilgeous-Alexander")).toBe("Shai Gilgeous-Alexander");
+    expect(bestName("J. Jackson Jr.", "Jaren Jackson Jr.")).toBe("Jaren Jackson Jr.");
+    expect(bestName("S. Gilgeous-Alexander", "Someone Else")).toBe("S. Gilgeous-Alexander");
+    expect(bestName("Shai Gilgeous-Alexander", "Shai G.")).toBe("Shai Gilgeous-Alexander");
+    expect(bestName("", "Shai Gilgeous-Alexander")).toBe("Shai Gilgeous-Alexander");
+  });
+});

@@ -474,3 +474,22 @@ function round1(n: number) {
 function round2(n: number) {
   return Math.round(n * 100) / 100;
 }
+
+/* ------------------------------------------------------------------ names */
+
+/** "S. Gilgeous-Alexander", "S.Gilgeous-Alexander", "S Gilgeous-Alexander": a first initial, not a first name. */
+export function isShortName(name: string): boolean {
+  const n = name.trim();
+  return /^[A-Z]\.?\s*[A-Z][^\s]/.test(n) && /^[A-Z](\.|\s)/.test(n) && !/^[A-Z][a-z]/.test(n);
+}
+
+/** Pick the full name when we have one; never swap in a different player's name (last names must agree). */
+export function bestName(current: string, full: string | undefined): string {
+  const cur = current.trim();
+  const f = (full ?? "").trim();
+  if (!f) return cur;
+  if (!cur) return f;
+  if (!isShortName(cur)) return cur;
+  const lastOf = (x: string) => x.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "").split(/\s+/).pop()!.toLowerCase();
+  return lastOf(cur) === lastOf(f) ? f : cur;
+}
