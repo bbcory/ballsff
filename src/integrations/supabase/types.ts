@@ -577,6 +577,51 @@ export type Database = {
         }
         Relationships: []
       }
+      card_odds_boosts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          floor_finish: string | null
+          free_per_day: number | null
+          insert_boost: number
+          luck: number
+          note: string
+          packs_left: number | null
+          packs_used: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          floor_finish?: string | null
+          free_per_day?: number | null
+          insert_boost?: number
+          luck?: number
+          note?: string
+          packs_left?: number | null
+          packs_used?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          floor_finish?: string | null
+          free_per_day?: number | null
+          insert_boost?: number
+          luck?: number
+          note?: string
+          packs_left?: number | null
+          packs_used?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       card_players: {
         Row: {
           athlete_id: string

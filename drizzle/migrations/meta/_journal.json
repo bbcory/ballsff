@@ -1331,6 +1331,13 @@
       "when": 1794029545480,
       "tag": "0188_card_odds_boosts",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1794030127463,
+      "tag": "0189_0188_card_odds_boosts",
+      "breakpoints": true
     }
   ]
 }
