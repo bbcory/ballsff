@@ -8,12 +8,14 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import type { User } from "@supabase/supabase-js";
+import type { Session, User } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import { setMyTeamId } from "./my-team";
 import { usernameToEmail } from "./account.functions";
-import { LAUNCH_LIMITS, signInMessage, withTimeout, type AuthErrorLike } from "./auth-errors";
+import { LAUNCH_LIMITS, signInMessage, signInProblem, withTimeout, type AuthErrorLike } from "./auth-errors";
+import { browserStorage, clearBackup, loginIsDead, readBackup, retryDelay, writeBackup } from "./session-keeper";
 
 export type Profile = {
   user_id: string;
@@ -47,6 +49,8 @@ type AuthValue = {
   isSiteAdmin: boolean;
   /** Has the creator role (read from the account's own role rows). */
   isCreator: boolean;
+  /** Signed in, but the server isn't answering; the login is being restored in the background. */
+  reconnecting: boolean;
   refresh: () => Promise<void>;
   signIn: (username: string, password: string, remember?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
@@ -91,6 +95,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isCreator, setIsCreator] = useState(false);
 
   const userIdRef = useRef<string | null>(null);
+  const qc = useQueryClient();
+  const [reconnecting, setReconnecting] = useState(false);
+  /** Set by our own signOut, so a deliberate sign-out is never "restored". */
+  const signingOutRef = useRef(false);
+  const restoringRef = useRef(false);
+
+  const keep = useCallback((session: Session | null) => {
+    if (session?.access_token && session.refresh_token && session.user) writeBackup(browserStorage(), session);
+  }, []);
   const hydrate = useCallback(async (nextUser: User | null) => {
     setUser(nextUser);
     if (!nextUser) {
@@ -128,6 +141,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  /**
+   * The session went missing without a Sign out (usually the server was down
+   * while the login renewed). Stay signed in with the saved copy and keep
+   * retrying until the server answers. Drop it only if the server says the
+   * login itself is finished.
+   */
+  const restore = useCallback(async () => {
+    if (restoringRef.current) return;
+    const backup = readBackup(browserStorage());
+    if (!backup) return;
+    restoringRef.current = true;
+    setReconnecting(true);
+    userIdRef.current = backup.user.id;
+    setUser((u) => (u?.id === backup.user.id ? u : (backup.user as unknown as User)));
+    try {
+      for (let attempt = 0; ; attempt++) {
+        if (signingOutRef.current) return;
+        let error: AuthErrorLike = null;
+        let session: Session | null = null;
+        try {
+          const res = await withTimeout(supabase.auth.setSession({ access_token: backup.access_token, refresh_token: backup.refresh_token }), 12_000, "restore");
+          session = res.data.session;
+          if (res.error) error = { name: res.error.name, status: res.error.status, code: res.error.code, message: res.error.message };
+        } catch (e) {
+          error = e as Error;
+        }
+        if (session) {
+          keep(session);
+          userIdRef.current = session.user.id;
+          setReconnecting(false);
+          await hydrate(session.user);
+          void qc.invalidateQueries();
+          return;
+        }
+        if (loginIsDead(error)) {
+          clearBackup(browserStorage());
+          setReconnecting(false);
+          userIdRef.current = null;
+          await hydrate(null);
+          return;
+        }
+        // Server not answering yet: wait, and try sooner if the phone comes back online.
+        await new Promise<void>((resolve) => {
+          const done = () => { clearTimeout(t); window.removeEventListener("online", done); resolve(); };
+          const t = setTimeout(done, retryDelay(attempt));
+          window.addEventListener("online", done);
+        });
+      }
+    } finally {
+      restoringRef.current = false;
+    }
+  }, [hydrate, keep, qc]);
+
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -151,12 +217,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) return;
       }
       if (!active) return;
+      if (session) keep(session);
+      else if (readBackup(browserStorage())) {
+        // A login is saved but couldn't be restored (server down): open the app
+        // signed in and keep restoring in the background.
+        void restore();
+        if (active) setReady(true);
+        return;
+      }
       userIdRef.current = session?.user?.id ?? null;
       await hydrate(session?.user ?? null);
       if (active) setReady(true);
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session) keep(session);
       const nextId = session?.user?.id ?? null;
+      // Dropped without a Sign out: keep the person signed in and restore.
+      if (event === "SIGNED_OUT" && !signingOutRef.current && readBackup(browserStorage())) {
+        void restore();
+        return;
+      }
       // Token refreshes are ignored only when they don't change who is signed in;
       // a late successful refresh must restore a login the launch missed.
       if ((event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") && nextId === userIdRef.current) return;
@@ -168,7 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, [hydrate]);
+  }, [hydrate, keep, restore]);
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.auth.getUser();
@@ -177,15 +257,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (username: string, password: string, remember = true) => {
     let error: AuthErrorLike = null;
-    try {
-      const res = await withTimeout(
-        supabase.auth.signInWithPassword({ email: usernameToEmail(username), password }),
-        LAUNCH_LIMITS.signInMs,
-        "sign-in",
-      );
-      if (res.error) error = { name: res.error.name, status: res.error.status, code: res.error.code, message: res.error.message };
-    } catch (e) {
-      error = e as Error;
+    // A server that isn't answering gets a few more tries before we give up;
+    // a wrong password or a rate limit is reported straight away.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      error = null;
+      try {
+        const res = await withTimeout(
+          supabase.auth.signInWithPassword({ email: usernameToEmail(username), password }),
+          LAUNCH_LIMITS.signInMs,
+          "sign-in",
+        );
+        if (res.error) error = { name: res.error.name, status: res.error.status, code: res.error.code, message: res.error.message };
+      } catch (e) {
+        error = e as Error;
+      }
+      if (!error || signInProblem(error) !== "unreachable") break;
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 3_000 * (attempt + 1)));
     }
     // Only blame the password when the server actually said it was wrong.
     if (error) throw new Error(signInMessage(error));
@@ -196,7 +283,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    signingOutRef.current = true;
+    clearBackup(browserStorage());
+    setReconnecting(false);
+    try {
+      await supabase.auth.signOut();
+    } finally {
+      signingOutRef.current = false;
+    }
     setMyTeamId(null);
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("bb-active-league");
@@ -204,11 +298,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ ready, user, profile, isCommish, isSiteAdmin, isCreator, refresh, signIn, signOut }),
-    [ready, user, profile, isCommish, isSiteAdmin, isCreator, refresh, signIn, signOut],
+    () => ({ ready, user, profile, isCommish, isSiteAdmin, isCreator, reconnecting, refresh, signIn, signOut }),
+    [ready, user, profile, isCommish, isSiteAdmin, isCreator, reconnecting, refresh, signIn, signOut],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {reconnecting && (
+        <div role="status" className="pointer-events-none fixed inset-x-0 top-[max(0.5rem,var(--safe-top))] z-[200] flex justify-center px-3">
+          <p className="pointer-events-auto flex items-center gap-2 rounded-full border border-border bg-surface-2/95 px-3 py-1.5 text-[12px] font-medium text-foreground shadow-lg backdrop-blur">
+            <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-warning" />
+            BB Sports servers aren't answering. You're still signed in — reconnecting…
+          </p>
+        </div>
+      )}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
