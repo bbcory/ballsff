@@ -307,9 +307,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
       {reconnecting && (
         <div role="status" className="pointer-events-none fixed inset-x-0 top-[max(0.5rem,var(--safe-top))] z-[200] flex justify-center px-3">
-          <p className="pointer-events-auto flex items-center gap-2 rounded-full border border-border bg-surface-2/95 px-3 py-1.5 text-[12px] font-medium text-foreground shadow-lg backdrop-blur">
-            <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-warning" />
-            BB Sports servers aren't answering. You're still signed in — reconnecting…
+          <p className="pointer-events-auto flex items-center gap-2 rounded-full border border-border bg-surface-2/95 py-1 pl-3 pr-1 text-[12px] font-medium text-foreground shadow-lg backdrop-blur">
+            <span aria-hidden className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-warning" />
+            <span>Can't reach BB Sports. Reconnecting…</span>
+            {/* Always a way out: never trap someone in a login that won't come back. */}
+            <button
+              type="button"
+              className="min-h-8 shrink-0 rounded-full bg-primary px-3 text-[12px] font-bold text-primary-foreground"
+              onClick={() => { void signOut().finally(() => { window.location.assign("/login"); }); }}
+            >
+              Sign in again
+            </button>
           </p>
         </div>
       )}
