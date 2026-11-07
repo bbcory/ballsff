@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { SectionCard } from "@/components/league/section-card";
 import { useAuth } from "@/lib/auth";
 import { BB_CURVES, BB_SPORTS, bbTier, weightsFor, type BBSport } from "@/lib/bb-score";
+import { BBUpgradePanel } from "@/components/admin/bb-upgrade-panel";
 
 export const Route = createFileRoute("/_league/bb-score")({
   head: () => ({
@@ -49,10 +50,14 @@ function BBScoreInternals() {
     <>
       <PageHeader eyebrow="Private" title="BB Score internals" description="Owner-only reference for the grading model." />
 
+      <SectionCard title="BB Score v2 upgrade">
+        <BBUpgradePanel />
+      </SectionCard>
+
       <SectionCard title="What people see">
         <p className="text-sm text-muted-foreground">
           Only the number and a tier word ever leave this page: {bbTier(96)} at 92+, {bbTier(85)} at 82+,{" "}
-          {bbTier(70)} at 68+, {bbTier(55)} at 50+, {bbTier(40)} below that. The weights and curve stay private.
+          {bbTier(72)} at 70+, {bbTier(60)} at 55+, {bbTier(45)} at 40+, {bbTier(30)} at 25+, {bbTier(10)} below that. The weights and curve stay private.
         </p>
       </SectionCard>
 
@@ -67,8 +72,11 @@ function BBScoreInternals() {
       <SectionCard title="Two layers">
         <p className="text-sm text-muted-foreground">
           First a raw, uncapped impact value is built from the box score using sport-specific weights, then it is
-          adjusted for efficiency, turnovers, leverage and the team result. That impact is mapped to 0-100 by a
-          ladder of anchor points per sport, with an asymptotic tail past the top anchor.
+          adjusted for efficiency (including catch rate and yards per target), clutch scoring from play-by-play,
+          overtime, opponent defense and the team result. v2 maps impact to 0-100 with a curve per sport and
+          position group calibrated from real games, so every score means the same rarity everywhere: 40 is a
+          median line, 66 top 10%, 82 top 1.5%, 88 top 0.5%, 92 top 0.15%. The ladders below are the fallback
+          for groups without enough games yet.
         </p>
       </SectionCard>
 

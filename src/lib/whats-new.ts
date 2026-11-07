@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "BB Score 2.0: every score is now graded against players at the same position and calibrated from real games, so a monster defensive game counts as much as a big QB day and an 88 means the same rarity in every sport. It also counts catch rate, clutch scoring late in close games, overtime and the strength of the defense. Past games, cards, Moments and Pick 5 totals were re-graded to match | /live",
   "Cards expansion: four new finishes — Stained Glass (/150), Nebula (/99) with shooting stars and a rare UFO, Molten (/25) with a dripping lava number, and the Black 1/1 with a diamond border (one copy per game, ever). Six new inserts can land in any pack in any finish: City Lights, Boom, Milestone, Rookie, Duo (counts for both players) and Holiday. Each rare card has its own reveal, and Top pulls today shows the biggest pulls in the app (turn on Hide my pulls to stay off it) | /cards",
   "Packs now pull from the whole NBA and NFL season so far, not just the last two weeks, so opening night can show up as easily as last night. Tap \"How rare is each?\" on the Packs page (or a card's finish) to see every finish, how often it drops and how many are printed | /cards",
   "New box scores: a cleaner line score with team tiles, a Game leaders face-off, team stats with bars in each team's colors, and team tabs with summary chips, team-color headshot rings and each team high lit in gold | /live",

@@ -1,6 +1,6 @@
 # BB Score v2 — ready to build
 
-Status: approved in principle by Cory (Nov 7, 2026). Build after the pack-odds admin tool. Cory wants all of it,
+Status: BUILT (Nov 7, 2026). Card XP is recomputed onto the new scores (Cory: every count updated). Cory wants all of it,
 and every BB Score shown or used anywhere in the app moved to the new scores.
 
 ## Findings (current engine, src/lib/bb-score.ts)

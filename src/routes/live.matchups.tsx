@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { getBBCurves } from "@/lib/bb-score.functions";
 import { ArrowDown, ArrowUp, Info, Search, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { hasBBScore } from "@/lib/bb-score";
+import { hasBBScore, setBBCurves } from "@/lib/bb-score";
 
 import { APP_NAME } from "@/lib/app-config";
 import { LiveShell } from "@/components/live/live-shell";
@@ -78,6 +79,9 @@ function MatchupsPage() {
   const set = (patch: Partial<Search>) => void navigate({ search: (s: Search) => ({ ...s, ...patch }), replace: true });
   const { sport, mode } = search;
 
+  // BB Scores here are worked out on the device: load the calibrated v2 curves so they match stored grades.
+  const curves = useQuery({ queryKey: ["bb-curves"], queryFn: () => getBBCurves(), staleTime: 600_000 });
+  if (curves.data) setBBCurves(curves.data.curves);
   const a = useQuery(playerHistoryQuery(sport, search.p));
   const b = useQuery({ ...playerHistoryQuery(sport, search.p2), enabled: mode === "player" && Boolean(search.p2) });
   const ha = a.data?.history ?? null;

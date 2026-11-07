@@ -7,7 +7,7 @@ import { isHoops, isBaseball } from "@/lib/sports-config";
  * result. Screens only ever read the stored grades.
  */
 
-import { computeBBScore, hasBBScore, type BBSport, type BBStats } from "./bb-score";
+import { BB_VERSION, computeBBScore, hasBBScore, setBBCurves, type BBCurves, type BBSport, type BBStats } from "./bb-score";
 import { sportConfig, type SportKey } from "./sports-config";
 import { getSportGameRow } from "./sports-scores.server";
 
@@ -16,6 +16,75 @@ const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
+}
+
+/* ------------------------------------------------------ v2 calibration data */
+
+export const CURVES_KEY = "bb_curves_v2";
+export const OPPONENT_KEY = "bb_opponent_v2";
+/** Opponent defense factors: sport → team code → position group → factor (0.94–1.06). */
+export type OpponentFactors = Record<string, Record<string, Record<string, number>>>;
+
+let CAL: { curves: BBCurves; opponent: OpponentFactors; v2: boolean; at: number } | null = null;
+
+/** Calibrated curves + opponent factors (site_settings), and whether 0189's columns exist. Cached 10 min. */
+export async function loadCalibration(force = false) {
+  if (!force && CAL && Date.now() - CAL.at < 600_000) return CAL;
+  const db = await admin();
+  const [{ data }, probe] = await Promise.all([
+    db.from("site_settings").select("key, value").in("key", [CURVES_KEY, OPPONENT_KEY]),
+    db.from("player_game_scores").select("bb_version").limit(1),
+  ]);
+  const rows = new Map(((data ?? []) as Array<{ key: string; value: unknown }>).map((r) => [r.key, r.value]));
+  CAL = { curves: (rows.get(CURVES_KEY) ?? {}) as BBCurves, opponent: (rows.get(OPPONENT_KEY) ?? {}) as OpponentFactors, v2: !probe.error, at: Date.now() };
+  setBBCurves(CAL.curves);
+  return CAL;
+}
+
+/**
+ * Clutch share per athlete from play-by-play: points scored while the game was
+ * close and late (hoops: final period/OT, last 5:00, within 5; football: 4th/OT,
+ * within 8). Missing or odd feeds simply give no clutch bonus.
+ */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function leverageFrom(sport: BBSport, summary: unknown): Map<string, number> {
+  const out = new Map<string, number>();
+  try {
+    const s = summary as { plays?: unknown[]; drives?: { previous?: Array<{ plays?: unknown[] }> } };
+    const plays: any[] = (s.plays ?? (s.drives?.previous ?? []).flatMap((d) => d.plays ?? [])) as any[];
+    if (!plays.length) return out;
+    const hoops = isHoops(sport);
+    const football = sport === "nfl" || sport === "ncaaf";
+    if (!hoops && !football) return out;
+    const finalPeriod = sport === "ncaam" ? 2 : 4;
+    const total = new Map<string, number>(), clutch = new Map<string, number>();
+    let prevHome = 0, prevAway = 0;
+    for (const p of plays) {
+      const home = Number(p.homeScore ?? prevHome), away = Number(p.awayScore ?? prevAway);
+      const pts = Math.max(0, home - prevHome) + Math.max(0, away - prevAway);
+      const marginBefore = Math.abs(prevHome - prevAway);
+      prevHome = home; prevAway = away;
+      if (!p.scoringPlay || !pts) continue;
+      const parts: any[] = Array.isArray(p.participants) ? p.participants : [];
+      const typed = parts.filter((x) => /scorer|rusher|receiver|returner|kicker/i.test(String(x.type ?? "")));
+      const who = (typed.length ? typed : parts.slice(0, 1)).map((x) => String(x.athlete?.id ?? "")).filter(Boolean);
+      if (!who.length) continue;
+      const period = Number(p.period?.number ?? 0);
+      const clock = String(p.clock?.displayValue ?? "");
+      const [mm, ss] = clock.split(":").map(Number);
+      const secs = Number.isFinite(mm) ? (mm ?? 0) * 60 + (Number.isFinite(ss) ? ss ?? 0 : 0) : 9999;
+      const late = hoops ? period > finalPeriod || (period === finalPeriod && secs <= 300) : period >= 4;
+      const close = marginBefore <= (hoops ? 5 : 8);
+      for (const id of who) {
+        total.set(id, (total.get(id) ?? 0) + pts);
+        if (late && close) clutch.set(id, (clutch.get(id) ?? 0) + pts);
+      }
+    }
+    for (const [id, t] of total) if (t >= 6) out.set(id, Math.min(1, (clutch.get(id) ?? 0) / t));
+  } catch {
+    // no clutch data
+  }
+  return out;
 }
 
 interface SummaryAthlete {
@@ -119,6 +188,7 @@ function footballStats(block: SummaryBlock, stats: string[]): BBStats {
     out["rec"] = toNumber(at("receptions"));
     out["rec_yd"] = toNumber(at("receivingYards"));
     out["rec_td"] = toNumber(at("receivingTouchdowns"));
+    if (has("receivingTargets")) out["rec_tgt"] = toNumber(at("receivingTargets"));
   }
   if (group.includes("fumbles")) {
     out["fum_lost"] = toNumber(at("fumblesLost"));
@@ -130,6 +200,7 @@ function footballStats(block: SummaryBlock, stats: string[]): BBStats {
     out["tfl"] = toNumber(at("tacklesForLoss"));
     out["pass_def"] = toNumber(at("passesDefended"));
     out["def_td"] = toNumber(at("defensiveTouchdowns"));
+    if (has("QBHits")) out["qb_hits"] = toNumber(at("QBHits"));
   }
   if (group.includes("interceptions")) {
     out["def_int"] = toNumber(at("interceptions"));
@@ -325,6 +396,8 @@ export async function harvestGame(sport: SportKey, externalId: string, competiti
       ? (summary?.rosters ?? []).map((r) => ({ team: r.team ?? {}, statistics: [{ name: "soccer", athletes: (r.roster ?? []) as SummaryAthlete[] }] }))
       : (summary?.boxscore?.players ?? []);
   if (!teams.length) return { graded: 0 };
+  const cal = await loadCalibration().catch(() => null);
+  const leverage = game.status === "post" ? leverageFrom(sport as BBSport, summary) : new Map<string, number>();
 
   const rows: Array<{
     sport: string;
@@ -342,16 +415,20 @@ export async function harvestGame(sport: SportKey, externalId: string, competiti
     headline: string;
     is_final: boolean;
     updated_at: string;
+    bb_version?: number;
+    pos_group?: string;
   }> = [];
   for (const team of teams) {
     const code = team.team?.abbreviation ?? "";
-    const isHome = code === game.home.code;
+    const isHome: boolean = code === game.home.code;
     const teamScore = isHome ? game.home.score : game.away.score;
     const oppScore = isHome ? game.away.score : game.home.score;
     const final = game.status === "post";
+    const oppCode = isHome ? game.away.code : game.home.code;
     const ctx = {
       won: final ? teamScore > oppScore : null,
       margin: teamScore - oppScore,
+      periods: final ? Number(game.period ?? 0) || undefined : undefined,
     };
 
     const byAthlete = new Map<string, { athlete: SummaryAthlete; stats: BBStats }>();
@@ -370,7 +447,10 @@ export async function harvestGame(sport: SportKey, externalId: string, competiti
     }
 
     for (const [id, entry] of byAthlete) {
-      const result = computeBBScore(sport as BBSport, entry.stats, ctx);
+      const position = entry.athlete.athlete?.position?.abbreviation || (entry.athlete as SoccerRosterEntry).position?.abbreviation || "";
+      const pre = computeBBScore(sport as BBSport, entry.stats, { ...ctx, position });
+      const opponent = cal?.opponent?.[sport]?.[oppCode]?.[pre.group];
+      const result = computeBBScore(sport as BBSport, entry.stats, { ...ctx, position, leverage: leverage.get(id), opponent });
       if (result.impact <= 0 && result.score <= 0) continue;
       rows.push({
         sport,
@@ -391,6 +471,8 @@ export async function harvestGame(sport: SportKey, externalId: string, competiti
         headline: headlineFor(sport as BBSport, entry.stats),
         is_final: final,
         updated_at: new Date().toISOString(),
+        // v2 only once this sport is calibrated; earlier rows stay below v2 so the re-grade picks them up.
+        ...(cal?.v2 ? { bb_version: Object.keys(cal.curves).some((k) => k.startsWith(`${sport}:`)) ? BB_VERSION : 1, pos_group: result.group } : {}),
       });
     }
   }

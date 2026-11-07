@@ -312,7 +312,7 @@ export function gameBBScore(sport: string, g: HistoryGame, position = ""): numbe
       ...(keeper ? { saves: n(s, "saves"), goals_conceded: conceded, clean_sheet: conceded === 0 ? 1 : 0 } : {}),
     };
   }
-  return computeBBScore(sport, stats, { won, margin }).score;
+  return computeBBScore(sport, stats, { won, margin, position }).score;
 }
 
 /** Average BB Score across games, ignoring games without one. */

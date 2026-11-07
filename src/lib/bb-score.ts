@@ -25,13 +25,22 @@ export function hasBBScore(sport: string): sport is BBSport {
 
 export type BBStats = Record<string, number>;
 
+/** BB Score version: 2 = position-aware calibrated curves, targets, OT, opponent strength, clutch. */
+export const BB_VERSION = 2;
+
 export interface BBContext {
   /** true = player's team won, false = lost, null = unknown/in progress. */
-  won?: boolean | null;
+  won?: boolean | null | undefined;
   /** Final margin from this player's point of view (negative when losing). */
-  margin?: number;
+  margin?: number | undefined;
   /** 0-1: share of this player's scoring that came in close/late moments. */
-  leverage?: number;
+  leverage?: number | undefined;
+  /** Periods played (5 = one overtime in a 4-quarter sport). */
+  periods?: number | undefined;
+  /** Opponent defense factor (0.94 soft … 1.06 elite), from calibration. */
+  opponent?: number | undefined;
+  /** Box-score position (G, F, C, QB, DEF…); inferred from the stat line when missing. */
+  position?: string | undefined;
 }
 
 export interface BBResult {
@@ -39,6 +48,8 @@ export interface BBResult {
   score: number;
   components: Record<string, number>;
   tier: string;
+  /** Position group the score was graded against (e.g. "QB", "DEF", "G"). */
+  group: string;
 }
 
 /* ------------------------------------------------------------- weight sets */
@@ -49,21 +60,22 @@ type WeightSet = Record<string, number>;
 export const FOOTBALL_WEIGHTS: WeightSet = {
   pass_yd: 0.04,
   pass_td: 4,
-  pass_int: -3.5,
+  pass_int: -4.5,
   pass_cmp: 0.1,
-  pass_sacked: -0.6,
+  pass_sacked: -0.8,
   rush_yd: 0.1,
   rush_td: 5,
-  rec: 0.8,
+  rec: 0.6,
   rec_yd: 0.1,
   rec_td: 5,
   fum_lost: -4,
-  tackles: 0.55,
-  tfl: 1.2,
-  sacks: 3.5,
+  tackles: 0.7,
+  tfl: 2,
+  sacks: 4.5,
+  qb_hits: 1.5,
   def_int: 6,
-  pass_def: 1.5,
-  forced_fum: 3,
+  pass_def: 2,
+  forced_fum: 3.5,
   fum_rec: 2.5,
   def_td: 6,
   fgm: 3,
@@ -81,7 +93,7 @@ export const BASKETBALL_WEIGHTS: WeightSet = {
   tov: -2,
   pf: -0.3,
   fg3m: 0.5,
-  plus_minus: 0.15,
+  plus_minus: 0.1,
 };
 
 export const BASEBALL_WEIGHTS: WeightSet = {
@@ -337,6 +349,9 @@ function efficiency(sport: BBSport, stats: BBStats): number {
     let bonus = 0;
     if (att >= 10) bonus += (num(stats, "pass_yd") / att - 7) * att * 0.09;
     if (carries >= 6) bonus += (num(stats, "rush_yd") / carries - 4.2) * carries * 0.14;
+    // Receivers: catch rate and yards per target (needs targets from the box score).
+    const tgt = num(stats, "rec_tgt");
+    if (tgt >= 4) bonus += (num(stats, "rec") / tgt - 0.65) * tgt * 1.2 + (num(stats, "rec_yd") / tgt - 8) * tgt * 0.12;
     return bonus;
   }
   if (isBaseball(sport)) {
@@ -359,16 +374,138 @@ function efficiency(sport: BBSport, stats: BBStats): number {
   return 0;
 }
 
-/** Winning nudges a line up; padding stats in a blowout loss nudges it down. */
+/**
+ * Result: a close win nudges a line up, a close loss slightly down. A blowout
+ * loss trims more (padding stats when it's decided), and a blowout win gets no
+ * win bonus (garbage time).
+ */
 function resultModifier(sport: BBSport, ctx: BBContext): number {
   if (ctx.won == null) return 1;
-  if (ctx.won) return 1.05;
   const margin = Math.abs(ctx.margin ?? 0);
   const blowout = isHoops(sport) ? 20 : sport === "nfl" || sport === "ncaaf" ? 17 : sport === "soccer" ? 3 : 5;
-  return margin >= blowout ? 0.9 : 0.96;
+  if (ctx.won) return margin >= blowout ? 1 : 1.04;
+  return margin >= blowout ? 0.95 : 0.98;
 }
 
-export function computeBBScore(sport: BBSport, stats: BBStats, ctx: BBContext = {}): BBResult {
+/** Regulation length and one overtime's length (minutes) for sports with a clock. */
+const CLOCK: Partial<Record<BBSport, { periods: number; minutes: number; ot: number }>> = {
+  nba: { periods: 4, minutes: 48, ot: 5 },
+  wnba: { periods: 4, minutes: 40, ot: 5 },
+  ncaam: { periods: 2, minutes: 40, ot: 5 },
+  ncaaw: { periods: 4, minutes: 40, ot: 5 },
+  nhl: { periods: 3, minutes: 60, ot: 5 },
+  nfl: { periods: 4, minutes: 60, ot: 10 },
+};
+
+/** Overtime adds minutes and counting stats; scale them back toward regulation. */
+export function overtimeFactor(sport: BBSport, periods: number | undefined): number {
+  const c = CLOCK[sport];
+  if (!c || !periods || periods <= c.periods) return 1;
+  const extra = (periods - c.periods) * c.ot;
+  return Math.pow(c.minutes / (c.minutes + extra), 0.7);
+}
+
+const DEF_POS = new Set(["DE", "DT", "NT", "DL", "EDGE", "LB", "OLB", "ILB", "MLB", "CB", "S", "FS", "SS", "DB", "SAF", "DEF"]);
+
+/** The position group a line is graded against. Calibrated curves are per sport + group. */
+export function positionGroup(sport: BBSport, stats: BBStats, position = ""): string {
+  const p = position.toUpperCase();
+  if (sport === "nfl" || sport === "ncaaf") {
+    if (p === "QB" || num(stats, "pass_att") >= 8) return "QB";
+    if (p === "K" || p === "PK" || p === "P" || num(stats, "fgm") || num(stats, "fg_miss") || num(stats, "xpm")) return "K";
+    if (DEF_POS.has(p) || num(stats, "tackles") || num(stats, "sacks") || num(stats, "def_int") || num(stats, "pass_def")) return "DEF";
+    if (p === "RB" || p === "FB" || (num(stats, "rush_att") >= Math.max(3, num(stats, "rec")))) return "RB";
+    return "WR";
+  }
+  if (isHoops(sport)) {
+    if (p.includes("C")) return "C";
+    if (p.includes("G")) return "G";
+    if (p.includes("F")) return "F";
+    return num(stats, "ast") > num(stats, "reb") ? "G" : "F";
+  }
+  if (isBaseball(sport)) return num(stats, "ip") > 0 ? "P" : "H";
+  if (sport === "nhl") return num(stats, "saves") || num(stats, "shots_against") ? "G" : "S";
+  if (sport === "soccer") return p === "G" || p === "GK" || stats["saves"] !== undefined || stats["goals_conceded"] !== undefined ? "GK" : "O";
+  return "";
+}
+
+/**
+ * Until calibration has run for a group, impacts are scaled onto the sport
+ * ladder by hand so positions land closer together (a routine QB day no longer
+ * beats an elite pass-rush day).
+ */
+const GROUP_SCALE: Record<string, number> = { QB: 0.82, RB: 1, WR: 1, DEF: 1.55, K: 1.2, C: 0.9 };
+
+/* ----------------------------------------------------------- calibration */
+
+/** Calibrated curves, keyed "sport:group" → [impact, score] anchors (site_settings bb_curves_v2). */
+export type BBCurves = Record<string, Array<[number, number]>>;
+
+let ACTIVE: BBCurves = {};
+/** Load calibrated curves (server: from site_settings; client: from getBBCurves). */
+export function setBBCurves(curves: BBCurves | null | undefined) {
+  ACTIVE = curves ?? {};
+}
+export function activeBBCurves(): BBCurves {
+  return ACTIVE;
+}
+
+/**
+ * Percentile → score targets. Each score means the same rarity in every sport
+ * and position: the median graded line is 40, top 10% is 66, top 1.5% is 82,
+ * top 0.5% is 88, top 0.15% is 92.
+ */
+export const CALIBRATION_TARGETS: Array<[number, number]> = [
+  [0.25, 22], [0.5, 40], [0.75, 55], [0.9, 66], [0.96, 75], [0.985, 82], [0.995, 88], [0.9985, 92], [0.9997, 96],
+];
+/** Fewest lines a group needs before it gets its own curve. */
+export const CALIBRATION_MIN = 300;
+
+function quantile(sorted: number[], q: number): number {
+  if (!sorted.length) return 0;
+  const i = Math.min(sorted.length - 1, Math.max(0, q * (sorted.length - 1)));
+  const lo = Math.floor(i), hi = Math.ceil(i);
+  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (i - lo);
+}
+
+/** Build a curve from real impacts (positive ones). Null when there aren't enough lines. */
+export function calibrateCurve(impacts: number[]): Array<[number, number]> | null {
+  const xs = impacts.filter((x) => Number.isFinite(x) && x > 0).sort((a, b) => a - b);
+  if (xs.length < CALIBRATION_MIN) return null;
+  const out: Array<[number, number]> = [[0, 0]];
+  const push = (x: number, y: number) => {
+    const prev = out[out.length - 1]!;
+    out.push([Math.max(x, prev[0] + 0.01), y]);
+  };
+  for (const [q, score] of CALIBRATION_TARGETS) push(Math.round(quantile(xs, q) * 100) / 100, score);
+  // The best line in the sample sits at 98.5; the tail above it creeps toward 100.
+  push(Math.round(xs[xs.length - 1]! * 100) / 100, 98.5);
+  return out;
+}
+
+function ladderScore(anchors: Array<[number, number]>, impact: number): number {
+  if (!(impact > 0)) return 0;
+  for (let i = 1; i < anchors.length; i += 1) {
+    const [x0, y0] = anchors[i - 1]!;
+    const [x1, y1] = anchors[i]!;
+    if (impact <= x1) return round1(y0 + ((impact - x0) / (x1 - x0)) * (y1 - y0));
+  }
+  const [xTop, yTop] = anchors[anchors.length - 1]!;
+  return round1(yTop + (100 - yTop) * (1 - Math.exp(-(impact - xTop) / (xTop * 0.7))));
+}
+
+/** Score for an impact in a sport + position group (calibrated when available). */
+export function scoreFor(sport: BBSport, group: string, impact: number, curves: BBCurves = ACTIVE): number {
+  const cal = curves[`${sport}:${group}`];
+  if (cal && cal.length >= 3) return ladderScore(cal, impact);
+  return ladderScore(BB_CURVES[sport].anchors, impact * (GROUP_SCALE[group] ?? 1));
+}
+
+/**
+ * Impact before position calibration: weighted stats, efficiency, clutch,
+ * overtime, result and opponent. This is what calibration ranks.
+ */
+export function computeImpact(sport: BBSport, stats: BBStats, ctx: BBContext = {}): { impact: number; components: Record<string, number> } {
   const weights = weightsFor(sport);
   const components: Record<string, number> = {};
   let base = 0;
@@ -388,11 +525,29 @@ export function computeBBScore(sport: BBSport, stats: BBStats, ctx: BBContext = 
   if (leverage && base > 0) {
     const bonus = Math.round(base * leverage * 0.08 * 100) / 100;
     components["clutch"] = bonus;
+    components["leverage"] = Math.round(leverage * 100) / 100;
     base += bonus;
   }
 
+  const ot = overtimeFactor(sport, ctx.periods);
+  if (ot < 1 && base > 0) {
+    components["overtime"] = Math.round(base * (ot - 1) * 100) / 100;
+    base *= ot;
+  }
+
+  const opp = Math.max(0.94, Math.min(1.06, ctx.opponent ?? 1));
+  if (opp !== 1 && base > 0) {
+    components["opponent"] = Math.round(base * (opp - 1) * 100) / 100;
+    base *= opp;
+  }
+
   const mod = resultModifier(sport, ctx);
-  const impact = Math.round(base * mod * 100) / 100;
-  const score = curveToScore(sport, impact);
-  return { impact, score, components, tier: bbTier(score) };
+  return { impact: Math.round(base * mod * 100) / 100, components };
+}
+
+export function computeBBScore(sport: BBSport, stats: BBStats, ctx: BBContext = {}, curves: BBCurves = ACTIVE): BBResult {
+  const { impact, components } = computeImpact(sport, stats, ctx);
+  const group = positionGroup(sport, stats, ctx.position ?? "");
+  const score = scoreFor(sport, group, impact, curves);
+  return { impact, score, components, tier: bbTier(score), group };
 }

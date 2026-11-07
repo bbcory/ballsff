@@ -1338,6 +1338,13 @@
       "when": 1794030127463,
       "tag": "0189_0188_card_odds_boosts",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1794030266295,
+      "tag": "0190_bb_score_v2",
+      "breakpoints": true
     }
   ]
 }

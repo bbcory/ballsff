@@ -39,6 +39,12 @@ export const Route = createFileRoute("/api/public/hooks/refresh-grading")({
             }
           }
 
+          // BB Score v2 upgrade: a short slice per run until every stored grade is re-graded.
+          const bbUpgrade = await import("@/lib/bb-upgrade.server").then((m) => m.runUpgradeBatch(15_000)).catch((error) => {
+            console.error("[bb-upgrade] slice failed", error);
+            return null;
+          });
+
           // Player Cards level up from the BB Scores just stored; Moments drop once a night is final.
           // Both are applied once per card/game and once per sport-night, so frequent runs are safe.
           const cardsJob = await import("@/lib/cards.server");
@@ -63,7 +69,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-grading")({
             })),
           );
 
-          return { graded, gradedLive, scoring, cardXp, cardDrops, moments };
+          return { graded, gradedLive, scoring, cardXp, cardDrops, moments, bbUpgrade: bbUpgrade ? { status: bbUpgrade.status, remaining: bbUpgrade.remaining } : null };
         });
 
         if (outcome.skipped) {
