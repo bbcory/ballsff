@@ -39,3 +39,23 @@ describe("session keeper", () => {
     expect(readBackup(s)).toBeNull();
   });
 });
+
+describe("sign out", () => {
+  it("falls back to a local sign-out and wipes the stored login when the server is down", async () => {
+    const { signOutEverywhereOrLocal } = await import("../src/lib/session-keeper");
+    const store = new Map<string, string>([["sb-abc-auth-token", "x"], ["bb-session-backup", "y"], ["keep", "z"]]);
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k), key: () => null, clear: () => store.clear(), get length() { return store.size; } } as unknown as Storage;
+    Object.defineProperty(storage, "keys", { value: undefined });
+    const scopes: string[] = [];
+    const auth = { signOut: async (o?: { scope?: string }) => { scopes.push(o?.scope ?? "global"); return { error: o?.scope === "local" ? new Error("still failing") : new Error("Failed to fetch") }; } };
+    // Object.keys on a plain object needs real own keys:
+    const plain = Object.assign(Object.create(null), Object.fromEntries(store)) as Record<string, string>;
+    const s2 = { ...storage, removeItem: (k: string) => { store.delete(k); delete plain[k]; } } as unknown as Storage;
+    Object.assign(s2, plain);
+    await signOutEverywhereOrLocal(auth as never, s2);
+    expect(scopes).toEqual(["global", "local"]);
+    expect(store.has("sb-abc-auth-token")).toBe(false);
+    expect(store.has("bb-session-backup")).toBe(false);
+    expect(store.has("keep")).toBe(true);
+  });
+});

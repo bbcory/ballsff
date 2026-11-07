@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { setMyTeamId } from "./my-team";
 import { usernameToEmail } from "./account.functions";
 import { LAUNCH_LIMITS, signInMessage, signInProblem, withTimeout, type AuthErrorLike } from "./auth-errors";
-import { browserStorage, clearBackup, loginIsDead, readBackup, retryDelay, writeBackup } from "./session-keeper";
+import { browserStorage, clearBackup, loginIsDead, readBackup, retryDelay, signOutEverywhereOrLocal, writeBackup } from "./session-keeper";
 
 export type Profile = {
   user_id: string;
@@ -284,10 +284,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     signingOutRef.current = true;
-    clearBackup(browserStorage());
     setReconnecting(false);
     try {
-      await supabase.auth.signOut();
+      await signOutEverywhereOrLocal(supabase.auth, browserStorage());
+      userIdRef.current = null;
+      await hydrate(null);
     } finally {
       signingOutRef.current = false;
     }
@@ -295,7 +296,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("bb-active-league");
     }
-  }, []);
+  }, [hydrate]);
 
   const value = useMemo(
     () => ({ ready, user, profile, isCommish, isSiteAdmin, isCreator, reconnecting, refresh, signIn, signOut }),

@@ -86,3 +86,25 @@ export function clearBackup(storage: Pick<Storage, "removeItem"> | null) {
 export function browserStorage(): Storage | null {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
 }
+
+/**
+ * Sign out on this device no matter what the server is doing. The auth
+ * library's normal sign-out asks the server first and, if the server doesn't
+ * answer, gives up and leaves you signed in. Here a failed server call falls
+ * back to a local sign-out, and as a last resort the stored login is wiped.
+ */
+export async function signOutEverywhereOrLocal(auth: { signOut: (o?: { scope?: "global" | "local" | "others" }) => Promise<{ error: unknown }> }, storage: Storage | null) {
+  clearBackup(storage);
+  let cleared = false;
+  try {
+    const res = await Promise.race([auth.signOut(), new Promise<{ error: unknown }>((r) => setTimeout(() => r({ error: new Error("timeout") }), 6_000))]);
+    cleared = !res.error;
+  } catch { /* fall through */ }
+  if (!cleared) {
+    try { const res = await auth.signOut({ scope: "local" }); cleared = !res.error; } catch { /* fall through */ }
+  }
+  // Last resort: remove the stored login directly.
+  try {
+    if (storage) for (const k of Object.keys(storage)) if (/^sb-.*-auth-token/.test(k)) storage.removeItem(k);
+  } catch { /* fine */ }
+}

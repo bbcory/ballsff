@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 
 import { supabase } from "@/integrations/supabase/client";
+import { browserStorage, signOutEverywhereOrLocal } from "@/lib/session-keeper";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { reportClientError } from "@/lib/client-error-report";
 
@@ -67,11 +68,7 @@ export function AppError({
 
   const resetSession = async () => {
     setBusy(true);
-    try {
-      await supabase.auth.signOut();
-    } catch {
-      /* ignore — we're clearing local state anyway */
-    }
+    await signOutEverywhereOrLocal(supabase.auth, browserStorage());
     try {
       window.localStorage.removeItem("bb-active-league");
       window.sessionStorage.clear();
