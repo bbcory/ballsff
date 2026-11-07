@@ -34,16 +34,17 @@ const PAGES: GuidePage[] = [
     "Create with this player sends the player straight to Production with their data filled in.",
   ] },
   { title: "Production", lead: "Make graphics for social posts: player cards, comparisons, trade posts, game posts and charts.", tab: "content", points: [
-    "Choose a template, then pick players by tapping their cards.",
-    "The summary text is written from the player’s real data. Edit it any way you want.",
-    "Switch between post and story sizes, turn sections on or off, and check the phone preview.",
+    "Tap a This week's posts button (Booms, Duds, Waiver adds, Risers) to get a finished draft in one tap, or pick any topic. Each topic says the question it answers.",
+    "Pick or swap players by tapping their cards.",
+    "Each player's take is written from their real data, leading with the story that matters most. Re-draft for another, or write your own. Writing style sets the tone (Analyst, Hype, Blunt, Funny), your own phrases and words to never use.",
+    "Sizes: Story 9:16 for TikTok and Reels, Feed 4:5 for Instagram and Facebook posts, Square 1:1. Your scoring, size, layout, safe area and QR choices are remembered.",
     "Layouts: Equal rows, Lead spotlight, or Ranked list — compact numbered rows that keep a Top 5 readable on TikTok.",
     "Keep TikTok safe area on for TikTok and Reels: it keeps the story clear of the app's buttons and caption.",
     "The TikTok cover slide is your first slide: big headline, your players with a stat each, and a swipe prompt. Mystery mode hides who it is.",
-    "Save image downloads the finished graphic. Saved copies show up in Saved work.",
+    "Download PNG saves the graphic. Save all slides saves a whole carousel in posting order. Save updates the post you have open; Save as copy makes a new one in Saved work.",
   ] },
   { title: "Saved work", lead: "Everything you’ve made, in one place.", tab: "library", points: [
-    "Reopen any saved graphic to edit it or save it again.",
+    "Search by title and reopen any saved graphic to edit it. Saving it again updates it instead of making a duplicate.",
     "Your saved work is private to your account.",
   ] },
   { title: "Live Stream Desk", lead: "Answer viewer questions sent from bbsports.app/ask.", tab: "queue", adminOnly: true, points: [

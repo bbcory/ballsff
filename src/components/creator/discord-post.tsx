@@ -27,7 +27,7 @@ function toBase64(blob: Blob) {
  * same PNG as Download (render is the stage's own exporter), so what posts is
  * exactly what you see.
  */
-export function DiscordPostButton({ render, title, caption, disabled = false }: { render: () => Promise<Blob | null>; title: string; caption?: string | undefined; disabled?: boolean }) {
+export function DiscordPostButton({ render, title, caption, disabled = false, onPosted }: { render: () => Promise<Blob | null>; title: string; caption?: string | undefined; disabled?: boolean; onPosted?: (() => void) | undefined }) {
   const { isSiteAdmin } = useAuth();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   const [channel, setChannel] = useState<string>(""), [message, setMessage] = useState("");
@@ -47,6 +47,7 @@ export function DiscordPostButton({ render, title, caption, disabled = false }: 
       if (blob.size > DISCORD_MAX_IMAGE_BYTES) { toast.error("This image is too big for Discord (10 MB limit)."); return; }
       const result = await post({ data: { channel: selected.key as DiscordChannelKey, message, image: await toBase64(blob), filename: `bb-sports-${Date.now()}.png` } });
       writeLast(selected.key);
+      onPosted?.();
       setOpen(false);
       toast.success(`Posted to ${result.channel}`, result.link ? { action: { label: "Open", onClick: () => window.open(result.link ?? "", "_blank", "noopener") } } : undefined);
     } catch (error) {

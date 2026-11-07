@@ -8,7 +8,7 @@ import { outlookModel, type OutlookTone, type PlayerAge } from "./outlook-model"
 const toneText = (t?: OutlookTone) => (t === "good" ? "text-success" : t === "bad" ? "text-destructive" : "text-foreground");
 
 /** One-player full-surface outlook: week, rest of season and dynasty, with creator-picked callouts. */
-export function OutlookGraphic({ player, intel, pool, age, highlights, rating, summary, week, format }: { player: LabPlayer; intel: LabIntel | null | undefined; pool: LabPlayer[]; age: PlayerAge | null; highlights: string[]; rating: string; summary: string; week: number; format: "story" | "square" }) {
+export function OutlookGraphic({ player, intel, pool, age, highlights, rating, summary, week, format }: { player: LabPlayer; intel: LabIntel | null | undefined; pool: LabPlayer[]; age: PlayerAge | null; highlights: string[]; rating: string; summary: string; week: number; format: "story" | "portrait" | "square" }) {
   const m = outlookModel(player, intel, pool, age);
   const chart = cardContext(player, intel, "spotlight", week).sections.find((s) => s.kind === "chart");
   const keyTiles = m.horizons.flatMap((h) => h.tiles).filter((t) => highlights.includes(t.key));

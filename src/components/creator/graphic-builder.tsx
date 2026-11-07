@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowDown, ArrowUp, Check, Copy, FolderOpen, RefreshCw, Save, Sparkles, X, Eye } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, FolderOpen, Images, RefreshCw, Save, Sparkles, X, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { getGuestLab } from "@/lib/guest-lab.functions";
 import { getCreatorGame, getCreatorLibrary, saveCreatorContent, updateCreatorContent } from "@/lib/creator.functions";
@@ -10,7 +10,12 @@ import { explainStartSit } from "@/lib/start-sit-reasoning";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cardContext, GRAPHIC_TEMPLATES, graphicCandidates, graphicConfigSchema, PANIC_CALLS, ratingLabel, RATING_SCALES, suggestRating, templateInfo, type GraphicConfig, type GraphicRating, type GraphicTemplate } from "./graphic-model";
-import { draftSummary } from "./graphic-summary";
+import { DEFAULT_WRITER, writeTake, type WriterProfile } from "./graphic-summary";
+import { getCreatorWriter, rememberCreatorTakes, saveCreatorWriter } from "@/lib/creator-writer.functions";
+import { TopicPicker } from "./topic-picker";
+import { WriterSettings } from "./writer-settings";
+import { FORMAT_HEIGHT } from "./stage";
+import { saveImageToPhotos } from "@/lib/median-native";
 import { GraphicPlayers } from "./graphic-players";
 import { CreatorStage } from "./stage";
 import { CreatorPlayerDetail } from "./player-detail";
@@ -26,14 +31,32 @@ import { readTakeHistory, rememberTakes, writeTakeHistory } from "./graphic-summ
 import { LoadingLine } from "@/components/loading";
 
 const initialConfig: GraphicConfig = { kind: "social_graphic", template: "booms", preset: "ppr", ids: [], headline: "Biggest booms of the week", caption: "", week: 1, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "", stat: "targets" };
+const DEFAULTS_KEY = "bb-creator-defaults-v1:";
+type CreatorDefaults = Pick<GraphicConfig, "preset" | "format" | "layout" | "safe" | "qr">;
+function readDefaults(accountId: string): Partial<CreatorDefaults> {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(DEFAULTS_KEY + accountId) ?? "{}") as Record<string, unknown>;
+    const out: Partial<CreatorDefaults> = {};
+    if (["ppr", "half", "std", "sf", "tep"].includes(String(v["preset"]))) out.preset = v["preset"] as CreatorDefaults["preset"];
+    if (["story", "portrait", "square"].includes(String(v["format"]))) out.format = v["format"] as CreatorDefaults["format"];
+    if (["stack", "hero", "list"].includes(String(v["layout"]))) out.layout = v["layout"] as CreatorDefaults["layout"];
+    if (typeof v["safe"] === "boolean") out.safe = v["safe"];
+    if (typeof v["qr"] === "boolean") out.qr = v["qr"];
+    return out;
+  } catch { return {}; }
+}
+function writeDefaults(accountId: string, d: CreatorDefaults) { try { window.localStorage.setItem(DEFAULTS_KEY + accountId, JSON.stringify(d)); } catch { /* cosmetic only */ } }
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
 export default function GraphicBuilder({ savedConfig, savedId }: { savedConfig?: GraphicConfig | undefined; savedId?: string | undefined }) {
   const { user } = useAuth();
   const [config, setConfig] = useState<GraphicConfig>(savedConfig ?? initialConfig), [detail, setDetail] = useState<string | null>(null), [library, setLibrary] = useState(false), [saving, setSaving] = useState(false), [initialized, setInitialized] = useState(Boolean(savedConfig));
   const queryClient = useQueryClient(), load = useServerFn(getGuestLab), saveContent = useServerFn(saveCreatorContent), updateContent = useServerFn(updateCreatorContent), loadLibrary = useServerFn(getCreatorLibrary);
   // The open post's library id: Save updates it; Save as copy makes a new one.
   const [postId, setPostId] = useState<string | undefined>(savedId);
+  const [autoFill, setAutoFill] = useState(false);
   const q = useQuery({ queryKey: ["guest-lab", config.preset], queryFn: () => load({ data: { preset: config.preset } }), staleTime: 60_000 }); // no timed refresh: the card must not change mid-edit (Refresh data button instead)
-  const saved = useQuery({ queryKey: ["admin", "creator-library"], queryFn: () => loadLibrary(), enabled: library, staleTime: 30_000 });
+  const saved = useQuery({ queryKey: ["admin", "creator-library"], queryFn: () => loadLibrary({ data: {} }), enabled: library, staleTime: 30_000 });
   const loadAge = useServerFn(getCreatorPlayerAge);
   const outlookId = config.template === "outlook" ? config.ids[0] : undefined;
   const ageQ = useQuery({ queryKey: ["admin", "creator-age", outlookId], queryFn: () => loadAge({ data: { id: outlookId ?? "" } }), enabled: Boolean(outlookId), staleTime: 3_600_000 });
@@ -54,6 +77,12 @@ export default function GraphicBuilder({ savedConfig, savedId }: { savedConfig?:
   }, [initialized, q.data]);
   const chosen = config.ids.map((id) => players.find((p) => p.id === id)).filter((p): p is LabPlayer => Boolean(p));
   const candidates = useMemo(() => graphicCandidates(players, intel, config.template, config.week, config.position), [players, intel, config.template, config.week, config.position]);
+  useEffect(() => {
+    if (!autoFill || !q.data) return;
+    setAutoFill(false);
+    if (!config.ids.length && candidates.length) update({ ids: candidates.slice(0, 5).map((p) => p.id) });
+    else if (!candidates.length) toast.info("No strong candidates for this topic yet. Pick players yourself.");
+  }, [autoFill, candidates, q.data]);
   const maxPlayers = config.template === "shock" ? 1 : config.template === "spotlight" || config.template === "outlook" ? 1 : config.template === "start_sit" ? 2 : 5;
   const recap = config.template === "booms" || config.template === "duds" || config.template === "top_performers" || config.template === "shock" || config.template === "superlatives";
   const weeks = [...new Set(Object.values(intel?.usage ?? {}).flatMap((u) => u.map((w) => w.w)))].sort((a, b) => b - a);
@@ -64,35 +93,64 @@ export default function GraphicBuilder({ savedConfig, savedId }: { savedConfig?:
   const slidePlayer = chosen.find((p) => p.id === slide) ?? null;
   const history = useRef<string[]>([]);
   const [historyAccount, setHistoryAccount] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, { key: string; text: string }>>({});
+  const [drafts, setDrafts] = useState<Record<string, { key: string; text: string; angle: string }>>({});
+  const loadWriter = useServerFn(getCreatorWriter), saveWriter = useServerFn(saveCreatorWriter), rememberRemote = useServerFn(rememberCreatorTakes);
+  const writerQ = useQuery({ queryKey: ["admin", "creator-writer", user?.id ?? ""], queryFn: () => loadWriter(), enabled: Boolean(user), staleTime: 600_000, retry: 1 });
+  const profile: WriterProfile = writerQ.data?.profile ?? DEFAULT_WRITER;
+  // Draft only once the account's used takes are known, so a take used on another device never comes back.
+  const writerReady = !user || !writerQ.isPending;
+  const renderRef = useRef<(() => Promise<Blob | null>) | null>(null);
+  const [savingAll, setSavingAll] = useState(false);
   const ratingOf = (p: LabPlayer): GraphicRating => config.ratings[p.id] ?? suggestRating(config.template, cardContext(p, intel, config.template, config.week, config.stat).facts);
   const summaryInputs = chosen.map((p) => ({ id: p.id, facts: cardContext(p, intel, config.template, config.week, config.stat).facts, rating: ratingOf(p) }));
-  const summaryKey = JSON.stringify([config.template, config.week, config.gameId, config.stat, summaryInputs]);
+  const summaryKey = JSON.stringify([config.template, config.week, config.gameId, config.stat, summaryInputs, profile]);
   useEffect(() => {
     history.current = user ? readTakeHistory(window.localStorage, user.id) : [];
     setDrafts({}); setHistoryAccount(user?.id ?? null);
   }, [user?.id]);
+  useEffect(() => { if (writerQ.data?.takes.length) history.current = rememberTakes(writerQ.data.takes, history.current); }, [writerQ.data]);
+  // New posts start from this account's saved defaults (scoring, size, layout, safe area, QR).
+  useEffect(() => { if (user && !savedConfig) setConfig((c) => ({ ...c, ...readDefaults(user.id) })); }, [user?.id]);
+  useEffect(() => { if (user) writeDefaults(user.id, { preset: config.preset, format: config.format, layout: config.layout, safe: config.safe, qr: config.qr }); }, [user?.id, config.preset, config.format, config.layout, config.safe, config.qr]);
   useEffect(() => {
-    if (!user || historyAccount !== user.id) return;
+    if (!user || historyAccount !== user.id || !writerReady) return;
     const [, , , , inputs] = JSON.parse(summaryKey) as [GraphicTemplate, number, string, string, typeof summaryInputs];
     const next = { ...drafts };
-      inputs.forEach((input, index) => {
-        if (config.notes[input.id] !== undefined || drafts[input.id]?.key === summaryKey) return;
-        const text = draftSummary(config.template, input.facts, input.rating, history.current.length, index, history.current);
-        if (text) { next[input.id] = { key: summaryKey, text }; history.current = rememberTakes(history.current, [text]); }
-      });
-      writeTakeHistory(window.localStorage, user.id, history.current);
+    // Each player gets a different story where the facts allow it.
+    const used = inputs.flatMap((input) => next[input.id]?.key === summaryKey ? [next[input.id]!.angle] : []);
+    inputs.forEach((input, index) => {
+      if (config.notes[input.id] !== undefined || drafts[input.id]?.key === summaryKey) return;
+      const take = writeTake(config.template, input.facts, input.rating, history.current.length, index, history.current, { profile, avoid: used });
+      if (take?.text) { next[input.id] = { key: summaryKey, text: take.text, angle: take.angle }; used.push(take.angle); history.current = rememberTakes(history.current, [take.text]); }
+    });
+    writeTakeHistory(window.localStorage, user.id, history.current);
     setDrafts(next);
-  }, [summaryKey, historyAccount, user?.id, config.notes, config.template]);
+  }, [summaryKey, historyAccount, user?.id, config.notes, config.template, writerReady]);
   const summaryOf = (p: LabPlayer) => config.notes[p.id] ?? (drafts[p.id]?.key === summaryKey ? drafts[p.id]?.text ?? "" : "");
   const resolvedConfig = { ...config, notes: { ...Object.fromEntries(chosen.map((p) => [p.id, summaryOf(p)])), ...config.notes } };
   function redraft(p: LabPlayer) {
     history.current = rememberTakes(history.current, [...chosen.map(summaryOf), ...Object.values(config.notes)]);
-    const text = draftSummary(config.template, cardContext(p, intel, config.template, config.week, config.stat).facts, ratingOf(p), history.current.length, Math.max(0, chosen.indexOf(p)), history.current);
+    const others = chosen.filter((o) => o.id !== p.id).flatMap((o) => drafts[o.id]?.key === summaryKey && config.notes[o.id] === undefined ? [drafts[o.id]!.angle] : []);
+    const text = writeTake(config.template, cardContext(p, intel, config.template, config.week, config.stat).facts, ratingOf(p), history.current.length, Math.max(0, chosen.indexOf(p)), history.current, { profile, avoid: others })?.text ?? "";
     if (!text) { toast.info("No unused takes left for these details. Add your own take or refresh the player data."); return; }
     history.current = rememberTakes(history.current, [text]);
     if (user) writeTakeHistory(window.localStorage, user.id, history.current);
     update({ notes: { ...config.notes, [p.id]: text } });
+  }
+  /** Takes the creator saved, downloaded or posted are kept on the account so no device reuses them. */
+  function rememberShared() {
+    const takes = chosen.map(summaryOf).filter((t) => t.trim().length > 0).slice(0, 10);
+    if (takes.length && writerQ.data?.available) void rememberRemote({ data: { takes } }).catch(() => undefined);
+  }
+  async function saveWriterProfile(next: WriterProfile) {
+    await saveWriter({ data: next });
+    await queryClient.invalidateQueries({ queryKey: ["admin", "creator-writer"] });
+  }
+  /** One-tap "This week's posts": topic, best candidates and drafted takes, ready to check and share. */
+  function quickStart(template: GraphicTemplate) {
+    changeTemplate(template);
+    update({ layout: "list", week: q.data?.intel?.lastWeek ?? config.week });
+    setAutoFill(true);
   }
   function update(patch: Partial<GraphicConfig>) { setConfig((c) => ({ ...c, ...patch })); }
   function changeTemplate(template: GraphicTemplate) { update({ template, headline: templateInfo(template).title, ids: [], notes: {}, tags: {}, ratings: {}, caption: "", highlights: [], gameId: template === "top_performers" ? "latest" : "" }); }
@@ -105,20 +163,45 @@ export default function GraphicBuilder({ savedConfig, savedId }: { savedConfig?:
       if (result.id) setPostId(result.id);
       await queryClient.invalidateQueries({ queryKey: ["admin", "creator-library"] });
       toast.success(postId && !copy ? "Saved" : copy ? "Saved as a new copy" : "Graphic saved to your library");
+      rememberShared();
     } catch (error) { toast.error(error instanceof Error && error.message.includes("isn't yours") ? error.message : "Couldn’t save this graphic"); } finally { setSaving(false); }
   }
+  const slideKeys = chosen.length > 1 && config.template !== "outlook" ? ["all", ...chosen.map((p) => p.id)] : [];
+  /** Save every carousel slide in order: shared together on a phone, downloaded one after another on a computer. */
+  async function saveAllSlides() {
+    if (!slideKeys.length || savingAll || !renderRef.current) return;
+    setSavingAll(true);
+    const before = slide, files: File[] = [];
+    try {
+      for (const [i, key] of slideKeys.entries()) {
+        setSlide(key); await nextFrame(); await new Promise((r) => setTimeout(r, 150));
+        const blob = await renderRef.current?.();
+        if (!blob) return; // the stage already said why (too full, images loading)
+        files.push(new File([blob], `bb-sports-${String(i + 1).padStart(2, "0")}-of-${slideKeys.length}.png`, { type: "image/png" }));
+      }
+      if (navigator.share && navigator.canShare?.({ files })) {
+        try { await navigator.share({ files, title: config.headline || info.title }); rememberShared(); return; } catch (e) { if (e instanceof Error && e.name === "AbortError") return; }
+      }
+      let photos = 0;
+      for (const f of files) { try { if (await saveImageToPhotos(f)) photos += 1; } catch { /* browser fallback below */ } }
+      if (photos === files.length) { toast.success(`Saved ${photos} slides to your camera roll, in order`); rememberShared(); return; }
+      for (const f of files) { const url = URL.createObjectURL(f); const a = document.createElement("a"); a.href = url; a.download = f.name; a.click(); URL.revokeObjectURL(url); await new Promise((r) => setTimeout(r, 350)); }
+      toast.success(`Downloaded ${files.length} slides, numbered in posting order`); rememberShared();
+    } catch (error) { console.error("Save all slides failed", error); toast.error("Couldn't save every slide. Try again."); }
+    finally { setSlide(before); setSavingAll(false); }
+  }
   async function copyCaption() {
-    const text = [config.headline, config.caption, ...chosen.map((p, i) => `${i + 1}. ${p.name} (${p.pos}, ${p.team})${summaryOf(p) ? ` — ${ratingLabel(config.template, ratingOf(p))}. ${summaryOf(p)}` : ""}`), info.cta, "https://bbsports.app", gameMode ? `${gameLabel}. ${SCORING_PRESETS.find((p) => p.key === config.preset)?.label} from this game’s box score; conversions not included.` : recap ? (isPartial ? `Week ${config.week} PPR so far from live box scores; week still in progress.` : `Week ${config.week} recorded PPR outcomes; not current projections.`) : `${SCORING_PRESETS.find((p) => p.key === config.preset)?.label} public preset projections.`].filter(Boolean).join("\n\n");
+    // Ready to paste: headline, your words, one line per player, the call to action. No disclaimer paragraphs.
+    const text = [config.headline, config.caption, chosen.map((p, i) => `${chosen.length > 1 ? `${i + 1}. ` : ""}${p.name}${summaryOf(p) ? ` — ${summaryOf(p)}` : ""}`).join("\n"), `${info.cta}\nbbsports.app`].filter((t) => t.trim()).join("\n\n");
     try { await navigator.clipboard.writeText(text); toast.success("Post caption copied"); } catch { toast.error("Couldn’t copy caption"); }
   }
-  const [category, setCategory] = useState("All");
   const previewRef = useRef<HTMLElement>(null);
   const controls = <div className="space-y-3"><select aria-label="Presentation graphic template" value={config.template} onChange={(e) => changeTemplate(e.target.value as GraphicTemplate)} className="h-10 w-full rounded-md border border-border bg-surface px-2 text-sm">{GRAPHIC_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}</select><Button variant="outline" size="sm" onClick={() => update({ ids: candidates.slice(0, Math.min(3, maxPlayers)).map((p) => p.id) })} disabled={!candidates.length}><Sparkles className="h-4 w-4" />Fill candidates</Button><PlayerPicker players={players} excluded={config.ids} onPick={(p) => update({ ids: [...config.ids, p.id].slice(0, maxPlayers) })} /></div>;
   return <div className="grid min-w-0 gap-6 xl:grid-cols-[340px_minmax(0,1fr)]"><aside className="creator-tools min-w-0 space-y-5">
     <div className="flex items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase text-dynasty">Content studio</p><h2 className="mt-1 text-3xl">Your next post</h2></div><Button variant={library ? "secondary" : "ghost"} size="icon" aria-label="Open graphic library" title="Graphic library" onClick={() => setLibrary(!library)}><FolderOpen className="h-5 w-5" /></Button></div>
     {library && <section className="divide-y divide-border" aria-label="Saved graphics">{saved.isPending && <LoadingLine className="py-3 text-sm text-muted-foreground">Loading library…</LoadingLine>}{saved.isError && <p role="alert" className="text-sm text-destructive">Couldn’t load your library.</p>}{saved.data?.filter((row) => graphicConfigSchema.safeParse(row.config).success).map((row) => <Button key={row.id} variant="ghost" className="h-auto w-full justify-start whitespace-normal py-3 text-left" onClick={() => { const parsed = graphicConfigSchema.safeParse(row.config); if (parsed.success) { setConfig(parsed.data); setPostId(row.id); setInitialized(true); setLibrary(false); } }}>{row.title}</Button>)}{saved.data && !saved.data.some((row) => graphicConfigSchema.safeParse(row.config).success) && <p className="py-3 text-sm text-muted-foreground">No saved graphics yet.</p>}</section>}
-    <label className="block space-y-1 text-xs text-muted-foreground">Content category<select aria-label="Content category" value={category} onChange={(e) => setCategory(e.target.value)} className="h-10 w-full rounded-md border border-border bg-surface px-2 text-sm text-foreground">{["All", ...new Set(GRAPHIC_TEMPLATES.map((t) => t.category))].map((c) => <option key={c}>{c}</option>)}</select></label>
-    <label className="block space-y-1 text-xs text-muted-foreground">Template<select aria-label="Graphic template" value={config.template} onChange={(e) => changeTemplate(e.target.value as GraphicTemplate)} className="h-11 w-full rounded-md border border-border bg-surface px-2 text-sm text-foreground">{GRAPHIC_TEMPLATES.filter((t) => category === "All" || t.category === category || t.key === config.template).map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}</select></label>
+    <TopicPicker value={config.template} onChange={changeTemplate} onQuick={quickStart} quickDisabled={!q.data} />
+    <WriterSettings profile={profile} available={Boolean(writerQ.data?.available)} onSave={saveWriterProfile} />
     {config.template === "shock" && <label className="block text-xs text-muted-foreground">Stat spotlight<select aria-label="Shock stat" value={config.stat} onChange={(e) => update({ stat: e.target.value as GraphicConfig["stat"] })} className="mt-1 h-10 w-full rounded-md border border-border bg-surface px-2 text-sm">{["targets", "carries", "yards", "points", "snap"].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>}
 
     <div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-xs text-muted-foreground">Scoring<select aria-label="Graphic scoring" className="h-10 w-full rounded-md border border-border bg-surface px-2 text-sm text-foreground" value={config.preset} onChange={(e) => update({ preset: e.target.value as GraphicConfig["preset"] })}>{SCORING_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label><label className="space-y-1 text-xs text-muted-foreground">Position<select aria-label="Graphic position" className="h-10 w-full rounded-md border border-border bg-surface px-2 text-sm text-foreground" value={config.position} onChange={(e) => update({ position: e.target.value })}>{["ALL", "QB", "RB", "WR", "TE"].map((p) => <option key={p}>{p}</option>)}</select></label>{recap && !gameMode && <label className="col-span-2 space-y-1 text-xs text-muted-foreground">Recorded week<select aria-label="Recap week" value={config.week} onChange={(e) => update({ week: Number(e.target.value) })} className="h-10 w-full rounded-md border border-border bg-surface px-2 text-sm text-foreground">{(weeks.length ? weeks : [config.week]).map((w) => <option key={w} value={w}>Week {w}{partial.has(w) ? " (in progress)" : ""}</option>)}</select></label>}</div>
@@ -132,10 +215,12 @@ export default function GraphicBuilder({ savedConfig, savedId }: { savedConfig?:
     <div className="divide-y divide-border">{chosen.map((p, i) => <div key={p.id} className="space-y-2 py-3"><div className="flex items-center gap-2"><PlayerPhoto player={p} className="h-12 w-12 shrink-0" /><span className="min-w-0 flex-1 truncate text-sm font-semibold">{i + 1}. {p.name}</span><Button size="icon" variant="ghost" aria-label={`Move ${p.name} up`} title="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Move ${p.name} down`} title="Move down" disabled={i === chosen.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => update({ ids: config.ids.filter((id) => id !== p.id) })}><X className="h-4 w-4" /></Button></div><div className="space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">{RATING_SCALES[config.template].name}</p><div className="flex flex-wrap gap-1" role="group" aria-label={`${p.name} ${RATING_SCALES[config.template].name}`}>{(config.template === "panic" ? [...PANIC_CALLS] : [1, 2, 3, 4, 5]).map((r) => <Button key={String(r)} size="sm" variant={ratingOf(p) === r ? "secondary" : "outline"} className="h-7 px-2 text-[11px]" aria-pressed={ratingOf(p) === r} onClick={() => update({ ratings: { ...config.ratings, [p.id]: r as GraphicRating } })}>{ratingLabel(config.template, r as GraphicRating)}</Button>)}</div></div><div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase text-muted-foreground">Your take</span><Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => redraft(p)}><RefreshCw className="h-3 w-3" />Re-draft</Button></div><textarea aria-label={`${p.name} commentary`} maxLength={320} value={summaryOf(p)} onChange={(e) => update({ notes: { ...config.notes, [p.id]: e.target.value } })} className="min-h-20 w-full rounded-md border border-border bg-surface p-2 text-xs" /></div>)}</div>
     {config.template === "outlook" && chosen[0] && (() => { const tiles = outlookModel(chosen[0], intel, players, ageQ.data ?? null).horizons.flatMap((h) => h.tiles.map((t) => ({ ...t, h: h.title }))); return <div className="space-y-2"><p className="text-[10px] font-bold uppercase text-dynasty">Highlight up to 4 · {config.highlights.length}/4</p><div className="flex flex-wrap gap-1" role="group" aria-label="Outlook highlights">{tiles.map((t) => { const on = config.highlights.includes(t.key); return <Button key={t.key} size="sm" variant={on ? "secondary" : "outline"} aria-pressed={on} className={`h-auto whitespace-normal px-2 py-1 text-left text-[11px] ${on ? "border-dynasty" : ""}`} disabled={!on && config.highlights.length >= 4} onClick={() => update({ highlights: on ? config.highlights.filter((k) => k !== t.key) : [...config.highlights, t.key] })}><span className="text-muted-foreground">{t.h} ·</span> {t.label}</Button>; })}</div>{ageQ.isSuccess && ageQ.data.age === null && <p className="text-xs text-muted-foreground">No recorded age for this player, so the dynasty section is hidden.</p>}</div>; })()}
     {chosen.length < maxPlayers && <PlayerPicker players={players} excluded={config.ids} onPick={(p) => update({ ids: [...config.ids, p.id] })} />}
-    <div className="flex gap-2" role="group" aria-label="Graphic layout"><Button variant={config.layout === "stack" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "stack" })}>Equal rows</Button><Button variant={config.layout === "hero" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "hero" })}>Lead spotlight</Button><Button variant={config.layout === "list" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "list" })}>Ranked list</Button></div>
+    <details className="rounded-md border border-border bg-surface px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Layout & extras</summary><div className="mt-3 space-y-3">
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Graphic layout"><Button variant={config.layout === "stack" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "stack" })}>Equal rows</Button><Button variant={config.layout === "hero" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "hero" })}>Lead spotlight</Button><Button variant={config.layout === "list" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "list" })}>Ranked list</Button></div>
     <div className="space-y-2"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={config.safe} onChange={(e) => update({ safe: e.target.checked })} />Keep TikTok safe area</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={config.qr} onChange={(e) => update({ qr: e.target.checked })} />App QR code</label></div>
+    <p className="text-[11px] text-muted-foreground">Scoring, size, layout, safe area and QR are remembered for your next post.</p></div></details>
 
-  </aside><section ref={previewRef} className="min-w-0"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="flex items-center gap-2 text-xs font-bold uppercase text-lab"><Check className="h-4 w-4" />BB Sports · Social edition</p><span className="text-xs text-muted-foreground">{chosen.length}/{maxPlayers} players · {config.format === "story" ? "1080 × 1920" : "1080 × 1080"}</span></div>{chosen.length > 1 && config.template !== "outlook" && <div className="mb-3 space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">Carousel slides · save each one, then post them in order</p><div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="Carousel slides"><Button size="sm" role="tab" aria-selected={!slidePlayer} variant={!slidePlayer ? "secondary" : "outline"} className="shrink-0" onClick={() => setSlide("all")}>1 · All players</Button>{chosen.map((p, i) => <Button key={p.id} size="sm" role="tab" aria-selected={slide === p.id} variant={slide === p.id ? "secondary" : "outline"} className="shrink-0 gap-1.5" onClick={() => setSlide(p.id)}><PlayerPhoto player={p} className="h-5 w-5" />{i + 2} · {p.name.split(" ").slice(-1)[0]}</Button>)}</div></div>}<CreatorStage title={slidePlayer ? `${config.headline || info.title} · #${chosen.indexOf(slidePlayer) + 1}` : (config.headline || info.title)} kicker={gameMode ? `${gameLabel} · ${SCORING_PRESETS.find((p) => p.key === config.preset)?.label}` : `${info.category} · ${recap ? (isPartial ? `Week ${config.week} so far · PPR` : `Week ${config.week} recap · PPR`) : `Week ${q.data?.pool.week ?? "—"} · ${SCORING_PRESETS.find((p) => p.key === config.preset)?.label}`}`} caption={config.caption} controls={controls} revealKey={`${config.ids.join(",")}|${slide}`} verdict={reason?.summary ?? null} actions={<><Button disabled={!chosen.length || saving} onClick={() => void save()}><Save className="h-4 w-4" />{saving ? "Saving…" : postId ? "Save" : "Save to library"}</Button>{postId && <Button variant="ghost" disabled={!chosen.length || saving} onClick={() => void save(true)}>Save as copy</Button>}<Button variant="outline" disabled={!chosen.length} onClick={() => void copyCaption()}><Copy className="h-4 w-4" />Copy caption</Button></>} formatValue={config.format} onFormatChange={(format) => update({ format })} promotion={info.cta} qr={config.qr} social safe={config.safe} footer={gameMode ? "From the game box score · Two-point conversions not included" : recap ? (isPartial ? "Live stats · Week still in progress" : "Compared with our pre-game projection") : "BB Sports projections · Public scoring"}>
+  </aside><section ref={previewRef} className="min-w-0"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="flex items-center gap-2 text-xs font-bold uppercase text-lab"><Check className="h-4 w-4" />BB Sports · Social edition</p><span className="text-xs text-muted-foreground">{chosen.length}/{maxPlayers} players · {`1080 × ${FORMAT_HEIGHT[config.format]}`}</span></div>{chosen.length > 1 && config.template !== "outlook" && <div className="mb-3 space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">Carousel slides · Save all saves them in posting order</p><div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="Carousel slides"><Button size="sm" role="tab" aria-selected={!slidePlayer} variant={!slidePlayer ? "secondary" : "outline"} className="shrink-0" onClick={() => setSlide("all")}>1 · All players</Button>{chosen.map((p, i) => <Button key={p.id} size="sm" role="tab" aria-selected={slide === p.id} variant={slide === p.id ? "secondary" : "outline"} className="shrink-0 gap-1.5" onClick={() => setSlide(p.id)}><PlayerPhoto player={p} className="h-5 w-5" />{i + 2} · {p.name.split(" ").slice(-1)[0]}</Button>)}</div></div>}<CreatorStage title={slidePlayer ? `${config.headline || info.title} · #${chosen.indexOf(slidePlayer) + 1}` : (config.headline || info.title)} kicker={gameMode ? `${gameLabel} · ${SCORING_PRESETS.find((p) => p.key === config.preset)?.label}` : `${info.category} · ${recap ? (isPartial ? `Week ${config.week} so far · PPR` : `Week ${config.week} recap · PPR`) : `Week ${q.data?.pool.week ?? "—"} · ${SCORING_PRESETS.find((p) => p.key === config.preset)?.label}`}`} caption={config.caption} controls={controls} revealKey={`${config.ids.join(",")}|${slide}`} verdict={reason?.summary ?? null} renderRef={renderRef} onShared={rememberShared} actions={<>{slideKeys.length > 0 && <Button variant="secondary" disabled={savingAll} onClick={() => void saveAllSlides()}><Images className="h-4 w-4" />{savingAll ? "Saving slides…" : `Save all ${slideKeys.length} slides`}</Button>}<Button disabled={!chosen.length || saving} onClick={() => void save()}><Save className="h-4 w-4" />{saving ? "Saving…" : postId ? "Save" : "Save to library"}</Button>{postId && <Button variant="ghost" disabled={!chosen.length || saving} onClick={() => void save(true)}>Save as copy</Button>}<Button variant="outline" disabled={!chosen.length} onClick={() => void copyCaption()}><Copy className="h-4 w-4" />Copy caption</Button></>} formatValue={config.format} onFormatChange={(format) => update({ format })} promotion={info.cta} qr={config.qr} social safe={config.safe} footer={gameMode ? "From the game box score · Two-point conversions not included" : recap ? (isPartial ? "Live stats · Week still in progress" : "Compared with our pre-game projection") : "BB Sports projections · Public scoring"}>
     {chosen.length ? <>{config.template === "outlook" && chosen[0] ? <OutlookGraphic player={chosen[0]} intel={intel} pool={players} age={ageQ.data ?? null} highlights={config.highlights} rating={ratingLabel("outlook", ratingOf(chosen[0]))} summary={summaryOf(chosen[0])} week={config.week} format={config.format} /> : <GraphicPlayers players={slidePlayer ? [slidePlayer] : chosen} rank={slidePlayer ? chosen.indexOf(slidePlayer) : undefined} spotlight={!!slidePlayer} intel={intel} config={resolvedConfig} onDetail={setDetail} />}{reason && <div className="social-comparison"><p className="text-[10px] font-bold uppercase text-lab">The deciding evidence</p>{reason.evidence.slice(0, 2).map((e, i) => <p key={i} className="mt-1 text-xs text-muted-foreground">{e.text}</p>)}</div>}</> : <div className="flex min-h-72 items-center justify-center border-y border-border"><div className="text-center"><Sparkles className="mx-auto h-8 w-8 text-dynasty" /><p className="mt-3 font-display text-3xl">Your players. Your take.</p><p className="mt-2 text-sm text-muted-foreground"><Button variant="outline" onClick={() => update({ ids: candidates.slice(0, Math.min(3, maxPlayers)).map((p) => p.id) })} disabled={!candidates.length}>+ Add players</Button></p></div></div>}
     </CreatorStage><Button className="fixed bottom-[max(1rem,var(--safe-bottom))] right-4 z-40 xl:hidden" onClick={() => previewRef.current?.scrollIntoView({ behavior: "instant", block: "start" })}><Eye className="h-4 w-4" />Preview · {chosen.length}</Button><CreatorPlayerDetail players={players} player={players.find((p) => p.id === detail)} intel={intel} onClose={() => setDetail(null)} /></section></div>;
 }

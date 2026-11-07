@@ -26,7 +26,7 @@ export default function ContentMaker({ initial, savedConfig }: { initial?: Intel
   const [metric,setMetric] = useState("targets"), [position,setPosition] = useState("WR"), [window,setWindow] = useState(3), [top,setTop] = useState(12);
   const [selected,setSelected] = useState<string | null>(null), [library,setLibrary] = useState(false), [saving,setSaving] = useState(false);
   const q = useQuery({ queryKey:["guest-lab",preset], queryFn:() => getGuestLab({ data:{ preset } }), staleTime:60_000 });
-  const saved = useQuery({ queryKey:["admin","creator-library"], queryFn:() => getCreatorLibrary(), enabled:library, staleTime:30_000 });
+  const saved = useQuery({ queryKey:["admin","creator-library"], queryFn:() => getCreatorLibrary({ data: {} }), enabled:library, staleTime:30_000 });
   const players = q.data?.pool.players ?? [];
   const chosen = ids.map((id) => players.find((p) => p.id===id)).filter((p): p is LabPlayer => Boolean(p));
   const gm = GRAPH_METRICS.find((m) => m.key===metric) ?? GRAPH_METRICS[0];

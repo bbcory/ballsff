@@ -365,3 +365,22 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 - Tests: `tests/card-materials.test.ts` (new), `tests/packs.test.ts` updated. 47 pass locally.
 
 **Needs Publish in Lovable** for 0182 to apply.
+
+## 2026-11-06 — Creator Studio overhaul, Phases 2 and 3 (phone session)
+
+**Phase 3: take writer rebuilt (still no AI calls)**
+
+- `src/components/creator/graphic-summary.ts`: rewritten. `summaryAngles` ranks story angles per topic from card facts (touchdown share, beat/missed baseline, season best/low, snaps, snap/touch change, usage gap, matchup rank, expected team points, slump, rank move, playoff grade…). `writeTake` = story line + verdict (topic call by rating + tone kicker + creator's own phrases) or a supporting fact from another angle; ≤2 sentences, ≤240 chars; `BANNED_PHRASES` (stock hedges/AI-sounding words) and per-creator never-use words; `avoid` steers players in one post to different angles. `draftSummary` keeps its signature (adds options). Runtime-self-contained (type-only imports) so it can be checked with node.
+- `drizzle/migrations/0183_creator_writer.sql` (+ journal, snapshot stub): `creator_writer` (user_id PK → auth.users, tone, phrases[], banned[], takes[]), RLS own row + can_access_creator_studio.
+- `src/lib/creator-writer.functions.ts` (new): `getCreatorWriter` (returns `available: false` if the table isn't there yet), `saveCreatorWriter`, `rememberCreatorTakes` (merge, last 300). Untyped client cast because the generated types don't have the table yet.
+- `src/components/creator/writer-settings.tsx` (new): Writing style panel (tone, phrases, never-use words).
+
+**Phase 2: faster create and share**
+
+- 4:5 Feed size: `graphicConfigSchema.format` adds "portrait"; `stage.tsx` `GraphicFormat`, `FORMAT_HEIGHT`, `FORMAT_LABEL`; `graphic-surface.tsx`, `outlook-graphic.tsx`, `styles.css` (`.creator-portrait`, 750 px preview → 1350 export).
+- `src/components/creator/topic-picker.tsx` (new): topic tiles grouped by category with each topic's question (`question` added to `GRAPHIC_TEMPLATES`), and "This week's posts" (Booms, Duds, Waiver adds, Risers) which fill 5 candidates in list layout and draft takes.
+- `graphic-builder.tsx`: topic picker + writing style replace the category/template selects; Layout & extras collapsible; account-scoped device defaults; Save all slides (renders each carousel slide through the stage's `renderRef`; phone share sheet / camera roll / numbered downloads); cleaner Copy caption (no disclaimer paragraphs); remembers shared takes on the account.
+- `stage.tsx`: `renderRef`, `onShared`; `discord-post.tsx`: `onPosted`.
+- `creator.functions.ts`: `getCreatorLibrary` takes `{ search, limit }` (title search, up to 500). `content-studio.tsx`: search box + Load more. Callers pass `{ data: {} }`.
+- `src/lib/creator-guide.ts`: Production / Saved work copy updated.
+- Tests: `tests/graphic-summary.test.ts` rewritten for the new writer.

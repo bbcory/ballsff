@@ -75,6 +75,9 @@
 /* Social graphics keep a stable print composition, independent of presentation height. */
 .creator-graphic.social-graphic { min-height: 0; height: 1066.667px; aspect-ratio: 9 / 16; padding: 24px; overflow: hidden; }
 .creator-graphic.social-graphic.creator-square { height: 600px; aspect-ratio: 1; }
+/* Feed 4:5 (1080x1350): story styling, shorter canvas. */
+.creator-graphic.social-graphic.creator-portrait { height: 750px; aspect-ratio: 4 / 5; }
+.creator-portrait { min-height: 750px; }
 .creator-graphic.social-graphic.social-safe.creator-story { padding-top: 48px; padding-bottom: 62px; padding-right: 44px; }
 .creator-graphic.social-graphic > .social-content { flex: 1; min-height: 0; margin-block: 16px; }
 .creator-graphic.social-graphic > .social-content-fit { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; }

@@ -1,13 +1,18 @@
 import { PlayerPhoto } from "./player-photo";
 import { BrandLogo } from "@/components/brand-logo";
 import { GraphicSurface, SocialContent } from "./graphic-surface";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Download, Maximize, X, Eye, EyeOff, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { saveImageToPhotos } from "@/lib/median-native";
 import { embedExportImages } from "./export-images";
 import { DiscordPostButton } from "./discord-post";
+export type GraphicFormat = "story" | "portrait" | "square";
+/** Final export size per format (1080 wide). */
+export const FORMAT_HEIGHT: Record<GraphicFormat, number> = { story: 1920, portrait: 1350, square: 1080 };
+export const FORMAT_LABEL: Record<GraphicFormat, string> = { story: "Story · 9:16", portrait: "Feed · 4:5", square: "Square · 1:1" };
+const FORMAT_CLASS: Record<GraphicFormat, string> = { story: "creator-story", portrait: "creator-portrait", square: "creator-square" };
 let embeddedFonts: Promise<string> | undefined;
 function creatorFonts() {
   embeddedFonts ??= (async () => {
@@ -30,10 +35,10 @@ export function BroadcastPlayer({ player, metric = "week", label, onChoose, sele
   return onChoose ? <Button variant="ghost" aria-label={`Choose ${player.name}`} aria-pressed={selected} onClick={onChoose} className={`${classes} block h-auto whitespace-normal hover:bg-surface-2`}>{content}</Button> : <div className={classes}>{content}</div>;
 }
 
-export function CreatorStage({ title, kicker, caption, children, verdict, footer, controls, revealKey, promotion, qr = false, social = false, safe = true, formatValue, onFormatChange, actions }: { actions?: ReactNode; title: string; kicker: string; caption?: string; children: ReactNode; verdict?: string | null; footer?: string; controls?: ReactNode; revealKey?: string; promotion?: string; qr?: boolean; social?: boolean; safe?: boolean; formatValue?: "story" | "square"; onFormatChange?: (format: "story" | "square") => void }) {
-  const [localFormat, setLocalFormat] = useState<"story" | "square">("story");
+export function CreatorStage({ title, kicker, caption, children, verdict, footer, controls, revealKey, promotion, qr = false, social = false, safe = true, formatValue, onFormatChange, actions, renderRef, onShared }: { actions?: ReactNode; title: string; kicker: string; caption?: string; children: ReactNode; verdict?: string | null; footer?: string; controls?: ReactNode; revealKey?: string; promotion?: string; qr?: boolean; social?: boolean; safe?: boolean; formatValue?: GraphicFormat; onFormatChange?: (format: GraphicFormat) => void; /** Lets a builder render this stage itself (Save all slides). */ renderRef?: MutableRefObject<(() => Promise<Blob | null>) | null>; /** Called after a successful save to device or post to Discord. */ onShared?: () => void }) {
+  const [localFormat, setLocalFormat] = useState<GraphicFormat>("story");
   const format = formatValue ?? localFormat;
-  const setFormat = (value: "story" | "square") => { setLocalFormat(value); onFormatChange?.(value); };
+  const setFormat = (value: GraphicFormat) => { setLocalFormat(value); onFormatChange?.(value); };
   const [qrImage, setQrImage] = useState<string>();
   useEffect(() => {
     if (!qr) { setQrImage(undefined); return; }
@@ -73,7 +78,7 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       restoreImages = undefined;
       if (!blob) throw new Error("Export failed");
       const image = await createImageBitmap(blob);
-      const canvas = document.createElement("canvas"); canvas.width=1080; canvas.height=format === "story" ? 1920 : 1080;
+      const canvas = document.createElement("canvas"); canvas.width=1080; canvas.height=FORMAT_HEIGHT[format];
       const ctx=canvas.getContext("2d"); if (!ctx) throw new Error("Export unavailable");
       ctx.fillStyle=getComputedStyle(node).backgroundColor; ctx.fillRect(0,0,canvas.width,canvas.height);
       const scale=Math.min(canvas.width/image.width,canvas.height/image.height);
@@ -87,26 +92,27 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
     try {
       const finalBlob = await renderPng(); if (!finalBlob) return;
       const filename=`bb-sports-${format}-${Date.now()}.png`;
-      try { if (await saveImageToPhotos(finalBlob)) { toast.success("Saved to your camera roll"); return; } } catch { /* fall back to browser save */ }
+      try { if (await saveImageToPhotos(finalBlob)) { toast.success("Saved to your camera roll"); onShared?.(); return; } } catch { /* fall back to browser save */ }
       const file = new File([finalBlob], filename, { type: "image/png" });
       if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-        try { await navigator.share({ files: [file], title: "BB Sports graphic" }); return; } catch (e) { if (e instanceof Error && e.name === "AbortError") return; /* fall back */ }
+        try { await navigator.share({ files: [file], title: "BB Sports graphic" }); onShared?.(); return; } catch (e) { if (e instanceof Error && e.name === "AbortError") return; /* fall back */ }
       }
       const url = URL.createObjectURL(finalBlob); const link = document.createElement("a"); link.href=url; link.download=filename; link.click(); URL.revokeObjectURL(url);
-      toast.success("Graphic downloaded");
+      toast.success("Graphic downloaded"); onShared?.();
     } catch (error) { console.error("Creator graphic save failed", error); toast.error("Couldn't save this graphic. Please try again."); } finally { setExporting(false); }
   }
   async function renderForPost() { setExporting(true); try { return await renderPng(); } finally { setExporting(false); } }
-  const graphic = <div ref={ref} className={`creator-graphic ${format === "story" ? "creator-story" : "creator-square"} ${social ? `social-graphic ${safe ? "social-safe" : ""}` : ""} mx-auto flex w-full max-w-[600px] flex-col border border-border bg-background p-4 sm:p-6`}><header className="flex items-center justify-between gap-2 border-b-2 border-lab pb-3"><div className="flex min-w-0 items-center gap-2"><BrandLogo className="h-12 w-12 shrink-0" /><div><span className="block font-display text-2xl">BB <span className="cg-word-gold">SPORTS</span></span><span className="block text-[9px] font-bold uppercase text-lab">Scores · Fantasy · The Lab</span></div></div><span className="font-mono text-[10px] font-semibold text-dynasty">bbsports.app</span></header><p className="social-kicker mt-5 text-xs font-bold uppercase text-dynasty">{kicker}</p><h2 className="social-title mt-2 break-words text-4xl leading-none">{title}</h2>{verdict && revealed && <div key={replay} className="creator-stamp my-3 border-y-2 border-dynasty py-4 text-center font-display text-4xl text-dynasty">{verdict}</div>}{caption && <p className="social-caption mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{caption}</p>}{social ? <SocialContent>{children}</SocialContent> : <div className="social-content my-4 min-h-0 flex-1">{children}</div>}<footer className="mt-auto border-t border-border pt-3">{promotion && <div className="social-promotion mb-2 flex items-center gap-3"><div className="min-w-0 flex-1"><p className="font-display text-xl text-foreground">{promotion}</p><p className="mt-1 font-mono text-sm font-bold text-lab">bbsports.app</p></div>{qr && qrImage && <img src={qrImage} alt="Scan to open BB Sports" className="h-14 w-14 shrink-0 rounded-sm" />}</div>}<p className="text-[10px] text-muted-foreground">{footer ?? "BB Sports projections · Public scoring"}</p></footer></div>;
+  if (renderRef) renderRef.current = renderPng;
+  const graphic = <div ref={ref} className={`creator-graphic ${FORMAT_CLASS[format]} ${social ? `social-graphic ${safe ? "social-safe" : ""}` : ""} mx-auto flex w-full max-w-[600px] flex-col border border-border bg-background p-4 sm:p-6`}><header className="flex items-center justify-between gap-2 border-b-2 border-lab pb-3"><div className="flex min-w-0 items-center gap-2"><BrandLogo className="h-12 w-12 shrink-0" /><div><span className="block font-display text-2xl">BB <span className="cg-word-gold">SPORTS</span></span><span className="block text-[9px] font-bold uppercase text-lab">Scores · Fantasy · The Lab</span></div></div><span className="font-mono text-[10px] font-semibold text-dynasty">bbsports.app</span></header><p className="social-kicker mt-5 text-xs font-bold uppercase text-dynasty">{kicker}</p><h2 className="social-title mt-2 break-words text-4xl leading-none">{title}</h2>{verdict && revealed && <div key={replay} className="creator-stamp my-3 border-y-2 border-dynasty py-4 text-center font-display text-4xl text-dynasty">{verdict}</div>}{caption && <p className="social-caption mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{caption}</p>}{social ? <SocialContent>{children}</SocialContent> : <div className="social-content my-4 min-h-0 flex-1">{children}</div>}<footer className="mt-auto border-t border-border pt-3">{promotion && <div className="social-promotion mb-2 flex items-center gap-3"><div className="min-w-0 flex-1"><p className="font-display text-xl text-foreground">{promotion}</p><p className="mt-1 font-mono text-sm font-bold text-lab">bbsports.app</p></div>{qr && qrImage && <img src={qrImage} alt="Scan to open BB Sports" className="h-14 w-14 shrink-0 rounded-sm" />}</div>}<p className="text-[10px] text-muted-foreground">{footer ?? "BB Sports projections · Public scoring"}</p></footer></div>;
   const toolbar = <div data-noexport="true" className="flex flex-wrap items-center gap-2 border-b border-border bg-background py-2">
-    <select aria-label="Graphic format" value={format} onChange={(e) => setFormat(e.target.value as "story" | "square")} className="h-9 min-w-0 rounded-md border border-border bg-surface px-2 text-sm"><option value="story">Story · 9:16</option><option value="square">Post · 1:1</option></select>
+    <select aria-label="Graphic format" value={format} onChange={(e) => setFormat(e.target.value as GraphicFormat)} className="h-9 min-w-0 rounded-md border border-border bg-surface px-2 text-sm">{(Object.keys(FORMAT_LABEL) as GraphicFormat[]).map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}</select>
     <Button variant="outline" size="icon" title="Download PNG / Save to Photos" aria-label="Download PNG" disabled={exporting} onClick={() => void download()}><Download className="h-4 w-4" /></Button>
     {verdict && <><Button size="sm" variant={revealed ? "outline" : "default"} onClick={() => { setRevealed(!revealed); setReplay((n) => n + 1); }}>{revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}{revealed ? "Hide verdict" : "Reveal verdict"}</Button>{revealed && <Button size="icon" variant="ghost" aria-label="Replay verdict" title="Replay verdict" onClick={() => setReplay((n) => n + 1)}><RotateCcw className="h-4 w-4" /></Button>}</>}
     {controls && <Button size="icon" variant={tools ? "secondary" : "ghost"} aria-label="Presentation controls" title="Presentation controls" aria-pressed={tools} onClick={() => setTools(!tools)}><SlidersHorizontal className="h-4 w-4" /></Button>}
     {full ? <><Button variant="ghost" size="icon" title="Clean view" aria-label="Clean view" onClick={() => setClean(true)}><EyeOff className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label="Close presentation" onClick={() => { setFull(false); setClean(false); }}><X className="h-4 w-4" /></Button></> : <Button variant="outline" size="sm" onClick={() => { setFull(true); setClean(false); }}><Maximize className="h-4 w-4" />Present</Button>}
     {tools && controls && <div className="w-full space-y-2 border-t border-border pt-3">{controls}</div>}
   </div>;
-  const actionBar = <div data-noexport="true" className="sticky bottom-0 z-10 mx-auto flex max-w-[600px] flex-wrap gap-2 border-t border-border bg-background py-3"><Button disabled={exporting} onClick={() => void download()}><Download className="h-4 w-4" />{exporting ? "Exporting…" : "Download PNG"}</Button><DiscordPostButton render={renderForPost} title={title} caption={caption} disabled={exporting} />{actions}</div>;
+  const actionBar = <div data-noexport="true" className="sticky bottom-0 z-10 mx-auto flex max-w-[600px] flex-wrap gap-2 border-t border-border bg-background py-3"><Button disabled={exporting} onClick={() => void download()}><Download className="h-4 w-4" />{exporting ? "Exporting…" : "Download PNG"}</Button><DiscordPostButton render={renderForPost} title={title} caption={caption} disabled={exporting} onPosted={onShared} />{actions}</div>;
   const surface = social ? <GraphicSurface format={format}>{graphic}</GraphicSurface> : graphic;
   return <>{!full && <>{toolbar}{surface}{actionBar}</>}{full && createPortal(<div className="creator-presentation fixed inset-0 z-[100] overflow-y-auto bg-background px-3 pb-[max(1rem,var(--safe-bottom))] pt-[max(0.5rem,var(--safe-top))]" role="dialog" aria-modal="true" aria-label="Creator presentation">
     {!clean && <div className="sticky top-0 z-20 mx-auto mb-3 w-full max-w-[900px]">{toolbar}</div>}
