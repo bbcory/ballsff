@@ -19,7 +19,7 @@ export const RECENT_HIGHLIGHTS: string[] = [
   "New Lab stats: deep target rate, deep catches and yards, end-zone targets, air yards not caught, third-down targets, high-value touches for backs, and QB deep-throw rate and scrambles — in Leaders (new Deep & scoring tab), Player Trends and Graphs | /lab/leaders",
   "QB splits: see any receiver or back's numbers with every quarterback he's played with over five seasons — tap his backup to see what happens if the starter goes down, with an outlook for a QB he's never played with. Also on every player card | /lab/qb-splits",
   "Touchdown luck: every player's touchdowns against what his carries and targets should have scored — who's due and who's running hot | /lab/td-luck",
-  "D/ST streams rebuilt: a full defense box-score forecast — sacks, takeaways, return TDs, points and yards allowed — from the opposing QB, the betting line and the weather, scored with your league's rules | /lab/defenses",
+  "D/ST streams rebuilt: a full defense box-score forecast — sacks, takeaways, return TDs, points and yards allowed — from the opposing QB, the game line and the weather, scored with your league's rules | /lab/defenses",
   "Weather: each outdoor game now shows what the forecast should do to passing, receiving, rushing and kickers | /lab/weather",
   "Handcuffs: ranked by each backup's expected points the rest of the way, counting the games the lead back should miss | /lab/handcuffs",
   "Kicker streams rebuilt: rank kickers this week, next week, the next 3 or 5, or the playoffs — from team scoring chances, how often drives stall in field-goal range, domes, altitude, cold and wind | /lab/kickers",

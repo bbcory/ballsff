@@ -83,7 +83,7 @@ function KickersPage() {
               mine={mine.has(r.player.id)} free={hasLeague && !rostered.has(r.player.id)}
               open={open === r.team} onToggle={() => setOpen(open === r.team ? null : r.team)} />
           ))}</div></Card>
-          <p className="mt-2 text-[10px] text-muted-foreground">This week uses posted betting lines and the stadium forecast. Later weeks estimate each team's scoring from its drives and its opponent's defense, and use typical weather; they shift as games are played.</p>
+          <p className="mt-2 text-[10px] text-muted-foreground">This week uses posted game lines and the stadium forecast. Later weeks estimate each team's scoring from its drives and its opponent's defense, and use typical weather; they shift as games are played.</p>
           <Link to="/lab/playoffs" className="mt-3 block text-xs font-semibold text-lab">Open weekly playoff stream plan →</Link>
         </>
       )}
@@ -163,7 +163,7 @@ function KickerRow({ row: r, rank, counted, label, mine, free, open, onToggle, b
             <div>
               <div className="mb-1 font-bold text-foreground">Week {focus.week} {focus.home ? "vs" : "@"} {focus.opp}: {focus.points} pts</div>
               <ul className="space-y-0.5 text-muted-foreground">
-                <li>Scoring chances: team total {focus.implied}{focus.impliedSource === "line" ? " (betting line)" : focus.impliedSource === "estimate" ? " (estimated from drives)" : " (league average)"} → <b className="text-foreground">{signed(focus.parts.scoring)}</b></li>
+                <li>Scoring chances: team total {focus.implied}{focus.impliedSource === "line" ? " (game line)" : focus.impliedSource === "estimate" ? " (estimated from drives)" : " (league average)"} → <b className="text-foreground">{signed(focus.parts.scoring)}</b></li>
                 {focus.chances && <li>Expected: {focus.chances.rangeTrips} trips into range, {focus.chances.tds} TDs, {focus.chances.fgas} field-goal tries</li>}
                 <li>Venue: {focus.venue?.indoor ? "dome" : "outdoors"}{focus.venue?.altitude ? ", altitude" : ""} → <b className="text-foreground">{signed(focus.parts.venue)}</b></li>
                 {!focus.venue?.indoor && <li>Weather{focus.venue?.source === "typical" ? " (usual for that week)" : focus.venue?.source === "forecast" ? " (forecast)" : ""}: {focus.venue?.tempF !== null && focus.venue?.tempF !== undefined ? `${Math.round(focus.venue.tempF)}°F` : "—"}{focus.venue?.windMph !== null && focus.venue?.windMph !== undefined ? `, ${Math.round(focus.venue.windMph)} mph wind` : ""} → <b className="text-foreground">{signed(focus.parts.weather)}</b></li>}

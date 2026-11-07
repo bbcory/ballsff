@@ -58,7 +58,7 @@ function DefensesPage() {
   return (
     <ToolPage
       title="Defense streams"
-      blurb={sort === "playoffs" ? "Weeks 15–17, ranked by schedule ease. Projected playoff points break ties. Same opponents, estimates and schedule scores as Lab Playoffs." : intel.data?.teams ? `Every defense ranked week by week from a full D/ST box-score forecast: sacks (mostly from how often the opposing QB goes down), interceptions, fumble recoveries, return TDs, and points and yards allowed — from the betting line and forecast this week, from both teams' scoring and the stadium's usual weather later. Scored with your league's rules.` : `Every defense ranked week by week. Week ${fromWeek} uses this week's projection; later weeks are estimates from each defense's scoring and how many points its opponent's offense gives up to defenses.`}
+      blurb={sort === "playoffs" ? "Weeks 15–17, ranked by schedule ease. Projected playoff points break ties. Same opponents, estimates and schedule scores as Lab Playoffs." : intel.data?.teams ? `Every defense ranked week by week from a full D/ST box-score forecast: sacks (mostly from how often the opposing QB goes down), interceptions, fumble recoveries, return TDs, and points and yards allowed — from the posted game line and forecast this week, from both teams' scoring and the stadium's usual weather later. Scored with your league's rules.` : `Every defense ranked week by week. Week ${fromWeek} uses this week's projection; later weeks are estimates from each defense's scoring and how many points its opponent's offense gives up to defenses.`}
       chips={<>
         <Chip active={sort === 1} onClick={() => setSort(1)}>This week</Chip>
         <Chip active={sort === "next"} onClick={() => setSort("next")}>Next week</Chip>
@@ -132,7 +132,7 @@ function DefBreakdown({ cell }: { cell: B.DefWeekCell | null }) {
         {row("Points allowed", String(e.pointsAllowed), p.pointsAllowed)}
         {p.yards !== 0 && row("Yards allowed", String(e.yardsAllowed), p.yards)}
       </ul>
-      <p className="mt-1">{cell.opp} implied for {e.implied} {e.impliedSource === "line" ? "(betting line)" : "(estimated from both teams' scoring)"} · {v?.indoor ? "dome" : v ? `${v.tempF !== null ? `${Math.round(v.tempF)}°F` : "outdoors"}${v.windMph !== null ? `, ${Math.round(v.windMph)} mph wind` : ""}${v.source === "typical" ? " (usual)" : ""}` : ""}</p>
+      <p className="mt-1">{cell.opp} implied for {e.implied} {e.impliedSource === "line" ? "(game line)" : "(estimated from both teams' scoring)"} · {v?.indoor ? "dome" : v ? `${v.tempF !== null ? `${Math.round(v.tempF)}°F` : "outdoors"}${v.windMph !== null ? `, ${Math.round(v.windMph)} mph wind` : ""}${v.source === "typical" ? " (usual)" : ""}` : ""}</p>
     </div>
   );
 }
