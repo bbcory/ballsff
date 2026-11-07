@@ -156,7 +156,7 @@ describe("pack kinds", () => {
     expect(positionInPack("nfl_def", "DEF")).toBe(true);
     expect(positionInPack("nfl_def", "WR")).toBe(false);
     for (const k of ["nfl_off", "nfl_def"] as const) for (const ol of ["OT", "OG", "C", "OL", ""]) expect(positionInPack(k, ol)).toBe(false);
-    expect(PACK_PRICES.nfl_def).toBe(PACK_PRICES.nfl_off - 100);
+    expect(PACK_PRICES.nfl_def).toBe(PACK_PRICES.nfl_off - 75);
   });
 
   it("gives each side its own Multiplier stats", () => {

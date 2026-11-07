@@ -29,7 +29,7 @@ describe("weekly goals", () => {
     ], now);
     const done = Object.fromEntries(g.map((x) => [x.key, x.done]));
     expect(done["checkin"]).toBe(true);
-    expect(done["scores"]).toBe(false); // yesterday
+    expect(done["proj"]).toBe(false); // never done
     expect(done["moves"]).toBe(false); // last week
   });
   it("counts only earnings", () => {
