@@ -70,7 +70,8 @@ export function AppTopBar({
         </div>
         {user ? (
           <div className="flex shrink-0 items-center gap-1.5">
-            <span className="hidden sm:contents"><OnlinePill /></span>
+            {/* Who has the app open right now (green dot + count). */}
+            <OnlinePill />
             {/* BB Points live in the bar wherever there's room (no picker in the middle). */}
             {!middle && <PointsPill />}
             <InboxButton className={icon} />
@@ -78,12 +79,14 @@ export function AppTopBar({
               <MessageCircle className="h-4 w-4" />
               <ChatTabBadge />
             </Link>
-            <Link to={settingsTo} aria-label="Settings" className={icon} activeProps={{ className: "border-primary/50 text-primary" }}>
+            {/* On phones Settings moves into the profile menu to make room for the activity count. */}
+            <Link to={settingsTo} aria-label="Settings" className={`${icon} max-sm:hidden`} activeProps={{ className: "border-primary/50 text-primary" }}>
               <Settings2 className="h-4 w-4" />
             </Link>
             <CreatorEntry key={user.id} className={icon} onWelcomeChange={setCreatorWelcomeOpen} showButton={false} />
             <ProfileMenu
               unseen={unseen}
+              settingsTo={settingsTo}
               avatar={
                 <span className={`${icon} overflow-hidden`}>
                   {profile ? <UserAvatar name={profile.display_name || profile.username || "You"} path={profile.avatar_path} size={30} /> : <UserIcon className="h-4 w-4" />}
@@ -118,7 +121,7 @@ export function sectionHome(path: string): string | null {
  * Creator Center and Site admin. Keeps the top bar short enough on a phone that
  * nothing on the left gets covered, while those tools stay one tap away.
  */
-function ProfileMenu({ avatar, unseen }: { avatar: ReactNode; unseen: number }) {
+function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen: number; settingsTo: string }) {
   const { isSiteAdmin } = useAuth();
   const inbox = useInboxCount();
   const creator = useCreatorAllowed();
@@ -164,6 +167,9 @@ function ProfileMenu({ avatar, unseen }: { avatar: ReactNode; unseen: number }) 
             </Link>
             <Link to="/cards" search={{ view: "locker", u: undefined }} onClick={() => setOpen(false)} className={row}>
               <Layers className="h-4 w-4 text-primary" /><span className="flex-1">My cards</span><ChevronRight className="h-4 w-4 opacity-60" />
+            </Link>
+            <Link to={settingsTo} onClick={() => setOpen(false)} className={row}>
+              <Settings2 className="h-4 w-4 text-primary" /><span className="flex-1">Settings</span><ChevronRight className="h-4 w-4 opacity-60" />
             </Link>
           </div>
         </SheetContent>

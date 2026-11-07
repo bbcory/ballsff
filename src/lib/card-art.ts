@@ -27,7 +27,32 @@ import {
   type SetDesign,
   type StampKey,
 } from "./packs";
-import { drawSetPrint } from "./card-print";
+import { drawPlayerOverlay, drawSetPrint, octo, PLAYER_CUT, playerMask, teamStripes } from "./card-print";
+import { drawGem, STILL_TILT } from "./card-gl";
+import { MATERIALS } from "./card-materials";
+
+/**
+ * A Player Card face as it looks in the app: the gem material from the GPU
+ * renderer plus the printed overlay, at (0,0)–(CARD_W,CARD_H). Used for saved
+ * and shared images. Falls back to the 2D Signature painter without WebGL.
+ */
+export function drawPlayerCardFace(g: CanvasRenderingContext2D, spec: CardArtSpec) {
+  if (typeof document !== "undefined") {
+    const c = document.createElement("canvas");
+    const [teamA, teamB] = teamStripes(spec);
+    const ok = drawGem(c, CARD_W, CARD_H, { material: MATERIALS[spec.tier], tilt: STILL_TILT, time: 1.5, mint: spec.mint === 1, teamA, teamB, flash: 0, flashUV: [0.5, 0.5], sweep: -1 }, `pm:${spec.jersey}:${spec.name}`, () => playerMask(spec));
+    if (ok) {
+      g.save();
+      octo(g, 0, 0, CARD_W, CARD_H, PLAYER_CUT);
+      g.clip();
+      g.drawImage(c, 0, 0, CARD_W, CARD_H);
+      g.restore();
+      drawPlayerOverlay(g, spec);
+      return;
+    }
+  }
+  drawPlayerCard(g, spec);
+}
 
 export const DISPLAY_FONT = "'Bebas Neue', 'Archivo', 'Impact', sans-serif";
 export const BODY_FONT = "'Barlow', 'Inter', system-ui, -apple-system, sans-serif";
@@ -1953,10 +1978,10 @@ export async function setCardImage(spec: SetCardArtSpec): Promise<Blob | null> {
 export async function cardImage(spec: CardArtSpec): Promise<Blob | null> {
   await fontsReady();
   const { c, g } = canvas(1080, 1350);
-  backdrop(g, 1080, 1350, TIER_PALETTE[spec.tier].glow ?? "rgba(120,140,170,0.25)");
+  backdrop(g, 1080, 1350, alpha(MATERIALS[spec.tier].glow, 0.35));
   const scale = 0.86;
   g.setTransform(scale, 0, 0, scale, (1080 - CARD_W * scale) / 2, (1350 - CARD_H * scale) / 2);
-  drawPlayerCard(g, spec);
+  drawPlayerCardFace(g, spec);
   return toBlob(c);
 }
 
@@ -2009,7 +2034,7 @@ export async function lockerImage(owner: string, cards: CardArtSpec[], totals: {
     const col = i % cols, row = Math.floor(i / cols);
     const s = cw / CARD_W;
     g.setTransform(s, 0, 0, s, startX + col * (cw + gap), 250 + row * (ch + gap));
-    drawPlayerCard(g, spec);
+    drawPlayerCardFace(g, spec);
   });
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (!shown.length) {
@@ -2134,7 +2159,7 @@ export async function explainerImage(): Promise<Blob | null> {
   // Hero: Player Card, the pack, a Moment.
   const heroTop = y;
   glow(W / 2, heroTop + 330, 520, EXPLAINER_SETS[0]!.setColor);
-  place((gg) => drawPlayerCard(gg, { sport: "nba", name: "Your Player", position: "SF", team: "BB", jersey: "23", tier: "legend", progress: 0.7, xp: 4810, mint: 4, minted: 980, season: "2026", games: 60, bestScore: 97.2, moments: [], teamColor: "#552583" }), 40, heroTop + 120, 0.36, -0.12);
+  place((gg) => drawPlayerCardFace(gg, { sport: "nba", name: "Your Player", position: "SF", team: "BB", jersey: "23", tier: "legend", progress: 0.7, xp: 4810, mint: 4, minted: 980, season: "2026", games: 60, bestScore: 97.2, moments: [], teamColor: "#552583" }), 40, heroTop + 120, 0.36, -0.12);
   place((gg) => drawSetCard(gg, explainerSetCard(3, "moment", EXPLAINER_SETS[0])), 690, heroTop + 80, 0.36, 0.12);
   place((gg) => drawPackWrapper(gg, { ...EXPLAINER_SETS[0]!, tagline: "Where it starts.", sport: "nba" }), W / 2 - 190, heroTop, 0.38);
   y = heroTop + PACK_H * 0.38 + 40;
@@ -2159,19 +2184,19 @@ export async function explainerImage(): Promise<Blob | null> {
   body("Set Cards are real games — date, final score, box score and BB Score, printed over the player's city. Six finishes, rarest last: Base, Holo, Refractor, Cracked Ice (250 printed), Gold Foil (50) and Superfractor (10). Big games get foil seals like 50-Point Game or Playoff Game. Moments (0.2%) are the biggest games of the night. Odds are printed on every pack and the same for everyone.");
 
   // Player Card.
-  heading("Your Player Card", "LEVEL UP FROM BASE TO GOAT");
+  heading("Your Player Card", "FROM BRONZE TO ECLIPSE");
   const ts = 0.112, tw = CARD_W * ts, tgap = (W - 140 - tw * 4) / 3;
   SAMPLE_TIERS.forEach((tier, i) => {
     const col = i % 4, rowN = Math.floor(i / 4);
-    place((gg) => drawPlayerCard(gg, { sport: i % 2 ? "nba" : "nfl", name: "Your Player", position: "", team: "", jersey: String([1, 23, 9, 11, 30, 99, 0, 17][i]), tier, progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: ["#fb4f14", "#552583", "#006778", "#003594", "#1d428a", "#d3bc8d", "#c4ced4", "#ce1141"][i] }), 70 + col * (tw * 2.05 + 0), y + rowN * (CARD_H * ts * 2 + 70), ts * 2);
+    place((gg) => drawPlayerCardFace(gg, { sport: i % 2 ? "nba" : "nfl", name: "Your Player", position: "", team: "", jersey: String([1, 23, 9, 11, 30, 99, 0, 17][i]), tier, progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: ["#fb4f14", "#552583", "#006778", "#003594", "#1d428a", "#d3bc8d", "#c4ced4", "#ce1141"][i] }), 70 + col * (tw * 2.05 + 0), y + rowN * (CARD_H * ts * 2 + 70), ts * 2);
     void tgap;
   });
   for (let i = 0; i < 8; i += 1) {
     const col = i % 4, rowN = Math.floor(i / 4);
-    label(TIER_LABEL[SAMPLE_TIERS[i]!].toUpperCase(), 70 + col * tw * 2.05 + tw, y + rowN * (CARD_H * ts * 2 + 70) + CARD_H * ts * 2 + 40, TIER_PALETTE[SAMPLE_TIERS[i]!].accent);
+    label(TIER_LABEL[SAMPLE_TIERS[i]!].toUpperCase(), 70 + col * tw * 2.05 + tw, y + rowN * (CARD_H * ts * 2 + 70) + CARD_H * ts * 2 + 40, MATERIALS[SAMPLE_TIERS[i]!].glow);
   }
   y += 2 * (CARD_H * ts * 2 + 70) + 30;
-  body("Collect any NFL or NBA player — your first Player Card is free, and its mint number is yours forever. It levels up three ways: his real games, every Set Card of him you own (more cards and more sets multiply it), and Multiplier Cards. Every tier looks better than the last.");
+  body("Collect any NFL or NBA player — your first Player Card is free, and its mint number is yours forever. It levels up three ways: his real games, every Set Card of him you own (more cards and more sets multiply it), and Multiplier Cards. Each tier is cut from a rarer material: Bronze, Silver and Gold metal, then Emerald, Sapphire and Amethyst, then Diamond, and Eclipse at the top.");
 
   // Multipliers.
   heading("Multipliers", "BOOST HIS NEXT GAME");

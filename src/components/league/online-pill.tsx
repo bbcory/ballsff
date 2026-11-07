@@ -8,7 +8,7 @@ export function OnlinePill() {
     <Popover>
       <PopoverTrigger
         aria-label={`${count} member${count === 1 ? "" : "s"} online`}
-        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-surface-2 px-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-surface-2 px-2 text-[11px] font-bold tabular-nums text-foreground"
       >
         <span className="relative flex h-2 w-2">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/60" />
@@ -18,7 +18,7 @@ export function OnlinePill() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-56 p-3">
         <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Active now
+          Active now · {count}
         </p>
         {online.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nobody else is on right now.</p>

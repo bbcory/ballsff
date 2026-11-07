@@ -94,7 +94,7 @@ function Steps({
         <div className="space-y-3 text-left">
           <div className="flex items-center gap-3">
             <div className="w-14 shrink-0"><PlayerCardArt spec={samplePlayer("gold", 1)} width={56} interactive={false} /></div>
-            <p><strong className="text-foreground">Player Card</strong> — yours forever with your mint number. Levels up from his real games, Base to GOAT. Your first one is free.</p>
+            <p><strong className="text-foreground">Player Card</strong> — yours forever with your mint number. Levels up from his real games, from Bronze all the way to Eclipse. Your first one is free.</p>
           </div>
           <div className="flex items-center gap-3">
             <div className="w-14 shrink-0"><SetCardArt spec={sampleSet(s, "moment", 0)} width={56} interactive={false} /></div>
