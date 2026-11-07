@@ -37,7 +37,7 @@ export function specFromSetCard(c: SetCardView): SetCardArtSpec {
   };
 }
 
-export function specFromMultiplier(m: Pick<MultiplierView, "sport" | "stat" | "finish" | "strength">, set: Pick<CardSetInfo, "color" | "design"> | null): MultiplierArtSpec {
+export function specFromMultiplier(m: { sport: CardSport; stat: string; finish: string; strength: number }, set: Pick<CardSetInfo, "color" | "design"> | null): MultiplierArtSpec {
   return { sport: m.sport, stat: m.stat, finish: normalizeMultiplierFinish(m.finish), strength: m.strength, setColor: set?.color ?? "#d4a32a", design: set?.design };
 }
 
@@ -115,7 +115,7 @@ function ArtCanvas({
 }
 
 export function SetCardArt({ spec, width = 260, interactive = true, className = "", style, owner, flipped }: { spec: SetCardArtSpec; width?: number; interactive?: boolean; className?: string; style?: CSSProperties; owner?: string | undefined; flipped?: boolean | undefined }) {
-  return <LiveCard kind="set" spec={spec} width={width} interactive={interactive} className={className} style={style} owner={owner} flipped={flipped} />;
+  return <LiveCard kind="set" spec={spec} width={width} interactive={interactive} className={className} {...(style ? { style } : {})} {...(owner !== undefined ? { owner } : {})} {...(flipped !== undefined ? { flipped } : {})} />;
 }
 
 export function MultiplierArt({ spec, width = 260, interactive = true, className = "" }: { spec: MultiplierArtSpec; width?: number; interactive?: boolean; className?: string }) {
