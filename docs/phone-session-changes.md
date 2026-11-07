@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-07 — Nightly check: late 11-06 changes not logged above
+
+- `fd2806c` Phones show the "Active now · N" count in the top bar; Settings moves into the profile menu on phones. New tier names used in admin/intro; gem Player Card exports (`card-art.ts`).
+- `de12656` Cards show full player names instead of box-score short names (looked up by athlete ID, saved once to `card_players`); Top players list; tier road on the card sheet.
+- `266982e` Box scores premium redesign: line score with team tiles, Game leaders face-off, team stats bars in team colors, team tabs with summary chips (`box-score.tsx`, `team-box-table.tsx`, `game-insights.tsx`).
+- `729e56d` / `0cefad2` Site admin pack limit switches on the Packs page: purchase limit on/off, free limit on/off, limits on the admin's own account on/off (off = unlimited; all default on). Set Cards show the game and stats bigger (`card-print.ts`).
+- `5efad93` Packs pull from the whole season so far (not just the last two weeks); new "How rare is each?" rarity guide (`rarity-guide.tsx`).
+- Lovable bot commits: type-only tweaks in `set-card-art.tsx`; regenerated `routeTree.gen.ts` and `types.ts`; applied migrations as `0181_apply_pending_database_migrations` (schema reload only), `0184_0183_creator_writer` and `0185_0183_cards_reset` (copies of the two `0183_*` files, which shared the number 183).
+
 ## 2026-11-06 — NFL Offense/Defense packs, numbers on every card, easier tear, compact start (phone session)
 
 - `src/lib/packs.ts`: `PACK_KINDS` nba / nfl_off / nfl_def, `PACK_PRICES` (Defense 100 less), `positionInPack` (Offense QB/RB/WR/TE/K, Defense DEF; O-line never — no box-score stats), `multiplierStatsFor` per kind (new `pass_def`; TD multiplier = rush + rec TDs). Tests added.
