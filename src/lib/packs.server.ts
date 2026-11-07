@@ -43,6 +43,7 @@ import {
   type StampKey,
 } from "./packs";
 import { CARD_SPORTS, isPrimetime, type CardSport } from "./cards";
+import type { VaultFloor } from "./points";
 import {
   ALERT_FINISHES,
   CITY_MIN,
@@ -370,16 +371,17 @@ export async function savePackLimits(db: any, next: PackLimits) {
 }
 
 /** The limits that apply to one person today. */
-export async function limitsFor(db: any, userId: string): Promise<{ free: number; bought: number; unlimited: boolean; bonus?: number }> {
+export async function limitsFor(db: any, userId: string): Promise<{ free: number; bought: number; unlimited: boolean; bonus?: number; vaultToday?: number }> {
   const [lim, boost] = await Promise.all([packLimits(db), activeBoost(db, userId).catch(() => null)]);
   if (boost?.freePerDay != null) {
     const base = await limitsWithout(db, userId, lim);
-    return { ...base, free: boost.freePerDay, bonus: 0 };
+    // Admin boost sets the free count outright; Vault opens today still add on top so they never use it up.
+    return { ...base, free: boost.freePerDay + (base.vaultToday ?? 0), bonus: 0 };
   }
   return limitsWithout(db, userId, lim);
 }
 
-async function limitsWithout(db: any, userId: string, lim: PackLimits): Promise<{ free: number; bought: number; unlimited: boolean; bonus?: number }> {
+async function limitsWithout(db: any, userId: string, lim: PackLimits): Promise<{ free: number; bought: number; unlimited: boolean; bonus?: number; vaultToday?: number }> {
   if (!lim.adminOn) {
     const { data: isAdmin } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
     if (isAdmin) return { free: UNLIMITED, bought: UNLIMITED, unlimited: true };
@@ -388,10 +390,12 @@ async function limitsWithout(db: any, userId: string, lim: PackLimits): Promise<
   const { levelPackAllowance } = await import("./points.server");
   const extra = await levelPackAllowance(db, userId);
   return {
-    free: lim.freeOn ? FREE_PACKS_PER_DAY + extra.free + extra.bonus : UNLIMITED,
+    // Vault packs opened today are counted as free opens by pack_commit, so they're added back here.
+    free: lim.freeOn ? FREE_PACKS_PER_DAY + extra.free + extra.bonus + extra.vaultToday : UNLIMITED,
     bought: lim.boughtOn ? BOUGHT_PACKS_PER_DAY + extra.bought : UNLIMITED,
     unlimited: !lim.freeOn && !lim.boughtOn,
     bonus: lim.freeOn ? extra.bonus : 0,
+    vaultToday: lim.freeOn ? extra.vaultToday : 0,
   };
 }
 
@@ -966,7 +970,22 @@ export interface OpenedMultiplier {
 }
 
 /** Roll and commit one pack. */
-export async function openPack(userId: string, kind: PackKind, free: boolean) {
+/** Opens a Vault pack (a BB Level reward): a free pack whose best card is at least the floor finish. */
+export async function openVaultPack(userId: string, kind: PackKind, floor: VaultFloor) {
+  const db = await admin();
+  const pts = await import("./points.server");
+  if (!(await pts.takeVaultPack(db, userId, floor))) throw new Error("NO_VAULT_PACK");
+  try {
+    const res = await openPack(userId, kind, true, { floor, vault: true });
+    await pts.logVaultOpen(db, userId, floor, res.packId ?? null).catch((e) => console.error("[packs] vault log", e));
+    return res;
+  } catch (e) {
+    await pts.returnVaultPack(db, userId, floor).catch(() => undefined);
+    throw e;
+  }
+}
+
+export async function openPack(userId: string, kind: PackKind, free: boolean, opts: { floor?: Finish; vault?: boolean } = {}) {
   const sport = packSport(kind);
   const db = await admin();
   const day = await today();
@@ -984,7 +1003,10 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
     activeBoost(db, userId).catch(() => null),
   ]);
   if (!pools.base.length) throw new Error("NO_GAMES");
-  let finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) }, boost ? { luck: boost.luck, floor: boost.floor, inserts: boost.inserts } : null);
+  // A Vault floor raises the best card; with an admin boost, the higher floor wins.
+  const floor: Finish | null = opts.floor && (!boost?.floor || FINISHES.indexOf(opts.floor) > FINISHES.indexOf(boost.floor)) ? opts.floor : boost?.floor ?? null;
+  const odds = boost || floor ? { luck: boost?.luck ?? 1, floor, inserts: boost?.inserts ?? 1 } : null;
+  let finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) }, odds);
   if (!ready) finishes = finishes.map((f) => LEGACY_FINISH[f] ?? f);
   const picked = pickPackCards(rng, finishes, pools, (f, g) => gone.has(`${f}:${g.gameId}:${g.athleteId}`));
   const mult = rollMultiplier(rng, kind);
@@ -1022,7 +1044,8 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
     _price: PACK_PRICES[kind],
     _cards: cards,
     _mult: { sport, kind, ...mult },
-    _max_free: lim.free,
+    // A Vault pack is logged as free; it gets its own slot so the daily free pack stays.
+    _max_free: opts.vault ? lim.free + 1 : lim.free,
     _max_bought: lim.bought,
     _runs: { ice: PRINT_RUN.ice, glass: PRINT_RUN.glass, nebula: PRINT_RUN.nebula, goldfoil: PRINT_RUN.goldfoil, molten: PRINT_RUN.molten, super: PRINT_RUN.super, black: PRINT_RUN.black },
     _dupe: DUPE_POINTS,
@@ -1030,7 +1053,7 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
   if (error) throw error;
   if (boost) await useBoost(db, boost).catch(() => undefined);
   // A free pack past today's daily allowance used one saved bonus pack.
-  if (free && (lim.bonus ?? 0) > 0) {
+  if (free && !opts.vault && (lim.bonus ?? 0) > 0) {
     const { count } = await db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("day", day).eq("free", true);
     if (Number(count ?? 0) > lim.free - (lim.bonus ?? 0)) {
       const { useBonusPack } = await import("./points.server");

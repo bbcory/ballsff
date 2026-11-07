@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isDailySport } from "./fantasy-sports";
-import { EARN, FANTASY_MAX_LEAGUES, FANTASY_MIN_MEMBERS, levelFor, liveStreak, easternDay, periodStarts } from "./points";
+import { EARN, FANTASY_MAX_LEAGUES, FANTASY_MIN_MEMBERS, levelFor, levelProgressPoints, liveStreak, easternDay, periodStarts } from "./points";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -26,15 +26,16 @@ export const myPoints = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = await admin();
-    const { getProgress } = await import("./points.server");
-    const [{ data: w }, { data: ledger }, progress] = await Promise.all([
+    const { getProgress, levelPointsPaid } = await import("./points.server");
+    const [{ data: w }, { data: ledger }, progress, levelPaid] = await Promise.all([
       db.rpc("predict_wallet", { _uid: context.userId }),
       // Enough recent entries to show this week's goals as well as the history list.
       db.from("predict_ledger").select("id, amount, reason, created_at").eq("user_id", context.userId)
         .order("created_at", { ascending: false }).limit(80),
       getProgress(db, context.userId),
+      levelPointsPaid(db, context.userId),
     ]);
-    const level = levelFor(Number((w as any)?.lifetime_earned ?? 0));
+    const level = levelFor(levelProgressPoints(Number((w as any)?.lifetime_earned ?? 0), levelPaid));
     return {
       balance: Number((w as any)?.balance ?? 0),
       todayEarned: Number((w as any)?.daily_earned ?? 0),
@@ -276,7 +277,7 @@ export const tauntState = createServerFn({ method: "POST" })
     const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
     const [{ data: inv }, { data: items }, { data: sent }, { data: received }] = await Promise.all([
       db.from("user_inventory").select("item_id").eq("user_id", context.userId),
-      db.from("shop_items").select("id, name, payload, rarity").eq("kind", "taunt").eq("active", true).order("sort"),
+      db.from("shop_items").select("id, name, payload, rarity").eq("kind", "taunt").order("sort"), // includes level-only taunts (inactive, never sold)
       db.from("user_taunts").select("id").eq("sender_id", context.userId).gte("created_at", weekAgo),
       db.from("user_taunts").select("id, item_id, sender_id, created_at").eq("league_id", data.leagueId).eq("target_user_id", context.userId).gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(5),
     ]);

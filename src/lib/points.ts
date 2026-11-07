@@ -1,3 +1,5 @@
+import { FINISH_LABEL, type Finish } from "./packs";
+
 /**
  * BB Points v2: every earning amount, the daily streak, daily challenges,
  * BB Level, and plain labels for ledger entries. Pure and client-safe.
@@ -177,88 +179,110 @@ export function levelTier(level: number): string {
 
 /* ---------------------------------------------------- level ladder */
 
-export type LevelItemKind = "frame" | "title" | "banner" | "bubble";
+export type LevelItemKind = "frame" | "title" | "banner" | "bubble" | "taunt";
+
+/** Floors a Vault pack can guarantee: the best card is at least this finish. */
+export const VAULT_FLOORS = ["holo", "ice", "goldfoil", "molten", "super", "black"] as const satisfies readonly Finish[];
+export type VaultFloor = (typeof VAULT_FLOORS)[number];
+
+export function isVaultFloor(f: string): f is VaultFloor {
+  return (VAULT_FLOORS as readonly string[]).includes(f);
+}
+
+export function vaultPackName(floor: VaultFloor): string {
+  if (floor === "black") return "Black 1/1 pack";
+  if (floor === "super") return "Superfractor pack";
+  return `${FINISH_LABEL[floor]}+ pack`;
+}
 
 export type LevelReward =
   | { type: "points"; amount: number }
   | { type: "packs"; count: number }
+  | { type: "vault"; floor: VaultFloor; count: number }
+  | { type: "set_points"; amount: number }
   | { type: "item"; itemId: string; kind: LevelItemKind; name: string }
   | { type: "perk"; perk: "free_pack" | "bought_pack"; text: string };
 
-/** Level-only cosmetics. Never sold; granted on reaching the level (shop_items rows with active = false). */
-export const LEVEL_ITEMS: Record<string, { kind: LevelItemKind; name: string; level: number; blurb: string }> = {
-  title_lv_firstround: { kind: "title", name: "Title: First-Rounder", level: 4, blurb: "Level 4 reward." },
-  frame_lv_bronze: { kind: "frame", name: "Bronze Ring", level: 5, blurb: "Level 5 reward." },
-  banner_lv_starter: { kind: "banner", name: "Starter Lights", level: 6, blurb: "Level 6 reward." },
-  bubble_lv_bronze: { kind: "bubble", name: "Bronze Bubble", level: 8, blurb: "Level 8 reward." },
-  frame_lv_silver: { kind: "frame", name: "Silver Ring", level: 10, blurb: "Level 10 reward." },
-  title_lv_starter: { kind: "title", name: "Title: Starter", level: 10, blurb: "Level 10 reward." },
-  name_lv_pro: { kind: "title", name: "Pro Steel Name", level: 11, blurb: "Level 11 reward." },
-  banner_lv_pro: { kind: "banner", name: "Pro Court", level: 14, blurb: "Level 14 reward." },
-  frame_lv_gold: { kind: "frame", name: "Gold Ring", level: 15, blurb: "Level 15 reward." },
-  title_lv_allstar: { kind: "title", name: "Title: All-Star", level: 16, blurb: "Level 16 reward." },
-  bubble_lv_gold: { kind: "bubble", name: "Gold Bubble", level: 18, blurb: "Level 18 reward." },
-  frame_lv_platinum: { kind: "frame", name: "Platinum Ring", level: 20, blurb: "Level 20 reward." },
-  banner_lv_allstar: { kind: "banner", name: "All-Star Night", level: 20, blurb: "Level 20 reward." },
-  name_lv_mvp: { kind: "title", name: "MVP Gold Name", level: 21, blurb: "Level 21 reward." },
-  title_lv_mvp: { kind: "title", name: "Title: MVP", level: 24, blurb: "Level 24 reward." },
-  frame_lv_diamond: { kind: "frame", name: "Diamond Ring", level: 25, blurb: "Level 25 reward." },
-  banner_lv_legend: { kind: "banner", name: "Legend Aurora", level: 26, blurb: "Level 26 reward." },
-  bubble_lv_legend: { kind: "bubble", name: "Legend Bubble", level: 28, blurb: "Level 28 reward." },
-  frame_lv_hof: { kind: "frame", name: "Hall of Fame Ring", level: 30, blurb: "Level 30 reward." },
-  title_lv_hof: { kind: "title", name: "Title: Hall of Famer", level: 30, blurb: "Level 30 reward." },
-  banner_lv_hof: { kind: "banner", name: "Hall of Fame Banner", level: 30, blurb: "Level 30 reward." },
+/** Level-only items. Never sold; granted on reaching the level (shop_items rows with active = false). */
+export const LEVEL_ITEMS: Record<string, { kind: LevelItemKind; name: string; level: number; emoji?: string; line?: string }> = {
+  title_lv_firstround: { kind: "title", name: "Title: First-Rounder", level: 4 },
+  frame_lv_bronze: { kind: "frame", name: "Bronze Ring", level: 5 },
+  taunt_lv_levelup: { kind: "taunt", name: "Taunt: Leveling Up", level: 5, emoji: "📈", line: "Leveling up. You're not." },
+  banner_lv_starter: { kind: "banner", name: "Starter Lights", level: 6 },
+  bubble_lv_bronze: { kind: "bubble", name: "Bronze Bubble", level: 8 },
+  frame_lv_silver: { kind: "frame", name: "Silver Ring", level: 10 },
+  title_lv_starter: { kind: "title", name: "Title: Starter", level: 10 },
+  taunt_lv_ten: { kind: "taunt", name: "Taunt: Double Digits", level: 10, emoji: "🔟", line: "Double-digit level. Single-digit points." },
+  name_lv_pro: { kind: "title", name: "Pro Steel Name", level: 11 },
+  banner_lv_pro: { kind: "banner", name: "Pro Court", level: 14 },
+  frame_lv_gold: { kind: "frame", name: "Gold Ring", level: 15 },
+  title_lv_allstar: { kind: "title", name: "Title: All-Star", level: 16 },
+  bubble_lv_gold: { kind: "bubble", name: "Gold Bubble", level: 18 },
+  frame_lv_platinum: { kind: "frame", name: "Platinum Ring", level: 20 },
+  banner_lv_allstar: { kind: "banner", name: "All-Star Night", level: 20 },
+  taunt_lv_allstar: { kind: "taunt", name: "Taunt: All-Star", level: 20, emoji: "⭐", line: "All-Star talking. Take notes." },
+  name_lv_mvp: { kind: "title", name: "MVP Gold Name", level: 21 },
+  title_lv_mvp: { kind: "title", name: "Title: MVP", level: 24 },
+  frame_lv_diamond: { kind: "frame", name: "Diamond Ring", level: 25 },
+  banner_lv_legend: { kind: "banner", name: "Legend Aurora", level: 26 },
+  bubble_lv_legend: { kind: "bubble", name: "Legend Bubble", level: 28 },
+  frame_lv_hof: { kind: "frame", name: "Hall of Fame Ring", level: 30 },
+  title_lv_hof: { kind: "title", name: "Title: Hall of Famer", level: 30 },
+  banner_lv_hof: { kind: "banner", name: "Hall of Fame Banner", level: 30 },
+  taunt_lv_hof: { kind: "taunt", name: "Taunt: Hall of Famer", level: 30, emoji: "🏛️", line: "Hall of Famer. Look it up." },
 };
 
 const item = (itemId: string): LevelReward => ({ type: "item", itemId, kind: LEVEL_ITEMS[itemId]!.kind, name: LEVEL_ITEMS[itemId]!.name });
 const pts = (amount: number): LevelReward => ({ type: "points", amount });
 const packs = (count: number): LevelReward => ({ type: "packs", count });
+const vault = (floor: VaultFloor, count = 1): LevelReward => ({ type: "vault", floor, count });
+const sp = (amount: number): LevelReward => ({ type: "set_points", amount });
+const perk = (p: "free_pack" | "bought_pack", text: string): LevelReward => ({ type: "perk", perk: p, text });
 
-/** The headline reward of each level (every level also pays its base points, below). */
+/** The headline rewards of each level (every level also pays its base points, below). */
 const LADDER: Record<number, LevelReward[]> = {
-  2: [pts(150)],
-  3: [packs(1)],
-  4: [item("title_lv_firstround")],
-  5: [item("frame_lv_bronze"), pts(500)],
-  6: [item("banner_lv_starter")],
-  7: [packs(2)],
-  8: [item("bubble_lv_bronze")],
-  9: [pts(400)],
-  10: [item("frame_lv_silver"), item("title_lv_starter"), packs(1)],
-  11: [item("name_lv_pro")],
-  12: [packs(2)],
-  13: [pts(600)],
-  14: [item("banner_lv_pro")],
-  15: [{ type: "perk", perk: "free_pack", text: "+1 free pack every day" }, item("frame_lv_gold")],
-  16: [item("title_lv_allstar")],
-  17: [packs(3)],
-  18: [item("bubble_lv_gold")],
-  19: [pts(1000)],
-  20: [{ type: "perk", perk: "bought_pack", text: "+1 pack you can buy every day" }, item("frame_lv_platinum"), item("banner_lv_allstar")],
-  21: [item("name_lv_mvp")],
-  22: [packs(3)],
-  23: [pts(1500)],
-  24: [item("title_lv_mvp")],
-  25: [item("frame_lv_diamond"), packs(3)],
-  26: [item("banner_lv_legend")],
-  27: [pts(2500)],
-  28: [item("bubble_lv_legend")],
-  29: [packs(5)],
-  30: [{ type: "perk", perk: "free_pack", text: "+2 free packs every day" }, item("frame_lv_hof"), item("title_lv_hof"), item("banner_lv_hof")],
+  2: [pts(300), packs(1)],
+  3: [vault("holo"), sp(50)],
+  4: [item("title_lv_firstround"), packs(2)],
+  5: [item("frame_lv_bronze"), item("taunt_lv_levelup"), vault("ice"), pts(1000)],
+  6: [item("banner_lv_starter"), packs(2)],
+  7: [vault("holo", 2), sp(100)],
+  8: [item("bubble_lv_bronze"), packs(2)],
+  9: [vault("ice"), pts(1000)],
+  10: [item("frame_lv_silver"), item("title_lv_starter"), item("taunt_lv_ten"), vault("goldfoil"), packs(3)],
+  11: [item("name_lv_pro"), sp(150)],
+  12: [vault("holo"), packs(3)],
+  13: [vault("ice", 2), pts(1500)],
+  14: [item("banner_lv_pro"), packs(3)],
+  15: [perk("free_pack", "+1 free pack every day"), item("frame_lv_gold"), vault("goldfoil"), pts(2000)],
+  16: [item("title_lv_allstar"), sp(200), packs(3)],
+  17: [vault("goldfoil"), vault("ice", 2)],
+  18: [item("bubble_lv_gold"), packs(4)],
+  19: [vault("molten"), pts(2500)],
+  20: [perk("bought_pack", "+1 pack you can buy every day"), item("frame_lv_platinum"), item("banner_lv_allstar"), item("taunt_lv_allstar"), vault("molten"), packs(5)],
+  21: [item("name_lv_mvp"), sp(300)],
+  22: [vault("goldfoil", 2), packs(4)],
+  23: [vault("molten"), pts(3500)],
+  24: [item("title_lv_mvp"), packs(5)],
+  25: [perk("free_pack", "+2 free packs every day"), item("frame_lv_diamond"), vault("super"), pts(5000)],
+  26: [item("banner_lv_legend"), vault("molten", 2), sp(400)],
+  27: [vault("goldfoil", 3), pts(5000)],
+  28: [item("bubble_lv_legend"), packs(6)],
+  29: [vault("super"), pts(7500)],
+  30: [perk("free_pack", "+3 free packs every day"), item("frame_lv_hof"), item("title_lv_hof"), item("banner_lv_hof"), item("taunt_lv_hof"), vault("black"), pts(10000)],
 };
 
-/** Base points every level pays on top of its headline reward: 100 + 10 a level. */
+/** Base points every level pays on top of its headline rewards: 150 + 25 a level. */
 export function levelBasePoints(level: number): number {
-  return level <= 1 ? 0 : 100 + level * 10;
+  return level <= 1 ? 0 : 150 + level * 25;
 }
 
-/** Everything a level gives: base points first, then the headline rewards. */
+/** Everything a level gives: points first (base + bonus), then the rest in ladder order. */
 export function levelRewards(level: number): LevelReward[] {
   if (level <= 1 || level > MAX_LEVEL) return [];
   const extra = LADDER[level] ?? [];
-  const base = levelBasePoints(level);
-  const bonusPts = extra.filter((r) => r.type === "points").reduce((n, r) => n + (r as { amount: number }).amount, 0);
-  return [pts(base + bonusPts), ...extra.filter((r) => r.type !== "points")];
+  const bonusPts = extra.reduce((n, r) => n + (r.type === "points" ? r.amount : 0), 0);
+  return [pts(levelBasePoints(level) + bonusPts), ...extra.filter((r) => r.type !== "points")];
 }
 
 /** Total BB Points a level pays. */
@@ -271,9 +295,10 @@ export function levelPacks(level: number): number {
   return levelRewards(level).reduce((n, r) => n + (r.type === "packs" ? r.count : 0), 0);
 }
 
-/** Extra free packs a day from your level: +1 at Level 15, +2 at Hall of Fame. */
+/** Extra free packs a day from your level: +1 at 15, +2 at 25, +3 at Hall of Fame. */
 export function levelFreePacks(level: number): number {
-  if (level >= MAX_LEVEL) return 2;
+  if (level >= MAX_LEVEL) return 3;
+  if (level >= 25) return 2;
   if (level >= 15) return 1;
   return 0;
 }
@@ -283,25 +308,34 @@ export function levelBoughtPacks(level: number): number {
   return level >= 20 ? 1 : 0;
 }
 
+/** Plain line for one reward. */
+export function rewardLine(r: LevelReward): string {
+  if (r.type === "points") return `+${r.amount.toLocaleString("en-US")} BB Points`;
+  if (r.type === "packs") return r.count === 1 ? "1 bonus pack" : `${r.count} bonus packs`;
+  if (r.type === "vault") return `${r.count > 1 ? `${r.count}× ` : ""}${vaultPackName(r.floor)}`;
+  if (r.type === "set_points") return `+${r.amount} Set Points`;
+  if (r.type === "item") return r.name.replace(/^Title: /, "Title · ").replace(/^Taunt: /, "Taunt · ");
+  return r.text;
+}
+
 /** Plain lines for a level's rewards (level-up sheet, ladder). */
 export function levelPerks(level: number): string[] {
-  return levelRewards(level).map((r) => {
-    if (r.type === "points") return `+${r.amount.toLocaleString("en-US")} BB Points`;
-    if (r.type === "packs") return r.count === 1 ? "1 bonus pack" : `${r.count} bonus packs`;
-    if (r.type === "item") return r.name.replace(/^Title: /, "Title · ");
-    return r.text;
-  });
+  return levelRewards(level).map(rewardLine);
 }
 
 /** Totals across the whole ladder, for the ladder header. */
 export function ladderTotals() {
-  let points = 0, packCount = 0, items = 0;
+  let points = 0, packCount = 0, vaultCount = 0, items = 0, setPoints = 0;
   for (let n = 2; n <= MAX_LEVEL; n++) {
-    points += levelReward(n);
-    packCount += levelPacks(n);
-    items += levelRewards(n).filter((r) => r.type === "item").length;
+    for (const r of levelRewards(n)) {
+      if (r.type === "points") points += r.amount;
+      else if (r.type === "packs") packCount += r.count;
+      else if (r.type === "vault") vaultCount += r.count;
+      else if (r.type === "set_points") setPoints += r.amount;
+      else if (r.type === "item") items += 1;
+    }
   }
-  return { points, packs: packCount, items };
+  return { points, packs: packCount, vault: vaultCount, items, setPoints };
 }
 
 /** Reward items for every level from (exclusive) to (inclusive). */
@@ -311,6 +345,14 @@ export function levelItemsBetween(from: number, to: number): string[] {
     for (const r of levelRewards(n)) if (r.type === "item") out.push(r.itemId);
   }
   return out;
+}
+
+/**
+ * Level progress counts points earned from playing, not from level rewards
+ * themselves (otherwise big level payouts would chain into more levels).
+ */
+export function levelProgressPoints(lifetimeEarned: number, levelPointsPaid: number): number {
+  return Math.max(0, lifetimeEarned - Math.max(0, levelPointsPaid));
 }
 
 export interface LevelInfo {
@@ -448,7 +490,7 @@ export const EARN_GUIDE: { group: string; rows: [string, string][] }[] = [
       ["Season superlative", `${EARN.superlativeSeason}`],
       ["Player Card big game", "15 at BB Score 85 · 20 at 90 · 30 at 95"],
       ["Log a game in Stubs", `${EARN.stub} · +${EARN.stubLive} if you checked in at the game`],
-      ["Level up", "Points, bonus packs, frames, banners, titles and daily pack perks — see the Level ladder"],
+      ["Level up", "Points, bonus packs, guaranteed Vault packs, Set Points, level-only items and daily pack perks — see the Levels tab"],
     ],
   },
 ];

@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-07 — BB Level rewards, much bigger
+
+- Ladder rebuilt in `src/lib/points.ts`: ~55,000 points, 43 bonus packs, 26 Vault packs (free packs with a guaranteed best card: Holo → Cracked Ice → Gold Foil → Molten → Superfractor → Black 1/1 at L30), 1,200 Set Points, 25 level-only items incl. 4 taunts, free-pack perks +1/+2/+3 at 15/25/30, +1 bought at 20.
+- Level progress now ignores level-reward points (`levelProgressPoints`, ledger `points_level`).
+- Vault packs: `openVaultPack` in `packs.server.ts` (floor passed into rollPackFinishes; its own free slot), `openVaultPackFn` / `myVaultPacks` in `packs.functions.ts`, "Your Vault" panel in `packs-store.tsx`. Level taunts now show in `tauntState`.
+- Migration `0193_bb_level_rewards`: points_progress.vault_packs + level_points_paid, `points_vault_opens` (RLS, service only), rpcs `points_vault`, `points_level_paid`, `points_add_set_points`, level taunt shop_items.
+
 ## 2026-11-07 — BB Points 2.0 + BB Level
 
 - New `/points` screen (Today / Levels / Earn / History), new `src/lib/points.server.ts`, rewritten `src/lib/points.ts` (+ `points.test.ts`), `src/components/points/*`; top-bar pill now links to `/points` (PointsSheet removed) and runs the daily sync (`claimDaily`).

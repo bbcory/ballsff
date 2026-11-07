@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cardPayback, dailyChallenges, dayBefore, easternWeekStart, levelFor, levelFreePacks, levelReward, levelRewards, levelItemsBetween, LEVEL_ITEMS, ladderTotals, levelThreshold,
+  cardPayback, dailyChallenges, dayBefore, easternWeekStart, levelFor, levelFreePacks, levelReward, levelRewards, levelItemsBetween, LEVEL_ITEMS, ladderTotals, levelProgressPoints, levelThreshold,
   liveStreak, MAX_LEVEL, nextStreak, nextStreakBonus, streakBonus, streakPay, CHALLENGES,
 } from "./points";
 
@@ -66,11 +66,12 @@ describe("levels", () => {
   });
   it("rewards and pack perks", () => {
     expect(levelReward(1)).toBe(0);
-    expect(levelReward(2)).toBe(270);
-    expect(levelReward(5)).toBe(650);
+    expect(levelReward(2)).toBe(500);
+    expect(levelReward(5)).toBe(1275);
     expect(levelFreePacks(14)).toBe(0);
     expect(levelFreePacks(15)).toBe(1);
-    expect(levelFreePacks(MAX_LEVEL)).toBe(2);
+    expect(levelFreePacks(25)).toBe(2);
+    expect(levelFreePacks(MAX_LEVEL)).toBe(3);
   });
 });
 
@@ -87,8 +88,20 @@ describe("ladder", () => {
   it("totals add up", () => {
     const t = ladderTotals();
     expect(t.items).toBe(Object.keys(LEVEL_ITEMS).length);
-    expect(t.packs).toBe(20);
+    expect(t.packs).toBe(43);
+    expect(t.vault).toBe(26);
+    expect(t.setPoints).toBe(1200);
     expect(t.points).toBeGreaterThan(10_000);
+  });
+});
+
+describe("level progress", () => {
+  it("leaves level-reward points out", () => {
+    expect(levelProgressPoints(10_000, 3_000)).toBe(7_000);
+    expect(levelProgressPoints(100, 500)).toBe(0);
+  });
+  it("ends at a Black 1/1 Vault pack", () => {
+    expect(levelRewards(MAX_LEVEL).some((r) => r.type === "vault" && r.floor === "black")).toBe(true);
   });
 });
 

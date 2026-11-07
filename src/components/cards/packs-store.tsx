@@ -9,7 +9,9 @@ import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
 import { packStoreQuery, liveSetQuery } from "@/lib/packs-queries";
-import { getPackLimits, openPackFn, setPackLimits } from "@/lib/packs.functions";
+import { getPackLimits, myVaultPacks, openPackFn, openVaultPackFn, setPackLimits } from "@/lib/packs.functions";
+import { VAULT_FLOORS, type VaultFloor } from "@/lib/points";
+import { VaultPackChip } from "@/components/points/level-ladder";
 import {
   BOUGHT_PACKS_PER_DAY,
   CRAFT_COST,
@@ -153,7 +155,8 @@ export function PacksStore() {
   const live = useQuery({ ...liveSetQuery(), enabled: !user });
   const [sport, setSport] = useState<PackKind>("nba");
   const [odds, setOdds] = useState(false);
-  const [opening, setOpening] = useState<{ set: CardSetInfo; sport: PackKind; free: boolean; result: PackResult | null; failed: boolean } | null>(null);
+  const [opening, setOpening] = useState<{ set: CardSetInfo; sport: PackKind; free: boolean; vault?: boolean; result: PackResult | null; failed: boolean } | null>(null);
+  const vault = useQuery({ queryKey: ["points", "vault"], queryFn: () => myVaultPacks(), enabled: Boolean(user), staleTime: 30_000 });
   const [confirmNode, confirm] = useConfirm();
   const autoTried = useRef(false);
 
@@ -186,6 +189,22 @@ export function PacksStore() {
     setOpening({ set, sport, free, result: null, failed: false });
     try {
       const result = await openPackFn({ data: { kind: sport, free } });
+      setOpening((o) => (o ? { ...o, result } : o));
+    } catch (e) {
+      toast.error((e as Error).message);
+      setOpening((o) => (o ? { ...o, failed: true } : o));
+    } finally {
+      void qc.invalidateQueries({ queryKey: ["cards"] });
+      void qc.invalidateQueries({ queryKey: ["points"] });
+    }
+  }
+
+  async function openVault(floor: VaultFloor, sport: PackKind, set: CardSetInfo | null | undefined) {
+    if (!set) return;
+    haptic("success");
+    setOpening({ set, sport, free: true, vault: true, result: null, failed: false });
+    try {
+      const result = await openVaultPackFn({ data: { kind: sport, floor } });
       setOpening((o) => (o ? { ...o, result } : o));
     } catch (e) {
       toast.error((e as Error).message);
@@ -261,6 +280,31 @@ export function PacksStore() {
             </div>
           )}
 
+          {data.available[sport] && (() => {
+            const counts = (vault.data?.vault ?? {}) as Partial<Record<VaultFloor, number>>;
+            const owned = [...VAULT_FLOORS].reverse().filter((f) => (counts[f] ?? 0) > 0);
+            if (!owned.length) return null;
+            return (
+              <section className="rounded-2xl border border-warning/40 bg-[radial-gradient(120%_90%_at_100%_0%,color-mix(in_oklab,var(--warning)_16%,transparent),transparent_60%)] bg-surface-1 p-3">
+                <div className="flex items-baseline justify-between">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-warning">Your Vault</p>
+                  <Link to="/points" search={{ tab: "levels" }} className="text-[11px] font-semibold text-muted-foreground">BB Level rewards</Link>
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {owned.map((f) => (
+                    <li key={f} className="flex items-center justify-between gap-2 rounded-xl bg-background/50 px-2.5 py-2">
+                      <VaultPackChip floor={f} count={counts[f] ?? 0} />
+                      <Button type="button" size="sm" className="h-8 shrink-0" onClick={() => void openVault(f, sport, set)}>
+                        Open · {PACK_KIND_LABEL[sport]}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1.5 text-[10px] text-muted-foreground">Free, never uses your daily pack. Pick NBA, Offense or Defense above first.</p>
+              </section>
+            );
+          })()}
+
           <div className="grid grid-cols-2 gap-2 text-[12px]">
             <div className="rounded-xl bg-surface-2 p-2.5">
               <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" /> Guarantees</p>
@@ -301,7 +345,7 @@ export function PacksStore() {
           result={opening.result}
           failed={opening.failed}
           onClose={() => setOpening(null)}
-          {...(!opening.result
+          {...(!opening.result || opening.vault
             ? {}
             : data.freeLeft - (opening.free ? 1 : 0) > 0
               // Free packs left (or free packs unlimited): the next one is free too.

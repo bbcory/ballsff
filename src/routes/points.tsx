@@ -96,7 +96,7 @@ function PointsPage() {
               <div className="mt-3 grid grid-cols-3 gap-1.5">
                 <Stat label="Today" value={`+${fmt(d.todayEarned)}`} sub={`of ${DAILY_CAP} daily`} />
                 <Stat label="This week" value={`+${fmt(d.weekEarned)}`} />
-                <Stat label="Bonus packs" value={String(d.bonusPacks)} to="/cards" />
+                <Stat label="Packs waiting" value={String(d.bonusPacks + Object.values(d.vaultPacks).reduce((n: number, v) => n + Number(v ?? 0), 0))} to="/cards" />
               </div>
               <p className="mt-2 text-[10px] text-muted-foreground">Wins, titles, streak bonuses and level rewards don't count toward the daily {DAILY_CAP}.</p>
             </section>

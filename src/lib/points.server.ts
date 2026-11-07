@@ -6,8 +6,9 @@
  * with a one-time ref so nothing pays twice (unique index in 0192).
  */
 import {
-  CHALLENGES, EARN, LIVE_WATCH_PER_DAY, WEEKLY_BONUS_DAYS, dailyChallenges, easternDay, easternWeekStart, levelFor,
-  levelRewards, liveStreak, nextStreak, nextStreakBonus, periodStarts, streakBonus, streakPay, levelFreePacks, levelBoughtPacks,
+  CHALLENGES, EARN, LIVE_WATCH_PER_DAY, VAULT_FLOORS, WEEKLY_BONUS_DAYS, dailyChallenges, easternDay, easternWeekStart, levelFor,
+  levelProgressPoints, levelRewards, liveStreak, nextStreak, nextStreakBonus, periodStarts, streakBonus, streakPay, levelFreePacks, levelBoughtPacks,
+  type VaultFloor,
   type ChallengeKey, type PointsEvent,
 } from "./points";
 
@@ -44,6 +45,25 @@ export interface Progress {
   level_paid: number;
   relaunch_paid: boolean;
   bonus_packs: number;
+  vault_packs: Partial<Record<VaultFloor, number>>;
+}
+
+/** Vault pack counts, cleaned. */
+function vaultCounts(v: unknown): Record<VaultFloor, number> {
+  const raw = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return Object.fromEntries(VAULT_FLOORS.map((f) => [f, Math.max(0, Math.floor(Number(raw[f] ?? 0)) || 0)])) as Record<VaultFloor, number>;
+}
+
+/** BB Points paid by level rewards so far (they don't count toward level progress). */
+export async function levelPointsPaid(db: any, userId: string): Promise<number> {
+  const { data } = await db.from("predict_ledger").select("amount").eq("user_id", userId).eq("ref_type", "points_level").limit(200);
+  return ((data ?? []) as any[]).reduce((n, r) => n + Math.max(0, Number(r.amount ?? 0)), 0);
+}
+
+/** Your BB Level: lifetime earned minus level-reward points. */
+export async function levelInfoFor(db: any, userId: string, lifetime?: number) {
+  const [life, paid] = await Promise.all([lifetime ?? lifetimeEarned(db, userId).then((w) => w.lifetime), levelPointsPaid(db, userId)]);
+  return levelFor(levelProgressPoints(life, paid));
 }
 
 async function lifetimeEarned(db: any, userId: string): Promise<{ balance: number; lifetime: number; today: number }> {
@@ -54,17 +74,18 @@ async function lifetimeEarned(db: any, userId: string): Promise<{ balance: numbe
 /** Your progress row, made on first visit with your current level marked paid (no back-pay). Null before 0192 is applied. */
 export async function getProgress(db: any, userId: string, lifetime?: number): Promise<Progress | null> {
   const read = async () => {
-    const { data, error } = await db.from("points_progress").select("streak, best_streak, last_day, level_paid, relaunch_paid, bonus_packs").eq("user_id", userId).maybeSingle();
+    const { data, error } = await db.from("points_progress").select("*").eq("user_id", userId).maybeSingle();
     if (error) throw error;
     return data as Progress | null;
   };
   try {
     const row = await read();
-    if (row) return { ...row, bonus_packs: Number(row.bonus_packs ?? 0) };
-    const life = lifetime ?? (await lifetimeEarned(db, userId)).lifetime;
-    await db.from("points_progress").upsert({ user_id: userId, level_paid: levelFor(life).level }, { onConflict: "user_id", ignoreDuplicates: true });
+    const clean = (r: any): Progress => ({ ...r, bonus_packs: Number(r.bonus_packs ?? 0), vault_packs: vaultCounts(r.vault_packs) });
+    if (row) return clean(row);
+    const level = (await levelInfoFor(db, userId, lifetime)).level;
+    await db.from("points_progress").upsert({ user_id: userId, level_paid: level }, { onConflict: "user_id", ignoreDuplicates: true });
     const made = await read();
-    return made ? { ...made, bonus_packs: Number(made.bonus_packs ?? 0) } : null;
+    return made ? clean(made) : null;
   } catch {
     return null;
   }
@@ -180,13 +201,12 @@ async function challengeState(db: any, userId: string, today: string, events: Po
 
 /* ------------------------------------------------------------- level */
 
-/** Pays every level reached since the last payout: points, bonus packs and level items. */
+/** Pays every level reached since the last payout: points, bonus packs, Vault packs, Set Points and level items. */
 export async function syncLevel(db: any, userId: string, events: PointsEvent[] = []) {
   for (let guard = 0; guard < 4; guard++) {
     const p = await getProgress(db, userId);
     if (!p) return events;
-    const { lifetime } = await lifetimeEarned(db, userId);
-    const now = levelFor(lifetime).level;
+    const now = (await levelInfoFor(db, userId)).level;
     if (now <= p.level_paid) return events;
     const { data: won } = await db.from("points_progress").update({ level_paid: now, updated_at: new Date().toISOString() }).eq("user_id", userId).eq("level_paid", p.level_paid).select("user_id");
     if (!won?.length) return events;
@@ -194,26 +214,48 @@ export async function syncLevel(db: any, userId: string, events: PointsEvent[] =
       const rewards = levelRewards(n);
       let pts = 0;
       for (const r of rewards) {
-        if (r.type === "points") pts += await awardOnce(db, userId, r.amount, "level_reward", "points_level", String(n), false);
-        else if (r.type === "packs") await db.rpc("points_bonus_packs", { _uid: userId, _delta: r.count });
-        else if (r.type === "item") await db.from("user_inventory").upsert({ user_id: userId, item_id: r.itemId, qty: 1 }, { onConflict: "user_id,item_id", ignoreDuplicates: true });
+        try {
+          if (r.type === "points") pts += await awardOnce(db, userId, r.amount, "level_reward", "points_level", String(n), false);
+          else if (r.type === "packs") await db.rpc("points_bonus_packs", { _uid: userId, _delta: r.count });
+          else if (r.type === "vault") await db.rpc("points_vault", { _uid: userId, _floor: r.floor, _delta: r.count });
+          else if (r.type === "set_points") await db.rpc("points_add_set_points", { _uid: userId, _n: r.amount });
+          else if (r.type === "item") await db.from("user_inventory").upsert({ user_id: userId, item_id: r.itemId, qty: 1 }, { onConflict: "user_id,item_id", ignoreDuplicates: true });
+        } catch (e) {
+          console.error("[points] level reward", n, r.type, e);
+        }
       }
       events.push({ kind: "level", amount: pts, label: `Level ${n}`, level: n, rewards });
     }
-    // Level points count toward the next level, so loop once more.
   }
   return events;
 }
 
-/** Extra daily pack allowances from level and bonus packs (used by pack limits). */
-export async function levelPackAllowance(db: any, userId: string): Promise<{ free: number; bought: number; bonus: number }> {
+/** Extra daily pack allowances from level, saved bonus packs and Vault packs opened today (used by pack limits). */
+export async function levelPackAllowance(db: any, userId: string): Promise<{ free: number; bought: number; bonus: number; vaultToday: number }> {
   try {
-    const [{ lifetime }, p] = await Promise.all([lifetimeEarned(db, userId), getProgress(db, userId)]);
-    const lvl = levelFor(lifetime).level;
-    return { free: levelFreePacks(lvl), bought: levelBoughtPacks(lvl), bonus: p?.bonus_packs ?? 0 };
+    const [info, p, { count }] = await Promise.all([
+      levelInfoFor(db, userId),
+      getProgress(db, userId),
+      db.from("points_vault_opens").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("day", easternDay()),
+    ]);
+    return { free: levelFreePacks(info.level), bought: levelBoughtPacks(info.level), bonus: p?.bonus_packs ?? 0, vaultToday: Number(count ?? 0) };
   } catch {
-    return { free: 0, bought: 0, bonus: 0 };
+    return { free: 0, bought: 0, bonus: 0, vaultToday: 0 };
   }
+}
+
+/** Takes one Vault pack of a floor; false when you have none. */
+export async function takeVaultPack(db: any, userId: string, floor: VaultFloor): Promise<boolean> {
+  const { data, error } = await db.rpc("points_vault", { _uid: userId, _floor: floor, _delta: -1 });
+  return !error && Number(data ?? -1) >= 0;
+}
+
+export async function returnVaultPack(db: any, userId: string, floor: VaultFloor) {
+  await db.rpc("points_vault", { _uid: userId, _floor: floor, _delta: 1 });
+}
+
+export async function logVaultOpen(db: any, userId: string, floor: VaultFloor, packId: string | null) {
+  await db.from("points_vault_opens").insert({ user_id: userId, day: easternDay(), floor, pack_id: packId });
 }
 
 /** Uses one bonus pack after a free pack past the daily allowance was opened. */
@@ -269,7 +311,8 @@ export async function pointsHub(db: any, userId: string) {
     balance,
     todayEarned,
     weekEarned,
-    level: levelFor(lifetime),
+    level: await levelInfoFor(db, userId, lifetime),
+    vaultPacks: p?.vault_packs ? vaultCounts(p.vault_packs) : vaultCounts({}),
     streak: { current: streak, best: p?.best_streak ?? 0, checkedIn: p?.last_day === sync.today, next: nextStreakBonus(streak) },
     bonusPacks: p?.bonus_packs ?? 0,
     challenges: sync.challenges.list,

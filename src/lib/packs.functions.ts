@@ -7,7 +7,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CARD_SPORTS, tierFor, type CardTier } from "./cards";
-import { PACK_KINDS, SET_DESIGNS, collectionXp, packSport, tierChange, type CardSetInfo } from "./packs";
+import { PACK_KINDS, SET_DESIGNS, collectionXp, packSport, tierChange, type CardSetInfo, type PackKind } from "./packs";
+import { VAULT_FLOORS } from "./points";
 import { explained, friendly } from "./cards.functions";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -109,34 +110,59 @@ export interface PackLevelUp {
   xpAfter: number;
 }
 
+/** Opens a pack (regular or Vault) and works out which of your Player Cards gained XP or levelled up. */
+async function openAndScore(context: any, kind: PackKind, open: () => Promise<Awaited<ReturnType<typeof import("./packs.server").openPack>>>) {
+  const db = await admin();
+  try {
+    const sport = packSport(kind);
+    const { data: owned } = await db.from("user_cards").select("athlete_id").eq("user_id", context.userId).eq("sport", sport).limit(2000);
+    const ownedIds = ((owned ?? []) as any[]).map((r) => String(r.athlete_id));
+    const before = await cardXpFor(db, context.userId, sport, ownedIds);
+    const res = await open();
+    const touched = [...new Set(res.cards.flatMap((c) => [c.athleteId, ...(c.partnerId ? [c.partnerId] : [])]))].filter((id) => before.has(id));
+    const after = await cardXpFor(db, context.userId, sport, touched);
+    const levelUps: PackLevelUp[] = [];
+    const gains: Record<string, { cardId: string; xpBefore: number; xpAfter: number; tier: CardTier }> = {};
+    for (const id of touched) {
+      const b = before.get(id)!;
+      const a = after.get(id);
+      if (!a) continue;
+      gains[id] = { cardId: a.cardId, xpBefore: b.xp, xpAfter: a.xp, tier: tierFor(a.xp) };
+      const change = tierChange(b.xp, a.xp);
+      if (change) levelUps.push({ athleteId: id, cardId: a.cardId, ...change, xpBefore: b.xp, xpAfter: a.xp });
+    }
+    return { ...res, levelUps, gains };
+  } catch (e: any) {
+    if (String(e?.message ?? "").includes("NO_VAULT_PACK")) throw new Error("You don't have that Vault pack.");
+    throw await explained(context, e, "Couldn't open this pack. Try again.");
+  }
+}
+
 export const openPackFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { kind: string; free: boolean }) => ({ kind: z.enum(PACK_KINDS).parse(d.kind), free: Boolean(d.free) }))
   .handler(async ({ data, context }) => {
     const packs = await import("./packs.server");
+    return openAndScore(context, data.kind, () => packs.openPack(context.userId, data.kind, data.free));
+  });
+
+/** Opens one of your Vault packs (BB Level rewards): free, with a guaranteed best card. */
+export const openVaultPackFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { kind: string; floor: string }) => ({ kind: z.enum(PACK_KINDS).parse(d.kind), floor: z.enum(VAULT_FLOORS).parse(d.floor) }))
+  .handler(async ({ data, context }) => {
+    const packs = await import("./packs.server");
+    return openAndScore(context, data.kind, () => packs.openVaultPack(context.userId, data.kind, data.floor));
+  });
+
+/** Your Vault packs (BB Level rewards), by floor. */
+export const myVaultPacks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
     const db = await admin();
-    try {
-      const sport = packSport(data.kind);
-      const { data: owned } = await db.from("user_cards").select("athlete_id").eq("user_id", context.userId).eq("sport", sport).limit(2000);
-      const ownedIds = ((owned ?? []) as any[]).map((r) => String(r.athlete_id));
-      const before = await cardXpFor(db, context.userId, sport, ownedIds);
-      const res = await packs.openPack(context.userId, data.kind, data.free);
-      const touched = [...new Set(res.cards.flatMap((c) => [c.athleteId, ...(c.partnerId ? [c.partnerId] : [])]))].filter((id) => before.has(id));
-      const after = await cardXpFor(db, context.userId, sport, touched);
-      const levelUps: PackLevelUp[] = [];
-      const gains: Record<string, { cardId: string; xpBefore: number; xpAfter: number; tier: CardTier }> = {};
-      for (const id of touched) {
-        const b = before.get(id)!;
-        const a = after.get(id);
-        if (!a) continue;
-        gains[id] = { cardId: a.cardId, xpBefore: b.xp, xpAfter: a.xp, tier: tierFor(a.xp) };
-        const change = tierChange(b.xp, a.xp);
-        if (change) levelUps.push({ athleteId: id, cardId: a.cardId, ...change, xpBefore: b.xp, xpAfter: a.xp });
-      }
-      return { ...res, levelUps, gains };
-    } catch (e: any) {
-      throw await explained(context, e, "Couldn't open this pack. Try again.");
-    }
+    const { getProgress } = await import("./points.server");
+    const p = await getProgress(db, context.userId);
+    return { vault: p?.vault_packs ?? {}, bonus: p?.bonus_packs ?? 0 };
   });
 
 /** Your binder: every Set Card, Multiplier Cards, sets and Set Points. */
