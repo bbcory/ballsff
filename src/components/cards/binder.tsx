@@ -18,6 +18,7 @@ import type { LockerCard } from "@/lib/cards.functions";
 import { MultiplierArt, SetCardArt, specFromMultiplier, specFromSetCard } from "./set-card-art";
 import { BoxScoreLink, PlayerCardArt, specFromCard } from "./card-art-view";
 import { SaveImageButton } from "./save-image-button";
+import { openRarityGuide } from "./rarity-guide";
 import { LoadingLine } from "@/components/loading";
 
 function slug(text: string) {
@@ -37,9 +38,9 @@ export function SetCardSheet({ card, open, onOpenChange, owned = true }: { card:
         <div className="mt-2 flex flex-col items-center gap-3">
           <SetCardArt spec={spec} width={300} flipped={flipped} />
           <Button type="button" variant="outline" size="sm" className="h-8 text-[11px] font-bold uppercase" onClick={() => setFlipped((f) => !f)}>{flipped ? "Show the front" : "Flip · the game line"}</Button>
-          <p className="text-[12px] font-bold uppercase tracking-widest" style={{ color: card.setColor }}>
-            {card.setName} · {FINISH_LABEL[card.finish]}{card.serial && card.printRun ? ` · #${card.serial} of ${card.printRun}` : ""}
-          </p>
+          <button type="button" onClick={() => openRarityGuide(card.finish)} className="text-[12px] font-bold uppercase tracking-widest" style={{ color: card.setColor }}>
+            {card.setName} · {FINISH_LABEL[card.finish]}{card.serial && card.printRun ? ` · #${card.serial} of ${card.printRun}` : ""} <span className="ml-1 normal-case tracking-normal text-muted-foreground underline">how rare?</span>
+          </button>
           <div className="grid w-full max-w-sm grid-cols-3 gap-2 text-center">
             <div className="rounded-lg bg-surface-2 p-2"><p className="font-display text-xl">{card.bbScore.toFixed(1)}</p><p className="text-[10px] uppercase text-muted-foreground">BB Score</p></div>
             <div className="rounded-lg bg-surface-2 p-2"><p className="font-display text-xl">+{Math.round(card.xp)}</p><p className="text-[10px] uppercase text-muted-foreground">XP to his card</p></div>

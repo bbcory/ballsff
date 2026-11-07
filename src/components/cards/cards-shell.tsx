@@ -16,6 +16,7 @@ import { packBadgeQuery } from "@/lib/packs-queries";
 import { myLockerQuery } from "@/lib/cards-queries";
 import { myPointsQuery } from "@/components/points-pill";
 import { openCardsIntro } from "./cards-intro";
+import { RarityGuideHost } from "./rarity-guide";
 import { requestGyro, useCardPrefs, useGyro } from "./card-motion";
 
 /** Sound and motion for the live cards, plus the one tap iOS needs before cards follow the phone. */
@@ -95,6 +96,7 @@ export function CardsShell({ view, title, children, tabs = true }: { view: CardV
               </div>
             )}
             <CardControls />
+            <RarityGuideHost set={set} />
             <nav aria-label="Cards" className="-mx-3 mb-4 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {CARD_VIEWS.map((v) => {
                 const t = TABS[v];

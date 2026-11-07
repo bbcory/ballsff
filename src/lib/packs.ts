@@ -493,3 +493,21 @@ export function bestName(current: string, full: string | undefined): string {
   const lastOf = (x: string) => x.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "").split(/\s+/).pop()!.toLowerCase();
   return lastOf(cur) === lastOf(f) ? f : cur;
 }
+
+/* ---------------------------------------------------------- rarity guide */
+
+/** Set Cards in every pack. */
+export const SET_CARDS_PER_PACK = 3;
+
+/** How rare a finish is: chance per card, chance per pack, and "1 in N" for each (before guarantees). */
+export function finishRarity(f: Finish) {
+  const perCard = FINISH_ODDS[f];
+  const perPack = 1 - (1 - perCard) ** SET_CARDS_PER_PACK;
+  return {
+    perCard,
+    perPack,
+    oneInCards: Math.max(1, Math.round(1 / perCard)),
+    oneInPacks: Math.max(1, Math.round(1 / perPack)),
+    printRun: PRINT_RUN[f] ?? null,
+  };
+}

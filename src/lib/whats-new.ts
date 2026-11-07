@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Packs now pull from the whole NBA and NFL season so far, not just the last two weeks, so opening night can show up as easily as last night. Tap \"How rare is each?\" on the Packs page (or a card's finish) to see every finish, how often it drops and how many are printed | /cards",
   "New box scores: a cleaner line score with team tiles, a Game leaders face-off, team stats with bars in each team's colors, and team tabs with summary chips, team-color headshot rings and each team high lit in gold | /live",
   "Cards 2.1: Player Cards are now cut from real materials that climb with the tier — Bronze, Silver, Gold, Emerald, Sapphire, Amethyst, Diamond and Eclipse — and catch the light as you tilt your phone, with flashes, an engraved number and a full crack-and-recrystallize reveal when a card levels up. Set Cards come in six foil finishes (Base, Holo, Refractor, Cracked Ice, Gold Foil, Superfractor) printed over the player's city, with the game line on the back. Pin your best three to the new Showcase on your profile | /cards",
   "Card packs are here: a free pack every day with 3 Set Cards from real games and a Multiplier Card. Set Cards level up your Player Cards, Multipliers boost a stat for a player's next game, and a new set with its own design drops every two weeks. Player Cards got a new Signature design that looks better every tier | /cards",

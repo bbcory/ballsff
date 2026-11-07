@@ -234,3 +234,28 @@ describe("player names", () => {
     expect(bestName("", "Shai Gilgeous-Alexander")).toBe("Shai Gilgeous-Alexander");
   });
 });
+
+import { finishRarity, FINISHES as ALL_FINISHES } from "../src/lib/packs";
+import { seasonFloor } from "../src/lib/packs.server";
+
+describe("rarity guide", () => {
+  it("gets rarer down the list", () => {
+    const n = ALL_FINISHES.filter((f) => f !== "moment").map((f) => finishRarity(f).oneInCards);
+    for (let i = 1; i < n.length; i++) expect(n[i]!).toBeGreaterThanOrEqual(n[i - 1]!);
+  });
+  it("per-pack is 3 cards' worth", () => {
+    expect(finishRarity("super").oneInCards).toBe(500);
+    expect(finishRarity("super").oneInPacks).toBe(167);
+    expect(finishRarity("goldfoil").printRun).toBe(50);
+    expect(finishRarity("holo").printRun).toBeNull();
+  });
+});
+
+describe("season pool", () => {
+  it("starts the season in August for NFL and October for NBA", () => {
+    expect(seasonFloor("nfl", "2026-11-06")).toBe("2026-08-01");
+    expect(seasonFloor("nba", "2026-11-06")).toBe("2026-10-01");
+    expect(seasonFloor("nba", "2027-03-02")).toBe("2026-10-01");
+    expect(seasonFloor("nfl", "2027-01-20")).toBe("2026-08-01");
+  });
+});

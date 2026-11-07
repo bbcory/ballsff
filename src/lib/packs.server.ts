@@ -111,46 +111,105 @@ export interface PoolRow extends PoolGame {
   statLine: Record<string, number>;
 }
 
-/** Eligible games for a set's packs: finals in the window so far (padded back 7 days early in a set), limited to the pack's positions. */
-export async function poolFor(db: any, kind: PackKind, set: CardSetInfo, day: string) {
-  const sport = packSport(kind);
-  const load = async (from: string) => {
+/** Games sampled at random per pack from the whole season (each game equally likely), plus a few from the last week. */
+const SEASON_SAMPLE = 14;
+const RECENT_SAMPLE = 4;
+
+/** First day of the season in progress (NFL from August, NBA from October). */
+export function seasonFloor(sport: CardSport, day: string): string {
+  const open = sport === "nfl" ? 8 : 10;
+  const [y, m] = day.split("-").map(Number);
+  const year = (m ?? 1) >= open ? (y ?? 2026) : (y ?? 2026) - 1;
+  return `${year}-${String(open).padStart(2, "0")}-01`;
+}
+
+/** Pick n distinct items at random. */
+function sample<T>(rng: () => number, items: T[], n: number): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j]!, a[i]!]; }
+  return a.slice(0, n);
+}
+
+/** Every final regular-season and playoff game this season, oldest first (preseason left out). */
+async function seasonGames(db: any, sport: CardSport, from: string, to: string): Promise<Array<{ id: string; date: string }>> {
+  const out: Array<{ id: string; date: string }> = [];
+  for (let page = 0; page < 3; page++) {
     const { data } = await db
-      .from("player_game_scores")
-      .select("athlete_id, athlete_name, team_code, position, external_game_id, game_date, bb_score, stat_line")
+      .from("sport_games")
+      .select("external_id, game_date, season_type")
       .eq("sport", sport)
-      .eq("is_final", true)
+      .eq("status", "post")
       .gte("game_date", from)
-      .lte("game_date", day < set.endsOn ? day : set.endsOn)
-      .gte("bb_score", FINISH_POOL_MIN.base)
-      .order("bb_score", { ascending: false })
-      .limit(2500);
-    return ((data ?? []) as any[]).map((r): PoolRow => ({
-      sport,
-      athleteId: String(r.athlete_id),
-      gameId: String(r.external_game_id),
-      bbScore: Number(r.bb_score),
-      athleteName: r.athlete_name ?? "",
-      teamCode: r.team_code ?? "",
-      position: r.position ?? "",
-      gameDate: String(r.game_date),
-      statLine: (r.stat_line ?? {}) as Record<string, number>,
-    })).filter((g) => positionInPack(kind, g.position));
-  };
-  let games = await load(set.startsOn);
+      .lte("game_date", to)
+      .order("game_date", { ascending: true })
+      .range(page * 1000, page * 1000 + 999);
+    const rows = (data ?? []) as any[];
+    for (const r of rows) if (!/pre|all.?star|exhibition/i.test(String(r.season_type ?? ""))) out.push({ id: String(r.external_id), date: String(r.game_date) });
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
+/**
+ * Eligible games for a pack: the whole season so far. Everyday cards come from a
+ * fresh random draw of games across the season (so October games show up as often
+ * as last night's), and the rare finishes draw from every big game of the season.
+ */
+export async function poolFor(db: any, kind: PackKind, _set: CardSetInfo, day: string, rng: () => number = cryptoRng()) {
+  const sport = packSport(kind);
+  const from = seasonFloor(sport, day);
+  const toRow = (r: any): PoolRow => ({
+    sport,
+    athleteId: String(r.athlete_id),
+    gameId: String(r.external_game_id),
+    bbScore: Number(r.bb_score),
+    athleteName: r.athlete_name ?? "",
+    teamCode: r.team_code ?? "",
+    position: r.position ?? "",
+    gameDate: String(r.game_date),
+    statLine: (r.stat_line ?? {}) as Record<string, number>,
+  });
+  const COLS = "athlete_id, athlete_name, team_code, position, external_game_id, game_date, bb_score, stat_line";
+  const base = () => db.from("player_game_scores").select(COLS).eq("sport", sport).eq("is_final", true);
+
+  const season = await seasonGames(db, sport, from, day);
+  const allowed = new Set(season.map((g) => g.id));
+  const weekAgo = new Date(Date.parse(`${day}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+  const recent = season.filter((g) => g.date >= weekAgo);
+  const picks = new Set([...sample(rng, recent, RECENT_SAMPLE), ...sample(rng, season, SEASON_SAMPLE)].map((g) => g.id));
+
+  const [everyday, big] = await Promise.all([
+    picks.size
+      ? base().in("external_game_id", [...picks]).gte("bb_score", FINISH_POOL_MIN.base).limit(1000)
+      : Promise.resolve({ data: [] }),
+    // Rare finishes: every big game this season (top 2,000 by BB Score).
+    Promise.all([0, 1].map((page) =>
+      base().gte("game_date", from).lte("game_date", day).gte("bb_score", FINISH_POOL_MIN.refractor)
+        .order("bb_score", { ascending: false }).range(page * 1000, page * 1000 + 999))),
+  ]);
+  const seen = new Set<string>();
+  let games: PoolRow[] = [];
+  for (const r of [...((everyday.data ?? []) as any[]), ...big.flatMap((x: any) => (x.data ?? []) as any[])]) {
+    const key = `${r.external_game_id}:${r.athlete_id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const row = toRow(r);
+    if ((allowed.size === 0 || allowed.has(row.gameId)) && positionInPack(kind, row.position)) games.push(row);
+  }
+  // Schedule not synced yet: fall back to the latest games this season by date.
   if (games.length < 40) {
-    const back = new Date(Date.parse(`${set.startsOn}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
-    games = await load(back);
+    const { data } = await base().gte("game_date", from).lte("game_date", day).gte("bb_score", FINISH_POOL_MIN.base).order("game_date", { ascending: false }).limit(1000);
+    games = ((data ?? []) as any[]).map(toRow).filter((g) => positionInPack(kind, g.position));
   }
   // Moment drops from the same window with pack copies left.
-  const from = games.length ? games.reduce((a, g) => (g.gameDate < a ? g.gameDate : a), set.startsOn) : set.startsOn;
   const { data: moments } = await db
     .from("card_moments")
     .select("id, athlete_id, athlete_name, team_code, position, external_game_id, game_date, bb_score, stat_line, pack_copies, pack_pulled")
     .eq("sport", sport)
     .gte("game_date", from)
-    .lte("game_date", set.endsOn)
-    .limit(200);
+    .lte("game_date", day)
+    .order("game_date", { ascending: false })
+    .limit(500);
   const momentRows = ((moments ?? []) as any[])
     .filter((m) => Number(m.pack_pulled) < Number(m.pack_copies) && positionInPack(kind, String(m.position ?? "")))
     .map((m): PoolRow => ({
@@ -532,8 +591,8 @@ export async function packState(db: any, userId: string | null) {
   }
   const available: Record<PackKind, boolean> = { nba: false, nfl_off: false, nfl_def: false };
   if (live) {
-    const from = new Date(Date.parse(`${live.startsOn}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
     for (const sport of CARD_SPORTS) {
+      const from = seasonFloor(sport, day);
       const { data } = await db
         .from("player_game_scores")
         .select("position")
@@ -587,15 +646,15 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
   const sets = await loadSets(db);
   const set = activeSet(sets, day);
   if (!set) throw new Error("NO_ACTIVE_SET");
+  const rng = cryptoRng();
 
   const [{ data: s }, pools, gone, lim] = await Promise.all([
     db.from("card_settings").select("packs_since_foil, packs_since_gold").eq("user_id", userId).maybeSingle(),
-    poolFor(db, kind, set, day),
+    poolFor(db, kind, set, day, rng),
     soldOutNumbered(db, set.id, sport),
     limitsFor(db, userId),
   ]);
   if (!pools.base.length) throw new Error("NO_GAMES");
-  const rng = cryptoRng();
   const finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) });
   const picked = pickPackCards(rng, finishes, pools, (f, g) => gone.has(`${f}:${g.gameId}:${g.athleteId}`));
   const mult = rollMultiplier(rng, kind);
@@ -653,11 +712,11 @@ export async function craftOptions(userId: string, sport: CardSport, athleteId: 
     .eq("sport", sport)
     .eq("athlete_id", athleteId)
     .eq("is_final", true)
-    .gte("game_date", set.startsOn)
+    .gte("game_date", seasonFloor(sport, day))
     .lte("game_date", day)
     .gte("bb_score", FINISH_POOL_MIN.base)
     .order("game_date", { ascending: false })
-    .limit(20);
+    .limit(40);
   const rows = (data ?? []) as any[];
   const { data: prints } = await db.from("set_prints").select("id, external_game_id").eq("set_id", set.id).eq("sport", sport).eq("athlete_id", athleteId).eq("finish", "base");
   const printIds = ((prints ?? []) as any[]).map((p) => p.id);
@@ -691,7 +750,7 @@ export async function craftCard(userId: string, sport: CardSport, athleteId: str
     .eq("external_game_id", gameId)
     .eq("is_final", true)
     .maybeSingle();
-  if (!score || String(score.game_date) < set.startsOn || String(score.game_date) > set.endsOn || Number(score.bb_score) < FINISH_POOL_MIN.base) throw new Error("NOT_IN_SET");
+  if (!score || String(score.game_date) < seasonFloor(sport, day) || String(score.game_date) > day || Number(score.bb_score) < FINISH_POOL_MIN.base) throw new Error("NOT_IN_SET");
   const row: PoolRow = {
     sport, athleteId, gameId, bbScore: Number(score.bb_score), athleteName: score.athlete_name ?? "", teamCode: score.team_code ?? "",
     position: score.position ?? "", gameDate: String(score.game_date), statLine: (score.stat_line ?? {}) as Record<string, number>,
