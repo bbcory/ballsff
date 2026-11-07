@@ -5,6 +5,7 @@ import { CalendarClock, Coins, Gift, Info, ShieldCheck, Sparkles } from "lucide-
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
 import { packStoreQuery, liveSetQuery } from "@/lib/packs-queries";
@@ -102,38 +103,34 @@ function SetBanner({ set, day }: { set: CardSetInfo; day: string }) {
   );
 }
 
-/** Site admin only: change the daily pack limits, or skip them on your own account. */
+/** Site admin only: three switches. On = the normal daily limit; off = unlimited. */
 function AdminPackLimits() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["cards", "pack-limits"], queryFn: () => getPackLimits(), staleTime: 30_000 });
   const save = useMutation({
-    mutationFn: (next: { bought: number; free: number; adminUnlimited: boolean }) => setPackLimits({ data: next }),
-    onSuccess: (next) => { qc.setQueryData(["cards", "pack-limits"], next); void qc.invalidateQueries({ queryKey: ["cards"] }); },
-    onError: (e: Error) => toast.error(e.message),
+    mutationFn: (next: { boughtOn: boolean; freeOn: boolean; adminOn: boolean }) => setPackLimits({ data: next }),
+    onMutate: (next) => { qc.setQueryData(["cards", "pack-limits"], next); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["cards"] }); },
+    onError: (e: Error) => { toast.error(e.message); void qc.invalidateQueries({ queryKey: ["cards", "pack-limits"] }); },
   });
   const lim = q.data;
   if (!lim) return null;
-  const step = (key: "bought" | "free", d: number) => save.mutate({ ...lim, [key]: Math.max(0, Math.min(50, lim[key] + d)) });
-  const btn = "flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface-1 text-sm font-bold disabled:opacity-40";
+  const rows = [
+    { key: "boughtOn" as const, label: "Purchase limit", hint: lim.boughtOn ? `${BOUGHT_PACKS_PER_DAY} a day` : "Unlimited" },
+    { key: "freeOn" as const, label: "Free limit", hint: lim.freeOn ? `${FREE_PACKS_PER_DAY} a day` : "Unlimited" },
+    { key: "adminOn" as const, label: "Limits for me", hint: lim.adminOn ? "Same as everyone" : "Unlimited" },
+  ];
   return (
-    <section className="rounded-xl border border-primary/40 bg-primary/5 p-3 text-[12px]">
-      <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary"><ShieldCheck className="h-3.5 w-3.5" /> Site admin · pack limits</p>
-      <div className="grid grid-cols-2 gap-2">
-        {(["bought", "free"] as const).map((k) => (
-          <div key={k} className="flex items-center justify-between rounded-lg bg-surface-2 px-2.5 py-2">
-            <span className="text-muted-foreground">{k === "bought" ? "Bought / day" : "Free / day"}</span>
-            <span className="flex items-center gap-1.5">
-              <button type="button" className={btn} disabled={save.isPending || lim[k] <= 0} onClick={() => step(k, -1)} aria-label={`Fewer ${k} packs`}>−</button>
-              <span className="w-5 text-center font-display text-lg tabular-nums">{lim[k]}</span>
-              <button type="button" className={btn} disabled={save.isPending || lim[k] >= 50} onClick={() => step(k, 1)} aria-label={`More ${k} packs`}>+</button>
-            </span>
-          </div>
-        ))}
-      </div>
-      <label className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-2.5 py-2">
-        <span><span className="font-semibold">No limits on my account</span><span className="block text-[11px] text-muted-foreground">Open as many as you want. Everyone else keeps the limits above.</span></span>
-        <input type="checkbox" className="h-5 w-5 accent-[var(--primary)]" checked={lim.adminUnlimited} disabled={save.isPending} onChange={(e) => save.mutate({ ...lim, adminUnlimited: e.target.checked })} />
-      </label>
+    <section className="flex items-stretch gap-1.5 rounded-xl border border-primary/40 bg-primary/5 p-1.5" aria-label="Site admin pack limits">
+      {rows.map((r) => (
+        <label key={r.key} className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 rounded-lg bg-surface-2 px-2 py-1.5">
+          <span className="min-w-0">
+            <span className="block truncate text-[11px] font-bold">{r.label}</span>
+            <span className="block truncate text-[10px] text-muted-foreground">{r.hint}</span>
+          </span>
+          <Switch checked={lim[r.key]} disabled={save.isPending} onCheckedChange={(on) => save.mutate({ ...lim, [r.key]: on })} aria-label={r.label} />
+        </label>
+      ))}
     </section>
   );
 }

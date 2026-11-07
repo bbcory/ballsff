@@ -172,21 +172,27 @@ export async function poolFor(db: any, kind: PackKind, set: CardSetInfo, day: st
 
 const LIMITS_KEY = "cards_pack_limits";
 
+/** Site admin switches. Each limit is on (the normal daily count) or off (unlimited). */
 export interface PackLimits {
-  /** Packs a day anyone can buy with BB Points. */
-  bought: number;
-  /** Free packs a day. */
-  free: number;
-  /** The site admin's own account skips both limits (for testing). */
-  adminUnlimited: boolean;
+  /** Bought packs limited to BOUGHT_PACKS_PER_DAY a day for everyone. */
+  boughtOn: boolean;
+  /** Free packs limited to FREE_PACKS_PER_DAY a day for everyone. */
+  freeOn: boolean;
+  /** The limits apply to the site admin's own account too. Off = unlimited for the admin. */
+  adminOn: boolean;
 }
 
-/** The pack limits the site admin set (site_settings), or the defaults. */
+const UNLIMITED = 999;
+
+/** The switches the site admin set (site_settings), defaulting to every limit on. */
 export async function packLimits(db: any): Promise<PackLimits> {
   const { data } = await db.from("site_settings").select("value").eq("key", LIMITS_KEY).maybeSingle();
-  const v = (data?.value ?? {}) as Partial<PackLimits>;
-  const n = (x: unknown, d: number) => (typeof x === "number" && Number.isFinite(x) ? Math.max(0, Math.min(50, Math.round(x))) : d);
-  return { bought: n(v.bought, BOUGHT_PACKS_PER_DAY), free: n(v.free, FREE_PACKS_PER_DAY), adminUnlimited: Boolean(v.adminUnlimited) };
+  const v = (data?.value ?? {}) as Record<string, unknown>;
+  return {
+    boughtOn: typeof v["boughtOn"] === "boolean" ? (v["boughtOn"] as boolean) : true,
+    freeOn: typeof v["freeOn"] === "boolean" ? (v["freeOn"] as boolean) : true,
+    adminOn: typeof v["adminOn"] === "boolean" ? (v["adminOn"] as boolean) : !v["adminUnlimited"],
+  };
 }
 
 export async function savePackLimits(db: any, next: PackLimits) {
@@ -197,11 +203,15 @@ export async function savePackLimits(db: any, next: PackLimits) {
 /** The limits that apply to one person today. */
 export async function limitsFor(db: any, userId: string): Promise<{ free: number; bought: number; unlimited: boolean }> {
   const lim = await packLimits(db);
-  if (lim.adminUnlimited) {
+  if (!lim.adminOn) {
     const { data: isAdmin } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
-    if (isAdmin) return { free: 999, bought: 999, unlimited: true };
+    if (isAdmin) return { free: UNLIMITED, bought: UNLIMITED, unlimited: true };
   }
-  return { free: lim.free, bought: lim.bought, unlimited: false };
+  return {
+    free: lim.freeOn ? FREE_PACKS_PER_DAY : UNLIMITED,
+    bought: lim.boughtOn ? BOUGHT_PACKS_PER_DAY : UNLIMITED,
+    unlimited: !lim.freeOn && !lim.boughtOn,
+  };
 }
 
 /** Numbered prints already at their run, keyed "finish:game:athlete". */
@@ -510,7 +520,7 @@ export async function packState(db: any, userId: string | null) {
   let used = { free: 0, bought: 0 };
   let pity = { sinceFoil: 0, sinceGold: 0 };
   let setPoints = 0;
-  const lim = userId ? await limitsFor(db, userId) : await packLimits(db).then((l) => ({ free: l.free, bought: l.bought, unlimited: false }));
+  const lim = userId ? await limitsFor(db, userId) : await packLimits(db).then((l) => ({ free: l.freeOn ? FREE_PACKS_PER_DAY : UNLIMITED, bought: l.boughtOn ? BOUGHT_PACKS_PER_DAY : UNLIMITED, unlimited: false }));
   if (userId) {
     const [{ data: opens }, { data: s }] = await Promise.all([
       db.from("pack_opens").select("free").eq("user_id", userId).eq("day", day),

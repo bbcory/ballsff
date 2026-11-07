@@ -62,7 +62,7 @@ export const getPackStore = createServerFn({ method: "GET" })
     return { ...state, balance: Number((wallet as any)?.balance ?? 0) };
   });
 
-/** Site admin only: the daily pack limits, and whether the admin's own account skips them. */
+/** Site admin only: the pack limit switches (purchase limit, free limit, limits on the admin's own account). */
 export const getPackLimits = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -74,8 +74,8 @@ export const getPackLimits = createServerFn({ method: "GET" })
 
 export const setPackLimits = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { bought: number; free: number; adminUnlimited: boolean }) =>
-    z.object({ bought: z.number().int().min(0).max(50), free: z.number().int().min(0).max(50), adminUnlimited: z.boolean() }).parse(d))
+  .inputValidator((d: { boughtOn: boolean; freeOn: boolean; adminOn: boolean }) =>
+    z.object({ boughtOn: z.boolean(), freeOn: z.boolean(), adminOn: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
     if (!isAdmin) throw new Error("Only the site admin can change this.");
