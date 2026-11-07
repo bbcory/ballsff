@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Coins, Gift, Info, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
 import { packStoreQuery, liveSetQuery } from "@/lib/packs-queries";
-import { openPackFn } from "@/lib/packs.functions";
+import { getPackLimits, openPackFn, setPackLimits } from "@/lib/packs.functions";
 import {
   BOUGHT_PACKS_PER_DAY,
   CRAFT_COST,
@@ -83,7 +83,7 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             </tbody>
           </table>
           <p>Each stat is equally likely. NBA: {multiplierStatsFor("nba").map((s) => s.label).join(", ")}. NFL Offense: {multiplierStatsFor("nfl_off").map((s) => s.label).join(", ")}. NFL Defense: {multiplierStatsFor("nfl_def").map((s) => s.label).join(", ")}. A Multiplier counts for one game: the next game that starts after you place it.</p>
-          <p>{FREE_PACKS_PER_DAY} free pack a day, plus up to {BOUGHT_PACKS_PER_DAY} more with BB Points. BB Points are earned in the app, can't be bought and have no cash value. Cards can't be traded.</p>
+          <p>A free pack every day, plus more with BB Points up to the daily limit shown on the Packs page. BB Points are earned in the app, can't be bought and have no cash value. Cards can't be traded.</p>
         </div>
       </SheetContent>
     </Sheet>
@@ -102,9 +102,45 @@ function SetBanner({ set, day }: { set: CardSetInfo; day: string }) {
   );
 }
 
+/** Site admin only: change the daily pack limits, or skip them on your own account. */
+function AdminPackLimits() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["cards", "pack-limits"], queryFn: () => getPackLimits(), staleTime: 30_000 });
+  const save = useMutation({
+    mutationFn: (next: { bought: number; free: number; adminUnlimited: boolean }) => setPackLimits({ data: next }),
+    onSuccess: (next) => { qc.setQueryData(["cards", "pack-limits"], next); void qc.invalidateQueries({ queryKey: ["cards"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const lim = q.data;
+  if (!lim) return null;
+  const step = (key: "bought" | "free", d: number) => save.mutate({ ...lim, [key]: Math.max(0, Math.min(50, lim[key] + d)) });
+  const btn = "flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface-1 text-sm font-bold disabled:opacity-40";
+  return (
+    <section className="rounded-xl border border-primary/40 bg-primary/5 p-3 text-[12px]">
+      <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary"><ShieldCheck className="h-3.5 w-3.5" /> Site admin · pack limits</p>
+      <div className="grid grid-cols-2 gap-2">
+        {(["bought", "free"] as const).map((k) => (
+          <div key={k} className="flex items-center justify-between rounded-lg bg-surface-2 px-2.5 py-2">
+            <span className="text-muted-foreground">{k === "bought" ? "Bought / day" : "Free / day"}</span>
+            <span className="flex items-center gap-1.5">
+              <button type="button" className={btn} disabled={save.isPending || lim[k] <= 0} onClick={() => step(k, -1)} aria-label={`Fewer ${k} packs`}>−</button>
+              <span className="w-5 text-center font-display text-lg tabular-nums">{lim[k]}</span>
+              <button type="button" className={btn} disabled={save.isPending || lim[k] >= 50} onClick={() => step(k, 1)} aria-label={`More ${k} packs`}>+</button>
+            </span>
+          </div>
+        ))}
+      </div>
+      <label className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-2.5 py-2">
+        <span><span className="font-semibold">No limits on my account</span><span className="block text-[11px] text-muted-foreground">Open as many as you want. Everyone else keeps the limits above.</span></span>
+        <input type="checkbox" className="h-5 w-5 accent-[var(--primary)]" checked={lim.adminUnlimited} disabled={save.isPending} onChange={(e) => save.mutate({ ...lim, adminUnlimited: e.target.checked })} />
+      </label>
+    </section>
+  );
+}
+
 /** The Packs tab: live set, a pack per sport, guarantees and the open buttons. */
 export function PacksStore() {
-  const { user } = useAuth();
+  const { user, isSiteAdmin } = useAuth();
   const qc = useQueryClient();
   const store = useQuery({ ...packStoreQuery(), enabled: Boolean(user) });
   const live = useQuery({ ...liveSetQuery(), enabled: !user });
@@ -134,7 +170,7 @@ export function PacksStore() {
     if (!free) {
       const ok = await confirm({
         title: `Open a ${set.name} ${PACK_KIND_LABEL[sport]} pack?`,
-        body: `${data.prices[sport].toLocaleString()} BB Points · ${data.boughtLeft} of ${BOUGHT_PACKS_PER_DAY} left today. Odds are on the Pack odds page.`,
+        body: `${data.prices[sport].toLocaleString()} BB Points · ${data.limits.unlimited ? "no daily limit on your account" : `${data.boughtLeft} of ${data.limits.bought} left today`}. Odds are on the Pack odds page.`,
         confirm: `Open · ${data.prices[sport].toLocaleString()}`,
       });
       if (!ok) return;
@@ -179,6 +215,7 @@ export function PacksStore() {
 
   return (
     <div className="space-y-4">
+      {isSiteAdmin && <AdminPackLimits />}
       {set ? <SetBanner set={set} day={data.day} /> : (
         <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
           <p className="font-display text-2xl uppercase">No set is live</p>
@@ -211,7 +248,7 @@ export function PacksStore() {
               </Button>
               <Button type="button" variant="secondary" className="h-12" disabled={!canBuy} onClick={() => void open(false)}>
                 <Coins className="h-4 w-4" /> Open a pack · {data.prices[sport].toLocaleString()} BB
-                <span className="ml-1 text-[11px] font-normal text-muted-foreground">({data.boughtLeft} of {BOUGHT_PACKS_PER_DAY} left today)</span>
+                <span className="ml-1 text-[11px] font-normal text-muted-foreground">({data.limits.unlimited ? "no limit" : `${data.boughtLeft} of ${data.limits.bought} left today`})</span>
               </Button>
               {data.boughtLeft > 0 && data.balance < data.prices[sport] && <p className="text-center text-[11px] text-muted-foreground">You have {data.balance.toLocaleString()} BB Points.</p>}
             </div>
@@ -220,8 +257,8 @@ export function PacksStore() {
           <div className="grid grid-cols-2 gap-2 text-[12px]">
             <div className="rounded-xl bg-surface-2 p-2.5">
               <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" /> Guarantees</p>
-              <p className="mt-0.5 font-semibold">{pity.goldGuaranteed ? "Gold guaranteed next pack" : `Gold guaranteed in ${pity.goldIn} packs`}</p>
-              <p className="text-muted-foreground">{pity.foilGuaranteed ? "Foil guaranteed next pack" : "Foil within 3 packs"}</p>
+              <p className="mt-0.5 font-semibold">{pity.goldGuaranteed ? "Gold Foil+ guaranteed next pack" : `Gold Foil+ guaranteed in ${pity.goldIn} packs`}</p>
+              <p className="text-muted-foreground">{pity.foilGuaranteed ? "Holo+ guaranteed next pack" : "Holo+ within 3 packs"}</p>
             </div>
             <div className="rounded-xl bg-surface-2 p-2.5">
               <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><Sparkles className="h-3.5 w-3.5" /> Set Points</p>

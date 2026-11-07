@@ -167,6 +167,66 @@ function longDate(date: string) {
   return `${String(d.getUTCMonth() + 1).padStart(2, "0")} · ${String(d.getUTCDate()).padStart(2, "0")} · ${String(d.getUTCFullYear()).slice(2)}`;
 }
 
+/** Baseline of the big last name on a Set Card (the print and its foil mask share it). */
+const NAME_Y = 1176;
+
+/** The stat line as value/label pairs ("45" / "PTS"), the sport's own order, zeros skipped. */
+export function statPairs(sport: CardSport, stats: Record<string, number>, max: number): Array<{ value: string; label: string }> {
+  const out: Array<{ value: string; label: string }> = [];
+  for (const [key, label] of SET_STATS[sport]) {
+    const v = stats[key];
+    if (typeof v !== "number" || !Number.isFinite(v) || v === 0) continue;
+    out.push({ value: Number.isInteger(v) ? String(v) : v.toFixed(1), label });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** "W 118-116 vs LAL" → parts for the plaque; tolerant of a bare "118-116". */
+export function gameParts(finalScore: string, opponent: string): { result: "W" | "L" | "T" | ""; score: string; where: string } {
+  const m = finalScore.trim().match(/^([WLT])?\s*(\d+)\s*[-–]\s*(\d+)\s*(vs|@)?\s*([A-Za-z.]+)?/i);
+  if (!m) return { result: "", score: finalScore.trim(), where: opponent ? `VS ${opponent.toUpperCase()}` : "" };
+  const result = (m[1]?.toUpperCase() ?? "") as "W" | "L" | "T" | "";
+  const opp = (m[5] ?? opponent ?? "").toUpperCase();
+  const where = opp ? `${m[4] === "@" ? "AT" : "VS"} ${opp}` : "";
+  return { result, score: `${m[2]}–${m[3]}`, where };
+}
+
+/** A plaque under the top plate saying which game this card is from. */
+function gamePlaque(g: Ctx, spec: SetCardArtSpec, accent: string) {
+  const { result, score, where } = gameParts(spec.finalScore, spec.opponent);
+  const date = shortDateUpper(spec.gameDate);
+  const parts: Array<{ t: string; font: string; color: string }> = [];
+  if (result) parts.push({ t: result === "W" ? "WIN" : result === "L" ? "LOSS" : "TIE", font: `800 25px ${BODY_FONT}`, color: result === "W" ? accent : "rgba(246,239,224,0.75)" });
+  if (score) parts.push({ t: score, font: `32px ${DISPLAY_FONT}`, color: IVORY });
+  if (where) parts.push({ t: where, font: `700 25px ${BODY_FONT}`, color: IVORY });
+  if (date) parts.push({ t: date, font: `600 21px ${BODY_FONT}`, color: "rgba(246,239,224,0.65)" });
+  if (!parts.length) return;
+  const gap = 22, sep = 18;
+  g.save();
+  (g as unknown as { letterSpacing: string }).letterSpacing = "0.14em";
+  const widths = parts.map((p) => { g.font = p.font; return g.measureText(p.t).width; });
+  const inner = widths.reduce((x, y) => x + y, 0) + (parts.length - 1) * (gap + sep);
+  const w = Math.min(W - 100, inner + 64), h = 58, x = (W - w) / 2, y = 190;
+  rr(g, x, y, w, h, h / 2);
+  g.fillStyle = "rgba(8,9,16,0.78)"; g.fill();
+  g.lineWidth = 1.5; g.strokeStyle = a(accent, 0.85); g.stroke();
+  let cx = x + (w - inner) / 2;
+  g.textBaseline = "middle"; g.textAlign = "left";
+  parts.forEach((p, i) => {
+    g.font = p.font; g.fillStyle = p.color; g.fillText(p.t, cx, y + h / 2 + 1);
+    cx += widths[i]!;
+    if (i < parts.length - 1) { cx += gap / 2; g.fillStyle = a(accent, 0.7); g.beginPath(); g.arc(cx + sep / 2, y + h / 2, 2.5, 0, Math.PI * 2); g.fill(); cx += sep + gap / 2; }
+  });
+  g.restore();
+}
+
+function shortDateUpper(date: string) {
+  const d = new Date(`${date.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).toUpperCase();
+}
+
 /** Placement of the two seals and the set pin (shared by the print and its mask). */
 const SEAL_L: [number, number, number] = [118, 1035, 54], SEAL_R: [number, number, number] = [W - 118, 1035, 54];
 const PIN: [number, number] = [W / 2, 150];
@@ -263,23 +323,31 @@ export function drawSetPrint(g: Ctx, spec: SetCardArtSpec) {
   eng(g, FOILS[spec.finish].name.toUpperCase(), W - 70, 70, `700 22px ${BODY_FONT}`, accent, "right", "0.32em");
   const serial = spec.serial != null && spec.printRun != null ? `${String(spec.serial).padStart(3, "0")} / ${spec.printRun}` : spec.printRun != null ? `1 OF ${spec.printRun}` : "OPEN PRINT";
   eng(g, serial, W - 70, 100, `500 15px ${BODY_FONT}`, spec.serial === 1 ? "#ffe9b0" : "rgba(246,239,224,0.8)", "right", "0.2em");
+  // the game it's from: a plaque under the top plate
+  gamePlaque(g, spec, accent);
   // bottom plate
-  gr = g.createLinearGradient(0, 1040, 0, H); gr.addColorStop(0, "rgba(8,9,16,0)"); gr.addColorStop(0.3, "rgba(8,9,16,0.85)"); gr.addColorStop(1, "rgba(8,9,16,0.98)"); g.fillStyle = gr; g.fillRect(0, 1040, W, 360);
+  gr = g.createLinearGradient(0, 1020, 0, H); gr.addColorStop(0, "rgba(8,9,16,0)"); gr.addColorStop(0.28, "rgba(8,9,16,0.86)"); gr.addColorStop(1, "rgba(8,9,16,0.98)"); g.fillStyle = gr; g.fillRect(0, 1020, W, 380);
   const { first, last } = splitName(spec.name);
-  if (first) eng(g, first, W / 2, 1125, `500 26px ${BODY_FONT}`, "rgba(246,239,224,0.8)", "center", "0.45em");
+  if (first) eng(g, first, W / 2, NAME_Y - 84, `500 26px ${BODY_FONT}`, "rgba(246,239,224,0.8)", "center", "0.45em");
   g.save(); const nsz = fit(g, last, (s) => `${s}px ${DISPLAY_FONT}`, 96, W - 170, 44); g.font = `${nsz}px ${DISPLAY_FONT}`; g.textAlign = "center"; (g as unknown as { letterSpacing: string }).letterSpacing = "0.05em";
-  g.shadowColor = "rgba(0,0,0,0.9)"; g.shadowBlur = 14; g.shadowOffsetY = 3; gr = g.createLinearGradient(0, 1150, 0, 1215); gr.addColorStop(0, "#fff"); gr.addColorStop(1, IVORY); g.fillStyle = gr; g.fillText(last, W / 2 + 3, 1212); g.restore();
-  g.fillStyle = a(accent, 0.6); g.fillRect(W / 2 - 160, 1236, 320, 1);
-  const line = statLine(spec.sport, spec.statLine, 4);
-  const stampWords = spec.stamps.filter((s) => s !== "playoffs" && s !== "primetime").map((s) => STAMPS[s].toUpperCase());
-  const head = [...line.slice(0, 3), ...stampWords.slice(0, 1)].join("   ·   ") || `BB SCORE ${spec.bbScore.toFixed(1)}`;
-  const hsz = fit(g, head, (s) => `600 ${s}px ${BODY_FONT}`, 21, W - 160, 13);
-  eng(g, head, W / 2, 1275, `600 ${hsz}px ${BODY_FONT}`, accent, "center", "0.14em");
-  const game = [`${spec.team.toUpperCase()} ${spec.finalScore}`.trim(), spec.opponent ? `VS ${spec.opponent.toUpperCase()}` : "", longDate(spec.gameDate)].filter(Boolean).join("     ·     ");
-  const gsz = fit(g, game, (s) => `500 ${s}px ${BODY_FONT}`, 15, W - 160, 10);
-  eng(g, game, W / 2, 1310, `500 ${gsz}px ${BODY_FONT}`, "rgba(246,239,224,0.7)", "center", "0.22em");
+  g.shadowColor = "rgba(0,0,0,0.9)"; g.shadowBlur = 14; g.shadowOffsetY = 3; gr = g.createLinearGradient(0, NAME_Y - 62, 0, NAME_Y + 3); gr.addColorStop(0, "#fff"); gr.addColorStop(1, IVORY); g.fillStyle = gr; g.fillText(last, W / 2 + 3, NAME_Y); g.restore();
+  // the stat line, big: up to four numbers with labels under them
+  const pairs = statPairs(spec.sport, spec.statLine, 4);
+  const shown = pairs.length ? pairs : [{ value: spec.bbScore.toFixed(1), label: "BB SCORE" }];
+  const colW = Math.min(200, (W - 180) / shown.length);
+  g.fillStyle = a(accent, 0.55); g.fillRect(W / 2 - (colW * shown.length) / 2, NAME_Y + 22, colW * shown.length, 1.5);
+  shown.forEach((p, i) => {
+    const cx = W / 2 + (i - (shown.length - 1) / 2) * colW;
+    if (i > 0) { g.fillStyle = "rgba(246,239,224,0.14)"; g.fillRect(cx - colW / 2, NAME_Y + 44, 1.5, 70); }
+    g.save(); g.textAlign = "center"; g.textBaseline = "alphabetic";
+    const vsz = fit(g, p.value, (sz) => `${sz}px ${DISPLAY_FONT}`, 70, colW - 18, 36); g.font = `${vsz}px ${DISPLAY_FONT}`;
+    g.shadowColor = "rgba(0,0,0,0.85)"; g.shadowBlur = 10; g.shadowOffsetY = 3;
+    gr = g.createLinearGradient(0, NAME_Y + 44, 0, NAME_Y + 104); gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, i === 0 ? accent : IVORY); g.fillStyle = gr;
+    g.fillText(p.value, cx, NAME_Y + 104); g.restore();
+    eng(g, p.label, cx, NAME_Y + 130, `700 14px ${BODY_FONT}`, i === 0 ? accent : "rgba(246,239,224,0.7)", "center", "0.24em");
+  });
   const num = (spec.jersey ?? "").replace(/[^0-9]/g, "");
-  eng(g, [spec.position.toUpperCase(), spec.team.toUpperCase(), num ? `Nº ${num}` : `BB ${spec.bbScore.toFixed(1)}`].join("   ·   "), W / 2, 1350, `500 13px ${BODY_FONT}`, "rgba(246,239,224,0.5)", "center", "0.3em");
+  eng(g, [spec.position.toUpperCase(), spec.team.toUpperCase(), num ? `Nº ${num}` : `BB ${spec.bbScore.toFixed(1)}`].join("   ·   "), W / 2, NAME_Y + 168, `500 13px ${BODY_FONT}`, "rgba(246,239,224,0.5)", "center", "0.3em");
   // frame
   g.strokeStyle = a(accent, 0.9); g.lineWidth = 6; rr(g, 14, 14, W - 28, H - 28, 34); g.stroke();
   g.strokeStyle = "rgba(255,250,230,0.5)"; g.lineWidth = 1.5; rr(g, 28, 28, W - 56, H - 56, 24); g.stroke();
@@ -309,7 +377,7 @@ export function setMasks(spec: SetCardArtSpec): { width: number; height: number;
   const b = layerData(w, h, (g) => { g.fillStyle = "#fff"; if (seals[0]) { g.beginPath(); g.arc(SEAL_L[0], SEAL_L[1], SEAL_L[2], 0, 7); g.fill(); } if (seals[1]) { g.beginPath(); g.arc(SEAL_R[0], SEAL_R[1], SEAL_R[2], 0, 7); g.fill(); } g.beginPath(); g.moveTo(PIN[0], PIN[1] - 22); g.lineTo(PIN[0] + 26, PIN[1]); g.lineTo(PIN[0], PIN[1] + 22); g.lineTo(PIN[0] - 26, PIN[1]); g.closePath(); g.fill(); });
   const al = layerData(w, h, (g) => {
     g.strokeStyle = "#fff"; g.lineWidth = 8; rr(g, 14, 14, W - 28, H - 28, 34); g.stroke(); g.lineWidth = 2; rr(g, 28, 28, W - 56, H - 56, 24); g.stroke();
-    const { last } = splitName(spec.name); const nsz = fit(g, last, (sz) => `${sz}px ${DISPLAY_FONT}`, 96, W - 170, 44); g.font = `${nsz}px ${DISPLAY_FONT}`; g.textAlign = "center"; (g as unknown as { letterSpacing: string }).letterSpacing = "0.05em"; g.fillStyle = "#fff"; g.fillText(last, W / 2 + 3, 1212);
+    const { last } = splitName(spec.name); const nsz = fit(g, last, (sz) => `${sz}px ${DISPLAY_FONT}`, 96, W - 170, 44); g.font = `${nsz}px ${DISPLAY_FONT}`; g.textAlign = "center"; (g as unknown as { letterSpacing: string }).letterSpacing = "0.05em"; g.fillStyle = "#fff"; g.fillText(last, W / 2 + 3, NAME_Y);
     g.font = `700 22px ${BODY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.32em"; g.textAlign = "left"; g.fillText("BB SPORTS", 70, 70); g.textAlign = "right"; g.fillText(FOILS[spec.finish].name.toUpperCase(), W - 70, 70);
   });
   const data = new Uint8Array(w * h * 4);

@@ -168,6 +168,42 @@ export async function poolFor(db: any, kind: PackKind, set: CardSetInfo, day: st
   return buildPools(games, momentRows);
 }
 
+/* ------------------------------------------------------------- limits */
+
+const LIMITS_KEY = "cards_pack_limits";
+
+export interface PackLimits {
+  /** Packs a day anyone can buy with BB Points. */
+  bought: number;
+  /** Free packs a day. */
+  free: number;
+  /** The site admin's own account skips both limits (for testing). */
+  adminUnlimited: boolean;
+}
+
+/** The pack limits the site admin set (site_settings), or the defaults. */
+export async function packLimits(db: any): Promise<PackLimits> {
+  const { data } = await db.from("site_settings").select("value").eq("key", LIMITS_KEY).maybeSingle();
+  const v = (data?.value ?? {}) as Partial<PackLimits>;
+  const n = (x: unknown, d: number) => (typeof x === "number" && Number.isFinite(x) ? Math.max(0, Math.min(50, Math.round(x))) : d);
+  return { bought: n(v.bought, BOUGHT_PACKS_PER_DAY), free: n(v.free, FREE_PACKS_PER_DAY), adminUnlimited: Boolean(v.adminUnlimited) };
+}
+
+export async function savePackLimits(db: any, next: PackLimits) {
+  const { error } = await db.from("site_settings").upsert({ key: LIMITS_KEY, value: next, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) throw error;
+}
+
+/** The limits that apply to one person today. */
+export async function limitsFor(db: any, userId: string): Promise<{ free: number; bought: number; unlimited: boolean }> {
+  const lim = await packLimits(db);
+  if (lim.adminUnlimited) {
+    const { data: isAdmin } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
+    if (isAdmin) return { free: 999, bought: 999, unlimited: true };
+  }
+  return { free: lim.free, bought: lim.bought, unlimited: false };
+}
+
 /** Numbered prints already at their run, keyed "finish:game:athlete". */
 async function soldOutNumbered(db: any, setId: string, sport: CardSport) {
   const { data } = await db.from("set_prints").select("finish, external_game_id, athlete_id, pulled, print_run").eq("set_id", setId).eq("sport", sport).in("finish", ["ice", "goldfoil", "super"]).limit(5000);
@@ -474,6 +510,7 @@ export async function packState(db: any, userId: string | null) {
   let used = { free: 0, bought: 0 };
   let pity = { sinceFoil: 0, sinceGold: 0 };
   let setPoints = 0;
+  const lim = userId ? await limitsFor(db, userId) : await packLimits(db).then((l) => ({ free: l.free, bought: l.bought, unlimited: false }));
   if (userId) {
     const [{ data: opens }, { data: s }] = await Promise.all([
       db.from("pack_opens").select("free").eq("user_id", userId).eq("day", day),
@@ -508,8 +545,9 @@ export async function packState(db: any, userId: string | null) {
     set: live,
     next: upcoming,
     available,
-    freeLeft: Math.max(0, FREE_PACKS_PER_DAY - used.free),
-    boughtLeft: Math.max(0, BOUGHT_PACKS_PER_DAY - used.bought),
+    freeLeft: Math.max(0, lim.free - used.free),
+    boughtLeft: Math.max(0, lim.bought - used.bought),
+    limits: lim,
     pity,
     setPoints,
     prices: PACK_PRICES,
@@ -540,10 +578,11 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
   const set = activeSet(sets, day);
   if (!set) throw new Error("NO_ACTIVE_SET");
 
-  const [{ data: s }, pools, gone] = await Promise.all([
+  const [{ data: s }, pools, gone, lim] = await Promise.all([
     db.from("card_settings").select("packs_since_foil, packs_since_gold").eq("user_id", userId).maybeSingle(),
     poolFor(db, kind, set, day),
     soldOutNumbered(db, set.id, sport),
+    limitsFor(db, userId),
   ]);
   if (!pools.base.length) throw new Error("NO_GAMES");
   const rng = cryptoRng();
@@ -567,8 +606,8 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
     _price: PACK_PRICES[kind],
     _cards: cards,
     _mult: { sport, kind, ...mult },
-    _max_free: FREE_PACKS_PER_DAY,
-    _max_bought: BOUGHT_PACKS_PER_DAY,
+    _max_free: lim.free,
+    _max_bought: lim.bought,
     _runs: { ice: PRINT_RUN.ice, goldfoil: PRINT_RUN.goldfoil, super: PRINT_RUN.super },
     _dupe: DUPE_POINTS,
   });

@@ -62,6 +62,28 @@ export const getPackStore = createServerFn({ method: "GET" })
     return { ...state, balance: Number((wallet as any)?.balance ?? 0) };
   });
 
+/** Site admin only: the daily pack limits, and whether the admin's own account skips them. */
+export const getPackLimits = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (!isAdmin) throw new Error("Only the site admin can see this.");
+    const packs = await import("./packs.server");
+    return packs.packLimits(await admin());
+  });
+
+export const setPackLimits = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { bought: number; free: number; adminUnlimited: boolean }) =>
+    z.object({ bought: z.number().int().min(0).max(50), free: z.number().int().min(0).max(50), adminUnlimited: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (!isAdmin) throw new Error("Only the site admin can change this.");
+    const packs = await import("./packs.server");
+    await packs.savePackLimits(await admin(), data);
+    return data;
+  });
+
 /** Player Card XP per athlete (live + collection), for level-up detection around a pack. */
 async function cardXpFor(db: any, userId: string, sport: string, athleteIds: string[]) {
   const packs = await import("./packs.server");

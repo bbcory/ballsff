@@ -77,3 +77,13 @@ describe("skylines", () => {
     expect(skylineBuildings(CITIES.chicago!)).toEqual(skylineBuildings(CITIES.chicago!));
   });
 });
+
+describe("set card game line", () => {
+  it("reads the game a card is from", async () => {
+    const { gameParts, statPairs } = await import("../src/lib/card-print");
+    expect(gameParts("W 118-116 vs LAL", "LAL")).toEqual({ result: "W", score: "118–116", where: "VS LAL" });
+    expect(gameParts("L 99-104 @ BOS", "")).toEqual({ result: "L", score: "99–104", where: "AT BOS" });
+    expect(gameParts("118-116", "LAL")).toEqual({ result: "", score: "118–116", where: "VS LAL" });
+    expect(statPairs("nba", { pts: 45, reb: 5, ast: 9, stl: 0 }, 4)).toEqual([{ value: "45", label: "PTS" }, { value: "5", label: "REB" }, { value: "9", label: "AST" }]);
+  });
+});
