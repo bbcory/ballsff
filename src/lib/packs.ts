@@ -87,7 +87,7 @@ export const PACK_SET_CARDS = 3;
 /**
  * Pack kinds. NFL is split into Offense (QB, RB, WR/TE, K) and Defense packs;
  * offensive linemen are never in packs (box scores carry no stats for them).
- * Defense packs cost 100 less.
+ * Defense packs cost 75 less.
  */
 export const PACK_KINDS = ["nba", "nfl_off", "nfl_def"] as const;
 export type PackKind = (typeof PACK_KINDS)[number];
@@ -95,9 +95,9 @@ export type PackKind = (typeof PACK_KINDS)[number];
 export const PACK_KIND_LABEL: Record<PackKind, string> = { nba: "NBA", nfl_off: "NFL Offense", nfl_def: "NFL Defense" };
 export const PACK_KIND_SHORT: Record<PackKind, string> = { nba: "NBA", nfl_off: "Offense", nfl_def: "Defense" };
 
-export const PACK_PRICES: Record<PackKind, number> = { nba: 400, nfl_off: 400, nfl_def: 300 };
+export const PACK_PRICES: Record<PackKind, number> = { nba: 250, nfl_off: 250, nfl_def: 175 };
 /** Lowest pack price per sport (kept for older callers). */
-export const PACK_PRICE: Record<CardSport, number> = { nfl: 300, nba: 400 };
+export const PACK_PRICE: Record<CardSport, number> = { nfl: 175, nba: 250 };
 
 export function packSport(kind: PackKind): CardSport {
   return kind === "nba" ? "nba" : "nfl";

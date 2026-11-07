@@ -21,7 +21,7 @@ import { LiveInjuryRibbon } from "@/components/live/live-injury-ribbon";
 
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
-import { useLivePulse } from "@/lib/use-live-pulse";
+import { useLivePulse, useLiveWatchReward } from "@/lib/use-live-pulse";
 import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
@@ -119,6 +119,7 @@ function GameCenterPage() {
   const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre", activeCompetition));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post", activeCompetition);
   useLivePulse(sport, gameId, activeCompetition, live);
+  useLiveWatchReward(sport, gameId, activeCompetition, live, Boolean(user));
   useWatchGame(gameId, sport);
 
   // Swipe between the games of this slate, in scoreboard order.

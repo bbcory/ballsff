@@ -4,6 +4,9 @@ import { FrameRing, TitleChip, titleLabel } from "@/components/predict/flex-bits
 export const BUBBLE_BG: Record<string, string> = {
   bubble_gold: "bg-gradient-to-br from-amber-300 to-amber-500 text-background",
   bubble_ice: "bg-gradient-to-br from-cyan-200 to-sky-400 text-background",
+  bubble_lv_bronze: "bg-gradient-to-br from-orange-300 to-orange-700 text-background",
+  bubble_lv_gold: "bg-gradient-to-br from-amber-200 via-amber-400 to-yellow-600 text-background",
+  bubble_lv_legend: "bg-gradient-to-br from-fuchsia-300 via-indigo-400 to-cyan-300 text-background",
 };
 
 /** Visual treatments so you can see an item before spending points. */
@@ -11,6 +14,9 @@ export const NAME_STYLE: Record<string, string> = {
   name_gold: "bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200 bg-clip-text text-transparent",
   name_ice: "bg-gradient-to-r from-cyan-200 via-sky-300 to-cyan-200 bg-clip-text text-transparent",
   name_flame: "bg-gradient-to-r from-orange-300 via-red-500 to-amber-300 bg-clip-text text-transparent",
+  name_lv_pro: "bg-gradient-to-r from-slate-100 via-slate-400 to-slate-100 bg-clip-text text-transparent",
+  name_lv_mvp: "bg-gradient-to-r from-yellow-200 via-amber-400 to-yellow-600 bg-clip-text text-transparent",
+  title_lv_hof: "bg-gradient-to-r from-amber-100 via-amber-300 to-amber-500 bg-clip-text text-transparent",
 };
 export const BANNER_BG: Record<string, string> = {
   banner_turf: "bg-gradient-to-r from-emerald-900 via-emerald-700 to-emerald-900",
@@ -18,6 +24,11 @@ export const BANNER_BG: Record<string, string> = {
   banner_ice: "bg-gradient-to-r from-slate-900 via-cyan-500/40 to-slate-900",
   banner_court: "bg-gradient-to-r from-amber-900 via-amber-700 to-amber-900",
   banner_night: "bg-gradient-to-b from-indigo-950 via-slate-900 to-emerald-900",
+  banner_lv_starter: "bg-gradient-to-r from-zinc-950 via-amber-700/40 to-zinc-950",
+  banner_lv_pro: "bg-gradient-to-br from-stone-950 via-amber-800/60 to-stone-900",
+  banner_lv_allstar: "bg-gradient-to-b from-indigo-950 via-blue-900 to-amber-500/50",
+  banner_lv_legend: "bg-gradient-to-r from-emerald-900 via-fuchsia-800 to-indigo-950",
+  banner_lv_hof: "bg-gradient-to-br from-black via-amber-600/70 to-black",
 };
 const TICKET_BG: Record<string, string> = {
   ticket_basic: "border-primary/40 bg-primary/10",

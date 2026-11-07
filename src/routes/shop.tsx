@@ -1,7 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Coins, History } from "lucide-react";
+import { ChevronRight, Coins, History } from "lucide-react";
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -65,10 +65,6 @@ const RARITY_STYLE: Record<string, { text: string; border: string; label: string
   legendary: { text: "text-amber-300", border: "border-amber-300/60", label: "Legendary" },
 };
 
-const EARN = [
-  ["Fantasy", "League check-in 15 · roster move 10 · trade 20 · matchup win 40 · top score 25"],
-  ["Scores & Stubs", "Daily Scores check-in 5 · log a game you went to 15"],
-] as const;
 
 function ShopCard({ item, balance, name, busy, onBuy, onEquip }: {
   item: ShopItemRow; balance: number; name: string; busy: boolean; onBuy: () => void; onEquip: (on: boolean) => void;
@@ -84,7 +80,7 @@ function ShopCard({ item, balance, name, busy, onBuy, onEquip }: {
       <div className="rounded-lg bg-background/60 px-2">
         <ItemPreview item={item} name={name} />
       </div>
-      <p className={`mt-2 text-[9px] font-bold uppercase tracking-widest ${r.text}`}>{r.label}</p>
+      <p className={`mt-2 text-[9px] font-bold uppercase tracking-widest ${r.text}`}>{r.label}{item.level ? ` · Level ${item.level} reward` : ""}</p>
       <p className="truncate font-display text-[14px] uppercase leading-tight">{item.name}</p>
       <p className="line-clamp-2 min-h-[28px] text-[11px] text-muted-foreground">{item.blurb}</p>
       <div className="mt-2">
@@ -171,6 +167,7 @@ function ShopPage() {
               <button type="button" onClick={() => setHistoryOpen(true)} className="flex h-9 items-center gap-1 rounded-md border border-border px-2.5 text-[11px] font-semibold">
                 <History className="h-3.5 w-3.5" /> History
               </button>
+              <Link to="/points" className="flex h-9 items-center rounded-md border border-warning/40 px-2.5 text-[11px] font-semibold text-warning">Level</Link>
             </div>
 
             <div className="flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
@@ -185,14 +182,13 @@ function ShopPage() {
             {section === "cards" && <CardsShop balance={balance} />}
             {section === "moments" && <MomentsShop />}
             {section === "rewards" && <>
-            <div className="grid grid-cols-2 gap-1.5">
-              {EARN.map(([k, v]) => (
-                <div key={k} className="rounded-lg bg-surface-2 p-2">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-primary">{k}</p>
-                  <p className="text-[10px] leading-snug text-muted-foreground">{v}</p>
-                </div>
-              ))}
-            </div>
+            <Link to="/points" search={{ tab: "earn" }} className="flex items-center justify-between rounded-lg border border-warning/30 bg-surface-2 px-3 py-2">
+              <span>
+                <span className="block text-[10px] font-bold uppercase tracking-widest text-warning">Ways to earn</span>
+                <span className="block text-[11px] text-muted-foreground">Daily streak, challenges, live games, fantasy, Stubs and more</span>
+              </span>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </Link>
 
             {featured.length > 0 && tab === "all" && !rarity && (
               <div>

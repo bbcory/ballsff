@@ -4,8 +4,8 @@
  * only, and each real game can only ever pay once (re-logging after a delete
  * pays nothing). Deleting a rewarded stub takes the coins back.
  */
-const BASE = 15;
-const LIVE_BONUS = 10;
+const BASE = 25;
+const LIVE_BONUS = 15;
 const MAX_AGE_DAYS = 120;
 
 async function admin() {

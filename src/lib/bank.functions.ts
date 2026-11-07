@@ -25,6 +25,8 @@ export interface ShopItemRow {
   equipped: boolean;
   rarity: string;
   isNew: boolean;
+  /** BB Level that unlocks this item (level rewards are never sold). */
+  level?: number | null;
 }
 
 export interface Showcase {
@@ -60,7 +62,13 @@ export const getBank = createServerFn({ method: "GET" })
     ]);
 
     const showcase = showcaseShape(sc);
-    const rows: ShopItemRow[] = (items ?? []).map((it: any) => {
+    // Level rewards are never sold (inactive), but owners still see and equip them.
+    const activeIds = new Set((items ?? []).map((it: any) => it.id));
+    const ownedHidden = (inv ?? []).map((i: any) => i.item_id).filter((id: string) => !activeIds.has(id));
+    const { data: levelItems } = ownedHidden.length
+      ? await db.from("shop_items").select("*").in("id", ownedHidden)
+      : { data: [] as any[] };
+    const rows: ShopItemRow[] = [...(items ?? []), ...(levelItems ?? [])].map((it: any) => {
       const owned = (inv ?? []).find((i: any) => i.item_id === it.id);
       const equipped =
         (it.kind === "frame" && showcase.frame === it.id) ||
@@ -80,6 +88,7 @@ export const getBank = createServerFn({ method: "GET" })
         equipped,
         rarity: String(it.rarity ?? "common"),
         isNew: Boolean(it.is_new),
+        level: Number(it.payload?.level ?? 0) || null,
       };
     });
 

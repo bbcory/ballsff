@@ -52,7 +52,7 @@ export function Bank({ wallet }: { wallet: Wallet }) {
         </button>
       </div>
       <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
-        <span>{pointsLabel(wallet.dailyEarned)}/400 earned today</span>
+        <span>{pointsLabel(wallet.dailyEarned)}/600 earned today</span>
         <Link to="/predict/how" className="flex items-center gap-1 text-primary">
           <Info className="h-3.5 w-3.5" />
           How points work

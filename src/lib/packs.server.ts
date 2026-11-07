@@ -370,24 +370,28 @@ export async function savePackLimits(db: any, next: PackLimits) {
 }
 
 /** The limits that apply to one person today. */
-export async function limitsFor(db: any, userId: string): Promise<{ free: number; bought: number; unlimited: boolean }> {
+export async function limitsFor(db: any, userId: string): Promise<{ free: number; bought: number; unlimited: boolean; bonus?: number }> {
   const [lim, boost] = await Promise.all([packLimits(db), activeBoost(db, userId).catch(() => null)]);
   if (boost?.freePerDay != null) {
     const base = await limitsWithout(db, userId, lim);
-    return { ...base, free: boost.freePerDay };
+    return { ...base, free: boost.freePerDay, bonus: 0 };
   }
   return limitsWithout(db, userId, lim);
 }
 
-async function limitsWithout(db: any, userId: string, lim: PackLimits): Promise<{ free: number; bought: number; unlimited: boolean }> {
+async function limitsWithout(db: any, userId: string, lim: PackLimits): Promise<{ free: number; bought: number; unlimited: boolean; bonus?: number }> {
   if (!lim.adminOn) {
     const { data: isAdmin } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
     if (isAdmin) return { free: UNLIMITED, bought: UNLIMITED, unlimited: true };
   }
+  // BB Level perks (+1/+2 free a day, +1 bought a day) and saved bonus packs from level rewards.
+  const { levelPackAllowance } = await import("./points.server");
+  const extra = await levelPackAllowance(db, userId);
   return {
-    free: lim.freeOn ? FREE_PACKS_PER_DAY : UNLIMITED,
-    bought: lim.boughtOn ? BOUGHT_PACKS_PER_DAY : UNLIMITED,
+    free: lim.freeOn ? FREE_PACKS_PER_DAY + extra.free + extra.bonus : UNLIMITED,
+    bought: lim.boughtOn ? BOUGHT_PACKS_PER_DAY + extra.bought : UNLIMITED,
     unlimited: !lim.freeOn && !lim.boughtOn,
+    bonus: lim.freeOn ? extra.bonus : 0,
   };
 }
 
@@ -1025,6 +1029,14 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
   });
   if (error) throw error;
   if (boost) await useBoost(db, boost).catch(() => undefined);
+  // A free pack past today's daily allowance used one saved bonus pack.
+  if (free && (lim.bonus ?? 0) > 0) {
+    const { count } = await db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("day", day).eq("free", true);
+    if (Number(count ?? 0) > lim.free - (lim.bonus ?? 0)) {
+      const { useBonusPack } = await import("./points.server");
+      await useBonusPack(db, userId);
+    }
+  }
   const r = res as { pack_id: string; cards: any[]; multiplier_id: string | null; set_points: number; since_foil: number; since_gold: number; balance: number };
 
   const printIds = r.cards.map((c) => c.print_id);

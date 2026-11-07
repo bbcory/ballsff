@@ -168,8 +168,29 @@ export async function awardCardXp(dates: string[]) {
     const spent = [...multi.entries()].filter(([key]) => appliedKeys.has(key.split(":")[0]!)).flatMap(([, v]) => v.ids);
     await markMultipliersUsed(db, spent).catch((e) => console.error("[cards] multipliers used", e));
     await notifyLevelUps(db, sport, cards, applied).catch((e) => console.error("[cards] level-up alerts", e));
+    await payCardBigGames(db, cards, rows, applied).catch((e) => console.error("[cards] big-game points", e));
   }
   return out;
+}
+
+/** BB Points for owners when a card's player posts an 85+ BB Score game (once per card + game, only games newly applied). */
+async function payCardBigGames(
+  db: any,
+  cards: Array<{ id: string; user_id: string }>,
+  rows: Array<{ card_id: string; game_id: string; bb_score: number }>,
+  applied: Array<{ card_id: string }>,
+) {
+  const { cardPayback } = await import("./points");
+  const { awardOnce } = await import("./points.server");
+  const owner = new Map(cards.map((c) => [c.id, c.user_id]));
+  const done = new Set(applied.map((a) => a.card_id));
+  for (const r of rows) {
+    if (!done.has(r.card_id)) continue;
+    const amount = cardPayback(Number(r.bb_score));
+    const uid = owner.get(r.card_id);
+    if (!amount || !uid) continue;
+    await awardOnce(db, uid, amount, "card_payback", "card_payback", `${r.card_id}:${r.game_id}`);
+  }
 }
 
 /** Keys "user:athlete:game" for players in a starting slot of a lineup the user manages (owner or co-manager). */

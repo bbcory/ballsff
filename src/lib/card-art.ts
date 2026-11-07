@@ -2194,7 +2194,7 @@ export async function explainerImage(): Promise<Blob | null> {
 
   // Free pack.
   heading("Every day", "A FREE PACK, EVERY DAY");
-  body("Open 1 free pack every day, plus up to 3 more with BB Points. Pick an NBA pack, an NFL Offense pack (QBs, backs, receivers, kickers) or an NFL Defense pack (100 BB Points cheaper). Every pack has 3 Set Cards from real games and 1 Multiplier Card. Swipe to rip it open — the rarer the card, the bigger the reveal.");
+  body("Open 1 free pack every day, plus up to 3 more with BB Points. Pick an NBA pack, an NFL Offense pack (QBs, backs, receivers, kickers) or an NFL Defense pack (75 BB Points cheaper). Every pack has 3 Set Cards from real games and 1 Multiplier Card. Swipe to rip it open — the rarer the card, the bigger the reveal.");
 
   // Inside a pack.
   heading("Inside a pack", "3 SET CARDS + 1 MULTIPLIER");

@@ -1,11 +1,13 @@
 /**
- * BB Points outside Predict: balance pill, earning from fantasy and scores,
- * taunts, and the site-admin balance adjuster. Points never have cash value.
+ * BB Points outside Predict: balance pill, the BB Points screen (streak,
+ * challenges, levels), earning from fantasy, scores and live games, taunts,
+ * and the site-admin balance adjuster. Points never have cash value.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isDailySport, type DailySport } from "./fantasy-sports";
+import { isDailySport } from "./fantasy-sports";
+import { EARN, FANTASY_MAX_LEAGUES, FANTASY_MIN_MEMBERS, levelFor, liveStreak, easternDay, periodStarts } from "./points";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -14,71 +16,123 @@ async function admin() {
   return supabaseAdmin;
 }
 
-async function alreadyPaid(db: any, userId: string, refType: string, refId: string) {
-  const { data } = await db.from("predict_ledger").select("id").eq("user_id", userId).eq("ref_type", refType).eq("ref_id", refId).limit(1);
-  return Boolean(data?.length);
+async function award(db: any, userId: string, amount: number, reason: string, refType: string, refId: string, capped = true) {
+  const { awardOnce } = await import("./points.server");
+  return awardOnce(db, userId, amount, reason, refType, refId, capped);
 }
 
-async function award(db: any, userId: string, amount: number, reason: string, refType: string, refId: string) {
-  if (await alreadyPaid(db, userId, refType, refId)) return 0;
-  const { data } = await db.rpc("predict_award", { _uid: userId, _amount: amount, _reason: reason, _ref_type: refType, _ref_id: refId });
-  return Number(data ?? 0);
-}
-
-/** Your balance plus the last few earnings, for the top-bar pill. */
+/** Your balance, level, streak and the last few earnings, for the top-bar pill. No payouts here. */
 export const myPoints = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = await admin();
-    const [{ data: w }, { data: ledger }] = await Promise.all([
+    const { getProgress } = await import("./points.server");
+    const [{ data: w }, { data: ledger }, progress] = await Promise.all([
       db.rpc("predict_wallet", { _uid: context.userId }),
       // Enough recent entries to show this week's goals as well as the history list.
       db.from("predict_ledger").select("id, amount, reason, created_at").eq("user_id", context.userId)
         .order("created_at", { ascending: false }).limit(80),
+      getProgress(db, context.userId),
     ]);
+    const level = levelFor(Number((w as any)?.lifetime_earned ?? 0));
     return {
       balance: Number((w as any)?.balance ?? 0),
       todayEarned: Number((w as any)?.daily_earned ?? 0),
+      level,
+      /** A level was reached whose rewards haven't been handed out yet. */
+      levelPending: Boolean(progress && level.level > progress.level_paid),
+      streak: progress ? liveStreak(progress.last_day, progress.streak, easternDay()) : 0,
+      checkedIn: progress ? progress.last_day === easternDay() : null,
       history: (ledger ?? []).map((r: any) => ({ id: r.id as string, amount: Number(r.amount), reason: String(r.reason), at: String(r.created_at) })),
     };
   });
 
-/** Small daily reward for opening Scores, paid once per Eastern day. */
+/** Opening the app: daily check-in streak, relaunch gift, finished challenges and level rewards. Safe to call often. */
+export const claimDaily = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    const { syncPoints } = await import("./points.server");
+    const res = await syncPoints(db, context.userId);
+    return { events: res.events };
+  });
+
+/** Older app copies still call this from Scores; it now runs the daily sync. */
 export const claimScoresCheckin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = await admin();
-    const { easternDayKey } = await import("./sports-config");
-    const amount = await award(db, context.userId, 5, "scores_checkin", "scores_day", easternDayKey());
-    return { amount };
+    const { syncPoints } = await import("./points.server");
+    const res = await syncPoints(db, context.userId);
+    return { amount: res.events.reduce((n, e) => n + e.amount, 0) };
   });
 
+/** The full BB Points screen. Also pays anything newly earned (same as claimDaily). */
+export const getPointsHub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    const { pointsHub } = await import("./points.server");
+    return pointsHub(db, context.userId);
+  });
+
+/** Following a live game for a few minutes. The server checks the game is live right now. */
+export const claimLiveWatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; gameId: string; competition?: string }) =>
+    z.object({ sport: z.string().min(2).max(20), gameId: z.string().min(1).max(40), competition: z.string().max(40).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { isSportKey } = await import("./sports-config");
+    if (!isSportKey(data.sport)) return { amount: 0 };
+    const { normalizeCompetition } = await import("./college-divisions");
+    const db = await admin();
+    const { claimLiveWatchFor } = await import("./points.server");
+    const res = await claimLiveWatchFor(db, context.userId, data.sport, data.gameId, normalizeCompetition(data.sport as never, data.competition));
+    return { amount: res.amount };
+  });
+
+/** Leagues this week's fantasy rewards already went to (from check-in refs "leagueId:week"). */
+async function rewardedLeaguesThisWeek(db: any, userId: string): Promise<Set<string>> {
+  const since = new Date(periodStarts().week).toISOString();
+  const { data } = await db.from("predict_ledger").select("ref_id").eq("user_id", userId).eq("ref_type", "fantasy_week").gte("created_at", since);
+  return new Set(((data ?? []) as any[]).map((r) => String(r.ref_id).split(":")[0]!));
+}
+
 /**
- * Fantasy rewards, paid once each: a weekly manager visit, last week's win,
- * and last week's top score in the league. Safe to call on every home visit.
+ * Fantasy rewards, paid once each: a weekly manager visit, roster moves,
+ * trades, and last week's result (win, playoff win, title, top score, beating
+ * your projection). Only leagues with 4+ teams count, and at most 3 leagues a
+ * week. Safe to call on every home visit.
  */
 export const claimFantasyRewards = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => z.object({ leagueId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const db = await admin();
-    const [{ data: league }, { data: team }] = await Promise.all([
+    const [{ data: league }, { data: team }, { count: teamCount }, rewarded] = await Promise.all([
       db.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle(),
       // Owners and co-managers both earn their team's fantasy rewards.
       import("./team-access.server").then(({ myTeamInLeague }) => myTeamInLeague<{ id: string }>(data.leagueId, context.userId)).then((t) => ({ data: t })),
+      db.from("teams_v2").select("id", { count: "exact", head: true }).eq("league_id", data.leagueId),
+      rewardedLeaguesThisWeek(db, context.userId),
     ]);
     if (!league || !team) return { earned: [] as { reason: string; amount: number }[] };
+    // Small or extra leagues don't pay (stops farming with throwaway leagues).
+    if (Number(teamCount ?? 0) < FANTASY_MIN_MEMBERS) return { earned: [] as { reason: string; amount: number }[] };
+    if (!rewarded.has(data.leagueId) && rewarded.size >= FANTASY_MAX_LEAGUES) return { earned: [] as { reason: string; amount: number }[] };
 
     let week = 1;
-    const results: { teamId: string; opp: string | null; pts: number }[] = [];
+    const results: { teamId: string; opp: string | null; pts: number; proj: number | null; playoff: boolean; title: boolean }[] = [];
     if (isDailySport(league.sport)) {
       const h = await import("./hoops.server");
       week = (await h.getHoopsWeekInfo(data.leagueId)).week;
       if (week > 1) {
         const board = await h.getHoopsScoreboard(data.leagueId, week - 1);
         for (const g of board.games as any[]) {
-          results.push({ teamId: g.home.id, opp: g.away.id, pts: Number(g.home.actual ?? 0) });
-          results.push({ teamId: g.away.id, opp: g.home.id, pts: Number(g.away.actual ?? 0) });
+          const playoff = Boolean(g.isPlayoff);
+          results.push({ teamId: g.home.id, opp: g.away.id, pts: Number(g.home.actual ?? 0), proj: null, playoff, title: false });
+          results.push({ teamId: g.away.id, opp: g.home.id, pts: Number(g.away.actual ?? 0), proj: null, playoff, title: false });
         }
       }
     } else {
@@ -86,20 +140,24 @@ export const claimFantasyRewards = createServerFn({ method: "POST" })
       week = (await l.currentWeek()).week;
       if (week > 1) {
         const [{ data: scores }, { data: games }] = await Promise.all([
-          db.from("team_week_scores").select("team_id, actual, is_final").eq("league_id", data.leagueId).eq("week", week - 1),
-          db.from("schedule_matchups").select("home_team_id, away_team_id").eq("league_id", data.leagueId).eq("week", week - 1),
+          db.from("team_week_scores").select("team_id, actual, projected, is_final").eq("league_id", data.leagueId).eq("week", week - 1),
+          db.from("schedule_matchups").select("home_team_id, away_team_id, is_playoff, round_name").eq("league_id", data.leagueId).eq("week", week - 1),
         ]);
-        const pts = new Map((scores ?? []).filter((s: any) => s.is_final).map((s: any) => [s.team_id, Number(s.actual)]));
-        for (const g of games ?? []) {
-          if (pts.has(g.home_team_id)) results.push({ teamId: g.home_team_id, opp: g.away_team_id, pts: pts.get(g.home_team_id)! });
-          if (g.away_team_id && pts.has(g.away_team_id)) results.push({ teamId: g.away_team_id, opp: g.home_team_id, pts: pts.get(g.away_team_id)! });
+        const finals = (scores ?? []).filter((s: any) => s.is_final);
+        const pts = new Map(finals.map((s: any) => [s.team_id, Number(s.actual)]));
+        const proj = new Map(finals.map((s: any) => [s.team_id, Number(s.projected ?? 0)]));
+        for (const g of (games ?? []) as any[]) {
+          const playoff = Boolean(g.is_playoff);
+          const title = playoff && String(g.round_name ?? "") === "Championship";
+          if (pts.has(g.home_team_id)) results.push({ teamId: g.home_team_id, opp: g.away_team_id, pts: pts.get(g.home_team_id)!, proj: proj.get(g.home_team_id) ?? null, playoff, title });
+          if (g.away_team_id && pts.has(g.away_team_id)) results.push({ teamId: g.away_team_id, opp: g.home_team_id, pts: pts.get(g.away_team_id)!, proj: proj.get(g.away_team_id) ?? null, playoff, title });
         }
       }
     }
 
     const earned: { reason: string; amount: number }[] = [];
     const push = (reason: string, amount: number) => { if (amount > 0) earned.push({ reason, amount }); };
-    push("Weekly manager check-in", await award(db, context.userId, 15, "fantasy_checkin", "fantasy_week", `${data.leagueId}:${week}`));
+    push("Weekly manager check-in", await award(db, context.userId, EARN.fantasyCheckin, "fantasy_checkin", "fantasy_week", `${data.leagueId}:${week}`));
 
     // Weekly activity bonuses: roster moves and accepted trades since last week.
     const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
@@ -108,15 +166,22 @@ export const claimFantasyRewards = createServerFn({ method: "POST" })
       db.from("league_trades").select("id", { count: "exact", head: true }).eq("status", "accepted").gte("created_at", since)
         .or(`from_team_id.eq.${team.id},to_team_id.eq.${team.id}`),
     ]);
-    if ((moves ?? 0) > 0) push("Active manager", await award(db, context.userId, 10, "fantasy_moves", "fantasy_moves", `${data.leagueId}:${week}`));
-    if ((deals ?? 0) > 0) push("Trade completed", await award(db, context.userId, 20, "fantasy_trade", "fantasy_trade", `${data.leagueId}:${week}`));
+    if ((moves ?? 0) > 0) push("Active manager", await award(db, context.userId, EARN.fantasyMoves, "fantasy_moves", "fantasy_moves", `${data.leagueId}:${week}`));
+    if ((deals ?? 0) > 0) push("Trade completed", await award(db, context.userId, EARN.fantasyTrade, "fantasy_trade", "fantasy_trade", `${data.leagueId}:${week}`));
 
     const mine = results.find((r) => r.teamId === team.id);
     if (mine && week > 1) {
+      const ref = `${data.leagueId}:${week - 1}`;
       const opp = results.find((r) => r.teamId === mine.opp);
-      if (opp && mine.pts > opp.pts) push("Matchup win", await award(db, context.userId, 40, "fantasy_win", "fantasy_win", `${data.leagueId}:${week - 1}`));
+      if (opp && mine.pts > opp.pts) {
+        // Same "fantasy_win" ref either way, so a win is never paid twice.
+        if (mine.playoff) push("Playoff win", await award(db, context.userId, EARN.fantasyPlayoffWin, "fantasy_playoff_win", "fantasy_win", ref, false));
+        else push("Matchup win", await award(db, context.userId, EARN.fantasyWin, "fantasy_win", "fantasy_win", ref));
+        if (mine.title) push("League champion", await award(db, context.userId, EARN.fantasyTitle, "fantasy_title", "fantasy_title", ref, false));
+      }
       const top = Math.max(...results.map((r) => r.pts));
-      if (mine.pts > 0 && mine.pts === top) push("Top score of the week", await award(db, context.userId, 25, "fantasy_top", "fantasy_top", `${data.leagueId}:${week - 1}`));
+      if (mine.pts > 0 && mine.pts === top) push("Top score of the week", await award(db, context.userId, EARN.fantasyTop, "fantasy_top", "fantasy_top", ref));
+      if (mine.proj != null && mine.proj > 0 && mine.pts > mine.proj) push("Beat your projection", await award(db, context.userId, EARN.fantasyBeatProj, "fantasy_beat_proj", "fantasy_beat_proj", ref));
     }
     return { earned };
   });

@@ -158,8 +158,8 @@ async function loadAcquisitions(leagueId: string, lastFinal: number, trades: Tra
 
 /* ------------------------------------------------------------ rewards */
 
-const WEEK_POINTS = 10;
-const SEASON_POINTS = 40;
+const WEEK_POINTS = 25;
+const SEASON_POINTS = 150;
 const WEEK_BADGE: Record<string, string> = { boom: "sp_boom", high: "sp_high", "best-add": "sp_waiver", "player-week": "sp_player" };
 const SEASON_BADGE: Record<string, string> = { tactician: "sp_tactician", clutch: "sp_clutch", juggernaut: "sp_juggernaut", fleece: "sp_fleece" };
 

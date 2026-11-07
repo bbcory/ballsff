@@ -9,6 +9,13 @@ const TITLE_LABELS: Record<string, string> = {
   name_white: "Clean Name",
   name_gold: "Gold Name",
   name_ice: "Ice Name",
+  title_lv_firstround: "First-Rounder",
+  title_lv_starter: "Starter",
+  title_lv_allstar: "All-Star",
+  title_lv_mvp: "MVP",
+  title_lv_hof: "Hall of Famer",
+  name_lv_pro: "Pro Steel",
+  name_lv_mvp: "MVP Gold",
   title_sharp: "Sharp",
   title_stacked: "Stacked",
   title_legend: "Legend",
@@ -29,6 +36,13 @@ const FRAME_RING: Record<string, string> = {
   frame_neon: "ring-2 ring-lime-300 shadow-[0_0_12px_rgba(190,242,100,0.6)]",
   frame_court: "ring-[3px] ring-amber-700/80",
   frame_galaxy: "ring-2 ring-fuchsia-400 shadow-[0_0_16px_rgba(232,121,249,0.7),0_0_28px_rgba(99,102,241,0.45)]",
+  // BB Level rewards (never sold).
+  frame_lv_bronze: "ring-2 ring-orange-700/90 shadow-[0_0_8px_rgba(194,120,62,0.45)]",
+  frame_lv_silver: "ring-2 ring-slate-200 shadow-[0_0_10px_rgba(226,232,240,0.55)]",
+  frame_lv_gold: "ring-[3px] ring-amber-300 shadow-[0_0_12px_rgba(252,211,77,0.65)]",
+  frame_lv_platinum: "ring-[3px] ring-sky-100 shadow-[0_0_14px_rgba(186,230,253,0.7),0_0_24px_rgba(148,163,184,0.45)]",
+  frame_lv_diamond: "ring-[3px] ring-cyan-200 shadow-[0_0_16px_rgba(165,243,252,0.8),0_0_30px_rgba(129,140,248,0.5)] animate-pulse",
+  frame_lv_hof: "ring-[3px] ring-amber-300 shadow-[0_0_14px_rgba(252,211,77,0.9),0_0_32px_rgba(245,158,11,0.55)] outline outline-1 outline-offset-2 outline-amber-200/70",
 };
 
 export function titleLabel(itemId: string | null | undefined) {

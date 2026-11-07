@@ -25,14 +25,14 @@ export const CARD_SPORT_LABEL: Record<CardSport, string> = { nfl: "NFL", nba: "N
 
 /* ----------------------------------------------------------------- prices */
 
-export const CARD_PRICE: Record<CardSport, number> = { nfl: 500, nba: 400 };
+export const CARD_PRICE: Record<CardSport, number> = { nfl: 400, nba: 400 };
 
 export const MOMENT_RARITIES = ["highlight", "signature", "historic"] as const;
 export type MomentRarity = (typeof MOMENT_RARITIES)[number];
 
 export const MOMENT_PRICE: Record<CardSport, Record<MomentRarity, number>> = {
-  nfl: { highlight: 1500, signature: 2500, historic: 4000 },
-  nba: { highlight: 1200, signature: 2000, historic: 3500 },
+  nfl: { highlight: 1000, signature: 1750, historic: 3000 },
+  nba: { highlight: 1000, signature: 1750, historic: 3000 },
 };
 
 export const MOMENT_LABEL: Record<MomentRarity, string> = {

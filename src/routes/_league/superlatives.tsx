@@ -119,7 +119,7 @@ function SuperlativesPage() {
           {myTeamId && myWeekWins > 0 && <p className="px-1 text-[12px] font-semibold text-primary">You won {myWeekWins} award{myWeekWins === 1 ? "" : "s"} in Week {wk?.week}.</p>}
           {!wk?.awards.length && <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No weekly awards for this week yet.</p>}
           {wk?.awards.map((a) => <AwardCard key={a.key} award={a} name={name} myTeamId={myTeamId} reward={a.negative ? null : 10} />)}
-          <p className="px-1 text-[10px] leading-snug text-muted-foreground">Winners of positive weekly awards earn 10 BB Points for the latest finished week, and a badge the first time they win Boom, Top Score, Best Waiver Add or Player of the Week.</p>
+          <p className="px-1 text-[10px] leading-snug text-muted-foreground">Winners of positive weekly awards earn 25 BB Points for the latest finished week, and a badge the first time they win Boom, Top Score, Best Waiver Add or Player of the Week.</p>
         </>
       ) : (
         <>
@@ -142,7 +142,7 @@ function SuperlativesPage() {
           )}
           {showStats && stats.map((a) => <AwardCard key={a.key} award={a} name={name} myTeamId={myTeamId} reward={null} />)}
           <p className="px-1 text-[10px] leading-snug text-muted-foreground">
-            Season awards are a race until the regular season ends; then positive winners earn 40 BB Points, and some earn a permanent badge. Awards with no real data yet stay hidden. Built from final scores, saved weekly lineups, the draft board, logged moves and trade retros.
+            Season awards are a race until the regular season ends; then positive winners earn 150 BB Points, and some earn a permanent badge. Awards with no real data yet stay hidden. Built from final scores, saved weekly lineups, the draft board, logged moves and trade retros.
           </p>
           <Link to="/trophy-room" className="block px-1 text-[11px] font-semibold text-primary">See awards in the Trophy Room →</Link>
         </>

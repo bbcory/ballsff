@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-07 — BB Points 2.0 + BB Level
+
+- New `/points` screen (Today / Levels / Earn / History), new `src/lib/points.server.ts`, rewritten `src/lib/points.ts` (+ `points.test.ts`), `src/components/points/*`; top-bar pill now links to `/points` (PointsSheet removed) and runs the daily sync (`claimDaily`).
+- Earning: daily streak 10→40 (+150 at 7, +600 every 30), 3 server-verified daily challenges (25 each, +50 all, +150 weekly for 5 days), live games 10 each (3/day, `useLiveWatchReward` in `use-live-pulse.ts`), fantasy 20/15/40/20 proj/75 win/150 playoff/50 top/1,000 title (4+ teams, max 3 leagues), Player Card 85+ games 15–30 (`cards.server.ts`), Stubs 25+15, superlatives 25/150. Cap 400 → 600.
+- BB Level: 30 levels by lifetime earned, rewards: points, 20 bonus packs, 21 level-only cosmetics (frames/banners/titles/bubbles), +1 free pack/day at 15, +1 bought at 20, +2 free at 30. Packs limits read level perks + bonus packs in `packs.server.ts`.
+- Prices: packs 250 / Defense 175, Player Cards 400, Moments 1,000/1,750/3,000; shop re-tiered by rarity. 1,000 relaunch gift for accounts made before Nov 8.
+- Migration `0192_bb_points_v2` (journal + snapshot added): predict_award cap 600, `points_progress` table (RLS, service only), `points_bonus_packs` rpc, unique one-time index on predict_ledger, open Moment prices, shop re-tier, level items. `routeTree.gen.ts` gained `/points`.
+
 ## 2026-11-07 — Nightly check: early 11-07 changes not logged above
 
 - `f3730c1` Packs rip with any swipe or a tap and never snap back; when free packs are unlimited, another free pack is offered.

@@ -1352,6 +1352,13 @@
       "when": 1794031389321,
       "tag": "0191_0190_bb_score_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1794061015704,
+      "tag": "0192_bb_points_v2",
+      "breakpoints": true
     }
   ]
 }

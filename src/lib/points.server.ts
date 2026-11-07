@@ -1,0 +1,282 @@
+/**
+ * BB Points v2 server work: the daily check-in streak, daily challenges
+ * (checked against real records, never trusted from the phone), the weekly
+ * challenge bonus, live-game watching, BB Level rewards, bonus packs and the
+ * one-time relaunch gift. Server-only; every payout goes through predict_award
+ * with a one-time ref so nothing pays twice (unique index in 0192).
+ */
+import {
+  CHALLENGES, EARN, LIVE_WATCH_PER_DAY, WEEKLY_BONUS_DAYS, dailyChallenges, easternDay, easternWeekStart, levelFor,
+  levelRewards, liveStreak, nextStreak, nextStreakBonus, periodStarts, streakBonus, streakPay, levelFreePacks, levelBoughtPacks,
+  type ChallengeKey, type PointsEvent,
+} from "./points";
+
+export type { PointsEvent };
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** Accounts made before this get the relaunch gift (midnight Eastern, Nov 8 2026). */
+export const RELAUNCH_CUTOFF = "2026-11-08T05:00:00Z";
+
+export async function pointsAdmin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as any;
+}
+
+export async function alreadyPaid(db: any, userId: string, refType: string, refId: string) {
+  const { data } = await db.from("predict_ledger").select("id").eq("user_id", userId).eq("ref_type", refType).eq("ref_id", refId).limit(1);
+  return Boolean(data?.length);
+}
+
+/** Pays once per ref. A race that loses on the unique index pays nothing. */
+export async function awardOnce(db: any, userId: string, amount: number, reason: string, refType: string, refId: string, capped = true): Promise<number> {
+  if (amount <= 0) return 0;
+  if (await alreadyPaid(db, userId, refType, refId)) return 0;
+  const { data, error } = await db.rpc("predict_award", { _uid: userId, _amount: amount, _reason: reason, _ref_type: refType, _ref_id: refId, _overflow: false, _capped: capped });
+  if (error) return 0;
+  return Number(data ?? 0);
+}
+
+export interface Progress {
+  streak: number;
+  best_streak: number;
+  last_day: string | null;
+  level_paid: number;
+  relaunch_paid: boolean;
+  bonus_packs: number;
+}
+
+async function lifetimeEarned(db: any, userId: string): Promise<{ balance: number; lifetime: number; today: number }> {
+  const { data: w } = await db.rpc("predict_wallet", { _uid: userId });
+  return { balance: Number(w?.balance ?? 0), lifetime: Number(w?.lifetime_earned ?? 0), today: Number(w?.daily_earned ?? 0) };
+}
+
+/** Your progress row, made on first visit with your current level marked paid (no back-pay). Null before 0192 is applied. */
+export async function getProgress(db: any, userId: string, lifetime?: number): Promise<Progress | null> {
+  const read = async () => {
+    const { data, error } = await db.from("points_progress").select("streak, best_streak, last_day, level_paid, relaunch_paid, bonus_packs").eq("user_id", userId).maybeSingle();
+    if (error) throw error;
+    return data as Progress | null;
+  };
+  try {
+    const row = await read();
+    if (row) return { ...row, bonus_packs: Number(row.bonus_packs ?? 0) };
+    const life = lifetime ?? (await lifetimeEarned(db, userId)).lifetime;
+    await db.from("points_progress").upsert({ user_id: userId, level_paid: levelFor(life).level }, { onConflict: "user_id", ignoreDuplicates: true });
+    const made = await read();
+    return made ? { ...made, bonus_packs: Number(made.bonus_packs ?? 0) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Every team you manage (owner or co-manager). */
+export async function myTeamIds(db: any, userId: string): Promise<string[]> {
+  const [{ data: owned }, { data: co }] = await Promise.all([
+    db.from("teams_v2").select("id").eq("owner_user_id", userId),
+    db.from("team_managers").select("team_id").eq("user_id", userId),
+  ]);
+  return [...new Set([...(owned ?? []).map((t: any) => String(t.id)), ...(co ?? []).map((t: any) => String(t.team_id))])];
+}
+
+/* ------------------------------------------------------------ streak */
+
+
+async function dailyCheckin(db: any, userId: string, p: Progress, today: string, events: PointsEvent[]) {
+  const next = nextStreak(p.last_day, p.streak, today);
+  if (next == null) return p;
+  // The conditional update is the gate: only one request a day gets past it.
+  const { data: won } = await db.from("points_progress")
+    .update({ streak: next, best_streak: Math.max(p.best_streak, next), last_day: today, updated_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .or(`last_day.is.null,last_day.lt.${today}`)
+    .select("user_id");
+  if (!won?.length) return p;
+  const paid = await awardOnce(db, userId, streakPay(next), "daily_streak", "points_daily", today);
+  if (paid) events.push({ kind: "streak", amount: paid, label: `Day ${next} check-in` });
+  const bonus = streakBonus(next);
+  if (bonus) {
+    const b = await awardOnce(db, userId, bonus, "streak_bonus", "points_streak", `${next}:${today}`, false);
+    if (b) events.push({ kind: "streak_bonus", amount: b, label: `${next}-day streak` });
+  }
+  return { ...p, streak: next, best_streak: Math.max(p.best_streak, next), last_day: today };
+}
+
+async function relaunchGift(db: any, userId: string, p: Progress, events: PointsEvent[]) {
+  if (p.relaunch_paid) return;
+  const { data: won } = await db.from("points_progress").update({ relaunch_paid: true }).eq("user_id", userId).eq("relaunch_paid", false).select("user_id");
+  if (!won?.length) return;
+  const { data: prof } = await db.from("profiles").select("created_at").eq("user_id", userId).maybeSingle();
+  const made = Date.parse(String(prof?.created_at ?? ""));
+  if (!Number.isFinite(made) || made >= Date.parse(RELAUNCH_CUTOFF)) return;
+  const paid = await awardOnce(db, userId, EARN.relaunch, "relaunch_gift", "points_relaunch", "v2", false);
+  if (paid) events.push({ kind: "relaunch", amount: paid, label: "BB Points relaunch gift" });
+}
+
+/* -------------------------------------------------------- challenges */
+
+export interface ChallengeStatus { key: ChallengeKey; label: string; how: string; to: string; done: boolean; paid: boolean }
+
+async function challengeEvidence(db: any, userId: string, keys: ChallengeKey[], teamIds: string[], sinceIso: string, today: string) {
+  const done = new Map<ChallengeKey, boolean>();
+  const need = new Set(keys);
+  const jobs: Promise<void>[] = [];
+  const count = async (q: any) => { const { count: c } = await q; return Number(c ?? 0); };
+  if (need.has("open_pack")) jobs.push(count(db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", sinceIso)).then((n) => { done.set("open_pack", n > 0); }));
+  if (need.has("watch_live") || need.has("watch_two")) {
+    jobs.push(count(db.from("predict_ledger").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("ref_type", "live_watch").like("ref_id", `${today}:%`)).then((n) => { done.set("watch_live", n >= 1); done.set("watch_two", n >= 2); }));
+  }
+  if (need.has("league_chat")) jobs.push(count(db.from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", userId).not("league_id", "is", null).gte("created_at", sinceIso)).then((n) => { done.set("league_chat", n > 0); }));
+  if (need.has("matchup_talk")) jobs.push(count(db.from("matchup_messages").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", sinceIso)).then((n) => { done.set("matchup_talk", n > 0); }));
+  if (teamIds.length) {
+    if (need.has("roster_move")) jobs.push(count(db.from("league_transactions").select("id", { count: "exact", head: true }).in("team_id", teamIds).gte("created_at", sinceIso)).then((n) => { done.set("roster_move", n > 0); }));
+    if (need.has("trade_offer")) jobs.push(count(db.from("league_trades").select("id", { count: "exact", head: true }).in("from_team_id", teamIds).gte("created_at", sinceIso)).then((n) => { done.set("trade_offer", n > 0); }));
+  }
+  await Promise.all(jobs.map((j) => j.catch(() => undefined)));
+  return done;
+}
+
+/** Today's challenges, paying any that are newly done, the all-3 sweep and the weekly bonus. */
+async function challengeState(db: any, userId: string, today: string, events: PointsEvent[]) {
+  const teamIds = await myTeamIds(db, userId);
+  const keys = dailyChallenges(userId, today, teamIds.length > 0);
+  const since = new Date(periodStarts().day).toISOString();
+  const [evidence, { data: paidRows }] = await Promise.all([
+    challengeEvidence(db, userId, keys, teamIds, since, today),
+    db.from("predict_ledger").select("ref_type, ref_id").eq("user_id", userId).in("ref_type", ["points_challenge", "points_sweep"]).like("ref_id", `${today}%`),
+  ]);
+  const paid = new Set(((paidRows ?? []) as any[]).map((r) => `${r.ref_type}:${r.ref_id}`));
+  const list: ChallengeStatus[] = [];
+  for (const k of keys) {
+    const c = CHALLENGES[k];
+    const done = Boolean(evidence.get(k));
+    let isPaid = paid.has(`points_challenge:${today}:${k}`);
+    if (done && !isPaid) {
+      const amt = await awardOnce(db, userId, EARN.challenge, "challenge", "points_challenge", `${today}:${k}`);
+      isPaid = true;
+      if (amt) events.push({ kind: "challenge", amount: amt, label: c.label });
+    }
+    list.push({ key: k, label: c.label, how: c.how, to: c.to, done, paid: isPaid });
+  }
+  let sweepPaid = paid.has(`points_sweep:${today}`);
+  if (list.length && list.every((c) => c.done) && !sweepPaid) {
+    const amt = await awardOnce(db, userId, EARN.challengeSweep, "challenge_sweep", "points_sweep", today);
+    sweepPaid = true;
+    if (amt) events.push({ kind: "sweep", amount: amt, label: "All challenges done" });
+  }
+
+  // Weekly bonus: sweeps on WEEKLY_BONUS_DAYS days of this fantasy week.
+  const week = easternWeekStart();
+  const { data: sweeps } = await db.from("predict_ledger").select("ref_id").eq("user_id", userId).eq("ref_type", "points_sweep").gte("ref_id", week);
+  const sweepDays = new Set(((sweeps ?? []) as any[]).map((r) => String(r.ref_id)).filter((d) => d >= week && d <= today)).size;
+  let weeklyPaid = await alreadyPaid(db, userId, "points_weekly", week);
+  if (sweepDays >= WEEKLY_BONUS_DAYS && !weeklyPaid) {
+    const amt = await awardOnce(db, userId, EARN.weeklyBonus, "weekly_bonus", "points_weekly", week, false);
+    weeklyPaid = true;
+    if (amt) events.push({ kind: "weekly", amount: amt, label: "Weekly challenge bonus" });
+  }
+  return { list, sweepPaid, weekly: { days: sweepDays, need: WEEKLY_BONUS_DAYS, paid: weeklyPaid } };
+}
+
+/* ------------------------------------------------------------- level */
+
+/** Pays every level reached since the last payout: points, bonus packs and level items. */
+export async function syncLevel(db: any, userId: string, events: PointsEvent[] = []) {
+  for (let guard = 0; guard < 4; guard++) {
+    const p = await getProgress(db, userId);
+    if (!p) return events;
+    const { lifetime } = await lifetimeEarned(db, userId);
+    const now = levelFor(lifetime).level;
+    if (now <= p.level_paid) return events;
+    const { data: won } = await db.from("points_progress").update({ level_paid: now, updated_at: new Date().toISOString() }).eq("user_id", userId).eq("level_paid", p.level_paid).select("user_id");
+    if (!won?.length) return events;
+    for (let n = p.level_paid + 1; n <= now; n++) {
+      const rewards = levelRewards(n);
+      let pts = 0;
+      for (const r of rewards) {
+        if (r.type === "points") pts += await awardOnce(db, userId, r.amount, "level_reward", "points_level", String(n), false);
+        else if (r.type === "packs") await db.rpc("points_bonus_packs", { _uid: userId, _delta: r.count });
+        else if (r.type === "item") await db.from("user_inventory").upsert({ user_id: userId, item_id: r.itemId, qty: 1 }, { onConflict: "user_id,item_id", ignoreDuplicates: true });
+      }
+      events.push({ kind: "level", amount: pts, label: `Level ${n}`, level: n, rewards });
+    }
+    // Level points count toward the next level, so loop once more.
+  }
+  return events;
+}
+
+/** Extra daily pack allowances from level and bonus packs (used by pack limits). */
+export async function levelPackAllowance(db: any, userId: string): Promise<{ free: number; bought: number; bonus: number }> {
+  try {
+    const [{ lifetime }, p] = await Promise.all([lifetimeEarned(db, userId), getProgress(db, userId)]);
+    const lvl = levelFor(lifetime).level;
+    return { free: levelFreePacks(lvl), bought: levelBoughtPacks(lvl), bonus: p?.bonus_packs ?? 0 };
+  } catch {
+    return { free: 0, bought: 0, bonus: 0 };
+  }
+}
+
+/** Uses one bonus pack after a free pack past the daily allowance was opened. */
+export async function useBonusPack(db: any, userId: string) {
+  try {
+    await db.rpc("points_bonus_packs", { _uid: userId, _delta: -1 });
+  } catch { /* best effort */ }
+}
+
+/* -------------------------------------------------------- live watch */
+
+/** 10 points for following a game that's live right now, up to 3 games a day. */
+export async function claimLiveWatchFor(db: any, userId: string, sport: string, gameId: string, competition: string) {
+  const today = easternDay();
+  const { getSportGameRow } = await import("./sports-scores.server");
+  const game = await getSportGameRow(sport as never, gameId, competition).catch(() => null);
+  if (!game || (game as any).status !== "in") return { amount: 0, reason: "not_live" as const };
+  const { count } = await db.from("predict_ledger").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("ref_type", "live_watch").like("ref_id", `${today}:%`);
+  if (Number(count ?? 0) >= LIVE_WATCH_PER_DAY) return { amount: 0, reason: "limit" as const };
+  const amount = await awardOnce(db, userId, EARN.liveWatch, "live_watch", "live_watch", `${today}:${sport}:${gameId}`.slice(0, 120));
+  return { amount, reason: "ok" as const };
+}
+
+/* --------------------------------------------------------------- sync */
+
+/** Everything that pays on opening the app: check-in, relaunch gift, challenges, level rewards. */
+export async function syncPoints(db: any, userId: string) {
+  const events: PointsEvent[] = [];
+  const today = easternDay();
+  let p = await getProgress(db, userId);
+  if (p) {
+    p = await dailyCheckin(db, userId, p, today, events);
+    await relaunchGift(db, userId, p, events);
+  }
+  const challenges = await challengeState(db, userId, today, events);
+  await syncLevel(db, userId, events);
+  return { events, challenges, progress: p ? await getProgress(db, userId) : null, today };
+}
+
+/** The whole BB Points screen. */
+export async function pointsHub(db: any, userId: string) {
+  const sync = await syncPoints(db, userId);
+  const [{ balance, lifetime, today: todayEarned }, { data: ledger }] = await Promise.all([
+    lifetimeEarned(db, userId),
+    db.from("predict_ledger").select("id, amount, reason, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(150),
+  ]);
+  const p = sync.progress;
+  const streak = p ? liveStreak(p.last_day, p.streak, sync.today) : 0;
+  const { week } = periodStarts();
+  const history = ((ledger ?? []) as any[]).map((r) => ({ id: String(r.id), amount: Number(r.amount), reason: String(r.reason), at: String(r.created_at) }));
+  const weekEarned = history.reduce((n, h) => (h.amount > 0 && Date.parse(h.at) >= week ? n + h.amount : n), 0);
+  return {
+    balance,
+    todayEarned,
+    weekEarned,
+    level: levelFor(lifetime),
+    streak: { current: streak, best: p?.best_streak ?? 0, checkedIn: p?.last_day === sync.today, next: nextStreakBonus(streak) },
+    bonusPacks: p?.bonus_packs ?? 0,
+    challenges: sync.challenges.list,
+    sweepPaid: sync.challenges.sweepPaid,
+    weekly: sync.challenges.weekly,
+    events: sync.events,
+    history,
+    ready: Boolean(p),
+  };
+}
