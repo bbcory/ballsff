@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-07 — Nightly check: early 11-07 changes not logged above
+
+- `f3730c1` Packs rip with any swipe or a tap and never snap back; when free packs are unlimited, another free pack is offered.
+- `c8f59d8` Cards expansion: new Stained Glass, Nebula, Molten and Black 1/1 finishes; six inserts (City Lights, Boom, Milestone, Rookie, Duo, Holiday) in any finish; per-card reveals; "Top pulls today" with a Hide my pulls option. Migration `0186_cards_expansion` (Lovable copy `0187_0186_cards_expansion`).
+- `b988cb8` Site admin pack boosts per person: luck, best-card floor, inserts, free packs a day and how long the boost lasts (`admin-odds.tsx`). New table `card_odds_boosts` (RLS on, server-only) in `0188_card_odds_boosts` (copy `0189`).
+- `a812f0c` / `17a90f8` BB Score 2.0: position-aware calibrated curves, targets, clutch, overtime, opponent strength; an upgrade job re-grades history and every copy (cards, Moments, Card XP, Pick 5, mini games). Migration `0190_bb_score_v2` adds `bb_version` / `pos_group` to `player_game_scores` (copy `0191`). The first commit failed the type check; the second fixed it.
+- `e762b5f` Binder Value and Binder rankings; everyone's binder can be viewed read-only.
+- `5abc0df` Cards: fixed a Players tab crash from an old saved device copy; screen-cache copies from older builds are dropped; card canvas/texture memory cut so long lists don't blank the screen.
+- Lovable bot: applied the migrations above and regenerated `types.ts`.
+
 ## 2026-11-07 — Nightly check: late 11-06 changes not logged above
 
 - `fd2806c` Phones show the "Active now · N" count in the top bar; Settings moves into the profile menu on phones. New tier names used in admin/intro; gem Player Card exports (`card-art.ts`).
