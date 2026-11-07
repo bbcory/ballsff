@@ -334,3 +334,21 @@ Every Creator Stage graphic (social cards, comparisons, trade grades, game posts
 - Tests: `tests/discord-post.test.ts` (new).
 
 **Not done on purpose:** creators can't post to Discord (needs the admin-approval flow first; it's in the Creator Studio overhaul plan). No database changes.
+
+## 2026-11-06 — Creator Studio overhaul, Phase 1 (phone session)
+
+Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Phase 3), no betting numbers on graphics, no names on graphics (BB Sports only), merge Comparisons into Social cards, add 4:5, trim to 14 templates. Plan doc: "Creator Studio Overhaul Plan".
+
+**Files touched**
+
+- `src/components/creator/stage.tsx`: removed "CORY’S DESK" / "Cory’s pick" / "bbsports.app/ask"; header is BB Sports + bbsports.app for every graphic. Default footer is plain. iPhone/iPad-only warm-up renders (desktop/Android export draws once instead of three times).
+- `src/components/creator/graphic-model.ts`: no Spread or Game total facts; "{team} implied" is now "{team} expected pts"; plays reason "expected to score"; "Booms (1.5× his avg)" reworded; points split titled "· PPR" (it is a PPR breakdown whatever the preset).
+- `src/components/creator/outlook-model.ts`: "Team implied pts" → "Expected team pts", O/U line removed (tile key `w_vegas` kept so saved highlights still load).
+- `src/components/creator/graphic-players.tsx`: FAAB reads "My bid … FAAB" (it comes from the creator's rating, not data).
+- `src/components/creator/graphic-summary-history.ts`: history capped at 300 (`TAKE_HISTORY_LIMIT`).
+- `src/components/creator/graphic-surface.tsx`: `MIN_CONTENT_SCALE` 0.85; past it, a "Too full" notice in the preview (not exported). `src/styles.css`: the fit area clips overflow.
+- `src/components/creator/graphic-builder.tsx`: no 2-minute refetch while editing, Refresh data button; render-time setConfig moved into effects; Save updates the open post, Save as copy; plain kicker/footer text.
+- `src/components/creator/content-studio.tsx`: passes the library row id to the builder.
+- `src/lib/creator.functions.ts`: `saveCreatorContent` returns the new id; new `updateCreatorContent` (owner check server-side; admin can also update unowned rows).
+- `src/components/creator/trade-post.tsx`: plain footer and value-split wording.
+- Tests: `tests/creator-phase1.test.ts` (new).

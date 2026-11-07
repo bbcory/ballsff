@@ -17,7 +17,7 @@ function RatingBadge({ template, rating }: { template: GraphicConfig["template"]
   const label = ratingLabel(template, rating);
   if (typeof rating === "string" && template === "panic") return <div className={`social-panic-meter social-call-${rating}`}><span className="text-xs font-bold uppercase">Creator’s call</span><b className="block font-display text-3xl">{label}</b><div className="mt-1 flex gap-1" aria-label={label}>{["hold", "bench", "move"].map((call) => <span key={call} className={`h-3 w-8 rounded-sm ${call === rating ? "bg-current" : "bg-muted"}`} />)}</div></div>;
   if (typeof rating === "string") return <div className={`social-rating social-call-${rating}`}><span>{RATING_SCALES[template].name}</span><b>{label}</b></div>;
-  return <div className="social-rating"><span>{RATING_SCALES[template].name}</span><b>{label}</b><i className="social-meter" aria-label={`${rating} of 5`}>{[1, 2, 3, 4, 5].map((n) => <em key={n} className={n <= rating ? "on" : ""} />)}</i>{(template === "waiver" || template === "waiver_tiers") && <small>FAAB {FAAB_RANGE[rating - 1]}</small>}</div>;
+  return <div className="social-rating"><span>{RATING_SCALES[template].name}</span><b>{label}</b><i className="social-meter" aria-label={`${rating} of 5`}>{[1, 2, 3, 4, 5].map((n) => <em key={n} className={n <= rating ? "on" : ""} />)}</i>{(template === "waiver" || template === "waiver_tiers") && <small>My bid {FAAB_RANGE[rating - 1]} FAAB</small>}</div>;
 }
 
 export function Section({ s }: { s: CardSection }) {

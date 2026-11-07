@@ -320,9 +320,8 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
   if (template === "smash" || template === "tough" || template === "start_sit" || template === "plays") {
     const dv = defenseVs(intel, player.opp, player.pos), env = gameEnv(player, intel), wx = weatherLabel(env.weather);
     const envFacts: { label: string; value: string; tone?: Tone | undefined }[] = [];
-    if (isNum(env.total)) envFacts.push({ label: "Game total", value: env.total.toFixed(1), tone: env.total >= 47 ? "good" : env.total <= 40 ? "bad" : undefined });
-    if (isNum(env.implied)) envFacts.push({ label: `${player.team} implied`, value: env.implied.toFixed(1), tone: env.implied >= 25 ? "good" : env.implied <= 19 ? "bad" : undefined });
-    if (isNum(env.spread)) envFacts.push({ label: "Spread", value: env.spread > 0 ? `+${env.spread}` : String(env.spread) });
+    // No betting-line numbers (spread, game total) on graphics; expected team points is the one scoring signal shown.
+    if (isNum(env.implied)) envFacts.push({ label: `${player.team} expected pts`, value: env.implied.toFixed(1), tone: env.implied >= 25 ? "good" : env.implied <= 19 ? "bad" : undefined });
     if (wx) envFacts.push({ label: "Conditions", value: wx });
     const dFacts: { label: string; value: string; tone?: Tone | undefined }[] = dv ? [
       { label: `${player.pos} pts allowed`, value: numberLabel(dv.season) },
@@ -334,8 +333,8 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
     if (template === "plays") {
       const reasons: string[] = [];
       if (dv && dv.rank <= dv.of / 3) reasons.push(`${player.opp} give up the ${ordinal(dv.rank)}-most points to ${player.pos}s`);
-      if (isNum(env.implied) && env.implied >= 24) reasons.push(`${player.team} implied for ${env.implied.toFixed(1)} points`);
-      if (isNum(player.boom) && player.boom > 0) reasons.push(`Booms (1.5× his avg) in ${Math.round(player.boom <= 1 ? player.boom * 100 : player.boom)}% of games`);
+      if (isNum(env.implied) && env.implied >= 24) reasons.push(`${player.team} expected to score ${env.implied.toFixed(1)} points`);
+      if (isNum(player.boom) && player.boom > 0) reasons.push(`Big games (1.5× his average) in ${Math.round(player.boom <= 1 ? player.boom * 100 : player.boom)}% of his starts`);
       if (role) reasons.push(role);
       sections.push({ kind: "compare", title: "This week's range", rows: [{ label: "Floor", value: Math.min(player.floor, player.week) }, { label: "Projection", value: player.week, tone: "good" }, { label: "Ceiling", value: player.ceiling, tone: "good" }] });
       if (reasons.length) sections.push({ kind: "bullets", title: "Why he pops", items: reasons.slice(0, 3) });
@@ -412,7 +411,7 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
     sections: [
       { kind: "chart", title: "Points vs projection, week by week", points: all.map((r) => ({ w: r.w, actual: r.ppr, proj: proj[String(r.w)] ?? null })) },
       { kind: "usage", title: "Touches & snaps", points: all.map((r) => ({ w: r.w, touches: touches(r), snap: snapOf(player, intel, r.w) })) },
-      ...(total > 0 ? [{ kind: "split", title: "Where his points come from", parts: [{ label: player.pos === "QB" ? "Passing" : "Receptions", value: player.pos === "QB" ? other : recPts }, { label: "Yards", value: ydPts }, { label: "TDs", value: tdP }, ...(player.pos !== "QB" && other > 0.5 ? [{ label: "Other", value: other }] : [])].filter((p) => p.value > 0) } as CardSection] : []),
+      ...(total > 0 ? [{ kind: "split", title: "Where his points come from · PPR", parts: [{ label: player.pos === "QB" ? "Passing" : "Receptions", value: player.pos === "QB" ? other : recPts }, { label: "Yards", value: ydPts }, { label: "TDs", value: tdP }, ...(player.pos !== "QB" && other > 0.5 ? [{ label: "Other", value: other }] : [])].filter((p) => p.value > 0) } as CardSection] : []),
       { kind: "compare", title: "This week's range", rows: [{ label: "Floor", value: Math.min(player.floor, player.week) }, { label: "Proj", value: player.week, tone: "good" }, { label: "Ceiling", value: player.ceiling, tone: "good" }] },
       { kind: "schedule", title: "Up next", games: ahead },
     ],

@@ -41,14 +41,32 @@ export const getCreatorLibrary = createServerFn({ method: "GET" }).middleware([r
   if (error) throw new Error("Could not load saved content.");
   return data ?? [];
 });
+const creatorContentInput = z.object({ title: z.string().trim().min(1).max(100), config: z.union([tradePostSchema, gamePostSchema, graphicConfigSchema, z.object({ template: z.enum(["start_sit", "trade", "spotlight", "buy_sell", "waivers", "rankings", "graph"]), preset: z.enum(["ppr", "half", "std", "sf", "tep"]), ids: z.array(z.string().max(40)).max(12), headline: z.string().max(100), caption: z.string().max(280), metric: z.string().max(40), position: z.string().max(8), window: z.number().int().min(0).max(5), top: z.number().int().min(1).max(50), selected: z.string().nullable().optional() })]) });
 export const saveCreatorContent = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ title: z.string().trim().min(1).max(100), config: z.union([tradePostSchema, gamePostSchema, graphicConfigSchema, z.object({ template: z.enum(["start_sit", "trade", "spotlight", "buy_sell", "waivers", "rankings", "graph"]), preset: z.enum(["ppr", "half", "std", "sf", "tep"]), ids: z.array(z.string().max(40)).max(12), headline: z.string().max(100), caption: z.string().max(280), metric: z.string().max(40), position: z.string().max(8), window: z.number().int().min(0).max(5), top: z.number().int().min(1).max(50), selected: z.string().nullable().optional() })]) }).parse(input))
+  .inputValidator((input: unknown) => creatorContentInput.parse(input))
   .handler(async ({ data, context }) => {
     const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_creator_studio");
     assertStudioAccess(allowed, accessError);
-    const { error } = await context.supabase.from("creator_content").insert({ title: data.title, config: data.config, owner_id: context.userId });
+    const { data: row, error } = await context.supabase.from("creator_content").insert({ title: data.title, config: data.config, owner_id: context.userId }).select("id").single();
     if (error) throw new Error("Could not save content.");
-    return { ok: true };
+    return { ok: true, id: row?.id as string | undefined };
+  });
+/** Save over an existing post instead of making a copy. Only the post's owner (or the site admin, for older unowned posts) can update it. */
+export const updateCreatorContent = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => creatorContentInput.extend({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_creator_studio");
+    assertStudioAccess(allowed, accessError);
+    const { data: admin, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (roleError) throw new Error("Could not check save access.");
+    // Creators have no update policy on creator_content; ownership is checked here before the service-role write.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let query = supabaseAdmin.from("creator_content").update({ title: data.title, config: data.config }).eq("id", data.id);
+    query = admin ? query.or(`owner_id.eq.${context.userId},owner_id.is.null`) : query.eq("owner_id", context.userId);
+    const { data: rows, error } = await query.select("id");
+    if (error) throw new Error("Could not save content.");
+    if (!rows?.length) throw new Error("This post isn't yours to change. Save it as a copy instead.");
+    return { ok: true, id: data.id };
   });
 /** Age and experience for the Creator outlook's dynasty section (site admin only). */
 export const getCreatorPlayerAge = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])

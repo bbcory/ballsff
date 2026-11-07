@@ -42,7 +42,7 @@ export function outlookModel(player: LabPlayer, intel: LabIntel | null | undefin
     { key: "w_range", label: "Floor – ceiling", value: `${f1(Math.min(player.floor, player.week))}–${f1(player.ceiling)}` },
   ];
   if (player.opp) week.push({ key: "w_matchup", label: `Matchup vs ${player.opp}`, value: def?.grade ?? player.opp, sub: def && isNum(def.season) ? `${ordinal(def.rank)}-most to ${player.pos}s · ${f1(def.season)}/g` : undefined, tone: def ? toneOfRank(def.rank, def.of) : undefined });
-  if (isNum(implied)) week.push({ key: "w_vegas", label: "Team implied pts", value: f1(implied), sub: isNum(odds?.total) ? `O/U ${f1(odds.total)}` : undefined, tone: implied >= 24 ? "good" : implied < 19 ? "bad" : "neutral" });
+  if (isNum(implied)) week.push({ key: "w_vegas", label: "Expected team pts", value: f1(implied), sub: undefined, tone: implied >= 24 ? "good" : implied < 19 ? "bad" : "neutral" });
   if (player.injury) week.push({ key: "w_injury", label: "Status", value: player.injury, tone: "bad" });
 
   const ros: OutlookTile[] = [
