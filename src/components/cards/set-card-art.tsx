@@ -8,9 +8,10 @@ import {
   type PackArtSpec,
   type SetCardArtSpec,
 } from "@/lib/card-art";
-import { packSport, type CardSetInfo, type PackKind } from "@/lib/packs";
+import { normalizeMultiplierFinish, packSport, type CardSetInfo, type PackKind } from "@/lib/packs";
 import type { MultiplierView, SetCardView } from "@/lib/packs.server";
 import { useReducedMotion, useTilt } from "./card-art-view";
+import { LiveCard } from "./live-card";
 
 export function specFromSetCard(c: SetCardView): SetCardArtSpec {
   return {
@@ -37,7 +38,7 @@ export function specFromSetCard(c: SetCardView): SetCardArtSpec {
 }
 
 export function specFromMultiplier(m: Pick<MultiplierView, "sport" | "stat" | "finish" | "strength">, set: Pick<CardSetInfo, "color" | "design"> | null): MultiplierArtSpec {
-  return { sport: m.sport, stat: m.stat, finish: m.finish, strength: m.strength, setColor: set?.color ?? "#d4a32a", design: set?.design };
+  return { sport: m.sport, stat: m.stat, finish: normalizeMultiplierFinish(m.finish), strength: m.strength, setColor: set?.color ?? "#d4a32a", design: set?.design };
 }
 
 export function packSpec(set: CardSetInfo, kindOrSport: PackKind | "nfl"): PackArtSpec {
@@ -113,22 +114,8 @@ function ArtCanvas({
   );
 }
 
-export function SetCardArt({ spec, width = 260, interactive = true, className = "", style }: { spec: SetCardArtSpec; width?: number; interactive?: boolean; className?: string; style?: CSSProperties }) {
-  const shine = spec.finish === "moment" ? 0.22 : spec.finish === "gold" ? 0.18 : spec.finish === "foil" ? 0.14 : 0.08;
-  return (
-    <ArtCanvas
-      paintKey={JSON.stringify(spec)}
-      paint={(c, w) => void paintSetCard(c, spec, w)}
-      width={width}
-      aspect="1000 / 1400"
-      interactive={interactive}
-      className={className}
-      label={`${spec.name} ${spec.finish} ${spec.setName} card`}
-      shine={shine}
-      holo={spec.finish === "foil" || spec.finish === "moment"}
-      {...(style ? { style } : {})}
-    />
-  );
+export function SetCardArt({ spec, width = 260, interactive = true, className = "", style, owner, flipped }: { spec: SetCardArtSpec; width?: number; interactive?: boolean; className?: string; style?: CSSProperties; owner?: string | undefined; flipped?: boolean | undefined }) {
+  return <LiveCard kind="set" spec={spec} width={width} interactive={interactive} className={className} style={style} owner={owner} flipped={flipped} />;
 }
 
 export function MultiplierArt({ spec, width = 260, interactive = true, className = "" }: { spec: MultiplierArtSpec; width?: number; interactive?: boolean; className?: string }) {
@@ -142,7 +129,7 @@ export function MultiplierArt({ spec, width = 260, interactive = true, className
       className={className}
       label={`${spec.stat} multiplier card`}
       shine={0.12}
-      holo={spec.finish !== "standard"}
+      holo={spec.finish !== "base"}
     />
   );
 }

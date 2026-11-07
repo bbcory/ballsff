@@ -352,3 +352,16 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 - `src/lib/creator.functions.ts`: `saveCreatorContent` returns the new id; new `updateCreatorContent` (owner check server-side; admin can also update unowned rows).
 - `src/components/creator/trade-post.tsx`: plain footer and value-split wording.
 - Tests: `tests/creator-phase1.test.ts` (new).
+## 2026-11-06 — Cards 2.1: gem Player Cards, foil Set Cards (phone session)
+
+**Files touched**
+
+- `drizzle/migrations/0182_card_finishes.sql` (+ journal/snapshot): finish check constraints widened to base/holo/refractor/ice/goldfoil/super/moment, old rows migrated (standard→base, foil→holo, gold→goldfoil, multipliers too). `pack_commit` now takes `_runs jsonb` (ice 250, goldfoil 50, super 10) instead of `_gold_run`, steps sold-out numbered finishes down one, pity ranks updated. `pack_craft` makes Base.
+- `src/lib/packs.ts`: six finishes + odds, pools, PRINT_RUN, normalizeFinish / normalizeMultiplierFinish, multiplier finishes base/holo/goldfoil, set design labels (Golden Hour…Heat). `packs.server.ts` follows (soldOutNumbered, _runs).
+- `src/lib/cards.ts`: TIER_LABEL now Bronze…Eclipse (keys unchanged).
+- New: `card-materials.ts` (materials, foils, sky presets, flash spots, level-up timeline — tested), `skylines.ts` (vector skyline per city, every NBA/NFL team — tested), `card-gl.ts` (shared WebGL2 gem + foil shaders), `card-print.ts` (Set Card scene/masks/back, Player Card mask/overlay), `card-sound.ts`.
+- New UI: `components/cards/live-card.tsx` (GPU live card, tilt/gyro/drag, flashes, sweeps, level-up), `card-motion.ts` (sound/motion prefs, gyro). `PlayerCardArt` and `SetCardArt` now render through LiveCard. `card-celebrations.tsx` celebrateLevelUp plays the reveal; `pack-opening.tsx` plays it after the summary and reveals scale by `FOILS[f].reveal`. Set Card sheet has a Flip button. Cards header has Sound / Motion / "Tilt with my phone". `card-showcase.tsx` rebuilt as a shelf; added to `/profile`.
+- `card-art.ts`: drawSetCard = print + 2D foil impression (fallback + exports). `styles.css`: cardShockwave / cardWhiteout / cardStamp.
+- Tests: `tests/card-materials.test.ts` (new), `tests/packs.test.ts` updated. 47 pass locally.
+
+**Needs Publish in Lovable** for 0182 to apply.

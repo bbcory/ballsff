@@ -1,0 +1,270 @@
+/**
+ * LiveCard — a Player Card or Set Card drawn by the GPU renderer and lit live.
+ *
+ * Tilt comes from the phone's gyroscope when allowed, a finger drag otherwise,
+ * and a slow idle sway when neither. Flash moments fire when a tilt crosses a
+ * sweet spot (odds climb with the tier); Diamond and Eclipse get an idle light
+ * sweep. `levelUp` plays the crack–shatter–crystallize reveal from the old tier
+ * to the new one. `still` renders once (binders, grids, exports) and costs
+ * nothing afterwards. Without WebGL the 2D painters in card-art.ts take over.
+ */
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CARD_H, CARD_W, paintCard, paintSetCard, type CardArtSpec, type SetCardArtSpec } from "@/lib/card-art";
+import { drawFoil, drawGem, glSupported, livePixels, STILL_TILT } from "@/lib/card-gl";
+import { FLASH_SPOTS, FOILS, IDLE_SWEEP_EVERY, LEVEL_UP, levelUpFrame, MATERIALS, type Material } from "@/lib/card-materials";
+import { drawPlayerOverlay, drawSetBack, PLAYER_CUT, playerMask, setMasks, teamStripes, drawSetPrint } from "@/lib/card-print";
+import { boom, buzz, charge, chime, clink, tick } from "@/lib/card-sound";
+import { TIER_LABEL, type CardTier } from "@/lib/cards";
+import { cardPrefs, gyroOn, gyroTilt, useCardPrefs, useGyro } from "./card-motion";
+import { useReducedMotion } from "./card-art-view";
+
+export type LiveCardProps =
+  | { kind: "player"; spec: CardArtSpec; levelUp?: { from: CardTier; token: number; onDone?: () => void } | undefined }
+  | { kind: "set"; spec: SetCardArtSpec; owner?: string | undefined; flipped?: boolean | undefined };
+
+type Common = {
+  width?: number;
+  /** Live lighting and tilt. Off = one still render. */
+  interactive?: boolean;
+  className?: string;
+  style?: CSSProperties;
+  /** Drawn over the card (links, badges). */
+  children?: ReactNode;
+  /** Play the short arrival pop. */
+  reveal?: boolean;
+  ariaLabel?: string;
+};
+
+const CLIP_OCTO = `polygon(${(PLAYER_CUT / CARD_W) * 100}% 0,${100 - (PLAYER_CUT / CARD_W) * 100}% 0,100% ${(PLAYER_CUT / CARD_H) * 100}%,100% ${100 - (PLAYER_CUT / CARD_H) * 100}%,${100 - (PLAYER_CUT / CARD_W) * 100}% 100%,${(PLAYER_CUT / CARD_W) * 100}% 100%,0 ${100 - (PLAYER_CUT / CARD_H) * 100}%,0 ${(PLAYER_CUT / CARD_H) * 100}%)`;
+
+function useVisible(ref: React.RefObject<HTMLElement | null>) {
+  const [vis, setVis] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => setVis(es.some((e) => e.isIntersecting)), { threshold: 0.05 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return vis;
+}
+
+/** Up to this many cards animate at once; the rest render still until one leaves. */
+const MAX_LIVE = 3;
+let liveCount = 0;
+
+export function LiveCard(props: LiveCardProps & Common) {
+  const { width = 260, interactive = true, className = "", style, children, reveal = false } = props;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const tiltRef = useRef<HTMLDivElement>(null);
+  const glRef = useRef<HTMLCanvasElement>(null);
+  const uiRef = useRef<HTMLCanvasElement>(null);
+  const backRef = useRef<HTMLCanvasElement>(null);
+  const reduced = useReducedMotion();
+  const [prefs] = useCardPrefs();
+  const [gl] = useState(() => glSupported());
+  const visible = useVisible(wrapRef);
+  const live = gl && interactive && !reduced && prefs.motion && visible;
+  useGyro(live);
+  const specKey = JSON.stringify(props.kind === "player" ? props.spec : [props.spec, props.owner]);
+  const flipped = props.kind === "set" ? !!props.flipped : false;
+  const [lvDom, setLvDom] = useState<{ spin: number; stamp: string | null; glow: string } | null>(null);
+  const [wave, setWave] = useState(0);
+  const [flashScreen, setFlashScreen] = useState(0);
+  const lvToken = useRef(0);
+
+  // Static overlay for the Player Card (hallmarks, name, stats) and the Set Card back.
+  useEffect(() => {
+    if (!gl) return;
+    const ui = uiRef.current;
+    if (props.kind === "player" && ui) {
+      ui.width = CARD_W; ui.height = CARD_H;
+      const g = ui.getContext("2d");
+      if (g) { g.clearRect(0, 0, CARD_W, CARD_H); drawPlayerOverlay(g, props.spec); }
+    }
+    const back = backRef.current;
+    if (props.kind === "set" && back) {
+      back.width = CARD_W; back.height = CARD_H;
+      const g = back.getContext("2d");
+      if (g) { g.clearRect(0, 0, CARD_W, CARD_H); drawSetBack(g, props.spec, props.owner); }
+    }
+  }, [specKey, gl]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Textures are keyed by what they depend on, so a jersey or finish change rebuilds them.
+  const keys = useMemo(() => {
+    if (props.kind === "player") return { mask: `pm:${props.spec.jersey}:${props.spec.name}` };
+    const s = props.spec;
+    return { print: `sp:${specKey}`, masks: `sm:${s.jersey}:${s.name}:${s.finish}:${s.stamps.join(",")}` };
+  }, [specKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The render loop (or the one still render).
+  useEffect(() => {
+    const target = glRef.current;
+    if (!target) return;
+    if (!gl) {
+      // 2D fallback.
+      if (props.kind === "player") void paintCard(target, props.spec, width);
+      else void paintSetCard(target, props.spec, width);
+      return;
+    }
+    const [pw, ph] = livePixels(width);
+    const state = { tilt: { x: 0, y: 0 }, vel: { x: 0, y: 0 }, target: { x: 0, y: 0 }, dragging: false, flash: 0, flashUV: [0.5, 0.5] as [number, number], lastFlash: -9, armed: FLASH_SPOTS.map(() => true), sweep: -1, nextSweep: 6 + Math.random() * 4, lv: null as null | { t0: number; from: Material; fired: Set<string> } };
+    const t0 = performance.now();
+    let last = t0;
+    let raf = 0;
+    let stopped = false;
+
+    const drawPlayer = (spec: CardArtSpec, mat: Material, time: number, lvF: ReturnType<typeof levelUpFrame> | null) => {
+      const [teamA, teamB] = teamStripes(spec);
+      drawGem(target, pw, ph, {
+        material: mat,
+        tilt: [state.tilt.x, state.tilt.y],
+        time,
+        mint: spec.mint === 1,
+        teamA, teamB,
+        flash: state.flash,
+        flashUV: state.flashUV,
+        sweep: state.sweep,
+        level: lvF ? { charge: lvF.charge, crack: lvF.crack, shatter: lvF.shatter, burst: lvF.burst, void: lvF.void, grow: lvF.grow } : undefined,
+      }, keys.mask!, () => playerMask(spec));
+    };
+    const drawSet = (spec: SetCardArtSpec, time: number) => {
+      drawFoil(target, pw, ph, { finish: FOILS[spec.finish].index, tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep }, keys.print!, () => {
+        const c = document.createElement("canvas"); c.width = CARD_W; c.height = CARD_H;
+        const g = c.getContext("2d")!; drawSetPrint(g, spec); return c;
+      }, keys.masks!, () => setMasks(spec));
+    };
+
+    if (!live || liveCount >= MAX_LIVE) {
+      state.tilt = { x: STILL_TILT[0], y: STILL_TILT[1] };
+      if (props.kind === "player") drawPlayer(props.spec, MATERIALS[props.spec.tier], 0, null);
+      else drawSet(props.spec, 0);
+      return;
+    }
+
+    liveCount += 1;
+    const mat = props.kind === "player" ? MATERIALS[props.spec.tier] : null;
+    const el = tiltRef.current;
+
+    const frame = (now: number) => {
+      if (stopped) return;
+      if (document.hidden) { last = now; raf = requestAnimationFrame(frame); return; }
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const time = (now - t0) / 1000;
+      // Where the card wants to point: finger, gyro, or the idle sway.
+      if (!state.dragging) {
+        if (gyroOn()) { const g = gyroTilt(); state.target.x = g.x; state.target.y = g.y; }
+        else { state.target.x = Math.sin(time * 0.45) * 0.5 + Math.sin(time * 1.1) * 0.08; state.target.y = Math.cos(time * 0.37) * 0.38; }
+      }
+      const k = state.dragging ? 60 : 22, c = 2 * Math.sqrt(k);
+      state.vel.x += (k * (state.target.x - state.tilt.x) - c * state.vel.x) * dt;
+      state.vel.y += (k * (state.target.y - state.tilt.y) - c * state.vel.y) * dt;
+      state.tilt.x += state.vel.x * dt; state.tilt.y += state.vel.y * dt;
+      const speed = Math.hypot(state.vel.x, state.vel.y);
+
+      // Level-up timeline.
+      let lvF: ReturnType<typeof levelUpFrame> | null = null;
+      let drawMat = mat;
+      if (props.kind === "player" && props.levelUp && !state.lv && lvToken.current !== props.levelUp.token) {
+        lvToken.current = props.levelUp.token;
+        state.lv = { t0: now, from: MATERIALS[props.levelUp.from], fired: new Set() };
+        charge(); buzz([15, 40, 15, 40, 25]);
+      }
+      if (state.lv && props.kind === "player") {
+        const t = (now - state.lv.t0) / 1000;
+        lvF = levelUpFrame(t);
+        drawMat = lvF.nextMaterial ? mat : state.lv.from;
+        const fire = (key: string, fn: () => void) => { if (!state.lv!.fired.has(key)) { state.lv!.fired.add(key); fn(); } };
+        if (t >= LEVEL_UP.charge && t < LEVEL_UP.crack) { const k2 = Math.floor(((t - LEVEL_UP.charge) / (LEVEL_UP.crack - LEVEL_UP.charge)) * 5); fire(`crack${k2}`, () => tick(0.18)); }
+        if (t >= LEVEL_UP.crack) fire("burst", () => { boom(); buzz(60); setWave((n) => n + 1); setFlashScreen((n) => n + 1); });
+        if (lvF.nextMaterial) fire("switch", () => { clink(); });
+        if (t >= LEVEL_UP.grow) fire("land", () => { chime(); state.flash = 1; state.flashUV = [0.5, 0.42]; setLvDom({ spin: 1, stamp: TIER_LABEL[props.spec.tier], glow: mat!.glow }); });
+        if (lvF.done) { state.lv = null; setLvDom(null); props.levelUp?.onDone?.(); }
+        else if (el) {
+          const jx = (Math.random() - 0.5) * lvF.jitter * 6, jy = (Math.random() - 0.5) * lvF.jitter * 6;
+          const settle = Math.max(0, 1 - t / LEVEL_UP.charge);
+          el.style.transform = `translate(${jx}px,${jy}px) rotateY(${state.tilt.x * 20 * settle + lvF.spin * 360}deg) rotateX(${-state.tilt.y * 16 * settle}deg) scale(${1 + lvF.charge * 0.03 - lvF.burst * 0.02})`;
+        }
+      } else if (el) {
+        el.style.transform = `rotateY(${state.tilt.x * 20 + (flipped ? 180 : 0)}deg) rotateX(${-state.tilt.y * 16}deg)`;
+      }
+
+      // Flash moments and idle sweeps.
+      if (!state.lv && mat) {
+        FLASH_SPOTS.forEach((s, i) => {
+          const d = Math.hypot(state.tilt.x - s[0], state.tilt.y - s[1]);
+          if (d < 0.05) {
+            if (state.armed[i] && speed > 0.08 && time - state.lastFlash > 0.55 && Math.random() < mat.flash) {
+              state.flash = 1; state.lastFlash = time; state.armed[i] = false;
+              state.flashUV = [0.5 + s[0] * 0.32 + (Math.random() - 0.5) * 0.12, 0.5 + s[1] * 0.26 + (Math.random() - 0.5) * 0.12];
+              tick();
+            }
+          } else if (d > 0.14) state.armed[i] = true;
+        });
+        if (mat.idle && !state.dragging && time > state.nextSweep) { state.sweep = 0; state.nextSweep = time + IDLE_SWEEP_EVERY[0] + Math.random() * (IDLE_SWEEP_EVERY[1] - IDLE_SWEEP_EVERY[0]); }
+      }
+      state.flash *= Math.exp(-dt * 7.5);
+      if (state.sweep >= 0) { state.sweep += dt / 1.4; if (state.sweep > 1.3) state.sweep = -1; }
+
+      if (props.kind === "player") drawPlayer(props.spec, drawMat!, time, lvF);
+      else if (!flipped) drawSet(props.spec, time);
+      if (uiRef.current && props.kind === "player") uiRef.current.style.opacity = lvF ? String(lvF.shatter > 0 ? 1 - lvF.shatter : lvF.grow >= 0 ? Math.min(1, lvF.grow * 1.2) : lvF.crack > 0 ? 1 - lvF.crack * 0.6 : 1) : "1";
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+
+    // Finger tilt.
+    const stage = wrapRef.current;
+    let sx = 0, sy = 0, bx = 0, by = 0;
+    const down = (e: PointerEvent) => { state.dragging = true; sx = e.clientX; sy = e.clientY; bx = state.tilt.x; by = state.tilt.y; try { stage?.setPointerCapture(e.pointerId); } catch { /* ok */ } };
+    const move = (e: PointerEvent) => { if (!state.dragging || !stage) return; const r = stage.getBoundingClientRect(); state.target.x = Math.max(-1, Math.min(1, bx + ((e.clientX - sx) / r.width) * 2.2)); state.target.y = Math.max(-1, Math.min(1, by - ((e.clientY - sy) / r.height) * 2.2)); };
+    const up = () => { state.dragging = false; };
+    stage?.addEventListener("pointerdown", down);
+    stage?.addEventListener("pointermove", move);
+    stage?.addEventListener("pointerup", up);
+    stage?.addEventListener("pointercancel", up);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      liveCount -= 1;
+      stage?.removeEventListener("pointerdown", down);
+      stage?.removeEventListener("pointermove", move);
+      stage?.removeEventListener("pointerup", up);
+      stage?.removeEventListener("pointercancel", up);
+    };
+  }, [specKey, width, live, gl, flipped, props.kind === "player" ? props.levelUp?.token : 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isPlayer = props.kind === "player";
+  const glow = isPlayer ? MATERIALS[props.spec.tier].glow : FOILS[props.spec.finish].glow;
+  const label = props.ariaLabel ?? (isPlayer ? `${props.spec.name} ${TIER_LABEL[props.spec.tier]} card` : `${props.spec.name} ${FOILS[props.spec.finish].name} ${props.spec.setName} card`);
+  const radius = isPlayer ? 0 : width * 0.056;
+
+  return (
+    <div className={`w-full ${reveal && !reduced ? "animate-[cardReveal_900ms_cubic-bezier(.2,.8,.2,1)_both]" : ""} ${className}`} style={{ maxWidth: width, ...style }}>
+      <div ref={wrapRef} className="relative select-none" style={{ width: "100%", aspectRatio: "1000 / 1400", perspective: 1400, touchAction: live ? "none" : undefined }}>
+        {live && (
+          <div aria-hidden className="pointer-events-none absolute inset-[-14%] -z-10 rounded-full opacity-40 blur-3xl transition-colors duration-700" style={{ background: glow }} />
+        )}
+        <div ref={tiltRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d", willChange: live ? "transform" : undefined, transform: flipped ? "rotateY(180deg)" : undefined, transition: live ? undefined : "transform 400ms ease", filter: `drop-shadow(0 ${width * 0.08}px ${width * 0.12}px rgba(0,0,0,0.6))` }}>
+          {/* Thin body behind the face, so the card has an edge when tilted. */}
+          {gl && live && [9, 6, 3].map((z) => (
+            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: "#15171f", borderRadius: radius, clipPath: isPlayer ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
+          ))}
+          <canvas ref={glRef} className="absolute inset-0 block h-full w-full" role="img" aria-label={label} style={{ borderRadius: radius, clipPath: isPlayer && gl ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
+          {isPlayer && gl && <canvas ref={uiRef} aria-hidden className="pointer-events-none absolute inset-0 block h-full w-full" style={{ clipPath: CLIP_OCTO, backfaceVisibility: "hidden" }} />}
+          {!isPlayer && gl && <canvas ref={backRef} aria-hidden className="absolute inset-0 block h-full w-full" style={{ borderRadius: radius, transform: "rotateY(180deg) translateZ(1px)", backfaceVisibility: "hidden" }} />}
+          {children}
+        </div>
+        {/* Level-up: shockwave, screen flash, tier stamp. */}
+        {wave > 0 && <span key={`w${wave}`} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 animate-[cardShockwave_900ms_cubic-bezier(.1,.7,.2,1)_forwards]" style={{ borderColor: glow }} />}
+        {flashScreen > 0 && <span key={`f${flashScreen}`} aria-hidden className="pointer-events-none fixed inset-0 z-50 bg-white animate-[cardWhiteout_600ms_ease-out_forwards]" />}
+        {lvDom?.stamp && (
+          <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-[44%] text-center animate-[cardStamp_1600ms_ease-out_forwards]" style={{ color: lvDom.glow, textShadow: `0 0 30px ${lvDom.glow}, 0 0 80px ${lvDom.glow}` }}>
+            <p className="font-display text-[clamp(28px,16vw,72px)] uppercase leading-none tracking-[0.25em]">{lvDom.stamp}</p>
+            <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.4em] opacity-80">Tier unlocked</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

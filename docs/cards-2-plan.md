@@ -51,3 +51,14 @@ Foil seals derived from the box score and game facts only: Playoff Game, Primeti
 - Odds are always shown before opening. Daily pack limits stay.
 - No casino words: "open a pack", "pull a card".
 - Randomness exists only in packs, rolled on the server from published odds.
+
+## Cards 2.1 — materials and foils (Nov 2026)
+
+- **Player Cards** are cut from a material that climbs with the tier, on the same XP curve: Bronze (patina), Silver (mirror), Gold (guilloché), Emerald, Sapphire, Amethyst (cut gems), Diamond (colorless with heavy fire), Eclipse (obsidian with a drifting aurora). Tier keys in the database are unchanged; only the names moved up one gem each.
+- The card is a step-cut stone: flat table under the number, three crown rings, a radial pavilion seen through the table. Lit live by a virtual studio. The number is engraved and back-lit in the tier color with the team stripes inlaid.
+- **Flash moments**: six tilt sweet spots; crossing one fires a flash at the tier's odds (Bronze never, Diamond/Eclipse always). Diamond and Eclipse get an idle light sweep every 7–11 s.
+- **Level-up**: charge 0.7 s → cracks along the facet seams → burst (flash, shockwave, pieces fly) → card turns away and switches material → new stone crystallizes from the center → tier stamp. ~4.5 s, plays in the celebration after a pack or in the Locker.
+- **Set Cards**: six finishes, printed on every pack — Base 69.8%, Holo 18%, Refractor 7%, Cracked Ice 3.5% (250 per game), Gold Foil 1.3% (50), Superfractor 0.2% (10), Moment 0.2%. Sold-out numbered finishes step down one. Pity: Holo+ after 2 empty packs, Gold Foil+ on the 20th.
+- Every set is the same scene — an arch over the player's city — at a different hour: Golden Hour, Night Rain, Neon, First Light, Black & Gold, Heat. Skylines are drawn per city (all NBA and NFL teams). Backs carry the box score and stat line.
+- **Showcase**: up to three pinned Player Cards on your profile and on your member page, the top one live.
+- **Motion and sound**: gyro on phones (one tap on iOS), drag otherwise, idle sway when still. Sound off by default. Reduced-motion and the Motion toggle make every card still.

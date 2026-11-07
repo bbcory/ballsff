@@ -1275,6 +1275,13 @@
       "when": 1794003488512,
       "tag": "0181_apply_pending_database_migrations",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1794012829536,
+      "tag": "0182_card_finishes",
+      "breakpoints": true
     }
   ]
 }

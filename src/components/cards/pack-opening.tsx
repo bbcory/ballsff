@@ -13,10 +13,14 @@ import { ArrowUpCircle, Loader2, X } from "lucide-react";
 import { paintPack } from "@/lib/card-art";
 import { FINISH_LABEL, PACK_KIND_LABEL, finishRank, multiplierStat, type CardSetInfo, type Finish, type PackKind } from "@/lib/packs";
 import { TIER_LABEL } from "@/lib/cards";
+import { FOILS } from "@/lib/card-materials";
 import { haptic } from "@/lib/haptics";
 import type { openPackFn } from "@/lib/packs.functions";
 import { CardBackCanvas, MultiplierArt, SetCardArt, packSpec, specFromMultiplier, specFromSetCard } from "./set-card-art";
 import { useReducedMotion } from "./card-art-view";
+import { celebrateLevelUp } from "./card-celebrations";
+import { useQuery } from "@tanstack/react-query";
+import { myLockerQuery } from "@/lib/cards-queries";
 import { Button } from "@/components/ui/button";
 
 export type PackResult = Awaited<ReturnType<typeof openPackFn>>;
@@ -24,12 +28,18 @@ type Opened = PackResult["cards"][number];
 
 type Item = { kind: "card"; card: Opened } | { kind: "multiplier"; m: NonNullable<PackResult["multiplier"]> };
 
+const PRISM = ["#ff9ad5", "#9ad7ff", "#b6ffcf", "#fff2a6", "#c9a6ff"];
 const FINISH_COLORS: Record<Finish, string[]> = {
-  standard: ["#ffffff", "#c9d1da"],
-  foil: ["#ff9ad5", "#9ad7ff", "#b6ffcf", "#fff2a6", "#c9a6ff"],
-  gold: ["#fff1b3", "#ffd766", "#d4a32a", "#ffffff"],
+  base: ["#ffffff", "#c9d1da"],
+  holo: PRISM,
+  refractor: PRISM,
+  ice: ["#e8f8ff", "#bfefff", "#ffffff", "#9ad7ff"],
+  goldfoil: ["#fff1b3", "#ffd766", "#d4a32a", "#ffffff"],
+  super: ["#ff9adf", "#9ad7ff", "#fff2a6", "#ffffff", "#c9a6ff"],
   moment: ["#fff0b8", "#f5cd57", "#ffffff", "#c99a22", "#ffe48a"],
 };
+/** Reveal weight: 0 quick flip … 3 the room goes dark first. */
+const weight = (f: Finish | "multiplier") => (f === "multiplier" ? 0 : FOILS[f].reveal);
 
 /* --------------------------------------------------------------- particles */
 
@@ -120,7 +130,7 @@ function SealedPack({
     if (done) return;
     setDone(true);
     setProgress(1);
-    haptic(moment || bestFinish === "gold" ? "success" : "medium");
+    haptic(moment || (bestFinish && weight(bestFinish) >= 2) ? "success" : "medium");
     setTimeout(onOpened, reduced ? 150 : 650);
   };
 
@@ -278,7 +288,7 @@ function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: C
   const reduced = useReducedMotion();
   const finish: Finish | "multiplier" = item.kind === "multiplier" ? "multiplier" : item.card.finish;
   const [stage, setStage] = useState<"back" | "charge" | "flip" | "face">(revealed ? "face" : "back");
-  const big = finish === "gold" || finish === "moment";
+  const big = weight(finish) >= 2;
 
   const reveal = () => {
     if (stage !== "back") return;
@@ -289,17 +299,17 @@ function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: C
       setTimeout(() => setStage("flip"), finish === "moment" ? 1300 : 750);
     } else {
       setStage("flip");
-      if (finish === "foil") haptic("light");
+      if (weight(finish) === 1) haptic("light");
     }
   };
 
   useEffect(() => {
     if (stage !== "flip") return;
-    const ms = finish === "moment" ? 1500 : finish === "gold" ? 750 : finish === "foil" ? 520 : 420;
+    const ms = finish === "moment" ? 1500 : weight(finish) >= 2 ? 750 : weight(finish) === 1 ? 520 : 420;
     const t = setTimeout(() => {
       setStage("face");
       if (finish === "moment") { haptic("success"); setTimeout(() => haptic("success"), 220); }
-      else if (finish === "gold") haptic("success");
+      else if (weight(finish) >= 2) haptic("success");
       onDone();
     }, ms);
     return () => clearTimeout(t);
@@ -309,7 +319,7 @@ function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: C
   const anim =
     stage === "flip" && finish === "moment" ? "animate-[momentSpin_1500ms_cubic-bezier(.2,.7,.2,1)_forwards]" : "";
   const transform = finish === "moment" && stage === "flip" ? undefined : `rotateY(${flipped ? 180 : 0}deg) scale(${stage === "charge" ? 1.08 : 1}) translateY(${stage === "charge" ? -14 : 0}px)`;
-  const duration = finish === "gold" ? 750 : finish === "foil" ? 520 : 420;
+  const duration = weight(finish) >= 2 ? 750 : weight(finish) === 1 ? 520 : 420;
 
   return (
     <div className="relative" style={{ width, height: (width * 1400) / 1000, perspective: 1400 }}>
@@ -344,7 +354,7 @@ function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: C
           ) : (
             <MultiplierArt spec={specFromMultiplier(item.m, set)} width={width} interactive={stage === "face"} />
           )}
-          {stage === "face" && finish === "foil" && !reduced && (
+          {stage === "face" && weight(finish) === 1 && !reduced && (
             <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[5.6%]">
               <div className="absolute inset-y-0 -left-1/2 w-1/2 animate-[foilSweep_900ms_ease-out_forwards]" style={{ background: "linear-gradient(100deg, transparent, rgba(255,154,213,0.5), rgba(154,215,255,0.55), rgba(182,255,207,0.5), transparent)", mixBlendMode: "screen" }} />
             </div>
@@ -352,7 +362,7 @@ function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: C
         </div>
       </button>
       </div>
-      {stage === "face" && item.kind === "card" && item.card.serial && item.card.printRun && (finish === "moment" || finish === "gold") && !reduced && (
+      {stage === "face" && item.kind === "card" && item.card.serial && item.card.printRun && weight(finish) >= 2 && !reduced && (
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[38%] text-center font-display text-5xl uppercase tracking-wide text-[#ffe9a8] animate-[stampSlam_700ms_cubic-bezier(.2,1.4,.4,1)_both]" style={{ textShadow: "0 4px 24px rgba(0,0,0,0.8), 0 0 30px rgba(245,205,87,0.7)" }}>
           #{item.card.serial} of {item.card.printRun}
         </div>
@@ -392,11 +402,23 @@ export function PackOpening({
     const cards = [...result.cards].sort((a, b) => finishRank(a.finish) - finishRank(b.finish));
     return [...cards.map((card) => ({ kind: "card" as const, card })), ...(result.multiplier ? [{ kind: "multiplier" as const, m: result.multiplier }] : [])];
   }, [result]);
-  const best = result ? (result.cards.reduce<Finish>((b, c) => (finishRank(c.finish) > finishRank(b) ? c.finish : b), "standard")) : null;
+  const best = result ? (result.cards.reduce<Finish>((b, c) => (finishRank(c.finish) > finishRank(b) ? c.finish : b), "base")) : null;
 
   useEffect(() => {
     if (failed) onClose();
   }, [failed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Once the summary is up, each Player Card that tiered up plays its reveal.
+  const locker = useQuery({ ...myLockerQuery(), enabled: phase === "summary" && (result?.levelUps.length ?? 0) > 0 });
+  const played = useRef(false);
+  useEffect(() => {
+    if (phase !== "summary" || !result?.levelUps.length || !locker.data || played.current) return;
+    played.current = true;
+    for (const l of result.levelUps) {
+      const card = locker.data.cards.find((c) => c.id === l.cardId || c.athleteId === l.athleteId);
+      if (card) celebrateLevelUp({ ...card, tier: l.to }, l.from);
+    }
+  }, [phase, result, locker.data]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -406,13 +428,13 @@ export function PackOpening({
 
   const current = items[index];
   const takeover = phase === "reveal" && current?.kind === "card" && current.card.finish === "moment";
-  const dim = phase === "reveal" && current?.kind === "card" && (current.card.finish === "gold" || current.card.finish === "moment");
+  const dim = phase === "reveal" && current?.kind === "card" && weight(current.card.finish) >= 2;
   const caption = current && result && shown[index] ? captionFor(current, result) : null;
   const levelUp = current?.kind === "card" && shown[index] ? result?.levelUps.find((l) => l.athleteId === current.card.athleteId) : undefined;
 
   const onRevealed = () => {
     setShown((s) => { const n = [...s]; n[index] = true; return n; });
-    if (current?.kind === "card" && current.card.finish !== "standard") setBurst({ key: Date.now(), finish: current.card.finish });
+    if (current?.kind === "card" && current.card.finish !== "base") setBurst({ key: Date.now(), finish: current.card.finish });
   };
   const next = () => {
     if (!shown[index]) return;
@@ -425,7 +447,7 @@ export function PackOpening({
     <div className="fixed inset-0 z-[120] flex flex-col overflow-hidden text-white" role="dialog" aria-modal="true" aria-label={`${set.name} pack`}>
       <div aria-hidden className="absolute inset-0 transition-colors duration-700" style={{ background: takeover ? "#000" : `radial-gradient(circle at 50% 40%, ${set.color}55, #05060a 70%)` }} />
       <div aria-hidden className="absolute inset-0 bg-black transition-opacity duration-500" style={{ opacity: dim ? 0.55 : 0 }} />
-      {burst && <Burst key={burst.key} colors={FINISH_COLORS[burst.finish]} count={burst.finish === "moment" ? 260 : burst.finish === "gold" ? 150 : 60} power={burst.finish === "moment" ? 1.5 : 1} />}
+      {burst && <Burst key={burst.key} colors={FINISH_COLORS[burst.finish]} count={burst.finish === "moment" ? 260 : weight(burst.finish) >= 2 ? 150 : 60} power={weight(burst.finish) >= 3 ? 1.5 : 1} />}
 
       <div className="relative z-[4] flex items-center justify-between px-4 pt-[max(1rem,var(--safe-top))]">
         <div>

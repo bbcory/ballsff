@@ -47,35 +47,42 @@ describe("published odds", () => {
   it("rolls each finish at its published rate", () => {
     const rng = lcg(42);
     const n = 200_000;
-    const counts = { standard: 0, foil: 0, gold: 0, moment: 0 };
+    const counts = { base: 0, holo: 0, refractor: 0, ice: 0, goldfoil: 0, super: 0, moment: 0 };
     for (let i = 0; i < n; i += 1) counts[rollFinish(rng)] += 1;
-    expect(counts.standard / n).toBeCloseTo(0.82, 2);
-    expect(counts.foil / n).toBeCloseTo(0.15, 2);
-    expect(counts.gold / n).toBeCloseTo(0.028, 2);
+    expect(counts.base / n).toBeCloseTo(0.698, 2);
+    expect(counts.holo / n).toBeCloseTo(0.18, 2);
+    expect(counts.refractor / n).toBeCloseTo(0.07, 2);
+    expect(counts.ice / n).toBeCloseTo(0.035, 2);
+    expect(counts.goldfoil / n).toBeCloseTo(0.013, 2);
+    expect(counts.super / n).toBeLessThan(0.004);
     expect(counts.moment / n).toBeLessThan(0.004);
   });
 
   it("maps the top of the range to the rarest finish", () => {
     expect(rollFinish(() => 0.0001)).toBe("moment");
-    expect(rollFinish(() => 0.01)).toBe("gold");
-    expect(rollFinish(() => 0.1)).toBe("foil");
-    expect(rollFinish(() => 0.9)).toBe("standard");
+    expect(rollFinish(() => 0.003)).toBe("super");
+    expect(rollFinish(() => 0.01)).toBe("goldfoil");
+    expect(rollFinish(() => 0.03)).toBe("ice");
+    expect(rollFinish(() => 0.1)).toBe("refractor");
+    expect(rollFinish(() => 0.2)).toBe("holo");
+    expect(rollFinish(() => 0.9)).toBe("base");
   });
 });
 
 describe("bad-luck protection", () => {
-  it("guarantees a Foil after two empty packs and a Gold on the 20th", () => {
+  it("guarantees a Holo after two empty packs and a Gold Foil on the 20th", () => {
     const allStandard = seq([0.99]);
-    expect(rollPackFinishes(allStandard, { sinceFoil: 0, sinceGold: 0 })).toEqual(["standard", "standard", "standard"]);
-    expect(rollPackFinishes(allStandard, { sinceFoil: 2, sinceGold: 2 })).toEqual(["standard", "standard", "foil"]);
-    expect(rollPackFinishes(allStandard, { sinceFoil: 2, sinceGold: GOLD_PITY - 1 })).toEqual(["standard", "standard", "gold"]);
+    expect(rollPackFinishes(allStandard, { sinceFoil: 0, sinceGold: 0 })).toEqual(["base", "base", "base"]);
+    expect(rollPackFinishes(allStandard, { sinceFoil: 2, sinceGold: 2 })).toEqual(["base", "base", "holo"]);
+    expect(rollPackFinishes(allStandard, { sinceFoil: 2, sinceGold: GOLD_PITY - 1 })).toEqual(["base", "base", "goldfoil"]);
     expect(pityStatus({ sinceFoil: 0, sinceGold: 14 }).goldIn).toBe(6);
   });
 
   it("resets the counters when the pack had one", () => {
-    expect(nextPity({ sinceFoil: 1, sinceGold: 5 }, ["standard", "foil", "standard"])).toEqual({ sinceFoil: 0, sinceGold: 6 });
-    expect(nextPity({ sinceFoil: 1, sinceGold: 5 }, ["gold", "standard", "standard"])).toEqual({ sinceFoil: 0, sinceGold: 0 });
-    expect(nextPity({ sinceFoil: 1, sinceGold: 5 }, ["standard", "standard", "standard"])).toEqual({ sinceFoil: 2, sinceGold: 6 });
+    expect(nextPity({ sinceFoil: 1, sinceGold: 5 }, ["base", "holo", "base"])).toEqual({ sinceFoil: 0, sinceGold: 6 });
+    expect(nextPity({ sinceFoil: 1, sinceGold: 5 }, ["goldfoil", "base", "base"])).toEqual({ sinceFoil: 0, sinceGold: 0 });
+    expect(nextPity({ sinceFoil: 1, sinceGold: 5 }, ["ice", "base", "base"])).toEqual({ sinceFoil: 0, sinceGold: 6 });
+    expect(nextPity({ sinceFoil: 1, sinceGold: 5 }, ["base", "base", "base"])).toEqual({ sinceFoil: 2, sinceGold: 6 });
   });
 });
 
@@ -89,25 +96,28 @@ describe("picking cards", () => {
 
   it("puts games in the right pools", () => {
     const pools = buildPools(games, []);
-    expect(pools.standard.map((g) => g.athleteId)).toEqual(["a", "b", "c"]);
-    expect(pools.foil.map((g) => g.athleteId)).toEqual(["a", "b"]);
-    expect(pools.gold.map((g) => g.athleteId)).toEqual(["a"]);
+    expect(pools.base.map((g) => g.athleteId)).toEqual(["a", "b", "c"]);
+    expect(pools.holo.map((g) => g.athleteId)).toEqual(["a", "b"]);
+    expect(pools.goldfoil.map((g) => g.athleteId)).toEqual(["a"]);
+    expect(pools.super.map((g) => g.athleteId)).toEqual(["a"]);
   });
 
   it("drops a finish when its pool is empty and never repeats a player", () => {
     const pools = buildPools(games, []);
-    const cards = pickPackCards(lcg(3), ["moment", "gold", "standard"], pools);
+    const cards = pickPackCards(lcg(3), ["moment", "goldfoil", "base"], pools);
     expect(cards).toHaveLength(3);
-    expect(cards[0]!.finish).toBe("gold");
+    // No Moments in the pool: the slot falls to Superfractor (a scored 95).
+    expect(cards[0]!.finish).toBe("super");
     expect(new Set(cards.map((c) => c.game.athleteId)).size).toBe(3);
-    // The second Gold slot had nobody left, so it fell to Foil.
-    expect(cards[1]!.finish).toBe("foil");
+    // The second numbered slot had nobody left at 82+, so it fell to Cracked Ice (b scores 75).
+    expect(cards[1]!.finish).toBe("ice");
   });
 
   it("skips sold-out prints", () => {
     const pools = buildPools(games, []);
-    const cards = pickPackCards(lcg(5), ["gold"], pools, (f, g) => f === "gold" && g.athleteId === "a");
-    expect(cards[0]!.finish).toBe("foil");
+    const cards = pickPackCards(lcg(5), ["goldfoil"], pools, (f, g) => f === "goldfoil" && g.athleteId === "a");
+    // Gold Foil of a is sold out and nobody else scores 82+, so it steps down to Cracked Ice.
+    expect(cards[0]!.finish).toBe("ice");
   });
 });
 
@@ -115,9 +125,9 @@ describe("multipliers", () => {
   it("rolls a stat from the sport's list", () => {
     const m = rollMultiplier(seq([0.7, 0.99]), "nba");
     expect(m.stat).toBe("blk");
-    expect(m.finish).toBe("standard");
+    expect(m.finish).toBe("base");
     expect(m.strength).toBe(1.25);
-    expect(rollMultiplier(seq([0, 0.01]), "nba").finish).toBe("gold");
+    expect(rollMultiplier(seq([0, 0.01]), "nba").finish).toBe("goldfoil");
   });
 
   it("pays bonus XP per unit of the stat", () => {
@@ -163,8 +173,8 @@ describe("stamps", () => {
 
 describe("collection XP", () => {
   it("scales with finish and stamps", () => {
-    expect(setCardXp(80, "standard", 0)).toBe(40);
-    expect(setCardXp(80, "gold", 0)).toBe(100);
+    expect(setCardXp(80, "base", 0)).toBe(40);
+    expect(setCardXp(80, "goldfoil", 0)).toBe(100);
     expect(setCardXp(80, "moment", 2)).toBe(240);
   });
 
@@ -173,8 +183,8 @@ describe("collection XP", () => {
     expect(collectionMultiplier(3, 2)).toBe(1.18);
     expect(collectionMultiplier(50, 10)).toBe(1.7);
     const c = collectionXp([
-      { setId: "s1", finish: "standard", bbScore: 60, stamps: 0 },
-      { setId: "s2", finish: "foil", bbScore: 80, stamps: 1 },
+      { setId: "s1", finish: "base", bbScore: 60, stamps: 0 },
+      { setId: "s2", finish: "holo", bbScore: 80, stamps: 1 },
     ]);
     expect(c.base).toBe(96);
     expect(c.multiplier).toBe(1.14);

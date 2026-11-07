@@ -62,15 +62,20 @@ export const MOMENT_CAP: Record<CardSport, { per: "week" | "night"; count: numbe
 export const CARD_TIERS = ["base", "bronze", "silver", "gold", "platinum", "diamond", "legend", "goat"] as const;
 export type CardTier = (typeof CARD_TIERS)[number];
 
+/**
+ * Tier names are the material the card is made of. The keys stay what they were
+ * (they are stored in the database and in old caches); the names moved up one
+ * gem each in Cards 2.1 so nobody's card went backwards.
+ */
 export const TIER_LABEL: Record<CardTier, string> = {
-  base: "Base",
-  bronze: "Bronze",
-  silver: "Silver",
-  gold: "Gold",
-  platinum: "Platinum",
-  diamond: "Diamond",
-  legend: "Legend",
-  goat: "GOAT",
+  base: "Bronze",
+  bronze: "Silver",
+  silver: "Gold",
+  gold: "Emerald",
+  platinum: "Sapphire",
+  diamond: "Amethyst",
+  legend: "Diamond",
+  goat: "Eclipse",
 };
 
 /**

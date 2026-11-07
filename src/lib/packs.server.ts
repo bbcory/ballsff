@@ -12,7 +12,10 @@ import {
   DUPE_POINTS,
   FINISH_POOL_MIN,
   FREE_PACKS_PER_DAY,
-  GOLD_PRINT,
+  FINISHES,
+  PRINT_RUN,
+  normalizeFinish,
+  normalizeMultiplierFinish,
   PACK_KINDS,
   PACK_PRICES,
   packSport,
@@ -31,6 +34,7 @@ import {
   type CardSetInfo,
   type CollectionXp,
   type Finish,
+  type MultiplierFinish,
   type PoolGame,
   type SetDesign,
   type StampKey,
@@ -116,7 +120,7 @@ export async function poolFor(db: any, kind: PackKind, set: CardSetInfo, day: st
       .eq("is_final", true)
       .gte("game_date", from)
       .lte("game_date", day < set.endsOn ? day : set.endsOn)
-      .gte("bb_score", FINISH_POOL_MIN.standard)
+      .gte("bb_score", FINISH_POOL_MIN.base)
       .order("bb_score", { ascending: false })
       .limit(2500);
     return ((data ?? []) as any[]).map((r): PoolRow => ({
@@ -162,10 +166,10 @@ export async function poolFor(db: any, kind: PackKind, set: CardSetInfo, day: st
   return buildPools(games, momentRows);
 }
 
-/** Gold prints already at 50 copies, keyed "game:athlete". */
-async function soldOutGold(db: any, setId: string, sport: CardSport) {
-  const { data } = await db.from("set_prints").select("external_game_id, athlete_id, pulled, print_run").eq("set_id", setId).eq("sport", sport).eq("finish", "gold").limit(5000);
-  return new Set(((data ?? []) as any[]).filter((r) => Number(r.pulled) >= Number(r.print_run ?? GOLD_PRINT)).map((r) => `${r.external_game_id}:${r.athlete_id}`));
+/** Numbered prints already at their run, keyed "finish:game:athlete". */
+async function soldOutNumbered(db: any, setId: string, sport: CardSport) {
+  const { data } = await db.from("set_prints").select("finish, external_game_id, athlete_id, pulled, print_run").eq("set_id", setId).eq("sport", sport).in("finish", ["ice", "goldfoil", "super"]).limit(5000);
+  return new Set(((data ?? []) as any[]).filter((r) => Number(r.pulled) >= Number(r.print_run ?? PRINT_RUN[r.finish as Finish] ?? 50)).map((r) => `${r.finish}:${r.external_game_id}:${r.athlete_id}`));
 }
 
 /* ------------------------------------------------------------ print facts */
@@ -313,7 +317,7 @@ export function toSetCard(print: any, owned: { id: string; serial: number | null
   const sport = print.sport as CardSport;
   const statLine = (print.stat_line ?? {}) as Record<string, number>;
   const stamps = stampsFor(sport, statLine, { playoff: Boolean(print.playoff), primetime: Boolean(print.primetime) });
-  const finish = print.finish as Finish;
+  const finish = normalizeFinish(String(print.finish));
   return {
     id: owned?.id ?? print.id,
     printId: print.id,
@@ -442,7 +446,7 @@ export async function packState(db: any, userId: string | null) {
         .eq("is_final", true)
         .gte("game_date", from)
         .lte("game_date", day)
-        .gte("bb_score", FINISH_POOL_MIN.standard)
+        .gte("bb_score", FINISH_POOL_MIN.base)
         .limit(400);
       const rows = (data ?? []) as Array<{ position: string | null }>;
       for (const kind of PACK_KINDS) {
@@ -491,12 +495,12 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
   const [{ data: s }, pools, gone] = await Promise.all([
     db.from("card_settings").select("packs_since_foil, packs_since_gold").eq("user_id", userId).maybeSingle(),
     poolFor(db, kind, set, day),
-    soldOutGold(db, set.id, sport),
+    soldOutNumbered(db, set.id, sport),
   ]);
-  if (!pools.standard.length) throw new Error("NO_GAMES");
+  if (!pools.base.length) throw new Error("NO_GAMES");
   const rng = cryptoRng();
   const finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) });
-  const picked = pickPackCards(rng, finishes, pools, (f, g) => f === "gold" && gone.has(`${g.gameId}:${g.athleteId}`));
+  const picked = pickPackCards(rng, finishes, pools, (f, g) => gone.has(`${f}:${g.gameId}:${g.athleteId}`));
   const mult = rollMultiplier(rng, kind);
 
   const [games, jerseys] = await Promise.all([
@@ -516,7 +520,7 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
     _mult: { sport, kind, ...mult },
     _max_free: FREE_PACKS_PER_DAY,
     _max_bought: BOUGHT_PACKS_PER_DAY,
-    _gold_run: GOLD_PRINT,
+    _runs: { ice: PRINT_RUN.ice, goldfoil: PRINT_RUN.goldfoil, super: PRINT_RUN.super },
     _dupe: DUPE_POINTS,
   });
   if (error) throw error;
@@ -553,11 +557,11 @@ export async function craftOptions(userId: string, sport: CardSport, athleteId: 
     .eq("is_final", true)
     .gte("game_date", set.startsOn)
     .lte("game_date", day)
-    .gte("bb_score", FINISH_POOL_MIN.standard)
+    .gte("bb_score", FINISH_POOL_MIN.base)
     .order("game_date", { ascending: false })
     .limit(20);
   const rows = (data ?? []) as any[];
-  const { data: prints } = await db.from("set_prints").select("id, external_game_id").eq("set_id", set.id).eq("sport", sport).eq("athlete_id", athleteId).eq("finish", "standard");
+  const { data: prints } = await db.from("set_prints").select("id, external_game_id").eq("set_id", set.id).eq("sport", sport).eq("athlete_id", athleteId).eq("finish", "base");
   const printIds = ((prints ?? []) as any[]).map((p) => p.id);
   const { data: mine } = printIds.length ? await db.from("user_set_cards").select("print_id").eq("user_id", userId).in("print_id", printIds) : { data: [] };
   const ownedGames = new Set(((prints ?? []) as any[]).filter((p) => ((mine ?? []) as any[]).some((m) => m.print_id === p.id)).map((p) => p.external_game_id));
@@ -589,13 +593,13 @@ export async function craftCard(userId: string, sport: CardSport, athleteId: str
     .eq("external_game_id", gameId)
     .eq("is_final", true)
     .maybeSingle();
-  if (!score || String(score.game_date) < set.startsOn || String(score.game_date) > set.endsOn || Number(score.bb_score) < FINISH_POOL_MIN.standard) throw new Error("NOT_IN_SET");
+  if (!score || String(score.game_date) < set.startsOn || String(score.game_date) > set.endsOn || Number(score.bb_score) < FINISH_POOL_MIN.base) throw new Error("NOT_IN_SET");
   const row: PoolRow = {
     sport, athleteId, gameId, bbScore: Number(score.bb_score), athleteName: score.athlete_name ?? "", teamCode: score.team_code ?? "",
     position: score.position ?? "", gameDate: String(score.game_date), statLine: (score.stat_line ?? {}) as Record<string, number>,
   };
   const [games, jerseys] = await Promise.all([gamesFor(db, sport, [gameId]), jerseysFor(db, sport, [athleteId])]);
-  const { data, error } = await db.rpc("pack_craft", { _uid: userId, _set: set.id, _card: printFacts(row, "standard", games.get(gameId), jerseys.get(athleteId) ?? ""), _cost: CRAFT_COST });
+  const { data, error } = await db.rpc("pack_craft", { _uid: userId, _set: set.id, _card: printFacts(row, "base", games.get(gameId), jerseys.get(athleteId) ?? ""), _cost: CRAFT_COST });
   if (error) throw error;
   return data as { print_id: string; set_points: number };
 }
@@ -634,7 +638,7 @@ export interface MultiplierView {
   id: string;
   sport: CardSport;
   stat: string;
-  finish: Exclude<Finish, "moment">;
+  finish: MultiplierFinish;
   strength: number;
   status: "held" | "applied" | "used";
   cardId: string | null;
@@ -649,7 +653,7 @@ export function toMultiplier(r: any): MultiplierView {
     id: r.id,
     sport: r.sport,
     stat: r.stat,
-    finish: r.finish,
+    finish: normalizeMultiplierFinish(String(r.finish)),
     strength: Number(r.strength),
     status: r.status,
     cardId: r.card_id ?? null,
@@ -711,16 +715,17 @@ export async function markMultipliersUsed(db: any, entries: string[]) {
 /** Pull rates over recent packs vs the published odds (Site Admin check). */
 export async function packAudit(db: any) {
   const { data } = await db.from("pack_opens").select("results, created_at").order("created_at", { ascending: false }).limit(5000);
-  const counts: Record<Finish, number> = { standard: 0, foil: 0, gold: 0, moment: 0 };
-  const rolled: Record<Finish, number> = { standard: 0, foil: 0, gold: 0, moment: 0 };
+  const zero = () => Object.fromEntries(FINISHES.map((f) => [f, 0])) as Record<Finish, number>;
+  const counts = zero();
+  const rolled = zero();
   let packs = 0;
   for (const r of (data ?? []) as any[]) {
     const cards = (r.results?.cards ?? []) as any[];
     if (!cards.length) continue;
     packs += 1;
     for (const c of cards) {
-      if (c.finish in counts) counts[c.finish as Finish] += 1;
-      if (c.rolled in rolled) rolled[c.rolled as Finish] += 1;
+      counts[normalizeFinish(String(c.finish))] += 1;
+      rolled[normalizeFinish(String(c.rolled ?? c.finish))] += 1;
     }
   }
   return { packs, cards: Object.values(counts).reduce((a, b) => a + b, 0), counts, rolled };

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { setStudioQuery } from "@/lib/packs-queries";
 import { saveCardSet } from "@/lib/packs.functions";
-import { FINISHES, FINISH_LABEL, FINISH_ODDS, SET_DESIGNS, SET_DESIGN_LABEL, activeSet, type CardSetInfo, type Finish, type SetDesign } from "@/lib/packs";
+import { FINISHES, FINISH_LABEL, FINISH_ODDS, MULTIPLIER_STRENGTH, SET_DESIGNS, SET_DESIGN_LABEL, activeSet, normalizeMultiplierFinish, type CardSetInfo, type Finish, type SetDesign } from "@/lib/packs";
 import type { SetCardArtSpec } from "@/lib/card-art";
 import { MultiplierArt, PackArt, SetCardArt, packSpec } from "./set-card-art";
 
@@ -14,7 +14,7 @@ function sample(set: CardSetInfo, finish: Finish): SetCardArtSpec {
   return {
     design: set.design, setName: set.name, setNumber: set.number, setColor: set.color, sport: "nba", name: "Sample Player", position: "G", team: "BB",
     opponent: "OPP", jersey: "7", gameDate: set.startsOn, finalScore: "W 118-110 vs OPP", statLine: { pts: 41, reb: 8, ast: 9, fg3m: 6 }, bbScore: 94.2, finish,
-    serial: finish === "gold" ? 12 : finish === "moment" ? 7 : null, printRun: finish === "gold" ? 50 : finish === "moment" ? 10 : null, stamps: finish === "standard" ? [] : ["pts40"],
+    serial: finish === "goldfoil" ? 12 : finish === "moment" ? 7 : finish === "ice" ? 88 : finish === "super" ? 3 : null, printRun: finish === "goldfoil" ? 50 : finish === "moment" ? 10 : finish === "ice" ? 250 : finish === "super" ? 10 : null, stamps: finish === "base" ? [] : ["pts40"],
   };
 }
 
@@ -25,7 +25,7 @@ function addDays(day: string, n: number) {
 function SetEditor({ initial, onDone }: { initial: Omit<CardSetInfo, "legacy">; onDone: () => void }) {
   const qc = useQueryClient();
   const [s, setS] = useState(initial);
-  const [preview, setPreview] = useState<Finish>("gold");
+  const [preview, setPreview] = useState<Finish>("goldfoil");
   const save = useMutation({
     mutationFn: () => saveCardSet({ data: s }),
     onSuccess: () => { toast.success(s.approved ? `${s.name} is scheduled.` : `${s.name} saved as a draft.`); void qc.invalidateQueries({ queryKey: ["cards"] }); onDone(); },
@@ -57,8 +57,8 @@ function SetEditor({ initial, onDone }: { initial: Omit<CardSetInfo, "legacy">; 
         {FINISHES.map((f) => <button key={f} type="button" onClick={() => setPreview(f)} className={`h-7 flex-1 rounded-md ${preview === f ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>{FINISH_LABEL[f]}</button>)}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <SetCardArt spec={sample(set, preview)} width={240} interactive={false} />
-        <MultiplierArt spec={{ sport: "nba", stat: "blk", finish: preview === "moment" ? "gold" : preview, strength: preview === "gold" || preview === "moment" ? 2 : preview === "foil" ? 1.5 : 1.25, setColor: s.color }} width={240} interactive={false} />
+        <SetCardArt spec={sample(set, preview)} width={240} interactive />
+        <MultiplierArt spec={{ sport: "nba", stat: "blk", finish: normalizeMultiplierFinish(preview), strength: MULTIPLIER_STRENGTH[normalizeMultiplierFinish(preview)], setColor: s.color }} width={240} interactive={false} />
       </div>
       <div className="flex gap-2">
         <Button type="button" className="flex-1" disabled={save.isPending} onClick={() => save.mutate()}>Save</Button>

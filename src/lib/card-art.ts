@@ -27,6 +27,7 @@ import {
   type SetDesign,
   type StampKey,
 } from "./packs";
+import { drawSetPrint } from "./card-print";
 
 export const DISPLAY_FONT = "'Bebas Neue', 'Archivo', 'Impact', sans-serif";
 export const BODY_FONT = "'Barlow', 'Inter', system-ui, -apple-system, sans-serif";
@@ -1307,8 +1308,8 @@ interface FinishLook {
 }
 
 function finishLook(finish: Finish | MultiplierFinish, setColor: string): FinishLook {
-  if (finish === "foil") return { metal: PRISM, ink: "#ffffff", muted: "#d6e2f2", glow: "rgba(170,210,255,0.45)" };
-  if (finish === "gold") return { metal: TIER_PALETTE.gold.metal, ink: "#fffaf0", muted: "#e9cf86", glow: "rgba(255,200,70,0.5)" };
+  if (finish === "holo" || finish === "refractor" || finish === "ice" || finish === "super") return { metal: PRISM, ink: "#ffffff", muted: "#d6e2f2", glow: "rgba(170,210,255,0.45)" };
+  if (finish === "goldfoil") return { metal: TIER_PALETTE.gold.metal, ink: "#fffaf0", muted: "#e9cf86", glow: "rgba(255,200,70,0.5)" };
   if (finish === "moment") return { metal: TIER_PALETTE.goat.metal, ink: "#fff8e1", muted: "#cdb26a", glow: "rgba(245,205,87,0.65)" };
   const c = vividColor(setColor);
   return { metal: ["#e9eef4", "#7c8692", c, "#4e5762", "#d7dde4"], ink: "#ffffff", muted: "#b9c3cf", glow: null };
@@ -1319,7 +1320,7 @@ function setPalette(finish: Finish | MultiplierFinish, setColor: string): TierPa
   const look = finishLook(finish, setColor);
   const deep = deepColor(vividColor(setColor), 0.14);
   const bg: [string, string, string] = finish === "moment" ? ["#14110a", "#070604", "#020202"] : [deep, deepColor(vividColor(setColor), 0.08), "#05060a"];
-  const accent = finish === "gold" || finish === "moment" ? "#f5cd57" : vividColor(setColor);
+  const accent = finish === "goldfoil" || finish === "moment" ? "#f5cd57" : vividColor(setColor);
   return { bg, metal: look.metal, accent, ink: look.ink, muted: look.muted, glow: look.glow };
 }
 
@@ -1384,162 +1385,44 @@ function shortDate(date: string) {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).toUpperCase();
 }
 
-/** Draw a Set Card filling (0,0)–(CARD_W,CARD_H): the set's design, the game, the finish. */
+/**
+ * Draw a Set Card filling (0,0)–(CARD_W,CARD_H) without the GPU: the printed
+ * scene plus a still impression of the foil. On screen the live renderer
+ * (card-gl.ts) draws the real foil; this is the fallback and the export path.
+ */
 export function drawSetCard(g: Ctx, spec: SetCardArtSpec) {
-  const art = EDITION_ART[spec.design];
-  const pal = setPalette(spec.finish, spec.setColor);
-  const W = CARD_W, H = CARD_H, R = 56, F = 26;
-  const seed = `${spec.sport}:${spec.name}:${spec.gameDate}`;
-  const level = spec.finish === "moment" ? 7 : spec.finish === "gold" ? 3 : spec.finish === "foil" ? 2 : 0;
-  const team = vividColor(validHex(spec.teamColor) ?? spec.setColor);
-  const scene: Scene = { g, spec, pal, accent: pal.accent, team, teamDeep: deepColor(team, 0.1), seed, level, W, H };
-
+  drawSetPrint(g, spec);
+  const W = CARD_W, H = CARD_H;
+  const f = spec.finish;
+  if (f === "base") return;
   g.save();
-  if (pal.glow) { g.shadowColor = pal.glow; g.shadowBlur = 50; }
-  framePath(g, art.frame, 0, 0, W, H, R);
-  g.fillStyle = metalGradient(g, 0, 0, W, H, pal.metal);
-  g.fill();
-  g.shadowBlur = 0;
-  brushFrame(g, art.frame, W, H, R);
-
-  framePath(g, art.frame, F, F, W - F * 2, H - F * 2, R - 16);
-  g.save();
+  rr(g, 0, 0, W, H, 56);
   g.clip();
-  const bg = g.createLinearGradient(0, 0, W * 0.3, H);
-  bg.addColorStop(0, pal.bg[0]);
-  bg.addColorStop(0.55, pal.bg[1]);
-  bg.addColorStop(1, pal.bg[2]);
-  g.fillStyle = bg;
-  g.fillRect(0, 0, W, H);
-  const wash = g.createLinearGradient(0, 0, 0, H * 0.75);
-  wash.addColorStop(0, alpha(scene.teamDeep, 0.7));
-  wash.addColorStop(1, alpha(scene.teamDeep, 0));
-  g.fillStyle = wash;
-  g.fillRect(0, 0, W, H);
-  art.background(scene);
-
-  // Finish light.
-  if (spec.finish === "foil") {
-    g.save();
-    g.globalCompositeOperation = "screen";
-    for (let i = 0; i < 5; i += 1) {
-      const band = g.createLinearGradient(0, 0, W, H);
-      const o = 0.12 + i * 0.17;
-      band.addColorStop(Math.max(0, o - 0.06), "rgba(0,0,0,0)");
-      band.addColorStop(o, alpha(PRISM[i]!, 0.22));
-      band.addColorStop(Math.min(1, o + 0.06), "rgba(0,0,0,0)");
-      g.fillStyle = band;
-      g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "screen";
+  if (f === "goldfoil") {
+    const gr = metalGradient(g, 0, 0, W, H, ["rgba(255,215,120,0.0)", "rgba(255,230,160,0.35)", "rgba(255,215,120,0.0)", "rgba(255,230,160,0.25)", "rgba(255,215,120,0.0)"]);
+    g.fillStyle = gr;
+    g.lineWidth = 10;
+    g.strokeStyle = gr;
+    rr(g, 14, 14, W - 28, H - 28, 34);
+    g.stroke();
+  } else {
+    const alphaBy: Record<string, number> = { holo: 0.22, refractor: 0.2, ice: 0.24, super: 0.34, moment: 0.3 };
+    const gr = g.createLinearGradient(0, H, W, 0);
+    PRISM.forEach((c, i) => gr.addColorStop(i / (PRISM.length - 1), alpha(c, alphaBy[f] ?? 0.2)));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, W, H);
+    if (f === "ice") {
+      g.globalAlpha = 0.35;
+      g.strokeStyle = "rgba(255,255,255,0.6)";
+      g.lineWidth = 1;
+      let sd = 7;
+      const rnd = () => { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; };
+      for (let i = 0; i < 70; i += 1) { const x = rnd() * W, y = rnd() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 220, y + (rnd() - 0.5) * 220); g.stroke(); }
     }
-    g.restore();
-  } else if (spec.finish === "gold") {
-    drawTierLight(g, "gold", W, H, seed, pal.accent);
-    const rnd = seeded(`${seed}-leaf`);
-    for (let i = 0; i < 40; i += 1) {
-      const x = rnd() * W, y = rnd() * H * 0.8, s = 4 + rnd() * 14;
-      g.save(); g.translate(x, y); g.rotate(rnd() * Math.PI);
-      g.fillStyle = alpha("#ffd766", 0.25 + rnd() * 0.45);
-      g.fillRect(-s / 2, -s / 3, s, s * 0.66);
-      g.restore();
-    }
-  } else if (spec.finish === "moment") {
-    drawTierLight(g, "goat", W, H, seed, pal.accent);
   }
-
-  art.hero(scene, heroText(spec));
-
-  const fade = g.createLinearGradient(0, 820, 0, H);
-  fade.addColorStop(0, "rgba(0,0,0,0)");
-  fade.addColorStop(0.35, "rgba(0,0,0,0.55)");
-  fade.addColorStop(1, "rgba(0,0,0,0.85)");
-  g.fillStyle = fade;
-  g.fillRect(0, 820, W, H - 820);
-  art.plate?.(scene);
-  const head = g.createLinearGradient(0, 0, 0, 260);
-  head.addColorStop(0, "rgba(0,0,0,0.6)");
-  head.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = head;
-  g.fillRect(0, 0, W, 260);
-
-  g.restore();
-
-  drawHairlines(g, art.frame, null, pal.accent, W, H, F, R, spec.finish === "foil");
-
-  // Header: set name + number, finish + serial.
-  g.save();
-  g.shadowColor = "rgba(0,0,0,0.7)";
-  g.shadowBlur = 14;
-  g.textAlign = "left";
-  g.textBaseline = "alphabetic";
-  g.fillStyle = pal.ink;
-  fit(g, spec.setName.toUpperCase(), (sz) => `${sz}px ${DISPLAY_FONT}`, 70, 420, 30);
-  g.fillText(spec.setName.toUpperCase(), 90, 150);
-  g.fillStyle = pal.muted;
-  g.font = `600 26px ${BODY_FONT}`;
-  g.fillText(`SET ${String(spec.setNumber).padStart(2, "0")}  ·  ${spec.sport.toUpperCase()}`, 92, 188);
-  g.restore();
-
-  {
-    const label = FINISH_LABEL[spec.finish].toUpperCase();
-    g.save();
-    g.font = `38px ${DISPLAY_FONT}`;
-    const tw = g.measureText(label).width + 44;
-    rr(g, W - 90 - tw, 104, tw, 54, 27);
-    g.fillStyle = metalGradient(g, W - 90 - tw, 104, W - 90, 158, pal.metal);
-    g.fill();
-    g.fillStyle = "rgba(0,0,0,0.78)";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(label, W - 90 - tw / 2, 133);
-    g.restore();
-  }
-  if (spec.serial && spec.printRun) {
-    g.save();
-    g.textAlign = "right";
-    g.fillStyle = pal.ink;
-    g.font = `40px ${DISPLAY_FONT}`;
-    g.shadowColor = "rgba(0,0,0,0.7)";
-    g.shadowBlur = 10;
-    g.fillText(`#${spec.serial} / ${spec.printRun}`, W - 92, 200);
-    g.restore();
-  }
-
-  // Stamps down the right side.
-  spec.stamps.slice(0, 3).forEach((k, i) => drawStamp(g, k, W - 120, 300 + i * 124, 54));
-
-  const info = [spec.position, spec.team, `${shortDate(spec.gameDate)}  ${spec.finalScore}`].filter(Boolean).join("  ·  ");
-  drawNameBlock(g, spec.name, info, art.align, { ink: pal.ink, muted: pal.muted, metal: pal.metal }, pal.accent);
-
-  // Stat panel: the box score line plus BB Score.
-  const py = 1170;
-  rr(g, 70, py, W - 140, 142, 24);
-  g.fillStyle = "rgba(0,0,0,0.5)";
-  g.fill();
-  g.strokeStyle = alpha(pal.accent, 0.35);
-  g.lineWidth = 2;
-  g.stroke();
-  const stats = setCardStats(spec.sport, spec.statLine, 4);
-  const cols = [...stats, { label: "BB SCORE", value: spec.bbScore.toFixed(1) }];
-  const colW = (W - 200) / cols.length;
-  cols.forEach((c, i) => {
-    const x = 100 + i * colW;
-    g.textAlign = "left";
-    g.fillStyle = i === cols.length - 1 ? pal.accent : pal.muted;
-    g.font = `600 22px ${BODY_FONT}`;
-    g.fillText(c.label, x, py + 44);
-    g.fillStyle = pal.ink;
-    g.font = `60px ${DISPLAY_FONT}`;
-    g.fillText(c.value, x, py + 108);
-  });
-
-  g.textAlign = "center";
-  g.fillStyle = alpha(pal.ink, 0.55);
-  g.font = `28px ${DISPLAY_FONT}`;
-  g.fillText(`BB SPORTS  ·  ${setCode(spec.setName, spec.setNumber)}`, W / 2, H - 46);
   g.restore();
 }
-
-/* -------------------------------------------------------- Multiplier Cards */
 
 export interface MultiplierArtSpec {
   sport: CardSport;
@@ -1593,14 +1476,14 @@ export function drawMultiplierCard(g: Ctx, spec: MultiplierArtSpec) {
     g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke();
   }
   g.restore();
-  if (spec.finish === "foil") drawTierLight(g, "platinum", W, H, "mult", accent);
-  if (spec.finish === "gold") drawTierLight(g, "goat", W, H, "mult", accent);
+  if (spec.finish === "holo") drawTierLight(g, "platinum", W, H, "mult", accent);
+  if (spec.finish === "goldfoil") drawTierLight(g, "goat", W, H, "mult", accent);
   drawGuilloche(g, cx, cy, 300, alpha(accent, 0.16), { loops: 32, ratio: 0.4, width: 1.2 });
   const scene: Scene = { g, spec: { name: stat.label }, pal, accent, team: accent, teamDeep: deepColor(accent, 0.1), seed: spec.stat, level: 3, W, H };
   drawNumeral(g, multiplierText(spec.strength), cx, cy + 150, numeralFor(scene, { size: 400, maxW: 700, skew: -0.1 }));
   g.restore();
 
-  drawHairlines(g, "chamfer", null, accent, W, H, F, R, spec.finish === "foil");
+  drawHairlines(g, "chamfer", null, accent, W, H, F, R, spec.finish === "holo");
 
   g.save();
   g.textAlign = "left";
@@ -1666,7 +1549,7 @@ export interface PackArtSpec {
 export function drawPackWrapper(g: Ctx, spec: PackArtSpec) {
   const W = PACK_W, H = PACK_H;
   const art = EDITION_ART[spec.design];
-  const pal = setPalette("foil", spec.setColor);
+  const pal = setPalette("holo", spec.setColor);
   const color = vividColor(spec.setColor);
   const scene: Scene = { g, spec: { name: spec.setName }, pal: { ...pal, accent: color }, accent: color, team: color, teamDeep: deepColor(color, 0.1), seed: `pack-${spec.setName}`, level: 4, W, H: 1400 };
   g.save();
@@ -2166,8 +2049,8 @@ function explainerSetCard(i: number, finish: Finish, set = EXPLAINER_SETS[0]!): 
   return {
     ...set, sport: p.sport ?? "nba", name: p.name, position: p.position, team: "BB", opponent: "OPP", jersey: p.jersey, teamColor: p.teamColor,
     gameDate: "2026-11-05", finalScore: "W 118-110 vs OPP", statLine: p.statLine, bbScore: [71.4, 86.9, 90.3, 98.6][i % 4]!, finish,
-    serial: finish === "gold" ? 12 : finish === "moment" ? 7 : null, printRun: finish === "gold" ? 50 : finish === "moment" ? 10 : null,
-    stamps: finish === "moment" ? ["pts50", "threes9"] : finish === "gold" ? ["reb20"] : finish === "foil" ? ["rec150"] : [],
+    serial: finish === "goldfoil" ? 12 : finish === "moment" ? 7 : null, printRun: finish === "goldfoil" ? 50 : finish === "moment" ? 10 : null,
+    stamps: finish === "moment" ? ["pts50", "threes9"] : finish === "goldfoil" ? ["reb20"] : finish === "holo" ? ["rec150"] : [],
   };
 }
 
@@ -2263,17 +2146,17 @@ export async function explainerImage(): Promise<Blob | null> {
   // Inside a pack.
   heading("Inside a pack", "3 SET CARDS + 1 MULTIPLIER");
   const row = y, cw = 230, gap = (W - 140 - cw * 4) / 3, s = cw / CARD_W;
-  (["standard", "foil", "gold"] as const).forEach((f, i) => place((gg) => drawSetCard(gg, explainerSetCard(i, f, EXPLAINER_SETS[i]!)), 70 + i * (cw + gap), row, s));
-  place((gg) => drawMultiplierCard(gg, { sport: "nba", stat: "blk", finish: "foil", strength: 1.5, setColor: EXPLAINER_SETS[2]!.setColor }), 70 + 3 * (cw + gap), row, s);
+  (["base", "holo", "goldfoil"] as const).forEach((f, i) => place((gg) => drawSetCard(gg, explainerSetCard(i, f, EXPLAINER_SETS[i]!)), 70 + i * (cw + gap), row, s));
+  place((gg) => drawMultiplierCard(gg, { sport: "nba", stat: "blk", finish: "holo", strength: 1.5, setColor: EXPLAINER_SETS[2]!.setColor }), 70 + 3 * (cw + gap), row, s);
   y = row + CARD_H * s + 46;
-  (["standard", "foil", "gold"] as const).forEach((f, i) => {
+  (["base", "holo", "goldfoil"] as const).forEach((f, i) => {
     label(FINISH_LABEL[f].toUpperCase(), 70 + i * (cw + gap) + cw / 2, y);
-    label(`${(FINISH_ODDS[f] * 100).toFixed(f === "gold" ? 1 : 0)}% per card`, 70 + i * (cw + gap) + cw / 2, y + 32, muted, 20);
+    label(`${(FINISH_ODDS[f] * 100).toFixed(f === "goldfoil" ? 1 : 0)}% per card`, 70 + i * (cw + gap) + cw / 2, y + 32, muted, 20);
   });
   label("MULTIPLIER", 70 + 3 * (cw + gap) + cw / 2, y);
   label("1 in every pack", 70 + 3 * (cw + gap) + cw / 2, y + 32, muted, 20);
   y += 90;
-  body("Set Cards are real games — date, final score, box score and BB Score. Big games get foil stamps like 50-Point Game or Playoff Game. Gold cards have only 50 numbered copies. Moments (0.2%) are the biggest games of the night. Odds are published and the same for everyone.");
+  body("Set Cards are real games — date, final score, box score and BB Score, printed over the player's city. Six finishes, rarest last: Base, Holo, Refractor, Cracked Ice (250 printed), Gold Foil (50) and Superfractor (10). Big games get foil seals like 50-Point Game or Playoff Game. Moments (0.2%) are the biggest games of the night. Odds are printed on every pack and the same for everyone.");
 
   // Player Card.
   heading("Your Player Card", "LEVEL UP FROM BASE TO GOAT");
@@ -2293,8 +2176,8 @@ export async function explainerImage(): Promise<Blob | null> {
   // Multipliers.
   heading("Multipliers", "BOOST HIS NEXT GAME");
   const mr = y, ms = 0.3;
-  place((gg) => drawMultiplierCard(gg, { sport: "nba", stat: "blk", finish: "gold", strength: 2, setColor: EXPLAINER_SETS[3]!.setColor }), 70, mr, ms);
-  place((gg) => drawMultiplierCard(gg, { sport: "nfl", stat: "rush_yd", finish: "standard", strength: 1.25, setColor: EXPLAINER_SETS[2]!.setColor }), 70 + CARD_W * ms + 30, mr, ms);
+  place((gg) => drawMultiplierCard(gg, { sport: "nba", stat: "blk", finish: "goldfoil", strength: 2, setColor: EXPLAINER_SETS[3]!.setColor }), 70, mr, ms);
+  place((gg) => drawMultiplierCard(gg, { sport: "nfl", stat: "rush_yd", finish: "base", strength: 1.25, setColor: EXPLAINER_SETS[2]!.setColor }), 70 + CARD_W * ms + 30, mr, ms);
   const textX = 70 + CARD_W * ms * 2 + 70;
   reset();
   g.textAlign = "left";

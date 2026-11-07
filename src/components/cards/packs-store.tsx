@@ -20,7 +20,7 @@ import {
   FOIL_PITY,
   FREE_PACKS_PER_DAY,
   GOLD_PITY,
-  GOLD_PRINT,
+  PRINT_RUN,
   MOMENT_PACK_COPIES,
   MULTIPLIER_ODDS,
   multiplierStatsFor,
@@ -63,17 +63,17 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             </tbody>
           </table>
           <ul className="list-disc space-y-1 pl-5">
-            <li>Gold cards have {GOLD_PRINT} numbered copies per game. Moments have {MOMENT_PACK_COPIES} pack copies (#6–#10); the other 5 are claimed from drops.</li>
-            <li>If every copy of a finish is gone, or there's no game for it yet, that card drops one finish (Moment → Gold → Foil → Standard).</li>
+            <li>Numbered finishes per game: Cracked Ice {PRINT_RUN.ice}, Gold Foil {PRINT_RUN.goldfoil}, Superfractor {PRINT_RUN.super}. Moments have {MOMENT_PACK_COPIES} pack copies (#6–#10); the other 5 are claimed from drops.</li>
+            <li>If every copy of a finish is gone, or there's no game for it yet, that card drops one finish (Moment → Superfractor → Gold Foil → Cracked Ice → Refractor → Holo → Base).</li>
             <li>Bigger games show up more often within a finish. The same player never appears twice in one pack.</li>
             <li>NFL packs come two ways: <strong className="text-foreground">Offense</strong> (QBs, running backs, receivers and tight ends, kickers) and <strong className="text-foreground">Defense</strong> (every defensive player, 100 BB Points cheaper). Offensive linemen aren't in packs. Each pack's Multiplier matches its side.</li>
-            <li><strong className="text-foreground">Guarantees:</strong> Foil or better after {FOIL_PITY} packs in a row without one; Gold or better on the {GOLD_PITY}th pack without one.</li>
-            <li>Duplicates turn into Set Points ({FINISHES.map((f) => `${FINISH_LABEL[f]} ${DUPE_POINTS[f]}`).join(", ")}). {CRAFT_COST} Set Points makes a Standard card of any game you're missing from the live set.</li>
+            <li><strong className="text-foreground">Guarantees:</strong> Holo or better after {FOIL_PITY} packs in a row without one; Gold Foil or better on the {GOLD_PITY}th pack without one.</li>
+            <li>Duplicates turn into Set Points ({FINISHES.map((f) => `${FINISH_LABEL[f]} ${DUPE_POINTS[f]}`).join(", ")}). {CRAFT_COST} Set Points makes a Base card of any game you're missing from the live set.</li>
           </ul>
           <table className="w-full text-left text-[13px]">
             <thead className="text-[11px] uppercase tracking-wide"><tr><th className="py-1">Multiplier</th><th className="py-1 text-right">Chance</th><th className="py-1 text-right">Strength</th></tr></thead>
             <tbody>
-              {(["gold", "foil", "standard"] as const).map((f) => (
+              {(["goldfoil", "holo", "base"] as const).map((f) => (
                 <tr key={f} className="border-t border-border">
                   <td className="py-1.5 font-semibold text-foreground">{FINISH_LABEL[f]}</td>
                   <td className="py-1.5 text-right tabular-nums">{pct(MULTIPLIER_ODDS[f])}</td>

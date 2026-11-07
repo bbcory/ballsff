@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { paintCard, paintMoment, TIER_PALETTE, MOMENT_PALETTE, type CardArtSpec, type MomentArtSpec } from "@/lib/card-art";
-import { tierIndex, tierProgress, type CardSport } from "@/lib/cards";
+import { paintMoment, MOMENT_PALETTE, type CardArtSpec, type MomentArtSpec } from "@/lib/card-art";
+import { tierProgress, type CardSport, type CardTier } from "@/lib/cards";
+import { LiveCard } from "./live-card";
 import type { DropRow, LockerCard, OwnedMoment } from "@/lib/cards.functions";
 
 /** A game to open from a card: its page lands on the player's team box score. */
@@ -104,6 +105,7 @@ export function PlayerCardArt({
   reveal = false,
   className = "",
   bestGame = null,
+  levelUp,
 }: {
   spec: CardArtSpec;
   width?: number;
@@ -113,93 +115,20 @@ export function PlayerCardArt({
   className?: string;
   /** Makes the card's "Best game" number open that game's box score. */
   bestGame?: GameRef | null;
+  /** Play the level-up reveal from this tier up to the card's tier. */
+  levelUp?: { from: CardTier; token: number; onDone?: () => void } | undefined;
 }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const reduced = useReducedMotion();
-  const { state, onMove, reset } = useTilt(interactive && !reduced);
-  const key = JSON.stringify(spec);
-
-  useEffect(() => {
-    if (ref.current) void paintCard(ref.current, spec, width);
-    // spec is compared by value through `key`
-  }, [key, width]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const level = tierIndex(spec.tier);
-  const radius = width * 0.056;
-  const pal = TIER_PALETTE[spec.tier];
-  const wrap: CSSProperties = {
-    width: "100%",
-    maxWidth: width,
-    aspectRatio: "1000 / 1400",
-    transform: `perspective(900px) rotateX(${state.rx}deg) rotateY(${state.ry}deg)`,
-    transition: state.active ? "transform 60ms linear" : "transform 400ms ease",
-    ...(interactive ? { touchAction: "none" as const } : {}),
-  };
-
   return (
-    <div className={`w-full ${reveal && !reduced ? "animate-[cardReveal_900ms_cubic-bezier(.2,.8,.2,1)_both]" : ""} ${className}`} style={{ maxWidth: width }}>
-    <div
-      className="relative select-none"
-      style={wrap}
-      onPointerMove={onMove}
-      onPointerLeave={reset}
-      onPointerUp={reset}
-      onPointerCancel={reset}
-    >
-      <canvas ref={ref} className="block h-full w-full" aria-label={`${spec.name} ${spec.tier} card`} role="img" />
-      {/* Light that follows the tilt; stronger as tiers climb. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          borderRadius: radius,
-          background: `radial-gradient(circle at ${state.x}% ${state.y}%, rgba(255,255,255,${0.06 + level * 0.025}), rgba(255,255,255,0) 55%)`,
-          mixBlendMode: "screen",
-        }}
-      />
-      {level >= 4 && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{
-            borderRadius: radius,
-            background: `linear-gradient(${105 + state.ry * 3}deg, rgba(255,120,200,0) 30%, rgba(255,150,220,0.12) 42%, rgba(140,220,255,0.14) 50%, rgba(190,255,200,0.1) 58%, rgba(255,255,255,0) 70%)`,
-            mixBlendMode: "screen",
-          }}
-        />
-      )}
+    <LiveCard kind="player" spec={spec} width={width} interactive={interactive} reveal={reveal} className={className} levelUp={levelUp}>
       {bestGame && (
         <BoxScoreLink
           game={bestGame}
           label="Open the box score from his best game"
           className="absolute z-10 rounded-md outline-none ring-primary focus-visible:ring-2 active:bg-primary/15"
-          style={{ left: "35%", top: "82%", width: "27%", height: "12%" }}
+          style={{ left: "28%", top: "86%", width: "22%", height: "8%" }}
         />
       )}
-      {spec.tier === "legend" && !reduced && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 animate-[cardAurora_9s_ease-in-out_infinite]"
-          style={{
-            borderRadius: radius,
-            background: "linear-gradient(120deg, rgba(255,90,150,0) 20%, rgba(255,120,160,0.16) 40%, rgba(140,110,255,0.16) 60%, rgba(255,90,150,0) 80%)",
-            backgroundSize: "250% 250%",
-            mixBlendMode: "screen",
-          }}
-        />
-      )}
-      {spec.tier === "goat" && !reduced && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 animate-[cardSparkle_3.2s_ease-in-out_infinite]"
-          style={{
-            borderRadius: radius,
-            backgroundImage: `radial-gradient(1.5px 1.5px at 20% 30%, ${pal.accent}, transparent), radial-gradient(1.5px 1.5px at 70% 18%, ${pal.accent}, transparent), radial-gradient(2px 2px at 82% 62%, ${pal.accent}, transparent), radial-gradient(1.5px 1.5px at 35% 74%, ${pal.accent}, transparent), radial-gradient(1px 1px at 55% 45%, #fff, transparent), radial-gradient(1.5px 1.5px at 12% 88%, ${pal.accent}, transparent)`,
-          }}
-        />
-      )}
-    </div>
-    </div>
+    </LiveCard>
   );
 }
 

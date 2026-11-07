@@ -45,7 +45,7 @@ function sampleSet(set: { name: string; number: number; color: string; design: S
     design: set.design, setName: set.name, setNumber: set.number, setColor: set.color, sport: "nba", name: ["Big Night", "Your Guy", "Clutch Game", "Career High"][i % 4]!,
     position: "G", team: "BB", opponent: "OPP", jersey: ["7", "3", "11", "0"][i % 4]!, teamColor: ["#1d428a", "#ce1141", "#007a33", "#5a2d81"][i % 4],
     gameDate: "2026-11-05", finalScore: "W 118-110 vs OPP", statLine: { pts: 41, reb: 8, ast: 9, fg3m: 6 }, bbScore: 94.2, finish,
-    serial: finish === "moment" ? 7 : finish === "gold" ? 12 : null, printRun: finish === "moment" ? 10 : finish === "gold" ? 50 : null, stamps: finish === "standard" ? [] : ["pts40"],
+    serial: finish === "moment" ? 7 : finish === "goldfoil" ? 12 : finish === "ice" ? 88 : finish === "super" ? 3 : null, printRun: finish === "moment" ? 10 : finish === "goldfoil" ? 50 : finish === "ice" ? 250 : finish === "super" ? 10 : null, stamps: finish === "base" ? [] : ["pts40"],
   };
 }
 
@@ -77,8 +77,8 @@ function Steps({
         <>
           <div className="relative mx-auto mb-4 flex h-56 w-full max-w-[300px] items-center justify-center">
             <div aria-hidden className="absolute inset-0 rounded-full blur-3xl" style={{ background: `radial-gradient(circle, ${s.color}66, transparent 70%)` }} />
-            <div className="absolute left-0 top-8 w-[84px] -rotate-12"><SetCardArt spec={sampleSet(s, "foil", 1)} width={84} interactive={false} /></div>
-            <div className="absolute right-0 top-8 w-[84px] rotate-12"><SetCardArt spec={sampleSet(s, "gold", 2)} width={84} interactive={false} /></div>
+            <div className="absolute left-0 top-8 w-[84px] -rotate-12"><SetCardArt spec={sampleSet(s, "holo", 1)} width={84} interactive={false} /></div>
+            <div className="absolute right-0 top-8 w-[84px] rotate-12"><SetCardArt spec={sampleSet(s, "goldfoil", 2)} width={84} interactive={false} /></div>
             <div className="relative z-10 w-[118px] animate-[packFloat_3.4s_ease-in-out_infinite]">
               <PackArt spec={{ design: packSet.design, setName: packSet.name, setNumber: packSet.number, setColor: packSet.color, tagline: packSet.tagline, sport: "nba" }} width={118} interactive={false} />
             </div>
@@ -101,7 +101,7 @@ function Steps({
             <p><strong className="text-foreground">Set Cards</strong> — real games from packs. Every one you own of a player adds XP to his Player Card. More cards and more sets multiply it.</p>
           </div>
           <div className="flex items-center gap-3">
-            <div className="w-14 shrink-0"><MultiplierArt spec={{ sport: "nba", stat: "blk", finish: "foil", strength: 1.5, setColor: s.color }} width={56} interactive={false} /></div>
+            <div className="w-14 shrink-0"><MultiplierArt spec={{ sport: "nba", stat: "blk", finish: "holo", strength: 1.5, setColor: s.color }} width={56} interactive={false} /></div>
             <p><strong className="text-foreground">Multipliers</strong> — put one on a Player Card. His next game, that stat (blocks, assists, rushing yards…) earns bonus XP.</p>
           </div>
         </div>
@@ -109,19 +109,19 @@ function Steps({
     },
     {
       kicker: "Rarer is better",
-      title: "Four finishes",
+      title: "Six finishes",
       body: (
         <>
-          <div className="mx-auto mb-3 grid max-w-[300px] grid-cols-4 gap-1.5">
-            {FINISHES.map((f, i) => (
+          <div className="mx-auto mb-3 grid max-w-[320px] grid-cols-4 gap-1.5">
+            {FINISHES.filter((f) => f !== "moment").slice(0, 6).map((f, i) => (
               <div key={f} className="text-center">
                 <SetCardArt spec={sampleSet(s, f, i)} width={70} interactive={false} />
                 <p className="mt-1 text-[10px] font-bold uppercase">{FINISH_LABEL[f]}</p>
-                <p className="text-[9px] text-muted-foreground">{(FINISH_ODDS[f] * 100).toFixed(f === "standard" || f === "foil" ? 0 : 1)}%</p>
+                <p className="text-[9px] text-muted-foreground">{(FINISH_ODDS[f] * 100).toFixed(FINISH_ODDS[f] >= 0.05 ? 0 : 1)}%</p>
               </div>
             ))}
           </div>
-          <p>Gold cards have 50 numbered copies. Moments — the biggest games of the night — have {MOMENT_COPIES * 2}: {MOMENT_COPIES} to claim and {MOMENT_COPIES} hidden in packs. Odds are published and the same for everyone, and a new set with its own design drops every two weeks.</p>
+          <p>The finish is the rarity: it's the foil the card is printed with, and it moves when you tilt. Cracked Ice (250), Gold Foil (50) and Superfractor (10) are numbered. Moments — the biggest games of the night — have {MOMENT_COPIES * 2}: {MOMENT_COPIES} to claim and {MOMENT_COPIES} hidden in packs. Odds are published and the same for everyone, and a new set with its own design drops every two weeks.</p>
         </>
       ),
     },

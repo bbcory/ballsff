@@ -25,6 +25,7 @@ function slug(text: string) {
 }
 
 export function SetCardSheet({ card, open, onOpenChange, owned = true }: { card: SetCardView | null; open: boolean; onOpenChange: (o: boolean) => void; owned?: boolean }) {
+  const [flipped, setFlipped] = useState(false);
   if (!card) return null;
   const spec = specFromSetCard(card);
   return (
@@ -34,7 +35,8 @@ export function SetCardSheet({ card, open, onOpenChange, owned = true }: { card:
           <SheetTitle className="font-display text-2xl uppercase tracking-wide">{card.name}</SheetTitle>
         </SheetHeader>
         <div className="mt-2 flex flex-col items-center gap-3">
-          <SetCardArt spec={spec} width={300} />
+          <SetCardArt spec={spec} width={300} flipped={flipped} />
+          <Button type="button" variant="outline" size="sm" className="h-8 text-[11px] font-bold uppercase" onClick={() => setFlipped((f) => !f)}>{flipped ? "Show the front" : "Flip · the game line"}</Button>
           <p className="text-[12px] font-bold uppercase tracking-widest" style={{ color: card.setColor }}>
             {card.setName} · {FINISH_LABEL[card.finish]}{card.serial && card.printRun ? ` · #${card.serial} of ${card.printRun}` : ""}
           </p>
@@ -177,8 +179,7 @@ export function Binder() {
   if (binder.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Opening your binder…</LoadingLine>;
   if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">Couldn't load your binder. Pull to refresh.</p>;
   const setsWithCards = data.sets.filter((s) => data.cards.some((c) => c.setId === s.id));
-  const counts = { foil: 0, gold: 0, moment: 0 };
-  for (const c of data.cards) if (c.finish !== "standard") counts[c.finish] += 1;
+  const numbered = data.cards.filter((c) => finishRank(c.finish) >= finishRank("ice")).length;
 
   return (
     <div className="space-y-4">
@@ -186,7 +187,7 @@ export function Binder() {
         {[
           ["Set Cards", data.cards.length],
           ["Sets", setsWithCards.length],
-          ["Gold+", counts.gold + counts.moment],
+          ["Numbered", numbered],
           ["Set Points", data.setPoints],
         ].map(([label, value]) => (
           <div key={String(label)} className="rounded-lg bg-surface-2 p-2">

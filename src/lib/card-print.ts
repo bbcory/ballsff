@@ -1,0 +1,349 @@
+/**
+ * Cards 2.1 — the printed layers the GPU renderer composes.
+ *
+ * Player Card: `playerMask` (the engraved numeral the stone is cut around) and
+ * `drawPlayerOverlay` (hallmarks, name, stats, cut edge) drawn over the gem.
+ * Set Card: `drawSetPrint` (the set's scene over the team's city: sky, arch,
+ * skyline, sculpted number, plates, seals, serial, frame), `setMasks` (what the
+ * foil and the emboss key off) and `drawSetBack` (the game line on the back).
+ *
+ * Everything here is 2D canvas at CARD_W×CARD_H with fixed colors, so the same
+ * code feeds live cards, stills and exported images.
+ */
+import { heroText, type CardArtSpec, type SetCardArtSpec } from "./card-art";
+import { FOILS, MATERIALS, SKY, type SkyPreset } from "./card-materials";
+import { TIER_LABEL, type CardSport } from "./cards";
+import { STAMPS, type StampKey } from "./packs";
+import { drawSkyline, skylineFor } from "./skylines";
+
+type Ctx = CanvasRenderingContext2D;
+
+// Card size and fonts, same as card-art.ts (kept local so the two modules can import each other).
+const W = 1000, H = 1400;
+const DISPLAY_FONT = "'Bebas Neue', 'Archivo', 'Impact', sans-serif";
+const BODY_FONT = "'Barlow', 'Inter', system-ui, -apple-system, sans-serif";
+/** Chamfer on the Player Card's cut corners. */
+export const PLAYER_CUT = 58;
+export const IVORY = "#f6efe0";
+const GOLD = "#e7c778", GOLD_DEEP = "#8a6a2a";
+
+function rr(g: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+export function octo(g: Ctx, x: number, y: number, w: number, h: number, k: number) {
+  g.beginPath(); g.moveTo(x + k, y); g.lineTo(x + w - k, y); g.lineTo(x + w, y + k); g.lineTo(x + w, y + h - k); g.lineTo(x + w - k, y + h); g.lineTo(x + k, y + h); g.lineTo(x, y + h - k); g.lineTo(x, y + k); g.closePath();
+}
+function fit(g: Ctx, text: string, font: (s: number) => string, start: number, max: number, min = 20) {
+  let s = start; g.font = font(s);
+  while (s > min && g.measureText(text).width > max) { s -= 2; g.font = font(s); }
+  return s;
+}
+function hex(c: string): [number, number, number] {
+  const h = c.replace("#", ""); const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function a(c: string, al: number) { const [r, g, b] = hex(c); return `rgba(${r},${g},${b},${al})`; }
+function mix(x: string, y: string, t: number) { const A = hex(x), B = hex(y); return `rgb(${Math.round(A[0] + (B[0] - A[0]) * t)},${Math.round(A[1] + (B[1] - A[1]) * t)},${Math.round(A[2] + (B[2] - A[2]) * t)})`; }
+/** Engraved text: a dark offset under a light face. */
+function eng(g: Ctx, t: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign, sp: string) {
+  g.save(); g.font = font; g.textAlign = align; g.textBaseline = "alphabetic"; (g as unknown as { letterSpacing: string }).letterSpacing = sp;
+  g.fillStyle = "rgba(0,0,0,0.65)"; g.fillText(t, x, y + 2); g.fillStyle = color; g.fillText(t, x, y); g.restore();
+}
+function splitName(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { first: "", last: (parts[0] ?? "PLAYER").toUpperCase() };
+  const suffix = /^(jr\.?|sr\.?|ii|iii|iv|v)$/i;
+  let last = parts.pop()!;
+  if (suffix.test(last) && parts.length > 1) last = `${parts.pop()!} ${last}`;
+  return { first: parts.join(" ").toUpperCase(), last: last.toUpperCase() };
+}
+function validHex(c: string | undefined) { return c && /^#?[0-9a-f]{6}$/i.test(c) ? (c.startsWith("#") ? c : `#${c}`) : null; }
+function layerData(w: number, h: number, draw: (g: Ctx) => void, blur = 0): Uint8ClampedArray {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d")!;
+  if (blur) g.filter = `blur(${blur}px)`;
+  draw(g);
+  return g.getImageData(0, 0, w, h).data;
+}
+
+/* ================================================================ PLAYER */
+
+export const MASK_W = 500, MASK_H = 700;
+/** Where the numeral sits on the Player Card (card coordinates). */
+const NUM_CX = W / 2, NUM_CY = 560, NUM_SIZE = 560, NUM_MAX_W = 760;
+
+function numeralFont(g: Ctx, text: string, scale: number) {
+  const size = fit(g, text, (s) => `${s}px ${DISPLAY_FONT}`, NUM_SIZE * scale, NUM_MAX_W * scale, 120 * scale);
+  return size;
+}
+
+/**
+ * The engraved numeral: R hard glyph, G soft glyph (the bevel comes from its
+ * gradient), B wide glow (the back-light spilling into the stone), A the two
+ * team stripes inlaid in the glyph (128 = first color, 255 = second).
+ */
+export function playerMask(spec: Pick<CardArtSpec, "jersey" | "name">): { width: number; height: number; data: Uint8Array } {
+  const w = MASK_W, h = MASK_H, k = w / W;
+  const text = heroText(spec);
+  const glyph = (g: Ctx) => {
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+    numeralFont(g, text, k);
+    g.fillText(text, NUM_CX * k, NUM_CY * k);
+  };
+  const r = layerData(w, h, glyph), s = layerData(w, h, glyph, 3), b = layerData(w, h, glyph, 34);
+  const st = layerData(w, h, (g) => {
+    const size = numeralFont(g, text, k);
+    g.fillStyle = "rgb(128,128,128)"; g.fillRect(0, NUM_CY * k + size * 0.05, w, size * 0.022);
+    g.fillStyle = "#fff"; g.fillRect(0, NUM_CY * k + size * 0.085, w, size * 0.012);
+  });
+  const data = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i += 1) { data[i * 4] = r[i * 4 + 3]!; data[i * 4 + 1] = s[i * 4 + 3]!; data[i * 4 + 2] = Math.min(255, b[i * 4 + 3]! * 2.2); data[i * 4 + 3] = st[i * 4]!; }
+  return { width: w, height: h, data };
+}
+
+/** Second inlay color next to the team color: ivory, so any team's stripe reads. */
+export function teamStripes(spec: Pick<CardArtSpec, "teamColor">): [string, string] {
+  return [validHex(spec.teamColor) ?? "#8aa0b8", "#f4ecd8"];
+}
+
+/**
+ * Everything on a Player Card that isn't the stone: hallmarks, name, stats and
+ * the cut edge. Drawn over the GPU layer, cached per spec by the component.
+ */
+export function drawPlayerOverlay(g: Ctx, spec: CardArtSpec) {
+  const m = MATERIALS[spec.tier];
+  const mint1 = spec.mint === 1;
+  const hm = mint1 ? "#ffe9b0" : "#ffffff";
+  g.save();
+  octo(g, 0, 0, W, H, PLAYER_CUT); g.clip();
+  let gr = g.createLinearGradient(0, 900, 0, H); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.5, "rgba(0,0,0,0.5)"); gr.addColorStop(1, "rgba(0,0,0,0.7)"); g.fillStyle = gr; g.fillRect(0, 900, W, 500);
+  gr = g.createLinearGradient(0, 0, 0, 260); gr.addColorStop(0, "rgba(0,0,0,0.4)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, 260);
+  eng(g, "BB SPORTS", 110, 148, `600 20px ${BODY_FONT}`, "#fff", "left", "0.3em");
+  eng(g, m.hallmark, 110, 178, `500 14px ${BODY_FONT}`, "rgba(255,255,255,0.8)", "left", "0.25em");
+  eng(g, `Nº ${String(spec.mint).padStart(4, "0")}`, W - 110, 148, `600 22px ${BODY_FONT}`, hm, "right", "0.12em");
+  const ownerLine = spec.owner ? spec.owner.toUpperCase() : "FIRST OWNER";
+  eng(g, mint1 ? `${ownerLine} · MINT 1` : ownerLine, W - 110, 178, `500 14px ${BODY_FONT}`, mint1 ? "rgba(255,233,176,0.9)" : "rgba(255,255,255,0.8)", "right", "0.25em");
+  if (mint1) { g.save(); g.translate(W - 126, 230); g.strokeStyle = "rgba(255,233,176,0.9)"; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 14, 0, 7); g.stroke(); g.fillStyle = "rgba(255,233,176,0.95)"; g.font = `700 14px ${BODY_FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("1", 0, 1); g.restore(); }
+  const { first, last } = splitName(spec.name);
+  if (first) eng(g, first, W / 2, 1010, `500 28px ${BODY_FONT}`, "rgba(255,255,255,0.85)", "center", "0.4em");
+  g.save();
+  const sz = fit(g, last, (s) => `${s}px ${DISPLAY_FONT}`, 104, W - 220, 44);
+  g.textAlign = "center"; g.font = `${sz}px ${DISPLAY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.06em";
+  g.fillStyle = "rgba(0,0,0,0.8)"; g.fillText(last, W / 2 + 6, 1104);
+  gr = g.createLinearGradient(0, 1030, 0, 1100); gr.addColorStop(0, "#fff"); gr.addColorStop(0.5, m.kind === "metal" ? m.light : "#fff"); gr.addColorStop(1, m.kind === "metal" ? mix(m.mid, "#ffffff", 0.3) : m.light); g.fillStyle = gr; g.fillText(last, W / 2 + 4, 1100);
+  g.restore();
+  g.fillStyle = "rgba(255,255,255,0.5)"; g.fillRect(W / 2 - 150, 1128, 300, 1);
+  const num = (spec.jersey ?? "").replace(/[^0-9]/g, "");
+  eng(g, [spec.position.toUpperCase(), spec.team.toUpperCase(), num ? `Nº ${num}` : spec.season].filter(Boolean).join("   ·   "), W / 2, 1168, `500 20px ${BODY_FONT}`, "rgba(255,255,255,0.75)", "center", "0.2em");
+  const stats: Array<[string, string]> = [["MINT", spec.mint.toLocaleString()], ["BEST", spec.bestScore ? spec.bestScore.toFixed(1) : "—"], ["XP", Math.floor(spec.xp).toLocaleString()], [spec.setCards != null ? "SET CARDS" : "GAMES", spec.setCards != null ? String(spec.setCards) : String(spec.games)]];
+  stats.forEach(([k2, v], i) => { const x = 170 + i * 220; eng(g, k2, x, 1225, `500 13px ${BODY_FONT}`, "rgba(255,255,255,0.55)", "center", "0.25em"); eng(g, v, x, 1262, `600 30px ${BODY_FONT}`, "#fff", "center", "0.02em"); });
+  eng(g, TIER_LABEL[spec.tier].toUpperCase(), W / 2, 1328, `600 14px ${BODY_FONT}`, "rgba(255,255,255,0.6)", "center", "0.45em");
+  g.restore();
+  octo(g, 0, 0, W, H, PLAYER_CUT); g.lineWidth = 10; g.strokeStyle = `rgba(255,255,255,${m.kind === "opal" ? 0.35 : 0.6})`; g.stroke();
+  octo(g, 7, 7, W - 14, H - 14, PLAYER_CUT - 4); g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.55)"; g.stroke();
+  octo(g, 14, 14, W - 28, H - 28, PLAYER_CUT - 8); g.lineWidth = 1.5; g.strokeStyle = "rgba(255,255,255,0.45)"; g.stroke();
+}
+
+/* =================================================================== SET */
+
+const SET_STATS: Record<CardSport, Array<[string, string]>> = {
+  nfl: [["pass_yd", "PASS YDS"], ["pass_td", "PASS TD"], ["rush_yd", "RUSH YDS"], ["rush_td", "RUSH TD"], ["rec", "REC"], ["rec_yd", "REC YDS"], ["rec_td", "REC TD"], ["sacks", "SACKS"], ["def_int", "INT"], ["tackles", "TKL"], ["fgm", "FG"]],
+  nba: [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["fg3m", "3PM"]],
+};
+
+function statLine(sport: CardSport, stats: Record<string, number>, max: number) {
+  const out: string[] = [];
+  for (const [key, label] of SET_STATS[sport]) {
+    const v = stats[key];
+    if (typeof v !== "number" || !Number.isFinite(v) || v === 0) continue;
+    out.push(`${Number.isInteger(v) ? v : v.toFixed(1)} ${label}`);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+function longDate(date: string) {
+  const d = new Date(`${date.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return date;
+  return `${String(d.getUTCMonth() + 1).padStart(2, "0")} · ${String(d.getUTCDate()).padStart(2, "0")} · ${String(d.getUTCFullYear()).slice(2)}`;
+}
+
+/** Placement of the two seals and the set pin (shared by the print and its mask). */
+const SEAL_L: [number, number, number] = [118, 1035, 54], SEAL_R: [number, number, number] = [W - 118, 1035, 54];
+const PIN: [number, number] = [W / 2, 150];
+const SET_NUM_CY = 560, SET_NUM_SIZE = 520, HORIZON = 905;
+
+function setNumeralFont(g: Ctx, text: string) {
+  return fit(g, text, (s) => `${s}px ${DISPLAY_FONT}`, SET_NUM_SIZE, 700, 120);
+}
+
+/** Short word pairs for the seals. */
+function sealWords(key: StampKey): [string, string] {
+  const map: Partial<Record<StampKey, [string, string]>> = {
+    playoffs: ["PO", "PLAYOFFS"], primetime: ["PT", "PRIMETIME"], pts50: ["50", "POINTS"], pts40: ["40", "POINTS"], tripledouble: ["TD", "TRIPLE-DBL"],
+    reb20: ["20", "REBOUNDS"], ast15: ["15", "ASSISTS"], blk7: ["7", "BLOCKS"], stl6: ["6", "STEALS"], threes9: ["9", "THREES"], pass400: ["400", "YARDS"], passtd5: ["5", "TD PASSES"],
+  };
+  const hit = map[key];
+  if (hit) return hit;
+  const words = STAMPS[key].toUpperCase().split(" ");
+  return [words[0]!.slice(0, 3), words.slice(1).join(" ") || words[0]!];
+}
+
+function seal(g: Ctx, [cx, cy, r]: [number, number, number], key: StampKey, col: string) {
+  const [label, sub] = sealWords(key);
+  g.save(); g.translate(cx, cy); g.rotate(-0.12);
+  const gr = g.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r); gr.addColorStop(0, "#fff6dc"); gr.addColorStop(0.5, col); gr.addColorStop(1, "#6b4e1c"); g.fillStyle = gr;
+  g.beginPath(); for (let i = 0; i < 40; i += 1) { const an = (i / 40) * Math.PI * 2, rad = i % 2 ? r : r * 0.9; g.lineTo(Math.cos(an) * rad, Math.sin(an) * rad); } g.closePath(); g.fill();
+  g.strokeStyle = "rgba(60,40,10,0.5)"; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, r * 0.72, 0, 7); g.stroke();
+  g.fillStyle = "#2a1c08"; g.textAlign = "center"; g.textBaseline = "middle";
+  fit(g, label, (s) => `700 ${s}px ${DISPLAY_FONT}`, r * 0.62, r * 1.1, 14); g.fillText(label, 0, -r * 0.06);
+  fit(g, sub, (s) => `700 ${s}px ${BODY_FONT}`, r * 0.2, r * 1.2, 8); g.fillText(sub, 0, r * 0.42);
+  g.restore();
+}
+
+function weather(g: Ctx, sky: SkyPreset, seed: number) {
+  let s = seed; const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  g.save();
+  if (sky.weather === "rain") {
+    g.strokeStyle = "rgba(200,220,255,0.18)"; g.lineWidth = 1.2;
+    for (let i = 0; i < 260; i += 1) { const x = rnd() * W, y = rnd() * HORIZON, l = 20 + rnd() * 40; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 6, y + l); g.stroke(); }
+    const gr = g.createLinearGradient(0, HORIZON, 0, HORIZON + 260); gr.addColorStop(0, "rgba(120,170,255,0.25)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, HORIZON, W, 260);
+  } else if (sky.weather === "fog") {
+    for (let i = 0; i < 5; i += 1) { const gr = g.createLinearGradient(0, HORIZON - 200 + i * 60, 0, HORIZON + 60); gr.addColorStop(0, "rgba(220,228,236,0)"); gr.addColorStop(0.6, `rgba(220,228,236,${0.12 + i * 0.05})`); gr.addColorStop(1, "rgba(220,228,236,0)"); g.fillStyle = gr; g.fillRect(0, HORIZON - 260, W, 360); }
+  } else if (sky.weather === "snow") {
+    g.fillStyle = "rgba(255,255,255,0.8)"; for (let i = 0; i < 220; i += 1) { g.beginPath(); g.arc(rnd() * W, rnd() * H, 0.8 + rnd() * 2.2, 0, 7); g.fill(); }
+  } else if (sky.weather === "heat") {
+    g.globalAlpha = 0.5; for (let i = 0; i < 14; i += 1) { const y = HORIZON - 120 + i * 9; const gr = g.createLinearGradient(0, y, 0, y + 5); gr.addColorStop(0, "rgba(255,180,100,0)"); gr.addColorStop(0.5, `rgba(255,190,110,${0.05 + (i % 3) * 0.03})`); gr.addColorStop(1, "rgba(255,180,100,0)"); g.fillStyle = gr; g.fillRect(0, y, W, 5); }
+  }
+  g.restore();
+}
+
+/**
+ * The printed Set Card. The set decides the hour and weather; the player's team
+ * decides the city; the finish is applied on top by the GPU (or faked by the 2D
+ * fallback in card-art.ts).
+ */
+export function drawSetPrint(g: Ctx, spec: SetCardArtSpec) {
+  const sky = SKY[spec.design];
+  const accent = spec.finish === "goldfoil" || spec.finish === "moment" ? GOLD : sky.accent;
+  const text = heroText(spec);
+  const teamA = validHex(spec.teamColor) ?? sky.accent, teamB = "#f4ecd8";
+  const seed = spec.name.length * 31 + spec.gameDate.length;
+  g.save();
+  rr(g, 0, 0, W, H, 56); g.clip();
+  // sky
+  let gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, sky.sky[0]); gr.addColorStop(0.35, sky.sky[1]); gr.addColorStop(0.58, sky.sky[2]); gr.addColorStop(0.66, sky.sky[2]); gr.addColorStop(0.7, sky.sky[3]); gr.addColorStop(1, "#0a0b12"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  if (sky.disc) {
+    const dx = W * sky.discX;
+    gr = g.createRadialGradient(dx, HORIZON - 5, 0, dx, HORIZON - 5, 520); gr.addColorStop(0, a(sky.disc, 0.9)); gr.addColorStop(0.25, a(sky.disc, 0.3)); gr.addColorStop(1, a(sky.disc, 0)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    if (sky.rays) { g.save(); g.translate(dx, HORIZON); g.globalAlpha = 0.14; for (let i = 0; i < 18; i += 1) { g.rotate(Math.PI / 18); g.fillStyle = sky.disc; g.beginPath(); g.moveTo(0, 0); g.lineTo(-18, -900); g.lineTo(18, -900); g.closePath(); g.fill(); } g.restore(); }
+  } else if (sky.rays) {
+    g.save(); g.translate(W / 2, HORIZON); g.globalAlpha = 0.1; for (let i = 0; i < 18; i += 1) { g.rotate(Math.PI / 18); g.fillStyle = sky.accent; g.beginPath(); g.moveTo(0, 0); g.lineTo(-16, -900); g.lineTo(16, -900); g.closePath(); g.fill(); } g.restore();
+  }
+  // arch
+  g.save(); g.strokeStyle = a(accent, 0.55); g.lineWidth = 3; g.beginPath(); g.arc(W / 2, 640, 380, Math.PI, 0); g.lineTo(W / 2 + 380, 980); g.moveTo(W / 2 - 380, 640); g.lineTo(W / 2 - 380, 980); g.stroke();
+  g.strokeStyle = a(accent, 0.25); g.lineWidth = 16; g.beginPath(); g.arc(W / 2, 640, 400, Math.PI, 0); g.stroke(); g.restore();
+  // the city, quiet on the horizon, and its reflection
+  const sk = skylineFor(spec.sport, spec.team);
+  drawSkyline(g, sk, 0, HORIZON, W, 0.52, sky.silhouette, { color: sky.windows, density: sky.windowDensity });
+  gr = g.createLinearGradient(0, HORIZON, 0, HORIZON + 255); gr.addColorStop(0, sky.floor); gr.addColorStop(0.4, "rgba(30,20,30,0.4)"); gr.addColorStop(1, "rgba(10,11,18,0)"); g.fillStyle = gr; g.fillRect(0, HORIZON, W, 260);
+  g.save(); g.globalAlpha = 0.22; g.translate(0, HORIZON * 2); g.scale(1, -1); drawSkyline(g, sk, 0, HORIZON, W, 0.52, sky.silhouette); g.restore();
+  gr = g.createLinearGradient(W / 2 - 200, 0, W / 2 + 200, 0); gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.5, a(sky.sky[2], 0.28)); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, HORIZON, W, 300);
+  weather(g, sky, seed);
+  // sculpted number, team stripes inlaid
+  g.save(); g.translate(W / 2, SET_NUM_CY); const size = setNumeralFont(g, text); g.textAlign = "center"; g.textBaseline = "middle";
+  g.shadowColor = "rgba(0,0,0,0.7)"; g.shadowBlur = 40; g.shadowOffsetY = 18; g.fillStyle = "#3a2a14"; g.fillText(text, 0, 8); g.shadowBlur = 0; g.shadowOffsetY = 0;
+  for (let k = 8; k >= 1; k -= 1) { g.fillStyle = `rgb(${90 - k * 6},${68 - k * 5},${30 - k * 2})`; g.fillText(text, k * 0.6, k * 1.4); }
+  gr = g.createLinearGradient(-200, -260, 200, 260); gr.addColorStop(0, "#fff5d6"); gr.addColorStop(0.35, GOLD); gr.addColorStop(0.5, "#fff8e4"); gr.addColorStop(0.7, "#c9a558"); gr.addColorStop(1, GOLD_DEEP); g.fillStyle = gr; g.fillText(text, 0, 0);
+  { const off = document.createElement("canvas"); off.width = 800; off.height = 700; const o = off.getContext("2d")!; o.translate(400, 350); o.font = `${size}px ${DISPLAY_FONT}`; o.textAlign = "center"; o.textBaseline = "middle"; o.fillStyle = "#000"; o.fillText(text, 0, 0); o.globalCompositeOperation = "source-in"; o.fillStyle = teamA; o.fillRect(-400, size * 0.05, 800, size * 0.023); o.fillStyle = teamB; o.fillRect(-400, size * 0.085, 800, size * 0.013); g.drawImage(off, -400, -350); }
+  g.lineWidth = 2; g.strokeStyle = "rgba(255,250,230,0.85)"; g.strokeText(text, -1, -1); g.restore();
+  // top plate
+  g.fillStyle = "rgba(10,12,22,0.55)"; g.fillRect(0, 0, W, 150);
+  eng(g, "BB SPORTS", 70, 70, `700 22px ${BODY_FONT}`, IVORY, "left", "0.32em");
+  eng(g, `${spec.setName.toUpperCase()} · SET ${String(spec.setNumber).padStart(2, "0")}`, 70, 100, `500 14px ${BODY_FONT}`, "rgba(246,239,224,0.7)", "left", "0.3em");
+  eng(g, FOILS[spec.finish].name.toUpperCase(), W - 70, 70, `700 22px ${BODY_FONT}`, accent, "right", "0.32em");
+  const serial = spec.serial != null && spec.printRun != null ? `${String(spec.serial).padStart(3, "0")} / ${spec.printRun}` : spec.printRun != null ? `1 OF ${spec.printRun}` : "OPEN PRINT";
+  eng(g, serial, W - 70, 100, `500 15px ${BODY_FONT}`, spec.serial === 1 ? "#ffe9b0" : "rgba(246,239,224,0.8)", "right", "0.2em");
+  // bottom plate
+  gr = g.createLinearGradient(0, 1040, 0, H); gr.addColorStop(0, "rgba(8,9,16,0)"); gr.addColorStop(0.3, "rgba(8,9,16,0.85)"); gr.addColorStop(1, "rgba(8,9,16,0.98)"); g.fillStyle = gr; g.fillRect(0, 1040, W, 360);
+  const { first, last } = splitName(spec.name);
+  if (first) eng(g, first, W / 2, 1125, `500 26px ${BODY_FONT}`, "rgba(246,239,224,0.8)", "center", "0.45em");
+  g.save(); const nsz = fit(g, last, (s) => `${s}px ${DISPLAY_FONT}`, 96, W - 170, 44); g.font = `${nsz}px ${DISPLAY_FONT}`; g.textAlign = "center"; (g as unknown as { letterSpacing: string }).letterSpacing = "0.05em";
+  g.shadowColor = "rgba(0,0,0,0.9)"; g.shadowBlur = 14; g.shadowOffsetY = 3; gr = g.createLinearGradient(0, 1150, 0, 1215); gr.addColorStop(0, "#fff"); gr.addColorStop(1, IVORY); g.fillStyle = gr; g.fillText(last, W / 2 + 3, 1212); g.restore();
+  g.fillStyle = a(accent, 0.6); g.fillRect(W / 2 - 160, 1236, 320, 1);
+  const line = statLine(spec.sport, spec.statLine, 4);
+  const stampWords = spec.stamps.filter((s) => s !== "playoffs" && s !== "primetime").map((s) => STAMPS[s].toUpperCase());
+  const head = [...line.slice(0, 3), ...stampWords.slice(0, 1)].join("   ·   ") || `BB SCORE ${spec.bbScore.toFixed(1)}`;
+  const hsz = fit(g, head, (s) => `600 ${s}px ${BODY_FONT}`, 21, W - 160, 13);
+  eng(g, head, W / 2, 1275, `600 ${hsz}px ${BODY_FONT}`, accent, "center", "0.14em");
+  const game = [`${spec.team.toUpperCase()} ${spec.finalScore}`.trim(), spec.opponent ? `VS ${spec.opponent.toUpperCase()}` : "", longDate(spec.gameDate)].filter(Boolean).join("     ·     ");
+  const gsz = fit(g, game, (s) => `500 ${s}px ${BODY_FONT}`, 15, W - 160, 10);
+  eng(g, game, W / 2, 1310, `500 ${gsz}px ${BODY_FONT}`, "rgba(246,239,224,0.7)", "center", "0.22em");
+  const num = (spec.jersey ?? "").replace(/[^0-9]/g, "");
+  eng(g, [spec.position.toUpperCase(), spec.team.toUpperCase(), num ? `Nº ${num}` : `BB ${spec.bbScore.toFixed(1)}`].join("   ·   "), W / 2, 1350, `500 13px ${BODY_FONT}`, "rgba(246,239,224,0.5)", "center", "0.3em");
+  // frame
+  g.strokeStyle = a(accent, 0.9); g.lineWidth = 6; rr(g, 14, 14, W - 28, H - 28, 34); g.stroke();
+  g.strokeStyle = "rgba(255,250,230,0.5)"; g.lineWidth = 1.5; rr(g, 28, 28, W - 56, H - 56, 24); g.stroke();
+  // set pin
+  g.save(); g.translate(PIN[0], PIN[1]); g.fillStyle = "#0f1220"; g.strokeStyle = accent; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -22); g.lineTo(26, 0); g.lineTo(0, 22); g.lineTo(-26, 0); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = accent; g.font = `700 14px ${BODY_FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(spec.setName.trim().charAt(0).toUpperCase() || "S", 0, 1); g.restore();
+  // seals: the two biggest game-day stamps
+  const seals = sealsFor(spec.stamps);
+  if (seals[0]) seal(g, SEAL_L, seals[0], GOLD);
+  if (seals[1]) seal(g, SEAL_R, seals[1], "#e3b35a");
+  g.restore();
+}
+
+/** Which two stamps become foil seals: milestones first, then playoffs, then primetime. */
+export function sealsFor(stamps: StampKey[]): StampKey[] {
+  const order = (s: StampKey) => (s === "primetime" ? 2 : s === "playoffs" ? 1 : 0);
+  return [...stamps].sort((x, y) => order(x) - order(y)).slice(0, 2);
+}
+
+/** Masks for the foil program: R number, G number soft, B seals + pin, A frame + name + hallmarks. */
+export function setMasks(spec: SetCardArtSpec): { width: number; height: number; data: Uint8Array } {
+  const w = W, h = H;
+  const text = heroText(spec);
+  const num = (g: Ctx) => { g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; setNumeralFont(g, text); g.fillText(text, W / 2, SET_NUM_CY); };
+  const r = layerData(w, h, num), s = layerData(w, h, num, 3);
+  const seals = sealsFor(spec.stamps);
+  const b = layerData(w, h, (g) => { g.fillStyle = "#fff"; if (seals[0]) { g.beginPath(); g.arc(SEAL_L[0], SEAL_L[1], SEAL_L[2], 0, 7); g.fill(); } if (seals[1]) { g.beginPath(); g.arc(SEAL_R[0], SEAL_R[1], SEAL_R[2], 0, 7); g.fill(); } g.beginPath(); g.moveTo(PIN[0], PIN[1] - 22); g.lineTo(PIN[0] + 26, PIN[1]); g.lineTo(PIN[0], PIN[1] + 22); g.lineTo(PIN[0] - 26, PIN[1]); g.closePath(); g.fill(); });
+  const al = layerData(w, h, (g) => {
+    g.strokeStyle = "#fff"; g.lineWidth = 8; rr(g, 14, 14, W - 28, H - 28, 34); g.stroke(); g.lineWidth = 2; rr(g, 28, 28, W - 56, H - 56, 24); g.stroke();
+    const { last } = splitName(spec.name); const nsz = fit(g, last, (sz) => `${sz}px ${DISPLAY_FONT}`, 96, W - 170, 44); g.font = `${nsz}px ${DISPLAY_FONT}`; g.textAlign = "center"; (g as unknown as { letterSpacing: string }).letterSpacing = "0.05em"; g.fillStyle = "#fff"; g.fillText(last, W / 2 + 3, 1212);
+    g.font = `700 22px ${BODY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.32em"; g.textAlign = "left"; g.fillText("BB SPORTS", 70, 70); g.textAlign = "right"; g.fillText(FOILS[spec.finish].name.toUpperCase(), W - 70, 70);
+  });
+  const data = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i += 1) { data[i * 4] = r[i * 4 + 3]!; data[i * 4 + 1] = s[i * 4 + 3]!; data[i * 4 + 2] = b[i * 4 + 3]!; data[i * 4 + 3] = al[i * 4 + 3]!; }
+  return { width: w, height: h, data };
+}
+
+/** The back: set name and print run, the box score, the stat line, who pulled it. */
+export function drawSetBack(g: Ctx, spec: SetCardArtSpec, owner?: string) {
+  const sky = SKY[spec.design];
+  const accent = sky.accent;
+  g.save(); rr(g, 0, 0, W, H, 56); g.clip();
+  let gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#0e1222"); gr.addColorStop(1, "#070910"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.save(); g.globalAlpha = 0.35; drawSkyline(g, skylineFor(spec.sport, spec.team), 0, 1000, W, 0.52, "#141a2c"); g.restore();
+  gr = g.createLinearGradient(0, 700, 0, 1000); gr.addColorStop(0, a(sky.sky[2], 0)); gr.addColorStop(1, a(sky.sky[2], 0.25)); g.fillStyle = gr; g.fillRect(0, 700, W, 300);
+  g.strokeStyle = a(accent, 0.9); g.lineWidth = 6; rr(g, 14, 14, W - 28, H - 28, 34); g.stroke();
+  g.save(); g.textAlign = "center"; const tsz = fit(g, spec.setName.toUpperCase(), (s) => `${s}px ${DISPLAY_FONT}`, 150, W - 200, 60); g.font = `${tsz}px ${DISPLAY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.3em"; g.fillStyle = accent; g.fillText(spec.setName.toUpperCase(), W / 2 + 20, 260); g.restore();
+  eng(g, [`SET ${String(spec.setNumber).padStart(2, "0")}`, FOILS[spec.finish].name.toUpperCase(), spec.printRun != null ? `${spec.printRun} PRINTED` : "OPEN PRINT"].join("   ·   "), W / 2, 300, `500 16px ${BODY_FONT}`, "rgba(246,239,224,0.6)", "center", "0.3em");
+  eng(g, "THE GAME", W / 2, 420, `700 16px ${BODY_FONT}`, accent, "center", "0.5em");
+  g.fillStyle = a(accent, 0.4); g.fillRect(W / 2 - 120, 436, 240, 1);
+  const score = spec.finalScore.match(/(\d+)\D+(\d+)/);
+  g.save(); g.font = `82px ${DISPLAY_FONT}`; g.fillStyle = IVORY;
+  g.textAlign = "left"; g.fillText(spec.team.toUpperCase(), 300, 540); g.fillText(spec.opponent.toUpperCase() || "OPP", 300, 630);
+  g.textAlign = "right"; g.fillText(score?.[1] ?? "", 700, 540); g.fillText(score?.[2] ?? "", 700, 630); g.restore();
+  eng(g, ["FINAL", longDate(spec.gameDate)].join("   ·   "), W / 2, 690, `500 15px ${BODY_FONT}`, "rgba(246,239,224,0.6)", "center", "0.3em");
+  eng(g, spec.name.toUpperCase(), W / 2, 790, `700 18px ${BODY_FONT}`, accent, "center", "0.4em");
+  const stats = statLine(spec.sport, spec.statLine, 5).map((s) => s.split(" "));
+  const colW = Math.min(180, (W - 200) / Math.max(1, stats.length));
+  stats.forEach(([v, ...k], i) => { const px = W / 2 + (i - (stats.length - 1) / 2) * colW; g.save(); g.font = `64px ${DISPLAY_FONT}`; g.textAlign = "center"; g.fillStyle = IVORY; g.fillText(v!, px, 880); g.restore(); eng(g, k.join(" "), px, 912, `600 13px ${BODY_FONT}`, "rgba(246,239,224,0.55)", "center", "0.3em"); });
+  const words = spec.stamps.map((s) => STAMPS[s].toUpperCase());
+  if (words.length) eng(g, words.join("   ·   "), W / 2, 980, `600 15px ${BODY_FONT}`, accent, "center", "0.2em");
+  eng(g, `BB SCORE ${spec.bbScore.toFixed(1)}`, W / 2, 1020, `600 15px ${BODY_FONT}`, "rgba(246,239,224,0.6)", "center", "0.3em");
+  g.save(); g.translate(W / 2, 1110); g.strokeStyle = accent; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -28); g.lineTo(32, 0); g.lineTo(0, 28); g.lineTo(-32, 0); g.closePath(); g.stroke(); g.fillStyle = accent; g.font = `700 18px ${BODY_FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(spec.setName.trim().charAt(0).toUpperCase() || "S", 0, 1); g.restore();
+  eng(g, owner ? `PULLED FROM A ${spec.setName.toUpperCase()} PACK   ·   ${owner.toUpperCase()}` : `PULLED FROM A ${spec.setName.toUpperCase()} PACK`, W / 2, 1200, `500 13px ${BODY_FONT}`, "rgba(246,239,224,0.45)", "center", "0.3em");
+  eng(g, "BB SPORTS   ·   NO CASH VALUE   ·   FIXED ODDS PRINTED ON EVERY PACK", W / 2, 1330, `500 11px ${BODY_FONT}`, "rgba(246,239,224,0.35)", "center", "0.3em");
+  g.restore();
+}

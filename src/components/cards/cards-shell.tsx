@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Coins, Gem, Layers, Package, Sparkles, Users } from "lucide-react";
+import { BookOpen, Coins, Gem, Layers, Move3d, Package, Sparkles, Users, Volume2, VolumeX } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { PageTransition } from "@/components/page-transition";
@@ -16,6 +16,21 @@ import { packBadgeQuery } from "@/lib/packs-queries";
 import { myLockerQuery } from "@/lib/cards-queries";
 import { myPointsQuery } from "@/components/points-pill";
 import { openCardsIntro } from "./cards-intro";
+import { requestGyro, useCardPrefs, useGyro } from "./card-motion";
+
+/** Sound and motion for the live cards, plus the one tap iOS needs before cards follow the phone. */
+function CardControls() {
+  const [prefs, setPrefs] = useCardPrefs();
+  const gyro = useGyro(prefs.motion);
+  const chip = "flex h-8 items-center gap-1 rounded-full border border-border bg-surface-2/80 px-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-1.5">
+      <button type="button" className={chip} aria-pressed={prefs.sound} onClick={() => setPrefs({ sound: !prefs.sound })}>{prefs.sound ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />} Sound {prefs.sound ? "on" : "off"}</button>
+      <button type="button" className={chip} aria-pressed={prefs.motion} onClick={() => setPrefs({ motion: !prefs.motion })}><Move3d className="h-3.5 w-3.5" /> Motion {prefs.motion ? "on" : "off"}</button>
+      {prefs.motion && gyro === "needs-tap" && <button type="button" className={`${chip} border-primary/50 text-primary`} onClick={() => void requestGyro()}>Tilt with my phone</button>}
+    </div>
+  );
+}
 
 export const CARD_VIEWS = ["packs", "players", "locker", "binder", "drops"] as const;
 export type CardView = (typeof CARD_VIEWS)[number];
@@ -79,6 +94,7 @@ export function CardsShell({ view, title, children, tabs = true }: { view: CardV
                 ))}
               </div>
             )}
+            <CardControls />
             <nav aria-label="Cards" className="-mx-3 mb-4 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {CARD_VIEWS.map((v) => {
                 const t = TABS[v];

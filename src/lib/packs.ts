@@ -10,22 +10,51 @@ import { SPORT_XP_SCALE, tierFor, tierIndex, type CardSport, type CardTier } fro
 
 /* --------------------------------------------------------------- finishes */
 
-export const FINISHES = ["standard", "foil", "gold", "moment"] as const;
+/**
+ * Six print finishes, lowest to highest, plus Moment (its own card type).
+ * The finish is the rarity: it decides the foil the card is printed with.
+ *   base       matte print, satin on the frame and number
+ *   holo       diffraction rainbow bands across the card
+ *   refractor  fine prismatic crosshatch
+ *   ice        "Cracked Ice": shattered-glass foil, every shard its own angle
+ *   goldfoil   metallic gold stamping on frame, number, name and seals
+ *   super      "Superfractor": full-art foil, the chase
+ * Older pulls were migrated in 0181: standard→base, foil→holo, gold→goldfoil.
+ */
+export const FINISHES = ["base", "holo", "refractor", "ice", "goldfoil", "super", "moment"] as const;
 export type Finish = (typeof FINISHES)[number];
 
-export const FINISH_LABEL: Record<Finish, string> = { standard: "Standard", foil: "Foil", gold: "Gold", moment: "Moment" };
+export const FINISH_LABEL: Record<Finish, string> = {
+  base: "Base",
+  holo: "Holo",
+  refractor: "Refractor",
+  ice: "Cracked Ice",
+  goldfoil: "Gold Foil",
+  super: "Superfractor",
+  moment: "Moment",
+};
 
-/** Chance per Set Card slot. Sums to 1. */
-export const FINISH_ODDS: Record<Finish, number> = { standard: 0.82, foil: 0.15, gold: 0.028, moment: 0.002 };
+/** Chance per Set Card slot. Sums to 1. Printed on every pack. */
+export const FINISH_ODDS: Record<Finish, number> = { base: 0.698, holo: 0.18, refractor: 0.07, ice: 0.035, goldfoil: 0.013, super: 0.002, moment: 0.002 };
 
 /** Minimum BB Score for a game to be in each finish's pool. Moments come from that window's Moment drops. */
-export const FINISH_POOL_MIN: Record<Exclude<Finish, "moment">, number> = { standard: 30, foil: 72, gold: 82 };
+export const FINISH_POOL_MIN: Record<Exclude<Finish, "moment">, number> = { base: 30, holo: 60, refractor: 68, ice: 74, goldfoil: 82, super: 88 };
 
-/** Copies printed per game: Gold 50, Moment 10 (5 claimable + 5 in packs). Standard and Foil are unlimited. */
+/** Copies printed per game for the numbered finishes. Base, Holo and Refractor are unlimited. */
+export const PRINT_RUN: Partial<Record<Finish, number>> = { ice: 250, goldfoil: 50, super: 10, moment: 10 };
+/** @deprecated use PRINT_RUN.goldfoil */
 export const GOLD_PRINT = 50;
 export const MOMENT_PACK_COPIES = 5;
 
-export const FINISH_XP_MULT: Record<Finish, number> = { standard: 1, foil: 1.5, gold: 2.5, moment: 5 };
+export const FINISH_XP_MULT: Record<Finish, number> = { base: 1, holo: 1.5, refractor: 1.8, ice: 2.2, goldfoil: 2.5, super: 4, moment: 5 };
+
+/** Legacy finish names still found in old client caches or URLs. */
+export function normalizeFinish(f: string): Finish {
+  if (f === "standard") return "base";
+  if (f === "foil") return "holo";
+  if (f === "gold") return "goldfoil";
+  return (FINISHES as readonly string[]).includes(f) ? (f as Finish) : "base";
+}
 
 export function finishRank(f: Finish): number {
   return FINISHES.indexOf(f);
@@ -76,18 +105,18 @@ export function positionInPack(kind: PackKind, position: string): boolean {
 export const FREE_PACKS_PER_DAY = 1;
 export const BOUGHT_PACKS_PER_DAY = 3;
 
-/** Bad-luck protection: Foil+ after 2 packs without one; Gold+ on the 20th pack without one. */
+/** Bad-luck protection: Holo+ after 2 packs without one; Gold Foil+ on the 20th pack without one. */
 export const FOIL_PITY = 2;
 export const GOLD_PITY = 20;
 
 /** Set Points for a duplicate, and the cost to make a Standard card you're missing. */
-export const DUPE_POINTS: Record<Finish, number> = { standard: 5, foil: 15, gold: 50, moment: 150 };
+export const DUPE_POINTS: Record<Finish, number> = { base: 5, holo: 15, refractor: 20, ice: 30, goldfoil: 50, super: 100, moment: 150 };
 export const CRAFT_COST = 40;
 
 export interface PityState {
-  /** Packs opened in a row with no Foil or better. */
+  /** Packs opened in a row with no Holo or better. */
   sinceFoil: number;
-  /** Packs opened in a row with no Gold or better. */
+  /** Packs opened in a row with no Gold Foil or better. */
   sinceGold: number;
 }
 
@@ -104,8 +133,8 @@ export function pityStatus(p: PityState) {
 export function nextPity(p: PityState, finishes: Finish[]): PityState {
   const best = Math.max(...finishes.map(finishRank), 0);
   return {
-    sinceFoil: best >= finishRank("foil") ? 0 : p.sinceFoil + 1,
-    sinceGold: best >= finishRank("gold") ? 0 : p.sinceGold + 1,
+    sinceFoil: best >= finishRank("holo") ? 0 : p.sinceFoil + 1,
+    sinceGold: best >= finishRank("goldfoil") ? 0 : p.sinceGold + 1,
   };
 }
 
@@ -118,21 +147,21 @@ export function rollFinish(rng: Rng): Finish {
     if (r < FINISH_ODDS[f]) return f;
     r -= FINISH_ODDS[f];
   }
-  return "standard";
+  return "base";
 }
 
 /**
  * The finishes for one pack, before pools are checked. The last slot carries
- * any guarantee: it is raised to Gold (20th pack) or Foil (after 2 empty packs)
- * when the roll came in lower.
+ * any guarantee: it is raised to Gold Foil (20th pack) or Holo (after 2 empty
+ * packs) when the roll came in lower.
  */
 export function rollPackFinishes(rng: Rng, pity: PityState): Finish[] {
   const out = Array.from({ length: PACK_SET_CARDS }, () => rollFinish(rng));
   const best = Math.max(...out.map(finishRank));
   const status = pityStatus(pity);
   const last = out.length - 1;
-  if (status.goldGuaranteed && best < finishRank("gold")) out[last] = "gold";
-  else if (status.foilGuaranteed && best < finishRank("foil")) out[last] = "foil";
+  if (status.goldGuaranteed && best < finishRank("goldfoil")) out[last] = "goldfoil";
+  else if (status.foilGuaranteed && best < finishRank("holo")) out[last] = "holo";
   return out;
 }
 
@@ -146,14 +175,10 @@ export interface PoolGame {
 
 export type Pools<T extends PoolGame> = Record<Finish, T[]>;
 
-/** Split eligible games into finish pools (a Gold-worthy game is also in Foil and Standard). */
+/** Split eligible games into finish pools (a Superfractor-worthy game is also in every pool below it). */
 export function buildPools<T extends PoolGame>(games: T[], moments: T[]): Pools<T> {
-  return {
-    standard: games.filter((g) => g.bbScore >= FINISH_POOL_MIN.standard),
-    foil: games.filter((g) => g.bbScore >= FINISH_POOL_MIN.foil),
-    gold: games.filter((g) => g.bbScore >= FINISH_POOL_MIN.gold),
-    moment: moments,
-  };
+  const pool = (f: Exclude<Finish, "moment">) => games.filter((g) => g.bbScore >= FINISH_POOL_MIN[f]);
+  return { base: pool("base"), holo: pool("holo"), refractor: pool("refractor"), ice: pool("ice"), goldfoil: pool("goldfoil"), super: pool("super"), moment: moments };
 }
 
 /** Weighted pick (bigger games show up more often); Moments are equal weight. */
@@ -231,9 +256,15 @@ export const MULTIPLIER_STATS: Record<CardSport, MultiplierStat[]> = {
   ],
 };
 
-export const MULTIPLIER_ODDS: Record<Exclude<Finish, "moment">, number> = { standard: 0.75, foil: 0.2, gold: 0.05 };
-export const MULTIPLIER_STRENGTH: Record<Exclude<Finish, "moment">, number> = { standard: 1.25, foil: 1.5, gold: 2 };
-export type MultiplierFinish = Exclude<Finish, "moment">;
+/** Multiplier Cards come in three finishes: Base ×1.25, Holo ×1.5, Gold Foil ×2. */
+export const MULTIPLIER_FINISHES = ["base", "holo", "goldfoil"] as const;
+export type MultiplierFinish = (typeof MULTIPLIER_FINISHES)[number];
+export const MULTIPLIER_ODDS: Record<MultiplierFinish, number> = { base: 0.75, holo: 0.2, goldfoil: 0.05 };
+export const MULTIPLIER_STRENGTH: Record<MultiplierFinish, number> = { base: 1.25, holo: 1.5, goldfoil: 2 };
+export function normalizeMultiplierFinish(f: string): MultiplierFinish {
+  const n = normalizeFinish(f);
+  return n === "goldfoil" || n === "super" || n === "moment" ? "goldfoil" : n === "base" ? "base" : "holo";
+}
 
 export function multiplierStat(sport: CardSport, key: string): MultiplierStat | null {
   return MULTIPLIER_STATS[sport].find((s) => s.key === key) ?? null;
@@ -251,8 +282,8 @@ export function rollMultiplier(rng: Rng, sportOrKind: CardSport | PackKind): { s
   const stats = sportOrKind === "nfl" ? MULTIPLIER_STATS.nfl : multiplierStatsFor(sportOrKind === "nba" ? "nba" : sportOrKind);
   const stat = stats[Math.min(stats.length - 1, Math.floor(rng() * stats.length))]!.key;
   let r = rng();
-  let finish: MultiplierFinish = "standard";
-  for (const f of ["gold", "foil", "standard"] as const) {
+  let finish: MultiplierFinish = "base";
+  for (const f of ["goldfoil", "holo", "base"] as const) {
     if (r < MULTIPLIER_ODDS[f]) { finish = f; break; }
     r -= MULTIPLIER_ODDS[f];
   }
@@ -385,13 +416,18 @@ export function tierChange(before: number, after: number): { from: CardTier; to:
 export const SET_DESIGNS = ["pinstripe", "rings", "circuit", "monolith", "halo", "wave"] as const;
 export type SetDesign = (typeof SET_DESIGNS)[number];
 
+/**
+ * Every set is the same world — the team's city under a great arch — at a
+ * different hour and weather, so sets read as one family and are still told
+ * apart from across the binder.
+ */
 export const SET_DESIGN_LABEL: Record<SetDesign, string> = {
-  pinstripe: "Prizm Burst",
-  rings: "Orbit",
-  circuit: "Neon Grid",
-  monolith: "Monolith",
-  halo: "Cathedral",
-  wave: "Tide",
+  pinstripe: "Golden Hour",
+  rings: "Night Rain",
+  circuit: "Neon",
+  monolith: "First Light",
+  halo: "Black & Gold",
+  wave: "Heat",
 };
 
 export interface CardSetInfo {

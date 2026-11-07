@@ -12,9 +12,15 @@ import { TIER_LABEL, tierIndex } from "@/lib/cards";
 import { myCardForQuery } from "@/lib/cards-queries";
 import type { DropRow, LockerCard } from "@/lib/cards.functions";
 
-function cardHero(card: LockerCard) {
+function cardHero(card: LockerCard, levelUpFrom?: LockerCard["tier"]) {
   const spec = specFromCard(card);
-  return { hero: <div className="mx-auto w-[220px]"><PlayerCardArt spec={spec} width={220} interactive reveal /></div>, image: () => cardImage(spec), filename: `${card.name.replace(/\s+/g, "-").toLowerCase()}-card.png` };
+  const levelUp = levelUpFrom ? { from: levelUpFrom, token: Date.now() } : undefined;
+  return { hero: <div className="mx-auto w-[240px]"><PlayerCardArt spec={spec} width={240} interactive reveal={!levelUp} levelUp={levelUp} /></div>, image: () => cardImage(spec), filename: `${card.name.replace(/\s+/g, "-").toLowerCase()}-card.png` };
+}
+
+/** The tier-up reveal: the old stone cracks, shatters and recrystallizes as the new one. */
+export function celebrateLevelUp(card: LockerCard, from: LockerCard["tier"]) {
+  celebrate({ kicker: "Level up", title: `${TIER_LABEL[card.tier]} ${card.name}`, sub: `${Math.floor(card.xp).toLocaleString()} XP · up from ${TIER_LABEL[from]}`, ...cardHero(card, from) });
 }
 
 /** After a buy: waits for the card to land, then celebrates it once. */
@@ -55,7 +61,7 @@ export function useLevelUpWatch(cards: LockerCard[] | undefined) {
       next[c.id] = c.tier;
       const prev = seen[c.id];
       if (!first && prev && tierIndex(c.tier) > tierIndex(prev as LockerCard["tier"])) {
-        celebrate({ kicker: "Level up", title: `${TIER_LABEL[c.tier]} ${c.name}`, sub: `${Math.floor(c.xp).toLocaleString()} XP · up from ${TIER_LABEL[prev as LockerCard["tier"]]}`, ...cardHero(c) });
+        celebrateLevelUp(c, prev as LockerCard["tier"]);
       }
     }
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* fine */ }
