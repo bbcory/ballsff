@@ -109,19 +109,19 @@ function Steps({
     },
     {
       kicker: "Rarer is better",
-      title: "Six finishes",
+      title: "Eleven finishes",
       body: (
         <>
           <div className="mx-auto mb-3 grid max-w-[320px] grid-cols-4 gap-1.5">
-            {FINISHES.filter((f) => f !== "moment").slice(0, 6).map((f, i) => (
+            {(["base", "holo", "ice", "glass", "nebula", "goldfoil", "molten", "black"] as const).filter((f) => FINISHES.includes(f)).map((f, i) => (
               <div key={f} className="text-center">
                 <SetCardArt spec={sampleSet(s, f, i)} width={70} interactive={false} />
                 <p className="mt-1 text-[10px] font-bold uppercase">{FINISH_LABEL[f]}</p>
-                <p className="text-[9px] text-muted-foreground">{(FINISH_ODDS[f] * 100).toFixed(FINISH_ODDS[f] >= 0.05 ? 0 : 1)}%</p>
+                <p className="text-[9px] text-muted-foreground">{(FINISH_ODDS[f] * 100).toFixed(FINISH_ODDS[f] >= 0.05 ? 0 : FINISH_ODDS[f] >= 0.001 ? 1 : 2)}%</p>
               </div>
             ))}
           </div>
-          <p>The finish is the rarity: it's the foil the card is printed with, and it moves when you tilt. Cracked Ice (250), Gold Foil (50) and Superfractor (10) are numbered. Moments — the biggest games of the night — have {MOMENT_COPIES * 2}: {MOMENT_COPIES} to claim and {MOMENT_COPIES} hidden in packs. Odds are published and the same for everyone, and a new set with its own design drops every two weeks.</p>
+          <p>The finish is the rarity: it's the foil the card is printed with, and it moves when you tilt. Cracked Ice (250), Stained Glass (150), Nebula (99), Gold Foil (50), Molten (25) and Superfractor (10) are numbered, and a Black 1/1 is the only copy of that game ever. Inserts like City Lights, Boom, Milestone, Rookie, Duo and Holiday are special designs that can come in any finish. Moments — the biggest games of the night — have {MOMENT_COPIES * 2}: {MOMENT_COPIES} to claim and {MOMENT_COPIES} hidden in packs. Odds are published and the same for everyone, and a new set with its own design drops every two weeks.</p>
         </>
       ),
     },

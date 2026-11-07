@@ -47,9 +47,9 @@ describe("published odds", () => {
   it("rolls each finish at its published rate", () => {
     const rng = lcg(42);
     const n = 200_000;
-    const counts = { base: 0, holo: 0, refractor: 0, ice: 0, goldfoil: 0, super: 0, moment: 0 };
+    const counts: Record<string, number> = { base: 0, holo: 0, refractor: 0, ice: 0, glass: 0, nebula: 0, goldfoil: 0, molten: 0, super: 0, moment: 0, black: 0 };
     for (let i = 0; i < n; i += 1) counts[rollFinish(rng)] += 1;
-    expect(counts.base / n).toBeCloseTo(0.698, 2);
+    expect(counts.base! / n).toBeCloseTo(0.6701, 2);
     expect(counts.holo / n).toBeCloseTo(0.18, 2);
     expect(counts.refractor / n).toBeCloseTo(0.07, 2);
     expect(counts.ice / n).toBeCloseTo(0.035, 2);
@@ -59,10 +59,14 @@ describe("published odds", () => {
   });
 
   it("maps the top of the range to the rarest finish", () => {
-    expect(rollFinish(() => 0.0001)).toBe("moment");
+    expect(rollFinish(() => 0.0001)).toBe("black");
     expect(rollFinish(() => 0.003)).toBe("super");
     expect(rollFinish(() => 0.01)).toBe("goldfoil");
-    expect(rollFinish(() => 0.03)).toBe("ice");
+    expect(rollFinish(() => 0.001)).toBe("moment");
+    expect(rollFinish(() => 0.005)).toBe("molten");
+    expect(rollFinish(() => 0.02)).toBe("nebula");
+    expect(rollFinish(() => 0.04)).toBe("glass");
+    expect(rollFinish(() => 0.06)).toBe("ice");
     expect(rollFinish(() => 0.1)).toBe("refractor");
     expect(rollFinish(() => 0.2)).toBe("holo");
     expect(rollFinish(() => 0.9)).toBe("base");
@@ -116,8 +120,8 @@ describe("picking cards", () => {
   it("skips sold-out prints", () => {
     const pools = buildPools(games, []);
     const cards = pickPackCards(lcg(5), ["goldfoil"], pools, (f, g) => f === "goldfoil" && g.athleteId === "a");
-    // Gold Foil of a is sold out and nobody else scores 82+, so it steps down to Cracked Ice.
-    expect(cards[0]!.finish).toBe("ice");
+    // Gold Foil of a is sold out and nobody else scores 82+, so it steps down to Nebula (a's Nebula print is fine).
+    expect(cards[0]!.finish).toBe("nebula");
   });
 });
 
@@ -244,8 +248,8 @@ describe("rarity guide", () => {
     for (let i = 1; i < n.length; i++) expect(n[i]!).toBeGreaterThanOrEqual(n[i - 1]!);
   });
   it("per-pack is 3 cards' worth", () => {
-    expect(finishRarity("super").oneInCards).toBe(500);
-    expect(finishRarity("super").oneInPacks).toBe(167);
+    expect(finishRarity("super").oneInCards).toBe(667);
+    expect(finishRarity("super").oneInPacks).toBe(223);
     expect(finishRarity("goldfoil").printRun).toBe(50);
     expect(finishRarity("holo").printRun).toBeNull();
   });

@@ -35,6 +35,8 @@ import { haptic } from "@/lib/haptics";
 import { PackArt, packSpec } from "./set-card-art";
 import { PackOpening, type PackResult } from "./pack-opening";
 import { openRarityGuide } from "./rarity-guide";
+import { CARD_TYPE_LABEL, CITY_MIN, DUO_MIN, INSERT_ODDS, INSERT_ORDER } from "@/lib/card-types";
+import { TopPulls } from "./top-pulls";
 import { useConfirm } from "./confirm-sheet";
 import { LoadingLine } from "@/components/loading";
 import { AUTO_OPEN_KEY } from "./cards-intro";
@@ -65,8 +67,9 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             </tbody>
           </table>
           <ul className="list-disc space-y-1 pl-5">
-            <li>Numbered finishes per game: Cracked Ice {PRINT_RUN.ice}, Gold Foil {PRINT_RUN.goldfoil}, Superfractor {PRINT_RUN.super}. Moments have {MOMENT_PACK_COPIES} pack copies (#6–#10); the other 5 are claimed from drops.</li>
-            <li>If every copy of a finish is gone, or there's no game for it yet, that card drops one finish (Moment → Superfractor → Gold Foil → Cracked Ice → Refractor → Holo → Base).</li>
+            <li>Numbered finishes per game: Cracked Ice {PRINT_RUN.ice}, Stained Glass {PRINT_RUN.glass}, Nebula {PRINT_RUN.nebula}, Gold Foil {PRINT_RUN.goldfoil}, Molten {PRINT_RUN.molten}, Superfractor {PRINT_RUN.super}, and a Black 1/1 is the only copy. Moments have {MOMENT_PACK_COPIES} pack copies (#6–#10); the other 5 are claimed from drops.</li>
+            <li><strong className="text-foreground">Inserts:</strong> at most one per pack, in place of a Set Card, printed in whatever finish that card rolled. {INSERT_ORDER.map((t) => `${CARD_TYPE_LABEL[t]} 1 in ${Math.round(1 / INSERT_ODDS[t])} packs`).join(", ")}. Each only appears when a game qualifies: City Lights BB {CITY_MIN}+, Boom from monster stat lines, Milestone from a career high or triple-double, Rookie from first-year players, Duo when two teammates both hit BB {DUO_MIN}+, Holiday only the week of Christmas (NBA) or Thanksgiving (NFL). A Duo counts toward both players' Player Cards.</li>
+            <li>If every copy of a finish is gone, or there's no game for it yet, that card drops one finish (Black 1/1 or Moment → Superfractor → Molten → Gold Foil → Nebula → Stained Glass → Cracked Ice → Refractor → Holo → Base).</li>
             <li>Cards come from <strong className="text-foreground">every game this season</strong> — opening night counts as much as last night. Bigger games show up more often within a finish. The same player never appears twice in one pack.</li>
             <li>NFL packs come two ways: <strong className="text-foreground">Offense</strong> (QBs, running backs, receivers and tight ends, kickers) and <strong className="text-foreground">Defense</strong> (every defensive player, 100 BB Points cheaper). Offensive linemen aren't in packs. Each pack's Multiplier matches its side.</li>
             <li><strong className="text-foreground">Guarantees:</strong> Holo or better after {FOIL_PITY} packs in a row without one; Gold Foil or better on the {GOLD_PITY}th pack without one.</li>
@@ -268,6 +271,7 @@ export function PacksStore() {
             <Button type="button" variant="outline" className="w-full" onClick={() => openRarityGuide()}><Gem className="h-4 w-4" /> How rare is each?</Button>
             <Button type="button" variant="ghost" className="w-full" onClick={() => setOdds(true)}><Info className="h-4 w-4" /> Odds and rules</Button>
           </div>
+          <TopPulls />
         </>
       )}
 

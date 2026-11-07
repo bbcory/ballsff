@@ -1310,6 +1310,13 @@
       "when": 1794021762526,
       "tag": "0185_0183_cards_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1794028038977,
+      "tag": "0186_cards_expansion",
+      "breakpoints": true
     }
   ]
 }

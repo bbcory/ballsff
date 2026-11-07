@@ -1,3 +1,4 @@
+import { TopPulls } from "./top-pulls";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -206,6 +207,8 @@ export function CardsShop({ balance, inCards = false }: { balance: number; inCar
           </ul>
         </section>
       )}
+
+      <TopPulls compact />
 
       {data && data.top.length > 0 && (
         <section>

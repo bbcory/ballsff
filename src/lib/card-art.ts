@@ -28,6 +28,7 @@ import {
   type StampKey,
 } from "./packs";
 import { drawPlayerOverlay, drawSetPrint, octo, PLAYER_CUT, playerMask, teamStripes } from "./card-print";
+import type { CardType } from "./card-types";
 import { drawGem, STILL_TILT } from "./card-gl";
 import { MATERIALS } from "./card-materials";
 
@@ -1323,6 +1324,16 @@ export interface SetCardArtSpec {
   serial: number | null;
   printRun: number | null;
   stamps: StampKey[];
+  /** Card type (insert). Missing or "base" = a regular Set Card. */
+  cardType?: CardType | undefined;
+  /** Duo: the teammate on the other half. */
+  partnerName?: string | undefined;
+  partnerJersey?: string | undefined;
+  partnerStatLine?: Record<string, number> | undefined;
+  /** Boom / Milestone / Holiday headline and big stat. */
+  headline?: string | undefined;
+  bigValue?: string | undefined;
+  bigLabel?: string | undefined;
 }
 
 interface FinishLook {
@@ -1424,6 +1435,23 @@ export function drawSetCard(g: Ctx, spec: SetCardArtSpec) {
   rr(g, 0, 0, W, H, 56);
   g.clip();
   g.globalCompositeOperation = "screen";
+  if (f === "black" || f === "molten" || f === "nebula" || f === "glass") {
+    // Still impressions of the expansion finishes (the GPU draws the real thing).
+    g.globalCompositeOperation = "multiply";
+    g.fillStyle = f === "black" ? "rgba(60,60,66,0.85)" : f === "molten" ? "rgba(70,24,10,0.7)" : f === "nebula" ? "rgba(40,20,80,0.6)" : "rgba(120,80,40,0.35)";
+    g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = "screen";
+    const tint = f === "black" ? ["rgba(231,199,120,0.0)", "rgba(231,199,120,0.25)"] : f === "molten" ? ["rgba(255,90,20,0.0)", "rgba(255,120,30,0.35)"] : f === "nebula" ? ["rgba(177,140,255,0.0)", "rgba(255,80,200,0.3)"] : ["rgba(255,180,70,0.0)", "rgba(80,140,255,0.3)"];
+    const gr = g.createRadialGradient(W / 2, H * 0.4, 50, W / 2, H * 0.4, W);
+    gr.addColorStop(0, tint[1]!); gr.addColorStop(1, tint[0]!);
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.lineWidth = f === "black" ? 22 : 10;
+    g.strokeStyle = f === "black" ? "rgba(235,240,255,0.85)" : tint[1]!;
+    rr(g, 14, 14, W - 28, H - 28, 34);
+    g.stroke();
+    g.restore();
+    return;
+  }
   if (f === "goldfoil") {
     const gr = metalGradient(g, 0, 0, W, H, ["rgba(255,215,120,0.0)", "rgba(255,230,160,0.35)", "rgba(255,215,120,0.0)", "rgba(255,230,160,0.25)", "rgba(255,215,120,0.0)"]);
     g.fillStyle = gr;
@@ -2181,7 +2209,7 @@ export async function explainerImage(): Promise<Blob | null> {
   label("MULTIPLIER", 70 + 3 * (cw + gap) + cw / 2, y);
   label("1 in every pack", 70 + 3 * (cw + gap) + cw / 2, y + 32, muted, 20);
   y += 90;
-  body("Set Cards are real games — date, final score, box score and BB Score, printed over the player's city. Six finishes, rarest last: Base, Holo, Refractor, Cracked Ice (250 printed), Gold Foil (50) and Superfractor (10). Big games get foil seals like 50-Point Game or Playoff Game. Moments (0.2%) are the biggest games of the night. Odds are printed on every pack and the same for everyone.");
+  body("Set Cards are real games — date, final score, box score and BB Score, printed over the player's city. Eleven finishes, rarest last: Base, Holo, Refractor, Cracked Ice (250 printed), Stained Glass (150), Nebula (99), Gold Foil (50), Molten (25), Superfractor (10) and the Black 1/1. Big games get foil seals like 50-Point Game or Playoff Game. Moments (0.2%) are the biggest games of the night. Odds are printed on every pack and the same for everyone.");
 
   // Player Card.
   heading("Your Player Card", "FROM BRONZE TO ECLIPSE");

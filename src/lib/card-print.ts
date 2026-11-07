@@ -15,6 +15,7 @@ import { FOILS, MATERIALS, SKY, type SkyPreset } from "./card-materials";
 import { TIER_LABEL, type CardSport } from "./cards";
 import { FINISH_ODDS, PACK_KIND_LABEL, STAMPS, type StampKey } from "./packs";
 import { CITIES, drawSkyline, skylineFor } from "./skylines";
+import { typeArt } from "./card-print-types";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -283,6 +284,8 @@ function weather(g: Ctx, sky: SkyPreset, seed: number) {
  * fallback in card-art.ts).
  */
 export function drawSetPrint(g: Ctx, spec: SetCardArtSpec) {
+  const insert = typeArt(spec);
+  if (insert) { g.drawImage(insert.print, 0, 0, W, H); return; }
   const sky = SKY[spec.design];
   const accent = spec.finish === "goldfoil" || spec.finish === "moment" ? GOLD : sky.accent;
   const text = heroText(spec);
@@ -369,6 +372,8 @@ export function sealsFor(stamps: StampKey[]): StampKey[] {
 
 /** Masks for the foil program: R number, G number soft, B seals + pin, A frame + name + hallmarks. */
 export function setMasks(spec: SetCardArtSpec): { width: number; height: number; data: Uint8Array } {
+  const insert = typeArt(spec);
+  if (insert) return insert.masks;
   const w = W, h = H;
   const text = heroText(spec);
   const num = (g: Ctx) => { g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; setNumeralFont(g, text); g.fillText(text, W / 2, SET_NUM_CY); };

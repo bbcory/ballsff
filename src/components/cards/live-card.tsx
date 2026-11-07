@@ -10,7 +10,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CARD_H, CARD_W, paintCard, paintSetCard, type CardArtSpec, type SetCardArtSpec } from "@/lib/card-art";
-import { drawFoil, drawGem, glSupported, livePixels, STILL_TILT } from "@/lib/card-gl";
+import { drawExpansion, drawFoil, drawGem, expansionMode, glSupported, livePixels, STILL_TILT } from "@/lib/card-gl";
+import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
 import { FLASH_SPOTS, FOILS, IDLE_SWEEP_EVERY, LEVEL_UP, levelUpFrame, MATERIALS, type Material } from "@/lib/card-materials";
 import { drawPlayerOverlay, drawSetBack, PLAYER_CUT, playerMask, setMasks, teamStripes, drawSetPrint } from "@/lib/card-print";
 import { boom, buzz, charge, chime, clink, tick } from "@/lib/card-sound";
@@ -94,7 +95,7 @@ export function LiveCard(props: LiveCardProps & Common) {
   const keys = useMemo(() => {
     if (props.kind === "player") return { mask: `pm:${props.spec.jersey}:${props.spec.name}` };
     const s = props.spec;
-    return { print: `sp:${specKey}`, masks: `sm:${s.jersey}:${s.name}:${s.finish}:${s.stamps.join(",")}` };
+    return { print: `sp:${specKey}`, masks: `sm:${s.jersey}:${s.name}:${s.finish}:${s.stamps.join(",")}:${s.cardType ?? "base"}:${s.bigValue ?? ""}:${s.partnerJersey ?? ""}:${s.headline ?? ""}` };
   }, [specKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The render loop (or the one still render).
@@ -129,6 +130,15 @@ export function LiveCard(props: LiveCardProps & Common) {
       }, keys.mask!, () => playerMask(spec));
     };
     const drawSet = (spec: SetCardArtSpec, time: number) => {
+      const x = expansionMode(spec.finish, spec.cardType);
+      if (x) {
+        const team = /^#?[0-9a-f]{6}$/i.test(spec.teamColor ?? "") ? (spec.teamColor!.startsWith("#") ? spec.teamColor! : `#${spec.teamColor}`) : "#2f6fd6";
+        drawExpansion(target, pw, ph, { ...x, tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep, team, team2: shiftHue(team, 35, -0.08), bulbs: BULBS_UV }, keys.print!, () => {
+          const c = document.createElement("canvas"); c.width = CARD_W; c.height = CARD_H;
+          const g = c.getContext("2d")!; drawSetPrint(g, spec); return c;
+        }, keys.masks!, () => setMasks(spec));
+        return;
+      }
       drawFoil(target, pw, ph, { finish: FOILS[spec.finish].index, tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep }, keys.print!, () => {
         const c = document.createElement("canvas"); c.width = CARD_W; c.height = CARD_H;
         const g = c.getContext("2d")!; drawSetPrint(g, spec); return c;

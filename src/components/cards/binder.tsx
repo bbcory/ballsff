@@ -19,6 +19,7 @@ import { MultiplierArt, SetCardArt, specFromMultiplier, specFromSetCard } from "
 import { BoxScoreLink, PlayerCardArt, specFromCard } from "./card-art-view";
 import { SaveImageButton } from "./save-image-button";
 import { openRarityGuide } from "./rarity-guide";
+import { CARD_TYPE_LABEL } from "@/lib/card-types";
 import { LoadingLine } from "@/components/loading";
 
 function slug(text: string) {
@@ -39,7 +40,7 @@ export function SetCardSheet({ card, open, onOpenChange, owned = true }: { card:
           <SetCardArt spec={spec} width={300} flipped={flipped} />
           <Button type="button" variant="outline" size="sm" className="h-8 text-[11px] font-bold uppercase" onClick={() => setFlipped((f) => !f)}>{flipped ? "Show the front" : "Flip · the game line"}</Button>
           <button type="button" onClick={() => openRarityGuide(card.finish)} className="text-[12px] font-bold uppercase tracking-widest" style={{ color: card.setColor }}>
-            {card.setName} · {FINISH_LABEL[card.finish]}{card.serial && card.printRun ? ` · #${card.serial} of ${card.printRun}` : ""} <span className="ml-1 normal-case tracking-normal text-muted-foreground underline">how rare?</span>
+            {card.setName} · {card.cardType && card.cardType !== "base" ? `${CARD_TYPE_LABEL[card.cardType]} · ` : ""}{FINISH_LABEL[card.finish]}{card.finish === "black" ? " · 1 of 1" : card.serial && card.printRun ? ` · #${card.serial} of ${card.printRun}` : ""} <span className="ml-1 normal-case tracking-normal text-muted-foreground underline">how rare?</span>
           </button>
           <div className="grid w-full max-w-sm grid-cols-3 gap-2 text-center">
             <div className="rounded-lg bg-surface-2 p-2"><p className="font-display text-xl">{card.bbScore.toFixed(1)}</p><p className="text-[10px] uppercase text-muted-foreground">BB Score</p></div>
@@ -234,7 +235,7 @@ export function Binder() {
                     <button key={c.id} type="button" onClick={() => setOpen(c)} className="text-left">
                       <SetCardArt spec={specFromSetCard(c)} width={150} interactive={false} />
                       <p className="mt-1 truncate text-[11px] font-semibold">{c.name}</p>
-                      <p className="truncate text-[10px] text-muted-foreground">{FINISH_LABEL[c.finish]}{c.serial && c.printRun ? ` #${c.serial}/${c.printRun}` : ""} · {c.bbScore.toFixed(1)}</p>
+                      <p className="truncate text-[10px] text-muted-foreground">{c.cardType && c.cardType !== "base" ? `${CARD_TYPE_LABEL[c.cardType]} · ` : ""}{FINISH_LABEL[c.finish]}{c.serial && c.printRun ? ` #${c.serial}/${c.printRun}` : ""} · {c.bbScore.toFixed(1)}</p>
                     </button>
                   ))}
                 </div>

@@ -91,10 +91,10 @@ async function cardXpFor(db: any, userId: string, sport: string, athleteIds: str
   if (!athleteIds.length) return out;
   const { data: cards } = await db.from("user_cards").select("id, athlete_id, xp").eq("user_id", userId).eq("sport", sport).in("athlete_id", athleteIds);
   if (!(cards ?? []).length) return out;
-  const setCards = (await packs.loadSetCards(db, userId)).filter((c) => c.sport === sport && athleteIds.includes(c.athleteId));
+  const setCards = (await packs.loadSetCards(db, userId)).filter((c) => c.sport === sport && (athleteIds.includes(c.athleteId) || (c.partnerId != null && athleteIds.includes(c.partnerId))));
+  const byAthlete = packs.collectionByAthlete(setCards);
   for (const c of (cards ?? []) as any[]) {
-    const mine = setCards.filter((s) => s.athleteId === c.athlete_id);
-    const col = collectionXp(mine.map((s) => ({ setId: s.setId, finish: s.finish, bbScore: s.bbScore, stamps: s.stamps.length })));
+    const col = byAthlete.get(`${sport}:${c.athlete_id}`) ?? collectionXp([]);
     out.set(c.athlete_id, { cardId: c.id, xp: Math.round((Number(c.xp) + col.xp) * 10) / 10 });
   }
   return out;
@@ -121,7 +121,7 @@ export const openPackFn = createServerFn({ method: "POST" })
       const ownedIds = ((owned ?? []) as any[]).map((r) => String(r.athlete_id));
       const before = await cardXpFor(db, context.userId, sport, ownedIds);
       const res = await packs.openPack(context.userId, data.kind, data.free);
-      const touched = [...new Set(res.cards.map((c) => c.athleteId))].filter((id) => before.has(id));
+      const touched = [...new Set(res.cards.flatMap((c) => [c.athleteId, ...(c.partnerId ? [c.partnerId] : [])]))].filter((id) => before.has(id));
       const after = await cardXpFor(db, context.userId, sport, touched);
       const levelUps: PackLevelUp[] = [];
       const gains: Record<string, { cardId: string; xpBefore: number; xpAfter: number; tier: CardTier }> = {};
@@ -246,4 +246,32 @@ export const saveCardSet = createServerFn({ method: "POST" })
     }, { onConflict: "id" });
     if (error) throw new Error("Couldn't save this set.");
     return { ok: true };
+  });
+
+/** Today's top pulls (public). Usernames only; anyone with "Hide my pulls" on is left out. */
+export const getTopPulls = createServerFn({ method: "GET" }).handler(async () => {
+  const packs = await import("./packs.server");
+  try {
+    return await packs.topPulls(await admin(), 10);
+  } catch {
+    return { day: "", pulls: [] as Awaited<ReturnType<typeof packs.topPulls>>["pulls"] };
+  }
+});
+
+export const getHidePulls = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const packs = await import("./packs.server");
+    return { hide: await packs.getHidePulls(await admin(), context.userId) };
+  });
+
+export const setHidePulls = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { hide: boolean }) => z.object({ hide: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const packs = await import("./packs.server");
+    const db = await admin();
+    if (!(await packs.expansionReady(db))) throw new Error("Cards are updating. Try again in a minute.");
+    await packs.setHidePulls(db, context.userId, data.hide);
+    return { hide: data.hide };
   });

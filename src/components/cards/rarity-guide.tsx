@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { FINISHES, FINISH_LABEL, FINISH_POOL_MIN, FOIL_PITY, GOLD_PITY, finishRarity, type Finish } from "@/lib/packs";
 import { FOILS } from "@/lib/card-materials";
+import { CARD_TYPE_BLURB, CARD_TYPE_LABEL, INSERT_ODDS, INSERT_ORDER } from "@/lib/card-types";
 import type { SetCardArtSpec } from "@/lib/card-art";
 import { SetCardArt } from "./set-card-art";
 
@@ -35,7 +36,7 @@ function oneIn(n: number, unit: string) {
 /** 0–1 rarity for the meter (log scale, so Superfractor isn't a dot next to Base). */
 function meter(f: Finish) {
   const p = finishRarity(f).perCard;
-  return Math.min(1, Math.max(0.06, Math.log(1 / p) / Math.log(600)));
+  return Math.min(1, Math.max(0.06, Math.log(1 / p) / Math.log(2600)));
 }
 
 export function RarityGuideHost({ set }: { set: { name: string; number: number; color: string; design: SetCardArtSpec["design"] } | null }) {
@@ -92,7 +93,17 @@ export function RarityGuideHost({ set }: { set: { name: string; number: number; 
             );
           })}
         </ul>
-        <p className="mt-3 text-[11px] text-muted-foreground">Every pack has 3 Set Cards. Holo or better is guaranteed after {FOIL_PITY} packs without one, and Gold Foil or better by your {GOLD_PITY}th. Numbered finishes (/250, /50, /10) stop printing for a game once every copy is pulled.</p>
+        <h3 className="mt-4 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Inserts</h3>
+        <ul className="mt-1 space-y-1">
+          {INSERT_ORDER.map((t) => (
+            <li key={t} className="rounded-xl bg-surface-2/60 px-2.5 py-2 text-[12px]">
+              <span className="font-bold uppercase">{CARD_TYPE_LABEL[t]}</span> <span className="text-muted-foreground">· 1 in {Math.round(1 / INSERT_ODDS[t])} packs</span>
+              <span className="block text-[11px] text-muted-foreground">{CARD_TYPE_BLURB[t]}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-[11px] text-muted-foreground">An insert takes the place of one Set Card and keeps that card's finish, so a City Lights can also be Holo, Gold Foil or a Black 1/1.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground">Every pack has 3 Set Cards. Holo or better is guaranteed after {FOIL_PITY} packs without one, and Gold Foil or better by your {GOLD_PITY}th. Numbered finishes (/250 down to the 1/1) stop printing for a game once every copy is pulled.</p>
       </SheetContent>
     </Sheet>
   );

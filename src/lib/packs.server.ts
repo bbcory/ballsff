@@ -15,6 +15,7 @@ import {
   FINISHES,
   PRINT_RUN,
   normalizeFinish,
+  finishBelow,
   bestName,
   isShortName,
   normalizeMultiplierFinish,
@@ -42,6 +43,23 @@ import {
   type StampKey,
 } from "./packs";
 import { CARD_SPORTS, isPrimetime, type CardSport } from "./cards";
+import {
+  ALERT_FINISHES,
+  CITY_MIN,
+  ROOKIE_MIN,
+  TOP_PULL_FINISHES,
+  boomStat,
+  comparePulls,
+  duoPairs,
+  holidayFor,
+  holidayWindow,
+  isBoomGame,
+  milestoneFor,
+  normalizeCardType,
+  rollInsert,
+  type CardType,
+  type InsertType,
+} from "./card-types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -70,6 +88,23 @@ export async function today(): Promise<string> {
   const { easternDayKey } = await import("./sports-config");
   return easternDayKey();
 }
+
+/* -------------------------------------------------------------- expansion */
+
+let READY: { ok: boolean; at: number } | null = null;
+/**
+ * Whether migration 0186 (new finishes, card types, Top pulls) is applied. Until
+ * it is, packs roll the older ladder (new finishes map down) and make no inserts,
+ * so a Publish before "apply pending migrations" never breaks pack opening.
+ */
+export async function expansionReady(db: any): Promise<boolean> {
+  if (READY && Date.now() - READY.at < (READY.ok ? 3_600_000 : 60_000)) return READY.ok;
+  const { error } = await db.from("set_prints").select("card_type").limit(1);
+  READY = { ok: !error, at: Date.now() };
+  return READY.ok;
+}
+/** The pre-0186 equivalent of a new finish. */
+const LEGACY_FINISH: Partial<Record<Finish, Finish>> = { glass: "ice", nebula: "ice", molten: "goldfoil", black: "super" };
 
 /* ------------------------------------------------------------------- sets */
 
@@ -274,8 +309,10 @@ export async function limitsFor(db: any, userId: string): Promise<{ free: number
 }
 
 /** Numbered prints already at their run, keyed "finish:game:athlete". */
-async function soldOutNumbered(db: any, setId: string, sport: CardSport) {
-  const { data } = await db.from("set_prints").select("finish, external_game_id, athlete_id, pulled, print_run").eq("set_id", setId).eq("sport", sport).in("finish", ["ice", "goldfoil", "super"]).limit(5000);
+async function soldOutNumbered(db: any, setId: string, sport: CardSport, ready: boolean) {
+  let q = db.from("set_prints").select("finish, external_game_id, athlete_id, pulled, print_run").eq("set_id", setId).eq("sport", sport).in("finish", ["ice", "glass", "nebula", "goldfoil", "molten", "super", "black"]);
+  if (ready) q = q.eq("card_type", "base");
+  const { data } = await q.limit(5000);
   return new Set(((data ?? []) as any[]).filter((r) => Number(r.pulled) >= Number(r.print_run ?? PRINT_RUN[r.finish as Finish] ?? 50)).map((r) => `${r.finish}:${r.external_game_id}:${r.athlete_id}`));
 }
 
@@ -394,9 +431,21 @@ function finalScore(g: GameFacts | undefined, team: string) {
 }
 
 /** The jsonb a print row is made from. */
-function printFacts(row: PoolRow, finish: Finish, game: GameFacts | undefined, jersey: string) {
+interface InsertFacts {
+  card_type: CardType;
+  partner_id?: string;
+  partner_name?: string;
+  partner_jersey?: string;
+  partner_stat_line?: Record<string, number>;
+  partner_bb_score?: number;
+  headline?: string;
+  big_value?: string;
+  big_label?: string;
+}
+function printFacts(row: PoolRow, finish: Finish, game: GameFacts | undefined, jersey: string, extra?: InsertFacts) {
   const fs = finalScore(game, row.teamCode);
   return {
+    ...(extra ?? {}),
     finish,
     sport: row.sport,
     game_id: row.gameId,
@@ -448,10 +497,34 @@ export interface SetCardView {
   xp: number;
   acquiredAt: string;
   source: string;
+  /** Card type (insert); "base" for a regular Set Card. */
+  cardType: CardType;
+  /** Duo: the teammate on the other half. */
+  partnerId: string | null;
+  partnerName: string;
+  partnerJersey: string;
+  partnerStatLine: Record<string, number>;
+  partnerBbScore: number;
+  /** Boom / Milestone / Holiday headline and big stat. */
+  headline: string;
+  bigValue: string;
+  bigLabel: string;
 }
 
 const PRINT_COLUMNS =
   "id, set_id, sport, external_game_id, athlete_id, finish, athlete_name, team_code, opponent_code, position, jersey, team_color, game_date, final_score, stat_line, bb_score, playoff, primetime, print_run";
+const PRINT_COLUMNS_X = `${PRINT_COLUMNS}, card_type, partner_id, partner_name, partner_jersey, partner_stat_line, partner_bb_score, headline, big_value, big_label`;
+
+/** Prints by id, with the card-type columns when 0186 is applied. */
+export async function printsByIds(db: any, ids: string[]): Promise<any[]> {
+  const out: any[] = [];
+  const ready = await expansionReady(db);
+  for (const part of chunks([...new Set(ids)], 200)) {
+    const { data } = await db.from("set_prints").select(ready ? PRINT_COLUMNS_X : PRINT_COLUMNS).in("id", part);
+    out.push(...((data ?? []) as any[]));
+  }
+  return out;
+}
 
 export function toSetCard(print: any, owned: { id: string; serial: number | null; acquired_at: string; source: string } | null, sets: Map<string, CardSetInfo>): SetCardView {
   const set = sets.get(print.set_id);
@@ -487,6 +560,15 @@ export function toSetCard(print: any, owned: { id: string; serial: number | null
     xp: setCardXp(Number(print.bb_score), finish, stamps.length),
     acquiredAt: owned?.acquired_at ?? print.created_at ?? "",
     source: owned?.source ?? "",
+    cardType: normalizeCardType(print.card_type),
+    partnerId: print.partner_id ? String(print.partner_id) : null,
+    partnerName: String(print.partner_name ?? ""),
+    partnerJersey: String(print.partner_jersey ?? ""),
+    partnerStatLine: (print.partner_stat_line ?? {}) as Record<string, number>,
+    partnerBbScore: Number(print.partner_bb_score ?? 0),
+    headline: String(print.headline ?? ""),
+    bigValue: String(print.big_value ?? ""),
+    bigLabel: String(print.big_label ?? ""),
   };
 }
 
@@ -496,10 +578,7 @@ export async function loadSetCards(db: any, userId: string, sets?: CardSetInfo[]
   const rows = (owned ?? []) as any[];
   if (!rows.length) return [];
   const prints = new Map<string, any>();
-  for (const part of chunks(rows.map((r) => r.print_id), 200)) {
-    const { data } = await db.from("set_prints").select(PRINT_COLUMNS).in("id", part);
-    for (const p of (data ?? []) as any[]) prints.set(p.id, p);
-  }
+  for (const p of await printsByIds(db, rows.map((r) => r.print_id))) prints.set(p.id, p);
   // Older prints made before a number was known: fill it in once.
   for (const sport of CARD_SPORTS) {
     const blank = [...prints.values()].filter((p) => p.sport === sport && !p.jersey);
@@ -537,6 +616,11 @@ export function collectionByAthlete(cards: SetCardView[]): Map<string, Collectio
   for (const c of cards) {
     const k = `${c.sport}:${c.athleteId}`;
     (by.get(k) ?? by.set(k, []).get(k)!).push(c);
+    // A Duo counts for both teammates.
+    if (c.cardType === "duo" && c.partnerId) {
+      const kp = `${c.sport}:${c.partnerId}`;
+      (by.get(kp) ?? by.set(kp, []).get(kp)!).push({ ...c, bbScore: c.partnerBbScore || c.bbScore });
+    }
   }
   const out = new Map<string, CollectionXp>();
   for (const [k, list] of by) out.set(k, collectionXp(list.map((c) => ({ setId: c.setId, finish: c.finish, bbScore: c.bbScore, stamps: c.stamps.length }))));
@@ -553,16 +637,22 @@ export async function collectionXpFor(db: any, sport: CardSport, pairs: Array<{ 
     const rows = (owned ?? []) as any[];
     const prints = new Map<string, any>();
     for (const ids of chunks([...new Set(rows.map((r) => r.print_id))], 200)) {
-      const { data } = await db.from("set_prints").select("id, set_id, sport, athlete_id, finish, bb_score, stat_line, playoff, primetime").eq("sport", sport).in("id", ids);
-      for (const p of (data ?? []) as any[]) if (athletes.has(p.athlete_id)) prints.set(p.id, p);
+      const ready = await expansionReady(db);
+      const { data } = await db.from("set_prints").select(`id, set_id, sport, athlete_id, finish, bb_score, stat_line, playoff, primetime${ready ? ", card_type, partner_id, partner_bb_score" : ""}`).eq("sport", sport).in("id", ids);
+      for (const p of (data ?? []) as any[]) if (athletes.has(p.athlete_id) || (p.card_type === "duo" && athletes.has(String(p.partner_id ?? "")))) prints.set(p.id, p);
     }
     const per = new Map<string, Array<{ setId: string; finish: Finish; bbScore: number; stamps: number }>>();
     for (const r of rows) {
       const p = prints.get(r.print_id);
       if (!p) continue;
-      const key = `${r.user_id}:${p.athlete_id}`;
       const stamps = stampsFor(sport, p.stat_line ?? {}, { playoff: p.playoff, primetime: p.primetime }).length;
-      (per.get(key) ?? per.set(key, []).get(key)!).push({ setId: p.set_id, finish: p.finish, bbScore: Number(p.bb_score), stamps });
+      const finish = normalizeFinish(String(p.finish));
+      const key = `${r.user_id}:${p.athlete_id}`;
+      (per.get(key) ?? per.set(key, []).get(key)!).push({ setId: p.set_id, finish, bbScore: Number(p.bb_score), stamps });
+      if (p.card_type === "duo" && p.partner_id) {
+        const kp = `${r.user_id}:${p.partner_id}`;
+        (per.get(kp) ?? per.set(kp, []).get(kp)!).push({ setId: p.set_id, finish, bbScore: Number(p.partner_bb_score) || Number(p.bb_score), stamps });
+      }
     }
     for (const [k, list] of per) out.set(k, collectionXp(list).xp);
   }
@@ -623,6 +713,156 @@ export async function packState(db: any, userId: string | null) {
   };
 }
 
+/* ---------------------------------------------------------------- inserts */
+
+const ROOKIES = new Map<CardSport, { ids: Set<string>; at: number }>();
+/** First-year players by athlete ID (NBA: fantasy_players.experience 0; NFL: nfl_players.years_exp 0). Cached 6 h. */
+async function rookieIds(db: any, sport: CardSport): Promise<Set<string>> {
+  const hit = ROOKIES.get(sport);
+  if (hit && Date.now() - hit.at < 6 * 3_600_000) return hit.ids;
+  const ids = new Set<string>();
+  if (sport === "nba") {
+    const { data } = await db.from("fantasy_players").select("id").eq("sport", "nba").eq("experience", 0).limit(1000);
+    for (const r of (data ?? []) as any[]) ids.add(String(r.id));
+  } else {
+    const { data } = await db.from("nfl_players").select("espn_id").eq("years_exp", 0).not("espn_id", "is", null).limit(1000);
+    for (const r of (data ?? []) as any[]) ids.add(String(r.espn_id));
+  }
+  ROOKIES.set(sport, { ids, at: Date.now() });
+  return ids;
+}
+
+function weighted<T extends { bbScore: number }>(rng: () => number, list: T[]): T | null {
+  if (!list.length) return null;
+  const total = list.reduce((a, g) => a + Math.max(1, g.bbScore) ** 2, 0);
+  let r = rng() * total;
+  for (const g of list) { r -= Math.max(1, g.bbScore) ** 2; if (r <= 0) return g; }
+  return list[list.length - 1]!;
+}
+
+/**
+ * Roll the pack's insert. Each type is rolled with its published chance and only
+ * counts when the season pool has a game that qualifies; Milestones are checked
+ * against the player's earlier games after the roll.
+ */
+async function rollInsertCard(db: any, kind: PackKind, day: string, pool: PoolRow[], taken: string[], rng: () => number): Promise<{ row: PoolRow; facts: InsertFacts } | null> {
+  const sport = packSport(kind);
+  const free = pool.filter((g) => !taken.includes(g.athleteId));
+  const city = free.filter((g) => g.bbScore >= CITY_MIN);
+  const boom = free.filter((g) => isBoomGame(sport, g.statLine));
+  const duos = duoPairs(free);
+  const rookies = await rookieIds(db, sport).catch(() => new Set<string>());
+  const rook = free.filter((g) => rookies.has(g.athleteId) && g.bbScore >= ROOKIE_MIN);
+  const milestoneCands = free.filter((g) => g.bbScore >= 70);
+  const hDay = holidayWindow(sport, day);
+  let holidayRows: PoolRow[] = [];
+  if (hDay) {
+    const { data } = await db.from("player_game_scores")
+      .select("athlete_id, athlete_name, team_code, position, external_game_id, game_date, bb_score, stat_line")
+      .eq("sport", sport).eq("is_final", true).eq("game_date", hDay).gte("bb_score", ROOKIE_MIN).order("bb_score", { ascending: false }).limit(300);
+    holidayRows = ((data ?? []) as any[]).map((r): PoolRow => ({
+      sport, athleteId: String(r.athlete_id), gameId: String(r.external_game_id), bbScore: Number(r.bb_score), athleteName: r.athlete_name ?? "",
+      teamCode: r.team_code ?? "", position: r.position ?? "", gameDate: String(r.game_date), statLine: (r.stat_line ?? {}) as Record<string, number>,
+    })).filter((g) => positionInPack(kind, g.position) && !taken.includes(g.athleteId));
+  }
+  const type: InsertType | null = rollInsert(rng, {
+    city: city.length > 0, boom: boom.length > 0, duo: duos.length > 0, rookie: rook.length > 0, milestone: milestoneCands.length > 0, holiday: holidayRows.length > 0,
+  }, Boolean(hDay));
+  if (!type) return null;
+
+  if (type === "city") { const g = weighted(rng, city)!; return { row: g, facts: { card_type: "city" } }; }
+  if (type === "rookie") { const g = weighted(rng, rook)!; return { row: g, facts: { card_type: "rookie", headline: "ROOKIE" } }; }
+  if (type === "boom") {
+    const g = weighted(rng, boom)!; const b = boomStat(sport, g.statLine);
+    return { row: g, facts: { card_type: "boom", big_value: b?.value ?? String(Math.round(g.bbScore)), big_label: b?.label ?? "BB SCORE" } };
+  }
+  if (type === "holiday") {
+    const g = weighted(rng, holidayRows)!; const h = holidayFor(sport, g.gameDate);
+    return { row: g, facts: { card_type: "holiday", headline: h?.name ?? "HOLIDAY" } };
+  }
+  if (type === "duo") {
+    const pick = duos[Math.floor(rng() * Math.min(duos.length, 12))]!;
+    const [a, b] = pick;
+    return { row: a, facts: { card_type: "duo", partner_id: b.athleteId, partner_name: b.athleteName, partner_stat_line: b.statLine, partner_bb_score: b.bbScore } };
+  }
+  // Milestone: check a few of the best candidates against their earlier games.
+  const order = [...milestoneCands].sort(() => rng() - 0.5).slice(0, 6);
+  for (const g of order) {
+    const { data } = await db.from("player_game_scores").select("stat_line").eq("sport", sport).eq("athlete_id", g.athleteId).eq("is_final", true).lt("game_date", g.gameDate).limit(1000);
+    const m = milestoneFor(sport, g.statLine, ((data ?? []) as any[]).map((r) => (r.stat_line ?? {}) as Record<string, number>));
+    if (m) return { row: g, facts: { card_type: "milestone", headline: m.headline, big_value: m.value, big_label: m.label } };
+  }
+  return null;
+}
+
+/* -------------------------------------------------------------- top pulls */
+
+export interface TopPull {
+  id: string;
+  username: string;
+  displayName: string;
+  card: SetCardView;
+  alert: boolean;
+}
+
+/** Today's biggest pulls (Eastern day), rarest first. People with "Hide my pulls" on are left out. */
+export async function topPulls(db: any, limit = 10): Promise<{ day: string; pulls: TopPull[] }> {
+  const day = await today();
+  if (!(await expansionReady(db))) return { day, pulls: [] };
+  // Midnight ET as an instant: the offset that day (EST −5 / EDT −4).
+  const probe = new Date(`${day}T12:00:00Z`);
+  const tz = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "shortOffset" }).formatToParts(probe).find((x) => x.type === "timeZoneName")?.value ?? "GMT-5";
+  const off = Number(tz.replace("GMT", "") || -5);
+  const start = new Date(Date.parse(`${day}T00:00:00Z`) - off * 3_600_000).toISOString();
+  const { data } = await db
+    .from("user_set_cards")
+    .select("id, user_id, print_id, serial, source, acquired_at, set_prints!inner(finish, card_type)")
+    .eq("source", "pack")
+    .gte("acquired_at", start)
+    .or(`finish.in.(${[...TOP_PULL_FINISHES].join(",")}),card_type.neq.base`, { referencedTable: "set_prints" })
+    .order("acquired_at", { ascending: false })
+    .limit(400);
+  const rows = ((data ?? []) as any[]);
+  if (!rows.length) return { day, pulls: [] };
+  const users = [...new Set(rows.map((r) => r.user_id))];
+  const [{ data: hidden }, { data: profiles }, prints, sets] = await Promise.all([
+    db.from("card_settings").select("user_id").in("user_id", users).eq("hide_pulls", true),
+    db.from("profiles").select("user_id, username, display_name").in("user_id", users),
+    printsByIds(db, rows.map((r) => r.print_id)),
+    loadSets(db, true),
+  ]);
+  const hide = new Set(((hidden ?? []) as any[]).map((h) => h.user_id));
+  const prof = new Map(((profiles ?? []) as any[]).map((p) => [p.user_id, p]));
+  const printMap = new Map(prints.map((p) => [p.id, p]));
+  const setMap = new Map(sets.map((x) => [x.id, x]));
+  const cards = rows.filter((r) => !hide.has(r.user_id) && printMap.has(r.print_id)).map((r) => ({ r, card: toSetCard(printMap.get(r.print_id), r, setMap) }));
+  const cmp = comparePulls(FINISHES);
+  cards.sort((a, b) => cmp(
+    { finish: a.card.finish, cardType: a.card.cardType, serial: a.card.serial, bbScore: a.card.bbScore, acquiredAt: a.card.acquiredAt },
+    { finish: b.card.finish, cardType: b.card.cardType, serial: b.card.serial, bbScore: b.card.bbScore, acquiredAt: b.card.acquiredAt },
+  ));
+  return {
+    day,
+    pulls: cards.slice(0, limit).map(({ r, card }) => ({
+      id: r.id,
+      username: String(prof.get(r.user_id)?.username ?? ""),
+      displayName: String(prof.get(r.user_id)?.display_name ?? ""),
+      card,
+      alert: ALERT_FINISHES.has(card.finish),
+    })),
+  };
+}
+
+export async function setHidePulls(db: any, userId: string, hide: boolean) {
+  await db.from("card_settings").upsert({ user_id: userId, hide_pulls: hide, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+}
+
+export async function getHidePulls(db: any, userId: string): Promise<boolean> {
+  if (!(await expansionReady(db))) return false;
+  const { data } = await db.from("card_settings").select("hide_pulls").eq("user_id", userId).maybeSingle();
+  return Boolean(data?.hide_pulls);
+}
+
 export interface OpenedCard extends SetCardView {
   duplicate: boolean;
   setPointsEarned: number;
@@ -648,23 +888,42 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
   if (!set) throw new Error("NO_ACTIVE_SET");
   const rng = cryptoRng();
 
+  const ready = await expansionReady(db);
   const [{ data: s }, pools, gone, lim] = await Promise.all([
     db.from("card_settings").select("packs_since_foil, packs_since_gold").eq("user_id", userId).maybeSingle(),
     poolFor(db, kind, set, day, rng),
-    soldOutNumbered(db, set.id, sport),
+    soldOutNumbered(db, set.id, sport, ready),
     limitsFor(db, userId),
   ]);
   if (!pools.base.length) throw new Error("NO_GAMES");
-  const finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) });
+  let finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) });
+  if (!ready) finishes = finishes.map((f) => LEGACY_FINISH[f] ?? f);
   const picked = pickPackCards(rng, finishes, pools, (f, g) => gone.has(`${f}:${g.gameId}:${g.athleteId}`));
   const mult = rollMultiplier(rng, kind);
 
+  // One insert (card type) at most, in place of the lowest card in the pack.
+  const extras: Array<InsertFacts | undefined> = picked.map(() => undefined);
+  const insert = ready && picked.length ? await rollInsertCard(db, kind, day, pools.base, picked.map((p) => p.game.athleteId), rng).catch(() => null) : null;
+  if (insert) {
+    let slot = 0;
+    picked.forEach((p, i) => { if (FINISHES.indexOf(p.finish) < FINISHES.indexOf(picked[slot]!.finish)) slot = i; });
+    let f: Finish = picked[slot]!.finish === "moment" ? "super" : picked[slot]!.finish;
+    while (f !== "base" && f !== "moment" && insert.row.bbScore < FINISH_POOL_MIN[f]) f = finishBelow(f) ?? "base";
+    picked[slot] = { finish: f, game: insert.row };
+    extras[slot] = insert.facts;
+  }
+
+  const ids = picked.flatMap((p, i) => [p.game.athleteId, ...(extras[i]?.partner_id ? [extras[i]!.partner_id!] : [])]);
   const [games, jerseys, names] = await Promise.all([
     gamesFor(db, sport, picked.map((p) => p.game.gameId)),
-    jerseysFor(db, sport, picked.map((p) => p.game.athleteId)),
-    fullNamesFor(db, sport, picked.map((p) => p.game.athleteId)).catch(() => new Map<string, string>()),
+    jerseysFor(db, sport, ids),
+    fullNamesFor(db, sport, ids).catch(() => new Map<string, string>()),
   ]);
-  const cards = picked.map((p) => printFacts({ ...p.game, athleteName: bestName(p.game.athleteName, names.get(p.game.athleteId)) }, p.finish, games.get(p.game.gameId), jerseys.get(p.game.athleteId) ?? ""));
+  const cards = picked.map((p, i) => {
+    const x = extras[i];
+    if (x?.partner_id) { x.partner_jersey = jerseys.get(x.partner_id) ?? ""; x.partner_name = bestName(x.partner_name ?? "", names.get(x.partner_id)).slice(0, 80); }
+    return printFacts({ ...p.game, athleteName: bestName(p.game.athleteName, names.get(p.game.athleteId)) }, p.finish, games.get(p.game.gameId), jerseys.get(p.game.athleteId) ?? "", x);
+  });
 
   const { data: res, error } = await db.rpc("pack_commit", {
     _uid: userId,
@@ -677,15 +936,14 @@ export async function openPack(userId: string, kind: PackKind, free: boolean) {
     _mult: { sport, kind, ...mult },
     _max_free: lim.free,
     _max_bought: lim.bought,
-    _runs: { ice: PRINT_RUN.ice, goldfoil: PRINT_RUN.goldfoil, super: PRINT_RUN.super },
+    _runs: { ice: PRINT_RUN.ice, glass: PRINT_RUN.glass, nebula: PRINT_RUN.nebula, goldfoil: PRINT_RUN.goldfoil, molten: PRINT_RUN.molten, super: PRINT_RUN.super, black: PRINT_RUN.black },
     _dupe: DUPE_POINTS,
   });
   if (error) throw error;
   const r = res as { pack_id: string; cards: any[]; multiplier_id: string | null; set_points: number; since_foil: number; since_gold: number; balance: number };
 
-  const ids = r.cards.map((c) => c.print_id);
-  const { data: printRows } = await db.from("set_prints").select(PRINT_COLUMNS).in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
-  const prints = new Map(((printRows ?? []) as any[]).map((p) => [p.id, p]));
+  const printIds = r.cards.map((c) => c.print_id);
+  const prints = new Map((await printsByIds(db, printIds)).map((p) => [p.id, p]));
   const setMap = new Map(sets.map((x) => [x.id, x]));
   const opened: OpenedCard[] = r.cards.flatMap((c) => {
     const p = prints.get(c.print_id);

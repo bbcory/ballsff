@@ -13,6 +13,7 @@ import { MATERIALS } from "@/lib/card-materials";
 import type { CardArtSpec } from "@/lib/card-art";
 import { setLockerSettings, type LockerCard, type OwnedMoment } from "@/lib/cards.functions";
 import { CRAFT_COST, FINISH_LABEL, multiplierStat } from "@/lib/packs";
+import { CARD_TYPE_LABEL } from "@/lib/card-types";
 import { craftSetCard } from "@/lib/packs.functions";
 import { binderQuery, craftOptionsQuery } from "@/lib/packs-queries";
 import type { SetCardView } from "@/lib/packs.server";
@@ -182,7 +183,7 @@ export function CardSheet({
                       {mySetCards.map((c) => (
                         <button key={c.id} type="button" onClick={() => setSetCard(c)} className="w-24 shrink-0 snap-start text-left">
                           <SetCardArt spec={specFromSetCard(c)} width={96} interactive={false} />
-                          <p className="mt-0.5 truncate text-[10px] font-semibold uppercase">{c.setName} · {FINISH_LABEL[c.finish]}</p>
+                          <p className="mt-0.5 truncate text-[10px] font-semibold uppercase">{c.setName} · {c.cardType && c.cardType !== "base" ? `${CARD_TYPE_LABEL[c.cardType]} · ` : ""}{FINISH_LABEL[c.finish]}</p>
                         </button>
                       ))}
                     </div>

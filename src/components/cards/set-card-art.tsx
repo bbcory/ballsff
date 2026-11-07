@@ -35,6 +35,13 @@ export function specFromSetCard(c: SetCardView): SetCardArtSpec {
     serial: c.serial,
     printRun: c.printRun,
     stamps: c.stamps,
+    cardType: c.cardType ?? "base",
+    partnerName: c.partnerName || undefined,
+    partnerJersey: c.partnerJersey || undefined,
+    partnerStatLine: c.partnerStatLine,
+    headline: c.headline || undefined,
+    bigValue: c.bigValue || undefined,
+    bigLabel: c.bigLabel || undefined,
   };
 }
 

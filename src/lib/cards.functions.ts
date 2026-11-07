@@ -636,6 +636,9 @@ async function cardsHealth(db: any): Promise<Array<{ name: string; ok: boolean; 
       const bad = (legacy ?? []).length > 0;
       return { name: "Cards 2.1 finishes (0183)", ok: !error && !bad, detail: error ? String(error.message) : bad ? "old finish names still in set_prints: 0183 hasn't run" : "" };
     })(),
+    // Cards expansion (0186): card types, the new finishes and Top pulls.
+    table("set_prints", "card_type, partner_id, headline, big_value"),
+    table("card_settings", "hide_pulls"),
     table("user_set_cards", "id, serial"),
     table("pack_opens", "id, results"),
     table("user_multipliers", "id, status"),

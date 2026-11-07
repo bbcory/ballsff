@@ -20,8 +20,9 @@ describe("materials", () => {
   });
 
   it("has a foil for every finish, numbered ones last", () => {
-    for (const f of FINISHES) expect(FOILS[f].index).toBe(FINISHES.indexOf(f));
-    expect(FINISHES.filter((f) => FOILS[f].numbered)).toEqual(["ice", "goldfoil", "super", "moment"]);
+    const idx = FINISHES.map((f) => FOILS[f].index);
+    expect(new Set(idx).size).toBe(FINISHES.length);
+    expect(FINISHES.filter((f) => FOILS[f].numbered)).toEqual(["ice", "glass", "nebula", "goldfoil", "molten", "super", "moment", "black"]);
     expect(Object.values(FINISH_ODDS).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
   });
 

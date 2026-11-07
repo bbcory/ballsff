@@ -6,7 +6,6 @@
  */
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Coins, Gem, Layers, Move3d, Package, Sparkles, Users, Volume2, VolumeX } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
@@ -17,11 +16,22 @@ import { myLockerQuery } from "@/lib/cards-queries";
 import { myPointsQuery } from "@/components/points-pill";
 import { openCardsIntro } from "./cards-intro";
 import { RarityGuideHost } from "./rarity-guide";
+import { TopPullAlerts } from "./top-pulls";
+import { getHidePulls, setHidePulls } from "@/lib/packs.functions";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { EyeOff } from "lucide-react";
 import { requestGyro, useCardPrefs, useGyro } from "./card-motion";
 
 /** Sound and motion for the live cards, plus the one tap iOS needs before cards follow the phone. */
 function CardControls() {
   const [prefs, setPrefs] = useCardPrefs();
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const hide = useQuery({ queryKey: ["cards", "hide-pulls"], queryFn: () => getHidePulls(), enabled: Boolean(user), staleTime: 300_000 });
+  const toggleHide = useMutation({
+    mutationFn: (next: boolean) => setHidePulls({ data: { hide: next } }),
+    onSuccess: (r) => { qc.setQueryData(["cards", "hide-pulls"], r); void qc.invalidateQueries({ queryKey: ["cards", "top-pulls"] }); },
+  });
   const gyro = useGyro(prefs.motion);
   const chip = "flex h-8 items-center gap-1 rounded-full border border-border bg-surface-2/80 px-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
   return (
@@ -29,6 +39,7 @@ function CardControls() {
       <button type="button" className={chip} aria-pressed={prefs.sound} onClick={() => setPrefs({ sound: !prefs.sound })}>{prefs.sound ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />} Sound {prefs.sound ? "on" : "off"}</button>
       <button type="button" className={chip} aria-pressed={prefs.motion} onClick={() => setPrefs({ motion: !prefs.motion })}><Move3d className="h-3.5 w-3.5" /> Motion {prefs.motion ? "on" : "off"}</button>
       {prefs.motion && gyro === "needs-tap" && <button type="button" className={`${chip} border-primary/50 text-primary`} onClick={() => void requestGyro()}>Tilt with my phone</button>}
+      {user && hide.data && <button type="button" className={chip} aria-pressed={hide.data.hide} disabled={toggleHide.isPending} onClick={() => toggleHide.mutate(!hide.data.hide)}><EyeOff className="h-3.5 w-3.5" /> {hide.data.hide ? "My pulls hidden" : "Hide my pulls"}</button>}
     </div>
   );
 }
@@ -97,6 +108,7 @@ export function CardsShell({ view, title, children, tabs = true }: { view: CardV
             )}
             <CardControls />
             <RarityGuideHost set={set} />
+            <TopPullAlerts />
             <nav aria-label="Cards" className="-mx-3 mb-4 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {CARD_VIEWS.map((v) => {
                 const t = TABS[v];

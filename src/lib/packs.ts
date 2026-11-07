@@ -11,17 +11,22 @@ import { SPORT_XP_SCALE, tierFor, tierIndex, type CardSport, type CardTier } fro
 /* --------------------------------------------------------------- finishes */
 
 /**
- * Six print finishes, lowest to highest, plus Moment (its own card type).
- * The finish is the rarity: it decides the foil the card is printed with.
+ * Print finishes, lowest to highest. The finish is the rarity: it decides the
+ * foil the card is printed with.
  *   base       matte print, satin on the frame and number
  *   holo       diffraction rainbow bands across the card
  *   refractor  fine prismatic crosshatch
  *   ice        "Cracked Ice": shattered-glass foil, every shard its own angle
+ *   glass      "Stained Glass": a gothic window of leaded cathedral glass (/150)
+ *   nebula     deep space with a planet, shooting stars and a rare UFO (/99)
  *   goldfoil   metallic gold stamping on frame, number, name and seals
- *   super      "Superfractor": full-art foil, the chase
+ *   molten     cracked basalt, lava and a dripping molten-gold number (/25)
+ *   super      "Superfractor": full-art foil (/10)
+ *   moment     a Moment drop (its own pool)
+ *   black      "Black 1/1": black chrome, gold leaf, diamond border — one copy per game
  * Older pulls were migrated in 0181: standard→base, foil→holo, gold→goldfoil.
  */
-export const FINISHES = ["base", "holo", "refractor", "ice", "goldfoil", "super", "moment"] as const;
+export const FINISHES = ["base", "holo", "refractor", "ice", "glass", "nebula", "goldfoil", "molten", "super", "moment", "black"] as const;
 export type Finish = (typeof FINISHES)[number];
 
 export const FINISH_LABEL: Record<Finish, string> = {
@@ -29,24 +34,32 @@ export const FINISH_LABEL: Record<Finish, string> = {
   holo: "Holo",
   refractor: "Refractor",
   ice: "Cracked Ice",
+  glass: "Stained Glass",
+  nebula: "Nebula",
   goldfoil: "Gold Foil",
+  molten: "Molten",
   super: "Superfractor",
   moment: "Moment",
+  black: "Black 1/1",
 };
 
 /** Chance per Set Card slot. Sums to 1. Printed on every pack. */
-export const FINISH_ODDS: Record<Finish, number> = { base: 0.698, holo: 0.18, refractor: 0.07, ice: 0.035, goldfoil: 0.013, super: 0.002, moment: 0.002 };
+export const FINISH_ODDS: Record<Finish, number> = {
+  base: 0.6701, holo: 0.18, refractor: 0.07, ice: 0.03, glass: 0.02, nebula: 0.013, goldfoil: 0.009, molten: 0.004, super: 0.0015, moment: 0.002, black: 0.0004,
+};
 
-/** Minimum BB Score for a game to be in each finish's pool. Moments come from that window's Moment drops. */
-export const FINISH_POOL_MIN: Record<Exclude<Finish, "moment">, number> = { base: 30, holo: 60, refractor: 68, ice: 74, goldfoil: 82, super: 88 };
+/** Minimum BB Score for a game to be in each finish's pool. Moments come from Moment drops. */
+export const FINISH_POOL_MIN: Record<Exclude<Finish, "moment">, number> = { base: 30, holo: 60, refractor: 68, ice: 74, glass: 76, nebula: 79, goldfoil: 82, molten: 85, super: 88, black: 88 };
 
 /** Copies printed per game for the numbered finishes. Base, Holo and Refractor are unlimited. */
-export const PRINT_RUN: Partial<Record<Finish, number>> = { ice: 250, goldfoil: 50, super: 10, moment: 10 };
+export const PRINT_RUN: Partial<Record<Finish, number>> = { ice: 250, glass: 150, nebula: 99, goldfoil: 50, molten: 25, super: 10, moment: 10, black: 1 };
+/** Numbered finishes, rarest first: the order a sold-out print steps down through. */
+export const NUMBERED_STEP_DOWN: Finish[] = ["black", "super", "molten", "goldfoil", "nebula", "glass", "ice"];
 /** @deprecated use PRINT_RUN.goldfoil */
 export const GOLD_PRINT = 50;
 export const MOMENT_PACK_COPIES = 5;
 
-export const FINISH_XP_MULT: Record<Finish, number> = { base: 1, holo: 1.5, refractor: 1.8, ice: 2.2, goldfoil: 2.5, super: 4, moment: 5 };
+export const FINISH_XP_MULT: Record<Finish, number> = { base: 1, holo: 1.5, refractor: 1.8, ice: 2.2, glass: 2.3, nebula: 2.4, goldfoil: 2.5, molten: 3.2, super: 4, moment: 5, black: 5 };
 
 /** Legacy finish names still found in old client caches or URLs. */
 export function normalizeFinish(f: string): Finish {
@@ -60,8 +73,9 @@ export function finishRank(f: Finish): number {
   return FINISHES.indexOf(f);
 }
 
-/** One finish down, used when a pool is empty or sold out. */
+/** One finish down, used when a pool is empty or sold out. Moment and Black step down to Superfractor. */
 export function finishBelow(f: Finish): Finish | null {
+  if (f === "black" || f === "moment") return "super";
   const i = finishRank(f);
   return i > 0 ? FINISHES[i - 1]! : null;
 }
@@ -110,7 +124,7 @@ export const FOIL_PITY = 2;
 export const GOLD_PITY = 20;
 
 /** Set Points for a duplicate, and the cost to make a Standard card you're missing. */
-export const DUPE_POINTS: Record<Finish, number> = { base: 5, holo: 15, refractor: 20, ice: 30, goldfoil: 50, super: 100, moment: 150 };
+export const DUPE_POINTS: Record<Finish, number> = { base: 5, holo: 15, refractor: 20, ice: 30, glass: 35, nebula: 40, goldfoil: 50, molten: 75, super: 100, moment: 150, black: 250 };
 export const CRAFT_COST = 40;
 
 export interface PityState {
@@ -178,7 +192,10 @@ export type Pools<T extends PoolGame> = Record<Finish, T[]>;
 /** Split eligible games into finish pools (a Superfractor-worthy game is also in every pool below it). */
 export function buildPools<T extends PoolGame>(games: T[], moments: T[]): Pools<T> {
   const pool = (f: Exclude<Finish, "moment">) => games.filter((g) => g.bbScore >= FINISH_POOL_MIN[f]);
-  return { base: pool("base"), holo: pool("holo"), refractor: pool("refractor"), ice: pool("ice"), goldfoil: pool("goldfoil"), super: pool("super"), moment: moments };
+  return {
+    base: pool("base"), holo: pool("holo"), refractor: pool("refractor"), ice: pool("ice"), glass: pool("glass"), nebula: pool("nebula"),
+    goldfoil: pool("goldfoil"), molten: pool("molten"), super: pool("super"), black: pool("black"), moment: moments,
+  };
 }
 
 /** Weighted pick (bigger games show up more often); Moments are equal weight. */
