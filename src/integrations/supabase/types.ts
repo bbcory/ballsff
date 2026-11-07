@@ -1117,6 +1117,33 @@ export type Database = {
           },
         ]
       }
+      creator_writer: {
+        Row: {
+          banned: string[]
+          phrases: string[]
+          takes: string[]
+          tone: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          banned?: string[]
+          phrases?: string[]
+          takes?: string[]
+          tone?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          banned?: string[]
+          phrases?: string[]
+          takes?: string[]
+          tone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_lineups: {
         Row: {
           id: string
@@ -11099,11 +11126,11 @@ export type Database = {
           _day: string
           _dupe: Json
           _free: boolean
-          _gold_run: number
           _max_bought: number
           _max_free: number
           _mult: Json
           _price: number
+          _runs: Json
           _set: string
           _sport: string
           _uid: string
