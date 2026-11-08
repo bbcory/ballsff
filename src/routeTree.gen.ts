@@ -11,12 +11,14 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
 import { Route as AskRouteImport } from './routes/ask'
+import { Route as BallerRouteImport } from './routes/baller'
 import { Route as CardsRouteImport } from './routes/cards'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as LabRouteImport } from './routes/lab'
 import { Route as LeagueRouteImport } from './routes/league'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PicksRouteImport } from './routes/picks'
 import { Route as PointsRouteImport } from './routes/points'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
@@ -49,6 +51,7 @@ import { Route as LeagueLineupRouteImport } from './routes/_league/lineup'
 import { Route as LeagueLiveDraftRouteImport } from './routes/_league/live-draft'
 import { Route as LeagueMatchupsRouteImport } from './routes/_league/matchups'
 import { Route as LeagueMockDraftRouteImport } from './routes/_league/mock-draft'
+import { Route as LeagueMyWeekRouteImport } from './routes/_league/my-week'
 import { Route as LeagueNbaRankBoardRouteImport } from './routes/_league/nba-rank-board'
 import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
 import { Route as LeaguePlayoffsRouteImport } from './routes/_league/playoffs'
@@ -71,6 +74,7 @@ import { Route as LeagueSafetyRouteImport } from './routes/_league/safety'
 import { Route as LeagueScheduleRouteImport } from './routes/_league/schedule'
 import { Route as LeagueScoresRouteImport } from './routes/_league/scores'
 import { Route as LeagueSuperlativesRouteImport } from './routes/_league/superlatives'
+import { Route as LeagueTodayRouteImport } from './routes/_league/today'
 import { Route as LeagueTradeCalcRouteImport } from './routes/_league/trade-calc'
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
@@ -130,6 +134,7 @@ import { Route as StubsIdRouteImport } from './routes/stubs.$id'
 import { Route as StubsNewRouteImport } from './routes/stubs.new'
 import { Route as StubsVenuesRouteImport } from './routes/stubs.venues'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
+import { Route as LeagueAdminBallerRouteImport } from './routes/_league/admin_.baller'
 import { Route as LeagueAdminCardsRouteImport } from './routes/_league/admin_.cards'
 import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admin_.engagement'
 import { Route as LeagueAdminFeedbackRouteImport } from './routes/_league/admin_.feedback'
@@ -169,6 +174,7 @@ import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/score
 import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/public/hooks/backfill-grades'
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
 import { Route as ApiPublicHooksContentPlanRouteImport } from './routes/api/public/hooks/content-plan'
+import { Route as ApiPublicHooksDiscordAutoRouteImport } from './routes/api/public/hooks/discord-auto'
 import { Route as ApiPublicHooksDraftClockRouteImport } from './routes/api/public/hooks/draft-clock'
 import { Route as ApiPublicHooksErrorDigestRouteImport } from './routes/api/public/hooks/error-digest'
 import { Route as ApiPublicHooksHealthAlertsRouteImport } from './routes/api/public/hooks/health-alerts'
@@ -183,6 +189,7 @@ import { Route as ApiPublicHooksRefreshAlertsRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksRefreshCollegeRouteImport } from './routes/api/public/hooks/refresh-college'
 import { Route as ApiPublicHooksRefreshDailySportRouteImport } from './routes/api/public/hooks/refresh-daily-sport'
 import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
+import { Route as ApiPublicHooksRefreshEventsRouteImport } from './routes/api/public/hooks/refresh-events'
 import { Route as ApiPublicHooksRefreshGradingRouteImport } from './routes/api/public/hooks/refresh-grading'
 import { Route as ApiPublicHooksRefreshHoopsIntelRouteImport } from './routes/api/public/hooks/refresh-hoops-intel'
 import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/public/hooks/refresh-live'
@@ -218,6 +225,11 @@ const AskRoute = AskRouteImport.update({
   path: '/ask',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BallerRoute = BallerRouteImport.update({
+  id: '/baller',
+  path: '/baller',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CardsRoute = CardsRouteImport.update({
   id: '/cards',
   path: '/cards',
@@ -246,6 +258,11 @@ const LeagueRoute = LeagueRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PicksRoute = PicksRouteImport.update({
+  id: '/picks',
+  path: '/picks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PointsRoute = PointsRouteImport.update({
@@ -408,6 +425,11 @@ const LeagueMockDraftRoute = LeagueMockDraftRouteImport.update({
   path: '/mock-draft',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueMyWeekRoute = LeagueMyWeekRouteImport.update({
+  id: '/my-week',
+  path: '/my-week',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueNbaRankBoardRoute = LeagueNbaRankBoardRouteImport.update({
   id: '/nba-rank-board',
   path: '/nba-rank-board',
@@ -517,6 +539,11 @@ const LeagueScoresRoute = LeagueScoresRouteImport.update({
 const LeagueSuperlativesRoute = LeagueSuperlativesRouteImport.update({
   id: '/superlatives',
   path: '/superlatives',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueTodayRoute = LeagueTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueTradeCalcRoute = LeagueTradeCalcRouteImport.update({
@@ -814,6 +841,11 @@ const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   path: '/support/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LeagueAdminBallerRoute = LeagueAdminBallerRouteImport.update({
+  id: '/admin_/baller',
+  path: '/admin/baller',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueAdminCardsRoute = LeagueAdminCardsRouteImport.update({
   id: '/admin_/cards',
   path: '/admin/cards',
@@ -1018,6 +1050,12 @@ const ApiPublicHooksContentPlanRoute =
     path: '/api/public/hooks/content-plan',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksDiscordAutoRoute =
+  ApiPublicHooksDiscordAutoRouteImport.update({
+    id: '/api/public/hooks/discord-auto',
+    path: '/api/public/hooks/discord-auto',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDraftClockRoute =
   ApiPublicHooksDraftClockRouteImport.update({
     id: '/api/public/hooks/draft-clock',
@@ -1100,6 +1138,12 @@ const ApiPublicHooksRefreshDvpRoute =
   ApiPublicHooksRefreshDvpRouteImport.update({
     id: '/api/public/hooks/refresh-dvp',
     path: '/api/public/hooks/refresh-dvp',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksRefreshEventsRoute =
+  ApiPublicHooksRefreshEventsRouteImport.update({
+    id: '/api/public/hooks/refresh-events',
+    path: '/api/public/hooks/refresh-events',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksRefreshGradingRoute =
@@ -1252,12 +1296,14 @@ const LiveUfcFighterIdRoute = LiveUfcFighterIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
   '/ask': typeof AskRoute
+  '/baller': typeof BallerRoute
   '/cards': typeof CardsRoute
   '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
+  '/picks': typeof PicksRoute
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
@@ -1289,6 +1335,7 @@ export interface FileRoutesByFullPath {
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
+  '/my-week': typeof LeagueMyWeekRoute
   '/nba-rank-board': typeof LeagueNbaRankBoardRoute
   '/players': typeof LeaguePlayersRouteWithChildren
   '/playoffs': typeof LeaguePlayoffsRoute
@@ -1311,6 +1358,7 @@ export interface FileRoutesByFullPath {
   '/schedule': typeof LeagueScheduleRoute
   '/scores': typeof LeagueScoresRouteWithChildren
   '/superlatives': typeof LeagueSuperlativesRoute
+  '/today': typeof LeagueTodayRoute
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
@@ -1370,6 +1418,7 @@ export interface FileRoutesByFullPath {
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
+  '/admin/baller': typeof LeagueAdminBallerRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
@@ -1409,6 +1458,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/content-plan': typeof ApiPublicHooksContentPlanRoute
+  '/api/public/hooks/discord-auto': typeof ApiPublicHooksDiscordAutoRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
@@ -1423,6 +1473,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-college': typeof ApiPublicHooksRefreshCollegeRoute
   '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
+  '/api/public/hooks/refresh-events': typeof ApiPublicHooksRefreshEventsRoute
   '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
   '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
@@ -1451,11 +1502,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/ask': typeof AskRoute
+  '/baller': typeof BallerRoute
   '/cards': typeof CardsRoute
   '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
+  '/picks': typeof PicksRoute
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
@@ -1486,6 +1539,7 @@ export interface FileRoutesByTo {
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
+  '/my-week': typeof LeagueMyWeekRoute
   '/nba-rank-board': typeof LeagueNbaRankBoardRoute
   '/players': typeof LeaguePlayersRouteWithChildren
   '/playoffs': typeof LeaguePlayoffsRoute
@@ -1507,6 +1561,7 @@ export interface FileRoutesByTo {
   '/safety': typeof LeagueSafetyRoute
   '/schedule': typeof LeagueScheduleRoute
   '/superlatives': typeof LeagueSuperlativesRoute
+  '/today': typeof LeagueTodayRoute
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
@@ -1566,6 +1621,7 @@ export interface FileRoutesByTo {
   '/live': typeof LiveIndexRoute
   '/predict': typeof PredictIndexRoute
   '/stubs': typeof StubsIndexRoute
+  '/admin/baller': typeof LeagueAdminBallerRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
@@ -1605,6 +1661,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/content-plan': typeof ApiPublicHooksContentPlanRoute
+  '/api/public/hooks/discord-auto': typeof ApiPublicHooksDiscordAutoRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
@@ -1619,6 +1676,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-college': typeof ApiPublicHooksRefreshCollegeRoute
   '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
+  '/api/public/hooks/refresh-events': typeof ApiPublicHooksRefreshEventsRoute
   '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
   '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
@@ -1649,12 +1707,14 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_league': typeof LeagueRouteRouteWithChildren
   '/ask': typeof AskRoute
+  '/baller': typeof BallerRoute
   '/cards': typeof CardsRoute
   '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
+  '/picks': typeof PicksRoute
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
@@ -1686,6 +1746,7 @@ export interface FileRoutesById {
   '/_league/live-draft': typeof LeagueLiveDraftRoute
   '/_league/matchups': typeof LeagueMatchupsRoute
   '/_league/mock-draft': typeof LeagueMockDraftRoute
+  '/_league/my-week': typeof LeagueMyWeekRoute
   '/_league/nba-rank-board': typeof LeagueNbaRankBoardRoute
   '/_league/players': typeof LeaguePlayersRouteWithChildren
   '/_league/playoffs': typeof LeaguePlayoffsRoute
@@ -1708,6 +1769,7 @@ export interface FileRoutesById {
   '/_league/schedule': typeof LeagueScheduleRoute
   '/_league/scores': typeof LeagueScoresRouteWithChildren
   '/_league/superlatives': typeof LeagueSuperlativesRoute
+  '/_league/today': typeof LeagueTodayRoute
   '/_league/trade-calc': typeof LeagueTradeCalcRoute
   '/_league/trades': typeof LeagueTradesRoute
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
@@ -1768,6 +1830,7 @@ export interface FileRoutesById {
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
+  '/_league/admin_/baller': typeof LeagueAdminBallerRoute
   '/_league/admin_/cards': typeof LeagueAdminCardsRoute
   '/_league/admin_/engagement': typeof LeagueAdminEngagementRoute
   '/_league/admin_/feedback': typeof LeagueAdminFeedbackRoute
@@ -1807,6 +1870,7 @@ export interface FileRoutesById {
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/content-plan': typeof ApiPublicHooksContentPlanRoute
+  '/api/public/hooks/discord-auto': typeof ApiPublicHooksDiscordAutoRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
@@ -1821,6 +1885,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-college': typeof ApiPublicHooksRefreshCollegeRoute
   '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
+  '/api/public/hooks/refresh-events': typeof ApiPublicHooksRefreshEventsRoute
   '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
   '/api/public/hooks/refresh-hoops-intel': typeof ApiPublicHooksRefreshHoopsIntelRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
@@ -1852,12 +1917,14 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ask'
+    | '/baller'
     | '/cards'
     | '/explore'
     | '/feedback'
     | '/lab'
     | '/league'
     | '/login'
+    | '/picks'
     | '/points'
     | '/privacy'
     | '/shop'
@@ -1889,6 +1956,7 @@ export interface FileRouteTypes {
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
+    | '/my-week'
     | '/nba-rank-board'
     | '/players'
     | '/playoffs'
@@ -1911,6 +1979,7 @@ export interface FileRouteTypes {
     | '/schedule'
     | '/scores'
     | '/superlatives'
+    | '/today'
     | '/trade-calc'
     | '/trades'
     | '/trophy-room'
@@ -1970,6 +2039,7 @@ export interface FileRouteTypes {
     | '/live/'
     | '/predict/'
     | '/stubs/'
+    | '/admin/baller'
     | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
@@ -2009,6 +2079,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/content-plan'
+    | '/api/public/hooks/discord-auto'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
     | '/api/public/hooks/health-alerts'
@@ -2023,6 +2094,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-college'
     | '/api/public/hooks/refresh-daily-sport'
     | '/api/public/hooks/refresh-dvp'
+    | '/api/public/hooks/refresh-events'
     | '/api/public/hooks/refresh-grading'
     | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-live'
@@ -2051,11 +2123,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/ask'
+    | '/baller'
     | '/cards'
     | '/explore'
     | '/feedback'
     | '/league'
     | '/login'
+    | '/picks'
     | '/points'
     | '/privacy'
     | '/shop'
@@ -2086,6 +2160,7 @@ export interface FileRouteTypes {
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
+    | '/my-week'
     | '/nba-rank-board'
     | '/players'
     | '/playoffs'
@@ -2107,6 +2182,7 @@ export interface FileRouteTypes {
     | '/safety'
     | '/schedule'
     | '/superlatives'
+    | '/today'
     | '/trade-calc'
     | '/trades'
     | '/trophy-room'
@@ -2166,6 +2242,7 @@ export interface FileRouteTypes {
     | '/live'
     | '/predict'
     | '/stubs'
+    | '/admin/baller'
     | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
@@ -2205,6 +2282,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/content-plan'
+    | '/api/public/hooks/discord-auto'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
     | '/api/public/hooks/health-alerts'
@@ -2219,6 +2297,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-college'
     | '/api/public/hooks/refresh-daily-sport'
     | '/api/public/hooks/refresh-dvp'
+    | '/api/public/hooks/refresh-events'
     | '/api/public/hooks/refresh-grading'
     | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-live'
@@ -2248,12 +2327,14 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_league'
     | '/ask'
+    | '/baller'
     | '/cards'
     | '/explore'
     | '/feedback'
     | '/lab'
     | '/league'
     | '/login'
+    | '/picks'
     | '/points'
     | '/privacy'
     | '/shop'
@@ -2285,6 +2366,7 @@ export interface FileRouteTypes {
     | '/_league/live-draft'
     | '/_league/matchups'
     | '/_league/mock-draft'
+    | '/_league/my-week'
     | '/_league/nba-rank-board'
     | '/_league/players'
     | '/_league/playoffs'
@@ -2307,6 +2389,7 @@ export interface FileRouteTypes {
     | '/_league/schedule'
     | '/_league/scores'
     | '/_league/superlatives'
+    | '/_league/today'
     | '/_league/trade-calc'
     | '/_league/trades'
     | '/_league/trophy-room'
@@ -2367,6 +2450,7 @@ export interface FileRouteTypes {
     | '/live/'
     | '/predict/'
     | '/stubs/'
+    | '/_league/admin_/baller'
     | '/_league/admin_/cards'
     | '/_league/admin_/engagement'
     | '/_league/admin_/feedback'
@@ -2406,6 +2490,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/content-plan'
+    | '/api/public/hooks/discord-auto'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
     | '/api/public/hooks/health-alerts'
@@ -2420,6 +2505,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-college'
     | '/api/public/hooks/refresh-daily-sport'
     | '/api/public/hooks/refresh-dvp'
+    | '/api/public/hooks/refresh-events'
     | '/api/public/hooks/refresh-grading'
     | '/api/public/hooks/refresh-hoops-intel'
     | '/api/public/hooks/refresh-live'
@@ -2450,12 +2536,14 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
   AskRoute: typeof AskRoute
+  BallerRoute: typeof BallerRoute
   CardsRoute: typeof CardsRoute
   ExploreRoute: typeof ExploreRoute
   FeedbackRoute: typeof FeedbackRoute
   LabRoute: typeof LabRouteWithChildren
   LeagueRoute: typeof LeagueRoute
   LoginRoute: typeof LoginRoute
+  PicksRoute: typeof PicksRoute
   PointsRoute: typeof PointsRoute
   PrivacyRoute: typeof PrivacyRoute
   ShopRoute: typeof ShopRoute
@@ -2490,6 +2578,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBackfillGradesRoute: typeof ApiPublicHooksBackfillGradesRoute
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksContentPlanRoute: typeof ApiPublicHooksContentPlanRoute
+  ApiPublicHooksDiscordAutoRoute: typeof ApiPublicHooksDiscordAutoRoute
   ApiPublicHooksDraftClockRoute: typeof ApiPublicHooksDraftClockRoute
   ApiPublicHooksErrorDigestRoute: typeof ApiPublicHooksErrorDigestRoute
   ApiPublicHooksHealthAlertsRoute: typeof ApiPublicHooksHealthAlertsRoute
@@ -2504,6 +2593,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshCollegeRoute: typeof ApiPublicHooksRefreshCollegeRoute
   ApiPublicHooksRefreshDailySportRoute: typeof ApiPublicHooksRefreshDailySportRoute
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
+  ApiPublicHooksRefreshEventsRoute: typeof ApiPublicHooksRefreshEventsRoute
   ApiPublicHooksRefreshGradingRoute: typeof ApiPublicHooksRefreshGradingRoute
   ApiPublicHooksRefreshHoopsIntelRoute: typeof ApiPublicHooksRefreshHoopsIntelRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
@@ -2547,6 +2637,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AskRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/baller': {
+      id: '/baller'
+      path: '/baller'
+      fullPath: '/baller'
+      preLoaderRoute: typeof BallerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/cards': {
       id: '/cards'
       path: '/cards'
@@ -2587,6 +2684,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/picks': {
+      id: '/picks'
+      path: '/picks'
+      fullPath: '/picks'
+      preLoaderRoute: typeof PicksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/points': {
@@ -2813,6 +2917,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueMockDraftRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/my-week': {
+      id: '/_league/my-week'
+      path: '/my-week'
+      fullPath: '/my-week'
+      preLoaderRoute: typeof LeagueMyWeekRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/nba-rank-board': {
       id: '/_league/nba-rank-board'
       path: '/nba-rank-board'
@@ -2965,6 +3076,13 @@ declare module '@tanstack/react-router' {
       path: '/superlatives'
       fullPath: '/superlatives'
       preLoaderRoute: typeof LeagueSuperlativesRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/today': {
+      id: '/_league/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof LeagueTodayRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/trade-calc': {
@@ -3380,6 +3498,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupportDeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_league/admin_/baller': {
+      id: '/_league/admin_/baller'
+      path: '/admin/baller'
+      fullPath: '/admin/baller'
+      preLoaderRoute: typeof LeagueAdminBallerRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/admin_/cards': {
       id: '/_league/admin_/cards'
       path: '/admin/cards'
@@ -3653,6 +3778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksContentPlanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/discord-auto': {
+      id: '/api/public/hooks/discord-auto'
+      path: '/api/public/hooks/discord-auto'
+      fullPath: '/api/public/hooks/discord-auto'
+      preLoaderRoute: typeof ApiPublicHooksDiscordAutoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/draft-clock': {
       id: '/api/public/hooks/draft-clock'
       path: '/api/public/hooks/draft-clock'
@@ -3749,6 +3881,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/refresh-dvp'
       fullPath: '/api/public/hooks/refresh-dvp'
       preLoaderRoute: typeof ApiPublicHooksRefreshDvpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/refresh-events': {
+      id: '/api/public/hooks/refresh-events'
+      path: '/api/public/hooks/refresh-events'
+      fullPath: '/api/public/hooks/refresh-events'
+      preLoaderRoute: typeof ApiPublicHooksRefreshEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/refresh-grading': {
@@ -3978,6 +4117,7 @@ interface LeagueRouteRouteChildren {
   LeagueLiveDraftRoute: typeof LeagueLiveDraftRoute
   LeagueMatchupsRoute: typeof LeagueMatchupsRoute
   LeagueMockDraftRoute: typeof LeagueMockDraftRoute
+  LeagueMyWeekRoute: typeof LeagueMyWeekRoute
   LeagueNbaRankBoardRoute: typeof LeagueNbaRankBoardRoute
   LeaguePlayersRoute: typeof LeaguePlayersRouteWithChildren
   LeaguePlayoffsRoute: typeof LeaguePlayoffsRoute
@@ -4000,6 +4140,7 @@ interface LeagueRouteRouteChildren {
   LeagueScheduleRoute: typeof LeagueScheduleRoute
   LeagueScoresRoute: typeof LeagueScoresRouteWithChildren
   LeagueSuperlativesRoute: typeof LeagueSuperlativesRoute
+  LeagueTodayRoute: typeof LeagueTodayRoute
   LeagueTradeCalcRoute: typeof LeagueTradeCalcRoute
   LeagueTradesRoute: typeof LeagueTradesRoute
   LeagueTrophyRoomRoute: typeof LeagueTrophyRoomRoute
@@ -4009,6 +4150,7 @@ interface LeagueRouteRouteChildren {
   LeagueWeeklyRankingsRoute: typeof LeagueWeeklyRankingsRoute
   LeagueWhatsNewRoute: typeof LeagueWhatsNewRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
+  LeagueAdminBallerRoute: typeof LeagueAdminBallerRoute
   LeagueAdminCardsRoute: typeof LeagueAdminCardsRoute
   LeagueAdminEngagementRoute: typeof LeagueAdminEngagementRoute
   LeagueAdminFeedbackRoute: typeof LeagueAdminFeedbackRoute
@@ -4058,6 +4200,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueLiveDraftRoute: LeagueLiveDraftRoute,
   LeagueMatchupsRoute: LeagueMatchupsRoute,
   LeagueMockDraftRoute: LeagueMockDraftRoute,
+  LeagueMyWeekRoute: LeagueMyWeekRoute,
   LeagueNbaRankBoardRoute: LeagueNbaRankBoardRoute,
   LeaguePlayersRoute: LeaguePlayersRouteWithChildren,
   LeaguePlayoffsRoute: LeaguePlayoffsRoute,
@@ -4080,6 +4223,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueScheduleRoute: LeagueScheduleRoute,
   LeagueScoresRoute: LeagueScoresRouteWithChildren,
   LeagueSuperlativesRoute: LeagueSuperlativesRoute,
+  LeagueTodayRoute: LeagueTodayRoute,
   LeagueTradeCalcRoute: LeagueTradeCalcRoute,
   LeagueTradesRoute: LeagueTradesRoute,
   LeagueTrophyRoomRoute: LeagueTrophyRoomRoute,
@@ -4089,6 +4233,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueWeeklyRankingsRoute: LeagueWeeklyRankingsRoute,
   LeagueWhatsNewRoute: LeagueWhatsNewRoute,
   LeagueIndexRoute: LeagueIndexRoute,
+  LeagueAdminBallerRoute: LeagueAdminBallerRoute,
   LeagueAdminCardsRoute: LeagueAdminCardsRoute,
   LeagueAdminEngagementRoute: LeagueAdminEngagementRoute,
   LeagueAdminFeedbackRoute: LeagueAdminFeedbackRoute,
@@ -4234,12 +4379,14 @@ const PredictMiniRouteWithChildren = PredictMiniRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
   AskRoute: AskRoute,
+  BallerRoute: BallerRoute,
   CardsRoute: CardsRoute,
   ExploreRoute: ExploreRoute,
   FeedbackRoute: FeedbackRoute,
   LabRoute: LabRouteWithChildren,
   LeagueRoute: LeagueRoute,
   LoginRoute: LoginRoute,
+  PicksRoute: PicksRoute,
   PointsRoute: PointsRoute,
   PrivacyRoute: PrivacyRoute,
   ShopRoute: ShopRoute,
@@ -4274,6 +4421,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBackfillGradesRoute: ApiPublicHooksBackfillGradesRoute,
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksContentPlanRoute: ApiPublicHooksContentPlanRoute,
+  ApiPublicHooksDiscordAutoRoute: ApiPublicHooksDiscordAutoRoute,
   ApiPublicHooksDraftClockRoute: ApiPublicHooksDraftClockRoute,
   ApiPublicHooksErrorDigestRoute: ApiPublicHooksErrorDigestRoute,
   ApiPublicHooksHealthAlertsRoute: ApiPublicHooksHealthAlertsRoute,
@@ -4288,6 +4436,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshCollegeRoute: ApiPublicHooksRefreshCollegeRoute,
   ApiPublicHooksRefreshDailySportRoute: ApiPublicHooksRefreshDailySportRoute,
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
+  ApiPublicHooksRefreshEventsRoute: ApiPublicHooksRefreshEventsRoute,
   ApiPublicHooksRefreshGradingRoute: ApiPublicHooksRefreshGradingRoute,
   ApiPublicHooksRefreshHoopsIntelRoute: ApiPublicHooksRefreshHoopsIntelRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,
