@@ -128,7 +128,7 @@ export default function ContentCalendar() {
     </div>
 
     {q.isPending && <LoadingLine className="py-8 text-muted-foreground">Loading the calendar…</LoadingLine>}
-    {q.isError && <p role="alert" className="text-sm text-destructive">Couldn't load the calendar. <Button variant="link" onClick={() => void q.refetch()}>Retry</Button></p>}
+    {q.isError && <div role="alert" className="rounded-2xl border border-destructive/40 bg-surface p-4 text-sm"><p className="font-semibold text-destructive">The calendar didn't load.</p><p className="mt-1 text-muted-foreground">{q.error instanceof Error ? q.error.message : "Something went wrong."}</p><Button className="mt-3" variant="outline" size="sm" onClick={() => void q.refetch()}>Try again</Button></div>}
 
     {q.data && view === "week" && <>
       <div className="grid grid-cols-7 gap-1.5" role="tablist" aria-label="Days">{days.map((d) => {
@@ -229,7 +229,7 @@ function PostSheet({ row, names, data, onClose }: { row: Row | null; names: Map<
   const save = () => run(() => update({ data: { id: row.id, caption, notes, ...(admin && time !== row.post_time ? { postTime: time } : {}) } }), "Saved");
   return <>
     <Sheet open={Boolean(row) && !editing} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <SheetContent className="creator-hub z-[140] w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent className="creator-hub cal-sheet z-[140] w-full overflow-y-auto overscroll-contain sm:max-w-lg">
         <SheetHeader className="text-left"><SheetTitle className="flex flex-wrap items-center gap-2"><AppBadge platform={row.platform} />{row.title || kindTitle(row.kind, row.sport)}<SportChip row={row} /></SheetTitle><SheetDescription>{niceDay(row.day)} · {label12(row.post_time)} ET · {lookLabel(row.look)} look</SheetDescription></SheetHeader>
         <div className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center gap-2"><StatusPill status={row.status} />{row.post_url && <a href={row.post_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-lab underline">Open post<ExternalLink className="h-3 w-3" /></a>}</div>
@@ -318,7 +318,7 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
 
 function ResearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-    <SheetContent className="creator-hub z-[140] w-full overflow-y-auto sm:max-w-xl">
+    <SheetContent className="creator-hub cal-sheet z-[140] w-full overflow-y-auto overscroll-contain sm:max-w-xl">
       <SheetHeader className="text-left"><SheetTitle>Why these times</SheetTitle><SheetDescription>The schedule comes from 2026 posting research plus the fantasy week. Times are Eastern.</SheetDescription></SheetHeader>
       <div className="mt-4 space-y-5">
         <section><p className="text-[10px] font-bold uppercase text-dynasty">How the plan works</p><ul className="mt-2 space-y-2">{PLAN_PRINCIPLES.map((p) => <li key={p} className="flex gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-dynasty" />{p}</li>)}</ul></section>

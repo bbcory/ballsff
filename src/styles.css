@@ -1385,6 +1385,10 @@ html[data-design="premium"] :is(h2, h3, summary).uppercase:is([class*="tracking-
 .social-graphic.look-carbon .social-moment { border-radius: 2px; }
 
 /* Content calendar */
+/* Calendar side panels: full screen height on phones, clear of the notch and the home bar, scroll inside. */
+.cal-sheet { height: 100dvh !important; max-height: 100dvh; padding-top: max(1.5rem, calc(var(--safe-top) + 0.75rem)) !important; padding-bottom: max(2rem, calc(var(--safe-bottom) + 1.5rem)) !important; }
+.cal-sheet > button.absolute { top: max(1rem, calc(var(--safe-top) + 0.5rem)); }
+.cal-sheet [data-radix-dialog-title], .cal-sheet h2 { padding-right: 2rem; }
 .cal-next { background: linear-gradient(100deg, color-mix(in oklab, var(--creator-gold) 12%, var(--creator-panel)), var(--creator-panel) 70%); box-shadow: 0 0 30px color-mix(in oklab, var(--creator-gold) 10%, transparent); }
 .cal-toolbar { background: color-mix(in oklab, var(--creator-ink) 90%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .cal-day[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--creator-gold); }

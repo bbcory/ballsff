@@ -28,6 +28,14 @@ async function load() {
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+/** Plain reason for a failed calendar read: almost always the database update hasn't been applied yet. */
+function calendarError(error: { code?: string; message?: string }) {
+  console.error("[content-calendar]", error.code, error.message);
+  if (error.code === "42P01" || /relation .*content_calendar.* does not exist|Could not find the table/i.test(error.message ?? "")) return "The calendar's database update isn't applied yet. Publish in Lovable (Publish, then Update) and open it again.";
+  if (error.code === "42703" || /column .* does not exist/i.test(error.message ?? "")) return "The calendar needs its second database update (0202). Publish in Lovable again and reopen.";
+  return `Couldn't load the calendar (${error.code ?? "unknown"}: ${(error.message ?? "").slice(0, 120)}).`;
+}
+
 export const getContentCalendar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ from: day, to: day }).parse(d))
@@ -36,12 +44,13 @@ export const getContentCalendar = createServerFn({ method: "POST" })
     const s = await load();
     const conn = await s.db();
     let { data: rows, error } = await conn.from("content_calendar").select("*").gte("day", data.from).lte("day", data.to).order("post_at");
+    if (error) throw new Error(calendarError(error));
     // First visit after setup: plan the next three weeks right away instead of waiting for the job.
     if (admin && !error && !(rows ?? []).length) {
       await s.ensurePlan(21).catch(() => null);
       ({ data: rows, error } = await conn.from("content_calendar").select("*").gte("day", data.from).lte("day", data.to).order("post_at"));
     }
-    if (error) throw new Error("Couldn't load the calendar.");
+    if (error) throw new Error(calendarError(error));
     const list = (rows ?? []) as import("./content-calendar.server").CalendarRow[];
     const ids = [...new Set(list.flatMap((r) => [r.assignee, r.approved_by, r.posted_by]).filter((x): x is string => Boolean(x)))];
     const { data: people } = ids.length ? await conn.from("profiles").select("user_id, display_name, username").in("user_id", ids) : { data: [] };

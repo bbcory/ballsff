@@ -43,7 +43,11 @@ export async function ensurePlan(days = 21, today = easternDay()) {
     const day = addDays(today, i);
     for (const p of planDay(day)) rows.push({ day, slot: p.slot, platform: p.platform, sport: p.sport, lane: p.lane, post_time: p.time, post_at: easternToUtc(day, p.time), kind: p.kind, look: p.look, why: p.why, title: titleFor(p.kind, p.sport) });
   }
-  const { error } = await conn.from("content_calendar").upsert(rows, { onConflict: "day,platform,slot", ignoreDuplicates: true });
+  let { error } = await conn.from("content_calendar").upsert(rows, { onConflict: "day,platform,slot", ignoreDuplicates: true });
+  // Before 0202 (sport/lane columns) is applied, still plan the days.
+  if (error && (error.code === "42703" || /sport|lane/.test(error.message ?? ""))) {
+    ({ error } = await conn.from("content_calendar").upsert(rows.map(({ sport: _s, lane: _l, ...r }) => r), { onConflict: "day,platform,slot", ignoreDuplicates: true }));
+  }
   if (error) throw new Error(`calendar plan: ${error.message}`);
   return { slots: rows.length };
 }
