@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { Switch } from "@/components/ui/switch";
 import { stubHighlights } from "@/components/stubs/stubs-extras";
-import { stubResult, type Stub } from "@/lib/stubs";
+import { stubResult, stubTitle, type Stub } from "@/lib/stubs";
 import { getMemberStubsShowcase, getMyStubsShowcase, setMyStubsShowcase } from "@/lib/stubs-showcase.functions";
 
 /** Privacy page switch: show my attended games on my profile (off by default). */
@@ -56,7 +56,7 @@ export function MemberStubsShowcase({ userId }: { userId: string }) {
       <ul className="mt-2 divide-y divide-border">
         {stubs.slice(0, 5).map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
-            <span className="min-w-0 truncate">{s.away_code || s.away_team} at {s.home_code || s.home_team}</span>
+            <span className="min-w-0 truncate">{stubTitle(s)}</span>
             <span className="num shrink-0 text-muted-foreground">{s.away_score ?? "–"}-{s.home_score ?? "–"} · {s.game_date}</span>
           </li>
         ))}

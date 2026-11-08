@@ -1365,3 +1365,67 @@ async function buildEventProfile(sport: EventSport, competition: string, eventId
     }),
   };
 }
+
+// ───────────────────────── Stubs ─────────────────────────
+
+const SERIES_LABEL: Record<EventSport, Record<string, string>> = {
+  nascar: { "": "NASCAR Cup Series", xfinity: "NASCAR Xfinity Series", truck: "NASCAR Truck Series" },
+  f1: { "": "Formula 1" },
+  golf: { "": "PGA Tour", lpga: "LPGA Tour" },
+  tennis: { "": "ATP Tour", wta: "WTA Tour" },
+};
+
+/** Eastern calendar day of an ISO time. */
+function easternDay(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/** Podium for a stub: winner and the next two, with the main number (gap, to-par). */
+export function eventPodium(d: EventDetail | null): Array<{ team: string; label: string; player: string; stat: string; headshot: string }> {
+  if (!d) return [];
+  if (d.sport === "tennis") {
+    const final = (d.matches ?? []).find((m) => /^final$/i.test(m.round) && m.state === "post");
+    const w = final?.sides.find((s) => s.winner);
+    return w ? [{ team: "", label: "Champion", player: w.name, stat: final?.note ?? "", headshot: "" }] : [];
+  }
+  return d.rows.filter((r) => !r.out).slice(0, 3).map((r, i) => ({
+    team: "",
+    label: i === 0 ? "Winner" : i === 1 ? "2nd" : "3rd",
+    player: r.name,
+    stat: r.main && r.main !== "Leader" ? r.main : "",
+    headshot: r.headshot ?? "",
+  }));
+}
+
+/**
+ * Races, tournaments and Grands Prix running on a day, in the Stubs "find a
+ * game" shape: the event is the home side, its series the away side.
+ */
+export async function lookupEventDay(sport: EventSport, date: string, competition: string) {
+  const { events } = await getEventBoard(sport, competition);
+  const series = SERIES_LABEL[sport][competition] ?? SERIES_LABEL[sport][""] ?? "";
+  const onDay = events.filter((e) => {
+    const start = easternDay(e.start);
+    const end = easternDay(e.end ?? e.start) || start;
+    return start && start <= date && date <= end;
+  });
+  return Promise.all(onDay.map(async (e) => {
+    const detail = e.state === "pre" ? null : await getEventDetail(sport, competition, e.id).catch(() => null);
+    const side = (name: string) => ({ code: "", name, logo: "", color: "", record: "", rank: null as number | null, score: 0 });
+    return {
+      externalId: e.id,
+      competition,
+      gameDate: date,
+      startTime: e.start || null,
+      status: e.state,
+      statusDetail: e.detail,
+      venue: detail?.venue || e.venue,
+      home: side(e.name),
+      away: side(series),
+      leaders: e.state === "post" ? eventPodium(detail) : [],
+      stage: e.major ? "Major" : "",
+    };
+  }));
+}

@@ -6,7 +6,7 @@ import { MapPin, Ticket } from "lucide-react";
 import { AppTopBar } from "@/components/app-top-bar";
 import { smartBack } from "@/lib/nav-history";
 import { listStubs } from "@/lib/stubs.functions";
-import { stubDate, stubResult, type Stub, type StubResult } from "@/lib/stubs";
+import { eventWinner, isEventStub, stubDate, stubResult, type Stub, type StubResult } from "@/lib/stubs";
 import { SPORTS } from "@/lib/sports-config";
 
 export const stubsQuery = () =>
@@ -96,7 +96,12 @@ export function StubCard({ stub, fact }: { stub: Stub; fact?: string | undefined
             <StageChip stage={stub.stage} />
             {live && <span className="ml-auto flex items-center gap-1 text-destructive"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />Live</span>}
           </div>
-          {([["away", stub.away_team, stub.away_code, stub.away_logo, stub.away_color, stub.away_score], ["home", stub.home_team, stub.home_code, stub.home_logo, stub.home_color, stub.home_score]] as const).map(([k, name, code, logo, color, score]) => {
+          {isEventStub(stub) ? (
+            <div className="py-0.5">
+              <p className="truncate text-sm font-bold text-foreground">{stub.home_team}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{eventWinner(stub) || stub.away_team}</p>
+            </div>
+          ) : ([["away", stub.away_team, stub.away_code, stub.away_logo, stub.away_color, stub.away_score], ["home", stub.home_team, stub.home_code, stub.home_logo, stub.home_color, stub.home_score]] as const).map(([k, name, code, logo, color, score]) => {
             const mine = stub.side === k;
             const won = hasScore && (k === "home" ? stub.home_score! > stub.away_score! : stub.away_score! > stub.home_score!);
             return (
@@ -108,7 +113,7 @@ export function StubCard({ stub, fact }: { stub: Stub; fact?: string | undefined
             );
           })}
           <div className="mt-2 flex items-center gap-2">
-            <SideChip side={stub.side} />
+            {isEventStub(stub) ? null : <SideChip side={stub.side} />}
             {stub.venue && <span className="flex min-w-0 items-center gap-1 truncate text-[10px] text-muted-foreground"><MapPin className="h-3 w-3 shrink-0" />{stub.venue.split(" · ")[0]}</span>}
           </div>
           {fact && <p className="mt-1.5 truncate text-[11px] text-muted-foreground">{fact}</p>}

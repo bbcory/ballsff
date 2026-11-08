@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey } from "@/lib/sports-config";
 import { deleteStub, getStub, updateStub } from "@/lib/stubs.functions";
-import { stubDate, stubFinal, stubResult, stubWinner, type Stub, type StubSide } from "@/lib/stubs";
+import { eventWinner, isEventStub, stubDate, stubFinal, stubResult, stubTitle, stubWinner, type Stub, type StubSide } from "@/lib/stubs";
 import { Button } from "@/components/ui/button";
 import { ShareStubButton } from "@/components/stubs/stubs-extras";
 import { Input } from "@/components/ui/input";
@@ -46,18 +46,20 @@ function StubDetail() {
   const myTeam = stub.side === "home" ? stub.home_team : stub.side === "away" ? stub.away_team : null;
   const seen = stub.side === "away" ? q.data!.seenCounts.away : q.data!.seenCounts.home;
   const facts: string[] = [];
-  if (stubFinal(stub)) facts.push(`Final: ${stub.away_team} ${stub.away_score}, ${stub.home_team} ${stub.home_score}`);
+  const event = isEventStub(stub);
+  if (event) for (const l of stub.leaders.slice(0, 3)) facts.push(`${l.label}: ${l.player}${l.stat ? ` · ${l.stat}` : ""}`);
+  if (!event && stubFinal(stub)) facts.push(`Final: ${stub.away_team} ${stub.away_score}, ${stub.home_team} ${stub.home_score}`);
   if (winner) facts.push(winner === "Tie" ? "Ended in a tie" : `${winner} won`);
   if (myTeam && result) facts.push(result === "W" ? `You saw ${myTeam} win` : result === "L" ? `You saw ${myTeam} lose` : `You saw ${myTeam} tie`);
-  for (const l of stub.leaders.slice(0, 2)) facts.push(`${l.player} (${l.team}) · ${l.stat}`);
+  if (!event) for (const l of stub.leaders.slice(0, 2)) facts.push(`${l.player} (${l.team}) · ${l.stat}`);
   if (myTeam && seen > 1) facts.push(`You've seen ${myTeam} ${seen} times`);
-  else if (!myTeam) {
+  else if (!myTeam && !event) {
     const n = Math.max(q.data!.seenCounts.home, q.data!.seenCounts.away);
     if (n > 1) facts.push(`You've seen ${q.data!.seenCounts.home >= q.data!.seenCounts.away ? stub.home_team : stub.away_team} ${n} times`);
   }
 
   return (
-    <StubsShell title={`${stub.away_code || stub.away_team} @ ${stub.home_code || stub.home_team}`} subtitle={stubDate(stub.game_date)} back>
+    <StubsShell title={stubTitle(stub)} subtitle={stubDate(stub.game_date)} back>
       {/* Hero ticket */}
       <section className="relative overflow-hidden rounded-2xl border border-border bg-surface-1">
         <div className="flex items-center justify-between border-b-2 border-dashed border-border/80 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.2em]">
@@ -65,6 +67,13 @@ function StubDetail() {
           {stub.status === "in" ? <span className="flex items-center gap-1 text-destructive"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />Live</span>
             : <span className="text-muted-foreground">{stubFinal(stub) ? "Final" : stub.status === "pre" ? "Upcoming" : "No score"}</span>}
         </div>
+        {event ? (
+          <div className="px-4 py-5 text-center">
+            <p className="font-display text-2xl uppercase leading-tight">{stub.home_team}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{stub.away_team}</p>
+            {eventWinner(stub) ? <p className="mt-2 text-sm font-semibold text-primary">{eventWinner(stub)}</p> : null}
+          </div>
+        ) : (
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-5">
           {(["away", "home"] as const).map((k, i) => {
             const name = k === "home" ? stub.home_team : stub.away_team;
@@ -78,15 +87,16 @@ function StubDetail() {
             return i === 0 ? [team, <span key="at" className="font-display text-lg text-muted-foreground">@</span>] : team;
           })}
         </div>
+        )}
         <div className="flex items-center justify-center gap-2 border-t border-border/70 bg-surface-2/50 px-4 py-2.5">
-          <SideChip side={stub.side} />
+          {event ? null : <SideChip side={stub.side} />}
           <ResultPill result={result} />
           <StageChip stage={stub.stage} />
         </div>
       </section>
 
       <section className="mt-3 overflow-hidden rounded-xl border border-border bg-surface-1">
-        <Row icon={<MapPin className="h-4 w-4" />} label="Stadium" value={stub.venue || "—"} />
+        <Row icon={<MapPin className="h-4 w-4" />} label={event ? (stub.sport === "golf" ? "Course" : stub.sport === "tennis" ? "Venue" : "Track") : "Stadium"} value={stub.venue || "—"} />
         <Row icon={<Armchair className="h-4 w-4" />} label="Seat" value={stub.seat || "—"} />
         <Row icon={<StickyNote className="h-4 w-4" />} label="Date" value={stubDate(stub.game_date, "long")} />
         {stub.note && <p className="border-t border-border/70 px-3 py-3 text-sm leading-relaxed">{stub.note}</p>}
@@ -180,12 +190,12 @@ function EditStub({ stub, onDone }: { stub: Stub; onDone: () => void }) {
   };
   return (
     <section className="mt-4 space-y-2 rounded-xl border border-primary/40 bg-surface-1 p-3">
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className={isEventStub(stub) ? "hidden" : "grid grid-cols-3 gap-1.5"}>
         {([["away", stub.away_team], ["home", stub.home_team], ["neutral", "Just there"]] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setSide(k)} className={`h-10 truncate rounded-lg border px-2 text-xs font-bold ${side === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2 text-muted-foreground"}`}>{label}</button>
         ))}
       </div>
-      {!linked && (
+      {!linked && !isEventStub(stub) && (
         <div className="grid grid-cols-2 gap-2">
           <Input placeholder={`${stub.away_team} score`} inputMode="numeric" value={as} onChange={(e) => setAs(e.target.value.replace(/\D/g, ""))} />
           <Input placeholder={`${stub.home_team} score`} inputMode="numeric" value={hs} onChange={(e) => setHs(e.target.value.replace(/\D/g, ""))} />

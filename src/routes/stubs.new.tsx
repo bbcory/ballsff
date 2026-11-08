@@ -5,7 +5,8 @@ import { Check, Loader2, MapPin, PencilLine, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
-import { SPORTS, easternDayKey, isSportKey } from "@/lib/sports-config";
+import { SPORTS, easternDayKey, isEventSport, isSportKey } from "@/lib/sports-config";
+import { EVENT_COMPETITIONS } from "@/lib/event-sports-types";
 import { DEFAULT_SOCCER_COMPETITION, SOCCER_COMPETITIONS } from "@/lib/soccer-competitions";
 import { CFB_DIVISIONS } from "@/lib/college-divisions";
 import { createStub, findStubGames } from "@/lib/stubs.functions";
@@ -48,9 +49,10 @@ function LogGame() {
   const [sport, setSport] = useState<string>(presetSport ?? "nfl");
   const [competition, setCompetition] = useState(presetSport === "soccer" && presetCompetition ? presetCompetition : DEFAULT_SOCCER_COMPETITION);
   const [division, setDivision] = useState(presetSport === "ncaaf" ? presetCompetition ?? "" : "");
+  const [series, setSeries] = useState(presetSport && isEventSport(presetSport) ? presetCompetition ?? "" : "");
   const [date, setDate] = useState(presetDate ?? (here ? easternDayKey() : ""));
   const [picked, setPicked] = useState<Found | null>(null);
-  const [mode, setMode] = useState<"matchup" | "date" | "manual">(here || presetGame ? "date" : "matchup");
+  const [mode, setMode] = useState<"matchup" | "date" | "manual">(here || presetGame || (presetSport && isEventSport(presetSport)) ? "date" : "matchup");
   const [manual, setManual] = useState(false);
   const [m, setM] = useState({ away: "", home: "", venue: "", awayScore: "", homeScore: "", stage: "" });
   const [side, setSide] = useState<StubSide>("neutral");
@@ -71,7 +73,8 @@ function LogGame() {
     if (top && isSportKey(top) && top !== sport) setSport(top);
   }, [here, sportTouched, mine.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const scope = sport === "soccer" ? competition : sport === "ncaaf" ? division : "";
+  const eventSport = isEventSport(sport);
+  const scope = sport === "soccer" ? competition : sport === "ncaaf" ? division : eventSport ? series : "";
   const canSearch = isSportKey(sport) && /^\d{4}-\d{2}-\d{2}$/.test(date);
   const games = useQuery({
     queryKey: ["stub-find", sport, scope, date],
@@ -105,6 +108,8 @@ function LogGame() {
     setSport(k);
     setPicked(null);
     setManual(k === "other" || mode === "manual");
+    // Races, tournaments and Grands Prix are found by date (no team matchups).
+    if (isEventSport(k) && mode === "matchup") setMode("date");
   };
 
   const ready = picked ? true : manual && m.home.trim() && m.away.trim() && date;
@@ -193,6 +198,12 @@ function LogGame() {
             {CFB_DIVISIONS.map((d) => <option key={d.id} value={d.id}>{d.label} · {d.long}</option>)}
           </select>
         )}
+        {isEventSport(sport) && EVENT_COMPETITIONS[sport as "nascar"].length > 1 && (
+          <select value={series} onChange={(e) => { setSeries(e.target.value); setPicked(null); }}
+            className="mt-2 h-10 w-full rounded-md border border-border bg-surface-2 px-2 text-sm">
+            {EVENT_COMPETITIONS[sport as "nascar"].map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        )}
         {sport === "soccer" && (
           <select value={competition} onChange={(e) => { setCompetition(e.target.value); setPicked(null); }}
             className="mt-2 h-10 w-full rounded-md border border-border bg-surface-2 px-2 text-sm">
@@ -203,8 +214,8 @@ function LogGame() {
 
       <Step n={2} title="Find it by">
         {sport !== "other" && (
-          <div className="mb-2 grid grid-cols-3 gap-1 rounded-lg bg-surface-2/70 p-1">
-            {(["matchup", "date", "manual"] as const).map((k) => (
+          <div className={`mb-2 grid ${isEventSport(sport) ? "grid-cols-2" : "grid-cols-3"} gap-1 rounded-lg bg-surface-2/70 p-1`}>
+            {(isEventSport(sport) ? (["date", "manual"] as const) : (["matchup", "date", "manual"] as const)).map((k) => (
               <button key={k} type="button" onClick={() => { setMode(k); setManual(k === "manual"); setPicked(null); }}
                 className={`h-8 rounded-md text-[10px] font-bold uppercase ${mode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
                 {k === "matchup" ? (sport === "ufc" ? "Fighters" : "Teams") : k === "date" ? "Date" : "Type it in"}
@@ -258,16 +269,18 @@ function LogGame() {
                   return (
                     <button key={g.externalId} type="button" onClick={() => setPicked(on ? null : g)}
                       className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left ${on ? "border-primary bg-primary/10" : "border-border bg-surface-2/60"}`}>
-                      <TeamMark logo={g.away.logo} code={g.away.code} name={g.away.name} color={g.away.color} size={26} />
+                      {eventSport ? <SportGlyph sport={sport as "nascar"} className="h-6 w-6 shrink-0 text-primary" /> : <TeamMark logo={g.away.logo} code={g.away.code} name={g.away.name} color={g.away.color} size={26} />}
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold">{g.away.name} <span className="text-muted-foreground">@</span> {g.home.name}</p>
+                        <p className="truncate text-sm font-semibold">{eventSport ? g.home.name : <>{g.away.name} <span className="text-muted-foreground">@</span> {g.home.name}</>}</p>
                         {g.stage ? <StageChip stage={g.stage} className="mb-0.5" /> : null}
                         <p className="truncate text-[10px] text-muted-foreground">
-                          {g.status === "pre" ? g.statusDetail : `${g.away.score}-${g.home.score} · ${g.status === "in" ? "Live" : "Final"}`}
+                          {eventSport
+                            ? [g.away.name, g.status === "in" ? "Live" : g.status === "post" ? (g.leaders[0] ? `${g.leaders[0].label}: ${g.leaders[0].player}` : "Final") : g.statusDetail].filter(Boolean).join(" · ")
+                            : g.status === "pre" ? g.statusDetail : `${g.away.score}-${g.home.score} · ${g.status === "in" ? "Live" : "Final"}`}
                           {g.venue ? ` · ${g.venue.split(" · ")[0]}` : ""}
                         </p>
                       </div>
-                      <TeamMark logo={g.home.logo} code={g.home.code} name={g.home.name} color={g.home.color} size={26} />
+                      {eventSport ? null : <TeamMark logo={g.home.logo} code={g.home.code} name={g.home.name} color={g.home.color} size={26} />}
                       {!on && suggested === g.externalId && <span className="shrink-0 rounded bg-primary/15 px-1 text-[9px] font-bold uppercase text-primary">Likely</span>}
                       {on && <Check className="h-4 w-4 shrink-0 text-primary" />}
                     </button>
@@ -279,7 +292,7 @@ function LogGame() {
         )}
       </Step>
 
-      <Step n={4} title="Who were you there for?">
+      {!eventSport && <Step n={4} title="Who were you there for?">
         <div className="grid grid-cols-3 gap-1.5">
           {([["away", awayName || "Away"], ["home", homeName || "Home"], ["neutral", "Just there"]] as const).map(([k, label]) => (
             <button key={k} type="button" onClick={() => setSide(k)}
@@ -288,9 +301,9 @@ function LogGame() {
             </button>
           ))}
         </div>
-      </Step>
+      </Step>}
 
-      <Step n={5} title="Extras (optional)">
+      <Step n={eventSport ? 4 : 5} title="Extras (optional)">
         <div className="grid gap-2">
           <div className="relative"><MapPin className="absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" /><Input placeholder="Seat — section / row / seat" value={seat} onChange={(e) => setSeat(e.target.value)} maxLength={80} className="h-10 pl-8" /></div>
           <textarea placeholder="A note about the day" value={note} onChange={(e) => setNote(e.target.value.slice(0, 280))} rows={3}

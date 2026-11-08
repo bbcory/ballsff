@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarHeart, ChevronRight, MapPin, Plus, Radio, Ticket, Medal, Stamp } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { onThisDay, recordText, stubPassport, stubResult, stubStats, stubWinner, teamKey, type Stub } from "@/lib/stubs";
+import { onThisDay, recordText, stubPassport, stubResult, stubStats, stubTitle, stubWinner, teamKey, type Stub } from "@/lib/stubs";
 import { easternDayKey } from "@/lib/sports-config";
 import { Button } from "@/components/ui/button";
 import { StubBadgeProgress, StubHighlights } from "@/components/stubs/stubs-extras";
@@ -73,7 +73,7 @@ function StubsHome() {
         {(stats.streak || last) && (
           <div className="mt-3 flex items-center gap-2 border-t border-border/70 pt-3 text-[11px] text-muted-foreground">
             {stats.streak && <span className="rounded-md bg-primary/12 px-1.5 py-0.5 font-bold text-primary">Streak {stats.streak}</span>}
-            {last && <span className="min-w-0 truncate">Last: {last.away_code || last.away_team} @ {last.home_code || last.home_team}{last.home_score != null ? ` · ${last.away_score}-${last.home_score}` : ""}</span>}
+            {last && <span className="min-w-0 truncate">Last: {stubTitle(last)}{last.home_score != null ? ` · ${last.away_score}-${last.home_score}` : ""}</span>}
           </div>
         )}
         {stats.games > 0 && (
@@ -92,7 +92,7 @@ function StubsHome() {
       {live.length > 0 && (
         <Link to="/stubs/$id" params={{ id: live[0]!.id }} className="mt-3 flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2.5">
           <span className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">You're at {live[0]!.away_code || live[0]!.away_team} @ {live[0]!.home_code || live[0]!.home_team}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">You're at {stubTitle(live[0]!)}</span>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </Link>
       )}

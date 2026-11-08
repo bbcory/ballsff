@@ -75,8 +75,11 @@ export function stubStats(stubs: Stub[]) {
     else if (r === "T") t++;
     const v = venueName(s.venue);
     if (v) venues.set(v, (venues.get(v) ?? 0) + 1);
-    teams.add(teamKey(s.home_team, s.home_code));
-    teams.add(teamKey(s.away_team, s.away_code));
+    // Events aren't teams; they still count toward venues, sports and years.
+    if (!isEventStub(s)) {
+      teams.add(teamKey(s.home_team, s.home_code));
+      teams.add(teamKey(s.away_team, s.away_code));
+    }
     bySport.set(s.sport, (bySport.get(s.sport) ?? 0) + 1);
     const y = s.game_date.slice(0, 4);
     byYear.set(y, (byYear.get(y) ?? 0) + 1);
@@ -158,4 +161,23 @@ export function onThisDay(stubs: Stub[], today: string): Array<{ stub: Stub; yea
     .filter((s) => s.game_date.slice(5, 10) === md && Number(s.game_date.slice(0, 4)) < year)
     .map((stub) => ({ stub, yearsAgo: year - Number(stub.game_date.slice(0, 4)) }))
     .sort((a, b) => a.yearsAgo - b.yearsAgo);
+}
+
+/** NASCAR, F1, golf and tennis stubs are events (no home/away): home_team holds the event, away_team its series. */
+export function isEventStub(s: Pick<Stub, "sport">) {
+  return s.sport === "nascar" || s.sport === "f1" || s.sport === "golf" || s.sport === "tennis";
+}
+
+/** "Daytona 500" for events, "DAL @ PHI" for games. `short` prefers codes. */
+export function stubTitle(s: Pick<Stub, "sport" | "home_team" | "away_team" | "home_code" | "away_code">, short = true) {
+  if (isEventStub(s)) return s.home_team;
+  const away = short ? s.away_code || s.away_team : s.away_team;
+  const home = short ? s.home_code || s.home_team : s.home_team;
+  return `${away} @ ${home}`;
+}
+
+/** "Winner: Kyle Larson" from an event stub's podium. */
+export function eventWinner(s: Pick<Stub, "leaders">) {
+  const w = s.leaders.find((l) => l.label === "Winner" || l.label === "Champion");
+  return w ? `${w.label}: ${w.player}` : "";
 }

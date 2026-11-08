@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { bracketOrder } from "@/lib/event-math";
 import { GameAlertMenu } from "@/components/live/game-alert-menu";
-import { ChevronRight, CloudRain, Flag, Radio, Thermometer, Trophy, Wind, X } from "lucide-react";
+import { ChevronRight, CloudRain, Flag, Radio, Thermometer, Ticket, Trophy, Wind, X } from "lucide-react";
 
 import { eventBoardQuery, eventDetailQuery, eventProfileQuery, eventStandingsQuery } from "@/lib/event-sports.functions";
 import { EVENT_COMPETITIONS, type EventCard, type EventDetail, type FieldRow, type FlagEvent, type TennisMatch } from "@/lib/event-sports-types";
@@ -726,14 +726,30 @@ export function EventCenter({ sport, eventId, competition, session, onSession }:
   if (isLoading && !data) return <div className="space-y-2"><div className="h-36 animate-pulse rounded-2xl bg-surface-2/60" />{[0, 1].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-surface-2/50" />)}</div>;
   if (!data) return <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">This event isn't available right now.</p>;
   const pickRow = (r: FieldRow) => setPicked({ id: r.athleteId ?? r.id, row: r });
+  // Stubs: today while live; for finished races the race day (Eastern), so the day's list finds it.
+  const raceStart = data.sessions.find((x) => /race|grand prix/i.test(x.label) && x.start)?.start ?? "";
+  const stubDay = data.state === "in"
+    ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
+    : data.state === "post" && raceStart
+      ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(raceStart))
+      : "";
   const boardLabel = sport === "tennis" ? "Matches" : sport === "golf" ? "Leaderboard" : "Order";
   const totalLaps = Number(data.venueFacts?.find((f) => f.label === "Laps")?.value) || 0;
   return (
     <div>
       <BroadcastHeader d={data} />
-      {user && data.state !== "post" ? (
-        <div className="-mt-1 mb-2 flex justify-end">
-          <GameAlertMenu sport={sport} competition={competition} externalGameId={eventId} compact />
+      {user ? (
+        <div className="-mt-1 mb-2 flex items-center justify-end gap-2">
+          {stubDay ? (
+            <Link
+              to="/stubs/new"
+              search={{ ...(data.state === "in" ? { here: "1" as const } : {}), sport, date: stubDay, game: eventId, ...(competition ? { competition } : {}) }}
+              className="flex h-8 items-center gap-1 rounded-md border border-primary/40 px-2.5 text-[11px] font-semibold text-primary"
+            >
+              <Ticket className="h-3.5 w-3.5 -rotate-12" />{data.state === "in" ? "Here? Check in" : "Were you there?"}
+            </Link>
+          ) : null}
+          {data.state !== "post" ? <GameAlertMenu sport={sport} competition={competition} externalGameId={eventId} compact /> : null}
         </div>
       ) : null}
       {sport !== "tennis" && <Spotlight d={data} onPick={pickRow} />}

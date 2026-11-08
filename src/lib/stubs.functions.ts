@@ -41,8 +41,19 @@ async function refreshOpen(supabase: any, rows: Stub[]) {
   const { getSportGameRow, lookupDayGames } = await import("@/lib/sports-scores.server");
   const { isSportKey } = await import("@/lib/sports-config");
   const out = new Map(rows.map((r) => [r.id, r]));
+  const { isEventSport } = await import("@/lib/sports-config");
   await Promise.all(open.map(async (r) => {
     if (!isSportKey(r.sport)) return;
+    if (isEventSport(r.sport)) {
+      // Events have no score; the stub picks up the final state and the podium.
+      const { getEventDetail, eventPodium } = await import("@/lib/event-sports.server");
+      const d = await getEventDetail(r.sport as "nascar" | "f1" | "golf" | "tennis", r.competition, r.game_id!).catch(() => null);
+      if (!d || d.state === r.status) return;
+      const patch = { status: d.state, ...(d.state === "post" ? { leaders: eventPodium(d) } : {}) };
+      await supabase.from("attendance").update(patch).eq("id", r.id);
+      out.set(r.id, { ...r, ...patch } as Stub);
+      return;
+    }
     let g: { status: "pre" | "in" | "post"; home: { score: number }; away: { score: number }; leaders: unknown[] } | null =
       await getSportGameRow(r.sport, r.game_id!, r.competition).catch(() => null);
     if (!g) g = (await lookupDayGames(r.sport, r.game_date, r.competition)).find((d) => d.externalId === r.game_id) ?? null;
@@ -140,8 +151,14 @@ export const findStubGames = createServerFn({ method: "GET" })
     sport: z.string(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), competition: z.string().optional(),
   }).parse(d))
   .handler(async ({ data }) => {
-    const { isSportKey } = await import("@/lib/sports-config");
+    const { isSportKey, isEventSport } = await import("@/lib/sports-config");
     if (!isSportKey(data.sport)) return { games: [] };
+    if (isEventSport(data.sport)) {
+      // Races, tournaments and Grands Prix: the event on that day, podium once it's over.
+      const { lookupEventDay } = await import("@/lib/event-sports.server");
+      const games = await lookupEventDay(data.sport as "nascar" | "f1" | "golf" | "tennis", data.date, data.competition ?? "");
+      return { games };
+    }
     const { lookupDayGames } = await import("@/lib/sports-scores.server");
     const games = await lookupDayGames(data.sport, data.date, data.competition ?? "");
     return { games };
