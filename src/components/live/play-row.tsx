@@ -312,6 +312,12 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
     if (/hit/.test(words)) return { ...CUES.warning, label: "Hit", Icon: Zap };
   }
   if (sport === "ufc") {
+    if (/^result/.test(play.playType.toLowerCase())) return { ...CUES.score, label: "Result", Icon: Trophy };
+    if (/knockdown/.test(words)) return { ...CUES.score, label: "Knockdown", Icon: Zap };
+    if (/submission attempt/.test(words)) return { ...CUES.warning, label: "Sub attempt", Icon: Hand };
+    if (/round (start|begin)/.test(words)) return { ...CUES.neutral, label: "Round start", Icon: CircleDot };
+    if (/round (end|over)/.test(words)) return { ...CUES.neutral, label: "Round end", Icon: CircleDot };
+    if (/reversal|sweep/.test(words)) return { ...CUES.positive, label: "Reversal", Icon: Footprints };
     if (/submission|knockout|\bko\b|\btko\b/.test(words)) return { ...CUES.score, label: "Finish", Icon: Trophy };
     if (/takedown/.test(words)) return { ...CUES.positive, label: "Takedown", Icon: Footprints };
     if (/strike|punch|kick/.test(words)) return { ...CUES.warning, label: "Strike", Icon: Zap };

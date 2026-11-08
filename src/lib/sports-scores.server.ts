@@ -1108,22 +1108,51 @@ async function syncUfcFightNotes(externalId: string) {
         .filter(Boolean)
         .join(" · ")
     : "";
+  // Round-by-round events (round start/end, knockdowns, takedowns, submission
+  // attempts) from ESPN's core play list, each tied to the fighter by athlete id.
+  const eventId = events?.find((e) => (e.competitions ?? []).some((c) => c.id === externalId))?.id;
+  const byId = new Map(fighters.map((f) => [String(f.athlete?.id ?? f.id ?? ""), f] as const));
+  const core = eventId && row.status !== "pre"
+    ? await getJson<{ items?: Array<Record<string, any>> }>(
+        `https://sports.core.api.espn.com/v2/sports/mma/leagues/ufc/events/${encodeURIComponent(eventId)}/competitions/${encodeURIComponent(externalId)}/plays?lang=en&limit=300`,
+        5_000,
+      ).catch(() => null)
+    : null;
+  const refId = (v: unknown) => String((v as { $ref?: string } | undefined)?.$ref ?? "").match(/athletes\/(\d+)/)?.[1] ?? "";
+  const playLines = (core?.items ?? []).flatMap((p, i) => {
+    const type = String(p["type"]?.text ?? "").trim();
+    if (!type) return [];
+    const parts = (p["participants"] as Array<{ athlete?: unknown }> | undefined) ?? [];
+    const aid = refId(parts[0]?.athlete) || refId(p["athlete"]) || "";
+    const who = aid ? byId.get(aid) : undefined;
+    const round = Number(p["period"]?.number ?? 0) || 0;
+    const clock = String(p["clock"]?.displayValue ?? "");
+    const text = String(p["text"] ?? p["shortText"] ?? "").trim() || (who ? `${type} — ${fighterName(who)}` : type);
+    return [{ sequence: i + 2, text, type, athlete: who ?? null, round, clock: clock === "-" ? "" : clock }];
+  });
+
   const lines = [
     {
       sequence: 1,
       text: `${row.away_name as string} vs ${row.home_name as string}${row.spread ? ` · ${row.spread as string}` : ""}`,
       type: "Fight card",
       athlete: null as EspnCompetitor | null,
+      round: 0,
+      clock: "",
     },
+    ...playLines,
     winner
       ? {
-          sequence: 2,
+          // Always the newest row, above every round event.
+          sequence: 9999,
           text: `${fighterName(winner)} wins${method ? ` · ${method}` : row.status_detail ? ` · ${row.status_detail as string}` : ""}`,
           type: "Result",
           athlete: winner,
+          round: (row.period as number) ?? 0,
+          clock: (row.clock as string) ?? "",
         }
       : null,
-  ].filter(Boolean) as Array<{ sequence: number; text: string; type: string; athlete: EspnCompetitor | null }>;
+  ].filter(Boolean) as Array<{ sequence: number; text: string; type: string; athlete: EspnCompetitor | null; round: number; clock: string }>;
 
   const rows = lines.map((line) => ({
     sport: "ufc",
@@ -1131,13 +1160,13 @@ async function syncUfcFightNotes(externalId: string) {
     season: new Date(date).getFullYear() || new Date().getFullYear(),
     week: null,
     sequence: line.sequence,
-    period: (row.period as number) ?? 0,
-    period_label: row.period ? `R${row.period as number}` : "",
-    clock: (row.clock as string) ?? "",
+    period: line.round,
+    period_label: line.round ? `R${line.round}` : "",
+    clock: line.clock,
     team: line.athlete ? fighterName(line.athlete) : "",
     play_type: line.type,
     text: line.text,
-    is_scoring: line.type === "Result",
+    is_scoring: line.type === "Result" || /knockdown|submission(?! attempt)/i.test(line.type),
     is_turnover: false,
     home_score: 0,
     away_score: 0,
@@ -1154,6 +1183,8 @@ async function syncUfcFightNotes(externalId: string) {
     console.error("[scores] ufc note write failed", error.message);
     return { ok: false, plays: 0 };
   }
+  // Earlier versions stored the result as row 2; keep only the current one.
+  if (winner) await db.from("game_plays").delete().eq("sport", "ufc").eq("external_game_id", externalId).eq("play_type", "Result").neq("sequence", 9999);
   return { ok: true, plays: rows.length };
 }
 

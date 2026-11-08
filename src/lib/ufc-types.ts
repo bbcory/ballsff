@@ -103,6 +103,8 @@ export type UfcCardEvent = {
   short: string;
   date: string;
   venue: string;
+  /** Main card / Prelims / Early prelims start times and where each airs (from the fightcenter feed). */
+  segments?: Array<{ label: "Main card" | "Prelims" | "Early prelims"; start: string; broadcast: string }>;
   fights: UfcCardFight[];
 };
 

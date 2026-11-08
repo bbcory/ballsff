@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Crown, Minus, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 
 import { gradeUfcFinalFn, ufcCardQuery, ufcFightQuery, ufcFighterQuery, ufcRankingsQuery } from "@/lib/ufc.functions";
-import { rankLabel, type UfcCardFight, type UfcCardFighter, type UfcFight, type UfcFighter, type UfcHistoryFight, type UfcRank, type UfcRankTag } from "@/lib/ufc-types";
+import { rankLabel, type UfcCardEvent, type UfcCardFight, type UfcCardFighter, type UfcFight, type UfcFighter, type UfcHistoryFight, type UfcRank, type UfcRankTag } from "@/lib/ufc-types";
 
 // ------------------------------------------------------------------ atoms
 
@@ -137,6 +137,41 @@ function FightRow({ fight, featured }: { fight: UfcCardFight; featured?: "live" 
   );
 }
 
+/** "Early prelims 6:00 PM · Prelims 8:00 PM · Main card 10:00 PM" with where each airs and a countdown. */
+function CardSchedule({ segments }: { segments: NonNullable<UfcCardEvent["segments"]> }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const timed = segments.filter((s) => s.start).sort((a, b) => a.start.localeCompare(b.start));
+  if (timed.length === 0) return null;
+  const next = timed.find((s) => new Date(s.start).getTime() > now);
+  const mins = next ? Math.max(0, Math.round((new Date(next.start).getTime() - now) / 60_000)) : 0;
+  const until = mins >= 1440 ? `${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h` : mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+  return (
+    <div className="mb-2 rounded-md border border-border/70 bg-surface-2/55 px-2.5 py-2">
+      {next ? (
+        <p className="mb-1.5 text-[11px] font-semibold">
+          {next.label} starts in <span className="tabular-nums text-primary">{until}</span>
+        </p>
+      ) : null}
+      <ul className="grid grid-cols-3 gap-1.5">
+        {timed.map((s) => {
+          const started = new Date(s.start).getTime() <= now;
+          return (
+            <li key={s.label} className={`min-w-0 rounded border px-1.5 py-1 ${started ? "border-border/50 opacity-70" : "border-border"}`}>
+              <p className="truncate text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{s.label}</p>
+              <p className="text-[12px] font-semibold tabular-nums">{new Date(s.start).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</p>
+              {s.broadcast ? <p className="truncate text-[9px] text-muted-foreground">{s.broadcast}</p> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export function UfcCardList({ date }: { date: string }) {
   const { data, isLoading } = useQuery(ufcCardQuery(date));
   if (isLoading && !data) return <div className="space-y-1.5">{[0, 1, 2].map((i) => <div key={i} className="h-[76px] animate-pulse rounded-md border border-border/60 bg-surface-2/50" />)}</div>;
@@ -165,6 +200,7 @@ export function UfcCardList({ date }: { date: string }) {
               </div>
               <Link to="/live/ufc/rankings" className="shrink-0 text-[10px] font-semibold uppercase text-primary">Rankings</Link>
             </div>
+            <CardSchedule segments={ev.segments ?? []} />
             {liveFights.length > 0 && (
               <div className="mb-2">
                 <p className="mb-1 px-0.5 text-[9px] font-bold uppercase tracking-wider text-destructive">Live now</p>
@@ -628,4 +664,13 @@ export function UfcFighterProfile({ id }: { id: string }) {
       </section>
     </div>
   );
+}
+
+/** A fighter's full profile as a fight-page tab ("away" = first listed fighter). */
+export function UfcFighterTab({ gameId, side }: { gameId: string; side: "away" | "home" }) {
+  const { data, isLoading } = useQuery(ufcFightQuery(gameId));
+  const id = data?.fighters[side === "away" ? 0 : 1]?.id ?? "";
+  if (isLoading && !data) return <div className="h-64 animate-pulse rounded-md bg-surface-2/50" />;
+  if (!id) return <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Fighter details aren't available yet.</p>;
+  return <UfcFighterProfile id={id} />;
 }

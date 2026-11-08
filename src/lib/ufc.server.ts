@@ -14,6 +14,8 @@ import type {
 } from "./ufc-types";
 import { canonicalUfcDivisions, ufcDivisionInfo, ufcWeightClass } from "./ufc-divisions";
 import { englishSportsUrl } from "./sports-language";
+import { assignSegments, parseFightcenterSegments } from "./ufc-card";
+import { durableEvent } from "./event-snapshots.server";
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports/mma/ufc";
 const CORE = "https://sports.core.api.espn.com/v2/sports/mma";
@@ -301,6 +303,14 @@ async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight
 
 export async function getUfcFighter(id: string): Promise<UfcFighter | null> {
   if (!/^\d+$/.test(id)) return null;
+  // A profile takes ~30 upstream reads; one stored copy serves every server for 6 hours.
+  return durableEvent<UfcFighter>(`ufc-fighter:${id}`, 6 * 3_600_000, async () => {
+    const f = await buildUfcFighter(id);
+    return f ? { value: f, meta: { sport: "ufc", kind: "profile", rows: f.history.length } } : null;
+  });
+}
+
+async function buildUfcFighter(id: string): Promise<UfcFighter | null> {
   return cached(`fighter:${id}`, 3_600_000, async () => {
     const [profile, log, ranks] = await Promise.all([
       getJson(`${COMMON}/athletes/${id}`),
@@ -361,14 +371,22 @@ async function scoreboardFor(date: string): Promise<J[]> {
   return cached(`sb:${key}`, 20_000, async () => ((await getJson(`${SITE}/scoreboard?dates=${key}`))?.events ?? []) as J[]);
 }
 
+/** Fightcenter card split (segments, start times, broadcasts) for one event. */
+function fightcenterSegments(eventId: string) {
+  return cached(`fc:${eventId}`, 10 * 60_000, async () => parseFightcenterSegments(await getJson(`${COMMON}/fightcenter/${eventId}`)));
+}
+
 export async function getUfcCard(date: string): Promise<UfcCardEvent[]> {
   const [events, ranks] = await Promise.all([scoreboardFor(date), ufcRankIndex()]);
-  return events.map((ev) => {
+  return Promise.all(events.map(async (ev) => {
     const comps = (ev.competitions ?? []) as J[];
-    const total = comps.length;
-    const fights = comps.map((comp, index) => {
-      const fromEnd = total - 1 - index;
-      const segment = fromEnd === 0 ? "Main event" : fromEnd < 5 ? "Main card" : fromEnd < 9 ? "Prelims" : "Early prelims";
+    const segments = ev.id ? await fightcenterSegments(String(ev.id)).catch(() => []) : [];
+    // The feed lists the main event last; segments are assigned main-event-first.
+    const mainFirst = [...comps].reverse().map((c) => String(c.id ?? ""));
+    const segmentOf = assignSegments(mainFirst, segments);
+    const titles = ev.id ? await eventTitleFights(String(ev.id)).catch(() => new Set<string>()) : new Set<string>();
+    const fights = comps.map((comp) => {
+      const segment = segmentOf.get(String(comp.id ?? "")) ?? "Prelims";
       const status = comp.status ?? {};
       const state = status.type?.state === "in" ? "in" : status.type?.state === "post" ? "post" : "pre";
       const rounds = comp.format?.regulation?.periods ?? 3;
@@ -391,7 +409,8 @@ export async function getUfcCard(date: string): Promise<UfcCardEvent[]> {
         segment,
         weightClass: ufcWeightClass(comp.type?.abbreviation ?? comp.type?.text ?? ""),
         rounds,
-        title: rounds === 5 && fighters.some((f) => f.rank?.champion),
+        // The card's own label wins (interim and vacant titles); 5 rounds with a champion is the fallback.
+        title: titles.size > 0 ? titles.has(String(comp.id ?? "")) : rounds === 5 && fighters.some((f) => f.rank?.champion),
         state,
         period: status.period ?? 0,
         clock: status.displayClock && status.displayClock !== "-" ? status.displayClock : "",
@@ -407,9 +426,10 @@ export async function getUfcCard(date: string): Promise<UfcCardEvent[]> {
       short: ev.shortName ?? "",
       date: ev.date ?? "",
       venue: [comp0(ev)?.venue?.fullName, comp0(ev)?.venue?.address?.city].filter(Boolean).join(" · "),
+      segments: segments.map((sg) => ({ label: sg.label, start: sg.start, broadcast: sg.broadcast })),
       fights: fights.reverse(),
     };
-  });
+  }));
 }
 const comp0 = (ev: J) => ((ev.competitions ?? []) as J[])[0];
 
@@ -464,6 +484,14 @@ async function competitorStats(ref: string | undefined) {
 }
 
 export async function getUfcFight(externalId: string, date: string): Promise<UfcFight | null> {
+  const fresh = (f: UfcFight | null) => (!f || f.state === "in" ? 4_000 : f.state === "pre" ? 5 * 60_000 : 3_600_000);
+  return durableEvent<UfcFight>(`ufc-fight:${externalId}`, fresh, async () => {
+    const f = await buildUfcFight(externalId, date);
+    return f ? { value: f, meta: { sport: "ufc", kind: "detail", state: f.state === "in" ? "in" : f.state, liveCount: f.state === "in" ? 1 : 0, rows: f.timeline.length } } : null;
+  });
+}
+
+async function buildUfcFight(externalId: string, date: string): Promise<UfcFight | null> {
   const events = await scoreboardFor(date);
   const ev = events.find((e) => ((e.competitions ?? []) as J[]).some((c) => String(c.id) === externalId));
   if (!ev) return null;

@@ -48,7 +48,7 @@ import { useDesignMode } from "@/components/design-mode";
 import { GameHeader } from "@/components/live/game-header";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
-import { UfcFightCenter } from "@/components/live/ufc";
+import { UfcFighterTab, UfcFightCenter } from "@/components/live/ufc";
 import { isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 
 export const Route = createFileRoute("/live/$gameId")({
@@ -530,8 +530,8 @@ function GameCenterPage() {
                    <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{highlights[0].text}</p>
                  </section>
                ) : null}
-                <div role="tablist" className="sticky top-0 z-20 mb-2 grid grid-cols-4 border-b border-border bg-background/95 backdrop-blur">
-                  {(["feed", "game", "away", "home"] as const).map((t) => (
+                <div role="tablist" className={`sticky top-0 z-20 mb-2 grid ${ufc ? "grid-cols-3" : "grid-cols-4"} border-b border-border bg-background/95 backdrop-blur`}>
+                  {(ufc ? (["feed", "away", "home"] as const) : (["feed", "game", "away", "home"] as const)).map((t) => (
                     <button
                       key={t}
                       type="button"
@@ -541,7 +541,7 @@ function GameCenterPage() {
                       className={`relative h-11 text-[15px] font-semibold transition-colors ${tab === t ? "text-primary" : "text-foreground/85"}`}
                     >
                       <span className="inline-flex items-center gap-1">
-                        {t === "feed" ? "Feed" : t === "game" ? "Game" : t === "away" ? game.away.code : game.home.code}
+                        {t === "feed" ? (ufc ? "Fight" : "Feed") : t === "game" ? "Game" : t === "away" ? game.away.code : game.home.code}
                         {t === "feed" && live ? <span className="size-1.5 animate-pulse rounded-full bg-destructive" /> : null}
                       </span>
                       {tab === t ? <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary" /> : null}
@@ -561,6 +561,11 @@ function GameCenterPage() {
                       <GameGrades sport={sport} gameId={gameId} live={live} />
                     </section>
                   ) : null}
+                </div>
+              ) : (tab === "away" || tab === "home") && ufc ? (
+                <div className="space-y-3">
+                  <UfcFighterTab gameId={gameId} side={tab} />
+                  <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view={tab} />
                 </div>
               ) : tab === "away" || tab === "home" ? (
                 <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view={tab} />
