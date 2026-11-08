@@ -416,7 +416,7 @@ function PackageSummary({
           </Button>
         </div>
         <div className="text-center">
-          <p className={`font-display text-4xl uppercase leading-none ${grade ? tone : "text-foreground"} ${loading ? "animate-pulse" : ""}`}>
+          <p className={`font-display uppercase leading-none ${grade ? `text-4xl ${tone}` : "text-2xl text-foreground"} ${loading ? "animate-pulse" : ""}`}>
             {verdict}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
@@ -441,29 +441,27 @@ function PackageSummary({
           </div>
         )}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-stretch">
-        <ManagerLink teamId={teamA} />
-        <PackageSide hub={hub} teamId={teamA} ids={sideA} picks={picksA} onRemove={onRemoveA} />
-        <div className="flex items-center justify-center border-x border-border bg-surface-2">
-          <ArrowLeftRight className="h-4 w-4 text-muted-foreground" />
-        </div>
-        <ManagerLink teamId={teamB} />
-        <PackageSide hub={hub} teamId={teamB} ids={sideB} picks={picksB} onRemove={onRemoveB} />
+      {/* Two side cards with a swap badge between them. */}
+      <div className="relative grid grid-cols-2 gap-2 p-2">
+        <PackageSide hub={hub} teamId={teamA} ids={sideA} picks={picksA} onRemove={onRemoveA} tone="primary" />
+        <PackageSide hub={hub} teamId={teamB} ids={sideB} picks={picksB} onRemove={onRemoveB} tone="success" />
+        <span className="pointer-events-none absolute left-1/2 top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background shadow-sm" aria-hidden>
+          <ArrowLeftRight className="h-3.5 w-3.5 text-primary" />
+        </span>
       </div>
-      <div className="border-t border-border px-3 py-2">
-        <div className="relative flex h-3 overflow-hidden rounded-full bg-surface-2">
-          <span className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-0.5 -translate-x-1/2 bg-foreground/70" aria-hidden />
-          <span
-            className="bg-primary transition-[width]"
-            style={{ width: `${grade ? share : 50}%` }}
-          />
-          <span className="flex-1 bg-success/70" />
+      {grade && (
+        <div className="border-t border-border px-3 py-2">
+          <div className="relative flex h-2.5 overflow-hidden rounded-full bg-surface-2">
+            <span className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-0.5 -translate-x-1/2 bg-foreground/70" aria-hidden />
+            <span className="bg-primary transition-[width]" style={{ width: `${share}%` }} />
+            <span className="flex-1 bg-success/70" />
+          </div>
+          <div className="mt-1 flex justify-between text-[10px] font-semibold text-muted-foreground">
+            <span className="truncate">{teamName(hub, teamA)}</span>
+            <span className="truncate text-right">{teamName(hub, teamB)}</span>
+          </div>
         </div>
-        <div className="mt-1 flex justify-between text-[10px] font-semibold text-muted-foreground">
-          <span>{grade ? `${teamName(hub, teamA)} package` : `${sideA.length} selected`}</span>
-          <span>{grade ? `${teamName(hub, teamB)} package` : `${sideB.length} selected`}</span>
-        </div>
-      </div>
+      )}
     </section>
   );
 }
@@ -474,19 +472,30 @@ function PackageSide({
   ids,
   picks,
   onRemove,
+  tone,
 }: {
   hub: TradeHubData;
   teamId: string;
   ids: string[];
   picks: string[];
   onRemove: (id: string) => void;
+  tone: "primary" | "success";
 }) {
+  const count = ids.length + picks.length;
   return (
-    <div className="min-w-0 p-2.5">
-      <p className="truncate text-[10px] font-bold uppercase">{teamName(hub, teamId)} sends</p>
-      <div className="mt-2 flex min-h-11 flex-wrap content-start gap-1.5">
-        {ids.length === 0 && picks.length === 0 ? (
-          <span className="self-center text-[11px] text-muted-foreground">Choose players</span>
+    <div className={`min-w-0 rounded-xl border bg-surface-2/40 p-2.5 ${tone === "primary" ? "border-primary/30" : "border-success/30"}`}>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <ManagerLink teamId={teamId} />
+        <p className="min-w-0 flex-1 truncate text-[12px] font-bold leading-tight">{teamName(hub, teamId) || "Pick a team"}</p>
+      </div>
+      <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+        Sends{count ? ` · ${count}` : ""}
+      </p>
+      <div className="mt-2 flex min-h-12 flex-wrap content-start gap-1.5">
+        {count === 0 ? (
+          <span className="flex min-h-12 w-full items-center justify-center rounded-lg border border-dashed border-border text-center text-[11px] text-muted-foreground">
+            Tap players below
+          </span>
         ) : (
           ids.map((id) => {
             const player = hub.players.find((item) => item.playerId === id);
