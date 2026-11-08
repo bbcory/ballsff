@@ -37,7 +37,7 @@ export function AskBallerButton({ question, leagueId, label, className, variant 
 /** Top bar entry: the small orb, clearly him, not loud. */
 export function BallerTopButton({ className }: { className?: string }) {
   return (
-    <Link to="/baller" aria-label="Ask the Big Baller" className={cn("baller-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border", className)} activeProps={{ className: "!border-primary/50" }}>
+    <Link to="/baller" search={{ league: undefined, q: undefined, chat: undefined }} aria-label="Ask the Big Baller" className={cn("baller-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border", className)} activeProps={{ className: "!border-primary/50" }}>
       <BallerOrb size={22} />
     </Link>
   );
