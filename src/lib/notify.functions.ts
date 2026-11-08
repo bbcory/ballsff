@@ -19,6 +19,7 @@ export const NOTIFY_KEYS = [
   "daily_picks",
   "league_announcements",
   "game_alerts",
+  "cards",
 ] as const;
 
 export type NotifyKey = (typeof NOTIFY_KEYS)[number];
@@ -48,6 +49,7 @@ const DEFAULTS: NotifyPrefs = {
   daily_picks: true,
   league_announcements: true,
   game_alerts: true,
+  cards: true,
   push_enabled: true,
   quiet_hours_enabled: false,
   quiet_start: 22,
@@ -93,6 +95,7 @@ const prefsSchema = z.object({
   daily_picks: z.boolean(),
   league_announcements: z.boolean(),
   game_alerts: z.boolean(),
+  cards: z.boolean(),
   push_enabled: z.boolean(),
   quiet_hours_enabled: z.boolean(),
   quiet_start: z.number().int().min(0).max(23),
@@ -105,9 +108,14 @@ export const saveNotifyPrefs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: NotifyPrefs) => prefsSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
-      .from("notification_preferences")
-      .upsert({ ...data, user_id: context.userId }, { onConflict: "user_id" });
+    const upsert = (row: Record<string, unknown>) =>
+      context.supabase.from("notification_preferences").upsert(row as never, { onConflict: "user_id" });
+    let { error } = await upsert({ ...data, user_id: context.userId });
+    // Before migration 0205 adds the Cards switch, save everything else.
+    if (error && /cards/.test(error.message)) {
+      const { cards: _cards, ...rest } = data;
+      ({ error } = await upsert({ ...rest, user_id: context.userId }));
+    }
     if (error) throw new Error(error.message);
     return { ok: true };
   });

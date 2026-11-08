@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Search, Upload, Users } from "lucide-react";
+import { ArrowRight, Check, Crown, Layers, Search, Sparkles, Ticket, Upload, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { LoadingMark } from "@/components/loading";
@@ -147,6 +147,21 @@ function OnboardingFlow({ onDone }: { onDone: () => void }) {
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary"><o.icon className="h-5 w-5" /></span>
                   <span className="min-w-0 flex-1"><span className="block font-display text-[21px] uppercase leading-none">{o.title}</span><span className="mt-1 block text-[12.5px] text-muted-foreground">{o.sub}</span></span>
                   <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </Link>
+              ))}
+            </div>
+            <p className="mt-6 text-[11px] font-extrabold uppercase tracking-[0.22em] text-muted-foreground">Also waiting for you</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {[
+                { to: "/baller", icon: Sparkles, title: "Big Baller", sub: "Ask who to start — it knows your team" },
+                { to: "/cards", icon: Layers, title: "Cards", sub: "A free Player Card and a free pack daily" },
+                { to: "/points", icon: Crown, title: "BB Points", sub: "Daily challenges and 30 levels" },
+                { to: "/stubs", icon: Ticket, title: "Stubs", sub: "Log the games you go to" },
+              ].map((o) => (
+                <Link key={o.to} to={o.to} search={{} as never} onClick={() => void finishEarly()} className="panel flex flex-col gap-1 p-3 active:bg-surface-2">
+                  <o.icon className="h-4 w-4 text-primary" />
+                  <span className="font-display text-[17px] uppercase leading-none">{o.title}</span>
+                  <span className="text-[11.5px] leading-snug text-muted-foreground">{o.sub}</span>
                 </Link>
               ))}
             </div>

@@ -1443,6 +1443,13 @@
       "when": 1794122734058,
       "tag": "0204_apply_pending_0192_to_0203",
       "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1794147745661,
+      "tag": "0205_notify_cards",
+      "breakpoints": true
     }
   ]
 }

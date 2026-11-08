@@ -2,6 +2,7 @@
   "id": "/",
   "name": "BB Sports",
   "short_name": "BB Sports",
+  "description": "Live scores for every sport, fantasy leagues, the Lab, Player Cards and Ask the Big Baller — in one free app.",
   "start_url": "/start",
   "scope": "/",
   "display": "standalone",

@@ -8,7 +8,12 @@ BB Sports (bbsports.app / ballsff.com) — native-feeling sports app (web + Medi
 - **Fantasy leagues**: redraft, dynasty, keeper, Knockout (guillotine, NFL only), daily sports, college (FBS). Draft rooms, waivers/FAAB, 2–4 team trades, custom scoring (incl. TE premium), ESPN history import, power rankings, GOAT Ladder, lore.
 - **The Lab** (`/lab`): prediction engine (Breakout / Buy Low / Sell High), Start/Sit, streams (D/ST, K, playoff schedules), graphs, Trade Calculator. Grouped into workspaces (`lab-workspaces.ts`).
 - **Creator Center** (`/admin/creator`): private creator ranking boards, admin approval, weighted consensus, research explorer, client-side canvas graphics.
-- **Stubs**: games-attended log with badges.
+- **Stubs**: games-attended log with badges (games, races, tournaments).
+- **Home** (`/start`): smart hero + launcher (`start-home.ts` pure, `components/start/*`): race lanes per league, hero moments ranked by `pickMoment`, launcher badges, Live "for you" sheet, Big Baller answers in place, optional daily opener.
+- **Ask the Big Baller** (`/baller`): Claude-powered fantasy helper over the app's own data (`baller.ts`, `baller.server.ts`, `baller-tools.server.ts`); daily limits + monthly spend cap.
+- **Player Cards** (`/cards`): Cards 2.x — packs with shown odds, Moments, sets, rotation switch (`cards.ts`, `packs.ts`, `card-gl.ts`).
+- **BB Points v2** (`/points`): earn guide, challenges, 30 levels (`points.ts`); Live Picks are free calls (`live-picks.ts`). Predict "plays" with stakes sit behind the `predict_enabled` switch.
+- **My Day / My Week**, Rivalries, Discord auto-posts, and the Creator Studio content calendar with X auto-posting.
 
 Owner/site admin: Cory Rines. Only he has admin; creators never get admin powers. Anything posted app-wide by creators needs admin approval.
 
@@ -37,7 +42,7 @@ Owner/site admin: Cory Rines. Only he has admin; creators never get admin powers
 - Trades: `trade-lab.ts`, `trade-multi.ts`, `trade-scale.ts` (public 1–99 Value Grade only), canvas export `trade-card` renderer.
 - League lore / GOAT Ladder: `league-lore.ts`, `goat-ladder.ts`; ESPN history (football + basketball) via stable team IDs.
 - Power rankings / team strength: `team-strength.ts`, `playoff-odds.ts`.
-- Notifications: always `notify()` / `notifyDigest()` in `notify.server.ts`.
+- Notifications: always `notify()` / `notifyDigest()` in `notify.server.ts`. Categories = columns on notification_preferences (Player Cards alerts use `cards`).
 - Device cache: `persist-cache.ts` allowlist (never live/draft/chat/waivers/trades/admin).
 
 ## 5. Gotchas
@@ -50,6 +55,7 @@ Owner/site admin: Cory Rines. Only he has admin; creators never get admin powers
 - Never auto-sign-out; only explicit Sign out.
 - No "add to home screen" UI. Only exception: `get-app-banner.tsx` for signed-out mobile web visitors.
 - No cash/betting/casino language. Ranking edits are site-admin only.
+- Legal pages (`privacy.tsx`, `terms.tsx`) must be updated (and the dates in `app-config.ts` bumped) when a feature sends data somewhere new or changes what BB Points/Cards can do.
 - Matchup screens: all starters fit on one phone screen; bench scrolls below.
 - Every sport reuses football's screens/flows via adapters.
 - Public `/lab` must never import admin HQ models.

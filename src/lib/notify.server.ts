@@ -25,7 +25,8 @@ export type NotifyCategory =
   | "playoffs"
   | "daily_picks"
   | "league_announcements"
-  | "game_alerts";
+  | "game_alerts"
+  | "cards";
 
 export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   chat_all: false,
@@ -44,6 +45,7 @@ export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   daily_picks: true,
   league_announcements: true,
   game_alerts: true,
+  cards: true,
 };
 
 type PrefRow = {

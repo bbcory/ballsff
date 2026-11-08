@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (midday): Outdated copy and settings brought up to date
+
+- **Privacy** (`privacy.tsx`, date → Nov 8): what the app is now; collects Big Baller chats, Cards/Points/Live Picks, Stubs; **Anthropic** listed as a processor (only when you ask Big Baller; what's sent and not sent); big pulls can appear in Top Pulls / Discord / social with username unless "Hide my pulls"; private Locker/Binder; deletion now lists Baller chats, Stubs, cards and points (all ON DELETE CASCADE).
+- **Terms** (`terms.tsx`, date → Nov 8): what the app is; BB Points now buy packs/cards (not cosmetic-only), Live Picks risk nothing; new "Player Cards and packs" and "Ask the Big Baller" sections.
+- **/predict/how** rewritten for Points v2 from `EARN_GUIDE` / `DAILY_CAP` (no stake language). Note: Predict "plays" still have stakes behind `predict_enabled` — not changed.
+- Onboarding step 3 adds "Also waiting for you" (Big Baller, Cards, BB Points, Stubs). Public welcome adds Big Baller and BB Points cards and updated copy. Support FAQ adds 6 questions.
+- **Notifications:** new `cards` category (migration `0205_notify_cards.sql` adds the column, default on); card level-ups and new Moments use it instead of `game_alerts`. `saveNotifyPrefs` retries without `cards` until 0205 is applied. Waivers / player news hints relabelled.
+- README, CLAUDE.md, manifest description, start screen meta description updated.
+
 ## 2026-11-08 (late morning): Start screen — every hero moment, Live sheet, answers in place, daily opener
 
 - `src/lib/start-home.ts` (tested): `pickMoment` + `MOMENT_ORDER` (live → fix → trade → recap → waivers → newset → closecall → matchups → pack → quiet), `DISMISS_MS` (6 h unless the card's id changes; live can't be dismissed), `isRecapWindow` (Tue before noon ET), `isNewSet` (first 3 days), `fixCount`, `rankLiveGames` (your starters by league count → follows → close finishes), `upNextGames`. Fantasy badge = lineup problems + trades waiting.

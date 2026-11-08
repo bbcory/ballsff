@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { APP_NAME } from "@/lib/app-config";
 import { PredictShell } from "@/components/predict/predict-shell";
-import { DAILY_EARN_CAP, MIN_STAKE } from "@/lib/predict-config";
+import { DAILY_CAP, EARN_GUIDE } from "@/lib/points";
 
 export const Route = createFileRoute("/predict/how")({
   head: () => ({
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/predict/how")({
       { title: `How Points Work | ${APP_NAME}` },
       {
         name: "description",
-        content: "Where points come from, what picks pay, and what the Bank is.",
+        content: "Where BB Points come from, what levels give you and what you can spend them on.",
       },
       { property: "og:title", content: `How Points Work | ${APP_NAME}` },
       { property: "og:description", content: "The whole points system in one page." },
@@ -36,49 +36,42 @@ function HowPage() {
       <div className="space-y-3 pb-4">
         <Block title="The short version">
           <p>
-            Points are free. You earn them by showing up and calling games right, and you spend them on plays and
-            stuff in the Bank. They have no cash value and can't be bought, sold or cashed out.
+            BB Points are free. You earn them by playing in your leagues, following live games, clearing daily
+            challenges and leveling up. You spend them on card packs, Player Cards and items for your profile. They
+            have no cash value and can't be bought, sold or cashed out.
+          </p>
+          <p>Everyday earning tops out at {DAILY_CAP} points a day. Big one-time rewards (a title, a level-up) don't count toward it.</p>
+        </Block>
+        {EARN_GUIDE.map((g) => (
+          <Block key={g.group} title={g.group}>
+            <ul className="space-y-1.5">
+              {g.rows.map(([what, pays]) => (
+                <li key={what} className="flex items-baseline justify-between gap-3">
+                  <span>{what}</span>
+                  <span className="shrink-0 text-right text-[12px] font-semibold text-foreground">{pays}</span>
+                </li>
+              ))}
+            </ul>
+          </Block>
+        ))}
+        <Block title="Levels">
+          <p>
+            Everything you earn counts toward your BB Level — 30 levels, each with its own reward: points, bonus packs,
+            guaranteed Vault packs, Set Points, level-only items and extra daily packs.{" "}
+            <Link to="/points" search={{ tab: "levels" }} className="font-semibold text-primary">See the ladder</Link>
           </p>
         </Block>
-
-        <Block title="Earning">
-          <p>Daily check-in pays 20, 25, 30, 40 then 60 as your streak builds. Miss a day and it resets.</p>
-          <p>Every correct Free Pick pays 15.</p>
+        <Block title="Live Picks and mini games">
           <p>
-            Mini games are free to play and only ever add points — Quick Snap, Start/Sit, Drive, Streak and Hot Take,
-            up to 3 of each per day.
-          </p>
-          <p>You can earn up to {DAILY_EARN_CAP} points a day.</p>
-        </Block>
-
-        <Block title="Points plays">
-          <p>
-            A play risks points for a bigger return. Minimum {MIN_STAKE}, and it scales with your bank — the sheet
-            shows exactly what you win before you lock in. Miss and the stake is gone.
-          </p>
-          <p>If a game is postponed or a player never takes the field, the pick is voided and any points come back.</p>
-        </Block>
-
-        <Block title="Streaks and Sharp Score">
-          <p>Free and play records are tracked separately, so a cold streak on one doesn't drag the other down.</p>
-          <p>
-            Sharp Score reads "Building" until you have 8 graded picks in the last 30 days, then it blends your hit
-            rate, volume and net points into one number.
+            Live Picks and mini games are free calls. A right call earns points and a wrong one costs nothing — nothing
+            is ever put at risk.
           </p>
         </Block>
-
-        <Block title="Bank">
+        <Block title="Spending points">
           <p>
-            Bank is where points turn into something people can see: frames, titles, banners and ticket skins.
-            Everything you buy is yours for good, and nothing there changes a fantasy or Predict result.
-          </p>
-          <p>You can hide your exact number from the league and still wear the frame and the title.</p>
-        </Block>
-
-        <Block title="Badges">
-          <p>
-            Picks, streaks and mini games all feed badges, and badges live on your account — earn one anywhere and it
-            shows on your profile.
+            Cards: extra packs, Player Cards and Moments, with every pack's odds shown before you open it. The Bank:
+            frames, titles, banners, chat styles and taunts. Everything you buy is yours for good, and nothing there
+            changes a fantasy result.
           </p>
         </Block>
       </div>

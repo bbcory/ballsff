@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, ArrowRight, BarChart3, ChevronRight, FlaskConical, HeartPulse, Layers, Radio, Share2, Ticket, Trophy } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, BarChart3, ChevronRight, Crown, FlaskConical, HeartPulse, Layers, Radio, Share2, Sparkles, Ticket, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-logo";
@@ -12,11 +12,13 @@ const stadium = "/media/bb-sports-stadium.jpg";
 /** What BB Sports is, one line each, with where to go. Signed-out front door. */
 const FEATURES = [
   { icon: Radio, title: "Live scores", text: "Every major sport. Fast scores, play-by-play, box scores and a BB Score for every player.", to: "live" as const, cta: "Open scores", free: true },
-  { icon: Trophy, title: "Fantasy leagues", text: "Redraft, dynasty, keeper and Knockout. Live matchups, waivers, trades and full league history.", to: "signup" as const, cta: "Start a league", free: false },
+  { icon: Trophy, title: "Fantasy leagues", text: "Football, basketball, hockey, baseball and college. Redraft, dynasty, keeper and Knockout, with live win odds, waivers, trades and full league history.", to: "signup" as const, cta: "Start a league", free: false },
+  { icon: Sparkles, title: "Ask the Big Baller", text: "An AI fantasy helper that knows your roster, your league's scoring and your matchup. Ask who to start or pick up and get the call with the reasons.", to: "signup" as const, cta: "Ask a question", free: false },
   { icon: FlaskConical, title: "The Lab", text: "Trade grades, start/sit, breakouts and waiver research — scored for your league.", to: "trade" as const, cta: "Try a trade", free: true },
   { icon: HeartPulse, title: "Status", text: "The injury report for every sport, with recovery timelines and a 3D body view.", to: "status" as const, cta: "See injuries", free: true },
   { icon: Layers, title: "Player Cards", text: "Collect players. Cards level up from their real games, plus 5-copy Moment Cards.", to: "signup" as const, cta: "Get a free card", free: false },
-  { icon: Ticket, title: "Stubs", text: "Log every game you go to and build your stadium passport.", to: "signup" as const, cta: "Start logging", free: false },
+  { icon: Ticket, title: "Stubs", text: "Log every game, race and tournament you go to and build your stadium passport.", to: "signup" as const, cta: "Start logging", free: false },
+  { icon: Crown, title: "BB Points and levels", text: "Earn points for playing, following games, daily challenges and free Live Picks. Climb 30 levels and spend points on packs and profile gear.", to: "signup" as const, cta: "Start earning", free: false },
 ];
 
 function FeatureLink({ to, children, className }: { to: (typeof FEATURES)[number]["to"]; children: ReactNode; className: string }) {
@@ -52,9 +54,9 @@ export function PublicWelcome() {
       <img src={stadium} width={1200} height={630} alt="Football under stadium lights" className="absolute inset-0 -z-20 h-full w-full object-cover" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-background/50 via-background/80 to-background" />
       <div className="mx-auto max-w-6xl px-5 pb-8 pt-16 sm:pb-12 sm:pt-28">
-        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">Scores · Fantasy · The Lab</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">Scores · Fantasy · The Lab · Cards</p>
         <h1 className="mt-2 text-6xl leading-[0.9] sm:text-8xl">Every game.<br />Your league.<br />The edge.</h1>
-        <p className="mt-4 max-w-md text-base text-muted-foreground">Live scores for every major sport, fantasy leagues built for serious players, and the research to win them — in one app. Free.</p>
+        <p className="mt-4 max-w-md text-base text-muted-foreground">Live scores for every major sport, fantasy leagues built for serious players, an AI helper that knows your team, and the research to win — in one app. Free.</p>
         <div className="mt-6 grid max-w-md grid-cols-1 gap-2.5 sm:grid-cols-2">
           <Button asChild size="lg" className="h-12"><Link to="/login" search={{ mode: "signup" }}>Create free account <ArrowRight /></Link></Button>
           <Button asChild size="lg" variant="secondary" className="h-12"><Link to="/live" search={{ sport: "nfl", tab: "scores", date: undefined }}><Radio /> Open live scores</Link></Button>
@@ -87,7 +89,7 @@ export function PublicWelcome() {
         <div>
           <h2 className="text-3xl">Bring your league</h2>
           <ul className="mt-2 grid gap-1.5 text-sm text-muted-foreground">
-            <li className="flex items-center gap-2"><BarChart3 className="h-4 w-4 shrink-0 text-primary" />Import your ESPN league's history — every season, trade and champion</li>
+            <li className="flex items-center gap-2"><BarChart3 className="h-4 w-4 shrink-0 text-primary" />Import your ESPN league's history — every season, trade and champion — or get Lab advice for your Sleeper or ESPN team</li>
             <li className="flex items-center gap-2"><ArrowLeftRight className="h-4 w-4 shrink-0 text-primary" />Advice uses your league's scoring, TE premium included</li>
             <li className="flex items-center gap-2"><Trophy className="h-4 w-4 shrink-0 text-primary" />Power rankings, playoff odds and weekly awards, updated every Tuesday</li>
           </ul>

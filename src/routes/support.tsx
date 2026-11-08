@@ -71,6 +71,37 @@ function SupportPage() {
           come from a third-party feed and can lag a minute behind the broadcast.
         </li>
         <li>
+          <strong>What is Ask the Big Baller?</strong> An AI helper that knows your roster, your
+          league's scoring and your matchup. Tap the gold orb at the top of the app or the ask bar on
+          Home. You get 10 quick questions and 2 deep breakdowns a day, reset at midnight Eastern.
+          It only changes your lineup when you tap to confirm.
+        </li>
+        <li>
+          <strong>How do Player Cards and packs work?</strong> Your first Player Card is free and
+          you get a free pack every day in Cards. Every pack shows its odds before you open it, and
+          duplicates turn into Set Points. Cards level up from the player's real games. Tap "Hide my
+          pulls" if you don't want your big pulls shown.
+        </li>
+        <li>
+          <strong>How do I earn BB Points?</strong> Play in your leagues, follow live games, clear
+          the 3 daily challenges, make free Live Picks and log games in Stubs. The Points page shows
+          every way to earn and the 30-level ladder. Points can't be bought and have no cash value.
+        </li>
+        <li>
+          <strong>How do I log a game I went to?</strong> Open Stubs and tap Log a game, or tap the
+          ticket on any game's page ("I'm here" during the game). Games, races and tournaments all
+          count, and each one goes in your passport.
+        </li>
+        <li>
+          <strong>Can I get advice for my Sleeper or ESPN team?</strong> Yes. In the Lab, open
+          Leagues and connect your team — trade checks, start/sit and pickups then use that
+          league's scoring.
+        </li>
+        <li>
+          <strong>Can the app open straight to Fantasy or Live?</strong> Yes. Go to Settings → When
+          the app opens, or press and hold the Fantasy or Live tile on Home.
+        </li>
+        <li>
           <strong>Is this an official NFL or ESPN app?</strong> No. Player names and statistics are
           public sports data from a third-party feed.
         </li>

@@ -298,7 +298,7 @@ async function notifyLevelUps(
   const { notify } = await import("./notify.server");
   for (const u of ups) {
     const name = nameOf.get(u.card.athlete_id) || "Your player";
-    await notify([u.card.user_id], "game_alerts", {
+    await notify([u.card.user_id], "cards", {
       title: `${name} reached ${TIER_LABEL[u.tier]}`,
       body: `Your ${name} card leveled up to ${TIER_LABEL[u.tier]}.`,
       path: "/cards",
@@ -443,7 +443,7 @@ async function notifyDrops(db: any, sport: CardSport, created: Array<{ id: strin
     const { data: owners } = await db.from("user_cards").select("user_id").eq("sport", sport).eq("athlete_id", m.athlete_id).limit(5000);
     const users = [...new Set(((owners ?? []) as Array<{ user_id: string }>).map((o) => o.user_id))];
     if (!users.length) continue;
-    await notify(users, "game_alerts", {
+    await notify(users, "cards", {
       title: `${m.athlete_name} ${MOMENT_LABEL[m.rarity]} Moment Card`,
       body: `Claiming opens in ${MOMENT_OPEN_DELAY_HOURS} hour — ${MOMENT_COPIES} claimable copies, 5 more in packs.`,
       path: "/cards?view=drops",

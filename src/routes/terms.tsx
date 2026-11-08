@@ -34,8 +34,10 @@ function TermsPage() {
 
       <h2>What {APP_NAME} is</h2>
       <p>
-        A platform for running private fantasy football leagues: teams, rosters, lineups, waivers,
-        trades, matchups, standings and chat.
+        A sports app. Friends run their own fantasy leagues (football, basketball, hockey, baseball
+        and college) with rosters, lineups, waivers, trades, matchups, standings and chat. It also
+        has live scores, the Lab's fantasy tools, Player Cards, Stubs, BB Points, Live Picks and Ask
+        the Big Baller, an AI fantasy helper.
       </p>
 
       <h2>Eligibility</h2>
@@ -48,7 +50,7 @@ function TermsPage() {
       <h2>Not affiliated, and not gambling</h2>
       <p>
         {APP_NAME} is not affiliated with, endorsed by or sponsored by the NFL, the NFLPA, ESPN,
-        Yahoo, Sleeper or any professional team or player. Fantasy football played here is a game of
+        Yahoo, Sleeper or any professional team or player. Fantasy sports played here are games of
         skill among friends. The app does not accept entry fees, does not hold money and does not
         award prizes. Any dues or side bets your league arranges are strictly between you and your
         league members, and we are not part of them.
@@ -56,11 +58,39 @@ function TermsPage() {
 
       <h2>BB Points and the shop</h2>
       <p>
-        BB Points are earned for free through fantasy leagues and following live games. They cannot
-        be bought, sold, transferred or exchanged for money or prizes, and
-        they have no cash value. Points only unlock cosmetic items (frames, titles, banners, chat
-        styles and taunts). We may adjust balances to fix errors or abuse. Taunts must stay
-        friendly; the content rules below apply to them.
+        BB Points are earned for free — through your fantasy leagues, watching live games, daily
+        challenges, Stubs, free Live Picks and levels. They cannot be bought with money, sold,
+        transferred or exchanged for money or prizes, and they have no cash value. You can spend
+        them on card packs, Player Cards and cosmetic items (frames, titles, banners, chat styles
+        and taunts). Live Picks are free calls: nothing is put at risk and nothing can be lost. We
+        may adjust balances to fix errors or abuse. Taunts must stay friendly; the content rules
+        below apply to them.
+      </p>
+
+      <h2>Player Cards and packs</h2>
+      <ul>
+        <li>
+          Cards are digital collectibles inside {APP_NAME}. They have no cash value and cannot be
+          bought with money, sold, traded or cashed out.
+        </li>
+        <li>
+          What's in a pack is random. The chance of every finish and Multiplier is shown in the app
+          before you open a pack, and packs are rolled on our server by those numbers.
+        </li>
+        <li>
+          Card XP and tiers come from real games, and sets rotate on a schedule. We may change card
+          designs, odds, prices in BB Points, sets and limits going forward, and fix cards created by
+          a bug.
+        </li>
+      </ul>
+
+      <h2>Ask the Big Baller</h2>
+      <p>
+        Big Baller is an AI helper (powered by Anthropic's Claude models) that answers questions
+        about your team using your league's data. Its answers can be wrong, out of date or
+        incomplete — check anything important, and the lineup, waiver and trade calls you make are
+        yours. It only changes your lineup when you tap to confirm. There are daily question limits,
+        and we may pause it. Don't use it to break these terms or to get around league rules.
       </p>
 
       <h2>Your account</h2>

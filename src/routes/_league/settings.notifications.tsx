@@ -65,13 +65,13 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
   {
     title: "Waivers",
     items: [
-      { key: "waivers", label: "Claim results", hint: "Whether you won or missed a player." },
+      { key: "waivers", label: "Claims and pickup tips", hint: "Whether you won or missed a player, plus your best pickup the night before waivers run." },
     ],
   },
   {
     title: "Players",
     items: [
-      { key: "player_news", label: "Injury and status news", hint: "For players on your roster." },
+      { key: "player_news", label: "Injury, status and projection news", hint: "For players on your roster, including a big drop in a starter's projection." },
       {
         key: "roster_moves",
         label: "Watched players added or dropped",
@@ -120,6 +120,16 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
         key: "daily_picks",
         label: "Picks lock and results",
         hint: "A nudge before first game, then how your five finished.",
+      },
+    ],
+  },
+  {
+    title: "Cards",
+    items: [
+      {
+        key: "cards",
+        label: "Player Cards",
+        hint: "Your cards leveling up and new Moment Cards for players you own.",
       },
     ],
   },

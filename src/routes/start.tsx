@@ -14,7 +14,7 @@ export const Route = createFileRoute("/start")({
       { title: `Home — ${APP_NAME}` },
       { name: "description", content: "Your matchups, live games, picks and cards in one place." },
       { property: "og:title", content: `Home — ${APP_NAME}` },
-      { property: "og:description", content: "Start in your fantasy league or jump straight into live scores." },
+      { property: "og:description", content: "Your leagues as a live race, the one thing that needs you, Ask the Big Baller and one tap into every section." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { property: "og:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },

@@ -27,9 +27,11 @@ function PrivacyPage() {
     <LegalShell title="Privacy Policy" updated={APP_CONFIG.privacyUpdated}>
       <h2>Who we are</h2>
       <p>
-        {APP_NAME} is operated by {LEGAL_NAME}, an individual developer. It is a fantasy football
-        platform where groups of friends run their own leagues: teams, rosters, lineups, waivers,
-        trades, matchups, standings and league chat.
+        {APP_NAME} is operated by {LEGAL_NAME}, an individual developer. It is a sports app:
+        fantasy leagues that groups of friends run themselves (teams, rosters, lineups, waivers,
+        trades, matchups, standings and league chat), live scores, the Lab's fantasy tools, Player
+        Cards, Stubs (a log of games you've been to), BB Points and Ask the Big Baller, an AI
+        fantasy helper.
       </p>
       <p>
         {APP_NAME} is not affiliated with, endorsed by or sponsored by the NFL, the NFLPA, ESPN,
@@ -54,6 +56,22 @@ function PrivacyPage() {
         <li>
           <strong>Your content</strong> — chat messages, direct messages, reactions and any photos
           you upload to chat.
+        </li>
+        <li>
+          <strong>Ask the Big Baller</strong> — the questions you ask, the answers you get, any
+          thumbs up or down you give, and how many questions you've used today. Saved as chats you
+          can come back to. The app owner can see usage counts and costs, never the text of your
+          chats.
+        </li>
+        <li>
+          <strong>Player Cards and BB Points</strong> — the cards and packs you own and open, your
+          Set Points, Multipliers, BB Points balance and history, level, challenges and the items
+          you unlock. Free picks you make in Live Picks are stored with their result.
+        </li>
+        <li>
+          <strong>Stubs</strong> — the games, races and events you log as attended, with the venue
+          and any note you add. They are private to you unless you turn on showing them on your
+          profile.
         </li>
         <li>
           <strong>Device and diagnostics</strong> — basic device type, timestamps and error logs
@@ -89,6 +107,8 @@ function PrivacyPage() {
       <h2>How we use it</h2>
       <ul>
         <li>To run your leagues and show matchups, rosters and standings</li>
+        <li>To answer your Big Baller questions using your own team and league</li>
+        <li>To run Player Cards, packs, BB Points and Stubs</li>
         <li>To deliver league notices such as draft, trade, waiver and scoring updates</li>
         <li>To keep accounts secure and prevent abuse</li>
         <li>To fix bugs and improve the app</li>
@@ -108,6 +128,15 @@ function PrivacyPage() {
           Cloudflare. They store and process accounts, league data and chat on our behalf.
         </li>
         <li>
+          <strong>Anthropic</strong> powers Ask the Big Baller with its Claude AI models. Only when
+          you ask a question, we send Anthropic your question, recent messages in that chat, and the
+          league information needed to answer it: your roster and lineup, your league's scoring,
+          your matchup and opponent's team, free agents, standings and public player stats and news.
+          Your username, password, other chats and direct messages are never sent. Under Anthropic's
+          commercial terms this data is not used to train their models. If you don't use Big
+          Baller, nothing is sent to Anthropic.
+        </li>
+        <li>
           <strong>GIPHY</strong> receives the words you type into the GIF search in chat, so it can
           return matching GIFs. Your name and account are not sent.
         </li>
@@ -121,6 +150,13 @@ function PrivacyPage() {
         </li>
       </ul>
       <p>We do not share your information with advertisers or data brokers.</p>
+      <p>
+        <strong>Big card pulls.</strong> When someone pulls a rare card, the card and the
+        collector's username can appear in the app's Top Pulls and in posts to the BB Sports
+        Discord and social accounts. Tap "Hide my pulls" in Cards to keep yours out of
+        both. Your Binder can appear in the Binder rankings; you can make your Locker and Binder
+        private so nobody can open them.
+      </p>
       <p>
         Public scores, schedules, standings and player news shown in the Scores section come from
         public sports feeds, including ESPN's public endpoints. Nothing about you is sent to them.
@@ -147,7 +183,8 @@ function PrivacyPage() {
       </p>
       <p>
         When you delete your account we immediately delete your profile, settings, notifications,
-        push tokens, follows, badges, picks, saved items, feedback, usage and session records. Your
+        push tokens, follows, badges, picks, saved items, feedback, usage and session records, your
+        Big Baller chats, your Stubs, and your cards, packs and BB Points. Your
         league chat messages stay in the league's conversation with your name replaced by "Deleted
         user", and your direct messages are replaced with "[message removed]". League history,
         scores, trades and results stay with the league so it can keep playing, but are no longer
