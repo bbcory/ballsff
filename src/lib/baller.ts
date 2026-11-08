@@ -52,8 +52,11 @@ export function costMicros(mode: BallerMode, u: ModelUsage): number {
 
 /** Worst-case cost of one more call, held back so the cap is never crossed. */
 export function reserveMicros(mode: BallerMode): number {
-  return mode === "deep" ? 150_000 : 12_000;
+  return mode === "deep" ? 450_000 : 40_000;
 }
+
+/** Lookups the model may make before it answers (each is one more model turn). */
+export const MAX_STEPS: Record<BallerMode, number> = { quick: 4, deep: 8 };
 
 /** Whether the month has room for one more call of this kind. */
 export function underCap(spentMicros: number, mode: BallerMode, capUsd = MONTHLY_CAP_USD): boolean {
@@ -114,6 +117,14 @@ export interface BallerContext {
   freeAgents: CtxPlayer[];
   /** Slot → positions it accepts, for checking a lineup swap. */
   slotRules: Record<string, string[]>;
+  /** Daily-lineup sports: games left this week per player id, the best streaming adds, and category matchups. */
+  daily?: {
+    gamesLeft: Record<string, number>;
+    days: string[];
+    streams: Array<{ id: string; name: string; pos: string; team: string; games: number; gain: number; proj: number }>;
+    categories: { wins: number; losses: number; ties: number; results: Array<{ label: string; mine: string; theirs: string; winner: string }> } | null;
+    format: string;
+  } | undefined;
 }
 
 const OUT = /^(o|out|ir|d|doubtful|pup|sus|suspended|nfi|na|inactive|injured reserve)$/i;
@@ -126,10 +137,12 @@ export function isStarterSlot(slot: string): boolean {
   return slot !== "BN" && slot !== "IR" && slot !== "";
 }
 
+/** Whether a player (one position, or several like "PG/SG") can fill a slot. */
 export function fits(slot: string, pos: string, rules: Record<string, string[]>): boolean {
   if (slot === "BN") return true;
+  const mine = pos.split("/").map((x) => x.trim()).filter(Boolean);
   const accepts = rules[slot];
-  return accepts ? accepts.includes(pos) : slot === pos;
+  return accepts ? mine.some((x) => accepts.includes(x)) : mine.includes(slot);
 }
 
 const r1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
@@ -156,6 +169,19 @@ export function contextText(c: BallerContext): string {
   if (c.freeAgents.length) {
     lines.push("Best available free agents in this league:");
     for (const x of c.freeAgents) lines.push(p(x));
+  }
+  if (c.daily) {
+    const d = c.daily;
+    lines.push(`Daily lineups. Format: ${d.format}. Days left this week: ${d.days.join(", ") || "none"}. Projections are per game.`);
+    const left = c.roster.map((x) => `${x.name} ${d.gamesLeft[x.id] ?? 0}`).join(", ");
+    if (left) lines.push(`Games left this week: ${left}.`);
+    if (d.categories) {
+      lines.push(`Category matchup: ${d.categories.wins}-${d.categories.losses}-${d.categories.ties}. ` + d.categories.results.map((r) => `${r.label} ${r.mine} vs ${r.theirs} (${r.winner})`).join("; "));
+    }
+    if (d.streams.length) {
+      lines.push("Best streaming adds this week (gain = points added to your best lineup over the rest of the week):");
+      for (const x of d.streams) lines.push(`${x.id} | ${x.name} | ${x.pos} ${x.team} | ${x.games} games left | gain ${r1(x.gain)} | ${r1(x.proj)} per game`);
+    }
   }
   return lines.join("\n");
 }
@@ -215,6 +241,21 @@ export function suggestQuestions(c: BallerContext): Suggestion[] {
   }
   if (pickup) out.push({ kind: "waiver", text: `Is ${pickup.fa.name} worth picking up over ${pickup.s.name}?` });
 
+  // 4b. Daily sports: a stream that clearly adds points, and categories still in play.
+  if (c.daily) {
+    const top = c.daily.streams.find((x) => x.gain >= 8 && x.games >= 2);
+    if (top) out.push({ kind: "waiver", text: `Is ${top.name} worth streaming for his ${top.games} games this week?` });
+    const cats = c.daily.categories;
+    if (cats && cats.results.some((r) => r.winner === "theirs") && cats.results.some((r) => r.winner === "mine")) {
+      out.push({ kind: "matchup", text: "Which categories can I still flip this week?" });
+    }
+    const benched = c.roster.filter((x) => x.slot === "BN" && !isOut(x.injury) && (c.daily!.gamesLeft[x.id] ?? 0) >= 3);
+    const starterFew = starters.find((x) => (c.daily!.gamesLeft[x.id] ?? 0) <= 1 && !isOut(x.injury));
+    if (benched.length && starterFew && !out.some((q) => q.kind === "start_sit")) {
+      out.push({ kind: "start_sit", text: `${starterFew.name} only plays ${c.daily.gamesLeft[starterFew.id] ?? 0} more this week — should ${benched[0]!.name} start instead?` });
+    }
+  }
+
   // 5. A matchup that can go either way.
   if (c.matchup && c.opponent && c.matchup.winPct != null && c.matchup.winPct >= 30 && c.matchup.winPct <= 70) {
     out.push({ kind: "matchup", text: c.rival && c.rival.losses > c.rival.wins ? `How do I finally beat ${c.opponent.team}?` : `What's my best shot at beating ${c.opponent.team}?` });
@@ -259,9 +300,9 @@ function clean(s: unknown, max: number): string {
  * the slot, neither game has started, the incoming player isn't ruled out),
  * and follow-up questions are kept short.
  */
-export function checkAnswer(raw: unknown, c: BallerContext): BallerAnswer {
+export function checkAnswer(raw: unknown, c: BallerContext, looked: CtxPlayer[] = []): BallerAnswer {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const byId = new Map(c.roster.concat(c.freeAgents, c.opponent?.starters ?? []).map((p) => [p.id, p]));
+  const byId = new Map(looked.concat(c.freeAgents, c.opponent?.starters ?? [], c.roster).map((p) => [p.id, p]));
   const conf = typeof r["confidence"] === "string" && ["lean", "solid", "strong"].includes(r["confidence"]) ? (r["confidence"] as Confidence) : null;
   const ids = Array.isArray(r["player_ids"]) ? (r["player_ids"] as unknown[]).filter((x): x is string => typeof x === "string" && byId.has(x)).slice(0, 4) : [];
   let action: BallerAction | null = null;
@@ -309,7 +350,47 @@ How you answer:
 - If asked what you are, say you're BB Sports' AI helper.
 - Offer a lineup swap (action) only when you're recommending a bench player over a current starter and the context shows both games haven't started.
 - Follow-up suggestions must be real decisions with a non-obvious answer. Never suggest comparing a clear star with a clear backup.
-- Always answer by calling the answer tool.`;
+- You can look things up before answering with search_players, player_report, league_team, standings, free_agents and trade_values. Use them whenever the question involves a player, team or fact that isn't already in the context — never guess. Players the person tagged come with their reports already attached.
+- Weigh what actually decides fantasy points: role and usage trend, volume (targets, carries, minutes, shots), matchup, game environment, health, schedule (byes, games left this week for daily sports), and the league's scoring (PPR, TE premium, categories). Say which of these drove the call.
+- For trades: compare Value Grades and rest-of-season points on both sides, then roster fit — which side fills a starting hole. Call out a lopsided deal plainly.
+- For daily-lineup sports (basketball, hockey, baseball): games left this week matter as much as per-game projections; categories leagues care about which categories are still close.
+- Always finish by calling the answer tool.`;
+
+/** Lookups the model can make before answering. Every result comes from the app's own data. */
+export const DATA_TOOLS = [
+  {
+    name: "search_players",
+    description: "Find players by name (any player in the sport, not just this roster). Returns id, position, team, who owns him in this league or 'free agent', this week's projection with the league's scoring, and injury status.",
+    input_schema: { type: "object", properties: { query: { type: "string", description: "A name or part of one." }, position: { type: "string" } }, required: ["query"] },
+  },
+  {
+    name: "player_report",
+    description: "Everything the app knows about one player by id: this week's projection (league scoring), season average, floor/ceiling, recent usage, matchup difficulty, value grade and rank, injury, upcoming schedule, recent headlines, and who owns him in this league.",
+    input_schema: { type: "object", properties: { player_id: { type: "string" } }, required: ["player_id"] },
+  },
+  {
+    name: "league_team",
+    description: "Another team in this league by name: its lineup this week with projections, bench, and record. Use for trade targets and sizing up an opponent.",
+    input_schema: { type: "object", properties: { team: { type: "string" } }, required: ["team"] },
+  },
+  {
+    name: "standings",
+    description: "This league's standings: record, points for and seed for every team.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "free_agents",
+    description: "Best available players in this league, optionally at one position, with this week's projection (and games left for daily-lineup sports).",
+    input_schema: { type: "object", properties: { position: { type: "string" } } },
+  },
+  {
+    name: "trade_values",
+    description: "Trade value for a list of player ids: the app's 1–99 Value Grade and rest-of-season points for football; season value and overall rank for other sports. Use for any trade question.",
+    input_schema: { type: "object", properties: { player_ids: { type: "array", items: { type: "string" } } }, required: ["player_ids"] },
+  },
+] as const;
+
+export type DataToolName = (typeof DATA_TOOLS)[number]["name"];
 
 /** Tool the model must call, so the answer comes back structured. */
 export const ANSWER_TOOL = {

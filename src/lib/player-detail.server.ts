@@ -37,7 +37,7 @@ interface FeedArticle {
 }
 
 /** Public NFL headlines that mention this player, cached per player. */
-async function playerNews(playerId: string, fullName: string): Promise<NewsItem[]> {
+export async function playerNews(playerId: string, fullName: string): Promise<NewsItem[]> {
   const db = await admin();
   const { data: cached } = await db
     .from("player_news")

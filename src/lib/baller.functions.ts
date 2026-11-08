@@ -121,6 +121,7 @@ export const askBaller = createServerFn({ method: "POST" })
       chatId: z.string().uuid().nullable().default(null),
       question: z.string().trim().min(2).max(500),
       mode: z.enum(["quick", "deep"]).default("quick"),
+      tagged: z.array(z.string().min(1).max(40)).max(4).default([]),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -151,7 +152,7 @@ export const askBaller = createServerFn({ method: "POST" })
 
     let result: Awaited<ReturnType<typeof s.callBaller>>;
     try {
-      result = await s.callBaller(data.mode, ctx, data.question, history);
+      result = await s.callBaller(data.mode, ctx, data.question, history, data.tagged);
     } catch (e) {
       await db.rpc("baller_refund", { _uid: context.userId, _day: day, _mode: data.mode });
       throw e;
@@ -184,6 +185,17 @@ export const askBaller = createServerFn({ method: "POST" })
       messages: ((saved ?? []) as J[]).map(toMessage).sort((x, y) => (x.role === "user" ? -1 : y.role === "user" ? 1 : 0)),
       usage: unlimited ? b.usageLeft(used, true) : usageWithLimits(used, settings),
     };
+  });
+
+/** The @ tag picker: players matching a name in this league's sport, with who owns them. */
+export const searchBallerPlayers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid(), q: z.string().trim().min(2).max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const s = await import("@/lib/baller.server");
+    const t = await import("@/lib/baller-tools.server");
+    const ctx = await s.buildContext(context.userId, data.leagueId);
+    return { players: await t.tagSearch(ctx, data.q) };
   });
 
 export const rateBallerMessage = createServerFn({ method: "POST" })

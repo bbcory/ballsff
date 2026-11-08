@@ -89,3 +89,47 @@ describe("greetingLine", () => {
     expect(greetingLine(ctx([], { matchup: null }))).toBe("Ask me anything about your team.");
   });
 });
+
+describe("daily-lineup sports", () => {
+  const rules = { G: ["PG", "SG"], UTIL: ["PG", "SG", "SF", "PF", "C"], C: ["C"] };
+  const daily = (over: Partial<NonNullable<BallerContext["daily"]>> = {}) => ({
+    gamesLeft: {}, days: ["2026-11-09", "2026-11-10"], streams: [], categories: null, format: "points", ...over,
+  });
+  it("fits players with several positions", async () => {
+    const { fits } = await import("../src/lib/baller");
+    expect(fits("G", "PG/SG", rules)).toBe(true);
+    expect(fits("C", "PF/SF", rules)).toBe(false);
+    expect(fits("UTIL", "C", rules)).toBe(true);
+  });
+  it("suggests a real stream and categories still in play", () => {
+    const g = pl("g", "Guard", "PG/SG", "G", 30);
+    const c = ctx([g], {
+      sport: "nba", slotRules: rules,
+      daily: daily({
+        gamesLeft: { g: 2 },
+        streams: [{ id: "s", name: "Streamer", pos: "C", team: "BOS", games: 4, gain: 22, proj: 24 }, { id: "x", name: "Tiny Gain", pos: "C", team: "NYK", games: 1, gain: 3, proj: 20 }],
+        categories: { wins: 4, losses: 4, ties: 1, results: [{ label: "PTS", mine: "500", theirs: "480", winner: "mine" }, { label: "REB", mine: "200", theirs: "230", winner: "theirs" }] },
+      }),
+    });
+    const qs = suggestQuestions(c).map((q) => q.text);
+    expect(qs).toContain("Is Streamer worth streaming for his 4 games this week?");
+    expect(qs).toContain("Which categories can I still flip this week?");
+    expect(qs.some((q) => q.includes("Tiny Gain"))).toBe(false);
+    expect(contextText(c)).toContain("Games left this week: Guard 2.");
+  });
+  it("suggests a starter swap when a starter is nearly done for the week", () => {
+    const s = pl("s", "Done Soon", "C", "C", 30);
+    const b = pl("b", "Bench Big", "C", "BN", 25);
+    const qs = suggestQuestions(ctx([s, b], { sport: "nba", slotRules: rules, daily: daily({ gamesLeft: { s: 1, b: 3 } }) }));
+    expect(qs.some((q) => q.text.startsWith("Done Soon only plays 1 more this week"))).toBe(true);
+  });
+});
+
+describe("players found through lookups", () => {
+  it("keeps cards for players the model looked up", () => {
+    const c = ctx([pl("a", "Puka Nacua", "WR", "WR", 15)]);
+    const found = pl("z", "Found Guy", "RB", "", 12, { opp: "free agent" });
+    const a = checkAnswer({ verdict: "Grab him.", reasons: [], player_ids: ["z", "nope"] }, c, [found]);
+    expect(a.players.map((p) => p.name)).toEqual(["Found Guy"]);
+  });
+});

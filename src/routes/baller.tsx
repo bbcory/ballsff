@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowUp, Check, ChevronDown, Clock, History, Pin, PinOff, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowLeft, ArrowUp, AtSign, Check, ChevronDown, Clock, History, Pin, PinOff, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -11,7 +11,7 @@ import { smartBack } from "@/lib/nav-history";
 import { greeting } from "@/lib/my-day";
 import type { BallerMode, UsageLeft } from "@/lib/baller";
 import {
-  askBaller, ballerHomeQuery, getBallerChat, pinBallerChat, rateBallerMessage, runBallerAction, type BallerMessage,
+  askBaller, ballerHomeQuery, getBallerChat, pinBallerChat, rateBallerMessage, runBallerAction, searchBallerPlayers, type BallerMessage,
 } from "@/lib/baller.functions";
 import { BallerOrb, type OrbMood } from "@/components/baller/orb";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -87,7 +87,18 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
   const [usage, setUsage] = useState<UsageLeft | null>(null);
   const [talkingId, setTalkingId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [tags, setTags] = useState<Array<{ id: string; name: string }>>([]);
   const scroller = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Text after the last "@", unless it's a player already tagged.
+  const rawTag = /(?:^|\s)@([^@\n]{2,30})$/u.exec(draft)?.[1] ?? "";
+  const tagQuery = rawTag && !tags.some((t) => rawTag.startsWith(t.name)) ? rawTag.trim() : "";
+  const [tagTerm, setTagTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTagTerm(tagQuery), 220);
+    return () => clearTimeout(t);
+  }, [tagQuery]);
+  const findPlayers = useServerFn(searchBallerPlayers);
 
   const loadChat = useServerFn(getBallerChat);
   const ask = useServerFn(askBaller);
@@ -112,10 +123,22 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
   const effectiveMode: BallerMode = mode === "quick" && quickOut && !deepOut ? "deep" : mode;
   const outForDay = quickOut && deepOut;
   const off = d ? !d.enabled || d.resting : false;
+  const tagSearch = useQuery({
+    queryKey: ["baller", "tag", activeLeague, tagTerm],
+    queryFn: () => findPlayers({ data: { leagueId: activeLeague!, q: tagTerm } }),
+    enabled: Boolean(activeLeague) && tagTerm.length >= 2,
+    staleTime: 60_000,
+  });
+  const pickTag = (p: { id: string; name: string }) => {
+    setDraft((cur) => cur.replace(/@([^@\n]{2,30})$/u, `@${p.name} `));
+    setTags((cur) => (cur.some((t) => t.id === p.id) ? cur : [...cur, { id: p.id, name: p.name }].slice(0, 4)));
+    setTagTerm("");
+    inputRef.current?.focus();
+  };
 
   const send = useMutation({
-    mutationFn: (v: { question: string; mode: BallerMode }) => ask({ data: { leagueId: activeLeague!, chatId, question: v.question, mode: v.mode } }),
-    onMutate: (v) => { setPending(v); setDraft(""); },
+    mutationFn: (v: { question: string; mode: BallerMode; tagged: string[] }) => ask({ data: { leagueId: activeLeague!, chatId, question: v.question, mode: v.mode, tagged: v.tagged } }),
+    onMutate: (v) => { setPending({ question: v.question, mode: v.mode }); setDraft(""); setTags([]); },
     onSuccess: (r) => {
       setChatId(r.chatId);
       setMessages((m) => [...m, ...r.messages]);
@@ -130,7 +153,8 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
   const submit = (question: string, m: BallerMode = effectiveMode) => {
     const q = question.trim();
     if (q.length < 2 || !activeLeague || send.isPending) return;
-    send.mutate({ question: q, mode: m });
+    const tagged = tags.filter((t) => q.includes(`@${t.name}`)).map((t) => t.id);
+    send.mutate({ question: q, mode: m, tagged });
   };
 
   const mood: OrbMood = off || outForDay ? "resting" : pending ? "thinking" : talkingId ? "talking" : "idle";
@@ -232,17 +256,43 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
                   );
                 })}
               </div>
+              {tagTerm.length >= 2 && tagQuery ? (
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-surface" role="listbox" aria-label="Players">
+                  {tagSearch.isLoading ? <p className="px-3 py-2.5 text-[12px] text-muted-foreground">Searching…</p> : null}
+                  {tagSearch.data?.players.length === 0 ? <p className="px-3 py-2.5 text-[12px] text-muted-foreground">No players match "{tagTerm}".</p> : null}
+                  {tagSearch.data?.players.map((p) => (
+                    <button key={p.id} type="button" role="option" aria-selected="false" onClick={() => pickTag(p)} className="flex min-h-11 w-full items-center gap-2.5 border-b border-border/60 px-3 text-left last:border-0 active:bg-surface-2">
+                      <span className="flex h-7 w-9 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[10px] font-bold text-muted-foreground">{p.pos}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{p.name}</span><span className="block truncate text-[11px] text-muted-foreground">{p.team} · {p.owner}</span></span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {tags.length ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {tags.map((t) => (
+                    <span key={t.id} className="baller-soft baller-outline inline-flex min-h-7 items-center gap-1 rounded-full border pl-2.5 pr-1 text-[12px] font-semibold">
+                      @{t.name}
+                      <button type="button" aria-label={`Remove ${t.name}`} onClick={() => { setTags((cur) => cur.filter((x) => x.id !== t.id)); setDraft((cur) => cur.replace(`@${t.name}`, t.name)); }} className="flex h-6 w-6 items-center justify-center rounded-full"><X className="h-3 w-3" /></button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(draft); }}>
                 <label htmlFor="baller-ask" className="sr-only">Ask the Big Baller</label>
                 <input
+                  ref={inputRef}
                   id="baller-ask"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   maxLength={500}
-                  placeholder={messages.length ? "Ask a follow-up…" : "Ask the Big Baller…"}
+                  placeholder={messages.length ? "Ask a follow-up… (@ to tag a player)" : "Ask anything… (@ to tag a player)"}
                   className="h-12 min-w-0 flex-1 rounded-full border border-border bg-surface px-4 text-[15px] outline-none focus:border-primary/60"
                   enterKeyHint="send"
                 />
+                <button type="button" aria-label="Tag a player" onClick={() => { setDraft((cur) => (cur && !cur.endsWith(" ") ? `${cur} @` : `${cur}@`)); inputRef.current?.focus(); }} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground">
+                  <AtSign className="h-5 w-5" />
+                </button>
                 <button type="submit" aria-label="Send" disabled={send.isPending || draft.trim().length < 2} className="baller-gold-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-full">
                   <ArrowUp className="h-5 w-5" />
                 </button>

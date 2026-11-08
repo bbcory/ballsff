@@ -5,7 +5,7 @@
  * The API key lives only in the ANTHROPIC_API_KEY secret.
  */
 import {
-  ANSWER_TOOL, MAX_OUTPUT, MODELS, SYSTEM_PROMPT, checkAnswer, contextText, costMicros, crossedAlerts, monthKey, underCap,
+  ANSWER_TOOL, DATA_TOOLS, MAX_OUTPUT, MAX_STEPS, MODELS, SYSTEM_PROMPT, checkAnswer, contextText, costMicros, crossedAlerts, monthKey, underCap,
   type BallerAnswer, type BallerContext, type BallerMode, type CtxPlayer,
 } from "./baller";
 
@@ -107,7 +107,9 @@ export async function buildContext(userId: string, leagueId: string): Promise<Ba
     teamWeek(teamId, week),
     theirSide ? teamWeek(theirSide.id, week).catch(() => null) : Promise.resolve(null),
     db.from("league_settings").select("scoring_json, roster_slots_json").eq("league_id", leagueId).maybeSingle(),
-    daily ? Promise.resolve(null) : import("./lineup.server").then((l) => l.getStandings(leagueId)).catch(() => null),
+    daily
+      ? import("./hoops.server").then((h) => h.getHoopsStandings(leagueId)).catch(() => null)
+      : import("./lineup.server").then((l) => l.getStandings(leagueId)).catch(() => null),
   ]);
 
   const roster: CtxPlayer[] = ((mine?.slots ?? []) as J[]).filter((s) => s.player).map((s) => toCtx(String(s.slot), String(s.slotId), s.player));
@@ -141,6 +143,42 @@ export async function buildContext(userId: string, leagueId: string): Promise<Ba
     if (w + l + t > 0) rival = { wins: w, losses: l, ties: t, streak: "this season" };
   }
 
+  // Daily-lineup sports: games left this week, best streams, category matchup, season series.
+  let dailyExtras: BallerContext["daily"];
+  if (daily) {
+    const h = await import("./hoops.server");
+    const { easternDayKey } = await import("./sports-config");
+    const today = easternDayKey();
+    const [grid, streams, lore] = await Promise.all([
+      h.getHoopsWeekGrid(leagueId, userId, teamId, week).catch(() => null),
+      h.getHoopsStreams(leagueId, userId, teamId).catch(() => null),
+      theirSide ? h.hoopsLoreGames(leagueId).catch(() => null) : Promise.resolve(null),
+    ]);
+    const gamesLeft: Record<string, number> = {};
+    for (const pl of (grid?.players ?? []) as J[]) {
+      gamesLeft[pl.id] = Object.entries(pl.cells as Record<string, J>).filter(([d, c]) => c && d >= today && !c.locked).length;
+    }
+    const cats = mineSide?.categories ?? null;
+    dailyExtras = {
+      gamesLeft,
+      days: ((grid?.days ?? []) as string[]).filter((d) => d >= today),
+      streams: ((streams?.streams ?? []) as J[]).slice(0, 8).map((x) => ({ id: String(x.id), name: String(x.name), pos: ((x.positions ?? []) as string[]).join("/"), team: String(x.team ?? ""), games: Number(x.games ?? 0), gain: Number(x.gain ?? 0), proj: Number(x.proj ?? 0) })),
+      categories: cats ? { wins: cats.wins, losses: cats.losses, ties: cats.ties, results: (cats.results as J[]).map((r) => ({ label: String(r.label), mine: String(r.mine), theirs: String(r.theirs), winner: String(r.winner) })) } : null,
+      format: String((await db.from("leagues").select("scoring_format").eq("id", leagueId).maybeSingle()).data?.scoring_format ?? "points"),
+    };
+    if (theirSide && lore) {
+      let w = 0, l = 0, t = 0;
+      for (const g of lore.games) {
+        const mineHome = g.home === teamId && g.away === theirSide.id;
+        const mineAway = g.away === teamId && g.home === theirSide.id;
+        if (!mineHome && !mineAway) continue;
+        const a = mineHome ? g.homePts : g.awayPts, b = mineHome ? g.awayPts : g.homePts;
+        if (a > b) w++; else if (a < b) l++; else t++;
+      }
+      if (w + l + t > 0) rival = { wins: w, losses: l, ties: t, streak: "this season" };
+    }
+  }
+
   // Best free agents this week (season-long football leagues), by this league's scoring.
   let freeAgents: CtxPlayer[] = [];
   if (!daily) {
@@ -157,9 +195,12 @@ export async function buildContext(userId: string, leagueId: string): Promise<Ba
 
   const st = (standings?.standings ?? []) as J[];
   const row = st.find((s) => s.id === teamId);
+  const seedOf = (id: string) => { const i = st.findIndex((s) => s.id === id); return i >= 0 ? (st[i].seed ?? i + 1) : null; };
   const { DEFAULT_SCORING } = await import("./league-settings");
   const scoring = { ...DEFAULT_SCORING, ...((settingsRow?.data?.scoring_json ?? {}) as object) };
   const { FLEX_POSITIONS } = await import("./lineup.server");
+  const { FANTASY_SPORTS } = await import("./fantasy-sports");
+  const dailyRules = daily ? { ...(FANTASY_SPORTS[sport as "nba"]?.slotEligibility ?? {}) } : null;
 
   const value: BallerContext = {
     sport,
@@ -175,9 +216,10 @@ export async function buildContext(userId: string, leagueId: string): Promise<Ba
       ? { mine: Number(mineSide.actual ?? 0), theirs: Number(theirSide.actual ?? 0), myProj: Number(mineSide.liveProjected ?? mineSide.projected ?? 0), theirProj: Number(theirSide.liveProjected ?? theirSide.projected ?? 0), winPct }
       : null,
     rival,
-    standing: row ? { record: `${row.wins}-${row.losses}${row.ties ? `-${row.ties}` : ""}`, seed: row.seed ?? null, teams: st.length } : null,
+    standing: row ? { record: `${row.wins}-${row.losses}${row.ties ? `-${row.ties}` : ""}`, seed: seedOf(teamId), teams: st.length } : null,
     freeAgents,
-    slotRules: daily ? {} : { FLEX: [...FLEX_POSITIONS], SUPERFLEX: ["QB", ...FLEX_POSITIONS], OP: ["QB", ...FLEX_POSITIONS] },
+    slotRules: dailyRules ?? { FLEX: [...FLEX_POSITIONS], SUPERFLEX: ["QB", ...FLEX_POSITIONS], OP: ["QB", ...FLEX_POSITIONS] },
+    daily: dailyExtras,
   };
   CTX_MEMO.set(memoKey, { at: Date.now(), value });
   if (CTX_MEMO.size > 500) CTX_MEMO.delete(CTX_MEMO.keys().next().value!);
@@ -192,34 +234,11 @@ export function forgetContext(userId: string, leagueId: string) {
 
 export interface ModelResult { answer: BallerAnswer; usage: Record<string, number>; micros: number }
 
-export async function callBaller(mode: BallerMode, ctx: BallerContext, question: string, history: Array<{ role: string; body: string }>): Promise<ModelResult> {
-  const key = process.env["ANTHROPIC_API_KEY"];
-  if (!key) throw new Error("Big Baller isn't connected yet.");
-  const recent = history.slice(-6).map((h) => `${h.role === "user" ? "They asked" : "You answered"}: ${h.body.slice(0, 600)}`).join("\n");
-  const ask = [
-    recent ? `Earlier in this chat:\n${recent}` : "",
-    mode === "deep" ? "This is a DEEP BREAKDOWN: give up to 4 reasons and a fuller text in short labeled paragraphs (Matchup, Role, Risk, What would change it)." : "This is a QUICK answer: verdict plus 2–3 short reasons. Keep text empty unless the question needs it.",
-    `Question: ${question}`,
-  ].filter(Boolean).join("\n\n");
+type Msg = { role: "user" | "assistant"; content: J };
 
-  const body = {
-    model: MODELS[mode],
-    max_tokens: MAX_OUTPUT[mode],
-    system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-    tools: [ANSWER_TOOL],
-    tool_choice: { type: "tool", name: "answer" },
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: `Context for this person (today's app data):\n${contextText(ctx)}`, cache_control: { type: "ephemeral" } },
-          { type: "text", text: ask },
-        ],
-      },
-    ],
-  };
+async function postMessages(key: string, body: J, timeoutMs: number): Promise<J> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), mode === "deep" ? 50_000 : 25_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -235,10 +254,76 @@ export async function callBaller(mode: BallerMode, ctx: BallerContext, question:
     console.error("[baller] model call failed", res.status, (await res.text().catch(() => "")).slice(0, 300));
     throw new Error(res.status === 429 || res.status === 529 ? "Big Baller is swamped. Try again in a minute." : "Big Baller couldn't answer that. Try again.");
   }
-  const j = (await res.json()) as J;
-  const tool = (j.content ?? []).find((c: J) => c.type === "tool_use" && c.name === "answer");
-  const usage = (j.usage ?? {}) as Record<string, number>;
-  return { answer: checkAnswer(tool?.input ?? {}, ctx), usage, micros: costMicros(mode, usage) };
+  return res.json();
+}
+
+/**
+ * Ask the model. It may look things up (search_players, player_report,
+ * league_team, standings, free_agents, trade_values) for up to MAX_STEPS
+ * turns, then must call the answer tool. Usage adds up across turns.
+ */
+export async function callBaller(
+  mode: BallerMode,
+  ctx: BallerContext,
+  question: string,
+  history: Array<{ role: string; body: string }>,
+  tagged: string[] = [],
+): Promise<ModelResult> {
+  const key = process.env["ANTHROPIC_API_KEY"];
+  if (!key) throw new Error("Big Baller isn't connected yet.");
+  const tools = await import("./baller-tools.server");
+  const recent = history.slice(-6).map((h) => `${h.role === "user" ? "They asked" : "You answered"}: ${h.body.slice(0, 600)}`).join("\n");
+  const taggedText = tagged.length ? await tools.taggedReports(ctx, tagged) : "";
+  const ask = [
+    recent ? `Earlier in this chat:\n${recent}` : "",
+    taggedText ? `Players they tagged (full reports):\n${taggedText}` : "",
+    mode === "deep"
+      ? "This is a DEEP BREAKDOWN: look up whatever you need, then give up to 4 reasons and a fuller text in short labeled paragraphs (Matchup, Role, Risk, What would change it)."
+      : "This is a QUICK answer: look up only what you need, then give the verdict plus 2–3 short reasons. Keep text empty unless the question needs it.",
+    `Question: ${question}`,
+  ].filter(Boolean).join("\n\n");
+
+  const messages: Msg[] = [
+    {
+      role: "user",
+      content: [
+        { type: "text", text: `Context for this person (today's app data):\n${contextText(ctx)}`, cache_control: { type: "ephemeral" } },
+        { type: "text", text: ask },
+      ],
+    },
+  ];
+  const usage: Record<string, number> = {};
+  const add = (u: J) => { for (const [k, v] of Object.entries(u ?? {})) if (typeof v === "number") usage[k] = (usage[k] ?? 0) + v; };
+  const steps = MAX_STEPS[mode];
+  const deadline = Date.now() + (mode === "deep" ? 75_000 : 35_000);
+  let answerInput: J = null;
+
+  for (let step = 0; step < steps && answerInput == null; step++) {
+    const last = step === steps - 1 || Date.now() > deadline - 12_000;
+    const j = await postMessages(key, {
+      model: MODELS[mode],
+      max_tokens: MAX_OUTPUT[mode],
+      system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+      tools: [...DATA_TOOLS, { ...ANSWER_TOOL, cache_control: { type: "ephemeral" } }],
+      tool_choice: last ? { type: "tool", name: "answer" } : { type: "any" },
+      messages,
+    }, Math.max(8_000, deadline - Date.now()));
+    add(j.usage);
+    const blocks = (j.content ?? []) as J[];
+    const answer = blocks.find((c) => c.type === "tool_use" && c.name === "answer");
+    if (answer) { answerInput = answer.input; break; }
+    const calls = blocks.filter((c) => c.type === "tool_use");
+    if (!calls.length) break;
+    messages.push({ role: "assistant", content: blocks });
+    const results = await Promise.all(calls.map(async (c) => ({ type: "tool_result", tool_use_id: c.id, content: (await tools.runTool(ctx, c.name, c.input)).slice(0, 6000) })));
+    messages.push({ role: "user", content: results });
+  }
+
+  const raw = (answerInput ?? {}) as J;
+  const ids = Array.isArray(raw.player_ids) ? (raw.player_ids as unknown[]).filter((x): x is string => typeof x === "string") : [];
+  const known = new Set([...ctx.roster, ...ctx.freeAgents, ...(ctx.opponent?.starters ?? [])].map((p) => p.id));
+  const looked = await tools.resolvePlayers(ctx, ids.filter((id) => !known.has(id)));
+  return { answer: checkAnswer(raw, ctx, looked), usage, micros: costMicros(mode, usage) };
 }
 
 /** Record spend; alert admins once at each threshold. */

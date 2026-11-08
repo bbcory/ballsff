@@ -20,6 +20,10 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - **Graphic looks**: `config.look` (metal, blitz, scoreboard, headline, carbon) on social graphics and trade posts (`tradePostSchema` gains optional look/format); Look picker in the builder's Layout & extras; CSS block "Graphic looks" in styles.css. Builder skips saving device defaults when opened from the calendar.
 - Creator guide gets a Calendar page.
 
+## 2026-11-08 — Big Baller: lookups across the whole sport, @ player tagging, full daily-sports support (phone session)
+
+No new migration. `src/lib/baller-tools.server.ts` (new): runTool (search_players, player_report, league_team, standings, free_agents, trade_values), tagSearch, taggedReports, resolvePlayers. `baller.server.ts` callBaller is now a multi-turn tool loop (usage summed); buildContext adds daily extras (games left, streams, categories, season series, slot eligibility). `baller.ts`: DATA_TOOLS, MAX_STEPS, multi-position `fits`, daily context + suggestions, larger cost reserves (quick $0.04 / deep $0.45). `baller.functions.ts`: askBaller takes `tagged`, new searchBallerPlayers. `/baller` input has @ tagging (search dropdown + chips). `player-detail.server.ts` exports playerNews.
+
 ## 2026-11-08 — Ask the Big Baller (phone session)
 
 **Migration `0203_big_baller`** (baller_chats, baller_messages, baller_usage — own-row select; baller_spend service-only; RPCs baller_take / baller_refund / baller_add_spend). **New secret: `ANTHROPIC_API_KEY`.** Until both exist, /baller shows "getting set up" / admin shows "not connected".
