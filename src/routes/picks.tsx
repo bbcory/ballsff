@@ -31,7 +31,7 @@ function PicksPage() {
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <div className="sticky top-0 z-20">
-        <AppTopBar title="Live Picks" subtitle="Free calls on live games" onBack={() => smartBack(router, () => void router.navigate({ to: "/live" }))} settingsTo="/live/settings" />
+        <AppTopBar title="Live Picks" subtitle="Free calls on live games" onBack={() => smartBack(router, () => void router.navigate({ to: "/live", search: { sport: "nfl", date: undefined } as never }))} settingsTo="/live/settings" />
       </div>
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
         {!user ? (
