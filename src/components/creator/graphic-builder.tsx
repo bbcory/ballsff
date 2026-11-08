@@ -33,7 +33,7 @@ import type { CalendarApiRef } from "./calendar-api";
 import { buildSlate, slateProblems } from "./post-brief";
 import { buildForecasts } from "@/lib/prediction-engine";
 
-const initialConfig: GraphicConfig = { kind: "social_graphic", template: "booms", preset: "ppr", ids: [], headline: "Biggest booms of the week", caption: "", week: 1, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "", stat: "targets", look: "metal" };
+const initialConfig: GraphicConfig = { kind: "social_graphic", template: "booms", preset: "ppr", ids: [], headline: "Biggest booms of the week", caption: "", week: 1, format: "story", layout: "editorial", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "", stat: "targets", look: "metal", calls: {}, whys: {}, groups: [] };
 const DEFAULTS_KEY = "bb-creator-defaults-v1:";
 type CreatorDefaults = Pick<GraphicConfig, "preset" | "format" | "layout" | "safe" | "qr">;
 function readDefaults(accountId: string): Partial<CreatorDefaults> {
