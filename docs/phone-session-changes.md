@@ -2,6 +2,17 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 — Event-sport Stubs, My Day, My Week, rivalries, Live Picks, Discord auto-posts (phone session)
+
+**Migrations `0199_live_picks`** (new `live_picks` table: own-row select for users, writes service-only; `predict_ledger_once_idx` rebuilt to include `live_pick` / `live_pick_streak`) and **`0200_discord_auto_posts`** (service-only `discord_posts` + `discord-auto` cron every minute). Both features do nothing until applied.
+
+- **Stubs for races/tournaments/GPs:** `stubs.ts` isEventStub/stubTitle/eventWinner; `stubs.functions.ts` event branch via `event-sports.server.ts` `lookupEventDay` + `eventPodium`; `stubs.new.tsx` date-only flow with a series picker. Onboarding offers every sport (`mergeSportOrder` short-order fix). Remaining hardcoded colors moved to tokens.
+- **My Day** (`/today`, `src/routes/_league/today.tsx`): `my-day.ts` (pure, tested) + `my-day.functions.ts` getMyDay (favorite teams' games, followed games, events with alerts). Home has a My Day entry card. `toGame` is now exported from `sports-scores.server.ts`.
+- **My Week** (`/my-week`): `my-week.ts` (pure, tested: window, points buckets, packs, team results, lineup notes, headline) + `my-week.functions.ts` getMyWeek (10-min memo per user). Fantasy lines from `lineup.server` getMyMatchup/getTeamWeek/getStandings by team id; season-long leagues only. Share card is fixed-color canvas. Linked from My Day and the league Recap header.
+- **Rivalries:** `rivalry-series.ts` adds `rivalryHeat`, `heatLabel`, `rivalryOfWeek` (tests in `tests/rivalry-heat.test.ts`). `getRivalries` returns `upcoming` (this week's pairs). Page has Rivalry of the Week (with TauntButton when you're in it), By team / Top in the league; `series-record.tsx` shows the score and exports `RivalryOfWeekStrip` (home, season-long leagues).
+- **Live Picks** (free, separate from Predict, always on): pure `live-picks.ts` (windows, settlement incl. 60 s next-score grace, streaks; tested), `live-picks.server.ts` settleLivePicks (called at the end of `refresh-scores`), `live-picks.functions.ts`, `components/live/live-picks.tsx` on the game page, `/picks` record + rules page. Points through `awardOnce` (everyday cap applies).
+- **Discord auto-posts:** pure `discord-auto.ts` (tested) + `discord-auto.server.ts` runDiscordAuto + hook `discord-auto`. Sunday Sweat late-game/OT/final alerts and Sunday recap, Tuesday waivers, Wednesday rankings, Thursday start/sit (from the public PPR Lab snapshot), big pulls (via topPulls, so Hide my pulls holds), and new What's New lines (first run records the current list without posting). Channels without a webhook secret are skipped. No Discord /ask.
+
 ## 2026-11-08 — Upgrade audit: category win odds, speed, accuracy for every sport, security, offseason, Lab tools, engine split (phone session)
 
 Full write-up: `docs/upgrade-audit-2026-11-08.md`. **Migration `0198_daily_projection_log`** (new service-only table). Everything degrades quietly before it's applied.
