@@ -82,7 +82,7 @@ function StandingsPage() {
       <PageHeader
         eyebrow={`Season${standings.data?.season ? ` ${standings.data.season}` : ""}`}
         title="Standings"
-        description={roto ? "Ranked by roto points across every category." : field ? `Top ${field} make the playoffs. Tiebreaker: ${String(standings.data?.tiebreaker ?? "points for").replace(/_/g, " ")}.` : undefined}
+        {...(roto ? { description: "Ranked by roto points across every category." } : field ? { description: `Top ${field} make the playoffs. Tiebreaker: ${String(standings.data?.tiebreaker ?? "points for").replace(/_/g, " ")}.` } : {})}
       />
 
       {standings.isLoading ? (

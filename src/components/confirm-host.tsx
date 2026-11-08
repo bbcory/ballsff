@@ -12,10 +12,10 @@ import {
 
 export type ConfirmOptions = {
   title: string;
-  description?: string;
-  confirmLabel?: string;
-  cancelLabel?: string;
-  destructive?: boolean;
+  description?: string | undefined;
+  confirmLabel?: string | undefined;
+  cancelLabel?: string | undefined;
+  destructive?: boolean | undefined;
 };
 
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
