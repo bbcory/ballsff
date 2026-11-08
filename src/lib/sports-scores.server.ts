@@ -121,7 +121,7 @@ function side(r: Row, p: "home" | "away"): TeamSide {
   };
 }
 
-function toGame(r: Row): SportGame {
+export function toGame(r: Row): SportGame {
   return {
     sport: r["sport"] as SportKey,
     competition: (r["competition"] as string) ?? "",

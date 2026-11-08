@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { claimFantasyRewards } from "@/lib/points.functions";
 import { OffseasonCard } from "@/components/league/home/offseason-card";
-import { ArrowRight, Megaphone, Newspaper, Plus, Star, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronRight, Megaphone, Newspaper, Plus, Star, Sun, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
 import { useAuth } from "@/lib/auth";
@@ -98,6 +98,7 @@ function FootballDashboard() {
     <>
       <PinnedNote />
       <PackReadyStrip className="mb-3" />
+      <MyDayEntry />
       <OffseasonCard />
       <KnockoutHomeCard />
       {!activeLeague?.isKnockout && <EngineHero />}
@@ -450,5 +451,21 @@ function HoopsRankingsPanel({ leagueId, sport }: { leagueId: string | null; spor
         ))}
       </div>
     </SectionCard>
+  );
+}
+
+/** Home shortcut to My Day: your teams' games, matchups and challenges on one screen. */
+function MyDayEntry() {
+  return (
+    <Link to="/today" className="panel mb-3 flex items-center gap-3 p-3 active:opacity-85">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+        <Sun className="h-4.5 w-4.5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold">My Day</span>
+        <span className="block truncate text-[11px] text-muted-foreground">Your teams, matchups and challenges in one place</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+    </Link>
   );
 }
