@@ -10,7 +10,13 @@ export const Route = createFileRoute("/api/public/hooks/refresh-news")({
         if (denied) return denied;
         const { refreshNews } = await import("@/lib/news.server");
         try {
-          const result = await runJob("refresh-news", 55_000, () => refreshNews());
+          const result = await runJob("refresh-news", 55_000, async () => {
+            const news = await refreshNews();
+            // Sleeper's player list (statuses, teams) every 3 hours; ESPN's report is re-applied on top.
+            const { syncNflPlayers } = await import("@/lib/sleeper.server");
+            const sync = await syncNflPlayers(false).catch((e) => ({ synced: 0, skipped: true, error: String(e) }));
+            return { ...news, playerSync: sync };
+          });
           return Response.json({ ok: true, ...result });
         } catch (error) {
           return Response.json(

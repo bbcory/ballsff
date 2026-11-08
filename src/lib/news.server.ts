@@ -11,6 +11,7 @@
  */
 import { NEWS_PUSH_WINDOW_MS } from "./notify-burst";
 import { fetchWithTimeout } from "./http-timeout.server";
+import { espnAthleteId, statusText } from "./injury-report";
 
 const INJURY_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries";
 const HEADLINE_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=50";
@@ -42,6 +43,10 @@ interface NameIndex {
   builtAt: number;
   byName: Map<string, string>;
   lastNames: Map<string, string[]>;
+  /** ESPN athlete id → our player id (the injury report is matched by this). */
+  byEspn: Map<string, string>;
+  /** "name|TEAM" → player id, only when exactly one player has that name on that team. */
+  byNameTeam: Map<string, string | null>;
 }
 
 let nameIndex: NameIndex | null = null;
@@ -62,11 +67,14 @@ async function getNameIndex(): Promise<NameIndex> {
   const db = await admin();
   const byName = new Map<string, string>();
   const lastNames = new Map<string, string[]>();
+  const byEspn = new Map<string, string>();
+  const byNameTeam = new Map<string, string | null>();
+  const { canonicalTeamCode } = await import("./nfl-team-codes");
   let from = 0;
   for (;;) {
     const { data } = await db
       .from("nfl_players")
-      .select("id, full_name")
+      .select("id, full_name, espn_id, nfl_team")
       .eq("is_active", true)
       .eq("is_fantasy", true)
       .range(from, from + 999);
@@ -75,6 +83,9 @@ async function getNameIndex(): Promise<NameIndex> {
       const name = normalize(row.full_name);
       if (!name) continue;
       if (!byName.has(name)) byName.set(name, row.id);
+      if (row.espn_id) byEspn.set(String(row.espn_id), row.id);
+      const key = `${name}|${canonicalTeamCode(row.nfl_team ?? "")}`;
+      byNameTeam.set(key, byNameTeam.has(key) ? null : row.id);
       const last = name.split(" ").slice(-1)[0] ?? "";
       if (last.length > 3) {
         const list = lastNames.get(last) ?? [];
@@ -85,7 +96,7 @@ async function getNameIndex(): Promise<NameIndex> {
     if (rows.length < 1000) break;
     from += 1000;
   }
-  nameIndex = { builtAt: Date.now(), byName, lastNames };
+  nameIndex = { builtAt: Date.now(), byName, lastNames, byEspn, byNameTeam };
   return nameIndex;
 }
 
@@ -104,8 +115,14 @@ async function matchPlayers(text: string): Promise<string[]> {
 
 interface EspnInjuryGroup {
   injuries?: {
-    athlete?: { id?: string; displayName?: string };
-    status?: string;
+    athlete?: {
+      id?: string;
+      displayName?: string;
+      links?: { href?: string }[];
+      headshot?: { href?: string };
+      team?: { abbreviation?: string };
+    };
+    status?: string | { name?: string; type?: string };
     date?: string;
     type?: { description?: string };
     details?: { type?: string; detail?: string; returnDate?: string };
@@ -140,50 +157,65 @@ function officialCode(status: string): string | null {
 
 /** Latest official statuses seen in the injury report, applied after each poll. */
 let pendingStatuses = new Map<string, string>();
+/** True only when the last poll read a real, complete report (so drop-offs can be trusted). */
+let pendingComplete = false;
 
 async function injuryItems(): Promise<IncomingItem[]> {
   const data = await fetchJson<{ injuries?: EspnInjuryGroup[] }>(INJURY_FEED);
   if (!data?.injuries) return [];
   const out: IncomingItem[] = [];
   const index = await getNameIndex();
+  const { canonicalTeamCode } = await import("./nfl-team-codes");
+  let rowsSeen = 0;
   for (const group of data.injuries) {
     for (const row of group.injuries ?? []) {
       const name = row.athlete?.displayName?.trim();
-      const status = (row.status ?? row.type?.description ?? "").trim();
+      const status = statusText(row);
       if (!name || !status) continue;
+      rowsSeen += 1;
+      // Match by ESPN id; a name only counts when it's unique on the same team.
+      // Name-only matching tagged the wrong player (a "Justin Jefferson" on another
+      // team's report marked the Vikings WR out, with a push to his managers).
+      const espnId = espnAthleteId(row.athlete);
+      const team = canonicalTeamCode(row.athlete?.team?.abbreviation ?? "");
+      let playerId: string | null = espnId ? (index.byEspn.get(espnId) ?? null) : null;
+      if (!playerId && team) playerId = index.byNameTeam.get(`${normalize(name)}|${team}`) ?? null;
       const code = officialCode(status);
-      const exactId = index.byName.get(normalize(name));
-      if (code !== null && exactId) pendingStatuses.set(exactId, code);
+      if (code !== null && playerId) pendingStatuses.set(playerId, code);
       const when = row.date ?? new Date().toISOString();
       const detail = (row.shortComment ?? row.longComment ?? row.details?.detail ?? "").trim();
-      const ids = await matchPlayers(name);
       out.push({
         source: "espn_injury",
-        externalId: `${row.athlete?.id ?? name}:${status}:${when.slice(0, 16)}`,
+        externalId: `${espnId ?? name}:${status}:${when.slice(0, 16)}`,
         headline: `${name} — ${status}${row.details?.type ? ` (${row.details.type})` : ""}`,
         summary: detail,
         url: "",
         severity: "injury",
         publishedAt: when,
-        playerIds: ids,
+        playerIds: playerId ? [playerId] : [],
       });
     }
   }
+  // A league-wide report always has hundreds of rows; a tiny one is a bad read.
+  pendingComplete = rowsSeen >= 100;
   return out;
 }
 
-/** Write official injury designations straight onto player rows, only where they changed. */
-async function applyOfficialStatuses(db: Awaited<ReturnType<typeof admin>>) {
-  const statuses = pendingStatuses;
-  pendingStatuses = new Map();
-  if (statuses.size === 0) return 0;
+const REPORT_KEY = "espn_injury_report";
+
+type Db = Awaited<ReturnType<typeof admin>>;
+
+async function loadReport(db: Db): Promise<Record<string, string>> {
+  const { data } = await db.from("site_settings").select("value").eq("key", REPORT_KEY).maybeSingle();
+  return ((data?.value as { ids?: Record<string, string> } | null)?.ids ?? {}) as Record<string, string>;
+}
+
+/** Write statuses where they differ; returns how many rows changed. */
+async function writeStatuses(db: Db, statuses: Map<string, string>) {
   const ids = [...statuses.keys()];
   let updated = 0;
   for (let i = 0; i < ids.length; i += 300) {
-    const { data } = await db
-      .from("nfl_players")
-      .select("id, injury_status")
-      .in("id", ids.slice(i, i + 300));
+    const { data } = await db.from("nfl_players").select("id, injury_status").in("id", ids.slice(i, i + 300));
     for (const row of data ?? []) {
       const next = statuses.get(row.id);
       if (next === undefined || (row.injury_status ?? "") === next) continue;
@@ -191,20 +223,59 @@ async function applyOfficialStatuses(db: Awaited<ReturnType<typeof admin>>) {
       if (!error) updated += 1;
     }
   }
+  return updated;
+}
+
+/**
+ * Write official injury designations straight onto player rows, only where they
+ * changed. A player who was on the last report and is off this one is cleared
+ * (back to healthy) — but only if we set his tag and nobody changed it since.
+ */
+async function applyOfficialStatuses(db: Db) {
+  const statuses = pendingStatuses;
+  const complete = pendingComplete;
+  pendingStatuses = new Map();
+  pendingComplete = false;
+  if (statuses.size === 0) return 0;
+
+  const previous = await loadReport(db);
+  const writes = new Map(statuses);
+  if (complete) {
+    const gone = Object.keys(previous).filter((id) => !statuses.has(id) && previous[id]);
+    for (let i = 0; i < gone.length; i += 300) {
+      const { data } = await db.from("nfl_players").select("id, injury_status").in("id", gone.slice(i, i + 300));
+      for (const row of data ?? []) if ((row.injury_status ?? "") === previous[row.id]) writes.set(row.id, "");
+    }
+  }
+  const updated = await writeStatuses(db, writes);
+  if (complete) {
+    const ids: Record<string, string> = {};
+    for (const [id, code] of statuses) if (code) ids[id] = code;
+    await db.from("site_settings").upsert({ key: REPORT_KEY, value: { ids, at: new Date().toISOString() }, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  }
   // A status change (e.g. Questionable → Active) changes a player's outlook,
   // so recalculate this week's projections right away instead of waiting for
   // the next scheduled rebuild.
-  if (updated > 0) {
-    try {
-      const { currentWeek } = await import("./lineup.server");
-      const { rebuildProjections } = await import("./projection.server");
-      const { season, week } = await currentWeek();
-      await rebuildProjections(season, week);
-    } catch {
-      // A failed rebuild must not lose the status updates themselves.
-    }
-  }
+  if (updated > 0) await rebuildThisWeek();
   return updated;
+}
+
+async function rebuildThisWeek() {
+  try {
+    const { currentWeek } = await import("./lineup.server");
+    const { rebuildProjections } = await import("./projection.server");
+    const { season, week } = await currentWeek();
+    await rebuildProjections(season, week);
+  } catch {
+    // A failed rebuild must not lose the status updates themselves.
+  }
+}
+
+/** After a Sleeper sync, put ESPN's current report back on top (it's fresher on game days). */
+export async function reapplyInjuryReport() {
+  const db = await admin();
+  const report = await loadReport(db);
+  return writeStatuses(db, new Map(Object.entries(report)));
 }
 
 async function headlineItems(): Promise<IncomingItem[]> {

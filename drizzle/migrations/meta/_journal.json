@@ -1450,6 +1450,13 @@
       "when": 1794147745661,
       "tag": "0205_notify_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1794176207322,
+      "tag": "0206_refresh_news_cron",
+      "breakpoints": true
     }
   ]
 }

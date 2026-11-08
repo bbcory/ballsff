@@ -32,6 +32,13 @@ Lovable's database snapshot: the Small instance isn't maxed out; requests stall 
 - **`src/routes/_league/admin_.store.tsx`** → `/admin/store` "App Store Kit": size toggle, a card per screenshot (Open the screen, Add screenshot from Photos, live preview, Save → Photos via `shareImage`), Save all, and the listing text with Copy buttons and counts. Added to `ADMIN_GROUPS` (Content → App Store Kit). `src/routeTree.gen.ts` got the generator's 11 entries by hand — keep the generator's output if it rewrites it.
 - **`docs/app-store-listing.md`**: the plan — screenshot table, how to build them from the phone, preview-video shot list, listing text, review-safety notes, App Store Connect checklist.
 - Not run here: `vitest` / `tsgo` (no network for installs in this session) — please run both before relying on it.
+## 2026-11-08 (evening): NFL injury status audit — wrong "Out" tags and missing ones
+
+- **Bug 1 (wrong Out, e.g. Justin Jefferson):** `news.server.ts` matched ESPN's league-wide injury report to our players **by name only**; another team's "Justin Jefferson" (Out — Coach's Decision) tagged the Vikings WR Out (0 projection) and pushed "Team news". Now matched by ESPN id (read from the athlete's link/headshot URL — the report has no athlete id field; pure helpers in `injury-report.ts`, tested), falling back to a name only when it's unique on the same team. News items from the report attach only to that matched id.
+- **Bug 2 (missing Out, e.g. Kyle Monangai):** `syncNflPlayers` decided "fresh" from the newest `updated_at`, which rank refreshes and injury writes keep bumping, so the Sleeper player sync (statuses, teams) effectively stopped running. Now uses its own marker (`site_settings` key `nfl_players_sync`), rebuilds projections when any status changed, and re-applies ESPN's current report on top (`reapplyInjuryReport`).
+- Players who drop off ESPN's report are cleared back to healthy (only if we set the tag and nobody changed it), tracked in `site_settings` `espn_injury_report`.
+- The refresh-news hook also runs the 3-hourly Sleeper sync. Migration `0206_refresh_news_cron.sql` schedules refresh-news every minute **only if** no cron already calls it (the poll used to run only when someone opened news).
+
 ## 2026-11-08 (midday): Outdated copy and settings brought up to date
 
 - **Privacy** (`privacy.tsx`, date → Nov 8): what the app is now; collects Big Baller chats, Cards/Points/Live Picks, Stubs; **Anthropic** listed as a processor (only when you ask Big Baller; what's sent and not sent); big pulls can appear in Top Pulls / Discord / social with username unless "Hide my pulls"; private Locker/Binder; deletion now lists Baller chats, Stubs, cards and points (all ON DELETE CASCADE).

@@ -6,6 +6,7 @@
  */
 
 const BASE = "https://api.sleeper.app/v1";
+const PLAYER_SYNC_KEY = "nfl_players_sync";
 
 export const FANTASY_POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
 
@@ -109,9 +110,21 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
     .limit(1)
     .maybeSingle();
 
-  const lastUpdated = newest?.updated_at ?? null;
-  const fresh = lastUpdated && Date.now() - new Date(lastUpdated).getTime() < 3 * 60 * 60 * 1000;
+  // Freshness comes from our own sync marker. The newest updated_at is bumped by
+  // rank refreshes and injury-report writes too, which used to stop this sync from
+  // ever running — so Sleeper's statuses went stale for weeks.
+  const { data: marker } = await db.from("site_settings").select("value").eq("key", PLAYER_SYNC_KEY).maybeSingle();
+  const lastUpdated = ((marker?.value as { at?: string } | null)?.at ?? newest?.updated_at) || null;
+  const fresh = marker?.value && lastUpdated && Date.now() - new Date(lastUpdated).getTime() < 3 * 60 * 60 * 1000;
   if (fresh && !force) return { synced: 0, skipped: true, lastUpdated };
+
+  // Statuses before the sync, so a change can trigger a projection rebuild.
+  const before = new Map<string, string>();
+  for (let from = 0; ; from += 1000) {
+    const { data } = await db.from("nfl_players").select("external_id, injury_status").eq("external_source", "sleeper").eq("is_fantasy", true).range(from, from + 999);
+    for (const r of data ?? []) before.set(r.external_id, r.injury_status ?? "");
+    if ((data ?? []).length < 1000) break;
+  }
 
   let raw: Record<string, SleeperPlayer>;
   try {
@@ -163,6 +176,24 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
       .from("nfl_players")
       .upsert(rows.slice(i, i + 500) as never, { onConflict: "external_source,external_id", defaultToNull: false });
     if (error) throw new Error(error.message);
+  }
+  await db.from("site_settings").upsert({ key: PLAYER_SYNC_KEY, value: { at: now }, updated_at: now }, { onConflict: "key" });
+
+  // ESPN's official injury report is fresher than Sleeper on game days: put its
+  // current designations back on top of what Sleeper just wrote.
+  const { reapplyInjuryReport } = await import("./news.server");
+  await reapplyInjuryReport().catch(() => 0);
+
+  const changed = rows.some((r) => before.has(String(r["external_id"])) && before.get(String(r["external_id"])) !== r["injury_status"]);
+  if (changed) {
+    try {
+      const { currentWeek } = await import("./lineup.server");
+      const { rebuildProjections } = await import("./projection.server");
+      const { season, week } = await currentWeek();
+      await rebuildProjections(season, week);
+    } catch {
+      // Statuses are saved either way; the scheduled rebuild picks them up.
+    }
   }
 
   return { synced: rows.length, skipped: false, lastUpdated: now };
