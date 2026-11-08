@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (midday): App Store Kit — screenshots + listing refresh
+
+- **`src/lib/store-kit.ts`** (pure, tested in `tests/store-kit.test.ts`): `STORE_SIZES` (6.9" 1290×2796 required, 6.5" 1242×2688), `STORE_PANELS` (8 screenshots in upload order, Big Baller first), `panelLayout`, `fitCover`, `wrapLines`, `storeFileName`, and `STORE_LISTING` + `STORE_LIMITS` + `listingOverruns` (name, subtitle, promo, keywords, description, What's New — all within Apple's limits; a test blocks betting words).
+- **`src/lib/store-kit-canvas.ts`** (browser only): `renderStorePanel` draws black + gold panel, brand kicker, headline, sub, gold-edged phone bezel with the raw screenshot cover-fit inside. Fixed colors (same rule as every canvas export).
+- **`src/routes/_league/admin_.store.tsx`** → `/admin/store` "App Store Kit": size toggle, a card per screenshot (Open the screen, Add screenshot from Photos, live preview, Save → Photos via `shareImage`), Save all, and the listing text with Copy buttons and counts. Added to `ADMIN_GROUPS` (Content → App Store Kit). `src/routeTree.gen.ts` got the generator's 11 entries by hand — keep the generator's output if it rewrites it.
+- **`docs/app-store-listing.md`**: the plan — screenshot table, how to build them from the phone, preview-video shot list, listing text, review-safety notes, App Store Connect checklist.
+- Not run here: `vitest` / `tsgo` (no network for installs in this session) — please run both before relying on it.
 ## 2026-11-08 (midday): Outdated copy and settings brought up to date
 
 - **Privacy** (`privacy.tsx`, date → Nov 8): what the app is now; collects Big Baller chats, Cards/Points/Live Picks, Stubs; **Anthropic** listed as a processor (only when you ask Big Baller; what's sent and not sent); big pulls can appear in Top Pulls / Discord / social with username unless "Hide my pulls"; private Locker/Binder; deletion now lists Baller chats, Stubs, cards and points (all ON DELETE CASCADE).

@@ -135,6 +135,7 @@ import { Route as StubsNewRouteImport } from './routes/stubs.new'
 import { Route as StubsVenuesRouteImport } from './routes/stubs.venues'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueAdminBallerRouteImport } from './routes/_league/admin_.baller'
+import { Route as LeagueAdminStoreRouteImport } from './routes/_league/admin_.store'
 import { Route as LeagueAdminCardsRouteImport } from './routes/_league/admin_.cards'
 import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admin_.engagement'
 import { Route as LeagueAdminFeedbackRouteImport } from './routes/_league/admin_.feedback'
@@ -846,6 +847,11 @@ const LeagueAdminBallerRoute = LeagueAdminBallerRouteImport.update({
   path: '/admin/baller',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueAdminStoreRoute = LeagueAdminStoreRouteImport.update({
+  id: '/admin_/store',
+  path: '/admin/store',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueAdminCardsRoute = LeagueAdminCardsRouteImport.update({
   id: '/admin_/cards',
   path: '/admin/cards',
@@ -1419,6 +1425,7 @@ export interface FileRoutesByFullPath {
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
+  '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
@@ -1622,6 +1629,7 @@ export interface FileRoutesByTo {
   '/predict': typeof PredictIndexRoute
   '/stubs': typeof StubsIndexRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
+  '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
@@ -1831,6 +1839,7 @@ export interface FileRoutesById {
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
   '/_league/admin_/baller': typeof LeagueAdminBallerRoute
+  '/_league/admin_/store': typeof LeagueAdminStoreRoute
   '/_league/admin_/cards': typeof LeagueAdminCardsRoute
   '/_league/admin_/engagement': typeof LeagueAdminEngagementRoute
   '/_league/admin_/feedback': typeof LeagueAdminFeedbackRoute
@@ -2040,6 +2049,7 @@ export interface FileRouteTypes {
     | '/predict/'
     | '/stubs/'
     | '/admin/baller'
+    | '/admin/store'
     | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
@@ -2243,6 +2253,7 @@ export interface FileRouteTypes {
     | '/predict'
     | '/stubs'
     | '/admin/baller'
+    | '/admin/store'
     | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
@@ -2451,6 +2462,7 @@ export interface FileRouteTypes {
     | '/predict/'
     | '/stubs/'
     | '/_league/admin_/baller'
+    | '/_league/admin_/store'
     | '/_league/admin_/cards'
     | '/_league/admin_/engagement'
     | '/_league/admin_/feedback'
@@ -3505,6 +3517,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueAdminBallerRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/admin_/store': {
+      id: '/_league/admin_/store'
+      path: '/admin/store'
+      fullPath: '/admin/store'
+      preLoaderRoute: typeof LeagueAdminStoreRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/admin_/cards': {
       id: '/_league/admin_/cards'
       path: '/admin/cards'
@@ -4151,6 +4170,7 @@ interface LeagueRouteRouteChildren {
   LeagueWhatsNewRoute: typeof LeagueWhatsNewRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueAdminBallerRoute: typeof LeagueAdminBallerRoute
+  LeagueAdminStoreRoute: typeof LeagueAdminStoreRoute
   LeagueAdminCardsRoute: typeof LeagueAdminCardsRoute
   LeagueAdminEngagementRoute: typeof LeagueAdminEngagementRoute
   LeagueAdminFeedbackRoute: typeof LeagueAdminFeedbackRoute
@@ -4234,6 +4254,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueWhatsNewRoute: LeagueWhatsNewRoute,
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueAdminBallerRoute: LeagueAdminBallerRoute,
+  LeagueAdminStoreRoute: LeagueAdminStoreRoute,
   LeagueAdminCardsRoute: LeagueAdminCardsRoute,
   LeagueAdminEngagementRoute: LeagueAdminEngagementRoute,
   LeagueAdminFeedbackRoute: LeagueAdminFeedbackRoute,
