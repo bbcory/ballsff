@@ -133,8 +133,8 @@ export async function sweepWinHistory() {
 
   for (const league of leagues ?? []) {
     try {
-      // Basketball, hockey and baseball: same win-chance timeline from the daily engine's scoreboard.
-      if (league.sport === "nba" || league.sport === "nhl" || league.sport === "mlb") {
+      // Basketball, hockey, baseball and college: same win-chance timeline from the daily engine's scoreboard.
+      if (league.sport === "nba" || league.sport === "nhl" || league.sport === "mlb" || league.sport === "ncaaf") {
         const h = await import("./hoops.server");
         const info = await h.getHoopsWeekInfo(league.id);
         const board = await h.getHoopsScoreboard(league.id, info.week);

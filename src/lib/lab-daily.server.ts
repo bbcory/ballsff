@@ -74,9 +74,14 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
 
   const statKeys = def.categories.filter((c) => !c.ratio).map((c) => c.key);
   const mk = market?.players ?? {};
-  const extras = sport === "nba" ? await hoopsExtras(db, pool, leagueId) : null;
-  const { availabilityOf, tradeValue, waiverLines } = await import("./hoops-model");
-  const lines = sport === "nba" ? waiverLines(pool.map((p) => ({ id: p.id, positions: p.positions, proj: p.proj, availability: p.availability ?? availabilityOf(p.injury) })), teamCount, slots, def.slotEligibility) : null;
+  const extras = await scheduleExtras(db, pool, leagueId, sport);
+  const { availabilityOf, tradeValue, waiverLines, GAMES_PER_WEEK } = await import("./hoops-model");
+  // Trade value per week above the waiver line. Basketball uses the per-game projection; hockey and
+  // baseball use season value per team game (goalie share, pitchers' turns in the rotation).
+  const perGame = (p: (typeof pool)[number]) => (sport === "nba" ? p.proj : p.value);
+  const tvInput = (p: (typeof pool)[number]) => ({ id: p.id, positions: p.positions, proj: perGame(p), availability: p.availability ?? availabilityOf(p.injury) });
+  const lines = waiverLines(pool.map(tvInput), teamCount, slots, def.slotEligibility, def.positions);
+  const gpw = GAMES_PER_WEEK[sport] ?? 3.5;
   const players: LabDailyPlayer[] = top.map((p) => {
     const g = (logs.get(p.id) ?? []).sort((a, b) => b.d.localeCompare(a.d));
     const ng = (games as Record<string, { date: string; opp: string; home: boolean }>)[teamIds.get(p.id) ?? ""];
@@ -102,15 +107,15 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
       next: ng ? { date: ng.date, opp: ng.opp, home: ng.home } : null,
       stats,
       ...usageOf(g),
+      games7: extras?.schedule.find((t) => t.team === p.team)?.games7 ?? 0,
+      games14: extras?.schedule.find((t) => t.team === p.team)?.games14 ?? 0,
+      playoffGames: extras?.playoffs.byTeam[p.team ?? ""] ?? 0,
+      trade: tradeValue(tvInput(p), lines, gpw),
+      last10Delta: g.length >= 6 ? r1(avg(g.slice(0, 10).map((x) => x.pts))! - p.proj) : null,
       ...(sport === "nba" ? {
         posRanks: p.posRanks ?? {},
         market: p.market ? { owned: p.market.owned, started: p.market.started, adp: p.market.adp, rank: p.market.rank, posRank: p.market.posRank } : null,
         basis: p.basis ?? "none",
-        games7: extras?.schedule.find((t) => t.team === p.team)?.games7 ?? 0,
-        games14: extras?.schedule.find((t) => t.team === p.team)?.games14 ?? 0,
-        playoffGames: extras?.playoffs.byTeam[p.team ?? ""] ?? 0,
-        trade: lines ? tradeValue({ id: p.id, positions: p.positions, proj: p.proj, availability: p.availability ?? availabilityOf(p.injury) }, lines) : 0,
-        last10Delta: g.length >= 6 ? r1(avg(g.slice(0, 10).map((x) => x.pts))! - p.proj) : null,
       } : {}),
     };
   });
@@ -128,20 +133,24 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
   return data;
 }
 
-/** Basketball-only boards: team schedules (next 14 days), points allowed by position, rotation players out. */
-async function hoopsExtras(db: any, pool: import("./hoops.server").HoopsPlayer[], leagueId: string | null = null) {
+/**
+ * Schedule boards for basketball, hockey and baseball: team schedules (next 14
+ * days), fantasy points allowed by position group, regulars out, and games in
+ * the fantasy-playoff window. Each sport uses its own position groups.
+ */
+async function scheduleExtras(db: any, pool: import("./hoops.server").HoopsPlayer[], leagueId: string | null, sport: LabDailySport) {
   const { easternDayKey, shiftDate } = await import("./sports-config");
   const { FANTASY_SPORTS, fantasyPoints } = await import("./fantasy-sports");
-  const { dvpGroup } = await import("./lab-daily");
-  const W = FANTASY_SPORTS.nba.defaultPoints as Record<string, number>;
+  const { dvpGroup, dvpGroups, regularOutFloor } = await import("./lab-daily");
+  const W = FANTASY_SPORTS[sport].defaultPoints as Record<string, number>;
   const today = easternDayKey();
   const end = shiftDate(today, 13);
   const [{ data: games }, logs] = await Promise.all([
-    db.from("hoops_game_times").select("game_date,home_code,away_code").eq("sport", "nba").gte("game_date", today).lte("game_date", end),
+    db.from("hoops_game_times").select("game_date,home_code,away_code").eq("sport", sport).gte("game_date", today).lte("game_date", end),
     (async () => {
       const out: any[] = [];
-      for (let from = 0; from < 20000; from += 1000) {
-        const { data } = await db.from("fantasy_player_games").select("player_id,opp_code,game_date,stats").eq("sport", "nba").eq("final", true).gte("game_date", shiftDate(today, -30)).range(from, from + 999);
+      for (let from = 0; from < 40000; from += 1000) {
+        const { data } = await db.from("fantasy_player_games").select("player_id,opp_code,game_date,stats").eq("sport", sport).eq("final", true).gte("game_date", shiftDate(today, -30)).range(from, from + 999);
         out.push(...(data ?? []));
         if (!data || data.length < 1000) break;
       }
@@ -149,6 +158,7 @@ async function hoopsExtras(db: any, pool: import("./hoops.server").HoopsPlayer[]
     })(),
   ]);
   const byTeam = new Map<string, { day: string; opp: string; home: boolean }[]>();
+  // Doubleheaders are two games; a team's day cell shows the first opponent.
   for (const g of (games ?? []) as any[]) {
     (byTeam.get(g.home_code) ?? byTeam.set(g.home_code, []).get(g.home_code)!).push({ day: g.game_date, opp: g.away_code, home: true });
     (byTeam.get(g.away_code) ?? byTeam.set(g.away_code, []).get(g.away_code)!).push({ day: g.game_date, opp: g.home_code, home: false });
@@ -160,7 +170,7 @@ async function hoopsExtras(db: any, pool: import("./hoops.server").HoopsPlayer[]
   }).sort((a, b) => b.games7 - a.games7 || a.team.localeCompare(b.team));
 
   // Points allowed by group over the last 30 days.
-  const groupOf = new Map(pool.map((p) => [p.id, dvpGroup(p.positions)]));
+  const groupOf = new Map(pool.map((p) => [p.id, dvpGroup(p.positions, sport)]));
   const acc = new Map<string, { fp: number; games: Set<string> }>();
   for (const l of logs) {
     const g = groupOf.get(l.player_id);
@@ -172,19 +182,23 @@ async function hoopsExtras(db: any, pool: import("./hoops.server").HoopsPlayer[]
   }
   const teams = [...new Set([...acc.keys()].map((k) => k.split("|")[0]!))];
   const dvp = teams.map((team) => ({ team, allowed: {} as Record<string, { perGame: number; rank: number; games: number }> }));
-  for (const g of ["G", "F", "C"]) {
+  for (const g of dvpGroups(sport).map((x) => x.key)) {
     const rows = dvp.map((d) => { const a = acc.get(`${d.team}|${g}`); return { d, per: a && a.games.size ? a.fp / a.games.size : 0, games: a?.games.size ?? 0 }; }).sort((x, y) => y.per - x.per);
     rows.forEach((r, i) => { r.d.allowed[g] = { perGame: Math.round(r.per * 10) / 10, rank: i + 1, games: r.games }; });
   }
   dvp.sort((a, b) => a.team.localeCompare(b.team));
 
+  const { availabilityOf } = await import("./hoops-model");
+  const isOut = (p: (typeof pool)[number]) => (p.availability ?? availabilityOf(p.injury)) === "out";
+  const floor = regularOutFloor(sport);
   const outByTeam = [...new Set(pool.map((p) => p.team).filter(Boolean))].map((team) => {
-    const out = pool.filter((p) => p.team === team && p.availability === "out" && p.proj >= 12).sort((a, b) => b.proj - a.proj).map((p) => ({ id: p.id, name: p.name, proj: p.proj, injury: p.injury ?? "Out" }));
-    const minutesOut = pool.filter((p) => p.team === team && p.availability === "out").reduce((s, p) => s + (p.avg["min"] ?? 0), 0);
+    const out = pool.filter((p) => p.team === team && isOut(p) && p.proj >= floor).sort((a, b) => b.proj - a.proj).map((p) => ({ id: p.id, name: p.name, proj: p.proj, injury: p.injury ?? "Out" }));
+    // Playing time sidelined: minutes (basketball, hockey ice time); baseball counts the regulars out.
+    const minutesOut = sport === "mlb" ? out.length : pool.filter((p) => p.team === team && isOut(p)).reduce((s, p) => s + (p.avg["min"] ?? 0), 0);
     return { team: team as string, out, minutesOut: Math.round(minutesOut) };
-  }).filter((t) => t.out.length).sort((a, b) => b.minutesOut - a.minutesOut);
+  }).filter((t) => t.out.length).sort((a, b) => b.minutesOut - a.minutesOut || b.out.length - a.out.length);
   // Fantasy playoffs: the league's playoff weeks when a league is picked, else the
-  // last three weeks of the NBA regular season (most leagues' playoff window).
+  // last three weeks of the regular season (most leagues' playoff window).
   let pFrom = "", pTo = "", label = "Last 3 weeks of the season";
   if (leagueId) {
     const [{ data: hl }, { count }] = await Promise.all([
@@ -199,12 +213,12 @@ async function hoopsExtras(db: any, pool: import("./hoops.server").HoopsPlayer[]
     }
   }
   if (!pFrom) {
-    const { data: lastGame } = await db.from("hoops_game_times").select("game_date").eq("sport", "nba").order("game_date", { ascending: false }).limit(1).maybeSingle();
+    const { data: lastGame } = await db.from("hoops_game_times").select("game_date").eq("sport", sport).order("game_date", { ascending: false }).limit(1).maybeSingle();
     if (lastGame?.game_date) { pTo = lastGame.game_date; pFrom = shiftDate(pTo, -20); }
   }
   const poByTeam: Record<string, number> = {};
   if (pFrom && pTo) {
-    const { data: pg } = await db.from("hoops_game_times").select("home_code, away_code").eq("sport", "nba").gte("game_date", pFrom).lte("game_date", pTo).limit(2000);
+    const { data: pg } = await db.from("hoops_game_times").select("home_code, away_code").eq("sport", sport).gte("game_date", pFrom).lte("game_date", pTo).limit(3000);
     for (const g of (pg ?? []) as any[]) { poByTeam[g.home_code] = (poByTeam[g.home_code] ?? 0) + 1; poByTeam[g.away_code] = (poByTeam[g.away_code] ?? 0) + 1; }
   }
   return { schedule, dvp, outByTeam, today, playoffs: { from: pFrom || null, to: pTo || null, label, byTeam: poByTeam } };

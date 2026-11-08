@@ -5,12 +5,14 @@ import {
   PRIOR_GAMES,
   availabilityOf,
   bestLineup,
+  countsAsStart,
   positionLabel,
   positionRanks,
   projectLine,
   rosterStrength,
   seasonFactor,
   strengthScores,
+  startsOverCap,
   todayFactor,
 } from "../src/lib/hoops-model";
 
@@ -56,6 +58,10 @@ describe("availability", () => {
     expect(availabilityOf("Suspended")).toBe("out");
     expect(availabilityOf(null)).toBe("healthy");
     expect(availabilityOf("Probable")).toBe("probable");
+  });
+  it("reads baseball IL and hockey IR wording as out", () => {
+    for (const s of ["7-Day-IL", "10-Day-IL", "15-Day-IL", "60-Day-IL", "IL", "Injured Reserve", "Long Term Injured Reserve", "LTIR", "IR"]) expect(availabilityOf(s)).toBe("out");
+    expect(availabilityOf("Day-To-Day")).toBe("questionable");
   });
   it("today vs season factors", () => {
     expect(todayFactor("out")).toBe(0);
@@ -183,5 +189,29 @@ describe("games cap, blowouts, minutes, streaming", () => {
     ];
     const r = streamGain(days, { id: "fa", positions: ["SF"], byDay: { mon: 20, tue: 20 } }, null, slots, ELIG);
     expect(r).toEqual({ gain: 20, days: ["mon"] });
+  });
+});
+
+describe("weekly starts limit", () => {
+  it("counts baseball starts, not relief outings or hitters", () => {
+    expect(countsAsStart("mlb", ["SP"], { gs: 1, ip: 6 }, false, true)).toBe(true);
+    expect(countsAsStart("mlb", ["SP", "RP"], { gs: 0, ip: 1 }, false, true)).toBe(false);
+    expect(countsAsStart("mlb", ["SP"], null, true, true)).toBe(true);
+    expect(countsAsStart("mlb", ["SP"], null, false, true)).toBe(false);
+    expect(countsAsStart("mlb", ["SP", "DH"], { gs: 1 }, false, true)).toBe(false);
+  });
+  it("counts hockey goalie games, and an unannounced goalie as a possible start", () => {
+    expect(countsAsStart("nhl", ["G"], { gmin: 60 }, false, true)).toBe(true);
+    expect(countsAsStart("nhl", ["G"], { gmin: 0, min: 0 }, false, true)).toBe(false);
+    expect(countsAsStart("nhl", ["G"], null, false, false)).toBe(true);
+    expect(countsAsStart("nhl", ["G"], null, false, true)).toBe(false);
+    expect(countsAsStart("nhl", ["C"], { min: 18 }, false, true)).toBe(false);
+    expect(countsAsStart("nba", ["C"], { min: 30 }, true, true)).toBe(false);
+  });
+  it("drops starts past the cap in start-time order", () => {
+    const e = (key: string, hour: number, start = true) => ({ key, starts: `2026-04-0${hour < 10 ? 1 : 2}T${String(hour).padStart(2, "0")}:00:00Z`, start });
+    const over = startsOverCap([e("c", 20), e("a", 1), e("x", 2, false), e("b", 5)], 2);
+    expect([...over]).toEqual(["c"]);
+    expect(startsOverCap([e("a", 1)], null).size).toBe(0);
   });
 });

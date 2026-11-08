@@ -1,6 +1,7 @@
 /**
- * Basketball planner UI: week grid (start/bench any day), streaming planner,
- * tonight's board and the commissioner's weekly limits. Server logic lives in
+ * Daily-sport planner UI (basketball, hockey, baseball, college): week grid
+ * (start/bench any day), streaming planner, today's board and the
+ * commissioner's weekly limits. Server logic lives in
  * hoops.server.ts (getHoopsWeekGrid, setHoopsDayStart, getHoopsStreams,
  * getHoopsTonight, saveHoopsLimits).
  */
@@ -27,6 +28,25 @@ import { SectionCard } from "@/components/league/section-card";
 
 const weekday = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
 const last = (name: string) => name.split(" ").slice(-1)[0] ?? name;
+
+/** Where a live game is: Q3 7:12, P2 14:05, Top 5th, 2OT. */
+function periodLabel(sport: string | undefined, period: number, clock: string) {
+  if (sport === "mlb") return clock && /top|bot|mid|end/i.test(clock) ? clock : `Inn ${period}`;
+  if (sport === "nhl") return `${period > 3 ? (period === 4 ? "OT" : "SO") : `P${period}`} ${clock}`.trim();
+  return `${period > 4 ? `${period - 4 > 1 ? period - 4 : ""}OT` : `Q${period}`} ${clock}`.trim();
+}
+
+/** A short live line per sport: minutes, ice time, hitting line or innings. */
+function liveLine(sport: string | undefined, line: Record<string, number> | null) {
+  if (!line) return "";
+  if (sport === "mlb") {
+    if ((line["ip"] ?? 0) > 0) { const ip = line["ip"]!; const outs = Math.round(ip * 3); return ` · ${Math.floor(outs / 3)}.${outs % 3} IP, ${line["pk"] ?? 0} K`; }
+    return line["ab"] != null ? ` · ${line["h"] ?? 0}-${line["ab"]}` : "";
+  }
+  if (sport === "nhl") return line["min"] != null ? ` · ${Math.round(line["min"])} min TOI` : "";
+  if (sport === "ncaaf") return "";
+  return line["min"] != null ? ` · ${Math.round(line["min"])} min` : "";
+}
 
 /* ------------------------------ Week grid ------------------------------ */
 
@@ -58,7 +78,7 @@ export function HoopsWeekGrid({ leagueId, teamId, week, canEdit }: { leagueId: s
           <h3 className="text-[12px] font-bold uppercase tracking-wide">Week {g.week} grid</h3>
           <p className="truncate text-[10px] text-muted-foreground">
             Tap a game to start or bench him that day.{missed ? <span className="text-warning"> {missed} game{missed === 1 ? "" : "s"} on your bench.</span> : null}
-            {g.limits.maxAdds != null ? ` · Adds ${g.limits.addsUsed ?? 0}/${g.limits.maxAdds}` : ""}{g.limits.maxGames != null ? ` · Cap ${g.limits.maxGames} games` : ""}
+            {g.limits.maxAdds != null ? ` · Adds ${g.limits.addsUsed ?? 0}/${g.limits.maxAdds}` : ""}{g.limits.maxGames != null ? ` · Cap ${g.limits.maxGames} games` : ""}{g.limits.maxStarts != null ? ` · ${g.limits.maxStarts} ${g.sport === "nhl" ? "goalie" : "pitcher"} starts max` : ""}
           </p>
         </div>
         {canEdit ? <Button size="sm" variant="outline" className="h-8 shrink-0 text-xs" disabled={fill.isPending} onClick={() => fill.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fill.isPending ? "Setting…" : "Optimize week"}</Button> : null}
@@ -115,7 +135,7 @@ export function HoopsWeekGrid({ leagueId, teamId, week, canEdit }: { leagueId: s
 
 /* ------------------------------ Streaming ------------------------------ */
 
-export function HoopsStreams({ leagueId, teamId, canEdit }: { leagueId: string; teamId: string; canEdit: boolean }) {
+export function HoopsStreams({ leagueId, teamId, canEdit, sport }: { leagueId: string; teamId: string; canEdit: boolean; sport?: string }) {
   const qc = useQueryClient();
   const fn = useServerFn(getHoopsStreamsFn);
   const addFn = useServerFn(hoopsAddDropFn);
@@ -130,7 +150,7 @@ export function HoopsStreams({ leagueId, teamId, canEdit }: { leagueId: string; 
   if (!d || (!d.streams.length && !q.isLoading)) return null;
   const left = d.limits?.maxAdds != null ? Math.max(0, d.limits.maxAdds - (d.limits.addsUsed ?? 0)) : null;
   return (
-    <SectionCard title="Best streams this week" eyebrow={left != null ? `${left} add${left === 1 ? "" : "s"} left` : "Free agents"} icon={Plus} collapsible defaultOpen weight="quiet">
+    <SectionCard title={sport === "ncaaf" ? "Best adds this week" : "Best streams this week"} eyebrow={left != null ? `${left} add${left === 1 ? "" : "s"} left` : "Free agents"} icon={Plus} collapsible defaultOpen weight="quiet">
       {q.isLoading ? <p className="text-sm text-muted-foreground">Finding streams…</p> : (
         <>
           <p className="mb-2 text-[11px] text-muted-foreground">Extra lineup points from now through Sunday if you swap {d.drop ? <b>{d.drop.name}</b> : "your weakest player"} for him — counting only days he'd actually start for you.</p>
@@ -165,13 +185,14 @@ export function HoopsTonight({ leagueId }: { leagueId: string }) {
   const openPlayer = useOpenPlayer();
   const q = useQuery({ queryKey: ["engine", "hoops-tonight", leagueId], queryFn: () => fn({ data: { leagueId } }), staleTime: 30_000, refetchInterval: 60_000 });
   const d = q.data as Awaited<ReturnType<typeof getHoopsTonightFn>> | undefined;
+  const sport = (d as { sport?: string } | undefined)?.sport;
   const players = ((d?.players ?? []) as any[]).filter((p) => p.game);
   if (!players.length) return null;
   const total = players.reduce((s, p) => s + (p.pts ?? 0), 0);
   const proj = players.reduce((s, p) => s + (p.game?.state === "post" ? p.pts ?? 0 : Math.max(p.pts ?? 0, p.proj ?? 0)), 0);
   const benchBetter = ((d?.bench ?? []) as any[]).filter((b) => (b.pts ?? 0) > 0 && players.some((p) => (p.pts ?? 0) < (b.pts ?? 0) && p.game?.state === "post"));
   return (
-    <SectionCard title="Tonight" eyebrow={`${total.toFixed(1)} pts · proj ${proj.toFixed(0)}`} icon={Flame} collapsible defaultOpen>
+    <SectionCard title={sport === "nba" || sport === "nhl" ? "Tonight" : "Today"} eyebrow={`${total.toFixed(1)} pts · proj ${proj.toFixed(0)}`} icon={Flame} collapsible defaultOpen>
       <ul className="divide-y divide-border/60">
         {players.map((p) => (
           <li key={p.id} className="flex items-center gap-2 py-1.5">
@@ -184,8 +205,8 @@ export function HoopsTonight({ leagueId }: { leagueId: string }) {
               </span>
               <span className="block truncate text-[10px] text-muted-foreground">
                 {p.game.home ? "vs" : "@"} {p.game.opp}
-                {p.score ? ` · ${p.score.mine}-${p.score.theirs}${p.game.state === "in" ? ` · Q${p.score.period} ${p.score.clock}` : p.game.state === "post" ? " · Final" : ""}` : p.game.state === "pre" ? ` · ${new Date(p.game.starts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""}
-                {p.line?.min != null ? ` · ${Math.round(p.line.min)} min` : ""}
+                {p.score ? ` · ${p.score.mine}-${p.score.theirs}${p.game.state === "in" ? ` · ${periodLabel(sport, p.score.period, p.score.clock)}` : p.game.state === "post" ? " · Final" : ""}` : p.game.state === "pre" ? ` · ${new Date(p.game.starts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""}
+                {liveLine(sport, p.line)}
               </span>
             </button>
             <span className="shrink-0 text-right tabular-nums">
@@ -195,7 +216,7 @@ export function HoopsTonight({ leagueId }: { leagueId: string }) {
           </li>
         ))}
       </ul>
-      {benchBetter.length ? <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-warning/10 px-2 py-1.5 text-[11px] text-warning"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{benchBetter.map((b) => `${b.name} ${b.pts?.toFixed(0)}`).join(", ")} on your bench tonight.</p> : null}
+      {benchBetter.length ? <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-warning/10 px-2 py-1.5 text-[11px] text-warning"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{benchBetter.map((b) => `${b.name} ${b.pts?.toFixed(0)}`).join(", ")} on your bench today.</p> : null}
     </SectionCard>
   );
 }
@@ -209,13 +230,18 @@ export function HoopsLimitsCard({ leagueId, canEdit }: { leagueId: string; canEd
   const q = useQuery({ queryKey: ["engine", "hoops-limits", leagueId], queryFn: () => getFn({ data: { leagueId } }) });
   const [adds, setAdds] = useState("");
   const [games, setGames] = useState("");
+  const [starts, setStarts] = useState("");
+  const sport = q.data?.sport ?? null;
+  // Baseball limits pitcher starts, hockey limits goalie games — the classic ESPN/Yahoo weekly caps.
+  const startsKind = sport === "mlb" ? "pitcher" : sport === "nhl" ? "goalie" : null;
   useEffect(() => {
     if (!q.data) return;
     setAdds(q.data.maxAdds == null ? "" : String(q.data.maxAdds));
     setGames(q.data.maxGames == null ? "" : String(q.data.maxGames));
+    setStarts(q.data.maxStarts == null ? "" : String(q.data.maxStarts));
   }, [q.data]);
   const save = useMutation({
-    mutationFn: () => saveFn({ data: { leagueId, maxAdds: adds.trim() === "" ? null : Number(adds), maxGames: games.trim() === "" ? null : Number(games) } }),
+    mutationFn: () => saveFn({ data: { leagueId, maxAdds: adds.trim() === "" ? null : Number(adds), maxGames: games.trim() === "" ? null : Number(games), ...(startsKind ? { maxStarts: starts.trim() === "" ? null : Number(starts) } : {}) } }),
     onSuccess: () => { toast.success("Limits saved."); void qc.invalidateQueries({ queryKey: ["engine"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -230,9 +256,15 @@ export function HoopsLimitsCard({ leagueId, canEdit }: { leagueId: string; canEd
         <Input inputMode="numeric" value={adds} onChange={(e) => setAdds(e.target.value.replace(/\D/g, ""))} disabled={!canEdit} className="h-9 w-20 text-center" placeholder="None" />
       </label>
       <label className="flex items-center justify-between gap-3 text-sm">
-        <span>Games played per team per week<span className="block text-[10px] text-muted-foreground">Starters' games count in tip order; games past the cap don't score.</span></span>
+        <span>Games played per team per week<span className="block text-[10px] text-muted-foreground">Starters' games count in start-time order; games past the cap don't score.</span></span>
         <Input inputMode="numeric" value={games} onChange={(e) => setGames(e.target.value.replace(/\D/g, ""))} disabled={!canEdit} className="h-9 w-20 text-center" placeholder="None" />
       </label>
+      {startsKind ? (
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>{startsKind === "pitcher" ? "Pitcher starts per week" : "Goalie starts per week"}<span className="block text-[10px] text-muted-foreground">{startsKind === "pitcher" ? "Starting pitchers' starts count in order; starts past the cap don't score. Relief outings never count. ESPN's default is 7." : "Goalie games count in order; games past the cap don't score. A common setting is 4–5."}</span></span>
+          <Input inputMode="numeric" value={starts} onChange={(e) => setStarts(e.target.value.replace(/\D/g, ""))} disabled={!canEdit} className="h-9 w-20 text-center" placeholder="None" />
+        </label>
+      ) : null}
       {canEdit ? <Button className="h-10 w-full" variant="outline" disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Saving…" : "Save limits"}</Button> : null}
     </section>
   );

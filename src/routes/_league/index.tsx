@@ -101,7 +101,7 @@ function FootballDashboard() {
       <OffseasonCard />
       <KnockoutHomeCard />
       {!activeLeague?.isKnockout && <EngineHero />}
-      {sport === "nba" && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
+      {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       <TradeOffersStrip leagueId={activeLeagueId} />
       <ChampionBanner />
       <ExpansionLiveBanner leagueId={activeLeagueId} />

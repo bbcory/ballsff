@@ -45,11 +45,11 @@ export interface LabDailyPlayer {
   /** Games his NBA team plays in the next 7 days and the 7 after that. */
   games7?: number;
   games14?: number;
-  /** Basketball: trade value per week above the waiver line at his best position (hoops-model.tradeValue). */
+  /** Trade value per week above the waiver line at his best position (hoops-model.tradeValue). */
   trade?: number;
-  /** Basketball: last 10 games vs the projection, per game. */
+  /** Last 10 games vs the projection, per game. */
   last10Delta?: number | null;
-  /** Basketball: games his NBA team plays in the fantasy playoff window. */
+  /** Games his team plays in the fantasy playoff window. */
   playoffGames?: number;
 }
 
@@ -83,20 +83,62 @@ export interface LabDaily {
   players: LabDailyPlayer[];
   /** Scoring in use: a league of the user's, or the sport default. */
   scoringFrom?: { leagueId: string; name: string } | null;
-  /** Basketball extras (absent for other sports). */
+  /** Schedule boards: team schedules, points allowed by group, regulars out (basketball, hockey, baseball). */
   schedule?: LabDailyTeamSchedule[];
   dvp?: LabDailyDvp[];
   outByTeam?: LabDailyOut[];
   today?: string;
-  /** Fantasy playoff window and games per NBA team in it. */
+  /** Fantasy playoff window and games per team in it. */
   playoffs?: { from: string | null; to: string | null; label: string; byTeam: Record<string, number> };
 }
 
-/** Points allowed group for a player's eligible positions (any C → C, guards only → G, else F). */
-export function dvpGroup(pos: string[]): "G" | "F" | "C" {
+/**
+ * Points-allowed group for a player's eligible positions.
+ * Basketball: any C → C, guards only → G, else F. Hockey: G, D-only → D, else F.
+ * Baseball: pitcher-only SP → SP, pitcher-only RP → RP, else hitters (H).
+ */
+export function dvpGroup(pos: string[], sport: LabDailySport = "nba"): string {
+  if (sport === "nhl") {
+    if (pos.includes("G")) return "G";
+    return pos.includes("D") && !pos.some((x) => x === "C" || x === "LW" || x === "RW") ? "D" : "F";
+  }
+  if (sport === "mlb") {
+    const pitcherOnly = pos.length > 0 && pos.every((x) => x === "SP" || x === "RP" || x === "P");
+    if (!pitcherOnly) return "H";
+    return pos.includes("SP") ? "SP" : "RP";
+  }
   if (pos.includes("C")) return "C";
   if (pos.length && pos.every((x) => x === "PG" || x === "SG")) return "G";
   return "F";
+}
+
+/** The groups each sport's Matchups board shows, with labels. */
+export function dvpGroups(sport: LabDailySport): { key: string; label: string; plural: string; hint: string }[] {
+  if (sport === "nhl") return [
+    { key: "F", label: "Forwards", plural: "forwards", hint: "Forwards = C/LW/RW-eligible, Defense = D only." },
+    { key: "D", label: "Defense", plural: "defensemen", hint: "Forwards = C/LW/RW-eligible, Defense = D only." },
+    { key: "G", label: "Goalies", plural: "goalies", hint: "Goalie points allowed come from the opposing offense." },
+  ];
+  if (sport === "mlb") return [
+    { key: "H", label: "Hitters", plural: "hitters", hint: "Points opposing hitters scored against this team's pitching." },
+    { key: "SP", label: "Starters", plural: "starting pitchers", hint: "Points opposing starting pitchers scored against this lineup." },
+    { key: "RP", label: "Relievers", plural: "relievers", hint: "Points opposing relievers scored against this lineup." },
+  ];
+  return [
+    { key: "G", label: "Guards", plural: "guards", hint: "Guards = PG/SG only, Centers = anyone C-eligible, Forwards = everyone else." },
+    { key: "F", label: "Forwards", plural: "forwards", hint: "Guards = PG/SG only, Centers = anyone C-eligible, Forwards = everyone else." },
+    { key: "C", label: "Centers", plural: "centers", hint: "Guards = PG/SG only, Centers = anyone C-eligible, Forwards = everyone else." },
+  ];
+}
+
+/** Per-game projection that makes a player a "regular" whose absence matters to his team. */
+export function regularOutFloor(sport: LabDailySport) {
+  return sport === "nba" ? 12 : 2;
+}
+
+/** Playing-time jump worth flagging (last 5 vs before): minutes, ice time, plate appearances / innings. */
+export function usageJump(sport: LabDailySport) {
+  return sport === "nba" ? 4 : sport === "nhl" ? 2 : 0.8;
 }
 
 /** Streaming value: per-game projection times games in the window. */
@@ -107,6 +149,7 @@ export function streamScore(p: LabDailyPlayer, games: number) {
 
 /** What "playing time" means per sport. */
 export function usageLabel(sport: LabDailySport, p: { pos: string[] }) {
+  if (sport === "nhl") return "minutes of ice time";
   if (sport !== "mlb") return "minutes";
   return p.pos.some((x) => x === "SP" || x === "RP" || x === "P") ? "innings" : "plate appearances";
 }
@@ -154,20 +197,32 @@ export type BuySell = { p: LabDailyPlayer; score: number; why: string };
  * Sell high: players running well above projection on a short sample,
  * better with a light schedule ahead. Observational, not a prediction.
  */
-export function buySellBoard(players: LabDailyPlayer[], kind: "buy" | "sell"): BuySell[] {
+/**
+ * Per-sport scale for buy/sell: the smallest per-game projection worth a trade
+ * call, a star-level projection (for weighting), and a normal two-week schedule.
+ */
+export const BUY_SELL_SCALE: Record<LabDailySport, { minProj: number; star: number; games14: number }> = {
+  nba: { minProj: 12, star: 30, games14: 7 },
+  nhl: { minProj: 2, star: 4.5, games14: 7 },
+  mlb: { minProj: 2, star: 5, games14: 13 },
+};
+
+export function buySellBoard(players: LabDailyPlayer[], kind: "buy" | "sell", sport: LabDailySport = "nba"): BuySell[] {
+  const sc = BUY_SELL_SCALE[sport];
   const out: BuySell[] = [];
   for (const p of players) {
-    if (p.last10 == null || p.recent < 5 || p.proj < 12 || isHurtOut(p.injury)) continue;
+    if (p.last10 == null || p.recent < 5 || p.proj < sc.minProj || isHurtOut(p.injury)) continue;
     const delta = (p.last10 - p.proj) / p.proj;
-    const games = p.games14 ?? 7;
+    const games = p.games14 ?? sc.games14;
+    const extra = games - sc.games14;
     if (kind === "buy") {
       if (delta > -0.1) continue;
-      const score = Math.round((-delta * 100 * (p.proj / 30) + (games - 7) * 4) * 10) / 10;
-      out.push({ p, score, why: `${p.last10} last 10 vs ${p.proj} projected (${Math.round(delta * 100)}%)${games >= 8 ? ` · ${games} games next 2 weeks` : ""}` });
+      const score = Math.round((-delta * 100 * (p.proj / sc.star) + extra * 4) * 10) / 10;
+      out.push({ p, score, why: `${p.last10} last 10 vs ${p.proj} projected (${Math.round(delta * 100)}%)${extra >= 1 ? ` · ${games} games next 2 weeks` : ""}` });
     } else {
       if (delta < 0.12) continue;
-      const score = Math.round((delta * 100 * (p.proj / 30) - (games - 7) * 4) * 10) / 10;
-      out.push({ p, score, why: `${p.last10} last 10 vs ${p.proj} projected (+${Math.round(delta * 100)}%)${games <= 6 ? ` · only ${games} games next 2 weeks` : ""}` });
+      const score = Math.round((delta * 100 * (p.proj / sc.star) - extra * 4) * 10) / 10;
+      out.push({ p, score, why: `${p.last10} last 10 vs ${p.proj} projected (+${Math.round(delta * 100)}%)${extra <= -1 ? ` · only ${games} games next 2 weeks` : ""}` });
     }
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 25);

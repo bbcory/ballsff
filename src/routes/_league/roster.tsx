@@ -154,7 +154,10 @@ function MyTeamPage() {
   const rosterNews = useQuery(breakingNewsQuery(30, sport));
   const watch = useQuery(leagueWatchlistQuery(activeLeagueId));
   const leagueRules = useQuery(leagueSettingsQuery(activeLeagueId));
-  const bestBall = sport === "nfl" && Boolean(leagueRules.data?.settings?.schedule?.best_ball);
+  const bestBall = Boolean(leagueRules.data?.settings?.schedule?.best_ball);
+  // Week grid: sports with games most days. College plays once a week, so its single day view is the week.
+  // Best ball leagues have no lineup to plan.
+  const weekPlanner = (sport === "nba" || sport === "nhl" || sport === "mlb") && !bestBall;
 
   const [draft, setDraft] = useState<Record<string, string | null>>({});
   const [sheet, setSheet] = useState<{ kind: "slot" | "free"; id: string } | null>(null);
@@ -518,20 +521,20 @@ function MyTeamPage() {
 
         <div className="flex items-center gap-2 px-3 py-2">
           <Button variant="outline" size="sm" className="h-8 w-8 shrink-0 p-0" asChild aria-label="Add player"><Link to="/players"><Plus className="h-4 w-4" /></Link></Button>
-          {sport !== "nfl" ? (
+          {bestBall ? (
+            <span className="flex h-8 flex-1 items-center justify-center rounded-md border border-border text-[11px] font-semibold text-muted-foreground">Lineup sets itself</span>
+          ) : sport !== "nfl" ? (
             <>
               <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Optimize today</Button>
               <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fillWeek.isPending ? "Setting…" : "Optimize week"}</Button>
             </>
-          ) : bestBall ? (
-            <span className="flex h-8 flex-1 items-center justify-center rounded-md border border-border text-[11px] font-semibold text-muted-foreground">Lineup sets itself</span>
           ) : (
             <Button variant="outline" size="sm" className="h-8 flex-1 text-xs [html[data-design=premium]_&]:h-9 [html[data-design=premium]_&]:border-transparent [html[data-design=premium]_&]:bg-primary [html[data-design=premium]_&]:text-[13px] [html[data-design=premium]_&]:font-bold [html[data-design=premium]_&]:text-primary-foreground" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Best lineup</Button>
           )}
           <Link to="/lab/start-sit" search={{ ids: undefined }} className="shrink-0 px-1 text-[11px] font-semibold text-lab">Start/sit ›</Link>
         </div>
         {bestBall ? (
-          <p className="mx-3 mb-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1.5 text-[11px]">Best ball league: your highest scorers start automatically every week. No lineup to set.</p>
+          <p className="mx-3 mb-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1.5 text-[11px]">Best ball league: your highest scorers start automatically every {sport === "nfl" || sport === "ncaaf" ? "week" : "day"}. No lineup to set{sport !== "nfl" ? " — IR is the only spot you manage" : ""}.</p>
         ) : teamId === myTeamId && <p className="px-3 pb-1 text-[10px] text-muted-foreground">Tap any player to move or swap them. Best lineup fills your starters — then tap Save.</p>}
         <div className="px-2 pb-1"><LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} /></div>
       </section>
@@ -556,7 +559,7 @@ function MyTeamPage() {
         </ul>
       )}
 
-      {sport === "nba" && teamId && week && activeLeagueId ? (
+      {weekPlanner && teamId && week && activeLeagueId ? (
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2/60 p-1">
           {(["day", "week"] as const).map((v) => (
             <button key={v} type="button" onClick={() => setHoopsView(v)} className={`h-8 rounded-lg text-xs font-semibold ${hoopsView === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{v === "day" ? "Today's lineup" : "Week grid"}</button>
@@ -564,7 +567,7 @@ function MyTeamPage() {
         </div>
       ) : null}
 
-      {sport === "nba" && hoopsView === "week" && teamId && week && activeLeagueId ? (
+      {weekPlanner && hoopsView === "week" && teamId && week && activeLeagueId ? (
         <HoopsWeekGrid leagueId={activeLeagueId} teamId={teamId} week={week} canEdit={teamId === myTeamId || isCommish} />
       ) : loadingFirst ? (
         <MyTeamSkeleton rowsOnly />
@@ -606,7 +609,7 @@ function MyTeamPage() {
         </>
       )}
 
-      {sport === "nba" && teamId === myTeamId && activeLeagueId && myTeamId && week === currentWeek ? <HoopsStreams leagueId={activeLeagueId} teamId={myTeamId} canEdit /> : null}
+      {sport !== "nfl" && teamId === myTeamId && activeLeagueId && myTeamId && week === currentWeek ? <HoopsStreams leagueId={activeLeagueId} teamId={myTeamId} sport={sport} canEdit /> : null}
 
       {teamId === myTeamId && <MyPlayoffOddsCard leagueId={activeLeagueId} teamId={myTeamId} />}
 

@@ -148,14 +148,23 @@ export const getHoopsLimitsFn = createServerFn({ method: "POST" })
     const { assertMember } = await import("./hoops.server");
     await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await (supabaseAdmin as any).from("hoops_leagues").select("max_adds_week, max_games_week").eq("league_id", data.leagueId).maybeSingle();
-    return { maxAdds: (row?.max_adds_week as number | null) ?? null, maxGames: (row?.max_games_week as number | null) ?? null };
+    // select * so a database without the starts-limit column (migration 0195) still answers.
+    const [{ data: row }, { data: lg }] = await Promise.all([
+      (supabaseAdmin as any).from("hoops_leagues").select("*").eq("league_id", data.leagueId).maybeSingle(),
+      (supabaseAdmin as any).from("leagues").select("sport").eq("id", data.leagueId).maybeSingle(),
+    ]);
+    return {
+      sport: (lg?.sport as string | null) ?? null,
+      maxAdds: (row?.max_adds_week as number | null) ?? null,
+      maxGames: (row?.max_games_week as number | null) ?? null,
+      maxStarts: (row?.max_starts_week as number | null) ?? null,
+    };
   });
 
 export const saveHoopsLimitsFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ leagueId: id, maxAdds: z.number().int().min(0).max(50).nullable(), maxGames: z.number().int().min(1).max(200).nullable() }).parse(d))
+  .inputValidator((d) => z.object({ leagueId: id, maxAdds: z.number().int().min(0).max(50).nullable(), maxGames: z.number().int().min(1).max(200).nullable(), maxStarts: z.number().int().min(1).max(40).nullable().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const { saveHoopsLimits } = await import("./hoops.server");
-    return saveHoopsLimits(data.leagueId, context.userId, data.maxAdds, data.maxGames);
+    return saveHoopsLimits(data.leagueId, context.userId, data.maxAdds, data.maxGames, data.maxStarts);
   });

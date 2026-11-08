@@ -266,7 +266,7 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
   const { dynastyScore } = await import("./hoops.server");
   const { FANTASY_SPORTS } = await import("./fantasy-sports");
   const { loadPool } = await import("./hoops.server");
-  const { availabilityOf, rosterStrength, tradeValue, waiverLines } = await import("./hoops-model");
+  const { availabilityOf, rosterStrength, tradeValue, waiverLines, GAMES_PER_WEEK, AVG_GAMES_PER_WEEK } = await import("./hoops-model");
   const def = FANTASY_SPORTS[sport];
   const [{ data: teams }, { data: roster }, { data: ls }] = await Promise.all([
     db.from("teams_v2").select("id, name").eq("league_id", data.leagueId),
@@ -284,7 +284,11 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
   const teamCount = Math.max(2, (teams ?? []).length);
   const ordered = [...pool].sort((a: any, b: any) => b.value - a.value);
   const replacement = ordered[Math.min(ordered.length - 1, Math.max(0, teamCount * 12))]?.value ?? 0;
-  const lines = sport === "nba" ? waiverLines(pool.map((p: any) => ({ id: p.id, positions: p.positions, proj: p.proj, availability: p.availability ?? availabilityOf(p.injury) })), teamCount, slots, def.slotEligibility) : null;
+  // Value above the waiver line for every daily sport. Basketball reads the per-game projection; the
+  // others read season value per team game (goalie share, pitchers' rotation turns, college weekly).
+  const perGame = (p: any): number => (sport === "nba" ? p.proj : p.value);
+  const gpw = GAMES_PER_WEEK[sport] ?? AVG_GAMES_PER_WEEK;
+  const lines = waiverLines(pool.map((p: any) => ({ id: p.id, positions: p.positions, proj: perGame(p), availability: p.availability ?? availabilityOf(p.injury) })), teamCount, slots, def.slotEligibility, def.positions);
   const dynastyModule = await import("./dynasty-rank.server");
   const dynasty = await dynastyModule.isDynastyLeague(data.leagueId);
   const dynastyValues = dynasty
@@ -295,13 +299,13 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
   const nameOf = (teamId: string) => (teams ?? []).find((team: any) => team.id === teamId)?.name ?? "Team";
   const rawNba = (player: any): number => {
     if (dynasty) return dynastyValues.get(player.id) ?? 0;
-    if (lines) return tradeValue({ id: player.id, positions: player.positions, proj: player.proj, availability: player.availability ?? availabilityOf(player.injury) }, lines);
+    if (lines) return tradeValue({ id: player.id, positions: player.positions, proj: perGame(player), availability: player.availability ?? availabilityOf(player.injury) }, lines, gpw);
     const phase = injuryPhase(player.injury);
     const avail = phase === "ir" ? 0.55 : phase === "out" ? 0.85 : phase === "doubtful" ? 0.92 : 1;
     return (Math.max(0, player.value - replacement) + depthCredit(player.value, replacement)) * avail;
   };
   const nbaMax = pool.filter((p: any) => owner.has(p.id)).reduce((m: number, p: any) => Math.max(m, rawNba(p)), 0);
-  const lineOf = (player: any) => (lines ? Math.min(...player.positions.map((x: string) => lines[x] ?? 0).filter((x: number) => x > 0), player.proj) : replacement);
+  const lineOf = (player: any) => (lines ? Math.min(...player.positions.map((x: string) => lines[x] ?? 0).filter((x: number) => x > 0), perGame(player)) : replacement);
   const describe = (id: string): TradePlayerValue | null => {
     const player: any = poolById.get(id);
     if (!player || !owner.has(id)) return null;
@@ -313,7 +317,7 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
       nflTeam: player.team ?? "",
       headshot: player.headshot ?? null,
       injury: player.injury ?? "",
-      ros: round1(player.proj),
+      ros: round1(perGame(player)),
       replacement: round1(lineOf(player)),
       vor: round1(value),
       market: round1(value),
@@ -340,9 +344,9 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
   const { gap, verdict, favors } = deal;
   // Lineup impact: each team's best daily lineup (points per week) before and after the deal.
   const weekly = (ids: string[]) => {
-    if (sport !== "nba") return 0;
-    const ps = ids.map((id) => poolById.get(id)).filter(Boolean).map((p: any) => ({ id: p.id, name: p.name, positions: p.positions, value: p.proj, perGame: p.proj, availability: p.availability ?? availabilityOf(p.injury), gamesThisWeek: null }));
-    return rosterStrength("x", ps, slots, def.slotEligibility).starters;
+    const ps = ids.map((id) => poolById.get(id)).filter(Boolean).map((p: any) => ({ id: p.id, name: p.name, positions: p.positions, value: perGame(p), perGame: perGame(p), availability: p.availability ?? availabilityOf(p.injury), gamesThisWeek: null }));
+    // rosterStrength counts a basketball week; rescale to this sport's games per week.
+    return rosterStrength("x", ps, slots, def.slotEligibility).starters * (gpw / AVG_GAMES_PER_WEEK);
   };
   const rosterLimit = slots.reduce((n, s) => n + s.count, 0);
   const impact = (teamId: string, sent: TradeSideTotals, received: TradeSideTotals): LineupImpact => {

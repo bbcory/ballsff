@@ -5,13 +5,23 @@ import { COLLEGE_DEFAULT_SLOTS, COLLEGE_POINTS, COLLEGE_POSITIONS, COLLEGE_TEAM_
 export type FantasySport = "nfl" | "nba" | "mlb" | "ncaaf" | "nhl";
 export type ScoringFormat = "points" | "categories";
 
+/** Stat keys that add up: one key, several keys, or keys with weights (total bases = 1B + 2×2B…). */
+export type StatSum = string | string[] | Record<string, number>;
+
 export interface CategoryDef {
   key: string;
   label: string;
-  /** Lower wins (turnovers). */
+  /** Lower wins (turnovers, ERA). */
   lowerWins?: boolean;
-  /** Ratio categories are computed from totals, never averaged. */
-  ratio?: { made: string; att: string };
+  /**
+   * Ratio categories are computed from the week's totals, never averaged:
+   * sum(made) / sum(att) × scale. ERA = ER × 9 / IP, WHIP = (H + BB) / IP.
+   */
+  ratio?: { made: StatSum; att: StatSum; scale?: number };
+  /** Counting category made of several stats (Saves + Holds). */
+  sum?: string[];
+  /** Decimal places when shown (ratios default to 3). */
+  digits?: number;
 }
 
 export interface FantasySportDef {
@@ -115,8 +125,14 @@ const NHL: FantasySportDef = {
     { key: "sv", label: "SV" },
     { key: "so", label: "SO" },
     { key: "ga", label: "GA", lowerWins: true },
+    { key: "svpct", label: "SV%", ratio: { made: "sv", att: "sa" } },
+    // Goalie minutes are kept apart from skater ice time so team totals don't mix them.
+    { key: "gaa", label: "GAA", lowerWins: true, ratio: { made: "ga", att: "gmin", scale: 60 }, digits: 2 },
+    { key: "pim", label: "PIM" },
+    { key: "fow", label: "FOW" },
+    { key: "sa", label: "SA" },
   ],
-  statLabels: { g: "G", a: "A", pm: "+/-", sog: "SOG", hit: "HIT", blk: "BLK", pim: "PIM", w: "W", ga: "GA", sv: "SV", so: "SO", min: "TOI" },
+  statLabels: { g: "G", a: "A", pm: "+/-", sog: "SOG", hit: "HIT", blk: "BLK", pim: "PIM", fow: "FOW", w: "W", ga: "GA", sv: "SV", sa: "SA", so: "SO", min: "TOI" },
 };
 
 const MLB_HITTERS = ["C", "1B", "2B", "3B", "SS", "OF", "DH"];
@@ -165,10 +181,20 @@ const MLB: FantasySportDef = {
     { key: "w", label: "W" },
     { key: "sv", label: "SV" },
     { key: "pk", label: "K" },
-    { key: "era", label: "ERA", lowerWins: true },
-    { key: "whip", label: "WHIP", lowerWins: true },
+    { key: "era", label: "ERA", lowerWins: true, ratio: { made: "er", att: "ip", scale: 9 }, digits: 2 },
+    { key: "whip", label: "WHIP", lowerWins: true, ratio: { made: ["ha", "pbb"], att: "ip" }, digits: 2 },
+    // Walks stand in for HBP + sacrifice flies, which the box score doesn't carry.
+    { key: "obp", label: "OBP", ratio: { made: ["h", "bb"], att: ["ab", "bb"] } },
+    { key: "slg", label: "SLG", ratio: { made: { b1: 1, b2: 2, b3: 3, hr: 4 }, att: "ab" } },
+    { key: "h", label: "H" },
+    { key: "k", label: "K (bat)", lowerWins: true },
+    { key: "hld", label: "HLD" },
+    { key: "svhd", label: "SV+HLD", sum: ["sv", "hld"] },
+    { key: "qs", label: "QS" },
+    { key: "k9", label: "K/9", ratio: { made: "pk", att: "ip", scale: 9 }, digits: 2 },
+    { key: "l", label: "L", lowerWins: true },
   ],
-  statLabels: { r: "R", h: "H", ab: "AB", b1: "1B", b2: "2B", b3: "3B", hr: "HR", rbi: "RBI", bb: "BB", sb: "SB", k: "K", ip: "IP", pk: "K", w: "W", l: "L", sv: "SV", hld: "HLD", er: "ER", ha: "H", pbb: "BB" },
+  statLabels: { r: "R", h: "H", ab: "AB", b1: "1B", b2: "2B", b3: "3B", hr: "HR", rbi: "RBI", bb: "BB", sb: "SB", k: "K", ip: "IP", pk: "K", w: "W", l: "L", sv: "SV", hld: "HLD", qs: "QS", er: "ER", ha: "H", pbb: "BB" },
 };
 
 const soon = (key: FantasySport, label: string): FantasySportDef => ({
@@ -219,7 +245,7 @@ export function isDailySport(v: unknown): v is DailySport {
 
 /** Short noun used in copy ("basketball league", "hockey league"). */
 export function sportNoun(sport: string | null | undefined) {
-  return sport === "nba" ? "basketball" : sport === "nhl" ? "hockey" : sport === "mlb" ? "baseball" : "football";
+  return sport === "nba" ? "basketball" : sport === "nhl" ? "hockey" : sport === "mlb" ? "baseball" : sport === "ncaaf" ? "college football" : "football";
 }
 
 /** Slots that never count toward the score. */
@@ -253,7 +279,7 @@ export function fantasyPoints(line: StatLine, weights: Record<string, number>) {
 const STAT_LABELS: Record<string, string> = {
   pts: "Points", reb: "Rebounds", ast: "Assists", stl: "Steals", blk: "Blocks", tpm: "3-pointers", to: "Turnovers",
   fgm: "FG made", fga: "FG attempts", ftm: "FT made", fta: "FT attempts", oreb: "Off. rebounds", dreb: "Def. rebounds",
-  g: "Goals", a: "Assists", pm: "Plus/minus", sog: "Shots on goal", hit: "Hits", w: "Wins", l: "Losses", sv: "Saves", ga: "Goals against", so: "Shutouts", ppp: "Power-play points", shp: "Shorthanded points", gwg: "Game-winning goals", fow: "Faceoffs won",
+  g: "Goals", a: "Assists", pm: "Plus/minus", sog: "Shots on goal", hit: "Hits", w: "Wins", l: "Losses", sv: "Saves", ga: "Goals against", so: "Shutouts", ppp: "Power-play points", shp: "Shorthanded points", gwg: "Game-winning goals", fow: "Faceoffs won", sa: "Shots against", pim: "Penalty minutes",
   r: "Runs", h: "Hits", hr: "Home runs", rbi: "RBI", sb: "Stolen bases", bb: "Walks", k: "Strikeouts", "1b": "Singles", "2b": "Doubles", "3b": "Triples", ip: "Innings pitched", er: "Earned runs", qs: "Quality starts", hld: "Holds", cs: "Caught stealing", hbp: "Hit by pitch",
   pass_yd: "Passing yards", pass_td: "Passing TD", pass_int: "Interceptions", rush_yd: "Rushing yards", rush_td: "Rushing TD", rec: "Receptions", rec_yd: "Receiving yards", rec_td: "Receiving TD", fum_lost: "Fumbles lost", conversion: "2-pt conversions",
   team_rush_yd: "Team rushing yards", team_rec_yd: "Team receiving yards", team_pass_yd: "Team passing yards", offensive_td: "Offensive TD", field_goal: "Field goals", win: "Win", turnover: "Turnovers",
@@ -270,12 +296,30 @@ export function weightBreakdown(line: StatLine, weights: Record<string, number>)
   return out;
 }
 
+/** Adds the stat keys a category is built from. */
+export function sumOf(totals: StatLine, keys: StatSum): number {
+  if (typeof keys === "string") return totals[keys] ?? 0;
+  if (Array.isArray(keys)) return keys.reduce((n, k) => n + (totals[k] ?? 0), 0);
+  return Object.entries(keys).reduce((n, [k, w]) => n + (totals[k] ?? 0) * w, 0);
+}
+
 export function categoryValue(def: CategoryDef, totals: StatLine): number | null {
   if (def.ratio) {
-    const att = totals[def.ratio.att] ?? 0;
-    return att > 0 ? (totals[def.ratio.made] ?? 0) / att : null;
+    const att = sumOf(totals, def.ratio.att);
+    return att > 0 ? (sumOf(totals, def.ratio.made) / att) * (def.ratio.scale ?? 1) : null;
   }
+  if (def.sum) return sumOf(totals, def.sum);
   return totals[def.key] ?? 0;
+}
+
+/** A category value as shown: ratios to 3 places (.287), ERA-style to 2, counts whole. */
+export function formatCategory(def: Pick<CategoryDef, "ratio" | "digits">, v: number | null): string {
+  if (v == null) return "—";
+  if (!def.ratio) return Number.isInteger(v) ? String(v) : v.toFixed(1);
+  const digits = def.digits ?? 3;
+  const out = v.toFixed(digits);
+  // Batting-average style drops the leading zero (.287), like every box score.
+  return digits === 3 && v < 1 ? out.replace(/^0/, "") : out;
 }
 
 export interface CategoryResult {

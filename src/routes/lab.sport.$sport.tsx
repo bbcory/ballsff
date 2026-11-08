@@ -6,7 +6,7 @@ import { ArrowDownRight, ArrowUpRight, Plus, X } from "lucide-react";
 
 import { getLabDailyData, listMyDailyLeagues } from "@/lib/lab.functions";
 import { readDeal } from "@/lib/trade-engine";
-import { LAB_DAILY_SPORTS, buySellBoard, dvpGroup, isHurtOut, isLabDailySport, startScore, streamScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
+import { LAB_DAILY_SPORTS, buySellBoard, dvpGroup, dvpGroups, isHurtOut, usageJump, usageLabel, isLabDailySport, startScore, streamScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
 import { BigStat, Card, Chip, Empty, Loading, Note, Segmented, ToolPage, Verdict } from "@/components/lab/lab-ui";
 import { Input } from "@/components/ui/input";
 import { BasketballAnalytics } from "@/components/lab/basketball-analytics";
@@ -14,7 +14,8 @@ import { BasketballAnalytics } from "@/components/lab/basketball-analytics";
 const TABS = ["rankings", "schedule", "matchups", "opportunity", "buy-sell", "analytics", "pickups", "trade", "start-sit", "trends", "leaders"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", schedule: "Schedule", matchups: "Matchups", opportunity: "Opportunity", "buy-sell": "Buy / Sell", analytics: "Analytics", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
-const NBA_ONLY: Tab[] = ["analytics", "schedule", "matchups", "opportunity", "buy-sell"];
+// Schedule, Matchups, Opportunity and Buy/Sell run for hockey and baseball too; the analytics charts are basketball's.
+const NBA_ONLY: Tab[] = ["analytics"];
 
 export const Route = createFileRoute("/lab/sport/$sport")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; player?: string } => ({
@@ -57,7 +58,7 @@ function SportLab() {
   return (
     <ToolPage
       title={`${label} Lab`}
-      blurb={sport === "nba" ? `${q.data?.scoringFrom ? `${q.data.scoringFrom.name} scoring, slots and team count.` : "Default points scoring."} Projections blend ESPN's season projection, this season's averages and the last 10 games; positions are ESPN's fantasy eligibility.` : "Default points scoring. Values blend season averages with the last three weeks."}
+      blurb={`${q.data?.scoringFrom ? `${q.data.scoringFrom.name} scoring, slots and team count.` : "Default points scoring."} ${sport === "nba" ? "Projections blend ESPN's season projection, this season's averages and the last 10 games; positions are ESPN's fantasy eligibility." : "Values blend season averages with the last three weeks."}`}
       chips={
         <>
           <Link to="/lab" className="flex h-8 shrink-0 items-center rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold text-muted-foreground">Football</Link>
@@ -227,7 +228,7 @@ function PlayoffSchedule({ d, setWin }: { d: LabDaily; setWin: (v: "7" | "14" | 
                 </div>
               ))}
             </div>
-            <p className="mt-1 text-[10px] text-muted-foreground">Games each NBA team plays in the window. {d.scoringFrom ? "" : "Pick your league under Scoring to use your exact playoff weeks."}</p>
+            <p className="mt-1 text-[10px] text-muted-foreground">Games each team plays in the window. {d.scoringFrom ? "" : "Pick your league under Scoring to use your exact playoff weeks."}</p>
           </Card>
           {chips}
           <Card title="Best playoff schedules" right={<span className="text-[10px] text-muted-foreground">proj × playoff games</span>}>
@@ -243,13 +244,16 @@ function PlayoffSchedule({ d, setWin }: { d: LabDaily; setWin: (v: "7" | "14" | 
 
 function Matchups({ d }: { d: LabDaily }) {
   const dvp = d.dvp ?? [];
-  const [group, setGroup] = useState<"G" | "F" | "C">("G");
+  const groups = dvpGroups(d.sport);
+  const [picked, setGroup] = useState<string>(groups[0]!.key);
+  const group = groups.some((g) => g.key === picked) ? picked : groups[0]!.key;
+  const meta = groups.find((g) => g.key === group)!;
   if (!dvp.length) return <Empty>Points allowed needs a few weeks of box scores.</Empty>;
   const rows = [...dvp].filter((t) => t.allowed[group]).sort((a, b) => (b.allowed[group]?.perGame ?? 0) - (a.allowed[group]?.perGame ?? 0));
   const byTeam = new Map(dvp.map((t) => [t.team, t]));
   const today = d.today ?? "";
   const playing = d.players.filter((p) => p.next && p.next.date.slice(0, 10) === today && !isHurtOut(p.injury)).map((p) => {
-    const g = dvpGroup(p.pos);
+    const g = dvpGroup(p.pos, d.sport);
     const a = byTeam.get(p.next!.opp)?.allowed[g];
     return { p, g, a };
   }).filter((x) => x.a && x.a.games >= 4);
@@ -258,9 +262,9 @@ function Matchups({ d }: { d: LabDaily }) {
   return (
     <>
       <div className="-mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3">
-        {(["G", "F", "C"] as const).map((g) => <Chip key={g} active={group === g} onClick={() => setGroup(g)}>{g === "G" ? "Guards" : g === "F" ? "Forwards" : "Centers"}</Chip>)}
+        {groups.map((g) => <Chip key={g.key} active={group === g.key} onClick={() => setGroup(g.key)}>{g.label}</Chip>)}
       </div>
-      <Card title={`Fantasy points allowed to ${group === "G" ? "guards" : group === "F" ? "forwards" : "centers"}`} right={<span className="text-[10px] text-muted-foreground">last 30 days · per game</span>}>
+      <Card title={`Fantasy points allowed to ${meta.plural}`} right={<span className="text-[10px] text-muted-foreground">last 30 days · per game</span>}>
         <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[12px] tabular-nums">
           {rows.map((t) => (
             <div key={t.team} className="flex items-center justify-between border-b border-border/40 py-1">
@@ -269,19 +273,19 @@ function Matchups({ d }: { d: LabDaily }) {
             </div>
           ))}
         </div>
-        <p className="mt-1 text-[10px] text-muted-foreground">1 = gives up the most (best matchup). Guards = PG/SG only, Centers = anyone C-eligible, Forwards = everyone else.</p>
+        <p className="mt-1 text-[10px] text-muted-foreground">1 = gives up the most (best matchup). {meta.hint}</p>
       </Card>
       {best.length > 0 && (
         <Card className="mt-3" title="Best matchups today">
           <div className="-mx-3 divide-y divide-border/60">
-            {best.map(({ p, a }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.next!.home ? "vs" : "@"} ${p.next!.opp} · allows #${a!.rank} to ${dvpGroup(p.pos)}`} right={<Num v={p.proj} label="proj/g" />} />)}
+            {best.map(({ p, a }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.next!.home ? "vs" : "@"} ${p.next!.opp} · allows #${a!.rank} to ${dvpGroup(p.pos, d.sport)}`} right={<Num v={p.proj} label="proj/g" />} />)}
           </div>
         </Card>
       )}
       {worst.length > 0 && (
         <Card className="mt-3" title="Toughest matchups today">
           <div className="-mx-3 divide-y divide-border/60">
-            {worst.map(({ p, a }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.next!.home ? "vs" : "@"} ${p.next!.opp} · allows #${a!.rank} to ${dvpGroup(p.pos)}`} right={<Num v={p.proj} label="proj/g" />} />)}
+            {worst.map(({ p, a }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.next!.home ? "vs" : "@"} ${p.next!.opp} · allows #${a!.rank} to ${dvpGroup(p.pos, d.sport)}`} right={<Num v={p.proj} label="proj/g" />} />)}
           </div>
         </Card>
       )}
@@ -291,21 +295,24 @@ function Matchups({ d }: { d: LabDaily }) {
 
 function Opportunity({ d }: { d: LabDaily }) {
   const outs = d.outByTeam ?? [];
-  const minutesUp = d.players.filter((p) => p.use && p.use.before != null && p.use.now - p.use.before >= 4 && !isHurtOut(p.injury)).map((p) => ({ p, delta: Math.round((p.use!.now - p.use!.before!) * 10) / 10 })).sort((a, b) => b.delta - a.delta).slice(0, 20);
-  const beneficiaries = outs.flatMap((t) => d.players.filter((p) => p.team === t.team && !isHurtOut(p.injury) && (p.market?.owned ?? p.rostered ?? 100) < 70 && p.proj >= 10).sort((a, b) => b.proj - a.proj).slice(0, 2).map((p) => ({ p, t }))).slice(0, 20);
+  const jump = usageJump(d.sport);
+  const minutesUp = d.players.filter((p) => p.use && p.use.before != null && p.use.now - p.use.before >= jump && !isHurtOut(p.injury)).map((p) => ({ p, delta: Math.round((p.use!.now - p.use!.before!) * 10) / 10 })).sort((a, b) => b.delta - a.delta).slice(0, 20);
+  const floor = d.sport === "nba" ? 10 : 1.5;
+  const beneficiaries = outs.flatMap((t) => d.players.filter((p) => p.team === t.team && !isHurtOut(p.injury) && (p.market?.owned ?? p.rostered ?? 100) < 70 && p.proj >= floor).sort((a, b) => b.proj - a.proj).slice(0, 2).map((p) => ({ p, t }))).slice(0, 20);
+  const unit = (p: LabDailyPlayer) => (d.sport === "mlb" ? (usageLabel("mlb", p) === "innings" ? "IP" : "PA") : d.sport === "nhl" ? "min TOI" : "min");
   return (
     <>
-      <Card title="Teams missing rotation players" right={<span className="text-[10px] text-muted-foreground">most minutes out first</span>}>
+      <Card title={d.sport === "nba" ? "Teams missing rotation players" : "Teams missing regulars"} right={<span className="text-[10px] text-muted-foreground">{d.sport === "mlb" ? "most regulars out first" : "most minutes out first"}</span>}>
         {outs.length ? (
           <div className="space-y-1.5">
             {outs.slice(0, 16).map((t) => (
               <div key={t.team} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[12px]">
-                <span className="flex items-center justify-between"><span className="font-semibold">{t.team}</span><span className="text-[10px] text-muted-foreground">{t.minutesOut} min/g out</span></span>
+                <span className="flex items-center justify-between"><span className="font-semibold">{t.team}</span><span className="text-[10px] text-muted-foreground">{d.sport === "mlb" ? `${t.out.length} out` : `${t.minutesOut} min/g out`}</span></span>
                 <span className="block truncate text-[11px] text-muted-foreground">{t.out.map((o) => `${o.name} (${o.proj})`).join(", ")}</span>
               </div>
             ))}
           </div>
-        ) : <Empty>No rotation players listed Out right now.</Empty>}
+        ) : <Empty>{d.sport === "mlb" ? "No regulars on the IL right now." : "No regulars listed Out right now."}</Empty>}
       </Card>
       {beneficiaries.length > 0 && (
         <Card className="mt-3" title="Available players on those teams" right={<span className="text-[10px] text-muted-foreground">under 70% rostered</span>}>
@@ -314,12 +321,12 @@ function Opportunity({ d }: { d: LabDaily }) {
           </div>
         </Card>
       )}
-      <Card className="mt-3" title="Minutes going up" right={<span className="text-[10px] text-muted-foreground">last 5 vs before</span>}>
+      <Card className="mt-3" title={d.sport === "mlb" ? "Playing time going up" : d.sport === "nhl" ? "Ice time going up" : "Minutes going up"} right={<span className="text-[10px] text-muted-foreground">last 5 vs before</span>}>
         {minutesUp.length ? (
           <div className="-mx-3 divide-y divide-border/60">
-            {minutesUp.map(({ p, delta }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.use!.before} → ${p.use!.now} min${p.market?.owned != null ? ` · ${p.market.owned}% rostered` : ""}`} right={<span className="flex items-center gap-0.5 text-[13px] font-bold text-success"><ArrowUpRight className="h-3.5 w-3.5" />{delta}</span>} />)}
+            {minutesUp.map(({ p, delta }) => <Row key={p.id} p={p} sport={d.sport} sub={`${p.use!.before} → ${p.use!.now} ${unit(p)}${(p.market?.owned ?? p.rostered) != null ? ` · ${p.market?.owned ?? p.rostered}% rostered` : ""}`} right={<span className="flex items-center gap-0.5 text-[13px] font-bold text-success"><ArrowUpRight className="h-3.5 w-3.5" />{delta}</span>} />)}
           </div>
-        ) : <Empty>No big minutes changes in the last five games.</Empty>}
+        ) : <Empty>No big playing-time changes in the last five games.</Empty>}
       </Card>
     </>
   );
@@ -396,9 +403,10 @@ function Trade({ d }: { d: LabDaily }) {
   const [give, setGive] = useState<LabDailyPlayer[]>([]);
   const [get, setGet] = useState<LabDailyPlayer[]>([]);
   const exclude = new Set([...give, ...get].map((p) => p.id));
-  const nba = d.sport === "nba";
   const ready = give.length > 0 && get.length > 0;
-  if (nba) {
+  // Every sport now carries trade value above the waiver line; older cached boards fall back to the simple score.
+  const lined = d.players.some((p) => (p.trade ?? 0) > 0);
+  if (lined) {
     // Same package math and verdict as the league Trade Calculator (trade-engine.readDeal), on per-week value above the waiver line.
     const deal = readDeal(give.map((p) => p.trade ?? 0), get.map((p) => p.trade ?? 0));
     const diff = Math.round((deal.sentB - deal.sentA) * 10) / 10;
@@ -406,8 +414,8 @@ function Trade({ d }: { d: LabDaily }) {
     return (
       <>
         <div className="grid grid-cols-2 gap-2">
-          <Side d={d} title="You give" list={give} set={setGive} exclude={exclude} nba />
-          <Side d={d} title="You get" list={get} set={setGet} exclude={exclude} nba />
+          <Side d={d} title="You give" list={give} set={setGive} exclude={exclude} nba={lined} />
+          <Side d={d} title="You get" list={get} set={setGet} exclude={exclude} nba={lined} />
         </div>
         {ready && (
           <div className="mt-3 space-y-3">
@@ -418,7 +426,7 @@ function Trade({ d }: { d: LabDaily }) {
               <BigStat label="Net / week" value={diff > 0 ? `+${diff}` : diff} tone={diff > 0 ? "good" : diff < 0 ? "bad" : undefined} />
             </div>
             <Verdict tone={tone} title={deal.verdict === "Fair" ? "Fair deal" : deal.favors === "a" ? `${deal.verdict} — you win this trade` : `${deal.verdict} — you give up more`}>
-              Value = points per week above the best free player at his position{d.scoringFrom ? ` in ${d.scoringFrom.name}` : ""}; the best piece counts fully and extra pieces count in part, since lineup spots are limited. Players listed Out keep half their value.
+              Value = points per week above the best free player at his position{d.scoringFrom ? ` in ${d.scoringFrom.name}` : ""}; the best piece counts fully and extra pieces count in part, since lineup spots are limited. Players listed Out keep half their value.{d.sport === "mlb" ? " Starting pitchers count by their turns in the rotation." : d.sport === "nhl" ? " Goalies count by their share of starts." : ""}
             </Verdict>
           </div>
         )}
@@ -455,7 +463,7 @@ function Trade({ d }: { d: LabDaily }) {
 
 function BuySell({ d }: { d: LabDaily }) {
   const [kind, setKind] = useState<"buy" | "sell">("buy");
-  const rows = buySellBoard(d.players, kind);
+  const rows = buySellBoard(d.players, kind, d.sport);
   return (
     <>
       <Segmented value={kind} onChange={setKind} options={[{ value: "buy", label: "Buy low" }, { value: "sell", label: "Sell high" }]} />
@@ -466,7 +474,7 @@ function BuySell({ d }: { d: LabDaily }) {
           </div>
         ) : <Empty>Nothing stands out right now.</Empty>}
       </Card>
-      <p className="mt-2 text-[10px] text-muted-foreground">{kind === "buy" ? "Healthy players whose last 10 games sit 10%+ under their projection, ranked by the gap and games over the next two weeks. The projection already blends ESPN's season number with this season, so a gap here is a slump, not a role change." : "Players 12%+ over their projection on their last 10, ranked by the gap and a light upcoming schedule. Hot streaks fade; a role change shows up in minutes (see Opportunity)."}</p>
+      <p className="mt-2 text-[10px] text-muted-foreground">{kind === "buy" ? `Healthy players whose last 10 games sit 10%+ under their projection, ranked by the gap and games over the next two weeks. ${d.sport === "nba" ? "The projection already blends ESPN's season number with this season, so a gap here is a slump, not a role change." : "The projection blends the season with the last three weeks, so a gap here is a slump, not a role change."}` : `Players 12%+ over their projection on their last 10, ranked by the gap and a light upcoming schedule. Hot streaks fade; a role change shows up in ${d.sport === "mlb" ? "playing time" : d.sport === "nhl" ? "ice time" : "minutes"} (see Opportunity).`}</p>
     </>
   );
 }

@@ -2,6 +2,21 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-07 — Fantasy hockey / baseball / college parity (phone session)
+
+Audit + what shipped: `docs/daily-sports-parity-audit.md`. **Migration `0195_daily_starts_limit`** (journal + snapshot added): `hoops_leagues.max_starts_week integer` (nullable). Code reads it with `select("*")`, so it's safe before the migration runs.
+
+- `src/lib/hoops.server.ts`: removed basketball-only gates — add logging to `league_transactions`, weekly add cap + healthy-on-IR block, IR-only-for-Out rule, bestLineup optimizer in `startActiveHoops`, best-lineup future days in `teamWeek` (now respects a manager's saved future day), streams, Today (`getHoopsTonight`, returns `sport`), week grid. New `dayValue()` is the single day-value source. `syncNbaSeasonSchedule` → `syncSeasonSchedule(sport)` (NBA/NHL/MLB; inserts only upcoming "pre" games; offseason retry throttled to 6 h). Injury-change alerts from `syncDailyPlayers` / college sync (`injuryChangesFor`). Starts limit in `teamWeek` (`starts` on `SharedSide`), category score on scoreboard sides (`categories`, via `categorySide`). Best ball for daily sports (`bundle.bestBall` from `league_settings.schedule_json.best_ball`). `saveHoopsLimits(…, maxStarts?)`.
+- `src/lib/hoops-model.ts`: availability reads 7-Day IL / LTIR; `countsAsStart`, `startsOverCap`; `waiverLines(…, positions)`, `tradeValue(…, gamesPerWeek)`, `GAMES_PER_WEEK`.
+- `src/lib/hoops-alerts.server.ts`: sport-aware `holders` / `sendInjuryAlerts(changes, sport)`; new `sendProbableAlerts("mlb" | "nhl")` (called from `refreshDailySport`).
+- `src/lib/fantasy-sports.ts`: `CategoryDef.ratio` takes key sums/weights + `scale`, new `sum`, `digits`; `sumOf`, `formatCategory`. **Fixes MLB ERA/WHIP (always tied before).** New MLB/NHL categories. `sportNoun("ncaaf")` = "college football".
+- `src/lib/daily-feeds.server.ts`: box scores now store `qs` (MLB), `gmin` (NHL goalies), `fow` (NHL skaters).
+- `src/lib/lab-daily.ts` / `.server.ts`: `scheduleExtras(…, sport)` replaces `hoopsExtras`; `dvpGroup(pos, sport)`, `dvpGroups`, `regularOutFloor`, `usageJump`, `BUY_SELL_SCALE`; trade value for every Lab sport. `src/routes/lab.sport.$sport.tsx`: only Analytics stays basketball-only.
+- `src/lib/trade-grade.server.ts`: waiver-line values and lineup impact for every daily sport (season value per team game outside basketball).
+- `src/lib/win-history.server.ts`: nightly job includes college.
+- UI: `roster.tsx` (week grid for NBA/NHL/MLB, streams for all, best ball banner), `index.tsx` (Today card for all daily), `league-settings.tsx` + `hoops-planner.tsx` (limits card for all; starts limit for MLB/NHL; sport wording), `scores.$week.$home.tsx` (category board, starts line), `settings-form.tsx` (best ball toggle for daily sports).
+- Tests: `tests/fantasy-sports.test.ts`, `tests/hoops-model.test.ts`.
+
 ## 2026-11-08 — Live scores overhaul: soccer, UFC, F1, NASCAR, golf, tennis (phone session)
 
 Plan/audit: the "Live Scores Audit" doc. **Migration `0194_live_scores_overhaul`** (event_snapshots table, sport_games.events/home_form/away_form, cron `refresh-events` every minute). Code works before the migration lands (soccer columns are dropped from writes; snapshot reads/writes fail soft). Pure tests pass under bun; CI typechecks.

@@ -99,7 +99,8 @@ export type Availability = "healthy" | "probable" | "questionable" | "doubtful" 
 export function availabilityOf(injury: string | null | undefined): Availability {
   const t = (injury ?? "").trim().toLowerCase();
   if (!t || /^(active|healthy|probable)/.test(t)) return t.startsWith("probable") ? "probable" : "healthy";
-  if (/^(out|o$|ir\b|injured|suspen|il\b|10-day|15-day|60-day)/.test(t)) return "out";
+  // Baseball IL stints (7/10/15/60-day) and hockey IR / long-term IR are all "out".
+  if (/^(out|o$|ir\b|ltir\b|long.?term|injured|suspen|il\b|7-day|10-day|15-day|60-day)/.test(t)) return "out";
   if (/^(doubt|d$)/.test(t)) return "doubtful";
   if (/^(quest|q$|gtd|game.?time|day)/.test(t)) return "questionable";
   return "questionable";
@@ -224,6 +225,8 @@ export interface TeamStrength {
 }
 
 export const AVG_GAMES_PER_WEEK = 3.5;
+/** Team games per fantasy week by sport (NBA/NHL ~3.5, MLB ~6.2, college 1). */
+export const GAMES_PER_WEEK: Record<string, number> = { nba: 3.5, nhl: 3.5, mlb: 6.2, ncaaf: 1 };
 
 /**
  * Lineup-first roster strength: the best lineup from healthy players at
@@ -277,12 +280,12 @@ export interface TradeValueInput { id: string; positions: string[]; proj: number
  * best healthy players (one big lineup), and what's left over is the best free
  * player at each position — the line a starter is measured against.
  */
-export function waiverLines(pool: TradeValueInput[], teams: number, slots: SlotDef[], eligibility: Record<string, string[]>): Record<string, number> {
+export function waiverLines(pool: TradeValueInput[], teams: number, slots: SlotDef[], eligibility: Record<string, string[]>, positions: readonly string[] = NBA_POSITIONS): Record<string, number> {
   const healthy = pool.filter((p) => p.availability !== "out" && p.proj > 0).sort((a, b) => b.proj - a.proj).slice(0, teams * 14);
   const leagueSlots = slots.filter((s) => s.slot !== "BN" && s.slot !== "IR").map((s) => ({ slot: s.slot, count: s.count * teams }));
   const best = bestLineup(leagueSlots, healthy.map((p) => ({ id: p.id, positions: p.positions, value: p.proj })), eligibility);
   const out: Record<string, number> = {};
-  for (const pos of NBA_POSITIONS) out[pos] = best.bench.find((p) => p.positions.includes(pos))?.value ?? 0;
+  for (const pos of positions) out[pos] = best.bench.find((p) => p.positions.includes(pos))?.value ?? 0;
   return out;
 }
 
@@ -292,11 +295,11 @@ export function waiverLines(pool: TradeValueInput[], teams: number, slots: SlotD
  * on the wire is not worth zero). Out players keep half; same scale across
  * positions so the package math (trade-engine.readDeal) works unchanged.
  */
-export function tradeValue(p: TradeValueInput, lines: Record<string, number>): number {
+export function tradeValue(p: TradeValueInput, lines: Record<string, number>, gamesPerWeek = AVG_GAMES_PER_WEEK): number {
   if (p.proj <= 0) return 0;
   const line = Math.min(...p.positions.map((x) => lines[x] ?? 0).filter((x) => x > 0), p.proj);
-  const above = Math.max(0, p.proj - line) * AVG_GAMES_PER_WEEK;
-  const depth = Math.min(p.proj, line) * AVG_GAMES_PER_WEEK * 0.15;
+  const above = Math.max(0, p.proj - line) * gamesPerWeek;
+  const depth = Math.min(p.proj, line) * gamesPerWeek * 0.15;
   return Math.round((above + depth) * seasonFactor(p.availability) * 10) / 10;
 }
 
@@ -314,6 +317,34 @@ export function cappedGames<T extends { key: string; starts: string; proj: numbe
 }
 
 /* ------------------------------ Live game risk ------------------------------ */
+
+/* ------------------------------ Starts limits ------------------------------ */
+
+/**
+ * Whether one lineup game is a "start" for the weekly starts limit: a baseball
+ * pitcher's start (pitcher-only players; relief outings don't count) or a
+ * hockey goalie's game. Played games read the box score; upcoming ones read
+ * the listed starters (a goalie counts while the starters aren't announced).
+ */
+export function countsAsStart(sport: string, positions: string[], line: Record<string, number> | null, listed: boolean, startersKnown: boolean): boolean {
+  if (sport === "mlb") {
+    const pitcherOnly = positions.length > 0 && positions.every((x) => x === "SP" || x === "RP");
+    if (!pitcherOnly) return false;
+    return line ? (line["gs"] ?? 0) > 0 : listed;
+  }
+  if (sport === "nhl") {
+    if (!positions.includes("G")) return false;
+    return line ? (line["gmin"] ?? line["min"] ?? 0) > 0 : listed || !startersKnown;
+  }
+  return false;
+}
+
+/** Starts past the weekly limit, in start-time order (earliest count first). Returns the keys that don't score. */
+export function startsOverCap(entries: { key: string; starts: string; start: boolean }[], cap: number | null): Set<string> {
+  if (cap == null) return new Set();
+  const list = entries.filter((e) => e.start).sort((a, b) => Date.parse(a.starts) - Date.parse(b.starts) || a.key.localeCompare(b.key));
+  return new Set(list.slice(Math.max(0, cap)).map((e) => e.key));
+}
 
 /**
  * Blowout risk for a live NBA game: starters lose fourth-quarter minutes when

@@ -315,11 +315,9 @@ export function LeagueSettingsForm({
       )}
 
       <Section title="Season">
-        {!basketball && (
-          <Row label="Best ball (lineups set automatically)">
-            <Switch aria-label="Best ball" checked={Boolean(value.schedule.best_ball)} onCheckedChange={(on) => set({ schedule: { ...value.schedule, best_ball: on } })} />
-          </Row>
-        )}
+        <Row label={basketball ? "Best ball (best scorers start each day)" : "Best ball (lineups set automatically)"}>
+          <Switch aria-label="Best ball" checked={Boolean(value.schedule.best_ball)} onCheckedChange={(on) => set({ schedule: { ...value.schedule, best_ball: on } })} />
+        </Row>
         <Row label="Regular season weeks">
           <NumberField min={4} value={value.schedule.regular_season_weeks}
             onChange={(e) => set({ schedule: { ...value.schedule, regular_season_weeks: num(e.target.value) } })}

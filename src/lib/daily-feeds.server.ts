@@ -175,9 +175,10 @@ export function parseSummary(s: DailySport, sum: any): ParsedLine[] {
             const ga = num(get(a, "GA"));
             if (toi <= 0) continue;
             goalies.push({ id, toi, ga });
-            put(id, code, { ga, sv: num(get(a, "SV")), sa: num(get(a, "SA")), min: toi });
+            // gmin: goalie minutes kept apart from skater ice time (GAA = GA × 60 / gmin).
+            put(id, code, { ga, sv: num(get(a, "SV")), sa: num(get(a, "SA")), min: toi, gmin: toi });
           } else {
-            put(id, code, { g: num(get(a, "G")), a: num(get(a, "A")), pm: num(get(a, "+/-")), sog: num(get(a, "S")), hit: num(get(a, "HT")), blk: num(get(a, "BS")), pim: num(get(a, "PIM")), min: toiMinutes(get(a, "TOI")) });
+            put(id, code, { g: num(get(a, "G")), a: num(get(a, "A")), pm: num(get(a, "+/-")), sog: num(get(a, "S")), hit: num(get(a, "HT")), blk: num(get(a, "BS")), pim: num(get(a, "PIM")), fow: labels.includes("FW") ? num(get(a, "FW")) : 0, min: toiMinutes(get(a, "TOI")) });
           }
         }
       }
@@ -209,7 +210,10 @@ export function parseSummary(s: DailySport, sum: any): ParsedLine[] {
           put(id, code, { ab: num(get(a, "AB")), h, r: num(get(a, "R")), rbi: num(get(a, "RBI")), hr, bb: num(get(a, "BB")), k: num(get(a, "K")), b1: h - hr, b2: 0, b3: 0, sb: 0 });
         } else if (block.type === "pitching") {
           const ip = inningsValue(get(a, "IP"));
-          const line: StatLine = { ip, ha: num(get(a, "H")), er: num(get(a, "ER")), pbb: num(get(a, "BB")), pk: num(get(a, "K")), gs: a.starter ? 1 : 0 };
+          const er = num(get(a, "ER"));
+          const gs = a.starter ? 1 : 0;
+          // Quality start: a starter going 6+ innings with 3 or fewer earned runs.
+          const line: StatLine = { ip, ha: num(get(a, "H")), er, pbb: num(get(a, "BB")), pk: num(get(a, "K")), gs, qs: gs && ip >= 6 && er <= 3 ? 1 : 0 };
           for (const n of a.notes ?? []) {
             if (n.type !== "pitchingDecision") continue;
             const t = String(n.text ?? "").split(",")[0]!.trim().toUpperCase();

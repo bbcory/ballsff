@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canFill, compareCategories, fantasyPoints, FANTASY_SPORTS, sumStats } from "../src/lib/fantasy-sports";
+import { canFill, categoryValue, compareCategories, fantasyPoints, formatCategory, FANTASY_SPORTS, sportNoun, sumStats } from "../src/lib/fantasy-sports";
 
 describe("basketball fantasy", () => {
   it("checks slot eligibility", () => {
@@ -19,5 +19,55 @@ describe("basketball fantasy", () => {
     expect(r.results.find((x) => x.key === "fgpct")?.winner).toBe("b");
     expect(r.results.find((x) => x.key === "to")?.winner).toBe("b");
     expect(r.losses).toBe(2);
+  });
+});
+
+const cat = (sport: "mlb" | "nhl", key: string) => FANTASY_SPORTS[sport].categories.find((c) => c.key === key)!;
+
+describe("baseball categories", () => {
+  it("computes ERA and WHIP from the week's innings (they used to always tie)", () => {
+    const a = { er: 3, ip: 6, ha: 5, pbb: 1 };
+    const b = { er: 6, ip: 9, ha: 4, pbb: 2 };
+    expect(categoryValue(cat("mlb", "era"), a)).toBeCloseTo(4.5);
+    expect(categoryValue(cat("mlb", "era"), b)).toBeCloseTo(6);
+    expect(categoryValue(cat("mlb", "whip"), a)).toBeCloseTo(1);
+    const r = compareCategories("mlb", ["era", "whip"], a, b);
+    expect(r.results.find((x) => x.key === "era")?.winner).toBe("a");
+    expect(r.results.find((x) => x.key === "whip")?.winner).toBe("b");
+  });
+  it("no innings means no ERA, so the side that pitched wins it", () => {
+    const r = compareCategories("mlb", ["era"], { er: 0, ip: 0 }, { er: 4, ip: 5 });
+    expect(r.results[0]?.a).toBeNull();
+    expect(r.results[0]?.winner).toBe("b");
+  });
+  it("builds OBP, SLG, K/9 and Saves+Holds from box-score stats", () => {
+    const t = { h: 3, bb: 1, ab: 9, b1: 1, b2: 1, b3: 0, hr: 1, pk: 9, ip: 6, sv: 2, hld: 3 };
+    expect(categoryValue(cat("mlb", "obp"), t)).toBeCloseTo(0.4);
+    expect(categoryValue(cat("mlb", "slg"), t)).toBeCloseTo(7 / 9);
+    expect(categoryValue(cat("mlb", "k9"), t)).toBeCloseTo(13.5);
+    expect(categoryValue(cat("mlb", "svhd"), t)).toBe(5);
+  });
+  it("formats like a box score", () => {
+    expect(formatCategory(cat("mlb", "avg"), 0.2871)).toBe(".287");
+    expect(formatCategory(cat("mlb", "era"), 3.456)).toBe("3.46");
+    expect(formatCategory(cat("mlb", "hr"), 4)).toBe("4");
+    expect(formatCategory(cat("mlb", "era"), null)).toBe("—");
+  });
+});
+
+describe("hockey categories", () => {
+  it("computes save percentage and GAA from goalie minutes only", () => {
+    const t = { sv: 58, sa: 62, ga: 4, gmin: 120, min: 900 };
+    expect(categoryValue(cat("nhl", "svpct"), t)).toBeCloseTo(58 / 62);
+    expect(categoryValue(cat("nhl", "gaa"), t)).toBeCloseTo(2);
+    const r = compareCategories("nhl", ["gaa"], t, { ga: 3, gmin: 60 });
+    expect(r.results[0]?.winner).toBe("a");
+  });
+});
+
+describe("sport nouns", () => {
+  it("names college football", () => {
+    expect(sportNoun("ncaaf")).toBe("college football");
+    expect(sportNoun("nhl")).toBe("hockey");
   });
 });

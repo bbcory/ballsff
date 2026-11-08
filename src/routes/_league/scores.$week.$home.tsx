@@ -242,6 +242,8 @@ function MatchupDetail() {
                 const proj = data?.liveProjected ?? side?.liveProjected ?? 0;
                 const left = (side?.yetToPlay ?? 0) + (side?.inPlay ?? 0);
                 const g = side && "games" in side ? side.games : undefined;
+                const st = side && "starts" in side ? side.starts : undefined;
+                const cat = side && "categories" in side ? side.categories : undefined;
                 return (
                   <div key={i} className={`min-w-0 ${right ? "text-right" : ""}`}>
                     <span
@@ -264,6 +266,8 @@ function MatchupDetail() {
                       Proj {proj.toFixed(1)} · {g ? `${g.left} of ${g.played + g.left} games left` : left > 0 ? `${left} left` : "done"}
                     </p>
                     {g?.cap != null ? <p className="truncate text-[10px] text-muted-foreground">{g.played + g.left}/{g.cap} cap{g.capped ? ` · ${g.capped} over` : ""}</p> : null}
+                    {st?.cap != null ? <p className="truncate text-[10px] text-muted-foreground">Starts {st.used + st.planned}/{st.cap}{st.over ? ` · ${st.over} over` : ""}</p> : null}
+                    {cat ? <p className="mt-0.5 truncate text-[12px] font-bold tabular-nums">Cats {cat.wins}-{cat.losses}{cat.ties ? `-${cat.ties}` : ""}</p> : null}
                   </div>
                 );
               })
@@ -283,6 +287,9 @@ function MatchupDetail() {
           </div>
         </section>
 
+        {game && "categories" in game.away && game.away.categories ? (
+          <CategoryBoard away={game.away.categories} awayName={awayName} homeName={homeName} />
+        ) : null}
         {game && "days" in game.away && game.away.days && "days" in game.home && game.home.days ? (
           <WeekByDay away={game.away.days} home={game.home.days} awayName={awayName} homeName={homeName} />
         ) : null}
@@ -300,6 +307,31 @@ function MatchupDetail() {
 }
 
 type DayTotal = { day: string; points: number; projected: number; games: number };
+type CategorySideView = { wins: number; losses: number; ties: number; results: { key: string; label: string; mine: string; theirs: string; winner: "mine" | "theirs" | "tie" }[] };
+
+/** Categories leagues: each category this week, leader in bold (away team on the left, like the header). */
+function CategoryBoard({ away, awayName, homeName }: { away: CategorySideView; awayName: string; homeName: string }) {
+  return (
+    <section className="panel mb-3 overflow-hidden">
+      <div className="flex items-center justify-between border-b border-border/60 px-3 py-1.5">
+        <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Categories</h3>
+        <span className="text-[11px] font-bold tabular-nums">{away.wins}-{away.losses}{away.ties ? `-${away.ties}` : ""}</span>
+      </div>
+      <div className="grid grid-cols-[1fr_auto_1fr] gap-y-0.5 px-3 py-2 text-[12px] tabular-nums">
+        <span className="truncate text-[10px] font-semibold text-muted-foreground">{awayName}</span>
+        <span />
+        <span className="truncate text-right text-[10px] font-semibold text-muted-foreground">{homeName}</span>
+        {away.results.map((r) => (
+          <div key={r.key} className="contents">
+            <span className={r.winner === "mine" ? "font-bold text-foreground" : "text-muted-foreground"}>{r.mine}</span>
+            <span className="px-3 text-center text-[10px] font-semibold uppercase text-muted-foreground">{r.label}</span>
+            <span className={`text-right ${r.winner === "theirs" ? "font-bold text-foreground" : "text-muted-foreground"}`}>{r.theirs}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /** Basketball week planner: each day's points (or projection) and games for both teams. */
 function WeekByDay({ away, home, awayName, homeName }: { away: DayTotal[]; home: DayTotal[]; awayName: string; homeName: string }) {
