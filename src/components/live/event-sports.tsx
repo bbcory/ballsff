@@ -304,6 +304,7 @@ function RaceTable({ d, onPick }: { d: EventDetail; onPick: (r: FieldRow) => voi
   const [all, setAll] = useState(false);
   const hasProj = d.rows.some((r) => r.proj);
   const rows = all ? d.rows : d.rows.slice(0, 40);
+  const tyreCol = d.sport === "f1" ? d.columns.indexOf("Tyre") : -1;
   return (
     <div className="overflow-hidden rounded-xl border border-border/70">
       {hasProj && <p className="bg-primary/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-primary">Pts column = championship spot if it ended now</p>}
@@ -342,7 +343,11 @@ function RaceTable({ d, onPick }: { d: EventDetail; onPick: (r: FieldRow) => voi
                       {r.proj ? <><span className="font-bold">P{r.proj.rank}</span>{r.proj.change !== 0 && <span className={`ml-0.5 text-[9px] ${r.proj.change > 0 ? "text-success" : "text-destructive"}`}>{r.proj.change > 0 ? "▲" : "▼"}{Math.abs(r.proj.change)}</span>}<span className="block text-[9px] text-muted-foreground">+{r.proj.earned}</span></> : "—"}
                     </td>
                   )}
-                  {r.cells.map((c, j) => <td key={j} className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-muted-foreground">{c}</td>)}
+                  {r.cells.map((c, j) => (
+                    <td key={j} className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-muted-foreground">
+                      {j === tyreCol ? <TyreCell value={c} /> : c}
+                    </td>
+                  ))}
                 </tr>
               );
             })}
@@ -351,6 +356,28 @@ function RaceTable({ d, onPick }: { d: EventDetail; onPick: (r: FieldRow) => voi
       </div>
       {!all && d.rows.length > 40 && <button type="button" onClick={() => setAll(true)} className="h-9 w-full border-t border-border/60 text-xs font-semibold text-muted-foreground">Show all {d.rows.length}</button>}
     </div>
+  );
+}
+
+/** Pirelli compound colors (data, like team colors): soft, medium, hard, intermediate, wet. */
+const TYRE: Record<string, { color: string; name: string }> = {
+  S: { color: "#E8002D", name: "Soft" },
+  M: { color: "#FFD12E", name: "Medium" },
+  H: { color: "#F0F0EC", name: "Hard" },
+  I: { color: "#43B02A", name: "Intermediate" },
+  W: { color: "#0067AD", name: "Wet" },
+};
+
+/** "M 14" → a ringed compound dot plus laps on that set. */
+function TyreCell({ value }: { value: string }) {
+  const [letter, laps] = value.split(" ");
+  const t = TYRE[(letter ?? "").toUpperCase()];
+  if (!t) return <>{value}</>;
+  return (
+    <span className="inline-flex items-center gap-1" title={`${t.name} · ${laps ?? "?"} laps`}>
+      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 text-[7px] font-black leading-none text-foreground" style={{ borderColor: t.color }}>{letter}</span>
+      {laps}
+    </span>
   );
 }
 

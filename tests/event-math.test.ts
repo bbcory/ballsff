@@ -33,3 +33,34 @@ describe("field sport math", () => {
     expect(pickSession(["Men's Singles"], "bogus")).toBe("Men's Singles");
   });
 });
+
+import { nascarBehind, nascarGap, nascarStageCountdown, nascarStageEnds, nascarStagePoints } from "@/lib/event-math";
+
+describe("NASCAR live helpers", () => {
+  it("gaps: seconds and laps down", () => {
+    expect(nascarGap(1.2345)).toBe("+1.234");
+    expect(nascarGap(-1)).toBe("1 lap down");
+    expect(nascarGap(-3)).toBe("3 laps down");
+    expect(nascarGap(0)).toBe("—");
+  });
+  it("interval to the car ahead", () => {
+    expect(nascarBehind(2.5, 1.25)).toBe("+1.250");
+    expect(nascarBehind(-1, 3.2)).toBe("1L");
+    expect(nascarBehind(-2, -1)).toBe("1L");
+    expect(nascarBehind(-1, -1)).toBe("—");
+  });
+  it("stage ends and countdown", () => {
+    const ends = nascarStageEnds([60, 125, 127]);
+    expect(ends).toEqual([60, 185, 312]);
+    expect(nascarStageCountdown(ends, 46)).toBe("Stage 1 ends in 14 laps");
+    expect(nascarStageCountdown(ends, 59)).toBe("Stage 1 ends next lap");
+    expect(nascarStageCountdown(ends, 100)).toBe("Stage 2 ends in 85 laps");
+    expect(nascarStageCountdown(ends, 200)).toBe("Final stage");
+  });
+  it("stage points 10 to 1", () => {
+    const m = nascarStagePoints([[{ id: "a", pos: 1 }, { id: "b", pos: 10 }, { id: "c", pos: 11 }], [{ id: "a", pos: 3 }]]);
+    expect(m.get("a")).toBe(18);
+    expect(m.get("b")).toBe(1);
+    expect(m.has("c")).toBe(false);
+  });
+});

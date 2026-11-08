@@ -23,7 +23,9 @@ export function segmentLabel(name: string, key = ""): UfcSegment["label"] | null
   return null;
 }
 
-type J = Record<string, any>;
+// Provider JSON is untyped; parsing below is defensive.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
 
 /**
  * Fightcenter `cards` (an array or an object keyed main/prelims1/prelims2)

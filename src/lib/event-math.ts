@@ -64,3 +64,66 @@ export function cutStatus(score: number | null, cut: number | null): "safe" | "b
 export function pickSession(ids: string[], requested: string) {
   return ids.includes(requested) ? requested : (ids[0] ?? "");
 }
+
+/* ------------------------------------------------------------ NASCAR live */
+
+/** Gap to the leader from the live feed's delta: seconds, or negative whole laps down. */
+export function nascarGap(delta: unknown): string {
+  const d = Number(delta);
+  if (!Number.isFinite(d) || d === 0) return "—";
+  if (d < 0) {
+    const laps = Math.round(-d);
+    return `${laps} lap${laps === 1 ? "" : "s"} down`;
+  }
+  return `+${d.toFixed(3)}`;
+}
+
+/** Gap to the car directly ahead. Lapped cars compare laps; same-lap cars compare seconds. */
+export function nascarBehind(delta: unknown, aheadDelta: unknown): string {
+  const d = Number(delta);
+  const a = Number(aheadDelta ?? 0);
+  if (!Number.isFinite(d)) return "—";
+  if (d < 0 || a < 0) {
+    const laps = Math.round((d < 0 ? -d : 0) - (a < 0 ? -a : 0));
+    return laps > 0 ? `${laps}L` : "—";
+  }
+  const gap = d - (Number.isFinite(a) ? a : 0);
+  return gap > 0 ? `+${gap.toFixed(3)}` : "—";
+}
+
+/** Stage lengths (e.g. 60 / 125 / 127) → cumulative end laps (60, 185, 312). */
+export function nascarStageEnds(lengths: Array<number | null | undefined>): number[] {
+  const out: number[] = [];
+  let sum = 0;
+  for (const l of lengths) {
+    const n = Number(l);
+    if (!Number.isFinite(n) || n <= 0) continue;
+    sum += n;
+    out.push(sum);
+  }
+  return out;
+}
+
+/** "Stage 2 ends in 14 laps" while a non-final stage runs; "" after the last stage break. */
+export function nascarStageCountdown(ends: number[], lap: number): string {
+  for (let i = 0; i < ends.length - 1; i += 1) {
+    const end = ends[i]!;
+    if (lap < end) {
+      const left = end - lap;
+      return left === 1 ? `Stage ${i + 1} ends next lap` : `Stage ${i + 1} ends in ${left} laps`;
+    }
+  }
+  return ends.length > 1 ? "Final stage" : "";
+}
+
+/** Stage points: 10 for a stage win down to 1 for 10th, summed across stages. */
+export function nascarStagePoints(stages: Array<Array<{ id: string; pos: number }>>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const stage of stages) {
+    for (const r of stage) {
+      if (!r.id || r.pos < 1 || r.pos > 10) continue;
+      out.set(r.id, (out.get(r.id) ?? 0) + (11 - r.pos));
+    }
+  }
+  return out;
+}

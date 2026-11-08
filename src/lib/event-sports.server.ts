@@ -23,7 +23,7 @@ import type {
   ChartSeries,
   EventProfile,
 } from "./event-sports-types";
-import { f1Points, nascarFinishPoints, pickSession, projectStandings, projectedCut, cutStatus, toPar } from "./event-math";
+import { f1Points, nascarBehind, nascarFinishPoints, nascarGap, nascarStageCountdown, nascarStageEnds, nascarStagePoints, pickSession, projectStandings, projectedCut, cutStatus, toPar } from "./event-math";
 import { englishSportsUrl } from "./sports-language";
 import { durableEvent } from "./event-snapshots.server";
 
@@ -188,19 +188,29 @@ async function nascarDetail(competition: string, raceId: string, session: string
   const liveForPick = liveHere && (pick === "race" ? liveHere.run_type === 3 : String(liveHere.run_id) === pick);
 
   if (liveForPick) {
-    columns = ["Laps", "Led", "+/-", "Last", "Pits"];
-    rows = [...(liveHere.vehicles ?? [])]
-      .sort((a: any, b: any) => a.running_position - b.running_position)
-      .map((v: any) => {
+    columns = ["Behind", "Led", "+/-", "Last", "Pits"];
+    const sorted = [...(liveHere.vehicles ?? [])].sort((a: any, b: any) => a.running_position - b.running_position);
+    rows = sorted
+      .map((v: any, i: number) => {
         const led = (v.laps_led ?? []).reduce((s: number, r: any) => s + Math.max(0, (r.end_lap ?? 0) - (r.start_lap ?? 0) + 1), 0);
         const move = v.starting_position && v.running_position ? v.starting_position - v.running_position : 0;
+        const stops = (v.pit_stops ?? []) as any[];
+        const lastOut = stops.length ? Number(stops[stops.length - 1]?.pit_out_lap ?? 0) : 0;
+        const sincePit = lastOut > 0 && liveHere.lap_number ? Math.max(0, liveHere.lap_number - lastOut) : null;
+        const onPitRoad = v.status === 1 && v.is_on_track === false;
         return {
           id: String(v.driver?.driver_id ?? v.vehicle_number),
           pos: String(v.running_position),
           name: v.driver?.full_name ?? `#${v.vehicle_number}`,
-          sub: `#${v.vehicle_number} · ${MAKES[v.vehicle_manufacturer] ?? v.vehicle_manufacturer ?? ""}${v.sponsor_name ? ` · ${v.sponsor_name}` : ""}`,
-          main: v.running_position === 1 ? "Leader" : v.delta ? `${v.delta > 0 ? "+" : ""}${Number(v.delta).toFixed(3)}` : "—",
-          cells: [String(v.laps_completed ?? 0), String(led), move ? `${move > 0 ? "+" : ""}${move}` : "0", v.last_lap_time ? Number(v.last_lap_time).toFixed(3) : "—", String((v.pit_stops ?? []).length)],
+          sub: `#${v.vehicle_number} · ${MAKES[v.vehicle_manufacturer] ?? v.vehicle_manufacturer ?? ""}${onPitRoad ? " · On pit road" : v.sponsor_name ? ` · ${v.sponsor_name}` : ""}`,
+          main: v.running_position === 1 ? "Leader" : nascarGap(v.delta),
+          cells: [
+            i === 0 ? "—" : nascarBehind(v.delta, sorted[i - 1]?.delta),
+            String(led),
+            move ? `${move > 0 ? "+" : ""}${move}` : "0",
+            v.last_lap_time ? Number(v.last_lap_time).toFixed(3) : "—",
+            `${stops.length}${sincePit != null ? ` · ${sincePit}L` : ""}`,
+          ],
           move,
           out: v.status && v.status !== 1 && !v.is_on_track,
           color: makeColor(v.vehicle_manufacturer),
@@ -282,11 +292,11 @@ async function nascarDetail(competition: string, raceId: string, session: string
 
   // Flags & cautions timeline: stage ends, cautions, reds, checkered.
   const flags: FlagEvent[] = [];
-  let stageEnd = 0;
-  [race.stage_1_laps, race.stage_2_laps].forEach((l: number, i: number) => {
-    if (!l) return;
-    stageEnd += l;
-    flags.push({ lap: stageEnd, kind: "stage", label: `End of Stage ${i + 1}` });
+  // Stage ends are marked once the race reaches them, so the timeline (and stage alerts) follow the race.
+  const lapNow = liveHere?.lap_number ?? (raceState(race, live) === "post" ? Number.MAX_SAFE_INTEGER : 0);
+  const stageEnds = nascarStageEnds([race.stage_1_laps, race.stage_2_laps, race.stage_3_laps]);
+  stageEnds.slice(0, -1).forEach((end, i) => {
+    if (lapNow >= end) flags.push({ lap: end, kind: "stage", label: `End of Stage ${i + 1}` });
   });
   for (const c of wr.caution_segments ?? []) flags.push({ lap: c.start_lap ?? null, kind: /red/i.test(c.flag_state ?? c.comment ?? "") ? "red" : "yellow", label: `Caution L${c.start_lap}–${c.end_lap}${c.reason ? ` · ${c.reason}` : c.comment ? ` · ${c.comment}` : ""}` });
   if (!wr.caution_segments?.length) {
@@ -323,18 +333,22 @@ async function nascarDetail(competition: string, raceId: string, session: string
   if (fastest) leaders.push({ label: "Fastest lap", name: fastest.name, value: `${fastest.t.toFixed(3)}s · L${fastest.lap}` });
   if (wr.margin_of_victory && raceDone) leaders.push({ label: "Margin of victory", name: rows[0]?.name ?? "", value: `${wr.margin_of_victory}s` });
 
-  // Points impact while the race is live.
+  // Points impact while the race is live: season points + stage points banked today + finish points now.
   if (liveForPick && pick === "race") {
     const pts = await cached(`nascar:pts:${series}`, 10 * 60_000, () => json<any[]>(`${NASCAR}/cacher/${year}/${series}/racinginsights-points-feed.json`));
     if (pts?.length) {
+      const banked = nascarStagePoints(
+        (wr.stage_results ?? []).map((st: any) => ((st.results ?? []) as any[]).map((r) => ({ id: String(r.driver_id ?? ""), pos: Number(r.finishing_position ?? r.position ?? 0) || 0 }))),
+      );
       const proj = projectStandings(
-        pts.map((p) => ({ id: String(p.driver_id), points: Number(p.points) || 0 })),
+        pts.map((p) => ({ id: String(p.driver_id), points: (Number(p.points) || 0) + (banked.get(String(p.driver_id)) ?? 0) })),
         rows.map((r) => ({ id: r.athleteId ?? "", pos: Number(r.pos) })),
         nascarFinishPoints,
       );
       for (const r of rows) {
         const p = proj.get(r.athleteId ?? "");
-        if (p && pts.some((x) => String(x.driver_id) === r.athleteId)) r.proj = p;
+        const stage = banked.get(r.athleteId ?? "") ?? 0;
+        if (p && pts.some((x) => String(x.driver_id) === r.athleteId)) r.proj = { ...p, earned: p.earned + stage };
       }
     }
   }
@@ -349,7 +363,12 @@ async function nascarDetail(competition: string, raceId: string, session: string
   ];
 
   return {
-    statusLine: liveHere ? `Lap ${liveHere.lap_number}${liveHere.laps_in_race < 900 ? ` / ${liveHere.laps_in_race}` : ""}` : raceDone ? `${wr.actual_laps ?? race.scheduled_laps} laps` : "",
+    statusLine: liveHere
+      ? [
+          `Lap ${liveHere.lap_number}${liveHere.laps_in_race < 900 ? ` / ${liveHere.laps_in_race}` : ""}`,
+          liveHere.laps_in_race < 900 && liveHere.laps_in_race > race.scheduled_laps ? "Overtime" : nascarStageCountdown(stageEnds, liveHere.lap_number),
+        ].filter(Boolean).join(" · ")
+      : raceDone ? `${wr.actual_laps ?? race.scheduled_laps} laps` : "",
     ...(flagNow ? { flagNow } : {}),
     ...(nextSession ? { countdownTo: nextSession.start } : {}),
     venueFacts,
@@ -473,9 +492,26 @@ async function espnF1Detail(eventId: string | null, session: string): Promise<Ev
   const list = comps.map((c, i) => ({ id: String(c.id ?? i), label: c.type?.abbreviation ?? `S${i + 1}`, state: espnState(c.status), start: c.date }));
   const chosen = list.find((s) => s.id === session) ?? list.find((s) => s.state === "in") ?? [...list].reverse().find((s) => s.state === "post") ?? list[0];
   const comp = comps.find((c, i) => String(c.id ?? i) === chosen?.id);
-  const rows: FieldRow[] = [...(comp?.competitors ?? [])].sort((a: any, b: any) => (a.order ?? 99) - (b.order ?? 99)).map((x: any) => ({
-    id: String(x.id), pos: String(x.order ?? ""), name: x.athlete?.displayName ?? "", flag: x.athlete?.flag?.href, main: "", cells: [], athleteId: String(x.id),
-  }));
+  // ESPN carries the running order live; gap, laps and status ride along when published.
+  const espnStat = (x: any, re: RegExp) => ((x.statistics ?? []) as any[]).find((st) => re.test(`${st.name ?? ""} ${st.abbreviation ?? ""}`))?.displayValue ?? "";
+  const rows: FieldRow[] = [...(comp?.competitors ?? [])].sort((a: any, b: any) => (a.order ?? 99) - (b.order ?? 99)).map((x: any, i: number) => {
+    const gap = String(x.behindTime ?? x.behind ?? espnStat(x, /behind|gap/i) ?? "").trim();
+    const laps = String(x.laps ?? espnStat(x, /^laps|lapsCompleted/i) ?? "").trim();
+    const status = String(x.status?.type?.description ?? x.status?.displayValue ?? "").trim();
+    const team = x.vehicle?.manufacturer ?? x.team?.displayName ?? "";
+    return {
+      id: String(x.id),
+      pos: String(x.order ?? i + 1),
+      name: x.athlete?.displayName ?? "",
+      ...(x.athlete?.flag?.href ? { flag: x.athlete.flag.href } : {}),
+      ...(x.athlete?.headshot?.href ? { headshot: x.athlete.headshot.href } : {}),
+      ...(team ? { sub: team } : {}),
+      main: i === 0 && gap === "" ? "Leader" : gap,
+      cells: [laps || "—", /finish|running|^$/i.test(status) ? "" : status],
+      out: /dnf|retired|accident|dsq|dns/i.test(status),
+      athleteId: String(x.id),
+    };
+  });
   const nextSession = list.find((x) => x.state === "pre");
   const live = chosen?.state === "in";
   return {
@@ -486,7 +522,12 @@ async function espnF1Detail(eventId: string | null, session: string): Promise<Ev
     ...(nextSession ? { countdownTo: nextSession.start } : {}),
     venueFacts: [{ label: "Circuit", value: ev.circuit?.fullName ?? "" }, ...(ev.circuit?.address?.city ? [{ label: "Location", value: `${ev.circuit.address.city}, ${ev.circuit.address.country ?? ""}` }] : [])].filter((x) => x.value),
     weather: ev.circuit?.address?.city ? await weatherAt([ev.circuit.address.city, ev.circuit.address.country ?? ""]) : null,
-    sessions: list, session: chosen?.id ?? "", columns: [], mainLabel: "", rows, feed: [], info: [],
+    sessions: list, session: chosen?.id ?? "",
+    columns: rows.some((r) => r.cells[0] !== "—" || r.cells[1]) ? ["Laps", "Status"] : [],
+    mainLabel: rows.some((r) => r.main && r.main !== "Leader") ? "Gap" : "",
+    rows: rows.some((r) => r.cells[0] !== "—" || r.cells[1]) ? rows : rows.map((r) => ({ ...r, cells: [] })),
+    feed: [],
+    info: [{ label: "Timing", value: live ? "Running order from ESPN; detailed timing returns after the session" : "From ESPN" }],
     updatedAt: new Date().toISOString(),
     ...(rows.length ? {} : { note: chosen?.state === "pre" ? "Results appear once the session runs." : "Results not available for this session." }),
   };
@@ -552,15 +593,34 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
     return `${s.compound[0]} ${lapsOn}`;
   };
 
-  let order: Array<{ n: number; pos: number; gap: string; status: string; laps: number | null }> = [];
+  const isQuali = /qualifying|shootout/i.test(`${chosen?.raw?.session_type ?? ""} ${chosen?.raw?.session_name ?? ""}`);
+  let order: Array<{ n: number; pos: number; gap: string; int: string; status: string; laps: number | null; q: string }> = [];
   if (result?.length) {
-    order = result.map((r) => ({ n: r.driver_number, pos: r.position ?? 99, gap: r.dnf ? "DNF" : r.dns ? "DNS" : r.dsq ? "DSQ" : fmtGap(r.gap_to_leader), status: r.dnf ? "DNF" : r.dns ? "DNS" : r.dsq ? "DSQ" : "", laps: r.number_of_laps ?? null }));
+    order = result.map((r) => ({
+      n: r.driver_number,
+      pos: r.position ?? 99,
+      gap: r.dnf ? "DNF" : r.dns ? "DNS" : r.dsq ? "DSQ" : fmtGap(r.gap_to_leader),
+      int: "",
+      status: r.dnf ? "DNF" : r.dns ? "DNS" : r.dsq ? "DSQ" : "",
+      laps: r.number_of_laps ?? null,
+      q: qualiStage(r.duration),
+    }));
   } else if (positions?.length) {
     const pos = lastBy(positions);
     const ints = lastBy(intervals);
-    order = [...pos.values()].map((p: any) => ({ n: p.driver_number, pos: p.position, gap: fmtGap((ints.get(p.driver_number) as any)?.gap_to_leader ?? null), status: "", laps: null }));
+    order = [...pos.values()].map((p: any) => {
+      const iv = ints.get(p.driver_number) as any;
+      return { n: p.driver_number, pos: p.position, gap: fmtGap(iv?.gap_to_leader ?? null), int: iv?.interval == null ? "" : fmtGap(iv.interval), status: "", laps: null, q: "" };
+    });
   }
   order.sort((a, b) => a.pos - b.pos);
+  // Interval to the car ahead: from the live feed, else from the gaps to the leader.
+  order.forEach((o, i) => {
+    if (o.int || i === 0) return;
+    const g = Number(o.gap.replace("+", ""));
+    const ahead = Number(order[i - 1]!.gap.replace("+", ""));
+    if (Number.isFinite(g) && (order[i - 1]!.gap === "Leader" || Number.isFinite(ahead))) o.int = `+${(g - (order[i - 1]!.gap === "Leader" ? 0 : ahead)).toFixed(3)}`;
+  });
   const rows: FieldRow[] = order.map((o) => {
     const d = byNum.get(o.n);
     return {
@@ -570,7 +630,9 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
       ...(d?.headshot_url ? { headshot: d.headshot_url } : {}),
       sub: `#${o.n} · ${d?.team_name ?? ""}`,
       main: o.gap,
-      cells: [o.laps != null ? String(o.laps) : "—", lapTime(bestLap.get(o.n)), tyre(o.n), String(pitCount.get(o.n) ?? 0)],
+      cells: isQuali
+        ? [o.q || "—", lapTime(bestLap.get(o.n)), tyre(o.n), o.laps != null ? String(o.laps) : "—"]
+        : [isRace ? o.int || (o.pos === 1 ? "—" : "") : "", o.laps != null ? String(o.laps) : "—", lapTime(bestLap.get(o.n)), tyre(o.n), String(pitCount.get(o.n) ?? 0)].filter((_, j) => isRace || j > 0),
       out: Boolean(o.status),
       ...(d?.team_colour ? { color: `#${d.team_colour}` } : {}),
       number: String(o.n),
@@ -696,7 +758,7 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
     detail: chosen ? `${chosen.raw.session_name}${live ? " · Live" : ""}` : "",
     sessions: list.map(({ raw: _raw, ...s }) => s),
     session: key,
-    columns: ["Laps", "Best", "Tyre", "Pits"],
+    columns: isQuali ? ["Out in", "Best", "Tyre", "Laps"] : isRace ? ["Int", "Laps", "Best", "Tyre", "Pits"] : ["Laps", "Best", "Tyre", "Pits"],
     mainLabel: isRace ? "Gap" : "Gap",
     rows,
     feed,
@@ -704,6 +766,13 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
     updatedAt: new Date().toISOString(),
     ...(rows.length ? {} : { note: chosen?.state === "pre" ? "Timing appears once the session starts." : "Timing not available for this session." }),
   };
+}
+
+/** Qualifying knockout stage from session_result.duration ([q1, q2, q3] lap times). */
+function qualiStage(duration: unknown): string {
+  if (!Array.isArray(duration)) return "";
+  const ran = duration.filter((t) => t != null).length;
+  return ran >= 3 ? "Q3" : ran === 2 ? "Q2" : ran === 1 ? "Q1" : "";
 }
 
 function titleCase(s: string) {
