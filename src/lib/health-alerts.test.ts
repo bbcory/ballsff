@@ -54,3 +54,12 @@ describe("weekly switchover alert", () => {
     expect(findIssues({ ...base, rollover: { behindWeeks: 0, hoursIntoWeek: 30 } })).toEqual([]);
   });
 });
+
+describe("event feed health", () => {
+  it("flags live event feeds that stopped updating, once per sport set", () => {
+    const issues = findIssues({ now: Date.now(), jobs: [], liveGames: 0, staleLiveGames: 0, staleEventFeeds: [{ key: "detail:f1::1:", sport: "f1" }, { key: "detail:f1::1:2", sport: "f1" }] });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]!.key).toBe("event-feeds-stale:F1");
+    expect(findIssues({ now: Date.now(), jobs: [], liveGames: 0, staleLiveGames: 0 })).toHaveLength(0);
+  });
+});

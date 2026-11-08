@@ -127,3 +127,71 @@ export function nascarStagePoints(stages: Array<Array<{ id: string; pos: number 
   }
   return out;
 }
+
+/* ------------------------------------------------------------------ golf */
+
+export interface GolfCutRule {
+  /** False for no-cut events (small invitational fields). */
+  hasCut: boolean;
+  /** Top N and ties make the cut. */
+  spots: number;
+  /** Cut is made after this round. */
+  afterRound: number;
+}
+
+/**
+ * The event's cut: the feed's own cut count when it publishes one, the
+ * majors' rules by name, otherwise top 65 and ties after round 2. Fields of
+ * 80 or fewer without a published cut are treated as no-cut events.
+ */
+export function golfCutRule(name: string, fieldSize: number, feed?: { cutCount?: unknown; cutRound?: unknown } | null): GolfCutRule {
+  const count = Number(feed?.cutCount);
+  const round = Number(feed?.cutRound);
+  const afterRound = Number.isFinite(round) && round > 0 ? round : 2;
+  if (Number.isFinite(count) && count > 0) return { hasCut: fieldSize > count, spots: count, afterRound };
+  const n = name.toLowerCase();
+  const spots = /masters/.test(n) ? 50 : /u\.?s\.? open/.test(n) ? 60 : /(the )?open championship|^the open/.test(n) || /pga championship/.test(n) ? 70 : 65;
+  const major = spots !== 65;
+  return { hasCut: major ? fieldSize > spots : fieldSize > 80, spots, afterRound };
+}
+
+/** "Scheffler −12 thru 14" / "Scheffler, McIlroy −12" for the header. */
+export function golfLeaderLine(rows: Array<{ pos: string; name: string; main: string; thru?: string }>): string {
+  const first = rows[0];
+  if (!first || !first.main) return "";
+  const tied = rows.filter((r) => r.pos === first.pos && r.main === first.main);
+  const last = (s: string) => s.split(" ").slice(-1)[0] ?? s;
+  const score = first.main.replace(/^-/, "−");
+  if (tied.length > 1) return `${tied.slice(0, 2).map((r) => last(r.name)).join(", ")}${tied.length > 2 ? ` +${tied.length - 2}` : ""} ${score}`;
+  const thru = first.thru && first.thru !== "F" && first.thru !== "—" ? ` thru ${first.thru}` : "";
+  return `${last(first.name)} ${score}${thru}`;
+}
+
+/* ---------------------------------------------------------------- tennis */
+
+type TennisSideLite = { name: string; winner?: boolean; sets: Array<{ games: number | null; tiebreak?: number | null }> };
+
+/** "6-4 7-6(5)" from the winner's view; the loser's tiebreak points go in brackets. */
+export function tennisScoreLine(winner: TennisSideLite, loser: TennisSideLite): string {
+  return winner.sets
+    .map((s, i) => {
+      const l = loser.sets[i];
+      if (s.games == null || l?.games == null) return "";
+      const tb = s.games === 7 && l.games === 6 && l.tiebreak != null ? `(${l.tiebreak})` : s.games === 6 && l.games === 7 && s.tiebreak != null ? `(${s.tiebreak})` : "";
+      return `${s.games}-${l.games}${tb}`;
+    })
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** "Champion: Sinner def. Alcaraz 6-4 7-6(5)" once a draw's final is over, else "". */
+export function tennisChampionLine(matches: Array<{ round: string; state: string; sides: [TennisSideLite, TennisSideLite] }>): string {
+  const final = matches.find((m) => /^final$/i.test(m.round.trim()) && m.state === "post");
+  if (!final) return "";
+  const w = final.sides.find((s) => s.winner);
+  const l = final.sides.find((s) => !s.winner);
+  if (!w || !l) return "";
+  const last = (n: string) => (n.includes(" / ") ? n : n.split(" ").slice(-1)[0] ?? n);
+  const score = tennisScoreLine(w, l);
+  return `Champion: ${last(w.name)} def. ${last(l.name)}${score ? ` ${score}` : ""}`;
+}

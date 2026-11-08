@@ -19,6 +19,7 @@ export interface Issue {
 /** Jobs that must run on a schedule, and how long a silence is too long. */
 export const EXPECTED_JOBS: Record<string, number> = {
   "refresh-scores": 10 * 60_000,
+  "refresh-events": 10 * 60_000,
   "draft-clock": 10 * 60_000,
   "league-weekly": 30 * 60_000,
   "process-waivers": 60 * 60_000,
@@ -33,6 +34,8 @@ export function findIssues(opts: {
   liveGames: number;
   /** NFL week switchover: weeks the last completed run is behind the app's week, and hours since this week's Tuesday 12 AM ET. */
   rollover?: { behindWeeks: number; hoursIntoWeek: number } | undefined;
+  /** Live NASCAR/F1/golf/tennis/UFC feeds that kept answering with nothing usable. */
+  staleEventFeeds?: Array<{ key: string; sport: string }> | undefined;
 }): Issue[] {
   const issues: Issue[] = [];
   const byJob = new Map(opts.jobs.map((j) => [j.job, j]));
@@ -74,6 +77,14 @@ export function findIssues(opts: {
       key: "live-stale",
       title: "Live scores are stale",
       body: `${opts.staleLiveGames} of ${opts.liveGames} live games haven't updated in over 5 minutes.`,
+    });
+  }
+  if (opts.staleEventFeeds?.length) {
+    const sports = [...new Set(opts.staleEventFeeds.map((f) => f.sport.toUpperCase()))];
+    issues.push({
+      key: `event-feeds-stale:${sports.join(",")}`,
+      title: "Event feed stopped updating",
+      body: `${sports.join(", ")}: ${opts.staleEventFeeds.length} live feed${opts.staleEventFeeds.length === 1 ? "" : "s"} returned nothing new for over 3 minutes; screens are showing the last good copy.`,
     });
   }
   return issues;

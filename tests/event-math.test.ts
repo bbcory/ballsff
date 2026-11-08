@@ -64,3 +64,39 @@ describe("NASCAR live helpers", () => {
     expect(m.has("c")).toBe(false);
   });
 });
+
+import { golfCutRule, golfLeaderLine } from "@/lib/event-math";
+
+describe("golf cut and leader line", () => {
+  it("uses the feed's cut, majors by name, no cut for small fields", () => {
+    expect(golfCutRule("Shriners Children's Open", 144, { cutCount: 65, cutRound: 2 })).toEqual({ hasCut: true, spots: 65, afterRound: 2 });
+    expect(golfCutRule("Masters Tournament", 91)).toMatchObject({ hasCut: true, spots: 50 });
+    expect(golfCutRule("U.S. Open", 156).spots).toBe(60);
+    expect(golfCutRule("The Open Championship", 156).spots).toBe(70);
+    expect(golfCutRule("PGA Championship", 156).spots).toBe(70);
+    expect(golfCutRule("The Sentry", 59).hasCut).toBe(false);
+    expect(golfCutRule("RBC Heritage", 72).hasCut).toBe(false);
+    expect(golfCutRule("Valspar Championship", 144)).toMatchObject({ hasCut: true, spots: 65 });
+  });
+  it("leader line with thru and ties", () => {
+    expect(golfLeaderLine([{ pos: "1", name: "Scottie Scheffler", main: "-12", thru: "14" }, { pos: "2", name: "X", main: "-10" }])).toBe("Scheffler −12 thru 14");
+    expect(golfLeaderLine([{ pos: "T1", name: "Scottie Scheffler", main: "-12" }, { pos: "T1", name: "Rory McIlroy", main: "-12" }])).toBe("Scheffler, McIlroy −12");
+    expect(golfLeaderLine([{ pos: "1", name: "A B", main: "-3", thru: "F" }])).toBe("B −3");
+    expect(golfLeaderLine([])).toBe("");
+  });
+});
+
+import { tennisChampionLine, tennisScoreLine } from "@/lib/event-math";
+
+describe("tennis champion line", () => {
+  const w = { name: "Jannik Sinner", winner: true, sets: [{ games: 6 }, { games: 7, tiebreak: 7 }] };
+  const l = { name: "Carlos Alcaraz", winner: false, sets: [{ games: 4 }, { games: 6, tiebreak: 5 }] };
+  it("score from the winner's view with tiebreaks", () => {
+    expect(tennisScoreLine(w, l)).toBe("6-4 7-6(5)");
+  });
+  it("only once the final is over", () => {
+    expect(tennisChampionLine([{ round: "Final", state: "post", sides: [l, w] }])).toBe("Champion: Sinner def. Alcaraz 6-4 7-6(5)");
+    expect(tennisChampionLine([{ round: "Final", state: "in", sides: [l, w] }])).toBe("");
+    expect(tennisChampionLine([{ round: "Semifinal", state: "post", sides: [l, w] }])).toBe("");
+  });
+});

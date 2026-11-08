@@ -2,6 +2,18 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 — Live scores overhaul: soccer, UFC, F1, NASCAR, golf, tennis (phone session)
+
+Plan/audit: the "Live Scores Audit" doc. **Migration `0194_live_scores_overhaul`** (event_snapshots table, sport_games.events/home_form/away_form, cron `refresh-events` every minute). Code works before the migration lands (soccer columns are dropped from writes; snapshot reads/writes fail soft). Pure tests pass under bun; CI typechecks.
+
+- Plumbing: new `src/lib/event-snapshots.server.ts` (`durableEvent`, `liveEventCounts`, `staleFeeds`); `event-sports.server.ts` board/detail/standings/profile go through it; new hook `src/routes/api/public/hooks/refresh-events.ts`; `refresh-scores` and `resolveBestDate`/`syncScoreboard`/`syncMonth` skip NASCAR/F1/golf/tennis; `live.index.tsx` no longer runs the team scoreboard query for them and shows their live badges (`getLiveCounts` adds `liveEventCounts`). Health alerts flag stale live event feeds (`health-alerts.ts` `staleEventFeeds`, `refresh-events` in EXPECTED_JOBS).
+- Soccer: `src/lib/soccer-events.ts` (+ `tests/soccer-events.test.ts`), `src/components/live/soccer-bits.tsx` (scorers, red cards, goal strip, form dots, pitch, match summary); `eventRows` packs events/form/stat line; `getBoxScore` builds player tables from rosters; `live-situation` sends `xi`; situation panel redesigned (bars, pitch); play-row soccer labels; `src/lib/soccer-day.server.ts` (All competitions view via `getScoreboard` competition "all", default on Scores; minute refresh for every league with live/near matches); `collectLiveSports` passes each soccer match's competition to `syncPlays` (bug fix).
+- UFC: `src/lib/ufc-card.ts` (+ test) fightcenter segments; `getUfcCard` real segments, start times, broadcasts, title labels; card schedule + countdown in `ufc.tsx`; `syncUfcFightNotes` writes round-by-round core plays with fighter ids (result row sequence 9999); fight page tabs Fight + two fighter tabs (`UfcFighterTab`); `getUfcFighter`/`getUfcFight` durable.
+- F1: race Int column, qualifying "Out in" (Q1/Q2/Q3), tyre swatches (`TyreCell`), richer ESPN fallback. NASCAR: Behind column, laps down, pit road, laps since stop, stage countdown/overtime, stage points in the live points projection, stage flags only once reached (pure helpers in `event-math.ts`, tested).
+- Golf: `golfCutRule` (feed cut count, majors by name, no cut for small fields), `golfLeaderLine` in the status line, Rounds toggle in the board. Tennis: `tennisChampionLine`, board keeps finished events and adds calendar entries when the feed has them, order of play by court, honest "set scores only" note.
+- Alerts: `src/lib/event-alerts.ts` (+ test) and `event-alerts.server.ts`; options for nascar/f1/golf/tennis in `game-alert-events.ts`; bell on the event page.
+- Not done: soccer shot map and H2H, UFC career striking/grappling rates and judges' cards, NASCAR playoff cutline and headshots, golf strokes gained and extra tours, tennis bracket/H2H/match stats, Stubs and Moments for events (all need provider fields verified first, or a Stubs data change).
+
 ## 2026-11-08 — Nightly check: 11-07 changes not logged above
 
 - `1ef7ee4` Tests updated for the new Defense pack price gap and weekly goal amounts. This fixed the test failure from `b6b0e9e` (BB Points 2.0); CI has passed on every commit since.

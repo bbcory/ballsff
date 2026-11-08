@@ -23,7 +23,7 @@ import type {
   ChartSeries,
   EventProfile,
 } from "./event-sports-types";
-import { f1Points, nascarBehind, nascarFinishPoints, nascarGap, nascarStageCountdown, nascarStageEnds, nascarStagePoints, pickSession, projectStandings, projectedCut, cutStatus, toPar } from "./event-math";
+import { f1Points, golfCutRule, golfLeaderLine, nascarBehind, nascarFinishPoints, nascarGap, nascarStageCountdown, nascarStageEnds, nascarStagePoints, pickSession, projectStandings, projectedCut, cutStatus, tennisChampionLine, toPar } from "./event-math";
 import { englishSportsUrl } from "./sports-language";
 import { durableEvent } from "./event-snapshots.server";
 
@@ -887,10 +887,10 @@ async function golfDetail(competition: string, eventId: string): Promise<EventDe
   });
   const firstOut = rows.findIndex((r) => r.out);
   if (firstOut > 0) cutLine = rows[firstOut - 1]?.main;
-  // Live projected cut during rounds 1–2 (top 65 and ties).
-  const isMajorOrCut = (comp?.competitors?.length ?? 0) > 70;
-  if (round <= 2 && firstOut < 0 && isMajorOrCut) {
-    const cut = projectedCut(rows.map((r) => toPar(r.main)));
+  // Live projected cut before the cut round ends, using the event's own rule.
+  const cutRule = golfCutRule(String(ev.name ?? ""), comp?.competitors?.length ?? 0, ev.tournament ?? comp?.tournament ?? null);
+  if (round <= cutRule.afterRound && firstOut < 0 && cutRule.hasCut) {
+    const cut = projectedCut(rows.map((r) => toPar(r.main)), cutRule.spots);
     if (cut != null) {
       cutLine = cut === 0 ? "E" : cut > 0 ? `+${cut}` : String(cut);
       for (const r of rows) {
@@ -926,6 +926,7 @@ async function golfDetail(competition: string, eventId: string): Promise<EventDe
   }
   if (ev.displayPurse) info.push({ label: "Purse", value: ev.displayPurse });
   if (ev.defendingChampion?.athlete?.displayName) info.push({ label: "Defending champ", value: ev.defendingChampion.athlete.displayName });
+  info.push({ label: "Cut", value: cutRule.hasCut ? `Top ${cutRule.spots} and ties after round ${cutRule.afterRound}` : "No cut" });
   info.push({ label: "Round", value: `${round} of ${comp?.format?.regulation?.periods ?? 4}` });
 
   // Hole difficulty from every scored hole in the field.
@@ -987,7 +988,12 @@ async function golfDetail(competition: string, eventId: string): Promise<EventDe
   const firstTee = rows.map((r) => r.tee?.at).filter(Boolean).sort()[0];
 
   return {
-    statusLine: state === "post" ? "Final" : `Round ${round}${state === "in" ? " · In progress" : ""}`,
+    statusLine: (() => {
+      const lead = golfLeaderLine(rows.filter((r) => !r.out).map((r) => ({ pos: r.pos, name: r.name, main: r.main, thru: r.cells[1] ?? "" })));
+      const champ = rows.find((r) => !r.out);
+      if (state === "post") return champ?.main ? `Final · ${champ.name} wins at ${champ.main.replace(/^-/, "−")}` : "Final";
+      return [`Round ${round}`, state === "in" ? lead || "In progress" : ""].filter(Boolean).join(" · ");
+    })(),
     ...(state === "pre" && firstTee ? { countdownTo: firstTee } : {}),
     venueFacts,
     weather: await weatherAt([course?.address?.city, course?.address?.state, course?.address?.country, ...placeGuesses(course?.name)].filter(Boolean) as string[]),
@@ -1053,11 +1059,14 @@ const tennisTour = (competition: string) => (competition === "wta" ? "wta" : "at
 async function tennisBoard(competition: string): Promise<EventCard[]> {
   const tour = tennisTour(competition);
   const sb = await cached(`tennis:sb:${tour}`, 15_000, () => json<any>(`${ESPN}/tennis/${tour}/scoreboard`));
-  return (sb?.events ?? []).map((ev: any) => {
+  const current: EventCard[] = (sb?.events ?? []).map((ev: any) => {
     const matches: any[] = (ev.groupings ?? []).flatMap((g: any) => g.competitions ?? []);
     const live = matches.filter((m) => espnState(m.status) === "in").length;
     const done = matches.length > 0 && matches.every((m) => espnState(m.status) === "post");
-    const final = (ev.groupings?.[0]?.competitions ?? []).slice(-1)[0];
+    // Singles draw first: its final decides the headline.
+    const parsed = parseTennisMatches(ev);
+    const singles = parsed.filter((m) => /singles/i.test(m.group));
+    const champion = tennisChampionLine(singles.length ? singles : parsed);
     const state: EventState = live ? "in" : done || Date.parse(ev.endDate) < Date.now() ? "post" : Date.now() > Date.parse(ev.date) ? "in" : "pre";
     return {
       id: String(ev.id),
@@ -1067,10 +1076,19 @@ async function tennisBoard(competition: string): Promise<EventCard[]> {
       end: ev.endDate,
       state,
       detail: live ? `${live} match${live === 1 ? "" : "es"} live` : `${matches.length} matches`,
-      headline: state === "post" && final?.notes?.[0]?.text ? final.notes[0].text : "",
+      headline: champion,
       major: Boolean(ev.major),
     } satisfies EventCard;
   });
+  // Upcoming tournaments from the tour calendar, when the feed lists one.
+  const seen = new Set(current.map((c) => c.id));
+  const upcoming: EventCard[] = ((sb?.leagues?.[0]?.calendar ?? []) as any[]).flatMap((c) => {
+    const id = String(c?.id ?? c?.event?.$ref?.match(/events\/([\w-]+)/)?.[1] ?? "");
+    const start = String(c?.startDate ?? "");
+    if (!id || seen.has(id) || !start || Date.parse(c?.endDate ?? start) < Date.now()) return [];
+    return [{ id, name: String(c?.label ?? c?.name ?? "Tournament"), venue: "", start, end: String(c?.endDate ?? start), state: "pre" as EventState, detail: "", headline: "" }];
+  });
+  return [...current, ...upcoming];
 }
 
 function tennisSide(c: any): TennisSide {
@@ -1139,7 +1157,8 @@ async function tennisDetail(competition: string, eventId: string, requested = ""
   const champion = matches.find((m) => m.group === session && /^final$/i.test(m.round) && m.state === "post");
   const firstPre = matches.filter((m) => m.state === "pre" && m.start).map((m) => m.start).sort()[0];
   return {
-    statusLine: live ? `${live} match${live === 1 ? "" : "es"} live` : champion ? `Champion: ${champion.sides.find((x) => x.winner)?.name ?? ""}` : "",
+    statusLine: live ? `${live} match${live === 1 ? "" : "es"} live` : champion ? tennisChampionLine([champion]) : "",
+    note: "Set scores update live. Point-by-point scoring isn't published by the feed.",
     ...(!live && firstPre ? { countdownTo: firstPre } : {}),
     venueFacts: [
       ...(venueName ? [{ label: "Venue", value: venueName }] : []),
@@ -1195,10 +1214,28 @@ export async function getEventBoard(sport: EventSport, competition: string) {
       : sport === "golf" ? await golfBoard(competition)
       : await tennisBoard(competition);
     if (!list || list.length === 0) return null;
+    if (sport === "tennis") list.push(...(await finishedTennis(competition, list)));
     const live = list.filter((e) => e.state === "in").length;
     return { value: list, meta: { sport, kind: "board", competition, state: live > 0 ? "in" : "", liveCount: live, rows: list.length } };
   });
   return { events: events ?? [], updatedAt: new Date().toISOString() };
+}
+
+/**
+ * The tennis feed only lists this week's tournaments; once one rotates out it
+ * would vanish. Finished events kept from the stored board stay listed as
+ * results (newest 8).
+ */
+async function finishedTennis(competition: string, current: EventCard[]): Promise<EventCard[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await (supabaseAdmin as any).from("event_snapshots").select("payload").eq("key", `board:tennis:${competition}`).maybeSingle();
+  const prev = (Array.isArray(data?.payload) ? data.payload : []) as EventCard[];
+  const ids = new Set(current.map((c) => c.id));
+  return prev
+    .filter((e) => !ids.has(e.id) && (e.state === "post" || Date.parse(e.end ?? e.start) < Date.now()))
+    .map((e) => ({ ...e, state: "post" as EventState }))
+    .sort((a, b) => (b.end ?? b.start).localeCompare(a.end ?? a.start))
+    .slice(0, 8);
 }
 
 export async function getEventDetail(sport: EventSport, competition: string, eventId: string, session = "") {

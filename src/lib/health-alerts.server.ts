@@ -30,12 +30,16 @@ export async function runHealthAlerts(now = Date.now()) {
     return { behindWeeks, hoursIntoWeek: (now - periodStarts(now).week) / 3_600_000 };
   })().catch(() => undefined);
 
+  const { staleFeeds } = await import("./event-snapshots.server");
+  const staleEventFeeds = await staleFeeds().catch(() => []);
+
   const issues = findIssues({
     now,
     jobs: (jobs ?? []) as JobRow[],
     liveGames: (live ?? 0) + (nflLive ?? 0),
     staleLiveGames: (stale ?? 0) + (nflStale ?? 0),
     rollover,
+    staleEventFeeds,
   });
 
   const { data: sentRow } = await supabaseAdmin.from("site_settings").select("value").eq("key", SENT_KEY).maybeSingle();

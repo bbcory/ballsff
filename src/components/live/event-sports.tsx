@@ -305,9 +305,19 @@ function RaceTable({ d, onPick }: { d: EventDetail; onPick: (r: FieldRow) => voi
   const hasProj = d.rows.some((r) => r.proj);
   const rows = all ? d.rows : d.rows.slice(0, 40);
   const tyreCol = d.sport === "f1" ? d.columns.indexOf("Tyre") : -1;
+  // Golf: Today and Thru fit a phone; round-by-round scores open on demand.
+  const [showRounds, setShowRounds] = useState(false);
+  const keep = (j: number) => d.sport !== "golf" || showRounds || j < 2;
+  const columns = d.columns.filter((_, j) => keep(j));
   return (
     <div className="overflow-hidden rounded-xl border border-border/70">
       {hasProj && <p className="bg-primary/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-primary">Pts column = championship spot if it ended now</p>}
+      {d.sport === "golf" && d.columns.length > 2 ? (
+        <div className="flex items-center justify-between border-b border-border/50 bg-surface-2/60 px-3 py-1">
+          <span className="text-[10px] text-muted-foreground">{d.cutLine ? `Cut ${d.cutLine.replace(/^-/, "−")}` : ""}</span>
+          <button type="button" onClick={() => setShowRounds((v) => !v)} className="h-6 rounded px-2 text-[10px] font-bold uppercase text-primary">{showRounds ? "Hide rounds" : "Rounds"}</button>
+        </div>
+      ) : null}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[22rem] text-xs">
           <thead className="bg-surface-2 text-[9px] uppercase text-muted-foreground">
@@ -316,7 +326,7 @@ function RaceTable({ d, onPick }: { d: EventDetail; onPick: (r: FieldRow) => voi
               <th className="sticky left-10 z-10 bg-surface-2 px-1 py-1.5 text-left">{d.sport === "golf" ? "Player" : "Driver"}</th>
               {d.mainLabel && <th className="px-1.5 py-1.5 text-right">{d.mainLabel}</th>}
               {hasProj && <th className="px-1.5 py-1.5 text-right">Pts</th>}
-              {d.columns.map((c) => <th key={c} className="px-1.5 py-1.5 text-right">{c}</th>)}
+              {columns.map((c) => <th key={c} className="px-1.5 py-1.5 text-right">{c}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -343,7 +353,7 @@ function RaceTable({ d, onPick }: { d: EventDetail; onPick: (r: FieldRow) => voi
                       {r.proj ? <><span className="font-bold">P{r.proj.rank}</span>{r.proj.change !== 0 && <span className={`ml-0.5 text-[9px] ${r.proj.change > 0 ? "text-success" : "text-destructive"}`}>{r.proj.change > 0 ? "▲" : "▼"}{Math.abs(r.proj.change)}</span>}<span className="block text-[9px] text-muted-foreground">+{r.proj.earned}</span></> : "—"}
                     </td>
                   )}
-                  {r.cells.map((c, j) => (
+                  {r.cells.map((c, j) => !keep(j) ? null : (
                     <td key={j} className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-muted-foreground">
                       {j === tyreCol ? <TyreCell value={c} /> : c}
                     </td>
@@ -468,6 +478,28 @@ function TennisDraw({ matches, onPick }: { matches: TennisMatch[]; onPick: (id: 
   );
 }
 
+/** Upcoming matches by court, each court in start order with local start times. */
+function OrderOfPlay({ list, onPick }: { list: TennisMatch[]; onPick: (id: string) => void }) {
+  const courts = new Map<string, TennisMatch[]>();
+  for (const m of [...list].sort((a, b) => a.start.localeCompare(b.start))) {
+    const court = m.court || "Court to be announced";
+    courts.set(court, [...(courts.get(court) ?? []), m]);
+  }
+  return (
+    <div className="space-y-2.5">
+      {[...courts.entries()].map(([court, ms]) => (
+        <div key={court}>
+          <p className="mb-1 flex items-center justify-between text-[10px] font-bold text-foreground">
+            <span className="truncate">{court}</span>
+            {ms[0]?.start ? <span className="shrink-0 font-normal text-muted-foreground">From {new Date(ms[0].start).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span> : null}
+          </p>
+          <div className="grid gap-1.5">{ms.map((m) => <MatchCard key={m.id} m={m} onPick={onPick} />)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function TennisView({ d, onPick }: { d: EventDetail; onPick: (id: string) => void }) {
   const [view, setView] = useState<"matches" | "draw">("matches");
   const matches = (d.matches ?? []).filter((m) => !d.session || m.group === d.session);
@@ -488,11 +520,12 @@ function TennisView({ d, onPick }: { d: EventDetail; onPick: (id: string) => voi
           {[...byRound.entries()].map(([k, list]) => (
             <section key={k}>
               <h3 className={`mb-1.5 text-[10px] font-black uppercase tracking-[0.16em] ${k === "Live now" ? "text-destructive" : "text-muted-foreground"}`}>{k}</h3>
-              <div className="grid gap-1.5">{list.map((m) => <MatchCard key={m.id} m={m} onPick={onPick} />)}</div>
+              {k === "Order of play" ? <OrderOfPlay list={list} onPick={onPick} /> : <div className="grid gap-1.5">{list.map((m) => <MatchCard key={m.id} m={m} onPick={onPick} />)}</div>}
             </section>
           ))}
         </div>
       )}
+      {d.note ? <p className="mt-3 text-center text-[10px] text-muted-foreground">{d.note}</p> : null}
     </div>
   );
 }
