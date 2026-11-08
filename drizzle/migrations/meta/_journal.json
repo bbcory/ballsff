@@ -1408,6 +1408,13 @@
       "when": 1794118341851,
       "tag": "0199_live_picks",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1794118342851,
+      "tag": "0200_discord_auto_posts",
+      "breakpoints": true
     }
   ]
 }
