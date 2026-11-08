@@ -290,7 +290,7 @@ export async function publishDue(now = Date.now()) {
 
 /* --------------------------------------------------------- big moments */
 
-const MOMENTS_PER_DAY = 4;
+const MOMENTS_PER_DAY = 6;
 
 function etClock(ms: number) {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(ms));
@@ -300,14 +300,14 @@ function etClock(ms: number) {
 
 /**
  * Every 10 minutes: when a finished game has a huge individual night (a rare
- * BB Score or a milestone like 45+ points, a hat trick, 3 homers, 175 rushing
- * yards), add a "Big moment" post for X and TikTok and push the admin to
- * approve it. At most four a day; each performance only once.
+ * BB Score, or any of the per-sport milestone and combination rules in
+ * app-posts.bigMoment), add a "Big moment" post for X and TikTok and push
+ * the admin to approve it. At most six a day; each performance only once.
  */
 export async function watchMoments(now = Date.now()) {
   const conn = await db();
   const today = easternDay(now), yesterday = addDays(today, -1);
-  const { data } = await conn.from("player_game_scores").select("athlete_id, athlete_name, team_code, sport, bb_score, headline, stat_line, external_game_id, game_date, updated_at").eq("is_final", true).in("game_date", [yesterday, today]).gte("bb_score", 75).gte("updated_at", new Date(now - 18 * 3_600_000).toISOString()).order("bb_score", { ascending: false }).limit(80);
+  const { data } = await conn.from("player_game_scores").select("athlete_id, athlete_name, team_code, sport, bb_score, headline, stat_line, external_game_id, game_date, updated_at").eq("is_final", true).in("game_date", [yesterday, today]).gte("bb_score", 60).gte("updated_at", new Date(now - 18 * 3_600_000).toISOString()).order("bb_score", { ascending: false }).limit(80);
   const rows = (data ?? []) as Array<{ athlete_id: string; athlete_name: string; team_code: string; sport: string; bb_score: number; headline: string; stat_line: Record<string, number> | null; external_game_id: string }>;
   if (!rows.length) return { moments: 0 };
   const A = await import("./app-posts");
@@ -319,19 +319,20 @@ export async function watchMoments(now = Date.now()) {
   let made = 0;
   for (const r of rows) {
     if (!room) break;
-    const reason = A.bigMoment(r.sport, r.stat_line ?? {}, Number(r.bb_score));
-    if (!reason) continue;
+    const moment = A.bigMoment(r.sport, r.stat_line ?? {}, Number(r.bb_score));
+    if (!moment) continue;
+    const reason = moment.reason;
     if (!(await once(`moment-post:${r.sport}:${r.external_game_id}:${r.athlete_id}`))) continue;
     const { data: g } = await conn.from("sport_games").select("away_code, home_code, away_score, home_score").eq("sport", r.sport).eq("external_id", r.external_game_id).maybeSingle();
     const result = g ? `Final: ${g.away_code} ${g.away_score}, ${g.home_code} ${g.home_score}` : "Final";
-    const hero = A.momentHero({ name: r.athlete_name, team: r.team_code, headline: r.headline, bb: Number(r.bb_score) }, reason, result);
+    const hero = A.momentHero({ name: r.athlete_name, team: r.team_code, headline: r.headline, bb: Number(r.bb_score) }, moment, result);
     const label = A.SPORT_LABEL[r.sport] ?? r.sport.toUpperCase();
     // X goes out 25 minutes after it's found; TikTok an hour after. Late at night, both wait for the morning.
     const late = etClock(now).h >= 23 || etClock(now).h < 7;
     const day = late && etClock(now).h >= 23 ? addDays(today, 1) : today;
     const xTime = late ? "08:52" : etClock(now + 25 * 60_000).text, tTime = late ? "12:34" : etClock(now + 60 * 60_000).text;
     const { count: n } = await conn.from("content_calendar").select("id", { count: "exact", head: true }).eq("day", day).gte("slot", 100);
-    const headline = `${r.athlete_name} ${hero.heat === "Historic" ? "made history" : "was on fire"}`;
+    const headline = `${r.athlete_name} ${hero.heat === "Historic" ? "made history" : hero.heat === "On fire" ? "was on fire" : "went off"}`;
     for (const [i, platform, time] of [[0, "x", xTime], [1, "tiktok", tTime]] as const) {
       const config = { kind: "app_post", type: "moment", sport: r.sport, headline: headline.slice(0, 100), kicker: `${label} · ${reason}`.slice(0, 80), caption: "", rows: [], games: [], bullets: [], ids: [r.athlete_id], hero, cta: "Every game graded live. Free on BB Sports.", look: platform === "x" ? "headline" : "blitz", format: platform === "tiktok" ? "story" : "portrait" };
       const caption = platform === "x" ? xPostText("app_moment", `${r.athlete_name}: ${r.headline}`, [], `${reason}. ${result}. BB Score ${hero.score}.`, r.sport) : tiktokCaption("app_moment", `${r.athlete_name}: ${r.headline}`, [reason, result, `BB Score ${hero.score}`], r.sport);

@@ -1,24 +1,54 @@
 import { describe, expect, it } from "vitest";
 
-import { appPostSchema, bigMoment, featureFromHighlight, fantasyRows, gameInterest, momentHero, pullRows, scoresPost } from "@/lib/app-posts";
+import { bigMoment, featureFromHighlight, fantasyRows, gameInterest, momentHero, pullRows, scoresPost } from "@/lib/app-post-builders";
 
 const G = (o: Partial<Parameters<typeof gameInterest>[0]>) => ({ sport: "nba", away: "AAA", home: "BBB", awayScore: 100, homeScore: 99, status: "post", detail: "", period: 4, start: null, awayRank: null, homeRank: null, leaders: [], ...o });
 
 describe("big moments", () => {
-  it("flags milestones in every sport and rare BB Scores", () => {
-    expect(bigMoment("nba", { pts: 50, reb: 9, ast: 7 }, 88)).toBe("50-point night");
-    expect(bigMoment("nba", { pts: 26, reb: 11, ast: 12 }, 80)).toBe("Triple-double");
-    expect(bigMoment("nhl", { g: 3, a: 0 }, 70)).toBe("Hat trick");
-    expect(bigMoment("mlb", { hr: 3 }, 70)).toBe("Three-homer game");
-    expect(bigMoment("nfl", { rush_yd: 190 }, 70)).toBe("190 rushing yards");
-    expect(bigMoment("nba", { pts: 28 }, 93)).toBe("Elite BB Score");
-    expect(bigMoment("nba", { pts: 28 }, 85)).toBeNull();
+  const r = (sport: string, stats: Record<string, number>, bb = 70) => bigMoment(sport, stats, bb)?.reason ?? null;
+  it("reads basketball box scores the way fans do", () => {
+    expect(r("nba", { pts: 50, reb: 9, ast: 7 })).toBe("50-point night");
+    expect(r("nba", { pts: 9, reb: 12, ast: 5, stl: 7, blk: 5 })).toBe("5x5 game");
+    expect(r("nba", { pts: 26, reb: 11, ast: 12 })).toBe("Monster triple-double");
+    expect(r("nba", { pts: 14, reb: 12, ast: 10 })).toBeNull();
+    expect(r("nba", { pts: 18, reb: 15, ast: 12 })).toBe("Monster triple-double");
+    expect(r("nba", { pts: 20, reb: 13, ast: 12 })).toBe("Triple-double");
+    expect(r("nba", { pts: 22, reb: 21 })).toBe("20-20 game");
+    expect(r("nba", { pts: 12, reb: 8, stl: 4, blk: 7 })).toBe("Defensive takeover");
+    expect(r("nba", { pts: 38, fg3m: 8 })).toBe("Shooting clinic");
+    expect(r("ncaam", { pts: 37 })).toBe("37-point night");
+    expect(r("nba", { pts: 28 }, 93)).toBe("Elite BB Score");
+    expect(r("nba", { pts: 28 }, 85)).toBeNull();
   });
-  it("builds the hero from the graded headline", () => {
-    const h = momentHero({ name: "Luka Doncic", team: "DAL", headline: "50 pts · 9 reb · 7 ast", bb: 97 }, "50-point night", "Final: DAL 128, LAL 122");
-    expect(h).toMatchObject({ heat: "Historic", stat: "50", unit: "PTS", score: 97 });
-    expect(h.chips).toEqual(["50-point night", "9 reb", "7 ast"]);
-    expect(appPostSchema.safeParse({ kind: "app_post", type: "moment", sport: "nba", headline: "x", kicker: "y", caption: "", cta: "z", hero: h }).success).toBe(true);
+  it("counts football touchdowns and combinations, not just yards", () => {
+    expect(r("nfl", { rush_yd: 85, rush_td: 3, rec_yd: 25, rec_td: 1 })).toBe("Four-touchdown day");
+    expect(r("nfl", { rush_yd: 70, rush_td: 3, rec_yd: 40 })).toBe("Three-touchdown day");
+    expect(r("nfl", { rush_yd: 60, rush_td: 3 })).toBeNull();
+    expect(r("nfl", { pass_yd: 340, pass_td: 4, pass_int: 0 })).toBe("Flawless air show");
+    expect(r("nfl", { pass_yd: 250, pass_td: 3, rush_td: 2 })).toBe("Dual-threat takeover");
+    expect(r("nfl", { rush_yd: 190 })).toBe("190 rushing yards");
+    expect(r("nfl", { rec: 14, rec_yd: 125 })).toBe("14 catches");
+    expect(r("nfl", { tackles: 8, sacks: 3 })).toBe("3-sack game");
+    expect(r("nfl", { def_int: 1, def_td: 1 })).toBe("Pick-six day");
+    expect(r("ncaaf", { rush_yd: 190 })).toBeNull();
+  });
+  it("covers hockey, baseball and soccer with context", () => {
+    expect(r("nhl", { g: 3 })).toBe("Hat trick");
+    expect(r("nhl", { g: 2, a: 2 })).toBe("Two and two");
+    expect(r("nhl", { saves: 38, goals_against: 0, shutout: 1 })).toBe("38-save shutout");
+    expect(r("mlb", { hr: 2, rbi: 6 })).toBe("6 RBI");
+    expect(r("mlb", { hr: 2, rbi: 5, h: 3 })).toBe("Two homers, five driven in");
+    expect(r("mlb", { h: 4, hr: 1, rbi: 4 })).toBe("Four hits and a homer");
+    expect(r("mlb", { ip: 9, h_allowed: 0, bb_allowed: 0, er: 0, k: 11 })).toBe("Perfect game");
+    expect(r("mlb", { ip: 7, er: 0, k: 10 })).toBe("Dominant start");
+    expect(r("soccer", { goals: 2, assists: 1 })).toBe("Brace and an assist");
+    expect(r("soccer", { saves: 9, clean_sheet: 1 })).toBe("9-save clean sheet");
+  });
+  it("makes the moment's own number the giant one", () => {
+    const m = bigMoment("nba", { pts: 9, reb: 12, ast: 5, stl: 7, blk: 5 }, 91)!;
+    const h = momentHero({ name: "Victor", team: "SAS", headline: "9 pts · 12 reb · 5 ast", bb: 91 }, m, "Final: SAS 110, DEN 104");
+    expect(h).toMatchObject({ heat: "On fire", stat: "12", unit: "STL + BLK", score: 91 });
+    expect(h.chips[0]).toBe("5x5 game");
   });
 });
 
