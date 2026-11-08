@@ -217,6 +217,8 @@ export const warRoomQuery = (leagueId: string | null) =>
 export interface RivalryData {
   teams: { id: string; name: string; owner_user_id: string | null }[];
   games: import("./rivalry-series").SeriesGame[];
+  /** This week's pairings (season-long leagues), for Rivalry of the Week. */
+  upcoming?: { season: number; week: number; pairs: { homeId: string; awayId: string }[] } | undefined;
 }
 
 export const getRivalries = createServerFn({ method: "POST" })
@@ -262,7 +264,14 @@ export const getRivalries = createServerFn({ method: "POST" })
     ]);
     const { historyGames, formerTeams } = await import("./league-history");
     const past = historyGames((hf ?? []) as any, (hm ?? []) as any);
-    return { teams: [...(teams ?? []), ...formerTeams((hf ?? []) as any)], games: [...past, ...games] };
+    const pairs = (sched ?? [])
+      .filter((g) => g.week === week && g.home_team_id && g.away_team_id)
+      .map((g) => ({ homeId: g.home_team_id as string, awayId: g.away_team_id as string }));
+    return {
+      teams: [...(teams ?? []), ...formerTeams((hf ?? []) as any)],
+      games: [...past, ...games],
+      upcoming: pairs.length ? { season: yr, week, pairs } : undefined,
+    };
   });
 
 export const rivalriesQuery = (leagueId: string | null) =>

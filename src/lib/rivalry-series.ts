@@ -73,3 +73,71 @@ export function fromSide(s: Series, teamId: string) {
     pointsAgainst: mine ? s.bPts : s.aPts,
   };
 }
+
+/* ------------------------------------------------------------ rivalry score */
+
+export interface RivalryHeat {
+  /** 0–100: how much this pairing has going on. */
+  score: number;
+  /** Plain facts behind the score, strongest first. */
+  reasons: string[];
+}
+
+/**
+ * Rivalry score from the record itself: how often they've met, how even the
+ * series is, how many games were close, playoff meetings, the current streak
+ * and whether they've met recently. Pure and deterministic.
+ */
+export function rivalryHeat(s: Series, currentSeason?: number): RivalryHeat {
+  const n = s.games.length;
+  if (n === 0) return { score: 0, reasons: [] };
+  const decided = s.aWins + s.bWins;
+  const close = s.games.filter((g) => Math.abs(g.homePts - g.awayPts) < 10).length;
+  const playoff = s.games.filter((g) => g.playoff).length;
+  const latest = s.games[0]!; // games are newest first
+  const parts: Array<{ pts: number; why: string | null }> = [];
+
+  parts.push({ pts: (Math.min(n, 10) / 10) * 25, why: n >= 3 ? `${n} meetings` : null });
+  const balance = decided === 0 ? 1 : 1 - Math.abs(s.aWins - s.bWins) / decided;
+  // A 1–0 series isn't "even" in any useful sense; balance counts fully from 4 meetings.
+  parts.push({ pts: balance * 25 * Math.min(1, n / 4), why: n >= 2 && s.aWins === s.bWins ? `Series tied ${s.aWins}–${s.bWins}` : n >= 4 && Math.abs(s.aWins - s.bWins) === 1 ? `Separated by one win` : null });
+  parts.push({ pts: (close / n) * 20 * Math.min(1, n / 3), why: close >= 2 ? `${close} of ${n} decided by under 10` : null });
+  parts.push({ pts: (Math.min(playoff, 3) / 3) * 15, why: playoff > 0 ? `Met ${playoff === 1 ? "once" : `${playoff} times`} in the playoffs` : null });
+  parts.push({ pts: s.streak.count >= 3 ? 5 : 0, why: s.streak.count >= 3 ? `${s.streak.count}-game streak` : null });
+  const recent = currentSeason == null || latest.season >= currentSeason - 1;
+  parts.push({ pts: recent ? 10 : 0, why: null });
+
+  const score = Math.max(0, Math.min(100, Math.round(parts.reduce((t, p) => t + p.pts, 0))));
+  const reasons = parts.filter((p) => p.why).sort((x, y) => y.pts - x.pts).map((p) => p.why!);
+  return { score, reasons };
+}
+
+/** Plain label for a rivalry score. */
+export function heatLabel(score: number): string {
+  if (score >= 75) return "Top rivalry";
+  if (score >= 55) return "Real rivalry";
+  if (score >= 35) return "Building";
+  return "Early days";
+}
+
+/**
+ * The week's best rivalry among this week's matchups: the pairing with the
+ * highest rivalry score, ties broken by more meetings. Null when nobody has
+ * met before or nothing scores at least 30.
+ */
+export function rivalryOfWeek(
+  series: Series[],
+  pairs: Array<{ homeId: string; awayId: string }>,
+  currentSeason?: number,
+): { pair: { homeId: string; awayId: string }; series: Series; heat: RivalryHeat } | null {
+  let best: { pair: { homeId: string; awayId: string }; series: Series; heat: RivalryHeat } | null = null;
+  for (const p of pairs) {
+    const k = key(p.homeId, p.awayId);
+    const s = series.find((x) => key(x.a, x.b) === k);
+    if (!s) continue;
+    const heat = rivalryHeat(s, currentSeason);
+    if (heat.score < 30) continue;
+    if (!best || heat.score > best.heat.score || (heat.score === best.heat.score && s.games.length > best.series.games.length)) best = { pair: p, series: s, heat };
+  }
+  return best;
+}

@@ -1,4 +1,5 @@
 import { KnockoutHomeCard } from "@/components/league/knockout-panels";
+import { RivalryOfWeekStrip } from "@/components/league/series-record";
 import { PackReadyStrip } from "@/components/cards/pack-ready-strip";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -110,6 +111,7 @@ function FootballDashboard() {
 
 
       <Deferred ready={ready} minHeight={300}>
+        {!isDailySport(sport) ? <RivalryOfWeekStrip leagueId={activeLeagueId} /> : null}
         <RecapCard />
 
         <TradeAlertCard mode="promoted" />
