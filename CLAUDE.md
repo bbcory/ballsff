@@ -9,7 +9,7 @@ BB Sports (bbsports.app / ballsff.com) — native-feeling sports app (web + Medi
 - **The Lab** (`/lab`): prediction engine (Breakout / Buy Low / Sell High), Start/Sit, streams (D/ST, K, playoff schedules), graphs, Trade Calculator. Grouped into workspaces (`lab-workspaces.ts`).
 - **Creator Center** (`/admin/creator`): private creator ranking boards, admin approval, weighted consensus, research explorer, client-side canvas graphics.
 - **Stubs**: games-attended log with badges (games, races, tournaments).
-- **Home** (`/start`): smart hero + launcher (`start-home.ts` pure, `components/start/*`): race lanes per league, hero moments ranked by `pickMoment`, launcher badges, Live "for you" sheet, Big Baller answers in place, optional daily opener.
+- **Start** (`/start`): the two-card Fantasy / Live chooser with Set default / Ask me each time (`entry-preference.ts`). The Nov 2026 "smart hero + launcher" screen was tried and pulled; its data layer (`start-home.ts` pure, `start-home.functions.ts`) is kept for a future concept but no screen renders it.
 - **Ask the Big Baller** (`/baller`): Claude-powered fantasy helper over the app's own data (`baller.ts`, `baller.server.ts`, `baller-tools.server.ts`); daily limits + monthly spend cap.
 - **Player Cards** (`/cards`): Cards 2.x — packs with shown odds, Moments, sets, rotation switch (`cards.ts`, `packs.ts`, `card-gl.ts`).
 - **BB Points v2** (`/points`): earn guide, challenges, 30 levels (`points.ts`); Live Picks are free calls (`live-picks.ts`). Predict "plays" with stakes sit behind the `predict_enabled` switch.
