@@ -69,3 +69,19 @@ export const setAccuracyPublished = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { enabled: data.enabled };
   });
+
+/**
+ * Basketball, hockey, baseball and college: the last 30 days of saved daily
+ * projections graded against box scores, next to the season-average baseline.
+ * Same publish switch as football.
+ */
+export const getDailyAccuracy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { sport?: string }) => ({ sport: (["nba", "nhl", "mlb", "ncaaf"].includes(String(input?.sport)) ? input.sport : "nba") as "nba" | "nhl" | "mlb" | "ncaaf" }))
+  .handler(async ({ data, context }) => {
+    const admin = await isSiteAdmin(context as never);
+    const published = admin ? true : await publishedFlag();
+    if (!published) return { published: false, sport: data.sport, summary: null } as const;
+    const { readDailyAccuracy } = await import("./hoops.server");
+    return { published: true, sport: data.sport, summary: await readDailyAccuracy(data.sport) } as const;
+  });

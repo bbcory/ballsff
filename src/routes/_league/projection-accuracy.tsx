@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { useAuth } from "@/lib/auth";
-import { accuracyPublishedQuery, projectionAccuracyQuery, SOURCE_LABELS } from "@/lib/projection-accuracy-queries";
+import { accuracyPublishedQuery, dailyAccuracyQuery, projectionAccuracyQuery, SOURCE_LABELS } from "@/lib/projection-accuracy-queries";
+import { CLOSE_PTS } from "@/lib/daily-accuracy";
 import { PageHeader } from "@/components/league/page-header";
 
 export const Route = createFileRoute("/_league/projection-accuracy")({
@@ -115,6 +117,75 @@ function AccuracyPage() {
           </p>
         </>
       )}
+      <DailyAccuracy />
+    </div>
+  );
+}
+
+const DAILY: { key: "nba" | "nhl" | "mlb" | "ncaaf"; label: string }[] = [
+  { key: "nba", label: "Basketball" },
+  { key: "nhl", label: "Hockey" },
+  { key: "mlb", label: "Baseball" },
+  { key: "ncaaf", label: "College" },
+];
+
+/** Basketball, hockey, baseball and college: our daily projections vs what happened, and vs a plain season average. */
+function DailyAccuracy() {
+  const [sport, setSport] = useState<(typeof DAILY)[number]["key"]>("nba");
+  const { data, isLoading } = useQuery(dailyAccuracyQuery(sport));
+  const s = data?.summary ?? null;
+  const better = s?.mae != null && s.baseMae != null ? Math.round((1 - s.mae / s.baseMae) * 100) : null;
+  return (
+    <section className="panel space-y-3 p-4">
+      <div>
+        <p className="text-sm font-bold">Other sports · last 30 days</p>
+        <p className="text-xs text-muted-foreground">Each day's projection is saved before the game starts, then graded against the box score (default scoring). The baseline is the player's plain season average.</p>
+      </div>
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1">
+        {DAILY.map((d) => (
+          <button key={d.key} type="button" onClick={() => setSport(d.key)} className={`h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold ${sport === d.key ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`}>{d.label}</button>
+        ))}
+      </div>
+      {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : !s || !s.n ? (
+        <p className="text-sm text-muted-foreground">Nothing graded yet. Projections are saved before each day's games and graded once they're final.</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+            <Stat label="Avg miss" value={`${s.mae} pts`} sub={s.baseMae != null ? `baseline ${s.baseMae}` : undefined} />
+            <Stat label="vs baseline" value={better == null ? "—" : better === 0 ? "Even" : `${Math.abs(better)}% ${better > 0 ? "closer" : "worse"}`} sub={s.beatBase != null ? `closer on ${s.beatBase}% of games` : undefined} />
+            <Stat label={`Within ${CLOSE_PTS[sport]} pts`} value={`${s.closeRate}%`} />
+            <Stat label="Lean" value={s.bias == null ? "—" : `${s.bias > 0 ? "+" : ""}${s.bias}`} sub={s.bias == null ? undefined : s.bias > 0 ? "projects high" : s.bias < 0 ? "projects low" : "even"} />
+          </div>
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase text-muted-foreground">By position · {s.n} player-games</p>
+            {s.byGroup.map((g) => (
+              <div key={g.group} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-1.5 text-xs">
+                <span className="font-semibold">{g.group}</span>
+                <span className="num text-muted-foreground">miss {g.mae}{g.baseMae != null ? ` · baseline ${g.baseMae}` : ""} · {g.n}</span>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase text-muted-foreground">By day</p>
+            {s.byDay.slice(0, 14).map((d) => (
+              <div key={d.day} className="flex items-center justify-between border-b border-border/50 py-1 text-xs last:border-0">
+                <span>{new Date(`${d.day}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}</span>
+                <span className={`num ${d.baseMae != null && d.mae < d.baseMae ? "font-semibold text-primary" : "text-muted-foreground"}`}>miss {d.mae}{d.baseMae != null ? ` · baseline ${d.baseMae}` : ""} · {d.n}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string | undefined }) {
+  return (
+    <div className="rounded-lg bg-surface-2 px-2 py-2">
+      <p className="text-[10px] font-semibold uppercase text-muted-foreground">{label}</p>
+      <p className="num text-base font-bold">{value}</p>
+      {sub ? <p className="text-[10px] text-muted-foreground">{sub}</p> : null}
     </div>
   );
 }

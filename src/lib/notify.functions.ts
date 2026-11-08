@@ -163,19 +163,28 @@ export const notifyChatSent = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const n = await import("./notify.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    // The sender's name comes from their profile, never from the request, so nobody can push as someone else.
+    const { data: me } = await db.from("profiles").select("display_name, username").eq("user_id", context.userId).maybeSingle();
+    const authorName = String(me?.display_name || me?.username || "Someone").slice(0, 80);
     if (data.kind === "league" && data.leagueId) {
+      // Only active members can alert a league, and only other members can be mentioned.
+      const { data: members } = await db.from("league_members").select("user_id").eq("league_id", data.leagueId).eq("status", "active");
+      const ids = new Set(((members ?? []) as { user_id: string }[]).map((m) => m.user_id));
+      if (!ids.has(context.userId)) throw new Error("Only league members can post here.");
       await n.notifyLeagueChat({
         leagueId: data.leagueId,
         authorId: context.userId,
-        authorName: data.authorName,
+        authorName,
         body: data.body,
-        mentions: data.mentions ?? [],
+        mentions: (data.mentions ?? []).filter((id) => ids.has(id)),
       });
     } else if (data.kind === "dm" && data.threadId) {
       await n.notifyDirectMessage({
         threadId: data.threadId,
         authorId: context.userId,
-        authorName: data.authorName,
+        authorName,
         body: data.body,
       });
     }

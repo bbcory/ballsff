@@ -8,7 +8,12 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/hooks/refresh-dvp")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: async ({ request: raw }) => {
+        const { guardPublicJob } = await import("@/lib/job-guard.server");
+        const gate = await guardPublicJob(raw, "refresh-dvp");
+        if (gate.denied) return gate.denied;
+        // Backfill options only for callers with the job token.
+        const request = gate.trusted ? raw : new Request(raw.url, { method: "POST", body: "{}" });
         const { currentWeek } = await import("@/lib/lineup.server");
         const { syncDvpWeek, rebuildDvp, backfillDvpSeason } = await import("@/lib/matchup-grade.server");
 

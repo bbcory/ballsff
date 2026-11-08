@@ -187,7 +187,17 @@ export function HoopsTonight({ leagueId }: { leagueId: string }) {
   const d = q.data as Awaited<ReturnType<typeof getHoopsTonightFn>> | undefined;
   const sport = (d as { sport?: string } | undefined)?.sport;
   const players = ((d?.players ?? []) as any[]).filter((p) => p.game);
-  if (!players.length) return null;
+  const seasonStart = (d as { seasonStart?: string | null } | undefined)?.seasonStart ?? null;
+  if (!players.length) {
+    // Before opening week: a countdown instead of an empty card.
+    if (!seasonStart || seasonStart <= (d?.day ?? "")) return null;
+    const days = Math.round((Date.parse(`${seasonStart}T12:00:00Z`) - Date.parse(`${d?.day}T12:00:00Z`)) / 86_400_000);
+    return (
+      <SectionCard title="Opening week" eyebrow={`${days} day${days === 1 ? "" : "s"}`} icon={Flame} collapsible defaultOpen weight="quiet">
+        <p className="text-[12px] text-muted-foreground">Week 1 starts {new Date(`${seasonStart}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}. Until then, projections and trade values use last season. This card shows your live lineup on game days.</p>
+      </SectionCard>
+    );
+  }
   const total = players.reduce((s, p) => s + (p.pts ?? 0), 0);
   const proj = players.reduce((s, p) => s + (p.game?.state === "post" ? p.pts ?? 0 : Math.max(p.pts ?? 0, p.proj ?? 0)), 0);
   const benchBetter = ((d?.bench ?? []) as any[]).filter((b) => (b.pts ?? 0) > 0 && players.some((p) => (p.pts ?? 0) < (b.pts ?? 0) && p.game?.state === "post"));

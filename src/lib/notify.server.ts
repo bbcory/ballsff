@@ -288,6 +288,8 @@ export async function notifyDirectMessage(opts: {
     .eq("id", opts.threadId)
     .maybeSingle();
   if (!data) return;
+  // Only someone in the conversation can alert the other person.
+  if (data.user_low !== opts.authorId && data.user_high !== opts.authorId) return;
   const recipient = [data.user_low, data.user_high].find((id) => id && id !== opts.authorId);
   if (!recipient) return;
   await notify([recipient], "direct_messages", {

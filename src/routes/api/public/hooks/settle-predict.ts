@@ -7,7 +7,10 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/hooks/settle-predict")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const { guardPublicJob } = await import("@/lib/job-guard.server");
+        const gate = await guardPublicJob(request, "settle-predict");
+        if (gate.denied) return gate.denied;
         const { predictEnabledServer } = await import("@/lib/predict-flag.functions");
         if (!(await predictEnabledServer())) return Response.json({ ok: true, skipped: "predict off" });
         const predict = await import("@/lib/predict.server");

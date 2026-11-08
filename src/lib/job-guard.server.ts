@@ -92,3 +92,22 @@ export async function runJob<T>(job: string, ttlMs: number, fn: () => Promise<T>
     throw error;
   }
 }
+
+/**
+ * For older job endpoints whose scheduler may not send the token yet: a caller
+ * with the token is trusted (and may pass options in the body); anyone else gets
+ * a plain default run at most once a minute per endpoint (a lease that's never
+ * released, so it simply expires), and their body options are ignored. Keeps
+ * existing schedules working while stopping strangers from hammering heavy jobs.
+ */
+export async function guardPublicJob(request: Request, name: string): Promise<{ trusted: boolean; denied: Response | null }> {
+  const presented = request.headers.get("x-job-token");
+  if (presented) {
+    const denied = await requireJobToken(request);
+    return { trusted: !denied, denied };
+  }
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: ok, error } = await supabaseAdmin.rpc("acquire_job_lock", { p_job: `public-gate:${name}`, p_ttl_ms: 50_000 });
+  if (error || !ok) return { trusted: false, denied: new Response("Too many requests", { status: 429 }) };
+  return { trusted: false, denied: null };
+}

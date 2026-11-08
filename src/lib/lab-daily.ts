@@ -239,3 +239,72 @@ export function buySellBoard(players: LabDailyPlayer[], kind: "buy" | "sell", sp
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 25);
 }
+
+/* ------------------------------ Strength of schedule ------------------------------ */
+
+export interface ScheduleStrength {
+  team: string;
+  games: number;
+  /** Average matchup over those games: points the opponents allow to this group vs the league average (1.05 = 5% easier). */
+  ease: number | null;
+  opps: string[];
+}
+
+/**
+ * Strength of schedule for one position group over a window of days: every
+ * game's opponent, scored by what that opponent allows to the group (last 30
+ * days) relative to the league average. Teams with no games stay at null.
+ */
+export function scheduleStrength(schedule: LabDailyTeamSchedule[], dvp: LabDailyDvp[], group: string, days: number, today: string): ScheduleStrength[] {
+  const allowed = new Map(dvp.map((t) => [t.team, t.allowed[group]?.perGame ?? null]));
+  const vals = [...allowed.values()].filter((v): v is number => v != null && v > 0);
+  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+  const end = new Date(`${today}T12:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + days - 1);
+  const last = end.toISOString().slice(0, 10);
+  return schedule.map((t) => {
+    const games = t.days.filter((d) => d.day >= today && d.day <= last);
+    const scored = games.map((g) => allowed.get(g.opp)).filter((v): v is number => v != null && v > 0);
+    const ease = avg > 0 && scored.length ? Math.round((scored.reduce((a, b) => a + b, 0) / scored.length / avg) * 1000) / 1000 : null;
+    return { team: t.team, games: games.length, ease, opps: games.map((g) => `${g.home ? "" : "@"}${g.opp}`) };
+  }).sort((a, b) => (b.ease ?? 0) * Math.max(1, b.games) - (a.ease ?? 0) * Math.max(1, a.games) || b.games - a.games);
+}
+
+/* ------------------------------ Backups (handcuffs) ------------------------------ */
+
+export interface DepthRoom {
+  team: string;
+  /** Starter first: hockey goalies by share of games, baseball relievers by saves then holds. */
+  players: { p: LabDailyPlayer; role: string; share: number | null }[];
+  /** The starter is hurt, so the next man up gets the work now. */
+  opening: boolean;
+}
+
+/**
+ * Hockey: each team's goalies, starter first, with share of the team's goalie
+ * games. Baseball: each bullpen's closer and next-in-line (most saves, then
+ * holds). The backup is the "handcuff" — worth a roster spot when the starter
+ * is hurt or slipping.
+ */
+export function depthRooms(players: LabDailyPlayer[], sport: LabDailySport): DepthRoom[] {
+  const byTeam = new Map<string, LabDailyPlayer[]>();
+  for (const p of players) {
+    const fits = sport === "nhl" ? p.pos.includes("G") : sport === "mlb" ? p.pos.includes("RP") && !p.pos.includes("SP") : false;
+    if (!fits || !p.team) continue;
+    (byTeam.get(p.team) ?? byTeam.set(p.team, []).get(p.team)!).push(p);
+  }
+  const rooms: DepthRoom[] = [];
+  for (const [team, list] of byTeam) {
+    let ranked: { p: LabDailyPlayer; role: string; share: number | null }[];
+    if (sport === "nhl") {
+      const total = list.reduce((n, p) => n + p.gp, 0);
+      ranked = [...list].sort((a, b) => b.gp - a.gp || b.proj - a.proj).slice(0, 3).map((p, i) => ({ p, role: i === 0 ? "Starter" : i === 1 ? "Backup" : "Third", share: total ? Math.round((p.gp / total) * 100) : null }));
+    } else {
+      const score = (p: LabDailyPlayer) => (p.stats["sv"] ?? 0) * 3 + (p.stats["hld"] ?? 0);
+      ranked = [...list].filter((p) => score(p) > 0).sort((a, b) => score(b) - score(a)).slice(0, 3).map((p, i) => ({ p, role: i === 0 ? "Closer" : i === 1 ? "Next in line" : "Setup", share: null }));
+    }
+    if (ranked.length < 2) continue;
+    rooms.push({ team, players: ranked, opening: isHurtOut(ranked[0]!.p.injury) });
+  }
+  return rooms.sort((a, b) => Number(b.opening) - Number(a.opening) || a.team.localeCompare(b.team));
+}

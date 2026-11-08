@@ -2,6 +2,18 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 — Upgrade audit: category win odds, speed, accuracy for every sport, security, offseason, Lab tools, engine split (phone session)
+
+Full write-up: `docs/upgrade-audit-2026-11-08.md`. **Migration `0198_daily_projection_log`** (new service-only table). Everything degrades quietly before it's applied.
+
+- **Security (please read):** `notify.functions.ts` notifyChatSent now checks league membership / DM participation and takes the sender name from the profile (anyone could push fake chat alerts to any league before). `notify.server.ts` notifyDirectMessage requires the author in the thread. Six hooks (`backfill-grades`, `backfill-history`, `refresh-dvp`, `refresh-nba-projections`, `refresh-odds-weather`, `settle-predict`) now use new `guardPublicJob()` in `job-guard.server.ts` — add the `x-job-token` header to their schedules to lock them fully. Removed unused `verifyCommishPin` from `league.functions.ts`.
+- **Category win odds:** new `src/lib/category-odds.ts` (+ tests). `hoops.server.ts` teamWeek returns `restTotals`; scoreboard sides carry `categoryWinPct`; `win-probability.ts` WinSide.categoryWinPct used by winChance.
+- **Speed (`hoops.server.ts`):** `loadPool` 90 s cache (`loadPoolFresh` does the work), `weekShared()`/`loadWeekShared()` per-request memo (`bundle.memo`), `lineupFor(..., prefetched)`, `getHoopsScoreboard(leagueId, week, onlyTeam?)`, `getHoopsMyMatchup` computes one game.
+- **Accuracy:** `logDailyProjections` (called from `refreshDailySport`) + `readDailyAccuracy` in `hoops.server.ts`; pure `src/lib/daily-accuracy.ts`; `getDailyAccuracy` in `projection-accuracy.functions.ts`; "Other sports" section on `/projection-accuracy`.
+- **Offseason:** `readDailyWeeklyRankings` returns `noGames` + season-value fallback; `getHoopsTonight` returns `seasonStart` (Opening week countdown in `hoops-planner.tsx`); Lab offseason note.
+- **Lab:** `lab-daily.ts` `scheduleStrength`, `depthRooms`; `lab.sport.$sport.tsx` Strength of schedule card (Schedule tab) and new Backups tab (NHL/MLB).
+- **Engine split:** new `src/lib/daily-engine.ts` (weekOf, weekDays, rosterCap, expandSlots, teamForPick, autoLineup, Lineup, lineupLockMode, scaleLine, dayAdjusted, playValue, HoopsPlayer) + `tests/daily-engine.test.ts`; `hoops.server.ts` imports them and re-exports dayAdjusted/playValue/HoopsPlayer.
+
 ## 2026-11-08 — Daily sports, second pass: knockout, roto, weekly lock, projections, college Lab (phone session)
 
 Audit section 6 in `docs/daily-sports-parity-audit.md`. **Migrations `0196_roto_scoring`** (scoring_format check allows 'roto') and **`0197_daily_projection_prior`** (fantasy_players.prior_avg jsonb, prior_gp int, avg_season int). Code works before they're applied (select("*"), update fallback).

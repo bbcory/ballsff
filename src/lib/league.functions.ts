@@ -190,16 +190,6 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
   };
 });
 
-export const verifyCommishPin = createServerFn({ method: "POST" })
-  .inputValidator((data: { pin: string }) => data)
-  .handler(async ({ data }) => {
-    const expected = process.env["COMMISSIONER_PASSWORD"];
-    const pin = (data.pin ?? "").trim();
-    if (!expected) throw new Error("Commissioner PIN is not configured.");
-    if (!pin || pin !== expected) return { ok: false as const };
-    return { ok: true as const };
-  });
-
 export const setTeamDues = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string; dues_status: DuesStatus }) => data)
   .handler(async ({ data }) => {

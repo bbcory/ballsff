@@ -6,18 +6,20 @@ import { ArrowDownRight, ArrowUpRight, Plus, X } from "lucide-react";
 
 import { getLabDailyData, listMyDailyLeagues } from "@/lib/lab.functions";
 import { readDeal } from "@/lib/trade-engine";
-import { LAB_DAILY_SPORTS, buySellBoard, dvpGroup, dvpGroups, isHurtOut, usageJump, usageLabel, isLabDailySport, startScore, streamScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
+import { LAB_DAILY_SPORTS, buySellBoard, depthRooms, dvpGroup, dvpGroups, scheduleStrength, isHurtOut, usageJump, usageLabel, isLabDailySport, startScore, streamScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
 import { BigStat, Card, Chip, Empty, Loading, Note, Segmented, ToolPage, Verdict } from "@/components/lab/lab-ui";
 import { Input } from "@/components/ui/input";
 import { BasketballAnalytics } from "@/components/lab/basketball-analytics";
 
-const TABS = ["rankings", "schedule", "matchups", "opportunity", "buy-sell", "analytics", "pickups", "trade", "start-sit", "trends", "leaders"] as const;
+const TABS = ["rankings", "schedule", "matchups", "opportunity", "backups", "buy-sell", "analytics", "pickups", "trade", "start-sit", "trends", "leaders"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", schedule: "Schedule", matchups: "Matchups", opportunity: "Opportunity", "buy-sell": "Buy / Sell", analytics: "Analytics", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
+const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", schedule: "Schedule", matchups: "Matchups", opportunity: "Opportunity", backups: "Backups", "buy-sell": "Buy / Sell", analytics: "Analytics", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
 // Schedule, Matchups, Opportunity and Buy/Sell run for hockey and baseball too; the analytics charts are basketball's.
 const NBA_ONLY: Tab[] = ["analytics"];
 // College plays once a week, so a day-by-day schedule board adds nothing.
 const NOT_COLLEGE: Tab[] = ["schedule"];
+// Backup goalies (hockey) and next-in-line closers (baseball): football's handcuffs.
+const BACKUP_SPORTS = ["nhl", "mlb"];
 
 export const Route = createFileRoute("/lab/sport/$sport")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; player?: string } => ({
@@ -78,16 +80,20 @@ function SportLab() {
         </div>
       )}
       <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3">
-        {TABS.filter((t) => (!NBA_ONLY.includes(t) || sport === "nba") && !(sport === "ncaaf" && NOT_COLLEGE.includes(t))).map((t) => (
+        {TABS.filter((t) => (!NBA_ONLY.includes(t) || sport === "nba") && !(sport === "ncaaf" && NOT_COLLEGE.includes(t)) && (t !== "backups" || BACKUP_SPORTS.includes(sport))).map((t) => (
           <Chip key={t} active={tab === t} onClick={() => void navigate({ search: { tab: t } })}>{TAB_LABEL[t]}</Chip>
         ))}
       </div>
       {q.isLoading ? <Loading /> : q.error || !q.data ? <Empty>Couldn't load {label.toLowerCase()} players right now.</Empty> : (
         <>
+          {q.data.players.length > 0 && !q.data.players.some((p) => p.next) && !(q.data.schedule ?? []).some((t) => t.games14 > 0) ? (
+            <Note tone="info">No {label.toLowerCase()} games in the next two weeks. Rankings, trade values and buy/sell use last season until this one has games; the schedule, matchup and start/sit tools fill in once games are back.</Note>
+          ) : null}
           {tab === "rankings" && <Rankings d={q.data} highlight={player} />}
           {tab === "schedule" && <Schedule d={q.data} />}
           {tab === "matchups" && <Matchups d={q.data} />}
           {tab === "opportunity" && <Opportunity d={q.data} />}
+          {tab === "backups" && <Backups d={q.data} />}
           {tab === "buy-sell" && <BuySell d={q.data} />}
           {tab === "analytics" && (sport === "nba" ? <BasketballAnalytics data={q.data} /> : <Empty>Basketball analytics are available in the Basketball Lab.</Empty>)}
           {tab === "pickups" && <Pickups d={q.data} />}
@@ -200,6 +206,7 @@ function Schedule({ d }: { d: LabDaily }) {
         </div>
         <p className="mt-1 text-[10px] text-muted-foreground">Shaded = home game.</p>
       </Card>
+      <StrengthOfSchedule d={d} days={win === "7" ? 7 : 14} />
       {chips}
       <Card title={`Best streamers · next ${win} days`} right={<span className="text-[10px] text-muted-foreground">under 60% rostered · proj × games</span>}>
         {streamers.length ? (
@@ -208,6 +215,56 @@ function Schedule({ d }: { d: LabDaily }) {
           </div>
         ) : <Empty>No streamers at this position in the window.</Empty>}
       </Card>
+    </>
+  );
+}
+
+/** Strength of schedule: what each team's upcoming opponents give up to one position group. */
+function StrengthOfSchedule({ d, days }: { d: LabDaily; days: number }) {
+  const groups = dvpGroups(d.sport);
+  const [picked, setPicked] = useState(groups[0]!.key);
+  const group = groups.some((g) => g.key === picked) ? picked : groups[0]!.key;
+  if (!(d.dvp ?? []).length) return null;
+  const rows = scheduleStrength(d.schedule ?? [], d.dvp ?? [], group, days, d.today ?? new Date().toISOString().slice(0, 10)).filter((r) => r.games > 0);
+  if (!rows.length) return null;
+  const pct = (e: number | null) => (e == null ? "—" : `${e >= 1 ? "+" : ""}${Math.round((e - 1) * 100)}%`);
+  return (
+    <Card className="mt-3" title={`Strength of schedule · next ${days} days`} right={<span className="text-[10px] text-muted-foreground">easiest first</span>}>
+      <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1">
+        {groups.map((g) => <Chip key={g.key} active={group === g.key} onClick={() => setPicked(g.key)}>{g.label}</Chip>)}
+      </div>
+      <div className="space-y-1">
+        {rows.slice(0, 32).map((r) => (
+          <div key={r.team} className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-2.5 py-1.5 text-[12px]">
+            <span className="min-w-0"><span className="font-semibold">{r.team}</span><span className="ml-1.5 truncate text-[10px] text-muted-foreground">{r.opps.slice(0, 5).join(" ")}{r.opps.length > 5 ? " …" : ""}</span></span>
+            <span className="shrink-0 tabular-nums"><span className="text-muted-foreground">{r.games}g · </span><span className={r.ease != null && r.ease >= 1.04 ? "font-semibold text-success" : r.ease != null && r.ease <= 0.96 ? "font-semibold text-destructive" : ""}>{pct(r.ease)}</span></span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-1 text-[10px] text-muted-foreground">How much more (or less) the opponents give up to {groups.find((g) => g.key === group)?.plural} than an average team, over the last 30 days. Combine with games played: more games against soft opponents wins weeks.</p>
+    </Card>
+  );
+}
+
+/** Backup goalies and next-in-line closers. */
+function Backups({ d }: { d: LabDaily }) {
+  const rooms = depthRooms(d.players, d.sport);
+  const own = (p: LabDailyPlayer) => p.market?.owned ?? p.rostered;
+  if (!rooms.length) return <Empty>{d.sport === "nhl" ? "Goalie depth fills in once teams have played a few games." : "Bullpen roles fill in once relievers have saves and holds."}</Empty>;
+  return (
+    <>
+      <p className="mb-2 text-[11px] text-muted-foreground">{d.sport === "nhl" ? "Each team's goalies, starter first, with their share of the team's goalie games. When the starter is hurt, the backup gets the starts — teams with an opening are listed first." : "Each bullpen's closer and who's next in line (most saves, then holds). A next-in-line reliever is the cheapest way to get saves when a closer struggles or gets hurt."}</p>
+      <div className="space-y-2">
+        {rooms.map((r) => (
+          <Card key={r.team} title={r.team} right={r.opening ? <span className="rounded bg-success/15 px-1.5 text-[10px] font-bold uppercase text-success">Opening</span> : undefined}>
+            <div className="-mx-3 divide-y divide-border/60">
+              {r.players.map(({ p, role, share }) => (
+                <Row key={p.id} p={p} sport={d.sport} sub={[role, share != null ? `${share}% of starts` : "", d.sport === "mlb" ? `${(p.stats["sv"] ?? 0).toFixed(2)} SV · ${(p.stats["hld"] ?? 0).toFixed(2)} HLD per game` : "", own(p) != null ? `${own(p)}% rostered` : ""].filter(Boolean).join(" · ")} right={<Num v={p.proj} label="proj/g" />} />
+              ))}
+            </div>
+          </Card>
+        ))}
+      </div>
     </>
   );
 }

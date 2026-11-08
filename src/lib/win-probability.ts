@@ -26,6 +26,11 @@ export interface WinSide {
    * basketball adapter uses hoops-model.HOOPS_WIN). Absent = football defaults.
    */
   swing?: { sdShare: number; sdFloor: number; systematic: number } | undefined;
+  /**
+   * Category leagues: this side's chance to win from category odds (0–100),
+   * set by the daily engine. When both sides carry it, it replaces the points model.
+   */
+  categoryWinPct?: number | undefined;
 }
 
 /** Share of an NFL game still to play, from the quarter and its clock ("7:32"). */
@@ -105,19 +110,21 @@ export function winChance(mine: WinSide, them: WinSide): WinChance {
 
   if (remaining === 0) {
     const lead = mine.actual - them.actual;
-    const pct = lead > 0 ? 100 : lead < 0 ? 0 : 50;
+    // Category leagues are decided by categories won, not points.
+    const cat = mine.categoryWinPct != null && them.categoryWinPct != null ? mine.categoryWinPct - 50 : null;
+    const pct = (cat ?? lead) > 0 ? 100 : (cat ?? lead) < 0 ? 0 : 50;
     return {
       mine: pct,
       theirs: 100 - pct,
       margin: Math.round(lead * 10) / 10,
       volatility: 0,
       decided: true,
-      note: lead > 0 ? "Final — you took it." : lead < 0 ? "Final — you came up short." : "Final — dead tie.",
+      note: pct === 100 ? "Final — you took it." : pct === 0 ? "Final — you came up short." : "Final — dead tie.",
     };
   }
 
   const sd = Math.sqrt(sideVariance(mine) + sideVariance(them)) || 1;
-  const raw = normalCdf(margin / sd) * 100;
+  const raw = mine.categoryWinPct != null && them.categoryWinPct != null ? mine.categoryWinPct : normalCdf(margin / sd) * 100;
   const pct = Math.min(99, Math.max(1, Math.round(raw)));
   const volatility = Math.min(1, remaining / 12);
 

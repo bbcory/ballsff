@@ -1,7 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
-import { getProjectionAccuracy } from "./projection-accuracy.functions";
+import { getDailyAccuracy, getProjectionAccuracy } from "./projection-accuracy.functions";
+
+export const dailyAccuracyQuery = (sport: "nba" | "nhl" | "mlb" | "ncaaf") =>
+  queryOptions({
+    queryKey: ["projection-accuracy", "daily", sport],
+    queryFn: () => getDailyAccuracy({ data: { sport } }),
+    staleTime: 5 * 60_000,
+  });
 
 export const ACCURACY_PUBLISHED_KEY = "projection_accuracy_published";
 
