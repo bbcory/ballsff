@@ -75,3 +75,35 @@ export function MatchupSkeleton({ fallback }: { fallback?: ReactNode }) {
     </div>
   );
 }
+
+/** One play card's shape: team rail, face, headline, meta line. */
+function PlayRowSkeleton({ wide }: { wide?: boolean }) {
+  return (
+    <li className="border-b border-l-[3px] border-border/60 border-l-border bg-surface-2/25">
+      <div className="flex items-center gap-2 border-b border-border/40 px-2.5 py-1.5"><Bar className="h-2.5 w-10 bg-muted" /><Bar className="h-2.5 w-14 bg-muted" /><Bar className="ml-auto h-2.5 w-8 bg-muted" /></div>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 px-2.5 py-2.5">
+        <Bar className="h-11 w-11 rounded-full bg-muted" />
+        <div className="min-w-0 space-y-2 pt-0.5">
+          <Bar className={`h-4 bg-muted ${wide ? "w-4/5" : "w-3/5"}`} />
+          <Bar className="h-3 w-2/5 bg-muted" />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Shown in the live feed's place while the first plays are on their way.
+ * Shaped like real play cards so the list fills in rather than appears.
+ */
+export function PlayFeedSkeleton({ fallback }: { fallback?: ReactNode }) {
+  const premium = useDesignMode() === "premium";
+  if (!premium) return <>{fallback ?? null}</>;
+  return (
+    <ol aria-busy="true" aria-label="Loading plays" className="overflow-hidden rounded-xl border border-border">
+      <PlayRowSkeleton wide />
+      <PlayRowSkeleton />
+      <PlayRowSkeleton wide />
+    </ol>
+  );
+}

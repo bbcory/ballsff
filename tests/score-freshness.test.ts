@@ -20,9 +20,14 @@ describe("slate freshness", () => {
 });
 
 describe("game page pulls", () => {
-  it("serves a freshly refreshed live game from storage", () => {
+  it("serves a live game from storage whenever plays are stored (heartbeat + realtime catch up)", () => {
     expect(gameNeedsPull({ status: "in", updatedAt: iso(2_000) }, true, now)).toBe(false);
-    expect(gameNeedsPull({ status: "in", updatedAt: iso(20_000) }, true, now)).toBe(true);
+    expect(gameNeedsPull({ status: "in", updatedAt: iso(20_000) }, true, now)).toBe(false);
+    expect(gameNeedsPull({ status: "in", updatedAt: iso(10 * 60_000) }, true, now)).toBe(false);
+  });
+  it("still waits on the feed for a live game with nothing stored yet", () => {
+    expect(gameNeedsPull({ status: "in", updatedAt: iso(2_000) }, false, now)).toBe(false);
+    expect(gameNeedsPull({ status: "in", updatedAt: iso(20_000) }, false, now)).toBe(true);
   });
   it("serves long-finished games from storage once plays are stored", () => {
     expect(gameNeedsPull({ status: "post", updatedAt: iso(2 * 3600_000) }, true, now)).toBe(false);

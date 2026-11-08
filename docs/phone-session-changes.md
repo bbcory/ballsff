@@ -2,6 +2,21 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-07 — Live play feed: faster open, one-at-a-time reveal (phone session)
+
+Plan: `docs/live-feed-speed-plan.md` (all five steps shipped). **No migrations.** Not typechecked locally (no package installs in this session) — CI runs `tsgo` + vitest; the pure tests (`tests/staged-plays.test.ts`, `tests/score-freshness.test.ts`) pass under bun.
+
+- `src/lib/score-freshness.ts` `gameNeedsPull`: a live game with stored plays is answered from storage (was: wait on ESPN when the row was >6 s old). The page's heartbeat + realtime fill in. Test updated.
+- `src/lib/live-realtime.ts`: one `invalidateQueries` when the game channel reports SUBSCRIBED, so plays that landed between first read and channel open don't wait for the 15 s poll.
+- `src/components/live/play-row.tsx`: `PlayRow` is `memo(...)`. New `shell` state: when `unresolvedPlay` is true because the text is empty (`playTextPending`), the headline is a shimmer bar.
+- `src/routes/live.$gameId.tsx`: `logoFor` / `statFor` are `useCallback`; per-row athletes, chips, tags and Moments are built once in `rowExtras` (Map by sequence) instead of per row per render. `plays` now comes from `useStagedPlays(allPlays, live, key)`; `latest` = `shownPlays[0]`. "Loading plays…" → `PlayFeedSkeleton` (premium; classic keeps the line).
+- New `src/lib/staged-plays.ts` (pure): `planReveal` — 1 new play instant; 2–6 staged every 380 ms oldest first; 7+ → all but newest 3 instant, then those 3 staged; not live / hidden tab / first load → all at once; never merges. New `src/lib/use-staged-plays.ts` hook owns the timers, flushes on `visibilitychange`, resets per game.
+- `src/components/live/scoreboard-skeleton.tsx`: `PlayFeedSkeleton` (3 play-shaped rows).
+- `src/lib/live-feed-details.ts`: `unresolvedPlay` also true for textless latest live plays; new `playTextPending`.
+- `src/lib/sports-scores.server.ts` `runPlaySync`: football (sequence-numbered) feeds keep a play with a type but no text while the header says the game is in progress, so its card frame shows at once; the text lands on the same row next pull. Index-ordered sports and finals still drop textless plays.
+- `src/styles.css`: `livePushDown` on `li[data-latest] + li` (off under reduced motion).
+- `src/lib/whats-new.ts`: highlight added.
+
 ## 2026-11-07 — BB Level rewards, much bigger
 
 - Ladder rebuilt in `src/lib/points.ts`: ~55,000 points, 43 bonus packs, 26 Vault packs (free packs with a guaranteed best card: Holo → Cracked Ice → Gold Foil → Molten → Superfractor → Black 1/1 at L30), 1,200 Set Points, 25 level-only items incl. 4 taunts, free-pack perks +1/+2/+3 at 15/25/30, +1 bought at 20.

@@ -1,6 +1,6 @@
 import { EspnImg } from "@/components/espn-img";
 import { isHoops, isBaseball } from "@/lib/sports-config";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -30,7 +30,7 @@ import type { PlayContext } from "@/lib/play-tags";
 import { PlayScoreBadge } from "./career-moments";
 import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
 import { injuryLabel, playInjuries } from "@/lib/live-injuries";
-import { isFoulRibbon, unresolvedPlay, type FeedChip, type PlayAthlete } from "@/lib/live-feed-details";
+import { isFoulRibbon, playTextPending, unresolvedPlay, type FeedChip, type PlayAthlete } from "@/lib/live-feed-details";
 
 export interface LivePlay {
   sequence: number;
@@ -636,8 +636,12 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
   return first.length >= 4 && first.length <= 42 ? first : cue.label;
 }
 
-/** One play in the running feed: who did it, when, and what it did to the score. */
-export function PlayRow({
+/**
+ * One play in the running feed: who did it, when, and what it did to the score.
+ * Memoized: a new play arriving re-renders only the rows whose inputs changed,
+ * not the whole feed. Callers pass stable callbacks and per-play arrays.
+ */
+export const PlayRow = memo(function PlayRow({
   sport,
   play,
   home,
@@ -692,6 +696,8 @@ export function PlayRow({
   const hoopsStat = hoops ? statLine : "";
   const football = sport === "nfl" || sport === "ncaaf";
   const pending = unresolvedPlay(play, live, latest);
+  // Play known, words not yet: draw the frame with a shimmer headline.
+  const shell = pending && playTextPending(play);
   const assistStat = hoops && play.assistName
     ? (statFor?.({ ...play, athleteId: "", athleteName: play.assistName, athleteRole: "", text: `${play.assistName} assists`, playType: "Assist" }) ?? "")
         .trim()
@@ -754,7 +760,9 @@ export function PlayRow({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>
-              {headDistance ? (<>{headDistance[1] ?? ""}<span className={play.shotMade ? "text-primary" : ""}>{headDistance[2]}</span> {headDistance[3]}</>) : headline}
+              {shell
+                ? <span className="inline-block h-[0.9em] w-44 max-w-full animate-pulse rounded bg-muted align-middle" aria-label="Play in progress" />
+                : headDistance ? (<>{headDistance[1] ?? ""}<span className={play.shotMade ? "text-primary" : ""}>{headDistance[2]}</span> {headDistance[3]}</>) : headline}
             </h3>
             {firstDown ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded border border-success/40 bg-success/15 px-1.5 py-1 text-[10px] font-bold uppercase leading-none text-success">
@@ -890,4 +898,4 @@ export function PlayRow({
       ) : null}
     </li>
   );
-}
+});

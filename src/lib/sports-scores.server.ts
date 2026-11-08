@@ -1215,7 +1215,7 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
     header?: {
       season?: { year?: number };
       week?: number;
-      competitions?: Array<{ competitors?: Array<{ id?: string; team?: { abbreviation?: string } }> }>;
+      competitions?: Array<{ competitors?: Array<{ id?: string; team?: { abbreviation?: string } }>; status?: { type?: { state?: string } } }>;
     };
   }>(mirrors(`${feedPath(sport, competition)}/summary`, `event=${encodeURIComponent(externalId)}`)),
     fetchCorePlays(feedPath(sport, competition), externalId)]);
@@ -1277,12 +1277,16 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
   // Football feeds carry a global sequence number; the other leagues list
   // plays in order, so their position in the list is the order.
   const useIndex = !json.drives;
+  // While the game runs, the feed can publish a play (type, clock, team) a beat
+  // before its sentence. Keep those so the card frame shows at once; the text
+  // lands on the same row with the next pull. Finished games drop them.
+  const inProgress = json.header?.competitions?.[0]?.status?.type?.state === "in";
   const rows = flat.flatMap(({ play: p, driveId, driveTeam }, index) => {
     const sequence = useIndex ? index + 1 : Number(p.sequenceNumber ?? p.id ?? NaN);
     if (!Number.isFinite(sequence)) return [];
     const teamId = p.team?.id ?? p.start?.team?.id ?? "";
     const text = p.text ?? p.shortText ?? "";
-    if (!text) return [];
+    if (!text && !(inProgress && p.type?.text && !useIndex)) return [];
     const teamCode = teamById.get(teamId) ?? p.team?.abbreviation ?? driveTeam;
     const directAthlete = leadAthlete(p);
     const directDetails = directAthlete?.id

@@ -81,7 +81,11 @@ export function useGameFeedRealtime(
           );
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        // Plays that landed between the first read and this channel opening would
+        // otherwise wait for the 15 s fallback poll. One incremental read closes the gap.
+        if (status === "SUBSCRIBED") void queryClient.invalidateQueries({ queryKey: key });
+      });
     return () => {
       void supabase.removeChannel(channel);
     };

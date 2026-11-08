@@ -746,6 +746,14 @@ body {
 .live-play-arrival-soccer { animation: playFlash 900ms ease-out 1, liveSoccerArrival 560ms ease-out 1; }
 .live-play-arrival-ufc { animation: playFlash 900ms ease-out 1, liveFightArrival 380ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
 
+/* The card that was on top slides down to make room for the arriving play,
+   so a staged reveal reads as the list growing rather than jumping. */
+@keyframes livePushDown {
+  0% { transform: translateY(-10px); opacity: 0.85; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+li[data-latest] + li { animation: livePushDown 240ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
+
 @keyframes momentReveal {
   0% { opacity: 0; transform: translateY(-1rem) scale(0.94); filter: saturate(1.7); }
   55% { opacity: 1; transform: translateY(0) scale(1.02); }
@@ -791,6 +799,7 @@ body {
   [class*="animate-[badgeShift"] { animation: none !important; }
   [class*="animate-[playFlash"] { animation: none !important; }
   [class*="live-play-arrival-"] { animation: none !important; }
+  li[data-latest] + li { animation: none !important; }
   [class*="animate-[momentReveal"] { animation: none !important; }
   [class*="animate-[badgeToast"] { animation: none !important; }
   .bb-splash-glyph, .bb-splash-mark, .bb-splash-bar-fill { animation: none !important; }

@@ -32,7 +32,10 @@ export function slateRefreshMs(games: SlateGame[], date: string, today: string, 
 export function gameNeedsPull(game: { status: string; updatedAt: string }, hasPlays: boolean, now = Date.now()): boolean {
   const age = now - Date.parse(game.updatedAt);
   if (!Number.isFinite(age)) return true;
-  if (game.status === "in") return age > 6_000;
+  // Live with plays stored: answer from storage right away. The open page's 1 s
+  // heartbeat pulls the feed and realtime pushes what's new, so the first
+  // viewer no longer waits on an upstream round trip to see the feed.
+  if (game.status === "in") return !hasPlays && age > 6_000;
   if (game.status === "post") return !hasPlays || age < 30 * 60_000;
   return true;
 }

@@ -3,7 +3,7 @@ import { isBaseball } from "@/lib/sports-config";
 import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
 import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Ticket } from "lucide-react";
 import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { isEventSport, isSportKey, periodText, sportHasClock, startEventLabel, t
 import { topPlays } from "@/lib/play-highlights";
 
 import { scoreGameQuery, liveSituationQuery, boxScoreQuery, seedScoreGameFromSlate } from "@/lib/sports-scores-queries";
-import { basketballFeedChips, footballPlayAthletes } from "@/lib/live-feed-details";
+import { basketballFeedChips, footballPlayAthletes, type FeedChip, type PlayAthlete } from "@/lib/live-feed-details";
 import { buildStatLineIndex, playStatLine } from "@/lib/live-stat-lines";
 import { SituationPanel } from "@/components/live/situation";
 import { FootballField } from "@/components/live/field-map";
@@ -22,15 +22,17 @@ import { LiveInjuryRibbon } from "@/components/live/live-injury-ribbon";
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
 import { useLivePulse, useLiveWatchReward } from "@/lib/use-live-pulse";
+import { useStagedPlays } from "@/lib/use-staged-plays";
 import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
 import { LoadingLine } from "@/components/loading";
-import { tagPlays } from "@/lib/play-tags";
+import { tagPlays, type PlayContext } from "@/lib/play-tags";
 import { PregameReady } from "@/components/live/pregame-ready";
-import { groupLivePlays, PlayRow, splitBasketballSubstitutions } from "@/components/live/play-row";
+import { groupLivePlays, PlayRow, splitBasketballSubstitutions, type LivePlay, type PlayMilestone } from "@/components/live/play-row";
 import { BasketballSubstitutions } from "@/components/live/basketball-substitutions";
+import { PlayFeedSkeleton } from "@/components/live/scoreboard-skeleton";
 import { BoxScore } from "@/components/live/box-score";
 import { GameGrades } from "@/components/live/game-grades";
 import { BBScoreInfo } from "@/components/live/bb-score-info";
@@ -98,6 +100,8 @@ export const Route = createFileRoute("/live/$gameId")({
 });
 
 
+const EMPTY_EXTRAS = { athletes: [] as PlayAthlete[], chips: [] as FeedChip[], tagged: undefined as PlayContext | undefined, milestones: [] as PlayMilestone[] };
+
 function GameCenterPage() {
   const premium = useDesignMode() === "premium";
   const { gameId } = Route.useParams();
@@ -113,8 +117,11 @@ function GameCenterPage() {
 
   const game = data?.game ?? null;
   const preview = data?.preview ?? null;
-  const plays = data?.plays ?? [];
+  const allPlays = data?.plays ?? [];
   const live = game?.status === "in";
+  // New live plays are released to the screen one card at a time (staged-plays.ts).
+  // Everything else on the page (score, clock, situation, Moments) reads its own data.
+  const plays = useStagedPlays(allPlays, live, `${sport}:${activeCompetition}:${gameId}`);
   const moments = useQuery({ ...gameMomentsQuery(sport, gameId, live, activeCompetition), enabled: Boolean(game) && game?.status !== "pre" });
   const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre", activeCompetition));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post", activeCompetition);
@@ -242,8 +249,27 @@ function GameCenterPage() {
         ? "Final"
         : game.statusDetail || "Scheduled";
 
-  const logoFor = (code: string) =>
-    code && game ? (code === game.home.code ? game.home.logo : code === game.away.code ? game.away.logo : "") : "";
+  const homeCode = game?.home.code ?? "", homeLogo = game?.home.logo ?? "", awayCode = game?.away.code ?? "", awayLogo = game?.away.logo ?? "";
+  // Stable across renders so memoized play rows don't redraw on every tick.
+  const logoFor = useCallback((code: string) =>
+    code ? (code === homeCode ? homeLogo : code === awayCode ? awayLogo : "") : "",
+    [homeCode, homeLogo, awayCode, awayLogo]);
+  const statFor = useCallback((play: LivePlay) => playStatLine(statIndex, play), [statIndex]);
+  // Everything a row needs besides the play itself, computed once per data change
+  // instead of once per row per render (the athlete match is regex-heavy).
+  const rowExtras = useMemo(() => {
+    const tables = boxForStats.data?.tables ?? [];
+    const map = new Map<number, { athletes: PlayAthlete[]; chips: FeedChip[]; tagged: PlayContext | undefined; milestones: PlayMilestone[] }>();
+    for (const play of shownPlays) {
+      map.set(play.sequence, {
+        athletes: footballPlayAthletes(sport, play, tables),
+        chips: play.groupedSequences.flatMap((sequence) => feedChips.get(sequence) ?? []),
+        tagged: play.groupedSequences.map((s) => playTags.get(s)).find(Boolean),
+        milestones: play.groupedSequences.flatMap((sequence) => momentsBySequence.get(sequence) ?? []),
+      });
+    }
+    return map;
+  }, [shownPlays, sport, boxForStats.data?.tables, feedChips, playTags, momentsBySequence]);
 
   const refreshNow = async () => {
     if (refreshing) return;
@@ -565,7 +591,7 @@ function GameCenterPage() {
                     <LiveInjuryRibbon plays={plays} live={live} />
                     <BasketballSubstitutions sport={sport} plays={shownSubstitutions} />
                      {shownPlays.length === 0 && loadingFeed ? (
-                    <LoadingLine className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading plays…</LoadingLine>
+                    <PlayFeedSkeleton fallback={<LoadingLine className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading plays…</LoadingLine>} />
                   ) : shownPlays.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
                       {ufc
@@ -577,7 +603,7 @@ function GameCenterPage() {
                   ) : (
                      <ol aria-label="Live play-by-play">
                          {shownPlays.map((play) => {
-                           const playMoments = play.groupedSequences.flatMap((sequence) => momentsBySequence.get(sequence) ?? []);
+                           const extras = rowExtras.get(play.sequence) ?? EMPTY_EXTRAS;
                            return (
                          <PlayRow
                            key={`${sport}:${activeCompetition}:${gameId}:${play.sequence}`}
@@ -586,13 +612,13 @@ function GameCenterPage() {
                           home={game.home.code}
                           away={game.away.code}
                           logoFor={logoFor}
-                           latest={separatedPlays.action[0]?.sequence === play.sequence}
-                            milestones={playMoments}
+                           latest={shownPlays[0]?.sequence === play.sequence}
+                            milestones={extras.milestones}
                            live={live}
-                           athletes={footballPlayAthletes(sport, play, boxForStats.data?.tables ?? [])}
-                           chips={play.groupedSequences.flatMap(sequence => feedChips.get(sequence) ?? [])}
-                           statFor={(play) => playStatLine(statIndex, play)}
-                           tagged={play.groupedSequences.map((s) => playTags.get(s)).find(Boolean)}
+                           athletes={extras.athletes}
+                           chips={extras.chips}
+                           statFor={statFor}
+                           tagged={extras.tagged}
                          />
                          );})}
                     </ol>

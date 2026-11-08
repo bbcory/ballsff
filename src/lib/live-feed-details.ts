@@ -60,9 +60,22 @@ export function isFoulRibbon(sport: SportKey, play: LivePlay) {
 
 /** Only explicit unresolved review language qualifies, never missing yardage. */
 export function unresolvedPlay(play: LivePlay, live: boolean, latest: boolean) {
+  if (!live || !latest) return false;
+  if (playTextPending(play)) return true;
   const text = `${play.playType} ${play.text}`;
-  return live && latest && /under review|review in progress|play in progress|pending review|being reviewed/i.test(text)
+  return /under review|review in progress|play in progress|pending review|being reviewed/i.test(text)
     && !/confirmed|upheld|overturned|stands|review complete|after review/i.test(text);
+}
+
+/**
+ * The feed often publishes that a play happened before its sentence is
+ * written (the core feed runs ahead of the summary). Such a row has a
+ * sequence, clock and team but no usable text yet; the card shows its frame
+ * and the text fills in on the realtime update to the same row.
+ */
+export function playTextPending(play: Pick<LivePlay, "text" | "playType">) {
+  const text = play.text.replace(/^\([^)]*\)\s*/, "").trim();
+  return text.length < 4;
 }
 
 /** Event chips from the ordered feed; counts anchor to published team totals. */
