@@ -2,6 +2,11 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 — Nightly check: 11-07 changes not logged above
+
+- `1ef7ee4` Tests updated for the new Defense pack price gap and weekly goal amounts. This fixed the test failure from `b6b0e9e` (BB Points 2.0); CI has passed on every commit since.
+- `b6b0e9e` added `/points` to `routeTree.gen.ts` by hand; Lovable's `2946baa` regenerated the file (route order only), and `86f2738` restarted the backend and database. There is no "Applied pending migrations" commit for `0192_bb_points_v2` / `0193_bb_level_rewards` and `types.ts` was not regenerated — confirm in Lovable that both ran.
+
 ## 2026-11-07 — Live play feed: faster open, one-at-a-time reveal (phone session)
 
 Plan: `docs/live-feed-speed-plan.md` (all five steps shipped). **No migrations.** Not typechecked locally (no package installs in this session) — CI runs `tsgo` + vitest; the pure tests (`tests/staged-plays.test.ts`, `tests/score-freshness.test.ts`) pass under bun.
