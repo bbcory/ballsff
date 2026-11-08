@@ -1,0 +1,311 @@
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, LayoutGrid, Pencil, RefreshCw, Send, SkipForward, Undo2, UserRound, X as Close } from "lucide-react";
+import { toast } from "sonner";
+import { getGuestLab } from "@/lib/guest-lab.functions";
+import { approveCalendarItem, assignCalendarRange, getCalendarTeam, getContentCalendar, markCalendarPosted, postCalendarNow, refreshCalendarItem, submitCalendarItem, updateCalendarItem } from "@/lib/content-calendar.functions";
+import { addDays, easternDay, isTradeKind, PLAN_PRINCIPLES, PLATFORMS, POSTING_RESEARCH, TRADE_KINDS, type Platform } from "@/lib/content-plan";
+import { GRAPHIC_LOOKS, templateInfo, type GraphicTemplate } from "./graphic-model";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { LoadingLine } from "@/components/loading";
+import type { CalendarApi } from "./calendar-api";
+
+const GraphicBuilder = lazy(() => import("./graphic-builder"));
+const TradePostBuilder = lazy(() => import("./trade-post"));
+
+type Row = Awaited<ReturnType<typeof getContentCalendar>>["rows"][number];
+
+const STATUS: Record<string, { label: string; tone: string; dot: string }> = {
+  planned: { label: "Planned", tone: "text-muted-foreground border-border", dot: "bg-muted-foreground" },
+  ready: { label: "Ready to check", tone: "text-lab border-lab/50", dot: "bg-lab" },
+  submitted: { label: "Waiting approval", tone: "text-warning border-warning/50", dot: "bg-warning" },
+  approved: { label: "Approved", tone: "text-success border-success/50", dot: "bg-success" },
+  posted: { label: "Posted", tone: "text-dynasty border-dynasty/60", dot: "bg-dynasty" },
+  skipped: { label: "Skipped", tone: "text-muted-foreground border-border line-through", dot: "bg-border" },
+  failed: { label: "Failed", tone: "text-destructive border-destructive/50", dot: "bg-destructive" },
+};
+const APP_NAME: Record<string, string> = { x: "X", tiktok: "TikTok", instagram: "Instagram" };
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const dayDate = (d: string) => new Date(`${d}T12:00:00Z`);
+const weekStart = (d: string) => addDays(d, -dayDate(d).getUTCDay());
+const label12 = (t: string) => { const [h, m] = t.split(":").map(Number) as [number, number]; return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
+const niceDay = (d: string) => { const x = dayDate(d); return `${WEEKDAYS[x.getUTCDay()]} ${MONTHS[x.getUTCMonth()]} ${x.getUTCDate()}`; };
+const kindTitle = (k: string) => (isTradeKind(k) ? TRADE_KINDS[k].title : templateInfo(k as GraphicTemplate).title);
+const lookLabel = (k: string) => GRAPHIC_LOOKS.find((l) => l.key === k)?.label ?? k;
+
+function idsOf(config: unknown): string[] {
+  if (!config || typeof config !== "object") return [];
+  const c = config as { ids?: unknown; a?: unknown; b?: unknown };
+  return [c.ids, c.a, c.b].flatMap((v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []));
+}
+
+export function AppBadge({ platform, className = "" }: { platform: string; className?: string }) {
+  return <span className={`inline-flex h-6 shrink-0 items-center rounded-md px-2 text-[11px] font-black tracking-wide ${platform === "x" ? "bg-foreground text-background" : platform === "tiktok" ? "bg-surface-2 text-foreground ring-1 ring-lab/60" : "bg-surface-2 text-dynasty ring-1 ring-dynasty/60"} ${className}`}>{platform === "x" ? "𝕏" : APP_NAME[platform]}</span>;
+}
+
+function StatusPill({ status }: { status: string }) {
+  const s = STATUS[status] ?? STATUS["planned"]!;
+  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${s.tone}`}><i className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />{s.label}</span>;
+}
+
+export default function ContentCalendar() {
+  const today = easternDay();
+  const [view, setView] = useState<"week" | "month">("week");
+  const [anchor, setAnchor] = useState(today);
+  const [selected, setSelected] = useState(today);
+  const [app, setApp] = useState<Platform | "all">("all");
+  const [mine, setMine] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [research, setResearch] = useState(false);
+  const range = useMemo(() => {
+    if (view === "week") { const s = weekStart(anchor); return { from: s, to: addDays(s, 6) }; }
+    const x = dayDate(anchor), first = `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, "0")}-01`;
+    const s = weekStart(first);
+    return { from: s, to: addDays(s, 41) };
+  }, [view, anchor]);
+  const load = useServerFn(getContentCalendar);
+  const q = useQuery({ queryKey: ["creator", "calendar", range.from, range.to], queryFn: () => load({ data: range }), staleTime: 20_000, refetchInterval: 60_000 });
+  const lab = useServerFn(getGuestLab);
+  const pool = useQuery({ queryKey: ["guest-lab", "ppr"], queryFn: () => lab({ data: { preset: "ppr" } }), staleTime: 300_000 });
+  const names = useMemo(() => new Map((pool.data?.pool.players ?? []).map((p) => [p.id, p.name])), [pool.data]);
+  const rows = (q.data?.rows ?? []).filter((r) => (app === "all" || r.platform === app) && (!mine || r.assignee === q.data?.me));
+  const byDay = useMemo(() => { const m = new Map<string, Row[]>(); for (const r of rows) (m.get(r.day) ?? m.set(r.day, []).get(r.day)!).push(r); return m; }, [rows]);
+  const days = view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(range.from, i)) : Array.from({ length: 42 }, (_, i) => addDays(range.from, i));
+  const active = (q.data?.rows ?? []).find((r) => r.id === open) ?? null;
+  const next = (q.data?.rows ?? []).filter((r) => Date.parse(r.post_at) >= Date.now() && !["posted", "skipped"].includes(r.status)).sort((a, b) => a.post_at.localeCompare(b.post_at))[0];
+  const weekRows = (q.data?.rows ?? []).filter((r) => r.day >= weekStart(selected) && r.day <= addDays(weekStart(selected), 6));
+  const counts = Object.fromEntries(Object.keys(STATUS).map((k) => [k, weekRows.filter((r) => r.status === k).length]));
+  function shift(n: number) {
+    if (view === "week") { setAnchor(addDays(anchor, 7 * n)); setSelected(addDays(selected, 7 * n)); return; }
+    const x = dayDate(anchor); x.setUTCMonth(x.getUTCMonth() + n, 1); setAnchor(x.toISOString().slice(0, 10));
+  }
+  const heading = view === "week" ? `${niceDay(range.from)} – ${niceDay(range.to)}` : `${MONTHS[dayDate(anchor).getUTCMonth()]} ${dayDate(anchor).getUTCFullYear()}`;
+
+  return <div className="space-y-5">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-dynasty">Publishing desk</p><h2 className="mt-1 text-3xl sm:text-4xl">Content calendar</h2><p className="mt-1 text-sm text-muted-foreground">Every post, on every app, at the best time. Tap a post to build, approve or post it.</p></div>
+      <Button variant="outline" onClick={() => setResearch(true)}><BookOpen className="h-4 w-4" />Why these times</Button>
+    </header>
+
+    {next && <button type="button" onClick={() => setOpen(next.id)} className="cal-next flex w-full items-center gap-3 rounded-2xl border border-dynasty/40 p-3 text-left sm:p-4">
+      <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-surface-2"><Clock className="h-4 w-4 text-dynasty" /><span className="mt-0.5 text-[10px] font-bold text-dynasty">NEXT</span></span>
+      <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><AppBadge platform={next.platform} /><span className="truncate font-semibold">{next.title}</span></span><span className="mt-1 block text-xs text-muted-foreground">{niceDay(next.day)} · {label12(next.post_time)} ET · {countdown(next.post_at)}</span></span>
+      <StatusPill status={next.status} />
+    </button>}
+
+    {!q.data?.xConnected && q.data?.admin && <p className="rounded-xl border border-warning/40 bg-surface p-3 text-sm"><b>X isn't connected yet.</b> <span className="text-muted-foreground">Approved X posts wait until the four X keys are added in Lovable Cloud secrets (X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET).</span></p>}
+
+    <div className="cal-toolbar sticky top-[60px] z-20 -mx-1 flex flex-wrap items-center gap-2 rounded-2xl border border-border p-2">
+      <div className="flex items-center gap-1"><Button size="icon" variant="ghost" aria-label="Previous" onClick={() => shift(-1)}><ChevronLeft className="h-4 w-4" /></Button><Button size="sm" variant="ghost" onClick={() => { setAnchor(today); setSelected(today); }}>Today</Button><Button size="icon" variant="ghost" aria-label="Next" onClick={() => shift(1)}><ChevronRight className="h-4 w-4" /></Button></div>
+      <p className="min-w-0 flex-1 truncate font-display text-lg">{heading}</p>
+      <div className="flex rounded-lg bg-surface p-0.5" role="group" aria-label="Calendar view">{(["week", "month"] as const).map((v) => <Button key={v} size="sm" variant={view === v ? "secondary" : "ghost"} aria-pressed={view === v} onClick={() => setView(v)}>{v === "week" ? <CalendarDays className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}{v === "week" ? "Week" : "Month"}</Button>)}</div>
+      <div className="flex rounded-lg bg-surface p-0.5" role="group" aria-label="App">{(["all", ...PLATFORMS.filter((p) => p.enabled).map((p) => p.key)] as const).map((p) => <Button key={p} size="sm" variant={app === p ? "secondary" : "ghost"} aria-pressed={app === p} onClick={() => setApp(p)}>{p === "all" ? "All" : APP_NAME[p]}</Button>)}</div>
+      <Button size="sm" variant={mine ? "secondary" : "outline"} aria-pressed={mine} onClick={() => setMine(!mine)}><UserRound className="h-4 w-4" />My jobs</Button>
+    </div>
+
+    {q.isPending && <LoadingLine className="py-8 text-muted-foreground">Loading the calendar…</LoadingLine>}
+    {q.isError && <p role="alert" className="text-sm text-destructive">Couldn't load the calendar. <Button variant="link" onClick={() => void q.refetch()}>Retry</Button></p>}
+
+    {q.data && view === "week" && <>
+      <div className="grid grid-cols-7 gap-1.5" role="tablist" aria-label="Days">{days.map((d) => {
+        const list = byDay.get(d) ?? [], done = list.filter((r) => r.status === "posted").length, isToday = d === today;
+        return <button key={d} role="tab" aria-selected={selected === d} type="button" onClick={() => setSelected(d)} className={`cal-day rounded-xl border px-1 py-2 text-center transition ${selected === d ? "border-dynasty bg-surface-2" : "border-border bg-surface"}`}>
+          <span className={`block text-[10px] font-bold uppercase ${isToday ? "text-dynasty" : "text-muted-foreground"}`}>{WEEKDAYS[dayDate(d).getUTCDay()]}</span>
+          <span className="block font-display text-2xl leading-tight">{dayDate(d).getUTCDate()}</span>
+          <span className="mt-1 flex justify-center gap-0.5">{list.slice(0, 8).map((r) => <i key={r.id} className={`h-1.5 w-1.5 rounded-full ${STATUS[r.status]?.dot ?? "bg-border"}`} />)}</span>
+          <span className="mt-1 block text-[10px] text-muted-foreground">{list.length ? `${done}/${list.length}` : "—"}</span>
+        </button>;
+      })}</div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <section aria-label={`Posts for ${niceDay(selected)}`}>
+          <h3 className="mb-2 flex items-center justify-between text-sm font-bold"><span>{niceDay(selected)}{selected === today ? " · Today" : ""}</span><span className="text-xs font-normal text-muted-foreground">{(byDay.get(selected) ?? []).length} posts · times are Eastern</span></h3>
+          <ol className="cal-timeline space-y-2">{(byDay.get(selected) ?? []).map((r) => <li key={r.id}><PostCard row={r} names={names} people={q.data.names} onOpen={() => setOpen(r.id)} /></li>)}</ol>
+          {!(byDay.get(selected) ?? []).length && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{mine ? "No jobs for you this day." : "Nothing planned this day."}</p>}
+        </section>
+        <aside className="space-y-3">
+          <section className="rounded-2xl border border-border bg-surface p-4"><p className="text-[10px] font-bold uppercase text-dynasty">This week</p><div className="mt-2 grid grid-cols-2 gap-2">{(["ready", "submitted", "approved", "posted", "failed", "skipped"] as const).map((k) => <div key={k} className="rounded-xl bg-surface-2 p-2"><p className="font-display text-2xl">{counts[k] ?? 0}</p><StatusPill status={k} /></div>)}</div></section>
+          {q.data.admin && <BulkAssign from={weekStart(selected)} to={addDays(weekStart(selected), 6)} />}
+        </aside>
+      </div>
+    </>}
+
+    {q.data && view === "month" && <div className="cal-month overflow-hidden rounded-2xl border border-border">
+      <div className="grid grid-cols-7 border-b border-border bg-surface">{WEEKDAYS.map((w) => <p key={w} className="py-2 text-center text-[10px] font-bold uppercase text-muted-foreground">{w}</p>)}</div>
+      <div className="grid grid-cols-7">{days.map((d) => {
+        const list = byDay.get(d) ?? [], inMonth = dayDate(d).getUTCMonth() === dayDate(anchor).getUTCMonth();
+        const per = (p: string) => list.filter((r) => r.platform === p);
+        return <button key={d} type="button" onClick={() => { setView("week"); setAnchor(d); setSelected(d); }} className={`min-h-[86px] border-b border-r border-border p-1.5 text-left align-top transition hover:bg-surface-2 sm:min-h-[104px] ${inMonth ? "" : "opacity-40"} ${d === today ? "bg-surface-2" : ""}`}>
+          <span className={`text-xs font-bold ${d === today ? "text-dynasty" : ""}`}>{dayDate(d).getUTCDate()}</span>
+          <span className="mt-1 block space-y-1">{PLATFORMS.filter((p) => p.enabled).map((p) => per(p.key).length ? <span key={p.key} className="flex items-center gap-1"><AppBadge platform={p.key} className="h-4 px-1 text-[9px]" /><span className="flex flex-wrap gap-0.5">{per(p.key).map((r) => <i key={r.id} className={`h-1.5 w-1.5 rounded-full ${STATUS[r.status]?.dot ?? "bg-border"}`} />)}</span></span> : null)}</span>
+        </button>;
+      })}</div>
+    </div>}
+
+    <div className="flex flex-wrap gap-2 text-[10px]">{Object.keys(STATUS).map((k) => <StatusPill key={k} status={k} />)}</div>
+
+    <PostSheet row={active} names={names} data={q.data} onClose={() => setOpen(null)} />
+    <ResearchSheet open={research} onClose={() => setResearch(false)} />
+  </div>;
+}
+
+function countdown(iso: string) {
+  const mins = Math.round((Date.parse(iso) - Date.now()) / 60_000);
+  if (mins < 1) return "now";
+  if (mins < 60) return `in ${mins} min`;
+  const h = Math.floor(mins / 60);
+  return h < 24 ? `in ${h} h ${mins % 60} min` : `in ${Math.round(h / 24)} days`;
+}
+
+function PostCard({ row, names, people, onOpen }: { row: Row; names: Map<string, string>; people: Record<string, string>; onOpen: () => void }) {
+  const ids = idsOf(row.config), who = row.assignee ? people[row.assignee] ?? "Creator" : null;
+  const players = ids.map((id) => names.get(id)).filter(Boolean) as string[];
+  return <button type="button" onClick={onOpen} className={`cal-card group flex w-full gap-3 rounded-2xl border p-3 text-left transition hover:border-dynasty/60 ${row.status === "skipped" ? "opacity-50" : ""} ${row.status === "posted" ? "border-dynasty/30" : "border-border"}`}>
+    <span className="w-16 shrink-0 pt-0.5"><span className="block font-display text-lg leading-none">{label12(row.post_time).replace(/ (AM|PM)/, "")}</span><span className="text-[10px] font-bold text-muted-foreground">{row.post_time >= "12:00" ? "PM" : "AM"} ET</span></span>
+    <span className="min-w-0 flex-1">
+      <span className="flex flex-wrap items-center gap-1.5"><AppBadge platform={row.platform} /><span className="font-semibold">{row.title || kindTitle(row.kind)}</span>{isTradeKind(row.kind) && <span className="rounded-md bg-dynasty/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-dynasty">Trade calc</span>}</span>
+      <span className="mt-1 block truncate text-xs text-muted-foreground">{players.length ? players.join(" · ") : row.status === "planned" ? "Players picked about a day before" : row.error ?? "No players yet"}</span>
+      <span className="mt-1.5 flex flex-wrap items-center gap-1.5"><StatusPill status={row.status} /><span className="text-[10px] text-muted-foreground">{lookLabel(row.look)} look</span>{who && <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[10px]"><UserRound className="h-3 w-3" />{who}</span>}</span>
+    </span>
+    <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition group-hover:text-dynasty" />
+  </button>;
+}
+
+function BulkAssign({ from, to }: { from: string; to: string }) {
+  const team = useServerFn(getCalendarTeam), assign = useServerFn(assignCalendarRange), qc = useQueryClient();
+  const t = useQuery({ queryKey: ["creator", "calendar-team"], queryFn: () => team(), staleTime: 300_000 });
+  const [platform, setPlatform] = useState<"all" | Platform>("tiktok"), [who, setWho] = useState(""), [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    try { await assign({ data: { from, to, platform, assignee: who || null } }); await qc.invalidateQueries({ queryKey: ["creator", "calendar"] }); toast.success(who ? "Jobs assigned" : "Jobs cleared"); } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't assign"); } finally { setBusy(false); }
+  }
+  return <section className="rounded-2xl border border-border bg-surface p-4 space-y-2"><p className="text-[10px] font-bold uppercase text-dynasty">Assign this week</p>
+    <select aria-label="App to assign" value={platform} onChange={(e) => setPlatform(e.target.value as typeof platform)} className="h-10 w-full rounded-md border border-border bg-background px-2 text-sm"><option value="all">Every post</option>{PLATFORMS.filter((p) => p.enabled).map((p) => <option key={p.key} value={p.key}>{p.label} posts</option>)}</select>
+    <select aria-label="Person" value={who} onChange={(e) => setWho(e.target.value)} className="h-10 w-full rounded-md border border-border bg-background px-2 text-sm"><option value="">Nobody (clear)</option>{(t.data ?? []).map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name || m.username} · {m.studio_role}</option>)}</select>
+    <Button className="w-full" disabled={busy} onClick={() => void go()}><UserRound className="h-4 w-4" />{busy ? "Assigning…" : "Assign"}</Button>
+    <p className="text-[11px] text-muted-foreground">Posted and skipped posts keep their person. Each person gets one push about it.</p>
+  </section>;
+}
+
+function PostSheet({ row, names, data, onClose }: { row: Row | null; names: Map<string, string>; data: Awaited<ReturnType<typeof getContentCalendar>> | undefined; onClose: () => void }) {
+  const qc = useQueryClient();
+  const update = useServerFn(updateCalendarItem), refresh = useServerFn(refreshCalendarItem), team = useServerFn(getCalendarTeam), markPosted = useServerFn(markCalendarPosted), postNow = useServerFn(postCalendarNow);
+  const t = useQuery({ queryKey: ["creator", "calendar-team"], queryFn: () => team(), enabled: Boolean(row && data?.admin), staleTime: 300_000 });
+  const [caption, setCaption] = useState(""), [notes, setNotes] = useState(""), [time, setTime] = useState(""), [url, setUrl] = useState(""), [busy, setBusy] = useState(false), [editing, setEditing] = useState(false);
+  useEffect(() => { setCaption(row?.caption ?? ""); setNotes(row?.notes ?? ""); setTime(row?.post_time ?? ""); setUrl(""); setEditing(false); }, [row?.id, row?.caption, row?.notes, row?.post_time]);
+  if (!row || !data) return null;
+  const admin = data.admin, mine = row.assignee === data.me, canEdit = admin || mine;
+  const players = idsOf(row.config).map((id) => names.get(id)).filter(Boolean) as string[];
+  const limit = row.platform === "x" ? 280 : 2200;
+  const done = () => qc.invalidateQueries({ queryKey: ["creator", "calendar"] });
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true);
+    try { await fn(); await done(); toast.success(ok); } catch (e) { toast.error(e instanceof Error ? e.message : "Something went wrong"); } finally { setBusy(false); }
+  }
+  const save = () => run(() => update({ data: { id: row.id, caption, notes, ...(admin && time !== row.post_time ? { postTime: time } : {}) } }), "Saved");
+  return <>
+    <Sheet open={Boolean(row) && !editing} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <SheetContent className="creator-hub z-[140] w-full overflow-y-auto sm:max-w-lg">
+        <SheetHeader className="text-left"><SheetTitle className="flex items-center gap-2"><AppBadge platform={row.platform} />{row.title || kindTitle(row.kind)}</SheetTitle><SheetDescription>{niceDay(row.day)} · {label12(row.post_time)} ET · {lookLabel(row.look)} look</SheetDescription></SheetHeader>
+        <div className="mt-4 space-y-4">
+          <div className="flex flex-wrap items-center gap-2"><StatusPill status={row.status} />{row.post_url && <a href={row.post_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-lab underline">Open post<ExternalLink className="h-3 w-3" /></a>}</div>
+          {row.error && <p className="rounded-xl border border-warning/40 bg-surface p-3 text-sm">{row.error}</p>}
+          <p className="rounded-xl bg-surface p-3 text-xs text-muted-foreground"><b className="text-foreground">Why this slot: </b>{row.why}</p>
+          <section><p className="text-[10px] font-bold uppercase text-muted-foreground">Players</p><p className="mt-1 text-sm">{players.length ? players.join(" · ") : row.status === "planned" ? "Picked automatically about a day before it posts." : "None yet — pick them in the editor."}</p></section>
+
+          <div className="grid grid-cols-2 gap-2">
+            {canEdit && row.status !== "posted" && <Button className="col-span-2" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />{admin ? "Open editor & approve" : "Open editor"}</Button>}
+            {canEdit && !["posted", "approved"].includes(row.status) && <Button variant="outline" disabled={busy} onClick={() => void run(() => refresh({ data: { id: row.id } }), "Fresh picks loaded")}><RefreshCw className="h-4 w-4" />New picks</Button>}
+            <Button variant="outline" onClick={() => void navigator.clipboard.writeText(caption).then(() => toast.success("Caption copied"), () => toast.error("Couldn't copy"))}><Copy className="h-4 w-4" />Copy caption</Button>
+            {admin && row.platform === "x" && ["approved", "failed"].includes(row.status) && <Button variant="outline" disabled={busy || !data.xConnected} onClick={() => void run(() => postNow({ data: { id: row.id } }), "Posted to X")}><Send className="h-4 w-4" />Post now</Button>}
+            {admin && !["posted"].includes(row.status) && (row.status === "skipped" ? <Button variant="ghost" disabled={busy} onClick={() => void run(() => update({ data: { id: row.id, status: "ready" } }), "Back on the calendar")}><Undo2 className="h-4 w-4" />Unskip</Button> : <Button variant="ghost" disabled={busy} onClick={() => void run(() => update({ data: { id: row.id, status: "skipped" } }), "Skipped")}><SkipForward className="h-4 w-4" />Skip</Button>)}
+          </div>
+
+          {row.platform !== "x" && (admin || (mine && row.status === "approved")) && row.status !== "posted" && <section className="space-y-2 rounded-xl border border-border p-3">
+            <p className="text-sm font-semibold">Posted it on {APP_NAME[row.platform]}?</p>
+            <input aria-label="Link to the post (optional)" placeholder="Paste the post link (optional)" value={url} onChange={(e) => setUrl(e.target.value)} className="h-10 w-full rounded-md border border-border bg-background px-2 text-sm" />
+            <Button className="w-full" disabled={busy} onClick={() => void run(() => markPosted({ data: { id: row.id, url: url.trim() || null } }), "Marked posted")}><Check className="h-4 w-4" />Mark posted</Button>
+          </section>}
+          {row.platform !== "x" && mine && !admin && !["approved", "posted"].includes(row.status) && <p className="text-xs text-muted-foreground">Build it in the editor and submit it. Once the admin approves, post it on {APP_NAME[row.platform]} and mark it posted here.</p>}
+
+          <label className="block space-y-1"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text" : "Caption"}</span><span className={caption.length > limit ? "text-destructive" : ""}>{caption.length}/{limit}</span></span><textarea aria-label="Caption" value={caption} disabled={!canEdit || row.status === "posted"} onChange={(e) => setCaption(e.target.value)} className="min-h-32 w-full rounded-md border border-border bg-background p-3 text-sm" /></label>
+          <label className="block space-y-1"><span className="text-[10px] font-bold uppercase text-muted-foreground">Notes for the team</span><textarea aria-label="Notes" value={notes} maxLength={500} disabled={!canEdit} onChange={(e) => setNotes(e.target.value)} className="min-h-16 w-full rounded-md border border-border bg-background p-3 text-sm" /></label>
+          {admin && <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1 text-[10px] font-bold uppercase text-muted-foreground">Time (ET)<input type="time" aria-label="Post time" value={time} onChange={(e) => setTime(e.target.value)} className="h-10 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground" /></label>
+            <label className="space-y-1 text-[10px] font-bold uppercase text-muted-foreground">Assigned to<select aria-label="Assign to" value={row.assignee ?? ""} onChange={(e) => void run(() => update({ data: { id: row.id, assignee: e.target.value || null } }), e.target.value ? "Assigned" : "Unassigned")} className="h-10 w-full rounded-md border border-border bg-background px-2 text-sm normal-case text-foreground"><option value="">Nobody</option>{(t.data ?? []).map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name || m.username}</option>)}</select></label>
+          </div>}
+          {!admin && row.assignee && <p className="text-xs text-muted-foreground">Assigned to {data.names[row.assignee] ?? "a creator"}.</p>}
+          {canEdit && row.status !== "posted" && <Button variant="secondary" className="w-full" disabled={busy || caption.length > limit} onClick={() => void save()}>Save changes</Button>}
+        </div>
+      </SheetContent>
+    </Sheet>
+    {editing && <CalendarEditor row={row} admin={admin} mine={mine} caption={caption} onCaption={setCaption} xConnected={data.xConnected} onClose={() => setEditing(false)} onDone={() => { setEditing(false); void done(); }} />}
+  </>;
+}
+
+/** Full-screen editor: the normal builder with the calendar's approve / submit bar on top. */
+function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onClose, onDone }: { row: Row; admin: boolean; mine: boolean; caption: string; onCaption: (s: string) => void; xConnected: boolean; onClose: () => void; onDone: () => void }) {
+  const api = useRef<CalendarApi | null>(null);
+  const approve = useServerFn(approveCalendarItem), submit = useServerFn(submitCalendarItem);
+  const [busy, setBusy] = useState(false);
+  const limit = row.platform === "x" ? 280 : 2200;
+  const trade = isTradeKind(row.kind);
+  useEffect(() => { const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, []);
+  async function image(): Promise<{ image: string; mime: "image/png" | "image/jpeg" } | null> {
+    const blob = await api.current?.render();
+    if (!blob) return null;
+    let out = blob, mime: "image/png" | "image/jpeg" = "image/png";
+    if (blob.size > 4.5 * 1024 * 1024) {
+      const bmp = await createImageBitmap(blob); const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; c.getContext("2d")?.drawImage(bmp, 0, 0); bmp.close();
+      const jpg = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.92)); if (!jpg) return null; out = jpg; mime = "image/jpeg";
+    }
+    const b64 = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => { const s = String(fr.result); res(s.slice(s.indexOf(",") + 1)); }; fr.onerror = () => rej(fr.error); fr.readAsDataURL(out); });
+    return { image: b64, mime };
+  }
+  async function go(kind: "approve" | "submit") {
+    if (!api.current) { toast.error("The editor is still loading."); return; }
+    if (caption.length > limit) { toast.error(`Keep it to ${limit} characters.`); return; }
+    setBusy(true);
+    try {
+      const config = api.current.config;
+      if (kind === "submit") { await submit({ data: { id: row.id, caption, config } }); toast.success("Sent to the admin for approval"); onDone(); return; }
+      const img = row.platform === "x" ? await image() : null;
+      if (row.platform === "x" && !img) return;
+      const res = await approve({ data: { id: row.id, caption, config, image: img?.image ?? null, mime: img?.mime ?? "image/png" } });
+      toast.success(res.posted ? "Posted to X" : row.platform === "x" ? (xConnected ? `Approved — posts itself at ${label12(row.post_time)} ET` : "Approved — it posts once X is connected") : "Approved");
+      onDone();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save"); } finally { setBusy(false); }
+  }
+  const initial = row.config as never;
+  return <div className="creator-hub fixed inset-0 z-[150] overflow-y-auto bg-background" role="dialog" aria-modal="true" aria-label="Post editor">
+    <div className="cal-editor-bar sticky top-0 z-[60] border-b border-border px-3 pb-3 pt-[max(0.75rem,var(--safe-top))] sm:px-6">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2">
+        <Button size="icon" variant="ghost" aria-label="Close editor" onClick={onClose}><Close className="h-5 w-5" /></Button>
+        <AppBadge platform={row.platform} /><p className="min-w-0 flex-1 truncate font-semibold">{row.title} <span className="font-normal text-muted-foreground">· {niceDay(row.day)} {label12(row.post_time)} ET</span></p>
+        {admin ? <Button disabled={busy} onClick={() => void go("approve")}><Check className="h-4 w-4" />{busy ? "Saving…" : row.platform === "x" ? "Approve & schedule" : "Approve"}</Button> : mine ? <Button disabled={busy} onClick={() => void go("submit")}><Send className="h-4 w-4" />{busy ? "Sending…" : "Submit for approval"}</Button> : null}
+      </div>
+      <div className="mx-auto mt-2 max-w-[1440px]"><label className="block"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text (goes out with the graphic)" : "TikTok caption (copy it when you post)"}</span><span className={caption.length > limit ? "text-destructive" : ""}>{caption.length}/{limit}</span></span><textarea aria-label="Post text" value={caption} onChange={(e) => onCaption(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-border bg-surface p-2 text-sm" /></label></div>
+    </div>
+    <div className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6"><Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening the editor…</LoadingLine>}>
+      {trade ? <TradePostBuilder initial={initial ?? undefined} calendarApi={api} /> : <GraphicBuilder savedConfig={initial ?? undefined} calendarApi={api} />}
+    </Suspense></div>
+  </div>;
+}
+
+function ResearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+    <SheetContent className="creator-hub z-[140] w-full overflow-y-auto sm:max-w-xl">
+      <SheetHeader className="text-left"><SheetTitle>Why these times</SheetTitle><SheetDescription>The schedule comes from 2026 posting research plus the fantasy week. Times are Eastern.</SheetDescription></SheetHeader>
+      <div className="mt-4 space-y-5">
+        <section><p className="text-[10px] font-bold uppercase text-dynasty">How the plan works</p><ul className="mt-2 space-y-2">{PLAN_PRINCIPLES.map((p) => <li key={p} className="flex gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-dynasty" />{p}</li>)}</ul></section>
+        <section><p className="text-[10px] font-bold uppercase text-dynasty">The research</p><div className="mt-2 space-y-2">{POSTING_RESEARCH.map((r) => <a key={r.title} href={r.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-border bg-surface p-3 transition hover:border-dynasty/60"><p className="flex items-center justify-between gap-2 text-sm font-semibold">{r.title}<ExternalLink className="h-3.5 w-3.5 text-muted-foreground" /></p><p className="mt-1 text-xs text-muted-foreground">{r.finding}</p><p className="mt-1 text-[10px] font-bold uppercase text-lab">{r.source}</p></a>)}</div></section>
+        <section><p className="text-[10px] font-bold uppercase text-dynasty">The fantasy week</p><div className="mt-2 grid grid-cols-1 gap-1.5 text-sm">{[["Mon", "Recaps: booms, duds, panic meter; first trade debate"], ["Tue", "Waiver day: priorities, tiers, risers, trade idea"], ["Wed", "Trade day: buy low, sell high, fair-or-fleece, trade trap"], ["Thu", "Start/sit opens: tiers, smash spots, start/sit before TNF"], ["Fri", "Sit 'em, my plays, playoff targets"], ["Sat", "Weekend start/sit, trade debates"], ["Sun", "Final calls before 1 PM, top performers at night"]].map(([d, t]) => <p key={d} className="flex gap-3 rounded-lg bg-surface px-3 py-2"><b className="w-9 shrink-0 text-dynasty">{d}</b><span className="text-muted-foreground">{t}</span></p>)}</div></section>
+        <p className="text-xs text-muted-foreground">Research gives a starting point, not a rule. After a month, compare your own best-performing slots in each app's analytics and move times that underperform.</p>
+      </div>
+    </SheetContent>
+  </Sheet>;
+}

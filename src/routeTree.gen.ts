@@ -168,6 +168,7 @@ import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/mat
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
 import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/public/hooks/backfill-grades'
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
+import { Route as ApiPublicHooksContentPlanRouteImport } from './routes/api/public/hooks/content-plan'
 import { Route as ApiPublicHooksDraftClockRouteImport } from './routes/api/public/hooks/draft-clock'
 import { Route as ApiPublicHooksErrorDigestRouteImport } from './routes/api/public/hooks/error-digest'
 import { Route as ApiPublicHooksHealthAlertsRouteImport } from './routes/api/public/hooks/health-alerts'
@@ -196,6 +197,7 @@ import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
 import { Route as ApiPublicHooksRefreshUfcRankingsRouteImport } from './routes/api/public/hooks/refresh-ufc-rankings'
 import { Route as ApiPublicHooksSettlePredictRouteImport } from './routes/api/public/hooks/settle-predict'
+import { Route as ApiPublicHooksSocialPublishRouteImport } from './routes/api/public/hooks/social-publish'
 import { Route as ApiPublicHooksSyncEspnHoopsRouteImport } from './routes/api/public/hooks/sync-espn-hoops'
 import { Route as ApiPublicHooksValueBoardWarmRouteImport } from './routes/api/public/hooks/value-board-warm'
 import { Route as ApiPublicHooksWaiverDigestRouteImport } from './routes/api/public/hooks/waiver-digest'
@@ -1009,6 +1011,12 @@ const ApiPublicHooksBackfillHistoryRoute =
     path: '/api/public/hooks/backfill-history',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksContentPlanRoute =
+  ApiPublicHooksContentPlanRouteImport.update({
+    id: '/api/public/hooks/content-plan',
+    path: '/api/public/hooks/content-plan',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDraftClockRoute =
   ApiPublicHooksDraftClockRouteImport.update({
     id: '/api/public/hooks/draft-clock',
@@ -1175,6 +1183,12 @@ const ApiPublicHooksSettlePredictRoute =
   ApiPublicHooksSettlePredictRouteImport.update({
     id: '/api/public/hooks/settle-predict',
     path: '/api/public/hooks/settle-predict',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSocialPublishRoute =
+  ApiPublicHooksSocialPublishRouteImport.update({
+    id: '/api/public/hooks/social-publish',
+    path: '/api/public/hooks/social-publish',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksSyncEspnHoopsRoute =
@@ -1387,6 +1401,7 @@ export interface FileRoutesByFullPath {
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
+  '/api/public/hooks/content-plan': typeof ApiPublicHooksContentPlanRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
@@ -1415,6 +1430,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/refresh-ufc-rankings': typeof ApiPublicHooksRefreshUfcRankingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
+  '/api/public/hooks/social-publish': typeof ApiPublicHooksSocialPublishRoute
   '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
   '/api/public/hooks/value-board-warm': typeof ApiPublicHooksValueBoardWarmRoute
   '/api/public/hooks/waiver-digest': typeof ApiPublicHooksWaiverDigestRoute
@@ -1580,6 +1596,7 @@ export interface FileRoutesByTo {
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
+  '/api/public/hooks/content-plan': typeof ApiPublicHooksContentPlanRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
@@ -1608,6 +1625,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/refresh-ufc-rankings': typeof ApiPublicHooksRefreshUfcRankingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
+  '/api/public/hooks/social-publish': typeof ApiPublicHooksSocialPublishRoute
   '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
   '/api/public/hooks/value-board-warm': typeof ApiPublicHooksValueBoardWarmRoute
   '/api/public/hooks/waiver-digest': typeof ApiPublicHooksWaiverDigestRoute
@@ -1779,6 +1797,7 @@ export interface FileRoutesById {
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
+  '/api/public/hooks/content-plan': typeof ApiPublicHooksContentPlanRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
@@ -1807,6 +1826,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/refresh-ufc-rankings': typeof ApiPublicHooksRefreshUfcRankingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
+  '/api/public/hooks/social-publish': typeof ApiPublicHooksSocialPublishRoute
   '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
   '/api/public/hooks/value-board-warm': typeof ApiPublicHooksValueBoardWarmRoute
   '/api/public/hooks/waiver-digest': typeof ApiPublicHooksWaiverDigestRoute
@@ -1978,6 +1998,7 @@ export interface FileRouteTypes {
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
+    | '/api/public/hooks/content-plan'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
     | '/api/public/hooks/health-alerts'
@@ -2006,6 +2027,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/refresh-ufc-rankings'
     | '/api/public/hooks/settle-predict'
+    | '/api/public/hooks/social-publish'
     | '/api/public/hooks/sync-espn-hoops'
     | '/api/public/hooks/value-board-warm'
     | '/api/public/hooks/waiver-digest'
@@ -2171,6 +2193,7 @@ export interface FileRouteTypes {
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
+    | '/api/public/hooks/content-plan'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
     | '/api/public/hooks/health-alerts'
@@ -2199,6 +2222,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/refresh-ufc-rankings'
     | '/api/public/hooks/settle-predict'
+    | '/api/public/hooks/social-publish'
     | '/api/public/hooks/sync-espn-hoops'
     | '/api/public/hooks/value-board-warm'
     | '/api/public/hooks/waiver-digest'
@@ -2369,6 +2393,7 @@ export interface FileRouteTypes {
     | '/_league/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
+    | '/api/public/hooks/content-plan'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
     | '/api/public/hooks/health-alerts'
@@ -2397,6 +2422,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/refresh-ufc-rankings'
     | '/api/public/hooks/settle-predict'
+    | '/api/public/hooks/social-publish'
     | '/api/public/hooks/sync-espn-hoops'
     | '/api/public/hooks/value-board-warm'
     | '/api/public/hooks/waiver-digest'
@@ -2450,6 +2476,7 @@ export interface RootRouteChildren {
   LiveUfcRankingsRoute: typeof LiveUfcRankingsRoute
   ApiPublicHooksBackfillGradesRoute: typeof ApiPublicHooksBackfillGradesRoute
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
+  ApiPublicHooksContentPlanRoute: typeof ApiPublicHooksContentPlanRoute
   ApiPublicHooksDraftClockRoute: typeof ApiPublicHooksDraftClockRoute
   ApiPublicHooksErrorDigestRoute: typeof ApiPublicHooksErrorDigestRoute
   ApiPublicHooksHealthAlertsRoute: typeof ApiPublicHooksHealthAlertsRoute
@@ -2478,6 +2505,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
   ApiPublicHooksRefreshUfcRankingsRoute: typeof ApiPublicHooksRefreshUfcRankingsRoute
   ApiPublicHooksSettlePredictRoute: typeof ApiPublicHooksSettlePredictRoute
+  ApiPublicHooksSocialPublishRoute: typeof ApiPublicHooksSocialPublishRoute
   ApiPublicHooksSyncEspnHoopsRoute: typeof ApiPublicHooksSyncEspnHoopsRoute
   ApiPublicHooksValueBoardWarmRoute: typeof ApiPublicHooksValueBoardWarmRoute
   ApiPublicHooksWaiverDigestRoute: typeof ApiPublicHooksWaiverDigestRoute
@@ -3604,6 +3632,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBackfillHistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/content-plan': {
+      id: '/api/public/hooks/content-plan'
+      path: '/api/public/hooks/content-plan'
+      fullPath: '/api/public/hooks/content-plan'
+      preLoaderRoute: typeof ApiPublicHooksContentPlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/draft-clock': {
       id: '/api/public/hooks/draft-clock'
       path: '/api/public/hooks/draft-clock'
@@ -3798,6 +3833,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/settle-predict'
       fullPath: '/api/public/hooks/settle-predict'
       preLoaderRoute: typeof ApiPublicHooksSettlePredictRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/social-publish': {
+      id: '/api/public/hooks/social-publish'
+      path: '/api/public/hooks/social-publish'
+      fullPath: '/api/public/hooks/social-publish'
+      preLoaderRoute: typeof ApiPublicHooksSocialPublishRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/sync-espn-hoops': {
@@ -4210,6 +4252,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveUfcRankingsRoute: LiveUfcRankingsRoute,
   ApiPublicHooksBackfillGradesRoute: ApiPublicHooksBackfillGradesRoute,
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
+  ApiPublicHooksContentPlanRoute: ApiPublicHooksContentPlanRoute,
   ApiPublicHooksDraftClockRoute: ApiPublicHooksDraftClockRoute,
   ApiPublicHooksErrorDigestRoute: ApiPublicHooksErrorDigestRoute,
   ApiPublicHooksHealthAlertsRoute: ApiPublicHooksHealthAlertsRoute,
@@ -4239,6 +4282,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
   ApiPublicHooksRefreshUfcRankingsRoute: ApiPublicHooksRefreshUfcRankingsRoute,
   ApiPublicHooksSettlePredictRoute: ApiPublicHooksSettlePredictRoute,
+  ApiPublicHooksSocialPublishRoute: ApiPublicHooksSocialPublishRoute,
   ApiPublicHooksSyncEspnHoopsRoute: ApiPublicHooksSyncEspnHoopsRoute,
   ApiPublicHooksValueBoardWarmRoute: ApiPublicHooksValueBoardWarmRoute,
   ApiPublicHooksWaiverDigestRoute: ApiPublicHooksWaiverDigestRoute,

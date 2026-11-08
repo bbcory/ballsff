@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowUpRight, Database, History, Link as LinkIcon, Radio, Wand2, ListOrdered, ShieldCheck, LayoutDashboard } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarDays, Database, History, Link as LinkIcon, Radio, Wand2, ListOrdered, ShieldCheck, LayoutDashboard } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,8 @@ import { useAuth } from "@/lib/auth";
 import { CreatorTeamAccess } from "./team-access";
 import { CreatorGuide } from "./creator-guide";
 
-export type StudioTab = "home" | "rankings" | "review" | "queue" | "content" | "intel" | "history" | "library";
-const tabs = [{ key:"home",label:"Overview",detail:"Your workspace",icon:LayoutDashboard }, { key:"rankings",label:"Rankings Desk",detail:"Personal boards & tiers",icon:ListOrdered }, { key: "content", label: "Production", detail: "Create cards, comparisons & charts", icon: Wand2 }, { key: "queue", label: "Live Stream Desk", detail: "Viewer decisions", icon: Radio }, { key: "intel", label: "Research Desk", detail: "Model picks, dossiers & metrics", icon: Database }, { key: "library", label: "Saved work", detail: "Reopen posts & presentations", icon: History }, {key:"review",label:"Editorial Review",detail:"App-wide approvals",icon:ShieldCheck}] as const;
+export type StudioTab = "calendar" | "home" | "rankings" | "review" | "queue" | "content" | "intel" | "history" | "library";
+const tabs = [{ key:"home",label:"Overview",detail:"Your workspace",icon:LayoutDashboard }, { key:"calendar",label:"Calendar",detail:"What posts when, and who posts it",icon:CalendarDays }, { key:"rankings",label:"Rankings Desk",detail:"Personal boards & tiers",icon:ListOrdered }, { key: "content", label: "Production", detail: "Create cards, comparisons & charts", icon: Wand2 }, { key: "queue", label: "Live Stream Desk", detail: "Viewer decisions", icon: Radio }, { key: "intel", label: "Research Desk", detail: "Model picks, dossiers & metrics", icon: Database }, { key: "library", label: "Saved work", detail: "Reopen posts & presentations", icon: History }, {key:"review",label:"Editorial Review",detail:"App-wide approvals",icon:ShieldCheck}] as const;
 
 export function CreatorWorkspace({ tab, onTab, children }: { tab: StudioTab; onTab: (tab: StudioTab) => void; children: ReactNode }) {
   const { isSiteAdmin } = useAuth();

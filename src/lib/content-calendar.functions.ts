@@ -1,0 +1,240 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertStudioAccess } from "./creator-access";
+
+/**
+ * Content calendar for the Creator Studio. The whole team can see it; only the
+ * site admin plans, assigns and approves. A creator works the posts assigned
+ * to them: edit the graphic, submit it for approval, and mark TikTok posts
+ * posted once the admin approved them. X posts publish themselves after
+ * approval, so a creator never posts to the BB Sports X account directly.
+ */
+
+type Ctx = { userId: string; supabase: { rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> } };
+
+async function roles(context: Ctx) {
+  const [{ data: studio, error }, { data: admin }] = await Promise.all([
+    context.supabase.rpc("can_access_creator_studio"),
+    context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+  ]);
+  assertStudioAccess(studio as boolean | null, error);
+  return { admin: admin === true };
+}
+
+async function load() {
+  return await import("./content-calendar.server");
+}
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const getContentCalendar = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ from: day, to: day }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    const s = await load();
+    const conn = await s.db();
+    let { data: rows, error } = await conn.from("content_calendar").select("*").gte("day", data.from).lte("day", data.to).order("post_at");
+    // First visit after setup: plan the next three weeks right away instead of waiting for the job.
+    if (admin && !error && !(rows ?? []).length) {
+      await s.ensurePlan(21).catch(() => null);
+      ({ data: rows, error } = await conn.from("content_calendar").select("*").gte("day", data.from).lte("day", data.to).order("post_at"));
+    }
+    if (error) throw new Error("Couldn't load the calendar.");
+    const list = (rows ?? []) as import("./content-calendar.server").CalendarRow[];
+    const ids = [...new Set(list.flatMap((r) => [r.assignee, r.approved_by, r.posted_by]).filter((x): x is string => Boolean(x)))];
+    const { data: people } = ids.length ? await conn.from("profiles").select("user_id, display_name, username").in("user_id", ids) : { data: [] };
+    const names = Object.fromEntries((people ?? []).map((p: { user_id: string; display_name: string | null; username: string | null }) => [p.user_id, p.display_name || p.username || "Creator"]));
+    const { xKeysFrom } = await import("./x-post");
+    return { rows: list.map((r) => ({ ...r, image_path: r.image_path ? "saved" : null })), names, me: context.userId, admin, xConnected: Boolean(xKeysFrom(process.env as Record<string, string | undefined>)) };
+  });
+
+/** Site admin: the studio team for assigning jobs. */
+export const getCalendarTeam = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    if (!admin) return [];
+    const { data, error } = await context.supabase.rpc("creator_team_directory", { search_text: "" });
+    if (error) throw new Error("Couldn't load the team.");
+    return (data ?? []) as { user_id: string; display_name: string; username: string; studio_role: string }[];
+  });
+
+async function rowFor(id: string) {
+  const s = await load();
+  const conn = await s.db();
+  const { data } = await conn.from("content_calendar").select("*").eq("id", id).maybeSingle();
+  if (!data) throw new Error("That post isn't on the calendar anymore.");
+  return { s, conn, row: data as import("./content-calendar.server").CalendarRow };
+}
+
+const now = () => new Date().toISOString();
+
+export const updateCalendarItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid(),
+    assignee: z.string().uuid().nullable().optional(),
+    status: z.enum(["planned", "ready", "skipped"]).optional(),
+    caption: z.string().max(2200).optional(),
+    notes: z.string().max(500).optional(),
+    postTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+    config: z.unknown().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    const { conn, row } = await rowFor(data.id);
+    const mine = row.assignee === context.userId;
+    if (!admin && !mine) throw new Error("Only the admin or the assigned creator can change this post.");
+    if (!admin && (data.assignee !== undefined || data.status !== undefined || data.postTime !== undefined)) throw new Error("Only the admin can reassign, reschedule or skip posts.");
+    if (["posted"].includes(row.status) && data.config !== undefined) throw new Error("This post already went out.");
+    const patch: Record<string, unknown> = { updated_at: now() };
+    if (data.assignee !== undefined) { patch["assignee"] = data.assignee; patch["reminded_at"] = null; }
+    if (data.status !== undefined) patch["status"] = data.status;
+    if (data.caption !== undefined) patch["caption"] = data.caption;
+    if (data.notes !== undefined) patch["notes"] = data.notes;
+    if (data.config !== undefined) patch["config"] = data.config;
+    if (data.postTime !== undefined) {
+      const { easternToUtc } = await import("./content-plan");
+      patch["post_time"] = data.postTime; patch["post_at"] = easternToUtc(row.day, data.postTime); patch["reminded_at"] = null;
+    }
+    // Edits after approval need a fresh approval.
+    if (row.status === "approved" && (data.config !== undefined || data.caption !== undefined) && !admin) patch["status"] = "submitted";
+    const { error } = await conn.from("content_calendar").update(patch).eq("id", data.id);
+    if (error) throw new Error("Couldn't save this post.");
+    if (data.assignee && data.assignee !== context.userId) {
+      const { notify } = await import("./notify.server");
+      await notify([data.assignee], "league_announcements", { title: `New post job: ${row.title}`, body: `${row.platform === "x" ? "X" : row.platform === "tiktok" ? "TikTok" : "Instagram"} · ${row.day} at ${row.post_time} ET. Open the calendar in Creator Studio.`, path: "/admin/creator" }).catch(() => null);
+    }
+    return { ok: true };
+  });
+
+/** Site admin: assign every post on one app in a date range to one person (or nobody). */
+export const assignCalendarRange = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ from: day, to: day, platform: z.enum(["x", "tiktok", "instagram", "all"]), assignee: z.string().uuid().nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    if (!admin) throw new Error("Only the admin assigns posts.");
+    const s = await load();
+    const conn = await s.db();
+    let q = conn.from("content_calendar").update({ assignee: data.assignee, reminded_at: null, updated_at: now() }).gte("day", data.from).lte("day", data.to).not("status", "in", "(posted,skipped)");
+    if (data.platform !== "all") q = q.eq("platform", data.platform);
+    const { error } = await q;
+    if (error) throw new Error("Couldn't assign those posts.");
+    if (data.assignee && data.assignee !== context.userId) {
+      const { notify } = await import("./notify.server");
+      await notify([data.assignee], "league_announcements", { title: "You have new post jobs", body: `${data.platform === "all" ? "All posts" : data.platform === "x" ? "X posts" : data.platform === "tiktok" ? "TikTok posts" : "Instagram posts"} from ${data.from} to ${data.to}. Open the calendar in Creator Studio.`, path: "/admin/creator" }).catch(() => null);
+    }
+    return { ok: true };
+  });
+
+/** Re-pick players for one post from the latest data. */
+export const refreshCalendarItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    const { s, row } = await rowFor(data.id);
+    if (!admin && row.assignee !== context.userId) throw new Error("Only the admin or the assigned creator can refresh this post.");
+    if (["posted", "approved"].includes(row.status)) throw new Error("Approved or posted posts can't be refreshed.");
+    return s.prepareUpcoming(Date.now(), row.id);
+  });
+
+const imageInput = z.object({
+  id: z.string().uuid(),
+  image: z.string().min(100).max(9_000_000).nullable(),
+  mime: z.enum(["image/png", "image/jpeg"]).default("image/png"),
+  caption: z.string().max(2200),
+  config: z.unknown(),
+});
+
+function bytesOf(b64: string) {
+  const raw = atob(b64);
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+/** Creator: send the finished post to the admin. */
+export const submitCalendarItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => imageInput.omit({ image: true, mime: true }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    const { conn, row } = await rowFor(data.id);
+    if (!admin && row.assignee !== context.userId) throw new Error("This post isn't assigned to you.");
+    if (["posted"].includes(row.status)) throw new Error("This post already went out.");
+    await conn.from("content_calendar").update({ status: "submitted", caption: data.caption, config: data.config, updated_at: now() }).eq("id", data.id);
+    const { data: admins } = await conn.from("user_roles").select("user_id").eq("role", "admin");
+    const { notify } = await import("./notify.server");
+    await notify((admins ?? []).map((a: { user_id: string }) => a.user_id), "league_announcements", { title: `Ready for approval: ${row.title}`, body: `${row.platform === "x" ? "X" : "TikTok"} · ${row.day} at ${row.post_time} ET`, path: "/admin/creator" }).catch(() => null);
+    return { ok: true };
+  });
+
+/**
+ * Site admin: approve a post. For X the rendered graphic is saved privately
+ * and posts itself at its time (right away if the time has passed). For
+ * TikTok the assignee gets the go-ahead to post it by hand.
+ */
+export const approveCalendarItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => imageInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    if (!admin) throw new Error("Only the admin approves posts.");
+    const { s, conn, row } = await rowFor(data.id);
+    if (row.status === "posted") throw new Error("This post already went out.");
+    let image_path: string | null = row.image_path;
+    if (row.platform === "x") {
+      if (!data.image) throw new Error("Render the graphic before approving an X post.");
+      const bytes = bytesOf(data.image);
+      if (bytes.length > 5 * 1024 * 1024) throw new Error("This image is over X's 5 MB limit.");
+      const ext = data.mime === "image/jpeg" ? "jpg" : "png";
+      image_path = `${row.id}.${ext}`;
+      const { error } = await conn.storage.from(s.BUCKET).upload(image_path, bytes, { contentType: data.mime, upsert: true });
+      if (error) throw new Error("Couldn't save the graphic for posting. Try again.");
+      if (data.caption.length > 280) throw new Error("X posts are 280 characters or fewer.");
+    }
+    await conn.from("content_calendar").update({ status: "approved", caption: data.caption, config: data.config, image_path, approved_by: context.userId, approved_at: now(), error: null, reminded_at: null, updated_at: now() }).eq("id", data.id);
+    if (row.assignee && row.assignee !== context.userId && row.platform !== "x") {
+      const { notify } = await import("./notify.server");
+      await notify([row.assignee], "league_announcements", { title: `Approved: ${row.title}`, body: `Post it on TikTok at ${row.post_time} ET, then tap Mark posted.`, path: "/admin/creator" }).catch(() => null);
+    }
+    const due = row.platform === "x" && Date.parse(row.post_at) <= Date.now();
+    if (due) {
+      const { row: fresh } = await rowFor(data.id);
+      const posted = await s.publishX(fresh);
+      return { ok: true, posted: posted.url };
+    }
+    return { ok: true, posted: null };
+  });
+
+/** Site admin: publish an approved X post right now. */
+export const postCalendarNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    if (!admin) throw new Error("Only the admin posts to X.");
+    const { s, conn, row } = await rowFor(data.id);
+    if (row.platform !== "x") throw new Error("Only X posts publish from here.");
+    if (!["approved", "failed"].includes(row.status)) throw new Error("Approve this post first.");
+    try { return { ok: true, url: (await s.publishX(row)).url }; } catch (e) {
+      const message = e instanceof Error ? e.message : "X post failed.";
+      await conn.from("content_calendar").update({ status: "failed", error: message, updated_at: now() }).eq("id", data.id);
+      throw new Error(message);
+    }
+  });
+
+/** The admin, or the assigned creator after approval, marks a hand-posted (TikTok) post as done. */
+export const markCalendarPosted = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), url: z.string().url().max(400).nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    const { conn, row } = await rowFor(data.id);
+    if (!admin && !(row.assignee === context.userId && row.status === "approved")) throw new Error("The admin approves this post before it goes out.");
+    if (data.url && !/^https:\/\/(www\.|vm\.|m\.)?(tiktok|instagram|x|twitter)\.com\//i.test(data.url)) throw new Error("That doesn't look like a TikTok, Instagram or X link.");
+    await conn.from("content_calendar").update({ status: "posted", posted_by: context.userId, posted_at: now(), post_url: data.url, updated_at: now() }).eq("id", data.id);
+    return { ok: true };
+  });

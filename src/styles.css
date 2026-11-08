@@ -1294,6 +1294,58 @@ html[data-design="premium"] :is(h2, h3, summary).uppercase:is([class*="tracking-
 .social-graphic.creator-square .social-rank-number strong { font-size: 28px; }
 .social-t-tough { background-image: linear-gradient(110deg, color-mix(in oklab, var(--destructive) 14%, transparent), transparent 55%); }
 
+/* Graphic looks — five black + gold designs the calendar rotates so the */
+/* feed never repeats. "metal" is the base design above.                */
+/* Blitz: angled gold banner behind the title, heavy ghost numbers. */
+.social-graphic.look-blitz::after { background: linear-gradient(118deg, transparent 0 58%, color-mix(in oklab, var(--creator-gold) 7%, transparent) 58% 66%, transparent 66%), var(--creator-lines); }
+.social-graphic.look-blitz .social-kicker { align-self: flex-start; padding: 5px 14px 5px 12px; background: var(--creator-metal); color: var(--creator-ink); clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); letter-spacing: .24em; }
+.social-graphic.look-blitz .social-kicker::before { display: none; }
+.social-graphic.look-blitz .social-title { font-size: 60px; font-style: italic; transform: skewX(-6deg); transform-origin: left; padding-left: 4px; }
+.social-graphic.look-blitz .social-player, .social-graphic.look-blitz .social-rank-row { border-radius: 6px; border-width: 0 0 0 5px; border-left-color: var(--creator-gold); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+.social-graphic.look-blitz .social-rank-n, .social-graphic.look-blitz .social-player-top > span:first-child { font-size: 46px; font-style: italic; -webkit-text-stroke: 1.6px var(--creator-gold); }
+.social-graphic.look-blitz .social-take { border-left-width: 5px; border-radius: 0; }
+
+/* Scoreboard: stadium board — flat rows, ruled grid, gold tabular digits. */
+.social-graphic.look-scoreboard::after { background: repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in oklab, var(--foreground) 2.2%, transparent) 3px 4px); }
+.social-graphic.look-scoreboard header { background: color-mix(in oklab, var(--creator-gold) 10%, transparent); margin: -6px -10px 0; padding: 8px 10px 10px; border: 1px solid color-mix(in oklab, var(--creator-gold) 35%, transparent) !important; border-radius: 10px; }
+.social-graphic.look-scoreboard .social-title { background: none; color: var(--creator-gold); -webkit-text-fill-color: var(--creator-gold); letter-spacing: .04em; font-size: 50px; }
+.social-graphic.look-scoreboard .social-kicker { font-family: var(--font-mono); letter-spacing: .18em; }
+.social-graphic.look-scoreboard .social-player, .social-graphic.look-scoreboard .social-rank-row { border-radius: 4px; background: color-mix(in oklab, var(--creator-panel) 92%, black); box-shadow: none; border-color: color-mix(in oklab, var(--creator-paper) 12%, transparent); }
+.social-graphic.look-scoreboard .social-rank-row:first-child { border-color: var(--creator-gold); }
+.social-graphic.look-scoreboard .social-rank-number strong, .social-graphic.look-scoreboard .social-player-number strong, .social-graphic.look-scoreboard .social-facts strong { font-family: var(--font-mono); font-weight: 700; color: var(--creator-gold); -webkit-text-fill-color: var(--creator-gold); letter-spacing: -.02em; }
+.social-graphic.look-scoreboard .social-rank-n { font-family: var(--font-mono); -webkit-text-fill-color: var(--creator-ink); background: var(--creator-gold); border-radius: 4px; font-size: 26px; padding: 4px 0; }
+.social-graphic.look-scoreboard .social-facts > div { border-radius: 3px; }
+
+/* Headline: oversized two-tone title over a faint BB watermark. */
+.social-graphic.look-headline::after { content: "BB"; display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; font-family: var(--font-display); font-size: 420px; line-height: 1; color: color-mix(in oklab, var(--creator-gold) 5%, transparent); background: none; letter-spacing: -.04em; }
+.social-graphic.look-headline .social-title { font-size: 72px; line-height: .86; background: linear-gradient(180deg, #fff 0 52%, var(--creator-gold) 52% 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.social-graphic.look-headline .social-kicker { letter-spacing: .4em; }
+.social-graphic.look-headline .social-player, .social-graphic.look-headline .social-rank-row { background: color-mix(in oklab, var(--creator-paper) 5%, transparent); border-color: transparent; box-shadow: none; border-radius: 22px; }
+.social-graphic.look-headline .social-rank-row:first-child { background: color-mix(in oklab, var(--creator-gold) 12%, transparent); }
+.social-graphic.look-headline .social-rank-n { -webkit-text-stroke: 0; -webkit-text-fill-color: var(--creator-gold); }
+
+/* Carbon: woven carbon texture, hairline gold frames, square corners. */
+.social-graphic.look-carbon::after { background: repeating-linear-gradient(45deg, color-mix(in oklab, var(--foreground) 2.5%, transparent) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, color-mix(in oklab, black 30%, transparent) 0 2px, transparent 2px 6px); opacity: 1; }
+.social-graphic.look-carbon .social-player, .social-graphic.look-carbon .social-rank-row { border-radius: 0; border: 1px solid color-mix(in oklab, var(--creator-gold) 55%, transparent); background: color-mix(in oklab, var(--creator-panel) 85%, transparent); box-shadow: inset 0 0 0 3px color-mix(in oklab, black 50%, transparent); }
+.social-graphic.look-carbon .social-title { letter-spacing: .03em; font-size: 56px; }
+.social-graphic.look-carbon .social-kicker::before { width: 60px; }
+.social-graphic.look-carbon .social-portrait { border-radius: 0 !important; }
+.social-graphic.look-carbon .social-facts > div, .social-graphic.look-carbon .social-take { border-radius: 0; }
+
+/* Square posts keep looks compact. */
+.social-graphic.creator-square.look-blitz .social-title, .social-graphic.creator-square.look-headline .social-title, .social-graphic.creator-square.look-carbon .social-title, .social-graphic.creator-square.look-scoreboard .social-title { font-size: 36px; }
+.social-graphic.creator-square.look-headline::after { font-size: 260px; }
+.social-graphic.creator-square.look-blitz .social-rank-n { font-size: 26px; }
+
+/* Content calendar */
+.cal-next { background: linear-gradient(100deg, color-mix(in oklab, var(--creator-gold) 12%, var(--creator-panel)), var(--creator-panel) 70%); box-shadow: 0 0 30px color-mix(in oklab, var(--creator-gold) 10%, transparent); }
+.cal-toolbar { background: color-mix(in oklab, var(--creator-ink) 90%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.cal-day[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--creator-gold); }
+.cal-card { background: var(--creator-player); box-shadow: inset 0 1px 0 color-mix(in oklab, white 5%, transparent); }
+.cal-card:hover { background: var(--creator-selected); }
+.cal-timeline > li { position: relative; }
+.cal-editor-bar { background: color-mix(in oklab, var(--creator-ink) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 1px 0 color-mix(in oklab, var(--creator-gold) 25%, transparent); }
+
 /* Creator Studio shell v2: premium masthead, always-visible sticky desk pills. */
 .creator-title { letter-spacing: .01em; }
 .creator-title-gold { background: var(--creator-metal); -webkit-background-clip: text; background-clip: text; color: transparent; }

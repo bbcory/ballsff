@@ -1,4 +1,4 @@
-export type GuideTab = "home" | "rankings" | "content" | "intel" | "library" | "queue" | "review";
+export type GuideTab = "calendar" | "home" | "rankings" | "content" | "intel" | "library" | "queue" | "review";
 export type GuidePage = { title: string; lead: string; points: string[]; tab?: GuideTab; adminOnly?: boolean };
 
 const PAGES: GuidePage[] = [
@@ -13,6 +13,14 @@ const PAGES: GuidePage[] = [
     "This week’s research lists top model picks you can jump straight into.",
     "Create a rankings board starts a new board in one tap.",
     "Quick create opens Production with a topic already chosen — Waivers, Booms, Matchup watch, Sit 'em and more. You pick the players next.",
+  ] },
+  { title: "Calendar", lead: "Every planned post on X and TikTok, at research-backed times, with who's doing it.", tab: "calendar", points: [
+    "Week view: tap a day, then a post. Month view shows the whole month at a glance; tap a day to jump to it.",
+    "Players are picked automatically about a day before each post: no injured, bye-week or already-kicked-off players, nobody who appeared in the last three days.",
+    "My jobs shows only the posts assigned to you. You get a push when you're given a job and 20 minutes before it's due.",
+    "Open editor shows the post in the normal builder. Change players, takes or the look, then Submit for approval.",
+    "After Cory approves a TikTok post, save the slides, post them on TikTok with the caption, and tap Mark posted. X posts publish themselves once approved.",
+    "Why these times explains the research behind every slot.",
   ] },
   { title: "Rankings Desk", lead: "Build your own NFL rankings. Your boards are private until you submit them.", tab: "rankings", points: [
     "Pick Weekly or Rest of season, then the season, week and scoring.",

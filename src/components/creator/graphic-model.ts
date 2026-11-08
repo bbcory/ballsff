@@ -24,6 +24,20 @@ export const GRAPHIC_TEMPLATES = [
   { key: "superlatives", question: "Who did the quiet work?", title: "Weekly unsung heroes", category: "Weekly recap", tone: "dynasty", cta: "Give the overlooked performances their flowers." },
 ] as const;
 export type GraphicTemplate = typeof GRAPHIC_TEMPLATES[number]["key"];
+
+/**
+ * Visual looks, all black + gold BB Sports. The calendar rotates them so a
+ * feed never shows the same design twice in a row; the builder lets you pick.
+ */
+export const GRAPHIC_LOOKS = [
+  { key: "metal", label: "Metal", detail: "The classic: gold rule, framed cards" },
+  { key: "blitz", label: "Blitz", detail: "Angled gold banner, bold ghost numbers" },
+  { key: "scoreboard", label: "Scoreboard", detail: "Stadium board: flat rows, gold digits" },
+  { key: "headline", label: "Headline", detail: "Huge two-tone title, BB watermark" },
+  { key: "carbon", label: "Carbon", detail: "Carbon weave, hairline gold frames" },
+] as const;
+export type GraphicLook = typeof GRAPHIC_LOOKS[number]["key"];
+const LOOK_KEYS = GRAPHIC_LOOKS.map((l) => l.key) as [GraphicLook, ...GraphicLook[]];
 const TEMPLATE_KEYS = GRAPHIC_TEMPLATES.map((t) => t.key) as [GraphicTemplate, ...GraphicTemplate[]];
 
 /** Rating per player: 1–5 on the topic's scale, or a direct Hold/Bench/Move on call. */
@@ -42,6 +56,7 @@ export const graphicConfigSchema = z.object({
   highlights: z.array(z.string().max(20)).max(8).default([]),
   gameId: z.string().max(40).default(""),
   stat: z.enum(["targets", "carries", "yards", "points", "snap"]).default("targets"),
+  look: z.enum(LOOK_KEYS).default("metal"),
 }).superRefine((c, ctx) => {
   if (new Set(c.ids).size !== c.ids.length) ctx.addIssue({ code: "custom", message: "A player can only appear once." });
 });
@@ -49,7 +64,7 @@ export type GraphicConfig = z.infer<typeof graphicConfigSchema>;
 /** A blank, valid post of one topic — used by Quick create. Players are picked in the builder. */
 export function starterConfig(template: GraphicTemplate): GraphicConfig {
   const info = GRAPHIC_TEMPLATES.find((t) => t.key === template) ?? GRAPHIC_TEMPLATES[0];
-  return { kind: "social_graphic", template, preset: "ppr", ids: [], headline: info.title, caption: "", week: 1, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "", stat: "targets" };
+  return { kind: "social_graphic", template, preset: "ppr", ids: [], headline: info.title, caption: "", week: 1, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "", stat: "targets", look: "metal" };
 }
 export const templateInfo = (key: GraphicTemplate) => GRAPHIC_TEMPLATES.find((t) => t.key === key) ?? GRAPHIC_TEMPLATES[0];
 export const numberLabel = (n: number | null | undefined, suffix = "") => typeof n === "number" && Number.isFinite(n) ? `${n.toFixed(1)}${suffix}` : "—";

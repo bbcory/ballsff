@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08: Creator Studio content calendar, X auto-posting, new graphic looks
+
+- **Migration `0201_content_calendar.sql`** (journal + snapshot added): table `content_calendar` (studio team reads via can_access_creator_studio; all writes through server fns with the service role), private storage bucket `social-posts`, cron `content-plan` (:11 and :41 every hour) and `social-publish` (every 2 min).
+- **New hooks**: `content-plan`, `social-publish` (routeTree.gen.ts updated the generator's way, 11 entries each).
+- **Pure + tested**: `src/lib/content-plan.ts` (weekly in-season and offseason plan per app with research-backed Eastern times, look rotation, captions/X text ≤280 with no links, Eastern→UTC), `src/lib/content-picks.ts` (context-aware player and trade selection), `src/lib/x-post.ts` (OAuth 1.0a signing checked against X's published example; v2 media upload + post). Tests: `tests/content-calendar.test.ts`, `tests/content-picks.test.ts`.
+- **I/O**: `content-calendar.server.ts` (ensurePlan, prepareUpcoming, remindDue, publishX, publishDue), `content-calendar.functions.ts` (list, team, update, bulk assign, refresh picks, submit, approve, post now, mark posted). Admin-only plan/assign/approve; creators edit and submit assigned posts; creators never post to X.
+- **UI**: new Calendar tab first in Creator Studio (`components/creator/content-calendar.tsx`): next-up card, week strip + day timeline, month grid, filters (app, My jobs), weekly status counts, bulk assign, post sheet (caption, notes, time, assignee, skip, new picks, post now, mark posted), full-screen editor that reuses GraphicBuilder / TradePostBuilder via `calendarApi`, and a "Why these times" research sheet.
+- **Graphic looks**: `config.look` (metal, blitz, scoreboard, headline, carbon) on social graphics and trade posts (`tradePostSchema` gains optional look/format); Look picker in the builder's Layout & extras; CSS block "Graphic looks" in styles.css. Builder skips saving device defaults when opened from the calendar.
+- Creator guide gets a Calendar page.
+
 ## 2026-11-08 — Event-sport Stubs, My Day, My Week, rivalries, Live Picks, Discord auto-posts (phone session)
 
 **Migrations `0199_live_picks`** (new `live_picks` table: own-row select for users, writes service-only; `predict_ledger_once_idx` rebuilt to include `live_pick` / `live_pick_streak`) and **`0200_discord_auto_posts`** (service-only `discord_posts` + `discord-auto` cron every minute). Both features do nothing until applied.
