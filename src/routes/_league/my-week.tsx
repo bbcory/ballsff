@@ -132,7 +132,7 @@ function Week({ w }: { w: MyWeek }) {
       </Section>
 
       {/* Cards */}
-      <Section icon={<Layers className="h-3.5 w-3.5" />} title="Cards" empty={w.cards.packs === 0 ? "No packs opened last week." : null} action={<Link to="/cards" className="text-[10px] font-semibold uppercase text-primary">Cards</Link>}>
+      <Section icon={<Layers className="h-3.5 w-3.5" />} title="Cards" empty={w.cards.packs === 0 ? "No packs opened last week." : null} action={<Link to="/cards" search={{ view: "binder", u: undefined }} className="text-[10px] font-semibold uppercase text-primary">Cards</Link>}>
         <div className="panel p-3">
           {w.cards.bestCard ? (
             <div className="mb-3 rounded-xl border border-primary/30 bg-primary/8 p-3">
