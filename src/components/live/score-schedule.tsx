@@ -13,6 +13,8 @@ interface Props {
   variant?: "grid" | "list";
   /** Game already shown as the featured card above the list. */
   excludeId?: string | null;
+  /** Small league tag per game (soccer's all-competitions day). */
+  leagueLabel?: ((game: ScoreBoxGame) => string) | undefined;
 }
 
 const GROUPS = [
@@ -23,7 +25,7 @@ const GROUPS = [
 
 /** A full slate separated by game state so users can scan the day immediately.
  *  Favorite-team and pinned games lead in their own "My games" group. */
-export function ScoreSchedule({ games: allGames, date, favorites, competition = "", variant = "grid", excludeId = null }: Props) {
+export function ScoreSchedule({ games: allGames, date, favorites, competition = "", variant = "grid", excludeId = null, leagueLabel }: Props) {
   const games = excludeId ? allGames.filter((g) => g.externalId !== excludeId) : allGames;
   const { pinned, toggle } = usePinnedGames();
   const isMine = (g: ScoreBoxGame) =>
@@ -40,6 +42,7 @@ export function ScoreSchedule({ games: allGames, date, favorites, competition = 
       competition={competition}
       pinned={pinned.includes(game.externalId)}
       onTogglePin={() => toggle(game.externalId)}
+      leagueLabel={leagueLabel?.(game) ?? ""}
     />
   );
   if (variant === "list") {
@@ -52,6 +55,7 @@ export function ScoreSchedule({ games: allGames, date, favorites, competition = 
         favoriteCodes={favorites}
         pinned={pinned.includes(game.externalId)}
         onTogglePin={() => toggle(game.externalId)}
+        leagueLabel={leagueLabel?.(game) ?? ""}
       />
     );
     const LIST_TITLES = { in: "Live", pre: "Later", post: "Final" } as const;

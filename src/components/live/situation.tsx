@@ -9,6 +9,7 @@
  */
 
 import { useState } from "react";
+import { SoccerPitch } from "@/components/live/soccer-bits";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
 import type {
@@ -513,14 +514,47 @@ function Hockey({
 
 function Soccer({ card, homeCode = "Home", awayCode = "Away" }: { card: SoccerSituation; homeCode?: string | undefined; awayCode?: string | undefined }) {
   const [lineups, setLineups] = useState(false);
+  const hasXi = (card.xi?.length ?? 0) > 0;
+  const row = (label: string, away: string | number, home: string | number, awayN: number, homeN: number) => {
+    const total = awayN + homeN;
+    const awayPct = total > 0 ? (awayN / total) * 100 : 50;
+    return (
+      <div key={label} className="space-y-0.5">
+        <div className="flex items-center justify-between text-[11px] tabular-nums">
+          <span className="font-semibold">{away}</span>
+          <span className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
+          <span className="font-semibold">{home}</span>
+        </div>
+        <div className="flex h-1 overflow-hidden rounded-full bg-muted">
+          <span className="h-full bg-foreground/70" style={{ width: `${awayPct}%` }} />
+          <span className="h-full flex-1 bg-primary/70" />
+        </div>
+      </div>
+    );
+  };
   return (
-    <Shell title="Match flow" forceOpen={lineups} note={card.formation.away || card.formation.home ? `${card.formation.away || "—"} · ${card.formation.home || "—"}` : "Live team stats"} right={<button type="button" onClick={() => setLineups((value) => !value)} className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase text-foreground">{lineups ? "Stats" : "Lineups"}</button>}>
+    <Shell
+      title="Match flow"
+      forceOpen={lineups}
+      note={card.formation.away || card.formation.home ? `${awayCode} ${card.formation.away || "—"} · ${homeCode} ${card.formation.home || "—"}` : "Live team stats"}
+      right={(hasXi || card.lineups.home.length > 0) ? <button type="button" onClick={() => setLineups((value) => !value)} className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase text-foreground">{lineups ? "Stats" : "Lineups"}</button> : undefined}
+    >
       {lineups ? (
-        <div className="grid grid-cols-2 gap-3"><div><p className="mb-1 text-[9px] font-bold uppercase text-muted-foreground">{awayCode}</p>{card.lineups.away.map((player) => <Chip key={player.id} player={player} />)}</div><div><p className="mb-1 text-[9px] font-bold uppercase text-muted-foreground">{homeCode}</p>{card.lineups.home.map((player) => <Chip key={player.id} player={player} />)}</div></div>
+        hasXi ? (
+          <SoccerPitch xi={card.xi!} />
+        ) : (
+          <div className="grid grid-cols-2 gap-3"><div><p className="mb-1 text-[9px] font-bold uppercase text-muted-foreground">{awayCode}</p>{card.lineups.away.map((player) => <Chip key={player.id} player={player} />)}</div><div><p className="mb-1 text-[9px] font-bold uppercase text-muted-foreground">{homeCode}</p>{card.lineups.home.map((player) => <Chip key={player.id} player={player} />)}</div></div>
+        )
       ) : (
-        <div className="relative overflow-hidden rounded-lg border border-emerald-300/25 bg-emerald-950/80 px-3 py-2 text-white">
-          <div className="pointer-events-none absolute inset-2 border border-white/20"><span className="absolute left-1/2 top-0 h-full border-l border-white/20"/><span className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/20"/></div>
-          <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center"><div><strong className="text-sm">{awayCode}</strong><p className="text-xl font-bold tabular-nums">{card.shots.away}</p><span className="text-[9px] text-white/65">Shots · {card.shots.awayOnTarget} on goal</span></div><div className="space-y-1 text-[9px] text-white/70"><p>{card.possession.away ?? "—"}% · Poss · {card.possession.home ?? "—"}%</p><p>{card.corners.away} · Corners · {card.corners.home}</p><p>{card.cards.away} · Cards · {card.cards.home}</p></div><div><strong className="text-sm">{homeCode}</strong><p className="text-xl font-bold tabular-nums">{card.shots.home}</p><span className="text-[9px] text-white/65">Shots · {card.shots.homeOnTarget} on goal</span></div></div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{awayCode}</span><span>{homeCode}</span></div>
+          {card.possession.home != null || card.possession.away != null
+            ? row("Possession", `${card.possession.away ?? "—"}%`, `${card.possession.home ?? "—"}%`, card.possession.away ?? 0, card.possession.home ?? 0)
+            : null}
+          {row("Shots", card.shots.away, card.shots.home, card.shots.away, card.shots.home)}
+          {row("On target", card.shots.awayOnTarget, card.shots.homeOnTarget, card.shots.awayOnTarget, card.shots.homeOnTarget)}
+          {row("Corners", card.corners.away, card.corners.home, card.corners.away, card.corners.home)}
+          {row("Cards", card.cards.away, card.cards.home, card.cards.away, card.cards.home)}
         </div>
       )}
     </Shell>

@@ -49,6 +49,31 @@ export const GAME_ALERT_OPTIONS: Record<string, { id: GameAlertEvent; label: str
     { id: "score", label: "Every run" },
     { id: "final", label: "Final score" },
   ],
+  // Field sports reuse the same event ids: score = lead change, card = caution / red flag,
+  // period_end = stage or round complete.
+  nascar: [
+    { id: "start", label: "Green flag" },
+    { id: "score", label: "Lead changes" },
+    { id: "card", label: "Cautions and red flags" },
+    { id: "period_end", label: "Stage results" },
+    { id: "final", label: "Checkered flag" },
+  ],
+  f1: [
+    { id: "start", label: "Lights out" },
+    { id: "score", label: "Lead changes" },
+    { id: "card", label: "Safety car and red flags" },
+    { id: "final", label: "Chequered flag" },
+  ],
+  golf: [
+    { id: "start", label: "Round starts" },
+    { id: "score", label: "New leader" },
+    { id: "period_end", label: "End of each round" },
+    { id: "final", label: "Winner" },
+  ],
+  tennis: [
+    { id: "start", label: "Play starts" },
+    { id: "final", label: "Champion" },
+  ],
   soccer: [
     { id: "lineup", label: "Starting lineups" },
     { id: "start", label: "Kickoff" },

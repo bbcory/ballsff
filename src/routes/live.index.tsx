@@ -48,6 +48,7 @@ import { MomentRail } from "@/components/live/sport-moment";
 import { TopPlaysRail } from "@/components/live/career-moments";
 import { SportGlyph } from "@/components/live/sport-glyph";
 import { EventBoard, EventCompetitionPicker, EventStandingsView } from "@/components/live/event-sports";
+import { eventBoardQuery } from "@/lib/event-sports.functions";
 import { UfcCardList, UfcQuietFiller, UfcRankingsView } from "@/components/live/ufc";
 import {
   DEFAULT_SOCCER_COMPETITION,
@@ -67,11 +68,17 @@ export const Route = createFileRoute("/live/")({
     ...(isScopedCompetition(search["competition"]) ? { competition: search["competition"] } : {}),
     tab: search["tab"] === "standings" ? ("standings" as const) : ("scores" as const),
   }),
-  loaderDeps: ({ search }) => ({ sport: search.sport, date: search.date ?? "", competition: normalizeCompetition(search.sport, search.competition) }),
+  loaderDeps: ({ search }) => ({
+    sport: search.sport,
+    date: search.date ?? "",
+    // No league picked = soccer's all-competitions day.
+    competition: search.sport === "soccer" && !search.competition ? "all" : normalizeCompetition(search.sport, search.competition),
+  }),
   // Begin loading the slate when a Scores link is touched, in parallel with the screen's code.
   loader: ({ context, deps }) => {
     if (typeof window === "undefined") return;
-    void context.queryClient.prefetchQuery(scoreboardQuery(deps.sport, deps.date, deps.competition));
+    if (isEventSport(deps.sport)) void context.queryClient.prefetchQuery(eventBoardQuery(deps.sport, deps.competition));
+    else void context.queryClient.prefetchQuery(scoreboardQuery(deps.sport, deps.date, deps.competition));
   },
   head: () => ({
     meta: [
@@ -122,8 +129,16 @@ function ScoreboardPage() {
 
   // No date in the URL means "let the server pick the right day for this league".
   const keyDate = date ?? "";
-  const activeCompetition = normalizeCompetition(sport, competition);
-  const { data, isLoading, dataUpdatedAt, isFetching } = useQuery(scoreboardQuery(sport, keyDate, activeCompetition));
+  // Soccer opens on every competition's matches for the day; picking a league narrows it.
+  const allSoccer = sport === "soccer" && (!competition || competition === "all");
+  const activeCompetition = allSoccer ? "all" : normalizeCompetition(sport, competition);
+  // Standings, news, moments and graphs always need one real league.
+  const leagueCompetition = allSoccer ? DEFAULT_SOCCER_COMPETITION : activeCompetition;
+  // Field sports (NASCAR, F1, golf, tennis) have their own event board; the
+  // team-sport scoreboard would only crawl months of empty feeds for them.
+  const eventSport = isEventSport(sport);
+  const { data, isLoading, dataUpdatedAt, isFetching } = useQuery({ ...scoreboardQuery(sport, keyDate, activeCompetition), enabled: !eventSport });
+  const eventBoard = useQuery({ ...eventBoardQuery(sport, activeCompetition), enabled: eventSport });
   const day = data?.date ?? date ?? "";
   // The cache entry is keyed by the requested date; realtime matches it by sport, competition and the resolved day.
   useScoreboardRealtime(sport, keyDate, true, activeCompetition, day);
@@ -131,11 +146,11 @@ function ScoreboardPage() {
   // Live count per sport for the selector: one small request a minute, not every sport's full board.
   const liveCountsData = useQuery(liveCountsQuery).data;
   const liveCounts = useMemo(
-    () => Object.fromEntries(SPORTS.filter((item) => !isEventSport(item.key)).map((item) => [item.key, liveCountsData?.[item.key] ?? 0])) as Record<SportKey, number>,
+    () => Object.fromEntries(SPORTS.map((item) => [item.key, liveCountsData?.[item.key] ?? 0])) as Record<SportKey, number>,
     [liveCountsData],
   );
 
-  const standings = useQuery({ ...standingsQuery(sport, activeCompetition), enabled: tab === "standings" });
+  const standings = useQuery({ ...standingsQuery(sport, leagueCompetition), enabled: tab === "standings" });
 
   const games = useMemo(() => {
     let list = data?.games ?? [];
@@ -171,7 +186,7 @@ function ScoreboardPage() {
   const nextSlate = days.find((d) => d > day) ?? null;
   // Premium leads the board with the most important live game as a big card.
   const featured = premium && slate !== "mine" ? pickFeatured(shownGames, favorites, pinned) : null;
-  const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0, activeCompetition), enabled: tab === "scores" && Boolean(day) });
+  const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0, leagueCompetition), enabled: tab === "scores" && Boolean(day) });
   // Brackets stay hidden until a sport is within about a week of its postseason.
   const showBracket =
     sport !== "ufc" && !isEventSport(sport) && (bracketInSeason(sport) || games.some((g) => g.seasonType === "postseason"));
@@ -183,7 +198,7 @@ function ScoreboardPage() {
         date: next.resetDate || next.sport ? undefined : (next.date ?? day),
         tab: next.tab ?? tab,
         ...(() => {
-          const c = next.sport ? (next.sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : "") : next.competition ?? competition;
+          const c = next.sport ? "" : next.competition ?? competition;
           return c ? { competition: c } : {};
         })(),
       }) as never,
@@ -208,8 +223,17 @@ function ScoreboardPage() {
     }
   };
 
-  const subtitle =
-    liveCount > 0
+  const eventLive = (eventBoard.data?.events ?? []).filter((e) => e.state === "in");
+  const subtitle = eventSport
+    ? eventLive.length > 0
+      ? eventLive.length === 1
+        ? `Live · ${eventLive[0]!.name}${eventLive[0]!.headline ? ` · ${eventLive[0]!.headline}` : ""}`
+        : `${eventLive.length} events live`
+      : (() => {
+          const next = (eventBoard.data?.events ?? []).find((e) => e.state === "pre");
+          return next ? `Next · ${next.name}` : "Events and results";
+        })()
+    : liveCount > 0
       ? `${liveCount} game${liveCount === 1 ? "" : "s"} live now`
       : data?.seasonOver
         ? "Season over — last game played"
@@ -234,7 +258,11 @@ function ScoreboardPage() {
                 // Start the read the moment a finger lands, before the tap finishes.
                 onPointerDown={() => {
                   if (s.key === sport) return;
-                  const c = normalizeCompetition(s.key, s.key === "soccer" ? DEFAULT_SOCCER_COMPETITION : undefined);
+                  if (isEventSport(s.key)) {
+                    void queryClient.prefetchQuery(eventBoardQuery(s.key, ""));
+                    return;
+                  }
+                  const c = s.key === "soccer" ? "all" : normalizeCompetition(s.key, undefined);
                   void queryClient.prefetchQuery(scoreboardQuery(s.key, "", c));
                 }}
                 aria-label={SPORT_LONG_NAMES[s.key]}
@@ -281,11 +309,12 @@ function ScoreboardPage() {
         <section className="relative mb-2 rounded-xl border border-border/70 bg-surface-2/60 p-2">
           <button type="button" onClick={() => setCompetitionOpen((open) => !open)} className="flex w-full items-center gap-2 text-left">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400"><SportGlyph sport="soccer" /></span>
-            <span className="min-w-0 flex-1"><span className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Competition</span><span className="block truncate text-sm font-semibold">{soccerCompetition(activeCompetition)?.label}</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Competition</span><span className="block truncate text-sm font-semibold">{allSoccer ? (tab === "standings" ? `All competitions · ${soccerCompetition(leagueCompetition)?.label} table` : "All competitions") : soccerCompetition(activeCompetition)?.label}</span></span>
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${competitionOpen ? "rotate-180" : ""}`} />
           </button>
           {competitionOpen && (
             <div className="mt-2 max-h-72 space-y-3 overflow-y-auto border-t border-border/60 pt-2">
+              <button type="button" onClick={() => { setCompetitionOpen(false); go({ competition: "all", resetDate: true }); }} className={`min-h-9 w-full rounded-lg border px-2 text-left text-[11px] font-semibold ${allSoccer ? "border-primary/60 bg-primary/10 text-primary" : "border-border/60 bg-background text-foreground"}`}>All competitions<span className="block truncate text-[8px] font-normal text-muted-foreground">Every league's matches for the day, live first</span></button>
               {([
                 ["Top leagues", SOCCER_COMPETITIONS.filter((item) => item.tier === "primary")],
                 ["Featured cups", featuredSoccerCompetitions(day)],
@@ -331,7 +360,7 @@ function ScoreboardPage() {
               <Sparkles className="h-3.5 w-3.5" />Cards
             </Link>
           )}
-          <Link to="/live/analytics/$sport" params={{ sport }} search={{ competition: activeCompetition, mode: "players" }} className="flex items-center gap-1 text-primary active:opacity-70">
+          <Link to="/live/analytics/$sport" params={{ sport }} search={{ competition: leagueCompetition, mode: "players" }} className="flex items-center gap-1 text-primary active:opacity-70">
             <ChartNoAxesCombined className="h-3.5 w-3.5" />Graphs
           </Link>
           {sport !== "ufc" && !isEventSport(sport) && (
@@ -387,7 +416,7 @@ function ScoreboardPage() {
       ) : isEventSport(sport) ? (
         <>
           <EventBoard sport={sport as "nascar"} competition={activeCompetition} />
-          <SportNews key={`${sport}:${activeCompetition}`} sport={sport} competition={activeCompetition} />
+          <SportNews key={`${sport}:${leagueCompetition}`} sport={sport} competition={leagueCompetition} />
         </>
       ) : (
         <>
@@ -516,8 +545,8 @@ function ScoreboardPage() {
                {sport === "ufc" ? <UfcCardList date={day} /> : (
                  shownGames.length > 0 ? (
                    <>
-                     {featured ? <FeaturedGame game={featured} date={day} competition={activeCompetition} /> : null}
-                     <ScoreSchedule games={shownGames} date={day} favorites={favorites} competition={activeCompetition} variant={premium ? "list" : "grid"} excludeId={featured?.externalId ?? null} />
+                     {featured ? <FeaturedGame game={featured} date={day} competition={allSoccer ? featured.competition ?? "" : activeCompetition} /> : null}
+                     <ScoreSchedule games={shownGames} date={day} favorites={favorites} competition={allSoccer ? "" : activeCompetition} variant={premium ? "list" : "grid"} excludeId={featured?.externalId ?? null} leagueLabel={allSoccer ? (g) => soccerCompetition(g.competition)?.shortLabel ?? "" : undefined} />
                    </>
                  ) : (
                    <p className="rounded-md border border-border/60 bg-surface-2/50 p-3 text-center text-[11px] text-muted-foreground">No games match this filter.</p>
@@ -525,7 +554,7 @@ function ScoreboardPage() {
                )}
               {/* Big plays sit under the slate so scores are the first thing you see. */}
               <div className="mt-3">
-                <TopPlaysRail sport={sport} competition={activeCompetition} />
+                <TopPlaysRail sport={sport} competition={leagueCompetition} />
                 <MomentRail moments={moments.data?.moments ?? []} />
               </div>
               <PackReadyStrip className="mt-3" />
@@ -536,21 +565,21 @@ function ScoreboardPage() {
               {sport === "ufc" ? <UfcQuietFiller /> : games.length <= 2 && (
                 <SlowDaySection
                   sport={sport}
-                  competition={activeCompetition}
+                  competition={leagueCompetition}
                   onViewStandings={() => go({ tab: "standings" })}
                 />
               )}
             </>
           )}
           <div className="mt-6 border-t-2 border-border/80" aria-hidden />
-          <SportNews key={`${sport}:${activeCompetition}`} sport={sport} competition={activeCompetition} />
+          <SportNews key={`${sport}:${leagueCompetition}`} sport={sport} competition={leagueCompetition} />
         </>
       )}
 
       {calendarOpen && day && (
         <DateCalendar
           sport={sport}
-          competition={activeCompetition}
+          competition={leagueCompetition}
           selected={day}
           onPick={(picked) => {
             setCalendarOpen(false);

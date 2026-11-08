@@ -20,11 +20,17 @@ function clean(input: { sport?: string; date?: string; competition?: string }) {
 export const getScoreboard = createServerFn({ method: "GET" })
   .inputValidator((input: { sport?: string; date?: string; competition?: string; force?: boolean; quick?: boolean }) => ({
     ...clean(input ?? {}),
+    // Soccer's cross-competition day ("all") keeps its own marker past normalization.
+    allSoccer: input?.sport === "soccer" && input?.competition === "all",
     force: Boolean(input?.force),
     // Stored copy only, no feed pull: the first paint when switching sports. The normal read follows.
     quick: Boolean(input?.quick) && !input?.force,
   }))
   .handler(async ({ data }) => {
+    if (data.allSoccer) {
+      const { getSoccerDay } = await import("@/lib/soccer-day.server");
+      return getSoccerDay(data.date, data.force);
+    }
     const { listGames, syncScoreboard, resolveBestDate, gameDaysAround } = await import(
       "@/lib/sports-scores.server"
     );
@@ -189,6 +195,10 @@ export const getLiveCounts = createServerFn({ method: "GET" }).handler(async () 
     .limit(1000);
   const counts: Record<string, number> = {};
   for (const row of data ?? []) counts[row.sport] = (counts[row.sport] ?? 0) + 1;
+  // NASCAR, F1, golf and tennis live in stored event boards, not sport_games.
+  const { liveEventCounts } = await import("@/lib/event-snapshots.server");
+  const events = await liveEventCounts().catch(() => ({} as Record<string, number>));
+  for (const [sport, n] of Object.entries(events)) counts[sport] = (counts[sport] ?? 0) + n;
   return counts;
 });
 

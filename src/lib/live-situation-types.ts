@@ -1,4 +1,5 @@
 /** Shapes for the live situation panels. Client-safe (no server imports). */
+import type { SoccerLineup } from "./soccer-events";
 
 export interface PlayerChip {
   id: string;
@@ -93,6 +94,8 @@ export interface SoccerSituation {
   corners: { home: number; away: number };
   formation: { home: string; away: string };
   lineups: { home: PlayerChip[]; away: PlayerChip[] };
+  /** Starting XI in formation order plus substitutes used, for the pitch drawing. */
+  xi?: SoccerLineup[];
 }
 
 export interface FinalSummary {

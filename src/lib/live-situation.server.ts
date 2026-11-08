@@ -6,6 +6,7 @@
  * union so the screen has a single entry point, and any failure returns null so
  * the game page simply falls back to its existing layout.
  */
+import { soccerLineups, type SoccerRoster } from "./soccer-events";
 
 import { sportConfig, type SportKey } from "./sports-config";
 
@@ -102,6 +103,7 @@ async function soccerSituation(externalId: string, competition: string): Promise
     corners: { home: stat("home", ["woncorners", "cornerkicks"]), away: stat("away", ["woncorners", "cornerkicks"]) },
     formation: { home: rosterSide("home")?.formation ?? "", away: rosterSide("away")?.formation ?? "" },
     lineups: { home: lineup("home"), away: lineup("away") },
+    xi: soccerLineups(json.rosters as unknown as SoccerRoster[]).filter((l) => l.starters.length > 0),
   };
 }
 

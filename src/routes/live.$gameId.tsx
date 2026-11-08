@@ -9,6 +9,7 @@ import { ChevronRight, Ticket } from "lucide-react";
 import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 
 import { APP_NAME } from "@/lib/app-config";
+import { SoccerMatchSummary } from "@/components/live/soccer-bits";
 import { isEventSport, isSportKey, periodText, sportHasClock, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
@@ -348,6 +349,8 @@ function GameCenterPage() {
                ? { ...(game.status === "in" ? { here: "1" } : {}), sport, date: game.gameDate, game: gameId, ...(activeCompetition ? { competition: activeCompetition } : {}) }
                : null}
            />
+
+          {sport === "soccer" ? <SoccerMatchSummary game={game} live={live} /> : null}
 
           {/* Favorite-team toggles live in the header's alerts / actions menu, so the feed starts higher. */}
 

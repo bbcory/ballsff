@@ -253,7 +253,10 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
     if ((sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/.test(words)) {
       return { ...CUES.score, label: "Touchdown", Icon: Trophy };
     }
-    if (sport === "soccer") return { ...CUES.score, label: "Goal", Icon: Goal };
+    if (sport === "soccer") {
+      const label = /own goal/.test(words) ? "Own goal" : /penalty/.test(words) ? "Penalty goal" : /header/.test(words) ? "Header goal" : "Goal";
+      return { ...CUES.score, label, Icon: Goal };
+    }
     if (sport === "nhl") return { ...CUES.score, label: "Goal", Icon: Goal };
     if (isBaseball(sport) && /home run|homer/.test(words)) return { ...CUES.score, label: "Home run", Icon: Trophy };
     if (isHoops(sport)) {
@@ -262,12 +265,21 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
     return CUES.score;
   }
   if (sport === "soccer") {
+    if (/second yellow/.test(words)) return { ...CUES.turnover, label: "Second yellow", Icon: TriangleAlert };
     if (/red card/.test(words)) return { ...CUES.turnover, label: "Red card", Icon: TriangleAlert };
     if (/yellow card|booking/.test(words)) return { ...CUES.warning, label: "Yellow card", Icon: TriangleAlert };
-    if (/substitut/.test(words)) return { ...CUES.positive, label: "Substitution", Icon: ArrowRight };
-    if (/save/.test(words)) return { ...CUES.positive, label: "Save", Icon: Hand };
+    if (/\bvar\b|video assistant/.test(words)) return { ...CUES.neutral, label: "VAR check", Icon: Crosshair };
+    if (/penalty/.test(words) && /(saved|missed|miss|wide|over the bar|hits the)/.test(words)) return { ...CUES.turnover, label: "Penalty missed", Icon: Hand };
+    if (/penalty (conceded|awarded)|wins a penalty/.test(words)) return { ...CUES.warning, label: "Penalty", Icon: TriangleAlert };
+    if (/substitut/.test(words)) return { ...CUES.neutral, label: "Substitution", Icon: ArrowRight };
+    if (/attempt saved|is saved|save/.test(words)) return { ...CUES.positive, label: "Shot saved", Icon: Hand };
+    if (/attempt blocked|is blocked/.test(words)) return { ...CUES.neutral, label: "Shot blocked", Icon: Shield };
+    if (/hits the (bar|post|crossbar)|woodwork/.test(words)) return { ...CUES.warning, label: "Off the woodwork", Icon: Crosshair };
+    if (/attempt missed|misses|is (just )?(too high|wide)|high and wide/.test(words)) return { ...CUES.neutral, label: "Shot off target", Icon: Crosshair };
     if (/offside/.test(words)) return { ...CUES.warning, label: "Offside", Icon: TriangleAlert };
-    if (/var/.test(words)) return { ...CUES.neutral, label: "VAR", Icon: Crosshair };
+    if (/corner/.test(words)) return { ...CUES.neutral, label: "Corner", Icon: CircleDot };
+    if (/foul/.test(words)) return { ...CUES.warning, label: "Foul", Icon: TriangleAlert };
+    if (/half ends|first half ends|second half ends|match ends|full time|halftime/.test(words)) return { ...CUES.neutral, label: /match ends|full time|second half ends/.test(words) ? "Full time" : "Half time", Icon: CircleDot };
   }
   if (sport === "nfl" || sport === "ncaaf") {
     if (/penalt/i.test(words)) return { ...CUES.warning, label: "Penalty", Icon: TriangleAlert };

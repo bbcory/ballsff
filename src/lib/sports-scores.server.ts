@@ -8,7 +8,8 @@ import { isHoops, isBaseball } from "@/lib/sports-config";
  */
 
 import { scopeCompetition, normalizeCompetition, CFB_DIVISION_GROUPS, isCfbDivision } from "@/lib/college-divisions";
-import { easternDayKey, isCollege, sportConfig, type SportKey } from "./sports-config";
+import { easternDayKey, isCollege, isEventSport, sportConfig, type SportKey } from "./sports-config";
+import { parseForm, parseSoccerDetails, soccerRosterTables, soccerStatLine, type SoccerEvent, type SoccerRoster } from "./soccer-events";
 import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "./soccer-competitions";
 import { orderBasketballColumns } from "./box-score-order";
 
@@ -64,6 +65,11 @@ export interface SportGame {
   leaders: GameLeader[];
   broadcast: string;
   updatedAt: string;
+  /** Soccer: goals, cards, subs and shootout kicks in match order. */
+  events?: SoccerEvent[];
+  /** Soccer: last five results, oldest first ("WDLWW"). */
+  homeForm?: string;
+  awayForm?: string;
 }
 
 export interface GameLeader {
@@ -138,6 +144,9 @@ function toGame(r: Row): SportGame {
     leaders: Array.isArray(r["leaders"]) ? (r["leaders"] as GameLeader[]) : [],
     broadcast: (r["broadcast"] as string) ?? "",
     updatedAt: r["updated_at"] as string,
+    ...(Array.isArray(r["events"]) && (r["events"] as unknown[]).length > 0 ? { events: r["events"] as SoccerEvent[] } : {}),
+    ...(r["home_form"] ? { homeForm: r["home_form"] as string } : {}),
+    ...(r["away_form"] ? { awayForm: r["away_form"] as string } : {}),
   };
 }
 
@@ -199,7 +208,12 @@ interface EspnCompetitor {
   curatedRank?: { current?: number };
   leaders?: Array<{ name?: string; shortDisplayName?: string; displayName?: string; leaders?: Array<{ displayValue?: string; athlete?: { id?: string; shortName?: string; headshot?: string } }> }>;
   records?: Array<{ type?: string; summary?: string }>;
+  /** Soccer: last five results, oldest first ("LLWWW"). */
+  form?: string;
+  /** Soccer: team match stats (possessionPct, totalShots, shotsOnTarget…). */
+  statistics?: Array<{ name?: string; displayValue?: string }>;
   team?: {
+    id?: string;
     abbreviation?: string;
     shortDisplayName?: string;
     displayName?: string;
@@ -363,10 +377,27 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string, c
         broadcast: comp.broadcasts?.[0]?.names?.[0] ?? "",
         leaders: packLeaders([away, home]),
         updated_at: new Date().toISOString(),
+        ...(sport === "soccer" ? soccerExtras(comp.details, home, away, state) : {}),
       },
     ];
   });
 }
+
+/** Goal scorers, cards and form for soccer score boxes, plus a live stat strip. */
+function soccerExtras(details: unknown, home: EspnCompetitor, away: EspnCompetitor, state: string) {
+  const events = parseSoccerDetails(details, home.id ?? home.team?.id, away.id ?? away.team?.id);
+  const stats = state === "pre" ? "" : soccerStatLine(home.statistics, away.statistics);
+  return {
+    events,
+    home_form: parseForm(home.form).join(""),
+    away_form: parseForm(away.form).join(""),
+    ...(stats ? { situation: stats } : {}),
+  };
+}
+
+/** Columns added by migration 0194; dropped from writes until it is applied. */
+const SOCCER_COLUMNS = ["events", "home_form", "away_form"] as const;
+let soccerColumnsMissing = false;
 
 function fighterName(c: EspnCompetitor) {
   return c.athlete?.shortName ?? c.athlete?.displayName ?? c.athlete?.fullName ?? "Fighter";
@@ -494,7 +525,18 @@ async function fetchEvents(sport: SportKey, dates: string, competition = ""): Pr
 async function writeGames(rows: ReturnType<typeof eventRows>) {
   if (rows.length === 0) return 0;
   const db = await admin();
-  const { error } = await db.from("sport_games").upsert(rows, { onConflict: "sport,competition,external_id" });
+  const strip = (list: typeof rows) =>
+    list.map((r) => {
+      const copy: Record<string, unknown> = { ...r };
+      for (const c of SOCCER_COLUMNS) delete copy[c];
+      return copy;
+    }) as typeof rows;
+  let { error } = await db.from("sport_games").upsert(soccerColumnsMissing ? strip(rows) : rows, { onConflict: "sport,competition,external_id" });
+  if (error && !soccerColumnsMissing && /events|home_form|away_form/.test(error.message)) {
+    // Published before the migration: keep scores flowing without the new columns.
+    soccerColumnsMissing = true;
+    ({ error } = await db.from("sport_games").upsert(strip(rows), { onConflict: "sport,competition,external_id" }));
+  }
   if (error) {
     console.error("[scores] write failed", error.message);
     return 0;
@@ -594,6 +636,7 @@ export async function overlayFastLive(sport: SportKey, date: string) {
 
 /** Pull one league's scoreboard for a day and store it. */
 export async function syncScoreboard(sport: SportKey, date: string, competition = "") {
+  if (isEventSport(sport)) return { ok: true, games: 0 };
   const selected = normalizeCompetition(sport, competition);
   const { claimRefresh } = await import("./shared-refresh.server");
   if (!await claimRefresh(`feed-board:${sport}:${selected}:${date}`, 4000)) return { ok: true, games: 0 };
@@ -624,6 +667,7 @@ function shiftMonth(month: string, delta: number) {
  * `YYYYMM`, which is what every league answers with a full month for.
  */
 export async function syncMonth(sport: SportKey, month: string, competition = "") {
+  if (isEventSport(sport)) return { ok: true, games: 0 };
   const { claimRefresh } = await import("./shared-refresh.server");
   if (!await claimRefresh(`feed-month:${sport}:${normalizeCompetition(sport, competition)}:${month}`, 900000)) return { ok: true, games: 0 };
   let events: EspnEvent[] | null;
@@ -718,6 +762,8 @@ export async function listGameDays(sport: SportKey, from: string, to: string, co
  */
 export async function resolveBestDate(sport: SportKey, competition = ""): Promise<{ date: string; seasonOver: boolean }> {
   const today = easternDayKey();
+  // Field sports have no team scoreboard; their event board is separate.
+  if (isEventSport(sport)) return { date: today, seasonOver: false };
   const month = monthKey(today);
   await ensureMonths(sport, [month, shiftMonth(month, 1)], competition);
   // Today's own slate is the one users expect first, so make sure it is stored
@@ -1490,13 +1536,14 @@ export async function collectLiveSports(dates: string[], sports: SportKey[], liv
       const db = await admin();
       const { data } = await db
         .from("sport_games")
-        .select("external_id, game_date")
+        .select("external_id, game_date, competition")
         .eq("sport", sport)
         .in("game_date", dates)
         .eq("status", "in");
       const rows = (data ?? []).slice(0, 20);
       const ids = rows.map((r) => r.external_id as string);
-      await pooled(ids, 3, (id) => syncPlays(sport, id));
+      // Each soccer match reads its own league's feed (the default path is the Premier League).
+      await pooled(rows, 3, (r) => syncPlays(sport, r.external_id as string, (r.competition as string) ?? ""));
       return {
         sport,
         live: ids.length,
@@ -1896,6 +1943,8 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
         }>;
       }>;
     };
+    /** Soccer lists per-player match stats on the lineups, not in boxscore.players. */
+    rosters?: SoccerRoster[];
   }>(mirrors(`${feedPath(sport, competition)}/summary`, `event=${encodeURIComponent(externalId)}`));
 
   if (!json) return { linescore: null, teamStats: null, tables: [] };
@@ -2003,6 +2052,7 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
     }
   }
 
+  if (sport === "soccer" && tables.length === 0) tables.push(...soccerRosterTables(json.rosters));
   return { linescore, teamStats, tables };
 }
 

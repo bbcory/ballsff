@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
 
         const outcome = await runJob("refresh-scores", 45_000, async () => {
           const { collectLiveSports } = await import("@/lib/sports-scores.server");
-          const { SPORT_KEYS, easternDayKey } = await import("@/lib/sports-config");
+          const { SPORT_KEYS, easternDayKey, isEventSport } = await import("@/lib/sports-config");
 
           // Yesterday covers late games still running past midnight ET,
           // tomorrow keeps the next slate's start times fresh.
@@ -26,7 +26,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
           const started = Date.now();
           const results: Array<unknown> = [];
           let dates = allDates;
-          let sports = SPORT_KEYS;
+          // NASCAR, F1, golf and tennis are kept fresh by refresh-events.
+          let sports = SPORT_KEYS.filter((k) => !isEventSport(k));
           for (let i = 0; i < 4; i += 1) {
             const pass = await collectLiveSports(dates, sports, i > 0).catch((err) => {
               console.error("[scores] pass failed", err);

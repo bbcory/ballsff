@@ -6,6 +6,8 @@ import { Pin, Star } from "lucide-react";
 import { periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
 import { RollingNumber } from "@/components/rolling-number";
+import { RedCardMarks, SoccerScorers } from "@/components/live/soccer-bits";
+import type { SoccerEvent } from "@/lib/soccer-events";
 
 export interface ScoreBoxTeam {
   code: string;
@@ -36,6 +38,10 @@ export interface ScoreBoxGame {
   leaders?: Array<{ team: string; label: string; player: string; stat: string; headshot: string }>;
   home: ScoreBoxTeam;
   away: ScoreBoxTeam;
+  /** Soccer: league the match belongs to (cross-competition day view). */
+  competition?: string;
+  /** Soccer: goals, cards and shootout kicks. */
+  events?: SoccerEvent[];
 }
 
 export function timeLabel(iso: string | null) {
@@ -109,6 +115,7 @@ function Side({
         </span>
         {favorite && <Star className="h-2.5 w-2.5 shrink-0 fill-primary text-primary" />}
         {hasBall && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" />}
+        {game.sport === "soccer" ? <RedCardMarks events={game.events} side={team === game.home ? "home" : "away"} /> : null}
       </span>
       {pre && (
         <span className="shrink-0 text-right text-[9px] leading-none text-muted-foreground">{team.record || ""}</span>
@@ -138,9 +145,11 @@ export function ScoreBox({
   competition = "",
   pinned = false,
   onTogglePin,
+  leagueLabel = "",
 }: {
   game: ScoreBoxGame;
   date?: string | undefined;
+  leagueLabel?: string;
   favorite?: boolean;
   favoriteCodes?: string[];
   competition?: string;
@@ -187,7 +196,7 @@ export function ScoreBox({
     <Link
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
-      search={{ sport: game.sport, date: date ?? undefined, ...(competition ? { competition } : {}) }}
+      search={{ sport: game.sport, date: date ?? undefined, ...((game.competition || competition) ? { competition: game.competition || competition } : {}) }}
       className={`relative flex min-h-[106px] min-w-0 flex-col justify-between overflow-hidden rounded-md border px-2.5 py-2 pl-3 transition-colors ${
         live
           ? "border-destructive/40 bg-surface-2"
@@ -216,6 +225,7 @@ export function ScoreBox({
             <span className="mr-1 rounded-sm bg-foreground/10 px-1 py-px align-middle text-[8px] font-extrabold tracking-wider text-foreground">FINAL</span>
           ) : null}
           <span className={live ? "font-bold" : pre ? "font-bold text-foreground" : ""}>{done ? (game.statusDetail ?? "").replace(/^Final\s*\/?\s*/i, "").slice(0, 14) : status}</span>
+          {leagueLabel ? <span className="ml-1 rounded-sm bg-foreground/10 px-1 py-px align-middle text-[8px] font-bold tracking-wide text-foreground">{leagueLabel}</span> : null}
         </span>
         <span className="flex shrink-0 flex-wrap items-center justify-end gap-0.5">
           <GameViewers gameId={game.externalId} />
@@ -268,6 +278,9 @@ export function ScoreBox({
         />
       </div>
 
+      {game.sport === "soccer" && game.status !== "pre" ? (
+        <SoccerScorers events={game.events} awayCode={game.away.code} homeCode={game.home.code} className="mt-0.5 border-t border-border/50 pt-1" />
+      ) : null}
       {topLeaders.length > 0 && game.status !== "pre" && (
         <div className="mt-0.5 space-y-0.5 border-t border-border/50 pt-1">
           {topLeaders.map((l) => (

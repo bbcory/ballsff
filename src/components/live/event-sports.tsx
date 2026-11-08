@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
+import { GameAlertMenu } from "@/components/live/game-alert-menu";
 import { ChevronRight, CloudRain, Flag, Radio, Thermometer, Trophy, Wind, X } from "lucide-react";
 
 import { eventBoardQuery, eventDetailQuery, eventProfileQuery, eventStandingsQuery } from "@/lib/event-sports.functions";
@@ -650,6 +652,7 @@ export function EventCenter({ sport, eventId, competition, session, onSession }:
   const [tab, setTab] = useState<"board" | "feed" | "stats" | "info">("board");
   const [golfView, setGolfView] = useState<"board" | "tee">("board");
   const [picked, setPicked] = useState<{ id: string; row: FieldRow | null } | null>(null);
+  const { user } = useAuth();
   const first = useQuery(eventDetailQuery(sport, competition, eventId, session, false));
   const live = first.data?.state === "in";
   const { data, isLoading, dataUpdatedAt } = useQuery(eventDetailQuery(sport, competition, eventId, session, live));
@@ -661,6 +664,11 @@ export function EventCenter({ sport, eventId, competition, session, onSession }:
   return (
     <div>
       <BroadcastHeader d={data} />
+      {user && data.state !== "post" ? (
+        <div className="-mt-1 mb-2 flex justify-end">
+          <GameAlertMenu sport={sport} competition={competition} externalGameId={eventId} compact />
+        </div>
+      ) : null}
       {sport !== "tennis" && <Spotlight d={data} onPick={pickRow} />}
 
       {data.sessions.length > 1 && (

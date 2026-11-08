@@ -75,7 +75,8 @@ export function useGameFeedRealtime(
         (payload) => {
           const row = payload.new as Record<string, unknown>;
           if (row["sport"] !== sport) return;
-          if (sport === "soccer" && (row["competition"] ?? "") !== competition) return;
+          // "all" is the cross-competition soccer day: every league's rows count.
+          if (sport === "soccer" && competition !== "all" && (row["competition"] ?? "") !== competition) return;
           queryClient.setQueryData(key, (prev: { game: Record<string, unknown> } | undefined) =>
             prev?.game ? { ...prev, game: mergeGame(prev.game, row) } : prev,
           );
@@ -109,6 +110,8 @@ function mergeGame(game: Record<string, unknown>, row: Record<string, unknown>) 
     updatedAt: (row["updated_at"] as string) ?? game["updatedAt"],
     home: { ...home, score: (row["home_score"] as number) ?? 0 },
     away: { ...away, score: (row["away_score"] as number) ?? 0 },
+    // Soccer goals and cards ride along with the score.
+    ...(Array.isArray(row["events"]) ? { events: row["events"] } : {}),
   };
 }
 
@@ -135,7 +138,8 @@ export function useScoreboardRealtime(
         { event: "UPDATE", schema: "public", table: "sport_games", filter: `sport=eq.${sport}` },
         (payload) => {
           const row = payload.new as Record<string, unknown>;
-          if (sport === "soccer" && (row["competition"] ?? "") !== competition) return;
+          // "all" is the cross-competition soccer day: every league's rows count.
+          if (sport === "soccer" && competition !== "all" && (row["competition"] ?? "") !== competition) return;
           if (resolvedDay && (row["game_date"] as string) !== resolvedDay) return;
           const id = row["external_id"] as string;
           let seen = false;

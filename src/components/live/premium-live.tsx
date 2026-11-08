@@ -15,6 +15,7 @@ import type { FootballSituation } from "@/lib/live-situation-types";
 import { GameViewers } from "@/components/live/game-viewers";
 import { gameStatusText, type ScoreBoxGame, type ScoreBoxTeam } from "@/components/live/score-box";
 import { RollingNumber } from "@/components/rolling-number";
+import { RedCardMarks, SoccerScorers } from "@/components/live/soccer-bits";
 
 const MOVE = "transition-[left,width] duration-700 ease-out motion-reduce:transition-none";
 
@@ -215,6 +216,7 @@ export function PremiumGameRow({
   favoriteCodes = [],
   pinned = false,
   onTogglePin,
+  leagueLabel = "",
 }: {
   game: ScoreBoxGame;
   date?: string | undefined;
@@ -222,6 +224,7 @@ export function PremiumGameRow({
   favoriteCodes?: string[];
   pinned?: boolean;
   onTogglePin?: () => void;
+  leagueLabel?: string;
 }) {
   const live = game.status === "in";
   const pre = game.status === "pre";
@@ -240,6 +243,7 @@ export function PremiumGameRow({
       {t.rank != null ? <span className="-mr-1.5 text-[10px] font-semibold text-muted-foreground">{t.rank}</span> : null}
       <span className={cn("truncate text-[15px] font-bold uppercase", !pre && !winning && "text-muted-foreground")}>{t.code || t.name}</span>
       {favoriteCodes.includes(t.code) ? <Star className="h-3 w-3 shrink-0 fill-primary text-primary" /> : null}
+      {game.sport === "soccer" ? <RedCardMarks events={game.events} side={t === game.home ? "home" : "away"} /> : null}
       {live && game.possession && game.possession === t.code ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" /> : null}
       <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">{t.record}</span>
       {!pre ? (
@@ -253,12 +257,14 @@ export function PremiumGameRow({
     <Link
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
-      search={{ sport: game.sport, date: date ?? undefined, ...(competition ? { competition } : {}) }}
+      search={{ sport: game.sport, date: date ?? undefined, ...((game.competition || competition) ? { competition: game.competition || competition } : {}) }}
       className="relative flex items-stretch gap-3 px-3.5 py-2.5 active:bg-surface-2/60"
     >
       <div className="min-w-0 flex-1 space-y-0.5">
+        {leagueLabel ? <span className="mb-0.5 block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{leagueLabel}</span> : null}
         {side(game.away, tie || !homeWin)}
         {side(game.home, tie || homeWin)}
+        {game.sport === "soccer" && !pre ? <SoccerScorers events={game.events} awayCode={game.away.code} homeCode={game.home.code} className="pt-1 text-[10px]" /> : null}
       </div>
       <div className="flex w-[92px] shrink-0 flex-col justify-center border-l border-border/60 pl-3">
         <span className={cn("text-[12px] font-bold leading-tight", live ? "text-destructive" : done ? "text-foreground" : "text-foreground")}>

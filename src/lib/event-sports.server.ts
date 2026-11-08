@@ -25,6 +25,7 @@ import type {
 } from "./event-sports-types";
 import { f1Points, nascarFinishPoints, pickSession, projectStandings, projectedCut, cutStatus, toPar } from "./event-math";
 import { englishSportsUrl } from "./sports-language";
+import { durableEvent } from "./event-snapshots.server";
 
 export type EventSport = "nascar" | "f1" | "golf" | "tennis";
 
@@ -1117,31 +1118,63 @@ async function tennisStandings(competition: string): Promise<EventStandings> {
 // ───────────────────────── public API ─────────────────────────
 
 export async function getEventBoard(sport: EventSport, competition: string) {
-  const events =
-    sport === "nascar" ? await nascarBoard(competition)
-    : sport === "f1" ? await f1Board()
-    : sport === "golf" ? await golfBoard(competition)
-    : await tennisBoard(competition);
-  return { events, updatedAt: new Date().toISOString() };
+  const key = `board:${sport}:${competition}`;
+  const events = await durableEvent<EventCard[]>(key, 20_000, async () => {
+    const list =
+      sport === "nascar" ? await nascarBoard(competition)
+      : sport === "f1" ? await f1Board()
+      : sport === "golf" ? await golfBoard(competition)
+      : await tennisBoard(competition);
+    if (!list || list.length === 0) return null;
+    const live = list.filter((e) => e.state === "in").length;
+    return { value: list, meta: { sport, kind: "board", competition, state: live > 0 ? "in" : "", liveCount: live, rows: list.length } };
+  });
+  return { events: events ?? [], updatedAt: new Date().toISOString() };
 }
 
 export async function getEventDetail(sport: EventSport, competition: string, eventId: string, session = "") {
-  if (sport === "nascar") return nascarDetail(competition, eventId, session);
-  if (sport === "f1") return f1Detail(eventId, session);
-  if (sport === "golf") return golfDetail(competition, eventId);
-  return tennisDetail(competition, eventId, session);
+  const key = `detail:${sport}:${competition}:${eventId}:${session}`;
+  // Live events refresh every few seconds; upcoming each minute; finished ones are kept as results.
+  const fresh = (d: EventDetail | null) => (!d ? 3_000 : d.state === "in" ? 3_000 : d.state === "pre" ? 60_000 : 10 * 60_000);
+  const detail = await durableEvent<EventDetail>(key, fresh, async () => {
+    const d =
+      sport === "nascar" ? await nascarDetail(competition, eventId, session)
+      : sport === "f1" ? await f1Detail(eventId, session)
+      : sport === "golf" ? await golfDetail(competition, eventId)
+      : await tennisDetail(competition, eventId, session);
+    if (!d) return null;
+    const rows = d.rows.length + (d.matches?.length ?? 0);
+    return { value: d, meta: { sport, kind: "detail", competition, state: d.state === "in" ? "in" : d.state, liveCount: d.state === "in" ? 1 : 0, rows } };
+  });
+  return detail;
 }
 
 export async function getEventStandings(sport: EventSport, competition: string) {
-  if (sport === "nascar") return nascarStandings(competition);
-  if (sport === "f1") return f1Standings();
-  if (sport === "golf") return golfStandings(competition);
-  return tennisStandings(competition);
+  const empty: EventStandings = { title: "Standings", columns: [], rows: [] };
+  const out = await durableEvent<EventStandings>(`standings:${sport}:${competition}`, 30 * 60_000, async () => {
+    const s =
+      sport === "nascar" ? await nascarStandings(competition)
+      : sport === "f1" ? await f1Standings()
+      : sport === "golf" ? await golfStandings(competition)
+      : await tennisStandings(competition);
+    if (!s || s.rows.length === 0) return null;
+    return { value: s, meta: { sport, kind: "standings", competition, rows: s.rows.length } };
+  });
+  return out ?? empty;
 }
 
 // ───────────────────────── profiles ─────────────────────────
 
 export async function getEventProfile(sport: EventSport, competition: string, eventId: string, athleteId: string): Promise<EventProfile | null> {
+  // A golfer's sheet carries this week's scorecard, so it refreshes like a live detail.
+  const fresh = sport === "golf" ? 60_000 : 6 * 3_600_000;
+  return durableEvent<EventProfile>(`profile:${sport}:${competition}:${eventId}:${athleteId}`, fresh, async () => {
+    const p = await buildEventProfile(sport, competition, eventId, athleteId);
+    return p ? { value: p, meta: { sport, kind: "profile", competition, rows: p.stats.length } } : null;
+  });
+}
+
+async function buildEventProfile(sport: EventSport, competition: string, eventId: string, athleteId: string): Promise<EventProfile | null> {
   if (sport === "golf") {
     const league = golfLeague(competition);
     const d = await cached(`golf:ps:${eventId}:${athleteId}`, 60_000, () => json<any>(`https://site.web.api.espn.com/apis/site/v2/sports/golf/${league}/leaderboard/${eventId}/playersummary?player=${athleteId}`));
