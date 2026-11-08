@@ -1,7 +1,8 @@
+import { myPlayersInGame, useMyLiveFantasy } from "@/components/live/fantasy-mark";
 import { EspnImg } from "@/components/espn-img";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Pin, Star } from "lucide-react";
+import { Pin, Star, Trophy } from "lucide-react";
 
 import { periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
@@ -76,25 +77,12 @@ function Side({
   const pre = game.status === "pre";
   const done = game.status === "post";
   const ufc = game.sport === "ufc";
-  const hasProfiles = sportHasTeamProfiles(game.sport);
   const hasBall = game.status === "in" && Boolean(team.code) && game.possession === team.code;
-  const navigate = useNavigate();
-  // The whole card already links to the game, so the team opens its profile
-  // from a tap handler rather than a nested link. UFC fighters do not have team
-  // profile pages in this app, so they remain plain labels.
-  const openTeam = (e: React.MouseEvent) => {
-    if (!team.code || !hasProfiles) return;
-    e.preventDefault();
-    e.stopPropagation();
-    void navigate({ to: "/live/team/$sport/$teamId", params: { sport: game.sport, teamId: team.code }, search: { date: undefined } });
-  };
+  // The whole card opens the game (thumbs kept landing on the logo and opening
+  // the team page by mistake). Team pages are one tap away from the game header.
   return (
     <div className="flex min-h-8 min-w-0 items-center gap-1.5">
       <span
-        role={hasProfiles ? "link" : undefined}
-        tabIndex={-1}
-        aria-label={hasProfiles ? `${team.name || team.code} profile` : undefined}
-        onClick={openTeam}
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm"
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
       >
@@ -105,9 +93,9 @@ function Side({
         )}
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-0.5">
-        {team.rank != null && <span className="text-[9px] font-semibold text-muted-foreground">{team.rank}</span>}
+        {team.rank != null && <span className="text-[10px] font-semibold text-muted-foreground">{team.rank}</span>}
         <span
-          className={`truncate text-[12px] uppercase leading-none ${
+          className={`truncate text-[13px] uppercase leading-none ${
             pre ? "font-semibold text-foreground" : winning ? "font-bold text-foreground" : "font-medium text-muted-foreground"
           }`}
         >
@@ -118,7 +106,7 @@ function Side({
         {game.sport === "soccer" ? <RedCardMarks events={game.events} side={team === game.home ? "home" : "away"} /> : null}
       </span>
       {pre && (
-        <span className="shrink-0 text-right text-[9px] leading-none text-muted-foreground">{team.record || ""}</span>
+        <span className="shrink-0 text-right text-[10px] leading-none text-muted-foreground">{team.record || ""}</span>
       )}
       {!pre && (
         <span
@@ -159,6 +147,7 @@ export function ScoreBox({
   const live = game.status === "in";
   const done = game.status === "post";
   const pre = game.status === "pre";
+  const mine = myPlayersInGame(useMyLiveFantasy(game.sport), game.home.code, game.away.code);
 
   // Flash the box for a couple of seconds whenever a score moves.
   const prev = useRef(`${game.home.score}-${game.away.score}`);
@@ -205,29 +194,34 @@ export function ScoreBox({
             : "border-border/70 bg-surface-2/80"
       } ${bumped ? "ring-2 ring-primary/60" : ""} active:bg-surface-2`}
     >
-      <span
-        aria-hidden
-        className="absolute inset-y-0 left-0 w-1"
-        style={{ backgroundColor: accent || "transparent", opacity: done ? 0.45 : 1 }}
-      />
+      {/* Both teams' colors on the edge: away on top, home below. */}
+      <span aria-hidden className="absolute inset-y-0 left-0 flex w-1 flex-col" style={{ opacity: done ? 0.45 : 1 }}>
+        <span className="flex-1" style={{ backgroundColor: game.away.color ? `#${String(game.away.color).replace("#", "")}` : accent || "transparent" }} />
+        <span className="flex-1" style={{ backgroundColor: game.home.color ? `#${String(game.home.color).replace("#", "")}` : accent || "transparent" }} />
+      </span>
 
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
         <span
-          className={`min-w-0 flex-1 text-[9px] font-semibold uppercase leading-tight ${
+          className={`min-w-0 flex-1 text-[10px] font-semibold uppercase leading-tight ${
             live ? "text-destructive" : "text-muted-foreground"
           }`}
         >
           {live ? (
-            <span className="mr-1 inline-flex items-center gap-0.5 rounded-sm bg-destructive px-1 py-px align-middle text-[8px] font-extrabold tracking-wider text-destructive-foreground">
+            <span className="mr-1 inline-flex items-center gap-0.5 rounded-sm bg-destructive px-1 py-px align-middle text-[9px] font-extrabold tracking-wider text-destructive-foreground">
               <span className="h-1 w-1 animate-pulse rounded-full bg-destructive-foreground" />LIVE
             </span>
           ) : done ? (
-            <span className="mr-1 rounded-sm bg-foreground/10 px-1 py-px align-middle text-[8px] font-extrabold tracking-wider text-foreground">FINAL</span>
+            <span className="mr-1 rounded-sm bg-foreground/10 px-1 py-px align-middle text-[9px] font-extrabold tracking-wider text-foreground">FINAL</span>
           ) : null}
           <span className={live ? "font-bold" : pre ? "font-bold text-foreground" : ""}>{done ? (game.statusDetail ?? "").replace(/^Final\s*\/?\s*/i, "").slice(0, 14) : status}</span>
           {leagueLabel ? <span className="ml-1 rounded-sm bg-foreground/10 px-1 py-px align-middle text-[8px] font-bold tracking-wide text-foreground">{leagueLabel}</span> : null}
         </span>
         <span className="flex shrink-0 flex-wrap items-center justify-end gap-0.5">
+          {mine.length > 0 && (
+            <span title={`Your fantasy players: ${mine.map((m) => m.name).join(", ")}`} aria-label={`${mine.length} of your fantasy players`} className="inline-flex items-center gap-0.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">
+              <Trophy className="h-2.5 w-2.5" />{mine.length}
+            </span>
+          )}
           <GameViewers gameId={game.externalId} />
           {favorite && <Star className="h-3 w-3 fill-primary text-primary" />}
           {onTogglePin && (
@@ -284,7 +278,7 @@ export function ScoreBox({
       {topLeaders.length > 0 && game.status !== "pre" && (
         <div className="mt-0.5 space-y-0.5 border-t border-border/50 pt-1">
           {topLeaders.map((l) => (
-            <div key={`${l.team}-${l.player}`} className="flex min-w-0 items-center gap-1 text-[9px] leading-tight">
+            <div key={`${l.team}-${l.player}`} className="flex min-w-0 items-center gap-1 text-[10px] leading-tight">
               {l.headshot ? (
                 <EspnImg src={l.headshot} px={14} alt="" className="h-3.5 w-3.5 shrink-0 rounded-full bg-surface object-cover" />
               ) : (
@@ -297,7 +291,7 @@ export function ScoreBox({
         </div>
       )}
       {footer && (
-        <p className="mt-0.5 border-t border-border/50 pt-1 text-[9px] leading-tight text-muted-foreground">{footer}</p>
+        <p className="mt-0.5 border-t border-border/50 pt-1 text-[10px] leading-tight text-muted-foreground">{footer}</p>
       )}
     </Link>
   );

@@ -39,7 +39,8 @@ export function BBScoreInfo({ className }: { className?: string }) {
             becomes final after the game.
           </p>
           <p>
-            A score of 70+ is a standout game. A score of 90+ is exceptionally rare.
+            50 is a normal game. 66+ is a top-10% game, 75+ is top 4%, 88+ is top 0.5%, and 92+ happens about
+            once in every 650 player-games.
           </p>
         </div>
       </DialogContent>

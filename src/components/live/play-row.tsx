@@ -1,26 +1,7 @@
 import { EspnImg } from "@/components/espn-img";
 import { isHoops, isBaseball } from "@/lib/sports-config";
 import { memo, useMemo, useState } from "react";
-import {
-  ArrowRight,
-  ChevronDown,
-  ChevronUp,
-  Cross,
-  CircleDot,
-  Crosshair,
-  Flame,
-  Footprints,
-  Goal,
-  Hand,
-  Hourglass,
-  TrendingUp,
-  RotateCcw,
-  Shield,
-  TriangleAlert,
-  Trophy,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, Cross, CircleDot, Crosshair, Flame, Footprints, Goal, Hand, Hourglass, TrendingUp, RotateCcw, Shield, TriangleAlert, Trophy, Zap, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
@@ -73,32 +54,23 @@ export interface PlayMilestone {
 
 
 /** Keep one readable card for a connected trip to the free-throw line. */
-export function groupLivePlays(sport: SportKey, plays: LivePlay[]) {
-  if (!isHoops(sport)) return plays.map((play) => ({ ...play, groupedSequences: [play.sequence] }));
-  const grouped: Array<LivePlay & { groupedSequences: number[] }> = [];
-  for (const play of plays) {
-    const freeThrow = /free throw/i.test(`${play.playType} ${play.text}`);
-    const previous = grouped[grouped.length - 1];
-    const sameTrip = freeThrow && previous
-      && /free throw/i.test(`${previous.playType} ${previous.text}`)
-      && previous.period === play.period
-      && previous.clock === play.clock
-      && previous.team === play.team
-      && (previous.athleteId || previous.athleteName) === (play.athleteId || play.athleteName);
-    if (!sameTrip) {
-      grouped.push({
-        ...play,
-        ...(freeThrow ? { groupedCount: 1, groupedMade: play.shotMade ? 1 : 0 } : {}),
-        groupedSequences: [play.sequence],
-      });
-      continue;
+/** Row objects per play, kept across renders so memoized rows only redraw when their play changes. */
+const rowCache = new WeakMap<LivePlay, LivePlay & { groupedSequences: number[] }>();
+
+/**
+ * One card per play — never merged (free throws included). The returned rows
+ * are the same objects every render for the same play, so React.memo on
+ * PlayRow can skip every row except the new one.
+ */
+export function groupLivePlays(_sport: SportKey, plays: LivePlay[]) {
+  return plays.map((play) => {
+    let row = rowCache.get(play);
+    if (!row) {
+      row = { ...play, groupedSequences: [play.sequence] };
+      rowCache.set(play, row);
     }
-    previous.groupedCount = (previous.groupedCount ?? 1) + 1;
-    previous.groupedMade = (previous.groupedMade ?? 0) + (play.shotMade ? 1 : 0);
-    previous.groupedSequences.push(play.sequence);
-    previous.text = `${play.text} · ${previous.text}`;
-  }
-  return grouped;
+    return row;
+  });
 }
 
 export function isBasketballSubstitution(sport: SportKey, play: LivePlay) {
@@ -668,10 +640,12 @@ export const PlayRow = memo(function PlayRow({
   latest = false,
   milestones = [],
   statFor,
+  statLine: statLineProp,
   tagged,
   athletes = [],
   chips = [],
   live = false,
+  mine = false,
 }: {
   sport: SportKey;
   play: LivePlay;
@@ -682,14 +656,18 @@ export const PlayRow = memo(function PlayRow({
   milestones?: PlayMilestone[];
   /** The athlete's running stat line for this game, shown on the card's right edge. */
   statFor?: (play: LivePlay) => string;
+  /** Same as statFor, already worked out (preferred: a string keeps the memo working). */
+  statLine?: string;
   /** Objective situation/style tags and a short player context line. */
   tagged?: PlayContext | undefined;
   athletes?: PlayAthlete[];
   chips?: FeedChip[];
   live?: boolean;
+  /** The play's player is on one of your fantasy teams. */
+  mine?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const statLine = statFor?.(play) ?? "";
+  const statLine = statLineProp ?? statFor?.(play) ?? "";
   const injuries = useMemo(() => playInjuries(play.text), [play.text]);
   const when = [
     periodText(sport, play.period, play.periodLabel),
@@ -754,8 +732,13 @@ export const PlayRow = memo(function PlayRow({
 
   return (
     <li data-play-sequence={play.sequence} data-major={major || playScore >= 7 ? "" : undefined} data-latest={latest ? "" : undefined}
-      className={`group relative overflow-hidden border-b border-l-[3px] border-border/60 transition-colors ${firstDown ? "border-l-success" : cue.railClass} ${major ? "bg-primary/5" : "bg-surface-2/25"} ${latest ? `live-play-arrival live-play-arrival-${sport} bg-primary/5` : ""}`}
+      className={`group relative overflow-hidden border-b border-l-[3px] border-border/60 transition-colors ${mine ? "border-l-primary" : firstDown ? "border-l-success" : cue.railClass} ${major ? "bg-primary/5" : "bg-surface-2/25"} ${latest ? `live-play-arrival live-play-arrival-${sport} bg-primary/5` : "[content-visibility:auto] [contain-intrinsic-size:auto_92px]"}`}
     >
+      {mine ? (
+        <span className="pointer-events-none absolute bottom-1 right-1.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-primary/90 px-1.5 py-px text-[9px] font-black uppercase text-primary-foreground" aria-label="Your fantasy player">
+          <Trophy className="h-2.5 w-2.5" />Yours
+        </span>
+      ) : null}
       {topMilestone ? (
         <div className="flex items-center gap-1.5 border-b border-primary/25 bg-primary/10 px-2.5 py-1.5 text-primary">
           <Flame className={`h-4 w-4 shrink-0 ${topMilestone.importance >= 3 ? "animate-pulse" : ""}`} />

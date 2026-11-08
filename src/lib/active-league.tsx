@@ -4,6 +4,7 @@ import { myLeaguesQuery } from "./engine-queries";
 import { setScopeLeague, setScopeSport } from "./league-scope";
 import { setActiveLeague } from "./engine.functions";
 import { BrandSplash } from "@/components/brand-splash";
+import { useAuth } from "./auth";
 import { isDailySport, type FantasySport, type ScoringFormat } from "./fantasy-sports";
 
 const STORAGE_KEY = "bb-active-league";
@@ -61,7 +62,10 @@ export function useActiveLeague() {
 
 /** Holds which league the user is looking at. Nothing is ever hardcoded. */
 export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
-  const leaguesQuery = useQuery(myLeaguesQuery);
+  // Mounted once at the root so every screen (Scores included) sees the same league.
+  // Signed-out visitors have no leagues: don't ask.
+  const { user, ready } = useAuth();
+  const leaguesQuery = useQuery({ ...myLeaguesQuery, enabled: Boolean(user) });
   const queryClient = useQueryClient();
   const leagues = useMemo(() => leaguesQuery.data?.leagues ?? [], [leaguesQuery.data]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -99,7 +103,7 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
       activeLeagueId: activeId,
       activeLeague: active,
       isCommish: active?.role === "commissioner" || active?.role === "co_commissioner",
-      loading: leaguesQuery.isLoading,
+      loading: !ready || leaguesQuery.isLoading,
       switchLeague: (id: string) => {
         if (id !== activeId) {
           setSwitching(true);
@@ -121,7 +125,7 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
         void setActiveLeague({ data: { leagueId: id, sport } });
       },
     };
-  }, [leagues, activeId, leaguesQuery.isLoading]);
+  }, [leagues, activeId, leaguesQuery.isLoading, ready]);
 
   return (
     <ActiveLeagueContext.Provider value={value}>

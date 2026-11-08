@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { FlaskConical, HeartPulse, Trophy } from "lucide-react";
 
@@ -10,8 +10,11 @@ import { PlayerSheetProvider, useOpenPlayer } from "@/lib/player-sheet";
 
 /** Tappable tags on the Scores player page: injury → Status, fantasy → player card. */
 export function PlayerJumps({ sport, espnId, status }: { sport: SportKey; espnId: string; status: string }) {
+  // Open the card in a league of this sport (the active one if it matches).
+  const { activeLeague, leagues } = useActiveLeague();
+  const leagueId = activeLeague?.sport === sport ? activeLeague.id : leagues.find((l) => (l.sport ?? "nfl") === sport)?.id ?? null;
   return (
-    <PlayerSheetProvider>
+    <PlayerSheetProvider leagueId={leagueId}>
       <Tags sport={sport} espnId={espnId} status={status} />
     </PlayerSheetProvider>
   );
@@ -19,9 +22,9 @@ export function PlayerJumps({ sport, espnId, status }: { sport: SportKey; espnId
 
 function Tags({ sport, espnId, status }: { sport: SportKey; espnId: string; status: string }) {
   const level = statusLevel(status);
-  const league = useActiveLeague().activeLeague;
+  const { activeLeague, leagues } = useActiveLeague();
+  const league = activeLeague?.sport === sport ? activeLeague : leagues.find((l) => (l.sport ?? "nfl") === sport) ?? null;
   const openPlayer = useOpenPlayer();
-  const navigate = useNavigate();
   const labSport = sport === "nba" || sport === "mlb" || sport === "nhl" ? sport : null;
   const fantasy = useQuery({
     queryKey: ["fantasy-link", sport, espnId],
@@ -48,7 +51,8 @@ function Tags({ sport, espnId, status }: { sport: SportKey; espnId: string; stat
       {fantasyId && (
         <button
           type="button"
-          onClick={() => (sport === "nfl" ? openPlayer(fantasyId) : void navigate({ to: "/players", search: { q: fantasy.data?.name ?? "" } }))}
+          // The player card works in every fantasy sport now (player-detail-daily.server.ts).
+          onClick={() => openPlayer(fantasyId)}
           className="flex items-center gap-1 rounded border border-primary/40 bg-primary/10 px-1.5 text-[10px] font-bold uppercase leading-5 text-primary"
         >
           <Trophy className="h-3 w-3" />

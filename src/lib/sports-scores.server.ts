@@ -1828,12 +1828,16 @@ export interface GamePreview {
   broadcast: string;
   odds: string;
   headlines: string[];
-  leaders: Array<{ team: string; label: string; player: string; detail: string }>;
-  probables: Array<{ team: string; label: string; player: string; detail: string }>;
+  leaders: Array<{ team: string; label: string; player: string; detail: string; athleteId?: string; headshot?: string }>;
+  probables: Array<{ team: string; label: string; player: string; detail: string; athleteId?: string; headshot?: string }>;
   lastMeetings: Array<{ date: string; text: string }>;
   teamForm: Array<{ team: string; results: string[] }>;
   weather: string;
   injuries: Array<{ team: string; player: string; position: string; status: string }>;
+}
+
+function previewHeadshot(h: { href?: string } | string | undefined): string {
+  return typeof h === "string" ? h : h?.href ?? "";
 }
 
 /** Everything worth showing on a game that has not started yet. */
@@ -1847,12 +1851,12 @@ export async function getGamePreview(sport: SportKey, externalId: string, compet
     news?: { articles?: Array<{ headline?: string }> };
     leaders?: Array<{
       team?: { abbreviation?: string };
-      leaders?: Array<{ displayName?: string; leaders?: Array<{ displayValue?: string; athlete?: { shortName?: string } }> }>;
+      leaders?: Array<{ displayName?: string; leaders?: Array<{ displayValue?: string; athlete?: { id?: string; shortName?: string; headshot?: { href?: string } | string } }> }>;
     }>;
     probables?: Array<{
       team?: { abbreviation?: string };
       displayName?: string;
-      athlete?: { shortName?: string; displayName?: string };
+      athlete?: { id?: string; shortName?: string; displayName?: string; headshot?: { href?: string } | string };
       statistics?: Array<{ displayValue?: string; abbreviation?: string }>;
     }>;
     lastFiveGames?: Array<{ team?: { abbreviation?: string }; events?: Array<{ gameResult?: string; score?: string }> }>;
@@ -1895,6 +1899,8 @@ export async function getGamePreview(sport: SportKey, externalId: string, compet
             label: cat.displayName ?? "",
             player: top.athlete.shortName,
             detail: top.displayValue ?? "",
+            ...(top.athlete.id ? { athleteId: String(top.athlete.id) } : {}),
+            ...(previewHeadshot(top.athlete.headshot) ? { headshot: previewHeadshot(top.athlete.headshot) } : {}),
           },
         ];
       }),
@@ -1907,6 +1913,8 @@ export async function getGamePreview(sport: SportKey, externalId: string, compet
           team: p.team?.abbreviation ?? "",
           label: p.displayName ?? "Probable",
           player,
+          ...(p.athlete?.id ? { athleteId: String(p.athlete.id) } : {}),
+          ...(previewHeadshot(p.athlete?.headshot) ? { headshot: previewHeadshot(p.athlete?.headshot) } : {}),
           detail: (p.statistics ?? [])
             .slice(0, 3)
             .map((s) => `${s.displayValue ?? ""} ${s.abbreviation ?? ""}`.trim())

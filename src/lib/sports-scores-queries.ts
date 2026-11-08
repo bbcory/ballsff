@@ -168,7 +168,8 @@ export const boxScoreQuery = (sport: SportKey, gameId: string, live: boolean, co
     queryKey: key,
     queryFn: () => getGameBoxScore({ data: { sport, competition, gameId } }),
     staleTime: live ? 8_000 : 60_000,
-    refetchInterval: live ? 15_000 : false,
+    // The game page refreshes this the moment a new play lands; the timer is only a fallback.
+    refetchInterval: live ? 30_000 : false,
     refetchIntervalInBackground: false,
     placeholderData: (prev: Awaited<ReturnType<typeof getGameBoxScore>> | undefined, prevQuery?: { queryKey: readonly unknown[] }) =>
       sameGame<Awaited<ReturnType<typeof getGameBoxScore>>>(3)(prev, prevQuery, key),
@@ -183,7 +184,8 @@ export const liveSituationQuery = (sport: SportKey, gameId: string, status: "pre
     queryFn: () => getLiveSituation({ data: { sport, competition, gameId, status } }),
     enabled: status !== "pre" && gameId.length > 0,
     staleTime: status === "in" ? 2_000 : 5 * 60_000,
-    refetchInterval: status === "in" ? 10_000 : false,
+    // Refreshed by the game page when a new play lands; the timer is a fallback.
+    refetchInterval: status === "in" ? 20_000 : false,
     refetchIntervalInBackground: false,
     placeholderData: (prev: Awaited<ReturnType<typeof getLiveSituation>> | undefined, prevQuery?: { queryKey: readonly unknown[] }) =>
       sameGame<Awaited<ReturnType<typeof getLiveSituation>>>(3)(prev, prevQuery, key),

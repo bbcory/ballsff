@@ -4,7 +4,6 @@ import { FlaskConical } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { ActiveLeagueProvider } from "@/lib/active-league";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { LabProvider, useLab } from "@/components/lab/lab-context";
 import { LabShell } from "@/components/lab/lab-ui";
@@ -70,11 +69,9 @@ function LabLayout() {
     );
   }
   return (
-    <ActiveLeagueProvider>
-      <LabProvider>
-        <LabPlayerCards />
-      </LabProvider>
-    </ActiveLeagueProvider>
+    <LabProvider>
+      <LabPlayerCards />
+    </LabProvider>
   );
 }
 

@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
+import { lastScoresSport } from "@/lib/scores-sport";
+import type { SportKey } from "@/lib/sports-config";
 import { useQuery } from "@tanstack/react-query";
 import { FlaskConical, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -21,7 +24,11 @@ export function WorldToggle() {
   const badge = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });
   const packReady = Boolean(badge.data?.ready);
   const showPredict = usePredictEnabled();
-  const scoresSport = useActiveLeague().activeLeague?.sport ?? "nfl";
+  // Scores opens on the last sport you looked at, else your league's sport.
+  const leagueSport = useActiveLeague().activeLeague?.sport ?? "nfl";
+  const [lastSport, setLastSport] = useState<SportKey | null>(null);
+  useEffect(() => setLastSport(lastScoresSport()), [pathname]);
+  const scoresSport = lastSport ?? leagueSport;
 
   const base = "flex h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold uppercase leading-none tracking-wide transition-colors";
   const off = "text-muted-foreground active:bg-surface-2";

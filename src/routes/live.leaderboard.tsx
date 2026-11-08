@@ -1,3 +1,4 @@
+import { lastScoresSport } from "@/lib/scores-sport";
 import { PredictGate } from "@/components/predict/predict-gate";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -72,7 +73,7 @@ function LeaderboardPage() {
   ];
 
   return (
-    <LiveShell title="Leaderboards" subtitle="Daily Five scores, game calls and mini games">
+    <LiveShell title="Leaderboards" subtitle="Daily Five scores, game calls and mini games" back backSearch={{ sport: lastScoresSport() ?? "nfl" }}>
       <div className="mb-2 flex border-y border-border bg-surface-2/40 p-0.5">
         {tracks.map((t) => (
           <button

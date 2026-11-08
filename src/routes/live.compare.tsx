@@ -1,3 +1,4 @@
+import { ChipPicker } from "@/components/live/chip-picker";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -130,9 +131,7 @@ function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKe
         <button type="button" aria-label="Change player" onClick={onClear} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
       </div>
       {seasons.length > 0 ? (
-        <select value={value} onChange={(e) => onSeason(e.target.value)} className="mt-2 w-full rounded-md border border-border bg-surface-2 px-2 py-1 text-[12px] font-semibold">
-          {opts.map((o) => <option key={o.season} value={o.season}>{o.label}</option>)}
-        </select>
+        <ChipPicker label="Season" className="mt-2" value={value} options={opts.map((o) => ({ value: String(o.season), label: o.label }))} onChange={onSeason} />
       ) : !isLoading && <div className="mt-2 text-[10px] text-muted-foreground">No season stats available.</div>}
     </div>
   );

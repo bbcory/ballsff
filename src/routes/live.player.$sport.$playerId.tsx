@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useDesignMode } from "@/components/design-mode";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Trophy } from "lucide-react";
+import { useMyLiveFantasy } from "@/components/live/fantasy-mark";
+import { easternDayOf } from "@/lib/scores-sport";
 import { useQuery } from "@tanstack/react-query";
 import { Award, ExternalLink, Swords, Users } from "lucide-react";
 
@@ -23,7 +26,8 @@ import { PlayerCardPanel } from "@/components/cards/player-card-panel";
 import { LoadingLine } from "@/components/loading";
 
 export const Route = createFileRoute("/live/player/$sport/$playerId")({
-  validateSearch: (search: { date?: string }) => ({
+  validateSearch: (search: { date?: string; tab?: string }) => ({
+    ...(typeof search["tab"] === "string" && (TABS as readonly string[]).includes(search["tab"]) ? { tab: search["tab"] as Tab } : {}),
     date:
       typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
         ? (search["date"] as string)
@@ -31,23 +35,28 @@ export const Route = createFileRoute("/live/player/$sport/$playerId")({
   }),
   // Begin loading the profile when a player link is touched, in parallel with the screen's code.
   loader: ({ context, params }) => {
-    if (typeof window === "undefined") return;
     const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
-    void context.queryClient.prefetchQuery(playerPageQuery(sport, params.playerId));
+    const opts = playerPageQuery(sport, params.playerId);
+    // Shared links (server render) wait so the title names the player.
+    if (typeof window === "undefined") return context.queryClient.ensureQueryData(opts).catch(() => undefined);
+    void context.queryClient.prefetchQuery(opts);
+    return context.queryClient.getQueryData(opts.queryKey);
   },
-  head: () => ({
-    meta: [
-      { title: `Player Profile | ${APP_NAME}` },
-      {
-        name: "description",
-        content: "Bio, season numbers, game log, upcoming game and news for the player.",
-      },
-      { property: "og:title", content: `Player Profile | ${APP_NAME}` },
-      { property: "og:description", content: "Season numbers, game log and news for the player." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const p = loaderData?.page?.profile;
+    const title = p?.name ? `${p.name}${p.team?.name ? ` (${p.team.name})` : ""} — Stats & Game Log | ${APP_NAME}` : `Player Profile | ${APP_NAME}`;
+    const description = p?.name ? `${p.name}: season numbers, game log, next game and news.` : "Bio, season numbers, game log, upcoming game and news for the player.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
+      ],
+    };
+  },
   component: PlayerProfilePage,
 });
 
@@ -57,14 +66,18 @@ type Tab = (typeof TABS)[number];
 function PlayerProfilePage() {
   const premium = useDesignMode() === "premium";
   const params = Route.useParams();
-  const { date } = Route.useSearch();
+  const { date, tab: tabParam } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
   const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
   const playerId = params.playerId;
 
   const query = useQuery(playerPageQuery(sport, playerId));
   const page = query.data?.page ?? null;
   const profile = page?.profile ?? null;
-  const [tab, setTab] = useState<Tab>("overview");
+  // Tab in the URL: Back and reloads keep it.
+  const tab: Tab = tabParam ?? "overview";
+  const setTab = (t: Tab) => void navigate({ search: (prev) => { const { tab: _old, ...rest } = prev; return t === "overview" ? rest : { ...rest, tab: t }; }, replace: true });
+  const onMyTeam = useMyLiveFantasy(sport).get(profile?.id || playerId);
   const moments = useQuery({ ...playerMomentsQuery(sport, playerId), enabled: tab === "moments" });
   const [selectedMoment, setSelectedMoment] = useState<SportMoment | null>(null);
   const honors = currentPlayerHonors(sport, page?.accolades ?? []);
@@ -162,6 +175,13 @@ function PlayerProfilePage() {
             </div>
           )}
 
+          {onMyTeam ? (
+            <div className="mb-2 flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-[12px]">
+              <Trophy className="h-4 w-4 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1">On your fantasy team: <b>{onMyTeam.leagues.map((l) => `${l.team} (${l.league})`).join(", ")}</b></span>
+              <Link to="/roster" className="shrink-0 text-[11px] font-bold text-primary">My Team ›</Link>
+            </div>
+          ) : null}
           <InjuryDetail sport={sport} athleteId={profile.id || playerId} status={profile.status} />
 
           {sport === "nfl" && <UsageTrend espnId={profile.id || playerId} />}
@@ -211,6 +231,16 @@ function PlayerProfilePage() {
                 </section>
               )}
 
+              {page?.season && page.season.values.some(Boolean) && (
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  {page.season.labels.slice(0, 4).map((l, i) => (
+                    <div key={`${l}-${i}`} className="rounded-xl border border-border bg-surface-2/60 px-1 py-2 text-center">
+                      <p className="font-display text-xl leading-none tabular-nums">{page.season!.values[i] || "–"}</p>
+                      <p className="mt-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{l}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
               {page?.season && (
                 <section className="mt-2 overflow-hidden rounded-md border border-border bg-surface-2/50">
                   <Link
@@ -257,7 +287,7 @@ function PlayerProfilePage() {
                   <Link
                     to="/live/$gameId"
                     params={{ gameId: page.nextGame.id }}
-                    search={{ sport, date: undefined }}
+                    search={{ sport, date: easternDayOf(page.nextGame.date) }}
                     className="mt-1 block text-[14px] text-primary"
                   >
                     {page.nextGame.name}

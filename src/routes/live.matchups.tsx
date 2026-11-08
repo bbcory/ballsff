@@ -1,3 +1,4 @@
+import { ChipPicker } from "@/components/live/chip-picker";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -289,13 +290,7 @@ function RangeBar({ seasons, from, to, type, onChange }: { seasons: Array<{ year
 
 function YearSelect({ value, seasons, onChange }: { value: number; seasons: Array<{ year: number; label: string }>; onChange: (y: number) => void }) {
   return (
-    <select value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-8 flex-1 rounded-lg border border-border bg-surface-1 px-2 text-[12px] font-semibold outline-none focus:border-primary">
-      {seasons.map((s) => (
-        <option key={s.year} value={s.year}>
-          {s.label}
-        </option>
-      ))}
-    </select>
+    <ChipPicker label="Season" className="flex-1" value={value} options={seasons.map((s) => ({ value: s.year, label: s.label }))} onChange={onChange} />
   );
 }
 

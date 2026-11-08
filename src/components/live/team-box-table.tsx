@@ -1,3 +1,4 @@
+import { FantasyMark, useMyLiveFantasy } from "@/components/live/fantasy-mark";
 import { EspnImg } from "@/components/espn-img";
 import { Link } from "@tanstack/react-router";
 import { ImageDown } from "lucide-react";
@@ -37,6 +38,7 @@ export function TeamBoxTable({ sport, table, groups, grades, onShare, title = ""
   teamColor?: string;
 }) {
   const owned = useOwnedCards(sport);
+  const fantasy = useMyLiveFantasy(sport);
   const pin = "bg-surface-2";
   const allRows = groups.flatMap((g) => g.rows);
   const best = table.columns.map((column, ci) => {
@@ -88,6 +90,7 @@ export function TeamBoxTable({ sport, table, groups, grades, onShare, title = ""
                               ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="block truncate text-[12.5px] font-bold" aria-label={`Open ${row.name} profile`}>{row.name}</Link>
                               : <span className="block truncate text-[12.5px] font-bold">{row.name}</span>}
                             <OwnedCardMark tier={owned.get(row.athleteId)} />
+                            <FantasyMark athlete={row.athleteId ? fantasy.get(row.athleteId) : undefined} />
                             {row.athleteId ? (
                               <button type="button" onClick={() => onShare(row.athleteId)} aria-label={`Save ${row.name}'s stat line image`} title="Save stat line image" className="-my-1 ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground active:bg-surface-1">
                                 <ImageDown className="h-3.5 w-3.5" />

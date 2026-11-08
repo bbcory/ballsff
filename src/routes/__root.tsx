@@ -33,6 +33,7 @@ import { PageTransition } from "@/components/page-transition";
 import { WarmScreens } from "@/components/warm-screens";
 import { CelebrationHost } from "@/components/celebration";
 import { ConfirmHost } from "@/components/confirm-host";
+import { ActiveLeagueProvider } from "@/lib/active-league";
 
 function NotFoundComponent() {
   return (
@@ -122,6 +123,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+      <ActiveLeagueProvider>
         <ScreenCache />
         <ProfileAppearance />
         <DesignMode />
@@ -149,6 +151,7 @@ function RootComponent() {
           offset={{ top: "calc(var(--safe-top, 0px) + 12px)" }}
           mobileOffset={{ top: "calc(var(--safe-top, 0px) + 12px)", left: 12, right: 12 }}
         />
+      </ActiveLeagueProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

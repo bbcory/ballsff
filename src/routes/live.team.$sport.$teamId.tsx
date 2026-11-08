@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, ExternalLink, Search, Star } from "lucide-react";
 
@@ -17,6 +17,7 @@ import { StatTable } from "@/components/live/stat-table";
 import { FollowButton } from "@/components/live/follow-button";
 import { isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 import { LoadingLine } from "@/components/loading";
+import { easternDayOf } from "@/lib/scores-sport";
 
 type RosterSort = "group" | "number" | "name" | "position";
 
@@ -29,7 +30,8 @@ const ROSTER_SORTS: { key: RosterSort; label: string }[] = [
 
 
 export const Route = createFileRoute("/live/team/$sport/$teamId")({
-  validateSearch: (search: { date?: string; competition?: string }) => ({
+  validateSearch: (search: { date?: string; competition?: string; tab?: string }) => ({
+    ...(typeof search["tab"] === "string" && (TABS as readonly string[]).includes(search["tab"]) ? { tab: search["tab"] as Tab } : {}),
     date:
       typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
         ? (search["date"] as string)
@@ -39,23 +41,30 @@ export const Route = createFileRoute("/live/team/$sport/$teamId")({
   loaderDeps: ({ search }) => ({ competition: search.competition }),
   // Begin loading the team page when a team link is touched, in parallel with the screen's code.
   loader: ({ context, params, deps }) => {
-    if (typeof window === "undefined") return;
     const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
-    void context.queryClient.prefetchQuery(teamPageQuery(sport, params.teamId, normalizeCompetition(sport, deps.competition)));
+    const opts = teamPageQuery(sport, params.teamId, normalizeCompetition(sport, deps.competition));
+    // Shared links (server render) wait for the team so the title says who it is.
+    if (typeof window === "undefined") return context.queryClient.ensureQueryData(opts).catch(() => undefined);
+    void context.queryClient.prefetchQuery(opts);
+    return context.queryClient.getQueryData(opts.queryKey);
   },
-  head: () => ({
-    meta: [
-      { title: `Team Profile | ${APP_NAME}` },
-      {
-        name: "description",
-        content: "Record, roster, statistics, schedule, injuries and news for the team.",
-      },
-      { property: "og:title", content: `Team Profile | ${APP_NAME}` },
-      { property: "og:description", content: "Roster, statistics, schedule, injuries and news." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const name = loaderData?.profile?.name;
+    const title = name ? `${name} — Schedule, Roster & Stats | ${APP_NAME}` : `Team Profile | ${APP_NAME}`;
+    const description = name
+      ? `${name}${loaderData?.profile?.record ? ` (${loaderData.profile.record})` : ""}: record, roster, stats, schedule and news.`
+      : "Record, roster, statistics, schedule, injuries and news for the team.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
+      ],
+    };
+  },
   component: TeamProfilePage,
 });
 
@@ -64,7 +73,8 @@ type Tab = (typeof TABS)[number];
 
 function TeamProfilePage() {
   const params = Route.useParams();
-  const { date, competition } = Route.useSearch();
+  const { date, competition, tab: tabParam } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
   const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
   const teamId = params.teamId;
   const activeCompetition = normalizeCompetition(sport, competition);
@@ -76,7 +86,16 @@ function TeamProfilePage() {
   const profile = page.data?.profile ?? null;
   const deep = page.data?.deep ?? false;
 
-  const [tab, setTab] = useState<Tab>("overview");
+  // The tab lives in the URL so Back and reloads keep it.
+  const tab: Tab = tabParam ?? "overview";
+  const setTab = (t: Tab) => void navigate({ search: (prev) => { const { tab: _old, ...rest } = prev; return t === "overview" ? rest : { ...rest, tab: t }; }, replace: true });
+  const teamColor = profile?.color ? `#${String(profile.color).replace("#", "")}` : null;
+  const nextGame = (page.data?.schedule ?? []).find((g) => g.status === "pre") ?? null;
+  // Long schedules (162 baseball games): open at the next game, grouped by month.
+  const nextRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (tab === "schedule") nextRow.current?.scrollIntoView({ block: "center" });
+  }, [tab, page.data?.schedule]);
   const tabs = TABS.filter((t) => deep || (t !== "roster" && t !== "stats"));
 
   const roster = useQuery(teamRosterQuery(sport, teamId, deep && tab === "roster"));
@@ -138,14 +157,15 @@ function TeamProfilePage() {
       ) : (
         <>
           <section
-            className="flex items-center gap-3 border-b border-border/70 px-2 py-2.5"
-            style={profile.color ? { backgroundColor: `${profile.color}1f` } : undefined}
+            className="-mx-3 flex items-center gap-3 border-b border-border/70 px-4 py-3.5"
+            style={teamColor ? { background: `linear-gradient(135deg, ${teamColor}55 0%, ${teamColor}14 55%, transparent 100%)` } : undefined}
           >
-            {profile.logo && <img src={profile.logo} alt="" className="h-12 w-12 shrink-0 object-contain" />}
+            {profile.logo && <img src={profile.logo} alt="" className="h-16 w-16 shrink-0 object-contain drop-shadow" />}
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-lg uppercase leading-tight">{profile.name}</h2>
-              <p className="mt-0.5 text-[13px] text-muted-foreground">
-                {[profile.record, profile.streak].filter(Boolean).join(" · ") || "Season starting soon"}
+              <h2 className="truncate font-display text-2xl uppercase leading-tight">{profile.name}</h2>
+              <p className="mt-0.5 flex items-baseline gap-2">
+                <span className="font-display text-2xl leading-none tabular-nums">{profile.record || "0-0"}</span>
+                <span className="text-[12px] text-muted-foreground">{profile.streak || (profile.record ? "" : "Season starting soon")}</span>
               </p>
               {profile.standingSummary && (
                 <p className="text-[11px] text-muted-foreground">{profile.standingSummary}</p>
@@ -183,6 +203,17 @@ function TeamProfilePage() {
           <div className="mt-2 space-y-2">
             {tab === "overview" && (
               <>
+                {nextGame ? (
+                  <Link to="/live/$gameId" params={{ gameId: nextGame.id }} search={{ sport, date: easternDayOf(nextGame.date), ...(nextGame.competition ? { competition: nextGame.competition } : {}) }}
+                    className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 active:opacity-80">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Next</span>
+                    {nextGame.opponentLogo ? <img src={nextGame.opponentLogo} alt="" className="h-8 w-8 shrink-0 object-contain" /> : null}
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{nextGame.home ? "vs" : "@"} {nextGame.opponent || nextGame.opponentCode}</span>
+                    <span className="shrink-0 text-right text-[11px] text-muted-foreground">
+                      {nextGame.date ? new Date(nextGame.date).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "TBD"}
+                    </span>
+                  </Link>
+                ) : null}
                 <section className="grid grid-cols-2 border-y border-border/60">
                   {[
                     { label: "Record", value: profile.record },
@@ -368,12 +399,20 @@ function TeamProfilePage() {
                   <p className="p-4 text-sm text-muted-foreground">The schedule is not out yet.</p>
                 ) : (
                   <ul>
-                    {page.data?.schedule.map((g) => (
-                      <li key={g.id} className="border-t border-border/50 first:border-t-0">
+                    {page.data?.schedule.map((g, i, all) => {
+                      const month = g.date ? new Date(g.date).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
+                      const prevMonth = i > 0 && all[i - 1]!.date ? new Date(all[i - 1]!.date!).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
+                      const isNext = nextGame?.id === g.id;
+                      return (
+                      <li key={g.id} ref={isNext ? nextRow : undefined} className={`border-t border-border/50 first:border-t-0 ${isNext ? "bg-primary/10" : ""}`}>
+                        {month && month !== prevMonth ? (
+                          <p className="border-b border-border/50 bg-surface-2/80 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{month}</p>
+                        ) : null}
                         <Link
                           to="/live/$gameId"
                           params={{ gameId: g.id }}
-                           search={{ sport, date: undefined, ...(g.competition ? { competition: g.competition } : {}) }}
+                           // The game's own day, so swiping on the game page moves through that day's slate.
+                           search={{ sport, date: easternDayOf(g.date), ...(g.competition ? { competition: g.competition } : {}) }}
                             className="flex min-h-11 items-center gap-2.5 px-3 py-2 active:bg-surface-2"
                         >
                           <span className="w-12 shrink-0 text-[10px] uppercase text-muted-foreground">
@@ -401,7 +440,8 @@ function TeamProfilePage() {
                           </span>
                         </Link>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 )}
               </section>
@@ -417,9 +457,7 @@ function TeamProfilePage() {
                   page.data?.news.map((n, i) => (
                     <a
                       key={i}
-                      href={n.link || "#"}
-                      target="_blank"
-                      rel="noreferrer noopener"
+                      {...(n.link ? { href: n.link, target: "_blank", rel: "noreferrer noopener" } : {})}
                       className="block border-b border-border/60 px-1 py-2 last:border-b-0"
                     >
                       <p className="flex items-start gap-1.5 text-[13px] font-medium leading-snug">

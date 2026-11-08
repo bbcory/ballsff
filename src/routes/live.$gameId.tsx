@@ -3,9 +3,13 @@ import { isBaseball } from "@/lib/sports-config";
 import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
 import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Ticket } from "lucide-react";
+import { CalendarPlus, ChevronRight, MessageCircle, Target, Ticket, Trophy } from "lucide-react";
+import { myPlayersInGame, useMyLiveFantasy } from "@/components/live/fantasy-mark";
+import { toast } from "sonner";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { EspnImg } from "@/components/espn-img";
 import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -102,7 +106,73 @@ export const Route = createFileRoute("/live/$gameId")({
 });
 
 
-const EMPTY_EXTRAS = { athletes: [] as PlayAthlete[], chips: [] as FeedChip[], tagged: undefined as PlayContext | undefined, milestones: [] as PlayMilestone[] };
+const EMPTY_EXTRAS = { athletes: [] as PlayAthlete[], chips: [] as FeedChip[], tagged: undefined as PlayContext | undefined, milestones: [] as PlayMilestone[], statLine: "" };
+
+/** "End of 1st", "End of Q3"-style label for the period that just finished. */
+function periodEndLabel(sport: SportKey, period: number, periodLabel: string) {
+  const name = periodText(sport, period, periodLabel);
+  return name ? `End of ${name}` : "Period break";
+}
+
+/** One feed entry: the play card, plus a score-at-the-break divider under it when a new period started. */
+function FeedItem({ children, divider }: { children: React.ReactNode; divider: { label: string; away: string; home: string; awayScore: number; homeScore: number } | null }) {
+  return (
+    <>
+      {children}
+      {divider ? (
+        <li aria-hidden className="my-2 flex items-center gap-2 px-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          <span>{divider.label} · {divider.away} {divider.awayScore}–{divider.homeScore} {divider.home}</span>
+          <span className="h-px flex-1 bg-border" />
+        </li>
+      ) : null}
+    </>
+  );
+}
+
+/** Face + name for a pre-game list row, linking to the player's page when ESPN gives an id. */
+function PreviewPerson({ sport, person, right }: { sport: SportKey; person: { team: string; player: string; athleteId?: string; headshot?: string }; right: string }) {
+  const body = (
+    <span className="flex min-h-10 items-center gap-2 text-[13px]">
+      {person.headshot ? <EspnImg src={person.headshot} px={32} alt="" className="h-8 w-8 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[9px] font-bold text-muted-foreground">{person.team}</span>}
+      <span className="min-w-0 flex-1 truncate">
+        <span className="mr-1.5 text-[10px] uppercase text-muted-foreground">{person.team}</span>
+        {person.player}
+      </span>
+      <span className="shrink-0 text-[11px] text-muted-foreground">{right}</span>
+      {person.athleteId ? <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : null}
+    </span>
+  );
+  return person.athleteId ? (
+    <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: person.athleteId }} search={{ date: undefined }} className="block active:opacity-70">{body}</Link>
+  ) : body;
+}
+
+/** Add an upcoming game to the phone's calendar (.ics) or Google Calendar. */
+function AddToCalendar({ title, start, sport, where, gameId, competition }: { title: string; start: string; sport: SportKey; where: string; gameId: string; competition: string }) {
+  const begin = new Date(start);
+  if (!Number.isFinite(begin.getTime())) return null;
+  const hours = sport === "mlb" ? 3 : sport === "nfl" || sport === "ncaaf" ? 3.5 : sport === "soccer" ? 2 : 2.5;
+  const end = new Date(begin.getTime() + hours * 3_600_000);
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const url = `https://bbsports.app/live/${encodeURIComponent(gameId)}?sport=${sport}${competition ? `&competition=${competition}` : ""}`;
+  const ics = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//BB Sports//Live//EN", "BEGIN:VEVENT",
+    `UID:${gameId}-${sport}@bbsports.app`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(begin)}`, `DTEND:${stamp(end)}`,
+    `SUMMARY:${title.replace(/[,;]/g, " ")}`, ...(where ? [`LOCATION:${where.replace(/[,;]/g, " ")}`] : []), `URL:${url}`,
+    "END:VEVENT", "END:VCALENDAR",
+  ].join("\r\n");
+  const google = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${stamp(begin)}/${stamp(end)}&details=${encodeURIComponent(url)}${where ? `&location=${encodeURIComponent(where)}` : ""}`;
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      <a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`} download={`${title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.ics`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border text-[12px] font-semibold">
+        <CalendarPlus className="h-4 w-4 text-primary" /> Add to calendar
+      </a>
+      <a href={google} target="_blank" rel="noreferrer" className="flex h-10 items-center justify-center rounded-xl border border-border text-[12px] font-semibold">Google Calendar</a>
+    </div>
+  );
+}
+
 
 function GameCenterPage() {
   const premium = useDesignMode() === "premium";
@@ -142,13 +212,41 @@ function GameCenterPage() {
     for (const id of [prevId, nextId]) {
       if (id) void queryClient.prefetchQuery(scoreGameQuery(sport, id, activeCompetition));
     }
-  }, [prevId, nextId, sport, queryClient]);
+  }, [prevId, nextId, sport, activeCompetition, queryClient]);
 
 
-  const following = (follows.data?.games ?? []).includes(gameId);
+  const [followOverride, setFollowOverride] = useState<boolean | null>(null);
+  const following = followOverride ?? (follows.data?.games ?? []).includes(gameId);
+  const myFantasy = useMyLiveFantasy(sport);
+  const myInGame = game ? myPlayersInGame(myFantasy, game.home.code, game.away.code) : [];
+  const toggleFollow = async () => {
+    const next = !following;
+    setFollowOverride(next);
+    try {
+      await toggleGameFollow({ data: { gameId, follow: next } });
+      await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
+      toast.success(next ? "Following this game." : "Stopped following this game.");
+    } catch {
+      toast.error("Couldn't update that. Try again.");
+      setFollowOverride(!next);
+      return;
+    }
+    setFollowOverride(null);
+  };
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
-  const [tab, setTab] = useState<"feed" | "game" | "away" | "home">("feed");
+  const [tab, setTab] = useState<"feed" | "game" | "away" | "home" | "chat">("feed");
+  const [picksOpen, setPicksOpen] = useState(false);
+  // Sticky score bar: shows once the big header scrolls out of view.
+  const headerEnd = useRef<HTMLDivElement>(null);
+  const [headerGone, setHeaderGone] = useState(false);
+  useEffect(() => {
+    const el = headerEnd.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setHeaderGone(Boolean(entry && !entry.isIntersecting && entry.boundingClientRect.top < 0)), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  });
   const boxTeam = Route.useSearch().box;
   const [boxApplied, setBoxApplied] = useState(false);
   useEffect(() => {
@@ -158,7 +256,7 @@ function GameCenterPage() {
     setBoxApplied(true);
   }, [boxTeam, boxApplied, game]);
   const [preTab, setPreTab] = useState<"overview" | "injuries" | "matchup" | "chat">("overview");
-  const feedView = "all" as "all" | "recent" | "key";
+  const [feedView, setFeedView] = useState<"all" | "scoring" | "key">("all");
   const highlights = useMemo(() => topPlays(sport, plays, 60), [sport, plays]);
 
   // Fallback field graphic, drawn from the newest play when the live situation
@@ -189,11 +287,15 @@ function GameCenterPage() {
   );
   const shownPlays = useMemo(() => {
     const source = feedView === "key"
-      ? splitBasketballSubstitutions(sport, highlights).action
-      : separatedPlays.action;
-    const grouped = groupLivePlays(sport, source);
-    return feedView === "recent" ? grouped.slice(0, 12) : grouped;
+      ? splitBasketballSubstitutions(sport, [...highlights].sort((a, b) => b.sequence - a.sequence)).action
+      : feedView === "scoring"
+        ? separatedPlays.action.filter((p) => p.isScoring)
+        : separatedPlays.action;
+    return groupLivePlays(sport, source);
   }, [feedView, highlights, separatedPlays.action, sport]);
+  // Long games: draw the newest plays first, older ones on request.
+  const [feedLimit, setFeedLimit] = useState(80);
+  useEffect(() => setFeedLimit(80), [gameId, feedView]);
   const momentsBySequence = useMemo(() => {
     const all = moments.data?.moments ?? [];
     const map = new Map<number, typeof all>();
@@ -218,6 +320,22 @@ function GameCenterPage() {
     ...boxScoreQuery(sport, gameId, live, activeCompetition),
     enabled: Boolean(game) && tab === "feed" && game?.status !== "pre",
   });
+  // A new play means the box score (stat lines on cards) and the field/court
+  // situation probably moved: refresh them right away instead of waiting for
+  // their own slow timers. Throttled so a burst of plays makes one refresh.
+  const newestSeq = allPlays[0]?.sequence ?? null;
+  const lastPoke = useRef(0);
+  useEffect(() => {
+    if (!live || newestSeq == null) return;
+    const wait = Math.max(0, 2_500 - (Date.now() - lastPoke.current));
+    const t = window.setTimeout(() => {
+      lastPoke.current = Date.now();
+      void queryClient.invalidateQueries({ queryKey: boxScoreQuery(sport, gameId, live, activeCompetition).queryKey });
+      void queryClient.invalidateQueries({ queryKey: liveSituationQuery(sport, gameId, "in", activeCompetition).queryKey });
+    }, wait);
+    return () => window.clearTimeout(t);
+  }, [newestSeq, live, sport, gameId, activeCompetition, queryClient]);
+
   const statIndex = useMemo(
     () => buildStatLineIndex(sport, boxForStats.data?.tables ?? [], game?.status ?? "pre"),
     [sport, boxForStats.data, game?.status],
@@ -256,22 +374,36 @@ function GameCenterPage() {
   const logoFor = useCallback((code: string) =>
     code ? (code === homeCode ? homeLogo : code === awayCode ? awayLogo : "") : "",
     [homeCode, homeLogo, awayCode, awayLogo]);
-  const statFor = useCallback((play: LivePlay) => playStatLine(statIndex, play), [statIndex]);
-  // Everything a row needs besides the play itself, computed once per data change
-  // instead of once per row per render (the athlete match is regex-heavy).
+  // Everything a row needs besides the play itself. Each row keeps the same
+  // object until its content really changes, so memoized rows don't redraw
+  // when a different play arrives (the athlete match is regex-heavy, so it is
+  // cached per play and box-score version).
+  type RowExtras = { athletes: PlayAthlete[]; chips: FeedChip[]; tagged: PlayContext | undefined; milestones: PlayMilestone[]; statLine: string };
+  const extrasCache = useRef(new Map<number, { key: string; value: RowExtras }>());
+  const athleteCache = useRef(new WeakMap<object, { tables: unknown; athletes: PlayAthlete[] }>());
+  useEffect(() => { extrasCache.current = new Map(); }, [gameId]);
   const rowExtras = useMemo(() => {
     const tables = boxForStats.data?.tables ?? [];
-    const map = new Map<number, { athletes: PlayAthlete[]; chips: FeedChip[]; tagged: PlayContext | undefined; milestones: PlayMilestone[] }>();
+    const map = new Map<number, RowExtras>();
     for (const play of shownPlays) {
-      map.set(play.sequence, {
-        athletes: footballPlayAthletes(sport, play, tables),
+      const cachedAthletes = athleteCache.current.get(play);
+      const athletes = cachedAthletes && cachedAthletes.tables === tables ? cachedAthletes.athletes : footballPlayAthletes(sport, play, tables);
+      if (!cachedAthletes || cachedAthletes.tables !== tables) athleteCache.current.set(play, { tables, athletes });
+      const fresh: RowExtras = {
+        athletes,
         chips: play.groupedSequences.flatMap((sequence) => feedChips.get(sequence) ?? []),
         tagged: play.groupedSequences.map((s) => playTags.get(s)).find(Boolean),
         milestones: play.groupedSequences.flatMap((sequence) => momentsBySequence.get(sequence) ?? []),
-      });
+        statLine: playStatLine(statIndex, play),
+      };
+      const key = JSON.stringify(fresh);
+      const prev = extrasCache.current.get(play.sequence);
+      const value = prev && prev.key === key ? prev.value : fresh;
+      if (value === fresh) extrasCache.current.set(play.sequence, { key, value });
+      map.set(play.sequence, value);
     }
     return map;
-  }, [shownPlays, sport, boxForStats.data?.tables, feedChips, playTags, momentsBySequence]);
+  }, [shownPlays, sport, boxForStats.data?.tables, feedChips, playTags, momentsBySequence, statIndex]);
 
   const refreshNow = async () => {
     if (refreshing) return;
@@ -341,16 +473,14 @@ function GameCenterPage() {
              following={following}
              refreshing={refreshing}
              onRefresh={() => void refreshNow()}
-             onFollow={() => void (async () => {
-               await toggleGameFollow({ data: { gameId, follow: !following } });
-               await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
-             })()}
+             onFollow={() => void toggleFollow()}
              date={date}
              stubsSearch={(game.status === "in" || game.status === "post") && !isEventSport(sport)
                ? { ...(game.status === "in" ? { here: "1" } : {}), sport, date: game.gameDate, game: gameId, ...(activeCompetition ? { competition: activeCompetition } : {}) }
                : null}
            />
 
+          <div ref={headerEnd} aria-hidden className="h-px" />
           {sport === "soccer" ? <SoccerMatchSummary game={game} live={live} /> : null}
 
           {/* Favorite-team toggles live in the header's alerts / actions menu, so the feed starts higher. */}
@@ -380,6 +510,9 @@ function GameCenterPage() {
           )}
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && !ufc && preTab === "overview" ? <PregameReady startTime={game.startTime ?? null} statusDetail={game.statusDetail} /> : null}
+          {game.status === "pre" && game.startTime && (ufc || preTab === "overview") ? (
+            <AddToCalendar title={`${game.away.name} ${ufc ? "vs" : "at"} ${game.home.name}`} start={game.startTime} sport={sport} where={preview?.venue ?? ""} gameId={gameId} competition={activeCompetition} />
+          ) : null}
           {game.status === "pre" && ufc ? <UfcFightCenter gameId={gameId} /> : null}
           {game.status === "pre" && !ufc && preTab === "overview" ? <LivePicksPanel sport={sport} gameId={gameId} competition={activeCompetition} status="pre" /> : null}
           {game.status === "pre" && (ufc || preTab === "overview") && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
@@ -431,12 +564,8 @@ function GameCenterPage() {
                   </h2>
                   <ul className="space-y-1.5">
                     {preview.probables.map((p, i) => (
-                      <li key={`${p.player}-${i}`} className="flex items-center justify-between gap-2 text-[13px]">
-                        <span className="truncate">
-                          <span className="mr-1.5 text-[10px] uppercase text-muted-foreground">{p.team}</span>
-                          {p.player}
-                        </span>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">{p.detail || p.label}</span>
+                      <li key={`${p.player}-${i}`}>
+                        <PreviewPerson sport={sport} person={p} right={p.detail || p.label} />
                       </li>
                     ))}
                   </ul>
@@ -481,12 +610,8 @@ function GameCenterPage() {
                   </h2>
                   <ul className="space-y-1.5">
                     {preview.leaders.slice(0, 6).map((l, i) => (
-                      <li key={`${l.player}-${i}`} className="flex items-center justify-between gap-2 text-[13px]">
-                        <span className="truncate">
-                          <span className="mr-1.5 text-[10px] uppercase text-muted-foreground">{l.team}</span>
-                          {l.player}
-                        </span>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">{l.detail}</span>
+                      <li key={`${l.player}-${i}`}>
+                        <PreviewPerson sport={sport} person={l} right={[l.label, l.detail].filter(Boolean).join(" · ")} />
                       </li>
                     ))}
                   </ul>
@@ -525,32 +650,73 @@ function GameCenterPage() {
 
           {game.status !== "pre" && (
             <section className="mt-2">
-               {game.status === "post" && highlights[0] ? (
-                 <section className="mb-2 border-y border-border/70 bg-surface-2/45 px-2 py-2">
-                   <p className="text-[10px] font-semibold uppercase text-muted-foreground">Game recap</p>
-                   <p className="mt-0.5 text-sm font-semibold">Decisive moment</p>
-                   <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{highlights[0].text}</p>
+               {game.status === "post" && !ufc ? (
+                 <section className="mb-3 overflow-hidden rounded-xl border border-border bg-surface-2/45">
+                   <p className="border-b border-border/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Final recap</p>
+                   <div className="px-2 py-2"><BoxScore sport={sport} gameId={gameId} live={false} game={game} competition={activeCompetition} view="game" part="linescore" /></div>
+                   {(game.leaders ?? []).length > 0 ? (
+                     <div className="border-t border-border/60 px-2 py-2"><GameLeaders leaders={(game.leaders ?? []).slice(0, 4)} awayCode={game.away.code} homeCode={game.home.code} live={false} awayColor={game.away.color} homeColor={game.home.color} /></div>
+                   ) : null}
+                   {highlights.length > 0 ? (
+                     <div className="border-t border-border/60 px-3 py-2">
+                       <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Biggest plays</p>
+                       <ol className="space-y-1">
+                         {highlights.slice(0, 3).map((h) => (
+                           <li key={h.sequence} className="flex gap-2 text-[12px] leading-snug">
+                             <span className="w-14 shrink-0 text-[10px] font-semibold uppercase text-muted-foreground">{periodText(sport, h.period, h.periodLabel)}{sportHasClock(sport) && h.clock ? ` ${h.clock}` : ""}</span>
+                             <span className="min-w-0 flex-1 line-clamp-2">{h.text}</span>
+                           </li>
+                         ))}
+                       </ol>
+                     </div>
+                   ) : null}
+                   <button type="button" onClick={() => setTab("game")} className="flex h-10 w-full items-center justify-center gap-1 border-t border-border/60 text-[12px] font-semibold text-primary">Flow chart, team stats and BB Scores <ChevronRight className="h-3.5 w-3.5" /></button>
                  </section>
                ) : null}
-                <div role="tablist" className={`sticky top-0 z-20 mb-2 grid ${ufc ? "grid-cols-3" : "grid-cols-4"} border-b border-border bg-background/95 backdrop-blur`}>
-                  {(ufc ? (["feed", "away", "home"] as const) : (["feed", "game", "away", "home"] as const)).map((t) => (
+                <div className="sticky top-0 z-20 mb-2 border-b border-border bg-background/95 backdrop-blur">
+                {headerGone ? (
+                  <div className="flex items-center justify-between gap-2 border-b border-border/60 px-1 py-1.5" aria-live="polite">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {game.away.logo ? <EspnImg src={game.away.logo} px={18} alt="" className="h-[18px] w-[18px] object-contain" /> : null}
+                      <span className="text-[13px] font-bold">{game.away.code}</span>
+                      <span className="font-display text-lg leading-none tabular-nums">{ufc ? "" : game.away.score}</span>
+                    </span>
+                    <span className={`truncate text-[11px] font-semibold ${live ? "text-destructive" : "text-muted-foreground"}`}>{statusLine}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="font-display text-lg leading-none tabular-nums">{ufc ? "" : game.home.score}</span>
+                      <span className="text-[13px] font-bold">{game.home.code}</span>
+                      {game.home.logo ? <EspnImg src={game.home.logo} px={18} alt="" className="h-[18px] w-[18px] object-contain" /> : null}
+                    </span>
+                  </div>
+                ) : null}
+                <div role="tablist" className={`grid ${ufc ? "grid-cols-4" : "grid-cols-5"}`}>
+                  {(ufc ? (["feed", "away", "home", "chat"] as const) : (["feed", "game", "away", "home", "chat"] as const)).map((t) => (
                     <button
                       key={t}
                       type="button"
                       role="tab"
                       aria-selected={tab === t}
                       onClick={() => setTab(t)}
-                      className={`relative h-11 text-[15px] font-semibold transition-colors ${tab === t ? "text-primary" : "text-foreground/85"}`}
+                      className={`relative h-11 text-[14px] font-semibold transition-colors ${tab === t ? "text-primary" : "text-foreground/85"}`}
                     >
                       <span className="inline-flex items-center gap-1">
-                        {t === "feed" ? (ufc ? "Fight" : "Feed") : t === "game" ? "Game" : t === "away" ? game.away.code : game.home.code}
+                        {t === "chat" ? <MessageCircle className="h-3.5 w-3.5" aria-hidden /> : null}
+                        {t === "feed" ? (ufc ? "Fight" : "Feed") : t === "game" ? "Game" : t === "chat" ? "Chat" : t === "away" ? game.away.code : game.home.code}
                         {t === "feed" && live ? <span className="size-1.5 animate-pulse rounded-full bg-destructive" /> : null}
                       </span>
                       {tab === t ? <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary" /> : null}
                     </button>
                   ))}
                 </div>
-              {tab === "game" ? (
+                </div>
+              {live && !ufc ? (
+                <button type="button" onClick={() => setPicksOpen(true)} className="mb-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 text-[12px] font-bold text-primary">
+                  <Target className="h-3.5 w-3.5" /> Make a free Live Pick
+                </button>
+              ) : null}
+              {tab === "chat" ? (
+                <GameSocial key={`${sport}:${activeCompetition}:${gameId}`} sport={sport} competition={activeCompetition} gameId={gameId} />
+              ) : tab === "game" ? (
                 <div className="space-y-4">
                   <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="linescore" />
                   {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} broadcast={game.broadcast ?? ""} slot="top" /> : null}
@@ -599,8 +765,31 @@ function GameCenterPage() {
                     ) : ufc ? (
                       <div className="mb-2 opacity-90"><UfcFightCenter gameId={gameId} /></div>
                     ) : null}
+                    {!ufc && plays.length > 0 ? (
+                      <div className="mb-2 flex gap-1" role="tablist" aria-label="Which plays">
+                        {(["all", "scoring", "key"] as const).map((v) => (
+                          <button key={v} type="button" role="tab" aria-selected={feedView === v} onClick={() => setFeedView(v)}
+                            className={`h-7 rounded-full px-3 text-[11px] font-bold uppercase ${feedView === v ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+                            {v === "all" ? "All plays" : v === "scoring" ? "Scoring" : "Key plays"}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    {myInGame.length > 0 ? (
+                      <div className="mb-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
+                        <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary"><Trophy className="h-3 w-3" />Your players in this game</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {myInGame.map((m) => (
+                            <Link key={m.id} to="/live/player/$sport/$playerId" params={{ sport, playerId: m.id }} search={{ date: undefined }} className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-semibold active:opacity-70" title={m.leagues.map((l) => `${l.team} · ${l.league}`).join(", ")}>
+                              {m.name}
+                            </Link>
+                          ))}
+                        </div>
+                        <p className="mt-1 text-[10px] text-muted-foreground">Their plays are marked <span className="font-bold text-primary">Yours</span> in the feed.</p>
+                      </div>
+                    ) : null}
                     <LiveInjuryRibbon plays={plays} live={live} />
-                    <BasketballSubstitutions sport={sport} plays={shownSubstitutions} />
+                    {feedView === "all" ? <BasketballSubstitutions sport={sport} plays={shownSubstitutions} /> : null}
                      {shownPlays.length === 0 && loadingFeed ? (
                     <PlayFeedSkeleton fallback={<LoadingLine className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading plays…</LoadingLine>} />
                   ) : shownPlays.length === 0 ? (
@@ -608,16 +797,20 @@ function GameCenterPage() {
                       {ufc
                         ? "Round starts, round ends and the result appear in the fight timeline above as they happen."
                         : game.status === "post"
-                          ? "No plays were recorded for this game."
-                          : "No plays yet."}
+                          ? feedView === "all" ? "No plays were recorded for this game." : "No plays match this filter."
+                          : feedView === "all" ? "No plays yet." : "No plays match this filter yet."}
                     </p>
                   ) : (
+                     <>
                      <ol aria-label="Live play-by-play">
-                         {shownPlays.map((play) => {
+                         {shownPlays.slice(0, feedLimit).map((play, i, list) => {
                            const extras = rowExtras.get(play.sequence) ?? EMPTY_EXTRAS;
+                           // Plays are newest first: a divider sits under the first play of each period.
+                           const older = list[i + 1];
+                           const divider = feedView === "all" && older && older.period !== play.period ? older : null;
                            return (
+                         <FeedItem key={`${sport}:${activeCompetition}:${gameId}:${play.sequence}`} divider={divider ? { label: periodEndLabel(sport, divider.period, divider.periodLabel), away: game.away.code, home: game.home.code, awayScore: divider.awayScore, homeScore: divider.homeScore } : null}>
                          <PlayRow
-                           key={`${sport}:${activeCompetition}:${gameId}:${play.sequence}`}
                           sport={sport}
                           play={play}
                           home={game.home.code}
@@ -626,23 +819,38 @@ function GameCenterPage() {
                            latest={shownPlays[0]?.sequence === play.sequence}
                             milestones={extras.milestones}
                            live={live}
+                           mine={Boolean(play.athleteId && myFantasy.has(play.athleteId))}
                            athletes={extras.athletes}
                            chips={extras.chips}
-                           statFor={statFor}
+                           statLine={extras.statLine}
                            tagged={extras.tagged}
                          />
+                         </FeedItem>
                          );})}
                     </ol>
+                    {shownPlays.length > feedLimit ? (
+                      <button type="button" onClick={() => setFeedLimit((n) => n + 120)} className="mt-2 h-10 w-full rounded-xl border border-border text-[12px] font-semibold">
+                        Show earlier plays ({shownPlays.length - feedLimit} more)
+                      </button>
+                    ) : null}
+                    </>
                   )}
                  </div>
               )}
             </section>
           )}
 
-          {game.status === "in" ? <LivePicksPanel sport={sport} gameId={gameId} competition={activeCompetition} status="in" /> : null}
+          {game.status === "in" && ufc ? <LivePicksPanel sport={sport} gameId={gameId} competition={activeCompetition} status="in" /> : null}
+          <Sheet open={picksOpen} onOpenChange={setPicksOpen}>
+            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl pb-[calc(var(--safe-bottom)+1rem)]">
+              <SheetHeader className="px-0 text-left"><SheetTitle>Live Picks</SheetTitle></SheetHeader>
+              {picksOpen ? <LivePicksPanel sport={sport} gameId={gameId} competition={activeCompetition} status="in" /> : null}
+            </SheetContent>
+          </Sheet>
           {game.status === "in" && <IfPredict><LiveProps sport={sport} gameId={gameId} /></IfPredict>}
           {game.status !== "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
-          {(game.status !== "pre" || ufc || preTab === "chat") && <GameSocial key={`${sport}:${activeCompetition}:${gameId}`} sport={sport} competition={activeCompetition} gameId={gameId} />}
+          {/* Once the game starts, chat lives in its own tab instead of under the whole feed. */}
+          {game.status === "pre" && (ufc || preTab === "chat") && <GameSocial key={`${sport}:${activeCompetition}:${gameId}`} sport={sport} competition={activeCompetition} gameId={gameId} />}
         </>
       )}
       </GamePager>

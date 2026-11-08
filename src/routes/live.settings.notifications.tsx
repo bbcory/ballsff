@@ -1,3 +1,4 @@
+import { lastScoresSport } from "@/lib/scores-sport";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { LiveShell } from "@/components/live/live-shell";
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/live/settings/notifications")({
 
 function LiveNotificationSettingsPage() {
   return (
-    <LiveShell title="Notifications" back backSearch={{ sport: "nfl" }}>
+    <LiveShell title="Notifications" back backSearch={{ sport: lastScoresSport() ?? "nfl" }}>
       <NotificationSettingsPage scoresMode />
     </LiveShell>
   );

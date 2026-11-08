@@ -45,7 +45,7 @@ import { useFormulasPublished } from "@/lib/site-settings";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AppTopBar } from "@/components/app-top-bar";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
-import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
+import { useActiveLeague } from "@/lib/active-league";
 import { SportTabs } from "@/components/league/sport-tabs";
 import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
@@ -206,7 +206,7 @@ function MenuContext() {
 }
 
 /**
- * The League menu. Rendered inside ActiveLeagueProvider so it sees the real
+ * The League menu. Reads the root ActiveLeagueProvider so it sees the real
  * active league (Knockout's Chopping Block, commissioner links, folded Draft).
  */
 function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onOpenChange: (open: boolean) => void; onSignOut: () => void }) {
@@ -401,7 +401,7 @@ function LeagueLayout() {
   const kbOpen = keyboard !== null;
 
   return (
-    <ActiveLeagueProvider>
+    <>
     <PlayerSheetProvider>
 
     <div
@@ -473,6 +473,6 @@ function LeagueLayout() {
       )}
     </div>
     </PlayerSheetProvider>
-    </ActiveLeagueProvider>
+    </>
   );
 }

@@ -2,6 +2,21 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (late night): Live scores audit build — every item in "BB Sports Live Scores Audit — Nov 2026"
+
+**Overlap risk for the terminal session:** `routes/__root.tsx`, `routes/_league/route.tsx`, `routes/lab.tsx` (ActiveLeagueProvider moved to the root), `routes/live.{index,$gameId,team.$sport.$teamId,player.$sport.$playerId,leaderboard,matchups,compare,settings.index,settings.notifications}.tsx`, `components/live/{play-row,score-box,player-jumps,world-toggle,standings-table,team-box-table,bb-score-info}.tsx`, `lib/{active-league.tsx,sports-scores.functions.ts,sports-scores.server.ts,sports-scores-queries.ts}`.
+
+- ActiveLeagueProvider once at the root (auth-gated). Player sheet on Live screens now opens with a league for every sport.
+- Feed: no merged plays (free throws are separate cards); stable cached rows so React.memo works; newest play refreshes box score/situation (box score poll 15 → 30 s, situation 10 → 20 s); content-visibility on older rows; Scoring / Key filter, period dividers, first 80 plays + Show earlier.
+- Game page: optimistic Follow with toasts, sticky score bar (IntersectionObserver), Chat tab (GameSocial moved), Live Picks sheet button, final recap card, Add to calendar (.ics + Google) pre-game, preview leaders/probables with faces (GamePreview gains athleteId/headshot), "Your players in this game" strip.
+- Fantasy overlay (new `live-fantasy.server.ts`, `live-fantasy.functions.ts`, `components/live/fantasy-mark.tsx`): by ESPN id on score cards, box scores, play rows, player page.
+- Scores board: remembers last sport (new `lib/scores-sport.ts`), More sheet replaces the link row, live-elsewhere banner, day swipe, next-day chips on empty days, division chips; score cards bigger text, team-color edge, logo no longer steals the tap.
+- New `components/live/chip-picker.tsx` replaces native selects in standings, matchups, compare.
+- Team page: URL tab, server title, gradient header, Next game card, schedule by month scrolled to the next game, schedule links carry the game date. Player page: URL tab, server title, fantasy banner, stat tiles, next-game date.
+- getScoreboard: stale-while-refresh via new `lib/background.server.ts` runInBackground (waitUntil; awaits when unavailable).
+- BB Score explainer uses the v2 percentiles.
+- Not built: win-probability sliver on score cards (slate has no win-prob data), Live Activities (still blocked on Median), close-game fantasy nudge alert (needs a new alert job).
+
 ## 2026-11-08 (night): Trade Build side cards
 
 - `components/trade/offer-builder.tsx` `PackageSummary`/`PackageSide`: `ManagerLink` was rendered as extra cells in the 3-column grid (squashed names, swap icon took half the card). Each side is now a card (avatar + name + "Sends · n" + dashed empty slot) in a 2-column grid with a centered swap badge; empty verdict is smaller; the value bar only renders once graded. No raw values shown (Value Grade rule).

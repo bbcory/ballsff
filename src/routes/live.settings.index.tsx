@@ -1,3 +1,4 @@
+import { lastScoresSport } from "@/lib/scores-sport";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { LiveShell } from "@/components/live/live-shell";
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/live/settings/")({
 
 function LiveSettingsPage() {
   return (
-    <LiveShell title="Settings" back backSearch={{ sport: "nfl" }}>
+    <LiveShell title="Settings" back backSearch={{ sport: lastScoresSport() ?? "nfl" }}>
       <SettingsPage scoresMode />
     </LiveShell>
   );

@@ -1,3 +1,4 @@
+import { ChipPicker } from "@/components/live/chip-picker";
 import { isCollege } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -130,17 +131,7 @@ export function StandingsTable({
       )}
 
       {showPicker && (
-        <select
-          value={picked || names[0]}
-          onChange={(e) => setPicked(e.target.value)}
-          className="h-10 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm"
-        >
-          {names.map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
+        <ChipPicker label="Group" value={picked || names[0] || ""} options={names.map((n) => ({ value: n, label: n }))} onChange={setPicked} />
       )}
 
       {shown.map((g) => (

@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronDown, RefreshCw, Search, Sparkles } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronDown, ChevronRight, GitCompare, LayoutGrid, Medal, RefreshCw, Search, Settings, Sparkles, Sun, Trophy } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { lastScoresSport, rememberScoresSport } from "@/lib/scores-sport";
 import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 import { ScoresSearch } from "@/components/live/scores-search";
 import { ChartNoAxesCombined } from "lucide-react";
@@ -61,7 +63,8 @@ import { ScoreboardSkeleton } from "@/components/live/scoreboard-skeleton";
 
 export const Route = createFileRoute("/live/")({
   validateSearch: (search: { sport?: string; competition?: string; date?: string; tab?: string }) => ({
-    sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
+    // No sport in the link: the last one you looked at on this device.
+    sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : (lastScoresSport() ?? ("nfl" as SportKey)),
     date: typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
       ? (search["date"] as string)
       : undefined,
@@ -109,6 +112,8 @@ function ScoreboardPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [competitionOpen, setCompetitionOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => rememberScoresSport(sport), [sport]);
   // Deliberately not saved: the Top 25 filter resets on every visit.
   const [top25Only, setTop25Only] = useState(false);
   const [slate, setSlate] = useState<"all" | "live" | "mine">("all");
@@ -191,6 +196,8 @@ function ScoreboardPage() {
   const showBracket =
     sport !== "ufc" && !isEventSport(sport) && (bracketInSeason(sport) || games.some((g) => g.seasonType === "postseason"));
 
+  // Sport, day and tab changes go into history so Back steps through them
+  // instead of leaving Scores; competition pickers replace.
   const go = (next: { sport?: SportKey; competition?: string; date?: string | undefined; resetDate?: boolean; tab?: "scores" | "standings" }) =>
     void navigate({
       search: ({
@@ -202,8 +209,29 @@ function ScoreboardPage() {
           return c ? { competition: c } : {};
         })(),
       }) as never,
-      replace: true,
+      replace: next.sport === undefined && next.date === undefined && next.tab === undefined,
     });
+
+  // Swipe left/right on the slate to change days (the left edge stays the back gesture).
+  const daySwipe = useRef<{ x: number; y: number } | null>(null);
+  const onDayTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]!;
+    daySwipe.current = t.clientX < 28 ? null : { x: t.clientX, y: t.clientY };
+  };
+  const onDayTouchEnd = (e: React.TouchEvent) => {
+    const st = daySwipe.current;
+    daySwipe.current = null;
+    if (!st || !days.length) return;
+    const t = e.changedTouches[0]!;
+    const dx = t.clientX - st.x;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(t.clientY - st.y) * 1.6) return;
+    // Ignore swipes that started on something that scrolls sideways (carousels, chip rows).
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("[data-hscroll], .overflow-x-auto")) return;
+    const i = days.indexOf(day);
+    const nextDay = dx < 0 ? days[i + 1] : days[i - 1];
+    if (nextDay) go({ date: nextDay });
+  };
 
   const starTeam = async (code: string) => {
     const res = await toggleFavoriteTeam({ data: { sport, code } }).catch(() => null);
@@ -291,16 +319,14 @@ function ScoreboardPage() {
       {sport === "ncaaf" && (
         <div className="mb-2 flex items-center gap-2">
           <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Division</span>
-          <div className="relative flex-1">
-            <select
-              aria-label="College football division"
-              value={activeCompetition}
-              onChange={(e) => go({ competition: e.target.value, resetDate: true })}
-              className="h-8 w-full appearance-none rounded-lg border border-border/70 bg-surface-2/75 pl-2.5 pr-8 text-[11px] font-bold uppercase text-foreground"
-            >
-              {CFB_DIVISIONS.map((d) => <option key={d.id} value={d.id}>{d.label} · {d.long}</option>)}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2 top-2 h-4 w-4 text-muted-foreground" />
+          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="College football division">
+            {CFB_DIVISIONS.map((d) => (
+              <button key={d.id} type="button" role="tab" aria-selected={activeCompetition === d.id} title={d.long}
+                onClick={() => go({ competition: d.id, resetDate: true })}
+                className={`h-8 shrink-0 rounded-full px-3 text-[11px] font-bold uppercase ${activeCompetition === d.id ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+                {d.label}
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -308,7 +334,7 @@ function ScoreboardPage() {
       {sport === "soccer" && (
         <section className="relative mb-2 rounded-xl border border-border/70 bg-surface-2/60 p-2">
           <button type="button" onClick={() => setCompetitionOpen((open) => !open)} className="flex w-full items-center gap-2 text-left">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400"><SportGlyph sport="soccer" /></span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary"><SportGlyph sport="soccer" /></span>
             <span className="min-w-0 flex-1"><span className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Competition</span><span className="block truncate text-sm font-semibold">{allSoccer ? (tab === "standings" ? `All competitions · ${soccerCompetition(leagueCompetition)?.label} table` : "All competitions") : soccerCompetition(activeCompetition)?.label}</span></span>
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${competitionOpen ? "rotate-180" : ""}`} />
           </button>
@@ -355,38 +381,9 @@ function ScoreboardPage() {
           <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
             <Search className="h-3.5 w-3.5" />
           </button>
-          {isCardSport(sport) && (
-            <Link to="/cards" search={{ view: "locker", u: undefined }} className="flex items-center gap-1 text-primary active:opacity-70">
-              <Sparkles className="h-3.5 w-3.5" />Cards
-            </Link>
-          )}
-          <Link to="/live/analytics/$sport" params={{ sport }} search={{ competition: leagueCompetition, mode: "players" }} className="flex items-center gap-1 text-primary active:opacity-70">
-            <ChartNoAxesCombined className="h-3.5 w-3.5" />Graphs
-          </Link>
-          {sport !== "ufc" && !isEventSport(sport) && (
-            <Link to="/live/compare" search={{ sport }} className="active:text-foreground">
-              Compare
-            </Link>
-          )}
-          {sportHasTeamProfiles(sport) && (
-            <Link to="/live/stats/$sport" params={{ sport }} className="active:text-foreground">
-              Stats
-            </Link>
-          )}
-          {hasBBScore(sport) && (
-            <Link
-              to="/live/bb-leaders"
-              search={{ sport, range: "season", mode: "game" } as never}
-              className="active:text-foreground"
-            >
-              BB Leaders
-            </Link>
-          )}
-          {showBracket && (
-            <Link to="/live/postseason/$sport" params={{ sport }} className="active:text-foreground">
-              Bracket
-            </Link>
-          )}
+          <button type="button" onClick={() => setMoreOpen(true)} className="flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 text-foreground">
+            <LayoutGrid className="h-3.5 w-3.5 text-primary" />More
+          </button>
         </div>
       </div>
 
@@ -421,6 +418,18 @@ function ScoreboardPage() {
       ) : (
         <>
           <IfPredict><ScoresGameStats sport={sport} /></IfPredict>
+          {liveCount === 0 && !isLoading && (() => {
+            const elsewhere = orderedLeagues.filter((l) => l.key !== sport && (liveCounts[l.key] ?? 0) > 0);
+            if (!elsewhere.length) return null;
+            const top = elsewhere[0]!;
+            return (
+              <button type="button" onClick={() => go({ sport: top.key })} className="mb-2 flex w-full items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-left text-[12px]">
+                <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-destructive" />
+                <span className="min-w-0 flex-1 truncate"><b>{liveCounts[top.key]} {top.label}</b> game{liveCounts[top.key] === 1 ? "" : "s"} live now{elsewhere.length > 1 ? ` · ${elsewhere.slice(1, 3).map((l) => `${liveCounts[l.key]} ${l.label}`).join(" · ")}` : ""}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+            );
+          })()}
           {/* Days + calendar */}
           {premium ? (
             <PremiumDayStrip
@@ -504,6 +513,7 @@ function ScoreboardPage() {
             <span className="ml-auto min-w-0 truncate pl-2 [&_*]:mb-0"><Freshness updatedAt={dataUpdatedAt} fetching={refreshing || (isFetching && liveCount === 0)} live={liveCount > 0} /></span>
           </div>
 
+          <div onTouchStart={onDayTouchStart} onTouchEnd={onDayTouchEnd}>
           {isLoading && !data ? (
             <ScoreboardSkeleton fallback={
             <div className="grid grid-cols-2 gap-1.5">
@@ -537,6 +547,13 @@ function ScoreboardPage() {
               </div>
                 }
               />
+              {days.filter((d) => d > day).length > 1 ? (
+                <div className="mb-3 flex flex-wrap justify-center gap-1.5">
+                  {days.filter((d) => d > day).slice(0, 3).map((d) => (
+                    <button key={d} type="button" onClick={() => go({ date: d })} className="h-8 rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold uppercase">{dayLabel(d)}</button>
+                  ))}
+                </div>
+              ) : null}
               <QuietGameCards sport={sport} />
               {sport === "ufc" && <UfcQuietFiller />}
             </>
@@ -571,6 +588,7 @@ function ScoreboardPage() {
               )}
             </>
           )}
+          </div>
           <div className="mt-6 border-t-2 border-border/80" aria-hidden />
           <SportNews key={`${sport}:${leagueCompetition}`} sport={sport} competition={leagueCompetition} />
         </>
@@ -589,7 +607,35 @@ function ScoreboardPage() {
         />
       )}
       {searchOpen && <ScoresSearch onClose={() => setSearchOpen(false)} />}
+      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl pb-[calc(var(--safe-bottom)+1rem)]">
+          <SheetHeader className="px-0 text-left"><SheetTitle>{SPORT_LONG_NAMES[sport]}</SheetTitle></SheetHeader>
+          <div className="mt-3 grid grid-cols-3 gap-2" onClick={() => setMoreOpen(false)}>
+            {sportHasTeamProfiles(sport) && <MoreTile to="/live/stats/$sport" params={{ sport }} icon={BarChart3} label="Stats" hint="League leaders" />}
+            <MoreTile to="/live/analytics/$sport" params={{ sport }} search={{ competition: leagueCompetition, mode: "players" }} icon={ChartNoAxesCombined} label="Graphs" hint="Charts & trends" />
+            {sport !== "ufc" && !isEventSport(sport) && <MoreTile to="/live/compare" search={{ sport }} icon={GitCompare} label="Compare" hint="Player seasons" />}
+            {hasBBScore(sport) && <MoreTile to="/live/bb-leaders" search={{ sport, range: "season", mode: "game" }} icon={Medal} label="BB Leaders" hint="Best games" />}
+            {hasBBScore(sport) && day && <MoreTile to="/live/grades" search={{ sport, date: day }} icon={Medal} label="BB Scores" hint="Today's grades" />}
+            {showBracket && <MoreTile to="/live/postseason/$sport" params={{ sport }} icon={Trophy} label="Bracket" hint="Postseason" />}
+            {isCardSport(sport) && <MoreTile to="/cards" search={{ view: "locker", u: undefined }} icon={Sparkles} label="Cards" hint="Your collection" />}
+            {user && <MoreTile to="/today" icon={Sun} label="My Day" hint="Your teams today" />}
+            <MoreTile to="/live/leaderboard" icon={Trophy} label="Leaderboards" hint="Picks & games" />
+            <MoreTile to="/live/settings" icon={Settings} label="Settings" hint="Sports & alerts" />
+          </div>
+        </SheetContent>
+      </Sheet>
     </LiveShell>
+  );
+}
+
+/** One big tile in the More sheet. */
+function MoreTile({ icon: Icon, label, hint, ...link }: { icon: typeof Trophy; label: string; hint: string; to: string; params?: Record<string, string>; search?: Record<string, unknown> }) {
+  return (
+    <Link {...(link as never)} className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface-2/60 px-1 text-center active:bg-surface-2">
+      <Icon className="h-5 w-5 text-primary" />
+      <span className="text-[12px] font-bold">{label}</span>
+      <span className="text-[10px] leading-tight text-muted-foreground">{hint}</span>
+    </Link>
   );
 }
 
