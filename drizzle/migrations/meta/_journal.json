@@ -1457,6 +1457,13 @@
       "when": 1794176207322,
       "tag": "0206_refresh_news_cron",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1794176537846,
+      "tag": "0207_apply_pending_0205_0206",
+      "breakpoints": true
     }
   ]
 }
