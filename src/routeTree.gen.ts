@@ -17,8 +17,8 @@ import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as LabRouteImport } from './routes/lab'
 import { Route as LeagueRouteImport } from './routes/league'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PointsRouteImport } from './routes/points'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as StatusRouteImport } from './routes/status'
@@ -245,14 +245,14 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PointsRoute = PointsRouteImport.update({
   id: '/points',
   path: '/points',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShopRoute = ShopRouteImport.update({
@@ -1237,8 +1237,8 @@ export interface FileRoutesByFullPath {
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
-  '/privacy': typeof PrivacyRoute
   '/points': typeof PointsRoute
+  '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
@@ -1432,8 +1432,8 @@ export interface FileRoutesByTo {
   '/feedback': typeof FeedbackRoute
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
-  '/privacy': typeof PrivacyRoute
   '/points': typeof PointsRoute
+  '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
@@ -1628,8 +1628,8 @@ export interface FileRoutesById {
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
-  '/privacy': typeof PrivacyRoute
   '/points': typeof PointsRoute
+  '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
@@ -1828,8 +1828,8 @@ export interface FileRouteTypes {
     | '/lab'
     | '/league'
     | '/login'
-    | '/privacy'
     | '/points'
+    | '/privacy'
     | '/shop'
     | '/start'
     | '/status'
@@ -2023,8 +2023,8 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/league'
     | '/login'
-    | '/privacy'
     | '/points'
+    | '/privacy'
     | '/shop'
     | '/start'
     | '/status'
@@ -2218,8 +2218,8 @@ export interface FileRouteTypes {
     | '/lab'
     | '/league'
     | '/login'
-    | '/privacy'
     | '/points'
+    | '/privacy'
     | '/shop'
     | '/start'
     | '/status'
@@ -2417,8 +2417,8 @@ export interface RootRouteChildren {
   LabRoute: typeof LabRouteWithChildren
   LeagueRoute: typeof LeagueRoute
   LoginRoute: typeof LoginRoute
-  PrivacyRoute: typeof PrivacyRoute
   PointsRoute: typeof PointsRoute
+  PrivacyRoute: typeof PrivacyRoute
   ShopRoute: typeof ShopRoute
   StartRoute: typeof StartRoute
   StatusRoute: typeof StatusRoute
@@ -2547,18 +2547,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/points': {
       id: '/points'
       path: '/points'
       fullPath: '/points'
       preLoaderRoute: typeof PointsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shop': {
@@ -4177,8 +4177,8 @@ const rootRouteChildren: RootRouteChildren = {
   LabRoute: LabRouteWithChildren,
   LeagueRoute: LeagueRoute,
   LoginRoute: LoginRoute,
-  PrivacyRoute: PrivacyRoute,
   PointsRoute: PointsRoute,
+  PrivacyRoute: PrivacyRoute,
   ShopRoute: ShopRoute,
   StartRoute: StartRoute,
   StatusRoute: StatusRoute,
