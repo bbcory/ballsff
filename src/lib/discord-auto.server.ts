@@ -180,8 +180,9 @@ export async function runDiscordAuto(now: Date = new Date()) {
 
   // 4. Announcements: new What's New lines. First run records the current list without posting it.
   if (live.has("announcements")) {
-    const { RECENT_HIGHLIGHTS } = await import("./whats-new");
-    const posts = RECENT_HIGHLIGHTS.map((l) => auto.announcementPost(l));
+    const { RECENT_HIGHLIGHTS, visibleHighlights } = await import("./whats-new");
+    const { ballerShown } = await import("./baller.server");
+    const posts = visibleHighlights(RECENT_HIGHLIGHTS, await ballerShown(db)).map((l) => auto.announcementPost(l));
     const baseline = await posted(db, ["announce:baseline"]);
     if (!baseline.size) {
       await markDone(db, [{ key: "announce:baseline", channel: "announcements" }, ...posts.map((p) => ({ key: p.key, channel: p.channel }))]);

@@ -46,6 +46,21 @@ function BallerAdmin() {
           {!d.connected ? (
             <p className="panel border-warning/40 p-3 text-[13px]">The <b>ANTHROPIC_API_KEY</b> secret isn't set, so Big Baller can't answer yet. Add it in Lovable Cloud secrets.</p>
           ) : null}
+          <section className="panel space-y-2 p-4">
+            <label className="flex min-h-11 items-center justify-between gap-3">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">Show Big Baller in the app</span>
+                <span className="block text-[12px] leading-snug text-muted-foreground">
+                  {!d.connected
+                    ? "Hidden everywhere until the API key is added — this switch can't show him without it."
+                    : form.enabled ? "Live: the gold orb, ask buttons, onboarding tile and help entry are showing." : "Hidden everywhere: top bar orb, ask buttons, onboarding, welcome page and help."}
+                </span>
+              </span>
+              <input type="checkbox" checked={form.enabled} disabled={m.isPending}
+                onChange={(e) => { const next = { ...form, enabled: e.target.checked }; setForm(next); m.mutate(next); }}
+                className="h-6 w-11 shrink-0 accent-primary" />
+            </label>
+          </section>
           <section className="panel space-y-2.5 p-4">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Spend · {d.month}</p>
@@ -67,10 +82,6 @@ function BallerAdmin() {
           </section>
           <section className="panel space-y-3 p-4">
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Settings</p>
-            <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
-              <span>Big Baller is on</span>
-              <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} className="h-6 w-11 accent-primary" />
-            </label>
             <label className="flex items-center justify-between gap-3 text-sm">
               <span>Quick questions a day</span>
               <input type="number" min={0} max={50} value={form.quick} onChange={(e) => setForm({ ...form, quick: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} className="h-10 w-20 rounded-lg border border-border bg-surface-2 px-2 text-right" />

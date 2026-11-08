@@ -2,6 +2,12 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (late morning): Big Baller hidden until his API key is in
+
+- One switch decides whether he's shown: `ballerShown()` in `baller.server.ts` = `site_settings.baller.enabled` AND `ANTHROPIC_API_KEY` set. Client reads it via `getBallerStatus` / `ballerStatusQuery` (no auth) and `useBallerOn()` (`src/components/baller/use-baller-on.ts`, false while loading).
+- Gated: `BallerTopButton`, `AskBallerButton` (Lab start/sit, waivers, trade; league home panels), onboarding "Also waiting" tile (The Lab takes the slot when he's off), public welcome feature card, support FAQ entry, `/baller` (shows "isn't available right now"). `visibleHighlights()` in `whats-new.ts` (tested) drops his line from Discord announcements, the X content calendar feature posts and the What's New editor.
+- `/admin/baller`: the switch moved to the top as "Show Big Baller in the app", saves on tap, and says when the missing API key is what's hiding him. Right now the key isn't set, so he's hidden for everyone.
+
 ## 2026-11-08 (late morning, after): Start screen rolled back to the Fantasy / Live chooser
 
 - Cory didn't like the new smart home. `src/routes/start.tsx` is back to the pre-concept-3 version (two cards, Set default / Ask me each time). Deleted `src/components/start/{start-home,start-heroes,daily-opener,open-preference}.tsx`, the "Start screen launcher" CSS block in `styles.css`, the `OpenPreference` section in Settings, and the "New start screen" What's New highlight.

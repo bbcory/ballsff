@@ -30,6 +30,12 @@ export async function ballerSettings(db: Db): Promise<BallerSettings> {
   };
 }
 
+/** Shown in the app: switched on in /admin/baller and the API key is set (same rule as getBallerStatus). */
+export async function ballerShown(db: Db): Promise<boolean> {
+  if (!process.env["ANTHROPIC_API_KEY"]) return false;
+  return (await ballerSettings(db)).enabled;
+}
+
 export async function isSiteAdmin(db: Db, userId: string): Promise<boolean> {
   const { data } = await db.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
   return Boolean(data);

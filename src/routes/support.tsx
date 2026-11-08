@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { APP_NAME, DELETE_ACCOUNT_MAILTO, SUPPORT_EMAIL } from "@/lib/app-config";
 import { LegalShell } from "./privacy";
+import { useBallerOn } from "@/components/baller/use-baller-on";
 
 export const Route = createFileRoute("/support")({
   head: () => ({
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/support")({
 });
 
 function SupportPage() {
+  const ballerOn = useBallerOn();
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.location.hash === "#delete-account") {
@@ -70,12 +72,12 @@ function SupportPage() {
           <strong>Scores look stale.</strong> Pull down to refresh or reopen the app. Live stats
           come from a third-party feed and can lag a minute behind the broadcast.
         </li>
-        <li>
+        {ballerOn ? <li>
           <strong>What is Ask the Big Baller?</strong> An AI helper that knows your roster, your
           league's scoring and your matchup. Tap the gold orb at the top of the app or the ask bar on
           Home. You get 10 quick questions and 2 deep breakdowns a day, reset at midnight Eastern.
           It only changes your lineup when you tap to confirm.
-        </li>
+        </li> : null}
         <li>
           <strong>How do Player Cards and packs work?</strong> Your first Player Card is free and
           you get a free pack every day in Cards. Every pack shows its odds before you open it, and

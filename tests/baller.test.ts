@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { visibleHighlights } from "../src/lib/whats-new";
 import { greetingLine, checkAnswer, contextText, costMicros, crossedAlerts, isCloseCall, suggestQuestions, underCap, usageLeft, type BallerContext, type CtxPlayer } from "../src/lib/baller";
 
 const pl = (id: string, name: string, pos: string, slot: string, proj: number, extra: Partial<CtxPlayer> = {}): CtxPlayer =>
@@ -131,5 +132,16 @@ describe("players found through lookups", () => {
     const found = pl("z", "Found Guy", "RB", "", 12, { opp: "free agent" });
     const a = checkAnswer({ verdict: "Grab him.", reasons: [], player_ids: ["z", "nope"] }, c, [found]);
     expect(a.players.map((p) => p.name)).toEqual(["Found Guy"]);
+  });
+});
+
+
+describe("Big Baller switch", () => {
+  const lines = ["Cards expansion: new finishes | /cards", "Ask the Big Baller: a fantasy helper | /baller", "Live feed, faster | /live"];
+  it("hides his highlight lines while he's off", () => {
+    expect(visibleHighlights(lines, false)).toEqual([lines[0], lines[2]]);
+  });
+  it("keeps everything when he's on", () => {
+    expect(visibleHighlights(lines, true)).toEqual(lines);
   });
 });

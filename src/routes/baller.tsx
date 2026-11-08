@@ -11,7 +11,7 @@ import { smartBack } from "@/lib/nav-history";
 import { greeting } from "@/lib/my-day";
 import type { BallerMode, UsageLeft } from "@/lib/baller";
 import {
-  askBaller, ballerHomeQuery, getBallerChat, pinBallerChat, rateBallerMessage, runBallerAction, searchBallerPlayers, type BallerMessage,
+  askBaller, ballerHomeQuery, ballerStatusQuery, getBallerChat, pinBallerChat, rateBallerMessage, runBallerAction, searchBallerPlayers, type BallerMessage,
 } from "@/lib/baller.functions";
 import { BallerOrb, type OrbMood } from "@/components/baller/orb";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -39,6 +39,18 @@ function BallerPage() {
   const { user } = useAuth();
   const search = Route.useSearch();
   const back = () => smartBack(router, () => void router.navigate({ to: "/" }));
+  const status = useQuery(ballerStatusQuery);
+  if (status.isPending) return <Shell onBack={back} mood="idle" sub="Your fantasy helper"><div className="flex-1" /></Shell>;
+  if (status.data?.on !== true) {
+    return (
+      <Shell onBack={back} mood="resting" sub="Your fantasy helper">
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+          <BallerOrb size={96} mood="resting" />
+          <p className="text-sm text-muted-foreground">The Big Baller isn't available right now.</p>
+        </div>
+      </Shell>
+    );
+  }
   if (!user) {
     return (
       <Shell onBack={back} mood="idle" sub="Your fantasy helper">

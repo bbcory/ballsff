@@ -327,6 +327,23 @@ export const saveBallerSettings = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Is the Big Baller shown in the app? Only when he's switched on in
+ * /admin/baller AND the ANTHROPIC_API_KEY secret is set — so he can't show up
+ * half-working. No sign-in needed (the public welcome reads it too); returns
+ * only a yes/no.
+ */
+export const getBallerStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const s = await import("@/lib/baller.server");
+  return { on: await s.ballerShown(await s.admin()) };
+});
+
+export const ballerStatusQuery = queryOptions({
+  queryKey: ["baller", "status"],
+  queryFn: () => getBallerStatus(),
+  staleTime: 5 * 60_000,
+});
+
 export const ballerHomeQuery = (leagueId: string | null) =>
   queryOptions({
     queryKey: ["baller", "home", leagueId],

@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Crown, Layers, Search, Sparkles, Ticket, Upload, Users } from "lucide-react";
+import { ArrowRight, Check, Crown, FlaskConical, Layers, Search, Sparkles, Ticket, Upload, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { LoadingMark } from "@/components/loading";
@@ -19,6 +19,7 @@ import { sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
 import { saveSportPrefs } from "@/lib/sports-scores.functions";
 import { SportGlyph } from "@/components/live/sport-glyph";
 import { cn } from "@/lib/utils";
+import { useBallerOn } from "@/components/baller/use-baller-on";
 
 const KEY = "bb-onboarded";
 const TEAM_SPORTS: SportKey[] = ["nfl", "nba", "mlb", "nhl"];
@@ -49,6 +50,7 @@ export function Onboarding() {
 
 function OnboardingFlow({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient();
+  const ballerOn = useBallerOn();
   const [step, setStep] = useState(0);
   const [sports, setSports] = useState<SportKey[]>(["nfl", "nba"]);
   const [teams, setTeams] = useState<Record<string, string[]>>({});
@@ -153,7 +155,9 @@ function OnboardingFlow({ onDone }: { onDone: () => void }) {
             <p className="mt-6 text-[11px] font-extrabold uppercase tracking-[0.22em] text-muted-foreground">Also waiting for you</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {[
-                { to: "/baller", icon: Sparkles, title: "Big Baller", sub: "Ask who to start — it knows your team" },
+                ballerOn
+                  ? { to: "/baller", icon: Sparkles, title: "Big Baller", sub: "Ask who to start — it knows your team" }
+                  : { to: "/lab", icon: FlaskConical, title: "The Lab", sub: "Trade grades, start/sit and breakouts" },
                 { to: "/cards", icon: Layers, title: "Cards", sub: "A free Player Card and a free pack daily" },
                 { to: "/points", icon: Crown, title: "BB Points", sub: "Daily challenges and 30 levels" },
                 { to: "/stubs", icon: Ticket, title: "Stubs", sub: "Log the games you go to" },

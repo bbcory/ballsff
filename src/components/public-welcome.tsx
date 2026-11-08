@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-logo";
 import { liveCountsQuery } from "@/lib/sports-scores-queries";
+import { useBallerOn } from "@/components/baller/use-baller-on";
 
 const stadium = "/media/bb-sports-stadium.jpg";
 
@@ -44,6 +45,7 @@ function LiveNow() {
 }
 
 export function PublicWelcome() {
+  const ballerOn = useBallerOn();
   return <main className="min-h-[100dvh] bg-background">
     <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 pt-[max(1rem,var(--safe-top))]">
       <Link to="/" className="flex items-center gap-2.5 font-display text-2xl tracking-wide"><BrandLogo className="h-9 w-9" /> BB SPORTS</Link>
@@ -70,7 +72,7 @@ export function PublicWelcome() {
       <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">What's inside</p>
       <h2 className="mt-1 text-3xl sm:text-4xl">One app, the whole game</h2>
       <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {FEATURES.map((f) => (
+        {FEATURES.filter((f) => ballerOn || f.title !== "Ask the Big Baller").map((f) => (
           <FeatureLink key={f.title} to={f.to} className="panel flex flex-col gap-2 p-4 transition-colors active:bg-surface-2">
             <span className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-2 text-primary"><f.icon className="h-5 w-5" /></span>

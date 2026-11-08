@@ -172,9 +172,11 @@ export async function buildAppSlot(row: Pick<CalendarRow, "kind" | "platform" | 
     return { config, ids: [], caption: cap(headline, rows.map((r) => `${r.title} (${r.tag.toLowerCase()})`), kind), error: rows.length ? null : "No standout pulls yet today. Try again tonight." };
   }
   // app_feature: rotate through What's New highlights by day.
-  const { RECENT_HIGHLIGHTS } = await import("./whats-new");
-  const idx = Math.floor(Date.parse(`${row.day}T00:00:00Z`) / 86_400_000) % Math.max(1, RECENT_HIGHLIGHTS.length);
-  const f = A.featureFromHighlight(RECENT_HIGHLIGHTS[idx] ?? "BB Sports: live scores, fantasy and the Lab in one app");
+  const { RECENT_HIGHLIGHTS, visibleHighlights } = await import("./whats-new");
+  const { ballerShown, admin } = await import("./baller.server");
+  const highlights = visibleHighlights(RECENT_HIGHLIGHTS, await ballerShown(await admin()));
+  const idx = Math.floor(Date.parse(`${row.day}T00:00:00Z`) / 86_400_000) % Math.max(1, highlights.length);
+  const f = A.featureFromHighlight(highlights[idx] ?? "BB Sports: live scores, fantasy and the Lab in one app");
   const config = { ...base, type: "feature" as const, sport: "all", headline: f.headline, kicker: "New on BB Sports", bullets: f.bullets, cta: "Free on the App Store: BB Sports." };
   return { config, ids: [], caption: cap(f.headline, f.bullets, kind), error: null };
 }

@@ -9,7 +9,8 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UpdateCard } from "@/components/whats-new/update-card";
-import { RECENT_HIGHLIGHTS, freshBullets, joinBullet, parseBullet, type UpdateNote } from "@/lib/whats-new";
+import { useBallerOn } from "@/components/baller/use-baller-on";
+import { RECENT_HIGHLIGHTS, freshBullets, visibleHighlights, joinBullet, parseBullet, type UpdateNote } from "@/lib/whats-new";
 
 export const Route = createFileRoute("/_league/admin_/whats-new")({
   head: () => ({
@@ -29,6 +30,7 @@ const KEY = ["admin", "app-updates"];
 
 function AdminWhatsNew() {
   const { user, isSiteAdmin } = useAuth();
+  const highlights = visibleHighlights(RECENT_HIGHLIGHTS, useBallerOn());
   const qc = useQueryClient();
   const { data: notes = [] } = useQuery({
     queryKey: KEY,
@@ -46,7 +48,7 @@ function AdminWhatsNew() {
 
   const published = notes.filter((n) => n.status === "published" && n.id !== editId).map((n) => n.bullets);
   const allPublished = notes.filter((n) => n.status === "published").map((n) => n.bullets);
-  const pending = freshBullets(RECENT_HIGHLIGHTS, allPublished);
+  const pending = freshBullets(highlights, allPublished);
   const reset = () => { setEditId(null); setTitle(""); setBullets([""]); };
   const refresh = () => qc.invalidateQueries({ queryKey: KEY }).then(() => qc.invalidateQueries({ queryKey: ["whats-new"] }));
 
@@ -85,7 +87,7 @@ function AdminWhatsNew() {
 
   function loadHighlights() {
     const current = bullets.filter((b) => b.trim());
-    const add = freshBullets(RECENT_HIGHLIGHTS, [...published, current]);
+    const add = freshBullets(highlights, [...published, current]);
     if (!add.length) { toast("All recent highlights were already published"); return; }
     setBullets([...current, ...add]);
   }

@@ -108,6 +108,11 @@ export const RECENT_HIGHLIGHTS: string[] = [
 ];
 
 /** Split "Text | /path" into its words and optional in-app link. */
+/** Drops Big Baller lines while he's switched off, so posts and notes never advertise him. */
+export function visibleHighlights(lines: string[], ballerOn: boolean): string[] {
+  return ballerOn ? lines : lines.filter((l) => !/big baller/i.test(l));
+}
+
 export function parseBullet(raw: string): { text: string; to: string | null } {
   const m = raw.match(/^(.*) \| (\/\S*)$/);
   return m && m[1] !== undefined && m[2] !== undefined ? { text: m[1], to: m[2] } : { text: raw, to: null };
