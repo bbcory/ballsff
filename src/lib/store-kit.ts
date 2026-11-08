@@ -137,7 +137,7 @@ export function wrapLines(text: string, maxWidth: number, measure: (s: string) =
   if (cur) lines.push(cur);
   if (lines.length > maxLines) {
     const kept = lines.slice(0, maxLines);
-    kept[maxLines - 1] = `${kept[maxLines - 1].replace(/[.,]$/, "")}…`;
+    kept[maxLines - 1] = `${(kept[maxLines - 1] ?? "").replace(/[.,]$/, "")}…`;
     return kept;
   }
   return lines;
