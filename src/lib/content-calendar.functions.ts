@@ -52,6 +52,17 @@ export const getContentCalendar = createServerFn({ method: "POST" })
     }
     if (error) throw new Error(calendarError(error));
     let list = (rows ?? []) as import("./content-calendar.server").CalendarRow[];
+    // Posts filled before the 4-per-story / 3-per-feed limit get re-picked so they fit a phone.
+    const tooFull = list.filter((r) => ["ready", "planned"].includes(r.status) && r.config && typeof r.config === "object" && (() => {
+      const c = r.config as { ids?: unknown[]; games?: unknown[]; rows?: unknown[] };
+      const max = r.platform === "tiktok" ? 4 : 3, n = Math.max(c.ids?.length ?? 0, c.games?.length ?? 0, c.rows?.length ?? 0);
+      return n > (c.games || c.rows ? 4 : max);
+    })()).slice(0, 12);
+    if (tooFull.length) {
+      for (const r of tooFull) await s.prepareUpcoming(Date.now(), r.id).catch(() => null);
+      ({ data: rows } = await conn.from("content_calendar").select("*").gte("day", data.from).lte("day", data.to).order("post_at"));
+      list = (rows ?? []) as import("./content-calendar.server").CalendarRow[];
+    }
     // Posts due within 36 hours that still have nothing on them get filled now, so the screen never depends on the background job.
     const soon = Date.now() + 36 * 3_600_000;
     if (list.some((r) => r.status === "planned" && Date.parse(r.post_at) <= soon && Date.parse(r.post_at) >= Date.now() - 3_600_000)) {

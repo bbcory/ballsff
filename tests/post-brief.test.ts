@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSlate, isBorderline, isLock, lensFor, slateProblems } from "@/components/creator/post-brief";
+import { buildSlate, capSlate, isBorderline, isLock, lensFor, maxPlayersFor, slateProblems } from "@/components/creator/post-brief";
 import type { LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
 
@@ -48,7 +48,8 @@ describe("start/sit tiers", () => {
     expect(s.issues).toEqual([]);
     expect(s.ids.some((id) => ["rb1", "rb2", "rb3", "wr1", "wr2"].includes(id))).toBe(false);
     expect(s.groups.map((g) => g.label)).toEqual(["Start them", "Sit them"]);
-    expect(s.groups[0]!.ids).toEqual(expect.arrayContaining(["rb15", "wr26"]));
+    expect(s.groups[0]!.ids).toHaveLength(2);
+    expect(s.groups[0]!.ids).toContain("rb15");
     expect(s.groups[1]!.ids).toEqual(expect.arrayContaining(["wr20", "rb14"]));
     expect(s.calls["rb15"]).toBe("START");
     expect(s.calls["wr20"]).toBe("SIT");
@@ -91,5 +92,15 @@ describe("other topics", () => {
     expect(b.ids[0]).toBe("wr28");
     expect(b.ids).not.toContain("rb1");
     expect(b.whys["wr28"]).toBe("26 points; projected 6.");
+  });
+});
+
+describe("fitting a phone", () => {
+  it("caps posts at 4 on a story and 3 on a feed post, keeping both bands", () => {
+    const slate = { ids: ["a", "b", "c", "d", "e"], calls: { a: "START", b: "START", c: "START", d: "SIT", e: "SIT" } as never, whys: {}, groups: [{ label: "Start them", ids: ["a", "b", "c"] }, { label: "Sit them", ids: ["d", "e"] }], issues: [] };
+    expect(capSlate(slate, maxPlayersFor("story")).ids).toEqual(["a", "b", "d", "e"]);
+    const feed = capSlate(slate, maxPlayersFor("portrait"));
+    expect(feed.ids).toEqual(["a", "b", "d"]);
+    expect(feed.groups.map((g) => g.ids)).toEqual([["a", "b"], ["d"]]);
   });
 });

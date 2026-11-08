@@ -30,7 +30,7 @@ import { useAuth } from "@/lib/auth";
 import { readTakeHistory, rememberTakes, writeTakeHistory } from "./graphic-summary-history";
 import { LoadingLine } from "@/components/loading";
 import type { CalendarApiRef } from "./calendar-api";
-import { buildSlate, slateProblems } from "./post-brief";
+import { buildSlate, capSlate, maxPlayersFor, slateProblems } from "./post-brief";
 import { buildForecasts } from "@/lib/prediction-engine";
 
 const initialConfig: GraphicConfig = { kind: "social_graphic", template: "booms", preset: "ppr", ids: [], headline: "Biggest booms of the week", caption: "", week: 1, format: "story", layout: "editorial", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "", stat: "targets", look: "metal", calls: {}, whys: {}, groups: [] };
@@ -84,7 +84,7 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
   /** Fill the post the editorial way: borderline players with a call and a why, never a list of obvious starters. `different` swaps out the current picks. */
   function fillSlate(different = false) {
     if (!q.data) return;
-    const slate = buildSlate(config.template, players, intel, { now: Date.now(), week: config.week, exclude: different ? new Set(config.ids) : undefined }, forecasts);
+    const slate = capSlate(buildSlate(config.template, players, intel, { now: Date.now(), week: config.week, exclude: different ? new Set(config.ids) : undefined }, forecasts), maxPlayersFor(config.format));
     const issues = [...slate.issues, ...slateProblems(slate.ids, players, intel, config.template)];
     if (!slate.ids.length) { toast.info(issues[0] ?? "Nothing clears the bar for this topic right now. Pick players yourself."); return; }
     update({ ids: slate.ids, calls: slate.calls, whys: slate.whys, groups: slate.groups, layout: config.layout === "stack" || config.layout === "list" ? "editorial" : config.layout, notes: {}, ratings: {}, tags: {} });

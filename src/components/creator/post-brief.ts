@@ -181,7 +181,7 @@ export function buildSlate(template: GraphicTemplate, players: LabPlayer[], inte
         return finish([{ label: "Start", call: "START", players: [a], why }, { label: "Sit", call: "SIT", players: [b], why }], 2);
       }
       if (template === "plays") return finish([{ label: "My plays", call: "PLAY", players: pickVaried(starts, 4), why }], 3);
-      return finish([{ label: "Start them", call: "START", players: pickVaried(starts, 3), why }, { label: "Sit them", call: "SIT", players: pickVaried(sits, 2), why }], 3);
+      return finish([{ label: "Start them", call: "START", players: pickVaried(starts, 2), why }, { label: "Sit them", call: "SIT", players: pickVaried(sits, 2), why }], 3);
     }
     case "smash": {
       const cand = live.filter((p) => !isLock(p, L) && !questionable(p)).map((p) => ({ p, m: matchupLine(p, intel) })).filter((x) => x.m?.soft && x.p.week >= (x.p.pos === "QB" ? 14 : 7)).sort((a, b) => a.m!.d.rank - b.m!.d.rank || b.p.week - a.p.week).map((x) => x.p);
@@ -240,6 +240,20 @@ export function buildSlate(template: GraphicTemplate, players: LabPlayer[], inte
       return finish([{ label: "", call: "STAR", players: cand.slice(0, 1), why: () => "" }], 1);
     }
   }
+}
+
+/** How many players fit one graphic and still read on a phone: 4 on a 9:16 story, 3 on a 4:5 feed post or a square. */
+export function maxPlayersFor(format: string) { return format === "story" ? 4 : 3; }
+
+/** Trim a slate to n players, keeping its bands balanced (alternating from the top of each band). */
+export function capSlate(slate: Slate, n: number): Slate {
+  if (slate.ids.length <= n) return slate;
+  const keep = new Set<string>();
+  const queues = slate.groups.length ? slate.groups.map((g) => [...g.ids]) : [[...slate.ids]];
+  while (keep.size < n && queues.some((q) => q.length)) for (const q of queues) { const id = q.shift(); if (id && keep.size < n) keep.add(id); }
+  const ids = slate.ids.filter((id) => keep.has(id));
+  const pick = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => keep.has(k)));
+  return { ...slate, ids, calls: pick(slate.calls), whys: pick(slate.whys), groups: slate.groups.map((g) => ({ ...g, ids: g.ids.filter((id) => keep.has(id)) })).filter((g) => g.ids.length) };
 }
 
 /** Human check on a finished slate: anything a reader would roll their eyes at. */

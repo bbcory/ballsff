@@ -15,19 +15,21 @@ const callTone = (c: Call) => (GOOD.includes(c) ? "is-good" : BAD.includes(c) ? 
 /** Up to three numbers that back the call: the card's facts first, then compare rows. */
 function tilesFor(ctx: ReturnType<typeof cardContext>, p: LabPlayer) {
   const out: { value: string; label: string; tone?: Tone | undefined }[] = [];
+  const seen = new Set([ctx.headline.value]);
+  const push = (t: { value: string; label: string; tone?: Tone | undefined }) => { if (out.length < 3 && !seen.has(t.value)) { seen.add(t.value); out.push(t); } };
   for (const s of ctx.sections) {
-    if (s.kind === "facts") for (const f of s.facts) if (out.length < 3 && f.value !== "—" && f.value.length <= 12) out.push({ value: f.value, label: f.label, tone: f.tone });
-    if (s.kind === "compare") for (const r of s.rows) if (out.length < 3) out.push({ value: r.value.toFixed(1), label: r.label, tone: r.tone });
+    if (s.kind === "facts") for (const f of s.facts) if (f.value !== "—" && f.value.length <= 12) push({ value: f.value, label: f.label, tone: f.tone });
+    if (s.kind === "compare") for (const r of s.rows) push({ value: r.value.toFixed(1), label: r.label, tone: r.tone });
     if (out.length >= 3) break;
   }
-  if (out.length < 3 && p.week > 0) out.push({ value: p.week.toFixed(1), label: "Proj" });
-  if (out.length < 3 && p.ppg > 0) out.push({ value: p.ppg.toFixed(1), label: "Season avg" });
+  if (p.week > 0) push({ value: p.week.toFixed(1), label: "Proj" });
+  if (p.ppg > 0) push({ value: p.ppg.toFixed(1), label: "Season avg" });
   return out.slice(0, 3);
 }
 
 /** Editorial layout: a call stamped on every player, one hero number, three numbers behind it, one line of why. */
 function Editorial({ players, intel, config, onDetail, rank }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void; rank?: number | undefined }) {
-  const dense = players.length >= 4;
+  const dense = players.length >= 3;
   const groups = config.groups.length ? config.groups.map((g) => ({ label: g.label, players: g.ids.map((id) => players.find((p) => p.id === id)).filter((p): p is LabPlayer => Boolean(p)) })).filter((g) => g.players.length) : [{ label: "", players }];
   const loose = players.filter((p) => !groups.some((g) => g.players.includes(p)));
   if (loose.length) groups.push({ label: "", players: loose });

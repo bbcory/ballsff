@@ -82,7 +82,7 @@ export function buildSlot(row: Pick<CalendarRow, "kind" | "platform" | "look" | 
     return { kind, config, caption, error: null };
   }
   const template = kind as GraphicTemplate;
-  const slate = picks.pickSlate(template, pool.players, intel, { ...ctx, ...(exclude ? { exclude } : {}) }, forecasts);
+  const slate = picks.pickSlate(template, pool.players, intel, { ...ctx, format: row.platform === "tiktok" ? "story" : "portrait", ...(exclude ? { exclude } : {}) }, forecasts);
   const ids = slate.ids;
   const base = starterConfig(template);
   const config: GraphicConfig = {

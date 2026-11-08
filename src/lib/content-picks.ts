@@ -20,7 +20,7 @@ import type { LabIntel } from "./lab-boards";
 import { depthChart, type RoleInfo } from "./player-context";
 import { buildForecasts, forecastBoard, type Forecast } from "./prediction-engine";
 import { isTradeKind, type SlotKind, type TradeKind } from "./content-plan";
-import { buildSlate, slateProblems } from "@/components/creator/post-brief";
+import { buildSlate, capSlate, maxPlayersFor, slateProblems } from "@/components/creator/post-brief";
 
 const FORWARD: GraphicTemplate[] = ["waiver", "waiver_tiers", "smash", "tough", "plays", "start_sit", "matchup_tiers", "playoffs", "risers"];
 const START_CALLS: GraphicTemplate[] = ["smash", "plays", "start_sit", "matchup_tiers"];
@@ -98,8 +98,8 @@ export function pickGraphic(kind: GraphicTemplate, players: LabPlayer[], intel: 
 }
 
 /** The editorial slate for a post: players, their calls, the why-lines, the bands, and any reason it doesn't clear the bar. */
-export function pickSlate(kind: GraphicTemplate, players: LabPlayer[], intel: LabIntel | null, ctx: PickContext & { exclude?: Set<string> }, forecasts?: Forecast[]) {
-  const slate = buildSlate(kind, players, intel, { now: ctx.now, recent: ctx.recent, exclude: ctx.exclude, week: ctx.week }, forecasts ?? buildForecasts(players, intel));
+export function pickSlate(kind: GraphicTemplate, players: LabPlayer[], intel: LabIntel | null, ctx: PickContext & { exclude?: Set<string>; format?: string }, forecasts?: Forecast[]) {
+  const slate = capSlate(buildSlate(kind, players, intel, { now: ctx.now, recent: ctx.recent, exclude: ctx.exclude, week: ctx.week }, forecasts ?? buildForecasts(players, intel)), maxPlayersFor(ctx.format ?? "story"));
   return { ...slate, issues: [...slate.issues, ...slateProblems(slate.ids, players, intel, kind)] };
 }
 

@@ -17,7 +17,7 @@ export interface DailyPlayerLite { id: string; name: string; team: string; pos: 
 const healthy = (p: DailyPlayerLite) => !/out|injured|suspend|day-to-day|dtd|il\d*/i.test(p.injury ?? "");
 
 /** Players for a fantasy list post. Recently used ids are skipped; one per team. */
-export function fantasyRows(mode: FanMode, players: DailyPlayerLite[], recent: Set<string>, breakoutIds: string[] = [], n = 5): { ids: string[]; rows: AppRow[] } {
+export function fantasyRows(mode: FanMode, players: DailyPlayerLite[], recent: Set<string>, breakoutIds: string[] = [], n = 4): { ids: string[]; rows: AppRow[] } {
   const pool = players.filter((p) => healthy(p) && !recent.has(p.id) && p.gp >= 5 && p.last5 !== null);
   let list: DailyPlayerLite[];
   if (mode === "fan_hot") list = pool.filter((p) => (p.last5 ?? 0) > p.season * 1.15 && p.season >= p.proj * 0.6).sort((a, b) => ((b.last5 ?? 0) - b.season) - ((a.last5 ?? 0) - a.season));
@@ -53,7 +53,7 @@ export function gameInterest(g: GameLite) {
   return close + ot + ranked;
 }
 
-export function scoresPost(games: GameLite[], n = 5): AppGame[] {
+export function scoresPost(games: GameLite[], n = 4): AppGame[] {
   const finals = games.filter((g) => g.status === "post").sort((a, b) => gameInterest(b) - gameInterest(a));
   const out: GameLite[] = [], perSport: Record<string, number> = {};
   // Mix sports: no more than 3 from one league unless nothing else finished.
@@ -64,7 +64,7 @@ export function scoresPost(games: GameLite[], n = 5): AppGame[] {
 
 const timeET = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
 
-export function tonightPost(games: GameLite[], n = 6): AppGame[] {
+export function tonightPost(games: GameLite[], n = 5): AppGame[] {
   const upcoming = games.filter((g) => g.status === "pre" && g.start).sort((a, b) => ((b.awayRank ? 1 : 0) + (b.homeRank ? 1 : 0)) - ((a.awayRank ? 1 : 0) + (a.homeRank ? 1 : 0)) || (a.start ?? "").localeCompare(b.start ?? ""));
   const out: GameLite[] = [], perSport: Record<string, number> = {};
   for (const g of upcoming) { if (out.length >= n) break; if ((perSport[g.sport] ?? 0) >= 2) continue; perSport[g.sport] = (perSport[g.sport] ?? 0) + 1; out.push(g); }
@@ -75,7 +75,7 @@ export function tonightPost(games: GameLite[], n = 6): AppGame[] {
 
 export interface PullLite { name: string; team: string; finish: string; finishLabel: string; serial: number | null; printRun: number | null; setName: string; cardType: string; bbScore: number }
 
-export function pullRows(pulls: PullLite[], n = 5): AppRow[] {
+export function pullRows(pulls: PullLite[], n = 4): AppRow[] {
   return pulls.slice(0, n).map((p) => ({
     title: p.name.slice(0, 60),
     sub: `${p.team} · ${p.setName}${p.cardType && p.cardType !== "base" ? ` · ${p.cardType}` : ""}`.slice(0, 90),
