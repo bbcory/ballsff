@@ -38,11 +38,11 @@ export const STORE_PANELS: StorePanel[] = [
     shot: "A finished answer to a start/sit or trade question with the reasons showing. Use a real question (“Who do I start at flex?”). Quick or Deep mode both work; Deep looks fuller.",
   },
   {
-    id: "start",
-    headline: "Every league, one screen",
-    sub: "Your leagues as a live race with win chances, plus the one thing that needs you right now.",
-    route: "/start",
-    shot: "Start screen on a game day with lanes moving and a hero card showing (a starter who's out, a trade waiting, or last week's result).",
+    id: "cards",
+    headline: "Collect real games",
+    sub: "Free daily packs. Player Cards cut from Bronze to Eclipse that level up from real performances.",
+    route: "/cards",
+    shot: "Your binder or a card up close in a rare finish (Gold Foil, Nebula, Molten). Tilt so the material catches the light before you capture.",
   },
   {
     id: "live",
@@ -57,13 +57,6 @@ export const STORE_PANELS: StorePanel[] = [
     sub: "Trade Calculator, Start/Sit, Buy Low, Sell High, streams and a graded track record.",
     route: "/lab/trade",
     shot: "Trade Calculator with a finished two-sided trade and the Value Grade showing. Alternative: Breakouts board with its hit rate.",
-  },
-  {
-    id: "cards",
-    headline: "Collect real games",
-    sub: "Free daily packs. Player Cards cut from Bronze to Eclipse that level up from real performances.",
-    route: "/cards",
-    shot: "Your binder or a card up close in a rare finish (Gold Foil, Nebula, Molten). Tilt so the material catches the light before you capture.",
   },
   {
     id: "today",
@@ -161,7 +154,7 @@ export const STORE_LISTING = {
   name: "BB Sports and Fantasy",
   subtitle: "Fantasy, live scores & cards",
   promo:
-    "New: Ask the Big Baller, a fantasy helper who knows your roster, your scoring and this week's matchup. Plus a new start screen, Live Picks and BB Level.",
+    "New: Ask the Big Baller, a fantasy helper who knows your roster, your scoring and this week's matchup. Plus Live Picks, BB Level and new card finishes.",
   // Comma-separated, no spaces. Don't repeat words from the name (sports, fantasy) — Apple already indexes those.
   keywords:
     "football,basketball,nfl,nba,live scores,trade calculator,start sit,waivers,dynasty,draft,cards",
@@ -169,9 +162,6 @@ export const STORE_LISTING = {
 
 ASK THE BIG BALLER
 A fantasy helper who actually knows your team. He reads your roster, your league's scoring and this week's matchup, then gives you the call with the reasons: who to start, who to pick up, how to beat your opponent, whether a trade helps you. Quick answers when you're in a hurry, a deep breakdown when it matters. He can even set the lineup change for you once you tap to confirm.
-
-EVERY LEAGUE ON ONE SCREEN
-The start screen shows all your leagues as a live race with win chances, plus the one thing that needs you right now: a starter who's out, a trade waiting, last week's result, your best waiver pickup, a new card set or a close start/sit call.
 
 LIVE SCORES THAT KEEP UP
 Sub-second scoreboards, play-by-play that lands one play at a time, drive trackers, win probability and live fantasy points for your players. NFL, NBA, college football, MLB, NHL, soccer, UFC, F1, NASCAR, golf and tennis, with alerts for the moments you care about.
@@ -196,7 +186,6 @@ Stubs, a stadium passport for every game you've attended. Injury reports with a 
 
 Questions or ideas? Join the BB Sports Discord from the app and tell us what to build next.`,
   whatsNew: `• Ask the Big Baller: a fantasy helper who knows your roster, your scoring and this week's matchup. Ask who to start, who to pick up or how to beat your opponent and get the call with the reasons.
-• New start screen: all your leagues as a live race with win chances, plus the one thing that needs you right now.
 • My Day, My Week and Live Picks: your games, matchups and challenges on one screen, a weekly recap card, and free calls on live games for BB Points.
 • BB Points 2.0 and BB Level: daily streaks, daily challenges and 30 levels of rewards.
 • Live scores rebuilt for soccer, UFC, F1, NASCAR, golf and tennis, and a faster play-by-play feed everywhere.
