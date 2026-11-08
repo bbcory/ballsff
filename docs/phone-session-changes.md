@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (morning): New start screen (concept 3, Phase 1)
+
+- **`src/routes/start.tsx`** now renders `StartHome` (`src/components/start/start-home.tsx`) for signed-in users. The old two-card Fantasy/Live chooser, "Set default" and "Ask me each time" are gone from this screen; splash, PublicWelcome, Onboarding and the no-scroll lock are unchanged.
+- **`src/lib/start-home.ts`** (pure, tested in `tests/start-home.test.ts`): `sortLanes` (live → closest → finals), `laneRecord`, `isWaiverWindow` (Tue all day + Wed before claims, New York), `pickHero` (live → waivers → matchups → quiet), `startBadges`, `tokenSpot`, `processLabel`.
+- **`src/lib/start-home.functions.ts`**: `getStartLanes` (up to 6 managed leagues, non-knockout, real before test; each via getMyMatchup / getHoopsMyMatchup + winChance — same numbers as league home) and `getStartPickup` (waiver night: bestPickups/faabRange like the waiver digest).
+- Screen: ask bar (ballerHomeQuery suggestion → /baller?q=), hero (race lanes per league / waiver pickup / quiet), 6-tile launcher with badges (fantasy = live leagues, live = games on, status = your starters playing, cards = pack dot) and the **same chevron "what is this" dropdowns**, "Right now" chips. Press-and-hold Fantasy or Live sets the open default.
+- `src/components/start/open-preference.tsx`: Settings → "When the app opens" (Home / Fantasy / Live), same `entry-preference.ts` keys.
+- `active-league.tsx`: `presetActiveLeague(id, sport)` so tapping a lane opens that league.
+- `styles.css`: "Start screen launcher" block (`.start-*`, token colors, reduced-motion off).
+
 ## 2026-11-08 (late night): Smarter post picks + editorial graphic layout
 
 - **`src/components/creator/post-brief.ts`** (pure, tested): per-topic editorial rules for a 12-team redraft audience (locks never on decision posts; borderline bands; sits need a reason; waivers need availability; recaps rank the surprise). Returns calls, whys, groups and issues.

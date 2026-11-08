@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { getCreatorAccess } from "@/lib/creator.functions";
 import { AppearanceEditor } from "@/components/account/appearance-editor";
+import { OpenPreference } from "@/components/start/open-preference";
 
 export const Route = createFileRoute("/_league/settings/")({
   head: () => ({
@@ -104,6 +105,8 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
         <div className="mb-3 flex items-center gap-2"><Compass className="h-5 w-5 text-primary" /><div><h2 className="text-sm font-semibold">Appearance</h2><p className="text-[11px] text-muted-foreground">Shared across Fantasy and Scores</p></div></div>
         <AppearanceEditor />
       </section>
+
+      <OpenPreference />
 
       <section className="panel mt-4 overflow-hidden p-0">
         <Row

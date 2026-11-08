@@ -42,6 +42,19 @@ const ActiveLeagueContext = createContext<Ctx>({
   switchLeague: () => {},
 });
 
+/**
+ * Pick the league the league screens open on, from outside the provider
+ * (the start screen). Same keys switchLeague writes.
+ */
+export function presetActiveLeague(id: string, sport: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, id);
+    window.localStorage.setItem(`${STORAGE_KEY}-${sport}`, id);
+    window.localStorage.setItem("bb-active-sport", sport);
+  } catch { /* storage unavailable */ }
+}
+
 export function useActiveLeague() {
   return useContext(ActiveLeagueContext);
 }

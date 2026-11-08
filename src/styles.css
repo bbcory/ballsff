@@ -383,6 +383,89 @@
   display: none;
 }
 
+/* Start screen launcher (components/start/start-home.tsx): hero card, glass tiles, race lanes. */
+.start-glass {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-surface-2) 92%, transparent), color-mix(in oklab, var(--color-surface) 92%, transparent));
+  border: 1px solid color-mix(in oklab, var(--color-foreground) 8%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-foreground) 6%, transparent), 0 10px 28px color-mix(in oklab, var(--color-background) 60%, transparent);
+}
+.start-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.6rem;
+  background: linear-gradient(165deg, color-mix(in oklab, var(--color-primary) 14%, var(--color-surface)) 0%, var(--color-surface) 50%, color-mix(in oklab, var(--color-background) 60%, var(--color-surface)) 100%);
+  border: 1px solid color-mix(in oklab, var(--color-primary) 35%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-primary) 18%, transparent), 0 18px 40px color-mix(in oklab, var(--color-background) 70%, transparent);
+}
+.start-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 64px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-primary) 12%, transparent), transparent);
+  animation: start-sheen 7s ease-in-out infinite;
+}
+@keyframes start-sheen {
+  0% { transform: translateX(-140%) skewX(-18deg); }
+  60%, 100% { transform: translateX(700%) skewX(-18deg); }
+}
+.start-gold {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-primary) 80%, white), var(--color-primary) 55%, color-mix(in oklab, var(--color-primary) 80%, black));
+  color: var(--color-primary-foreground);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 40%, transparent), 0 6px 18px color-mix(in oklab, var(--color-primary) 25%, transparent);
+}
+.start-tile-open { box-shadow: 0 0 0 1.5px currentColor; }
+.start-track {
+  background: repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-foreground) 6%, transparent) 0 14px, color-mix(in oklab, var(--color-foreground) 2%, transparent) 14px 16px);
+}
+.start-token {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 30px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  transition: left 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.start-token-me {
+  z-index: 1;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  box-shadow: 0 0 12px color-mix(in oklab, var(--color-primary) 55%, transparent);
+}
+.start-token-them { background: color-mix(in oklab, var(--color-foreground) 18%, var(--color-surface)); color: var(--color-foreground); }
+.start-jog { animation: start-jog 1.6s ease-in-out infinite; }
+@keyframes start-jog {
+  0%, 100% { transform: translate(-50%, -50%); }
+  50% { transform: translate(calc(-50% + 4px), -50%); }
+}
+.start-live { animation: start-live 1.6s infinite; }
+@keyframes start-live {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-destructive) 70%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 7px transparent; }
+}
+.start-pop { animation: start-pop 600ms ease-out; }
+@keyframes start-pop {
+  0% { transform: scale(0.6); }
+  50% { transform: translateY(-4px) scale(1.15); }
+  100% { transform: none; }
+}
+.start-fade { animation: start-fade 450ms ease-out both; }
+@keyframes start-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .start-hero::after, .start-jog, .start-live, .start-pop, .start-fade { animation: none; }
+  .start-token { transition: none; }
+}
+
 
 @keyframes rivalry-scan {
   from { transform: translateX(-120%); }
