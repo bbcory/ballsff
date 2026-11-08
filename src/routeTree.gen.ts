@@ -135,7 +135,6 @@ import { Route as StubsNewRouteImport } from './routes/stubs.new'
 import { Route as StubsVenuesRouteImport } from './routes/stubs.venues'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueAdminBallerRouteImport } from './routes/_league/admin_.baller'
-import { Route as LeagueAdminStoreRouteImport } from './routes/_league/admin_.store'
 import { Route as LeagueAdminCardsRouteImport } from './routes/_league/admin_.cards'
 import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admin_.engagement'
 import { Route as LeagueAdminFeedbackRouteImport } from './routes/_league/admin_.feedback'
@@ -146,6 +145,7 @@ import { Route as LeagueAdminLeaguesRouteImport } from './routes/_league/admin_.
 import { Route as LeagueAdminNotificationsRouteImport } from './routes/_league/admin_.notifications'
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
 import { Route as LeagueAdminRankGapsRouteImport } from './routes/_league/admin_.rank-gaps'
+import { Route as LeagueAdminStoreRouteImport } from './routes/_league/admin_.store'
 import { Route as LeagueAdminTradeLabRouteImport } from './routes/_league/admin_.trade-lab'
 import { Route as LeagueAdminWhatsNewRouteImport } from './routes/_league/admin_.whats-new'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
@@ -847,11 +847,6 @@ const LeagueAdminBallerRoute = LeagueAdminBallerRouteImport.update({
   path: '/admin/baller',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
-const LeagueAdminStoreRoute = LeagueAdminStoreRouteImport.update({
-  id: '/admin_/store',
-  path: '/admin/store',
-  getParentRoute: () => LeagueRouteRoute,
-} as any)
 const LeagueAdminCardsRoute = LeagueAdminCardsRouteImport.update({
   id: '/admin_/cards',
   path: '/admin/cards',
@@ -902,6 +897,11 @@ const LeagueAdminPeopleRoute = LeagueAdminPeopleRouteImport.update({
 const LeagueAdminRankGapsRoute = LeagueAdminRankGapsRouteImport.update({
   id: '/admin_/rank-gaps',
   path: '/admin/rank-gaps',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueAdminStoreRoute = LeagueAdminStoreRouteImport.update({
+  id: '/admin_/store',
+  path: '/admin/store',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueAdminTradeLabRoute = LeagueAdminTradeLabRouteImport.update({
@@ -1425,7 +1425,6 @@ export interface FileRoutesByFullPath {
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
-  '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
@@ -1436,6 +1435,7 @@ export interface FileRoutesByFullPath {
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
+  '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/trade-lab': typeof LeagueAdminTradeLabRoute
   '/admin/whats-new': typeof LeagueAdminWhatsNewRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
@@ -1629,7 +1629,6 @@ export interface FileRoutesByTo {
   '/predict': typeof PredictIndexRoute
   '/stubs': typeof StubsIndexRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
-  '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
@@ -1640,6 +1639,7 @@ export interface FileRoutesByTo {
   '/admin/notifications': typeof LeagueAdminNotificationsRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
+  '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/trade-lab': typeof LeagueAdminTradeLabRoute
   '/admin/whats-new': typeof LeagueAdminWhatsNewRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
@@ -1839,7 +1839,6 @@ export interface FileRoutesById {
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
   '/_league/admin_/baller': typeof LeagueAdminBallerRoute
-  '/_league/admin_/store': typeof LeagueAdminStoreRoute
   '/_league/admin_/cards': typeof LeagueAdminCardsRoute
   '/_league/admin_/engagement': typeof LeagueAdminEngagementRoute
   '/_league/admin_/feedback': typeof LeagueAdminFeedbackRoute
@@ -1850,6 +1849,7 @@ export interface FileRoutesById {
   '/_league/admin_/notifications': typeof LeagueAdminNotificationsRoute
   '/_league/admin_/people': typeof LeagueAdminPeopleRoute
   '/_league/admin_/rank-gaps': typeof LeagueAdminRankGapsRoute
+  '/_league/admin_/store': typeof LeagueAdminStoreRoute
   '/_league/admin_/trade-lab': typeof LeagueAdminTradeLabRoute
   '/_league/admin_/whats-new': typeof LeagueAdminWhatsNewRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
@@ -2049,7 +2049,6 @@ export interface FileRouteTypes {
     | '/predict/'
     | '/stubs/'
     | '/admin/baller'
-    | '/admin/store'
     | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
@@ -2060,6 +2059,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/people'
     | '/admin/rank-gaps'
+    | '/admin/store'
     | '/admin/trade-lab'
     | '/admin/whats-new'
     | '/chat/$threadId'
@@ -2253,7 +2253,6 @@ export interface FileRouteTypes {
     | '/predict'
     | '/stubs'
     | '/admin/baller'
-    | '/admin/store'
     | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
@@ -2264,6 +2263,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/people'
     | '/admin/rank-gaps'
+    | '/admin/store'
     | '/admin/trade-lab'
     | '/admin/whats-new'
     | '/chat/$threadId'
@@ -2462,7 +2462,6 @@ export interface FileRouteTypes {
     | '/predict/'
     | '/stubs/'
     | '/_league/admin_/baller'
-    | '/_league/admin_/store'
     | '/_league/admin_/cards'
     | '/_league/admin_/engagement'
     | '/_league/admin_/feedback'
@@ -2473,6 +2472,7 @@ export interface FileRouteTypes {
     | '/_league/admin_/notifications'
     | '/_league/admin_/people'
     | '/_league/admin_/rank-gaps'
+    | '/_league/admin_/store'
     | '/_league/admin_/trade-lab'
     | '/_league/admin_/whats-new'
     | '/_league/chat_/$threadId'
@@ -3517,13 +3517,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueAdminBallerRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
-    '/_league/admin_/store': {
-      id: '/_league/admin_/store'
-      path: '/admin/store'
-      fullPath: '/admin/store'
-      preLoaderRoute: typeof LeagueAdminStoreRouteImport
-      parentRoute: typeof LeagueRouteRoute
-    }
     '/_league/admin_/cards': {
       id: '/_league/admin_/cards'
       path: '/admin/cards'
@@ -3592,6 +3585,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/rank-gaps'
       fullPath: '/admin/rank-gaps'
       preLoaderRoute: typeof LeagueAdminRankGapsRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/admin_/store': {
+      id: '/_league/admin_/store'
+      path: '/admin/store'
+      fullPath: '/admin/store'
+      preLoaderRoute: typeof LeagueAdminStoreRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/admin_/trade-lab': {
@@ -4170,7 +4170,6 @@ interface LeagueRouteRouteChildren {
   LeagueWhatsNewRoute: typeof LeagueWhatsNewRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueAdminBallerRoute: typeof LeagueAdminBallerRoute
-  LeagueAdminStoreRoute: typeof LeagueAdminStoreRoute
   LeagueAdminCardsRoute: typeof LeagueAdminCardsRoute
   LeagueAdminEngagementRoute: typeof LeagueAdminEngagementRoute
   LeagueAdminFeedbackRoute: typeof LeagueAdminFeedbackRoute
@@ -4181,6 +4180,7 @@ interface LeagueRouteRouteChildren {
   LeagueAdminNotificationsRoute: typeof LeagueAdminNotificationsRoute
   LeagueAdminPeopleRoute: typeof LeagueAdminPeopleRoute
   LeagueAdminRankGapsRoute: typeof LeagueAdminRankGapsRoute
+  LeagueAdminStoreRoute: typeof LeagueAdminStoreRoute
   LeagueAdminTradeLabRoute: typeof LeagueAdminTradeLabRoute
   LeagueAdminWhatsNewRoute: typeof LeagueAdminWhatsNewRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
@@ -4254,7 +4254,6 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueWhatsNewRoute: LeagueWhatsNewRoute,
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueAdminBallerRoute: LeagueAdminBallerRoute,
-  LeagueAdminStoreRoute: LeagueAdminStoreRoute,
   LeagueAdminCardsRoute: LeagueAdminCardsRoute,
   LeagueAdminEngagementRoute: LeagueAdminEngagementRoute,
   LeagueAdminFeedbackRoute: LeagueAdminFeedbackRoute,
@@ -4265,6 +4264,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminNotificationsRoute: LeagueAdminNotificationsRoute,
   LeagueAdminPeopleRoute: LeagueAdminPeopleRoute,
   LeagueAdminRankGapsRoute: LeagueAdminRankGapsRoute,
+  LeagueAdminStoreRoute: LeagueAdminStoreRoute,
   LeagueAdminTradeLabRoute: LeagueAdminTradeLabRoute,
   LeagueAdminWhatsNewRoute: LeagueAdminWhatsNewRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
