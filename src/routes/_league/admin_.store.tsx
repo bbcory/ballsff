@@ -37,8 +37,10 @@ function StoreKit() {
     setBusy(panelId);
     try {
       const i = STORE_PANELS.findIndex((p) => p.id === panelId);
+      const panel = STORE_PANELS[i];
+      if (!panel) return;
       const blob = await render(panelId);
-      await shareImage(blob, storeFileName(STORE_PANELS[i], size, i), `BB Sports App Store ${i + 1}`);
+      await shareImage(blob, storeFileName(panel, size, i), `BB Sports App Store ${i + 1}`);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't build the image."); }
     finally { setBusy(null); }
   }
