@@ -9,7 +9,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { graphicConfigSchema, starterConfig, templateInfo, type GraphicConfig, type GraphicTemplate } from "@/components/creator/graphic-model";
 import type { TradePost } from "./creator-config";
-import { addDays, adjustKind, easternDay, easternToUtc, isTradeKind, planDay, tiktokCaption, TRADE_KINDS, xPostText, type Platform, type SlotKind } from "./content-plan";
+import { addDays, adjustKind, easternDay, easternToUtc, isTradeKind, planDay, slotTitle, tiktokCaption, TRADE_KINDS, xPostText, type Platform, type SlotKind } from "./content-plan";
+import { isAppKind, isFanKind, type AppKind, type FanMode } from "./app-post-kinds";
 import type { LabIntel } from "./lab-boards";
 import type { LabPlayer, LabPool } from "./lab";
 import type { Json } from "@/integrations/supabase/types";
@@ -17,7 +18,7 @@ import type { Json } from "@/integrations/supabase/types";
 export const BUCKET = "social-posts";
 
 export interface CalendarRow {
-  id: string; day: string; slot: number; platform: Platform; post_time: string; post_at: string; kind: string; look: string; why: string; title: string;
+  id: string; day: string; slot: number; platform: Platform; sport: string; lane: string; post_time: string; post_at: string; kind: string; look: string; why: string; title: string;
   config: Json; caption: string; status: string; assignee: string | null; image_path: string | null; approved_by: string | null; approved_at: string | null;
   posted_by: string | null; posted_at: string | null; post_url: string | null; error: string | null; notes: string; reminded_at: string | null; updated_at: string;
 }
@@ -28,8 +29,8 @@ export async function db() {
   return supabaseAdmin as unknown as SupabaseClient;
 }
 
-export function titleFor(kind: string) {
-  return isTradeKind(kind) ? TRADE_KINDS[kind].title : templateInfo(kind as GraphicTemplate).title;
+export function titleFor(kind: string, sport = "nfl") {
+  return slotTitle(kind, sport) || (isTradeKind(kind) ? TRADE_KINDS[kind].title : templateInfo(kind as GraphicTemplate).title);
 }
 
 /* ------------------------------------------------------------- planning */
@@ -40,7 +41,7 @@ export async function ensurePlan(days = 21, today = easternDay()) {
   const rows = [];
   for (let i = 0; i <= days; i++) {
     const day = addDays(today, i);
-    for (const p of planDay(day)) rows.push({ day, slot: p.slot, platform: p.platform, post_time: p.time, post_at: easternToUtc(day, p.time), kind: p.kind, look: p.look, why: p.why, title: titleFor(p.kind) });
+    for (const p of planDay(day)) rows.push({ day, slot: p.slot, platform: p.platform, sport: p.sport, lane: p.lane, post_time: p.time, post_at: easternToUtc(day, p.time), kind: p.kind, look: p.look, why: p.why, title: titleFor(p.kind, p.sport) });
   }
   const { error } = await conn.from("content_calendar").upsert(rows, { onConflict: "day,platform,slot", ignoreDuplicates: true });
   if (error) throw new Error(`calendar plan: ${error.message}`);
@@ -89,6 +90,89 @@ export function buildSlot(row: Pick<CalendarRow, "kind" | "platform" | "look" | 
   return { kind, config: parsed.success ? parsed.data : config, caption, error: ids.length ? null : "No player cleared the bar for this post. Pick players in the builder." };
 }
 
+/* ------------------------------------------------ app and other-sport posts */
+
+interface AppData { games: import("./app-posts").GameLite[] | null; pulls: import("./app-posts").PullLite[] | null; daily: Map<string, import("./app-posts").DailyPlayerLite[]> }
+
+const SCORE_SPORTS = ["nfl", "nba", "nhl", "mlb", "ncaaf", "ncaab", "wnba"];
+
+async function gamesAround(now: number) {
+  const conn = await db();
+  const today = easternDay(now), yesterday = addDays(today, -1);
+  const { data } = await conn.from("sport_games").select("sport, away_code, home_code, away_score, home_score, status, status_detail, period, start_time, away_rank, home_rank, leaders, game_date").in("game_date", [yesterday, today]).in("sport", SCORE_SPORTS).limit(400);
+  return (data ?? []).map((g: Record<string, unknown>) => ({
+    sport: String(g["sport"]), away: String(g["away_code"]), home: String(g["home_code"]), awayScore: Number(g["away_score"] ?? 0), homeScore: Number(g["home_score"] ?? 0),
+    status: String(g["status"]), detail: String(g["status_detail"] ?? ""), period: Number(g["period"] ?? 0), start: (g["start_time"] as string | null) ?? null,
+    awayRank: (g["away_rank"] as number | null) ?? null, homeRank: (g["home_rank"] as number | null) ?? null, day: String(g["game_date"]),
+    leaders: Array.isArray(g["leaders"]) ? (g["leaders"] as { player?: string; stat?: string; team?: string }[]).filter((l) => l.player && l.stat).map((l) => ({ player: String(l.player), stat: String(l.stat), team: l.team ?? "" })) : [],
+  }));
+}
+
+async function dailyPool(sport: string, data: AppData) {
+  const hit = data.daily.get(sport);
+  if (hit) return hit;
+  const { getLabDaily } = await import("./lab-daily.server");
+  const lab = await getLabDaily(sport as "nba" | "nhl" | "mlb" | "ncaaf");
+  const list = lab.players.map((p) => ({ id: p.id, name: p.name, team: p.team, pos: p.pos, injury: p.injury, season: p.season, last5: p.last5, gp: p.gp, rostered: p.rostered, proj: p.proj }));
+  data.daily.set(sport, list);
+  return list;
+}
+
+/** Build an app post or an other-sport fantasy post. */
+export async function buildAppSlot(row: Pick<CalendarRow, "kind" | "platform" | "look" | "day" | "sport">, data: AppData, recent: Set<string>, now: number) {
+  const A = await import("./app-posts");
+  const format = row.platform === "tiktok" ? "story" : "portrait";
+  const base = { kind: "app_post" as const, caption: "", ids: [] as string[], look: row.look as import("./app-posts").AppPost["look"], format: format as "story" | "portrait", rows: [], games: [], bullets: [] };
+  const cap = (headline: string, lines: string[], kind: string) => row.platform === "x" ? xPostText(kind as SlotKind, headline, [], lines.slice(0, 3).join(" · "), row.sport) : tiktokCaption(kind as SlotKind, headline, lines, row.sport);
+  if (isFanKind(row.kind)) {
+    const pool = await dailyPool(row.sport, data);
+    let breakoutIds: string[] = [];
+    if (row.kind === "fan_breakouts") {
+      const { getLabDaily } = await import("./lab-daily.server");
+      const { dailyBreakouts, pickBoard } = await import("./breakout-model");
+      const { usageLabel } = await import("./lab-daily");
+      const lab = await getLabDaily(row.sport as "nba" | "nhl" | "mlb" | "ncaaf");
+      const b = pickBoard(dailyBreakouts(lab.players, "next", (p) => usageLabel(row.sport as "nba", p)));
+      breakoutIds = [...b.safe, ...b.bold].map((x) => x.id);
+    }
+    const { ids, rows } = A.fantasyRows(row.kind as FanMode, pool, recent, breakoutIds);
+    const label = A.SPORT_LABEL[row.sport] ?? row.sport.toUpperCase();
+    const headline = A.FAN_KINDS[row.kind as FanMode].title;
+    const config = { ...base, type: "list" as const, sport: row.sport, headline, kicker: `${label} fantasy · Last 5 games`, rows, ids, cta: `${label} fantasy, free on BB Sports.` };
+    return { config, ids, caption: cap(`${label} fantasy: ${headline.toLowerCase()}`, rows.map((r, i) => `${i + 1}. ${r.title}`), row.kind), error: rows.length ? null : `No ${label} players cleared the bar today.` };
+  }
+  const kind = row.kind as AppKind;
+  if (kind === "app_scores" || kind === "app_tonight") {
+    const all = data.games ?? (data.games = await gamesAround(now));
+    const yesterday = addDays(easternDay(now), -1), today = easternDay(now);
+    const games = kind === "app_scores" ? A.scoresPost(all.filter((g) => (g as { day?: string }).day === yesterday || ((g as { day?: string }).day === today && g.status === "post"))) : A.tonightPost(all.filter((g) => (g as { day?: string }).day === today));
+    const sports = [...new Set(games.map((g) => A.SPORT_LABEL[g.sport] ?? g.sport.toUpperCase()))].join(" · ");
+    const headline = kind === "app_scores" ? "Last night's best finishes" : "Tonight's must-watch games";
+    const config = { ...base, type: "scores" as const, sport: "all", headline, kicker: `${sports || "Live scores"} · BB Sports Live`, games, cta: kind === "app_scores" ? "Live scores, win odds and every play. Free on BB Sports." : "Follow every play live on BB Sports." };
+    const lines = games.map((g) => g.as !== null ? `${g.away} ${g.as}, ${g.home} ${g.hs}${g.status.includes("OT") ? " (OT)" : ""}` : `${g.away} at ${g.home}, ${g.status}`);
+    return { config, ids: [], caption: cap(headline, lines, kind), error: games.length ? null : kind === "app_scores" ? "No finished games yesterday." : "No games on today's slate yet." };
+  }
+  if (kind === "app_cards") {
+    if (!data.pulls) {
+      const { topPulls } = await import("./packs.server");
+      const { FINISH_LABEL } = await import("./packs");
+      const conn = await db();
+      const { pulls } = await topPulls(conn, 10).catch(() => ({ pulls: [] as Awaited<ReturnType<typeof topPulls>>["pulls"] }));
+      data.pulls = pulls.map((p) => ({ name: p.card.name, team: p.card.team, finish: p.card.finish, finishLabel: FINISH_LABEL[p.card.finish] ?? String(p.card.finish), serial: p.card.serial, printRun: p.card.printRun, setName: p.card.setName, cardType: p.card.cardType, bbScore: p.card.bbScore }));
+    }
+    const rows = A.pullRows(data.pulls);
+    const headline = "Today's rarest pulls";
+    const config = { ...base, type: "list" as const, sport: "all", headline, kicker: "BB Sports Cards · Packs opened today", rows, cta: "One free pack every day. Collect on BB Sports." };
+    return { config, ids: [], caption: cap(headline, rows.map((r) => `${r.title} (${r.tag.toLowerCase()})`), kind), error: rows.length ? null : "No standout pulls yet today. Try again tonight." };
+  }
+  // app_feature: rotate through What's New highlights by day.
+  const { RECENT_HIGHLIGHTS } = await import("./whats-new");
+  const idx = Math.floor(Date.parse(`${row.day}T00:00:00Z`) / 86_400_000) % Math.max(1, RECENT_HIGHLIGHTS.length);
+  const f = A.featureFromHighlight(RECENT_HIGHLIGHTS[idx] ?? "BB Sports: live scores, fantasy and the Lab in one app");
+  const config = { ...base, type: "feature" as const, sport: "all", headline: f.headline, kicker: "New on BB Sports", bullets: f.bullets, cta: "Free on the App Store: BB Sports." };
+  return { config, ids: [], caption: cap(f.headline, f.bullets, kind), error: null };
+}
+
 /** Pick players for every planned post in the next 36 hours (and any just missed). */
 export async function prepareUpcoming(now = Date.now(), onlyId?: string) {
   const conn = await db();
@@ -109,7 +193,15 @@ export async function prepareUpcoming(now = Date.now(), onlyId?: string) {
   const { buildForecasts } = await import("./prediction-engine");
   const forecasts = buildForecasts(snap.pool.players as LabPlayer[], snap.intel);
   let prepared = 0;
+  const appData: AppData = { games: null, pulls: null, daily: new Map() };
   for (const row of rows) {
+    if (isAppKind(row.kind) || isFanKind(row.kind)) {
+      const built = await buildAppSlot(row, appData, recent, now).catch((e) => ({ config: null, ids: [] as string[], caption: "", error: e instanceof Error ? e.message : "Couldn't build this post." }));
+      for (const id of built.ids) recent.add(id);
+      await conn.from("content_calendar").update({ title: built.config?.headline ?? row.title, config: built.config, caption: built.caption, error: built.error, status: "ready", updated_at: new Date().toISOString() }).eq("id", row.id);
+      prepared++;
+      continue;
+    }
     const built = buildSlot(row, snap.pool, snap.intel, recent, now, picks, forecasts);
     for (const id of idsOf(built.config)) recent.add(id);
     await conn.from("content_calendar").update({
@@ -194,6 +286,61 @@ export async function publishDue(now = Date.now()) {
     }
   }
   return { due: rows.length, posted, failed };
+}
+
+/* --------------------------------------------------------- big moments */
+
+const MOMENTS_PER_DAY = 4;
+
+function etClock(ms: number) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(ms));
+  const h = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24, m = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+  return { h, m, text: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` };
+}
+
+/**
+ * Every 10 minutes: when a finished game has a huge individual night (a rare
+ * BB Score or a milestone like 45+ points, a hat trick, 3 homers, 175 rushing
+ * yards), add a "Big moment" post for X and TikTok and push the admin to
+ * approve it. At most four a day; each performance only once.
+ */
+export async function watchMoments(now = Date.now()) {
+  const conn = await db();
+  const today = easternDay(now), yesterday = addDays(today, -1);
+  const { data } = await conn.from("player_game_scores").select("athlete_id, athlete_name, team_code, sport, bb_score, headline, stat_line, external_game_id, game_date, updated_at").eq("is_final", true).in("game_date", [yesterday, today]).gte("bb_score", 75).gte("updated_at", new Date(now - 18 * 3_600_000).toISOString()).order("bb_score", { ascending: false }).limit(80);
+  const rows = (data ?? []) as Array<{ athlete_id: string; athlete_name: string; team_code: string; sport: string; bb_score: number; headline: string; stat_line: Record<string, number> | null; external_game_id: string }>;
+  if (!rows.length) return { moments: 0 };
+  const A = await import("./app-posts");
+  const { count } = await conn.from("content_calendar").select("id", { count: "exact", head: true }).eq("day", today).eq("kind", "app_moment");
+  let room = Math.max(0, MOMENTS_PER_DAY - (count ?? 0));
+  if (!room) return { moments: 0 };
+  const { once, notify } = await import("./notify.server");
+  const admins = await adminIds();
+  let made = 0;
+  for (const r of rows) {
+    if (!room) break;
+    const reason = A.bigMoment(r.sport, r.stat_line ?? {}, Number(r.bb_score));
+    if (!reason) continue;
+    if (!(await once(`moment-post:${r.sport}:${r.external_game_id}:${r.athlete_id}`))) continue;
+    const { data: g } = await conn.from("sport_games").select("away_code, home_code, away_score, home_score").eq("sport", r.sport).eq("external_id", r.external_game_id).maybeSingle();
+    const result = g ? `Final: ${g.away_code} ${g.away_score}, ${g.home_code} ${g.home_score}` : "Final";
+    const hero = A.momentHero({ name: r.athlete_name, team: r.team_code, headline: r.headline, bb: Number(r.bb_score) }, reason, result);
+    const label = A.SPORT_LABEL[r.sport] ?? r.sport.toUpperCase();
+    // X goes out 25 minutes after it's found; TikTok an hour after. Late at night, both wait for the morning.
+    const late = etClock(now).h >= 23 || etClock(now).h < 7;
+    const day = late && etClock(now).h >= 23 ? addDays(today, 1) : today;
+    const xTime = late ? "08:52" : etClock(now + 25 * 60_000).text, tTime = late ? "12:34" : etClock(now + 60 * 60_000).text;
+    const { count: n } = await conn.from("content_calendar").select("id", { count: "exact", head: true }).eq("day", day).gte("slot", 100);
+    const headline = `${r.athlete_name} ${hero.heat === "Historic" ? "made history" : "was on fire"}`;
+    for (const [i, platform, time] of [[0, "x", xTime], [1, "tiktok", tTime]] as const) {
+      const config = { kind: "app_post", type: "moment", sport: r.sport, headline: headline.slice(0, 100), kicker: `${label} · ${reason}`.slice(0, 80), caption: "", rows: [], games: [], bullets: [], ids: [r.athlete_id], hero, cta: "Every game graded live. Free on BB Sports.", look: platform === "x" ? "headline" : "blitz", format: platform === "tiktok" ? "story" : "portrait" };
+      const caption = platform === "x" ? xPostText("app_moment", `${r.athlete_name}: ${r.headline}`, [], `${reason}. ${result}. BB Score ${hero.score}.`, r.sport) : tiktokCaption("app_moment", `${r.athlete_name}: ${r.headline}`, [reason, result, `BB Score ${hero.score}`], r.sport);
+      await conn.from("content_calendar").insert({ day, slot: 100 + (n ?? 0) + i, platform, sport: r.sport, lane: "app", post_time: time, post_at: easternToUtc(day, time), kind: "app_moment", look: config.look, why: "Big moment: posted while people are still talking about it", title: headline.slice(0, 100), config, caption, status: "ready" });
+    }
+    await notify(admins, "league_announcements", { title: `Big moment: ${r.athlete_name}`, body: `${r.headline} (${reason}). Posts are ready to approve: X at ${xTime}, TikTok at ${tTime} ET.`, path: "/admin/creator" }).catch(() => null);
+    room--; made++;
+  }
+  return { moments: made };
 }
 
 /** The 30-minute job. */

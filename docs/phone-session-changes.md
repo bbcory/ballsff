@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (later): Calendar adds app posts, other sports and Big moments
+
+- **Migration `0202_content_calendar_sports.sql`** (journal + snapshot): `content_calendar.sport` and `.lane` columns, cron `moment-watch` (every 10 minutes). Publish 0201 and 0202 together.
+- **New**: `src/lib/app-post-kinds.ts`, `src/lib/app-posts.ts` (tests: `tests/app-posts.test.ts`), `src/components/creator/app-post.tsx` (list, scoreboard, feature and Big moment graphics, with the five looks), hook `moment-watch` (routeTree.gen.ts updated, 11 entries).
+- **Plan** (`content-plan.ts`): `mixSlots` + `daySlots` add other-sport fantasy (in season only) and one app post per app per day; max five per app, NFL fantasy at least three a day in season, trade post every day on both apps kept. Hashtags and questions per sport/app kind.
+- **Server** (`content-calendar.server.ts`): `buildAppSlot` (daily Lab pools, sport_games finals/slate, topPulls, RECENT_HIGHLIGHTS), `watchMoments`. Calendar UI: Fantasy/App filter, sport and Big moment chips, editor routes app posts to AppPostBuilder, "The mix" in Why these times.
+
 ## 2026-11-08: Creator Studio content calendar, X auto-posting, new graphic looks
 
 - **Migration `0201_content_calendar.sql`** (journal + snapshot added): table `content_calendar` (studio team reads via can_access_creator_studio; all writes through server fns with the service role), private storage bucket `social-posts`, cron `content-plan` (:11 and :41 every hour) and `social-publish` (every 2 min).

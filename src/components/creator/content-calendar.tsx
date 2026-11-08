@@ -5,7 +5,8 @@ import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Copy, 
 import { toast } from "sonner";
 import { getGuestLab } from "@/lib/guest-lab.functions";
 import { approveCalendarItem, assignCalendarRange, getCalendarTeam, getContentCalendar, markCalendarPosted, postCalendarNow, refreshCalendarItem, submitCalendarItem, updateCalendarItem } from "@/lib/content-calendar.functions";
-import { addDays, easternDay, isTradeKind, PLAN_PRINCIPLES, PLATFORMS, POSTING_RESEARCH, TRADE_KINDS, type Platform } from "@/lib/content-plan";
+import { addDays, easternDay, isTradeKind, PLAN_PRINCIPLES, PLATFORMS, POSTING_RESEARCH, slotTitle, TRADE_KINDS, type Platform } from "@/lib/content-plan";
+import { isAppKind, isFanKind, SPORT_LABEL } from "@/lib/app-post-kinds";
 import { GRAPHIC_LOOKS, templateInfo, type GraphicTemplate } from "./graphic-model";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -14,6 +15,7 @@ import type { CalendarApi } from "./calendar-api";
 
 const GraphicBuilder = lazy(() => import("./graphic-builder"));
 const TradePostBuilder = lazy(() => import("./trade-post"));
+const AppPostBuilder = lazy(() => import("./app-post"));
 
 type Row = Awaited<ReturnType<typeof getContentCalendar>>["rows"][number];
 
@@ -34,7 +36,23 @@ const dayDate = (d: string) => new Date(`${d}T12:00:00Z`);
 const weekStart = (d: string) => addDays(d, -dayDate(d).getUTCDay());
 const label12 = (t: string) => { const [h, m] = t.split(":").map(Number) as [number, number]; return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
 const niceDay = (d: string) => { const x = dayDate(d); return `${WEEKDAYS[x.getUTCDay()]} ${MONTHS[x.getUTCMonth()]} ${x.getUTCDate()}`; };
-const kindTitle = (k: string) => (isTradeKind(k) ? TRADE_KINDS[k].title : templateInfo(k as GraphicTemplate).title);
+const kindTitle = (k: string, sport = "nfl") => slotTitle(k, sport) || (isTradeKind(k) ? TRADE_KINDS[k].title : templateInfo(k as GraphicTemplate).title);
+
+/** One line describing what's on a post: players, games or feature points. */
+function contents(config: unknown, names: Map<string, string>) {
+  if (!config || typeof config !== "object") return [];
+  const c = config as { kind?: string; rows?: { title: string }[]; games?: { away: string; home: string }[]; bullets?: string[] };
+  if (c.kind === "app_post" && (c as { hero?: { name: string; chips: string[] } | null }).hero) { const h = (c as { hero: { name: string; chips: string[] } }).hero; return [h.name, ...h.chips.slice(0, 2)]; }
+  if (c.kind === "app_post") return [...(c.rows ?? []).map((r) => r.title), ...(c.games ?? []).map((g) => `${g.away}–${g.home}`), ...(c.bullets ?? []).slice(0, 1)];
+  return idsOf(config).map((id) => names.get(id)).filter((n): n is string => Boolean(n));
+}
+
+function SportChip({ row }: { row: { sport?: string; lane?: string; kind: string } }) {
+  if (row.kind === "app_moment") return <span className="rounded-md bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-destructive">Big moment</span>;
+  if (row.lane === "app" || isAppKind(row.kind)) return <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold uppercase text-foreground ring-1 ring-border">App</span>;
+  if (row.sport && row.sport !== "nfl") return <span className="rounded-md bg-lab/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-lab">{SPORT_LABEL[row.sport] ?? row.sport}</span>;
+  return null;
+}
 const lookLabel = (k: string) => GRAPHIC_LOOKS.find((l) => l.key === k)?.label ?? k;
 
 function idsOf(config: unknown): string[] {
@@ -59,6 +77,7 @@ export default function ContentCalendar() {
   const [selected, setSelected] = useState(today);
   const [app, setApp] = useState<Platform | "all">("all");
   const [mine, setMine] = useState(false);
+  const [lane, setLane] = useState<"all" | "fantasy" | "app">("all");
   const [open, setOpen] = useState<string | null>(null);
   const [research, setResearch] = useState(false);
   const range = useMemo(() => {
@@ -72,7 +91,7 @@ export default function ContentCalendar() {
   const lab = useServerFn(getGuestLab);
   const pool = useQuery({ queryKey: ["guest-lab", "ppr"], queryFn: () => lab({ data: { preset: "ppr" } }), staleTime: 300_000 });
   const names = useMemo(() => new Map((pool.data?.pool.players ?? []).map((p) => [p.id, p.name])), [pool.data]);
-  const rows = (q.data?.rows ?? []).filter((r) => (app === "all" || r.platform === app) && (!mine || r.assignee === q.data?.me));
+  const rows = (q.data?.rows ?? []).filter((r) => (app === "all" || r.platform === app) && (!mine || r.assignee === q.data?.me) && (lane === "all" || (lane === "app" ? r.lane === "app" : r.lane !== "app")));
   const byDay = useMemo(() => { const m = new Map<string, Row[]>(); for (const r of rows) (m.get(r.day) ?? m.set(r.day, []).get(r.day)!).push(r); return m; }, [rows]);
   const days = view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(range.from, i)) : Array.from({ length: 42 }, (_, i) => addDays(range.from, i));
   const active = (q.data?.rows ?? []).find((r) => r.id === open) ?? null;
@@ -104,6 +123,7 @@ export default function ContentCalendar() {
       <p className="min-w-0 flex-1 truncate font-display text-lg">{heading}</p>
       <div className="flex rounded-lg bg-surface p-0.5" role="group" aria-label="Calendar view">{(["week", "month"] as const).map((v) => <Button key={v} size="sm" variant={view === v ? "secondary" : "ghost"} aria-pressed={view === v} onClick={() => setView(v)}>{v === "week" ? <CalendarDays className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}{v === "week" ? "Week" : "Month"}</Button>)}</div>
       <div className="flex rounded-lg bg-surface p-0.5" role="group" aria-label="App">{(["all", ...PLATFORMS.filter((p) => p.enabled).map((p) => p.key)] as const).map((p) => <Button key={p} size="sm" variant={app === p ? "secondary" : "ghost"} aria-pressed={app === p} onClick={() => setApp(p)}>{p === "all" ? "All" : APP_NAME[p]}</Button>)}</div>
+      <div className="flex rounded-lg bg-surface p-0.5" role="group" aria-label="Post type">{(["all", "fantasy", "app"] as const).map((l) => <Button key={l} size="sm" variant={lane === l ? "secondary" : "ghost"} aria-pressed={lane === l} onClick={() => setLane(l)}>{l === "all" ? "Everything" : l === "fantasy" ? "Fantasy" : "App"}</Button>)}</div>
       <Button size="sm" variant={mine ? "secondary" : "outline"} aria-pressed={mine} onClick={() => setMine(!mine)}><UserRound className="h-4 w-4" />My jobs</Button>
     </div>
 
@@ -162,13 +182,13 @@ function countdown(iso: string) {
 }
 
 function PostCard({ row, names, people, onOpen }: { row: Row; names: Map<string, string>; people: Record<string, string>; onOpen: () => void }) {
-  const ids = idsOf(row.config), who = row.assignee ? people[row.assignee] ?? "Creator" : null;
-  const players = ids.map((id) => names.get(id)).filter(Boolean) as string[];
+  const who = row.assignee ? people[row.assignee] ?? "Creator" : null;
+  const players = contents(row.config, names);
   return <button type="button" onClick={onOpen} className={`cal-card group flex w-full gap-3 rounded-2xl border p-3 text-left transition hover:border-dynasty/60 ${row.status === "skipped" ? "opacity-50" : ""} ${row.status === "posted" ? "border-dynasty/30" : "border-border"}`}>
     <span className="w-16 shrink-0 pt-0.5"><span className="block font-display text-lg leading-none">{label12(row.post_time).replace(/ (AM|PM)/, "")}</span><span className="text-[10px] font-bold text-muted-foreground">{row.post_time >= "12:00" ? "PM" : "AM"} ET</span></span>
     <span className="min-w-0 flex-1">
-      <span className="flex flex-wrap items-center gap-1.5"><AppBadge platform={row.platform} /><span className="font-semibold">{row.title || kindTitle(row.kind)}</span>{isTradeKind(row.kind) && <span className="rounded-md bg-dynasty/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-dynasty">Trade calc</span>}</span>
-      <span className="mt-1 block truncate text-xs text-muted-foreground">{players.length ? players.join(" · ") : row.status === "planned" ? "Players picked about a day before" : row.error ?? "No players yet"}</span>
+      <span className="flex flex-wrap items-center gap-1.5"><AppBadge platform={row.platform} /><span className="font-semibold">{row.title || kindTitle(row.kind, row.sport)}</span>{isTradeKind(row.kind) && <span className="rounded-md bg-dynasty/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-dynasty">Trade calc</span>}<SportChip row={row} /></span>
+      <span className="mt-1 block truncate text-xs text-muted-foreground">{players.length ? players.join(" · ") : row.status === "planned" ? "Filled in automatically about a day before" : row.error ?? "Nothing picked yet"}</span>
       <span className="mt-1.5 flex flex-wrap items-center gap-1.5"><StatusPill status={row.status} /><span className="text-[10px] text-muted-foreground">{lookLabel(row.look)} look</span>{who && <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[10px]"><UserRound className="h-3 w-3" />{who}</span>}</span>
     </span>
     <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition group-hover:text-dynasty" />
@@ -199,7 +219,7 @@ function PostSheet({ row, names, data, onClose }: { row: Row | null; names: Map<
   useEffect(() => { setCaption(row?.caption ?? ""); setNotes(row?.notes ?? ""); setTime(row?.post_time ?? ""); setUrl(""); setEditing(false); }, [row?.id, row?.caption, row?.notes, row?.post_time]);
   if (!row || !data) return null;
   const admin = data.admin, mine = row.assignee === data.me, canEdit = admin || mine;
-  const players = idsOf(row.config).map((id) => names.get(id)).filter(Boolean) as string[];
+  const players = contents(row.config, names);
   const limit = row.platform === "x" ? 280 : 2200;
   const done = () => qc.invalidateQueries({ queryKey: ["creator", "calendar"] });
   async function run(fn: () => Promise<unknown>, ok: string) {
@@ -210,12 +230,12 @@ function PostSheet({ row, names, data, onClose }: { row: Row | null; names: Map<
   return <>
     <Sheet open={Boolean(row) && !editing} onOpenChange={(v) => { if (!v) onClose(); }}>
       <SheetContent className="creator-hub z-[140] w-full overflow-y-auto sm:max-w-lg">
-        <SheetHeader className="text-left"><SheetTitle className="flex items-center gap-2"><AppBadge platform={row.platform} />{row.title || kindTitle(row.kind)}</SheetTitle><SheetDescription>{niceDay(row.day)} · {label12(row.post_time)} ET · {lookLabel(row.look)} look</SheetDescription></SheetHeader>
+        <SheetHeader className="text-left"><SheetTitle className="flex flex-wrap items-center gap-2"><AppBadge platform={row.platform} />{row.title || kindTitle(row.kind, row.sport)}<SportChip row={row} /></SheetTitle><SheetDescription>{niceDay(row.day)} · {label12(row.post_time)} ET · {lookLabel(row.look)} look</SheetDescription></SheetHeader>
         <div className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center gap-2"><StatusPill status={row.status} />{row.post_url && <a href={row.post_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-lab underline">Open post<ExternalLink className="h-3 w-3" /></a>}</div>
           {row.error && <p className="rounded-xl border border-warning/40 bg-surface p-3 text-sm">{row.error}</p>}
           <p className="rounded-xl bg-surface p-3 text-xs text-muted-foreground"><b className="text-foreground">Why this slot: </b>{row.why}</p>
-          <section><p className="text-[10px] font-bold uppercase text-muted-foreground">Players</p><p className="mt-1 text-sm">{players.length ? players.join(" · ") : row.status === "planned" ? "Picked automatically about a day before it posts." : "None yet — pick them in the editor."}</p></section>
+          <section><p className="text-[10px] font-bold uppercase text-muted-foreground">{row.lane === "app" ? "On the graphic" : "Players"}</p><p className="mt-1 text-sm">{players.length ? players.join(" · ") : row.status === "planned" ? "Filled in automatically about a day before it posts." : "Nothing yet — add it in the editor."}</p></section>
 
           <div className="grid grid-cols-2 gap-2">
             {canEdit && row.status !== "posted" && <Button className="col-span-2" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />{admin ? "Open editor & approve" : "Open editor"}</Button>}
@@ -253,7 +273,7 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
   const approve = useServerFn(approveCalendarItem), submit = useServerFn(submitCalendarItem);
   const [busy, setBusy] = useState(false);
   const limit = row.platform === "x" ? 280 : 2200;
-  const trade = isTradeKind(row.kind);
+  const trade = isTradeKind(row.kind), appPost = isAppKind(row.kind) || isFanKind(row.kind);
   useEffect(() => { const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, []);
   async function image(): Promise<{ image: string; mime: "image/png" | "image/jpeg" } | null> {
     const blob = await api.current?.render();
@@ -291,7 +311,7 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
       <div className="mx-auto mt-2 max-w-[1440px]"><label className="block"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text (goes out with the graphic)" : "TikTok caption (copy it when you post)"}</span><span className={caption.length > limit ? "text-destructive" : ""}>{caption.length}/{limit}</span></span><textarea aria-label="Post text" value={caption} onChange={(e) => onCaption(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-border bg-surface p-2 text-sm" /></label></div>
     </div>
     <div className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6"><Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening the editor…</LoadingLine>}>
-      {trade ? <TradePostBuilder initial={initial ?? undefined} calendarApi={api} /> : <GraphicBuilder savedConfig={initial ?? undefined} calendarApi={api} />}
+      {appPost ? <AppPostBuilder initial={initial ?? undefined} calendarApi={api} /> : trade ? <TradePostBuilder initial={initial ?? undefined} calendarApi={api} /> : <GraphicBuilder savedConfig={initial ?? undefined} calendarApi={api} />}
     </Suspense></div>
   </div>;
 }
@@ -303,6 +323,7 @@ function ResearchSheet({ open, onClose }: { open: boolean; onClose: () => void }
       <div className="mt-4 space-y-5">
         <section><p className="text-[10px] font-bold uppercase text-dynasty">How the plan works</p><ul className="mt-2 space-y-2">{PLAN_PRINCIPLES.map((p) => <li key={p} className="flex gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-dynasty" />{p}</li>)}</ul></section>
         <section><p className="text-[10px] font-bold uppercase text-dynasty">The research</p><div className="mt-2 space-y-2">{POSTING_RESEARCH.map((r) => <a key={r.title} href={r.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-border bg-surface p-3 transition hover:border-dynasty/60"><p className="flex items-center justify-between gap-2 text-sm font-semibold">{r.title}<ExternalLink className="h-3.5 w-3.5 text-muted-foreground" /></p><p className="mt-1 text-xs text-muted-foreground">{r.finding}</p><p className="mt-1 text-[10px] font-bold uppercase text-lab">{r.source}</p></a>)}</div></section>
+        <section><p className="text-[10px] font-bold uppercase text-dynasty">The mix</p><div className="mt-2 grid grid-cols-1 gap-1.5 text-sm">{[["NFL fantasy", "At least 3 posts a day per app from September to mid-January, including a trade calculator post every day"], ["Other sports", "Basketball fantasy most evenings in season, hockey on Wednesdays, college football on Saturday mornings, baseball from April to September"], ["Live scores", "Last night's best finishes on X every morning; tonight's must-watch games on TikTok Saturdays"], ["Cards", "Today's rarest pulls on TikTok three days a week and X on Saturday nights"], ["New features", "A What's New spotlight on TikTok twice a week and on X Tuesdays"], ["Big moments", "Any sport, any night: a huge individual game (rare BB Score, 45-point night, hat trick, three homers, 175 rushing yards…) becomes a ready post within 10 minutes. You get a push; approve and it goes out on X 25 minutes after it's found, TikTok an hour after. Four a day at most."]].map(([d, t]) => <p key={d} className="flex gap-3 rounded-lg bg-surface px-3 py-2"><b className="w-24 shrink-0 text-dynasty">{d}</b><span className="text-muted-foreground">{t}</span></p>)}</div></section>
         <section><p className="text-[10px] font-bold uppercase text-dynasty">The fantasy week</p><div className="mt-2 grid grid-cols-1 gap-1.5 text-sm">{[["Mon", "Recaps: booms, duds, panic meter; first trade debate"], ["Tue", "Waiver day: priorities, tiers, risers, trade idea"], ["Wed", "Trade day: buy low, sell high, fair-or-fleece, trade trap"], ["Thu", "Start/sit opens: tiers, smash spots, start/sit before TNF"], ["Fri", "Sit 'em, my plays, playoff targets"], ["Sat", "Weekend start/sit, trade debates"], ["Sun", "Final calls before 1 PM, top performers at night"]].map(([d, t]) => <p key={d} className="flex gap-3 rounded-lg bg-surface px-3 py-2"><b className="w-9 shrink-0 text-dynasty">{d}</b><span className="text-muted-foreground">{t}</span></p>)}</div></section>
         <p className="text-xs text-muted-foreground">Research gives a starting point, not a rule. After a month, compare your own best-performing slots in each app's analytics and move times that underperform.</p>
       </div>

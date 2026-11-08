@@ -1,7 +1,37 @@
 import { describe, expect, it } from "vitest";
 
-import { easternToUtc, hashtagsFor, IN_SEASON_WEEK, isTradeKind, lookFor, OFFSEASON_WEEK, planDay, seasonPhase, tiktokCaption, xPostText } from "@/lib/content-plan";
+import { addDays, easternToUtc, hashtagsFor, IN_SEASON_WEEK, isTradeKind, lookFor, OFFSEASON_WEEK, planDay, seasonPhase, tiktokCaption, xPostText } from "@/lib/content-plan";
+import { inSeason } from "@/lib/app-post-kinds";
 import { oauthHeader, signatureBase } from "@/lib/x-post";
+
+describe("the daily mix", () => {
+  const days = (start: string) => Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  it("keeps NFL fantasy the majority in football season, with 3–5 posts per app", () => {
+    for (const d of days("2026-11-08")) for (const app of ["x", "tiktok"]) {
+      const items = planDay(d).filter((i) => i.platform === app);
+      expect(items.length).toBeGreaterThanOrEqual(3);
+      expect(items.length).toBeLessThanOrEqual(5);
+      expect(items.filter((i) => i.sport === "nfl" && i.lane === "fantasy").length).toBeGreaterThanOrEqual(3);
+      expect(items.some((i) => isTradeKind(i.kind))).toBe(true);
+    }
+  });
+  it("adds an app post every day and other sports only in their seasons", () => {
+    for (const d of days("2026-11-08")) {
+      const p = planDay(d);
+      expect(p.some((i) => i.platform === "x" && i.lane === "app")).toBe(true);
+      expect(p.some((i) => i.platform === "tiktok" && i.lane === "app")).toBe(true);
+      for (const i of p) if (i.sport !== "nfl" && i.sport !== "all") expect(inSeason(i.sport as "nba", d)).toBe(true);
+    }
+    expect(planDay("2026-11-11").some((i) => i.sport === "nhl")).toBe(true);
+    expect(planDay("2026-11-14").some((i) => i.sport === "ncaaf")).toBe(true);
+    expect(planDay("2027-07-01").some((i) => i.sport === "nba")).toBe(false);
+    expect(planDay("2027-07-01").some((i) => i.sport === "mlb")).toBe(true);
+  });
+  it("tags other sports with their own hashtags", () => {
+    expect(hashtagsFor("fan_hot", "x", "nba")).toEqual(["#fantasybasketball", "#nba"]);
+    expect(hashtagsFor("app_moment", "x", "nhl")).toEqual(["#nhl", "#highlights"]);
+  });
+});
 
 describe("posting plan", () => {
   it("gives every app 3–5 posts every day, in and out of season", () => {

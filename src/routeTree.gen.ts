@@ -173,6 +173,7 @@ import { Route as ApiPublicHooksDraftClockRouteImport } from './routes/api/publi
 import { Route as ApiPublicHooksErrorDigestRouteImport } from './routes/api/public/hooks/error-digest'
 import { Route as ApiPublicHooksHealthAlertsRouteImport } from './routes/api/public/hooks/health-alerts'
 import { Route as ApiPublicHooksLeagueWeeklyRouteImport } from './routes/api/public/hooks/league-weekly'
+import { Route as ApiPublicHooksMomentWatchRouteImport } from './routes/api/public/hooks/moment-watch'
 import { Route as ApiPublicHooksNflWeekRolloverRouteImport } from './routes/api/public/hooks/nfl-week-rollover'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 import { Route as ApiPublicHooksProjectionWatchRouteImport } from './routes/api/public/hooks/projection-watch'
@@ -1041,6 +1042,12 @@ const ApiPublicHooksLeagueWeeklyRoute =
     path: '/api/public/hooks/league-weekly',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksMomentWatchRoute =
+  ApiPublicHooksMomentWatchRouteImport.update({
+    id: '/api/public/hooks/moment-watch',
+    path: '/api/public/hooks/moment-watch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksNflWeekRolloverRoute =
   ApiPublicHooksNflWeekRolloverRouteImport.update({
     id: '/api/public/hooks/nfl-week-rollover',
@@ -1406,6 +1413,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
+  '/api/public/hooks/moment-watch': typeof ApiPublicHooksMomentWatchRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/projection-watch': typeof ApiPublicHooksProjectionWatchRoute
@@ -1601,6 +1609,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
+  '/api/public/hooks/moment-watch': typeof ApiPublicHooksMomentWatchRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/projection-watch': typeof ApiPublicHooksProjectionWatchRoute
@@ -1802,6 +1811,7 @@ export interface FileRoutesById {
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
+  '/api/public/hooks/moment-watch': typeof ApiPublicHooksMomentWatchRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/projection-watch': typeof ApiPublicHooksProjectionWatchRoute
@@ -2003,6 +2013,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/error-digest'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
+    | '/api/public/hooks/moment-watch'
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/projection-watch'
@@ -2198,6 +2209,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/error-digest'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
+    | '/api/public/hooks/moment-watch'
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/projection-watch'
@@ -2398,6 +2410,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/error-digest'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/league-weekly'
+    | '/api/public/hooks/moment-watch'
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/projection-watch'
@@ -2481,6 +2494,7 @@ export interface RootRouteChildren {
   ApiPublicHooksErrorDigestRoute: typeof ApiPublicHooksErrorDigestRoute
   ApiPublicHooksHealthAlertsRoute: typeof ApiPublicHooksHealthAlertsRoute
   ApiPublicHooksLeagueWeeklyRoute: typeof ApiPublicHooksLeagueWeeklyRoute
+  ApiPublicHooksMomentWatchRoute: typeof ApiPublicHooksMomentWatchRoute
   ApiPublicHooksNflWeekRolloverRoute: typeof ApiPublicHooksNflWeekRolloverRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksProjectionWatchRoute: typeof ApiPublicHooksProjectionWatchRoute
@@ -3667,6 +3681,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLeagueWeeklyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/moment-watch': {
+      id: '/api/public/hooks/moment-watch'
+      path: '/api/public/hooks/moment-watch'
+      fullPath: '/api/public/hooks/moment-watch'
+      preLoaderRoute: typeof ApiPublicHooksMomentWatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/nfl-week-rollover': {
       id: '/api/public/hooks/nfl-week-rollover'
       path: '/api/public/hooks/nfl-week-rollover'
@@ -4257,6 +4278,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksErrorDigestRoute: ApiPublicHooksErrorDigestRoute,
   ApiPublicHooksHealthAlertsRoute: ApiPublicHooksHealthAlertsRoute,
   ApiPublicHooksLeagueWeeklyRoute: ApiPublicHooksLeagueWeeklyRoute,
+  ApiPublicHooksMomentWatchRoute: ApiPublicHooksMomentWatchRoute,
   ApiPublicHooksNflWeekRolloverRoute: ApiPublicHooksNflWeekRolloverRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksProjectionWatchRoute: ApiPublicHooksProjectionWatchRoute,

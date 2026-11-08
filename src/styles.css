@@ -1337,6 +1337,53 @@ html[data-design="premium"] :is(h2, h3, summary).uppercase:is([class*="tracking-
 .social-graphic.creator-square.look-headline::after { font-size: 260px; }
 .social-graphic.creator-square.look-blitz .social-rank-n { font-size: 26px; }
 
+/* App posts: scoreboards and feature spotlights */
+.social-score-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.social-score-row { border-radius: 16px; border: 1px solid color-mix(in oklab, var(--creator-gold) 20%, var(--border)); background: var(--creator-player); padding: 10px 14px; box-shadow: inset 0 1px 0 color-mix(in oklab, white 6%, transparent); }
+.social-score-top { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+.social-score-sport { color: var(--creator-gold); }
+.social-score-status { color: var(--muted-foreground); }
+.social-score-teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 4px; }
+.social-score-teams p { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted-foreground); }
+.social-score-teams p:last-child { flex-direction: row-reverse; }
+.social-score-teams b { font-size: 26px; font-weight: 400; letter-spacing: .02em; }
+.social-score-teams strong { font-size: 38px; font-weight: 400; line-height: 1; }
+.social-score-teams .is-win { color: var(--foreground); }
+.social-score-teams .is-win strong { color: var(--creator-gold); }
+.social-score-at { font-size: 12px; color: var(--muted-foreground); }
+.social-score-note { margin-top: 4px; font-size: 12.5px; color: var(--foreground); border-top: 1px solid color-mix(in oklab, var(--creator-paper) 8%, transparent); padding-top: 5px; }
+.social-feature { display: grid; gap: 12px; margin: 6px 0 0; padding: 0; list-style: none; }
+.social-feature li { display: flex; gap: 14px; align-items: flex-start; border-radius: 16px; padding: 14px; background: var(--creator-player); border: 1px solid color-mix(in oklab, var(--creator-gold) 22%, var(--border)); }
+.social-feature li span { font-size: 40px; line-height: .9; background: var(--creator-metal); -webkit-background-clip: text; background-clip: text; color: transparent; flex-shrink: 0; }
+.social-feature li p { font-size: 19px; line-height: 1.28; color: var(--foreground); }
+.social-graphic.look-scoreboard .social-score-row, .social-graphic.look-carbon .social-score-row, .social-graphic.look-carbon .social-feature li { border-radius: 2px; }
+.social-graphic.look-scoreboard .social-score-teams strong { font-family: var(--font-mono); font-weight: 700; }
+.social-graphic.look-headline .social-score-row, .social-graphic.look-headline .social-feature li { border-color: transparent; background: color-mix(in oklab, var(--creator-paper) 5%, transparent); }
+.social-graphic.look-blitz .social-score-row, .social-graphic.look-blitz .social-feature li { border-radius: 6px; border-width: 0 0 0 5px; border-left-color: var(--creator-gold); }
+.social-graphic.creator-square .social-score-teams strong { font-size: 26px; }
+.social-graphic.creator-square .social-feature li p { font-size: 14px; }
+
+/* Big moment: an ember-and-gold hero for a huge individual night. */
+.social-moment { position: relative; overflow: hidden; border-radius: 22px; padding: 22px 20px 18px; border: 1px solid color-mix(in oklab, var(--creator-gold) 55%, transparent); background: radial-gradient(120% 80% at 85% 0%, color-mix(in oklab, var(--destructive) 34%, transparent), transparent 60%), radial-gradient(90% 70% at 0% 100%, color-mix(in oklab, var(--creator-gold) 22%, transparent), transparent 65%), var(--creator-panel); box-shadow: 0 0 46px color-mix(in oklab, var(--creator-gold) 16%, transparent), inset 0 1px 0 color-mix(in oklab, white 10%, transparent); }
+.social-moment::after { content: ""; position: absolute; inset: auto -20% -40% auto; width: 70%; aspect-ratio: 1; border-radius: 999px; background: radial-gradient(circle, color-mix(in oklab, var(--creator-gold) 18%, transparent), transparent 70%); pointer-events: none; }
+.social-moment > * { position: relative; z-index: 1; }
+.social-moment-heat { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--creator-metal); color: var(--creator-ink); font-size: 12px; font-weight: 900; letter-spacing: .22em; text-transform: uppercase; }
+.social-moment-name { margin-top: 14px; font-size: 64px; line-height: .86; text-transform: uppercase; color: var(--foreground); }
+.social-moment-team { margin-top: 6px; font-size: 13px; font-weight: 800; letter-spacing: .3em; color: var(--creator-gold); }
+.social-moment-stat { display: flex; align-items: baseline; gap: 12px; margin-top: 10px; }
+.social-moment-stat strong { font-size: 150px; font-weight: 400; line-height: .82; background: linear-gradient(180deg, #fff 0%, var(--creator-gold) 70%, color-mix(in oklab, var(--destructive) 60%, var(--creator-gold)) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.social-moment-stat span { font-size: 26px; font-weight: 900; letter-spacing: .14em; color: var(--creator-gold); }
+.social-moment-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.social-moment-chips span { border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 700; background: color-mix(in oklab, var(--creator-paper) 8%, transparent); border: 1px solid color-mix(in oklab, var(--creator-gold) 30%, transparent); }
+.social-moment-chips span:first-child { background: color-mix(in oklab, var(--destructive) 22%, transparent); border-color: color-mix(in oklab, var(--destructive) 55%, transparent); }
+.social-moment-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 18px; padding-top: 12px; border-top: 1px solid color-mix(in oklab, var(--creator-gold) 25%, transparent); font-size: 14px; color: var(--muted-foreground); }
+.social-moment-score { text-align: right; }
+.social-moment-score b { display: block; font-size: 44px; font-weight: 400; line-height: .9; color: var(--creator-gold); }
+.social-moment-score span { font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+.social-graphic.creator-square .social-moment-name { font-size: 40px; }
+.social-graphic.creator-square .social-moment-stat strong { font-size: 88px; }
+.social-graphic.look-carbon .social-moment { border-radius: 2px; }
+
 /* Content calendar */
 .cal-next { background: linear-gradient(100deg, color-mix(in oklab, var(--creator-gold) 12%, var(--creator-panel)), var(--creator-panel) 70%); box-shadow: 0 0 30px color-mix(in oklab, var(--creator-gold) 10%, transparent); }
 .cal-toolbar { background: color-mix(in oklab, var(--creator-ink) 90%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
