@@ -7,9 +7,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { leagueBundleQuery, playerDetailQuery, removePlayerFromTeamWeekCache } from "@/lib/engine-queries";
-import { commishMovePlayer, placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
+import { invalidateRosterMove, leagueBundleQuery, playerDetailQuery, removePlayerFromTeamWeekCache } from "@/lib/engine-queries";
+import { commishMovePlayer, rosterAddDrop } from "@/lib/engine.functions";
+import { ClaimForm, clearsLabel } from "./claim-sheet";
+import { askConfirm } from "@/components/confirm-host";
+import { leagueAbbr } from "@/lib/fantasy-sports";
 import { gradeLabel, gradeTone } from "@/lib/grade-tone";
 import { MatchupGradeChip } from "./matchup-grade-chip";
 import { Bell, BellRing } from "lucide-react";
@@ -41,7 +43,6 @@ export function PlayerCardSheet({
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [bid, setBid] = useState("0");
   const detail = useQuery(playerDetailQuery(open ? leagueId : null, open ? playerId : null));
   const bundle = useQuery(leagueBundleQuery(open ? leagueId : null));
   const d = detail.data;
@@ -49,11 +50,13 @@ export function PlayerCardSheet({
   const isCommish = role === "commissioner" || role === "co_commissioner";
   const leagueTeams = bundle.data?.teams ?? [];
   const [moveTeamId, setMoveTeamId] = useState("");
-  // QB splits: pass catchers, backs and quarterbacks.
-  const qbTab = Boolean(d && playerId && ["WR", "TE", "RB", "QB", "FB"].includes(d.player.position));
+  const sport = d?.sport ?? "nfl";
+  const daily = d?.daily ?? null;
+  // QB splits: pass catchers, backs and quarterbacks (football only).
+  const qbTab = Boolean(d && playerId && sport === "nfl" && ["WR", "TE", "RB", "QB", "FB"].includes(d.player.position));
 
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: ["engine"] });
+    void invalidateRosterMove(qc, leagueId);
   };
 
   const add = useMutation({
@@ -61,17 +64,6 @@ export function PlayerCardSheet({
       rosterAddDrop({ data: { leagueId: leagueId!, teamId: d!.myTeamId!, addPlayerId: playerId! } }),
     onSuccess: () => {
       toast.success(`${d?.player.name} added to your team.`);
-      refresh();
-      onOpenChange(false);
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const claim = useMutation({
-    mutationFn: () =>
-      placeWaiverClaim({ data: { leagueId: leagueId!, playerId: playerId!, bid: Number(bid) || 0 } }),
-    onSuccess: () => {
-      toast.success("Waiver claim placed.");
       refresh();
       onOpenChange(false);
     },
@@ -129,7 +121,7 @@ export function PlayerCardSheet({
                   <SheetTitle className="truncate text-lg">{d.player.name}</SheetTitle>
                   <p className="text-xs text-muted-foreground">
                     {d.player.position} · {d.player.nflTeam || "FA"}
-                    {d.player.rank ? ` · PPR #${d.player.rank}` : ""}
+                    {d.player.rank ? (daily ? ` · ${leagueAbbr(sport)} #${d.player.rank}` : ` · PPR #${d.player.rank}`) : ""}
                   </p>
                   <p className="flex items-center gap-1 text-xs text-muted-foreground">
                     {d.live.gameStatus === "in" && (
@@ -140,7 +132,9 @@ export function PlayerCardSheet({
                     )}
                     {d.live.gameStatus === "in" && d.live.gameScore
                       ? `${d.live.gameScore} · Q${d.live.period || 1} ${d.live.clock}`
-                      : statusChip(d.live.gameStatus, d.live.period, d.live.clock, d.live.opponent)}
+                      : daily
+                        ? d.live.gameStatus === "in" ? `Live · ${d.live.opponent}` : d.live.gameStatus === "post" ? `Final · ${d.live.opponent}` : d.live.kickoff ? `${d.live.opponent} · ${new Date(d.live.kickoff).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : d.live.opponent
+                        : statusChip(d.live.gameStatus, d.live.period, d.live.clock, d.live.opponent)}
                     {d.live.isRedZone && (
                       <span className="rounded border border-destructive/50 bg-destructive/20 px-1 text-[9px] font-bold uppercase text-destructive">RZ</span>
                     )}
@@ -154,17 +148,17 @@ export function PlayerCardSheet({
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
               {d.player.injury ? (
                 d.player.espnId ? (
-                  <Link to="/status" search={{ sport: "nfl", group: "status", player: d.player.espnId }} onClick={() => onOpenChange(false)}>
+                  <Link to="/status" search={{ sport, group: "status", player: d.player.espnId }} onClick={() => onOpenChange(false)}>
                     <Badge variant="destructive">{d.player.injury} ›</Badge>
                   </Link>
                 ) : <Badge variant="destructive">{d.player.injury}</Badge>
               ) : null}
               {d.player.espnId && (
-                <Link to="/live/player/$sport/$playerId" params={{ sport: "nfl", playerId: d.player.espnId }} search={{ date: undefined }} onClick={() => onOpenChange(false)}>
+                <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: d.player.espnId }} search={{ date: undefined }} onClick={() => onOpenChange(false)}>
                   <Badge variant="outline">Scores ›</Badge>
                 </Link>
               )}
-              {d.player.espnId && (
+              {d.player.espnId && sport === "nfl" && (
                 <Link to="/live/matchups" search={{ sport: "nfl", mode: "team", p: d.player.espnId, type: "all" } as never} onClick={() => onOpenChange(false)}>
                   <Badge variant="outline">Vs teams ›</Badge>
                 </Link>
@@ -179,7 +173,7 @@ export function PlayerCardSheet({
               {d.owner ? (
                 <Badge variant="secondary">{d.owner.isMine ? "On your team" : d.owner.name}</Badge>
               ) : d.availability === "waivers" ? (
-                <Badge variant="outline">On waivers</Badge>
+                <Badge variant="outline" className="border-warning/50 text-warning">On waivers{d.waiverUntil ? ` · ${clearsLabel(d.waiverUntil)}` : ""}</Badge>
               ) : d.availability === "locked" ? (
                 <Badge variant="outline">Game started</Badge>
               ) : (
@@ -189,24 +183,38 @@ export function PlayerCardSheet({
 
             {d.player.injury && d.player.espnId && (
               <div className="mt-3">
-                <InjuryDetail sport="nfl" athleteId={d.player.espnId} status={d.player.injury} />
+                <InjuryDetail sport={sport} athleteId={d.player.espnId} status={d.player.injury} />
               </div>
             )}
 
             <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border bg-card p-3 text-center">
               <div>
-                <p className="text-[11px] uppercase text-muted-foreground">Week {d.week}</p>
+                <p className="text-[11px] uppercase text-muted-foreground">{daily ? "Today" : `Week ${d.week}`}</p>
                 <p className="text-base font-semibold">{d.live.points.toFixed(1)}</p>
               </div>
               <div>
-                <p className="text-[11px] uppercase text-muted-foreground">Projected</p>
+                <p className="text-[11px] uppercase text-muted-foreground">{daily ? "Proj / game" : "Projected"}</p>
                 <p className="text-base font-semibold">{d.live.liveProjected.toFixed(1)}</p>
               </div>
               <div>
-                <p className="text-[11px] uppercase text-muted-foreground">Season</p>
+                <p className="text-[11px] uppercase text-muted-foreground">{daily ? `Last ${daily.games.length}` : "Season"}</p>
                 <p className="text-base font-semibold">{d.seasonPoints.toFixed(1)}</p>
               </div>
             </div>
+
+            {daily ? (
+              <div className="mt-2 space-y-1 rounded-xl border bg-card px-3 py-2.5 text-xs">
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Season · {daily.gp} games</p>
+                <p className="font-semibold">{daily.avgLine || "No stats yet this season."}</p>
+                {(daily.posRanks || daily.owned != null) && (
+                  <p className="text-muted-foreground">
+                    {daily.posRanks}
+                    {daily.posRanks && daily.owned != null ? " · " : ""}
+                    {daily.owned != null ? `${Math.round(daily.owned)}% rostered on ESPN` : ""}
+                  </p>
+                )}
+              </div>
+            ) : null}
 
             {d.live.matchupDetail ? (
               <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card px-3 py-2.5">
@@ -248,7 +256,14 @@ export function PlayerCardSheet({
 
             <div className="mt-3 space-y-2">
               {d.owner?.isMine ? (
-                <Button variant="destructive" className="w-full" disabled={drop.isPending} onClick={() => drop.mutate()}>
+                <Button
+                  variant="destructive"
+                  className="w-full"
+                  disabled={drop.isPending}
+                  onClick={async () => {
+                    if (await askConfirm({ title: `Drop ${d.player.name}?`, description: "He leaves your roster and goes through your league's waiver rules.", confirmLabel: "Drop", destructive: true })) drop.mutate();
+                  }}
+                >
                   Drop player
                 </Button>
               ) : d.owner ? (
@@ -259,18 +274,13 @@ export function PlayerCardSheet({
                 <Button className="w-full" variant="secondary" disabled>
                   You do not have a team in this league
                 </Button>
-              ) : d.availability === "waivers" ? (
-                <div className="flex gap-2">
-                  <Input
-                    inputMode="numeric"
-                    value={bid}
-                    onChange={(e) => setBid(e.target.value)}
-                    className="w-24"
-                    aria-label="Waiver bid"
+              ) : d.availability === "waivers" && leagueId && playerId ? (
+                <div className="rounded-xl border border-warning/40 bg-warning/5 p-3">
+                  <ClaimForm
+                    leagueId={leagueId}
+                    player={{ id: playerId, name: d.player.name, position: d.player.position, team: d.player.nflTeam, waiverUntil: d.waiverUntil }}
+                    onDone={() => onOpenChange(false)}
                   />
-                  <Button className="flex-1" disabled={claim.isPending} onClick={() => claim.mutate()}>
-                    Place waiver claim
-                  </Button>
                 </div>
               ) : d.availability === "locked" ? (
                 <Button className="w-full" variant="secondary" disabled>
@@ -311,11 +321,7 @@ export function PlayerCardSheet({
                   <p className="mt-1 text-[10px] text-muted-foreground">Recorded in league activity.</p>
                 </div>
               ) : null}
-              {d.waiverUntil && d.availability === "waivers" ? (
-                <p className="text-center text-[11px] text-muted-foreground">
-                  Clears {new Date(d.waiverUntil).toLocaleString()}
-                </p>
-              ) : null}
+
             </div>
 
             <Tabs defaultValue="news" className="mt-4">
@@ -331,11 +337,26 @@ export function PlayerCardSheet({
                   playerId={playerId}
                   playerName={d.player.name}
                   fallback={d.news}
+                  canFollow={sport === "nfl"}
                 />
               </TabsContent>
 
               <TabsContent value="log" className="pt-3">
-                {d.log.length === 0 ? (
+                {daily ? (
+                  daily.games.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No games played yet this season.</p>
+                  ) : (
+                    <ul className="divide-y rounded-lg border bg-card">
+                      {daily.games.map((g) => (
+                        <li key={`${g.date}-${g.opp}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 text-sm">
+                          <span className="text-xs text-muted-foreground">{shortDay(g.date)}{g.opp ? ` ${g.opp}` : ""}</span>
+                          <span className="truncate text-[11px] text-muted-foreground">{g.line}</span>
+                          <span className="font-semibold tabular-nums">{g.points.toFixed(1)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : d.log.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No games played yet this season.</p>
                 ) : (
                   <ul className="divide-y rounded-lg border bg-card">
@@ -350,7 +371,21 @@ export function PlayerCardSheet({
               </TabsContent>
 
               <TabsContent value="sched" className="pt-3">
-                {d.schedule.length === 0 ? (
+                {daily ? (
+                  daily.upcoming.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No upcoming games on the schedule.</p>
+                  ) : (
+                    <ul className="divide-y rounded-lg border bg-card">
+                      {daily.upcoming.map((g) => (
+                        <li key={`${g.date}-${g.opp}`} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                          <span className="w-24 shrink-0 text-muted-foreground">{shortDay(g.date)}</span>
+                          <span className="min-w-0 flex-1 truncate">{g.opp}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground">{g.startsAt ? new Date(g.startsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : d.schedule.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Schedule unavailable right now.</p>
                 ) : (
                   <ul className="divide-y rounded-lg border bg-card">
@@ -386,6 +421,10 @@ export function PlayerCardSheet({
   );
 }
 
+function shortDay(day: string) {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "numeric", day: "numeric", timeZone: "UTC" });
+}
+
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(diff)) return "";
@@ -402,13 +441,16 @@ function PlayerNewsTab({
   playerId,
   playerName,
   fallback,
+  canFollow = true,
 }: {
   playerId: string | null;
   playerName: string;
   fallback: { headline: string; summary: string; link: string }[];
+  /** Player alerts exist for football only. */
+  canFollow?: boolean;
 }) {
   const qc = useQueryClient();
-  const feed = useQuery(playerNewsQuery(playerId));
+  const feed = useQuery({ ...playerNewsQuery(playerId), enabled: Boolean(playerId) && canFollow });
   const following = feed.data?.following ?? false;
 
   const toggle = useMutation({
@@ -429,7 +471,7 @@ function PlayerNewsTab({
 
   return (
     <>
-      <Button
+      {canFollow && <Button
         variant={following ? "default" : "outline"}
         className="h-11 w-full"
         disabled={!playerId || toggle.isPending}
@@ -444,11 +486,11 @@ function PlayerNewsTab({
             <Bell className="mr-2 h-4 w-4" /> Notify me about this player
           </>
         )}
-      </Button>
+      </Button>}
 
       {items.length === 0 && fallback.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {feed.isLoading ? "Checking the wires…" : "No recent headlines for this player."}
+          {canFollow && feed.isLoading ? "Checking the wires…" : "No recent headlines for this player."}
         </p>
       ) : (
         (items.length > 0 ? items : fallback.map((f, i) => ({

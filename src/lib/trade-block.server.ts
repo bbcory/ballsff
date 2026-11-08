@@ -78,6 +78,7 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
     id: t.id,
     name: t.name,
     abbr: t.abbr ?? "",
+    ownerUserId: (t.owner_user_id as string | null) ?? null,
   }));
   const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
   const myTeamId = (teamsRes.data ?? []).find((t) => mineIds.has(t.id))?.id ?? null;

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
+import { askConfirm } from "@/components/confirm-host";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
@@ -11,6 +12,7 @@ import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit
 import { LiveStatusBar } from "@/components/league/live-status-bar";
 import { lineupAlerts } from "@/components/league/lineup-alerts";
 import { bestLineup } from "@/lib/lineup-fill";
+import { benchPointsLeft } from "@/lib/bench-left";
 import { DraftGradePopup } from "@/components/draft/draft-grade-popup";
 import { LineupRow, RowGroup } from "@/components/league/my-team/lineup-row";
 import { MoveSheet, type MoveOption } from "@/components/league/my-team/move-sheet";
@@ -33,6 +35,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useOpenPlayer } from "@/lib/player-sheet";
@@ -44,6 +49,8 @@ import {
   leagueSettingsQuery,
   leagueWaiversQuery,
   leagueWatchlistQuery,
+  invalidateLineup,
+  invalidateRosterMove,
   myMatchupQuery,
   myTeamOpenQuery,
   removePlayerFromTeamWeekCache,
@@ -108,6 +115,7 @@ function compactTime(iso: string) {
 }
 
 const isStarterSlot = (slot: string) => slot !== "BN" && slot !== "IR";
+const PERIODS: Record<string, number> = { nhl: 3, mlb: 9 };
 
 function MyTeamPage() {
   const { activeLeagueId, activeLeague } = useActiveLeague();
@@ -185,10 +193,45 @@ function MyTeamPage() {
     () => Object.fromEntries((data?.slots ?? []).map((s) => [s.slotId, s.player?.id ?? null])) as Record<string, string | null>,
     [data],
   );
+  // Live games refetch this screen every 10 s. Keep the moves you've made but
+  // haven't saved; take the server's copy for every slot you didn't touch.
+  // A different team or week starts clean.
+  const lastOriginal = useRef<{ key: string; slots: Record<string, string | null> } | null>(null);
+  const viewKey = `${teamId ?? ""}:${week ?? ""}`;
   useEffect(() => {
-    setDraft(original);
-    setSheet(null);
-  }, [original]);
+    const prev = lastOriginal.current;
+    lastOriginal.current = { key: viewKey, slots: original };
+    if (!prev || prev.key !== viewKey) {
+      setDraft(original);
+      setSheet(null);
+      return;
+    }
+    const onRoster = new Set<string>([
+      ...(data?.slots ?? []).flatMap((s) => (s.player ? [s.player.id] : [])),
+      ...(data?.unassigned ?? []).map((p) => p.id),
+    ]);
+    setDraft((cur) => {
+      const next: Record<string, string | null> = {};
+      const used = new Set<string>();
+      // Slots you changed win, as long as the player is still on the roster.
+      for (const slotId of Object.keys(original)) {
+        const mine = cur[slotId] ?? null;
+        const moved = (prev.slots[slotId] ?? null) !== mine;
+        if (moved && (mine === null || onRoster.has(mine))) {
+          next[slotId] = mine;
+          if (mine) used.add(mine);
+        }
+      }
+      for (const slotId of Object.keys(original)) {
+        if (slotId in next) continue;
+        const server = original[slotId] ?? null;
+        next[slotId] = server && !used.has(server) ? server : null;
+        if (server) used.add(server);
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [original, viewKey]);
 
   // Keep the device copy fresh for the next open (own team, current week only).
   useEffect(() => {
@@ -216,7 +259,9 @@ function MyTeamPage() {
     onSuccess: () => {
       logAction("Lineup saved", { week });
       haptic("success"); toast.success("Lineup saved.");
-      void qc.invalidateQueries({ queryKey: ["engine"] });
+      // Saved: the draft now matches what the server will send back.
+      lastOriginal.current = { key: viewKey, slots: draft };
+      void invalidateLineup(qc, activeLeagueId);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -225,8 +270,9 @@ function MyTeamPage() {
   const fillWeek = useMutation({
     mutationFn: () => fillWeekFn({ data: { leagueId: activeLeagueId!, teamId: teamId!, week: week! } }),
     onSuccess: (r) => {
-      toast.success(r.days ? `Best lineup set for ${r.days} day${r.days === 1 ? "" : "s"}.` : "This week is already over.");
-      void qc.invalidateQueries({ queryKey: ["engine"] });
+      if (r.days) toast.success(`Best lineup set for ${r.days} day${r.days === 1 ? "" : "s"}.`);
+      else toast.info("This week is already over.");
+      void invalidateLineup(qc, activeLeagueId);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -256,7 +302,7 @@ function MyTeamPage() {
         clearPendingAdd();
         setPending(null);
       }
-      void qc.invalidateQueries({ queryKey: ["engine"] });
+      void invalidateRosterMove(qc, activeLeagueId);
     },
     onError: (e: Error) => {
       void qc.invalidateQueries({ queryKey: ["engine", "teamweek", activeLeagueId, teamId] });
@@ -305,6 +351,22 @@ function MyTeamPage() {
   }
 
   const assignedIds = new Set(Object.values(draft).filter(Boolean) as string[]);
+  const dirtyNow = slots.some((s) => (draft[s.slotId] ?? null) !== (original[s.slotId] ?? null));
+  // Don't lose an unsaved lineup to a stray tab tap.
+  useBlocker({
+    shouldBlockFn: async () => {
+      if (!dirtyNow || save.isPending) return false;
+      const leave = await askConfirm({
+        title: "Leave without saving?",
+        description: "Your lineup changes haven't been saved.",
+        confirmLabel: "Leave",
+        cancelLabel: "Stay",
+        destructive: true,
+      });
+      return !leave;
+    },
+    enableBeforeUnload: () => dirtyNow,
+  });
   const needsSpot = roster.filter((p) => !assignedIds.has(p.id));
   const dirty = slots.some((s) => (draft[s.slotId] ?? null) !== (original[s.slotId] ?? null));
   const changedSlots = new Set(slots.filter((s) => (draft[s.slotId] ?? null) !== (original[s.slotId] ?? null)).map((s) => s.slotId));
@@ -378,7 +440,7 @@ function MyTeamPage() {
       <p className="text-sm font-semibold">You're viewing this league without a team</p>
       <p className="mt-1 text-xs text-muted-foreground">You can still follow along: standings, matchups, trades and awards are all open. Setting a lineup, adding players and trading need a team — ask the commissioner for an invite to an open team.</p>
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <Link to="/schedule" search={{ rivalry: undefined }} className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Standings & schedule</Link>
+        <Link to="/standings" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Standings</Link>
         <Link to="/matchups" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Matchups</Link>
         <Link to="/trades" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Trades</Link>
         <Link to="/superlatives" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Superlatives</Link>
@@ -410,14 +472,12 @@ function MyTeamPage() {
     const healthy = players.filter((p) => !OUT.test(p.injury ?? "")).length;
     return { position, count: players.length, healthy, thin: healthy < (position === "RB" || position === "WR" ? 2 : 1) };
   });
-  const relevantNews = (rosterNews.data?.items ?? []).filter((item) => {
-    const text = `${item.headline} ${item.summary ?? ""}`.toLowerCase();
-    return roster.some((player) => {
-      const full = player.name.toLowerCase();
-      const last = full.split(/\s+/).at(-1) ?? "";
-      return text.includes(full) || (last.length > 3 && text.includes(last));
-    });
-  }).slice(0, 3);
+  // Match by player id only (NFL wire ids, ESPN athlete ids for daily sports) —
+  // last-name matching put every "Brown" headline under your team.
+  const rosterIds = new Set(roster.map((p) => p.id));
+  const relevantNews = (rosterNews.data?.items ?? []).filter((item) =>
+    [...(item.playerIds ?? []), ...(item.athleteIds ?? [])].some((id) => rosterIds.has(id)),
+  ).slice(0, 3);
 
   // Header matchup (own team, current week).
   const game = matchup.data?.game ?? null;
@@ -427,6 +487,15 @@ function MyTeamPage() {
   const teamName = data?.team?.name ?? editableTeam?.name ?? "My team";
   const logo = (data?.team?.logo_url as string | null | undefined) ?? editableTeam?.logo_url ?? null;
   const loadingFirst = !data && (teamWeek.isPending || open.isPending);
+  // Finished weekly-lineup weeks: how many points the best lineup would have scored.
+  const benchLeft = data && week && currentWeek && week < currentWeek && (sport === "nfl" || sport === "ncaaf") && !bestBall
+    ? benchPointsLeft(
+        slots.map((sl) => ({ slotId: sl.slotId, slot: sl.slot, playerId: original[sl.slotId] ?? null })),
+        new Map(roster.map((p) => [p.id, p.points])),
+        (slot, id) => slotAccepts(slot, playerById.get(id)?.position ?? "", sport),
+        (slot) => (slot === "FLEX" || slot === "UTIL" ? 3 : 1),
+      )
+    : null;
 
   return (
     <div className="space-y-2.5 pb-4">
@@ -462,12 +531,16 @@ function MyTeamPage() {
                 <DropdownMenuItem asChild><Link to="/league-settings"><Settings />League settings</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/commish"><ShieldCheck />Commissioner console</Link></DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Edit a roster</DropdownMenuLabel>
-                <div className="px-2 pb-1">
-                  <select aria-label="Team to edit" value={teamId ?? ""} onChange={(e) => setPickedTeamId(e.target.value)} className="min-h-9 w-full rounded-md border border-border bg-card px-2 text-xs">
-                    {leagueTeams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myTeamId ? " (you)" : ""}</option>)}
-                  </select>
-                </div>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger><Users />Edit a roster: <span className="ml-1 truncate font-semibold">{editableTeam?.name ?? "—"}</span></DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="max-h-[60dvh] w-56 overflow-y-auto">
+                    {leagueTeams.map((t) => (
+                      <DropdownMenuItem key={t.id} onSelect={() => setPickedTeamId(t.id)} className={t.id === teamId ? "font-semibold text-primary" : ""}>
+                        {t.name}{t.id === myTeamId ? " (you)" : ""}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
                 <DropdownMenuCheckboxItem checked={override} onCheckedChange={(checked) => setOverride(checked === true)} onSelect={(event) => event.preventDefault()}>
                   <LockKeyhole />Override {startWord(sport)} locks
                 </DropdownMenuCheckboxItem>
@@ -520,6 +593,14 @@ function MyTeamPage() {
             </div>
           </div>
         </div>
+
+        {benchLeft && benchLeft.left > 0.05 ? (
+          <p className="mx-3 mt-2 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-[11px]">
+            <b className="tabular-nums">{benchLeft.left.toFixed(1)}</b> points left on the bench — your best lineup would have scored <span className="tabular-nums">{benchLeft.best.toFixed(1)}</span>.
+          </p>
+        ) : benchLeft ? (
+          <p className="mx-3 mt-2 rounded-lg border border-success/40 bg-success/10 px-2.5 py-1.5 text-[11px]">Perfect lineup this week — nobody on your bench outscored a starter.</p>
+        ) : null}
 
         <div className="flex items-center gap-2 px-3 py-2">
           <Button variant="outline" size="sm" className="h-8 w-8 shrink-0 p-0" asChild aria-label="Add player"><Link to="/players"><Plus className="h-4 w-4" /></Link></Button>
@@ -582,7 +663,7 @@ function MyTeamPage() {
           {needsSpot.length > 0 && (
             <RowGroup title={`Needs a spot (${needsSpot.length})`}>
               {needsSpot.map((p) => (
-                <li key={p.id}><LineupRow slot="NEW" player={p} starter={false} locked={playerLocked(p)} onTap={() => setSheet({ kind: "free", id: p.id })} /></li>
+                <li key={p.id}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot="NEW" player={p} starter={false} locked={playerLocked(p)} onTap={() => setSheet({ kind: "free", id: p.id })} /></li>
               ))}
             </RowGroup>
           )}
@@ -592,7 +673,7 @@ function MyTeamPage() {
           >
             {starters.map((s) => {
               const p = occupant(s.slotId);
-              return <li key={s.slotId}><LineupRow slot={s.slot} player={p} starter locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
+              return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
             })}
           </RowGroup>
 
@@ -600,7 +681,7 @@ function MyTeamPage() {
             <Collapsible title={`Bench · ${bench.filter((s) => draft[s.slotId]).length}`}>
               {bench.map((s) => {
                 const p = occupant(s.slotId);
-                return <li key={s.slotId}><LineupRow slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
+                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
               })}
             </Collapsible>
           )}
@@ -608,7 +689,7 @@ function MyTeamPage() {
             <Collapsible title={`Injured reserve · ${ir.filter((s) => draft[s.slotId]).length}/${ir.length}`}>
               {ir.map((s) => {
                 const p = occupant(s.slotId);
-                return <li key={s.slotId}><LineupRow slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
+                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
               })}
             </Collapsible>
           )}
@@ -634,7 +715,7 @@ function MyTeamPage() {
             <Button size="sm" variant="outline" className="h-9 flex-1 text-xs" asChild><Link to="/waivers">{waivers.data.claims.filter((c) => c.status === "pending").length ? `My claims · ${waivers.data.claims.filter((c) => c.status === "pending").length}` : "Waiver wire"}</Link></Button>
           </div>
           {waivers.data.claims.length === 0 ? (
-            <p className="px-3 py-2 text-[11px] text-muted-foreground">No active claims. Tap Claim a player, pick someone, then tap + to submit. Only you can see your claims.</p>
+            <p className="px-3 py-2 text-[11px] text-muted-foreground">No active claims. Players on waivers show a W tag in Players — tap + to claim. Only you can see your claims.</p>
           ) : (
             <ul className="divide-y divide-border/60">
               {waivers.data.claims.slice(0, 3).map((claim) => (

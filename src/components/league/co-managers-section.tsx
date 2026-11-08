@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -43,8 +44,8 @@ export function CoManagersSection({ leagueId, teamId }: { leagueId: string; team
         <div key={m.userId} className="flex items-center justify-between gap-2">
           <span className="truncate text-sm">{m.name}{m.isMe ? " (you)" : ""}</span>
           {(d.canEdit || m.isMe) && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => {
-              if (m.isMe && !window.confirm("Stop co-managing this team?")) return;
+            <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
+              if (m.isMe && !(await askConfirm({ title: "Stop co-managing this team?", description: "You'll lose access to its lineup, moves and trades.", confirmLabel: "Leave", destructive: true }))) return;
               void run(() => remove({ data: { leagueId, teamId, userId: m.userId } }), m.isMe ? "You left this team" : "Co-manager removed");
             }}>
               <UserMinus className="mr-1 h-4 w-4" />{m.isMe ? "Leave" : "Remove"}

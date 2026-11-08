@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
@@ -90,8 +90,14 @@ function TradeHqPage() {
   const target = useServerFn(toggleTargetFn);
   const search = Route.useSearch();
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
-  const [tab, setTab] = useState<TabKey>(resolveTab(search.tab));
+  // The tab lives in the URL so Back returns to the previous tab and a reload keeps it.
+  const tab = resolveTab(search.tab);
+  const setTab = (t: TabKey) => {
+    if (t === tab) return;
+    void navigate({ to: "/trades", search: (prev) => ({ ...prev, tab: t }) });
+  };
   const [market, setMarket] = useState<MarketView>(
     search.tab === "teams" || search.tab === "mine" ? search.tab : "block",
   );
@@ -163,7 +169,7 @@ function TradeHqPage() {
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             <button type="button" onClick={() => setTab("build")} className="rounded-full bg-primary px-3 py-1.5 text-[10px] font-bold uppercase text-primary-foreground shadow-sm">
-              Trade calculator
+              Build a trade
             </button>
             <Link to="/lab/trade" search={{ give: undefined, get: undefined }} className="rounded-full border border-lab/40 px-2.5 py-1 text-[10px] font-bold uppercase text-lab">
               Lab advice
@@ -216,7 +222,16 @@ function TradeHqPage() {
       {hubQuery.isLoading || !hub ? (
         <LoadingLine className="panel px-4 py-10 text-center text-sm text-muted-foreground">Loading the league…</LoadingLine>
       ) : tab === "deals" ? (
-        <OffersTab leagueId={leagueId} hub={hub} onNew={() => setTab("build")} />
+        <OffersTab
+          leagueId={leagueId}
+          hub={hub}
+          onNew={() => setTab("build")}
+          onCounter={(c) => {
+            setDraft({ ...emptyDraft, otherTeam: c.otherTeam, send: c.send, receive: c.receive, sendPicks: c.sendPicks, receivePicks: c.receivePicks });
+            setBuildMode("two");
+            setTab("build");
+          }}
+        />
       ) : tab === "build" ? (
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface-2 p-1">

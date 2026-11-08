@@ -6,7 +6,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { claimFantasyRewards } from "@/lib/points.functions";
 import { OffseasonCard } from "@/components/league/home/offseason-card";
 import { ArrowRight, ChevronRight, Megaphone, Newspaper, Plus, Star, Sun, Trash2 } from "lucide-react";
@@ -92,14 +91,14 @@ function FootballDashboard() {
   const preDraft = activeLeague?.status === "setup" || activeLeague?.status === "drafting";
   const sport = activeLeague?.sport ?? "nfl";
   const isNba = isDailySport(sport);
-  useFantasyRewards(activeLeagueId);
+  const earned = useFantasyRewards(activeLeagueId);
   if (preDraft) return <DraftHub />;
 
+  // Order: your matchup, what needs you, standings — then everything else.
   return (
     <>
       <PinnedNote />
-      <PackReadyStrip className="mb-3" />
-      <MyDayEntry />
+      <MyDayEntry earned={earned} />
       <OffseasonCard />
       <KnockoutHomeCard />
       {!activeLeague?.isKnockout && <EngineHero />}
@@ -107,8 +106,13 @@ function FootballDashboard() {
       <TradeOffersStrip leagueId={activeLeagueId} />
       <ChampionBanner />
       <ExpansionLiveBanner leagueId={activeLeagueId} />
-      <WeekAwardsStrip leagueId={activeLeagueId} />
 
+      <Deferred ready={ready}>
+        <EngineStandings />
+      </Deferred>
+
+      <PackReadyStrip className="mb-3" />
+      <WeekAwardsStrip leagueId={activeLeagueId} />
 
       <Deferred ready={ready} minHeight={300}>
         {!isDailySport(sport) ? <RivalryOfWeekStrip leagueId={activeLeagueId} /> : null}
@@ -121,10 +125,6 @@ function FootballDashboard() {
 
       <Deferred ready={ready}>
         <EngineLeaguePulse />
-      </Deferred>
-
-      <Deferred ready={ready}>
-        <EngineStandings />
       </Deferred>
 
       <Deferred ready={ready}>
@@ -176,13 +176,37 @@ function FootballDashboard() {
 const POSITIONS = ["QB", "RB", "WR", "TE"] as const;
 
 function PositionRankingsPanel() {
+  const { isSiteAdmin } = useAuth();
+  return (
+    <SectionCard
+      title="Player rankings"
+      eyebrow="Rest of season · this week"
+      icon={Star}
+      collapsible
+      defaultOpen={false}
+      weight="quiet"
+      action={
+        <Link
+          to={isSiteAdmin ? "/rank-board" : "/players"}
+          className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary"
+        >
+          {isSiteAdmin ? "Edit board" : "Full board"} <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      }
+    >
+      <PositionRankingsBody />
+    </SectionCard>
+  );
+}
+
+/** Mounted only when the card is opened, so its queries don't run on every Home visit. */
+function PositionRankingsBody() {
   const [view, setView] = useState<"ros" | "week">("ros");
   const board = useQuery(rankingBoardQuery);
   const { activeLeague: rankLeague } = useActiveLeague();
   const weekly = useQuery({ ...weeklyRankingsFor("nfl", rankLeague?.id ?? null), enabled: view === "week" });
   const data = board.data;
   const isLoading = view === "week" ? weekly.isLoading : board.isLoading;
-  const { isSiteAdmin: isCommish } = useAuth();
   const openPlayer = useOpenPlayer();
   type Row = { player_id: string; position: string; overall_rank: number; full_name: string; nfl_team: string | null;
     headshot_url: string | null; injury_status: string | null; prev_overall_rank?: number | null; opponent?: string; matchup_grade?: number | null };
@@ -199,22 +223,11 @@ function PositionRankingsPanel() {
   const hasAny = byPosition.some((g) => g.players.length > 0);
 
   return (
-    <SectionCard
-      title="Player rankings"
-      eyebrow={view === "week" ? (weekly.data?.week ? `Week ${weekly.data.week} · updated ${new Date(weekly.data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week") : data?.source === "custom" ? "Rest of season" : "Rest of season · projected"}
-      icon={Star}
-      collapsible
-      defaultOpen={false}
-      weight="quiet"
-      action={
-        <Link
-          to={view === "week" ? "/weekly-rankings" : isCommish ? "/rank-board" : "/players"}
-          className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary"
-        >
-          {view === "week" ? "Full week" : isCommish ? "Edit board" : "Full board"} <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      }
-    >
+    <>
+      <div className="mb-1 text-[11px] text-muted-foreground">
+        {view === "week" ? (weekly.data?.week ? `Week ${weekly.data.week} · updated ${new Date(weekly.data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week") : data?.source === "custom" ? "Rest of season" : "Rest of season · projected"}
+        {view === "week" ? <Link to="/weekly-rankings" className="ml-2 font-semibold text-primary">Full week ›</Link> : null}
+      </div>
       <div className="mb-3 inline-flex rounded-lg border border-border bg-surface-2 p-0.5">
         {(["ros", "week"] as const).map((v) => (
           <button key={v} type="button" onClick={() => setView(v)}
@@ -279,7 +292,7 @@ function PositionRankingsPanel() {
           ))}
         </div>
       )}
-    </SectionCard>
+    </>
   );
 }
 
@@ -336,7 +349,9 @@ function AnnouncementsPanel({ isCommish }: { isCommish: boolean }) {
         <p className="text-sm text-muted-foreground">No announcements yet.</p>
       ) : (
         <ul className="space-y-3">
-          {data.announcements.slice(0, 5).map((a) => (
+          {data.announcements.length === 1 && !isCommish ? <li className="text-sm text-muted-foreground">The latest note is pinned at the top of Home.</li> : null}
+          {/* The latest is already pinned at the top; commissioners still see it here to edit or remove. */}
+          {data.announcements.slice(isCommish ? 0 : 1, 6).map((a) => (
             <li key={a.id} className="rounded-lg border border-border bg-surface-2 p-3">
               <p className="whitespace-pre-wrap text-sm">{a.body}</p>
               <div className="mt-2 flex items-center justify-between">
@@ -384,6 +399,7 @@ export function StatusBadge({ status }: { status: string }) {
 function useFantasyRewards(leagueId: string | null) {
   const claim = useServerFn(claimFantasyRewards);
   const qc = useQueryClient();
+  const [earned, setEarned] = useState<{ total: number; reasons: string } | null>(null);
   useEffect(() => {
     if (!leagueId) return;
     const key = `bb-fantasy-rewards-${leagueId}`;
@@ -394,11 +410,12 @@ function useFantasyRewards(leagueId: string | null) {
     void claim({ data: { leagueId } }).then((r) => {
       const total = r.earned.reduce((s, e) => s + e.amount, 0);
       if (total > 0) {
-        toast.success(`+${total} BB Points`, { description: r.earned.map((e) => e.reason).join(" · ") });
+        setEarned({ total, reasons: r.earned.map((e) => e.reason).join(" · ") });
         void qc.invalidateQueries({ queryKey: ["points"] });
       }
     }).catch(() => undefined);
   }, [leagueId, claim, qc]);
+  return earned;
 }
 
 function DashboardSwitch() {
@@ -407,7 +424,21 @@ function DashboardSwitch() {
 
 /** Basketball's "Player rankings": top five guards, forwards and centers by projection. */
 function HoopsRankingsPanel({ leagueId, sport }: { leagueId: string | null; sport: string }) {
-  const { data, isLoading } = useQuery(playerPoolQuery(leagueId, "ALL", ""));
+  return (
+    <SectionCard title="Player rankings" eyebrow="Projected points" icon={Star} collapsible defaultOpen={false} weight="quiet"
+      action={<Link to="/weekly-rankings" className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary">This week <ArrowRight className="h-3.5 w-3.5" /></Link>}>
+      <HoopsRankingsBody leagueId={leagueId} sport={sport} />
+    </SectionCard>
+  );
+}
+
+/** Mounted only when opened; reuses the Players tab's cached pool when it's there. */
+function HoopsRankingsBody({ leagueId, sport }: { leagueId: string | null; sport: string }) {
+  const qc = useQueryClient();
+  const cached = qc.getQueryData(playerPoolQuery(leagueId, "ALL", "", 800).queryKey);
+  const fetched = useQuery({ ...playerPoolQuery(leagueId, "ALL", "", 120), enabled: Boolean(leagueId) && !cached });
+  const data = cached ?? fetched.data;
+  const isLoading = fetched.isLoading;
   const openPlayer = useOpenPlayer();
   const players = data?.players ?? [];
   const has = (p: string, list: string[]) => p.split("/").some((x) => list.includes(x));
@@ -429,9 +460,8 @@ function HoopsRankingsPanel({ leagueId, sport }: { leagueId: string | null; spor
           { pos: "C", match: (p: string) => /\bC\b/.test(p) },
         ]).map((g) => ({ pos: g.pos, players: players.filter((p) => g.match(p.position)).slice(0, 5) }));
   return (
-    <SectionCard title="Player rankings" eyebrow="Projected points" icon={Star} collapsible defaultOpen={false} weight="quiet"
-      action={<Link to="/weekly-rankings" className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary">This week <ArrowRight className="h-3.5 w-3.5" /></Link>}>
-      {isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading rankings…</LoadingLine>}
+    <>
+      {isLoading && !data && <LoadingLine className="text-sm text-muted-foreground">Loading rankings…</LoadingLine>}
       <div className="grid gap-3 sm:grid-cols-3">
         {groups.map((group) => (
           <div key={group.pos} className="rounded-lg border border-border bg-surface-2 p-3">
@@ -452,12 +482,12 @@ function HoopsRankingsPanel({ leagueId, sport }: { leagueId: string | null; spor
           </div>
         ))}
       </div>
-    </SectionCard>
+    </>
   );
 }
 
 /** Home shortcut to My Day: your teams' games, matchups and challenges on one screen. */
-function MyDayEntry() {
+function MyDayEntry({ earned }: { earned: { total: number; reasons: string } | null }) {
   return (
     <Link to="/today" className="panel mb-3 flex items-center gap-3 p-3 active:opacity-85">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
@@ -465,8 +495,9 @@ function MyDayEntry() {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold">My Day</span>
-        <span className="block truncate text-[11px] text-muted-foreground">Your teams, matchups and challenges in one place</span>
+        <span className="block truncate text-[11px] text-muted-foreground">{earned ? earned.reasons : "Your teams, matchups and challenges in one place"}</span>
       </span>
+      {earned ? <span className="num shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">+{earned.total} BB</span> : null}
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </Link>
   );

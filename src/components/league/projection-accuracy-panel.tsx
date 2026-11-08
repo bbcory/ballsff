@@ -96,7 +96,7 @@ export function ProjectionAccuracyPanel() {
                 <div key={w.week} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                   <span className="font-semibold">
                     Week {w.week}
-                    {w.partial && <span className="ml-1.5 text-[10px] uppercase text-amber-400">in progress</span>}
+                    {w.partial && <span className="ml-1.5 text-[10px] uppercase text-warning">in progress</span>}
                   </span>
                   <span className="num text-right text-muted-foreground">
                     {w.rows.map((r) => `${SOURCE_LABELS[r.source] ?? r.source} ${r.mae}`).join(" · ")}

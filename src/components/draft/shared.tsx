@@ -6,22 +6,22 @@ export { InjuryTag };
 
 export const POS_ACCENT: Record<string, string> = {
   QB: "border-violet-500/40 bg-violet-500/15 text-violet-300",
-  RB: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  RB: "border-success/40 bg-success/15 text-success",
   WR: "border-sky-500/40 bg-sky-500/15 text-sky-300",
-  TE: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  TE: "border-warning/40 bg-warning/15 text-warning",
   K: "border-border bg-surface-2 text-muted-foreground",
   DEF: "border-border bg-surface-2 text-muted-foreground",
   PG: "border-violet-500/40 bg-violet-500/15 text-violet-300",
   SG: "border-sky-500/40 bg-sky-500/15 text-sky-300",
-  SF: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
-  PF: "border-amber-500/40 bg-amber-500/15 text-amber-300",
-  C: "border-rose-500/40 bg-rose-500/15 text-rose-300",
+  SF: "border-success/40 bg-success/15 text-success",
+  PF: "border-warning/40 bg-warning/15 text-warning",
+  C: "border-destructive/40 bg-destructive/15 text-destructive",
 };
 
 export const TIER_ACCENT: Record<number, string> = {
-  1: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  1: "border-success/40 bg-success/15 text-success",
   2: "border-sky-500/40 bg-sky-500/15 text-sky-300",
-  3: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  3: "border-warning/40 bg-warning/15 text-warning",
   4: "border-border bg-surface-2 text-muted-foreground",
 };
 

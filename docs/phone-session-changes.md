@@ -2,6 +2,40 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (night): Fantasy audit build — every item in "BB Sports Fantasy Audit — Nov 2026"
+
+Built from the fantasy audit doc in one pass. **Overlap risk for the terminal session:** `routes/_league/{route,index,roster,players,scores.index,scores.$week.$home,trades,waivers,leagues}.tsx`, `components/league/player-card-sheet.tsx`, `components/trade/offers-tab.tsx`, `lib/engine.functions.ts`, `lib/engine.server.ts`, `routeTree.gen.ts`.
+
+**Bugs**
+- `routes/_league/route.tsx`: `useRef` moved above the early splash returns (hook-order crash on auth ready). The League menu is now `LeagueMenuSheet`, rendered *inside* `ActiveLeagueProvider` — before, `useActiveLeague()` in the layout read the empty default context, so Knockout's Chopping Block and the commissioner links never appeared in the menu.
+- Daily-sport player card: new `lib/player-detail-daily.server.ts` (`getDailyPlayerDetail`, same `PlayerDetail` shape + `sport` + `daily` extras: averages, position ranks, ESPN rostered %, last 12 games from `fantasy_player_games`, schedule from `hoops_game_times`, news by ESPN athlete id). `playerDetail` routes by `leagueSport`. `getPlayerDetail` (NFL) returns `sport: "nfl", daily: null`. The sheet passes the league's sport to Status/Scores/injury links, hides NFL-only bits (Vs teams, QB splits, follow alerts) elsewhere.
+- My Team keeps unsaved moves through live refetches (merge by slot, `lastOriginal` ref keyed by team:week), asks before leaving with unsaved changes (`useBlocker` + `askConfirm`).
+- Waivers: new `components/league/claim-sheet.tsx` (`ClaimForm`/`ClaimSheet`/`clearsLabel`): drop pick (required when full), bid only for FAAB with budget + quick amounts. Players `+` on a waiver player opens it; W badge; Waivers screen has Claim buttons; the player card uses `ClaimForm`. Pool rows carry `waiverUntil` (`waivers.server.waiverUntilMap`).
+- Offers: Approve only on `in_review`, hidden when the commissioner is in the deal.
+- Every `window.confirm` replaced by `askConfirm` (`components/confirm-host.tsx`, `<ConfirmHost/>` in `__root.tsx`).
+- `/matchups/$week/$home` redirects to the same matchup.
+
+**UX / UI**
+- New `/standings` (`routes/_league/standings.tsx`, `lib/standings-form.ts` + test): record, PF/PA, streak, last-5 dots, playoff line, playoff odds or games back. **`routeTree.gen.ts` got the generator's 11 entries by hand** — keep the generator's output if it rewrites it. Linked from Scores, Home standings card, menu (Season), My Team no-team view.
+- Scores: ‹ › week arrows, swipe between weeks, win % and starters-left dots on every card, Talk shortcut (`hash="talk"`), your team on top of the pinned card.
+- Matchup: your team on the left (win bar/history from your side), starters playing/to-play strip, per-slot point gap, "Tap a score for the breakdown", Recharts win-history sheet lazy-loaded.
+- Players: inline position chips, server search past the 800 cap, swipe right add/claim, left watch (`components/league/swipe-actions.tsx`, leaves the left edge to swipe-back).
+- My Team: live progress bar on in-game rows, "points left on the bench" for finished weeks (`lib/bench-left.ts` + test), commissioner team picker is a submenu, news under your team matched by ids (`FeedRow.playerIds/athleteIds` in `news.server.ts`), "week over" is an info toast.
+- Trade HQ: tab in the URL (Back works), "Build a trade" button, accept/reject/veto confirms with a summary, Counter (2-team, pre-fills Build), headshots + per-side Value Grade on offers, Message button on trade-block listings (`TradeHubData.teams[].ownerUserId`).
+- Home: hero → trade offers → standings first; pack strip below; rankings cards fetch only when opened; latest announcement not repeated; BB Points earned show on the My Day card instead of a toast.
+- Header: sport chips + league picker in one row. Switching sport keeps you on the same screen when it exists. Draft section folds after the draft; Safety & Privacy moved to League; Scores/My Team show a "draft first" screen before the draft.
+- Leagues hub: rows open the league; Join/Create toggle (Join first for new people).
+- Raw palette colors → theme tokens across league/trade/draft components.
+
+**Speed**
+- Pool capped at 800 server-side (`POOL_CAP`), NFL pool memoized 60 s per instance (`getPlayerPool` → `buildPlayerPool`, cleared by `forgetPlayerPool` after add/drop), O(n²) position lookup removed.
+- `invalidateLineup` / `invalidateRosterMove` in `engine-queries.ts` replace blanket `["engine"]` refreshes on lineup saves, adds/drops, claims, planner and taxi moves.
+- Warm list swaps redirect stubs for Standings, Waivers, Rosters.
+
+**Alerts**
+- `notifyWatchedDrop` (notify.server.ts, category `waivers`): watchers of a dropped player hear about it with the waiver clear time.
+- Lineup reminders: catch short codes (O/D/SUS/PUP), name the slot and league, suggest the best bench swap, open `/roster`; NFL leagues only (daily sports have their own).
+
 ## 2026-11-08 (evening): Cut game-day database writes (freezes + sign-outs)
 
 Lovable's database snapshot: the Small instance isn't maxed out; requests stall at ~8 s during games because the live jobs rewrite unchanged data (news saved 48k times, BB Scores 11k, plays 9k, scoreboard rows 8.6k).

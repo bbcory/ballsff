@@ -4,6 +4,8 @@ import { liveInjuryCode, situationalLiveProjection } from "./live-projection";
  * profile, this week's live line, the season point log, the NFL schedule and
  * cached news headlines.
  */
+import type { DailyDetailExtras } from "./player-detail-daily.server";
+import type { DailySport } from "./fantasy-sports";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine, scoreProjection } from "./scoring";
 import { currentWeek } from "./lineup.server";
@@ -329,6 +331,9 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     rosterCount,
     rosterLimit,
     rosterFull: Boolean(myTeam) && rosterLimit > 0 && rosterCount >= rosterLimit,
+    sport: "nfl" as "nfl" | DailySport,
+    /** Filled only for basketball, hockey, baseball and college (player-detail-daily.server.ts). */
+    daily: null as DailyDetailExtras | null,
   };
 }
 

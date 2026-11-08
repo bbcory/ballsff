@@ -11,8 +11,8 @@ export function OnlinePill() {
         className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-surface-2 px-2 text-[11px] font-bold tabular-nums text-foreground"
       >
         <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/60" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/60" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
         </span>
         {count}
       </PopoverTrigger>
@@ -26,7 +26,7 @@ export function OnlinePill() {
           <ul className="space-y-1.5">
             {online.map((u) => (
               <li key={u.userId} className="flex items-center gap-2 text-sm text-foreground">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
                 <span className="truncate">{u.name}</span>
               </li>
             ))}

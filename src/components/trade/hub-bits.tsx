@@ -67,7 +67,7 @@ export function HubPlayerRow({
               onClick={onTarget}
               aria-label="Target this player"
               className={`flex h-7 w-7 items-center justify-center rounded-md border ${
-                targeted ? "border-amber-500/50 bg-amber-500/15 text-amber-400" : "border-border text-muted-foreground"
+                targeted ? "border-warning/50 bg-warning/15 text-warning" : "border-border text-muted-foreground"
               }`}
             >
               <Star className="h-3.5 w-3.5" />

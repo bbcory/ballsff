@@ -1,4 +1,5 @@
 /** Dynasty taxi squad on My Team: see stashed players, promote them, or stash a young bench player. */
+import { invalidateRosterMove } from "@/lib/engine-queries";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -37,7 +38,7 @@ export function TaxiSquadCard({
       await toggle({ data: { leagueId, teamId, playerId, on } });
       toast.success(on ? "Moved to your taxi squad" : "Back on your active roster");
       setPick("");
-      await qc.invalidateQueries({ queryKey: ["engine"] });
+      await invalidateRosterMove(qc, leagueId);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

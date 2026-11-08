@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
 import { storedActiveLeagueId } from "@/lib/my-team-cache";
-import { ChevronRight, Flame, Trophy } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flame, Trophy } from "lucide-react";
 
 import {
   MatchupBroadcastCard,
@@ -102,6 +102,26 @@ function ScoresPage() {
     }
   }, [activeLeagueId, week, weeks, queryClient]);
 
+  const currentWeek = info.data?.week ?? null;
+  const step = (by: -1 | 1) => setWeek((w) => {
+    const next = (w ?? currentWeek ?? 1) + by;
+    return next < 1 || next > weeks ? w : next;
+  });
+  // Swipe left/right on the scoreboard to change weeks.
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]!;
+    swipe.current = t.clientX < 28 ? null : { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s) return;
+    const t = e.changedTouches[0]!;
+    const dx = t.clientX - s.x;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(t.clientY - s.y) * 1.5) step(dx < 0 ? 1 : -1);
+  };
+
   const myGame = board.data?.games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId) ?? null;
   const otherGames = myGame
     ? board.data!.games.filter((g) => g.id !== myGame.id)
@@ -110,7 +130,7 @@ function ScoresPage() {
   if (activeLeague?.isKnockout) return <KnockoutScores week={week} weeks={weeks} onWeek={setWeek} />;
 
   return (
-    <div>
+    <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <section className="panel mb-4 shadow-[var(--shadow-glow)]">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
@@ -130,18 +150,22 @@ function ScoresPage() {
               </h1>
             </div>
           </div>
-          <select
-            value={week ?? ""}
-            onChange={(e) => setWeek(Number(e.target.value))}
-            className="min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm"
-            aria-label="Choose week"
-          >
-            {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => (
-              <option key={w} value={w}>
-                Wk {w}
-              </option>
-            ))}
-          </select>
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" aria-label="Previous week" disabled={!week || week <= 1} onClick={() => step(-1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+            <select
+              value={week ?? ""}
+              onChange={(e) => setWeek(Number(e.target.value))}
+              className="min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm"
+              aria-label="Choose week"
+            >
+              {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => (
+                <option key={w} value={w}>
+                  Wk {w}{w === currentWeek ? " · now" : ""}
+                </option>
+              ))}
+            </select>
+            <button type="button" aria-label="Next week" disabled={!week || week >= weeks} onClick={() => step(1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+          </div>
         </div>
       </section>
       {isRivalryWeek && <div className="mb-4"><RivalryBanner name={rivalry?.name} /></div>}
@@ -190,7 +214,7 @@ function ScoresPage() {
               icon={Trophy}
               action={
                 <Link
-                  to="/"
+                  to="/standings"
                   className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary"
                 >
                   Full standings <ChevronRight className="h-3.5 w-3.5" />

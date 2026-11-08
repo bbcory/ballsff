@@ -100,25 +100,25 @@ export function EspnRosterSyncPanel() {
             <div key={t.teamId} className="rounded-lg border border-border bg-surface-2/60 p-2">
               <p className="text-[11px] font-bold">{t.teamName}</p>
               {t.adds.length > 0 && (
-                <p className="text-emerald-400">+ {t.adds.map((a) => `${a.name} (${a.position})`).join(", ")}</p>
+                <p className="text-success">+ {t.adds.map((a) => `${a.name} (${a.position})`).join(", ")}</p>
               )}
               {t.drops.length > 0 && (
-                <p className="text-red-400">− {t.drops.map((d) => `${d.name} (${d.position})`).join(", ")}</p>
+                <p className="text-destructive">− {t.drops.map((d) => `${d.name} (${d.position})`).join(", ")}</p>
               )}
             </div>
           ))}
 
           {plan.unmatched.length > 0 && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2">
-              <p className="text-[11px] font-bold text-amber-300">Skipped — could not match these players</p>
-              <p className="text-amber-200/90">
+            <div className="rounded-lg border border-warning/40 bg-warning/10 p-2">
+              <p className="text-[11px] font-bold text-warning">Skipped — could not match these players</p>
+              <p className="text-warning/90">
                 {plan.unmatched.map((u) => `${u.name} (${u.position} ${u.proTeam}, ${u.team})`).join(", ")}
               </p>
             </div>
           )}
 
           {plan.unmatchedTeams.length > 0 && (
-            <p className="text-amber-300">Teams with no ESPN match: {plan.unmatchedTeams.join(", ")}</p>
+            <p className="text-warning">Teams with no ESPN match: {plan.unmatchedTeams.join(", ")}</p>
           )}
         </div>
       )}

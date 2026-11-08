@@ -559,6 +559,38 @@ export async function notifyDraftState(opts: {
   });
 }
 
+/* ---------- Watchlist ---------- */
+
+/**
+ * Someone dropped a player you're watching in this league: tell every watcher
+ * (except whoever dropped him) once, with when he clears waivers.
+ */
+export async function notifyWatchedDrop(opts: {
+  leagueId: string;
+  playerId: string;
+  playerName: string;
+  actorId: string;
+  waiverUntil: string | null;
+}) {
+  const db = await admin();
+  const { data: rows } = await db
+    .from("player_watchlist")
+    .select("user_id")
+    .eq("league_id", opts.leagueId)
+    .eq("player_id", opts.playerId);
+  const users = [...new Set((rows ?? []).map((r) => r.user_id as string))].filter((u) => u && u !== opts.actorId);
+  if (!users.length) return;
+  if (!(await once(`watch-drop:${opts.leagueId}:${opts.playerId}:${new Date().toISOString().slice(0, 13)}`))) return;
+  const when = opts.waiverUntil
+    ? new Date(opts.waiverUntil).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })
+    : null;
+  await notify(users, "waivers", {
+    title: `${opts.playerName} was dropped`,
+    body: when ? `He's on waivers until ${when} ET — put in a claim.` : "He's a free agent now — add him before someone else does.",
+    path: when ? "/waivers" : `/players?q=${encodeURIComponent(opts.playerName)}`,
+  }).catch(() => null);
+}
+
 /* ---------- Matchups ---------- */
 
 /** Weekly lineup nudge for a specific owner. */
@@ -572,7 +604,7 @@ export async function notifyLineupIssue(opts: {
   await notify([opts.userId], "lineup_reminders", {
     title: `Fix your Week ${opts.week} lineup`,
     body: opts.problem,
-    path: "/lineup",
+    path: "/roster",
   });
 }
 

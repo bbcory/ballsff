@@ -1,8 +1,9 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_league/matchups_/$week/$home")({
-  beforeLoad: () => {
-    throw redirect({ to: "/scores", replace: true });
+  // Old links and push alerts still point here: keep them on the same matchup.
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/scores/$week/$home", params: { week: params.week, home: params.home }, replace: true });
   },
   head: () => ({
     meta: [

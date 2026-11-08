@@ -111,6 +111,9 @@ async function assertMember(leagueId: string, userId: string) {
   return data.role;
 }
 
+/** Nobody scrolls past this many players; search reaches the rest. */
+const POOL_CAP = 800;
+
 export const playerPool = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; position?: string; search?: string; limit?: number }) => d)
@@ -125,9 +128,10 @@ export const playerPool = createServerFn({ method: "POST" })
       const def = FANTASY_SPORTS[sport];
       const sj = ls?.scoring_json as Record<string, number> | null;
       const weights = sj && typeof sj === "object" && Object.keys(def.defaultPoints).some((k) => k in sj) ? sj : def.defaultPoints;
-      const [players, { data: taken }] = await Promise.all([
+      const [players, { data: taken }, waiverUntil] = await Promise.all([
         loadPool(supabaseAdmin, weights, sport),
         supabaseAdmin.from("fantasy_rosters").select("player_id, team_id").eq("league_id", data.leagueId),
+        (await wv()).waiverUntilMap(data.leagueId, sport).catch(() => new Map<string, string>()),
       ]);
       const ownerByPlayer = new Map((taken ?? []).map((row) => [row.player_id, row.team_id]));
       const position = data.position && data.position !== "ALL" ? data.position : null;
@@ -137,14 +141,14 @@ export const playerPool = createServerFn({ method: "POST" })
         season: new Date().getFullYear(),
         feedUpdatedAt: null,
         feedError: null,
-        players: players.filter((player) => !position || player.positions.includes(position)).filter((player) => !search || player.name.toLowerCase().includes(search)).slice(0, data.limit ?? 300).map((player, index) => ({ id: player.id, name: player.name, position: player.positions.join("/"), nflTeam: player.team ?? "", injury: player.injury ?? "", headshot: player.headshot, projected: /^(out|o|ir|injured|sus|doubt|d$)/i.test((player.injury ?? "").trim()) ? 0 : player.proj, scored: null as number | null, played: false, rank: player.rank ?? index + 1, order: index + 1, ownedByTeamId: ownerByPlayer.get(player.id) ?? null })),
+        players: players.filter((player) => !position || player.positions.includes(position)).filter((player) => !search || player.name.toLowerCase().includes(search)).slice(0, Math.min(data.limit ?? 300, POOL_CAP)).map((player, index) => ({ id: player.id, name: player.name, position: player.positions.join("/"), nflTeam: player.team ?? "", injury: player.injury ?? "", headshot: player.headshot, projected: /^(out|o|ir|injured|sus|doubt|d$)/i.test((player.injury ?? "").trim()) ? 0 : player.proj, scored: null as number | null, played: false, rank: player.rank ?? index + 1, order: index + 1, ownedByTeamId: ownerByPlayer.get(player.id) ?? null, waiverUntil: waiverUntil.get(player.id) ?? null })),
       };
     }
     const e = await engine();
     return e.getPlayerPool(data.leagueId, {
       ...(data.position !== undefined ? { position: data.position } : {}),
       ...(data.search !== undefined ? { search: data.search } : {}),
-      ...(data.limit !== undefined ? { limit: data.limit } : {}),
+      limit: Math.min(data.limit ?? 500, POOL_CAP),
     });
   });
 
@@ -1084,13 +1088,22 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await assertMember(data.leagueId, context.userId);
     await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
-    if (isDailySport(await leagueSport(data.leagueId))) {
+    const sportNow = await leagueSport(data.leagueId);
+    if (isDailySport(sportNow)) {
       const h = await import("./hoops.server");
-      if (data.addPlayerId) return h.hoopsAddDrop(data.leagueId, context.userId, data.teamId, data.addPlayerId, data.dropPlayerId ?? null);
+      if (data.addPlayerId) {
+        const res = await h.hoopsAddDrop(data.leagueId, context.userId, data.teamId, data.addPlayerId, data.dropPlayerId ?? null);
+        if (data.dropPlayerId) await alertWatchers(data.leagueId, data.dropPlayerId, context.userId, sportNow).catch(() => null);
+        (await engine()).forgetPlayerPool(data.leagueId);
+        return res;
+      }
       if (data.dropPlayerId) {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         await supabaseAdmin.from("fantasy_rosters").delete().eq("league_id", data.leagueId).eq("team_id", data.teamId).eq("player_id", data.dropPlayerId);
         await supabaseAdmin.from("daily_lineups").delete().eq("league_id", data.leagueId).eq("team_id", data.teamId).eq("player_id", data.dropPlayerId);
+        // Workers stop un-awaited work once the response is sent.
+        await alertWatchers(data.leagueId, data.dropPlayerId, context.userId, sportNow).catch(() => null);
+        (await engine()).forgetPlayerPool(data.leagueId);
       }
       return { ok: true };
     }
@@ -1104,6 +1117,7 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
       dropPlayerId: data.dropPlayerId ?? null,
       byCommish: isCommish && !owned.includes(data.teamId),
     });
+    (await engine()).forgetPlayerPool(data.leagueId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: team } = await supabaseAdmin
       .from("teams_v2")
@@ -1120,8 +1134,29 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
         droppedPlayerId: data.dropPlayerId ?? null,
       })
       .catch(() => null);
+    if (data.dropPlayerId) await alertWatchers(data.leagueId, data.dropPlayerId, context.userId, "nfl").catch(() => null);
     return result;
   });
+
+/** Tell anyone watching a just-dropped player (by id) that he's available. */
+async function alertWatchers(leagueId: string, playerId: string, actorId: string, sport: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [{ data: player }, { data: waiver }] = await Promise.all([
+    sport === "nfl"
+      ? supabaseAdmin.from("nfl_players").select("full_name").eq("id", playerId).maybeSingle()
+      : supabaseAdmin.from("fantasy_players").select("full_name").eq("sport", sport).eq("id", playerId).maybeSingle(),
+    supabaseAdmin.from("league_waiver_assets").select("waiver_until").eq("league_id", leagueId).eq("asset_sport", sport).eq("player_key", playerId).maybeSingle(),
+  ]);
+  const until = (waiver?.waiver_until as string | undefined) ?? null;
+  const n = await import("./notify.server");
+  await n.notifyWatchedDrop({
+    leagueId,
+    playerId,
+    playerName: (player?.full_name as string | undefined) ?? "A player you're watching",
+    actorId,
+    waiverUntil: until && new Date(until).getTime() > Date.now() ? until : null,
+  });
+}
 
 /** Commissioner records a trade between two teams and applies it right away. */
 export const commishExecuteLeagueTrade = createServerFn({ method: "POST" })
@@ -1187,6 +1222,12 @@ export const playerDetail = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string; playerId: string }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
+    // Basketball, hockey, baseball and college players live in fantasy_players.
+    const sport = await leagueSport(data.leagueId);
+    if (isDailySport(sport)) {
+      const { getDailyPlayerDetail } = await import("./player-detail-daily.server");
+      return getDailyPlayerDetail(data.leagueId, data.playerId, context.userId, sport);
+    }
     const { getPlayerDetail } = await import("./player-detail.server");
     return getPlayerDetail(data.leagueId, data.playerId, context.userId);
   });

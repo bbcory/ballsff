@@ -33,6 +33,30 @@ export function removePlayerFromTeamWeekCache(
   });
 }
 
+/**
+ * After a lineup save: only the screens that show lineups and scores refetch,
+ * not every league query (bundle, standings, pool, settings…).
+ */
+export function invalidateLineup(qc: QueryClient, leagueId: string | null | undefined) {
+  if (!leagueId) return Promise.resolve();
+  return Promise.all(
+    (["teamweek", "my-team-open", "my-matchup", "scoreboard"] as const).map((k) =>
+      qc.invalidateQueries({ queryKey: ["engine", k, leagueId] }),
+    ),
+  );
+}
+
+/** After an add, drop, claim or trade: lineups plus rosters, the pool and waivers. */
+export function invalidateRosterMove(qc: QueryClient, leagueId: string | null | undefined) {
+  if (!leagueId) return Promise.resolve();
+  return Promise.all([
+    invalidateLineup(qc, leagueId),
+    ...(["pool", "rosters", "waivers", "watchlist", "transactions", "trade-hub", "player", "league"] as const).map((k) =>
+      qc.invalidateQueries({ queryKey: ["engine", k, leagueId] }),
+    ),
+  ]);
+}
+
 export const featuredLeagueQuery = queryOptions({
   queryKey: ["engine", "featured-league"],
   queryFn: () => featuredLeague(),

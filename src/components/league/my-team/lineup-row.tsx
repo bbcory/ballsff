@@ -21,6 +21,12 @@ function edgeTone(player: PlayerRow | null, starter: boolean) {
   return "bg-transparent";
 }
 
+/** Rough share of the game played, from the period alone (clocks differ by sport). */
+export function gameProgress(player: PlayerRow | null, totalPeriods: number): number | null {
+  if (!player || player.gameStatus !== "in" || player.isStale || !player.period) return null;
+  return Math.min(0.97, Math.max(0.03, (player.period - 0.5) / totalPeriods));
+}
+
 /** One tight lineup row: slot, headshot, player, game, points and projection. */
 export function LineupRow({
   slot,
@@ -29,6 +35,7 @@ export function LineupRow({
   locked,
   changed,
   onTap,
+  totalPeriods = 4,
 }: {
   slot: string;
   player: PlayerRow | null;
@@ -36,8 +43,11 @@ export function LineupRow({
   locked: boolean;
   changed?: boolean;
   onTap: () => void;
+  /** 4 quarters, 3 hockey periods, 9 innings. */
+  totalPeriods?: number;
 }) {
   const live = player?.gameStatus === "in" && !player.isStale;
+  const progress = gameProgress(player, totalPeriods);
   const injury = player?.injury && !/^(ACTIVE|A)$/i.test(player.injury) ? player.injury : "";
   return (
     <button
@@ -46,6 +56,11 @@ export function LineupRow({
       className="relative grid h-[46px] w-full grid-cols-[2.4rem_2.1rem_minmax(0,1fr)_auto] items-center gap-2 pl-2.5 pr-3 text-left transition-colors active:bg-surface-2"
     >
       <span className={`absolute inset-y-1.5 left-0 w-[3px] rounded-r ${edgeTone(player, starter)}`} />
+      {progress !== null && (
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-success/15">
+          <span className="block h-full bg-success/70" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </span>
+      )}
       <span
         className={`flex h-6 items-center justify-center rounded-md text-[10px] font-bold uppercase tracking-wide ${
           starter ? "bg-primary/15 text-primary" : "bg-surface-2 text-muted-foreground"

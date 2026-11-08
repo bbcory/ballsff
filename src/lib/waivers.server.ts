@@ -72,6 +72,18 @@ export async function placeOnWaivers(leagueId: string, playerId: string) {
 }
 
 /** True while the player is still locked behind the waiver period. */
+/** Every player currently on waivers in a league → when he clears (ISO). One read for the pickup board. */
+export async function waiverUntilMap(leagueId: string, sport: string): Promise<Map<string, string>> {
+  const db = await admin();
+  const { data } = await db
+    .from("league_waiver_assets")
+    .select("player_key, waiver_until")
+    .eq("league_id", leagueId)
+    .eq("asset_sport", sport)
+    .gt("waiver_until", new Date().toISOString());
+  return new Map((data ?? []).map((r) => [String(r.player_key), String(r.waiver_until)]));
+}
+
 export async function isOnWaivers(leagueId: string, playerId: string) {
   const db = await admin();
   const sport = await leagueSport(leagueId);

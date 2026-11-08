@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { AskBallerButton } from "@/components/baller/ask-button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Star, Trophy } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, ChevronRight, Crown, Radio, Star, Trophy } from "lucide-react";
 
 import { Movement } from "@/components/league/movement";
 import { TeamLogo } from "@/components/league/identity";
@@ -510,6 +510,11 @@ export function EngineStandings() {
               </li>
             ))}
           </ol>
+          {rows.length > 0 && (
+            <Link to="/standings" className="mt-2 flex min-h-10 items-center justify-center gap-1 rounded-lg border border-border text-[11px] font-semibold uppercase tracking-widest text-primary">
+              Full standings <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
         </>
       ) : (
         <>

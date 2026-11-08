@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { KeyRound } from "lucide-react";
@@ -13,7 +14,7 @@ export function AdminPasswordReset({ userId, name }: { userId: string; name: str
   const [busy, setBusy] = useState(false);
 
   async function run() {
-    if (!window.confirm(`Set a temporary password for ${name}? Their current password stops working.`)) return;
+    if (!(await askConfirm({ title: `Set a temporary password for ${name}?`, description: "Their current password stops working.", confirmLabel: "Set password", destructive: true }))) return;
     setBusy(true);
     try {
       setTemp((await reset({ data: { userId } })).password);

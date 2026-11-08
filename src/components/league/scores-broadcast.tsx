@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageCircle } from "lucide-react";
 
 import { TeamLogo } from "@/components/league/identity";
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -59,30 +59,56 @@ function marginNote(a: ScoreboardSide, b: ScoreboardSide) {
   return `${leader.abbr?.trim() || leader.name} +${Math.abs(chance.margin).toFixed(1)}`;
 }
 
+/** One dot per starter still to play (filled = playing now). */
+function LeftDots({ side }: { side: ScoreboardSide }) {
+  const live = Math.max(0, side.inPlay);
+  const waiting = Math.max(0, side.yetToPlay);
+  if (live + waiting === 0) return null;
+  const shown = Math.min(live + waiting, 9);
+  return (
+    <span className="flex items-center gap-0.5" aria-label={`${live} playing, ${waiting} yet to play`}>
+      {Array.from({ length: shown }, (_, i) => (
+        <span key={i} className={`h-1.5 w-1.5 rounded-full ${i < live ? "bg-success" : "border border-muted-foreground/60"}`} />
+      ))}
+    </span>
+  );
+}
+
 function SideRow({
   side,
   other,
   you,
   big = false,
+  pct,
 }: {
   side: ScoreboardSide;
   other: ScoreboardSide;
   you: boolean;
   big?: boolean;
+  /** This side's win chance, 0–100. */
+  pct?: number;
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
       <span className="flex min-w-0 items-center gap-2">
         <TeamLogo name={side.name} path={side.logo_url ?? null} size={big ? 32 : 28} />
-        <span className={`truncate ${big ? "text-sm" : "text-sm"} font-medium`}>{side.name}</span>
-        <ManagerLink teamId={side.id} />
-        {you && (
-          <span className="rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">
-            You
+        <span className="min-w-0">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-sm font-medium">{side.name}</span>
+            <ManagerLink teamId={side.id} />
+            {you && (
+              <span className="rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">
+                You
+              </span>
+            )}
           </span>
-        )}
+          <LeftDots side={side} />
+        </span>
       </span>
       <span className="flex shrink-0 items-baseline gap-2">
+        {pct !== undefined && (
+          <span className={`text-[11px] font-bold tabular-nums ${pct >= 50 ? "text-primary" : "text-muted-foreground"}`}>{Math.round(pct)}%</span>
+        )}
         <span className="text-[11px] text-muted-foreground">
           {(side.liveProjected ?? side.projected).toFixed(1)} proj
         </span>
@@ -163,7 +189,10 @@ export function PinnedMyMatchupCard({
   myTeamId: string | null;
   rivalryName?: string;
 }) {
-  const chance = winChance(game.home, game.away);
+  // Your team always on top and on the "mine" side of the win bar.
+  const mineSide = game.away.id === myTeamId ? game.away : game.home;
+  const theirSide = mineSide === game.home ? game.away : game.home;
+  const chance = winChance(mineSide, theirSide);
   return (
     <div className="relative overflow-hidden rounded-xl border border-primary/40 bg-surface-2/70 p-3 shadow-sm">
       <span className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden />
@@ -178,31 +207,35 @@ export function PinnedMyMatchupCard({
         </span>
         {statusPill(game.home, game.away)}
       </div>
-      <div className="space-y-1.5">
-        <SideRow side={game.home} other={game.away} you={game.home.id === myTeamId} big />
-        <SideRow side={game.away} other={game.home} you={game.away.id === myTeamId} big />
-      </div>
+      <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="block space-y-1.5" aria-label="Open your matchup">
+        <SideRow side={mineSide} other={theirSide} you={mineSide.id === myTeamId} big pct={chance.mine} />
+        <SideRow side={theirSide} other={mineSide} you={theirSide.id === myTeamId} big pct={chance.theirs} />
+      </Link>
       <div className="mt-2 border-t border-border/60 pt-2">
         <WinBar
           chance={chance}
-          mineLabel={game.home.abbr || game.home.name}
-          themLabel={game.away.abbr || game.away.name}
+          mineLabel={mineSide.abbr || mineSide.name}
+          themLabel={theirSide.abbr || theirSide.name}
           compact
         />
       </div>
       <div className="mt-2 grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-2">
         <div>
           <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            {game.home.abbr || game.home.name} leaders
+            {mineSide.abbr || mineSide.name} leaders
           </p>
-          <StarterRows side={game.home} />
+          <StarterRows side={mineSide} />
         </div>
         <div>
           <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            {game.away.abbr || game.away.name} leaders
+            {theirSide.abbr || theirSide.name} leaders
           </p>
-          <StarterRows side={game.away} />
+          <StarterRows side={theirSide} />
         </div>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border/60 pt-2">
+        <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="flex h-9 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">Open matchup</Link>
+        <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} hash="talk" className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border text-xs font-semibold"><MessageCircle className="h-3.5 w-3.5" />Talk</Link>
       </div>
     </div>
   );
@@ -229,6 +262,16 @@ export function MatchupBroadcastCard({
       )}
       <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
         <span>{statusPill(game.home, game.away)}</span>
+        <span className="flex items-center gap-0.5">
+        <Link
+          to="/scores/$week/$home"
+          params={{ week: String(game.week), home: game.home.id }}
+          hash="talk"
+          aria-label={`Matchup talk: ${game.home.name} vs ${game.away.name}`}
+          className="flex min-h-8 items-center rounded px-1.5 hover:bg-surface-2"
+        >
+          <MessageCircle className="h-3.5 w-3.5" />
+        </Link>
         <button
           type="button"
           aria-expanded={open}
@@ -238,6 +281,7 @@ export function MatchupBroadcastCard({
         >
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
+        </span>
       </div>
       <Link
         to="/scores/$week/$home"
@@ -245,8 +289,8 @@ export function MatchupBroadcastCard({
         className="block px-3 pb-3"
       >
         <div className="space-y-1.5">
-          <SideRow side={game.home} other={game.away} you={game.home.id === myTeamId} />
-          <SideRow side={game.away} other={game.home} you={game.away.id === myTeamId} />
+          <SideRow side={game.home} other={game.away} you={game.home.id === myTeamId} pct={chance.mine} />
+          <SideRow side={game.away} other={game.home} you={game.away.id === myTeamId} pct={chance.theirs} />
         </div>
         <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">
           <span>{marginNote(game.home, game.away)}</span>

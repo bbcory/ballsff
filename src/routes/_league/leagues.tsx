@@ -49,11 +49,14 @@ function LeaguesPage() {
   const requestedSport = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("sport") : null;
   const initialSport: "nfl" | DailySport = isDailySport(requestedSport) ? requestedSport : "nfl";
   const [sport, setSport] = useState<"nfl" | DailySport>(initialSport);
+  // Most new people were invited: show Join first until they have a league.
+  const [mode, setMode] = useState<"join" | "create" | null>(null);
   const activeLeagueCtx = useActiveLeague();
   const searchSport = useRouterState({ select: (st) => (st.location.search as { sport?: string }).sport });
   useEffect(() => {
     if (searchSport === "nfl" || isDailySport(searchSport)) {
       setSport(searchSport);
+      setMode("create");
       document.getElementById("create-league")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [searchSport]);
@@ -105,6 +108,7 @@ function LeaguesPage() {
   }
 
   const leagues = (data?.leagues ?? []).filter((l) => ((l as { sport?: string }).sport ?? "nfl") === sport);
+  const shown = mode ?? ((data?.leagues ?? []).length === 0 && searchSport == null ? "join" : "create");
   const activeLeagueIdForSport = activeLeagueCtx.activeLeagueId;
   const sportName = FANTASY_SPORTS[sport].label;
 
@@ -117,13 +121,21 @@ function LeaguesPage() {
           {leagues.map((l) => (
             <div key={l.id} className="flex items-center gap-3 px-4 py-3">
               <Users className="h-4 w-4 shrink-0 text-primary" />
-              <span className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeLeagueCtx.activeLeagueId !== l.id) activeLeagueCtx.switchLeague(l.id);
+                  void navigate({ to: "/" });
+                }}
+                className="min-w-0 flex-1 text-left active:opacity-70"
+                aria-label={`Open ${l.name}`}
+              >
                 <span className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold">{l.name}</span>{l.isDynasty && <DynastyCrown />}</span>
                 <span className="block text-[11px] uppercase text-muted-foreground">
                   {l.isTest ? "Test league" : `${l.season} season`} · {l.role === "member" ? "Member" : "Commissioner"}
                   {l.myTeamName ? ` · ${l.myTeamName}` : " · No team yet"}
                 </span>
-              </span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -150,9 +162,18 @@ function LeaguesPage() {
       )}
       
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
-      <form id="create-league" onSubmit={submitCreate} className="scroll-mt-24 space-y-4">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Join or create">
+        {(["join", "create"] as const).map((m) => (
+          <button key={m} type="button" role="tab" aria-selected={shown === m} onClick={() => setMode(m)}
+            className={`h-10 rounded-lg text-xs font-bold uppercase ${shown === m ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+            {m === "join" ? "Join with a code" : `Create a ${sportNoun(sport)} league`}
+          </button>
+        ))}
+      </div>
+
+      {shown === "create" && <form id="create-league" onSubmit={submitCreate} className="scroll-mt-24 space-y-4">
         <div className="panel space-y-3 p-4">
           <div className="flex items-center gap-2">
             <Plus className="h-4 w-4 text-primary" />
@@ -232,10 +253,10 @@ function LeaguesPage() {
         </div>
 
         {showSettings && <LeagueSettingsForm value={settings} onChange={setSettings} sport={sport} scoringFormat={format} />}
-      </form>
+      </form>}
 
 
-      <form onSubmit={submitJoin} className="panel space-y-3 p-4">
+      {shown === "join" && <form onSubmit={submitJoin} className="panel space-y-3 p-4">
         <div className="flex items-center gap-2">
           <LogIn className="h-4 w-4 text-primary" />
           <h2 className="text-sm font-bold uppercase tracking-wide">Join a league</h2>
@@ -253,7 +274,7 @@ function LeaguesPage() {
         <Button type="submit" variant="outline" className="h-11 w-full" disabled={busy !== null || code.trim().length < 4}>
           {busy === "join" ? "Joining…" : "Join league"}
         </Button>
-      </form>
+      </form>}
 
       <p className="flex items-center justify-center gap-1.5 pb-2 text-[11px] text-muted-foreground">
         <Shield className="h-3 w-3" /> Every league is private and separate.
@@ -300,7 +321,7 @@ function TeamsPanel() {
         <Users className="h-4 w-4 text-primary" />
         <h2 className="text-sm font-bold uppercase tracking-wide">Teams in {activeLeague?.name ?? "this league"}</h2>
       </div>
-      {err && <p className="text-sm text-red-400">{err}</p>}
+      {err && <p className="text-sm text-destructive">{err}</p>}
       <div className="divide-y divide-border">
         {teams.map((t) => (
           <div key={t.id} className="flex items-center gap-2 py-2.5">
@@ -465,7 +486,7 @@ function DangerZone() {
         Deleting {leagueName} wipes its teams, rosters, draft, scores, trades and chat for everyone. It can't be
         undone.
       </p>
-      {err && <p className="text-sm text-red-400">{err}</p>}
+      {err && <p className="text-sm text-destructive">{err}</p>}
 
       {step === 0 && (
         <Button

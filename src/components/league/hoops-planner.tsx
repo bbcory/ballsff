@@ -5,6 +5,8 @@
  * hoops.server.ts (getHoopsWeekGrid, setHoopsDayStart, getHoopsStreams,
  * getHoopsTonight, saveHoopsLimits).
  */
+import { invalidateLineup, invalidateRosterMove } from "@/lib/engine-queries";
+import { askConfirm } from "@/components/confirm-host";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -59,12 +61,12 @@ export function HoopsWeekGrid({ leagueId, teamId, week, canEdit }: { leagueId: s
   const q = useQuery({ queryKey: ["engine", "hoops-grid", leagueId, teamId, week], queryFn: () => gridFn({ data: { leagueId, teamId, week } }), staleTime: 30_000 });
   const toggle = useMutation({
     mutationFn: (v: { day: string; playerId: string; start: boolean }) => setFn({ data: { leagueId, teamId, ...v } }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["engine"] }),
+    onSuccess: () => void Promise.all([qc.invalidateQueries({ queryKey: ["engine", "hoops-grid", leagueId] }), invalidateLineup(qc, leagueId)]),
     onError: (e: Error) => toast.error(e.message),
   });
   const fill = useMutation({
     mutationFn: () => fillFn({ data: { leagueId, teamId, week } }),
-    onSuccess: (r) => { toast.success(r.days ? `Best lineup set for ${r.days} day${r.days === 1 ? "" : "s"}.` : "This week is over."); void qc.invalidateQueries({ queryKey: ["engine"] }); },
+    onSuccess: (r) => { if (r.days) toast.success(`Best lineup set for ${r.days} day${r.days === 1 ? "" : "s"}.`); else toast.info("This week is over."); void Promise.all([qc.invalidateQueries({ queryKey: ["engine", "hoops-grid", leagueId] }), invalidateLineup(qc, leagueId)]); },
     onError: (e: Error) => toast.error(e.message),
   });
   const g = q.data;
@@ -143,7 +145,7 @@ export function HoopsStreams({ leagueId, teamId, canEdit, sport }: { leagueId: s
   const q = useQuery({ queryKey: ["engine", "hoops-streams", leagueId, teamId], queryFn: () => fn({ data: { leagueId, teamId } }), staleTime: 5 * 60_000 });
   const add = useMutation({
     mutationFn: (v: { addId: string; dropId: string | null }) => addFn({ data: { leagueId, teamId, ...v } }),
-    onSuccess: () => { toast.success("Added."); void qc.invalidateQueries({ queryKey: ["engine"] }); },
+    onSuccess: () => { toast.success("Added."); void Promise.all([qc.invalidateQueries({ queryKey: ["engine", "hoops-streams", leagueId] }), qc.invalidateQueries({ queryKey: ["engine", "hoops-grid", leagueId] }), invalidateRosterMove(qc, leagueId)]); },
     onError: (e: Error) => toast.error(e.message),
   });
   const d = q.data;
@@ -167,7 +169,7 @@ export function HoopsStreams({ leagueId, teamId, canEdit, sport }: { leagueId: s
                   <span className="text-[9px] uppercase text-muted-foreground">pts</span>
                 </span>
                 {canEdit && d.drop ? (
-                  <Button size="sm" variant="outline" className="h-8 shrink-0 px-2 text-[11px]" disabled={add.isPending || left === 0} onClick={() => { if (window.confirm(`Add ${s.name} and drop ${d.drop!.name}?`)) add.mutate({ addId: s.id, dropId: d.drop!.id }); }}>Swap</Button>
+                  <Button size="sm" variant="outline" className="h-8 shrink-0 px-2 text-[11px]" disabled={add.isPending || left === 0} onClick={async () => { if (await askConfirm({ title: `Add ${s.name}?`, description: `${d.drop!.name} is dropped to make room.`, confirmLabel: "Swap" })) add.mutate({ addId: s.id, dropId: d.drop!.id }); }}>Swap</Button>
                 ) : null}
               </li>
             ))}

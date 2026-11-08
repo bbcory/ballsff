@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { getAutoRankSettings, setAutoRank } from "@/lib/auto-rank.functions";
 import { DesignSwitch, SpeedReadoutSwitch } from "@/components/admin/design-switch";
 import { PffSwitch } from "@/components/admin/pff-switch";
@@ -429,7 +430,7 @@ function AutoRankPanel() {
                 variant={on ? "default" : "outline"}
                 disabled={busy !== null}
                 onClick={async () => {
-                  if (!on && !window.confirm(`Replace your ${s.label.toLowerCase()} rankings with the auto board? It will keep updating weekly.`)) return;
+                  if (!on && !(await askConfirm({ title: `Replace your ${s.label.toLowerCase()} rankings with the auto board?`, description: "It will keep updating weekly.", confirmLabel: "Replace" }))) return;
                   setBusy(s.sport);
                   try {
                     const next = await save({ data: { sport: s.sport, enabled: !on } });

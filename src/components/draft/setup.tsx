@@ -1,4 +1,5 @@
 /** Pre-draft state: order, rounds, clock — folded into the room itself. */
+import { askConfirm } from "@/components/confirm-host";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -247,8 +248,8 @@ function LotteryCard({ teamCount }: { teamCount: number }) {
         <button
           type="button"
           disabled={busy || teamCount < 2}
-          onClick={() => {
-            if (!window.confirm("Run the official lottery? This replaces the current order.")) return;
+          onClick={async () => {
+            if (!(await askConfirm({ title: "Run the official lottery?", description: "This replaces the current draft order.", confirmLabel: "Run lottery" }))) return;
             setBusy(true);
             void run({ data: { leagueId: activeLeagueId! } })
               .then(() => {

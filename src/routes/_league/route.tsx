@@ -34,6 +34,7 @@ import {
   UserSquare2,
   Repeat,
   LogOut,
+  ChevronDown,
 } from "lucide-react";
 
 import { leagueDataQuery } from "@/lib/league-queries";
@@ -75,7 +76,7 @@ export const Route = createFileRoute("/_league")({
 });
 
 type NavLink = { to: string; label: string; icon: typeof Users; hint?: string };
-type NavSection = { label: string; items: NavLink[] };
+type NavSection = { label: string; items: NavLink[]; collapsed?: boolean };
 
 const SECTIONS: NavSection[] = [
   {
@@ -92,7 +93,6 @@ const SECTIONS: NavSection[] = [
       { to: "/trades", label: "Trades", icon: ArrowLeftRight, hint: "Propose and review" },
       { to: "/trade-calc", label: "Trade Calc", icon: Calculator, hint: "Is it fair?" },
       { to: "/watchlist", label: "Watchlist", icon: Star, hint: "Tracked players and the trade block" },
-      { to: "/safety", label: "Safety & Privacy", icon: ShieldCheck, hint: "Blocking, reports and visibility" },
     ],
   },
   {
@@ -111,6 +111,7 @@ const SECTIONS: NavSection[] = [
   {
     label: "Season",
     items: [
+      { to: "/standings", label: "Standings", icon: ListOrdered, hint: "Records, streaks and the playoff line" },
       { to: "/schedule", label: "Schedule", icon: CalendarDays, hint: "Every week, every opponent" },
       { to: "/playoffs", label: "Playoffs", icon: Trophy, hint: "Seeds and the bracket" },
       { to: "/superlatives", label: "Superlatives", icon: Medal, hint: "Season awards: best draft, luckiest team and more" },
@@ -128,6 +129,7 @@ const SECTIONS: NavSection[] = [
       { to: "/rules", label: "Rules", icon: ScrollText, hint: "The rulebook" },
       { to: "/leagues", label: "Leagues", icon: Plus, hint: "Create or join a league" },
       { to: "/league-settings", label: "Settings", icon: Settings2, hint: "Roster, scoring, draft, waivers, trades" },
+      { to: "/safety", label: "Safety & Privacy", icon: ShieldCheck, hint: "Blocking, reports and visibility" },
     ],
   },
 ];
@@ -165,6 +167,30 @@ function LeagueGate({ children }: { children: ReactNode }) {
 }
 
 
+/**
+ * Before the draft there are no lineups or scores yet: Scores and My Team
+ * point at the draft instead of showing empty screens.
+ */
+function PreDraftGate({ children }: { children: ReactNode }) {
+  const { activeLeague } = useActiveLeague();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const preDraft = activeLeague?.status === "setup" || activeLeague?.status === "drafting";
+  if (!preDraft || (pathname !== "/scores" && pathname !== "/roster")) return <>{children}</>;
+  return (
+    <div className="mx-auto max-w-sm px-2 py-10 text-center">
+      <p className="font-display text-2xl uppercase">{activeLeague?.status === "drafting" ? "The draft is on" : "Draft first"}</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {pathname === "/scores" ? "Matchups and scores start once your league has drafted." : "Your team fills up in the draft. Until then, queue players and check the draft order."}
+      </p>
+      <div className="mt-4 grid gap-2">
+        <Link to="/draft" className="flex h-11 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">{activeLeague?.status === "drafting" ? "Go to the draft room" : "Draft room & queue"}</Link>
+        <Link to="/draft-order" className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold">Draft order</Link>
+        <Link to="/players" className="text-xs font-semibold text-primary">Browse players</Link>
+      </div>
+    </div>
+  );
+}
+
 /** Shows which league and team you're in, right at the top of the menu. */
 function MenuContext() {
   const { activeLeague } = useActiveLeague();
@@ -179,13 +205,11 @@ function MenuContext() {
   );
 }
 
-function LeagueLayout() {
-  const { ready, user, profile, signOut } = useAuth();
-  const navigate = useNavigate();
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-
-  
+/**
+ * The League menu. Rendered inside ActiveLeagueProvider so it sees the real
+ * active league (Knockout's Chopping Block, commissioner links, folded Draft).
+ */
+function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onOpenChange: (open: boolean) => void; onSignOut: () => void }) {
   const formulasPublished = useFormulasPublished();
   const commissioner = useCommish();
   let sections: NavSection[] = formulasPublished
@@ -202,6 +226,9 @@ function LeagueLayout() {
       )
     : SECTIONS;
   const { activeLeague: koLeague } = useActiveLeague();
+  // Once the league has drafted, the seven draft links fold up so the menu stays short.
+  const drafted = Boolean(koLeague && koLeague.status !== "setup" && koLeague.status !== "drafting");
+  if (drafted) sections = sections.map((sec) => (sec.label === "Draft" ? { ...sec, collapsed: true } : sec));
   if (koLeague?.isKnockout) {
     sections = sections.map((sec) =>
       sec.label === "Season"
@@ -224,6 +251,78 @@ function LeagueLayout() {
         : sec,
     );
   }
+
+  return (
+        <Sheet open={open} onOpenChange={onOpenChange}>
+          <SheetContent
+            side="right"
+            className="w-[85vw] max-w-sm overflow-y-auto bg-background pt-[max(1rem,var(--safe-top))] pb-[max(1.5rem,var(--safe-bottom))]"
+          >
+            <SheetHeader>
+              <SheetTitle className="uppercase tracking-tight">League</SheetTitle>
+            </SheetHeader>
+            <MenuContext />
+            <div className="mt-4 space-y-5">
+              {sections.map((section) => {
+                const links = section.items.map((item) => (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        className="flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-colors active:bg-surface-2"
+                        activeProps={{ className: "bg-surface-2 ring-1 ring-primary/30" }}
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2"><item.icon className="h-4 w-4 text-primary" /></span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-foreground">
+                            {item.label}
+                          </span>
+                          {item.hint && (
+                            <span className="block text-[11px] text-muted-foreground">
+                              {item.hint}
+                            </span>
+                          )}
+                        </span>
+                      </Link>
+                    ));
+                return section.collapsed ? (
+                  <details key={section.label} className="group">
+                    <summary className="mb-1.5 flex cursor-pointer list-none items-center justify-between text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground [&::-webkit-details-marker]:hidden">
+                      {section.label}
+                      <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="space-y-0.5">{links}</div>
+                  </details>
+                ) : (
+                  <div key={section.label}>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      {section.label}
+                    </p>
+                    <div className="space-y-0.5">{links}</div>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground"
+              >
+                <LogOut className="h-4 w-4" /> Sign out
+              </button>
+            </div>
+          </SheetContent>
+        </Sheet>
+  );
+}
+
+function LeagueLayout() {
+  const { ready, user, profile, signOut } = useAuth();
+  const navigate = useNavigate();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Every hook must run before the early splash/welcome returns below.
+  const mainRef = useRef<HTMLElement>(null);
+
+  
 
   useEffect(() => {
     if (ready && !user && pathname !== "/") {
@@ -300,7 +399,6 @@ function LeagueLayout() {
   if (!ready || !user || pendingChooser) return <Splash />;
 
   const kbOpen = keyboard !== null;
-  const mainRef = useRef<HTMLElement>(null);
 
   return (
     <ActiveLeagueProvider>
@@ -324,7 +422,9 @@ function LeagueLayout() {
         <PullToRefresh scrollRef={mainRef} className={isDraftRoom || pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}>
         <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : `px-3 [html[data-design=premium]_&]:px-4 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}`}>
           <LeagueGate>
-            <PageTransition><Outlet /></PageTransition>
+            <PreDraftGate>
+              <PageTransition><Outlet /></PageTransition>
+            </PreDraftGate>
           </LeagueGate>
 
         </div>
@@ -338,55 +438,7 @@ function LeagueLayout() {
       <DraftRevealAuto />
 
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent
-          side="right"
-          className="w-[85vw] max-w-sm overflow-y-auto bg-background pt-[max(1rem,var(--safe-top))] pb-[max(1.5rem,var(--safe-bottom))]"
-        >
-          <SheetHeader>
-            <SheetTitle className="uppercase tracking-tight">League</SheetTitle>
-          </SheetHeader>
-          <MenuContext />
-          <div className="mt-4 space-y-5">
-            {sections.map((section) => (
-              <div key={section.label}>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  {section.label}
-                </p>
-                <div className="space-y-0.5">
-                  {section.items.map((item) => (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      className="flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-colors active:bg-surface-2"
-                      activeProps={{ className: "bg-surface-2 ring-1 ring-primary/30" }}
-                    >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2"><item.icon className="h-4 w-4 text-primary" /></span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-foreground">
-                          {item.label}
-                        </span>
-                        {item.hint && (
-                          <span className="block text-[11px] text-muted-foreground">
-                            {item.hint}
-                          </span>
-                        )}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground"
-            >
-              <LogOut className="h-4 w-4" /> Sign out
-            </button>
-          </div>
-        </SheetContent>
-      </Sheet>
+      <LeagueMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} onSignOut={() => void signOut()} />
 
       {!isDraftRoom && !keyboard && (
       <nav data-app-nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">

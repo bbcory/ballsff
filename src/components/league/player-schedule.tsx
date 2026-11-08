@@ -3,9 +3,9 @@ import { Info } from "lucide-react";
 import type { EspnPlayerGame } from "@/lib/espn-players.server";
 
 function ratingTone(rating: number) {
-  if (rating >= 9) return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+  if (rating >= 9) return "bg-success/15 text-success border-success/30";
   if (rating >= 7) return "bg-lime-500/15 text-lime-400 border-lime-500/30";
-  if (rating >= 5) return "bg-amber-500/15 text-amber-400 border-amber-500/30";
+  if (rating >= 5) return "bg-warning/15 text-warning border-warning/30";
   if (rating >= 3) return "bg-orange-500/15 text-orange-400 border-orange-500/30";
   return "bg-destructive/15 text-destructive border-destructive/30";
 }
@@ -36,7 +36,7 @@ export function PlayerSchedule({ schedule, week }: { schedule: EspnPlayerGame[];
             <div className="absolute right-0 top-6 z-30 w-52 rounded-lg border border-border bg-popover p-2.5 text-[10px] leading-relaxed text-popover-foreground shadow-lg">
               <p className="mb-1.5 font-semibold uppercase tracking-wide text-muted-foreground">Matchup difficulty</p>
               <p className="mb-1.5">
-                The colored number rates the defense your player faces that week — <span className="font-semibold text-emerald-400">10</span> is the softest (smash spot), <span className="font-semibold text-destructive">1</span> is the toughest.
+                The colored number rates the defense your player faces that week — <span className="font-semibold text-success">10</span> is the softest (smash spot), <span className="font-semibold text-destructive">1</span> is the toughest.
               </p>
               <p>
                 Points are actual once the week is played; otherwise it's ESPN's projection, or an estimate marked "Est." for later weeks.

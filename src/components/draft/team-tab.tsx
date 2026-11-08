@@ -154,7 +154,7 @@ function PickChip({
       </span>
       {gradePick && gradePick.steal !== 0 && (
         <span
-          className={`num shrink-0 text-[10px] font-bold ${gradePick.steal > 0 ? "text-emerald-400" : "text-destructive"}`}
+          className={`num shrink-0 text-[10px] font-bold ${gradePick.steal > 0 ? "text-success" : "text-destructive"}`}
         >
           {gradePick.steal > 0 ? "+" : ""}
           {gradePick.steal}

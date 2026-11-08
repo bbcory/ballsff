@@ -139,7 +139,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
                     <PosChip position={p.position} />
                     <span>{p.nflTeam}</span>
                     {p.targetedBy.length > 0 && (
-                      <span className="text-amber-400">
+                      <span className="text-warning">
                         {p.targetedBy.length} team{p.targetedBy.length > 1 ? "s" : ""} want him
                       </span>
                     )}

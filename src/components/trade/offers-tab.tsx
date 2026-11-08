@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, X } from "lucide-react";
+import { Check, Repeat2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { askConfirm } from "@/components/confirm-host";
+import { PlayerHead } from "@/components/draft/shared";
+import { valueGradeTone } from "@/components/trade/value-grade";
+import { tradeValueGrade } from "@/lib/trade-scale";
 import { leagueTradesQuery, leagueTransactionsQuery } from "@/lib/engine-queries";
 import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
 import { logAction } from "@/lib/activity";
@@ -43,11 +47,13 @@ interface TradeRow {
   createdAt: string;
   reviewUntil?: string | null;
   parties: { teamId: string; isProposer: boolean; acceptedAt: string | null }[];
-  items: { id: string; playerId: string | null; fromTeamId: string; toTeamId: string; name: string; position: string; nflTeam: string }[];
+  items: { id: string; playerId: string | null; pickId?: string | null; fromTeamId: string; toTeamId: string; name: string; position: string; nflTeam: string }[];
 }
 
+export type CounterDraft = { otherTeam: string; send: string[]; receive: string[]; sendPicks: string[]; receivePicks: string[] };
+
 /** Open offers, completed trades and the transaction log. */
-export function OffersTab({ leagueId, hub, onNew }: { leagueId: string; hub: TradeHubData; onNew?: () => void }) {
+export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: string; hub: TradeHubData; onNew?: () => void; onCounter?: (draft: CounterDraft) => void }) {
   const qc = useQueryClient();
   const trades = useQuery(leagueTradesQuery(leagueId));
   const log = useQuery(leagueTransactionsQuery(leagueId));
@@ -64,6 +70,8 @@ export function OffersTab({ leagueId, hub, onNew }: { leagueId: string; hub: Tra
     return /[a-z]/i.test(t.abbr) ? t.abbr : t.name;
   };
   const tradeWindow = trades.data?.window ?? null;
+  const byPlayer = useMemo(() => new Map(hub.players.map((p) => [p.playerId, p])), [hub.players]);
+  const maxValue = useMemo(() => Math.max(1, ...hub.players.map((p) => p.value)), [hub.players]);
 
   const all = trades.data?.trades ?? [];
   const live = all.filter((t) => t.status === "pending" || t.status === "in_review");
@@ -81,6 +89,28 @@ export function OffersTab({ leagueId, hub, onNew }: { leagueId: string; hub: Tra
   }
 
   async function act(tradeId: string, action: "accept" | "reject" | "cancel" | "approve" | "veto") {
+    const trade = all.find((t) => t.id === tradeId);
+    if (action === "accept" && trade) {
+      const get = trade.items.filter((i) => i.toTeamId === myTeamId).map((i) => i.name);
+      const give = trade.items.filter((i) => i.fromTeamId === myTeamId).map((i) => i.name);
+      const othersPending = trade.parties.some((p) => p.teamId !== myTeamId && !p.acceptedAt);
+      const review = tradeWindow?.review === "commissioner" ? " It then goes to the commissioner." : tradeWindow?.review === "league_vote" ? ` It then sits in review for ${tradeWindow.reviewHours}h.` : " Rosters update right away.";
+      const ok = await askConfirm({
+        title: "Accept this trade?",
+        description: `You send ${give.join(", ") || "nothing"}. You get ${get.join(", ") || "nothing"}.${othersPending ? " The other teams still need to accept." : review}`,
+        confirmLabel: "Accept trade",
+      });
+      if (!ok) return;
+    }
+    if ((action === "veto" || action === "reject") && trade) {
+      const ok = await askConfirm({
+        title: action === "veto" ? "Veto this trade?" : "Reject this offer?",
+        description: action === "veto" ? "Every team in the deal is told it was vetoed." : "The other team is told you turned it down.",
+        confirmLabel: action === "veto" ? "Veto" : "Reject",
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     try {
       const res = await respond({ data: { leagueId, tradeId, action } });
@@ -150,14 +180,31 @@ export function OffersTab({ leagueId, hub, onNew }: { leagueId: string; hub: Tra
               const iSent = t.fromTeamId === myTeamId;
               const iReceived = needsMe(t);
               const inDeal = t.parties.some((p) => p.teamId === myTeamId);
+              const commishInDeal = isCommish && inDeal;
+              const twoTeam = t.parties.length <= 2;
+              const counter = () => {
+                const other = t.parties.find((p) => p.teamId !== myTeamId)?.teamId ?? (t.fromTeamId === myTeamId ? t.toTeamId : t.fromTeamId);
+                onCounter?.({
+                  otherTeam: other,
+                  send: t.items.filter((i) => i.fromTeamId === myTeamId && i.playerId).map((i) => i.playerId!),
+                  receive: t.items.filter((i) => i.toTeamId === myTeamId && i.playerId).map((i) => i.playerId!),
+                  sendPicks: t.items.filter((i) => i.fromTeamId === myTeamId && i.pickId).map((i) => i.pickId!),
+                  receivePicks: t.items.filter((i) => i.toTeamId === myTeamId && i.pickId).map((i) => i.pickId!),
+                });
+              };
               return (
-                <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr} highlight={iReceived}>
+                <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr} highlight={iReceived} byPlayer={byPlayer} maxValue={maxValue}>
                   <div className="flex flex-wrap gap-2">
                     {t.status === "pending" && iReceived && (
                       <>
                         <Button size="sm" disabled={busy} onClick={() => act(t.id, "accept")}>
                           <Check className="mr-1 h-3.5 w-3.5" /> Accept
                         </Button>
+                        {onCounter && twoTeam && (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={counter}>
+                            <Repeat2 className="mr-1 h-3.5 w-3.5" /> Counter
+                          </Button>
+                        )}
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "reject")}>
                           <X className="mr-1 h-3.5 w-3.5" /> Reject
                         </Button>
@@ -178,11 +225,14 @@ export function OffersTab({ leagueId, hub, onNew }: { leagueId: string; hub: Tra
                         </Button>
                       </>
                     )}
-                    {isCommish && (
+                    {/* Approve only exists once every team accepted; a commissioner in the deal doesn't judge it. */}
+                    {isCommish && !commishInDeal && (
                       <>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "approve")}>
-                          Approve
-                        </Button>
+                        {t.status === "in_review" && (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "approve")}>
+                            Approve
+                          </Button>
+                        )}
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "veto")}>
                           Veto
                         </Button>
@@ -206,7 +256,7 @@ export function OffersTab({ leagueId, hub, onNew }: { leagueId: string; hub: Tra
         ) : (
           <div className="space-y-3">
             {done.map((t) => (
-              <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr} />
+              <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr} byPlayer={byPlayer} maxValue={maxValue} />
             ))}
           </div>
         )}
@@ -241,15 +291,25 @@ function TradeCard({
   teamAbbr,
   children,
   highlight = false,
+  byPlayer,
+  maxValue,
 }: {
   trade: TradeRow;
   teamName: (id: string | null) => string;
   teamAbbr: (id: string | null) => string;
   children?: ReactNode;
   highlight?: boolean;
+  byPlayer: Map<string, TradeHubData["players"][number]>;
+  maxValue: number;
 }) {
   const teamIds = trade.parties.length ? trade.parties.map((p) => p.teamId) : [trade.fromTeamId, trade.toTeamId];
   const multi = teamIds.length > 2;
+  // Each side's haul as one league-relative Value Grade (current values; settled trades show today's values).
+  const sideValue = (teamId: string) =>
+    trade.items.filter((i) => i.toTeamId === teamId && i.playerId).reduce((t, i) => t + (byPlayer.get(i.playerId!)?.value ?? 0), 0);
+  const values = teamIds.map(sideValue);
+  const best = Math.max(...values);
+  const showValues = values.some((v) => v > 0);
   return (
     <article className={`panel p-4 ${highlight ? "ring-2 ring-primary" : ""}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -273,6 +333,15 @@ function TradeCard({
             <div key={teamId} className="rounded-lg border border-border bg-surface-2 p-2.5">
               <div className="mb-1 flex items-center justify-between gap-1">
                 <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-primary">{teamName(teamId)} gets</p>
+                {showValues && (() => {
+                  const v = sideValue(teamId);
+                  const g = tradeValueGrade(v, maxValue);
+                  return v > 0 ? (
+                    <span className={`num shrink-0 rounded border px-1 text-[10px] font-black ${valueGradeTone(g)}`} title="Combined Value Grade of what this side gets">
+                      {g}{v === best && values.filter((x) => x === best).length === 1 ? " ▲" : ""}
+                    </span>
+                  ) : null;
+                })()}
                 {trade.status === "pending" && party && (
                   <span className={`shrink-0 text-[9px] font-bold uppercase ${party.acceptedAt ? "text-success" : "text-muted-foreground"}`}>
                     {party.acceptedAt ? (party.isProposer ? "Proposed" : "Accepted") : "Deciding"}
@@ -282,15 +351,21 @@ function TradeCard({
               {received.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nothing</p>
               ) : (
-                <ul className="space-y-0.5 text-[13px]">
-                  {received.map((i) => (
-                    <li key={i.id} className="truncate">
-                      {i.name}{" "}
-                      <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                        {i.position}{multi ? ` · from ${teamAbbr(i.fromTeamId)}` : i.nflTeam ? ` · ${i.nflTeam}` : ""}
-                      </span>
-                    </li>
-                  ))}
+                <ul className="space-y-1 text-[13px]">
+                  {received.map((i) => {
+                    const hp = i.playerId ? byPlayer.get(i.playerId) : undefined;
+                    return (
+                      <li key={i.id} className="flex min-w-0 items-center gap-1.5">
+                        {i.playerId ? <PlayerHead name={i.name} headshot={hp?.headshot ?? null} position={i.position} nflTeam={i.nflTeam} size={22} round /> : null}
+                        <span className="min-w-0 truncate">
+                          {i.name}{" "}
+                          <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                            {i.position}{multi ? ` · from ${teamAbbr(i.fromTeamId)}` : i.nflTeam ? ` · ${i.nflTeam}` : ""}
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

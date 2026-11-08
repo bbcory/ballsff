@@ -72,6 +72,7 @@ import { Route as LeagueRosterRouteImport } from './routes/_league/roster'
 import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
 import { Route as LeagueSafetyRouteImport } from './routes/_league/safety'
 import { Route as LeagueScheduleRouteImport } from './routes/_league/schedule'
+import { Route as LeagueStandingsRouteImport } from './routes/_league/standings'
 import { Route as LeagueScoresRouteImport } from './routes/_league/scores'
 import { Route as LeagueSuperlativesRouteImport } from './routes/_league/superlatives'
 import { Route as LeagueTodayRouteImport } from './routes/_league/today'
@@ -530,6 +531,11 @@ const LeagueSafetyRoute = LeagueSafetyRouteImport.update({
 const LeagueScheduleRoute = LeagueScheduleRouteImport.update({
   id: '/schedule',
   path: '/schedule',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueStandingsRoute = LeagueStandingsRouteImport.update({
+  id: '/standings',
+  path: '/standings',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueScoresRoute = LeagueScoresRouteImport.update({
@@ -1362,6 +1368,7 @@ export interface FileRoutesByFullPath {
   '/rules': typeof LeagueRulesRoute
   '/safety': typeof LeagueSafetyRoute
   '/schedule': typeof LeagueScheduleRoute
+  '/standings': typeof LeagueStandingsRoute
   '/scores': typeof LeagueScoresRouteWithChildren
   '/superlatives': typeof LeagueSuperlativesRoute
   '/today': typeof LeagueTodayRoute
@@ -1567,6 +1574,7 @@ export interface FileRoutesByTo {
   '/rules': typeof LeagueRulesRoute
   '/safety': typeof LeagueSafetyRoute
   '/schedule': typeof LeagueScheduleRoute
+  '/standings': typeof LeagueStandingsRoute
   '/superlatives': typeof LeagueSuperlativesRoute
   '/today': typeof LeagueTodayRoute
   '/trade-calc': typeof LeagueTradeCalcRoute
@@ -1775,6 +1783,7 @@ export interface FileRoutesById {
   '/_league/rules': typeof LeagueRulesRoute
   '/_league/safety': typeof LeagueSafetyRoute
   '/_league/schedule': typeof LeagueScheduleRoute
+  '/_league/standings': typeof LeagueStandingsRoute
   '/_league/scores': typeof LeagueScoresRouteWithChildren
   '/_league/superlatives': typeof LeagueSuperlativesRoute
   '/_league/today': typeof LeagueTodayRoute
@@ -1986,6 +1995,7 @@ export interface FileRouteTypes {
     | '/rules'
     | '/safety'
     | '/schedule'
+    | '/standings'
     | '/scores'
     | '/superlatives'
     | '/today'
@@ -2191,6 +2201,7 @@ export interface FileRouteTypes {
     | '/rules'
     | '/safety'
     | '/schedule'
+    | '/standings'
     | '/superlatives'
     | '/today'
     | '/trade-calc'
@@ -2398,6 +2409,7 @@ export interface FileRouteTypes {
     | '/_league/rules'
     | '/_league/safety'
     | '/_league/schedule'
+    | '/_league/standings'
     | '/_league/scores'
     | '/_league/superlatives'
     | '/_league/today'
@@ -3074,6 +3086,13 @@ declare module '@tanstack/react-router' {
       path: '/schedule'
       fullPath: '/schedule'
       preLoaderRoute: typeof LeagueScheduleRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/standings': {
+      id: '/_league/standings'
+      path: '/standings'
+      fullPath: '/standings'
+      preLoaderRoute: typeof LeagueStandingsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/scores': {
@@ -4157,6 +4176,7 @@ interface LeagueRouteRouteChildren {
   LeagueRulesRoute: typeof LeagueRulesRoute
   LeagueSafetyRoute: typeof LeagueSafetyRoute
   LeagueScheduleRoute: typeof LeagueScheduleRoute
+  LeagueStandingsRoute: typeof LeagueStandingsRoute
   LeagueScoresRoute: typeof LeagueScoresRouteWithChildren
   LeagueSuperlativesRoute: typeof LeagueSuperlativesRoute
   LeagueTodayRoute: typeof LeagueTodayRoute
@@ -4241,6 +4261,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueRulesRoute: LeagueRulesRoute,
   LeagueSafetyRoute: LeagueSafetyRoute,
   LeagueScheduleRoute: LeagueScheduleRoute,
+  LeagueStandingsRoute: LeagueStandingsRoute,
   LeagueScoresRoute: LeagueScoresRouteWithChildren,
   LeagueSuperlativesRoute: LeagueSuperlativesRoute,
   LeagueTodayRoute: LeagueTodayRoute,

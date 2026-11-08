@@ -13,10 +13,23 @@ async function admin() {
   return supabaseAdmin;
 }
 
-const OUT_STATUSES = ["out", "ir", "doubtful", "suspended"];
+// Long names and the short codes the feeds use (O, D, IR, SUS, PUP).
+const OUT_STATUSES = ["out", "o", "ir", "doubtful", "d", "suspended", "sus", "pup"];
+
+type Slots = Awaited<ReturnType<typeof getTeamWeek>>["slots"];
+
+/** The best healthy bench player who can fill this slot this week, if any. */
+function benchFix(slots: Slots, slot: string): string {
+  const fits = (pos: string) => (slot === "FLEX" ? ["RB", "WR", "TE"].includes(pos) : slot === pos);
+  const pick = slots
+    .filter((s) => s.slot === "BN" && s.player && s.player.gameStatus === "pre" && !OUT_STATUSES.includes((s.player.injury || "").toLowerCase()) && fits(s.player.position))
+    .map((s) => s.player!)
+    .sort((a, b) => b.projected - a.projected)[0];
+  return pick ? ` Swap in ${pick.name} (${pick.projected.toFixed(1)} proj).` : " Nobody on your bench fits — check Players.";
+}
 
 /** One short sentence describing what's wrong with a lineup, or null when it's fine. */
-function describeProblem(slots: Awaited<ReturnType<typeof getTeamWeek>>["slots"]) {
+function describeProblem(slots: Slots) {
   const starters = slots.filter((s) => s.slot !== "BN" && s.slot !== "IR");
   const empty = starters.filter((s) => !s.player);
   const bye = starters.filter((s) => s.player && s.player.gameStatus === "bye");
@@ -26,18 +39,18 @@ function describeProblem(slots: Awaited<ReturnType<typeof getTeamWeek>>["slots"]
 
   if (empty.length) {
     const slotNames = [...new Set(empty.map((s) => s.slot))].join(", ");
-    return { key: "empty", text: `You have ${empty.length} empty starting spot${empty.length > 1 ? "s" : ""} (${slotNames}).` };
+    return { key: "empty", text: `You have ${empty.length} empty starting spot${empty.length > 1 ? "s" : ""} (${slotNames}).${benchFix(slots, empty[0]!.slot)}` };
   }
   if (bye.length) {
     const names = bye.map((s) => s.player!.name).slice(0, 2).join(" and ");
-    return { key: "bye", text: `${names} ${bye.length > 1 ? "are" : "is"} on bye and still in your lineup.` };
+    return { key: "bye", text: `${names} ${bye.length > 1 ? "are" : "is"} on bye and still in your ${bye[0]!.slot} spot.${benchFix(slots, bye[0]!.slot)}` };
   }
   if (out.length) {
     const first = out[0]!.player!;
     const extra = out.length > 1 ? ` (+${out.length - 1} more)` : "";
     return {
       key: "out",
-      text: `${first.name} is ${(first.injury || "out").toUpperCase()}${extra} and still starting.`,
+      text: `${first.name} is ${(first.injury || "out").toUpperCase()}${extra} and still starting at ${out[0]!.slot}.${benchFix(slots, out[0]!.slot)}`,
     };
   }
   return null;
@@ -49,7 +62,7 @@ export async function sweepLineupAlerts() {
   const { week } = await currentWeek();
   const { data: leagues } = await db
     .from("leagues")
-    .select("id")
+    .select("id, name, sport")
     .eq("status", "in_season")
     .limit(100);
 
@@ -58,6 +71,8 @@ export async function sweepLineupAlerts() {
 
   for (const league of leagues ?? []) {
     const leagueId = league.id as string;
+    // Daily sports have their own lineup alerts (hoops-alerts.server.ts).
+    if (league.sport && league.sport !== "nfl") continue;
     const { data: teams } = await db
       .from("teams_v2")
       .select("id, owner_user_id")
@@ -77,7 +92,7 @@ export async function sweepLineupAlerts() {
         .notifyLineupIssue({
           userId: team.owner_user_id as string,
           week,
-          problem: problem.text,
+          problem: `${league.name ? `${league.name}: ` : ""}${problem.text}`,
           dedupeKey: `lineup:${leagueId}:${week}:${team.id}:${problem.key}`,
         })
         .catch(() => null);

@@ -1,9 +1,9 @@
 import { DUES_LABELS, type DuesStatus } from "@/lib/league-types";
 
 const TONE: Record<DuesStatus, string> = {
-  paid: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
-  unpaid: "border-red-500/40 bg-red-500/10 text-red-300",
-  commish: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+  paid: "border-success/40 bg-success/10 text-success",
+  unpaid: "border-destructive/40 bg-destructive/10 text-destructive",
+  commish: "border-warning/40 bg-warning/10 text-warning",
 };
 
 export function DuesBadge({ status }: { status: DuesStatus }) {

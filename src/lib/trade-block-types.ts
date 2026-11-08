@@ -9,9 +9,9 @@ export const BLOCK_LABELS: Record<BlockStatus, string> = {
 };
 
 export const BLOCK_TONE: Record<BlockStatus, string> = {
-  shopping: "border-emerald-500/40 bg-emerald-500/15 text-emerald-400",
-  listening: "border-amber-500/40 bg-amber-500/15 text-amber-400",
-  untouchable: "border-rose-500/40 bg-rose-500/15 text-rose-400",
+  shopping: "border-success/40 bg-success/15 text-success",
+  listening: "border-warning/40 bg-warning/15 text-warning",
+  untouchable: "border-destructive/40 bg-destructive/15 text-destructive",
 };
 
 export interface HubPlayer {
@@ -54,7 +54,7 @@ export interface TradeHubData {
   myTeamId: string | null;
   isCommish: boolean;
   dynasty: boolean;
-  teams: { id: string; name: string; abbr: string }[];
+  teams: { id: string; name: string; abbr: string; ownerUserId?: string | null }[];
   players: HubPlayer[];
   picks: HubPick[];
   wants: HubWant[];

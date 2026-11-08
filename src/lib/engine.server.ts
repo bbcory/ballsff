@@ -529,7 +529,32 @@ export async function setTeamOwner(leagueId: string, teamId: string, userId: str
 }
 
 /** Player pool with league availability folded in. */
+/**
+ * Ten managers opening Players at once used to rebuild the same league-scored
+ * board ten times. Keep each answer for 60 s per server instance.
+ */
+const poolMemo = new Map<string, { at: number; value: Promise<Awaited<ReturnType<typeof buildPlayerPool>>> }>();
+const POOL_TTL_MS = 60_000;
+
 export async function getPlayerPool(leagueId: string, opts: { position?: string; search?: string; limit?: number }) {
+  const key = `${leagueId}|${opts.position ?? "ALL"}|${opts.search?.trim().toLowerCase() ?? ""}|${opts.limit ?? 500}`;
+  const hit = poolMemo.get(key);
+  if (hit && Date.now() - hit.at < POOL_TTL_MS) return hit.value;
+  const value = buildPlayerPool(leagueId, opts);
+  poolMemo.set(key, { at: Date.now(), value });
+  value.catch(() => poolMemo.delete(key));
+  if (poolMemo.size > 200) {
+    for (const [k, v] of poolMemo) if (Date.now() - v.at >= POOL_TTL_MS) poolMemo.delete(k);
+  }
+  return value;
+}
+
+/** Drop a league's cached pickup boards (after adds, drops and claims). */
+export function forgetPlayerPool(leagueId: string) {
+  for (const k of poolMemo.keys()) if (k.startsWith(`${leagueId}|`)) poolMemo.delete(k);
+}
+
+async function buildPlayerPool(leagueId: string, opts: { position?: string; search?: string; limit?: number }) {
   const db = await admin();
   const state = await syncNflState().catch(() => null);
   const sync = await syncNflPlayers(false);
@@ -546,9 +571,10 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
   if (opts.position && opts.position !== "ALL") q = q.eq("position", opts.position);
   if (opts.search?.trim()) q = q.ilike("search_name", `%${opts.search.trim().toLowerCase()}%`);
 
-  const [{ data: players }, { data: taken }] = await Promise.all([
+  const [{ data: players }, { data: taken }, waiverUntil] = await Promise.all([
     q,
     db.from("roster_spots").select("player_id, team_id").eq("league_id", leagueId),
+    import("./waivers.server").then((w) => w.waiverUntilMap(leagueId, "nfl")).catch(() => new Map<string, string>()),
   ]);
 
   const ownerByPlayer = new Map((taken ?? []).map((r) => [r.player_id, r.team_id]));
@@ -579,9 +605,10 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
     gameStateByTeam(season, week).catch(() => new Map()),
   ]);
   const scoring = { ...DEFAULT_SCORING, ...((ls?.scoring_json ?? {}) as object) };
+  const positionById = new Map((players ?? []).map((p) => [p.id, p.position ?? ""]));
   const scoredByPlayer = new Map(
     (weekStats ?? []).map((r) => {
-      const pos = (players ?? []).find((p) => p.id === r.player_id)?.position ?? "";
+      const pos = positionById.get(r.player_id) ?? "";
       return [r.player_id, Math.round(scoreStatLine(r.stats_json as Record<string, number>, pos, scoring) * 10) / 10] as const;
     }),
   );
@@ -609,6 +636,7 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
       rank: p.ppr_rank ?? 9999,
       order: i + 1,
       ownedByTeamId: ownerByPlayer.get(p.id) ?? null,
+      waiverUntil: waiverUntil.get(p.id) ?? null,
     })),
   };
 }

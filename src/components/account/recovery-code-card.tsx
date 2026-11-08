@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,7 +18,7 @@ export function RecoveryCodeCard() {
   const [busy, setBusy] = useState(false);
 
   async function make() {
-    if (q.data?.hasCode && !window.confirm("Replace your recovery code? The old one will stop working.")) return;
+    if (q.data?.hasCode && !(await askConfirm({ title: "Replace your recovery code?", description: "The old one will stop working.", confirmLabel: "Replace" }))) return;
     setBusy(true);
     try {
       const res = await create({});

@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -101,7 +102,7 @@ function Editor() {
     finally { setBusy(false); }
   };
   const doReset = async () => {
-    if (!confirm(`Clear the ${noun} board? Draft rooms will fall back to the engine.`)) return;
+    if (!(await askConfirm({ title: `Clear the ${noun} board?`, description: "Draft rooms will fall back to the engine.", confirmLabel: "Clear", destructive: true }))) return;
     await reset({ data: { sport } }); await qc.invalidateQueries({ queryKey: ["nba-rank-board"] }); toast.success("Board cleared");
   };
 

@@ -5,6 +5,7 @@
  * every grading job, so it finishes on its own; "Keep going" just speeds it up
  * while this page is open.
  */
+import { askConfirm } from "@/components/confirm-host";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Pause, Play, RotateCcw, Zap } from "lucide-react";
@@ -75,7 +76,7 @@ export function BBUpgradePanel() {
         {running && <Button type="button" size="sm" variant={auto ? "secondary" : "default"} onClick={() => setAuto(!auto)}>{auto ? <><Pause className="h-4 w-4" /> Stop speeding up</> : <><Play className="h-4 w-4" /> Keep going</>}</Button>}
         {running && <Button type="button" size="sm" variant="outline" disabled={act.isPending} onClick={() => { setAuto(false); act.mutate("pause"); }}><Pause className="h-4 w-4" /> Pause</Button>}
         {s.status === "paused" && <Button type="button" size="sm" disabled={act.isPending} onClick={() => act.mutate("resume")}><Play className="h-4 w-4" /> Resume</Button>}
-        {(running || s.status === "paused") && <Button type="button" size="sm" variant="ghost" disabled={act.isPending} onClick={() => { if (confirm("Start over from calibration? Every grade goes back through.")) act.mutate("restart"); }}><RotateCcw className="h-4 w-4" /> Start over</Button>}
+        {(running || s.status === "paused") && <Button type="button" size="sm" variant="ghost" disabled={act.isPending} onClick={async () => { if (await askConfirm({ title: "Start over from calibration?", description: "Every grade goes back through.", confirmLabel: "Start over", destructive: true })) act.mutate("restart"); }}><RotateCcw className="h-4 w-4" /> Start over</Button>}
       </div>
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
         {BB_SPORTS.map((sport) => (

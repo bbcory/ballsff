@@ -1,3 +1,4 @@
+import { ContactMember } from "@/components/account/contact-member";
 import { useMemo, useState } from "react";
 
 import { HubPlayerRow } from "./hub-bits";
@@ -58,6 +59,7 @@ export function BlockTab({
   const blockPicks = hub.picks.filter((p) => p.status && p.status !== "untouchable");
   const shoppingTeams = hub.wants.filter((w) => wantsLine(w));
   const maxValue = Math.max(1, ...hub.players.map((player) => player.value));
+  const ownerOf = (teamId: string) => hub.teams.find((t) => t.id === teamId)?.ownerUserId ?? null;
 
   return (
     <div className="space-y-3">
@@ -158,10 +160,16 @@ export function BlockTab({
                 )}
                 {p.listedAt && <span>Listed {listedAgo(p.listedAt)}</span>}
                 {p.asking && p.asking.length > 0 && <span className="text-foreground">Wants {p.asking.join(", ")}</span>}
-                {p.targetedBy.length > 0 && <span className="text-amber-400">{p.targetedBy.length} interested</span>}
+                {p.targetedBy.length > 0 && <span className="text-warning">{p.targetedBy.length} interested</span>}
                 {p.note && <span className="w-full truncate italic">"{p.note}"</span>}
               </div>
             )}
+            {hub.myTeamId && p.teamId !== hub.myTeamId && ownerOf(p.teamId) ? (
+              <div className="-mt-1 flex items-center gap-2 px-3 pb-2 pl-[58px]">
+                <ContactMember userId={ownerOf(p.teamId)!} name={teamName(p.teamId)} compact />
+                <span className="text-[11px] text-muted-foreground">Ask {teamName(p.teamId)} about him</span>
+              </div>
+            ) : null}
             </div>
           ))}
         </div>

@@ -536,6 +536,19 @@ export interface FeedRow {
   severity: string;
   publishedAt: string;
   source: string;
+  /** Our player ids named in the item (NFL wire, matched by ESPN id). */
+  playerIds?: string[];
+  /** ESPN athlete ids tagged on the article (daily sports use these as player ids). */
+  athleteIds?: string[];
+}
+
+/** ESPN tags each article with the athletes it covers; never match headlines by name. */
+function articleAthleteIds(a: { categories?: { type?: string; athleteId?: number | string; athlete?: { id?: number | string } }[] }): string[] {
+  const ids = (a.categories ?? [])
+    .filter((c) => c?.type === "athlete")
+    .map((c) => String(c.athleteId ?? c.athlete?.id ?? ""))
+    .filter(Boolean);
+  return [...new Set(ids)];
 }
 
 function toRow(r: {
@@ -546,8 +559,10 @@ function toRow(r: {
   severity: string;
   published_at: string;
   source: string;
+  player_ids?: string[] | null;
 }): FeedRow {
   return {
+    playerIds: r.player_ids ?? [],
     id: r.id,
     headline: r.headline,
     summary: r.summary,
@@ -571,7 +586,7 @@ export async function latestNews(limit = 20): Promise<FeedRow[]> {
   const db = await admin();
   const { data } = await db
     .from("news_items")
-    .select("id, headline, summary, url, severity, published_at, source")
+    .select("id, headline, summary, url, severity, published_at, source, player_ids")
     .order("published_at", { ascending: false })
     .limit(limit);
   return (data ?? []).map(toRow);
@@ -583,7 +598,7 @@ export async function newsForPlayer(playerId: string, limit = 10): Promise<FeedR
   const db = await admin();
   const { data } = await db
     .from("news_items")
-    .select("id, headline, summary, url, severity, published_at, source")
+    .select("id, headline, summary, url, severity, published_at, source, player_ids")
     .contains("player_ids", [playerId])
     .order("published_at", { ascending: false })
     .limit(limit);
@@ -622,6 +637,7 @@ export async function latestSportNews(sport: import("./sports-config").SportKey,
         severity: /injur|injured list|\bil\b|out |day-to-day|surgery|strain|sprain/.test(text) ? "injury" : "news",
         publishedAt: a.published ?? new Date().toISOString(),
         source: "ESPN",
+        athleteIds: articleAthleteIds(a),
       };
     }).filter((r) => r.headline && isEditorialSportsNews(r));
     sportNewsCache.set(key, { at: Date.now(), rows });
@@ -647,6 +663,7 @@ export async function latestNbaNews(limit = 15): Promise<FeedRow[]> {
           severity: /injur|out |questionable|doubtful|sprain|strain|surgery/.test(text) ? "injury" : "news",
           publishedAt: a.published ?? new Date().toISOString(),
           source: "ESPN",
+          athleteIds: articleAthleteIds(a),
         };
       }).filter((r) => r.headline);
       nbaCache = { at: Date.now(), rows };

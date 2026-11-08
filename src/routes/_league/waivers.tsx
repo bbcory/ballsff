@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -6,7 +7,8 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueWaiversQuery } from "@/lib/engine-queries";
+import { invalidateRosterMove, leagueWaiversQuery } from "@/lib/engine-queries";
+import { ClaimSheet, clearsLabel, type ClaimTarget } from "@/components/league/claim-sheet";
 import { cancelWaiverClaim, processWaiversNow, reorderWaiverClaims } from "@/lib/engine.functions";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { knockoutBoardQuery } from "@/lib/knockout-queries";
@@ -38,8 +40,9 @@ function WaiversPage() {
   const qc = useQueryClient();
   const openPlayer = useOpenPlayer();
   const waivers = useQuery(leagueWaiversQuery(activeLeagueId));
+  const [claimTarget, setClaimTarget] = useState<ClaimTarget | null>(null);
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ["engine"] });
+  const refresh = () => invalidateRosterMove(qc, activeLeagueId);
 
   const cancel = useMutation({
     mutationFn: (claimId: string) => cancelWaiverClaim({ data: { claimId } }),
@@ -107,8 +110,13 @@ function WaiversPage() {
                     {w.position} · {w.nflTeam}
                   </p>
                 </button>
-                <span className="shrink-0 text-[11px] text-muted-foreground">
-                  Clears {new Date(w.clearsAt).toLocaleString()}
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="text-[11px] text-muted-foreground">Clears {clearsLabel(w.clearsAt)}</span>
+                  {waivers.data?.myTeam && waivers.data.type !== "none" && (
+                    pending.some((c) => c.playerId === w.playerId)
+                      ? <span className="text-[10px] font-bold uppercase text-primary">Claimed</span>
+                      : <Button size="sm" className="h-8" onClick={() => setClaimTarget({ id: w.playerId, name: w.name, position: w.position, team: w.nflTeam, waiverUntil: w.clearsAt })}>Claim</Button>
+                  )}
                 </span>
               </li>
             ))}
@@ -130,7 +138,7 @@ function WaiversPage() {
           )}
         </div>
         {pending.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No claims in yet. Claim a player from Players.</p>
+          <p className="text-sm text-muted-foreground">No claims in yet. Tap Claim on a player above, or find one in <Link to="/players" className="font-semibold text-primary">Players</Link> (waiver players show a W tag).</p>
         ) : (
           <>
             {pending.length > 1 && (
@@ -205,6 +213,7 @@ function WaiversPage() {
           </ul>
         </section>
       )}
+      <ClaimSheet leagueId={activeLeagueId} player={claimTarget} onOpenChange={(o) => { if (!o) setClaimTarget(null); }} />
     </div>
   );
 }

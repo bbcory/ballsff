@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -55,7 +56,7 @@ function AdminWhatsNew() {
   async function save(status: "draft" | "published") {
     const clean = bullets.map((b) => b.trim()).filter(Boolean);
     if (!clean.length) { toast.error("Add at least one bullet"); return; }
-    if (status === "published" && !window.confirm("Publish this note? Everyone will see it once next time they open the app.")) return;
+    if (status === "published" && !(await askConfirm({ title: "Publish this note?", description: "Everyone will see it once next time they open the app.", confirmLabel: "Publish" }))) return;
     setBusy(true);
     const existing = notes.find((n) => n.id === editId);
     const row = {
@@ -79,7 +80,7 @@ function AdminWhatsNew() {
   }
 
   async function remove(n: UpdateNote) {
-    if (!window.confirm(n.status === "draft" ? "Delete this draft?" : "Delete this note for good? It disappears from everyone's archive.")) return;
+    if (!(await askConfirm({ title: n.status === "draft" ? "Delete this draft?" : "Delete this note for good?", description: n.status === "draft" ? undefined : "It disappears from everyone's archive.", confirmLabel: "Delete", destructive: true }))) return;
     await supabase.from("app_updates").delete().eq("id", n.id);
     if (editId === n.id) reset();
     void refresh();

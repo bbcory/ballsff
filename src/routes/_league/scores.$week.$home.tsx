@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/points-breakdown";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
 import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { ChevronLeft, RefreshCw } from "lucide-react";
@@ -10,13 +10,14 @@ import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { useActiveLeague } from "@/lib/active-league";
-import { scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { TeamLogo } from "@/components/league/identity";
 import { WinBar } from "@/components/league/win-bar";
 import { winChance } from "@/lib/win-probability";
-import { WinHistorySheet } from "@/components/league/win-history-sheet";
+// The chart library only loads when someone opens the win history.
+const WinHistorySheet = lazy(() => import("@/components/league/win-history-sheet").then((m) => ({ default: m.WinHistorySheet })));
 import { LiveActivityButton } from "@/components/live/live-activity-button";
 import { LIVE_ACTIVITIES_ENABLED } from "@/lib/live-activity-contract";
 import { GamePager } from "@/components/live/game-pager";
@@ -108,6 +109,10 @@ function MatchupDetail() {
       replace: true,
     });
 
+  const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const myTeamId = bundle.data?.myTeamId ?? null;
+  // Your team is always on the left (and "mine" on the win bar); otherwise away/home as before.
+  const homeLeft = myTeamId !== null && myTeamId === home;
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));
   const awayWeek = useQuery(teamWeekQuery(activeLeagueId, awayId, week));
   useEffect(() => {
@@ -130,36 +135,41 @@ function MatchupDetail() {
   const homeBench = (homeWeek.data?.slots ?? []).filter((s) => s.slot === "BN" || s.slot === "IR");
   const awayBench = (awayWeek.data?.slots ?? []).filter((s) => s.slot === "BN" || s.slot === "IR");
 
-  const chance =
-    game &&
-    winChance(
-      {
-        actual: game.away.actual,
-        projected: game.away.projected,
-        liveProjected: game.away.liveProjected,
-        yetToPlay: game.away.yetToPlay,
-        inPlay: game.away.inPlay,
-        inPlayShare: game.away.inPlayShare,
-        swing: "swing" in game.away ? game.away.swing : undefined,
-      },
-      {
-        actual: game.home.actual,
-        projected: game.home.projected,
-        liveProjected: game.home.liveProjected,
-        yetToPlay: game.home.yetToPlay,
-        inPlay: game.home.inPlay,
-        inPlayShare: game.home.inPlayShare,
-        swing: "swing" in game.home ? game.home.swing : undefined,
-      },
-    );
+  const asWin = (side: NonNullable<typeof game>["home"]) => ({
+    actual: side.actual,
+    projected: side.projected,
+    liveProjected: side.liveProjected,
+    yetToPlay: side.yetToPlay,
+    inPlay: side.inPlay,
+    inPlayShare: side.inPlayShare,
+    swing: "swing" in side ? side.swing : undefined,
+    ...("categoryWinPct" in side && typeof side.categoryWinPct === "number" ? { categoryWinPct: side.categoryWinPct } : {}),
+  });
+  const chance = game && (homeLeft ? winChance(asWin(game.home), asWin(game.away)) : winChance(asWin(game.away), asWin(game.home)));
 
   const awayName = awayWeek.data?.team?.name ?? game?.away.name ?? "Away";
   const homeName = homeWeek.data?.team?.name ?? game?.home.name ?? "Home";
+  const leftName = homeLeft ? homeName : awayName;
+  const rightName = homeLeft ? awayName : homeName;
 
-  const sides = [
-    { data: awayWeek.data, board: game?.away, side: "away" as const },
-    { data: homeWeek.data, board: game?.home, side: "home" as const },
-  ];
+  const awayEntry = { data: awayWeek.data, board: game?.away, side: "away" as const };
+  const homeEntry = { data: homeWeek.data, board: game?.home, side: "home" as const };
+  const sides = homeLeft ? [homeEntry, awayEntry] : [awayEntry, homeEntry];
+  const [leftStarters, rightStarters] = homeLeft ? [homeStarters, awayStarters] : [awayStarters, homeStarters];
+  const [leftBench, rightBench] = homeLeft ? [homeBench, awayBench] : [awayBench, homeBench];
+  const playing = (list: typeof homeStarters) => {
+    let live = 0, left = 0, done = 0;
+    for (const s of list) {
+      const p = s.player;
+      if (!p) continue;
+      if (p.gameStatus === "in") live++;
+      else if (p.gameStatus === "pre") left++;
+      else done++;
+    }
+    return { live, left, done };
+  };
+  const leftPlay = playing(leftStarters);
+  const rightPlay = playing(rightStarters);
 
   if (!game && !homeWeek.data && !awayWeek.data && (board.isPending || homeWeek.isPending)) {
     return <div className="pb-4"><MatchupSkeleton fallback={<LoadingLine className="py-10 text-center text-sm text-muted-foreground">Loading the matchup…</LoadingLine>} /></div>;
@@ -214,20 +224,24 @@ function MatchupDetail() {
             <div className="px-3 py-2.5">
               <WinBar
                 chance={chance}
-                mineLabel={awayName}
-                themLabel={homeName}
+                mineLabel={leftName}
+                themLabel={rightName}
                 onOpenHistory={() => setHistoryOpen(true)}
               />
-              <WinHistorySheet
-                open={historyOpen}
-                onOpenChange={setHistoryOpen}
-                leagueId={activeLeagueId}
-                week={week}
-                homeTeamId={home}
-                mineIsHome={false}
-                mineLabel={awayName}
-                themLabel={homeName}
-              />
+              {historyOpen && (
+                <Suspense fallback={null}>
+                  <WinHistorySheet
+                    open={historyOpen}
+                    onOpenChange={setHistoryOpen}
+                    leagueId={activeLeagueId}
+                    week={week}
+                    homeTeamId={home}
+                    mineIsHome={homeLeft}
+                    mineLabel={leftName}
+                    themLabel={rightName}
+                  />
+                </Suspense>
+              )}
             </div>
           )}
         </section>
@@ -287,20 +301,29 @@ function MatchupDetail() {
           </div>
         </section>
 
+        {(leftPlay.live + leftPlay.left + rightPlay.live + rightPlay.left) > 0 && (
+          <div className="panel mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1.5 text-[10px] font-semibold text-muted-foreground">
+            <span className="truncate">{leftPlay.live ? <span className="text-success">{leftPlay.live} playing</span> : null}{leftPlay.live && leftPlay.left ? " · " : ""}{leftPlay.left ? `${leftPlay.left} to play` : leftPlay.live ? "" : "All done"}</span>
+            <span className="uppercase tracking-wider">Starters</span>
+            <span className="truncate text-right">{rightPlay.live ? <span className="text-success">{rightPlay.live} playing</span> : null}{rightPlay.live && rightPlay.left ? " · " : ""}{rightPlay.left ? `${rightPlay.left} to play` : rightPlay.live ? "" : "All done"}</span>
+          </div>
+        )}
         {game && "categories" in game.away && game.away.categories ? (
           <CategoryBoard away={game.away.categories} awayName={awayName} homeName={homeName} />
         ) : null}
         {game && "days" in game.away && game.away.days && "days" in game.home && game.home.days ? (
           <WeekByDay away={game.away.days} home={game.home.days} awayName={awayName} homeName={homeName} />
         ) : null}
-        <MatchupSection title="Starters" away={awayStarters} home={homeStarters} premium={premium} />
+        <MatchupSection title="Starters" away={leftStarters} home={rightStarters} premium={premium} showGap />
         <div className="mt-2">
-          <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench premium={premium} />
+          <MatchupSection title="Bench & IR" away={leftBench} home={rightBench} bench premium={premium} />
         </div>
         <SeriesRecord leagueId={activeLeagueId} homeId={home} awayId={awayId} />
         {/* The series line above already covers the record and streak. */}
         <div className="mt-3"><StorylinesCard leagueId={activeLeagueId} week={week} home={home} skip={["series", "streak"]} /></div>
-        <MatchupTalk leagueId={activeLeagueId} week={week} homeTeamId={home} />
+        <div id="talk" className="scroll-mt-4">
+          <MatchupTalk leagueId={activeLeagueId} week={week} homeTeamId={home} />
+        </div>
       </GamePager>
     </div>
   );
@@ -375,12 +398,15 @@ function MatchupSection({
   home,
   bench = false,
   premium = false,
+  showGap = false,
 }: {
   title: string;
   away: Entry[];
   home: Entry[];
   bench?: boolean;
   premium?: boolean;
+  /** Point gap per slot under the slot label (starters only). */
+  showGap?: boolean;
 }) {
   const count = Math.max(away.length, home.length);
   return (
@@ -388,7 +414,7 @@ function MatchupSection({
       {premium ? (
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">{title}</span>
-          {!bench ? <span className="text-[10.5px] text-muted-foreground">Tap a player for the points breakdown</span> : null}
+          {!bench ? <span className="text-[10.5px] text-muted-foreground">Tap a score for the breakdown</span> : null}
         </div>
       ) : (
       <div className="border-b border-border bg-surface-2 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-widest text-primary">
@@ -399,14 +425,25 @@ function MatchupSection({
         const left = away[i];
         const right = home[i];
         const slot = right?.slot ?? left?.slot ?? (bench ? "BN" : "—");
+        const lp = left?.player?.points ?? 0;
+        const rp = right?.player?.points ?? 0;
+        const gap = Math.round((lp - rp) * 10) / 10;
+        const scored = showGap && (left?.player || right?.player) && (lp !== 0 || rp !== 0);
         return (
           <div
             key={`${left?.slotId ?? "a"}-${right?.slotId ?? "h"}-${i}`}
-            className="grid h-12 grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-center gap-1 border-b border-border/50 px-1.5 last:border-0 odd:bg-surface-2/25"
+            className="grid h-12 grid-cols-[minmax(0,1fr)_2.4rem_minmax(0,1fr)] items-center gap-1 border-b border-border/50 px-1.5 last:border-0 odd:bg-surface-2/25"
           >
             <PlayerCell entry={left} align="left" />
-            <span className={premium ? "mx-auto rounded-md border border-primary/35 bg-primary/10 px-1 py-0.5 text-center text-[9px] font-bold uppercase leading-none text-primary" : "text-center text-[9px] font-bold uppercase text-muted-foreground"}>
-              {SLOT_LABEL[slot] ?? slot}
+            <span className="flex flex-col items-center gap-0.5">
+              <span className={premium ? "mx-auto rounded-md border border-primary/35 bg-primary/10 px-1 py-0.5 text-center text-[9px] font-bold uppercase leading-none text-primary" : "text-center text-[9px] font-bold uppercase text-muted-foreground"}>
+                {SLOT_LABEL[slot] ?? slot}
+              </span>
+              {scored ? (
+                <span className={`text-[9px] font-bold tabular-nums leading-none ${gap > 0 ? "text-success" : gap < 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                  {gap > 0 ? "◂" : gap < 0 ? "" : ""}{Math.abs(gap).toFixed(1)}{gap < 0 ? "▸" : ""}
+                </span>
+              ) : null}
             </span>
             <PlayerCell entry={right} align="right" />
           </div>

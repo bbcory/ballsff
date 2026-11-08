@@ -28,10 +28,10 @@ interface NewsSide {
 }
 
 function gradeTone(letter: string) {
-  if (letter.startsWith("A")) return "bg-emerald-500/15 text-emerald-400 border-emerald-500/40";
+  if (letter.startsWith("A")) return "bg-success/15 text-success border-success/40";
   if (letter.startsWith("B")) return "bg-sky-500/15 text-sky-400 border-sky-500/40";
-  if (letter.startsWith("C")) return "bg-amber-500/15 text-amber-400 border-amber-500/40";
-  return "bg-rose-500/15 text-rose-400 border-rose-500/40";
+  if (letter.startsWith("C")) return "bg-warning/15 text-warning border-warning/40";
+  return "bg-destructive/15 text-destructive border-destructive/40";
 }
 
 function PlayerChip({ p, onOpen }: { p: NewsPlayer; onOpen: (id: string) => void }) {
@@ -110,9 +110,9 @@ export function TradeAlertCard({ limit = 2, mode = "promoted" }: { limit?: numbe
                         className={cn(
                           "block text-[10px] font-semibold",
                           side.deltaPerWeek > 0
-                            ? "text-emerald-400"
+                            ? "text-success"
                             : side.deltaPerWeek < 0
-                              ? "text-rose-400"
+                              ? "text-destructive"
                               : "text-muted-foreground",
                         )}
                       >

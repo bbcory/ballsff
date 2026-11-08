@@ -32,6 +32,7 @@ import { NavProgress, SplashHandoff } from "@/components/loading";
 import { PageTransition } from "@/components/page-transition";
 import { WarmScreens } from "@/components/warm-screens";
 import { CelebrationHost } from "@/components/celebration";
+import { ConfirmHost } from "@/components/confirm-host";
 
 function NotFoundComponent() {
   return (
@@ -134,6 +135,7 @@ function RootComponent() {
         <WarmScreens />
         <SplashHandoff />
         <CelebrationHost />
+        <ConfirmHost />
         <GetAppBanner />
         <ErrorReporter />
         <PageTransition scope="root"><Outlet /></PageTransition>

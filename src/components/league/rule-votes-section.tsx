@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -100,7 +101,7 @@ export function RuleVotesSection({ leagueId }: { leagueId: string | null }) {
             {(p.yes.length > 0 || p.no.length > 0) && (
               <p className="mt-2 text-[11px] text-muted-foreground">{p.yes.length > 0 && <>Yes: {p.yes.join(", ")}. </>}{p.no.length > 0 && <>No: {p.no.join(", ")}.</>}</p>
             )}
-            {p.canCancel && <button type="button" className="mt-1 text-[11px] text-muted-foreground underline" disabled={busy} onClick={() => { if (window.confirm("Cancel this vote?")) void run(() => cancel({ data: { proposalId: p.id } }), "Vote cancelled"); }}>Cancel vote</button>}
+            {p.canCancel && <button type="button" className="mt-1 text-[11px] text-muted-foreground underline" disabled={busy} onClick={async () => { if (await askConfirm({ title: "Cancel this vote?", description: "Votes already cast are thrown out.", confirmLabel: "Cancel vote", cancelLabel: "Keep it", destructive: true })) void run(() => cancel({ data: { proposalId: p.id } }), "Vote cancelled"); }}>Cancel vote</button>}
           </article>
         ))}
       </div>

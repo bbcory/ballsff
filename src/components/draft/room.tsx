@@ -1,4 +1,5 @@
 /** The full-screen draft room: grid, players, team tabs, clock, queue, picks. */
+import { askConfirm } from "@/components/confirm-host";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -283,8 +284,8 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
               <button
                 type="button"
                 disabled={finishing}
-                onClick={() => {
-                  if (!window.confirm("Make every remaining pick now? (admin test tool)")) return;
+                onClick={async () => {
+                  if (!(await askConfirm({ title: "Make every remaining pick now?", description: "Admin test tool.", confirmLabel: "Finish draft", destructive: true }))) return;
                   setFinishing(true);
                   void finishFn({ data: { leagueId } })
                     .then((r) => { toast.success(`Draft finished — ${r.picks} picks made`); return invalidate(); })
