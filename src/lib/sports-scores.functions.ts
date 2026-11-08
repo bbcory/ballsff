@@ -229,7 +229,8 @@ export const getSportPrefs = createServerFn({ method: "GET" })
 export const saveSportPrefs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { order?: string[]; favorites?: Record<string, string[]> }) => ({
-    order: (input.order ?? []).filter(isSportKey).slice(0, 10),
+    // Every sport fits (15 today); cutting at 10 used to drop the last five.
+    order: (input.order ?? []).filter(isSportKey).filter((k, i, a) => a.indexOf(k) === i).slice(0, 30),
     favorites: input.favorites ?? undefined,
   }))
   .handler(async ({ data, context }) => {

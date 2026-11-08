@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
+import { bracketOrder } from "@/lib/event-math";
 import { GameAlertMenu } from "@/components/live/game-alert-menu";
 import { ChevronRight, CloudRain, Flag, Radio, Thermometer, Trophy, Wind, X } from "lucide-react";
 
@@ -461,15 +462,21 @@ const ROUND_ORDER = (r: string) => {
 };
 
 function TennisDraw({ matches, onPick }: { matches: TennisMatch[]; onPick: (id: string) => void }) {
-  const rounds = [...new Set(matches.map((m) => m.round || "Round"))].sort((a, b) => ROUND_ORDER(a) - ROUND_ORDER(b));
+  const names = [...new Set(matches.map((m) => m.round || "Round"))].sort((a, b) => ROUND_ORDER(a) - ROUND_ORDER(b));
+  // Big draws start the bracket at the last 16; earlier rounds stay in the Matches list.
+  const start = Math.max(0, names.length - 4);
+  const shown = names.slice(start);
+  const ordered = bracketOrder(shown.map((r) => matches.filter((m) => (m.round || "Round") === r)));
   return (
     <div className="-mx-1 overflow-x-auto pb-2">
-      <div className="flex gap-2 px-1" style={{ width: `${rounds.length * 13.5}rem` }}>
-        {rounds.map((r) => (
-          <div key={r} className="w-52 shrink-0">
+      {start > 0 ? <p className="mb-1.5 px-1 text-[10px] text-muted-foreground">Bracket from the {shown[0]}. Earlier rounds are in Matches.</p> : null}
+      <div className="flex gap-2 px-1" style={{ width: `${shown.length * 13.5}rem` }}>
+        {shown.map((r, i) => (
+          <div key={r} className="flex w-52 shrink-0 flex-col">
             <h4 className="mb-1.5 rounded-md bg-surface-2 py-1 text-center text-[10px] font-black uppercase tracking-wider">{r}</h4>
-            <div className="flex flex-col justify-around gap-1.5">
-              {matches.filter((m) => (m.round || "Round") === r).map((m) => <MatchCard key={m.id} m={m} onPick={onPick} />)}
+            {/* Equal shares of the column height line each match up between the two it follows. */}
+            <div className="flex flex-1 flex-col justify-around gap-1.5">
+              {(ordered[i] ?? []).map((m) => <MatchCard key={m.id} m={m} onPick={onPick} />)}
             </div>
           </div>
         ))}

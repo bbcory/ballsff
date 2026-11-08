@@ -9,7 +9,7 @@ import { isHoops, isBaseball } from "@/lib/sports-config";
 
 import { scopeCompetition, normalizeCompetition, CFB_DIVISION_GROUPS, isCfbDivision } from "@/lib/college-divisions";
 import { easternDayKey, isCollege, isEventSport, sportConfig, type SportKey } from "./sports-config";
-import { parseForm, parseSoccerDetails, soccerRosterTables, soccerStatLine, type SoccerEvent, type SoccerRoster } from "./soccer-events";
+import { isSoccerFeedPlay, parseForm, parseSoccerDetails, SOCCER_FEED_OR, soccerRosterTables, soccerStatLine, type SoccerEvent, type SoccerRoster } from "./soccer-events";
 import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "./soccer-competitions";
 import { orderBasketballColumns } from "./box-score-order";
 
@@ -851,6 +851,9 @@ interface EspnPlay {
   };
   end?: { yardLine?: number; possessionText?: string };
   coordinate?: { x?: number; y?: number };
+  /** Soccer (core play list): where the action started, 0–100 toward the attacking goal. */
+  fieldPositionX?: number;
+  fieldPositionY?: number;
   shootingPlay?: boolean;
   scoreValue?: number;
   participants?: Array<{ type?: string; athlete?: { id?: string; displayName?: string; shortName?: string } }>;
@@ -883,6 +886,8 @@ function courtY(y: number | undefined) {
 }
 
 /** Rink location, normalised to 0-100 left-to-right. Only hockey publishes one we trust. */
+const pct = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : null);
+
 function rinkX(sport: SportKey, x: number | undefined) {
   if (isHoops(sport)) return courtX(x);
   if (sport !== "nhl" || x == null || !Number.isFinite(x)) return null;
@@ -1361,6 +1366,8 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
   const rows = flat.flatMap(({ play: p, driveId, driveTeam }, index) => {
     const sequence = useIndex ? index + 1 : Number(p.sequenceNumber ?? p.id ?? NaN);
     if (!Number.isFinite(sequence)) return [];
+    // Soccer's list carries every touch; keep the moments (numbering stays the feed's position).
+    if (sport === "soccer" && !isSoccerFeedPlay(p.type?.text ?? "", p.text ?? "")) return [];
     const teamId = p.team?.id ?? p.start?.team?.id ?? "";
     const text = p.text ?? p.shortText ?? "";
     if (!text && !(inProgress && p.type?.text && !useIndex)) return [];
@@ -1407,8 +1414,8 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
         yard_line: p.start?.possessionText ?? null,
         start_pct: fieldPct(p.start?.yardLine),
         end_pct: fieldPct(p.end?.yardLine),
-        coord_x: rinkX(sport, p.coordinate?.x),
-        coord_y: rinkY(sport, p.coordinate?.y),
+        coord_x: sport === "soccer" ? pct(p.fieldPositionX) : rinkX(sport, p.coordinate?.x),
+        coord_y: sport === "soccer" ? pct(p.fieldPositionY) : rinkY(sport, p.coordinate?.y),
         ...shotDetail(sport, p, text),
 
       },
@@ -1478,14 +1485,16 @@ export async function listGamePlays(
   afterSequence?: number,
 ): Promise<FeedPlayRow[]> {
   const db = await publicDb();
-  const base = () =>
-    db
+  const base = () => {
+    const q = db
       .from("game_plays")
       .select(PLAY_COLUMNS)
       .eq("sport", sport)
       .eq("competition", scopeCompetition(sport, competition))
-      .eq("external_game_id", externalId)
-      .order("sequence", { ascending: false });
+      .eq("external_game_id", externalId);
+    // Soccer matches stored before the feed filter hold every touch; read only the moments.
+    return (sport === "soccer" ? q.or(SOCCER_FEED_OR) : q).order("sequence", { ascending: false });
+  };
   type PlayDbRow = NonNullable<Awaited<ReturnType<typeof base>>["data"]>[number];
   let data: PlayDbRow[] | null;
   if (afterSequence !== undefined && Number.isFinite(afterSequence)) {
@@ -1499,6 +1508,7 @@ export async function listGamePlays(
   } else {
     ({ data } = await base().limit(Math.min(600, Math.max(1, limit))));
   }
+  if (sport === "soccer") data = (data ?? []).filter((p) => isSoccerFeedPlay(String(p.play_type ?? ""), String(p.text ?? "")));
   return (data ?? []).map((p) => ({
     sequence: Number(p.sequence),
     period: (p.period as number) ?? 0,

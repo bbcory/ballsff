@@ -98,3 +98,23 @@ describe("soccer lineups and player tables", () => {
     expect(formationRows("", liv!.starters).length).toBeGreaterThan(1);
   });
 });
+
+import { isSoccerFeedPlay, soccerShots } from "@/lib/soccer-events";
+
+describe("soccer feed filter and shot map", () => {
+  it("keeps moments, drops touches", () => {
+    for (const t of ["Goal", "Goal - Header", "Shot Off Target", "Shot On Target", "Yellow Card", "Substitution", "Offside", "Corner Kick", "Kickoff", "Halftime", "Penalty - Scored"]) expect(isSoccerFeedPlay(t)).toBe(true);
+    for (const t of ["Pass", "Goal Kick", "Assists Shot", "Throw In", "Tackle", "Ball touch", "Aerial", "Interception", "Foul", "Free Kick", "Cross", "Out", "Blocked Pass", "Start Delay"]) expect(isSoccerFeedPlay(t)).toBe(false);
+  });
+  it("maps shots with away mirrored", () => {
+    const s = soccerShots([
+      { playType: "Shot Off Target", text: "", team: "LIV", clock: "43'", coordX: 91.2, coordY: 50.3, athleteName: "Mac Allister" },
+      { playType: "Goal", text: "", team: "ARS", clock: "16'", coordX: 88, coordY: 40, isScoring: true },
+      { playType: "Pass", text: "", team: "ARS", clock: "1'", coordX: 50, coordY: 50 },
+      { playType: "Shot On Target", text: "", team: "ARS", clock: "20'", coordX: null, coordY: null },
+    ], "LIV", "ARS");
+    expect(s).toHaveLength(2);
+    expect(s[0]).toMatchObject({ side: "home", result: "off", x: 91.2 });
+    expect(s[1]).toMatchObject({ side: "away", result: "goal", x: 12 });
+  });
+});

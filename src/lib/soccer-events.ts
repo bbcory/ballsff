@@ -335,5 +335,74 @@ export function formationRows<T extends { position: string; place: number }>(for
     return rows;
   }
   const by = (re: RegExp) => sorted.filter((p) => re.test(p.position));
-  return [by(/^G/i), by(/^(D|CB|LB|RB|WB)/i), by(/^(M|DM|CM|AM|LM|RM)/i), by(/^(F|S|W|ST|CF|LW|RW)/i)].filter((r) => r.length > 0);
+  return [by(/^G/i), by(/^(D|CD|CB|LB|RB|WB|LWB|RWB|SW)/i), by(/^(M|DM|CM|AM|LM|RM)/i), by(/^(F|S|W|ST|CF|LW|RW)/i)].filter((r) => r.length > 0);
+}
+
+/* -------------------------------------------------------------- feed + shots */
+
+/**
+ * ESPN's soccer play list carries every touch (1,400+ per match: passes,
+ * throw-ins, tackles). The feed keeps the moments a viewer follows: goals,
+ * shots, saves, cards, subs, penalties, VAR, offsides, corners and the
+ * match state (kickoff, half time, full time).
+ */
+export function isSoccerFeedPlay(type: string, text = ""): boolean {
+  const t = type.toLowerCase().trim();
+  if (!t) return /goal!|penalty|card|substitution/i.test(text);
+  if (/goal kick|assists? shot|pass|throw|tackle|touch|aerial|interception|clear|dispossess|take on|out$|^out|ball recovery|keeper sweeper|delay|free kick|foul$|^foul|cross|block(ed)? pass|challenge|error/.test(t)) return false;
+  return /goal|shot|attempt|save|card|substitut|penalty|var|video|offside|corner|kickoff|kick off|half|full time|end regular|start|extra time|shootout|disallowed/.test(t);
+}
+
+/** PostgREST filter for the same set when reading stored soccer plays (older matches stored every touch). */
+export const SOCCER_FEED_OR = [
+  "play_type.ilike.*goal*",
+  "play_type.ilike.*shot*",
+  "play_type.ilike.*attempt*",
+  "play_type.ilike.*save*",
+  "play_type.ilike.*card*",
+  "play_type.ilike.*substitut*",
+  "play_type.ilike.*penalty*",
+  "play_type.ilike.*var*",
+  "play_type.ilike.*offside*",
+  "play_type.ilike.*corner*",
+  "play_type.ilike.*kick*off*",
+  "play_type.ilike.*half*",
+  "play_type.ilike.*full time*",
+  "play_type.ilike.*end regular*",
+  "play_type.ilike.*start*",
+  "play_type.ilike.*shootout*",
+].join(",");
+
+export type ShotResult = "goal" | "on" | "off" | "blocked";
+
+export interface SoccerShot {
+  /** 0–100 along the pitch with each side attacking its own end (away left, home right). */
+  x: number;
+  y: number;
+  side: "home" | "away";
+  result: ShotResult;
+  minute: string;
+  name: string;
+}
+
+/** Shots for the map. Both teams' coordinates arrive attacking toward x=100; away shots are mirrored left. */
+export function soccerShots(
+  plays: ReadonlyArray<{ playType: string; text: string; team: string; clock: string; coordX?: number | null | undefined; coordY?: number | null | undefined; athleteName?: string | undefined; isScoring?: boolean | undefined }>,
+  homeCode: string,
+  awayCode: string,
+): SoccerShot[] {
+  const out: SoccerShot[] = [];
+  for (const p of plays) {
+    const t = p.playType.toLowerCase();
+    if (p.coordX == null || p.coordY == null) continue;
+    if (!/shot|goal|attempt|save|penalty/.test(t) || /goal kick|assist/.test(t)) continue;
+    const side = p.team === homeCode ? "home" : p.team === awayCode ? "away" : null;
+    if (!side) continue;
+    const result: ShotResult = p.isScoring || /^goal|penalty - scored|own goal/.test(t)
+      ? "goal"
+      : /on target|saved|save/.test(t) ? "on" : /blocked/.test(t) ? "blocked" : "off";
+    const x = Math.max(0, Math.min(100, p.coordX));
+    out.push({ x: side === "home" ? x : 100 - x, y: Math.max(0, Math.min(100, p.coordY)), side, result, minute: p.clock, name: p.athleteName ?? "" });
+  }
+  return out;
 }

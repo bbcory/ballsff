@@ -45,14 +45,14 @@ export function StreakChip({ streak }: { streak: string }) {
   if (!streak) return null;
   const win = streak.startsWith("W");
   return (
-    <span className={`rounded px-1 text-[9px] font-bold leading-4 ${win ? "bg-emerald-500/15 text-emerald-400" : "bg-destructive/15 text-destructive"}`}>
+    <span className={`rounded px-1 text-[9px] font-bold leading-4 ${win ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
       {streak}
     </span>
   );
 }
 
 function ResultDot({ r }: { r: UfcHistoryFight["result"] }) {
-  const cls = r === "W" ? "bg-emerald-500 text-background" : r === "L" ? "bg-destructive text-white" : "bg-muted text-foreground";
+  const cls = r === "W" ? "bg-success text-success-foreground" : r === "L" ? "bg-destructive text-destructive-foreground" : "bg-muted text-foreground";
   return <span className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold ${cls}`}>{r}</span>;
 }
 
@@ -242,7 +242,7 @@ export function UfcCardList({ date }: { date: string }) {
 function TrendIcon({ r }: { r: UfcRank }) {
   if (r.previous != null && r.rank != null && r.previous !== r.rank) {
     return r.previous > r.rank
-      ? <span className="flex items-center text-[9px] font-bold text-emerald-400"><TrendingUp className="h-3 w-3" />{r.previous - r.rank}</span>
+      ? <span className="flex items-center text-[9px] font-bold text-success"><TrendingUp className="h-3 w-3" />{r.previous - r.rank}</span>
       : <span className="flex items-center text-[9px] font-bold text-destructive"><TrendingDown className="h-3 w-3" />{r.rank - r.previous}</span>;
   }
   return <Minus className="h-3 w-3 text-muted-foreground/60" />;

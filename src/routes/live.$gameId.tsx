@@ -9,7 +9,7 @@ import { ChevronRight, Ticket } from "lucide-react";
 import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 
 import { APP_NAME } from "@/lib/app-config";
-import { SoccerMatchSummary } from "@/components/live/soccer-bits";
+import { SoccerMatchSummary, SoccerShotMap } from "@/components/live/soccer-bits";
 import { isEventSport, isSportKey, periodText, sportHasClock, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
@@ -553,6 +553,7 @@ function GameCenterPage() {
                   <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="linescore" />
                   {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} broadcast={game.broadcast ?? ""} slot="top" /> : null}
                   <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="stats" />
+                  {sport === "soccer" ? <SoccerShotMap plays={allPlays} home={game.home} away={game.away} /> : null}
                   {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} slot="bottom" /> : null}
                   {!ufc ? <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} awayColor={game.away.color} homeColor={game.home.color} /> : null}
                   {hasBBScore(sport) ? (

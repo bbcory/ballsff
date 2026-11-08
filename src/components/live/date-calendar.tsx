@@ -45,7 +45,7 @@ export function DateCalendar({
   for (let d = 1; d <= count; d++) cells.push(`${month}-${String(d).padStart(2, "0")}`);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/60" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end bg-background/70 backdrop-blur-sm" onClick={onClose}>
       <div
         className="w-full rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))]"
         onClick={(e) => e.stopPropagation()}

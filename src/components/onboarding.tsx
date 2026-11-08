@@ -14,7 +14,7 @@ import { LoadingMark } from "@/components/loading";
 import { useDesignMode } from "@/components/design-mode";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
-import { SPORTS, isEventSport, type SportKey } from "@/lib/sports-config";
+import { DEFAULT_SPORT_ORDER, SPORTS, type SportKey } from "@/lib/sports-config";
 import { sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
 import { saveSportPrefs } from "@/lib/sports-scores.functions";
 import { SportGlyph } from "@/components/live/sport-glyph";
@@ -54,7 +54,8 @@ function OnboardingFlow({ onDone }: { onDone: () => void }) {
   const [teams, setTeams] = useState<Record<string, string[]>>({});
   const [teamSport, setTeamSport] = useState<SportKey>("nfl");
   const save = useMutation({
-    mutationFn: () => saveSportPrefs({ data: { order: sports, favorites: teams } }),
+    // Picks lead, the rest follow in the default order, so the Scores strip keeps every sport.
+    mutationFn: () => saveSportPrefs({ data: { order: [...sports, ...DEFAULT_SPORT_ORDER.filter((k) => !sports.includes(k))], favorites: teams } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["sport-prefs"] }),
   });
   const teamSports = useMemo(() => TEAM_SPORTS.filter((s) => sports.includes(s)), [sports]);
@@ -91,7 +92,7 @@ function OnboardingFlow({ onDone }: { onDone: () => void }) {
             <h1 className="mt-2 font-display text-[40px] uppercase leading-[0.92]">What do you follow?</h1>
             <p className="mt-2 text-[14px] text-muted-foreground">Picks the order of your Scores tabs. Change it anytime in settings.</p>
             <div className="mt-6 grid grid-cols-2 gap-2.5">
-              {SPORTS.filter((s) => !isEventSport(s.key)).map((s) => {
+              {SPORTS.map((s) => {
                 const on = sports.includes(s.key as SportKey);
                 return (
                   <button key={s.key} type="button" onClick={() => toggleSport(s.key as SportKey)} aria-pressed={on}

@@ -195,3 +195,30 @@ export function tennisChampionLine(matches: Array<{ round: string; state: string
   const score = tennisScoreLine(w, l);
   return `Champion: ${last(w.name)} def. ${last(l.name)}${score ? ` ${score}` : ""}`;
 }
+
+/**
+ * Bracket order for a draw: rounds earliest → final, each round's matches
+ * ordered so the two matches feeding a later match sit next to each other.
+ * Works backwards from the latest round, following each player (by id, else
+ * name). Matches that can't be linked keep their feed order at the end.
+ */
+export function bracketOrder<M extends { id: string; sides: [{ name: string; athleteId?: string }, { name: string; athleteId?: string }] }>(rounds: M[][]): M[][] {
+  if (rounds.length === 0) return [];
+  const key = (s: { name: string; athleteId?: string }) => s.athleteId || s.name;
+  const out: M[][] = new Array(rounds.length);
+  out[rounds.length - 1] = [...rounds[rounds.length - 1]!];
+  for (let r = rounds.length - 2; r >= 0; r -= 1) {
+    const later = out[r + 1]!;
+    const pool = [...rounds[r]!];
+    const ordered: M[] = [];
+    for (const m of later) {
+      for (const side of m.sides) {
+        const k = key(side);
+        const i = pool.findIndex((x) => x.sides.some((s) => key(s) === k && k !== "TBD" && k !== ""));
+        if (i >= 0) ordered.push(pool.splice(i, 1)[0]!);
+      }
+    }
+    out[r] = [...ordered, ...pool];
+  }
+  return out;
+}

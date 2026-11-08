@@ -100,3 +100,17 @@ describe("tennis champion line", () => {
     expect(tennisChampionLine([{ round: "Semifinal", state: "post", sides: [l, w] }])).toBe("");
   });
 });
+
+import { bracketOrder } from "@/lib/event-math";
+
+describe("tennis bracket order", () => {
+  const m = (id: string, a: string, b: string) => ({ id, sides: [{ name: a }, { name: b }] as [{ name: string }, { name: string }] });
+  it("pairs the matches that feed each later match", () => {
+    const qf = [m("q1", "A", "B"), m("q2", "C", "D"), m("q3", "E", "F"), m("q4", "G", "H")];
+    const sf = [m("s1", "G", "C"), m("s2", "A", "E")];
+    const f = [m("f", "A", "G")];
+    const [q, s] = bracketOrder([qf, sf, f]);
+    expect(s!.map((x) => x.id)).toEqual(["s2", "s1"]);
+    expect(q!.map((x) => x.id)).toEqual(["q1", "q3", "q4", "q2"]);
+  });
+});

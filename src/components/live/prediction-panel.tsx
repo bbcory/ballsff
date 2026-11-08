@@ -103,7 +103,7 @@ export function PredictionPanel({ sport, gameId }: { sport: SportKey; gameId: st
                   const graded = selected && pick && pick.result !== "pending";
                   const tone = graded
                     ? pick!.result === "correct"
-                      ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-400"
+                      ? "border-success/60 bg-success/10 text-success"
                       : pick!.result === "incorrect"
                         ? "border-destructive/50 bg-destructive/10 text-destructive"
                         : "border-border bg-surface-2 text-muted-foreground"

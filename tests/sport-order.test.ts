@@ -21,3 +21,11 @@ import { it as it2, expect as expect2 } from "vitest";
 it2("an order saved before the new sports resets to the requested layout", () => {
   expect2(merge2(["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl", "soccer", "ufc"])).toEqual([...DEF2]);
 });
+
+describe("onboarding picks", () => {
+  it("a short saved order (just the user's picks) leads the strip instead of being reset", () => {
+    const out = mergeSportOrder(["nba", "nfl"]);
+    expect(out.slice(0, 2)).toEqual(["nba", "nfl"]);
+    expect(out).toHaveLength(DEFAULT_SPORT_ORDER.length);
+  });
+});

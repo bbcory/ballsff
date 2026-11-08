@@ -4,7 +4,7 @@
  * Semantic tokens only; team colors arrive as data.
  */
 import { cn } from "@/lib/utils";
-import { formationRows, redCards, scorerLines, shootoutScore, shortName, stripPct, type SoccerEvent, type SoccerLineup } from "@/lib/soccer-events";
+import { formationRows, redCards, scorerLines, shootoutScore, shortName, soccerShots, stripPct, type SoccerEvent, type SoccerLineup } from "@/lib/soccer-events";
 
 /** Two short scorer columns under a score card: away left, home right. */
 export function SoccerScorers({ events, awayCode, homeCode, className = "" }: { events: SoccerEvent[] | undefined; awayCode: string; homeCode: string; className?: string }) {
@@ -248,5 +248,65 @@ export function SoccerPitch({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Every shot on one pitch: away attacking left, home attacking right.
+ * Goals are large filled dots, on target filled, off target and blocked hollow.
+ */
+export function SoccerShotMap({
+  plays,
+  home,
+  away,
+}: {
+  plays: Parameters<typeof soccerShots>[0];
+  home: { code: string; color: string };
+  away: { code: string; color: string };
+}) {
+  const shots = soccerShots(plays, home.code, away.code);
+  if (shots.length === 0) return null;
+  const count = (side: "home" | "away", r?: string) => shots.filter((s) => s.side === side && (!r || s.result === r || (r === "on" && s.result === "goal"))).length;
+  const color = (side: "home" | "away") => (side === "home" ? home.color : away.color) || undefined;
+  return (
+    <section aria-label="Shot map">
+      <div className="mb-1 flex items-center justify-between">
+        <h3 className="font-display text-[15px] uppercase">Shot map</h3>
+        <span className="text-[10px] text-muted-foreground">● on target · ○ off target / blocked</span>
+      </div>
+      <div className="relative aspect-[105/68] w-full overflow-hidden rounded-lg border border-border bg-surface-2/70">
+        <span aria-hidden className="absolute inset-y-0 left-1/2 border-l border-border" />
+        <span aria-hidden className="absolute left-1/2 top-1/2 h-[27%] w-[17%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-border" />
+        <span aria-hidden className="absolute left-0 top-1/2 h-[59%] w-[16%] -translate-y-1/2 border border-l-0 border-border" />
+        <span aria-hidden className="absolute right-0 top-1/2 h-[59%] w-[16%] -translate-y-1/2 border border-r-0 border-border" />
+        <span aria-hidden className="absolute left-0 top-1/2 h-[27%] w-[5.5%] -translate-y-1/2 border border-l-0 border-border" />
+        <span aria-hidden className="absolute right-0 top-1/2 h-[27%] w-[5.5%] -translate-y-1/2 border border-r-0 border-border" />
+        {shots.map((s, i) => {
+          const size = s.result === "goal" ? 14 : 9;
+          const filled = s.result === "goal" || s.result === "on";
+          return (
+            <span
+              key={i}
+              title={`${s.minute} ${s.name} · ${s.result === "goal" ? "Goal" : s.result === "on" ? "On target" : s.result === "blocked" ? "Blocked" : "Off target"}`}
+              className={cn("absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2", s.result === "goal" && "ring-2 ring-foreground/70")}
+              style={{
+                left: `${s.x}%`,
+                top: `${s.y}%`,
+                width: size,
+                height: size,
+                borderColor: color(s.side) ?? "currentColor",
+                backgroundColor: filled ? color(s.side) ?? "currentColor" : "transparent",
+              }}
+            />
+          );
+        })}
+        <span className="absolute left-1.5 top-1 text-[9px] font-bold uppercase text-muted-foreground">{away.code} →</span>
+        <span className="absolute right-1.5 top-1 text-[9px] font-bold uppercase text-muted-foreground">← {home.code}</span>
+      </div>
+      <div className="mt-1 flex justify-between text-[11px] tabular-nums">
+        <span><b>{count("away")}</b> shots · {count("away", "on")} on target · {count("away", "goal")} goals</span>
+        <span><b>{count("home")}</b> shots · {count("home", "on")} on target · {count("home", "goal")} goals</span>
+      </div>
+    </section>
   );
 }
