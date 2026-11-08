@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
 import { PageHeader } from "@/components/league/page-header";
@@ -31,7 +31,12 @@ function RecapPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="League office" title="Weekly recap" description="Posted every Tuesday at midnight." />
+      <PageHeader
+        eyebrow="League office"
+        title="Weekly recap"
+        description="Posted every Tuesday at midnight."
+        action={<Link to="/my-week" className="text-[11px] font-semibold uppercase tracking-wider text-primary">My week</Link>}
+      />
 
       {(list.data?.recaps.length ?? 0) > 1 && (
         <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">

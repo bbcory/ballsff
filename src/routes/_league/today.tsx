@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
-import { CalendarClock, ChevronRight, Flag, Flame, Radio, Star, Target } from "lucide-react";
+import { CalendarClock, CalendarRange, ChevronRight, Flag, Flame, Radio, Star, Target } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
@@ -103,6 +103,15 @@ function MyDay({ name }: { name: string }) {
       </section>
 
       <PackReadyStrip className="mb-3" />
+
+      <Link to="/my-week" className="panel mb-3 flex items-center gap-3 p-3 active:opacity-85">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><CalendarRange className="h-4 w-4" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold">Your week in review</span>
+          <span className="block truncate text-[11px] text-muted-foreground">Fantasy, your teams, points and pulls from last week</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </Link>
 
       {/* Fantasy */}
       {active.length > 0 ? (
