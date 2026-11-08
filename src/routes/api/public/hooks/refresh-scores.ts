@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
           const results: Array<unknown> = [];
           let dates = allDates;
           // NASCAR, F1, golf and tennis are kept fresh by refresh-events.
-          let sports = SPORT_KEYS.filter((k) => !isEventSport(k));
+          let sports: typeof SPORT_KEYS = SPORT_KEYS.filter((k) => !isEventSport(k));
           for (let i = 0; i < 4; i += 1) {
             const pass = await collectLiveSports(dates, sports, i > 0).catch((err) => {
               console.error("[scores] pass failed", err);
