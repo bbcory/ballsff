@@ -1,1 +1,3 @@
 - StaleAppReload reloads on resume when the published bundle changed (not in drafts) — native wrapper keeps old builds. It awaits supabase.auth.getSession() first so a login renewal in flight is saved before the reload (reloading mid-renewal signed people out).
+- Big Baller orb (components/baller/orb.tsx, styles in styles.css `.bbo*`): every layer is clip-path circled with isolation so WebKit never shows a square behind the animated core; moods idle/thinking/talking/resting via data-mood; motion off under prefers-reduced-motion. Entry points use AskBallerButton (prefills /baller?q=, never sends on its own) and BallerTopButton in the top bar.
+

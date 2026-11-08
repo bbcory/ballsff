@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { AskBallerButton } from "@/components/baller/ask-button";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
@@ -61,6 +62,7 @@ function WaiversPage() {
     <div>
       <PageTitle title="Waivers" sub={personal ? `Free agents in ${league!.name}, ranked by what they add to your lineup.` : "Players usually available (under 50% rostered on ESPN), graded against available players at their position."} />
       <TeamToggle what="your roster and league's free agents" />
+      {personal && picks[0] ? <AskBallerButton variant="bar" className="mb-3" leagueId={league?.key.match(/[0-9a-f]{8}-[0-9a-f-]{27}/i)?.[0]} question={`Should I pick up ${picks[0].player.name}, and who do I drop?`} label={`Ask Big Baller about ${picks[0].player.name}`} /> : null}
       {personal && picks[0] && (
         <Verdict tone="good" title={`Grab ${picks[0].player.name}`}>
           Adds about {picks[0].gain} pts/week to your best lineup{drop ? `. ${drop.name} is your safest drop.` : "."}

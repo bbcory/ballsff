@@ -1606,3 +1606,55 @@ html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"
 @media (prefers-reduced-motion: reduce) { .bb-avatar-dot { animation: none; } }
 @keyframes bbSplashOut { from { opacity: 1; } to { opacity: 0; } }
 .bb-splash-handoff { animation: bbSplashOut .4s ease-out both; }
+
+/* ================================================================== */
+/* Big Baller orb. Fixed artwork colors live here as tokens; every layer
+   is clipped to a circle (clip-path + isolation) so no square ever shows
+   behind it while it animates (WebKit drops border-radius clipping on
+   transformed children). */
+:root {
+  --baller-glint: #fffdf3;
+  --baller-hi: #ffeab0;
+  --baller-gold: #f2b941;
+  --baller-mid: #8a5610;
+  --baller-deep: #2a1704;
+  --baller-void: #050302;
+  --baller-glow: 233 169 42;
+  --baller-light: 255 214 120;
+}
+.bbo { position: relative; flex: none; border-radius: 9999px; isolation: isolate; }
+.bbo > span { position: absolute; border-radius: 9999px; pointer-events: none; }
+.bbo-rays { inset: -60%; clip-path: circle(50%); background: repeating-conic-gradient(from 0deg, rgb(var(--baller-light) / .16) 0deg 2deg, transparent 2deg 15deg); -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 62%); mask-image: radial-gradient(circle, #000 18%, transparent 62%); animation: bbo-spin 60s linear infinite; }
+.bbo-halo { inset: -16%; clip-path: circle(50%); background: radial-gradient(circle, rgb(var(--baller-light) / .38) 0%, rgb(var(--baller-glow) / .16) 40%, transparent 70%); animation: bbo-halo 4s ease-in-out infinite; }
+.bbo-ring { inset: -7%; border: 1px solid rgb(var(--baller-light) / .5); box-shadow: 0 0 14px rgb(var(--baller-light) / .35), inset 0 0 10px rgb(var(--baller-light) / .2); }
+.bbo-core { inset: 0; overflow: hidden; clip-path: circle(50%); isolation: isolate; background: radial-gradient(circle at 34% 28%, var(--baller-glint) 0%, var(--baller-hi) 7%, var(--baller-gold) 20%, var(--baller-mid) 42%, var(--baller-deep) 64%, var(--baller-void) 100%); box-shadow: inset 0 -18px 40px rgb(0 0 0 / .85), inset 0 6px 18px rgb(255 240 200 / .35); animation: bbo-breathe 4.5s ease-in-out infinite; }
+.bbo-glow { inset: 0; box-shadow: 0 0 calc(var(--bbo-size, 40px) * .25) rgb(var(--baller-glow) / .55), 0 0 calc(var(--bbo-size, 40px) * .7) rgb(var(--baller-light) / .2); }
+.bbo-swirl { position: absolute; inset: -25%; border-radius: 9999px; background: conic-gradient(from 0deg, transparent, rgb(255 240 200 / .55), transparent 30%, rgb(120 80 255 / .18) 50%, transparent 62%, rgb(255 220 150 / .45) 80%, transparent); mix-blend-mode: screen; filter: blur(6px); animation: bbo-spin 14s linear infinite; }
+.bbo-glint { position: absolute; left: 20%; top: 13%; width: 30%; height: 18%; border-radius: 9999px; background: radial-gradient(ellipse, rgb(255 255 255 / .95), transparent 70%); transform: rotate(-24deg); }
+.bbo-ripple { inset: 0; border: 2px solid rgb(var(--baller-light) / .6); opacity: 0; }
+.bbo-orbit { inset: -22%; opacity: 0; animation: bbo-spin 2.2s linear infinite; }
+.bbo-dot { position: absolute; width: 7%; height: 7%; border-radius: 9999px; background: var(--baller-glint); box-shadow: 0 0 10px rgb(var(--baller-light)), 0 0 20px rgb(var(--baller-glow)); left: 46%; top: 0; }
+.bbo-dot.d2 { left: 92%; top: 58%; width: 5%; height: 5%; opacity: .8; }
+.bbo-dot.d3 { left: 6%; top: 70%; width: 4%; height: 4%; opacity: .6; }
+.bbo[data-mood="thinking"] .bbo-swirl { animation-duration: 1.6s; }
+.bbo[data-mood="thinking"] .bbo-orbit { opacity: 1; }
+.bbo[data-mood="thinking"] .bbo-core { animation: bbo-think 1.6s ease-in-out infinite; }
+.bbo[data-mood="talking"] .bbo-ripple { animation: bbo-ripple 1.4s ease-out infinite; }
+.bbo[data-mood="talking"] .bbo-ripple.r2 { animation-delay: .7s; }
+.bbo[data-mood="talking"] .bbo-core { animation: bbo-talk .42s ease-in-out infinite alternate; }
+.bbo[data-mood="resting"] .bbo-core { filter: saturate(.35) brightness(.55); animation: bbo-breathe 8s ease-in-out infinite; }
+.bbo[data-mood="resting"] .bbo-halo, .bbo[data-mood="resting"] .bbo-rays, .bbo[data-mood="resting"] .bbo-glow { opacity: .15; animation: none; }
+.bbo[data-mood="resting"] .bbo-swirl { animation-duration: 40s; }
+@keyframes bbo-spin { to { transform: rotate(360deg); } }
+@keyframes bbo-halo { 0%, 100% { opacity: .55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes bbo-breathe { 0%, 100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.035); filter: brightness(1.14); } }
+@keyframes bbo-think { 0%, 100% { transform: scale(.97); filter: brightness(.92); } 50% { transform: scale(1.02); filter: brightness(1.3); } }
+@keyframes bbo-talk { from { transform: scale(1); filter: brightness(1.05); } to { transform: scale(1.06); filter: brightness(1.4); } }
+@keyframes bbo-ripple { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bbo * { animation: none !important; } }
+.baller-card { border-color: rgb(var(--baller-glow) / .35); background: linear-gradient(180deg, rgb(var(--baller-glow) / .10), var(--surface) 46%); }
+.baller-accent { color: var(--baller-hi); }
+.baller-gold-btn { background: linear-gradient(160deg, var(--baller-hi), var(--baller-gold)); color: var(--baller-deep); }
+.baller-gold-btn:disabled { opacity: .5; }
+.baller-outline { border-color: rgb(var(--baller-glow) / .45); color: var(--baller-hi); }
+.baller-soft { background: rgb(var(--baller-glow) / .08); }

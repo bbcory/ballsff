@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { AskBallerButton } from "@/components/baller/ask-button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Star, Trophy } from "lucide-react";
@@ -142,6 +143,7 @@ export function EngineHero() {
           <span className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-primary">Week {week} matchup</span>
           <span className="flex items-center gap-2">
             <TauntButton leagueId={activeLeagueId} targetTeamId={them.id} context="matchup" week={game.week} />
+            <AskBallerButton leagueId={activeLeagueId} question={`How do I beat ${them.name} this week?`} label="Ask" />
             {live ? <span className="flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-destructive"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />Live</span> : null}
           </span>
         </div>
@@ -189,6 +191,7 @@ export function EngineHero() {
         </span>
         <span className="flex items-center gap-2">
           <TauntButton leagueId={activeLeagueId} targetTeamId={them.id} context="matchup" week={game.week} />
+            <AskBallerButton leagueId={activeLeagueId} question={`How do I beat ${them.name} this week?`} label="Ask" />
           <span className="flex items-center gap-1 text-[11px] font-semibold uppercase text-primary">Matchup <ArrowRight className="h-3.5 w-3.5" /></span>
         </span>
       </div>

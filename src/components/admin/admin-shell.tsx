@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Activity, Award, BarChart3, Bell, FlaskConical, History, Layers, LayoutGrid, ListOrdered, Megaphone, MessageSquareText, Radio, Shield, Trophy, Users } from "lucide-react";
+import { Activity, Award, BarChart3, Bell, FlaskConical, History, Layers, LayoutGrid, ListOrdered, Megaphone, MessageSquareText, Radio, Shield, Sparkles, Trophy, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import { useAuth } from "@/lib/auth";
@@ -27,6 +27,7 @@ export const ADMIN_GROUPS = [
   { label: "App health", items: [
     { to: "/admin/health", label: "Health", hint: "Data feeds and jobs", icon: Activity },
     { to: "/admin/engagement", label: "Engagement", hint: "Usage trends", icon: BarChart3 },
+    { to: "/admin/baller", label: "Big Baller", hint: "AI spend and limits", icon: Sparkles },
   ] },
 ] as const;
 

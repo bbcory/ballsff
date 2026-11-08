@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { BallerTopButton } from "@/components/baller/ask-button";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, House, Layers, MessageCircle, Radio, Settings2, Shield, User as UserIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -74,6 +75,7 @@ export function AppTopBar({
             <OnlinePill />
             {/* BB Points live in the bar wherever there's room (no picker in the middle). */}
             {!middle && <PointsPill />}
+            <BallerTopButton />
             <InboxButton className={icon} />
             <Link to="/chat" aria-label="People and messages" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
               <MessageCircle className="h-4 w-4" />

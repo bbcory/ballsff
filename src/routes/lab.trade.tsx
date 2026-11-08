@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { AskBallerButton } from "@/components/baller/ask-button";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,6 +42,7 @@ function TradePage() {
     <div>
       <PageTitle title="Trade calculator" sub="Add players to both sides. We grade value, rest-of-season and playoff points, and the risks." />
       <TeamToggle what="your lineup" />
+      {personal ? <AskBallerButton variant="bar" className="mb-3" question="Who should I be trying to trade for on my team?" label="Ask Big Baller who to target" /> : null}
       <Segmented value={tab === "finder" && !personal ? "calc" : tab} onChange={setTab} options={[{ value: "calc", label: "Calculator" }, ...(personal ? [{ value: "finder" as const, label: "Ideas" }] : []), { value: "saved", label: "Saved" }]} />
       {tab === "calc" || (tab === "finder" && !personal) ? <Calculator /> : tab === "finder" ? <Finder /> : <Saved />}
     </div>

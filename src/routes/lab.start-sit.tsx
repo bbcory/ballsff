@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { AskBallerButton } from "@/components/baller/ask-button";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Check, Clock3, Maximize2, RefreshCw, ShieldAlert, Sparkles, Target, X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -80,6 +81,7 @@ function StartSitPage() {
     <div>
       <PageTitle title="Start / Sit" sub={`Week ${pool.week}. Add any players — up to four — and we'll call it.`} />
       <TeamToggle what="your lineup" />
+      {first && second && rostered(first.id) && rostered(second.id) ? <AskBallerButton variant="bar" className="mb-3" question={`${first.name} or ${second.name} this week?`} label="Ask Big Baller to break it down" /> : null}
 
       {result?.pick && first && second && (() => {
         const toss = conf === "Toss-up";

@@ -19,6 +19,15 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - **Graphic looks**: `config.look` (metal, blitz, scoreboard, headline, carbon) on social graphics and trade posts (`tradePostSchema` gains optional look/format); Look picker in the builder's Layout & extras; CSS block "Graphic looks" in styles.css. Builder skips saving device defaults when opened from the calendar.
 - Creator guide gets a Calendar page.
 
+## 2026-11-08 — Ask the Big Baller (phone session)
+
+**Migration `0203_big_baller`** (baller_chats, baller_messages, baller_usage — own-row select; baller_spend service-only; RPCs baller_take / baller_refund / baller_add_spend). **New secret: `ANTHROPIC_API_KEY`.** Until both exist, /baller shows "getting set up" / admin shows "not connected".
+
+- Pure `src/lib/baller.ts` (+ `tests/baller.test.ts`): limits, cost math (Haiku 5.5 / Sonnet 5.5 prices), monthly cap with reserve, context text, `suggestQuestions` (close calls only), `checkAnswer` (real ids, legal swaps, no betting words), `greetingLine`, system prompt + answer tool.
+- `src/lib/baller.server.ts`: `buildContext` (NFL: lineup.server getMyMatchup/getTeamWeek/getStandings + engine.server getPlayerPool free agents; daily sports: hoops.server), `callBaller` (Anthropic Messages API, prompt caching), `recordSpend` (admin alerts at $60/$80 via notify).
+- `src/lib/baller.functions.ts`: getBallerHome, getBallerChat, askBaller, rateBallerMessage, runBallerAction (re-checks, then lineup.server saveLineup / hoops saveHoopsLineup), pinBallerChat, getBallerAdmin, saveBallerSettings.
+- UI: `src/routes/baller.tsx`, `components/baller/orb.tsx` + `.bbo*` styles in `styles.css`, `components/baller/ask-button.tsx` (top bar orb in `app-top-bar.tsx`; Ask buttons on the home matchup card `engine-panels.tsx`, `lab.waivers.tsx`, `lab.trade.tsx`, `lab.start-sit.tsx`), admin `src/routes/_league/admin_.baller.tsx` + ADMIN_GROUPS entry.
+
 ## 2026-11-08 — Event-sport Stubs, My Day, My Week, rivalries, Live Picks, Discord auto-posts (phone session)
 
 **Migrations `0199_live_picks`** (new `live_picks` table: own-row select for users, writes service-only; `predict_ledger_once_idx` rebuilt to include `live_pick` / `live_pick_streak`) and **`0200_discord_auto_posts`** (service-only `discord_posts` + `discord-auto` cron every minute). Both features do nothing until applied.
