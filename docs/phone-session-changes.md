@@ -2,6 +2,10 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (night): Trade Build side cards
+
+- `components/trade/offer-builder.tsx` `PackageSummary`/`PackageSide`: `ManagerLink` was rendered as extra cells in the 3-column grid (squashed names, swap icon took half the card). Each side is now a card (avatar + name + "Sends · n" + dashed empty slot) in a 2-column grid with a centered swap badge; empty verdict is smaller; the value bar only renders once graded. No raw values shown (Value Grade rule).
+
 ## 2026-11-08 (night): Fantasy audit build — every item in "BB Sports Fantasy Audit — Nov 2026"
 
 Built from the fantasy audit doc in one pass. **Overlap risk for the terminal session:** `routes/_league/{route,index,roster,players,scores.index,scores.$week.$home,trades,waivers,leagues}.tsx`, `components/league/player-card-sheet.tsx`, `components/trade/offers-tab.tsx`, `lib/engine.functions.ts`, `lib/engine.server.ts`, `routeTree.gen.ts`.
