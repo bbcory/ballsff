@@ -12,12 +12,13 @@ import type { TradePost } from "./creator-config";
 import { addDays, adjustKind, easternDay, easternToUtc, isTradeKind, planDay, tiktokCaption, TRADE_KINDS, xPostText, type Platform, type SlotKind } from "./content-plan";
 import type { LabIntel } from "./lab-boards";
 import type { LabPlayer, LabPool } from "./lab";
+import type { Json } from "@/integrations/supabase/types";
 
 export const BUCKET = "social-posts";
 
 export interface CalendarRow {
   id: string; day: string; slot: number; platform: Platform; post_time: string; post_at: string; kind: string; look: string; why: string; title: string;
-  config: unknown; caption: string; status: string; assignee: string | null; image_path: string | null; approved_by: string | null; approved_at: string | null;
+  config: Json; caption: string; status: string; assignee: string | null; image_path: string | null; approved_by: string | null; approved_at: string | null;
   posted_by: string | null; posted_at: string | null; post_url: string | null; error: string | null; notes: string; reminded_at: string | null; updated_at: string;
 }
 
