@@ -1471,6 +1471,13 @@
       "when": 1794176692087,
       "tag": "0208_refresh_news_all_week",
       "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1794176877049,
+      "tag": "0209_apply_pending_0208",
+      "breakpoints": true
     }
   ]
 }
