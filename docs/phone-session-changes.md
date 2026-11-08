@@ -2,6 +2,17 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 — Daily sports, second pass: knockout, roto, weekly lock, projections, college Lab (phone session)
+
+Audit section 6 in `docs/daily-sports-parity-audit.md`. **Migrations `0196_roto_scoring`** (scoring_format check allows 'roto') and **`0197_daily_projection_prior`** (fantasy_players.prior_avg jsonb, prior_gp int, avg_season int). Code works before they're applied (select("*"), update fallback).
+
+- Weekly / day lock for daily sports (`hoops.server.ts`): `lineupLockMode` + `lockClock()` from `league_settings.lock_lineups_at` ("first_kickoff" = first game of the day — was saved but ignored before; new "weekly" = one lineup a week, saved on the week's first day, locked at the week's first game). `setWeeklyLineup` (week-total best lineup) behind `startActiveHoops`/`startActiveHoopsWeek`. `LeagueSettings.lockLineupsAt` gained "weekly"; settings form offers it for daily sports. Roster screen hides the week grid and streams in weekly leagues.
+- Roto: `fantasy-sports.ts` `ScoringFormat` + "roto", `usesCategories`, `rotoTable` (tested). `hoops.server.ts` `rotoStandings`, `computeStandings` roto branch (cw = roto points), `getHoopsStandings` returns `format`, `categories`, per-team `roto`. Create flow (`leagues.tsx`, `engine.functions.ts`, `engine.server.ts`), settings form, standings panels (`engine-panels.tsx`, `scores-broadcast.tsx`), power rankings (`power-rankings-ai.server.ts` gatherDaily), playoff odds off for roto (`playoff-odds.server.ts`).
+- Projection model: new pure `src/lib/daily-projection.ts` (+ `tests/daily-projection.test.ts`). `hoops.server.ts` `loadModelPool` (NHL/MLB), `opponentMap` (30-min cache) on the bundle as `opp`, applied in `dayValue`; `syncFeedAverages` writes prior/avg_season. Unplayed lineup games in `teamWeek` now use `dayValue` too.
+- College Lab: `lab-daily.ts` `LabDailySport` + "ncaaf" (groups, scales), `lab-daily.server.ts` next game from `hoops_game_times`, `appRosteredShare`, college stat columns; `lab.functions.ts` validator; Lab page hides Schedule for college; Breakouts still skips college.
+- Knockout for NBA/NHL/MLB: `knockout.server.ts` sport adapters (`seasonWeek`, `weekTotals`, daily `seasonPoints`, `releaseDailyRoster`, `runDailyKnockoutChops` called from `refreshDailySport`), `knockoutMeta` final week = `hoops_leagues.weeks` for daily. `hoops.server.ts` `getHoopsTeamTotals` (weekDone), eliminated-team guard in `saveHoopsLineup` / `hoopsAddDrop`. `engine.server.ts` keeps knockout for pro daily sports. Create screen offers Knockout for every sport but college.
+- Multi-team trades: no change — they already worked for daily sports (audit corrected).
+
 ## 2026-11-07 — Fantasy hockey / baseball / college parity (phone session)
 
 Audit + what shipped: `docs/daily-sports-parity-audit.md`. **Migration `0195_daily_starts_limit`** (journal + snapshot added): `hoops_leagues.max_starts_week integer` (nullable). Code reads it with `select("*")`, so it's safe before the migration runs.

@@ -57,7 +57,7 @@ function LeaguesPage() {
       document.getElementById("create-league")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [searchSport]);
-  const [format, setFormat] = useState<"points" | "categories">("points");
+  const [format, setFormat] = useState<"points" | "categories" | "roto">("points");
   // Each sport starts from its own defaults; switching sport or format resets them.
   useEffect(() => {
     setSettings((prev) => ({ ...settingsForSport(sport, format), teamCount: prev.teamCount }));
@@ -174,22 +174,22 @@ function LeaguesPage() {
           />
           {isDailySport(sport) && (
             <div className="space-y-1.5">
-              <div className="grid grid-cols-2 gap-1.5">
-                {(["points", "categories"] as const).map((f) => (
+              <div className={`grid gap-1.5 ${sport === "ncaaf" ? "grid-cols-2" : "grid-cols-3"}`}>
+                {(sport === "ncaaf" ? (["points", "categories"] as const) : (["points", "categories", "roto"] as const)).map((f) => (
                   <button key={f} type="button" onClick={() => setFormat(f)}
                     className={`h-9 rounded-md text-xs font-semibold uppercase ${format === f ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
-                    {f === "points" ? "Points" : "Categories"}
+                    {f === "points" ? "Points" : f === "categories" ? "Categories" : "Roto"}
                   </button>
                 ))}
               </div>
               <p className="text-[11px] text-muted-foreground">
-                {format === "points" ? "Head-to-head points per stat." : `Win ${FANTASY_SPORTS[sport].defaultCategories.map((k) => FANTASY_SPORTS[sport].categories.find((c) => c.key === k)?.label ?? k).join(", ")} each week.`} Daily lineups lock at each player's {startWord(sport)}.
+                {format === "points" ? "Head-to-head points per stat." : format === "roto" ? `Season-long: every team is ranked in ${FANTASY_SPORTS[sport].defaultCategories.map((k) => FANTASY_SPORTS[sport].categories.find((c) => c.key === k)?.label ?? k).join(", ")} on its season totals; the best in a category earns one point per team, and the most points wins.` : `Win ${FANTASY_SPORTS[sport].defaultCategories.map((k) => FANTASY_SPORTS[sport].categories.find((c) => c.key === k)?.label ?? k).join(", ")} each week.`} Daily lineups lock at each player's {startWord(sport)}.
               </p>
             </div>
           )}
           <div className="space-y-1.5">
-            <div className={`grid gap-1.5 ${sport === "nfl" ? "grid-cols-3" : "grid-cols-2"}`}>
-              {(sport === "nfl" ? (["redraft", "dynasty", "knockout"] as const) : (["redraft", "dynasty"] as const)).map((f) => (
+            <div className={`grid gap-1.5 ${sport !== "ncaaf" ? "grid-cols-3" : "grid-cols-2"}`}>
+              {(sport !== "ncaaf" ? (["redraft", "dynasty", "knockout"] as const) : (["redraft", "dynasty"] as const)).map((f) => (
                 <button key={f} type="button" onClick={() => setSettings(f === "knockout" ? withKnockoutDefaults(settings) : { ...settings, format: f })}
                   className={`h-9 rounded-md text-xs font-semibold uppercase ${settings.format === f ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
                   {f === "redraft" ? "Redraft" : f === "dynasty" ? "Dynasty" : "Knockout"}

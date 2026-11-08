@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canFill, categoryValue, compareCategories, fantasyPoints, formatCategory, FANTASY_SPORTS, sportNoun, sumStats } from "../src/lib/fantasy-sports";
+import { canFill, categoryValue, rotoTable, compareCategories, fantasyPoints, formatCategory, FANTASY_SPORTS, sportNoun, sumStats } from "../src/lib/fantasy-sports";
 
 describe("basketball fantasy", () => {
   it("checks slot eligibility", () => {
@@ -69,5 +69,27 @@ describe("sport nouns", () => {
   it("names college football", () => {
     expect(sportNoun("ncaaf")).toBe("college football");
     expect(sportNoun("nhl")).toBe("hockey");
+  });
+});
+
+describe("roto", () => {
+  it("ranks every category on season totals and adds the points", () => {
+    const totals = new Map([
+      ["a", { hr: 30, er: 60, ip: 200 }],
+      ["b", { hr: 20, er: 40, ip: 200 }],
+      ["c", { hr: 20, er: 0, ip: 0 }],
+    ]);
+    const t = rotoTable("mlb", ["hr", "era"], totals);
+    const by = new Map(t.map((r) => [r.teamId, r]));
+    // HR: a 3, b and c tie for 2nd/3rd → 1.5 each. ERA: b 3 (1.80), a 2 (2.70), c no innings → 0.
+    expect(by.get("a")!.cats["hr"]!.points).toBe(3);
+    expect(by.get("b")!.cats["hr"]!.points).toBe(1.5);
+    expect(by.get("c")!.cats["hr"]!.points).toBe(1.5);
+    expect(by.get("b")!.cats["era"]!.points).toBe(3);
+    expect(by.get("a")!.cats["era"]!.points).toBe(2);
+    expect(by.get("c")!.cats["era"]!.points).toBe(0);
+    expect(t[0]!.teamId).toBe("a");
+    expect(by.get("a")!.points).toBe(5);
+    expect(by.get("b")!.points).toBe(4.5);
   });
 });

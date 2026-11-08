@@ -29,7 +29,7 @@ export const createLeague = createServerFn({ method: "POST" })
     const e = await engine();
     const sport = data.sport ?? "nfl";
     if (!isFantasySport(sport) || !FANTASY_SPORTS[sport].available) throw new Error("This fantasy sport is not available yet.");
-    const scoringFormat = data.scoringFormat === "categories" ? "categories" : "points";
+    const scoringFormat = data.scoringFormat === "categories" || data.scoringFormat === "roto" ? data.scoringFormat : "points";
     return e.createLeague(context.userId, data.name, data.settings, { teamName: data.teamName ?? "", sport, scoringFormat });
   });
 

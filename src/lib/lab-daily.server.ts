@@ -45,10 +45,14 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
     scoringFrom = { leagueId, name: lg?.name ?? "your league" };
   }
 
-  const [pool, market, games] = await Promise.all([
+  const college = sport === "ncaaf";
+  const [pool, market, games, collegeNext, appRostered] = await Promise.all([
     loadPool(db, weights, sport),
-    readMarketRoster(sport).catch(() => null),
-    nextGames(sport).catch(() => ({} as Awaited<ReturnType<typeof nextGames>>)),
+    college ? Promise.resolve(null) : readMarketRoster(sport).catch(() => null),
+    college ? Promise.resolve({} as Awaited<ReturnType<typeof nextGames>>) : nextGames(sport).catch(() => ({} as Awaited<ReturnType<typeof nextGames>>)),
+    college ? nextByCode(db, sport) : Promise.resolve(new Map<string, { date: string; opp: string; home: boolean }>()),
+    // ESPN has no college fantasy game, so "rostered" is the share of BB Sports college leagues.
+    college ? appRosteredShare(db, sport) : Promise.resolve(new Map<string, number>()),
   ]);
   const top = pool.slice(0, 450);
   const ids = top.map((p) => p.id);
@@ -72,7 +76,8 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
     }
   }
 
-  const statKeys = def.categories.filter((c) => !c.ratio).map((c) => c.key);
+  // Category sports show their counting categories; college (points only) shows its scoring stats.
+  const statKeys = def.categories.length ? def.categories.filter((c) => !c.ratio && !c.sum).map((c) => c.key) : Object.keys(def.defaultPoints).filter((k) => !k.startsWith("team_") && k !== "win" && k !== "turnover");
   const mk = market?.players ?? {};
   const extras = await scheduleExtras(db, pool, leagueId, sport);
   const { availabilityOf, tradeValue, waiverLines, GAMES_PER_WEEK } = await import("./hoops-model");
@@ -84,7 +89,7 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
   const gpw = GAMES_PER_WEEK[sport] ?? 3.5;
   const players: LabDailyPlayer[] = top.map((p) => {
     const g = (logs.get(p.id) ?? []).sort((a, b) => b.d.localeCompare(a.d));
-    const ng = (games as Record<string, { date: string; opp: string; home: boolean }>)[teamIds.get(p.id) ?? ""];
+    const ng = college ? collegeNext.get(p.team ?? "") : (games as Record<string, { date: string; opp: string; home: boolean }>)[teamIds.get(p.id) ?? ""];
     const stats: Record<string, number> = {};
     for (const k of statKeys) if (typeof p.avg[k] === "number") stats[k] = Math.round(p.avg[k]! * 100) / 100;
     return {
@@ -102,7 +107,7 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
       last5: g.length >= 3 ? avg(g.slice(0, 5).map((x) => x.pts)) : null,
       last10: g.length >= 6 ? avg(g.slice(0, 10).map((x) => x.pts)) : null,
       recent: g.length,
-      rostered: typeof mk[p.id]?.rostered === "number" ? r1(mk[p.id]!.rostered) : null,
+      rostered: typeof mk[p.id]?.rostered === "number" ? r1(mk[p.id]!.rostered) : college ? (appRostered.get(p.id) ?? 0) : null,
       change: typeof mk[p.id]?.change === "number" ? r1(mk[p.id]!.change as number) : null,
       next: ng ? { date: ng.date, opp: ng.opp, home: ng.home } : null,
       stats,
@@ -124,13 +129,40 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
     updatedAt: new Date().toISOString(),
     positions: def.positions,
     statLabels: Object.fromEntries(statKeys.map((k) => [k, def.statLabels[k] ?? k.toUpperCase()])),
-    marketSource: market?.updatedAt ? "ESPN" : null,
+    marketSource: market?.updatedAt ? "ESPN" : college ? "BB Sports leagues" : null,
     players,
     scoringFrom,
     ...(extras ? { schedule: extras.schedule, dvp: extras.dvp, outByTeam: extras.outByTeam, today: extras.today, playoffs: extras.playoffs } : {}),
   };
   cache.set(cacheKey, { at: Date.now(), data });
   return data;
+}
+
+/** Each team's next game from the stored schedule (college: the scoreboard sync covers all FBS games). */
+async function nextByCode(db: any, sport: LabDailySport) {
+  const { easternDayKey, shiftDate } = await import("./sports-config");
+  const today = easternDayKey();
+  const { data } = await db.from("hoops_game_times").select("game_date,starts_at,home_code,away_code,state").eq("sport", sport).gte("game_date", today).lte("game_date", shiftDate(today, 9)).order("starts_at");
+  const out = new Map<string, { date: string; opp: string; home: boolean }>();
+  for (const g of (data ?? []) as any[]) {
+    if (g.state === "post") continue;
+    if (!out.has(g.home_code)) out.set(g.home_code, { date: g.starts_at, opp: g.away_code, home: true });
+    if (!out.has(g.away_code)) out.set(g.away_code, { date: g.starts_at, opp: g.home_code, home: false });
+  }
+  return out;
+}
+
+/** Percent of this sport's BB Sports leagues rostering each player. */
+async function appRosteredShare(db: any, sport: LabDailySport) {
+  const { data: leagues } = await db.from("leagues").select("id").eq("sport", sport).neq("status", "archived");
+  const ids = ((leagues ?? []) as { id: string }[]).map((l) => l.id);
+  const out = new Map<string, number>();
+  if (!ids.length) return out;
+  const { data } = await db.from("fantasy_rosters").select("player_id, league_id").in("league_id", ids).limit(20000);
+  const count = new Map<string, Set<string>>();
+  for (const r of (data ?? []) as { player_id: string; league_id: string }[]) (count.get(r.player_id) ?? count.set(r.player_id, new Set()).get(r.player_id)!).add(r.league_id);
+  for (const [id, set] of count) out.set(id, Math.round((set.size / ids.length) * 1000) / 10);
+  return out;
 }
 
 /**

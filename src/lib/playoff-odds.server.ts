@@ -6,7 +6,11 @@ const cache = new Map<string, { at: number; value: Promise<unknown> }>();
 async function build(leagueId: string) {
   const { gather } = await import("./power-rankings-ai.server");
   const g = await gather(leagueId);
-  const teams: OddsTeam[] = g.inputs.map((i) => {
+  // Roto leagues have no weekly wins to simulate; their race is the roto table itself.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: lg } = await (supabaseAdmin as any).from("leagues").select("scoring_format").eq("id", leagueId).maybeSingle();
+  const roto = lg?.scoring_format === "roto";
+  const teams: OddsTeam[] = roto ? [] : g.inputs.map((i) => {
     const weekly = new Map<number, number>();
     for (let w = 1; w < g.week; w++) {
       const v = g.scoreOf(i.id, w);

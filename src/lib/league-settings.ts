@@ -254,7 +254,8 @@ export interface LeagueSettings {
   waivers: WaiverRules;
   trades: TradeRules;
   schedule: ScheduleRules;
-  lockLineupsAt: "nfl_game_start" | "first_kickoff" | "weekly_time";
+  /** Daily sports: per player, "first_kickoff" = whole lineup at the day's first game, "weekly" = one lineup a week, locked at the week's first game. */
+  lockLineupsAt: "nfl_game_start" | "first_kickoff" | "weekly_time" | "weekly";
   weekLockTime: string | null;
   projectionSource: ProjectionSource;
   categories: string[];
@@ -362,7 +363,7 @@ export function settingsForSport(
     ...base,
     slots: def.defaultSlots,
     scoring: { ...base.scoring, ...def.defaultPoints, preset: "custom" } as ScoringRules,
-    categories: scoringFormat === "categories" ? def.defaultCategories : [],
+    categories: scoringFormat !== "points" ? def.defaultCategories : [],
     lockLineupsAt: "nfl_game_start",
     draft: { ...base.draft, rounds: def.defaultSlots.filter((x) => x.slot !== "IR").reduce((n, x) => n + x.count, 0) },
     schedule: { ...base.schedule, regular_season_weeks: sport === "nba" ? 19 : sport === "nhl" ? 22 : 24 },

@@ -57,7 +57,9 @@ export async function createLeague(
   const requestedSport = options?.sport ?? "nfl";
   if (!isFantasySport(requestedSport) || !FANTASY_SPORTS[requestedSport].available) throw new Error("This fantasy sport is not available yet.");
   const sport: FantasySport = requestedSport;
-  const scoringFormat: ScoringFormat = sport !== "nfl" && options?.scoringFormat === "categories" ? "categories" : "points";
+  // Roto is season-long category standings, so it needs a daily sport like categories does (not college, which scores points).
+  const asked = options?.scoringFormat ?? "points";
+  const scoringFormat: ScoringFormat = sport !== "nfl" && sport !== "ncaaf" && (asked === "categories" || asked === "roto") ? asked : "points";
   const clean = name.trim().slice(0, 60);
   if (clean.length < 2) throw new Error("Give the league a name.");
   const safe = sanitizeSettingsForSport(settings, sport);
@@ -88,7 +90,7 @@ export async function createLeague(
     Object.assign(row, {
       roster_slots_json: safe.slots.some((slot) => slot.slot !== "BN" && slot.slot !== "IR" && slot.slot in def.slotEligibility) && safe.slots.every((slot) => slot.slot in def.slotEligibility) ? safe.slots : def.defaultSlots,
       scoring_json: Object.keys(def.defaultPoints).some((k) => k in (safe.scoring as unknown as Record<string, number>)) ? safe.scoring : def.defaultPoints,
-      categories_json: scoringFormat === "categories" ? (safe.categories.length ? safe.categories : def.defaultCategories) : [],
+      categories_json: scoringFormat !== "points" ? (safe.categories.length ? safe.categories : def.defaultCategories) : [],
     });
   }
   await db.from("league_settings").insert({ league_id: league.id, ...row } as never);
@@ -166,8 +168,8 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
 
 function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): LeagueSettings {
   if (sport === "nfl") return sanitizeSettings(input);
-  // Knockout runs on the NFL week engine only.
-  if (input.format === "knockout") input = { ...input, format: "redraft" };
+  // Knockout runs on football and the pro daily sports (college stays redraft/dynasty).
+  if (input.format === "knockout" && sport === "ncaaf") input = { ...input, format: "redraft" };
   const def = FANTASY_SPORTS[sport];
   const s = normalizeSettings({
     team_count: input.teamCount,
@@ -184,8 +186,15 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
     dynasty_json: { ...clampDynasty(input.dynasty), format: input.format, knockout: input.knockout },
     college_json: input.college,
   });
-  s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
-  if (s.teamCount % 2 === 1) s.teamCount += 1;
+  if (s.format === "knockout") {
+    // Knockout: any size 4–18, FAAB waivers, trades only if allowed. The final is the season's last week.
+    s.teamCount = Math.min(18, Math.max(4, Math.floor(s.teamCount) || 12));
+    s.waivers.type = "faab";
+    if (!s.knockout.tradesAllowed) s.trades.deadline_week = 0;
+  } else {
+    s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
+    if (s.teamCount % 2 === 1) s.teamCount += 1;
+  }
   s.slots = s.slots
     .filter((x) => x.slot in def.slotEligibility)
     .map((x) => ({ slot: x.slot, count: Math.min(12, Math.max(0, Math.floor(x.count) || 0)) }))

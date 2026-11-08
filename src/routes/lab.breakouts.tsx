@@ -42,7 +42,7 @@ function BreakoutsPage() {
     <ToolPage title="Breakouts" blurb="Players about to outplay their rank. Every call shows its reasons, what could go wrong, and how sure the model is."
       chips={<>
         <Chip active={sport === "nfl"} onClick={() => void navigate({ search: {} })}>Football</Chip>
-        {LAB_DAILY_SPORTS.map((s) => <Chip key={s.key} active={sport === s.key} onClick={() => void navigate({ search: { sport: s.key } })}>{s.label}</Chip>)}
+        {LAB_DAILY_SPORTS.filter((s) => s.key !== "ncaaf").map((s) => <Chip key={s.key} active={sport === s.key} onClick={() => void navigate({ search: { sport: s.key } })}>{s.label}</Chip>)}
         {sport !== "nfl" && <><span className="mx-1 w-px shrink-0 bg-border" />
         <Chip active={mode === "next"} onClick={() => setMode("next")}>Next 2 weeks</Chip>
         <Chip active={mode === "ros"} onClick={() => setMode("ros")}>Rest of season</Chip>

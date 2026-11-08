@@ -1,9 +1,39 @@
 /**
  * Knockout league I/O: the live Chopping Block, the weekly chop (Tuesday
- * rollover or commissioner), the Graveyard and the Loot Drop. Rules are pure
- * in knockout.ts; this file only reads/writes.
+ * rollover for football, Monday after the week's last game for basketball,
+ * hockey and baseball, or the commissioner), the Graveyard and the Loot Drop.
+ * Rules are pure in knockout.ts; this file only reads/writes. Football reads
+ * the NFL week engine; daily sports read the daily engine (hoops.server.ts).
  */
+import { isDailySport, type DailySport } from "./fantasy-sports";
 import { chopPlan, chopZones, pickEliminated, rankForChop, type KnockoutRules } from "./knockout";
+
+/** Sports that can run a knockout league. */
+const KNOCKOUT_SPORTS = new Set(["nfl", "nba", "nhl", "mlb"]);
+
+async function leagueSportOf(leagueId: string): Promise<"nfl" | DailySport> {
+  const { data } = await (await admin()).from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  return isDailySport(data?.sport) ? (data!.sport as DailySport) : "nfl";
+}
+
+/** Season and current week from the right engine. */
+async function seasonWeek(leagueId: string, sport: "nfl" | DailySport) {
+  if (sport === "nfl") return (await import("./lineup.server")).currentWeek();
+  const { season, week } = await (await import("./hoops.server")).getHoopsWeekInfo(leagueId);
+  return { season, week };
+}
+
+type TeamTotal = { id: string; actual: number; projected: number; liveProjected: number; yetToPlay: number; inPlay: number; top?: { points: number }[]; bench?: number };
+
+/** Every team's total for a week, from the right engine. */
+async function weekTotals(leagueId: string, sport: "nfl" | DailySport, week: number): Promise<{ weeks: number; live: boolean; weekDone: boolean; teamTotals: TeamTotal[] }> {
+  if (sport === "nfl") {
+    const board = await (await import("./lineup.server")).getScoreboard(leagueId, week);
+    return { weeks: board.weeks, live: board.live, weekDone: true, teamTotals: board.teamTotals as unknown as TeamTotal[] };
+  }
+  const t = await (await import("./hoops.server")).getHoopsTeamTotals(leagueId, week);
+  return { weeks: t.weeks, live: t.live, weekDone: t.weekDone, teamTotals: t.teamTotals };
+}
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -34,8 +64,16 @@ export async function knockoutMeta(leagueId: string) {
   const { data: league } = await db.from("leagues").select("league_format, sport").eq("id", leagueId).maybeSingle();
   const { getLeagueSettings } = await import("./engine.server");
   const settings = await getLeagueSettings(leagueId);
-  const enabled = league?.league_format === "knockout" && (!league?.sport || league.sport === "nfl");
-  return { enabled, rules: settings.knockout, settings };
+  const sport = isDailySport(league?.sport) ? (league!.sport as DailySport) : ("nfl" as const);
+  const enabled = league?.league_format === "knockout" && KNOCKOUT_SPORTS.has(sport);
+  let rules = settings.knockout;
+  if (enabled && sport !== "nfl") {
+    // Daily sports: the title is decided in the season's last week (the league's own length).
+    const { data: hl } = await db.from("hoops_leagues").select("weeks").eq("league_id", leagueId).maybeSingle();
+    const weeks = Number((hl as { weeks?: number } | null)?.weeks ?? 0);
+    if (weeks >= 4) rules = { ...rules, finalWeek: weeks };
+  }
+  return { enabled, rules, settings, sport };
 }
 
 async function seasonResults(leagueId: string, season: number): Promise<ResultRow[]> {
@@ -49,8 +87,7 @@ export async function isEliminated(leagueId: string, teamId: string) {
   const db = await admin();
   const { data: league } = await db.from("leagues").select("league_format").eq("id", leagueId).maybeSingle();
   if (league?.league_format !== "knockout") return false;
-  const { currentWeek } = await import("./lineup.server");
-  const { season } = await currentWeek();
+  const { season } = await seasonWeek(leagueId, await leagueSportOf(leagueId));
   const t = await results();
   const { data } = await (t as any).select("id").eq("league_id", leagueId).eq("season", season).eq("team_id", teamId).eq("outcome", "eliminated").limit(1);
   return Boolean(data?.length);
@@ -68,10 +105,16 @@ export async function assertKnockoutTrades(leagueId: string, teamIds: string[]) 
   for (const id of teamIds) await assertNotEliminated(leagueId, id);
 }
 
-async function seasonPoints(leagueId: string, beforeWeek: number) {
+async function seasonPoints(leagueId: string, beforeWeek: number, sport: "nfl" | DailySport = "nfl") {
   const db = await admin();
-  const { data } = await db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).lt("week", beforeWeek);
   const m = new Map<string, number>();
+  if (sport !== "nfl") {
+    // Daily sports keep finished weeks in hoops_team_weeks.
+    const { data } = await db.from("hoops_team_weeks").select("team_id, week, points").eq("league_id", leagueId).lt("week", beforeWeek);
+    for (const r of (data ?? []) as { team_id: string; points: number }[]) m.set(r.team_id, (m.get(r.team_id) ?? 0) + Number(r.points ?? 0));
+    return m;
+  }
+  const { data } = await db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).lt("week", beforeWeek);
   for (const r of data ?? []) m.set(r.team_id, (m.get(r.team_id) ?? 0) + Number(r.actual ?? 0));
   return m;
 }
@@ -80,15 +123,14 @@ async function seasonPoints(leagueId: string, beforeWeek: number) {
 export async function knockoutBoard(leagueId: string, userId: string, weekArg?: number) {
   const meta = await knockoutMeta(leagueId);
   const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
-  const lineup = await import("./lineup.server");
-  const { season, week: nowWeek } = await lineup.currentWeek();
+  const { season, week: nowWeek } = await seasonWeek(leagueId, meta.sport);
   const week = weekArg ?? nowWeek;
   const db = await admin();
   const [board, past, { data: teams }, sp] = await Promise.all([
-    lineup.getScoreboard(leagueId, week),
+    weekTotals(leagueId, meta.sport, week),
     seasonResults(leagueId, season),
     db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("league_id", leagueId),
-    seasonPoints(leagueId, week),
+    seasonPoints(leagueId, week, meta.sport),
   ]);
   const plan = chopPlan((teams ?? []).length, meta.rules);
   const outBefore = new Set(past.filter((r) => r.outcome === "eliminated" && r.week < week).map((r) => r.team_id));
@@ -124,8 +166,10 @@ export async function knockoutBoard(leagueId: string, userId: string, weekArg?: 
   const releasedIds = past.flatMap((r) => r.released.map((p) => p.id));
   const owner = new Map<string, string>();
   if (releasedIds.length) {
-    const { data: spots } = await db.from("roster_spots").select("player_id, team_id").eq("league_id", leagueId).in("player_id", releasedIds);
-    for (const s of spots ?? []) owner.set(s.player_id, teamById.get(s.team_id)?.name ?? "");
+    const { data: spots } = meta.sport === "nfl"
+      ? await db.from("roster_spots").select("player_id, team_id").eq("league_id", leagueId).in("player_id", releasedIds)
+      : await db.from("fantasy_rosters").select("player_id, team_id").eq("league_id", leagueId).in("player_id", releasedIds);
+    for (const s of (spots ?? []) as { player_id: string; team_id: string }[]) owner.set(s.player_id, teamById.get(s.team_id)?.name ?? "");
   }
   const { data: waiverRows } = releasedIds.length
     ? await db.from("league_waiver_assets").select("player_key, waiver_until").eq("league_id", leagueId).in("player_key", releasedIds)
@@ -170,6 +214,7 @@ export async function knockoutBoard(leagueId: string, userId: string, weekArg?: 
     loot: { week: latestWeek, players: loot },
     champion: champion ? { name: teamById.get(champion.team_id)?.name ?? "Team", week: champion.week, score: champion.score } : null,
     teamCount: (teams ?? []).length,
+    sport: meta.sport,
     faab: meta.settings.waivers.faab_budget,
     bench: meta.settings.slots.find((s) => s.slot === "BN")?.count ?? 0,
   };
@@ -182,8 +227,7 @@ export async function knockoutBoard(leagueId: string, userId: string, weekArg?: 
 export async function runKnockoutChop(leagueId: string, week: number, opts: { byCommish?: boolean } = {}) {
   const meta = await knockoutMeta(leagueId);
   if (!meta.enabled) return { skipped: "not a knockout league" };
-  const lineup = await import("./lineup.server");
-  const { season } = await lineup.currentWeek();
+  const { season } = await seasonWeek(leagueId, meta.sport);
   const db = await admin();
   const past = await seasonResults(leagueId, season);
   if (past.some((r) => r.week === week)) return { skipped: "already decided" };
@@ -195,9 +239,14 @@ export async function runKnockoutChop(leagueId: string, week: number, opts: { by
   if (!cuts && !isFinal) return { skipped: "no cut this week" };
 
   const out = new Set(past.filter((r) => r.outcome === "eliminated").map((r) => r.team_id));
-  const board = await lineup.getScoreboard(leagueId, week);
-  await lineup.snapshotWeekScores(leagueId, week, board).catch(() => null);
-  const sp = await seasonPoints(leagueId, week);
+  const board = await weekTotals(leagueId, meta.sport, week);
+  // Daily sports: only once every game of the week is final (late games run past midnight).
+  if (!board.weekDone && !opts.byCommish) return { skipped: "week still in progress" };
+  if (meta.sport === "nfl") {
+    const lineup = await import("./lineup.server");
+    await lineup.snapshotWeekScores(leagueId, week, await lineup.getScoreboard(leagueId, week)).catch(() => null);
+  }
+  const sp = await seasonPoints(leagueId, week, meta.sport);
   const alive = board.teamTotals.filter((t) => !out.has(t.id)).map((t) => ({
     teamId: t.id,
     points: t.actual,
@@ -225,7 +274,7 @@ export async function runKnockoutChop(leagueId: string, week: number, opts: { by
     // Record the knockout first: a roster is only ever released for a saved result.
     const { error } = await (t as any).insert({ league_id: leagueId, season, week, team_id: c.teamId, outcome: "eliminated", score: c.points, margin: c.margin, survivors, released: [], by_commish: Boolean(opts.byCommish) });
     if (error) throw new Error("Could not record the knockout.");
-    const released = await releaseRoster(leagueId, c.teamId, season, week);
+    const released = meta.sport === "nfl" ? await releaseRoster(leagueId, c.teamId, season, week) : await releaseDailyRoster(leagueId, c.teamId, meta.sport);
     await ((await results()) as any).update({ released }).eq("league_id", leagueId).eq("season", season).eq("team_id", c.teamId);
     const name = (teams ?? []).find((x) => x.id === c.teamId)?.name ?? "A team";
     const stars = released.slice(0, 3).map((p) => p.name).join(", ");
@@ -260,6 +309,34 @@ async function releaseRoster(leagueId: string, teamId: string, season: number, w
   return released;
 }
 
+/** Daily sports: release a knocked-out roster to waivers, with each player's fantasy points this season. */
+async function releaseDailyRoster(leagueId: string, teamId: string, sport: DailySport): Promise<ReleasedPlayer[]> {
+  const db = await admin();
+  const { data: rows } = await db.from("fantasy_rosters").select("player_id").eq("league_id", leagueId).eq("team_id", teamId);
+  const ids = ((rows ?? []) as { player_id: string }[]).map((r) => r.player_id);
+  if (!ids.length) return [];
+  const [{ data: ps }, { data: ls }, { data: hl }] = await Promise.all([
+    db.from("fantasy_players").select("id, full_name, positions, team_code").eq("sport", sport).in("id", ids),
+    db.from("league_settings").select("scoring_json").eq("league_id", leagueId).maybeSingle(),
+    db.from("hoops_leagues").select("season_start").eq("league_id", leagueId).maybeSingle(),
+  ]);
+  const { FANTASY_SPORTS, fantasyPoints } = await import("./fantasy-sports");
+  const sj = (ls?.scoring_json ?? null) as Record<string, number> | null;
+  const weights = sj && Object.keys(FANTASY_SPORTS[sport].defaultPoints).some((k) => k in sj) ? sj : (FANTASY_SPORTS[sport].defaultPoints as Record<string, number>);
+  const start = (hl as { season_start?: string } | null)?.season_start ?? "2000-01-01";
+  const pts = new Map<string, number>();
+  const { data: games } = await db.from("fantasy_player_games").select("player_id, stats").eq("sport", sport).gte("game_date", start).in("player_id", ids).limit(10000);
+  for (const g of (games ?? []) as { player_id: string; stats: Record<string, number> }[]) pts.set(g.player_id, (pts.get(g.player_id) ?? 0) + fantasyPoints(g.stats ?? {}, weights));
+  const info = new Map(((ps ?? []) as { id: string; full_name: string; positions: string[] | null; team_code: string | null }[]).map((p) => [p.id, p]));
+  const released = ids.map((id) => ({ id, name: info.get(id)?.full_name ?? "Player", position: (info.get(id)?.positions ?? []).join("/"), team: info.get(id)?.team_code ?? "", points: Math.round((pts.get(id) ?? 0) * 10) / 10 })).sort((a, b) => b.points - a.points);
+  await db.from("fantasy_rosters").delete().eq("league_id", leagueId).eq("team_id", teamId);
+  await db.from("daily_lineups").delete().eq("team_id", teamId);
+  await db.from("league_waiver_claims").update({ status: "cancelled" } as never).eq("league_id", leagueId).eq("team_id", teamId).eq("status", "pending");
+  const w = await import("./waivers.server");
+  for (const id of ids) await w.placeOnWaivers(leagueId, id).catch(() => null);
+  return released;
+}
+
 async function announce(leagueId: string, msg: { title: string; body: string; path: string }) {
   const db = await admin();
   const { data: members } = await db.from("league_members").select("user_id").eq("league_id", leagueId).eq("status", "active");
@@ -278,6 +355,22 @@ export async function runAllKnockoutChops() {
   const done: Array<{ leagueId: string; week: number; result: unknown }> = [];
   for (const l of (leagues ?? []).filter((x) => !x.sport || x.sport === "nfl")) {
     for (let w = 1; w < week; w++) {
+      const result = await runKnockoutChop(l.id, w).catch((e) => ({ error: e instanceof Error ? e.message : "failed" }));
+      done.push({ leagueId: l.id, week: w, result });
+    }
+  }
+  return done;
+}
+
+/** Basketball, hockey and baseball: settle each knockout league's finished weeks (runs with the sport refresh). */
+export async function runDailyKnockoutChops(sport: DailySport) {
+  const db = await admin();
+  const { data: leagues } = await db.from("leagues").select("id").eq("league_format", "knockout").eq("sport", sport);
+  const done: Array<{ leagueId: string; week: number; result: unknown }> = [];
+  for (const l of leagues ?? []) {
+    const { week } = await seasonWeek(l.id, sport).catch(() => ({ week: 0 }));
+    // The week just ended is decided as soon as its last game is final; earlier weeks catch up idempotently.
+    for (let w = Math.max(1, week - 2); w <= week; w++) {
       const result = await runKnockoutChop(l.id, w).catch((e) => ({ error: e instanceof Error ? e.message : "failed" }));
       done.push({ leagueId: l.id, week: w, result });
     }

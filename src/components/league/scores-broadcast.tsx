@@ -334,6 +334,8 @@ export type StandingsRow = {
   losses: number;
   ties?: number;
   pointsFor: number;
+  /** Roto leagues: season roto points. */
+  roto?: { points: number } | undefined;
 };
 
 export function StandingsSnapshotCard({
@@ -369,7 +371,7 @@ export function StandingsSnapshotCard({
           <span className="min-w-0 flex-1 truncate text-sm">{row.abbr?.trim() || row.name}</span>
           <ManagerLink teamId={row.id} />
           <span className="num shrink-0 text-xs text-muted-foreground">
-            {row.wins}-{row.losses}
+            {row.roto ? `${row.roto.points} roto` : `${row.wins}-${row.losses}`}
           </span>
           <span className="num w-14 shrink-0 text-right text-xs">
             {weekPoints.get(row.id) != null ? weekPoints.get(row.id)!.toFixed(1) : "—"}

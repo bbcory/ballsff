@@ -76,15 +76,17 @@ Things these formats are known for that football/basketball fantasy don't have:
 **College football** (already has its own rules: Team Offense slot, Power Four pool, championship and bowl weeks)
 - 🔧 Injury alerts and win-odds history (above).
 
-## 6. Not in this pass (next up)
+## 6. Second pass (Nov 8, 2026) — the rest of the list
 
-- ⏭ **3- and 4-team trades** for daily sports (football has them; daily sports are 2-team only).
-- ⏭ **Knockout / guillotine** for daily sports (football only today).
-- ⏭ **College in the Lab** (college has weekly rankings and the slate, but no Lab sport page).
-- ⏭ **Hockey/baseball projection model** like basketball's (ESPN projections + opponent + graded nightly). Today they use season average blended with the last 3 weeks.
-- ⏭ **Hockey hits/blocks in season averages** (the season feed doesn't carry them, so they only count from recent box scores).
-- ⏭ **Roto scoring** (season-long category standings) — common in baseball.
-- ⏭ **Weekly lineup lock** option for baseball/hockey (set once Monday instead of daily).
+- ✅ **3- and 4-team trades**: already worked. Daily leagues use the shared trade system (`transactions.server.ts` proposeMultiTrade, the "3–4 teams" builder on Trades), which moves `fantasy_rosters` and daily-sport picks. The two-team `proposeHoopsTrade` this audit flagged is an older path the UI no longer uses.
+- 🔧 **Knockout / guillotine** for basketball, hockey and baseball: same rules and Chopping Block as football. The lowest score goes out once every game of the week is final (checked with each sport refresh, so Monday morning); the final is the season's last week. Eliminated teams can't set lineups or add players. College stays redraft/dynasty.
+- 🔧 **College in the Lab**: Rankings, Matchups (points allowed to QB/RB/WR/TE by defense), Opportunity, Buy/Sell, Pickups ("rostered" = share of BB Sports college leagues, since ESPN has no college fantasy game), Trade, Start/Sit, Trends, Leaders.
+- 🔧 **Hockey/baseball projection model** (`daily-projection.ts`, tested): last season as the prior (worth 20 games for skaters, 12 for goalies, 45 for hitters, 8 for pitchers), this season by games played, recent box scores on top (up to 30% hockey / 25% baseball). Pinch-hit, mop-up and relief-goalie games don't count as form. Opponent matchup factors (what each team allows to each position group over 30 days, shrunk on small samples, capped at ±15%) adjust every day value. Migration `0197` stores last season next to this season.
+- 🔧 **Hockey hits/blocks/faceoffs**: the season feed leaves them blank, so the model takes them from box scores.
+- 🔧 **Roto scoring** (basketball, hockey, baseball): new "Roto" format at league creation. Teams are ranked in every category on season totals (best = one point per team, ties split); standings show roto points with a tap-open category table; playoff seeds follow roto order and playoff rounds are decided head-to-head by categories. Playoff odds are off for roto. Migration `0196` allows the format.
+- 🔧 **Weekly lineup lock**: "Lineups lock → Weekly" for basketball/hockey/baseball. One lineup for the week, locked at the week's first game; Best lineup ranks players by projected points for the whole week. Also fixed: the existing "First game of the day" option was saved but never enforced for daily sports — it is now.
+
+Not built (no data source): a graded nightly hockey/baseball model like basketball's (basketball's is anchored to ESPN's fantasy projections; ESPN publishes none we can read for hockey/baseball in the same feed).
 
 ---
 

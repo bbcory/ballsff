@@ -208,11 +208,11 @@ export const getLabTotals = createServerFn({ method: "POST" })
     return weekTotals(data.week);
   });
 
-/** Lab board for basketball, baseball and hockey. */
+/** Lab board for basketball, baseball, hockey and college football. */
 export const getLabDailyData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { sport?: string; leagueId?: string | null }) => ({
-    sport: (["nba", "mlb", "nhl"].includes(String(d?.sport)) ? d.sport : "nba") as "nba" | "mlb" | "nhl",
+    sport: (["nba", "mlb", "nhl", "ncaaf"].includes(String(d?.sport)) ? d.sport : "nba") as "nba" | "mlb" | "nhl" | "ncaaf",
     leagueId: typeof d?.leagueId === "string" && d.leagueId.length <= 64 ? d.leagueId : null,
   }))
   .handler(async ({ data, context }) => {

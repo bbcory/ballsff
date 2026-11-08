@@ -1380,6 +1380,20 @@
       "when": 1794111363357,
       "tag": "0195_daily_starts_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1794111423357,
+      "tag": "0196_roto_scoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1794111483357,
+      "tag": "0197_daily_projection_prior",
+      "breakpoints": true
     }
   ]
 }

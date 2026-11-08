@@ -398,8 +398,8 @@ export function LeagueSettingsForm({
         </Row>)}
         {slotCount("TEAM_OFFENSE") > 0 && <div className="space-y-2 border-t border-border pt-3"><h3 className="text-sm font-semibold">Team Offense</h3>{Object.keys(COLLEGE_TEAM_POINTS).map((key) => <Row key={key} label={({ team_rush_yd: "Team rush yards", team_rec_yd: "Team receiving yards", team_pass_yd: "Team passing yards", offensive_td: "Offensive touchdowns", field_goal: "Field goals", win: "Win", turnover: "Turnovers" } as Record<string, string>)[key] ?? key}><NumberField step="0.01" value={normalizeCollegeRules(value.college).teamScoring?.[key] ?? COLLEGE_TEAM_POINTS[key] ?? 0} onChange={(e) => set({ college: { ...normalizeCollegeRules(value.college), draftConfirmed: false, teamScoring: { ...normalizeCollegeRules(value.college).teamScoring, [key]: num(e.target.value) } } })} /></Row>)}</div>}
       </Section> : basketball ? (
-        <Section title={scoringFormat === "categories" ? "Categories" : "Scoring"} hint={scoringFormat === "categories" ? "Choose the categories counted in each weekly matchup." : `Set the points awarded for each ${sportNoun(sport)} stat.`}>
-          {scoringFormat === "categories" ? (
+        <Section title={scoringFormat === "categories" || scoringFormat === "roto" ? "Categories" : "Scoring"} hint={scoringFormat === "roto" ? "Choose the categories teams are ranked in all season (roto)." : scoringFormat === "categories" ? "Choose the categories counted in each weekly matchup." : `Set the points awarded for each ${sportNoun(sport)} stat.`}>
+          {scoringFormat === "categories" || scoringFormat === "roto" ? (
             <div className="grid grid-cols-3 gap-2">
               {def.categories.map((category) => {
                 const on = value.categories.includes(category.key);
@@ -546,7 +546,7 @@ export function LeagueSettingsForm({
           >
             <option value="nfl_game_start">{`Per player ${startWord(sport)}`}</option>
             {!college && <><option value="first_kickoff">{basketball ? "First game of the day" : "First game of the week"}</option>
-            <option value="weekly_time">Set weekly time</option></>}
+            {basketball ? <option value="weekly">Weekly — set once, locks at the week's first game</option> : <option value="weekly_time">Set weekly time</option>}</>}
           </select>
         </Row>
       </Section>

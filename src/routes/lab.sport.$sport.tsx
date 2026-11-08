@@ -16,6 +16,8 @@ type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", schedule: "Schedule", matchups: "Matchups", opportunity: "Opportunity", "buy-sell": "Buy / Sell", analytics: "Analytics", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
 // Schedule, Matchups, Opportunity and Buy/Sell run for hockey and baseball too; the analytics charts are basketball's.
 const NBA_ONLY: Tab[] = ["analytics"];
+// College plays once a week, so a day-by-day schedule board adds nothing.
+const NOT_COLLEGE: Tab[] = ["schedule"];
 
 export const Route = createFileRoute("/lab/sport/$sport")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; player?: string } => ({
@@ -76,7 +78,7 @@ function SportLab() {
         </div>
       )}
       <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3">
-        {TABS.filter((t) => !NBA_ONLY.includes(t) || sport === "nba").map((t) => (
+        {TABS.filter((t) => (!NBA_ONLY.includes(t) || sport === "nba") && !(sport === "ncaaf" && NOT_COLLEGE.includes(t))).map((t) => (
           <Chip key={t} active={tab === t} onClick={() => void navigate({ search: { tab: t } })}>{TAB_LABEL[t]}</Chip>
         ))}
       </div>

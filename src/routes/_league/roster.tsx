@@ -157,7 +157,9 @@ function MyTeamPage() {
   const bestBall = Boolean(leagueRules.data?.settings?.schedule?.best_ball);
   // Week grid: sports with games most days. College plays once a week, so its single day view is the week.
   // Best ball leagues have no lineup to plan.
-  const weekPlanner = (sport === "nba" || sport === "nhl" || sport === "mlb") && !bestBall;
+  // Weekly-lock leagues set one lineup for the week, so there's no day-by-day grid or daily streaming either.
+  const weeklyLock = sport !== "nfl" && sport !== "ncaaf" && (leagueRules.data?.settings?.lockLineupsAt === "weekly" || leagueRules.data?.settings?.lockLineupsAt === "weekly_time");
+  const weekPlanner = (sport === "nba" || sport === "nhl" || sport === "mlb") && !bestBall && !weeklyLock;
 
   const [draft, setDraft] = useState<Record<string, string | null>>({});
   const [sheet, setSheet] = useState<{ kind: "slot" | "free"; id: string } | null>(null);
@@ -523,6 +525,8 @@ function MyTeamPage() {
           <Button variant="outline" size="sm" className="h-8 w-8 shrink-0 p-0" asChild aria-label="Add player"><Link to="/players"><Plus className="h-4 w-4" /></Link></Button>
           {bestBall ? (
             <span className="flex h-8 flex-1 items-center justify-center rounded-md border border-border text-[11px] font-semibold text-muted-foreground">Lineup sets itself</span>
+          ) : weeklyLock ? (
+            <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fillWeek.isPending ? "Setting…" : "Best lineup for the week"}</Button>
           ) : sport !== "nfl" ? (
             <>
               <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Optimize today</Button>
@@ -535,6 +539,8 @@ function MyTeamPage() {
         </div>
         {bestBall ? (
           <p className="mx-3 mb-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1.5 text-[11px]">Best ball league: your highest scorers start automatically every {sport === "nfl" || sport === "ncaaf" ? "week" : "day"}. No lineup to set{sport !== "nfl" ? " — IR is the only spot you manage" : ""}.</p>
+        ) : weeklyLock ? (
+          <p className="mx-3 mb-1 rounded-md border border-border bg-surface-2 px-2 py-1.5 text-[11px]">Weekly lineups: set once for the week (Mon–Sun). It locks at the week's first game and unlocks Monday. Best lineup ranks players by their projected points for the whole week, so two-start {sport === "nhl" ? "goalies" : sport === "mlb" ? "pitchers" : "players"} count for more.</p>
         ) : teamId === myTeamId && <p className="px-3 pb-1 text-[10px] text-muted-foreground">Tap any player to move or swap them. Best lineup fills your starters — then tap Save.</p>}
         <div className="px-2 pb-1"><LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} /></div>
       </section>
@@ -609,7 +615,7 @@ function MyTeamPage() {
         </>
       )}
 
-      {sport !== "nfl" && teamId === myTeamId && activeLeagueId && myTeamId && week === currentWeek ? <HoopsStreams leagueId={activeLeagueId} teamId={myTeamId} sport={sport} canEdit /> : null}
+      {sport !== "nfl" && !weeklyLock && teamId === myTeamId && activeLeagueId && myTeamId && week === currentWeek ? <HoopsStreams leagueId={activeLeagueId} teamId={myTeamId} sport={sport} canEdit /> : null}
 
       {teamId === myTeamId && <MyPlayoffOddsCard leagueId={activeLeagueId} teamId={myTeamId} />}
 

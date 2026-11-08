@@ -1,13 +1,14 @@
-/** Client-safe Lab helpers for basketball, baseball and hockey. */
+/** Client-safe Lab helpers for basketball, baseball, hockey and college football. */
 
-export type LabDailySport = "nba" | "mlb" | "nhl";
+export type LabDailySport = "nba" | "mlb" | "nhl" | "ncaaf";
 export const LAB_DAILY_SPORTS: { key: LabDailySport; label: string }[] = [
   { key: "nba", label: "Basketball" },
   { key: "mlb", label: "Baseball" },
   { key: "nhl", label: "Hockey" },
+  { key: "ncaaf", label: "College Football" },
 ];
 export function isLabDailySport(v: unknown): v is LabDailySport {
-  return v === "nba" || v === "mlb" || v === "nhl";
+  return v === "nba" || v === "mlb" || v === "nhl" || v === "ncaaf";
 }
 
 export interface LabDailyPlayer {
@@ -98,6 +99,7 @@ export interface LabDaily {
  * Baseball: pitcher-only SP → SP, pitcher-only RP → RP, else hitters (H).
  */
 export function dvpGroup(pos: string[], sport: LabDailySport = "nba"): string {
+  if (sport === "ncaaf") return pos.includes("TEAM_OFFENSE") ? "TEAM" : pos.find((x) => x === "QB" || x === "RB" || x === "WR" || x === "TE") ?? "WR";
   if (sport === "nhl") {
     if (pos.includes("G")) return "G";
     return pos.includes("D") && !pos.some((x) => x === "C" || x === "LW" || x === "RW") ? "D" : "F";
@@ -114,6 +116,15 @@ export function dvpGroup(pos: string[], sport: LabDailySport = "nba"): string {
 
 /** The groups each sport's Matchups board shows, with labels. */
 export function dvpGroups(sport: LabDailySport): { key: string; label: string; plural: string; hint: string }[] {
+  if (sport === "ncaaf") {
+    const hint = "Points each position scored against this defense (FBS games only).";
+    return [
+      { key: "QB", label: "QB", plural: "quarterbacks", hint },
+      { key: "RB", label: "RB", plural: "running backs", hint },
+      { key: "WR", label: "WR", plural: "receivers", hint },
+      { key: "TE", label: "TE", plural: "tight ends", hint },
+    ];
+  }
   if (sport === "nhl") return [
     { key: "F", label: "Forwards", plural: "forwards", hint: "Forwards = C/LW/RW-eligible, Defense = D only." },
     { key: "D", label: "Defense", plural: "defensemen", hint: "Forwards = C/LW/RW-eligible, Defense = D only." },
@@ -133,12 +144,12 @@ export function dvpGroups(sport: LabDailySport): { key: string; label: string; p
 
 /** Per-game projection that makes a player a "regular" whose absence matters to his team. */
 export function regularOutFloor(sport: LabDailySport) {
-  return sport === "nba" ? 12 : 2;
+  return sport === "nba" ? 12 : sport === "ncaaf" ? 8 : 2;
 }
 
 /** Playing-time jump worth flagging (last 5 vs before): minutes, ice time, plate appearances / innings. */
 export function usageJump(sport: LabDailySport) {
-  return sport === "nba" ? 4 : sport === "nhl" ? 2 : 0.8;
+  return sport === "nba" ? 4 : sport === "nhl" ? 2 : sport === "ncaaf" ? 3 : 0.8;
 }
 
 /** Streaming value: per-game projection times games in the window. */
@@ -205,6 +216,7 @@ export const BUY_SELL_SCALE: Record<LabDailySport, { minProj: number; star: numb
   nba: { minProj: 12, star: 30, games14: 7 },
   nhl: { minProj: 2, star: 4.5, games14: 7 },
   mlb: { minProj: 2, star: 5, games14: 13 },
+  ncaaf: { minProj: 8, star: 22, games14: 2 },
 };
 
 export function buySellBoard(players: LabDailyPlayer[], kind: "buy" | "sell", sport: LabDailySport = "nba"): BuySell[] {

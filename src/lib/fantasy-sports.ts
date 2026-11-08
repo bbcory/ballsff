@@ -3,7 +3,15 @@
 import { COLLEGE_DEFAULT_SLOTS, COLLEGE_POINTS, COLLEGE_POSITIONS, COLLEGE_TEAM_POINTS } from "./college-fantasy";
 
 export type FantasySport = "nfl" | "nba" | "mlb" | "ncaaf" | "nhl";
-export type ScoringFormat = "points" | "categories";
+/**
+ * points = head-to-head fantasy points; categories = head-to-head, win each
+ * category each week; roto = season-long: teams are ranked in every category
+ * on season totals and the ranks add up (no weekly wins and losses).
+ */
+export type ScoringFormat = "points" | "categories" | "roto";
+
+/** Formats that are scored by categories (the category list applies). */
+export const usesCategories = (f: string | null | undefined) => f === "categories" || f === "roto";
 
 /** Stat keys that add up: one key, several keys, or keys with weights (total bases = 1B + 2×2B…). */
 export type StatSum = string | string[] | Record<string, number>;
@@ -364,4 +372,46 @@ export function startWord(sport: string | null | undefined) {
 /** Pro league short name shown on player boards. */
 export function leagueAbbr(sport: string | null | undefined) {
   return sport === "ncaaf" ? "CFB" : sport === "nba" ? "NBA" : sport === "nhl" ? "NHL" : sport === "mlb" ? "MLB" : "NFL";
+}
+
+export interface RotoRow {
+  teamId: string;
+  /** Sum of category points (more is better). */
+  points: number;
+  cats: Record<string, { value: number | null; points: number; rank: number }>;
+}
+
+/**
+ * Rotisserie table: in each category the best season total earns N points
+ * (N = teams), the worst 1; tied teams split the points they cover. A team
+ * with no value in a ratio category (no innings, no at-bats) ranks last there.
+ * Lower-is-better categories (ERA, WHIP, turnovers) rank ascending.
+ */
+export function rotoTable(sport: FantasySport, keys: string[], totals: Map<string, StatLine>): RotoRow[] {
+  const defs = FANTASY_SPORTS[sport].categories.filter((c) => keys.includes(c.key));
+  const ids = [...totals.keys()];
+  const n = ids.length;
+  const rows = new Map<string, RotoRow>(ids.map((id) => [id, { teamId: id, points: 0, cats: {} }]));
+  for (const def of defs) {
+    const vals = ids.map((id) => ({ id, v: categoryValue(def, totals.get(id) ?? {}) }));
+    // Best first; teams without a value go last.
+    const better = (a: number | null, b: number | null) => (a === null ? (b === null ? 0 : 1) : b === null ? -1 : def.lowerWins ? a - b : b - a);
+    vals.sort((a, b) => better(a.v, b.v));
+    let i = 0;
+    while (i < vals.length) {
+      let j = i;
+      while (j + 1 < vals.length && better(vals[i]!.v, vals[j + 1]!.v) === 0) j += 1;
+      // Positions i..j share points (n - i) .. (n - j), averaged.
+      let sum = 0;
+      for (let k = i; k <= j; k += 1) sum += n - k;
+      const pts = vals[i]!.v === null ? 0 : sum / (j - i + 1);
+      for (let k = i; k <= j; k += 1) {
+        const row = rows.get(vals[k]!.id)!;
+        row.cats[def.key] = { value: vals[k]!.v, points: Math.round(pts * 10) / 10, rank: i + 1 };
+        row.points += pts;
+      }
+      i = j + 1;
+    }
+  }
+  return [...rows.values()].map((r) => ({ ...r, points: Math.round(r.points * 10) / 10 })).sort((a, b) => b.points - a.points);
 }

@@ -181,7 +181,10 @@ async function gatherDaily(leagueId: string, sport: string) {
   const { season, week } = await h.getHoopsWeekInfo(leagueId);
   // Early in week 1 there is no finished week yet: rank off the week in progress.
   const last = week > 1 ? week - 1 : 1;
-  const { standings } = await h.getHoopsStandings(leagueId);
+  const table = await h.getHoopsStandings(leagueId);
+  const { standings } = table;
+  // Roto leagues: no won-lost record; standing comes from roto points (share of the most possible).
+  const rotoMax = Math.max(1, standings.length * (table.categories?.length ?? 0));
   const boards = await Promise.all(Array.from({ length: last }, (_, i) => h.getHoopsScoreboard(leagueId, i + 1)));
   const next = week > last ? await h.getHoopsScoreboard(leagueId, week) : null;
   const scoreOf = (team: string, w: number) => {
@@ -197,6 +200,7 @@ async function gatherDaily(leagueId: string, sport: string) {
   const word: Record<string, string> = { nba: "basketball", wnba: "basketball", ncaam: "basketball", ncaaw: "basketball", nhl: "hockey", mlb: "baseball" };
   const inputs = standings.map((t, idx) => {
     const played = t.wins + t.losses + t.ties;
+    const roto = "roto" in t ? t.roto : undefined;
     const weekly = Array.from({ length: last }, (_, i) => scoreOf(t.id, i + 1)).filter((x) => x > 0);
     const recent = weekly.slice(-3);
     const slots = teamWeeks[idx]?.slots ?? [];
@@ -208,13 +212,13 @@ async function gatherDaily(leagueId: string, sport: string) {
     const nextOpp = oppOf(next?.games, t.id);
     return {
       id: t.id,
-      winPct: played ? (t.wins + t.ties * 0.5) / played : 0.5,
+      winPct: roto ? roto.points / rotoMax : played ? (t.wins + t.ties * 0.5) / played : 0.5,
       ppg: weekly.length ? weekly.reduce((a, b) => a + b, 0) / weekly.length : 0,
       recent: recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0,
       strength,
       facts: {
         team: t.name,
-        record: `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`,
+        record: roto ? `${roto.points} roto points (${idx + 1} of ${standings.length})` : `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`,
         pointsFor: t.pointsFor,
         weeklyScores: weekly.map((x) => Math.round(x * 10) / 10),
         lastWeek: opp ? { week: last, scored: scoreOf(t.id, last), allowed: scoreOf(opp, last), opponent: name.get(opp), inProgress: last === week } : null,

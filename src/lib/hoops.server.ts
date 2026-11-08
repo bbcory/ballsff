@@ -13,14 +13,18 @@ import {
   canFill,
   compareCategories,
   formatCategory,
+  rotoTable,
+  type RotoRow,
   fantasyPoints,
   weightBreakdown,
   sumStats,
+  type ScoringFormat,
   type StatLine,
 } from "./fantasy-sports";
 import { easternDayKey, shiftDate } from "./sports-config";
 import { AVG_GAMES_PER_WEEK, HOOPS_WIN, availabilityOf, bestLineup, cappedGames, countsAsStart, startsOverCap, positionLabel, positionRanks, projectLine, rosterStrength, seasonFactor, strengthScores, todayFactor, type Availability } from "./hoops-model";
 import { collegeTeamAssetId, currentSeason, espnBase, headshotFor, mapPositions as feedPositions, parseSummary, probablesFrom, rosterAthletes, seasonAverages, seasonStartFloor } from "./daily-feeds.server";
+import { dvpGroup } from "./lab-daily";
 
 type Db = { from: (t: string) => any };
 
@@ -159,22 +163,47 @@ async function injuryChangesFor(conn: Db, sport: DailySport, rows: { id: string;
 
 export const syncNbaPlayers = () => syncDailyPlayers("nba");
 
-/** Hockey/baseball: current season once it has a real sample, otherwise last season. */
+/**
+ * Hockey/baseball season averages. season_avg holds the current season once it
+ * has a real sample, otherwise last season (avg_season says which); prior_avg
+ * always holds last season, so the projection model (daily-projection.ts) can
+ * blend the two by games played. Before migration 0197 the extra columns are
+ * skipped and season_avg works as before.
+ */
 async function syncFeedAverages(conn: Db, sport: DailySport) {
   const season = currentSeason(sport);
-  for (const yr of [season, season - 1]) {
-    const avgs: Map<string, { avg: StatLine; gp: number }> = await seasonAverages(sport, yr).catch(() => new Map());
-    if (avgs.size < 150) continue;
-    // A new season needs a real sample before it replaces last year (recent games blend in meanwhile).
-    const meanGp = [...avgs.values()].reduce((n, v) => n + v.gp, 0) / avgs.size;
-    if (yr === season && meanGp < (sport === "mlb" ? 25 : 12)) continue;
-    const entries = [...avgs.entries()];
-    for (let i = 0; i < entries.length; i += 50) {
-      await Promise.all(entries.slice(i, i + 50).map(([id, v]) => conn.from("fantasy_players").update({ season_avg: v.avg, games_played: v.gp }).eq("sport", sport).eq("id", id)));
+  const [cur, prev] = await Promise.all([
+    seasonAverages(sport, season).catch(() => new Map<string, { avg: StatLine; gp: number }>()),
+    seasonAverages(sport, season - 1).catch(() => new Map<string, { avg: StatLine; gp: number }>()),
+  ]);
+  // A new season needs a real sample before it replaces last year (recent games blend in meanwhile).
+  const meanGp = cur.size ? [...cur.values()].reduce((n, v) => n + v.gp, 0) / cur.size : 0;
+  const useCur = cur.size >= 150 && meanGp >= (sport === "mlb" ? 25 : 12);
+  const main = useCur ? cur : prev.size >= 150 ? prev : null;
+  if (!main) return 0;
+  const mainYear = useCur ? season : season - 1;
+  const ids = [...new Set([...main.keys(), ...(prev.size >= 150 ? prev.keys() : [])])];
+  let split = true;
+  const rowFor = (id: string) => {
+    const m = main.get(id), pr = prev.get(id);
+    const row: Record<string, unknown> = {};
+    if (m) { row["season_avg"] = m.avg; row["games_played"] = m.gp; }
+    if (split) {
+      if (m) row["avg_season"] = mainYear;
+      if (pr) { row["prior_avg"] = pr.avg; row["prior_gp"] = pr.gp; }
     }
-    return entries.length;
+    return row;
+  };
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50);
+    const results = await Promise.all(batch.map((id) => conn.from("fantasy_players").update(rowFor(id)).eq("sport", sport).eq("id", id)));
+    if (split && results.some((r: any) => /prior_avg|prior_gp|avg_season/.test(String(r?.error?.message ?? "")))) {
+      // Database without migration 0197: write the classic columns only.
+      split = false;
+      await Promise.all(batch.map((id) => { const row = rowFor(id); return Object.keys(row).length ? conn.from("fantasy_players").update(row).eq("sport", sport).eq("id", id) : null; }));
+    }
   }
-  return 0;
+  return ids.length;
 }
 
 /** Last completed / current season per-game averages for every player (one feed, paged). */
@@ -346,6 +375,8 @@ export async function refreshDailySport(sport: DailySport, opts: { players?: boo
   for (let i = 1; i <= 7; i++) await syncDailyDay(sport, shiftDate(today, i));
   // Today's probable pitchers / starting goalies just refreshed: warn lineups that have the wrong one in.
   if (sport === "mlb" || sport === "nhl") out.probables = await (await import("./hoops-alerts.server")).sendProbableAlerts(sport).catch((e) => ({ error: String(e) }));
+  // Knockout leagues: cut the lowest team once the week's last game is final.
+  if (sport !== "ncaaf") out.knockout = await (await import("./knockout.server")).runDailyKnockoutChops(sport).catch((e) => ({ error: String(e) }));
   if (sport === "nba" && (opts.players || new Date().getUTCMinutes() % 30 < 5)) {
     const { buildNbaDailyProjections, gradeNbaProjections } = await import("./nba-projections.server");
     out.graded = await gradeNbaProjections().catch((e) => String(e));
@@ -426,7 +457,7 @@ async function leagueBundle(leagueId: string) {
   const conn = await db();
   const [{ data: league }, { data: settings }, { data: teams }, { data: hl }] = await Promise.all([
     conn.from("leagues").select("id,name,sport,scoring_format,status,league_format").eq("id", leagueId).single(),
-    conn.from("league_settings").select("roster_slots_json,scoring_json,categories_json,college_json,schedule_json").eq("league_id", leagueId).maybeSingle(),
+    conn.from("league_settings").select("roster_slots_json,scoring_json,categories_json,college_json,schedule_json,lock_lineups_at").eq("league_id", leagueId).maybeSingle(),
     conn.from("teams_v2").select("id,name,abbr,logo_url,owner_user_id,draft_slot").eq("league_id", leagueId).order("created_at"),
     conn.from("hoops_leagues").select("*").eq("league_id", leagueId).maybeSingle(),
   ]);
@@ -475,10 +506,39 @@ async function leagueBundle(leagueId: string) {
   }
   // Best ball: nobody sets lineups; each day's best scorers start (points once a game starts, projection before).
   const bestBall = Boolean((settings?.schedule_json as { best_ball?: unknown } | null)?.best_ball);
-  return { conn, league, sport, def, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as "points" | "categories", isDynasty, eligible, bestBall };
+  // Lineup locks: each player at his own game (default), the whole lineup at the day's first
+  // game, or one lineup for the whole week that locks at the week's first game.
+  const lockMode = lineupLockMode(settings?.lock_lineups_at);
+  // Hockey/baseball matchup factors (cached), applied to day values.
+  const opp = sport === "nhl" || sport === "mlb" ? await opponentMap(conn, sport) : null;
+  return { conn, league, sport, def, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as ScoringFormat, isDynasty, eligible, bestBall, lockMode, opp };
 }
 
 type Bundle = Awaited<ReturnType<typeof leagueBundle>>;
+
+/** League setting → daily lock mode ("weekly_time" is football's; daily sports treat it as weekly). */
+function lineupLockMode(v: unknown): "player" | "day" | "week" {
+  return v === "first_kickoff" ? "day" : v === "weekly" || v === "weekly_time" ? "week" : "player";
+}
+
+/**
+ * When a player's lineup spot locks on a day: at his own game (per-player
+ * leagues), at the day's first game, or at the week's first game (weekly
+ * leagues). Null = no game, so nothing locks him that day (per-player only).
+ */
+async function lockClock(b: Bundle, day: string): Promise<(team: string | null | undefined) => number | null> {
+  const sched = (await gamesOn(b.conn, [day], b.sport)).get(day) ?? new Map<string, DayGame>();
+  if (b.lockMode === "player") return (team) => { const g = team ? sched.get(team) : null; return g ? Date.parse(g.starts) : null; };
+  let first = Infinity;
+  if (b.lockMode === "day") {
+    for (const g of sched.values()) first = Math.min(first, Date.parse(g.starts));
+  } else if (b.state.season_start) {
+    const days = weekDays(b.state.season_start as string, weekOf(b.state.season_start, day));
+    const week = await gamesOn(b.conn, days, b.sport);
+    for (const m of week.values()) for (const g of m.values()) first = Math.min(first, Date.parse(g.starts));
+  }
+  return () => (Number.isFinite(first) ? first : null);
+}
 
 /* ------------------------------ Draft ordering (board / dynasty / rookies) ------------------------------ */
 
@@ -553,6 +613,7 @@ export interface HoopsPlayer {
 
 export async function loadPool(conn: Db, weights: Record<string, number>, sport: DailySport = "nba"): Promise<HoopsPlayer[]> {
   if (sport === "nba") return loadHoopsPool(conn, weights);
+  if (sport === "nhl" || sport === "mlb") return loadModelPool(conn, weights, sport);
   const rows = await paged<any>((f, t) =>
     conn.from("fantasy_players").select("id,full_name,team_code,positions,headshot_url,injury_status,season_avg,games_played,age,experience").eq("sport", sport).eq("active", true).range(f, t),
   );
@@ -675,6 +736,78 @@ async function loadHoopsPool(conn: Db, weights: Record<string, number>): Promise
     p.posRanks = ranks.get(p.id)?.byPos ?? {};
   });
   return players;
+}
+
+/**
+ * Hockey and baseball pool on the projection model (daily-projection.ts): last
+ * season as the prior, this season by games played, recent box scores on top.
+ */
+async function loadModelPool(conn: Db, weights: Record<string, number>, sport: "nhl" | "mlb"): Promise<HoopsPlayer[]> {
+  const { projectDailyLine } = await import("./daily-projection");
+  // select * so a database without migration 0197 (prior_avg, avg_season) still loads.
+  const rows = await paged<any>((f, t) => conn.from("fantasy_players").select("*").eq("sport", sport).eq("active", true).range(f, t));
+  const since = shiftDate(easternDayKey(), -40);
+  const recent = await paged<any>((f, t) => conn.from("fantasy_player_games").select("player_id,game_date,stats").eq("sport", sport).gte("game_date", since).range(f, t));
+  const recentBy = new Map<string, { d: string; s: StatLine }[]>();
+  for (const r of recent) (recentBy.get(r.player_id) ?? recentBy.set(r.player_id, []).get(r.player_id)!).push({ d: r.game_date, s: r.stats ?? {} });
+  const cur = currentSeason(sport);
+  const players = rows.map((r) => {
+    const positions: string[] = r.positions ?? [];
+    const arm = sport === "mlb" ? positions.length > 0 && positions.every((x) => x === "SP" || x === "RP") : positions.includes("G");
+    const avg = (r.season_avg ?? {}) as StatLine;
+    const hasAvg = Object.keys(avg).length > 0 && (r.games_played ?? 0) > 0;
+    // Old rows don't say which season season_avg is: treat it as this season, like before.
+    const seasonIsCurrent = r.avg_season == null || Number(r.avg_season) === cur;
+    const season = hasAvg && seasonIsCurrent ? { avg, gp: r.games_played as number } : null;
+    const lastSeason = r.prior_avg && (r.prior_gp ?? 0) > 0 ? { avg: r.prior_avg as StatLine, gp: r.prior_gp as number } : hasAvg && !seasonIsCurrent ? { avg, gp: r.games_played as number } : null;
+    const games = (recentBy.get(r.id) ?? []).sort((a, b) => b.d.localeCompare(a.d)).map((g) => g.s);
+    const line = projectDailyLine({ sport, arm, season, lastSeason, recent: games }).line;
+    const out = /^out|injured|suspen/i.test(r.injury_status ?? "") ? 0.35 : 1;
+    return {
+      id: r.id,
+      name: r.full_name,
+      team: r.team_code,
+      positions,
+      headshot: r.headshot_url,
+      injury: r.injury_status,
+      avg: line,
+      proj: Math.round(fantasyPoints(line, weights) * out * 10) / 10,
+      value: 0,
+      gp: season?.gp ?? lastSeason?.gp ?? 0,
+      age: r.age ?? null,
+      experience: r.experience ?? null,
+      rank: 0,
+    } satisfies HoopsPlayer;
+  });
+  for (const p of players) p.value = Math.round(playValue(sport, p) * 10) / 10;
+  players.sort((a, b) => b.value - a.value);
+  players.forEach((p, i) => (p.rank = i + 1));
+  return players;
+}
+
+const oppCache = new Map<string, { at: number; map: Promise<Map<string, number>> }>();
+/**
+ * Matchup factors for hockey/baseball (30-minute cache): fantasy points each
+ * team allowed to each position group over the last 30 days vs the league
+ * average, shrunk and capped (daily-projection.opponentFactors).
+ */
+function opponentMap(conn: Db, sport: "nhl" | "mlb"): Promise<Map<string, number>> {
+  const hit = oppCache.get(sport);
+  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.map;
+  const map = (async () => {
+    const { opponentFactors } = await import("./daily-projection");
+    const { dvpGroup } = await import("./lab-daily");
+    const W = FANTASY_SPORTS[sport].defaultPoints as Record<string, number>;
+    const since = shiftDate(easternDayKey(), -30);
+    const [logs, ps] = await Promise.all([
+      paged<any>((f, t) => conn.from("fantasy_player_games").select("player_id,game_id,opp_code,stats").eq("sport", sport).eq("final", true).gte("game_date", since).range(f, t)),
+      paged<any>((f, t) => conn.from("fantasy_players").select("id,positions").eq("sport", sport).range(f, t)),
+    ]);
+    const pos = new Map(ps.map((p: any) => [String(p.id), (p.positions ?? []) as string[]]));
+    return opponentFactors(logs.filter((l: any) => pos.has(String(l.player_id))).map((l: any) => ({ opp: l.opp_code ?? "", group: dvpGroup(pos.get(String(l.player_id))!, sport), pts: fantasyPoints(l.stats ?? {}, W), game: String(l.game_id) })));
+  })().catch(() => new Map<string, number>());
+  oppCache.set(sport, { at: Date.now(), map });
+  return map;
 }
 
 async function rosters(conn: Db, leagueId: string) {
@@ -1042,7 +1175,7 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
         ...bench.map((p, i) => ({ slot: "BN", index: i, playerId: p.id })),
         ...ir,
       ];
-    } else if (d > today && !set.saved) {
+    } else if (d > today && !set.saved && b.lockMode !== "week") {
       // Days not set yet: assume the manager sets the best lineup from players
       // with a game that day (how the week is actually played), not today's
       // lineup carried forward with bench players' games uncounted. Each sport's
@@ -1066,7 +1199,7 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
         entries.push({ key: `${d}|${pid}`, day: d, pid, starts: game?.starts ?? `${d}T23:00:00Z`, proj: 0, played: true, stats: g.stats, pts: fantasyPoints(g.stats, b.weights), state: game?.state ?? "post", start: countsAsStart(b.sport, p?.positions ?? [], g.stats, listed, known) });
       } else if (d >= today && game && game.state !== "post") {
         const dp = dproj.get(`${d}|${pid}`);
-        const est = dp ? fantasyPoints(dp.stats, b.weights) : dayAdjusted(b.sport, p!, game);
+        const est = dayValue(b, p!, game, dp);
         entries.push({ key: `${d}|${pid}`, day: d, pid, starts: game.starts, proj: est, played: false, stats: null, pts: 0, state: game.state, start: countsAsStart(b.sport, p?.positions ?? [], null, listed, known) });
       }
     }
@@ -1249,7 +1382,8 @@ export async function getHoopsScoreboard(leagueId: string, week: number) {
       }
     }
     // Categories leagues: each side carries its category score so matchup screens show 6-3-1, not points.
-    const cats = b.format === "categories" ? compareCategories(b.sport, b.categories, homeWeek.totals, awayWeek.totals) : null;
+    // Roto leagues see the same weekly category comparison (playoff rounds are decided by it).
+    const cats = b.format !== "points" ? compareCategories(b.sport, b.categories, homeWeek.totals, awayWeek.totals) : null;
     games.push({
       id: `${leagueId}:${week}:${matchup.team_a}`, week, isPlayoff: week > (b.state.weeks as number),
       home: { ...sharedSide(home, homeWeek), ...(cats ? { categories: categorySide(b.sport, cats, "a") } : {}) },
@@ -1267,6 +1401,30 @@ export async function getHoopsScoreboard(leagueId: string, week: number) {
     games,
     topPerformers: performers.sort((a, b) => b.points - a.points).slice(0, 5),
   };
+}
+
+/**
+ * Every team's week (no matchups) — for knockout leagues, where each week's
+ * lowest score goes out. weekDone = every game of that week is final.
+ */
+export async function getHoopsTeamTotals(leagueId: string, week: number) {
+  const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
+  const teamTotals = [];
+  for (const t of b.teams) {
+    const w = await teamWeek(b, t.id, week, poolMap, ros);
+    teamTotals.push({ ...sharedSide(t, w), bench: 0 });
+  }
+  let weekDone = false;
+  if (b.state.season_start) {
+    const days = weekDays(b.state.season_start as string, week);
+    const today = easternDayKey();
+    if (days[6]! < today) {
+      const { data } = await b.conn.from("hoops_game_times").select("state").eq("sport", b.sport).gte("game_date", days[0]).lte("game_date", days[6]).neq("state", "post").limit(1);
+      // Postponed games can sit as "pre" forever: two days past the week counts as done regardless.
+      weekDone = !(data ?? []).length || shiftDate(days[6]!, 2) < today;
+    }
+  }
+  return { season: b.state.season as number, weeks: b.state.weeks as number, live: teamTotals.some((t) => t.inPlay > 0), weekDone, teamTotals };
 }
 
 export async function getHoopsMyMatchup(leagueId: string, userId: string, weekArg?: number) {
@@ -1340,13 +1498,22 @@ export async function getHoopsStandings(leagueId: string) {
   const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
   const info = await getHoopsWeekInfo(leagueId);
   const rows = await computeStandings(b, poolMap, ros, Math.min(info.week, info.weeks + 1));
+  // Roto: each team's points and rank in every category, values formatted like a box score.
+  const roto = b.format === "roto" ? (await rotoStandings(b, poolMap, ros)).rows : null;
+  const defs = FANTASY_SPORTS[b.sport].categories;
   return {
     season: info.season,
     week: info.week,
-    tiebreaker: "Points for",
+    format: b.format,
+    tiebreaker: b.format === "roto" ? "Roto points" : "Points for",
+    categories: b.format === "roto" ? b.categories.map((k) => ({ key: k, label: defs.find((d) => d.key === k)?.label ?? k })) : [],
     standings: rows.map((row) => {
       const team = b.teams.find((item) => item.id === row.teamId);
-      return { id: row.teamId, name: team?.name ?? "Team", abbr: team?.abbr ?? "", logo_url: team?.logo_url ?? null, owner_user_id: team?.owner_user_id ?? null, wins: row.w, losses: row.l, ties: row.t, pointsFor: row.pf };
+      const r = roto?.find((x) => x.teamId === row.teamId);
+      return {
+        id: row.teamId, name: team?.name ?? "Team", abbr: team?.abbr ?? "", logo_url: team?.logo_url ?? null, owner_user_id: team?.owner_user_id ?? null, wins: row.w, losses: row.l, ties: row.t, pointsFor: row.pf,
+        ...(r ? { roto: { points: r.points, cats: Object.fromEntries(Object.entries(r.cats).map(([k, c]) => [k, { value: formatCategory(defs.find((d) => d.key === k) ?? {}, c.value), points: c.points, rank: c.rank }])) } } : {}),
+      };
     }),
   };
 }
@@ -1422,10 +1589,37 @@ async function finishedWeeks(b: Bundle, poolMap: Map<string, HoopsPlayer>, ros: 
   return out;
 }
 
+/**
+ * Roto leagues: season totals for every team through the week in progress
+ * (finished weeks come from the saved weekly totals), ranked by rotoTable.
+ */
+async function rotoStandings(b: Bundle, poolMap: Map<string, HoopsPlayer>, ros: Map<string, string[]>): Promise<{ rows: RotoRow[]; pf: Map<string, number> }> {
+  const totals = new Map<string, StatLine>(b.teams.map((t) => [t.id, {}]));
+  const pf = new Map<string, number>(b.teams.map((t) => [t.id, 0]));
+  if (b.state.season_start) {
+    const through = Math.min(b.state.weeks as number, weekOf(b.state.season_start, easternDayKey()));
+    const ids = b.teams.map((t) => t.id);
+    const pairs = Array.from({ length: Math.max(0, through) }, (_, i) => ({ week: i + 1, teams: ids }));
+    const scored = await finishedWeeks(b, poolMap, ros, pairs);
+    for (const { week } of pairs) for (const id of ids) {
+      const w = scored.get(`${id}:${week}`);
+      if (!w) continue;
+      totals.set(id, sumStats([totals.get(id)!, w.totals]));
+      pf.set(id, (pf.get(id) ?? 0) + w.points);
+    }
+  }
+  return { rows: rotoTable(b.sport, b.categories, totals), pf };
+}
+
 async function computeStandings(b: Bundle, poolMap: Map<string, HoopsPlayer>, ros: Map<string, string[]>, throughWeekExclusive: number): Promise<StandRow[]> {
-  const { data: games } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", b.league.id);
   const rec = new Map(b.teams.map((t) => [t.id, { teamId: t.id, w: 0, l: 0, t: 0, pf: 0, cw: 0, cl: 0, ct: 0 }]));
   if (!b.state.season_start) return [...rec.values()];
+  if (b.format === "roto") {
+    // Roto has no weekly wins: order (and playoff seeds) come from roto points; cw carries them.
+    const { rows, pf } = await rotoStandings(b, poolMap, ros);
+    return rows.map((r) => ({ ...rec.get(r.teamId)!, pf: Math.round((pf.get(r.teamId) ?? 0) * 10) / 10, cw: r.points }));
+  }
+  const { data: games } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", b.league.id);
   const last = Math.min(throughWeekExclusive, b.state.weeks + 1);
   const pairs = (games ?? []).filter((x: any) => x.week >= 1 && x.week < last && x.team_b).map((x: any) => ({ week: x.week as number, teams: [x.team_a as string, x.team_b as string] }));
   const scored = await finishedWeeks(b, poolMap, ros, pairs);
@@ -1486,7 +1680,7 @@ async function computeBracket(b: Bundle, poolMap: Map<string, HoopsPlayer>, ros:
       const ta = await teamWeek(b, A.teamId, week, poolMap, ros);
       const tb = await teamWeek(b, B.teamId, week, poolMap, ros);
       let sa = ta.points, sb = tb.points;
-      if (b.format === "categories") { const c = compareCategories(b.sport, b.categories, ta.totals, tb.totals); sa = c.wins; sb = c.losses; }
+      if (b.format !== "points") { const c = compareCategories(b.sport, b.categories, ta.totals, tb.totals); sa = c.wins; sb = c.losses; }
       const done = week < curWeek;
       const winner = done ? (sa > sb ? A : sb > sa ? B : A.seed < B.seed ? A : B) : null;
       games.push({ a: { ...A, score: Math.round(sa * 10) / 10 }, b: { ...B, score: Math.round(sb * 10) / 10 }, winner: winner?.teamId ?? null, status: done ? "done" : "live" });
@@ -1662,14 +1856,15 @@ export async function saveHoopsLineup(leagueId: string, userId: string, teamId: 
   const b = await leagueBundle(leagueId);
   const today = easternDayKey();
   if (day < today) throw new Error("That day is over.");
+  await (await import("./knockout.server")).assertNotEliminated(leagueId, teamId);
   const pool = new Map((await loadPool(conn, b.weights, b.sport)).map((p) => [p.id, p]));
   const ros = new Set((await rosters(conn, leagueId)).get(teamId) ?? []);
-  const sched = (await gamesOn(conn, [day], b.sport)).get(day) ?? new Map();
+  const lockAt = await lockClock(b, day);
   const isLocked = (pid: string | null) => {
-    const team = pid ? pool.get(pid)?.team : null;
-    const g = team ? sched.get(team) : null;
-    return !!g && Date.parse(g.starts) <= Date.now();
+    const at = lockAt(pid ? pool.get(pid)?.team : null);
+    return at != null && at <= Date.now();
   };
+  const lockedMsg = (name: string) => b.lockMode === "week" ? `Lineups are locked for this week (they locked at the week's first game). ${name} stays put until Monday.` : b.lockMode === "day" ? `Lineups locked at today's first game — ${name} can't move until tomorrow.` : `${name} is locked — his game started.`;
   // Previous lineup for lock checks.
   const roster = [...ros].map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
   const prev = (await lineupFor(conn, leagueId, teamId, day, b.slots, roster, null, b.sport)).lineup;
@@ -1683,15 +1878,23 @@ export async function saveHoopsLineup(leagueId: string, userId: string, teamId: 
     if (!p || !canFill(b.sport, s.slot, p.positions)) throw new Error(`${p?.name ?? "Player"} can't play ${s.slot}.`);
     if (s.slot === "IR" && availabilityOf(p.injury) !== "out") throw new Error(`${p.name} isn't listed ${b.sport === "mlb" ? "on the IL" : "Out"} — only injured players can go on IR.`);
     const before = prev.find((x) => x.playerId === s.playerId);
-    if (isLocked(s.playerId) && before && (before.slot !== s.slot)) throw new Error(`${p.name} is locked — his game started.`);
+    if (isLocked(s.playerId) && before && (before.slot !== s.slot)) throw new Error(lockedMsg(p.name));
   }
   for (const before of prev) {
     if (before.playerId && isLocked(before.playerId) && before.slot !== "BN" && !slots.some((s) => s.playerId === before.playerId && s.slot === before.slot)) {
-      throw new Error(`${pool.get(before.playerId)?.name ?? "A player"} is locked — his game started.`);
+      throw new Error(lockedMsg(pool.get(before.playerId)?.name ?? "A player"));
     }
   }
-  await conn.from("daily_lineups").delete().eq("team_id", teamId).eq("lineup_date", day);
-  const rows = slots.filter((s) => s.playerId).map((s) => ({ league_id: leagueId, team_id: teamId, lineup_date: day, slot: s.slot, slot_index: s.index, player_id: s.playerId }));
+  // Weekly leagues keep one lineup per week, saved on the week's first day; stray later days are cleared
+  // so every day of the week reads that one lineup.
+  let saveDay = day;
+  if (b.lockMode === "week" && b.state.season_start) {
+    const wk = weekDays(b.state.season_start as string, weekOf(b.state.season_start, day));
+    saveDay = wk[0]! < today ? today : wk[0]!;
+    await conn.from("daily_lineups").delete().eq("team_id", teamId).gte("lineup_date", saveDay).lte("lineup_date", wk[6]!);
+  }
+  await conn.from("daily_lineups").delete().eq("team_id", teamId).eq("lineup_date", saveDay);
+  const rows = slots.filter((s) => s.playerId).map((s) => ({ league_id: leagueId, team_id: teamId, lineup_date: saveDay, slot: s.slot, slot_index: s.index, player_id: s.playerId }));
   if (rows.length) {
     const { error } = await conn.from("daily_lineups").insert(rows);
     if (error) throw new Error(error.message);
@@ -1702,6 +1905,10 @@ export async function saveHoopsLineup(leagueId: string, userId: string, teamId: 
 export async function startActiveHoops(leagueId: string, userId: string, teamId: string, day: string) {
   const conn = await assertOwnsTeam(leagueId, userId, teamId);
   const b = await leagueBundle(leagueId);
+  if (b.lockMode === "week" && b.state.season_start) {
+    await startActiveHoopsWeek(leagueId, userId, teamId, weekOf(b.state.season_start, day));
+    return { ok: true };
+  }
   const pool = new Map((await loadPool(conn, b.weights, b.sport)).map((p) => [p.id, p]));
   const baseRoster = ((await rosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
   const dproj = await dayProjections(b.sport, conn, [day], baseRoster.map((p) => p.id));
@@ -1713,7 +1920,8 @@ export async function startActiveHoops(leagueId: string, userId: string, teamId:
     const g = p.team ? sched.get(p.team) : undefined;
     return g ? { ...p, proj: dayAdjusted(b.sport, p, g) } : p;
   });
-  const unlocked = roster.filter((p) => { const g = p.team ? sched.get(p.team) : null; return !g || Date.parse(g.starts) > Date.now(); });
+  const lockAt = await lockClock(b, day);
+  const unlocked = roster.filter((p) => { const at = lockAt(p.team); return at == null || at > Date.now(); });
   const prev = (await lineupFor(conn, leagueId, teamId, day, b.slots, roster, null, b.sport)).lineup;
   // Keep locked players where they are; auto-fill around them.
   const lockedSlots = prev.filter((l) => l.playerId && !unlocked.some((u) => u.id === l.playerId));
@@ -1749,10 +1957,43 @@ export async function startActiveHoops(leagueId: string, userId: string, teamId:
   return saveHoopsLineup(leagueId, userId, teamId, day, clean);
 }
 
+/**
+ * Weekly-lock leagues: one lineup for the week, chosen by each player's total
+ * projected points across the week's games (two-start pitchers and goalies
+ * with more starts rank higher). IR stays as is.
+ */
+async function setWeeklyLineup(b: Bundle, leagueId: string, userId: string, teamId: string, week: number) {
+  const conn = await assertOwnsTeam(leagueId, userId, teamId);
+  const days = weekDays(b.state.season_start as string, week);
+  const today = easternDayKey();
+  if (days[6]! < today) return { ok: true, days: 0 };
+  const lockAt = (await lockClock(b, days[0]! < today ? today : days[0]!))(null);
+  if (lockAt != null && lockAt <= Date.now()) throw new Error("This week's lineups already locked. Next week's open Monday.");
+  const pool = new Map((await loadPool(conn, b.weights, b.sport)).map((p) => [p.id, p]));
+  const roster = ((await rosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
+  const sched = await gamesOn(conn, days, b.sport);
+  const dproj = await dayProjections(b.sport, conn, days, roster.map((p) => p.id));
+  const prev = (await lineupFor(conn, leagueId, teamId, days[0]! < today ? today : days[0]!, b.slots, roster, null, b.sport)).lineup;
+  const irKeep = prev.filter((l) => l.slot === "IR" && l.playerId).map((l) => l.playerId!);
+  const weekValue = (p: HoopsPlayer) => days.reduce((n, d) => { const g = p.team ? sched.get(d)?.get(p.team) : undefined; return n + (g ? dayValue(b, p, g, dproj.get(`${d}|${p.id}`)) : 0); }, 0);
+  const cands = roster.filter((p) => !irKeep.includes(p.id)).map((p) => ({ id: p.id, positions: p.positions, value: weekValue(p) }));
+  const best = bestLineup(b.slots, cands, FANTASY_SPORTS[b.sport].slotEligibility);
+  const startIds = new Set(best.starters.map((x) => x.id).filter(Boolean) as string[]);
+  const bench = roster.filter((p) => !startIds.has(p.id) && !irKeep.includes(p.id));
+  const lineup: Lineup = [
+    ...best.starters.map((x) => ({ slot: x.slot, index: x.index, playerId: x.id })),
+    ...bench.map((p, i) => ({ slot: "BN", index: i, playerId: p.id })),
+    ...irKeep.map((id, i) => ({ slot: "IR", index: i, playerId: id })),
+  ];
+  await saveHoopsLineup(leagueId, userId, teamId, days[0]! < today ? today : days[0]!, lineup);
+  return { ok: true, days: days.filter((d) => d >= today).length };
+}
+
 /** ESPN-style "Start active players" for every remaining day of the given week. */
 export async function startActiveHoopsWeek(leagueId: string, userId: string, teamId: string, week: number) {
   const b = await leagueBundle(leagueId);
   const today = easternDayKey();
+  if (b.lockMode === "week") return setWeeklyLineup(b, leagueId, userId, teamId, week);
   const days = weekDays(b.state.season_start as string, week).filter((d) => d >= today);
   let done = 0;
   for (const day of days) {
@@ -1766,6 +2007,7 @@ export async function hoopsAddDrop(leagueId: string, userId: string, teamId: str
   const conn = await assertOwnsTeam(leagueId, userId, teamId);
   const b = await leagueBundle(leagueId);
   if (b.state.status !== "active") throw new Error("Free agency opens after the draft.");
+  await (await import("./knockout.server")).assertNotEliminated(leagueId, teamId);
   const ros = (await rosters(conn, leagueId)).get(teamId) ?? [];
   const { data: taken } = await conn.from("fantasy_rosters").select("id").eq("league_id", leagueId).eq("player_id", addId).maybeSingle();
   if (taken) throw new Error("Someone already has him.");
@@ -2262,9 +2504,11 @@ async function dayProjections(sport: DailySport, conn: Db, days: string[], ids?:
  * confirmed goalies — times the injury factor. Used by the optimizer, the
  * matchup projection, the week grid, streams and Tonight so they all agree.
  */
-function dayValue(b: { sport: DailySport; weights: Record<string, number> }, p: HoopsPlayer, game: { probables?: string[]; state?: string } | undefined, dp: { stats: StatLine } | undefined): number {
+function dayValue(b: { sport: DailySport; weights: Record<string, number>; opp?: Map<string, number> | null }, p: HoopsPlayer, game: { probables?: string[]; state?: string; opp?: string } | undefined, dp: { stats: StatLine } | undefined): number {
   if (dp) return fantasyPoints(dp.stats, b.weights);
-  return dayAdjusted(b.sport, p, game) * todayFactor(availabilityOf(p.injury));
+  // Hockey/baseball: nudge by what tonight's opponent allows to his position group.
+  const matchup = b.opp && game?.opp ? (b.opp.get(`${game.opp}|${dvpGroup(p.positions, b.sport)}`) ?? 1) : 1;
+  return dayAdjusted(b.sport, p, game) * todayFactor(availabilityOf(p.injury)) * matchup;
 }
 
 /**
@@ -2490,8 +2734,9 @@ export async function setHoopsDayStart(leagueId: string, userId: string, teamId:
   const sched = (await gamesOn(conn, [day], b.sport)).get(day) ?? new Map();
   const dproj = await dayProjections(b.sport, conn, [day], roster.map((p) => p.id));
   const projOf = (p: HoopsPlayer) => dayValue(b, p, p.team ? sched.get(p.team) : undefined, dproj.get(`${day}|${p.id}`));
-  const locked = (id: string | null) => { const t = id ? pool.get(id)?.team : null; const g = t ? sched.get(t) : null; return !!g && Date.parse(g.starts) <= Date.now(); };
-  if (locked(playerId)) throw new Error("His game already started.");
+  const lockAt = await lockClock(b, day);
+  const locked = (id: string | null) => { const at = lockAt(id ? pool.get(id)?.team : null); return at != null && at <= Date.now(); };
+  if (locked(playerId)) throw new Error(b.lockMode === "player" ? "His game already started." : "Lineups are locked.");
   const ELIG = FANTASY_SPORTS[b.sport].slotEligibility;
   const lineup = (await lineupFor(conn, leagueId, teamId, day, b.slots, roster, new Set(sched.keys()), b.sport)).lineup.map((l) => ({ ...l }));
   const p = pool.get(playerId)!;

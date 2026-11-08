@@ -408,6 +408,11 @@ export function EngineStandings() {
   const ownerIds = rows.map((t) => t.owner_user_id).filter(Boolean) as string[];
   const showcases = useQuery(showcasesQuery(ownerIds));
   const [tab, setTab] = useState<"standings" | "power">("standings");
+  // Roto leagues: season category table instead of a won-lost record.
+  const rotoCats = (standings.data && "categories" in standings.data ? standings.data.categories : undefined) ?? [];
+  const isRoto = rotoCats.length > 0;
+  const rotoOf = (t: (typeof rows)[number]) => ("roto" in t ? t.roto : undefined) as { points: number; cats: Record<string, { value: string; points: number; rank: number }> } | undefined;
+  const [openRoto, setOpenRoto] = useState<string | null>(null);
   const odds = usePlayoffOdds(activeLeagueId);
   const oddsById = new Map((odds.data?.teams ?? []).map((t) => [t.id, t.playoffPct]));
   const oddsByName = new Map((odds.data?.teams ?? []).map((t) => [t.name.trim().toLowerCase(), t.playoffPct]));
@@ -449,7 +454,7 @@ export function EngineStandings() {
               }}
               className={`px-2 py-1 text-[10px] font-bold uppercase tracking-widest ${tab === key ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}
             >
-              {key === "standings" ? "W-L" : "Power"}
+              {key === "standings" ? (isRoto ? "Roto" : "W-L") : "Power"}
             </button>
           ))}
         </span>
@@ -461,11 +466,13 @@ export function EngineStandings() {
           {!standings.isLoading && rows.length === 0 && (
             <p className="text-sm text-muted-foreground">Standings appear once teams are set up.</p>
           )}
+          {isRoto && rows.length > 0 && <p className="mb-1 text-[11px] text-muted-foreground">Teams are ranked in each category on season totals; first earns {rows.length} points, last 1. Tap a team for its categories.</p>}
           <ol className="space-y-1">
             {rows.map((t, i) => (
               <li
                 key={t.id}
-                className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${t.id === myTeamId ? "bg-primary/10" : ""}`}
+                onClick={isRoto ? () => setOpenRoto(openRoto === t.id ? null : t.id) : undefined}
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${t.id === myTeamId ? "bg-primary/10" : ""} ${isRoto ? "cursor-pointer" : ""}`}
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="w-5 text-right text-xs text-muted-foreground">{i + 1}</span>
@@ -474,10 +481,29 @@ export function EngineStandings() {
                   <TitleChip itemId={showcases.data?.[t.owner_user_id ?? ""]?.title} />
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-xs text-muted-foreground">
-                  <OddsChip pct={oddsById.get(t.id)} />
-                  {t.wins}-{t.losses}
-                  {t.ties ? `-${t.ties}` : ""} · {fmt(t.pointsFor)} PF
+                  {isRoto ? (
+                    <span className="font-semibold text-foreground">{rotoOf(t)?.points ?? 0} pts</span>
+                  ) : (
+                    <>
+                      <OddsChip pct={oddsById.get(t.id)} />
+                      {t.wins}-{t.losses}
+                      {t.ties ? `-${t.ties}` : ""} · {fmt(t.pointsFor)} PF
+                    </>
+                  )}
                 </span>
+                {isRoto && openRoto === t.id && rotoOf(t) ? (
+                  <span className="grid w-full grid-cols-3 gap-1 pt-1 text-[11px] tabular-nums sm:grid-cols-5">
+                    {rotoCats.map((c) => {
+                      const v = rotoOf(t)!.cats[c.key];
+                      return (
+                        <span key={c.key} className="rounded-md bg-surface-2 px-1.5 py-1">
+                          <span className="block text-[9px] font-semibold uppercase text-muted-foreground">{c.label} · #{v?.rank ?? "—"}</span>
+                          <span className="flex justify-between"><span>{v?.value ?? "—"}</span><span className="text-muted-foreground">{v?.points ?? 0}</span></span>
+                        </span>
+                      );
+                    })}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ol>
