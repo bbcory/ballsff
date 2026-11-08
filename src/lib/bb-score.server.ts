@@ -479,10 +479,21 @@ export async function harvestGame(sport: SportKey, externalId: string, competiti
 
   if (!rows.length) return { graded: 0 };
   const db = await admin();
+  // Live games re-grade every few seconds; most players' lines haven't moved.
+  const { onlyChanged, rememberWritten } = await import("./write-diff.server");
+  const keys = ["sport", "external_game_id", "athlete_id"] as const;
+  const r0 = rows[0]! as Record<string, unknown>;
+  const changed = await onlyChanged(db, "player_game_scores", rows as Array<Record<string, unknown>>, {
+    keys,
+    scope: { sport: r0["sport"], external_game_id: r0["external_game_id"] },
+    ignore: ["updated_at"],
+  });
+  if (!changed.length) return { graded: rows.length };
   const { error } = await db
     .from("player_game_scores")
-    .upsert(rows as never, { onConflict: "sport,external_game_id,athlete_id" });
+    .upsert(changed as never, { onConflict: "sport,external_game_id,athlete_id" });
   if (error) throw error;
+  rememberWritten("player_game_scores", changed, { keys, ignore: ["updated_at"] });
   return { graded: rows.length };
 }
 
@@ -508,11 +519,12 @@ export async function harvestSlate(sport: SportKey, date: string, limit = 12) {
     .eq("is_final", true)
     .limit(5000);
   const finalGraded = new Set((done ?? []).map((r) => String(r.external_game_id)));
-  const ordered = [...(data ?? [])].sort((a, b) => {
-    const rank = (r: { external_id: unknown; status: unknown }) =>
-      r.status === "in" ? 0 : finalGraded.has(String(r.external_id)) ? 2 : 1;
-    return rank(a) - rank(b);
-  }).slice(0, limit);
+  // Finals that already have final grades are done — re-grading them every run
+  // rewrote the same rows all night. (BB Score upgrades re-grade history separately.)
+  const ordered = [...(data ?? [])]
+    .filter((r) => r.status === "in" || !finalGraded.has(String(r.external_id)))
+    .sort((a, b) => (a.status === "in" ? 0 : 1) - (b.status === "in" ? 0 : 1))
+    .slice(0, limit);
 
   let graded = 0;
   for (const row of ordered) {

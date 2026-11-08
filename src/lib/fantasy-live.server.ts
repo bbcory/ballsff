@@ -6,6 +6,7 @@
  * player_stats with source = 'live'. The slower official feed still runs and
  * takes over once a game has been final for a while, so stat corrections win.
  */
+import { stableStringify } from "./write-diff";
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { espnJson } from "./espn-http.server";
 import { liveInjuryFeed } from "./live-injuries";
@@ -439,7 +440,7 @@ async function writeLive(
     if (!s) return [];
     const p = prev.get(id);
     if (p?.source === "official" && parsed.state === "post") return [];
-    if (p && JSON.stringify(p.stats_json) === JSON.stringify(s)) return [];
+    if (p && stableStringify(p.stats_json) === stableStringify(s)) return [];
     return [{ player_id: id, season, week, season_type: "regular", stats_json: s as never, ...basePoints(s), source: "live", updated_at: now }];
   });
   for (let i = 0; i < rows.length; i += 500) {

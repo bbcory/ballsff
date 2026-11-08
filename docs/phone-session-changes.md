@@ -2,6 +2,17 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (evening): Cut game-day database writes (freezes + sign-outs)
+
+Lovable's database snapshot: the Small instance isn't maxed out; requests stall at ~8 s during games because the live jobs rewrite unchanged data (news saved 48k times, BB Scores 11k, plays 9k, scoreboard rows 8.6k).
+- New `src/lib/write-diff.ts` (pure, `tests/write-diff.test.ts`) + `write-diff.server.ts` (`onlyChanged`, `rememberWritten`).
+- `sports-scores.server.ts`: main + fast play writers send only new/corrected plays; `writeGames` skips unchanged pre/post games (90 s heartbeat on updated_at), live games always written.
+- `live-scores.server.ts` NFL plays: only plays not already stored.
+- `bb-score.server.ts`: only changed grades; `harvestSlate` no longer re-grades finals that already have final grades.
+- `fantasy-live.server.ts`: the unchanged-stat check used `JSON.stringify` against jsonb (key order differs) so it rewrote every row every time — now `stableStringify`.
+- `news.server.ts`: one read + one batched insert per run instead of one upsert per story; name index cached 6 h (was 10 min).
+- Not run here: vitest/tsgo (no installs in this session). Pure helpers checked under Node.
+
 ## 2026-11-08 (late morning): Big Baller hidden until his API key is in
 
 - One switch decides whether he's shown: `ballerShown()` in `baller.server.ts` = `site_settings.baller.enabled` AND `ANTHROPIC_API_KEY` set. Client reads it via `getBallerStatus` / `ballerStatusQuery` (no auth) and `useBallerOn()` (`src/components/baller/use-baller-on.ts`, false while loading).

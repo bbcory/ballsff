@@ -246,13 +246,25 @@ export async function syncGamePlays(externalId: string, opts: { force?: boolean 
 
   if (rows.length === 0) return { ok: true, plays: 0 };
 
+  // Existing plays are never overwritten here (ignoreDuplicates), so only
+  // plays this server hasn't already seen stored need sending.
+  const { onlyChanged, rememberWritten } = await import("./write-diff.server");
+  const keys = ["sport", "external_game_id", "sequence"] as const;
+  const fresh = await onlyChanged(db, "game_plays", rows.map((r) => ({ sport: r.sport, external_game_id: r.external_game_id, sequence: r.sequence })), {
+    keys,
+    scope: { sport: "nfl", external_game_id: externalId },
+  });
+  const freshSeq = new Set(fresh.map((r) => r.sequence));
+  const toWrite = rows.filter((r) => freshSeq.has(r.sequence));
+  if (toWrite.length === 0) return { ok: true, plays: rows.length };
   const { error } = await db
     .from("game_plays")
-    .upsert(rows, { onConflict: "sport,external_game_id,sequence", ignoreDuplicates: true });
+    .upsert(toWrite, { onConflict: "sport,external_game_id,sequence", ignoreDuplicates: true });
   if (error) {
     console.error("[live] play write failed", error.message);
     return { ok: false, reason: error.message };
   }
+  rememberWritten("game_plays", toWrite.map((r) => ({ sport: r.sport, external_game_id: r.external_game_id, sequence: r.sequence })), { keys });
   return { ok: true, plays: rows.length };
 }
 

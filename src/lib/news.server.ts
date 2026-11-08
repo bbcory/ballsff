@@ -57,7 +57,8 @@ function normalize(value: string) {
 }
 
 async function getNameIndex(): Promise<NameIndex> {
-  if (nameIndex && Date.now() - nameIndex.builtAt < 10 * 60_000) return nameIndex;
+  // The active-player list barely changes during a day; rebuilding it every 10 minutes was a top-10 database read.
+  if (nameIndex && Date.now() - nameIndex.builtAt < 6 * 60 * 60_000) return nameIndex;
   const db = await admin();
   const byName = new Map<string, string>();
   const lastNames = new Map<string, string[]>();
@@ -375,36 +376,49 @@ export async function refreshNews() {
   // Only push genuinely fresh stories; older catch-up items are stored silently.
   const cutoff = Date.now() - NEWS_PUSH_WINDOW_MS;
 
+  // One read for what's already stored, one batched insert for what's new —
+  // this used to be a round trip per item every run (tens of thousands a day).
+  const keyOf = (source: string, externalId: string) => `${source}\u0000${externalId}`;
+  const rows = new Map<string, { source: string; external_id: string; headline: string; summary: string; url: string; severity: string; player_ids: string[]; published_at: string }>();
   for (const item of items) {
-    const { data, error } = await db
+    const row = {
+      source: item.source,
+      external_id: item.externalId.slice(0, 300),
+      headline: item.headline.slice(0, 300),
+      summary: item.summary.slice(0, 800),
+      url: item.url.slice(0, 1000),
+      severity: item.severity,
+      player_ids: item.playerIds,
+      published_at: item.publishedAt,
+    };
+    rows.set(keyOf(row.source, row.external_id), row);
+  }
+  const existing = new Set<string>();
+  const all = [...rows.values()];
+  for (let i = 0; i < all.length; i += 200) {
+    const chunk = all.slice(i, i + 200);
+    const { data } = await db
       .from("news_items")
-      .upsert(
-        {
-          source: item.source,
-          external_id: item.externalId.slice(0, 300),
-          headline: item.headline.slice(0, 300),
-          summary: item.summary.slice(0, 800),
-          url: item.url.slice(0, 1000),
-          severity: item.severity,
-          player_ids: item.playerIds,
-          published_at: item.publishedAt,
-        },
-        { onConflict: "source,external_id", ignoreDuplicates: true },
-      )
-      .select("id, notified, published_at")
-      .maybeSingle();
-    if (error || !data) continue;
-    stored += 1;
-    if (!data.notified && new Date(item.publishedAt).getTime() > cutoff) {
-      fresh.push({
-        headline: item.headline,
-        summary: item.summary,
-        playerIds: item.playerIds,
-        severity: item.severity,
-      });
-      await db.from("news_items").update({ notified: true }).eq("id", data.id);
+      .select("source, external_id")
+      .in("external_id", chunk.map((r) => r.external_id));
+    for (const r of data ?? []) existing.add(keyOf(r.source as string, r.external_id as string));
+  }
+  const toInsert = all.filter((r) => !existing.has(keyOf(r.source, r.external_id)));
+  const notifyIds: string[] = [];
+  for (let i = 0; i < toInsert.length; i += 200) {
+    const { data } = await db
+      .from("news_items")
+      .upsert(toInsert.slice(i, i + 200), { onConflict: "source,external_id", ignoreDuplicates: true })
+      .select("id, source, external_id, notified, published_at");
+    for (const r of data ?? []) {
+      stored += 1;
+      const row = rows.get(keyOf(r.source as string, r.external_id as string));
+      if (!row || r.notified || new Date(row.published_at).getTime() <= cutoff) continue;
+      fresh.push({ headline: row.headline, summary: row.summary, playerIds: row.player_ids, severity: row.severity });
+      notifyIds.push(r.id as string);
     }
   }
+  if (notifyIds.length) await db.from("news_items").update({ notified: true }).in("id", notifyIds);
 
   await db.from("news_sync_state").upsert({ id: true, fetched_at: new Date().toISOString() });
 

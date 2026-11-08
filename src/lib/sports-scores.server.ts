@@ -522,9 +522,23 @@ async function fetchEvents(sport: SportKey, dates: string, competition = ""): Pr
   return [...byId.values()];
 }
 
-async function writeGames(rows: ReturnType<typeof eventRows>) {
-  if (rows.length === 0) return 0;
+async function writeGames(allRows: ReturnType<typeof eventRows>) {
+  if (allRows.length === 0) return 0;
   const db = await admin();
+  // Live games are always written (their updated_at is how screens know the
+  // feed was checked). Upcoming and finished games are skipped when nothing
+  // changed, refreshing updated_at at most every 90 s — under every screen's
+  // 2-minute staleness rule, so nothing re-pulls because of the skip.
+  const { onlyChanged } = await import("./write-diff.server");
+  const live = allRows.filter((r) => (r as { status?: string }).status === "in");
+  const quiet = allRows.filter((r) => (r as { status?: string }).status !== "in");
+  const quietChanged = await onlyChanged(db, "sport_games", quiet as unknown as Array<Record<string, unknown>>, {
+    keys: ["sport", "competition", "external_id"],
+    inKey: "external_id",
+    heartbeat: { field: "updated_at", maxAgeMs: 90_000 },
+  });
+  const rows = [...live, ...(quietChanged as unknown as typeof allRows)];
+  if (rows.length === 0) return allRows.length;
   const strip = (list: typeof rows) =>
     list.map((r) => {
       const copy: Record<string, unknown> = { ...r };
@@ -541,7 +555,7 @@ async function writeGames(rows: ReturnType<typeof eventRows>) {
     console.error("[scores] write failed", error.message);
     return 0;
   }
-  return rows.length;
+  return allRows.length;
 }
 
 function normKey(value: string | null | undefined) {
@@ -1065,13 +1079,18 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     athlete_role: p.athleteRole,
     source: "league",
   }));
-  const { error } = await db
-    .from("game_plays")
-    .upsert(rows, { onConflict: "sport,competition,external_game_id,sequence" })
-    .select("sequence");
-  if (error) {
-    console.error("[scores] fast play write failed", error.message);
-    return false;
+  const { onlyChanged, rememberWritten } = await import("./write-diff.server");
+  const PLAY_KEYS = ["sport", "competition", "external_game_id", "sequence"] as const;
+  const changed = await onlyChanged(db, "game_plays", rows, { keys: PLAY_KEYS, scope: { sport, competition: "", external_game_id: externalId } });
+  if (changed.length > 0) {
+    const { error } = await db
+      .from("game_plays")
+      .upsert(changed, { onConflict: "sport,competition,external_game_id,sequence" });
+    if (error) {
+      console.error("[scores] fast play write failed", error.message);
+      return false;
+    }
+    rememberWritten("game_plays", changed, { keys: PLAY_KEYS });
   }
   // The general feed lists this sport pitch by pitch, so any row it left behind
   // would read as a second, jumbled copy of the same game. Only those rows are
@@ -1427,13 +1446,25 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
   // carries the same key twice is rejected outright, so keep the last copy.
   const unique = Array.from(new Map(rows.map((r) => [r.sequence, r])).values());
   const db = await admin();
+  // Only plays that are new or were corrected — re-saving the whole feed every
+  // few seconds was one of the heaviest loads on game days (and it sent an
+  // update event to every open game page for plays that hadn't changed).
+  const { onlyChanged, rememberWritten } = await import("./write-diff.server");
+  const PLAY_KEYS = ["sport", "competition", "external_game_id", "sequence"] as const;
+  const first = unique[0]!;
+  const changed = await onlyChanged(db, "game_plays", unique, {
+    keys: PLAY_KEYS,
+    scope: { sport: first.sport, competition: first.competition, external_game_id: first.external_game_id },
+  });
+  if (changed.length === 0) return { ok: true, plays: rows.length };
   const { error } = await db
     .from("game_plays")
-    .upsert(unique, { onConflict: "sport,competition,external_game_id,sequence" });
+    .upsert(changed, { onConflict: "sport,competition,external_game_id,sequence" });
   if (error) {
     console.error("[scores] play write failed", error.message);
     return { ok: false, plays: 0 };
   }
+  rememberWritten("game_plays", changed, { keys: PLAY_KEYS });
   return { ok: true, plays: rows.length };
 }
 
