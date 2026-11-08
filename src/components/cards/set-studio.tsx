@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Layers, Plus } from "lucide-react";
+import { Layers, Pause, Play, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { setStudioQuery } from "@/lib/packs-queries";
-import { saveCardSet } from "@/lib/packs.functions";
-import { FINISHES, FINISH_LABEL, FINISH_ODDS, MULTIPLIER_STRENGTH, SET_DESIGNS, SET_DESIGN_LABEL, activeSet, normalizeMultiplierFinish, type CardSetInfo, type Finish, type SetDesign } from "@/lib/packs";
+import { saveCardSet, setCardRotation } from "@/lib/packs.functions";
+import { FINISHES, FINISH_LABEL, FINISH_ODDS, MULTIPLIER_STRENGTH, ROTATION_DAYS, SET_DESIGNS, SET_DESIGN_LABEL, activeSet, isHeld, isQueued, rotationPaused, normalizeMultiplierFinish, type CardSetInfo, type Finish, type SetDesign } from "@/lib/packs";
 import type { SetCardArtSpec } from "@/lib/card-art";
 import { MultiplierArt, PackArt, SetCardArt, packSpec } from "./set-card-art";
 
@@ -68,6 +68,42 @@ function SetEditor({ initial, onDone }: { initial: Omit<CardSetInfo, "legacy">; 
   );
 }
 
+function RotationSwitch({ sets, day }: { sets: CardSetInfo[]; day: string }) {
+  const qc = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const live = activeSet(sets, day);
+  const paused = rotationPaused(sets, day);
+  const queued = sets.filter((s) => s.approved && isQueued(s)).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const upcoming = sets.filter((s) => s.approved && !isQueued(s) && s.startsOn > day).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const next = paused ? queued[0] : upcoming[0];
+  const go = useMutation({
+    mutationFn: () => setCardRotation({ data: { on: paused } }),
+    onSuccess: () => { toast.success(paused ? "Rotation is on." : `Rotation paused. ${live?.name ?? "The live set"} stays live.`); setConfirm(false); void qc.invalidateQueries({ queryKey: ["cards"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (!live) return null;
+  const startDay = new Date(Date.parse(`${day}T12:00:00Z`) + ROTATION_DAYS * 86_400_000).toISOString().slice(0, 10);
+  return (
+    <div className={`rounded-xl border p-3 ${paused ? "border-border bg-surface-2" : "border-primary/40 bg-primary/5"}`}>
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold">Set rotation: {paused ? "paused" : "on"}</p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">{paused
+            ? `${live.name} stays live until you turn rotation on.${next ? ` ${next.name} is next in line.` : ""}`
+            : `${live.name} is live until ${live.endsOn}.${next ? ` ${next.name} starts ${next.startsOn}.` : " Nothing is scheduled after it yet."}`}</p>
+        </div>
+        <Button type="button" size="sm" variant={paused ? "default" : "outline"} onClick={() => setConfirm(true)}>{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}{paused ? "Turn on" : "Pause"}</Button>
+      </div>
+      {confirm && <div className="mt-3 space-y-2 border-t border-border pt-3 text-[12px]">
+        <p>{paused
+          ? `Turning rotation on keeps ${live.name} live for ${ROTATION_DAYS} more days. ${next ? `${next.name} starts ${startDay}, and each set after it follows back to back.` : "Add the next set in Set Studio so there's something to rotate to."}`
+          : `Pausing keeps ${live.name} live with no end date. Every scheduled set after it waits in line, in order, until you turn rotation back on.`}</p>
+        <div className="flex gap-2"><Button type="button" size="sm" disabled={go.isPending} onClick={() => go.mutate()}>{go.isPending ? "Saving…" : paused ? "Turn rotation on" : "Pause rotation"}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button></div>
+      </div>}
+    </div>
+  );
+}
+
 /** Site Admin: preview, schedule and approve card sets; check real pull rates. */
 export function SetStudio() {
   const q = useQuery(setStudioQuery());
@@ -89,7 +125,8 @@ export function SetStudio() {
         <Layers className="h-4.5 w-4.5 text-primary" />
         <p className="font-bold">Set Studio</p>
       </div>
-      <p className="text-xs text-muted-foreground">Every set needs approval before it goes live. Live windows can't overlap. {last ? `The last scheduled set ends ${last.endsOn} — add the next one before then.` : ""}</p>
+      {data && <RotationSwitch sets={sets} day={data.day} />}
+      <p className="text-xs text-muted-foreground">Every set needs approval before it goes live. Live windows can't overlap.{last && !isQueued(last) && !isHeld(last) ? ` The last scheduled set ends ${last.endsOn} — add the next one before then.` : ""}</p>
       {data && (
         <div className="rounded-lg bg-surface-2 p-2.5 text-[12px]">
           <p className="font-semibold">Pull rates · last {data.audit.packs.toLocaleString()} packs ({data.audit.cards.toLocaleString()} cards)</p>
@@ -114,10 +151,10 @@ export function SetStudio() {
             <div className="w-10 shrink-0"><PackArt spec={packSpec(s, "nba")} width={40} interactive={false} /></div>
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{String(s.number).padStart(2, "0")} · {s.name} <span className="text-[11px] font-normal text-muted-foreground">{SET_DESIGN_LABEL[s.design]}</span></p>
-              <p className="text-[11px] text-muted-foreground">{s.startsOn} → {s.endsOn}</p>
+              <p className="text-[11px] text-muted-foreground">{isQueued(s) ? "Waiting in line · dates set when rotation turns on" : isHeld(s) ? `${s.startsOn} → held (rotation paused)` : `${s.startsOn} → ${s.endsOn}`}</p>
             </div>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${live?.id === s.id ? "bg-primary text-primary-foreground" : s.approved ? "bg-surface-2 text-foreground" : "bg-muted text-muted-foreground"}`}>
-              {live?.id === s.id ? "Live" : s.approved ? (data && s.endsOn < data.day ? "Retired" : "Scheduled") : "Draft"}
+              {live?.id === s.id ? "Live" : s.approved ? (data && s.endsOn < data.day ? "Retired" : isQueued(s) ? "Queued" : "Scheduled") : "Draft"}
             </span>
           </button>
         ))}

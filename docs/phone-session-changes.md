@@ -2,6 +2,12 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (late): Card set rotation switch
+
+- `src/lib/packs.ts`: `HOLD_END`, `QUEUE_START`, `ROTATION_DAYS`, `isHeld`, `isQueued`, `rotationPaused`, `pauseRotation`, `resumeRotation` (tests: `tests/card-rotation.test.ts`).
+- `src/lib/packs.functions.ts`: `setCardRotation` (site admin) rewrites `card_sets` dates in a non-overlapping order. No migration needed.
+- `set-studio.tsx`: Set rotation card with Pause / Turn on and a confirm step; queued and held sets labeled. `packs-store.tsx` hides the days-left line while held; `packs.server.ts` packState returns no "next set" while paused.
+
 ## 2026-11-08 (later): Calendar adds app posts, other sports and Big moments
 
 - **Migration `0202_content_calendar_sports.sql`** (journal + snapshot): `content_calendar.sport` and `.lane` columns, cron `moment-watch` (every 10 minutes). Publish 0201 and 0202 together.

@@ -505,6 +505,58 @@ export function nextSet<T extends Pick<CardSetInfo, "startsOn" | "approved" | "l
   return sets.filter((s) => s.approved && !s.legacy && s.startsOn > day).sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0] ?? null;
 }
 
+/* ------------------------------------------------------------ rotation */
+
+/**
+ * Set rotation can be paused from Set Studio. Paused = the live set's end is
+ * pushed to HOLD_END (it stays live) and every later approved set waits in a
+ * queue dated from QUEUE_START on, in order. Turning rotation back on keeps
+ * the live set 14 more days, then each queued set runs back to back. The
+ * dates themselves carry the state, so every reader (packs, store, prints)
+ * keeps working through activeSet() unchanged.
+ */
+export const HOLD_END = "2099-12-31";
+export const QUEUE_START = "2100-01-01";
+export const ROTATION_DAYS = 14;
+
+const plus = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const span = (s: { startsOn: string; endsOn: string }) => Math.max(1, Math.round((Date.parse(`${s.endsOn}T12:00:00Z`) - Date.parse(`${s.startsOn}T12:00:00Z`)) / 86_400_000) + 1);
+
+export const isHeld = (s: { endsOn: string }) => s.endsOn >= HOLD_END;
+export const isQueued = (s: { startsOn: string }) => s.startsOn >= QUEUE_START;
+
+/** Is rotation paused right now? (the live set is held) */
+export function rotationPaused<T extends Pick<CardSetInfo, "startsOn" | "endsOn" | "approved" | "legacy">>(sets: T[], day: string) {
+  const live = activeSet(sets, day);
+  return Boolean(live && isHeld(live));
+}
+
+export interface SetDates { id: string; startsOn: string; endsOn: string }
+
+/** Pause: hold the live set; queue every later approved set in order, keeping each one's length. */
+export function pauseRotation(sets: CardSetInfo[], day: string): SetDates[] {
+  const live = activeSet(sets, day);
+  if (!live) return [];
+  const later = sets.filter((s) => s.approved && !s.legacy && s.id !== live.id && s.startsOn > day && !isQueued(s)).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const queued = sets.filter((s) => s.approved && !s.legacy && isQueued(s)).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const out: SetDates[] = [{ id: live.id, startsOn: live.startsOn, endsOn: HOLD_END }];
+  let cursor = queued.length ? plus(queued[queued.length - 1]!.endsOn, 1) : QUEUE_START;
+  for (const s of later) { const len = span(s); out.push({ id: s.id, startsOn: cursor, endsOn: plus(cursor, len - 1) }); cursor = plus(cursor, len); }
+  return out;
+}
+
+/** Resume: the live set runs 14 more days (counting today), then queued sets follow back to back. */
+export function resumeRotation(sets: CardSetInfo[], day: string): SetDates[] {
+  const live = activeSet(sets, day);
+  const queued = sets.filter((s) => s.approved && !s.legacy && isQueued(s)).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const out: SetDates[] = [];
+  let cursor = plus(day, ROTATION_DAYS);
+  if (live && isHeld(live)) out.push({ id: live.id, startsOn: live.startsOn, endsOn: plus(day, ROTATION_DAYS - 1) });
+  else if (live) cursor = plus(live.endsOn, 1);
+  for (const s of queued) { const len = span(s); out.push({ id: s.id, startsOn: cursor, endsOn: plus(cursor, len - 1) }); cursor = plus(cursor, len); }
+  return out;
+}
+
 /** Days left in a set, counting today (ends at the end of its last Eastern day). */
 export function daysLeft(endsOn: string, today: string): number {
   const ms = Date.parse(`${endsOn}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`);

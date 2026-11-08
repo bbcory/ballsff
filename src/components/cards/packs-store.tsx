@@ -29,6 +29,7 @@ import {
   multiplierStatsFor,
   MULTIPLIER_STRENGTH,
   daysLeft,
+  isHeld,
   pityStatus,
   type CardSetInfo,
 } from "@/lib/packs";
@@ -105,7 +106,7 @@ function SetBanner({ set, day }: { set: CardSetInfo; day: string }) {
       <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: set.color }}>Set {String(set.number).padStart(2, "0")} · live now</p>
       <p className="font-display text-3xl uppercase leading-none">{set.name}</p>
       {set.tagline && <p className="mt-1 text-[12px] text-muted-foreground">{set.tagline}</p>}
-      <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold"><CalendarClock className="h-3.5 w-3.5" /> {left} day{left === 1 ? "" : "s"} left · retires for good after {new Date(`${set.endsOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</p>
+      {!isHeld(set) && <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold"><CalendarClock className="h-3.5 w-3.5" /> {left} day{left === 1 ? "" : "s"} left · retires for good after {new Date(`${set.endsOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</p>}
     </div>
   );
 }

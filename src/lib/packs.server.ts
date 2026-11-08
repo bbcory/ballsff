@@ -25,6 +25,8 @@ import {
   positionInPack,
   type PackKind,
   activeSet,
+  isHeld,
+  isQueued,
   buildPools,
   collectionXp,
   multiplierBonus,
@@ -756,7 +758,9 @@ export async function packState(db: any, userId: string | null) {
   const day = await today();
   const sets = await loadSets(db);
   const live = activeSet(sets, day);
-  const upcoming = nextSet(sets, day);
+  // While rotation is paused, nothing is "coming next" (queued sets have placeholder dates).
+  const following = nextSet(sets, day);
+  const upcoming = (live && isHeld(live)) || (following && isQueued(following)) ? null : following;
   let used = { free: 0, bought: 0 };
   let pity = { sinceFoil: 0, sinceGold: 0 };
   let setPoints = 0;

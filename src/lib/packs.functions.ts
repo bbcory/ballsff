@@ -274,6 +274,30 @@ export const saveCardSet = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Site admin: pause or restart set rotation (rewrites set dates in one go; see pauseRotation/resumeRotation). */
+export const setCardRotation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { on: boolean }) => z.object({ on: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const packs = await import("./packs.server");
+    const { pauseRotation, resumeRotation, rotationPaused } = await import("./packs");
+    const db = await admin();
+    const [sets, day] = await Promise.all([packs.loadSets(db, true), packs.today()]);
+    const paused = rotationPaused(sets, day);
+    if (data.on === !paused) return { ok: true, changed: 0 };
+    const plan = data.on ? resumeRotation(sets, day) : pauseRotation(sets, day);
+    if (!plan.length) throw new Error("No live set to hold. Schedule one in Set Studio first.");
+    // Write in an order that never leaves two approved sets overlapping:
+    // pausing moves later sets out before extending the live one; resuming shortens it first.
+    const ordered = data.on ? plan : [...plan.slice(1), plan[0]!];
+    for (const u of ordered) {
+      const { error } = await db.from("card_sets").update({ starts_on: u.startsOn, ends_on: u.endsOn, updated_at: new Date().toISOString() }).eq("id", u.id);
+      if (error) throw new Error("Couldn't update the set dates. Try again.");
+    }
+    return { ok: true, changed: plan.length };
+  });
+
 /** Today's top pulls (public). Usernames only; anyone with "Hide my pulls" on is left out. */
 export const getTopPulls = createServerFn({ method: "GET" }).handler(async () => {
   const packs = await import("./packs.server");
