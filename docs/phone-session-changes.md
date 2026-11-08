@@ -32,6 +32,10 @@ Lovable's database snapshot: the Small instance isn't maxed out; requests stall 
 - **`src/routes/_league/admin_.store.tsx`** → `/admin/store` "App Store Kit": size toggle, a card per screenshot (Open the screen, Add screenshot from Photos, live preview, Save → Photos via `shareImage`), Save all, and the listing text with Copy buttons and counts. Added to `ADMIN_GROUPS` (Content → App Store Kit). `src/routeTree.gen.ts` got the generator's 11 entries by hand — keep the generator's output if it rewrites it.
 - **`docs/app-store-listing.md`**: the plan — screenshot table, how to build them from the phone, preview-video shot list, listing text, review-safety notes, App Store Connect checklist.
 - Not run here: `vitest` / `tsgo` (no network for installs in this session) — please run both before relying on it.
+## 2026-11-08 (evening, later): refresh-news every day
+
+- Lovable reported the existing refresh-news cron (in the database only, not in repo migrations) runs on game days only, so 0206 skipped. `0208_refresh_news_all_week.sql` adds `refresh-news-all-week` every 2 minutes, every day; runJob's lease prevents overlap. Midweek practice designations and the 3-hourly Sleeper sync now happen all week.
+
 ## 2026-11-08 (evening): NFL injury status audit — wrong "Out" tags and missing ones
 
 - **Bug 1 (wrong Out, e.g. Justin Jefferson):** `news.server.ts` matched ESPN's league-wide injury report to our players **by name only**; another team's "Justin Jefferson" (Out — Coach's Decision) tagged the Vikings WR Out (0 projection) and pushed "Team news". Now matched by ESPN id (read from the athlete's link/headshot URL — the report has no athlete id field; pure helpers in `injury-report.ts`, tested), falling back to a name only when it's unique on the same team. News items from the report attach only to that matched id.
