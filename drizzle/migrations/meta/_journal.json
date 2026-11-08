@@ -1401,6 +1401,13 @@
       "when": 1794111543357,
       "tag": "0198_daily_projection_log",
       "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1794118341851,
+      "tag": "0199_live_picks",
+      "breakpoints": true
     }
   ]
 }

@@ -432,7 +432,7 @@ export function pointsReasonGroup(reason: string): "fantasy" | "daily" | "cards"
   if (reason.startsWith("fantasy_") || reason.startsWith("Superlative")) return "fantasy";
   if (["daily_streak", "streak_bonus", "challenge", "challenge_sweep", "weekly_bonus", "scores_checkin", "level_reward", "relaunch_gift"].includes(reason)) return "daily";
   if (["card_buy", "moment_claim", "pack_open", "card_payback"].includes(reason)) return "cards";
-  if (reason === "live_watch") return "live";
+  if (reason === "live_watch" || reason.startsWith("Live Pick")) return "live";
   return "other";
 }
 
@@ -468,6 +468,7 @@ export const EARN_GUIDE: { group: string; rows: [string, string][] }[] = [
       ["Streak bonus", "+150 at 7 days · +600 every 30 days"],
       ["3 daily challenges", `${EARN.challenge} each · +${EARN.challengeSweep} for all 3`],
       ["Follow live games", `${EARN.liveWatch} a game, up to ${LIVE_WATCH_PER_DAY} a day`],
+      ["Live Picks", "5–10 per correct call · +25 every 5 in a row (free, 25 calls a day)"],
     ],
   },
   {

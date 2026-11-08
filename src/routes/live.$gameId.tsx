@@ -39,6 +39,7 @@ import { GameGrades } from "@/components/live/game-grades";
 import { BBScoreInfo } from "@/components/live/bb-score-info";
 import { hasBBScore } from "@/lib/bb-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
+import { LivePicksPanel } from "@/components/live/live-picks";
 import { LiveProps } from "@/components/live/live-props";
 import { DriveHook } from "@/components/predict/drive-hook";
 import { IfPredict } from "@/components/predict/predict-gate";
@@ -380,6 +381,7 @@ function GameCenterPage() {
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && !ufc && preTab === "overview" ? <PregameReady startTime={game.startTime ?? null} statusDetail={game.statusDetail} /> : null}
           {game.status === "pre" && ufc ? <UfcFightCenter gameId={gameId} /> : null}
+          {game.status === "pre" && !ufc && preTab === "overview" ? <LivePicksPanel sport={sport} gameId={gameId} competition={activeCompetition} status="pre" /> : null}
           {game.status === "pre" && (ufc || preTab === "overview") && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
           {game.status === "pre" && (ufc || preTab === "overview") && <IfPredict><DriveHook sport={sport} /></IfPredict>}
 
@@ -637,6 +639,7 @@ function GameCenterPage() {
             </section>
           )}
 
+          {game.status === "in" ? <LivePicksPanel sport={sport} gameId={gameId} competition={activeCompetition} status="in" /> : null}
           {game.status === "in" && <IfPredict><LiveProps sport={sport} gameId={gameId} /></IfPredict>}
           {game.status !== "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
           {(game.status !== "pre" || ufc || preTab === "chat") && <GameSocial key={`${sport}:${activeCompetition}:${gameId}`} sport={sport} competition={activeCompetition} gameId={gameId} />}

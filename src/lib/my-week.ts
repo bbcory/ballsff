@@ -46,7 +46,7 @@ export function windowLabel(w: { start: string; end: string }): string {
 
 /* ------------------------------------------------------------- BB Points */
 
-export type PointsBucket = "check_ins" | "challenges" | "watching" | "levels" | "cards" | "other";
+export type PointsBucket = "check_ins" | "challenges" | "watching" | "picks" | "levels" | "cards" | "other";
 
 const BUCKET_OF: Record<string, PointsBucket> = {
   points_daily: "check_ins",
@@ -55,6 +55,8 @@ const BUCKET_OF: Record<string, PointsBucket> = {
   points_sweep: "challenges",
   points_weekly: "challenges",
   live_watch: "watching",
+  live_pick: "picks",
+  live_pick_streak: "picks",
   points_level: "levels",
   card_payback: "cards",
 };
@@ -63,6 +65,7 @@ export const BUCKET_LABEL: Record<PointsBucket, string> = {
   check_ins: "Daily check-ins",
   challenges: "Challenges",
   watching: "Watching live",
+  picks: "Live Picks",
   levels: "Level rewards",
   cards: "Cards",
   other: "Other",

@@ -44,7 +44,14 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
             await new Promise((r) => setTimeout(r, 1_000));
           }
 
-          return { dates, ms: Date.now() - started, results };
+          // Live Picks settle off the scores just written (free calls; pays BB Points only).
+          const { settleLivePicks } = await import("@/lib/live-picks.server");
+          const picks = await settleLivePicks().catch((err) => {
+            console.error("[scores] live picks", err);
+            return null;
+          });
+
+          return { dates, ms: Date.now() - started, results, picks };
         });
 
         if (outcome.skipped) {
