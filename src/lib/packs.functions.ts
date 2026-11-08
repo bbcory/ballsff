@@ -47,7 +47,7 @@ export const getPackBadge = createServerFn({ method: "GET" })
       const set = activeSet(sets, day);
       if (!set) return { ready: false as const, set: null };
       const { count } = await db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("day", day).eq("free", true);
-      return { ready: (count ?? 0) < FREE_PACKS_PER_DAY, set: { name: set.name, number: set.number, color: set.color, design: set.design, tagline: set.tagline } };
+      return { ready: (count ?? 0) < FREE_PACKS_PER_DAY, today: day, set: { name: set.name, number: set.number, color: set.color, design: set.design, tagline: set.tagline, startsOn: set.startsOn } };
     } catch {
       return { ready: false as const, set: null };
     }

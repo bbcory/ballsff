@@ -1044,9 +1044,26 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
     const liveNow: { period: number; clock: string }[] = [];
     let bench = 0;
     const sideStarters: TopStarter[] = [];
+    // Start screen: lineup problems (empty starter slot, a starter ruled out or on bye before kickoff)
+    // and the pro teams your starters play for.
+    const issues: Array<{ name: string; why: string }> = [];
+    let empty = 0;
+    const proTeams = new Set<string>();
     if (lineup) {
       for (const s of slotRows ?? []) {
-        if (s.lineup_id !== lineup.id || !s.player_id) continue;
+        if (s.lineup_id !== lineup.id) continue;
+        if (!s.player_id) {
+          if (s.slot_type !== "BN" && s.slot_type !== "IR") empty += 1;
+          continue;
+        }
+        if (s.slot_type !== "BN" && s.slot_type !== "IR") {
+          const q = byId.get(s.player_id);
+          if (q?.nflTeam) proTeams.add(q.nflTeam);
+          if (q && q.gameStatus === "bye") issues.push({ name: q.name, why: "on bye" });
+          else if (q && q.gameStatus === "pre" && /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|INACTIVE)$/i.test((q.injury ?? "").trim())) {
+            issues.push({ name: q.name, why: /^d/i.test(q.injury.trim()) ? "doubtful" : "out" });
+          }
+        }
         if (s.slot_type === "BN" || s.slot_type === "IR") {
           if (s.slot_type === "BN") bench += byId.get(s.player_id)?.points ?? 0;
           continue;
@@ -1102,6 +1119,9 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
       owner_user_id: team?.owner_user_id ?? null,
       ...totals,
       top: sideStarters.slice(0, 3),
+      issues: final ? [] : issues,
+      emptySlots: final ? 0 : empty,
+      proTeams: [...proTeams],
     };
   };
 

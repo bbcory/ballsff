@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { DoorOpen } from "lucide-react";
 
+import { Switch } from "@/components/ui/switch";
+import { openerEnabled, setOpenerEnabled } from "@/components/start/daily-opener";
+
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +16,11 @@ const OPTIONS: Array<{ value: EntryDestination; label: string; hint: string }> =
 /** Settings: where BB Sports opens. Same device setting the start screen's press-and-hold writes. */
 export function OpenPreference() {
   const [value, setValue] = useState<EntryDestination>("choose");
-  useEffect(() => setValue(getEntryDefault()), []);
+  const [opener, setOpener] = useState(false);
+  useEffect(() => {
+    setValue(getEntryDefault());
+    setOpener(openerEnabled());
+  }, []);
   const pick = (v: EntryDestination) => {
     setValue(v);
     if (v === "choose") clearEntryDefault();
@@ -47,6 +54,13 @@ export function OpenPreference() {
         ))}
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">{current.hint}</p>
+      <label className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+        <span>
+          <span className="block text-[13px] font-semibold">Daily opener</span>
+          <span className="block text-[11px] text-muted-foreground">Once a day on Home: last result, your week and what needs you, as quick full-screen slides.</span>
+        </span>
+        <Switch checked={opener} onCheckedChange={(on) => { setOpener(on); setOpenerEnabled(on); }} aria-label="Daily opener" />
+      </label>
     </section>
   );
 }

@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (late morning): Start screen — every hero moment, Live sheet, answers in place, daily opener
+
+- `src/lib/start-home.ts` (tested): `pickMoment` + `MOMENT_ORDER` (live → fix → trade → recap → waivers → newset → closecall → matchups → pack → quiet), `DISMISS_MS` (6 h unless the card's id changes; live can't be dismissed), `isRecapWindow` (Tue before noon ET), `isNewSet` (first 3 days), `fixCount`, `rankLiveGames` (your starters by league count → follows → close finishes), `upNextGames`. Fantasy badge = lineup problems + trades waiting.
+- `lineup.server.ts` `getMyMatchup` sides now also return `issues` (starter out/doubtful/bye before kickoff), `emptySlots`, `proTeams` — additive, nothing else reads them yet.
+- `start-home.functions.ts` `getStartLanes` adds `startExtras`: pending incoming trades (league_trades), Tuesday-morning recaps (getMyMatchup week-1), live games + up next from sport_games ranked for you (NFL codes via canonicalTeamCode, favorites from user_sport_prefs), `labWeek` (forecast_calls), `followToday`.
+- `packs.functions.ts` `getPackBadge` also returns `today` and `set.startsOn` (additive).
+- UI split: `components/start/start-home.tsx` (screen, ask bar, answer card via askBaller quick, Live "for you" sheet, launcher with Lab/Stubs dots), `start-heroes.tsx` (all hero cards + dismiss X), `daily-opener.tsx` (optional once-a-day slides, local setting, off by default). Settings → When the app opens adds the Daily opener switch. CSS: `.start-hero-hoops`, `.start-hero-cards`, `.start-holo`, `.start-opener-*`.
+
 ## 2026-11-08 (morning): New start screen (concept 3, Phase 1)
 
 - **`src/routes/start.tsx`** now renders `StartHome` (`src/components/start/start-home.tsx`) for signed-in users. The old two-card Fantasy/Live chooser, "Set default" and "Ask me each time" are gone from this screen; splash, PublicWelcome, Onboarding and the no-scroll lock are unchanged.

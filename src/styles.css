@@ -461,8 +461,30 @@
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
+.start-hero-hoops {
+  background: linear-gradient(165deg, color-mix(in oklab, var(--color-lab) 16%, var(--color-surface)) 0%, var(--color-surface) 50%, color-mix(in oklab, var(--color-background) 60%, var(--color-surface)) 100%);
+  border-color: color-mix(in oklab, var(--color-lab) 40%, transparent);
+}
+.start-hero-cards {
+  background: linear-gradient(165deg, color-mix(in oklab, var(--color-cards) 18%, var(--color-surface)) 0%, var(--color-surface) 50%, color-mix(in oklab, var(--color-background) 60%, var(--color-surface)) 100%);
+  border-color: color-mix(in oklab, var(--color-cards) 40%, transparent);
+}
+.start-holo {
+  background: linear-gradient(115deg, var(--color-primary), var(--color-cards), var(--color-lab), var(--color-primary), var(--color-cards));
+  background-size: 200% 100%;
+  animation: start-holo 4s linear infinite, start-tilt 5s ease-in-out infinite;
+  box-shadow: 0 12px 28px color-mix(in oklab, var(--color-background) 70%, transparent), 0 0 26px color-mix(in oklab, var(--color-cards) 35%, transparent);
+}
+@keyframes start-holo { to { background-position: 200% 50%; } }
+@keyframes start-tilt {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(-3deg) translateY(-5px); }
+}
+.start-opener-glow { background: radial-gradient(90% 55% at 50% 40%, color-mix(in oklab, var(--color-primary) 22%, transparent), transparent 75%); }
+.start-opener-bar { width: 100%; transform-origin: left; animation: start-bar 5s linear both; }
+@keyframes start-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
-  .start-hero::after, .start-jog, .start-live, .start-pop, .start-fade { animation: none; }
+  .start-hero::after, .start-jog, .start-live, .start-pop, .start-fade, .start-holo, .start-opener-bar { animation: none; }
   .start-token { transition: none; }
 }
 
