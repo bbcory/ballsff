@@ -50,13 +50,18 @@ export const graphicConfigSchema = z.object({
   template: z.preprocess((v) => (v === "rankings" ? "plays" : v), z.enum(TEMPLATE_KEYS)),
   preset: z.enum(["ppr", "half", "std", "sf", "tep"]), ids: z.array(z.string().min(1).max(40)).max(5),
   headline: z.string().max(100), caption: z.string().max(280), week: z.number().int().min(1).max(18),
-  format: z.enum(["story", "portrait", "square"]), layout: z.enum(["stack", "hero", "list"]), position: z.string().max(8),
+  format: z.enum(["story", "portrait", "square"]), layout: z.enum(["stack", "hero", "list", "editorial"]), position: z.string().max(8),
   notes: z.record(z.string().max(320)), tags: z.record(z.string().max(40)).default({}), ratings: z.record(ratingSchema).default({}), qr: z.boolean(), safe: z.boolean(),
   /** Outlook tiles the creator chose to call out (tile keys from outlook-model). */
   highlights: z.array(z.string().max(20)).max(8).default([]),
   gameId: z.string().max(40).default(""),
   stat: z.enum(["targets", "carries", "yards", "points", "snap"]).default("targets"),
   look: z.enum(LOOK_KEYS).default("metal"),
+  /** Editorial call per player (START, SIT, ADD, BUY…) and the one-line why, from post-brief. */
+  calls: z.record(z.string().max(12)).default({}),
+  whys: z.record(z.string().max(160)).default({}),
+  /** Bands on the post ("Start them" / "Sit them"), in order. */
+  groups: z.array(z.object({ label: z.string().max(30), ids: z.array(z.string().max(40)).max(6) })).max(4).default([]),
 }).superRefine((c, ctx) => {
   if (new Set(c.ids).size !== c.ids.length) ctx.addIssue({ code: "custom", message: "A player can only appear once." });
 });
@@ -64,7 +69,7 @@ export type GraphicConfig = z.infer<typeof graphicConfigSchema>;
 /** A blank, valid post of one topic — used by Quick create. Players are picked in the builder. */
 export function starterConfig(template: GraphicTemplate): GraphicConfig {
   const info = GRAPHIC_TEMPLATES.find((t) => t.key === template) ?? GRAPHIC_TEMPLATES[0];
-  return { kind: "social_graphic", template, preset: "ppr", ids: [], headline: info.title, caption: "", week: 1, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "", stat: "targets", look: "metal" };
+  return { kind: "social_graphic", template, preset: "ppr", ids: [], headline: info.title, caption: "", week: 1, format: "story", layout: "editorial", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "", stat: "targets", look: "metal", calls: {}, whys: {}, groups: [] };
 }
 export const templateInfo = (key: GraphicTemplate) => GRAPHIC_TEMPLATES.find((t) => t.key === key) ?? GRAPHIC_TEMPLATES[0];
 export const numberLabel = (n: number | null | undefined, suffix = "") => typeof n === "number" && Number.isFinite(n) ? `${n.toFixed(1)}${suffix}` : "—";

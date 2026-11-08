@@ -51,7 +51,14 @@ export const getContentCalendar = createServerFn({ method: "POST" })
       ({ data: rows, error } = await conn.from("content_calendar").select("*").gte("day", data.from).lte("day", data.to).order("post_at"));
     }
     if (error) throw new Error(calendarError(error));
-    const list = (rows ?? []) as import("./content-calendar.server").CalendarRow[];
+    let list = (rows ?? []) as import("./content-calendar.server").CalendarRow[];
+    // Posts due within 36 hours that still have nothing on them get filled now, so the screen never depends on the background job.
+    const soon = Date.now() + 36 * 3_600_000;
+    if (list.some((r) => r.status === "planned" && Date.parse(r.post_at) <= soon && Date.parse(r.post_at) >= Date.now() - 3_600_000)) {
+      await s.prepareUpcoming().catch((e) => console.error("[content-calendar] prepare on open failed", e));
+      ({ data: rows } = await conn.from("content_calendar").select("*").gte("day", data.from).lte("day", data.to).order("post_at"));
+      list = (rows ?? []) as import("./content-calendar.server").CalendarRow[];
+    }
     const ids = [...new Set(list.flatMap((r) => [r.assignee, r.approved_by, r.posted_by]).filter((x): x is string => Boolean(x)))];
     const { data: people } = ids.length ? await conn.from("profiles").select("user_id, display_name, username").in("user_id", ids) : { data: [] };
     const names = Object.fromEntries((people ?? []).map((p: { user_id: string; display_name: string | null; username: string | null }) => [p.user_id, p.display_name || p.username || "Creator"]));
@@ -148,7 +155,7 @@ export const refreshCalendarItem = createServerFn({ method: "POST" })
     const { s, row } = await rowFor(data.id);
     if (!admin && row.assignee !== context.userId) throw new Error("Only the admin or the assigned creator can refresh this post.");
     if (["posted", "approved"].includes(row.status)) throw new Error("Approved or posted posts can't be refreshed.");
-    return s.prepareUpcoming(Date.now(), row.id);
+    return s.prepareUpcoming(Date.now(), row.id, { different: Boolean(row.config) });
   });
 
 const imageInput = z.object({

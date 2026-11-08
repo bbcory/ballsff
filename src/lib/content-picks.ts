@@ -20,6 +20,7 @@ import type { LabIntel } from "./lab-boards";
 import { depthChart, type RoleInfo } from "./player-context";
 import { buildForecasts, forecastBoard, type Forecast } from "./prediction-engine";
 import { isTradeKind, type SlotKind, type TradeKind } from "./content-plan";
+import { buildSlate, slateProblems } from "@/components/creator/post-brief";
 
 const FORWARD: GraphicTemplate[] = ["waiver", "waiver_tiers", "smash", "tough", "plays", "start_sit", "matchup_tiers", "playoffs", "risers"];
 const START_CALLS: GraphicTemplate[] = ["smash", "plays", "start_sit", "matchup_tiers"];
@@ -84,7 +85,7 @@ function fromForecasts(forecasts: Forecast[], call: "buy_low" | "sell_high"): La
   return forecastBoard(forecasts, call, "ALL", 20, "starter").map((f) => f.player);
 }
 
-/** Player ids for a graphic post. Empty = nothing qualifies (the calendar then flags the slot). */
+/** Player ids for a graphic post (legacy path; the calendar uses pickSlate). */
 export function pickGraphic(kind: GraphicTemplate, players: LabPlayer[], intel: LabIntel | null, ctx: PickContext, forecasts?: Forecast[]) {
   const roles = depthChart(players, intel?.usage);
   const base = kind === "buy_low" || kind === "sell_high"
@@ -94,6 +95,12 @@ export function pickGraphic(kind: GraphicTemplate, players: LabPlayer[], intel: 
   const n = slotSize(kind);
   if (kind === "start_sit") return startSitPair(filtered).map((p) => p.id);
   return diversify(filtered, n, true).map((p) => p.id);
+}
+
+/** The editorial slate for a post: players, their calls, the why-lines, the bands, and any reason it doesn't clear the bar. */
+export function pickSlate(kind: GraphicTemplate, players: LabPlayer[], intel: LabIntel | null, ctx: PickContext & { exclude?: Set<string> }, forecasts?: Forecast[]) {
+  const slate = buildSlate(kind, players, intel, { now: ctx.now, recent: ctx.recent, exclude: ctx.exclude, week: ctx.week }, forecasts ?? buildForecasts(players, intel));
+  return { ...slate, issues: [...slate.issues, ...slateProblems(slate.ids, players, intel, kind)] };
 }
 
 /* ------------------------------------------------------------------ */

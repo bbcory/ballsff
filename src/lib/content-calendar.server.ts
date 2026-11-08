@@ -67,7 +67,7 @@ function idsOf(config: unknown): string[] {
 }
 
 /** Build one post's setup: players, headline, size, look and default caption. */
-export function buildSlot(row: Pick<CalendarRow, "kind" | "platform" | "look" | "day">, pool: LabPool, intel: LabIntel, recent: Set<string>, now: number, picks: typeof import("./content-picks"), forecasts: import("./prediction-engine").Forecast[]) {
+export function buildSlot(row: Pick<CalendarRow, "kind" | "platform" | "look" | "day">, pool: LabPool, intel: LabIntel, recent: Set<string>, now: number, picks: typeof import("./content-picks"), forecasts: import("./prediction-engine").Forecast[], exclude?: Set<string>) {
   const kind = adjustKind(row.kind as SlotKind, pool.week);
   const byId = new Map(pool.players.map((p) => [p.id, p]));
   const names = (ids: string[]) => ids.map((id) => byId.get(id)?.name).filter((n): n is string => Boolean(n));
@@ -82,16 +82,18 @@ export function buildSlot(row: Pick<CalendarRow, "kind" | "platform" | "look" | 
     return { kind, config, caption, error: null };
   }
   const template = kind as GraphicTemplate;
-  const ids = picks.pickGraphic(template, pool.players, intel, ctx, forecasts);
+  const slate = picks.pickSlate(template, pool.players, intel, { ...ctx, ...(exclude ? { exclude } : {}) }, forecasts);
+  const ids = slate.ids;
   const base = starterConfig(template);
   const config: GraphicConfig = {
     ...base, ids, week: ctx.week, look: row.look as GraphicConfig["look"],
     format: row.platform === "tiktok" ? "story" : "portrait", safe: row.platform === "tiktok",
-    layout: ids.length >= 3 ? "list" : "stack",
+    layout: "editorial", calls: slate.calls, whys: slate.whys, groups: slate.groups,
   };
   const parsed = graphicConfigSchema.safeParse(config);
-  const caption = row.platform === "x" ? xPostText(kind, base.headline, names(ids)) : tiktokCaption(kind, base.headline, names(ids).map((n, i) => `${i + 1}. ${n}`));
-  return { kind, config: parsed.success ? parsed.data : config, caption, error: ids.length ? null : "No player cleared the bar for this post. Pick players in the builder." };
+  const lines = ids.map((id, i) => `${i + 1}. ${names([id])[0] ?? ""}${slate.calls[id] ? ` — ${slate.calls[id]}` : ""}`);
+  const caption = row.platform === "x" ? xPostText(kind, base.headline, names(ids)) : tiktokCaption(kind, base.headline, lines);
+  return { kind, config: parsed.success ? parsed.data : config, caption, error: slate.issues.length ? slate.issues.join(" ") : null };
 }
 
 /* ------------------------------------------------ app and other-sport posts */
@@ -178,7 +180,7 @@ export async function buildAppSlot(row: Pick<CalendarRow, "kind" | "platform" | 
 }
 
 /** Pick players for every planned post in the next 36 hours (and any just missed). */
-export async function prepareUpcoming(now = Date.now(), onlyId?: string) {
+export async function prepareUpcoming(now = Date.now(), onlyId?: string, options: { different?: boolean } = {}) {
   const conn = await db();
   let q = conn.from("content_calendar").select("*");
   q = onlyId ? q.eq("id", onlyId) : q.eq("status", "planned").gte("post_at", new Date(now - 3_600_000).toISOString()).lte("post_at", new Date(now + 36 * 3_600_000).toISOString());
@@ -206,7 +208,9 @@ export async function prepareUpcoming(now = Date.now(), onlyId?: string) {
       prepared++;
       continue;
     }
-    const built = buildSlot(row, snap.pool, snap.intel, recent, now, picks, forecasts);
+    // "New picks" on an already-filled post asks for different players.
+    const exclude = options.different ? new Set(idsOf(row.config)) : undefined;
+    const built = buildSlot(row, snap.pool, snap.intel, recent, now, picks, forecasts, exclude);
     for (const id of idsOf(built.config)) recent.add(id);
     await conn.from("content_calendar").update({
       kind: built.kind, title: built.config && "headline" in built.config ? built.config.headline : titleFor(built.kind),

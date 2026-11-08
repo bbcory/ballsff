@@ -4,6 +4,63 @@ import { Button } from "@/components/ui/button";
 import { PlayerPhoto } from "./player-photo";
 import { cardContext, FAAB_RANGE, ratingLabel, RATING_SCALES, suggestRating, type CardSection, type GraphicConfig, type GraphicRating, type Tone } from "./graphic-model";
 import { draftSummary } from "./graphic-summary";
+import type { Call } from "./post-brief";
+
+/** The call a topic implies when a player was added by hand (no slate call saved). */
+const DEFAULT_CALL: Record<string, Call> = { booms: "BOOM", duds: "DUD", top_performers: "STAR", superlatives: "STAR", waiver: "ADD", waiver_tiers: "ADD", buy_low: "BUY", sell_high: "SELL", smash: "SMASH", tough: "FADE", panic: "HOLD", plays: "PLAY", risers: "RISING", playoffs: "TARGET", spotlight: "STAR", outlook: "STAR", start_sit: "START", matchup_tiers: "START", shock: "STAR" };
+const GOOD: Call[] = ["START", "PLAY", "SMASH", "BOOM", "BUY", "RISING", "TARGET", "STAR", "ADD", "STASH"];
+const BAD: Call[] = ["SIT", "FADE", "DUD", "SELL", "BENCH", "MOVE ON"];
+const callTone = (c: Call) => (GOOD.includes(c) ? "is-good" : BAD.includes(c) ? "is-bad" : "is-hold");
+
+/** Up to three numbers that back the call: the card's facts first, then compare rows. */
+function tilesFor(ctx: ReturnType<typeof cardContext>, p: LabPlayer) {
+  const out: { value: string; label: string; tone?: Tone | undefined }[] = [];
+  for (const s of ctx.sections) {
+    if (s.kind === "facts") for (const f of s.facts) if (out.length < 3 && f.value !== "—" && f.value.length <= 12) out.push({ value: f.value, label: f.label, tone: f.tone });
+    if (s.kind === "compare") for (const r of s.rows) if (out.length < 3) out.push({ value: r.value.toFixed(1), label: r.label, tone: r.tone });
+    if (out.length >= 3) break;
+  }
+  if (out.length < 3 && p.week > 0) out.push({ value: p.week.toFixed(1), label: "Proj" });
+  if (out.length < 3 && p.ppg > 0) out.push({ value: p.ppg.toFixed(1), label: "Season avg" });
+  return out.slice(0, 3);
+}
+
+/** Editorial layout: a call stamped on every player, one hero number, three numbers behind it, one line of why. */
+function Editorial({ players, intel, config, onDetail, rank }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void; rank?: number | undefined }) {
+  const dense = players.length >= 4;
+  const groups = config.groups.length ? config.groups.map((g) => ({ label: g.label, players: g.ids.map((id) => players.find((p) => p.id === id)).filter((p): p is LabPlayer => Boolean(p)) })).filter((g) => g.players.length) : [{ label: "", players }];
+  const loose = players.filter((p) => !groups.some((g) => g.players.includes(p)));
+  if (loose.length) groups.push({ label: "", players: loose });
+  let n = rank ?? 0;
+  return <div className={`ed-list ${dense ? "ed-dense" : ""} social-t-${config.template}`}>
+    {groups.map((g, gi) => <section key={`${g.label}-${gi}`} className="ed-group">
+      {g.label && groups.length > 1 && <p className={`ed-band ${callTone(config.calls[g.players[0]!.id] as Call ?? DEFAULT_CALL[config.template] ?? "STAR")}`}><span>{g.label}</span></p>}
+      {g.players.map((p) => {
+        const ctx = cardContext(p, intel, config.template, config.week, config.stat);
+        const call = (config.calls[p.id] as Call | undefined) ?? DEFAULT_CALL[config.template] ?? "STAR";
+        const why = config.whys[p.id] || config.notes[p.id] || "";
+        const tiles = tilesFor(ctx, p);
+        const i = n++;
+        return <article key={p.id} className={`ed-card ${callTone(call)}`}>
+          <span className="ed-n font-display">{String(i + 1).padStart(2, "0")}</span>
+          <PlayerPhoto player={p} className="ed-photo" />
+          <div className="ed-main">
+            <div className="ed-top">
+              <Button variant="ghost" className="ed-name h-auto justify-start whitespace-normal p-0 text-left font-display hover:bg-transparent" onClick={() => onDetail(p.id)} aria-label={`Inspect ${p.name}`}>{p.name}</Button>
+              <span className="ed-call">{call}</span>
+            </div>
+            <p className="ed-meta">{p.pos}{p.posRank ? `${p.posRank}` : ""} · {p.team}{p.opp ? ` · vs ${p.opp}` : ""}{p.injury ? <b className="text-destructive"> · {p.injury}</b> : null}</p>
+            <div className="ed-numbers">
+              <div className="ed-hero"><strong className={`font-display ${ctx.headline.tone ? toneText(ctx.headline.tone) : ""}`}>{ctx.headline.value}</strong><span>{ctx.headline.unit}</span></div>
+              <div className="ed-tiles">{tiles.map((t) => <div key={`${t.label}-${t.value}`}><b className={`font-display ${toneText(t.tone)}`}>{t.value}</b><span>{t.label}</span></div>)}</div>
+            </div>
+            {why && <p className="ed-why">{why}</p>}
+          </div>
+        </article>;
+      })}
+    </section>)}
+  </div>;
+}
 
 const toneClass = { booms: "text-success", duds: "text-destructive", top_performers: "text-lab", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", tough: "text-destructive", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", outlook: "text-dynasty", start_sit: "text-lab", waiver_tiers: "text-dynasty", matchup_tiers: "text-success", shock: "text-lab", superlatives: "text-dynasty" };
 const toneText = (t?: Tone) => t === "good" ? "text-success" : t === "bad" ? "text-destructive" : "text-foreground";
@@ -62,7 +119,8 @@ function spotlightSections(p: LabPlayer, intel: LabIntel | null | undefined, con
 
 /** rank: position in the full post when this renders one carousel slide (keeps "02" on player two's slide). */
 export function GraphicPlayers({ players, intel, config, onDetail, rank, spotlight = false }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void; rank?: number | undefined; spotlight?: boolean }) {
-  const ordered = ["waiver_tiers", "matchup_tiers"].includes(config.template) ? [...players].sort((a,b) => Number(playerRating(config,b,intel)) - Number(playerRating(config,a,intel))) : players;
+  const ordered = ["waiver_tiers", "matchup_tiers"].includes(config.template) && !config.groups.length ? [...players].sort((a,b) => Number(playerRating(config,b,intel)) - Number(playerRating(config,a,intel))) : players;
+  if (config.layout === "editorial" && !spotlight) return <Editorial players={ordered} intel={intel} config={config} onDetail={onDetail} rank={rank} />;
   // Ranked list: one compact row per player, built for "Top 5" posts that must read on a phone.
   if (config.layout === "list" && !spotlight && ordered.length > 1) {
     const tone = toneClass[config.template];

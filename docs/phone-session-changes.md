@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (late night): Smarter post picks + editorial graphic layout
+
+- **`src/components/creator/post-brief.ts`** (pure, tested): per-topic editorial rules for a 12-team redraft audience (locks never on decision posts; borderline bands; sits need a reason; waivers need availability; recaps rank the surprise). Returns calls, whys, groups and issues.
+- `graphic-model.ts`: schema gains `calls`, `whys`, `groups`; layout `editorial` (new default). `graphic-players.tsx`: Editorial layout (call stamp, hero number, 3 tiles, why; group bands). CSS `.ed-*` block.
+- `graphic-builder.tsx`: "Build the post" / "Different picks" use buildSlate (replaces Fill candidates); Quick create uses editorial.
+- Calendar: `pickSlate` in content-picks.ts; `buildSlot` stores calls/whys/groups and sets `error` from slate issues; `getContentCalendar` fills due posts on open; `refreshCalendarItem` asks for different players when the post already has picks.
+
 ## 2026-11-08 (late): Card set rotation switch
 
 - `src/lib/packs.ts`: `HOLD_END`, `QUEUE_START`, `ROTATION_DAYS`, `isHeld`, `isQueued`, `rotationPaused`, `pauseRotation`, `resumeRotation` (tests: `tests/card-rotation.test.ts`).
