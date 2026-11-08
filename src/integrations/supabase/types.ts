@@ -6713,6 +6713,7 @@ export type Database = {
       }
       notification_preferences: {
         Row: {
+          cards: boolean
           chat_all: boolean
           chat_mentions: boolean
           daily_picks: boolean
@@ -6739,6 +6740,7 @@ export type Database = {
           weekly_recap: boolean
         }
         Insert: {
+          cards?: boolean
           chat_all?: boolean
           chat_mentions?: boolean
           daily_picks?: boolean
@@ -6765,6 +6767,7 @@ export type Database = {
           weekly_recap?: boolean
         }
         Update: {
+          cards?: boolean
           chat_all?: boolean
           chat_mentions?: boolean
           daily_picks?: boolean
