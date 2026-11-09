@@ -119,7 +119,7 @@ export function ratingCache(index: PackIndex): RatingCache {
     }
   }
   const dims = featuresOf(index.pack.sport).length;
-  const feats = index.pack.ts.map((t, i) => (t.g > 0 ? teamFeatures(index, i) : null)).filter((f): f is number[] => Boolean(f));
+  const feats = index.pack.ts.map((t, i) => (t.g > 0 && t.s !== index.live ? teamFeatures(index, i) : null)).filter((f): f is number[] => Boolean(f));
   const teamQ: number[][] = [];
   for (let k = 0; k < dims; k++) {
     const col = feats.map((f) => f[k] ?? 0).sort((a, b) => a - b);

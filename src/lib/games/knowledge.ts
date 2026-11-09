@@ -23,8 +23,7 @@ export function isScope(v: unknown): v is Scope {
 
 /** First season that counts as "now". */
 export function nowFrom(index: PackIndex): number {
-  const last = index.seasons[index.seasons.length - 1] ?? 0;
-  return last - 1;
+  return index.lastFull - 1;
 }
 
 // ---------- career facts ----------
@@ -38,7 +37,7 @@ export function careerFacts(index: PackIndex): CareerFacts[] {
   const hit = factCache.get(index);
   if (hit) return hit;
   const prof = knowledgeProfile(index.pack.sport);
-  const recentFrom = (index.seasons[index.seasons.length - 1] ?? 0) - 2;
+  const recentFrom = index.lastFull - 2;
   const out: CareerFacts[] = index.pack.players.map((pl, p) => {
     const rows = (index.byPlayer[p] ?? []).map((i) => row(index, i));
     const games = new Map<number, number>();
@@ -159,10 +158,9 @@ export type MysteryPool = "current" | "all" | "legends";
 
 export function mysteryTarget(index: PackIndex, seed: number, pool: MysteryPool): number {
   const rng = makeRng(mixSeed(seed, "mystery"));
-  const last = index.seasons[index.seasons.length - 1] ?? 0;
   const list =
     pool === "current"
-      ? knowledgePool(index, 1, (f) => f.last >= last - 1, "now")
+      ? knowledgePool(index, 1, (f) => f.last >= nowFrom(index), "now")
       : pool === "legends"
         ? knowledgePool(index, 0)
         : knowledgePool(index, 1);
@@ -253,7 +251,7 @@ export function makeGrid(index: PackIndex, seed: number, minAnswers = 3, scope: 
   const defs = gridDefs(index);
   const prof = knowledgeProfile(index.pack.sport);
   // College careers are short: "today's players" there means the last six seasons.
-  const from = prof.college ? (index.seasons[index.seasons.length - 1] ?? 0) - 5 : nowFrom(index);
+  const from = prof.college ? index.lastFull - 5 : nowFrom(index);
   const facts = careerFacts(index).filter((f) => f.games >= prof.gridGames && !isUnit(index, f.p) && (scope === "all" || f.last >= from));
   const teams = defs.filter((d) => d.kind === "team");
   const strip = (d: ClueDef): GridClue => ({ key: d.key, label: d.label, kind: d.kind, ...(d.team !== undefined ? { team: d.team } : {}) });
@@ -480,6 +478,8 @@ export function statEntries(index: PackIndex, packKey: string): StatEntry[] {
       bySeason.set(s, [...(bySeason.get(s) ?? []), r]);
     }
     for (const [season, rs] of bySeason) {
+      // Stat comparisons use finished seasons only.
+      if (season === index.live) continue;
       const tot = (c: string) => rs.reduce((n, r) => n + rowStat(r, c), 0);
       const v = pack.value(tot);
       if (v === null || !Number.isFinite(v)) continue;

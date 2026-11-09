@@ -198,6 +198,7 @@ export function hockeyReplacement(index: PackIndex): Record<string, number[]> {
   let gs = 0;
   let gw = 0;
   for (let t = 0; t < index.pack.ts.length; t++) {
+    if (index.pack.ts[t]!.s === index.live) continue;
     const rows = (index.byTeamSeason[t] ?? []).map((i) => row(index, i));
     const skaters = rows.filter((r) => groupOfRow(index, r) !== "G").sort((a, b) => rowStat(b, "toi") - rowStat(a, "toi"));
     for (const r of skaters.slice(6)) {

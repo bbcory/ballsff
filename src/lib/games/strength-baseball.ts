@@ -212,9 +212,10 @@ function quantile(values: number[], q: number): number {
  */
 export function baseballReplacement(index: PackIndex): Record<string, number[]> {
   const n = baseballNorms(index);
-  const hitters = index.rows.filter((r) => rowStat(r, "pa") >= 300);
-  const sps = index.rows.filter((r) => isStarter(r) && rowStat(r, "ipo") >= 300);
-  const rps = index.rows.filter((r) => !isStarter(r) && rowStat(r, "ipo") >= 120 && isPitcherRow(r));
+  const done = index.rows.filter((r) => teamSeason(index, r.ts).s !== index.live);
+  const hitters = done.filter((r) => rowStat(r, "pa") >= 300);
+  const sps = done.filter((r) => isStarter(r) && rowStat(r, "ipo") >= 300);
+  const rps = done.filter((r) => !isStarter(r) && rowStat(r, "ipo") >= 120 && isPitcherRow(r));
   const r4 = (v: number) => Math.round(v * 100000) / 100000;
   const bat = [0, 1, 2].map((k) => r4(quantile(hitters.map((r) => n.bat[r.i]?.[k] ?? 0), 0.3)));
   const sp = new Array<number>(DIMS).fill(0);

@@ -103,6 +103,12 @@ export interface GamesPack {
   credit: string;
   /** Headshot URL pattern for players without one ("{e}" = ESPN id, "{id}" = source id). */
   face?: string;
+  /**
+   * Season still being played (stats so far). Its players and teams show up in
+   * the knowledge games; drafts, stat comparisons and model fitting use
+   * finished seasons only.
+   */
+  live?: number;
   /** Stat column names for rows (after the two index columns). */
   cols: string[];
   teams: PackTeam[];
@@ -141,6 +147,12 @@ export interface PackIndex {
   /** Team-season indexes per team. */
   tsByTeam: number[][];
   seasons: number[];
+  /** Finished seasons (all seasons but a live one). */
+  fullSeasons: number[];
+  /** Last finished season. */
+  lastFull: number;
+  /** Season in progress, 0 if none. */
+  live: number;
   /** Player index by source id. */
   playerById: Map<string, number>;
   /** Season-level MVP flag: "season-playerIdx". */
@@ -215,7 +227,10 @@ export function indexPack(pack: GamesPack): PackIndex {
   });
   // Rows of a player run oldest season first everywhere.
   for (const list of byPlayer) list.sort((a, b) => (pack.ts[rows[a]?.ts ?? 0]?.s ?? 0) - (pack.ts[rows[b]?.ts ?? 0]?.s ?? 0));
-  return { pack, rows, byTeamSeason, byPlayer, tsByKey, tsBySeason, tsByTeam, seasons, playerById, mvpKeys, champions };
+  const live = pack.live && seasons.includes(pack.live) ? pack.live : 0;
+  const fullSeasons = seasons.filter((s) => s !== live);
+  const lastFull = fullSeasons[fullSeasons.length - 1] ?? 0;
+  return { pack, rows, byTeamSeason, byPlayer, tsByKey, tsBySeason, tsByTeam, seasons, fullSeasons, lastFull, live, playerById, mvpKeys, champions };
 }
 
 export function teamOf(index: PackIndex, tsIdx: number): PackTeam {
@@ -291,13 +306,18 @@ export function teammatesOf(index: PackIndex, pIdx: number, minGames = 1): Set<n
 
 /** Seasons covered, filtered by an era key ("all", "2000s", "2010s", "2020s"). */
 export function eraSeasons(index: PackIndex, era: string): number[] {
-  if (era === "all" || !/^\d{4}s$/.test(era)) return index.seasons;
+  if (era === "all" || !/^\d{4}s$/.test(era)) return index.fullSeasons;
   const start = Number(era.slice(0, 4));
-  return index.seasons.filter((s) => s >= start && s < start + 10);
+  return index.fullSeasons.filter((s) => s >= start && s < start + 10);
+}
+
+/** Is this team-season the one still being played? */
+export function isLiveTs(index: PackIndex, tsIdx: number): boolean {
+  return index.live > 0 && index.pack.ts[tsIdx]?.s === index.live;
 }
 
 /** Era keys that have data in this pack. */
 export function eraKeys(index: PackIndex): string[] {
-  const decades = [...new Set(index.seasons.map((s) => `${Math.floor(s / 10) * 10}s`))];
+  const decades = [...new Set(index.fullSeasons.map((s) => `${Math.floor(s / 10) * 10}s`))];
   return ["all", ...decades];
 }

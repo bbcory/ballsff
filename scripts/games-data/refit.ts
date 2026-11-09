@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PACK_VERSION, type GamesPack } from "../../src/lib/games/pack";
 import { featuresOf } from "../../src/lib/games/strength";
-import { calibrate, emptyModel, fitModel, TARGETS } from "./model";
+import { calibrate, emptyModel, fitModel, markLive, TARGETS } from "./model";
 import { compactPack } from "./compact";
 import type { GameSport } from "../../src/lib/games/sports";
 
@@ -19,6 +19,7 @@ for (const sport of sports as GameSport[]) {
   const pack = JSON.parse(readFileSync(file, "utf8")) as GamesPack;
   const features = [...featuresOf(sport)];
   pack.model = emptyModel(features.length, features);
+  markLive(pack);
   fitModel(pack);
   calibrate(pack, TARGETS[sport], Number(process.env["CAL_RUNS"] ?? 3000));
   pack.built = new Date().toISOString().slice(0, 10);

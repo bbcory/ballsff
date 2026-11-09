@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part L): Games — every sport current (MLB through 2026, seasons in progress)
+
+- MLB 2023-2026: `scripts/games-data/mlb-espn.ts` reads ESPN game logs from WalrusQuant/sportsleader-data (Parquet release assets; `scripts/games-data/parquet.ts` is a small zstd/gzip Parquet reader for build time only). Doubles, triples, SB/CS, HBP and SF are split game by game from the team's line (checked against Lahman 2022: AB/H/HR/IP/K/GS exact, 2B r=.89, 3B/SB/HBP ~.5-.6, season totals right). ESPN players are linked to Lahman ids on 2022 (same team + season + name), then by a name only one recent Lahman player has; everyone else gets `e<espnId>`. MLB pack now has ESPN headshots (`face`). 2023-25 MVP / Cy Young / ROY in `MLB_AWARDS_RECENT` (build.ts).
+- Seasons in progress: `GamesPack.live` (set by `markLive()` in model.ts when the newest season's median team has played < 85% of a season). `PackIndex.fullSeasons` / `lastFull` / `live` and `isLiveTs()`. The live season counts in the knowledge games (current players, "now" = `lastFull - 1` on), but is excluded from Perfect Season deals (`eraSeasons`, `opponentPool`), Build-a-Player deal pools (`skillCache`), Higher or Lower / Stat Match / Blind Rank entries (`statEntries`), model fitting, replacement levels and `teamQ`.
+- Packs: NFL 2026 (live), college football 2026 (live), NBA 2026-27 (live), NHL 2026-27 (live, NHL build keeps clubs with half the league's games), MLB through 2026. College hoops 2026-27 is held back until teams have a few games (`COLLEGE_HOOPS_LAST` in fetch.sh).
+- NFL fit: weights under 0.1 are pinned at 0.1 and the rest refit (receiving EPA overlaps QB passing EPA; a free fit put WR at -0.006, which inverted WR ratings). The committed NFL model had been fitted before an earlier code change; this refit fixes that too.
+- fetch.sh: NFL teams file, NFL_LAST 2026, MLB parquet files, skips college hoops files that are already slimmed.
+
 ## 2026-11-09 (part K): Posting schedule — Games posts, captions that follow the post
 
 - `content-plan.ts`: new app kind `app_games` (app-post-kinds.ts, hashtags #sportstrivia #sportsgames). X: Friday 8:36 AM is a Games post instead of the morning scores; TikTok's lunch app rotation is now Sun cards, Mon Games, Tue cards, Wed scores, Thu feature, Fri Games, Sat tonight. Games posts keep the same priority as the morning scores in the five-a-day cap. `xPostText`/`tiktokCaption` take an optional closing question; `captionFromFacts` writes a caption from what a post shows.

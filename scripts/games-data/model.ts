@@ -128,6 +128,20 @@ function proWeights(sport: "nba" | "wnba"): number[] {
   return pro.model.w;
 }
 
+/**
+ * Marks the newest season as live when it's still being played (the typical
+ * team has played under 85% of a season), so drafts and the fit skip it.
+ */
+export function markLive(pack: GamesPack): void {
+  const last = Math.max(...pack.ts.map((t) => t.s));
+  const games = pack.ts.filter((t) => t.s === last).map((t) => t.g).sort((a, b) => a - b);
+  const median = games[Math.floor(games.length / 2)] ?? 0;
+  if (median < SPORT_GAMES[pack.sport].seasonGames * 0.85) {
+    pack.live = last;
+    log(`${pack.sport}: ${last} is in progress (median ${median} games) — marked live`);
+  } else delete pack.live;
+}
+
 export function fitModel(pack: GamesPack) {
   const sport = pack.sport;
   const cfg = SPORT_GAMES[sport];
@@ -140,6 +154,7 @@ export function fitModel(pack: GamesPack) {
     const n = nflNorms(index);
     const slotVals: Record<string, number[][]> = {};
     for (let t = 0; t < pack.ts.length; t++) {
+      if (pack.ts[t]!.s === pack.live) continue;
       const core = nflCore(index, t);
       for (const [slot, ri] of Object.entries(core)) {
         if (ri < 0) continue;
@@ -153,6 +168,7 @@ export function fitModel(pack: GamesPack) {
     const n = hoopsNorms(index);
     const bench: number[][] = [];
     for (let t = 0; t < pack.ts.length; t++) {
+      if (pack.ts[t]!.s === pack.live) continue;
       const list = [...(index.byTeamSeason[t] ?? [])].sort((a, b) => rowStat(index.rows[b]!, "min") - rowStat(index.rows[a]!, "min"));
       for (const ri of list.slice(7, 12)) bench.push(n.z[ri]!);
     }
@@ -160,7 +176,8 @@ export function fitModel(pack: GamesPack) {
   }
   index = indexPack(pack);
   // 2. Features and targets for every real team-season.
-  const teamsUsed = pack.ts.map((t, i) => ({ i, t })).filter(({ t }) => t.g >= cfg.seasonGames * 0.5);
+  // Finished seasons only: a season still being played would pull the fit toward partial records.
+  const teamsUsed = pack.ts.map((t, i) => ({ i, t })).filter(({ t }) => t.g >= cfg.seasonGames * 0.5 && t.s !== pack.live);
   const X = teamsUsed.map(({ i }) => teamFeatures(index, i));
   const y = teamsUsed.map(({ i }) => actualMargin(index, i));
   const oppMargins = teamsUsed.map(({ i }) => actualMargin(index, i));
@@ -189,7 +206,23 @@ export function fitModel(pack: GamesPack) {
       }
     }
     const ks = teamsUsed.map((_, k) => k).filter((k) => keep(teamsUsed[k]!.t.s));
-    if (sport === "nfl" || family === "hoops") return ridge(ks.map((k) => [1, ...X[k]!]), ks.map((k) => y[k]!), family === "football" ? 8 : 4);
+    if (sport === "nfl") {
+      // Receiving EPA largely repeats the QB's passing EPA, so a free fit can leave a
+      // position at ~0 or below — which would turn its ratings upside down. Every slot
+      // adds something: weights under the floor are pinned there and the rest refit.
+      const FLOOR = 0.1;
+      let c = ridge(ks.map((k) => [1, ...X[k]!]), ks.map((k) => y[k]!), 8);
+      const pinned = c.slice(1).map((v, j) => (v < FLOOR ? j : -1)).filter((j) => j >= 0);
+      if (pinned.length) {
+        const free = new Array(dims).fill(0).map((_, j) => j).filter((j) => !pinned.includes(j));
+        const yr = ks.map((k) => y[k]! - pinned.reduce((acc, j) => acc + FLOOR * X[k]![j]!, 0));
+        const f = ridge(ks.map((k) => [1, ...free.map((j) => X[k]![j]!)]), yr, 8);
+        c = [f[0]!, ...new Array(dims).fill(FLOOR)];
+        free.forEach((j, n) => (c[j + 1] = f[n + 1]!));
+      }
+      return c;
+    }
+    if (family === "hoops") return ridge(ks.map((k) => [1, ...X[k]!]), ks.map((k) => y[k]!), 4);
     // Standardized ridge: features on very different scales (goals saved vs shot rates) get the same pull.
     const sd = new Array(dims).fill(0).map((_, j) => {
       const m = ks.reduce((a, k) => a + X[k]![j]!, 0) / ks.length;

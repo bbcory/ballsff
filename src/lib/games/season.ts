@@ -56,7 +56,7 @@ export function opponentPool(index: PackIndex, seasons?: readonly number[]): num
   const allow = seasons ? new Set(seasons) : null;
   return index.pack.ts.map((_, i) => i).filter((i) => {
     const t = teamSeason(index, i);
-    return t.g > 0 && (!allow || allow.has(t.s));
+    return t.g > 0 && t.s !== index.live && (!allow || allow.has(t.s));
   });
 }
 

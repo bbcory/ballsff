@@ -6,7 +6,7 @@
  */
 import { makeRng, mixSeed } from "./rng";
 import { SPORT_GAMES, type GameSport } from "./sports";
-import { player, row, rowStat, teamSeason, type PackIndex, type PackRow } from "./pack";
+import { isLiveTs, player, row, rowStat, teamSeason, type PackIndex, type PackRow } from "./pack";
 import { phi } from "./strength";
 import { opponentPool } from "./season";
 import { overall } from "./ratings";
@@ -267,7 +267,7 @@ export function skillCache(index: PackIndex, v: BuilderVersion): SkillCache {
   }
   const hit = byVersion.get(v.key);
   if (hit) return hit;
-  const pool = index.rows.filter((r) => v.qualifies(index, r)).map((r) => r.i);
+  const pool = index.rows.filter((r) => !isLiveTs(index, r.ts) && v.qualifies(index, r)).map((r) => r.i);
   const bySeason = new Map<number, number[]>();
   for (const i of pool) {
     const s = teamSeason(index, row(index, i).ts).s;
@@ -340,7 +340,7 @@ export class BuilderError extends Error {}
 
 /** First season of the "now" builder pool (the last five seasons on record). */
 export function builderNowFrom(index: PackIndex): number {
-  return (index.seasons[index.seasons.length - 1] ?? 0) - 4;
+  return index.lastFull - 4;
 }
 
 const dealCaches = new WeakMap<PackIndex, Map<string, number[]>>();

@@ -160,9 +160,9 @@ function candidates(index: PackIndex, state: PerfectState, keep?: { team?: numbe
 }
 
 function eraSeasonsOf(index: PackIndex, era: string): number[] {
-  if (era === "all" || !/^\d{4}s$/.test(era)) return index.seasons;
+  if (era === "all" || !/^\d{4}s$/.test(era)) return index.fullSeasons;
   const start = Number(era.slice(0, 4));
-  return index.seasons.filter((s) => s >= start && s < start + 10);
+  return index.fullSeasons.filter((s) => s >= start && s < start + 10);
 }
 
 /** Deal the next board. Every eligible team-season has the same chance. */

@@ -153,7 +153,7 @@ function Setup({ index, sport, level, onStart }: { index: PackIndex; sport: Game
   const [mode, setMode] = useState<PerfectMode>("classic");
   const [era, setEra] = useState("all");
   const [team, setTeam] = useState(0);
-  const [season, setSeason] = useState(index.seasons[index.seasons.length - 1] ?? 2020);
+  const [season, setSeason] = useState(index.lastFull || 2020);
   const cfg = SPORT_GAMES[sport];
   const teams = useMemo(() => index.pack.teams.map((t, i) => ({ i, t })).sort((a, b) => a.t.n.localeCompare(b.t.n)), [index]);
   return (
@@ -200,7 +200,7 @@ function Setup({ index, sport, level, onStart }: { index: PackIndex; sport: Game
         )}
         {mode === "season" && (
           <select value={season} onChange={(e) => setSeason(Number(e.target.value))} className="mt-2 h-11 w-full rounded-xl g-panel-2 px-3 text-sm">
-            {[...index.seasons].reverse().map((s) => (
+            {[...index.fullSeasons].reverse().map((s) => (
               <option key={s} value={s}>
                 {seasonLabel(sport, s)}
               </option>

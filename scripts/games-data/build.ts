@@ -13,8 +13,9 @@ import { join } from "node:path";
 import { parseCsv, num } from "./csv";
 import { PACK_VERSION, type GamesPack, type PackPlayer, type PackTeam, type PackTeamSeason, type StrengthModel } from "../../src/lib/games/pack";
 import { BASEBALL_FEATURES, HOCKEY_FEATURES, HOOPS_FEATURES, NFL_FEATURES, nflGroup } from "../../src/lib/games/strength";
-import { calibrate, emptyModel, fitModel, TARGETS } from "./model";
+import { calibrate, emptyModel, fitModel, markLive, TARGETS } from "./model";
 import { compactPack } from "./compact";
+import { espnMlbSeason, espnMlbYears, nameKey } from "./mlb-espn";
 import { hoopsMaskFromCode } from "../../src/lib/games/ratings";
 import { SPORT_GAMES, type GameSport } from "../../src/lib/games/sports";
 
@@ -713,8 +714,10 @@ function buildNhl(): GamesPack {
     }
     const maxRound = Math.max(0, ...[...rec.values()].flatMap((r) => [...r.series.values()].map((x) => x.round)));
     const tsHere = new Map<string, number>();
+    // Real clubs only (a season in progress counts once teams have half the most games played).
+    const minG = Math.min(20, Math.max(1, ...[...rec.values()].map((r) => r.g)) * 0.5);
     for (const [id, r] of rec) {
-      if (r.g < 20) continue;
+      if (r.g < minG) continue;
       if (!teamIdx.has(id)) {
         teamIdx.set(id, teams.length);
         teams.push({ k: id, a: "", n: "", c: "", c2: "", conf: "", div: "" });
@@ -863,6 +866,13 @@ const MLB_COLORS: Record<string, [string, string]> = {
 const BASEBALL_COLS = ["gp", "pa", "ab", "h", "d", "t", "hr", "r", "rbi", "sb", "cs", "bb", "ibb", "so", "hbp", "sf", "pg", "gs", "w", "l", "sv", "ipo", "ph", "per", "phr", "pbb", "pso", "phbp", "pr", "pos"];
 const POS_BIT: Record<string, number> = { C: 1, "1B": 2, "2B": 4, "3B": 8, SS: 16, OF: 32, DH: 64, SP: 128, RP: 256 };
 
+/** MVP / Cy Young / Rookie of the Year after the Lahman database ends (names as ESPN lists them). */
+const MLB_AWARDS_RECENT: Record<number, Record<string, string[]>> = {
+  2023: { mvp: ["Shohei Ohtani", "Ronald Acuna Jr."], cy: ["Gerrit Cole", "Blake Snell"], roy: ["Gunnar Henderson", "Corbin Carroll"] },
+  2024: { mvp: ["Aaron Judge", "Shohei Ohtani"], cy: ["Tarik Skubal", "Chris Sale"], roy: ["Luis Gil", "Jackson Merrill"] },
+  2025: { mvp: ["Aaron Judge", "Shohei Ohtani"], cy: ["Tarik Skubal", "Paul Skenes"], roy: ["Nick Kurtz", "Drake Baldwin"] },
+};
+
 async function buildMlb(): Promise<GamesPack> {
   const { Database } = await import("bun:sqlite");
   const db = new Database(join(rawDir!, "mlb", "lahman.sqlite"), { readonly: true });
@@ -991,6 +1001,84 @@ async function buildMlb(): Promise<GamesPack> {
   }
   // People.
   const people = new Map(all("select * from People").map((p) => [String(p["playerID"]), p]));
+  // Seasons after Lahman ends: ESPN game logs (see mlb-espn.ts).
+  const espnName = new Map<string, string>();
+  const espnOf = new Map<string, number>();
+  const espnFirst = new Map<string, number>();
+  const espnDir = join(rawDir!, "mlb", "espn");
+  const lahmanLast = Math.max(...ts.map((t) => t.s));
+  const espnYears = existsSync(espnDir) ? espnMlbYears(espnDir) : [];
+  const newHonors: Array<[number, string, string]> = [];
+  if (espnYears.some((y) => y > lahmanLast)) {
+    // Link ESPN teams to franchises and ESPN players to Lahman ids on the overlap season
+    // (same team, same season, same name), then by a name that only one recent Lahman player has.
+    const overlap = espnYears.includes(lahmanLast) ? espnMlbSeason(espnDir, lahmanLast, BASEBALL_COLS, POS_BIT) : null;
+    if (!overlap) throw new Error(`mlb: ESPN ${lahmanLast} files are needed to link players`);
+    const franchOfEspn = new Map<number, string>();
+    const lastTeams = teamRows.filter((t) => n(t["yearID"]) === lahmanLast);
+    for (const et of overlap.teams) {
+      const hit = lastTeams.find((t) => nameKey(String(t["name"])) === nameKey(et.name)) ?? lastTeams.find((t) => nameKey(String(t["name"])).startsWith(nameKey(et.name)) || nameKey(String(t["name"])).endsWith(nameKey(et.name)));
+      if (!hit) throw new Error(`mlb: no franchise for ESPN team ${et.name}`);
+      franchOfEspn.set(et.teamId, String(hit["franchID"]));
+    }
+    const lahmanAt = new Map<string, string[]>();
+    const recentByName = new Map<string, Set<string>>();
+    for (const a of acc.values()) {
+      const t = ts[Number(a.key)]!;
+      const p = people.get(a.pid);
+      const k = nameKey(`${p?.["nameFirst"] ?? ""} ${p?.["nameLast"] ?? ""}`);
+      if (t.s === lahmanLast) {
+        const key = `${teams[t.t]!.k}|${k}`;
+        lahmanAt.set(key, [...(lahmanAt.get(key) ?? []), a.pid]);
+      }
+      if (t.s >= lahmanLast - 6) recentByName.set(k, (recentByName.get(k) ?? new Set()).add(a.pid));
+    }
+    const linked = new Map<number, string>();
+    for (const r of overlap.rows) {
+      const ids = lahmanAt.get(`${franchOfEspn.get(r.teamId)}|${nameKey(r.name)}`);
+      if (ids?.length === 1) linked.set(r.espnId, ids[0]!);
+    }
+    const taken = new Set(linked.values());
+    const pidOf = (espnId: number, name: string) => {
+      let pid = linked.get(espnId);
+      if (!pid) {
+        const cands = [...(recentByName.get(nameKey(name)) ?? [])].filter((x) => !taken.has(x));
+        pid = cands.length === 1 ? cands[0]! : `e${espnId}`;
+        linked.set(espnId, pid);
+        taken.add(pid);
+      }
+      espnOf.set(pid, espnId);
+      if (!people.has(pid)) espnName.set(pid, clean(name));
+      return pid;
+    };
+    for (const r of overlap.rows) pidOf(r.espnId, r.name);
+    for (const year of espnYears.filter((y) => y > lahmanLast)) {
+      const season = espnMlbSeason(espnDir, year, BASEBALL_COLS, POS_BIT)!;
+      const tsOfTeam = new Map<number, number>();
+      for (const et of season.teams) {
+        const f = franchOfEspn.get(et.teamId);
+        if (!f) throw new Error(`mlb ${year}: unknown ESPN team ${et.name}`);
+        const ti = teamIdx.get(f)!;
+        tsOfTeam.set(et.teamId, ts.length);
+        ts.push({ t: ti, s: year, n: et.name, a: teams[ti]!.a || String(latest.get(f)?.["teamIDBR"] ?? f), w: et.w, l: et.l, d: 0, g: et.w + et.l, pf: et.pf, pa: et.pa, po: et.po, coach: "" });
+        teams[ti]!.n = et.name;
+      }
+      for (const r of season.rows) {
+        const tsi = tsOfTeam.get(r.teamId);
+        if (tsi === undefined) continue;
+        const pid = pidOf(r.espnId, r.name);
+        if (!espnFirst.has(pid)) espnFirst.set(pid, year);
+        const k = `${pid}|${tsi}`;
+        acc.set(k, { pid, key: String(tsi), v: r.v });
+        const cp = careerPos.get(pid) ?? new Map<string, number>();
+        const gp = r.v[col("gp")]!;
+        for (const [pos, bit] of Object.entries(POS_BIT)) if (r.v[col("pos")]! & bit) bump(cp, pos, gp);
+        careerPos.set(pid, cp);
+      }
+      for (const [award, names] of Object.entries(MLB_AWARDS_RECENT[year] ?? {})) for (const nm of names) newHonors.push([year, award, nameKey(nm)]);
+    }
+    log(`mlb: ESPN seasons ${espnYears.filter((y) => y > lahmanLast).join(", ")}; ${[...linked.values()].filter((x) => !x.startsWith("e")).length} players linked to Lahman`);
+  }
   const schools = new Map(all("select * from Schools").map((s) => [String(s["schoolID"]), String(s["name_full"] ?? "")]));
   const college = new Map<string, string>();
   for (const c of all("select * from CollegePlaying order by yearID")) college.set(String(c["playerID"]), schools.get(String(c["schoolID"])) ?? "");
@@ -1006,18 +1094,18 @@ async function buildMlb(): Promise<GamesPack> {
       playerIdx.set(a.pid, players.length);
       players.push({
         id: a.pid,
-        n: clean(`${p?.["nameFirst"] ?? ""} ${p?.["nameLast"] ?? ""}`) || a.pid,
+        n: p ? clean(`${p["nameFirst"] ?? ""} ${p["nameLast"] ?? ""}`) || a.pid : (espnName.get(a.pid) ?? a.pid),
         p: mode(careerPos.get(a.pid) ?? new Map(), ""),
         j: "",
         h: "",
         ht: n(p?.["height"]),
         wt: n(p?.["weight"]),
         col: college.get(a.pid) ?? "",
-        dy: n(String(p?.["debut"] ?? "").slice(0, 4)),
+        dy: p ? n(String(p["debut"] ?? "").slice(0, 4)) : (espnFirst.get(a.pid) ?? 0),
         dr: 0,
         dp: 0,
         by: n(p?.["birthYear"]),
-        e: "",
+        e: espnOf.has(a.pid) ? String(espnOf.get(a.pid)) : "",
       });
     }
     outRows.push([playerIdx.get(a.pid)!, Number(a.key), ...v.map((x) => round(x, 1))]);
@@ -1042,6 +1130,25 @@ async function buildMlb(): Promise<GamesPack> {
     else if (award === "Silver Slugger" || award === "SIlver Slugger") honor("ss", pid);
   }
   for (const x of all(`select playerID from AllstarFull where yearID >= ${FIRST}`)) honor("allstar", String(x["playerID"]));
+  // Awards after Lahman ends: matched to a player who played that season.
+  if (newHonors.length) {
+    const playedIn = new Map<string, number[]>();
+    for (const r of outRows) {
+      const y = ts[r[1]!]!.s;
+      const k = `${y}|${nameKey(players[r[0]!]!.n)}`;
+      playedIn.set(k, [...new Set([...(playedIn.get(k) ?? []), r[0]!])]);
+    }
+    for (const [year, award, key] of newHonors) {
+      const ids = playedIn.get(`${year}|${key}`);
+      if (ids?.length !== 1) {
+        log(`mlb: award ${award} ${year} ${key} not matched`);
+        continue;
+      }
+      const i = ids[0]!;
+      if (award === "mvp") (mvp[String(year)] ??= []).push(i);
+      else (honors[award] ??= []).includes(i) || honors[award]!.push(i);
+    }
+  }
   for (const x of all(`select playerID from HallOfFame where inducted = 'Y' and category = 'Player'`)) honor("hof", String(x["playerID"]));
   db.close();
   log(`mlb: ${players.length} players, ${outRows.length} rows, ${ts.length} team-seasons, ${Object.keys(mvp).length} MVP seasons`);
@@ -1051,7 +1158,8 @@ async function buildMlb(): Promise<GamesPack> {
     built: new Date().toISOString().slice(0, 10),
     first: FIRST,
     last: Math.max(...ts.map((t) => t.s)),
-    credit: "Lahman Baseball Database 1871-2022, © Sean Lahman, CC BY-SA 3.0 (adapted: games pack under the same license).",
+    credit: `Lahman Baseball Database 1871-${lahmanLast}, © Sean Lahman, CC BY-SA 3.0 (adapted: games pack under the same license)${espnYears.some((y) => y > lahmanLast) ? `; ${lahmanLast + 1}-${Math.max(...ts.map((t) => t.s))} from ESPN box scores via sportsleader-data` : ""}.`,
+    face: "https://a.espncdn.com/i/headshots/mlb/players/full/{e}.png",
     cols: BASEBALL_COLS,
     teams,
     ts,
@@ -1081,8 +1189,8 @@ const CFB_COLS = [...NFL_COLS, "qbr", "lr", "lw", "dunit"];
 function buildCfb(): GamesPack {
   const dir = join(rawDir!, "ncaaf");
   const seasons: number[] = [];
-  // The current season is still being played; packs hold finished seasons.
-  for (let y = 2004; y <= 2025; y++) if (existsSync(join(dir, `box_${y}.csv`)) && existsSync(join(dir, `sched_${y}.csv`))) seasons.push(y);
+  // The newest season may still be in progress; markLive() flags it.
+  for (let y = 2004; y <= 2030; y++) if (existsSync(join(dir, `box_${y}.csv`)) && existsSync(join(dir, `sched_${y}.csv`))) seasons.push(y);
   // School colors: ESPN uses the same team ids in football and basketball.
   const colors = new Map<string, [string, string]>();
   for (const y of [2026, 2025, 2020, 2015, 2010]) {
@@ -1350,6 +1458,7 @@ for (const sport of sports) {
   }
   const t0 = Date.now();
   const pack = sport === "nfl" ? buildNfl() : sport === "ncaaf" ? buildCfb() : sport === "nhl" ? buildNhl() : sport === "mlb" ? await buildMlb() : buildHoops(sport);
+  markLive(pack);
   fitModel(pack);
   calibrate(pack, TARGETS[sport], Number(process.env["CAL_RUNS"] ?? 3000));
   const file = join(outDir, `${sport}.v${PACK_VERSION}.json`);

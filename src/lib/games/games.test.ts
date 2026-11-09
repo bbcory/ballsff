@@ -69,7 +69,7 @@ describe.each(["nba", "nfl", "wnba"] as const)("%s pack", (sport) => {
   });
   it("only keeps real teams (no All-Star sides)", () => {
     const len = SPORT_GAMES[sport].seasonGames;
-    for (const t of ix.pack.ts) expect(t.g).toBeGreaterThanOrEqual(Math.min(len, 34) * 0.4);
+    for (const t of ix.pack.ts) if (t.s !== ix.live) expect(t.g).toBeGreaterThanOrEqual(Math.min(len, 34) * 0.4);
   });
   it("passes the ship test on held-out seasons", () => {
     const limit = sport === "nfl" ? 2.0 : sport === "nba" ? 5.5 : 4;
@@ -425,5 +425,36 @@ describe("games streaks", () => {
     expect(streakPayouts(6, 7).map((p) => p.amount)).toEqual([100]);
     expect(streakPayouts(29, 30).map((p) => p.amount)).toEqual([400]);
     expect(streakPayouts(8, 9)).toEqual([]);
+  });
+});
+
+describe("games seasons in progress", () => {
+  it("a live season shows up in the knowledge games but never in drafts or stat comparisons", () => {
+    for (const sport of (["nfl", "nba", "nhl", "ncaaf"] as const).filter((s) => existsSync(join(process.cwd(), "public", "games-data", `${s}.v1.json`)))) {
+      const ix = load(sport);
+      if (!ix.live) continue;
+      expect(ix.lastFull).toBeLessThan(ix.live);
+      expect(ix.fullSeasons).not.toContain(ix.live);
+      // Drafts.
+      for (const seed of [1, 2, 3]) {
+        const st = botRun(ix, { sport, seed, mode: "classic", era: "all", playoffs: false });
+        for (const p of st.picks) expect(ix.pack.ts[ix.rows[p.row]!.ts]!.s).not.toBe(ix.live);
+      }
+      for (const v of buildersFor(sport)) for (const pool of ["now", "all"] as const) for (const ri of dealPool(ix, v, pool)) expect(ix.pack.ts[ix.rows[ri]!.ts]!.s).not.toBe(ix.live);
+      // Stat comparisons use finished seasons.
+      for (const pack of statPacks(sport).slice(0, 2)) for (const item of higherSequence(ix, 5, pack.key, 40, "now")) expect(item.season).not.toBe(ix.live);
+      // Players whose newest season is the live one count as current.
+      expect(careerFacts(ix).some((f) => f.last === ix.live)).toBe(true);
+      expect(nowFrom(ix)).toBe(ix.lastFull - 1);
+    }
+  });
+  it("MLB runs through the latest finished season with recent awards", () => {
+    const ix = load("mlb");
+    expect(ix.lastFull).toBeGreaterThanOrEqual(2025);
+    const judge = ix.pack.players.findIndex((p) => p.n === "Aaron Judge" && p.e);
+    expect(judge).toBeGreaterThanOrEqual(0);
+    expect(ix.mvpKeys.has(`2025-${judge}`)).toBe(true);
+    const dodgers2024 = ix.pack.ts.find((t) => t.s === 2024 && t.po === 4);
+    expect(dodgers2024?.n).toBe("Los Angeles Dodgers");
   });
 });

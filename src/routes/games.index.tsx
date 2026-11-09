@@ -256,14 +256,14 @@ function GamesHome() {
 
 function Credits({ sport }: { sport: GameSport }) {
   const text = useMemo(() => CREDITS[sport], [sport]);
-  return <p className="mt-6 px-2 text-center text-[11px] leading-snug g-dim">{text} Ratings and records come from the app's own model, fitted on every real team-season.</p>;
+  return <p className="mt-6 px-2 text-center text-[11px] leading-snug g-dim">{text} Ratings and records come from the app's own model, fitted on every finished team-season. A season still being played counts toward current players in the guessing games; drafts and stat comparisons use finished seasons.</p>;
 }
 
 const CREDITS: Record<GameSport, string> = {
   nfl: "NFL stats, schedules and players from nflverse (1999 on).",
   nba: "NBA box scores from ESPN via the SportsDataverse (2001-02 on).",
   wnba: "WNBA box scores from ESPN via the SportsDataverse (2003 on).",
-  mlb: "MLB stats from the Lahman Baseball Database (1901-2022), © Sean Lahman, CC BY-SA 3.0. The Games baseball file is shared under the same license.",
+  mlb: "MLB stats from the Lahman Baseball Database (1901-2022), © Sean Lahman, CC BY-SA 3.0, and from ESPN box scores via sportsleader-data (2023 on; doubles, triples, steals and hit-by-pitches for those seasons are split from each game's team totals). The Games baseball file is shared under the same license.",
   nhl: "NHL box scores, schedules and rosters from the NHL via the SportsDataverse (2009-10 on).",
   ncaaf: "College football box scores and rosters from ESPN via the SportsDataverse (2004 on).",
   ncaam: "Men's college basketball box scores from ESPN via the SportsDataverse (2004-05 on).",
