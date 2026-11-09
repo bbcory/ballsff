@@ -387,7 +387,7 @@ export function checkTrade(myRoster: LabPlayer[], give: LabPlayer[], get: LabPla
   const giveIds = new Set(give.map((p) => p.id));
   const after = [...myRoster.filter((p) => !giveIds.has(p.id)), ...get];
   const per = (p: LabPlayer) => p.perWeek;
-  const poWeeks = Math.max(1, myRoster[0]?.playoff.length ?? give[0]?.playoff.length ?? 3);
+  const poWeeks = Math.max(1, myRoster[0]?.playoff?.length ?? give[0]?.playoff?.length ?? 3);
   const po = (p: LabPlayer) => p.playoffTotal / poWeeks;
   const b = bestLineup(myRoster, slots, per).total;
   const a = bestLineup(after, slots, per).total;
