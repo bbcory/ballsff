@@ -92,6 +92,7 @@ function Run({ index, sport, mode, info, onAgain }: { index: PackIndex; sport: G
     }
   }, [index, saved.config, saved.actions]);
 
+  if (mode === "daily" && !saved.config) return null;
   if (!saved.config || saved.phase === "setup")
     return (
       <Setup
