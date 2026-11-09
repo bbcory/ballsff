@@ -2,6 +2,11 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part Q): X posts can't sit silently "approved"
+
+- `publishDue` now looks back 7 days (was 6 h, limit 20): an approved X post past its window is marked Missed and pushed instead of silently staying "approved" forever when the poster didn't run in time.
+- `getContentCalendar` (admin) returns `publisher` (job_locks social-publish last_run_at / last_result). If it hasn't run in 10 min and approved X posts are due, opening the calendar sends them (publishDue). Calendar shows a red "X auto-poster isn't running" or "last run failed: <reason>" banner.
+
 ## 2026-11-09 (part P): Featured league scoring follows ESPN; stale-build auto reload
 
 - Cause of BB vs ESPN gaps (wk 10: Chase +1.0, Eagles D/ST +2.0): the featured league's scoring_json never had ESPN's extra rules (receiving-yard game bonus, D/ST yards-allowed brackets). Nothing copied ESPN scoring into it.

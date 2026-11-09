@@ -335,7 +335,7 @@ export async function publishDue(now = Date.now()) {
   for (const r of (stuck ?? []) as { id: string; title: string }[]) {
     await conn.from("content_calendar").update({ status: "failed", error: "Sending was interrupted. Check X before posting it again.", updated_at: new Date(now).toISOString() }).eq("id", r.id).eq("status", "posting");
   }
-  const { data } = await conn.from("content_calendar").select("*").eq("platform", "x").eq("status", "approved").lte("post_at", new Date(now).toISOString()).gte("post_at", new Date(now - 6 * 3_600_000).toISOString()).order("post_at").limit(6);
+  const { data } = await conn.from("content_calendar").select("*").eq("platform", "x").eq("status", "approved").lte("post_at", new Date(now).toISOString()).gte("post_at", new Date(now - 7 * 86_400_000).toISOString()).order("post_at").limit(20);
   const all = (data ?? []) as CalendarRow[];
   // Past its window (a "tonight" preview hours late): mark it missed and tell the admin instead of posting.
   const rows: CalendarRow[] = [];

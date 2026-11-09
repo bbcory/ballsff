@@ -155,6 +155,8 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
       <StatusPill status={next.status} />
     </button>}
 
+    {q.data?.admin && q.data.xConnected && q.data.publisher && (!q.data.publisher.lastRun || Date.now() - Date.parse(q.data.publisher.lastRun) > 10 * 60_000) && <p className="rounded-xl border border-destructive/40 bg-surface p-3 text-sm"><b>The X auto-poster isn't running.</b> <span className="text-muted-foreground">{q.data.publisher.lastRun ? `Last run ${new Date(q.data.publisher.lastRun).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET.` : "It has never run."} Approved posts go out when you open this screen until it's fixed. Publish in Lovable so its schedule is set up.</span></p>}
+    {q.data?.admin && q.data.publisher?.lastResult && q.data.publisher.lastResult !== "ok" && <p className="rounded-xl border border-destructive/40 bg-surface p-3 text-sm"><b>The X auto-poster's last run failed.</b> <span className="text-muted-foreground">{q.data.publisher.lastResult}</span></p>}
     {!q.data?.xConnected && q.data?.admin && <p className="rounded-xl border border-warning/40 bg-surface p-3 text-sm"><b>X isn't connected yet.</b> <span className="text-muted-foreground">Approved X posts wait until the four X keys are added in Lovable Cloud secrets (X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET).</span></p>}
 
     <div className="cal-toolbar sticky top-[60px] z-20 -mx-1 flex flex-wrap items-center gap-2 rounded-2xl border border-border p-2">

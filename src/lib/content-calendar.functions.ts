@@ -74,7 +74,20 @@ export const getContentCalendar = createServerFn({ method: "POST" })
     const { data: people } = ids.length ? await conn.from("profiles").select("user_id, display_name, username").in("user_id", ids) : { data: [] };
     const names = Object.fromEntries((people ?? []).map((p: { user_id: string; display_name: string | null; username: string | null }) => [p.user_id, p.display_name || p.username || "Creator"]));
     const { xKeysFrom } = await import("./x-post");
-    return { rows: list.map((r) => ({ ...r, image_path: r.image_path ? "saved" : null })), names, me: context.userId, admin, xConnected: Boolean(xKeysFrom(process.env as Record<string, string | undefined>)) };
+    const xConnected = Boolean(xKeysFrom(process.env as Record<string, string | undefined>));
+    // Is the every-2-minutes X poster actually running? If it's quiet and posts are due, send them now.
+    let publisher: { lastRun: string | null; lastResult: string | null } | null = null;
+    if (admin) {
+      const { data: lock } = await conn.from("job_locks").select("last_run_at, last_result").eq("job", "social-publish").maybeSingle();
+      publisher = { lastRun: (lock?.last_run_at as string | null) ?? null, lastResult: (lock?.last_result as string | null) ?? null };
+      const quiet = !publisher.lastRun || Date.now() - Date.parse(publisher.lastRun) > 10 * 60_000;
+      if (quiet && xConnected && list.some((r) => r.platform === "x" && r.status === "approved" && Date.parse(r.post_at) <= Date.now())) {
+        await s.publishDue().catch((e) => console.error("[content-calendar] publish on open failed", e));
+        ({ data: rows } = await conn.from("content_calendar").select("*").gte("day", data.from).lte("day", data.to).order("post_at"));
+        list = (rows ?? []) as import("./content-calendar.server").CalendarRow[];
+      }
+    }
+    return { rows: list.map((r) => ({ ...r, image_path: r.image_path ? "saved" : null })), names, me: context.userId, admin, xConnected, publisher };
   });
 
 /** Site admin: the studio team for assigning jobs. */
