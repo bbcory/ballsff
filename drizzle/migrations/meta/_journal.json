@@ -1520,6 +1520,13 @@
       "when": 1794213426300,
       "tag": "0215_keepers",
       "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1794213669327,
+      "tag": "0216_chat_and_stubs",
+      "breakpoints": true
     }
   ]
 }

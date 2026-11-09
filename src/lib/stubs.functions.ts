@@ -180,3 +180,18 @@ export const findStubMatchups = createServerFn({ method: "GET" })
       : await m.teamMatchups(data.sport, data.competition ?? "", data.teamId, data.opponentId);
     return { games };
   });
+
+/** Attach (or remove) the photo for one of your stubs. The file is uploaded first to stub-photos/<you>/… */
+export const setStubPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), path: z.string().max(200).nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    if (data.path && !data.path.startsWith(`${context.userId}/`)) throw new Error("That photo isn't yours.");
+    const { data: row } = await context.supabase.from("attendance").select("*").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (!row) throw new Error("Stub not found.");
+    const old = (row as { photo_path?: string | null }).photo_path ?? null;
+    const { error } = await context.supabase.from("attendance").update({ photo_path: data.path } as never).eq("id", data.id).eq("user_id", context.userId);
+    if (error) throw new Error(/photo_path/.test(error.message) ? "Stub photos turn on after the next app update." : error.message);
+    if (old && old !== data.path) await context.supabase.storage.from("stub-photos").remove([old]).catch(() => null);
+    return { ok: true };
+  });

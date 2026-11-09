@@ -198,7 +198,7 @@ async function leagueScoring(leagueId: string): Promise<ScoringRules> {
   return { ...DEFAULT_SCORING, ...raw };
 }
 
-async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number) {
+export async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number) {
   const db = await admin();
   // Independent lookups run together — this sits on My Team's load path.
   const { appProjections, leagueUsesAppProjections } = await import("./projection.server");

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { InPersonRecord } from "@/components/stubs/in-person-record";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, ExternalLink, Search, Star } from "lucide-react";
@@ -170,6 +171,7 @@ function TeamProfilePage() {
               {profile.standingSummary && (
                 <p className="text-[11px] text-muted-foreground">{profile.standingSummary}</p>
               )}
+              <InPersonRecord sport={sport} code={profile.code || teamCode} />
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <FollowButton

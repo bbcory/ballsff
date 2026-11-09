@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { useBallerOn } from "@/components/baller/use-baller-on";
 
 const KEY = "bb-onboarded";
-const TEAM_SPORTS: SportKey[] = ["nfl", "nba", "mlb", "nhl", "wnba", "soccer"];
+const TEAM_SPORTS: SportKey[] = ["nfl", "nba", "mlb", "nhl", "wnba", "ncaaf", "ncaam", "ncaaw", "soccer"];
 
 function seen(userId: string) {
   try { return localStorage.getItem(`${KEY}:${userId}`) === "1"; } catch { return true; }
@@ -67,6 +67,15 @@ function OnboardingFlow({ onDone }: { onDone: () => void }) {
     return [...new Map(rows.map((t) => [t.code, t])).values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [standings.data]);
   const picked = teams[teamSport] ?? [];
+  const [teamSearch, setTeamSearch] = useState("");
+  useEffect(() => setTeamSearch(""), [teamSport]);
+  const bigList = allTeams.length > 40;
+  const shownTeams = useMemo(() => {
+    const n = teamSearch.trim().toLowerCase();
+    const base = n ? allTeams.filter((t) => t.name.toLowerCase().includes(n) || t.code.toLowerCase().startsWith(n)) : allTeams;
+    // Long college lists: your picks first, then the search results.
+    return bigList ? [...base.filter((t) => picked.includes(t.code)), ...base.filter((t) => !picked.includes(t.code))].slice(0, n ? 60 : 45) : base;
+  }, [allTeams, teamSearch, bigList, picked]);
   const toggleSport = (k: SportKey) => { haptic("light"); setSports((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k])); };
   const toggleTeam = (code: string) => { haptic("light"); setTeams((t) => ({ ...t, [teamSport]: picked.includes(code) ? picked.filter((c) => c !== code) : [...picked, code].slice(0, 20) })); };
   const next = async () => {
@@ -118,14 +127,18 @@ function OnboardingFlow({ onDone }: { onDone: () => void }) {
               </div>
             ) : null}
             {standings.isPending ? <div className="mt-6 grid grid-cols-3 gap-2">{Array.from({ length: 9 }, (_, i) => <div key={i} className="h-[72px] animate-pulse rounded-2xl" />)}</div> : null}
+            {bigList && (
+              <input value={teamSearch} onChange={(e) => setTeamSearch(e.target.value)} placeholder="Search schools" aria-label="Search teams"
+                className="mt-4 h-10 w-full rounded-xl border border-border bg-surface-2/60 px-3 text-sm" />
+            )}
             <div className="mt-4 grid grid-cols-3 gap-2">
-              {allTeams.map((t) => {
+              {shownTeams.map((t) => {
                 const on = picked.includes(t.code);
                 return (
                   <button key={t.code} type="button" onClick={() => toggleTeam(t.code)} aria-pressed={on}
                     className={cn("flex h-[72px] flex-col items-center justify-center gap-1 rounded-2xl border transition-colors", on ? "border-primary/60 bg-primary/12" : "border-border bg-surface-2/60")}>
                     {t.logo ? <img src={t.logo} alt="" loading="lazy" className="h-7 w-7 object-contain" /> : null}
-                    <span className={cn("text-[11px] font-bold uppercase", on ? "text-primary" : "text-foreground")}>{t.code}</span>
+                    <span className={cn("max-w-full truncate px-1 text-[11px] font-bold", bigList ? "" : "uppercase", on ? "text-primary" : "text-foreground")}>{bigList ? t.name : t.code}</span>
                   </button>
                 );
               })}

@@ -2,7 +2,7 @@ import { TauntButton } from "@/components/taunt-button";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, Ban, CornerUpLeft, Flag, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
+import { ArrowDown, Ban, BarChart3, CornerUpLeft, Flag, ImagePlus, Pencil, Pin, Search as SearchIcon, Send, Sticker, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +11,7 @@ import {
   formatTime,
   useChatImages,
   useChatRoom,
+  usePollVotes,
   QUICK_REACTIONS,
   type ChatAttachment,
   type ChatIdentity,
@@ -106,6 +107,21 @@ export function ChatRoomView({
   const [atBottom, setAtBottom] = useState(true);
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const pollIds = useMemo(() => chat.messages.filter((m) => m.attachment?.type === "poll" && !m.id.startsWith("tmp-")).map((m) => m.id), [chat.messages]);
+  const polls = usePollVotes(room?.kind === "league" ? pollIds : [], me?.userId ?? null);
+  const pins = useQuery({
+    queryKey: ["chat-pins", room?.kind === "league" ? room.leagueId : null],
+    enabled: room?.kind === "league",
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      if (room?.kind !== "league") return [] as { id: string; body: string; display_name: string }[];
+      const { data, error } = await (supabase as unknown as import("@supabase/supabase-js").SupabaseClient).from("chat_messages").select("id, body, display_name, pinned_at").eq("league_id", room.leagueId).not("pinned_at", "is", null).order("pinned_at", { ascending: false }).limit(3);
+      return error ? [] : ((data ?? []) as { id: string; body: string; display_name: string }[]);
+    },
+  });
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -210,6 +226,7 @@ export function ChatRoomView({
 
   const onTextChange = (value: string) => {
     setText(value);
+    if (value.trim()) chat.typing();
     const match = /@([\w.'-]*)$/.exec(value.slice(0, textRef.current?.selectionStart ?? value.length));
     setMentionQuery(match ? (match[1] ?? "") : null);
   };
@@ -223,6 +240,13 @@ export function ChatRoomView({
 
   const doSend = async (imagePath?: string, gif?: ChatAttachment | null) => {
     if (!me) return;
+    if (editing && !imagePath && !gif) {
+      setSending(true);
+      const ok = await chat.edit(editing.id, text);
+      setSending(false);
+      if (ok) { setEditing(null); setText(""); if (textRef.current) textRef.current.style.height = ""; }
+      return;
+    }
     setSending(true);
     const ok = await chat.send({
       body: text,
@@ -282,6 +306,23 @@ export function ChatRoomView({
   return (
     <div className="relative flex h-full min-h-0 flex-col" style={{ overscrollBehavior: "contain" }}>
       {header}
+      {(pins.data?.length ?? 0) > 0 && (
+        <div className="mt-2 space-y-1">
+          {pins.data!.map((p) => (
+            <div key={p.id} className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[12px]">
+              <Pin className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1 truncate"><span className="font-semibold">{p.display_name}:</span> {p.body || "photo"}</span>
+              {canDeleteAny && <button type="button" aria-label="Unpin" onClick={() => { void chat.pin(p.id, false).then(() => pins.refetch()); }} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-1 flex justify-end">
+        <button type="button" onClick={() => setSearchOpen((o) => !o)} className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-muted-foreground" aria-label="Search messages">
+          <SearchIcon className="h-3.5 w-3.5" />{searchOpen ? "Close search" : "Search"}
+        </button>
+      </div>
+      {searchOpen && <ChatSearch search={chat.search} onClose={() => setSearchOpen(false)} />}
 
       <div
         ref={scrollRef}
@@ -387,10 +428,14 @@ export function ChatRoomView({
                       {m.body && <Body text={m.body} highlight={mentionsMe} />}
                       <span className="mt-0.5 block text-[10px] opacity-60">
                         {formatTime(m.createdAt)}
+                        {m.editedAt ? " · edited" : ""}
                         {m.status === "pending" ? " · sending" : ""}
                         {m.status === "failed" ? " · failed" : ""}
                       </span>
                     </button>
+                    {m.attachment?.type === "poll" && !m.id.startsWith("tmp-") && (
+                      <PollCard poll={m.attachment} votes={polls.votes[m.id] ?? []} myId={me?.userId ?? null} onVote={(i) => void polls.vote(m.id, i)} />
+                    )}
 
                     {reacted.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
@@ -483,6 +528,16 @@ export function ChatRoomView({
                         >
                           <CornerUpLeft className="h-4 w-4" />
                         </button>
+                        {mine && !m.id.startsWith("tmp-") && !m.imagePath && !m.attachment && Date.now() - Date.parse(m.createdAt) < 15 * 60_000 && (
+                          <button type="button" aria-label="Edit message" onClick={() => { setEditing(m); setText(m.body); setReplyTo(null); setOpenActions(null); textRef.current?.focus(); }} className="flex h-8 w-8 items-center justify-center text-muted-foreground">
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
+                        {room?.kind === "league" && canDeleteAny && !m.id.startsWith("tmp-") && (
+                          <button type="button" aria-label={m.pinnedAt ? "Unpin" : "Pin"} onClick={() => { void chat.pin(m.id, !m.pinnedAt).then(() => pins.refetch()); setOpenActions(null); }} className={`flex h-8 w-8 items-center justify-center ${m.pinnedAt ? "text-primary" : "text-muted-foreground"}`}>
+                            <Pin className="h-4 w-4" />
+                          </button>
+                        )}
                         {(mine || canDeleteAny) && (
                           <button
                             type="button"
@@ -575,6 +630,22 @@ export function ChatRoomView({
       )}
 
       <div className="z-10 shrink-0 rounded-2xl border border-border bg-surface-1 p-2 shadow-lg">
+        {chat.typingNames.length > 0 && (
+          <p className="mb-1 px-1 text-[11px] italic text-muted-foreground">{chat.typingNames.slice(0, 2).join(" and ")}{chat.typingNames.length > 2 ? " and others" : ""} {chat.typingNames.length === 1 ? "is" : "are"} typing…</p>
+        )}
+        {editing && (
+          <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-surface-2 px-2.5 py-1.5 text-[12px]">
+            <Pencil className="h-3.5 w-3.5 text-primary" />
+            <span className="min-w-0 flex-1 truncate">Editing your message</span>
+            <button type="button" aria-label="Cancel edit" onClick={() => { setEditing(null); setText(""); }}><X className="h-4 w-4 text-muted-foreground" /></button>
+          </div>
+        )}
+        {pollOpen && room?.kind === "league" && (
+          <PollBuilder onCancel={() => setPollOpen(false)} onCreate={async (question, options) => {
+            const ok = await chat.send({ body: question, attachment: { type: "poll", question, options } });
+            if (ok) setPollOpen(false);
+          }} />
+        )}
         {replyTo && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border-l-2 border-primary bg-surface-2 px-2.5 py-1.5">
             <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
@@ -590,7 +661,7 @@ export function ChatRoomView({
             {attachment.type === "gif" ? (
               <img src={attachment.preview ?? attachment.url} alt="" className="h-14 rounded-lg" />
             ) : (
-              <span className="text-sm font-medium">{attachment.name}</span>
+              <span className="text-sm font-medium">{attachment.type === "player" ? attachment.name : attachment.type === "poll" ? attachment.question : ""}</span>
             )}
             <button
               type="button"
@@ -630,6 +701,16 @@ export function ChatRoomView({
           >
             <Sticker className="h-4 w-4" />
           </button>
+          {room?.kind === "league" && (
+            <button
+              type="button"
+              aria-label="Start a poll"
+              onClick={() => setPollOpen((o) => !o)}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-2 text-muted-foreground"
+            >
+              <BarChart3 className="h-4 w-4" />
+            </button>
+          )}
           {leagueId && <TauntButton leagueId={leagueId} context="chat" />}
           <textarea
             ref={textRef}
@@ -687,6 +768,75 @@ export function ChatRoomView({
       />
 
 
+    </div>
+  );
+}
+
+function PollCard({ poll, votes, myId, onVote }: { poll: Extract<ChatAttachment, { type: "poll" }>; votes: { option: number; userId: string }[]; myId: string | null; onVote: (i: number) => void }) {
+  const total = votes.length;
+  const mine = votes.find((v) => v.userId === myId)?.option ?? null;
+  return (
+    <div className="mt-1 w-64 max-w-full space-y-1.5 rounded-2xl border border-border bg-surface-1 p-2.5">
+      <p className="text-[11px] font-bold uppercase tracking-widest text-primary">Poll · {total} vote{total === 1 ? "" : "s"}</p>
+      {poll.options.map((opt, i) => {
+        const n = votes.filter((v) => v.option === i).length;
+        const pct = total ? Math.round((n / total) * 100) : 0;
+        return (
+          <button key={i} type="button" onClick={() => onVote(i)} className={`relative w-full overflow-hidden rounded-lg border px-2.5 py-1.5 text-left text-[13px] ${mine === i ? "border-primary" : "border-border"}`}>
+            <span aria-hidden className="absolute inset-y-0 left-0 bg-primary/15" style={{ width: `${pct}%` }} />
+            <span className="relative flex items-center gap-2"><span className="min-w-0 flex-1 truncate font-medium">{opt}</span><span className="num text-[11px] text-muted-foreground">{pct}%</span></span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function PollBuilder({ onCancel, onCreate }: { onCancel: () => void; onCreate: (q: string, options: string[]) => Promise<void> }) {
+  const [q, setQ] = useState("");
+  const [opts, setOpts] = useState(["", ""]);
+  const ready = q.trim().length > 1 && opts.filter((o) => o.trim()).length >= 2;
+  return (
+    <div className="mb-1.5 space-y-1.5 rounded-xl border border-border bg-surface-2 p-2.5">
+      <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 140))} placeholder="Ask the league…" className="h-9 w-full rounded-lg border border-border bg-background px-2.5 text-[14px]" />
+      {opts.map((o, i) => (
+        <input key={i} value={o} onChange={(e) => setOpts((cur) => cur.map((x, j) => (j === i ? e.target.value.slice(0, 60) : x)))} placeholder={`Option ${i + 1}`} className="h-8 w-full rounded-lg border border-border bg-background px-2.5 text-[13px]" />
+      ))}
+      <div className="flex items-center gap-2">
+        {opts.length < 4 && <button type="button" onClick={() => setOpts((cur) => [...cur, ""])} className="text-[12px] font-semibold text-primary">+ Option</button>}
+        <span className="flex-1" />
+        <button type="button" onClick={onCancel} className="text-[12px] text-muted-foreground">Cancel</button>
+        <Button size="sm" disabled={!ready} onClick={() => void onCreate(q.trim(), opts.map((o) => o.trim()).filter(Boolean))}>Post poll</Button>
+      </div>
+    </div>
+  );
+}
+
+function ChatSearch({ search, onClose }: { search: (q: string) => Promise<ChatMessage[]>; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<ChatMessage[] | null>(null);
+  useEffect(() => {
+    if (q.trim().length < 2) { setRows(null); return; }
+    const t = setTimeout(() => { void search(q).then(setRows); }, 300);
+    return () => clearTimeout(t);
+  }, [q, search]);
+  return (
+    <div className="mt-1 rounded-xl border border-border bg-surface p-2">
+      <div className="flex items-center gap-2">
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search this chat" className="h-9 flex-1 rounded-lg border border-border bg-surface-2 px-2.5 text-[14px]" />
+        <button type="button" onClick={onClose} aria-label="Close search"><X className="h-4 w-4 text-muted-foreground" /></button>
+      </div>
+      {rows && (
+        <div className="mt-2 max-h-60 divide-y divide-border overflow-y-auto">
+          {rows.length === 0 && <p className="py-3 text-center text-[12px] text-muted-foreground">No messages match.</p>}
+          {rows.map((m) => (
+            <div key={m.id} className="py-1.5">
+              <p className="text-[11px] text-muted-foreground">{m.displayName} · {formatDayLabel(m.createdAt)} {formatTime(m.createdAt)}</p>
+              <p className="text-[13px]">{m.body}</p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

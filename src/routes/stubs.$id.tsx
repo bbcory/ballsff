@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { StubPhoto } from "@/components/stubs/stub-photo";
+import { useAuth } from "@/lib/auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Armchair, Loader2, MapPin, Pencil, Radio, StickyNote, Trash2 } from "lucide-react";
@@ -32,6 +34,7 @@ function StubDetail() {
   const { id } = Route.useParams();
   const q = useQuery({ queryKey: ["stub", id], queryFn: () => getStub({ data: { id } }), staleTime: 30_000 });
   const [editing, setEditing] = useState(false);
+  const { user } = useAuth();
   const stub = q.data?.stub;
 
   if (q.isLoading) {
@@ -101,6 +104,10 @@ function StubDetail() {
         <Row icon={<StickyNote className="h-4 w-4" />} label="Date" value={stubDate(stub.game_date, "long")} />
         {stub.note && <p className="border-t border-border/70 px-3 py-3 text-sm leading-relaxed">{stub.note}</p>}
       </section>
+
+      {user && (stub as { user_id?: string }).user_id === user.id && (
+        <StubPhoto stubId={stub.id} userId={user.id} path={(stub as { photo_path?: string | null }).photo_path ?? null} onChange={() => void q.refetch()} />
+      )}
 
       {facts.length > 0 && (
         <section className="mt-3 rounded-xl border border-border bg-surface-1 p-3">

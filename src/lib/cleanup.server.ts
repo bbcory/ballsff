@@ -60,6 +60,7 @@ export async function runNightlyCleanup() {
   // Not cleanup, but nightly and cheap: check last week's scores against ESPN for the linked league.
   steps.push({ name: "bracket_events", run: async () => (await import("./brackets.server")).refreshActiveEvents() });
   steps.push({ name: "season_finales", run: async () => (await (await import("./season-finale.server")).sweepSeasonFinales()).finalized });
+  steps.push({ name: "projection_check", run: async () => { const r = await (await import("./projection-check.server")).runProjectionCheck(); return "mismatches" in r ? r.mismatches : 0; } });
   steps.push({ name: "scoring_check", run: async () => { const r = await (await import("./scoring-check.server")).runScoringCheck(); return "mismatches" in r ? r.mismatches : 0; } });
 
   const results: Record<string, number | string> = {};

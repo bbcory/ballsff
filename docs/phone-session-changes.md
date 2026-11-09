@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part F): Chat extras, stub photos, team-page record, college teams in onboarding, projection check, Big Baller prompt cap
+
+**Migration `0216_chat_and_stubs.sql`** (journal + snapshot): `chat_messages.edited_at/pinned_at/pinned_by`, `dm_messages.edited_at`, `chat_poll_votes` (members read/vote; realtime), `attendance.photo_path`, private `stub-photos` bucket (own folder only).
+
+**Overlap:** `lib/chat.ts` (poll attachment type; UPDATE events for edits/pins; typing via realtime broadcast; `edit`, `pin`, `search`; `usePollVotes`), `components/chat/chat-room.tsx` (pinned bar, search, typing line, edit/pin actions, poll builder + poll card, "edited"), `lib/stubs.functions.ts` (`setStubPhoto`), `routes/stubs.$id.tsx` (StubPhoto), `routes/live.team.$sport.$teamId.tsx` (InPersonRecord), `components/onboarding.tsx` (CFB, men's and women's college basketball team picks with school search), `lib/lineup.server.ts` (`rosterWithPoints` exported), `lib/cleanup.server.ts` (nightly `projection_check`), `routes/_league/admin_.health.tsx` ("My Team vs Lab projections"), `lib/baller.server.ts` (`capText` prompt-size guard: context 28k chars, question block 14k).
+
+- New: `lib/chat-extras.functions.ts` (edit within 15 min, commissioner pins, max 3), `components/stubs/{stub-photo,in-person-record}.tsx`, `lib/projection-check.server.ts`.
+
 ## 2026-11-09 (part E): Keeper planner and keepers in the draft
 
 **Migration `0215_keepers.sql`** (journal + snapshot): `league_keepers` (members read; writes via server fns).

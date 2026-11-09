@@ -268,6 +268,16 @@ async function postMessages(key: string, body: J, timeoutMs: number): Promise<J>
  * league_team, standings, free_agents, trade_values) for up to MAX_STEPS
  * turns, then must call the answer tool. Usage adds up across turns.
  */
+/** Prompt-size guard: a huge roster/league context or tagged reports can't blow past the monthly budget in one call. */
+const MAX_CONTEXT_CHARS = 28_000;
+const MAX_ASK_CHARS = 14_000;
+export function capText(text: string, max: number) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const lastBreak = cut.lastIndexOf("\n");
+  return `${cut.slice(0, lastBreak > max * 0.8 ? lastBreak : max)}\n[…trimmed to keep this question within budget]`;
+}
+
 export async function callBaller(
   mode: BallerMode,
   ctx: BallerContext,
@@ -293,8 +303,8 @@ export async function callBaller(
     {
       role: "user",
       content: [
-        { type: "text", text: `Context for this person (today's app data):\n${contextText(ctx)}`, cache_control: { type: "ephemeral" } },
-        { type: "text", text: ask },
+        { type: "text", text: `Context for this person (today's app data):\n${capText(contextText(ctx), MAX_CONTEXT_CHARS)}`, cache_control: { type: "ephemeral" } },
+        { type: "text", text: capText(ask, MAX_ASK_CHARS) },
       ],
     },
   ];

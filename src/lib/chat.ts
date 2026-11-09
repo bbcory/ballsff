@@ -11,6 +11,7 @@ export const QUICK_REACTIONS = ["🔥", "😂", "💀", "👍", "😭", "🏈"];
 
 export type ChatAttachment =
   | { type: "gif"; url: string; preview?: string; width?: number; height?: number }
+  | { type: "poll"; question: string; options: string[] }
   | {
       type: "player";
       playerId: string;
@@ -32,6 +33,8 @@ export type ChatMessage = {
   replyToId: string | null;
   mentions: string[];
   createdAt: string;
+  editedAt?: string | null;
+  pinnedAt?: string | null;
   status?: "pending" | "failed";
 };
 
@@ -51,7 +54,7 @@ type Row = Record<string, unknown>;
 function asAttachment(value: unknown): ChatAttachment | null {
   if (!value || typeof value !== "object") return null;
   const v = value as { type?: string };
-  return v.type === "gif" || v.type === "player" ? (value as ChatAttachment) : null;
+  return v.type === "gif" || v.type === "player" || v.type === "poll" ? (value as ChatAttachment) : null;
 }
 
 function toMessage(row: Row): ChatMessage {
@@ -66,6 +69,8 @@ function toMessage(row: Row): ChatMessage {
     replyToId: (row["reply_to_id"] as string | null) ?? null,
     mentions: Array.isArray(row["mentions"]) ? (row["mentions"] as string[]) : [],
     createdAt: String(row["created_at"]),
+    editedAt: (row["edited_at"] as string | null | undefined) ?? null,
+    pinnedAt: (row["pinned_at"] as string | null | undefined) ?? null,
   };
 }
 
@@ -110,6 +115,20 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
   const key = roomKey(room);
   const messagesRef = useRef<ChatMessage[]>([]);
   messagesRef.current = messages;
+  const meRef = useRef<ChatIdentity | null>(me);
+  meRef.current = me;
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastTypingSent = useRef(0);
+  const [typers, setTypers] = useState<Record<string, { name: string; at: number }>>({});
+  // Typing names fade after 5 seconds without a new keystroke.
+  useEffect(() => {
+    const t = setInterval(() => setTypers((prev) => {
+      const now = Date.now();
+      const next = Object.fromEntries(Object.entries(prev).filter(([, v]) => now - v.at < 5000));
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    }), 1500);
+    return () => clearInterval(t);
+  }, []);
 
   const loadReactions = useCallback(
     async (ids: string[]) => {
@@ -164,7 +183,7 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
 
     let everConnected = false;
     const channel = supabase
-      .channel(`chat-${key}`)
+      .channel(`chat-${key}`, { config: { broadcast: { self: false } } })
       .on(
         "postgres_changes",
         {
@@ -182,6 +201,25 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
           );
         },
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table,
+          filter: `${scope.column}=eq.${scope.value}`,
+        },
+        (payload) => {
+          // Edits and pins.
+          const msg = toMessage(payload.new as Row);
+          setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, body: msg.body, editedAt: msg.editedAt ?? null, pinnedAt: msg.pinnedAt ?? null } : m)));
+        },
+      )
+      .on("broadcast", { event: "typing" }, (payload) => {
+        const p = (payload.payload ?? {}) as { userId?: string; name?: string };
+        if (!p.userId || p.userId === meRef.current?.userId) return;
+        setTypers((prev) => ({ ...prev, [p.userId!]: { name: p.name ?? "Someone", at: Date.now() } }));
+      })
       .on(
         "postgres_changes",
         {
@@ -248,8 +286,10 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
 
+    channelRef.current = channel;
     return () => {
       active = false;
+      channelRef.current = null;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
       void supabase.removeChannel(channel);
@@ -438,7 +478,60 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
     return map;
   }, [reactions, me?.userId]);
 
+  /** Tell the room you're typing (at most every 3 seconds). */
+  const typing = useCallback(() => {
+    const ch = channelRef.current;
+    if (!ch || !meRef.current || Date.now() - lastTypingSent.current < 3000) return;
+    lastTypingSent.current = Date.now();
+    void ch.send({ type: "broadcast", event: "typing", payload: { userId: meRef.current.userId, name: meRef.current.displayName } });
+  }, []);
+
+  const edit = useCallback(async (id: string, body: string) => {
+    if (!room) return false;
+    const text = body.trim();
+    if (!text) return false;
+    if (hasBlockedTerm(text)) { toast.error(BLOCKED_MESSAGE); return false; }
+    const prev = messagesRef.current.find((m) => m.id === id);
+    setMessages((cur) => cur.map((m) => (m.id === id ? { ...m, body: text, editedAt: new Date().toISOString() } : m)));
+    try {
+      const { editChatMessage } = await import("./chat-extras.functions");
+      await editChatMessage({ data: { kind: room.kind === "league" ? "league" : "dm", id, body: text } });
+      return true;
+    } catch (e) {
+      if (prev) setMessages((cur) => cur.map((m) => (m.id === id ? prev : m)));
+      toast.error(e instanceof Error ? e.message : "Couldn't edit that.");
+      return false;
+    }
+  }, [room]);
+
+  const pin = useCallback(async (id: string, pinned: boolean) => {
+    if (!room || room.kind !== "league") return;
+    setMessages((cur) => cur.map((m) => (m.id === id ? { ...m, pinnedAt: pinned ? new Date().toISOString() : null } : m)));
+    try {
+      const { pinChatMessage } = await import("./chat-extras.functions");
+      await pinChatMessage({ data: { id, pinned } });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't pin that.");
+    }
+  }, [room]);
+
+  /** Search this room's messages (newest first). */
+  const search = useCallback(async (q: string) => {
+    if (!room || q.trim().length < 2) return [] as ChatMessage[];
+    const scope = scopeFilter(room);
+    const { data } = await supabase.from(tables(room).messages).select("*").eq(scope.column, scope.value)
+      .ilike("body", `%${q.trim().replace(/[%_]/g, "")}%`).order("created_at", { ascending: false }).limit(40);
+    return ((data ?? []) as Row[]).map(toMessage);
+  }, [room]);
+
+  const typingNames = useMemo(() => Object.values(typers).map((t) => t.name), [typers]);
+
   return {
+    typing,
+    typingNames,
+    edit,
+    pin,
+    search,
     messages,
     loading,
     loadingOlder,
@@ -495,4 +588,42 @@ export function formatDayLabel(iso: string): string {
 
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+/** Votes on league chat polls: counts per option and your pick, kept live. */
+export function usePollVotes(messageIds: string[], userId: string | null) {
+  const [votes, setVotes] = useState<Record<string, { option: number; userId: string }[]>>({});
+  const idsKey = messageIds.join(",");
+  const db = supabase as unknown as import("@supabase/supabase-js").SupabaseClient;
+  const load = useCallback(async (ids: string[]) => {
+    if (!ids.length) return;
+    const { data, error } = await db.from("chat_poll_votes").select("message_id, user_id, option_index").in("message_id", ids);
+    if (error) return;
+    setVotes((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = [];
+      for (const r of (data ?? []) as { message_id: string; user_id: string; option_index: number }[]) (next[r.message_id] ??= []).push({ option: r.option_index, userId: r.user_id });
+      return next;
+    });
+  }, [db]);
+  useEffect(() => {
+    const ids = idsKey ? idsKey.split(",") : [];
+    if (!ids.length) return;
+    void load(ids);
+    const ch = supabase.channel(`polls-${ids[0]}-${ids.length}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_poll_votes" }, (payload) => {
+        const row = ((payload.new && Object.keys(payload.new).length ? payload.new : payload.old) ?? {}) as Record<string, unknown>;
+        const id = row["message_id"] ? String(row["message_id"]) : null;
+        if (id && ids.includes(id)) void load([id]);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [idsKey, load]);
+  const vote = useCallback(async (messageId: string, option: number) => {
+    if (!userId) return;
+    setVotes((prev) => ({ ...prev, [messageId]: [...(prev[messageId] ?? []).filter((v) => v.userId !== userId), { option, userId }] }));
+    const { error } = await db.from("chat_poll_votes").upsert({ message_id: messageId, user_id: userId, option_index: option }, { onConflict: "message_id,user_id" });
+    if (error) { toast.error("Couldn't save your vote."); void load([messageId]); }
+  }, [db, userId, load]);
+  return { votes, vote };
 }

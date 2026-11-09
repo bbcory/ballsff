@@ -27,6 +27,15 @@ function HealthPage() {
   const dh = useQuery({ ...adminDataHealthQuery, enabled: ready && isSiteAdmin });
   const ro = useQuery({ ...nflRolloverQuery, enabled: ready && isSiteAdmin });
   const mh = useQuery({ ...adminModelHealthQuery, enabled: ready && isSiteAdmin });
+  // Nightly check that My Team and the Lab show the same projections (cleanup-nightly → projection_check).
+  const pc = useQuery({
+    queryKey: ["admin", "projection-check"],
+    enabled: ready && isSiteAdmin,
+    queryFn: async () => {
+      const { data } = await supabase.from("site_settings").select("value").eq("key", "projection_check").maybeSingle();
+      return (data?.value ?? null) as { week: number; checkedAt: string; compared: number; total: number; diffs: { player: string; myTeam: number; lab: number }[] } | null;
+    },
+  });
   // Nightly check of the ESPN-linked league's final scores (cleanup-nightly → scoring_check).
   const sc = useQuery({
     queryKey: ["admin", "scoring-check"],
@@ -121,6 +130,22 @@ function HealthPage() {
                 <p className="text-destructive">Week {sc.data.week}: {sc.data.diffs.length} team{sc.data.diffs.length === 1 ? "" : "s"} don't match · checked {timeAgo(sc.data.checkedAt)}</p>
                 {sc.data.diffs.map((d) => (
                   <p key={d.teamName} className="flex justify-between"><span>{d.teamName}</span><span className="tabular-nums">BB {d.ours} · ESPN {d.espn} ({d.diff > 0 ? "+" : ""}{d.diff})</span></p>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="panel p-4">
+            <p className="text-sm font-bold">My Team vs Lab projections</p>
+            {!pc.data ? (
+              <p className="mt-1 text-xs text-muted-foreground">Runs nightly during the season.</p>
+            ) : pc.data.total === 0 ? (
+              <p className="mt-1 text-xs text-success">Week {pc.data.week}: all {pc.data.compared} players match · checked {timeAgo(pc.data.checkedAt)}</p>
+            ) : (
+              <div className="mt-2 space-y-1 text-xs">
+                <p className={pc.data.total >= 5 ? "text-destructive" : "text-warning"}>Week {pc.data.week}: {pc.data.total} of {pc.data.compared} differ · checked {timeAgo(pc.data.checkedAt)}</p>
+                {pc.data.diffs.slice(0, 10).map((d, i) => (
+                  <p key={i} className="flex justify-between"><span>{d.player}</span><span className="tabular-nums">My Team {d.myTeam} · Lab {d.lab}</span></p>
                 ))}
               </div>
             )}
