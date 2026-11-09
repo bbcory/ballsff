@@ -2,6 +2,42 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (night, later): Lab audit build — every item from the Lab audit
+
+Built in one pass from the Lab audit. **Overlap risk for the terminal session:** `components/lab/{lab-context,lab-ui,workspace-header,lab-tools}`, most `routes/lab.*.tsx`, `lib/lab.ts`, `lib/lab.server.ts`, `lib/lab.functions.ts`, `routes/_league/trades.tsx` (new search params), `lib/notify.{server,functions}.ts`, `routeTree.gen.ts` (one new job route added by hand in the generator's format — keep the generator's output if it rewrites it).
+
+**Needs Publish in Lovable** for migration **0210_lab_audit** (lab_teams provider check adds `mfl`; `lab_espn_credentials` service-role table; `notification_preferences.friend_polls` + `lab_alerts`; `lab_alert_log` service-role table; `lab-alerts` cron at :07/:27/:47). Until it applies: MFL saves fail the check constraint, private-ESPN saves error after the league is added, and the two new switches are skipped on save (handled).
+
+**Broken / wrong**
+- Never spin forever: `Loading` (lab-ui) shows `LoadError` with Try again (+ "Browse without a team") when the pool failed and nothing is cached; `standalone` for polls/saved; Home and Totals show errors too. Context exposes `poolError`, `intelError`, `leagueError`; a league that fails to load shows a banner above every screen. `useLabMaybe()` so `Loading` still works in the QB-splits panel inside league screens.
+- `routes/lab.tsx`: waits for auth `ready` (auth caps its own wait) — no more 3-second sign-in-wall flash. Wall links to `/explore`.
+- Rankings arrows: overall rank now from `rosRanks` (K/DEF out), the same list `lab_ros_snapshots` saves; "=" when unchanged; nothing for K/DEF.
+- Home Trending: questions open `/lab/ask?q=`, players open the player sheet, trades as before.
+- League playoff weeks: `LabLeague.playoffWeeks` from BB `schedule_json.playoff_weeks`, Sleeper (`playoff_week_start`/teams/round type), ESPN (`scheduleSettings`), MFL (`lastRegularSeasonWeek`). Pure helpers in `lab.ts` (`normalizePlayoffWeeks`, `sleeperPlayoffWeeks`, `espnPlayoffWeeks`, `playoffLabel`). `getLabPool` takes `playoffWeeks`; `buildPoolFresh` builds playoff cells for them (schedule loaded through week 18; cache key gets `:poNN-NN` only when not 15–17). `playoffDefenseBoard(players, weeks)`; `checkTrade` divides by the actual playoff-week count. Every "15–17" label in Playoffs, Trade, Kickers, D/ST, Rankings compare, Home, workspace header and tool blurb uses the pool's weeks.
+
+**Annoyances**
+- My leagues: remove asks first (`askConfirm`), shows errors, clears the active league if removed. Manual teams have Edit (`getManualTeam`, `saveManualTeam` with id). Private ESPN: SWID/espn_s2 fields (auto-open on the private error), stored in `lab_espn_credentials`, used on refresh (`espnCookie`, `labEspnCookie`). New MFL tab (`fetchMflLeague`: league + rosters export; ids via DynastyProcess `db_playerids.csv` → Sleeper/ESPN ids, cached 24 h in `lab_cache`; defenses via MFL players export → team code). Yahoo/NFL.com: note says they're unsupported (Yahoo needs OAuth app keys; NFL.com has no feed).
+- Friend polls: `createLabPoll` returns the friend count; toasts say who got it (or that nobody follows back). New notification category `friend_polls` (was riding on `direct_messages`) and `lab_alerts`, in settings under "Lab".
+- Search → Range opens `/lab/range?player=` (his position, highlighted, kept in the list).
+- Other-sports Lab: Trade (`give`/`get`) and Start/Sit (`ss`) picks live in the URL; tab chips keep them. With a league picked, `getLabDailyData` adds `taken`, `mine` (fantasy_rosters + managedTeamIds) and `weekEnd` (league week from `hoops_leagues.season_start`). Start/Sit defaults to "Rest of week" (`weekScore` × `gamesLeftThisWeek`), with "Next game" as before; "Add from my roster". Trade sides pick from your roster / everyone else's. Pickups show the league's real free agents plus best streams for the rest of the week.
+
+**Speed**
+- `buildPool`: weekly-points refresh cached 45 s per pool per isolate; new `buildBasePool` (no weekly refresh) used by `buildIntel` and the alerts job.
+- Client pool refresh: every 60 s only while a game is within kickoff−15 min … +4 h, else every 5 min.
+- Lab context: memo deps narrowed (was rebuilding on every query render), `byId` memoized, `scoring`/`leagues` stable.
+- Home: prediction engine runs once (`forecasts`) for preview, spotlight and the brief; dead `others` loop removed.
+
+**UI**
+- Home: removed the duplicate Fantasy Graphs banner and the third "Best add" card (drop folded into the checklist line); Ask / Friend polls / My leagues row under search.
+- `GradeLegend` popover (value vs pickup vs trade grade) on Rankings, Rest of season, Waivers, Trade.
+- `ScoringChips` + `PosChips` on Rankings (defaults to ALL) and Rest of season (dropdown gone).
+- Tools sheet leads with Ask / Polls / My leagues tiles.
+
+**Act in BB leagues** — `components/lab/league-actions.tsx` `ActInLeague` (BB leagues only; presets the active league): lineup → `/roster`, player → `/players?q=`, trade → `/trades?tab=build&with=&send=&receive=`. `trades.tsx` seeds the Build draft from those params. Used on Home, Start/Sit lineup check, Waivers verdict, Trade calculator (when the partner is known) and each Trade idea.
+
+**Lab alerts** — `lib/lab-alerts.ts` (pure plan, tested) + `lab-alerts.server.ts` + `/api/public/hooks/lab-alerts` (job token + `runJob`). Sleeper/ESPN/MFL teams only: starters (saved lineup, else best lineup) ruled out (Out or IR/long-term, fresh `nfl_players.injury_status`) before a kickoff within 6 days → one message per league per week; Tuesday 9 AM–9 PM ET → top usage riser who's a free agent in that league. Deduped by `lab_alert_log`, pruned after 60 days.
+
+Privacy page: Lab leagues / ESPN cookies / MFL + DynastyProcess lines. What's New line added. Tests: `tests/lab-alerts.test.ts`, `tests/lab-daily-week.test.ts` (new). Typecheck/full test run not possible here (no node_modules); Lab tests ran green under bun.
 ## 2026-11-08 (late night): Live scores audit build — every item in "BB Sports Live Scores Audit — Nov 2026"
 
 **Overlap risk for the terminal session:** `routes/__root.tsx`, `routes/_league/route.tsx`, `routes/lab.tsx` (ActiveLeagueProvider moved to the root), `routes/live.{index,$gameId,team.$sport.$teamId,player.$sport.$playerId,leaderboard,matchups,compare,settings.index,settings.notifications}.tsx`, `components/live/{play-row,score-box,player-jumps,world-toggle,standings-table,team-box-table,bb-score-info}.tsx`, `lib/{active-league.tsx,sports-scores.functions.ts,sports-scores.server.ts,sports-scores-queries.ts}`.

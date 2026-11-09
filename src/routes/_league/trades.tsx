@@ -63,9 +63,13 @@ export const Route = createFileRoute("/_league/trades")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string; with?: string; send?: string; receive?: string } => ({
     ...(typeof s["tab"] === "string" && ALL_TABS.includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {}),
     ...(typeof s["team"] === "string" ? { team: s["team"] } : {}),
+    // A deal sent over from the Lab: the other team plus player ids each way.
+    ...(typeof s["with"] === "string" && s["with"].length <= 64 ? { with: s["with"] } : {}),
+    ...(typeof s["send"] === "string" && s["send"].length <= 400 ? { send: s["send"] } : {}),
+    ...(typeof s["receive"] === "string" && s["receive"].length <= 400 ? { receive: s["receive"] } : {}),
   }),
   component: TradeHqPage,
 });
@@ -103,7 +107,13 @@ function TradeHqPage() {
   );
   const [historyView, setHistoryView] = useState<HistoryView>(search.tab === "grades" ? "grades" : "trades");
   const [buildMode, setBuildMode] = useState<"two" | "multi">("two");
-  const [draft, setDraft] = useState<OfferDraft>(emptyDraft);
+  // A deal opened from the Lab ("Offer this trade") starts filled in.
+  const [draft, setDraft] = useState<OfferDraft>(() => {
+    const ids = (v?: string) => (v ?? "").split(",").filter(Boolean).slice(0, 8);
+    return search.with || search.send || search.receive
+      ? { ...emptyDraft, otherTeam: search.with ?? "", send: ids(search.send), receive: ids(search.receive) }
+      : emptyDraft;
+  });
 
   const hub = hubQuery.data;
   const myTeam = hub?.myTeamId ?? null;

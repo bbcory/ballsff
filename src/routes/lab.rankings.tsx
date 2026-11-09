@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
-import { Card, GradeChip, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, Why } from "@/components/lab/lab-ui";
-import { SCORING_PRESETS, tiers, type LabPlayer } from "@/lib/lab";
+import { Card, GradeChip, GradeLegend, Loading, PageTitle, PlayerLine, PlayerPicker, PosChips, ScoringChips, Segmented, Why } from "@/components/lab/lab-ui";
+import { playoffLabel, tiers, type LabPlayer } from "@/lib/lab";
+import { rosRanks } from "@/lib/lab-boards";
 import { ShapeRadar, ValueCurve } from "@/components/charts/kit";
 import { ApprovedRankings } from "@/components/creator/approved-rankings";
 import { useQuery } from "@tanstack/react-query";
@@ -26,11 +27,12 @@ export const Route = createFileRoute("/lab/rankings")({
 const POS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"] as const;
 
 function RankingsPage() {
-  const { pool, poolLoading, league, preset, setPreset, rostered } = useLab();
-  const [pos, setPos] = useState<(typeof POS)[number]>("RB");
+  const { pool, poolLoading, league, preset, rostered } = useLab();
+  const [pos, setPos] = useState<(typeof POS)[number]>("ALL");
   const [mode, setMode] = useState<"week" | "ros" | "compare">("ros");
   const intel = useLabIntel().data;
-  const overall = useMemo(() => new Map((pool?.players ?? []).map((p, i) => [p.id, i + 1])), [pool]);
+  // Same overall rest-of-season order (kickers and defenses left out) as the saved weekly snapshot, so arrows compare like with like.
+  const overall = useMemo(() => new Map(rosRanks(pool?.players ?? []).map((r) => [r.player.id, r.rank])), [pool]);
   const [cmp, setCmp] = useState<LabPlayer[]>([]);
   const clock=useQuery({queryKey:['guest-lab',preset],queryFn:()=>getGuestLab({data:{preset}}),staleTime:60_000});
   const list = useMemo(() => {
@@ -41,13 +43,11 @@ function RankingsPage() {
   const grouped = mode === "ros" ? tiers(list.slice(0, 80)) : [list.slice(0, 80)];
   return (
     <div>
-      <PageTitle title="Rankings" sub={league ? `Using ${league.name}'s scoring.` : "Pick a scoring style:"} />
+      <PageTitle title="Rankings" sub={league ? `Using ${league.name}'s scoring.` : "Pick a scoring style below."} />
       {mode !== 'compare' && <ApprovedRankings key={`${pool.season}:${pool.week}:${mode}:${preset}`} season={pool.season} week={pool.week} kind={mode==='week'?'week':'ros'} preset={preset}/>} 
       <div className="sticky top-0 z-10 bg-background py-2">
-      <div className="mb-2 flex gap-1 overflow-x-auto">{POS.map((p) => <button type="button" key={p} onClick={() => setPos(p)} className={`shrink-0 rounded-full border px-3 py-2 text-xs ${pos === p ? "border-lab text-lab" : "border-border text-muted-foreground"}`}>{p}</button>)}</div>
-      {!league && (
-        <div className="mb-3 flex gap-1 overflow-x-auto">{SCORING_PRESETS.map((s) => <button key={s.key} type="button" onClick={() => setPreset(s.key)} className={`h-8 shrink-0 rounded-full border px-3 text-xs font-semibold ${preset === s.key ? "border-lab bg-lab/15 text-lab" : "border-border text-muted-foreground"}`}>{s.label}</button>)}</div>
-      )}
+      <div className="mb-2 flex gap-1.5 overflow-x-auto"><PosChips value={pos} onChange={(v) => setPos(v as (typeof POS)[number])} options={[...POS]} /></div>
+      <div className="mb-3 flex items-center gap-2"><div className="min-w-0 flex-1"><ScoringChips /></div><GradeLegend /></div>
       </div>
       <Segmented value={mode} onChange={setMode} options={[{ value: "ros", label: "Rest of season" }, { value: "week", label: `Week ${pool.week}` }, { value: "compare", label: "Compare" }]} />
       {mode === "compare" ? (
@@ -61,7 +61,7 @@ function RankingsPage() {
               <table className="w-full text-xs">
                 <thead><tr className="text-muted-foreground"><th className="py-1 text-left font-medium">Stat</th>{cmp.map((p) => <th key={p.id} className="px-1 text-right font-semibold">{p.name.split(" ").slice(-1)[0]}</th>)}</tr></thead>
                 <tbody className="tabular-nums">
-                  {([["Value", (p: LabPlayer) => p.value], ["This week", (p: LabPlayer) => p.week], ["Per week ROS", (p: LabPlayer) => p.perWeek], ["Avg points", (p: LabPlayer) => p.ppg], ["Floor", (p: LabPlayer) => p.floor], ["Ceiling", (p: LabPlayer) => p.ceiling], ["Boom %", (p: LabPlayer) => p.boom], ["Playoffs 15–17", (p: LabPlayer) => p.playoffTotal]] as const).map(([label, f]) => {
+                  {([["Value", (p: LabPlayer) => p.value], ["This week", (p: LabPlayer) => p.week], ["Per week ROS", (p: LabPlayer) => p.perWeek], ["Avg points", (p: LabPlayer) => p.ppg], ["Floor", (p: LabPlayer) => p.floor], ["Ceiling", (p: LabPlayer) => p.ceiling], ["Boom %", (p: LabPlayer) => p.boom], [`Playoffs (${playoffLabel(pool.playoffWeeks, true)})`, (p: LabPlayer) => p.playoffTotal]] as const).map(([label, f]) => {
                     const top = Math.max(...cmp.map(f));
                     return <tr key={label} className="border-t border-border"><td className="py-1.5 text-muted-foreground">{label}</td>{cmp.map((p) => <td key={p.id} className={`px-1 text-right ${f(p) === top && cmp.length > 1 ? "font-bold text-success" : ""}`}>{f(p)}</td>)}</tr>;
                   })}
@@ -88,7 +88,12 @@ function RankingsPage() {
                   const rank = list.indexOf(p) + 1;
                   return (
                     <details key={p.id} className="py-1"><summary className="cursor-pointer list-none"><PlayerLine p={p}
-                      sub={`${rank}. ${p.pos} · ${p.team}${league ? (rostered.has(p.id) ? " · rostered" : " · available") : ""}${intel?.rosPrev[p.id] != null ? ` · ${(intel.rosPrev[p.id] ?? 0) - (overall.get(p.id) ?? 0) > 0 ? "▲" : "▼"}${Math.abs((intel.rosPrev[p.id] ?? 0) - (overall.get(p.id) ?? 0))} vs last week` : " · movement unavailable"}`}
+                      sub={`${rank}. ${p.pos} · ${p.team}${league ? (rostered.has(p.id) ? " · rostered" : " · available") : ""}${(() => {
+                        const prev = intel?.rosPrev[p.id], now = overall.get(p.id);
+                        if (prev == null || now == null) return "";
+                        const mv = prev - now;
+                        return mv === 0 ? " · = vs last week" : ` · ${mv > 0 ? "▲" : "▼"}${Math.abs(mv)} vs last week`;
+                      })()}`}
                       right={mode === "week" ? <span className="flex items-center gap-2"><MoveBadge p={p} /><span className="font-display text-sm tabular-nums">{p.week}</span></span> : <span className="flex items-center gap-2"><span className="text-[11px] text-muted-foreground">{p.perWeek}/wk</span><GradeChip score={p.value} /></span>} /></summary><p className="px-2 pb-2 text-xs text-muted-foreground">Season floor–ceiling {p.floor}–{p.ceiling} · {p.opp ? `vs ${p.opp}` : "Bye"} · Playoffs {p.playoffTotal} pts · {p.games} games played</p>{(p.why?.length || p.projMove) ? <div className="flex flex-wrap gap-1 px-2 pb-2">{p.projMove ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${p.projMove > 0 ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{p.projMove > 0 ? "+" : ""}{p.projMove} pts since Tuesday</span> : null}{p.why?.map((w) => <span key={w} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{w}</span>)}</div> : null}</details>
                   );
                 })}

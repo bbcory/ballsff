@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { Card, Chip, Empty, Loading, RankNum, ToolPage } from "@/components/lab/lab-ui";
 import { kickerStreams, type KickCell, type KickRow } from "@/lib/kicker-streams";
-import type { LabPlayer } from "@/lib/lab";
+import { playoffLabel, type LabPlayer } from "@/lib/lab";
 
 export const Route = createFileRoute("/lab/kickers")({
   head: () => ({ meta: [
@@ -17,7 +17,6 @@ export const Route = createFileRoute("/lab/kickers")({
 });
 
 const LAST_WEEK = 17; // fantasy championship week
-const PLAYOFF_WEEKS = [15, 16, 17];
 type Sort = 1 | 3 | 5 | "next" | "playoffs";
 
 function KickersPage() {
@@ -30,10 +29,10 @@ function KickersPage() {
   const fromWeek = pool?.week ?? 1;
   const weeks = Math.max(1, LAST_WEEK - fromWeek + 1);
   const counted = useMemo(() => {
-    if (sort === "playoffs") return PLAYOFF_WEEKS.filter((w) => w >= fromWeek);
+    if (sort === "playoffs") return (pool?.playoffWeeks ?? [15, 16, 17]).filter((w) => w >= fromWeek);
     if (sort === "next") return [fromWeek + 1];
     return Array.from({ length: sort }, (_, i) => fromWeek + i);
-  }, [sort, fromWeek]);
+  }, [sort, fromWeek, pool?.playoffWeeks]);
   const rows = useMemo(() => {
     if (!pool) return [];
     return kickerStreams(pool.players, intel.data ?? null, fromWeek, weeks, { windowWeeks: counted, ...(pool.kick ? { rules: pool.kick } : {}) });
@@ -47,13 +46,13 @@ function KickersPage() {
     .sort((a, b) => b.window - a.window || a.team.localeCompare(b.team));
   const hasDrives = !!intel.data?.kicking;
   const bands = weekBands(rows);
-  const label = sort === 1 ? `Wk ${fromWeek}` : sort === "next" ? `Wk ${fromWeek + 1}` : sort === "playoffs" ? "Wks 15–17" : `next ${sort}`;
+  const label = sort === 1 ? `Wk ${fromWeek}` : sort === "next" ? `Wk ${fromWeek + 1}` : sort === "playoffs" ? playoffLabel(pool?.playoffWeeks, true) : `next ${sort}`;
 
   return (
     <ToolPage
       title="Kicker streams"
       blurb={sort === "playoffs"
-        ? "Weeks 15–17 kicker points added up, from each game's scoring chances, venue and that stadium's usual December weather."
+        ? `${playoffLabel(pool?.playoffWeeks)} kicker points added up, from each game's scoring chances, venue and that stadium's usual December weather.`
         : "Every kicker ranked from the game he's in, not his projection alone: how many scoring chances his team should get, whether its drives stall in field-goal range, dome or outdoors, cold and wind, and a little for the kicker himself."}
       chips={<>
         <Chip active={sort === 1} onClick={() => setSort(1)}>This week</Chip>
@@ -69,7 +68,7 @@ function KickersPage() {
           <Card className="mb-3 !p-3">
             <h2 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">How to read this</h2>
             <ul className="space-y-1 text-[12px] leading-snug text-muted-foreground">
-              <li><b className="text-foreground">Big number</b> — expected kicker points for {sort === 1 ? `Week ${fromWeek}` : sort === "next" ? `Week ${fromWeek + 1}` : sort === "playoffs" ? "weeks 15–17 combined" : `the next ${sort} weeks combined`}, in your selected scoring. The list is sorted by it.</li>
+              <li><b className="text-foreground">Big number</b> — expected kicker points for {sort === 1 ? `Week ${fromWeek}` : sort === "next" ? `Week ${fromWeek + 1}` : sort === "playoffs" ? `${playoffLabel(pool?.playoffWeeks).toLowerCase()} combined` : `the next ${sort} weeks combined`}, in your selected scoring. The list is sorted by it.</li>
               <li><b className="text-foreground">Each box</b> — one week: opponent (@ = away), expected points, and the venue — <b className="text-foreground">Dome</b>, or outdoors with the forecast (this week) or that stadium's usual weather for the time of year (later weeks).</li>
               <li><b className="text-foreground">Tap a kicker</b> to see what moved his number and how often his offense reaches field-goal range, scores touchdowns there, or stalls into kicks.</li>
               <li><b className="text-foreground">Proj</b> — this week's official projection, for comparison. It's the number your matchups use.</li>

@@ -4,7 +4,7 @@
  * Public data only — never the private admin Trade Lab model.
  */
 import { canonicalTeamCode } from "./nfl-team-codes";
-import { admin, buildPool, espnWeek, nflState, pageAll } from "./lab.server";
+import { admin, buildBasePool, espnWeek, nflState, pageAll } from "./lab.server";
 import { pointsFor, scoringKey, normalizeScoring, type LabScoring } from "./lab";
 import { rosRanks, type LabIntel, type UsageWeek } from "./lab-boards";
 
@@ -71,7 +71,8 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>, pff
     db.from("nfl_games").select("week, home_team, away_team").eq("season", season),
     db.from("game_odds").select("home_team, away_team, total, spread_home, implied_home, implied_away").eq("season", season).eq("week", week),
     db.from("game_weather").select("home_team, wind_mph, precip_pct, temp_f, is_dome").eq("season", season).eq("week", week),
-    buildPool(scoring),
+    // Ids, positions and values only — the per-request weekly refresh isn't needed here.
+    buildBasePool(scoring),
     import("./market-roster.server").then((m) => m.readMarketRoster("nfl")).catch(() => null),
     db.from("lab_ros_snapshots").select("week, ranks").eq("season", season).eq("scoring_key", key).lt("week", week).order("week", { ascending: false }).limit(1),
   ]);

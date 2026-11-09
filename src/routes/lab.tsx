@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { FlaskConical } from "lucide-react";
 
@@ -46,13 +45,10 @@ function LabSplash() {
 /** Lab is its own section: own splash, sign-in wall, frame and tabs. */
 function LabLayout() {
   const { ready, user } = useAuth();
-  const [timedOut, setTimedOut] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
-  useEffect(() => {
-    const t = setTimeout(() => setTimedOut(true), 3000);
-    return () => clearTimeout(t);
-  }, []);
-  if (!ready && !timedOut) return <LabSplash />;
+  // Wait for sign-in to finish (auth caps its own wait), so a signed-in user on a
+  // slow start never sees the sign-in wall flash up.
+  if (!ready) return <LabSplash />;
   if (!user) {
     if (path === '/lab/rankings') return <GuestRankings />;
     return (
@@ -64,6 +60,7 @@ function LabLayout() {
           <Button asChild className="mt-5 h-11 w-full">
             <Link to="/login" onClick={() => sessionStorage.setItem("bb-after-login", path)}>Sign in</Link>
           </Button>
+          <Link to="/explore" search={{}} className="mt-3 block text-sm font-semibold text-lab">Try it without signing in</Link>
         </section>
       </div>
     );

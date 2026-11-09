@@ -2,14 +2,14 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { Card, Loading, MatchupDot, PageTitle, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
-import { playoffStrength, scheduleBoard, type LabPlayer } from "@/lib/lab";
+import { playoffLabel, playoffStrength, scheduleBoard, type LabPlayer } from "@/lib/lab";
 import { playoffDefenseBoard, streamPlan } from "@/lib/stream-plan";
 
 export const Route = createFileRoute("/lab/playoffs")({
   head: () => ({
     meta: [
       { title: "Fantasy Playoff Schedules — Lab | BB Sports" },
-      { name: "description", content: "Week 15–17 matchups for your players, the best playoff schedules and defenses to stream." },
+      { name: "description", content: "Fantasy playoff matchups for your players, the best playoff schedules and defenses to stream." },
       { property: "og:title", content: "Fantasy Playoff Schedules — Lab" },
       { property: "og:description", content: "Who has the best fantasy playoff schedule." },
       { property: "og:type", content: "website" },
@@ -19,7 +19,6 @@ export const Route = createFileRoute("/lab/playoffs")({
   component: PlayoffsPage,
 });
 
-const WEEKS = [15, 16, 17];
 const POS = ["ALL", "QB", "RB", "WR", "TE", "DEF", "K"] as const;
 type Intel = ReturnType<typeof useLabIntel>["data"];
 
@@ -53,8 +52,10 @@ function PlayoffsPage() {
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   if (poolLoading || !pool) return <Loading />;
 
+  // The selected league's playoff weeks (15–17 when browsing without a team).
+  const WEEKS = pool.playoffWeeks;
   const available = pool.players.filter((p) => !rostered.has(p.id));
-  const best = (pos === "DEF" ? playoffDefenseBoard(pool.players).map((p) => ({ p })) : scheduleBoard(pool.players))
+  const best = (pos === "DEF" ? playoffDefenseBoard(pool.players, WEEKS).map((p) => ({ p })) : scheduleBoard(pool.players))
     .filter(({ p }) => (pos === "ALL" ? !["DEF", "K"].includes(p.pos) : p.pos === pos))
     .filter(({ p }) => team === "ALL" || p.team === team)
     .filter(({ p }) => who === "all" || !league || (who === "available" ? !rostered.has(p.id) : rostered.has(p.id)))
@@ -71,13 +72,13 @@ function PlayoffsPage() {
 
   return (
     <div>
-      <PageTitle title="Playoffs" sub="Fantasy weeks 15–17. Dots: green easy, red hard." />
+      <PageTitle title="Playoffs" sub={`Fantasy ${playoffLabel(WEEKS).toLowerCase()}${league?.playoffWeeks ? ` (${league.name})` : ""}. Dots: green easy, red hard.`} />
       <TeamToggle what="your playoff roster" />
       <Segmented value={tab} onChange={setTab} options={[...(roster.length ? [{ value: "mine" as const, label: "My players" }] : []), { value: "best", label: "Best schedules" }, { value: "stream", label: "DEF / K by week" }]} />
 
       {tab === "mine" && (
         <>
-          {top && <Verdict tone="good" title={`${top.name} has your best playoff outlook`}>{top.playoffTotal} projected points over weeks 15–17.</Verdict>}
+          {top && <Verdict tone="good" title={`${top.name} has your best playoff outlook`}>{top.playoffTotal} projected points over {playoffLabel(WEEKS).toLowerCase()}.</Verdict>}
           <Card title="Your playoff outlook">
             <p className="text-sm"><b>{total(roster).toFixed(1)}</b> roster playoff points{leagueTotals.length > 1 ? ` vs ${(leagueTotals.reduce((a, b) => a + b, 0) / leagueTotals.length).toFixed(1)} league average` : ""}.</p>
             <p className="mt-1 text-xs text-muted-foreground">Full roster incl. bench. Weakest: Week {weakest} ({total(roster, weakest).toFixed(1)} pts).</p>
@@ -100,7 +101,7 @@ function PlayoffsPage() {
             <select aria-label="Sort" className={`${selectClass} flex-1`} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="easy">Easiest schedule</option><option value="points">Most playoff points</option><option value="combined">Skill + schedule</option></select>
             <select aria-label="Team" className={`${selectClass} flex-1`} value={team} onChange={(e) => setTeam(e.target.value)}><option value="ALL">All teams</option>{[...new Set(pool.players.map((p) => p.team).filter(Boolean))].sort().map((t) => <option key={t}>{t}</option>)}</select>
           </div>
-          <Card title={sort === "easy" ? "Easiest playoff schedules" : sort === "points" ? "Most playoff points" : "Best skill + schedule"} right={<Why>Easiest: sorted mostly by how soft the week 15–17 defenses are; only projected weekly starters qualify, so a backup with an easy slate never shows up. Projection breaks close calls.</Why>}>
+          <Card title={sort === "easy" ? "Easiest playoff schedules" : sort === "points" ? "Most playoff points" : "Best skill + schedule"} right={<Why>Easiest: sorted mostly by how soft the playoff-week defenses are; only projected weekly starters qualify, so a backup with an easy slate never shows up. Projection breaks close calls.</Why>}>
             <div className="divide-y divide-border">{best.map(({ p }, i) => <div key={p.id} className="py-1"><PlayerLine p={p} sub={`${i + 1}. ${p.pos} · ${p.team} · schedule ${p.schedule}/100`} right={<span className="font-display text-sm tabular-nums">{p.playoffTotal}</span>} /><Cells p={p} intel={intel} /></div>)}</div>
             {!best.length && <p className="py-3 text-xs text-muted-foreground">No players match these filters.</p>}
           </Card>

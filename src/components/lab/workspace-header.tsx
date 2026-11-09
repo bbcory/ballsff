@@ -5,6 +5,7 @@ import { useLab, useLabIntel } from "./lab-context";
 import { workspaceForPath, workspaceTools } from "./lab-workspaces";
 import { byeWeeks, gameFlags, waiverRisers } from "@/lib/lab-boards";
 import { playoffDefenseBoard } from "@/lib/stream-plan";
+import { playoffLabel } from "@/lib/lab";
 
 export function WorkspaceHeader() {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -15,8 +16,8 @@ export function WorkspaceHeader() {
   const tabs = workspaceTools(workspace);
   const bye = pool ? byeWeeks(intel, pool.week)[0] : undefined;
   const riser = pool ? waiverRisers(pool.players, intel)[0] : undefined;
-  const defense = pool ? playoffDefenseBoard(pool.players)[0] : undefined;
-  const facts: [string, string][] = workspace.key === "schedule" ? [["Next bye week", bye ? `W${bye.week} · ${bye.teams.join(", ")}` : "No upcoming byes"], ["Playoff window", "Weeks 15–17"]]
+  const defense = pool ? playoffDefenseBoard(pool.players, pool.playoffWeeks)[0] : undefined;
+  const facts: [string, string][] = workspace.key === "schedule" ? [["Next bye week", bye ? `W${bye.week} · ${bye.teams.join(", ")}` : "No upcoming byes"], ["Playoff window", playoffLabel(pool?.playoffWeeks)]]
     : workspace.key === "matchups" ? [["Conditions flagged", intel ? `${gameFlags(intel).length} games` : "—"], ["Forecast coverage", intel ? `${intel.weather.length} games` : "—"]]
     : workspace.key === "streaming" ? [["Top playoff schedule", defense ? `${defense.team} · ${defense.schedule}/100` : "—"], ["Planning window", "This week → Playoffs"]]
     : workspace.key === "discovery" ? [["Largest usage jump", riser ? `${riser.player.name} · +${riser.jump}%` : "—"], ["History through", intel ? `Week ${intel.lastWeek}` : "—"]]

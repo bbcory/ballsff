@@ -1,8 +1,9 @@
 import type { LabPlayer } from "./lab";
 
-/** Shared D/ST playoff schedule order; same loaded cells as the weekly stream plan. */
-export function playoffDefenseBoard(players: readonly LabPlayer[]) {
-  return players.filter((p) => p.pos === "DEF" && p.playoff.some((c) => c.week >= 15 && c.week <= 17 && c.opp && Number.isFinite(c.proj)))
+/** Shared D/ST playoff schedule order over the pool's playoff weeks; same loaded cells as the weekly stream plan. */
+export function playoffDefenseBoard(players: readonly LabPlayer[], weeks: readonly number[] = [15, 16, 17]) {
+  const inWindow = new Set(weeks);
+  return players.filter((p) => p.pos === "DEF" && p.playoff.some((c) => inWindow.has(c.week) && c.opp && Number.isFinite(c.proj)))
     .sort((a, b) => b.schedule - a.schedule || b.playoffTotal - a.playoffTotal || a.id.localeCompare(b.id));
 }
 

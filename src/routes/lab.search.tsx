@@ -178,7 +178,7 @@ function PlayerCard({ player: p, onClose }: { player: LabPlayer | null; onClose:
         <div className="mt-4 grid grid-cols-3 gap-2">
           <Link to="/lab/trade" search={{ give: undefined, get: p.id }} className="flex h-11 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground">Trade</Link>
           <Link to="/lab/start-sit" search={{ ids: p.id }} className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold">Start/Sit</Link>
-          <Link to="/lab/range" className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold">Range</Link>
+          <Link to="/lab/range" search={{ player: p.id }} className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold">Range</Link>
         </div>
       </SheetContent>
     </Sheet>

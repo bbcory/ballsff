@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CalendarClock, ChevronRight, Repeat, Search, Sparkles, TrendingUp } from "lucide-react";
+import { AlertTriangle, CalendarClock, ChevronRight, MessageCircleQuestion, Search, Sparkles, TrendingUp, Users, Vote } from "lucide-react";
 import { LAB_TOOLS } from "@/components/lab/lab-tools";
 import { LAB_WORKSPACES, workspaceTools } from "@/components/lab/lab-workspaces";
-import { buildForecasts, forecastBoard } from "@/lib/prediction-engine";
+import { buildForecasts, forecastBoard, type Forecast } from "@/lib/prediction-engine";
 import { playoffDefenseBoard } from "@/lib/stream-plan";
 import { PlayerPhoto } from "@/components/creator/player-photo";
 import { usageMoves, TREND_LABEL, fmt } from "@/lib/trends-board";
@@ -12,8 +12,10 @@ import { usageMoves, TREND_LABEL, fmt } from "@/lib/trends-board";
 import { supabase } from "@/integrations/supabase/client";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import * as B from "@/lib/lab-boards";
-import { BigStat, Card, GradeChip, Loading, PlayerLine, Verdict } from "@/components/lab/lab-ui";
-import { bestLineup, bestPickups, isOnIr, isOut, myTeam, type LabPlayer } from "@/lib/lab";
+import { BigStat, Card, GradeChip, LoadError, PlayerLine, Verdict } from "@/components/lab/lab-ui";
+import { ActInLeague, appLeagueId } from "@/components/lab/league-actions";
+import { useOpenPlayer } from "@/lib/player-sheet";
+import { bestLineup, bestPickups, isOnIr, isOut, myTeam, playoffLabel, type LabPlayer } from "@/lib/lab";
 import { LAB_DAILY_SPORTS } from "@/lib/lab-daily";
 
 export const Route = createFileRoute("/lab/")({
@@ -31,8 +33,9 @@ export const Route = createFileRoute("/lab/")({
 });
 
 function LabHome() {
-  const { league, roster, slots, free, pool, poolLoading, leagueLoading, useMyTeam } = useLab();
+  const { league, roster, slots, free, pool, poolLoading, poolError, leagueLoading, useMyTeam, refetch } = useLab();
   const team = myTeam(league);
+  const openPlayer = useOpenPlayer();
 
   const intel = useMemo(() => {
     if (!pool || !roster.length) return null;
@@ -49,8 +52,6 @@ function LabHome() {
     const curTotal = starting.reduce((s, p) => s + p.week, 0);
     const lineupGain = team?.starters.length ? Math.round((best.total - curTotal) * 10) / 10 : 0;
     const pickup = league && league.provider !== "manual" ? bestPickups(roster, free, slots, 1)[0] ?? null : null;
-    const others = (league?.teams ?? []).filter((t) => t.id !== team?.id).map((t) => ({ id: t.id, name: t.name, roster: t.playerIds.map((id) => pool.players.find((p) => p.id === id)).filter(Boolean) as LabPlayer[] }));
-    void others;
     return { todos, lineupGain, pickup, best };
   }, [pool, roster, slots, team, free, league]);
 
@@ -67,13 +68,16 @@ function LabHome() {
   });
 
   const board = useLabIntel().data ?? null;
+  // The prediction engine is the heaviest thing on this screen: run it once and share it.
+  const forecasts = useMemo(() => (pool ? buildForecasts(pool.players, board) : []), [pool, board]);
+  const buyLow = useMemo(() => forecastBoard(forecasts, "buy_low", "ALL", 1, "starter")[0], [forecasts]);
   const preview = useMemo(() => {
     if (!pool) return {};
     const cuff = B.handcuffBoard(pool.players, board)[0];
     const riser = B.waiverRisers(pool.players, board)[0];
     const tot = B.impliedTotals(board, pool.players)[0];
     const bye = B.byeWeeks(board, pool.week)[0];
-    const tt = forecastBoard(buildForecasts(pool.players, board), "buy_low", "ALL", 1, "starter")[0];
+    const tt = buyLow;
     const ros = B.rosRanks(pool.players)[0];
     const lead = B.leaders(pool.players, board, "tgt", "season")[0];
     const pa = B.pointsAllowedBoard(board, "RB", "season")[0];
@@ -92,12 +96,12 @@ function LabHome() {
       waivers: intel?.pickup ? `Add ${last(intel.pickup.player.name)}` : null,
       "start-sit": intel && intel.lineupGain > 0.5 ? `+${intel.lineupGain} available` : null,
     } as Record<string, string | null>;
-  }, [pool, board, free, league, intel]);
+  }, [pool, board, intel, buyLow]);
 
   const spotlight = useMemo(() => {
     if (!pool) return [];
     const out: { to: string; kicker: string; title: string; sub: string }[] = [];
-    const tt = forecastBoard(buildForecasts(pool.players, board), "buy_low", "ALL", 1, "starter")[0];
+    const tt = buyLow;
     if (tt) out.push({ to: "/lab/trade-targets", kicker: "Buy low", title: tt.player.name, sub: `${tt.player.pos} · ${tt.player.team}` });
     const riser = B.waiverRisers(pool.players, board)[0];
     if (riser) out.push({ to: "/lab/risers", kicker: "Top riser", title: riser.player.name, sub: `Usage +${riser.jump}%` });
@@ -106,12 +110,12 @@ function LabHome() {
     const cuff = B.handcuffBoard(pool.players, board)[0];
     if (cuff) out.push({ to: "/lab/handcuffs", kicker: "Top handcuff", title: cuff.backup.name, sub: `If out: ${cuff.ifOut}` });
     return out;
-  }, [pool, board]);
+  }, [pool, board, buyLow]);
 
   // Never block the home screen: tools render instantly, data fills in as it arrives.
-  const warming = poolLoading || leagueLoading;
-  void Loading;
+  const warming = (poolLoading || leagueLoading) && !poolError;
   const projTotal = intel ? Math.round(intel.best.total * 10) / 10 : null;
+  const leagueId = appLeagueId(league);
 
   return (
     <div>
@@ -124,9 +128,18 @@ function LabHome() {
       <Link to="/lab/search" className="mb-3 flex h-12 items-center gap-2 rounded-2xl border border-primary/40 bg-surface-1 px-3 text-sm text-muted-foreground shadow-[var(--shadow-glow)]">
         <Search className="h-4 w-4 text-primary" /> Search players, tools or ask a question
       </Link>
-      <Link to="/lab/graphs" search={{ metric: "targets", pos: "ALL", window: 0, top: 0, player: undefined }} className="mb-4 flex min-h-14 items-center gap-3 border-y border-lab/30 py-3">
-        <TrendingUp className="h-5 w-5 shrink-0 text-lab" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Fantasy Graphs</span><span className="block text-xs text-muted-foreground">Targets, air yards, opportunity & production</span></span><ChevronRight className="h-4 w-4 shrink-0 text-lab" />
-      </Link>
+      <div className="mb-4 grid grid-cols-3 gap-2">
+        {[
+          { to: "/lab/ask", label: "Ask the Lab", icon: MessageCircleQuestion },
+          { to: "/lab/polls", label: "Friend polls", icon: Vote },
+          { to: "/lab/leagues", label: "My leagues", icon: Users },
+        ].map((l) => (
+          <Link key={l.to} to={l.to} search={{} as never} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-1 text-[11px] font-semibold">
+            <l.icon className="h-3.5 w-3.5 text-lab" />{l.label}
+          </Link>
+        ))}
+      </div>
+      {poolError && !pool && <LoadError message={poolError} onRetry={refetch} />}
 
       <section className="mb-5 border-y border-border py-4 [html[data-design=premium]_&]:panel [html[data-design=premium]_&]:px-4">
         <div className="mb-2 flex items-center justify-between">
@@ -144,11 +157,11 @@ function LabHome() {
             <BigStat label="Top pickup" value={intel.pickup ? `+${intel.pickup.gain}` : "—"} tone="accent" />
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-3"><div><p className="font-mono text-xl">{pool?.players.length ?? "—"}</p><p className="text-[10px] uppercase text-muted-foreground">Player pool</p></div><div><p className="font-mono text-xl">W{board?.lastWeek ?? "—"}</p><p className="text-[10px] uppercase text-muted-foreground">History through</p></div><div><p className="font-mono text-xl">15–17</p><p className="text-[10px] uppercase text-muted-foreground">Playoff weeks</p></div></div>
+          <div className="grid grid-cols-3 gap-3"><div><p className="font-mono text-xl">{pool?.players.length ?? "—"}</p><p className="text-[10px] uppercase text-muted-foreground">Player pool</p></div><div><p className="font-mono text-xl">W{board?.lastWeek ?? "—"}</p><p className="text-[10px] uppercase text-muted-foreground">History through</p></div><div><p className="font-mono text-xl">{playoffLabel(pool?.playoffWeeks, true).replace(/^Wks? /, "")}</p><p className="text-[10px] uppercase text-muted-foreground">Playoff weeks</p></div></div>
         )}
         {league && intel && (intel.todos.length > 0 || intel.lineupGain > 0.5) && (
           <ul className="mt-3 space-y-1.5 border-t border-border/60 pt-2">
-            {intel.lineupGain > 0.5 && <li className="flex items-start gap-2 text-[13px]"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><span>Swap starters to gain about <b>{intel.lineupGain}</b>. <Link to="/lab/start-sit" search={{ ids: undefined }} className="font-semibold text-primary">See swaps</Link></span></li>}
+            {intel.lineupGain > 0.5 && <li className="flex items-start gap-2 text-[13px]"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><span>Swap starters to gain about <b>{intel.lineupGain}</b>. <Link to="/lab/start-sit" search={{ ids: undefined }} className="font-semibold text-primary">See swaps</Link>{leagueId && <> · <ActInLeague league={league} action={{ kind: "lineup" }} className="inline-flex items-center gap-0.5 font-semibold text-primary">Set lineup</ActInLeague></>}</span></li>}
             {intel.todos.slice(0, 4).map((t, i) => <li key={i}><Link to={t.to} search={{} as never} className="flex items-start gap-2 text-[13px]"><AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${t.tone === "bad" ? "text-destructive" : "text-warning"}`} /><span className="flex-1">{t.text}</span><ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /></Link></li>)}
           </ul>
         )}
@@ -159,7 +172,7 @@ function LabHome() {
           <h2 className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Week {pool?.week ?? "—"} checklist</h2>
           {[
             { to: "/lab/start-sit", label: "Set your lineup", sub: intel && intel.lineupGain > 0.5 ? `+${intel.lineupGain} pts available` : "Lineup looks optimal" },
-            { to: "/lab/waivers", label: "Review waiver targets", sub: intel?.pickup ? `Best: ${intel.pickup.player.name} (+${intel.pickup.gain})` : "For your roster's needs" },
+            { to: "/lab/waivers", label: "Review waiver targets", sub: intel?.pickup ? `Best: ${intel.pickup.player.name}${intel.pickup.drop ? `, drop ${intel.pickup.drop.name}` : ""} (+${intel.pickup.gain})` : "For your roster's needs" },
             { to: "/lab/trade", label: "Check trade ideas", sub: "Grade an offer before you accept" },
             { to: "/status", label: "Injuries on your team", sub: intel ? `${intel.todos.filter((t) => t.to === "/status" || t.tone === "bad").length} to review` : "Check the report" },
           ].map((i) => (
@@ -172,22 +185,11 @@ function LabHome() {
       )}
       {!league && !warming && <Link to="/lab/leagues" className="mb-4 flex min-h-11 items-center justify-between border-b border-border text-sm font-semibold text-lab">Add your league<ChevronRight className="h-4 w-4" /></Link>}
 
-      {league && intel && intel.pickup && (
-        <div className="mb-4 grid gap-2">
-          {intel.pickup && (
-            <Link to="/lab/waivers" className="flex items-center gap-3 rounded-2xl border border-border bg-surface-1 p-3">
-              <Repeat className="h-5 w-5 shrink-0 text-primary" />
-              <span className="min-w-0 flex-1 text-sm"><b>Best add:</b> {intel.pickup.player.name}{intel.pickup.drop ? `, drop ${intel.pickup.drop.name}` : ""}</span>
-              <span className="shrink-0 font-display text-base text-success">+{intel.pickup.gain}</span>
-            </Link>
-          )}
-        </div>
-      )}
       {!warming && league && !roster.length && <Verdict tone="bad" title="We couldn't find your players">Open My leagues and check which team is yours.</Verdict>}
 
       <FeaturedTools preview={preview} />
       <Spotlight items={spotlight} />
-      <DecisionBrief players={pool?.players ?? []} intel={board} />
+      <DecisionBrief players={pool?.players ?? []} forecasts={forecasts} weeks={pool?.playoffWeeks ?? [15, 16, 17]} />
       <section className="mt-6"><h2 className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Research workspaces</h2><div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">{LAB_WORKSPACES.filter((w) => w.key !== "trade").map((w) => <section key={w.key} className="border-t-2 border-lab/40 pt-3"><Link to={w.to} className="flex items-center gap-2"><w.icon className="h-5 w-5 text-lab" /><h3 className="text-lg font-semibold">{w.label}</h3><ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" /></Link><p className="mt-1 text-xs text-muted-foreground">{w.detail}</p><div className="mt-2 flex flex-wrap gap-1">{workspaceTools(w).map((t) => <Link key={t.key} to={t.to} className="min-h-9 rounded-md px-2 py-2 text-xs font-semibold hover:bg-surface-2">{t.label}</Link>)}</div></section>)}</div></section>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -195,12 +197,18 @@ function LabHome() {
           {(trending.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Nothing trending yet this week.</p> : (
             <ul className="space-y-1">{(trending.data ?? []).slice(0, 5).map((t, i) => (
               <li key={`${t.kind}:${t.key}`}>
-                <Link to={t.kind === "trade" ? "/lab/trade" : "/lab/search"} search={(t.kind === "trade" ? { give: t.key.split(">")[0]?.split("+").join(","), get: t.key.split(">")[1]?.split("+").join(",") } : {}) as never} className="flex items-center gap-2 py-0.5 text-[13px]">
-                  <span className="shrink-0 rounded bg-surface-2 px-1 text-[9px] font-bold uppercase text-muted-foreground">{t.kind === "trade" ? "Trade" : t.kind}</span>
-                  <span className="min-w-0 flex-1 truncate">{t.label}</span>
-                  {i < 2 && t.hits >= 3 && <span className="shrink-0 rounded bg-destructive/15 px-1 text-[9px] font-bold uppercase text-destructive">Hot</span>}
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{t.hits} {t.hits === 1 ? "look" : "looks"}</span>
-                </Link>
+                {(() => {
+                  const inner = <>
+                    <span className="shrink-0 rounded bg-surface-2 px-1 text-[9px] font-bold uppercase text-muted-foreground">{t.kind === "trade" ? "Trade" : t.kind === "question" ? "Ask" : "Player"}</span>
+                    <span className="min-w-0 flex-1 truncate">{t.label}</span>
+                    {i < 2 && t.hits >= 3 && <span className="shrink-0 rounded bg-destructive/15 px-1 text-[9px] font-bold uppercase text-destructive">Hot</span>}
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{t.hits} {t.hits === 1 ? "look" : "looks"}</span>
+                  </>;
+                  const cls = "flex w-full items-center gap-2 py-0.5 text-left text-[13px]";
+                  if (t.kind === "trade") return <Link to="/lab/trade" search={{ give: t.key.split(">")[0]?.split("+").join(",") || undefined, get: t.key.split(">")[1]?.split("+").join(",") || undefined }} className={cls}>{inner}</Link>;
+                  if (t.kind === "question") return <Link to="/lab/ask" search={{ q: t.label.slice(0, 200) }} className={cls}>{inner}</Link>;
+                  return <button type="button" onClick={() => openPlayer(t.key)} className={cls}>{inner}</button>;
+                })()}
               </li>
             ))}</ul>
           )}
@@ -238,9 +246,9 @@ function FeaturedTools({ preview }: { preview: Record<string, string | null> }) 
   );
 }
 
-function DecisionBrief({ players, intel }: { players: LabPlayer[]; intel: B.LabIntel | null }) {
-  const picks = useMemo(() => forecastBoard(buildForecasts(players, intel), "breakout", "ALL", 3, "starter"), [players, intel]);
-  const defense = useMemo(() => playoffDefenseBoard(players)[0], [players]);
+function DecisionBrief({ players, forecasts, weeks }: { players: LabPlayer[]; forecasts: Forecast[]; weeks: number[] }) {
+  const picks = useMemo(() => forecastBoard(forecasts, "breakout", "ALL", 3, "starter"), [forecasts]);
+  const defense = useMemo(() => playoffDefenseBoard(players, weeks)[0], [players, weeks]);
   if (!players.length) return null;
   return <section className="mt-5 border-y border-border py-4 [html[data-design=premium]_&]:panel [html[data-design=premium]_&]:px-4"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold [html[data-design=premium]_&]:text-[11.5px] [html[data-design=premium]_&]:uppercase [html[data-design=premium]_&]:tracking-[0.2em] [html[data-design=premium]_&]:text-primary">Research brief</h2><Link to="/lab/breakouts" className="text-xs font-semibold text-lab">All model picks →</Link></div><div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_240px]"><div className="divide-y divide-border">{picks.map((f) => <Link key={f.id} to="/lab/breakouts" className="flex items-center gap-3 py-3"><PlayerPhoto player={f.player} className="h-11 w-11 shrink-0" /><span className="min-w-0"><span className="block text-sm font-semibold">{f.player.name}</span><span className="mt-1 block text-xs text-muted-foreground">{f.support[0]?.detail ?? `${f.confidence}% evidence confidence`}</span></span></Link>)}{!picks.length && <p className="py-3 text-xs text-muted-foreground">No starter-level breakout calls qualify right now.</p>}</div><Link to="/lab/defenses" className="border-l-2 border-lab pl-4"><p className="text-[10px] uppercase text-muted-foreground">Playoff defense schedule</p><p className="mt-2 font-display text-3xl">{defense?.team ?? "—"}</p><p className="mt-1 font-mono text-sm text-lab">{defense ? `${defense.schedule}/100 · ${defense.playoffTotal} pts` : "No playoff evidence"}</p><div className="mt-3 flex flex-wrap gap-2">{defense?.playoff.map((c) => <span key={c.week} className="text-[10px] text-muted-foreground">W{c.week} {c.opp ?? "BYE"}</span>)}</div></Link></div></section>;
 }

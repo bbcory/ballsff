@@ -12,7 +12,7 @@ import { dealVerdict, packageValue as enginePackageValue, readDeal, type DealVer
 import { availability, positionRanks, worthRostering, type RoleInfo } from "./player-context";
 
 export type LabSport = "nfl";
-export type LabProvider = "app" | "sleeper" | "espn" | "manual";
+export type LabProvider = "app" | "sleeper" | "espn" | "manual" | "mfl";
 
 export interface LabScoring {
   /** Points per reception. */
@@ -387,18 +387,19 @@ export function checkTrade(myRoster: LabPlayer[], give: LabPlayer[], get: LabPla
   const giveIds = new Set(give.map((p) => p.id));
   const after = [...myRoster.filter((p) => !giveIds.has(p.id)), ...get];
   const per = (p: LabPlayer) => p.perWeek;
-  const po = (p: LabPlayer) => p.playoffTotal / 3;
+  const poWeeks = Math.max(1, myRoster[0]?.playoff.length ?? give[0]?.playoff.length ?? 3);
+  const po = (p: LabPlayer) => p.playoffTotal / poWeeks;
   const b = bestLineup(myRoster, slots, per).total;
   const a = bestLineup(after, slots, per).total;
-  const pb = bestLineup(myRoster, slots, po).total * 3;
-  const pa = bestLineup(after, slots, po).total * 3;
+  const pb = bestLineup(myRoster, slots, po).total * poWeeks;
+  const pa = bestLineup(after, slots, po).total * poWeeks;
   const delta = round1(a - b);
   const reasons: string[] = [];
   if (delta > 0.5) reasons.push(`Your starting lineup gains about ${delta} points a week.`);
   else if (delta < -0.5) reasons.push(`Your starting lineup loses about ${Math.abs(delta)} points a week.`);
   else reasons.push("Your starting lineup stays about the same.");
   const pd = round1(pa - pb);
-  if (Math.abs(pd) >= 1) reasons.push(`${pd > 0 ? "Better" : "Worse"} for the fantasy playoffs by about ${Math.abs(pd)} points over weeks 15–17.`);
+  if (Math.abs(pd) >= 1) reasons.push(`${pd > 0 ? "Better" : "Worse"} for the fantasy playoffs by about ${Math.abs(pd)} points over your playoff weeks.`);
   const spots = get.length - give.length;
   if (spots > 0) reasons.push(`You take back ${spots} extra player${spots > 1 ? "s" : ""}, so you'll need to drop ${spots > 1 ? "players" : "someone"}.`);
   if (spots < 0) reasons.push(`You open ${-spots} roster spot${spots < -1 ? "s" : ""} for a pickup.`);
@@ -608,6 +609,8 @@ export interface LabLeague {
   /** Players we could not match to our pool. */
   unmatched: number;
   refreshedAt: string | null;
+  /** The league's fantasy playoff weeks (falls back to 15–17). */
+  playoffWeeks?: number[];
 }
 
 export function myTeam(league: LabLeague | null | undefined) {
@@ -619,4 +622,50 @@ export function rosteredIds(league: LabLeague | null | undefined) {
   const s = new Set<string>();
   for (const t of league?.teams ?? []) for (const id of t.playerIds) s.add(id);
   return s;
+}
+
+/* ------------------------------ Playoff weeks ------------------------------ */
+
+export const DEFAULT_PLAYOFF_WEEKS = [15, 16, 17];
+
+/** Clean a list of fantasy playoff weeks: whole weeks 1–18, sorted, at most 4; else the 15–17 default. */
+export function normalizePlayoffWeeks(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [...DEFAULT_PLAYOFF_WEEKS];
+  const weeks = [...new Set(raw.map((w) => Math.round(Number(w))).filter((w) => Number.isFinite(w) && w >= 1 && w <= 18))].sort((a, b) => a - b).slice(0, 4);
+  return weeks.length ? weeks : [...DEFAULT_PLAYOFF_WEEKS];
+}
+
+/** Rounds needed to crown a champion from this many playoff teams (2 → 1, 4 → 2, 6 or 8 → 3). */
+function playoffRounds(teams: number) {
+  return Math.max(1, Math.ceil(Math.log2(Math.max(2, Math.round(teams) || 2))));
+}
+
+/**
+ * Sleeper: playoffs start at `playoff_week_start`; round type 0 = one week a
+ * round, 1 = two-week championship, 2 = two weeks every round.
+ */
+export function sleeperPlayoffWeeks(start: unknown, playoffTeams: unknown, roundType: unknown): number[] {
+  const s = Math.round(Number(start));
+  if (!Number.isFinite(s) || s < 1) return [...DEFAULT_PLAYOFF_WEEKS];
+  const rounds = playoffRounds(Number(playoffTeams) || 6);
+  const type = Number(roundType) || 0;
+  const len = type === 2 ? rounds * 2 : type === 1 ? rounds + 1 : rounds;
+  return normalizePlayoffWeeks(Array.from({ length: len }, (_, i) => s + i));
+}
+
+/** ESPN: playoffs follow the regular-season matchup periods; each round lasts `periodLength` weeks. */
+export function espnPlayoffWeeks(regularPeriods: unknown, playoffTeams: unknown, periodLength: unknown): number[] {
+  const reg = Math.round(Number(regularPeriods));
+  if (!Number.isFinite(reg) || reg < 1) return [...DEFAULT_PLAYOFF_WEEKS];
+  const len = Math.max(1, Math.round(Number(periodLength)) || 1);
+  const weeks = playoffRounds(Number(playoffTeams) || 4) * len;
+  return normalizePlayoffWeeks(Array.from({ length: weeks }, (_, i) => reg + 1 + i));
+}
+
+/** "Weeks 15–17", "Week 14", "Weeks 13, 15". */
+export function playoffLabel(weeks: readonly number[] | null | undefined, short = false): string {
+  const w = weeks && weeks.length ? [...weeks].sort((a, b) => a - b) : DEFAULT_PLAYOFF_WEEKS;
+  const run = w.every((x, i) => i === 0 || x === w[i - 1]! + 1);
+  const body = w.length === 1 ? String(w[0]) : run ? `${w[0]}–${w[w.length - 1]}` : w.join(", ");
+  return short ? (w.length === 1 ? `Wk ${body}` : `Wks ${body}`) : `${w.length === 1 ? "Week" : "Weeks"} ${body}`;
 }

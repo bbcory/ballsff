@@ -91,6 +91,11 @@ export interface LabDaily {
   today?: string;
   /** Fantasy playoff window and games per team in it. */
   playoffs?: { from: string | null; to: string | null; label: string; byTeam: Record<string, number> };
+  /** With a league picked: every rostered player id in it, and the caller's own. */
+  taken?: string[];
+  mine?: string[];
+  /** Last day (YYYY-MM-DD) of the league's current fantasy week. */
+  weekEnd?: string | null;
 }
 
 /**
@@ -176,6 +181,38 @@ export function tradeScore(side: LabDailyPlayer[], other: LabDailyPlayer[]) {
   const sorted = [...side].sort((a, b) => b.value - a.value);
   const depth = sorted.reduce((s, p, i) => s + p.value * (i === 0 ? 1 : i === 1 ? 0.8 : 0.6), 0);
   return { total: Math.round(total * 10) / 10, adjusted: Math.round((depth + (best > otherBest ? best * 0.1 : 0)) * 10) / 10 };
+}
+
+/** Add days to a YYYY-MM-DD key (calendar math in UTC, so no time-zone drift). */
+function addDays(key: string, days: number) {
+  const t = Date.parse(`${key}T12:00:00Z`);
+  return Number.isFinite(t) ? new Date(t + days * 86_400_000).toISOString().slice(0, 10) : key;
+}
+
+/**
+ * Last day of the fantasy week holding `today`. With the league's season start,
+ * weeks are 7 days from that date; otherwise Monday–Sunday.
+ */
+export function leagueWeekEnd(seasonStart: string | null | undefined, today: string): string {
+  if (seasonStart && /^\d{4}-\d{2}-\d{2}$/.test(seasonStart) && seasonStart <= today) {
+    const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${seasonStart}T12:00:00Z`)) / 86_400_000);
+    return addDays(seasonStart, (Math.floor(days / 7) + 1) * 7 - 1);
+  }
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+  return addDays(today, (7 - dow) % 7);
+}
+
+/** Games a team still plays this fantasy week (today through the week's last day). */
+export function gamesLeftThisWeek(days: { day: string }[] | undefined, today: string, weekEnd: string) {
+  return (days ?? []).filter((d) => d.day >= today && d.day <= weekEnd).length;
+}
+
+/** Points expected the rest of this fantasy week: per-game blend × games left, trimmed for doubtful tags. */
+export function weekScore(p: LabDailyPlayer, games: number) {
+  if (isHurtOut(p.injury) || games <= 0) return 0;
+  const form = p.last5 ?? p.proj;
+  const doubt = /doubt|day-to-day|dtd|question/i.test(p.injury) ? 0.75 : 1;
+  return Math.round((p.proj * 0.6 + form * 0.4) * doubt * games * 10) / 10;
 }
 
 /** Next game chance: 0 when ruled out or no game in the next 2 days. */

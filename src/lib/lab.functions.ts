@@ -8,7 +8,11 @@ const REFRESH_MS = 15 * 60_000;
 /** The public player pool in a given scoring setup. */
 export const getLabPool = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { scoring?: Partial<LabScoring> | null; leagueKey?: string | null }) => d ?? {})
+  .inputValidator((d: { scoring?: Partial<LabScoring> | null; leagueKey?: string | null; playoffWeeks?: number[] | null }) => ({
+    scoring: d?.scoring ?? null,
+    leagueKey: typeof d?.leagueKey === "string" ? d.leagueKey.slice(0, 80) : null,
+    playoffWeeks: Array.isArray(d?.playoffWeeks) ? d.playoffWeeks.slice(0, 4).map(Number) : null,
+  }))
   .handler(async ({ data, context }): Promise<LabPool> => {
     const { buildPool, fetchAppLeague } = await import("./lab.server");
     if (data.leagueKey?.startsWith("app:")) {
@@ -16,9 +20,9 @@ export const getLabPool = createServerFn({ method: "POST" })
       const league = await fetchAppLeague(context.userId, id);
       const { data: settings, error } = await context.supabase.from("league_settings").select("scoring_json, projection_source").eq("league_id", id).maybeSingle();
       if (error) throw new Error("Unable to load your league's scoring rules.");
-      return buildPool(league.scoring, { rules: settings?.scoring_json as import("./league-settings").ScoringRules | null, useApp: settings?.projection_source !== "feed" });
+      return buildPool(league.scoring, { rules: settings?.scoring_json as import("./league-settings").ScoringRules | null, useApp: settings?.projection_source !== "feed", playoffWeeks: league.playoffWeeks ?? null });
     }
-    return buildPool(data.scoring ?? null);
+    return buildPool(data.scoring, { playoffWeeks: data.playoffWeeks });
   });
 
 export interface LabLeagueSummary { key: string; provider: LabLeague["provider"]; name: string; teamName: string | null }
@@ -53,9 +57,11 @@ export const getLabLeague = createServerFn({ method: "POST" })
     if (!row) return null;
     let snap = row.snapshot as LabLeague | null;
     const stale = !row.refreshed_at || Date.now() - new Date(row.refreshed_at).getTime() > REFRESH_MS;
-    if ((row.provider === "sleeper" || row.provider === "espn") && (stale || !snap)) {
+    if ((row.provider === "sleeper" || row.provider === "espn" || row.provider === "mfl") && (stale || !snap)) {
       try {
-        const fresh = row.provider === "sleeper" ? await srv.fetchSleeperLeague(row.external_id, null) : await srv.fetchEspnLeague(row.external_id);
+        const fresh = row.provider === "sleeper" ? await srv.fetchSleeperLeague(row.external_id, null)
+          : row.provider === "mfl" ? await srv.fetchMflLeague(row.external_id, snap?.scoring ?? null)
+          : await srv.fetchEspnLeague(row.external_id, await labEspnCookie(row.id));
         const { suggestedTeamId: _s, ...rest } = fresh;
         snap = { ...rest, key: data.key, myTeamId: row.my_team_id };
         await context.supabase.from("lab_teams").update({ snapshot: snap as never, refreshed_at: new Date().toISOString() }).eq("id", id);
@@ -75,32 +81,82 @@ export const lookupSleeper = createServerFn({ method: "POST" })
     return sleeperLeaguesFor(data.username);
   });
 
+/** Saved ESPN login cookies for one of the caller's Lab leagues (service-role table; RLS on lab_teams already proved ownership). */
+async function labEspnCookie(labTeamId: string): Promise<string | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await (supabaseAdmin as any).from("lab_espn_credentials").select("swid, espn_s2").eq("lab_team_id", labTeamId).maybeSingle();
+    const { espnCookie } = await import("./lab.server");
+    return data ? espnCookie({ swid: data.swid, espnS2: data.espn_s2 }) : null;
+  } catch {
+    return null;
+  }
+}
+
+type ImportProvider = "sleeper" | "espn" | "mfl";
+type ImportInput = { provider: ImportProvider; leagueId: string; sleeperUserId?: string | null; swid?: string | null; espnS2?: string | null; scoring?: Partial<LabScoring> | null };
+
+function importInput(d: ImportInput): ImportInput {
+  if (!["sleeper", "espn", "mfl"].includes(d?.provider)) throw new Error("Pick Sleeper, ESPN or MyFantasyLeague.");
+  return {
+    provider: d.provider,
+    leagueId: String(d.leagueId ?? "").slice(0, 300),
+    sleeperUserId: d.sleeperUserId ? String(d.sleeperUserId).slice(0, 40) : null,
+    swid: d.swid ? String(d.swid).trim().slice(0, 80) : null,
+    espnS2: d.espnS2 ? String(d.espnS2).trim().slice(0, 600) : null,
+    scoring: d.scoring ?? null,
+  };
+}
+
+async function fetchImport(d: ImportInput) {
+  const srv = await import("./lab.server");
+  const id = d.provider === "espn" ? srv.parseEspnLeagueId(d.leagueId) : d.provider === "mfl" ? srv.parseMflLeagueId(d.leagueId) : d.leagueId.trim();
+  if (!id) throw new Error(d.provider === "mfl" ? "Paste the MyFantasyLeague league link or its league ID." : "Paste the ESPN league link or its league ID.");
+  const lg = d.provider === "sleeper" ? await srv.fetchSleeperLeague(id, d.sleeperUserId ?? null)
+    : d.provider === "mfl" ? await srv.fetchMflLeague(id, d.scoring)
+    : await srv.fetchEspnLeague(id, srv.espnCookie({ swid: d.swid, espnS2: d.espnS2 }));
+  return { id, lg };
+}
+
 /** Preview an outside league's teams so the user can pick theirs. */
 export const previewLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { provider: "sleeper" | "espn"; leagueId: string; sleeperUserId?: string | null }) => d)
+  .inputValidator(importInput)
   .handler(async ({ data }) => {
-    const srv = await import("./lab.server");
-    const id = data.provider === "espn" ? srv.parseEspnLeagueId(data.leagueId) : data.leagueId.trim();
-    if (!id) throw new Error("Paste the ESPN league link or its league ID.");
-    const lg = data.provider === "sleeper" ? await srv.fetchSleeperLeague(id, data.sleeperUserId ?? null) : await srv.fetchEspnLeague(id);
+    const { id, lg } = await fetchImport(data);
     return { leagueId: id, name: lg.name, teams: lg.teams.map((t) => ({ id: t.id, name: t.name, owner: t.owner, size: t.playerIds.length })), suggestedTeamId: lg.suggestedTeamId, unmatched: lg.unmatched };
   });
 
 export const saveImportedLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { provider: "sleeper" | "espn"; leagueId: string; myTeamId: string }) => d)
+  .inputValidator((d: ImportInput & { myTeamId: string }) => ({ ...importInput(d), myTeamId: String(d?.myTeamId ?? "").slice(0, 40) }))
   .handler(async ({ data, context }) => {
-    const srv = await import("./lab.server");
-    const lg = data.provider === "sleeper" ? await srv.fetchSleeperLeague(data.leagueId, null) : await srv.fetchEspnLeague(data.leagueId);
+    const { id, lg } = await fetchImport(data);
     const { suggestedTeamId: _s, ...rest } = lg;
     const { data: row, error } = await context.supabase
       .from("lab_teams")
-      .upsert({ user_id: context.userId, provider: data.provider, external_id: data.leagueId, name: lg.name, my_team_id: data.myTeamId, snapshot: { ...rest, key: "", myTeamId: data.myTeamId } as never, refreshed_at: new Date().toISOString() }, { onConflict: "user_id,provider,external_id" })
+      .upsert({ user_id: context.userId, provider: data.provider, external_id: id, name: lg.name, my_team_id: data.myTeamId, snapshot: { ...rest, key: "", myTeamId: data.myTeamId } as never, refreshed_at: new Date().toISOString() }, { onConflict: "user_id,provider,external_id" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    // Private ESPN leagues: keep the cookies in the locked table so the league can refresh.
+    if (data.provider === "espn" && data.swid && data.espnS2) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error: credError } = await (supabaseAdmin as any).from("lab_espn_credentials").upsert({ lab_team_id: row.id, swid: data.swid, espn_s2: data.espnS2, updated_at: new Date().toISOString() }, { onConflict: "lab_team_id" });
+      if (credError) throw new Error("The league was added, but its ESPN cookies couldn't be saved, so it won't refresh. Try adding it again in a few minutes.");
+    }
     return { key: `lab:${row.id}` };
+  });
+
+/** A manual team's players and scoring, for editing. */
+export const getManualTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => ({ id: String(d?.id ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase.from("lab_teams").select("id, provider, name, snapshot").eq("id", data.id).maybeSingle();
+    if (!row || row.provider !== "manual") throw new Error("That team can't be edited here.");
+    const snap = row.snapshot as LabLeague | null;
+    return { id: row.id as string, name: row.name as string, playerIds: snap?.teams[0]?.playerIds ?? [], scoring: snap?.scoring ?? null };
   });
 
 /** Manual team: a list of pool player ids plus a scoring preset. */
@@ -141,9 +197,10 @@ export const setLabMyTeam = createServerFn({ method: "POST" })
 
 export const removeLabTeam = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => d)
+  .inputValidator((d: { id: string }) => ({ id: String(d?.id ?? "").slice(0, 40) }))
   .handler(async ({ data, context }) => {
-    await context.supabase.from("lab_teams").delete().eq("id", data.id);
+    const { error } = await context.supabase.from("lab_teams").delete().eq("id", data.id);
+    if (error) throw new Error("Couldn't remove that league. Try again.");
     return { ok: true };
   });
 
@@ -182,12 +239,13 @@ export const createLabPoll = createServerFn({ method: "POST" })
       const friends = (out ?? []).map((r) => r.followed_id).filter((id) => followers.has(id));
       if (friends.length) {
         const { notify } = await import("./notify.server");
-        await notify(friends, "direct_messages", { title: `${me?.display_name || me?.username || "A friend"} needs your vote`, body: data.question, path: "/lab/polls" });
+        await notify(friends, "friend_polls", { title: `${me?.display_name || me?.username || "A friend"} needs your vote`, body: data.question, path: "/lab/polls" });
       }
+      return { id: row.id, friends: friends.length };
     } catch {
       // Poll still exists even if pushes fail.
+      return { id: row.id, friends: null as number | null };
     }
-    return { id: row.id };
   });
 
 /** Usage, schedule and matchup facts for the extra Lab boards. */
@@ -217,10 +275,32 @@ export const getLabDailyData = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const { getLabDaily } = await import("./lab-daily.server");
-    // A league of the caller's: its scoring, slots and team count shape the numbers.
+    // A league of the caller's: its scoring, slots and team count shape the numbers,
+    // and its rosters say who's yours and who's taken.
     if (data.leagueId) {
-      const { data: member } = await context.supabase.from("league_members").select("role").eq("league_id", data.leagueId).eq("user_id", context.userId).eq("status", "active").maybeSingle();
-      if (member) return getLabDaily(data.sport, data.leagueId);
+      const leagueId = data.leagueId;
+      const { data: member } = await context.supabase.from("league_members").select("role").eq("league_id", leagueId).eq("user_id", context.userId).eq("status", "active").maybeSingle();
+      if (member) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { managedTeamIds } = await import("./team-access.server");
+        const [board, rosters, myTeams, hl] = await Promise.all([
+          getLabDaily(data.sport, leagueId),
+          (supabaseAdmin as any).from("fantasy_rosters").select("team_id, player_id").eq("league_id", leagueId),
+          managedTeamIds(context.userId, leagueId),
+          (supabaseAdmin as any).from("hoops_leagues").select("season_start").eq("league_id", leagueId).maybeSingle(),
+        ]);
+        const rows = (rosters.data ?? []) as { team_id: string; player_id: string | number }[];
+        const mineTeams = new Set(myTeams);
+        const { leagueWeekEnd } = await import("./lab-daily");
+        const { easternDayKey } = await import("./sports-config");
+        const start = (hl.data as { season_start?: string | null } | null)?.season_start ?? null;
+        return {
+          ...board,
+          taken: rows.map((r) => String(r.player_id)),
+          mine: rows.filter((r) => mineTeams.has(r.team_id)).map((r) => String(r.player_id)),
+          weekEnd: leagueWeekEnd(start, easternDayKey()),
+        };
+      }
     }
     return getLabDaily(data.sport);
   });

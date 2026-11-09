@@ -20,6 +20,8 @@ export const NOTIFY_KEYS = [
   "league_announcements",
   "game_alerts",
   "cards",
+  "friend_polls",
+  "lab_alerts",
 ] as const;
 
 export type NotifyKey = (typeof NOTIFY_KEYS)[number];
@@ -50,6 +52,8 @@ const DEFAULTS: NotifyPrefs = {
   league_announcements: true,
   game_alerts: true,
   cards: true,
+  friend_polls: true,
+  lab_alerts: true,
   push_enabled: true,
   quiet_hours_enabled: false,
   quiet_start: 22,
@@ -96,6 +100,8 @@ const prefsSchema = z.object({
   league_announcements: z.boolean(),
   game_alerts: z.boolean(),
   cards: z.boolean(),
+  friend_polls: z.boolean(),
+  lab_alerts: z.boolean(),
   push_enabled: z.boolean(),
   quiet_hours_enabled: z.boolean(),
   quiet_start: z.number().int().min(0).max(23),
@@ -111,9 +117,13 @@ export const saveNotifyPrefs = createServerFn({ method: "POST" })
     const upsert = (row: Record<string, unknown>) =>
       context.supabase.from("notification_preferences").upsert(row as never, { onConflict: "user_id" });
     let { error } = await upsert({ ...data, user_id: context.userId });
-    // Before migration 0205 adds the Cards switch, save everything else.
+    // Before a migration adds a newer switch (Cards 0205, Lab 0210), save everything else.
+    if (error && /friend_polls|lab_alerts/.test(error.message)) {
+      const { friend_polls: _p, lab_alerts: _l, ...rest } = data;
+      ({ error } = await upsert({ ...rest, user_id: context.userId }));
+    }
     if (error && /cards/.test(error.message)) {
-      const { cards: _cards, ...rest } = data;
+      const { cards: _cards, friend_polls: _p, lab_alerts: _l, ...rest } = data;
       ({ error } = await upsert({ ...rest, user_id: context.userId }));
     }
     if (error) throw new Error(error.message);

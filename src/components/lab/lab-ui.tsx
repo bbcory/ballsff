@@ -1,16 +1,16 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, Plus, Search, Share2, Users, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, MessageCircleQuestion, Plus, RefreshCw, Search, Share2, Users, Vote, X } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { useOpenPlayer } from "@/lib/player-sheet";
-import { letter, isOut, type LabPlayer } from "@/lib/lab";
+import { letter, isOut, SCORING_PRESETS, type LabPlayer } from "@/lib/lab";
 import { normName } from "@/lib/lab-ask";
-import { useLab } from "./lab-context";
+import { useLab, useLabMaybe } from "./lab-context";
 import { LAB_TOOLS } from "./lab-tools";
 import { LAB_WORKSPACES, STANDALONE_TOOLS, workspaceTools } from "./lab-workspaces";
 import { WorkspaceHeader } from "./workspace-header";
@@ -26,9 +26,9 @@ const TABS = [
 ] as const;
 
 const MORE = [
-  { to: "/lab/ask", label: "Ask the Lab", hint: "Type a question, get an answer" },
-  { to: "/lab/polls", label: "Friend polls", hint: "Who to start, trade votes" },
-  { to: "/lab/leagues", label: "My leagues", hint: "Add Sleeper, ESPN or a manual team" },
+  { to: "/lab/ask", label: "Ask the Lab", hint: "Type a question, get an answer", icon: MessageCircleQuestion },
+  { to: "/lab/polls", label: "Friend polls", hint: "Start/sit and trade votes", icon: Vote },
+  { to: "/lab/leagues", label: "My leagues", hint: "Sleeper, ESPN, MFL or manual", icon: Users },
 ] as const;
 
 /** Lab's own frame: shared top bar with a team picker, lab-tinted, own bottom tabs. */
@@ -42,7 +42,7 @@ export function LabShell({ children }: { children: ReactNode }) {
       <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
       <div className="h-0.5 shrink-0 bg-gradient-to-r from-lab/0 via-lab/80 to-lab/0" />
       <main ref={labMain} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        <PullToRefresh scrollRef={labMain}><div className="mx-auto w-full max-w-4xl px-3 [html[data-design=premium]_&]:px-4 pb-8 pt-3"><WorkspaceHeader /><PageTransition>{children}</PageTransition></div></PullToRefresh>
+        <PullToRefresh scrollRef={labMain}><div className="mx-auto w-full max-w-4xl px-3 [html[data-design=premium]_&]:px-4 pb-8 pt-3"><LeagueErrorBanner /><WorkspaceHeader /><PageTransition>{children}</PageTransition></div></PullToRefresh>
       </main>
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
@@ -66,12 +66,16 @@ export function LabShell({ children }: { children: ReactNode }) {
         <SheetContent side="bottom" className="rounded-t-2xl bg-background pb-[max(1.5rem,var(--safe-bottom))]">
           <SheetHeader><SheetTitle className="flex items-center gap-2 uppercase"><FlaskConical className="h-4 w-4 text-lab" /> All tools</SheetTitle></SheetHeader>
           <div className="mt-2 max-h-[70dvh] overflow-y-auto">
-            <ToolGrid onPick={() => setMore(false)} />
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mb-4 grid grid-cols-3 gap-2">
               {MORE.map((m) => (
-                <Link key={m.to} to={m.to} onClick={() => setMore(false)} className="rounded-xl border border-border bg-surface-1 px-2 py-2 text-center text-[11px] font-semibold">{m.label}</Link>
+                <Link key={m.to} to={m.to} onClick={() => setMore(false)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface-1 px-2 py-2 text-center">
+                  <m.icon className="h-4 w-4 text-lab" />
+                  <span className="text-[11px] font-semibold leading-tight">{m.label}</span>
+                  <span className="text-[9px] leading-tight text-muted-foreground">{m.hint}</span>
+                </Link>
               ))}
             </div>
+            <ToolGrid onPick={() => setMore(false)} />
           </div>
         </SheetContent>
       </Sheet>
@@ -116,7 +120,23 @@ function TeamPicker() {
 }
 
 export function providerLabel(p: string) {
-  return p === "app" ? "BB league" : p === "sleeper" ? "Sleeper" : p === "espn" ? "ESPN" : "Manual team";
+  return p === "app" ? "BB league" : p === "sleeper" ? "Sleeper" : p === "espn" ? "ESPN" : p === "mfl" ? "MyFantasyLeague" : "Manual team";
+}
+
+/** Shown above every Lab screen when the picked league couldn't be loaded. */
+function LeagueErrorBanner() {
+  const { leagueError, refetch, setLeagueKey } = useLab();
+  if (!leagueError) return null;
+  return (
+    <div role="alert" className="mb-3 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-[12px]">
+      <p className="font-semibold text-foreground">Couldn't load your league — showing general advice.</p>
+      <p className="mt-0.5 text-muted-foreground">{leagueError}</p>
+      <div className="mt-1.5 flex gap-3">
+        <button type="button" onClick={refetch} className="font-semibold text-lab">Try again</button>
+        <button type="button" onClick={() => setLeagueKey(null)} className="font-semibold text-muted-foreground">Browse without a team</button>
+      </div>
+    </div>
+  );
 }
 
 export function PageTitle({ title, sub }: { title: string; sub?: string }) {
@@ -248,12 +268,60 @@ export function PlayerPicker({ label, onPick, exclude, from, positions }: { labe
   );
 }
 
-export function Loading({ label = "Crunching the numbers…" }: { label?: string }) {
+/**
+ * Spinner for Lab screens. When the player list failed to load (and nothing is
+ * cached) it turns into an error with Try again, so a screen never spins forever.
+ * `standalone` screens (polls, saved trades) don't depend on the player list.
+ */
+export function Loading({ label = "Crunching the numbers…", standalone = false, error, onRetry }: { label?: string; standalone?: boolean; error?: string | null; onRetry?: () => void }) {
+  const lab = useLabMaybe();
+  if (error) return <LoadError message={error} onRetry={onRetry} />;
+  if (lab && !standalone && lab.poolError && !lab.pool) return <LoadError message={lab.poolError} onRetry={lab.refetch} onBrowse={lab.leagueKey ? () => lab.setLeagueKey(null) : undefined} />;
   return (
-    <div className="flex flex-col items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
+    <div role="status" className="flex flex-col items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
       <Loader2 className="h-6 w-6 animate-spin text-lab" /> {label}
     </div>
   );
+}
+
+export function LoadError({ message, onRetry, onBrowse }: { message: string; onRetry?: (() => void) | undefined; onBrowse?: (() => void) | undefined }) {
+  return (
+    <div role="alert" className="mx-auto flex max-w-sm flex-col items-center gap-2 py-14 text-center">
+      <AlertTriangle className="h-7 w-7 text-warning" />
+      <p className="font-display text-lg uppercase leading-tight">Couldn't load this</p>
+      <p className="text-xs text-muted-foreground">{message || "The Lab's data didn't come back. Check your connection and try again."}</p>
+      <div className="mt-2 flex gap-2">
+        {onRetry && <button type="button" onClick={onRetry} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-lab px-4 text-sm font-semibold text-lab-foreground"><RefreshCw className="h-4 w-4" /> Try again</button>}
+        {onBrowse && <button type="button" onClick={onBrowse} className="h-10 rounded-xl border border-border px-4 text-sm font-semibold">Browse without a team</button>}
+      </div>
+    </div>
+  );
+}
+
+/** What each letter grade in the Lab means; one popover used on every screen that shows grades. */
+export function GradeLegend({ kind = "value" }: { kind?: "value" | "pickup" | "trade" }) {
+  return (
+    <Popover>
+      <PopoverTrigger aria-label="What the grades mean" className="inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[10px] font-semibold text-muted-foreground">
+        <HelpCircle className="h-3.5 w-3.5" /> Grades
+      </PopoverTrigger>
+      <PopoverContent className="w-72 text-xs leading-relaxed">
+        <p className="mb-1 font-semibold">Three kinds of grade</p>
+        <ul className="space-y-1.5 text-muted-foreground">
+          <li className={kind === "value" ? "text-foreground" : ""}><b>Value grade</b> (the chip next to a player): rest-of-season worth on a 1–99 scale in your scoring. A+ 93+, A 85+, B+ 72+, B 65+, C 45+, below 30 is a waiver-level player.</li>
+          <li className={kind === "pickup" ? "text-foreground" : ""}><b>Pickup grade</b> ("Pickup B"): how he compares with the other players you can actually add at his position right now — not his overall value.</li>
+          <li className={kind === "trade" ? "text-foreground" : ""}><b>Trade grade</b>: how the side receiving players does in this deal, from the value gap. B means about even.</li>
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Scoring preset chips, used wherever a screen lets you pick a scoring style. */
+export function ScoringChips() {
+  const { league, preset, setPreset } = useLab();
+  if (league) return <p className="text-[11px] text-muted-foreground">{league.name} scoring</p>;
+  return <div className="flex gap-1.5 overflow-x-auto">{SCORING_PRESETS.map((s) => <Chip key={s.key} active={preset === s.key} onClick={() => setPreset(s.key)}>{s.label}</Chip>)}</div>;
 }
 
 export function NeedTeam({ what }: { what: string }) {

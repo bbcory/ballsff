@@ -5,14 +5,15 @@ import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { Card, Chip, Empty, Loading, RankNum, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
 import { playoffDefenseBoard } from "@/lib/stream-plan";
+import { playoffLabel } from "@/lib/lab";
 
 export const Route = createFileRoute("/lab/defenses")({
   head: () => ({
     meta: [
       { title: "Defense Streams — Week-by-week D/ST rankings | BB Sports" },
-      { name: "description", content: "Rank D/ST streams this week, the weeks ahead, or by the best fantasy playoff schedules in weeks 15–17." },
+      { name: "description", content: "Rank D/ST streams this week, the weeks ahead, or by the best fantasy playoff schedules." },
       { property: "og:title", content: "Defense Streams — Week-by-week D/ST rankings" },
-      { property: "og:description", content: "Weekly D/ST streams and the best weeks 15–17 playoff schedules, using shared Lab playoff data." },
+      { property: "og:description", content: "Weekly D/ST streams and the best fantasy playoff schedules, using shared Lab playoff data." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -37,9 +38,10 @@ function DefensesPage() {
     if (!pool) return [];
     if (sort === "next") return B.defenseStreams(pool.players, intel.data ?? null, fromWeek, WEEKS, win, pool.rules, [fromWeek + 1]);
     if (sort !== "playoffs") return B.defenseStreams(pool.players, intel.data ?? null, fromWeek, WEEKS, win, pool.rules);
-    return playoffDefenseBoard(pool.players).map((p): B.DefStreamRow => ({
+    const po = new Set(pool.playoffWeeks);
+    return playoffDefenseBoard(pool.players, pool.playoffWeeks).map((p): B.DefStreamRow => ({
       team: p.team, player: p, ppg: p.ppg, window: p.playoffTotal,
-      cells: p.playoff.filter((c) => c.week >= 15 && c.week <= 17).map((c) => ({
+      cells: p.playoff.filter((c) => po.has(c.week)).map((c) => ({
         week: c.week, opp: c.opp, home: c.home, proj: c.opp ? c.proj : null,
         source: c.opp ? "estimate" : "bye",
       })),
@@ -58,7 +60,7 @@ function DefensesPage() {
   return (
     <ToolPage
       title="Defense streams"
-      blurb={sort === "playoffs" ? "Weeks 15–17, ranked by schedule ease. Projected playoff points break ties. Same opponents, estimates and schedule scores as Lab Playoffs." : intel.data?.teams ? `Every defense ranked week by week from a full D/ST box-score forecast: sacks (mostly from how often the opposing QB goes down), interceptions, fumble recoveries, return TDs, and points and yards allowed — from the betting line and forecast this week, from both teams' scoring and the stadium's usual weather later. Scored with your league's rules.` : `Every defense ranked week by week. Week ${fromWeek} uses this week's projection; later weeks are estimates from each defense's scoring and how many points its opponent's offense gives up to defenses.`}
+      blurb={sort === "playoffs" ? `${playoffLabel(pool.playoffWeeks)}, ranked by schedule ease. Projected playoff points break ties. Same opponents, estimates and schedule scores as Lab Playoffs.` : intel.data?.teams ? `Every defense ranked week by week from a full D/ST box-score forecast: sacks (mostly from how often the opposing QB goes down), interceptions, fumble recoveries, return TDs, and points and yards allowed — from the betting line and forecast this week, from both teams' scoring and the stadium's usual weather later. Scored with your league's rules.` : `Every defense ranked week by week. Week ${fromWeek} uses this week's projection; later weeks are estimates from each defense's scoring and how many points its opponent's offense gives up to defenses.`}
       chips={<>
         <Chip active={sort === 1} onClick={() => setSort(1)}>This week</Chip>
         <Chip active={sort === "next"} onClick={() => setSort("next")}>Next week</Chip>
@@ -74,7 +76,7 @@ function DefensesPage() {
             <h2 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">How to read this</h2>
             <ul className="space-y-1 text-[12px] leading-snug text-muted-foreground">
               {sort === "playoffs" ? <>
-                <li><b className="text-foreground">Schedule /100</b> — higher means easier weeks 15–17 opponents. The list is sorted by schedule, then projected playoff points.</li>
+                <li><b className="text-foreground">Schedule /100</b> — higher means easier playoff opponents ({playoffLabel(pool.playoffWeeks).toLowerCase()}). The list is sorted by schedule, then projected playoff points.</li>
                 <li><b className="text-foreground">Playoff points</b> — the shared Lab Playoffs estimate, not a separate defense forecast.</li>
               </> : <li><b className="text-foreground">Big number</b> — {usesModel ? "expected" : "projected"} D/ST points for {sort === 1 ? `Week ${fromWeek}` : sort === "next" ? `Week ${fromWeek + 1}` : `the next ${sort} weeks combined`}. The list is sorted by it.{usesModel ? " This week's official projection is shown as \"Proj\" — it's the number your matchups use." : ""}</li>}
               {sort !== "playoffs" && usesModel && <li><b className="text-foreground">Tap a defense</b> for the expected box score: sacks, takeaways, return TDs, points and yards allowed, and what each is worth in your scoring.</li>}
@@ -108,7 +110,7 @@ function DefensesPage() {
               {open === r.team && sort !== "playoffs" && <DefBreakdown cell={r.cells.find((c) => c.model != null && (sort === "next" ? c.week === fromWeek + 1 : true)) ?? null} />}
             </div>
           ))}</div></Card>
-          <p className="mt-2 text-[10px] text-muted-foreground">{sort === "playoffs" ? "Weeks 15–17 estimates and schedule scores are shared with Lab Playoffs and change as new data arrives." : usesModel ? "Fitted on 5½ seasons of play-by-play: this board picks the week's top 12 defenses about 53% of the time, vs 48% for season scoring plus matchup. Later weeks shift as games are played." : '"proj" = this week\'s official projection. Later weeks are estimates and shift as games are played; dashes mean we don\'t have enough games to judge.'}</p>
+          <p className="mt-2 text-[10px] text-muted-foreground">{sort === "playoffs" ? "Playoff estimates and schedule scores are shared with Lab Playoffs and change as new data arrives." : usesModel ? "Fitted on 5½ seasons of play-by-play: this board picks the week's top 12 defenses about 53% of the time, vs 48% for season scoring plus matchup. Later weeks shift as games are played." : '"proj" = this week\'s official projection. Later weeks are estimates and shift as games are played; dashes mean we don\'t have enough games to judge.'}</p>
         </>
       )}
     </ToolPage>

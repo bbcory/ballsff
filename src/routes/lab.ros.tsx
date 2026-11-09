@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
-import { BigStat, Card, Chip, Empty, Loading, PlayerLine, PosChips, RankNum, ToolPage } from "@/components/lab/lab-ui";
+import { BigStat, Card, Chip, Empty, GradeLegend, Loading, PlayerLine, PosChips, RankNum, ScoringChips, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
 import { SCORING_PRESETS, tiers } from "@/lib/lab";
 
@@ -28,7 +28,7 @@ function useBoard() {
 }
 
 function RosPage() {
-  const { pool, intel, loading, rostered, league, preset, setPreset } = useBoard();
+  const { pool, intel, loading, rostered, league } = useBoard();
   const [pos, setPos] = useState("ALL");
   const rows = useMemo(() => (pool ? B.rosRanks(pool.players) : []), [pool]);
   if (loading) return <Loading />;
@@ -39,7 +39,7 @@ function RosPage() {
     <ToolPage title="Rest of season" blurb={hasPrev ? "Overall rank for the rest of the year by value in your format — position scarcity counts, so QBs sit lower in 1-QB leagues. Projected points per week shown under each name. Arrows show movement since last week." : "Overall rank for the rest of the year by value in your format — position scarcity counts, so QBs sit lower in 1-QB leagues. Projected points per week shown under each name. Weekly movement starts showing next week."}
       chips={null}>
       <div className="sticky top-0 z-10 mb-3 bg-background py-2"><PosChips value={pos} onChange={setPos} options={["ALL", "QB", "RB", "WR", "TE"]} />
-        {!league ? <select aria-label="Scoring format" value={preset} onChange={(e) => setPreset(e.target.value)} className="mt-2 h-10 w-full rounded-xl border border-border bg-surface-1 px-2 text-xs">{SCORING_PRESETS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select> : <p className="text-xs text-muted-foreground">{league.name} scoring</p>}
+        <div className="mt-2 flex items-center gap-2"><div className="min-w-0 flex-1"><ScoringChips /></div><GradeLegend /></div>
       </div>
       <Card><div className="divide-y divide-border">{shown.map((r, i) => {
         const prev = intel?.rosPrev[r.player.id];

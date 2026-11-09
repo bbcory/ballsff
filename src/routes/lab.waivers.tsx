@@ -4,11 +4,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { footballBreakouts } from "@/lib/breakout-model";
-import { Card, Empty, PickupChip, PosChips, Loading, PageTitle, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
+import { Card, Empty, GradeLegend, PickupChip, PosChips, Loading, PageTitle, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
 import { bestPickups, dropCandidate, faabRange, myTeam, stashes, streamers, usuallyAvailable } from "@/lib/lab";
 import { pickupGrade } from "@/lib/pickup-grade";
 import { letter } from "@/lib/lab";
 import { depthChart, positionRanks } from "@/lib/player-context";
+import { ActInLeague } from "@/components/lab/league-actions";
 
 export const Route = createFileRoute("/lab/waivers")({
   head: () => ({
@@ -66,6 +67,7 @@ function WaiversPage() {
       {personal && picks[0] && (
         <Verdict tone="good" title={`Grab ${picks[0].player.name}`}>
           Adds about {picks[0].gain} pts/week to your best lineup{drop ? `. ${drop.name} is your safest drop.` : "."}
+          <ActInLeague league={league} action={{ kind: "player", name: picks[0].player.name }} className="mt-2 flex h-9 w-fit items-center gap-1 rounded-xl bg-lab px-3 text-xs font-semibold text-lab-foreground">Add {picks[0].player.name} in {league?.name ?? "your league"}</ActInLeague>
         </Verdict>
       )}
       <div className="mb-3 rounded-xl border border-border bg-surface-1 px-3 py-2">
@@ -81,7 +83,7 @@ function WaiversPage() {
         )}
       </div>
       <Segmented value={tab} onChange={setTab} options={[{ value: "best", label: "Best adds" }, { value: "breakouts", label: "Breakouts" }, { value: "stream", label: "K / DEF" }, { value: "stash", label: "Stashes" }]} />
-      <div className="my-3"><PosChips value={pos} onChange={setPos} options={["ALL", "QB", "RB", "WR", "TE", "K", "DEF"]} /></div>
+      <div className="my-3 flex items-center gap-2"><div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto"><PosChips value={pos} onChange={setPos} options={["ALL", "QB", "RB", "WR", "TE", "K", "DEF"]} /></div><GradeLegend kind="pickup" /></div>
       {tab === "best" && personal && (
         <Card title="Ranked by lineup gain" right={<Why>Each free agent is added to your roster and your best lineup is re-run on rest-of-season points. Skips players on IR, a third QB in one-QB leagues, and anyone who adds under half a point a week. Your starters' handcuffs are never suggested as drops.</Why>}>
           {picks.length === 0 ? <p className="text-sm text-muted-foreground">Nobody on your waiver wire is better than what you have. Hold your spot and your FAAB.</p> : (

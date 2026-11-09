@@ -80,6 +80,13 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
     ],
   },
   {
+    title: "Lab",
+    items: [
+      { key: "lab_alerts", label: "Lab alerts for outside leagues", hint: "Sleeper, ESPN and MyFantasyLeague teams you added in the Lab: a starter ruled out before kickoff, and Tuesday's top waiver riser in your league." },
+      { key: "friend_polls", label: "Friend polls", hint: "When a friend asks you to vote on a start/sit or trade." },
+    ],
+  },
+  {
     title: "Draft",
     items: [
       { key: "draft", label: "Draft clock", hint: "When you're on the clock and one pick away." },

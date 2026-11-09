@@ -95,6 +95,14 @@ function PrivacyPage() {
           used only to read that league from ESPN, never shown in the app, and never shared. Email
           us to have them removed at any time.
         </li>
+        <li>
+          <strong>Lab leagues (optional)</strong> — leagues you add in the Lab from Sleeper, ESPN or
+          MyFantasyLeague: the league ID, which team is yours and a copy of the public rosters, kept
+          private to your account. For a private ESPN league you can paste your ESPN login cookies
+          (SWID and espn_s2); they're stored in a locked table only our server can read, used only to
+          read that league from ESPN, never shown in the app, and deleted when you remove the league.
+          Lab alerts about these teams follow your notification settings.
+        </li>
       </ul>
 
       <h2>What we do not collect</h2>
@@ -160,6 +168,10 @@ function PrivacyPage() {
       <p>
         Public scores, schedules, standings and player news shown in the Scores section come from
         public sports feeds, including ESPN's public endpoints. Nothing about you is sent to them.
+        When you add an outside league in the Lab, we read it from Sleeper, ESPN or
+        MyFantasyLeague using only the league ID (and, for a private ESPN league, the cookies you
+        provided). MyFantasyLeague players are matched to ours using DynastyProcess's public
+        player-ID table.
         If you turn on notifications, the notification service on your phone (Apple or Google)
         receives a device token so alerts can reach you.
       </p>

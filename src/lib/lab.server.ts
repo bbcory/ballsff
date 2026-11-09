@@ -17,6 +17,9 @@ import {
   easeScore,
   matchupFactor,
   normalizeScoring,
+  normalizePlayoffWeeks,
+  espnPlayoffWeeks,
+  sleeperPlayoffWeeks,
   pointsFor,
   rosRate,
   round1,
@@ -31,6 +34,8 @@ import {
 const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"];
 export const PLAYOFF_WEEKS = [15, 16, 17];
 const LAST_WEEK = 17;
+/** Schedules are loaded through week 18 so leagues whose playoffs run late still get matchups. */
+const LAST_SCHEDULE_WEEK = 18;
 const UA = { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBSports/1.0)" };
 
 export async function admin() {
@@ -90,19 +95,48 @@ export async function nflState() {
   return currentWeek();
 }
 
-export async function buildPool(raw: Partial<LabScoring> | null | undefined, context?: { rules: Partial<ScoringRules> | null; useApp: boolean }): Promise<LabPool> {
+type PoolContext = { rules?: Partial<ScoringRules> | null; useApp?: boolean; playoffWeeks?: number[] | null };
+
+/** The season-level pool (values, schedule, playoff cells) without the per-request weekly refresh. */
+async function basePool(raw: Partial<LabScoring> | null | undefined, context?: PoolContext) {
   const scoring = normalizeScoring(raw);
-  const rules = labProjectionRules(scoring, context?.rules);
+  const rules = labProjectionRules(scoring, context?.rules ?? null);
   const useApp = context?.useApp ?? true;
+  const playoffWeeks = normalizePlayoffWeeks(context?.playoffWeeks ?? null);
   const st = await nflState();
-  const key = `v2:${st.season}:${st.week}:${scoringKey(scoring)}:${useApp ? "app" : "feed"}:${JSON.stringify(rules)}`;
+  const po = playoffWeeks.join("-") === "15-16-17" ? "" : `:po${playoffWeeks.join("-")}`;
+  const key = `v2:${st.season}:${st.week}:${scoringKey(scoring)}:${useApp ? "app" : "feed"}:${JSON.stringify(rules)}${po}`;
   const hit = poolCache.get(key);
   const { durableLab } = await import("./lab-cache.server");
-  const built = hit && Date.now() - hit.at < POOL_TTL ? hit.pool : await durableLab<LabPool>("pool:" + key, 10 * 60_000, 6 * 3600_000, () => buildPoolFresh(scoring, rules, useApp));
+  const built = hit && Date.now() - hit.at < POOL_TTL ? hit.pool : await durableLab<LabPool>("pool:" + key, 10 * 60_000, 6 * 3600_000, () => buildPoolFresh(scoring, rules, useApp, playoffWeeks));
   if (!hit || Date.now() - hit.at >= POOL_TTL) poolCache.set(key, { at: Date.now(), pool: built });
+  return { built, rules, useApp, key };
+}
+
+/**
+ * Player list only (ids, positions, values, schedule) for background boards
+ * like the intel build, which never read this week's points. Skips the weekly
+ * refresh, so it costs nothing when the season pool is cached.
+ */
+export async function buildBasePool(raw: Partial<LabScoring> | null | undefined, context?: PoolContext): Promise<LabPool> {
+  return (await basePool(raw, context)).built;
+}
+
+/** Weekly-points refresh results, kept briefly per isolate so the 60-second client refresh doesn't re-read every row. */
+const weeklyCache = new Map<string, { at: number; pool: LabPool; base: LabPool }>();
+const WEEKLY_TTL = 45_000;
+
+export async function buildPool(raw: Partial<LabScoring> | null | undefined, context?: PoolContext): Promise<LabPool> {
+  const { built, rules, useApp, key } = await basePool(raw, context);
   // Heavy season/schedule intel may be cached; weekly points may not. Refresh
-  // directly from the same rows matchups read, even on a durable-cache hit.
-  return refreshWeeklyPoints(built, rules, useApp, key);
+  // directly from the same rows matchups read, even on a durable-cache hit —
+  // at most once every 45 seconds per pool.
+  const hit = weeklyCache.get(key);
+  if (hit && hit.base === built && Date.now() - hit.at < WEEKLY_TTL) return hit.pool;
+  const pool = await refreshWeeklyPoints(built, rules, useApp, key);
+  weeklyCache.set(key, { at: Date.now(), pool, base: built });
+  if (weeklyCache.size > 40) for (const k of [...weeklyCache.keys()].slice(0, 10)) weeklyCache.delete(k);
+  return pool;
 }
 
 async function refreshWeeklyPoints(pool: LabPool, rules: ScoringRules, useApp: boolean, key: string): Promise<LabPool> {
@@ -138,7 +172,7 @@ async function refreshWeeklyPoints(pool: LabPool, rules: ScoringRules, useApp: b
   return { ...pool, players, kick, rules };
 }
 
-async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rules: ScoringRules, useApp: boolean): Promise<LabPool> {
+async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rules: ScoringRules, useApp: boolean, playoffWeeks: number[] = PLAYOFF_WEEKS): Promise<LabPool> {
 
   const db = await admin();
   const { season, week } = await nflState();
@@ -151,7 +185,7 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rule
     pageAll<PRow>((a, b) => db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status, status, external_source, external_id, espn_id, search_rank").eq("is_fantasy", true).eq("is_active", true).in("position", POSITIONS).range(a, b)),
     pageAll<ProjRow>((a, b) => db.from("player_projections").select("player_id, week, proj_std, stats_json, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).in("week", [week - 1, week, week + 1]).range(a, b) as never),
     pageAll<StatRow>((a, b) => db.from("player_stats").select("player_id, week, pts_std, stats_json, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).lte("week", week).or("source.is.null,source.neq.live").range(a, b) as never),
-    db.from("nfl_games").select("week, home_team, away_team, kickoff").eq("season", season).gte("week", week).lte("week", LAST_WEEK),
+    db.from("nfl_games").select("week, home_team, away_team, kickoff").eq("season", season).gte("week", week).lte("week", LAST_SCHEDULE_WEEK),
     import("./matchup-grade.server"),
   ]);
   // Season-in-context per-game outlook (the same model behind member player
@@ -172,7 +206,7 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rule
   const synced = new Set<number>();
   for (const g of gamesRes.data ?? []) { put(g.week, g.home_team, g.away_team, g.kickoff); synced.add(g.week); }
   const missing: number[] = [];
-  for (let w = week; w <= LAST_WEEK; w++) if (!synced.has(w)) missing.push(w);
+  for (let w = week; w <= Math.max(LAST_WEEK, ...playoffWeeks); w++) if (!synced.has(w)) missing.push(w);
   for (const { w, gs } of await Promise.all(missing.map((w) => espnWeek(season, w).then((gs) => ({ w, gs }))))) for (const g of gs) put(w, g.home, g.away, g.kickoff);
   const scheduleKnown = Object.keys(sched).length > 0;
 
@@ -230,7 +264,7 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rule
       : rosRate(baseRate, ppg, played.length);
     // Long-term injuries (IR/PUP/suspended) miss a big chunk of what's left.
     if (availability(p.injury_status) === "long") perWeek = round1(perWeek * Math.max(0, (LAST_WEEK - week + 1 - 6) / (LAST_WEEK - week + 1)));
-    const cells = PLAYOFF_WEEKS.map((w) => {
+    const cells = playoffWeeks.map((w) => {
       const slot = sched[team]?.[w] ?? null;
       const grade = slot ? gradeOf(slot.opp, pos) : null;
       const bye = scheduleKnown && !slot;
@@ -282,7 +316,7 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rule
   out.sort((a, b) => b.value - a.value || b.perWeek - a.perWeek);
   await applyMovement(out, `${season}:${week}:${scoringKey(scoring)}`);
 
-  const pool: LabPool = { season, week, weeksLeft, playoffWeeks: PLAYOFF_WEEKS, scoring, players: out, builtAt: new Date().toISOString() };
+  const pool: LabPool = { season, week, weeksLeft, playoffWeeks, scoring, players: out, builtAt: new Date().toISOString() };
   return pool;
 }
 
@@ -372,7 +406,7 @@ export async function sleeperLeaguesFor(username: string) {
 
 export async function fetchSleeperLeague(leagueId: string, sleeperUserId: string | null): Promise<Omit<LabLeague, "key" | "myTeamId"> & { suggestedTeamId: string | null }> {
   if (!/^\d{6,25}$/.test(leagueId)) throw new Error("That doesn't look like a Sleeper league ID.");
-  type SL = { name: string; total_rosters: number; roster_positions: string[]; scoring_settings: Record<string, number>; settings: { waiver_budget?: number; waiver_type?: number } };
+  type SL = { name: string; total_rosters: number; roster_positions: string[]; scoring_settings: Record<string, number>; settings: { waiver_budget?: number; waiver_type?: number; playoff_week_start?: number; playoff_teams?: number; playoff_round_type?: number } };
   type SR = { roster_id: number; owner_id: string | null; players: string[] | null; starters: string[] | null; settings?: { waiver_budget_used?: number } };
   type SU = { user_id: string; display_name: string; metadata?: { team_name?: string } };
   const [league, rosters, users, maps] = await Promise.all([
@@ -411,7 +445,8 @@ export async function fetchSleeperLeague(leagueId: string, sleeperUserId: string
     };
   });
   const mine = sleeperUserId ? rosters.find((r) => r.owner_id === sleeperUserId) : undefined;
-  return { provider: "sleeper", name: league.name, sport: "nfl", scoring, slots, teams, faabBudget, unmatched, refreshedAt: new Date().toISOString(), suggestedTeamId: mine ? String(mine.roster_id) : null };
+  const playoffWeeks = sleeperPlayoffWeeks(league.settings?.playoff_week_start, league.settings?.playoff_teams, league.settings?.playoff_round_type);
+  return { provider: "sleeper", name: league.name, sport: "nfl", scoring, slots, teams, faabBudget, unmatched, refreshedAt: new Date().toISOString(), playoffWeeks, suggestedTeamId: mine ? String(mine.roster_id) : null };
 }
 
 /* ---------------------------------- ESPN ---------------------------------- */
@@ -425,15 +460,25 @@ export function parseEspnLeagueId(input: string) {
   return m ? m[1]! : null;
 }
 
-export async function fetchEspnLeague(leagueId: string): Promise<Omit<LabLeague, "key" | "myTeamId"> & { suggestedTeamId: string | null }> {
+export const ESPN_PRIVATE_MESSAGE = "This ESPN league is private. Add your ESPN login cookies (SWID and espn_s2) below, or have the league manager turn on \"Make league viewable to public\" in ESPN under League → Settings → Basic Settings.";
+
+/** ESPN cookie header from the two login cookies; null when either is missing. */
+export function espnCookie(cred: { swid?: string | null | undefined; espnS2?: string | null | undefined } | null | undefined) {
+  const swid = cred?.swid?.trim(), s2 = cred?.espnS2?.trim();
+  if (!swid || !s2) return null;
+  const wrapped = swid.startsWith("{") ? swid : `{${swid.replace(/[{}]/g, "")}}`;
+  return `SWID=${wrapped}; espn_s2=${s2}`;
+}
+
+export async function fetchEspnLeague(leagueId: string, cookie: string | null = null): Promise<Omit<LabLeague, "key" | "myTeamId"> & { suggestedTeamId: string | null }> {
   const { season } = await nflState();
   const url = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${season}/segments/0/leagues/${leagueId}?view=mTeam&view=mRoster&view=mSettings`;
-  const res = await fetch(url, { headers: UA });
-  if (res.status === 401 || res.status === 403) throw new Error("This ESPN league is private. In ESPN, go to League → Settings → Basic Settings and turn on \"Make league viewable to public\", then try again.");
+  const res = await fetch(url, { headers: cookie ? { ...UA, cookie } : UA });
+  if (res.status === 401 || res.status === 403) throw new Error(cookie ? "ESPN turned down those cookies. Copy SWID and espn_s2 again from a browser where you're signed in to ESPN." : ESPN_PRIVATE_MESSAGE);
   if (res.status === 404) throw new Error("ESPN couldn't find that league for this season.");
   if (!res.ok) throw new Error(`ESPN is unavailable right now (${res.status}).`);
   type ET = { id: number; name?: string; location?: string; nickname?: string; abbrev?: string; owners?: string[]; transactionCounter?: { acquisitionBudgetSpent?: number }; roster?: { entries?: { lineupSlotId: number; playerId: number; playerPoolEntry?: { player?: { defaultPositionId?: number } } }[] } };
-  type EL = { settings?: { name?: string; size?: number; rosterSettings?: { lineupSlotCounts?: Record<string, number> }; scoringSettings?: { scoringItems?: { statId: number; points: number; pointsOverrides?: Record<string, number> }[] }; acquisitionSettings?: { acquisitionBudget?: number; isUsingAcquisitionBudget?: boolean } }; teams?: ET[]; members?: { id: string; displayName?: string }[] };
+  type EL = { settings?: { name?: string; size?: number; scheduleSettings?: { matchupPeriodCount?: number; playoffTeamCount?: number; playoffMatchupPeriodLength?: number }; rosterSettings?: { lineupSlotCounts?: Record<string, number> }; scoringSettings?: { scoringItems?: { statId: number; points: number; pointsOverrides?: Record<string, number> }[] }; acquisitionSettings?: { acquisitionBudget?: number; isUsingAcquisitionBudget?: boolean } }; teams?: ET[]; members?: { id: string; displayName?: string }[] };
   const body = (await res.json()) as EL;
   const maps = await idMaps();
   const counts = body.settings?.rosterSettings?.lineupSlotCounts ?? {};
@@ -472,7 +517,127 @@ export async function fetchEspnLeague(leagueId: string): Promise<Omit<LabLeague,
     };
   });
   if (!teams.length) throw new Error("ESPN returned no teams for that league.");
-  return { provider: "espn", name: body.settings?.name ?? `ESPN league ${leagueId}`, sport: "nfl", scoring, slots: slots.length ? slots : DEFAULT_SLOTS, teams, faabBudget, unmatched, refreshedAt: new Date().toISOString(), suggestedTeamId: null };
+  const sched = body.settings?.scheduleSettings;
+  const playoffWeeks = espnPlayoffWeeks(sched?.matchupPeriodCount, sched?.playoffTeamCount, sched?.playoffMatchupPeriodLength);
+  return { provider: "espn", name: body.settings?.name ?? `ESPN league ${leagueId}`, sport: "nfl", scoring, slots: slots.length ? slots : DEFAULT_SLOTS, teams, faabBudget, unmatched, refreshedAt: new Date().toISOString(), playoffWeeks, suggestedTeamId: null };
+}
+
+/* ------------------------------ MyFantasyLeague ------------------------------ */
+
+const MFL_IDS_URL = "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv";
+
+/** Split one CSV line (quoted fields allowed). */
+function csvCells(line: string) {
+  const out: string[] = [];
+  let cur = "", quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/**
+ * MFL player id → Sleeper / ESPN ids from the public DynastyProcess id table,
+ * kept for a day. Players are matched by id through it, never by name.
+ */
+async function mflIdTable(): Promise<Record<string, { sleeper: string | null; espn: string | null }>> {
+  const { durableFeed } = await import("./lab-cache.server");
+  return durableFeed("mfl-id-table", 24 * 3600_000, 7 * 24 * 3600_000, async () => {
+    const res = await fetch(MFL_IDS_URL, { headers: { "user-agent": UA["user-agent"] } });
+    if (!res.ok) throw new Error("The MyFantasyLeague player list is unavailable right now. Try again in a few minutes.");
+    const lines = (await res.text()).split(/\r?\n/).filter(Boolean);
+    const head = csvCells(lines[0] ?? "");
+    const at = (k: string) => head.indexOf(k);
+    const iM = at("mfl_id"), iS = at("sleeper_id"), iE = at("espn_id");
+    if (iM < 0) throw new Error("The MyFantasyLeague player list changed format.");
+    const out: Record<string, { sleeper: string | null; espn: string | null }> = {};
+    for (const line of lines.slice(1)) {
+      const c = csvCells(line);
+      const m = c[iM]?.trim();
+      if (!m || m === "NA") continue;
+      const clean = (v: string | undefined) => (v && v !== "NA" ? v.trim().replace(/\.0$/, "") : null);
+      out[m] = { sleeper: iS >= 0 ? clean(c[iS]) : null, espn: iE >= 0 ? clean(c[iE]) : null };
+    }
+    return out;
+  });
+}
+
+async function mflJson<T>(season: number, query: string): Promise<T> {
+  const res = await fetch(`https://api.myfantasyleague.com/${season}/export?${query}&JSON=1`, { headers: UA });
+  if (res.status === 404) throw new Error("MyFantasyLeague couldn't find that league for this season.");
+  if (!res.ok) throw new Error(`MyFantasyLeague is unavailable right now (${res.status}).`);
+  const body = (await res.json()) as T & { error?: { $t?: string } | string };
+  const err = typeof body.error === "string" ? body.error : body.error?.$t;
+  if (err) throw new Error(/private|password|login/i.test(err) ? "This MyFantasyLeague league is private. Ask the commissioner to make it public, or type your team in instead." : `MyFantasyLeague: ${err}`);
+  return body;
+}
+
+export function parseMflLeagueId(input: string) {
+  const s = input.trim();
+  const m = s.match(/[?&]L=(\d{4,6})/i) ?? s.match(/\/home\/(\d{4,6})/i) ?? s.match(/^(\d{4,6})$/);
+  return m ? m[1]! : null;
+}
+
+const list = <T,>(v: T | T[] | undefined | null): T[] => (Array.isArray(v) ? v : v ? [v] : []);
+
+export async function fetchMflLeague(leagueId: string, scoringIn?: Partial<LabScoring> | null): Promise<Omit<LabLeague, "key" | "myTeamId"> & { suggestedTeamId: string | null }> {
+  if (!/^\d{4,6}$/.test(leagueId)) throw new Error("That doesn't look like a MyFantasyLeague league ID.");
+  const { season } = await nflState();
+  type MflLeague = { league?: { name?: string; lastRegularSeasonWeek?: string; franchises?: { franchise?: { id: string; name?: string; owner_name?: string }[] | { id: string; name?: string; owner_name?: string } }; starters?: { count?: string; position?: { name: string; limit: string }[] | { name: string; limit: string } } } };
+  type MflRosters = { rosters?: { franchise?: { id: string; player?: { id: string; status?: string }[] | { id: string; status?: string } }[] | { id: string; player?: { id: string; status?: string }[] | { id: string; status?: string } } } };
+  type MflPlayers = { players?: { player?: { id: string; position?: string; team?: string }[] } };
+  const [lg, rs, ids, maps, mflPlayers] = await Promise.all([
+    mflJson<MflLeague>(season, `TYPE=league&L=${leagueId}`),
+    mflJson<MflRosters>(season, `TYPE=rosters&L=${leagueId}`),
+    mflIdTable(),
+    idMaps(),
+    import("./lab-cache.server").then(({ durableFeed }) => durableFeed(`mfl-defenses:${season}`, 24 * 3600_000, 7 * 24 * 3600_000, async () => {
+      const body = await mflJson<MflPlayers>(season, "TYPE=players");
+      return Object.fromEntries((body.players?.player ?? []).filter((p) => p.position === "Def" && p.team).map((p) => [p.id, p.team!]));
+    })).catch(() => ({} as Record<string, string>)),
+  ]);
+  const league = lg.league;
+  if (!league) throw new Error("MyFantasyLeague returned no league.");
+  // Starting lineup: each position's minimum, the rest as flex spots.
+  const starters = league.starters;
+  const total = Math.round(Number(starters?.count)) || 9;
+  const slots: string[] = [];
+  let qbMax = 1;
+  for (const pos of list(starters?.position)) {
+    const [lo, hi] = String(pos.limit).split("-").map((x) => Math.round(Number(x)) || 0);
+    const name = pos.name === "Def" ? "DEF" : pos.name === "PK" ? "K" : pos.name.toUpperCase();
+    if (name === "QB") qbMax = hi ?? lo ?? 1;
+    for (let i = 0; i < (lo ?? 0); i++) slots.push(name);
+  }
+  const superflex = qbMax > 1;
+  while (slots.length < total) slots.push(superflex && !slots.includes("SUPERFLEX") ? "SUPERFLEX" : "FLEX");
+  const teamsList = list(league.franchises?.franchise);
+  const scoring = normalizeScoring({ ...(scoringIn ?? {}), superflex: superflex || Boolean(scoringIn?.superflex), teams: teamsList.length || 12 });
+  let unmatched = 0;
+  const rosterBy = new Map(list(rs.rosters?.franchise).map((f) => [f.id, list(f.player)]));
+  const teams: LabTeam[] = teamsList.map((f) => {
+    const playerIds: string[] = [];
+    for (const pl of rosterBy.get(f.id) ?? []) {
+      const def = mflPlayers[pl.id];
+      const x = ids[pl.id];
+      const id = def ? maps.defense.get(canonicalTeamCode(def) ?? def) : (x?.sleeper ? maps.sleeper.get(x.sleeper) : undefined) ?? (x?.espn ? maps.espn.get(x.espn) : undefined);
+      if (id) playerIds.push(id);
+      else unmatched++;
+    }
+    return { id: f.id, name: f.name || `Team ${f.id}`, owner: f.owner_name ?? "", playerIds, starters: [], faabLeft: null };
+  });
+  if (!teams.length) throw new Error("MyFantasyLeague returned no teams for that league.");
+  const last = Math.round(Number(league.lastRegularSeasonWeek));
+  const playoffWeeks = Number.isFinite(last) && last > 0 ? normalizePlayoffWeeks([last + 1, last + 2, last + 3].filter((w) => w <= 17)) : normalizePlayoffWeeks(null);
+  return { provider: "mfl", name: league.name ?? `MFL league ${leagueId}`, sport: "nfl", scoring, slots, teams, faabBudget: null, unmatched, refreshedAt: new Date().toISOString(), playoffWeeks, suggestedTeamId: null };
 }
 
 /* ------------------------------- App leagues ------------------------------ */
@@ -500,7 +665,7 @@ export async function appLeagueCore(leagueId: string): Promise<LabLeague> {
   const db = await admin();
   const [{ data: league }, { data: settings }, { data: teams }, { data: spots }] = await Promise.all([
     db.from("leagues").select("name, sport").eq("id", leagueId).maybeSingle(),
-    db.from("league_settings").select("roster_slots_json, scoring_json, waiver_json, team_count").eq("league_id", leagueId).maybeSingle(),
+    db.from("league_settings").select("roster_slots_json, scoring_json, waiver_json, team_count, schedule_json").eq("league_id", leagueId).maybeSingle(),
     db.from("teams_v2").select("id, name, owner_user_id, faab_balance").eq("league_id", leagueId),
     db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId),
   ]);
@@ -514,5 +679,7 @@ export async function appLeagueCore(leagueId: string): Promise<LabLeague> {
   const byTeam = new Map<string, string[]>();
   for (const s of spots ?? []) (byTeam.get(s.team_id) ?? byTeam.set(s.team_id, []).get(s.team_id)!).push(s.player_id);
   const labTeams: LabTeam[] = (teams ?? []).map((t) => ({ id: t.id, name: t.name, owner: "", playerIds: byTeam.get(t.id) ?? [], starters: [], faabLeft: faabBudget !== null ? n(t.faab_balance) : null }));
-  return { key: `app:${leagueId}`, provider: "app", name: league?.name ?? "My league", sport: "nfl", scoring, slots: slots.length ? slots : DEFAULT_SLOTS, teams: labTeams, myTeamId: null, faabBudget, unmatched: 0, refreshedAt: new Date().toISOString() };
+  const sched = (settings?.schedule_json ?? {}) as { playoff_weeks?: unknown };
+  const playoffWeeks = normalizePlayoffWeeks(sched.playoff_weeks);
+  return { key: `app:${leagueId}`, provider: "app", name: league?.name ?? "My league", sport: "nfl", scoring, slots: slots.length ? slots : DEFAULT_SLOTS, teams: labTeams, myTeamId: null, faabBudget, unmatched: 0, refreshedAt: new Date().toISOString(), playoffWeeks };
 }

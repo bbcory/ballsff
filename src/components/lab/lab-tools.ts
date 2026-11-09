@@ -34,7 +34,7 @@ export const LAB_TOOLS: LabTool[] = [
   { key: "ros", to: "/lab/ros", label: "Rest of season", blurb: "With weekly moves", group: "Rankings", icon: BarChart3, keywords: ["ros", "rest of season", "dynasty", "value"] },
   { key: "boom-bust", to: "/lab/boom-bust", label: "Boom/Bust", blurb: "Floors and ceilings", group: "Rankings", icon: Activity, keywords: ["boom", "bust", "steady", "volatile", "consistent"] },
   { key: "leaders", to: "/lab/leaders", label: "Leaders", blurb: "Targets and touches", group: "Rankings", icon: Target, keywords: ["targets", "touches", "carries", "air yards", "leaders", "red zone"] },
-  { key: "playoffs", to: "/lab/playoffs", label: "Playoffs", blurb: "Weeks 15–17", group: "Schedule", icon: Trophy, keywords: ["playoffs", "championship", "week 15", "week 16", "week 17"] },
+  { key: "playoffs", to: "/lab/playoffs", label: "Playoffs", blurb: "Your playoff weeks", group: "Schedule", icon: Trophy, keywords: ["playoffs", "championship", "week 15", "week 16", "week 17"] },
   { key: "sos", to: "/lab/sos", label: "Schedule", blurb: "Strength by position", group: "Schedule", icon: CalendarRange, keywords: ["sos", "strength of schedule", "schedule"] },
   { key: "byes", to: "/lab/byes", label: "Byes", blurb: "Plan every week", group: "Schedule", icon: CalendarDays, keywords: ["bye", "byes", "planner"] },
   { key: "points-allowed", to: "/lab/points-allowed", label: "Points allowed", blurb: "By defense", group: "Matchups", icon: Shield, keywords: ["dvp", "points allowed", "matchup"] },

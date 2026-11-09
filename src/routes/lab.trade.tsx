@@ -10,11 +10,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { MirrorBar } from "@/components/charts/kit";
-import { Card, GradeChip, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, ShareButton, TeamToggle, Verdict, Why, shareLabCard } from "@/components/lab/lab-ui";
+import { Card, GradeChip, GradeLegend, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, ShareButton, TeamToggle, Verdict, Why, shareLabCard } from "@/components/lab/lab-ui";
 import { bumpLabTrending, createLabPoll } from "@/lib/lab.functions";
-import { checkTrade, findTrades, makeFair, myTeam, packageValue, tradeVerdict, type LabPlayer } from "@/lib/lab";
+import { checkTrade, findTrades, makeFair, myTeam, packageValue, playoffLabel, tradeVerdict, type LabPlayer } from "@/lib/lab";
 import { availability, depthChart, type RoleInfo } from "@/lib/player-context";
 import { playerPhotoSources } from "@/lib/player-photo";
+import { ActInLeague } from "@/components/lab/league-actions";
 import { TradeImageDialog } from "@/components/trade/trade-image-dialog";
 import type { TradeCardPlayer } from "@/lib/trade-card";
 
@@ -141,7 +142,7 @@ function Calculator() {
         <>
           <section className={`mt-3 rounded-2xl border p-3 ${verdict === "Fair" ? "border-lab/40 bg-lab/5" : "border-border bg-surface-1"}`}>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Verdict</span>
+              <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Verdict <GradeLegend kind="trade" /></span>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${verdict === "Fair" ? "bg-lab/20 text-lab" : verdict === "Slight edge" ? "bg-warning/20 text-warning" : "bg-destructive/20 text-destructive"}`}>{verdict}</span>
             </div>
             <div className="mt-1 flex items-center gap-3">
@@ -184,7 +185,7 @@ function Calculator() {
 
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Compare label="Rest of season pts" a={sg.ros} b={sr.ros} />
-            <Compare label="Playoff pts (15–17)" a={sg.playoffs} b={sr.playoffs} />
+            <Compare label={`Playoff pts (${playoffLabel(pool.playoffWeeks, true)})`} a={sg.playoffs} b={sr.playoffs} />
           </div>
 
           {lineup && (
@@ -241,7 +242,7 @@ function Calculator() {
                 showBar: !!on.split,
                 stats: on.stats ? [
                   { label: "Rest of season pts", a: fmt(sg.ros), b: fmt(sr.ros), better: sg.ros === sr.ros ? null : sg.ros > sr.ros ? "a" as const : "b" as const },
-                  { label: "Playoff pts (15–17)", a: fmt(sg.playoffs), b: fmt(sr.playoffs), better: sg.playoffs === sr.playoffs ? null : sg.playoffs > sr.playoffs ? "a" as const : "b" as const },
+                  { label: `Playoff pts (${playoffLabel(pool.playoffWeeks, true)})`, a: fmt(sg.playoffs), b: fmt(sr.playoffs), better: sg.playoffs === sr.playoffs ? null : sg.playoffs > sr.playoffs ? "a" as const : "b" as const },
                   ...(lineup && on.lineup ? [{ label: "My lineup / wk", a: fmt(lineup.lineupBefore), b: fmt(lineup.lineupAfter), better: lineup.lineupDelta > 0 ? "b" as const : lineup.lineupDelta < 0 ? "a" as const : null }] : []),
                 ] : [],
                 notes: on.notes ? [...sg.risks, ...sr.risks].slice(0, 3) : [],
@@ -260,8 +261,9 @@ function Calculator() {
                 <ShareButton label="Public link" onShare={() => void navigator.clipboard.writeText(u.toString()).then(() => toast.success("Link copied — anyone can open it")).catch(() => toast.error("Couldn't copy the link"))} />
               </>;
             })()}
+            {personal && partner && <ActInLeague league={league} action={{ kind: "trade", teamId: partner.id, send: give.map((p) => p.id), receive: get.map((p) => p.id) }} />}
             <button type="button" onClick={() => void save()} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Bookmark className="h-3.5 w-3.5" /> Save</button>
-            <button type="button" onClick={() => void poll({ data: { kind: "trade", question: `Would you do ${give.map((p) => p.name).join(" + ")} for ${get.map((p) => p.name).join(" + ")}?`, options: ["Accept", "Decline"] } }).then(() => toast.success("Sent to your friends")).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends</button>
+            <button type="button" onClick={() => void poll({ data: { kind: "trade", question: `Would you do ${give.map((p) => p.name).join(" + ")} for ${get.map((p) => p.name).join(" + ")}?`, options: ["Accept", "Decline"] } }).then((r) => (r.friends === 0 ? toast.message("Poll saved, but none of your friends follow you back yet — only mutual follows get it.") : toast.success(r.friends ? `Sent to ${r.friends} friend${r.friends === 1 ? "" : "s"}` : "Poll saved"))).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends</button>
             {(give.length || get.length) > 0 && <button type="button" onClick={() => set([], [])} className="inline-flex h-9 items-center px-3 text-xs font-semibold text-muted-foreground">Clear</button>}
           </div>
         </>
@@ -330,7 +332,7 @@ function Finder() {
   const others = useMemo(() => (league?.teams ?? []).filter((t) => t.id !== team?.id).map((t) => ({ id: t.id, name: t.name, roster: t.playerIds.map((id) => byId.get(id)).filter(Boolean) as LabPlayer[] })), [league, team, byId]);
   const ideas = useMemo(() => (roster.length && others.length ? findTrades(roster, others, slots, { ...(target ? { target: target.id } : {}), ...(move ? { move: move.id } : {}), limit: 20 }) : []), [roster, others, slots, target, move]);
   if (poolLoading || !pool) return <Loading />;
-  if (!league || league.provider === "manual" || !roster.length) return <Verdict tone="ok" title="Connect a league to find trades">The finder checks every other team's roster, so it needs a BB, Sleeper or ESPN league.</Verdict>;
+  if (!league || league.provider === "manual" || !roster.length) return <Verdict tone="ok" title="Connect a league to find trades">The finder checks every other team's roster, so it needs a BB, Sleeper, ESPN or MyFantasyLeague league.</Verdict>;
   const theirs = others.flatMap((t) => t.roster);
   return (
     <div>
@@ -341,12 +343,15 @@ function Finder() {
       <Verdict tone="ok" title={ideas.length ? `${ideas.length} deals that help you` : "No clean deals right now"}>Only shows trades within about 12% on value where the other team's lineup doesn't get worse.</Verdict>
       <div className="space-y-2">
         {ideas.map((i, k) => (
-          <button key={k} type="button" onClick={() => void navigate({ to: "/lab/trade", search: { give: i.give.map((p) => p.id).join(","), get: i.get.map((p) => p.id).join(",") } })} className="w-full rounded-2xl border border-border bg-surface-1 p-3 text-left">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>With {i.teamName}</span><span className="font-bold text-success">+{i.myGain} pts/wk for you</span></div>
-            <p className="mt-1 text-sm"><span className="text-muted-foreground">Give</span> <b>{i.give.map((p) => p.name).join(" + ")}</b></p>
-            <p className="text-sm"><span className="text-muted-foreground">Get</span> <b>{i.get.map((p) => p.name).join(" + ")}</b></p>
-            <p className="mt-1 text-[11px] text-muted-foreground">Their lineup: {i.theirGain >= 0 ? "+" : ""}{i.theirGain} pts/wk</p>
-          </button>
+          <div key={k} className="rounded-2xl border border-border bg-surface-1 p-3">
+            <button type="button" onClick={() => void navigate({ to: "/lab/trade", search: { give: i.give.map((p) => p.id).join(","), get: i.get.map((p) => p.id).join(",") } })} className="w-full text-left">
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>With {i.teamName}</span><span className="font-bold text-success">+{i.myGain} pts/wk for you</span></div>
+              <p className="mt-1 text-sm"><span className="text-muted-foreground">Give</span> <b>{i.give.map((p) => p.name).join(" + ")}</b></p>
+              <p className="text-sm"><span className="text-muted-foreground">Get</span> <b>{i.get.map((p) => p.name).join(" + ")}</b></p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Their lineup: {i.theirGain >= 0 ? "+" : ""}{i.theirGain} pts/wk · tap to grade it</p>
+            </button>
+            <ActInLeague league={league} action={{ kind: "trade", teamId: i.teamId, send: i.give.map((p) => p.id), receive: i.get.map((p) => p.id) }} className="mt-2 inline-flex h-8 items-center gap-1 rounded-lg bg-lab px-3 text-[11px] font-semibold text-lab-foreground" />
+          </div>
         ))}
       </div>
     </div>
@@ -357,7 +362,8 @@ function Saved() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["lab", "saved"], queryFn: async () => (await supabase.from("lab_saved_trades").select("*").order("created_at", { ascending: false }).limit(50)).data ?? [] });
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading) return <Loading standalone />;
+  if (q.error) return <Loading error="Couldn't load your saved trades." onRetry={() => void q.refetch()} />;
   if (!q.data?.length) return <p className="py-8 text-center text-sm text-muted-foreground">Saved trades show up here.</p>;
   return (
     <div className="space-y-2">

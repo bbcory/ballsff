@@ -6,7 +6,7 @@ import { ArrowDownRight, ArrowUpRight, Plus, X } from "lucide-react";
 
 import { getLabDailyData, listMyDailyLeagues } from "@/lib/lab.functions";
 import { readDeal } from "@/lib/trade-engine";
-import { LAB_DAILY_SPORTS, buySellBoard, depthRooms, dvpGroup, dvpGroups, scheduleStrength, isHurtOut, usageJump, usageLabel, isLabDailySport, startScore, streamScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
+import { LAB_DAILY_SPORTS, gamesLeftThisWeek, leagueWeekEnd, weekScore, buySellBoard, depthRooms, dvpGroup, dvpGroups, scheduleStrength, isHurtOut, usageJump, usageLabel, isLabDailySport, startScore, streamScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
 import { BigStat, Card, Chip, Empty, Loading, Note, Segmented, ToolPage, Verdict } from "@/components/lab/lab-ui";
 import { Input } from "@/components/ui/input";
 import { BasketballAnalytics } from "@/components/lab/basketball-analytics";
@@ -22,10 +22,18 @@ const NOT_COLLEGE: Tab[] = ["schedule"];
 const BACKUP_SPORTS = ["nhl", "mlb"];
 
 export const Route = createFileRoute("/lab/sport/$sport")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab; player?: string } => ({
-    ...(TABS.includes(s["tab"] as Tab) ? { tab: s["tab"] as Tab } : {}),
-    ...(typeof s["player"] === "string" ? { player: s["player"].replace(/\D/g, "").slice(0, 16) } : {}),
-  }),
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab; player?: string; give?: string; get?: string; ss?: string } => {
+    // Trade and Start/Sit picks live in the link so they survive tab switches and Back.
+    const ids = (v: unknown) => (typeof v === "string" ? v.split(",").map((x) => x.replace(/[^\w-]/g, "").slice(0, 24)).filter(Boolean).slice(0, 6).join(",") : "");
+    const give = ids(s["give"]), get = ids(s["get"]), ss = ids(s["ss"]);
+    return {
+      ...(TABS.includes(s["tab"] as Tab) ? { tab: s["tab"] as Tab } : {}),
+      ...(typeof s["player"] === "string" ? { player: s["player"].replace(/\D/g, "").slice(0, 16) } : {}),
+      ...(give ? { give } : {}),
+      ...(get ? { get } : {}),
+      ...(ss ? { ss } : {}),
+    };
+  },
   beforeLoad: ({ params }) => {
     if (!isLabDailySport(params.sport)) throw notFound();
   },
@@ -81,7 +89,7 @@ function SportLab() {
       )}
       <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3">
         {TABS.filter((t) => (!NBA_ONLY.includes(t) || sport === "nba") && !(sport === "ncaaf" && NOT_COLLEGE.includes(t)) && (t !== "backups" || BACKUP_SPORTS.includes(sport))).map((t) => (
-          <Chip key={t} active={tab === t} onClick={() => void navigate({ search: { tab: t } })}>{TAB_LABEL[t]}</Chip>
+          <Chip key={t} active={tab === t} onClick={() => void navigate({ search: (prev) => ({ ...prev, tab: t }) })}>{TAB_LABEL[t]}</Chip>
         ))}
       </div>
       {q.isLoading ? <Loading /> : q.error || !q.data ? <Empty>Couldn't load {label.toLowerCase()} players right now.</Empty> : (
@@ -393,6 +401,7 @@ function Opportunity({ d }: { d: LabDaily }) {
 
 function Pickups({ d }: { d: LabDaily }) {
   const { chips, keep } = usePos(d);
+  if (d.taken) return <LeaguePickups d={d} chips={chips} keep={keep} />;
   const own = (p: LabDailyPlayer) => p.market?.owned ?? p.rostered;
   const free = d.players.filter((p) => keep(p) && own(p) != null && own(p)! < 50 && !isHurtOut(p.injury));
   const best = [...free].sort((a, b) => b.value - a.value).slice(0, 20);
@@ -419,14 +428,46 @@ function Pickups({ d }: { d: LabDaily }) {
   );
 }
 
-function Picker({ d, onPick, exclude, label }: { d: LabDaily; onPick: (p: LabDailyPlayer) => void; exclude: Set<string>; label: string }) {
+/** With a league picked: its actual free agents, best first, plus games left this week. */
+function LeaguePickups({ d, chips, keep }: { d: LabDaily; chips: React.ReactNode; keep: (p: LabDailyPlayer) => boolean }) {
+  const taken = new Set(d.taken ?? []);
+  const today = d.today ?? new Date().toISOString().slice(0, 10);
+  const end = d.weekEnd ?? leagueWeekEnd(null, today);
+  const games = (p: LabDailyPlayer) => gamesLeftThisWeek(d.schedule?.find((t) => t.team === p.team)?.days, today, end);
+  const free = d.players.filter((p) => keep(p) && !taken.has(p.id) && !isHurtOut(p.injury));
+  const best = [...free].sort((a, b) => b.value - a.value).slice(0, 20);
+  const thisWeek = [...free].map((p) => ({ p, w: weekScore(p, games(p)) })).filter((x) => x.w > 0).sort((a, b) => b.w - a.w).slice(0, 10);
+  return (
+    <>
+      {chips}
+      <Card title={`Free agents in ${d.scoringFrom?.name ?? "your league"}`} right={<span className="text-[10px] text-muted-foreground">not on any team</span>}>
+        {best.length ? (
+          <div className="-mx-3 divide-y divide-border/60">
+            {best.map((p) => <Row key={p.id} p={p} sport={d.sport} sub={`${games(p)} game${games(p) === 1 ? "" : "s"} left this week`} right={<Num v={p.proj} label="proj/g" />} />)}
+          </div>
+        ) : <Empty>No free agents at this position worth a spot.</Empty>}
+      </Card>
+      {thisWeek.length > 0 && (
+        <Card title="Best streams for the rest of this week" className="mt-3" right={<span className="text-[10px] text-muted-foreground">through {end.slice(5).replace("-", "/")}</span>}>
+          <div className="-mx-3 divide-y divide-border/60">
+            {thisWeek.map(({ p, w }) => <Row key={p.id} p={p} sport={d.sport} sub={`${games(p)} game${games(p) === 1 ? "" : "s"} left`} right={<Num v={w} label="pts left" />} />)}
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Picker({ d, onPick, exclude, label, from }: { d: LabDaily; onPick: (p: LabDailyPlayer) => void; exclude: Set<string>; label: string; from?: LabDailyPlayer[] | undefined }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const list = from ?? d.players;
   const hits = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (s.length < 2) return [];
-    return d.players.filter((p) => !exclude.has(p.id) && p.name.toLowerCase().includes(s)).slice(0, 8);
-  }, [q, d.players, exclude]);
+    // From a short list (your roster): show it all before typing.
+    if (s.length < 2) return from ? list.filter((p) => !exclude.has(p.id)).slice(0, 20) : [];
+    return list.filter((p) => !exclude.has(p.id) && p.name.toLowerCase().includes(s)).slice(0, 8);
+  }, [q, list, exclude, from]);
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-[12px] font-semibold text-muted-foreground"><Plus className="h-3.5 w-3.5" />{label}</button>;
   return (
     <div className="rounded-lg border border-border bg-surface-1 p-2">
@@ -441,7 +482,7 @@ function Picker({ d, onPick, exclude, label }: { d: LabDaily; onPick: (p: LabDai
   );
 }
 
-function Side({ d, title, list, set, exclude, nba = false }: { d: LabDaily; title: string; list: LabDailyPlayer[]; set: (l: LabDailyPlayer[]) => void; exclude: Set<string>; nba?: boolean }) {
+function Side({ d, title, list, set, exclude, nba = false, from }: { d: LabDaily; title: string; list: LabDailyPlayer[]; set: (l: LabDailyPlayer[]) => void; exclude: Set<string>; nba?: boolean; from?: LabDailyPlayer[] | undefined }) {
   return (
     <Card title={title}>
       <div className="space-y-1.5">
@@ -452,16 +493,40 @@ function Side({ d, title, list, set, exclude, nba = false }: { d: LabDaily; titl
             <button type="button" aria-label={`Remove ${p.name}`} onClick={() => set(list.filter((x) => x.id !== p.id))}><X className="h-3.5 w-3.5 text-muted-foreground" /></button>
           </div>
         ))}
-        <Picker d={d} label="Add player" exclude={exclude} onPick={(p) => set([...list, p])} />
+        <Picker d={d} label={from ? "Add from my roster" : "Add player"} from={from} exclude={exclude} onPick={(p) => set([...list, p])} />
       </div>
     </Card>
   );
 }
 
+/** Players for ids kept in the link (unknown ids drop out). */
+function useLinkedPlayers(d: LabDaily, key: "give" | "get" | "ss") {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const byId = useMemo(() => new Map(d.players.map((p) => [p.id, p])), [d.players]);
+  const list = (search[key] ?? "").split(",").filter(Boolean).map((id) => byId.get(id)).filter((p): p is LabDailyPlayer => Boolean(p));
+  const set = (next: LabDailyPlayer[]) => {
+    const v = next.map((p) => p.id).join(",");
+    void navigate({
+      search: (prev) => {
+        const out = { ...prev };
+        if (v) out[key] = v;
+        else delete out[key];
+        return out;
+      },
+      replace: true,
+    });
+  };
+  return [list, set] as const;
+}
+
 function Trade({ d }: { d: LabDaily }) {
-  const [give, setGive] = useState<LabDailyPlayer[]>([]);
-  const [get, setGet] = useState<LabDailyPlayer[]>([]);
+  const [give, setGive] = useLinkedPlayers(d, "give");
+  const [get, setGet] = useLinkedPlayers(d, "get");
   const exclude = new Set([...give, ...get].map((p) => p.id));
+  const mineIds = new Set(d.mine ?? []);
+  const myRoster = d.mine?.length ? d.players.filter((p) => mineIds.has(p.id)) : undefined;
+  const theirs = d.mine?.length ? d.players.filter((p) => !mineIds.has(p.id)) : undefined;
   const ready = give.length > 0 && get.length > 0;
   // Every sport now carries trade value above the waiver line; older cached boards fall back to the simple score.
   const lined = d.players.some((p) => (p.trade ?? 0) > 0);
@@ -473,8 +538,8 @@ function Trade({ d }: { d: LabDaily }) {
     return (
       <>
         <div className="grid grid-cols-2 gap-2">
-          <Side d={d} title="You give" list={give} set={setGive} exclude={exclude} nba={lined} />
-          <Side d={d} title="You get" list={get} set={setGet} exclude={exclude} nba={lined} />
+          <Side d={d} title="You give" list={give} set={setGive} exclude={exclude} nba={lined} from={myRoster} />
+          <Side d={d} title="You get" list={get} set={setGet} exclude={exclude} nba={lined} from={theirs} />
         </div>
         {ready && (
           <div className="mt-3 space-y-3">
@@ -500,8 +565,8 @@ function Trade({ d }: { d: LabDaily }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
-        <Side d={d} title="You give" list={give} set={setGive} exclude={exclude} />
-        <Side d={d} title="You get" list={get} set={setGet} exclude={exclude} />
+        <Side d={d} title="You give" list={give} set={setGive} exclude={exclude} from={myRoster} />
+        <Side d={d} title="You get" list={get} set={setGet} exclude={exclude} from={theirs} />
       </div>
       {ready && (
         <div className="mt-3 space-y-3">
@@ -539,14 +604,28 @@ function BuySell({ d }: { d: LabDaily }) {
 }
 
 function StartSit({ d }: { d: LabDaily }) {
-  const [list, setList] = useState<LabDailyPlayer[]>([]);
-  const scored = list.map((p) => ({ p, s: startScore(p) })).sort((x, y) => y.s - x.s);
+  const [list, setList] = useLinkedPlayers(d, "ss");
+  // Weekly points leagues care about every game left this week; daily lineups care about the next one.
+  const weekly = d.sport !== "ncaaf";
+  const [mode, setMode] = useState<"week" | "next">(weekly ? "week" : "next");
+  const today = d.today ?? new Date().toISOString().slice(0, 10);
+  const end = d.weekEnd ?? leagueWeekEnd(null, today);
+  const games = (p: LabDailyPlayer) => gamesLeftThisWeek(d.schedule?.find((t) => t.team === p.team)?.days, today, end);
+  const scoreOf = (p: LabDailyPlayer) => (mode === "week" ? weekScore(p, games(p)) : startScore(p));
+  const scored = list.map((p) => ({ p, s: scoreOf(p) })).sort((x, y) => y.s - x.s);
   const best = scored[0];
+  const mineIds = new Set(d.mine ?? []);
+  const myRoster = d.mine?.length ? d.players.filter((p) => mineIds.has(p.id)) : null;
   return (
     <>
+      {weekly && d.schedule?.length ? <Segmented value={mode} onChange={setMode} options={[{ value: "week", label: `Rest of week (to ${end.slice(5).replace("-", "/")})` }, { value: "next", label: "Next game" }]} /> : null}
       {best && scored.length > 1 && (
-        <Verdict tone={best.s > 0 ? "good" : "bad"} title={best.s > 0 ? `Start ${best.p.name}` : "Nobody here plays soon"}>
-          {best.s > 0 ? `${best.s} projected pts next game${best.p.next ? ` ${best.p.next.home ? "vs" : "@"} ${best.p.next.opp}` : ""}.` : "None of these players has a game in the next two days."}
+        <Verdict tone={best.s > 0 ? "good" : "bad"} title={best.s > 0 ? `Start ${best.p.name}` : mode === "week" ? "Nobody here plays again this week" : "Nobody here plays soon"}>
+          {best.s > 0
+            ? mode === "week"
+              ? `${best.s} projected pts over ${games(best.p)} game${games(best.p) === 1 ? "" : "s"} left this week${scored[1] ? ` vs ${scored[1].s} for ${scored[1].p.name} (${games(scored[1].p)} game${games(scored[1].p) === 1 ? "" : "s"})` : ""}.`
+              : `${best.s} projected pts next game${best.p.next ? ` ${best.p.next.home ? "vs" : "@"} ${best.p.next.opp}` : ""}.`
+            : mode === "week" ? "None of these players has a game left this fantasy week." : "None of these players has a game in the next two days."}
         </Verdict>
       )}
       <div className="mt-3 space-y-2">
@@ -559,13 +638,14 @@ function StartSit({ d }: { d: LabDaily }) {
                 {p.injury ? ` · ${p.injury}` : ""}
               </span>
             </span>
-            <Num v={s || "—"} label="next game" />
+            <Num v={s || "—"} label={mode === "week" ? `${games(p)} gm left` : "next game"} />
             <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setList(list.filter((x) => x.id !== p.id))}><X className="h-4 w-4 text-muted-foreground" /></button>
           </div>
         ))}
         {list.length < 4 && <Picker d={d} label={list.length ? "Add another player" : "Add players to compare"} exclude={new Set(list.map((p) => p.id))} onPick={(p) => setList([...list, p])} />}
+        {list.length < 4 && myRoster && <Picker d={d} label="Add from my roster" from={myRoster} exclude={new Set(list.map((p) => p.id))} onPick={(p) => setList([...list, p])} />}
       </div>
-      <p className="mt-2 text-[10px] text-muted-foreground">Blends projection (60%) with the last 5 games (40%); questionable tags trim it, ruled-out or no game scores zero.</p>
+      <p className="mt-2 text-[10px] text-muted-foreground">Per game: projection (60%) blended with the last 5 games (40%); questionable tags trim it, ruled out scores zero. {mode === "week" ? `Rest of week multiplies that by games left through ${end.slice(5).replace("-", "/")}${d.weekEnd ? ` (${d.scoringFrom?.name ?? "your league"}'s week)` : " (Monday–Sunday)"}.` : "Next game counts only a game in the next two days."}</p>
     </>
   );
 }

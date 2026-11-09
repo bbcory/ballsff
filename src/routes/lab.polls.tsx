@@ -46,7 +46,8 @@ function PollsPage() {
     if (error) toast.error("Voting is closed or not allowed.");
     void qc.invalidateQueries({ queryKey: ["lab", "polls"] });
   };
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading) return <Loading standalone />;
+  if (q.error) return <Loading error="Couldn't load polls." onRetry={() => void q.refetch()} />;
   const polls = q.data ?? [];
   return (
     <div>

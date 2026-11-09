@@ -45,7 +45,8 @@ function TotalsPage() {
     setDay((days.find(([, gs]) => gs.some((g) => g.state !== "post")) ?? days[days.length - 1]!)[0]);
   }, [days, day]);
 
-  if (q.isLoading || !data) return <Loading />;
+  if (!data && q.error) return <Loading error="Couldn't load this week's games and lines." onRetry={() => void q.refetch()} />;
+  if (q.isLoading || !data) return <Loading standalone />;
   const games = days.find(([k]) => k === day)?.[1] ?? [];
   const cur = data.week;
   const done = data.games.filter((g) => g.state === "post" && g.total !== null);

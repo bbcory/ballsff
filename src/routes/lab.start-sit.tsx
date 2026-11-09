@@ -18,6 +18,7 @@ import { lineupSwaps, myTeam, type LabPlayer } from "@/lib/lab";
 import { availability } from "@/lib/player-context";
 import { RangeStrip } from "@/components/charts/kit";
 import { explainStartSit, type StartSitEvidence } from "@/lib/start-sit-reasoning";
+import { ActInLeague } from "@/components/lab/league-actions";
 
 export const Route = createFileRoute("/lab/start-sit")({
   validateSearch: (s: Record<string, unknown>) => ({ ids: typeof s["ids"] === "string" ? s["ids"] : undefined }),
@@ -237,7 +238,7 @@ function StartSitPage() {
       {result?.pick && (
         <div className="mb-3 flex flex-wrap gap-2">
           <ShareButton onShare={() => void shareLabCard({ kicker: `Week ${pool.week} start/sit`, title: `Start ${result.pick?.name ?? ""}`, lines: result.order.map((p) => ({ left: p.name, right: String(p.week) })), footer: verdictText })} />
-          <button type="button" onClick={() => void poll({ data: { kind: "start", question: `Who do I start: ${picked.map((p) => p.name).join(" or ")}?`, options: picked.map((p) => p.name), closesAt: picked.map((p) => p.kickoff).filter(Boolean).sort()[0] ?? null } }).then(() => toast.success("Poll sent to your friends")).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends to vote</button>
+          <button type="button" onClick={() => void poll({ data: { kind: "start", question: `Who do I start: ${picked.map((p) => p.name).join(" or ")}?`, options: picked.map((p) => p.name), closesAt: picked.map((p) => p.kickoff).filter(Boolean).sort()[0] ?? null } }).then((r) => (r.friends === 0 ? toast.message("Poll saved, but none of your friends follow you back yet — only mutual follows get it.") : toast.success(r.friends ? `Sent to ${r.friends} friend${r.friends === 1 ? "" : "s"}` : "Poll saved"))).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends to vote</button>
         </div>
       )}
 
@@ -254,6 +255,7 @@ function StartSitPage() {
               <>
                 <p className="mb-2 text-sm">Make these swaps to gain about <b>{swaps.gain}</b> points:</p>
                 {swaps.start.map((p, i) => <p key={p.id} className="text-sm">Start <b>{p.name}</b> ({p.week}){swaps.sit[i] ? <> over <b>{swaps.sit[i]!.name}</b> ({swaps.sit[i]!.week})</> : null}</p>)}
+                <ActInLeague league={league} action={{ kind: "lineup" }} className="mt-2 inline-flex h-9 items-center gap-1 rounded-xl bg-lab px-3 text-xs font-semibold text-lab-foreground">Make these swaps in {league?.name ?? "your league"}</ActInLeague>
               </>
             ) : <p className="text-sm text-success">Your lineup already matches our best lineup.</p>
           ) : <BestLineup />}

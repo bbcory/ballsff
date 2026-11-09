@@ -19,6 +19,10 @@ interface LabCtx {
   pool: LabPool | null;
   poolLoading: boolean;
   poolError: string | null;
+  /** True while the usage/schedule boards failed and nothing is cached. */
+  intelError: string | null;
+  /** The picked league couldn't be loaded (advice falls back to general). */
+  leagueError: string | null;
   byId: Map<string, LabPlayer>;
   /** My roster as pool players — empty unless "Use my team" is on. */
   roster: LabPlayer[];
@@ -36,6 +40,11 @@ interface LabCtx {
 }
 
 const Ctx = createContext<LabCtx | null>(null);
+
+/** Lab context, or null outside the Lab (shared widgets used in league screens). */
+export function useLabMaybe() {
+  return useContext(Ctx);
+}
 
 export function useLab() {
   const v = useContext(Ctx);
@@ -60,7 +69,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const leaguesQ = useQuery({ queryKey: ["lab", "leagues"], queryFn: () => listFn(), staleTime: 60_000, enabled: hydrated });
-  const leagues = leaguesQ.data ?? [];
+  const leagues = useMemo(() => leaguesQ.data ?? [], [leaguesQ.data]);
 
   // Advice-first: no league unless the user picked one. Clear a saved one that's gone.
   useEffect(() => {
@@ -77,13 +86,16 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const league = leagueKey ? leagueQ.data ?? null : null;
 
   const presetScoring = SCORING_PRESETS.find((p) => p.key === preset)?.scoring ?? SCORING_PRESETS[0]!.scoring;
-  const scoring: LabScoring = league?.scoring ?? { ...DEFAULT_LAB_SCORING, ...presetScoring };
+  const leagueScoring = league?.scoring;
+  const scoring: LabScoring = useMemo(() => leagueScoring ?? { ...DEFAULT_LAB_SCORING, ...presetScoring }, [leagueScoring, presetScoring]);
+  const playoffWeeks = league?.playoffWeeks ?? null;
   const poolQ = useQuery({
-    queryKey: ["lab", "pool", "projection-parity-v2", leagueKey, scoring],
-    queryFn: () => poolFn({ data: { scoring, leagueKey } }),
+    queryKey: ["lab", "pool", "projection-parity-v2", leagueKey, scoring, playoffWeeks],
+    queryFn: () => poolFn({ data: { scoring, leagueKey, playoffWeeks } }),
     enabled: hydrated && (!leagueKey || !leagueQ.isLoading),
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    // Every minute while games are on (projections and injuries move), every 5 otherwise.
+    refetchInterval: (q) => (gamesLive(q.state.data?.players) ? 60_000 : 5 * 60_000),
   });
   const pool = poolQ.data ?? null;
 
@@ -102,8 +114,15 @@ export function LabProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [poolReady, scoringKey, qc, intelFn]);
 
+  const intelQ = useQuery({ queryKey: ["lab", "intel", scoring], queryFn: () => intelFn({ data: { scoring } }), staleTime: 10 * 60_000, enabled: false });
+  const byId = useMemo(() => new Map((pool?.players ?? []).map((p) => [p.id, p])), [pool]);
+  const leaguesRefetch = leaguesQ.refetch, leagueRefetch = leagueQ.refetch, poolRefetch = poolQ.refetch;
+  const leaguesLoading = leaguesQ.isLoading, leagueIsLoading = leagueQ.isLoading, poolIsLoading = poolQ.isLoading;
+  const poolErr = poolQ.error instanceof Error ? poolQ.error.message : poolQ.error ? "Couldn't load the Lab." : null;
+  const intelErr = intelQ.error instanceof Error && !intelQ.data ? intelQ.error.message : null;
+  const leagueErr = leagueKey && leagueQ.error && !leagueQ.data ? (leagueQ.error instanceof Error ? leagueQ.error.message : "Couldn't load that league.") : null;
+
   const value = useMemo<LabCtx>(() => {
-    const byId = new Map((pool?.players ?? []).map((p) => [p.id, p]));
     const team = myTeam(league);
     const teamRoster = (team?.playerIds ?? []).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
     const personal = Boolean(league) && useMyTeam;
@@ -112,7 +131,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
     const free = personal ? (pool?.players ?? []).filter((p) => !rostered.has(p.id)) : (pool?.players ?? []);
     return {
       leagues,
-      leaguesLoading: !hydrated || leaguesQ.isLoading,
+      leaguesLoading: !hydrated || leaguesLoading,
       leagueKey,
       setLeagueKey: (k) => {
         setKey(k);
@@ -120,10 +139,12 @@ export function LabProvider({ children }: { children: ReactNode }) {
         else localStorage.removeItem(KEY_STORE);
       },
       league,
-      leagueLoading: Boolean(leagueKey) && leagueQ.isLoading,
+      leagueLoading: Boolean(leagueKey) && leagueIsLoading,
       pool,
-      poolLoading: !hydrated || poolQ.isLoading,
-      poolError: poolQ.error instanceof Error ? poolQ.error.message : null,
+      poolLoading: !hydrated || poolIsLoading,
+      poolError: poolErr,
+      intelError: intelErr,
+      leagueError: leagueErr,
       byId,
       roster,
       teamRoster,
@@ -142,14 +163,27 @@ export function LabProvider({ children }: { children: ReactNode }) {
       rostered,
       free,
       refetch: () => {
-        void leaguesQ.refetch();
-        void leagueQ.refetch();
-        void poolQ.refetch();
+        void leaguesRefetch();
+        if (leagueKey) void leagueRefetch();
+        void poolRefetch();
       },
     };
-  }, [leagues, hydrated, leaguesQ, leagueKey, league, leagueQ, pool, poolQ, scoring, preset, useMyTeam]);
+  }, [leagues, hydrated, leaguesLoading, leagueKey, league, leagueIsLoading, pool, poolIsLoading, poolErr, intelErr, leagueErr, byId, scoring, preset, useMyTeam, leaguesRefetch, leagueRefetch, poolRefetch]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Any game kicked off in the last 4 hours (or about to): the Lab refreshes faster then. */
+function gamesLive(players: LabPlayer[] | undefined, now = Date.now()) {
+  if (!players?.length) return false;
+  const seen = new Set<string>();
+  for (const p of players) {
+    if (!p.kickoff || seen.has(p.kickoff)) continue;
+    seen.add(p.kickoff);
+    const t = Date.parse(p.kickoff);
+    if (Number.isFinite(t) && now >= t - 15 * 60_000 && now <= t + 4 * 3600_000) return true;
+  }
+  return false;
 }
 
 /** Usage/schedule facts for the extra boards, cached like the pool. */

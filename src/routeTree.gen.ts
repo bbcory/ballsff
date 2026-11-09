@@ -200,6 +200,7 @@ import { Route as ApiPublicHooksRefreshNbaProjectionsRouteImport } from './route
 import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/public/hooks/refresh-news'
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshPffRouteImport } from './routes/api/public/hooks/refresh-pff'
+import { Route as ApiPublicHooksLabAlertsRouteImport } from './routes/api/public/hooks/lab-alerts'
 import { Route as ApiPublicHooksRefreshPublicLabRouteImport } from './routes/api/public/hooks/refresh-public-lab'
 import { Route as ApiPublicHooksRefreshQbSplitsRouteImport } from './routes/api/public/hooks/refresh-qb-splits'
 import { Route as ApiPublicHooksRefreshRemindersRouteImport } from './routes/api/public/hooks/refresh-reminders'
@@ -1206,6 +1207,12 @@ const ApiPublicHooksRefreshPffRoute =
     path: '/api/public/hooks/refresh-pff',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksLabAlertsRoute =
+  ApiPublicHooksLabAlertsRouteImport.update({
+    id: '/api/public/hooks/lab-alerts',
+    path: '/api/public/hooks/lab-alerts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshPublicLabRoute =
   ApiPublicHooksRefreshPublicLabRouteImport.update({
     id: '/api/public/hooks/refresh-public-lab',
@@ -1496,6 +1503,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
+  '/api/public/hooks/lab-alerts': typeof ApiPublicHooksLabAlertsRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
@@ -1701,6 +1709,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
+  '/api/public/hooks/lab-alerts': typeof ApiPublicHooksLabAlertsRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
@@ -1912,6 +1921,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
+  '/api/public/hooks/lab-alerts': typeof ApiPublicHooksLabAlertsRoute
   '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-qb-splits': typeof ApiPublicHooksRefreshQbSplitsRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
@@ -2123,6 +2133,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
+    | '/api/public/hooks/lab-alerts'
     | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-qb-splits'
     | '/api/public/hooks/refresh-reminders'
@@ -2328,6 +2339,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
+    | '/api/public/hooks/lab-alerts'
     | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-qb-splits'
     | '/api/public/hooks/refresh-reminders'
@@ -2538,6 +2550,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
+    | '/api/public/hooks/lab-alerts'
     | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-qb-splits'
     | '/api/public/hooks/refresh-reminders'
@@ -2626,6 +2639,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshNewsRoute: typeof ApiPublicHooksRefreshNewsRoute
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshPffRoute: typeof ApiPublicHooksRefreshPffRoute
+  ApiPublicHooksLabAlertsRoute: typeof ApiPublicHooksLabAlertsRoute
   ApiPublicHooksRefreshPublicLabRoute: typeof ApiPublicHooksRefreshPublicLabRoute
   ApiPublicHooksRefreshQbSplitsRoute: typeof ApiPublicHooksRefreshQbSplitsRoute
   ApiPublicHooksRefreshRemindersRoute: typeof ApiPublicHooksRefreshRemindersRoute
@@ -3984,6 +3998,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshPffRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/lab-alerts': {
+      id: '/api/public/hooks/lab-alerts'
+      path: '/api/public/hooks/lab-alerts'
+      fullPath: '/api/public/hooks/lab-alerts'
+      preLoaderRoute: typeof ApiPublicHooksLabAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-public-lab': {
       id: '/api/public/hooks/refresh-public-lab'
       path: '/api/public/hooks/refresh-public-lab'
@@ -4488,6 +4509,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshNewsRoute: ApiPublicHooksRefreshNewsRoute,
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshPffRoute: ApiPublicHooksRefreshPffRoute,
+  ApiPublicHooksLabAlertsRoute: ApiPublicHooksLabAlertsRoute,
   ApiPublicHooksRefreshPublicLabRoute: ApiPublicHooksRefreshPublicLabRoute,
   ApiPublicHooksRefreshQbSplitsRoute: ApiPublicHooksRefreshQbSplitsRoute,
   ApiPublicHooksRefreshRemindersRoute: ApiPublicHooksRefreshRemindersRoute,
