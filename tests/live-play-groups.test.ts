@@ -23,14 +23,19 @@ const play = (sequence: number, text: string, made: boolean): LivePlay => ({
 });
 
 describe("live play grouping", () => {
-  it("groups adjacent free throws without losing their sequences or text", () => {
+  it("keeps every free throw as its own card (plays are never merged)", () => {
     const rows = groupLivePlays("nba", [play(12, "makes free throw 2 of 2", true), play(11, "misses free throw 1 of 2", false)]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.groupedCount).toBe(2);
-    expect(rows[0]?.groupedMade).toBe(1);
-    expect(rows[0]?.groupedSequences).toEqual([12, 11]);
-    expect(rows[0]?.text).toContain("makes free throw 2 of 2");
-    expect(rows[0]?.text).toContain("misses free throw 1 of 2");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.groupedSequences).toEqual([12]);
+    expect(rows[1]?.groupedSequences).toEqual([11]);
+    expect(rows[0]?.text).toBe("makes free throw 2 of 2");
+  });
+
+  it("returns the same row object for an unchanged play so memoized rows skip re-rendering", () => {
+    const a = play(5, "makes free throw 1 of 1", true);
+    const first = groupLivePlays("nba", [a]);
+    const second = groupLivePlays("nba", [play(6, "jumper", true), a]);
+    expect(second[1]).toBe(first[0]);
   });
 
   it("keeps baseball plate appearances untouched", () => {
