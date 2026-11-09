@@ -213,7 +213,7 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
     setSaving(true);
     try {
       await save({
-        data: { ...next, timezone_offset_minutes: -new Date().getTimezoneOffset() },
+        data: { ...next, timezone_offset_minutes: -new Date().getTimezoneOffset(), time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? null },
       });
     } catch {
       toast.error("Couldn't save that setting.");

@@ -49,3 +49,75 @@ export function groupByUser<T>(entries: Array<{ users: string[]; item: T }>) {
   }
   return map;
 }
+
+/* ---------- Quiet hours and delivery options ---------- */
+
+/** Draft-clock alerts still buzz during quiet hours: missing your pick costs you. */
+export const QUIET_HOURS_BYPASS = new Set(["draft"]);
+
+/**
+ * The user's local hour (0–23). Uses the saved time zone name when there is one,
+ * so daylight saving changes are followed; falls back to the saved offset.
+ */
+export function localHour(now: Date, timeZone: string | null | undefined, offsetMinutes: number) {
+  if (timeZone) {
+    try {
+      const h = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now);
+      const n = Number(h);
+      if (Number.isFinite(n)) return n % 24;
+    } catch {
+      /* unknown zone: use the offset */
+    }
+  }
+  return new Date(now.getTime() + offsetMinutes * 60_000).getUTCHours();
+}
+
+export function inQuietWindow(hour: number, start: number, end: number) {
+  if (start === end) return false;
+  return start < end ? hour >= start && hour < end : hour >= start || hour < end;
+}
+
+/** True when the zone name is a real IANA zone this runtime knows. */
+export function validTimeZone(tz: string) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)+$|^UTC$/.test(tz);
+  } catch {
+    return false;
+  }
+}
+
+export interface DeliveryOptions {
+  /** Drop the push if the phone hasn't received it within this many seconds. */
+  ttlSeconds?: number;
+  /** Lock-screen grouping (iOS thread, Android group). */
+  group?: string;
+  /** A newer push with the same key replaces the old one on the lock screen. */
+  collapseKey?: string;
+  /** iOS: show through Focus modes. */
+  timeSensitive?: boolean;
+}
+
+/** Per-category delivery: short lifetimes for things that go stale, grouping by league/game. */
+export function deliveryFor(category: string, path?: string): DeliveryOptions {
+  const parts = (path ?? "").split("?")[0]!.split("/").filter(Boolean);
+  const group = parts.length >= 2 ? `${parts[0]}-${parts.slice(1, 3).join("-")}`.slice(0, 64) : parts[0] ?? category;
+  switch (category) {
+    case "draft":
+      return { ttlSeconds: 300, group, timeSensitive: true };
+    case "game_alerts":
+      return { ttlSeconds: 1800, group, collapseKey: `${group}-latest`.slice(0, 64) };
+    case "lineup_reminders":
+      return { ttlSeconds: 3 * 3600, group: "lineups", timeSensitive: true };
+    case "trades":
+      return { ttlSeconds: 2 * 86_400, group: "trades" };
+    case "chat_all":
+    case "chat_mentions":
+    case "direct_messages":
+      return { ttlSeconds: 86_400, group };
+    case "player_news":
+      return { ttlSeconds: 6 * 3600, group: "news" };
+    default:
+      return { group };
+  }
+}

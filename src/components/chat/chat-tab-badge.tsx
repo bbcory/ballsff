@@ -16,7 +16,7 @@ export function ChatTabBadge() {
     queryKey: ["social-inbox", user?.id],
     queryFn: () => getSocialInbox(),
     enabled: Boolean(user),
-    refetchInterval: 60_000,
+    refetchInterval: 180_000,
   });
   const total =
     unread.total +

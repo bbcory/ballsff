@@ -1,0 +1,27 @@
+import { useEffect } from "react";
+
+import { useAuth } from "@/lib/auth";
+import { syncTimeZone } from "@/lib/notify.functions";
+
+const KEY = "bb-tz-synced";
+
+/**
+ * Once a day per device, tell the server this phone's time zone so quiet hours
+ * stay right after daylight saving changes or travel. Renders nothing.
+ */
+export function TimeZoneSync() {
+  const { user } = useAuth();
+  useEffect(() => {
+    if (!user) return;
+    let zone = "";
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ""; } catch { return; }
+    if (!zone) return;
+    const offset = -new Date().getTimezoneOffset();
+    const stamp = `${user.id}|${zone}|${offset}|${new Date().toDateString()}`;
+    try { if (localStorage.getItem(KEY) === stamp) return; } catch { /* private mode */ }
+    void syncTimeZone({ data: { timeZone: zone, offset } })
+      .then(() => { try { localStorage.setItem(KEY, stamp); } catch { /* fine */ } })
+      .catch(() => null);
+  }, [user]);
+  return null;
+}

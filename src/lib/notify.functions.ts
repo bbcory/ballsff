@@ -32,6 +32,8 @@ export interface NotifyPrefs extends Record<NotifyKey, boolean> {
   quiet_start: number;
   quiet_end: number;
   timezone_offset_minutes: number;
+  /** IANA zone name from the phone ("America/New_York"); quiet hours follow it through daylight saving. */
+  time_zone?: string | null;
 }
 
 const DEFAULTS: NotifyPrefs = {
@@ -107,6 +109,7 @@ const prefsSchema = z.object({
   quiet_start: z.number().int().min(0).max(23),
   quiet_end: z.number().int().min(0).max(23),
   timezone_offset_minutes: z.number().int().min(-840).max(840),
+  time_zone: z.string().max(64).nullable().optional(),
 });
 
 /** Save the whole settings screen in one go. */
@@ -116,17 +119,42 @@ export const saveNotifyPrefs = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const upsert = (row: Record<string, unknown>) =>
       context.supabase.from("notification_preferences").upsert(row as never, { onConflict: "user_id" });
-    let { error } = await upsert({ ...data, user_id: context.userId });
+    const { validTimeZone } = await import("./notify-burst");
+    const zone = data.time_zone && validTimeZone(data.time_zone) ? data.time_zone : null;
+    const { time_zone: _tz, ...base } = data;
+    let { error } = await upsert({ ...base, ...(zone ? { time_zone: zone } : {}), user_id: context.userId });
+    // Before migration 0211 the time_zone column doesn't exist yet.
+    if (error && /time_zone/.test(error.message)) ({ error } = await upsert({ ...base, user_id: context.userId }));
     // Before a migration adds a newer switch (Cards 0205, Lab 0210), save everything else.
     if (error && /friend_polls|lab_alerts/.test(error.message)) {
-      const { friend_polls: _p, lab_alerts: _l, ...rest } = data;
+      const { friend_polls: _p, lab_alerts: _l, ...rest } = base;
       ({ error } = await upsert({ ...rest, user_id: context.userId }));
     }
     if (error && /cards/.test(error.message)) {
-      const { cards: _cards, friend_polls: _p, lab_alerts: _l, ...rest } = data;
+      const { cards: _cards, friend_polls: _p, lab_alerts: _l, ...rest } = base;
       ({ error } = await upsert({ ...rest, user_id: context.userId }));
     }
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/**
+ * Keep the saved time zone current (travel, daylight saving). Called once a day
+ * per device; only updates people who already have a settings row.
+ */
+export const syncTimeZone = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { timeZone: string; offset: number }) =>
+    z.object({ timeZone: z.string().max(64), offset: z.number().int().min(-840).max(840) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { validTimeZone } = await import("./notify-burst");
+    if (!validTimeZone(data.timeZone)) return { ok: false };
+    const { error } = await context.supabase
+      .from("notification_preferences")
+      .update({ time_zone: data.timeZone, timezone_offset_minutes: data.offset } as never)
+      .eq("user_id", context.userId);
+    if (error) await context.supabase.from("notification_preferences").update({ timezone_offset_minutes: data.offset } as never).eq("user_id", context.userId);
     return { ok: true };
   });
 

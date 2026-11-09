@@ -253,3 +253,25 @@ CREATE TRIGGER teams_v2_name_filter BEFORE INSERT OR UPDATE OF name ON public.te
 DROP TRIGGER IF EXISTS leagues_name_filter ON public.leagues;
 CREATE TRIGGER leagues_name_filter BEFORE INSERT OR UPDATE OF name ON public.leagues
   FOR EACH ROW EXECUTE FUNCTION public.plain_name_filter();
+
+-- 11. Live Activity / badge updates: new notification rows reach the phone over realtime
+--     (RLS still limits each person to their own rows), so the app polls far less.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime')
+     AND NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'user_notifications') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.user_notifications;
+  END IF;
+END $$;
+
+-- 12. Nightly cleanup: old Activity rows, dedupe logs, game alert logs, ended game follows,
+--     rate-limit hits and follow-game timers (4:17 AM Eastern = 9:17 UTC).
+SELECT cron.unschedule('cleanup-nightly') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'cleanup-nightly');
+SELECT cron.schedule('cleanup-nightly', '17 9 * * *', $$
+  select net.http_post(
+    url := 'https://project--a623f38c-023a-4cbc-ac69-a0069916a8a5.lovable.app/api/public/hooks/cleanup-nightly',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-job-token', (select value from public.job_config where key = 'job_token')),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 110000
+  );
+$$);

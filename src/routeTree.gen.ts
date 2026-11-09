@@ -199,6 +199,7 @@ import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksRefreshNbaRouteImport } from './routes/api/public/hooks/refresh-nba'
 import { Route as ApiPublicHooksRefreshNbaProjectionsRouteImport } from './routes/api/public/hooks/refresh-nba-projections'
 import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/public/hooks/refresh-news'
+import { Route as ApiPublicHooksCleanupNightlyRouteImport } from './routes/api/public/hooks/cleanup-nightly'
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshPffRouteImport } from './routes/api/public/hooks/refresh-pff'
 import { Route as ApiPublicHooksLabAlertsRouteImport } from './routes/api/public/hooks/lab-alerts'
@@ -1201,6 +1202,12 @@ const ApiPublicHooksRefreshNewsRoute =
     path: '/api/public/hooks/refresh-news',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksCleanupNightlyRoute =
+  ApiPublicHooksCleanupNightlyRouteImport.update({
+    id: '/api/public/hooks/cleanup-nightly',
+    path: '/api/public/hooks/cleanup-nightly',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshOddsWeatherRoute =
   ApiPublicHooksRefreshOddsWeatherRouteImport.update({
     id: '/api/public/hooks/refresh-odds-weather',
@@ -1508,6 +1515,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
   '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
+  '/api/public/hooks/cleanup-nightly': typeof ApiPublicHooksCleanupNightlyRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
   '/api/public/hooks/lab-alerts': typeof ApiPublicHooksLabAlertsRoute
@@ -1715,6 +1723,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
   '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
+  '/api/public/hooks/cleanup-nightly': typeof ApiPublicHooksCleanupNightlyRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
   '/api/public/hooks/lab-alerts': typeof ApiPublicHooksLabAlertsRoute
@@ -1928,6 +1937,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
   '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
+  '/api/public/hooks/cleanup-nightly': typeof ApiPublicHooksCleanupNightlyRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
   '/api/public/hooks/lab-alerts': typeof ApiPublicHooksLabAlertsRoute
@@ -2141,6 +2151,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-nba'
     | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
+    | '/api/public/hooks/cleanup-nightly'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
     | '/api/public/hooks/lab-alerts'
@@ -2348,6 +2359,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-nba'
     | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
+    | '/api/public/hooks/cleanup-nightly'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
     | '/api/public/hooks/lab-alerts'
@@ -2560,6 +2572,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-nba'
     | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
+    | '/api/public/hooks/cleanup-nightly'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
     | '/api/public/hooks/lab-alerts'
@@ -2650,6 +2663,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshNbaRoute: typeof ApiPublicHooksRefreshNbaRoute
   ApiPublicHooksRefreshNbaProjectionsRoute: typeof ApiPublicHooksRefreshNbaProjectionsRoute
   ApiPublicHooksRefreshNewsRoute: typeof ApiPublicHooksRefreshNewsRoute
+  ApiPublicHooksCleanupNightlyRoute: typeof ApiPublicHooksCleanupNightlyRoute
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshPffRoute: typeof ApiPublicHooksRefreshPffRoute
   ApiPublicHooksLabAlertsRoute: typeof ApiPublicHooksLabAlertsRoute
@@ -4004,6 +4018,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshNewsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/cleanup-nightly': {
+      id: '/api/public/hooks/cleanup-nightly'
+      path: '/api/public/hooks/cleanup-nightly'
+      fullPath: '/api/public/hooks/cleanup-nightly'
+      preLoaderRoute: typeof ApiPublicHooksCleanupNightlyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-odds-weather': {
       id: '/api/public/hooks/refresh-odds-weather'
       path: '/api/public/hooks/refresh-odds-weather'
@@ -4528,6 +4549,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshNbaProjectionsRoute:
     ApiPublicHooksRefreshNbaProjectionsRoute,
   ApiPublicHooksRefreshNewsRoute: ApiPublicHooksRefreshNewsRoute,
+  ApiPublicHooksCleanupNightlyRoute: ApiPublicHooksCleanupNightlyRoute,
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshPffRoute: ApiPublicHooksRefreshPffRoute,
   ApiPublicHooksLabAlertsRoute: ApiPublicHooksLabAlertsRoute,

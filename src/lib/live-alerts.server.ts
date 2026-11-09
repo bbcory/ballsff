@@ -1,6 +1,7 @@
 import { isHoops, isBaseball } from "@/lib/sports-config";
 /** Cross-sport, preference-aware alerts for real games. */
 import { notify } from "./notify.server";
+import { earnedFirstDown, inOvertime, inRedZone, isCloseLate, leadChanged, overtimeTitle, periodEndTitle } from "./game-alert-rules";
 
 type AlertEvent = "start" | "score" | "first_down" | "red_zone" | "turnover" | "card" | "lineup" | "extra_time" | "penalties" | "period_end" | "close" | "final";
 type AlertGame = {
@@ -86,21 +87,37 @@ export async function dispatchGameAlerts() {
       continue;
     }
 
-    const recentCutoff = new Date(Date.now() - 5 * 60_000).toISOString();
+    // Look back 15 minutes (each play is sent once by sequence), so a late job run doesn't miss scores.
+    const recentCutoff = new Date(Date.now() - 15 * 60_000).toISOString();
     const { data: recent } = await db.from("game_plays").select("sequence,period,team,play_type,text,is_scoring,is_turnover,home_score,away_score,down_distance,yard_line,drive_id,created_at")
-      .eq("sport", g.sport).eq("competition", g.competition).eq("external_game_id", g.external_id).gte("created_at", recentCutoff).order("sequence", { ascending: false }).limit(30);
+      .eq("sport", g.sport).eq("competition", g.competition).eq("external_game_id", g.external_id).gte("created_at", recentCutoff).order("sequence", { ascending: false }).limit(60);
     const plays = (recent ?? []).reverse();
+    const hoops = isHoops(g.sport);
+    let prevScore: { home: number; away: number } | null = null;
     for (const p of plays) {
       const text = `${p.play_type ?? ""} ${p.text ?? ""}`.toLowerCase();
-      if (p.is_scoring) sent += await deliver(g, "score", String(p.sequence), `${g.away_code} ${p.away_score} — ${g.home_code} ${p.home_score}`, String(p.text || "Score"), p.team);
+      const score = { home: Number(p.home_score ?? 0), away: Number(p.away_score ?? 0) };
+      if (p.is_scoring) {
+        if (hoops) {
+          // Basketball scores every few seconds: alert on lead changes, not every basket.
+          if (leadChanged(prevScore, score)) sent += await deliver(g, "score", String(p.sequence), `Lead change · ${g.away_code} ${score.away} — ${g.home_code} ${score.home}`, String(p.text || "New leader"), p.team);
+        } else {
+          sent += await deliver(g, "score", String(p.sequence), `${g.away_code} ${score.away} — ${g.home_code} ${score.home}`, String(p.text || "Score"), p.team);
+        }
+      }
+      if (p.is_scoring || score.home !== prevScore?.home || score.away !== prevScore?.away) prevScore = score;
       if (p.is_turnover) sent += await deliver(g, "turnover", String(p.sequence), "Turnover", String(p.text || "Possession changed"), p.team);
-      if ((g.sport === "nfl" || g.sport === "ncaaf") && String(p.down_distance ?? "").startsWith("1st")) sent += await deliver(g, "first_down", String(p.sequence), `${p.team || "Offense"} · First down`, String(p.text || p.down_distance), p.team);
+      if ((g.sport === "nfl" || g.sport === "ncaaf") && earnedFirstDown(p)) sent += await deliver(g, "first_down", String(p.sequence), `${p.team || "Offense"} · First down`, String(p.text || p.down_distance), p.team);
+      // Red zone: once per drive, when the offense first snaps inside the opponent's 20.
+      if ((g.sport === "nfl" || g.sport === "ncaaf") && inRedZone(p.yard_line, p.team)) sent += await deliver(g, "red_zone", `drive-${p.drive_id ?? p.sequence}`, `${p.team} in the red zone`, `${String(p.down_distance ?? "").replace(/\s+at\s+.*$/i, "")} at the ${String(p.yard_line)} · ${line(g)}`.trim(), p.team);
       if (g.sport === "soccer" && /red card/.test(text)) sent += await deliver(g, "card", String(p.sequence), "Red card", String(p.text), p.team);
       if (g.sport === "soccer" && /penalt(y|ies).*shoot|shootout/.test(text)) sent += await deliver(g, "penalties", String(p.sequence), "Penalty shootout", String(p.text));
     }
-    if (g.period > 1) sent += await deliver(g, "period_end", String(g.period - 1), g.sport === "soccer" ? "Halftime" : `End of period ${g.period - 1}`, line(g));
-    const close = Math.abs(g.home_score - g.away_score) <= (isHoops(g.sport) ? 5 : g.sport === "nfl" || g.sport === "ncaaf" ? 8 : 1);
-    if (close && (/([0-1]?:\d{1,2})$/.test(g.clock) || /late|extra|ot/i.test(g.status_detail))) sent += await deliver(g, "close", `${g.period}`, "Close game", `${line(g)} · ${g.clock || g.status_detail}`);
+    const endTitle = g.period > 1 ? periodEndTitle(g.sport, g.period - 1) : null;
+    if (endTitle) sent += await deliver(g, "period_end", String(g.period - 1), endTitle, line(g));
+    if (inOvertime(g)) sent += await deliver(g, "extra_time", "", overtimeTitle(g.sport), `${line(g)} · ${g.status_detail || "Tied after regulation"}`);
+    // Once per game: the first time it's close and late.
+    if (isCloseLate(g)) sent += await deliver(g, "close", "", "Close game", `${line(g)} · ${g.status_detail || g.clock}`);
   }
   return { sent, evaluated, subscriptions: targets.length };
 }

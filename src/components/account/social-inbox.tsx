@@ -20,7 +20,7 @@ export function SocialInbox() {
     queryKey: ["social-inbox", user?.id],
     queryFn: () => getSocialInbox(),
     enabled: Boolean(user),
-    refetchInterval: 60_000,
+    refetchInterval: 180_000,
   });
   const person = (id: string) => query.data?.people.find((p) => p.user_id === id);
   async function answer(id: string, accept: boolean) {

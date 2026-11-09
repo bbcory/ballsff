@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, Inbox, Trophy } from "lucide-react";
 
@@ -13,6 +13,7 @@ import { ActivitySection, useActivity } from "@/components/inbox/activity-sectio
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { LoadingLine } from "@/components/loading";
 import { setAppBadge } from "@/lib/app-badge";
+import { supabase } from "@/integrations/supabase/client";
 
 /** League invites, shown at the top of every inbox. */
 export function LeagueInvitesSection() {
@@ -42,7 +43,7 @@ function useTradeActions() {
     queryKey: ["trade-actions", user?.id],
     queryFn: () => myTradeActions(),
     enabled: Boolean(user),
-    refetchInterval: 60_000,
+    refetchInterval: 180_000,
   });
 }
 
@@ -90,7 +91,7 @@ export function useInboxCount() {
     queryKey: ["social-inbox", user?.id],
     queryFn: () => getSocialInbox(),
     enabled: Boolean(user),
-    refetchInterval: 60_000,
+    refetchInterval: 180_000,
   });
   return (
     (trades.data?.items.length ?? 0) +
@@ -106,6 +107,7 @@ export function InboxButton({ className }: { className: string }) {
   const [open, setOpen] = useState(false);
   const count = useInboxCount();
   useEffect(() => { setAppBadge(count); }, [count]);
+  useInboxRealtime();
   return (
     <>
       <button type="button" aria-label={count ? `Inbox, ${count} new` : "Inbox"} onClick={() => setOpen(true)} className={`relative ${className}`}>
@@ -134,4 +136,26 @@ export function InboxButton({ className }: { className: string }) {
       </Sheet>
     </>
   );
+}
+
+/**
+ * One realtime listener for the badges: any new Activity row (trade offer,
+ * DM, mention, league notice) refreshes the counts right away, so the slow
+ * 3-minute polls are only a safety net.
+ */
+function useInboxRealtime() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`inbox-${user.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_notifications", filter: `user_id=eq.${user.id}` }, () => {
+        void qc.invalidateQueries({ queryKey: ["user-activity", user.id] });
+        void qc.invalidateQueries({ queryKey: ["trade-actions", user.id] });
+        void qc.invalidateQueries({ queryKey: ["social-inbox", user.id] });
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user, qc]);
 }

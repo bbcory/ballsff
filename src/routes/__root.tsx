@@ -33,6 +33,7 @@ import { PageTransition } from "@/components/page-transition";
 import { WarmScreens } from "@/components/warm-screens";
 import { CelebrationHost } from "@/components/celebration";
 import { ConfirmHost } from "@/components/confirm-host";
+import { TimeZoneSync } from "@/components/time-zone-sync";
 import { ActiveLeagueProvider } from "@/lib/active-league";
 
 function NotFoundComponent() {
@@ -138,6 +139,7 @@ function RootComponent() {
         <SplashHandoff />
         <CelebrationHost />
         <ConfirmHost />
+        <TimeZoneSync />
         <GetAppBanner />
         <ErrorReporter />
         <PageTransition scope="root"><Outlet /></PageTransition>

@@ -13,6 +13,14 @@ export interface PushMessage {
   body: string;
   /** In-app path opened when the notification is tapped, e.g. "/chat". */
   path?: string;
+  /** Drop the push if it can't be delivered within this many seconds (stale draft clock, old score). */
+  ttlSeconds?: number;
+  /** Lock-screen grouping key (iOS thread / Android group). */
+  group?: string;
+  /** A newer push with this key replaces the older one. */
+  collapseKey?: string;
+  /** iOS: show through Focus modes. */
+  timeSensitive?: boolean;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -61,12 +69,26 @@ async function sendOneSignal(
     ...(message.path
       ? { data: { path: message.path }, app_url: `bbsports:/${message.path}` }
       : {}),
+    ...(message.ttlSeconds ? { ttl: message.ttlSeconds } : {}),
+    ...(message.group ? { thread_id: message.group, android_group: message.group } : {}),
+    ...(message.collapseKey ? { collapse_id: message.collapseKey } : {}),
+    ...(message.timeSensitive ? { ios_interruption_level: "time_sensitive" } : {}),
+    // The app sets the exact unread count when it opens; each new alert adds one until then.
+    ios_badgeType: "Increase",
+    ios_badgeCount: 1,
   };
-  const res = await fetch(ONESIGNAL_API, {
-    method: "POST",
-    headers: { Authorization: `Key ${keys.apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const post = () =>
+    fetch(ONESIGNAL_API, {
+      method: "POST",
+      headers: { Authorization: `Key ${keys.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  let res = await post();
+  // One retry for rate limits and server hiccups, so the alert isn't simply lost.
+  if (res.status === 429 || res.status >= 500) {
+    await new Promise((r) => setTimeout(r, 1500));
+    res = await post();
+  }
   const text = await res.text();
   if (!res.ok) {
     console.error(`OneSignal send failed [${res.status}]: ${text}`);
@@ -88,6 +110,15 @@ async function sendFcmToken(token: string, message: PushMessage, headers: Record
     token,
     notification: { title: message.title, body: message.body },
     data: message.path ? { path: message.path } : {},
+    ...(message.ttlSeconds || message.collapseKey || message.group
+      ? {
+          android: {
+            ...(message.ttlSeconds ? { ttl: `${message.ttlSeconds}s` } : {}),
+            ...(message.collapseKey ? { collapse_key: message.collapseKey } : {}),
+            ...(message.group ? { notification: { tag: message.collapseKey ?? message.group } } : {}),
+          },
+        }
+      : {}),
   };
   const res = await fetch(`${FCM_GATEWAY_URL}/v1/projects/_/messages:send`, {
     method: "POST",
