@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (night 3): Sport guides ("How it works" on Scores)
+
+**Overlap:** `routes/live.index.tsx` (Rules button next to Search + "How it works" More tile), `routes/live.$gameId.tsx` (pre-game "New to X?" link), `routeTree.gen.ts` (hand-added `/live/guide/$sport`, 11 entries mirroring `/live/stats/$sport`).
+
+- New `lib/sport-guides/` — one file per sport (all 15 SportKeys), loaded on demand; `types.ts`, `index.ts` (loadSportGuide, boldRuns).
+- New `components/live/guide-visuals.tsx`: SVG drawings in theme tokens + tap-through demos (downs, ball/strike count, tennis scoring, foul bonus, hockey and soccer offside).
+- New route `live.guide.$sport.tsx` (loader-backed title, 30-second version, sections with "Think of" player callouts and "In BB Sports" notes, searchable glossary, "Reading our Live screens").
+- `tests/sport-guides.test.ts`: every sport covered, valid visuals, no betting words, balanced bold markers.
+
 ## 2026-11-08 (night 2): Season implications + What-if machine
 
 **Overlap:** `lib/playoff-odds.ts` (simulator now tallies every team's odds under each current-week result → `implications`; new `forced` picks + `gameKey`), `lib/playoff-odds.server.ts` (base inputs cached separately: `oddsBase`, new `getWhatIfOdds`, `remainingSchedule`), `components/league/scores-broadcast.tsx` (stakes chip + pinned "Playoff odds: win → / lose →" line), `routes/_league/scores.index.tsx`, `routes/_league/scores.$week.$home.tsx`, `routes/_league/playoffs.tsx`.

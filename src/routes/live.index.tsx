@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarDays, ChevronDown, ChevronRight, GitCompare, LayoutGrid, Medal, RefreshCw, Search, Settings, Sparkles, Sun, Trophy } from "lucide-react";
+import { BookOpen, BarChart3, CalendarDays, ChevronDown, ChevronRight, GitCompare, LayoutGrid, Medal, RefreshCw, Search, Settings, Sparkles, Sun, Trophy } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { lastScoresSport, rememberScoresSport } from "@/lib/scores-sport";
 import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
@@ -378,6 +378,9 @@ function ScoreboardPage() {
           ))}
         </div>
         <div className="ml-auto flex min-w-0 items-center gap-2.5 overflow-x-auto whitespace-nowrap pr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <Link to="/live/guide/$sport" params={{ sport }} aria-label={`How ${SPORT_LONG_NAMES[sport]} works`} className="flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-2 px-2 text-foreground">
+            <BookOpen className="h-3.5 w-3.5 text-primary" />Rules
+          </Link>
           <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
             <Search className="h-3.5 w-3.5" />
           </button>
@@ -619,6 +622,7 @@ function ScoreboardPage() {
             {showBracket && <MoreTile to="/live/postseason/$sport" params={{ sport }} icon={Trophy} label="Bracket" hint="Postseason" />}
             {isCardSport(sport) && <MoreTile to="/cards" search={{ view: "locker", u: undefined }} icon={Sparkles} label="Cards" hint="Your collection" />}
             {user && <MoreTile to="/today" icon={Sun} label="My Day" hint="Your teams today" />}
+            <MoreTile to="/live/guide/$sport" params={{ sport }} icon={BookOpen} label="How it works" hint={`${SPORT_LONG_NAMES[sport]} rules`} />
             <MoreTile to="/live/leaderboard" icon={Trophy} label="Leaderboards" hint="Picks & games" />
             <MoreTile to="/live/settings" icon={Settings} label="Settings" hint="Sports & alerts" />
           </div>

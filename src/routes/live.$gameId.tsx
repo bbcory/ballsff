@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
-import { isBaseball } from "@/lib/sports-config";
+import { SPORT_LONG_NAMES, isBaseball } from "@/lib/sports-config";
 import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
 import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { CalendarPlus, ChevronRight, MessageCircle, Target, Ticket, Trophy } from "lucide-react";
+import { BookOpen, CalendarPlus, ChevronRight, MessageCircle, Target, Ticket, Trophy } from "lucide-react";
 import { myPlayersInGame, useMyLiveFantasy } from "@/components/live/fantasy-mark";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -512,6 +512,13 @@ function GameCenterPage() {
           {game.status === "pre" && !ufc && preTab === "overview" ? <PregameReady startTime={game.startTime ?? null} statusDetail={game.statusDetail} /> : null}
           {game.status === "pre" && game.startTime && (ufc || preTab === "overview") ? (
             <AddToCalendar title={`${game.away.name} ${ufc ? "vs" : "at"} ${game.home.name}`} start={game.startTime} sport={sport} where={preview?.venue ?? ""} gameId={gameId} competition={activeCompetition} />
+          ) : null}
+          {game.status === "pre" && (ufc || preTab === "overview") ? (
+            <Link to="/live/guide/$sport" params={{ sport }} className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2.5 text-[13px] active:opacity-70">
+              <BookOpen className="h-4 w-4 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1"><b>New to {SPORT_LONG_NAMES[sport]}?</b> <span className="text-muted-foreground">The rules in plain English, with examples.</span></span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </Link>
           ) : null}
           {game.status === "pre" && ufc ? <UfcFightCenter gameId={gameId} /> : null}
           {game.status === "pre" && !ufc && preTab === "overview" ? <LivePicksPanel sport={sport} gameId={gameId} competition={activeCompetition} status="pre" /> : null}
