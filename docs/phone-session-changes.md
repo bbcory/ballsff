@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 — Nightly check: 11-08 changes not logged above
+
+- `700eae2` Creator graphics fit a phone: at most 4 players on a 9:16 story and 3 on a 4:5 or square post (`capSlate` in `post-brief.ts` keeps Start and Sit bands); scoreboards, card pulls and other-sport lists show 4 rows; stat tiles never repeat the hero number; over-full posts are re-picked when the calendar opens.
+- `c5171fd` Content calendar says why it didn't load (0201 / 0202 not applied yet, or the real error code); `ensurePlan` still works without 0202's columns; the "Why these times" and post side panels clear the notch and home bar.
+- `2686d6e` (Lovable) Strict-type fixes in `store-kit.ts` `wrapLines` and `admin_.store.tsx` (guards a missing panel).
+- CI failed on `a9ecaac`, `3ba173a`, `cd652b7` and `bd5bc59`; later commits (`e03ab71`, `ca05cf5`) fixed them and CI has passed on every commit since, including `c30ad1a`.
+- Migrations `0210_lab_audit` and `0211_app_audit_fixes` have no "Applied pending migrations" commit yet — publish in Lovable so they run (`types.ts` will pick up the new tables then).
+
 ## 2026-11-08 (night 6): Full app audit build — part 3 (Creator X posts, Big Baller spend, Points)
 
 **Overlap:** `lib/content-calendar.server.ts` (publishX claims approved/failed → posting before sending, `AlreadySending`, stuck "posting" > 15 min → failed with a check-X note, per-kind late window `lateWindowMs`, missed posts alert the admin), `lib/content-calendar.functions.ts` (xLength check; approve/publish-now handle AlreadySending; creator push on admin notes / send-back), `components/creator/content-calendar.tsx` (X-style count), `lib/x-post.ts` (`xLength` + test), `lib/baller.server.ts` (failed runs carry `ballerMicros`; empty answers throw a clear message), `lib/baller.functions.ts` (records spend of failed runs, still refunds the question), `lib/points.server.ts` (live watch timed on the server via `live_watch_starts`, one claim per 5 s; relaunch gift + challenges run together), `lib/points.functions.ts` (`startLiveWatch`), `lib/use-live-pulse.ts`, `lib/points.ts` (`msUntilEasternMidnight`, `resetCountdown`), `components/cards/packs-store.tsx` (next free pack countdown).
