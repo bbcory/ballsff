@@ -1435,6 +1435,19 @@ html[data-design="premium"] :is(h2, h3, summary).uppercase:is([class*="tracking-
 .social-moment-score { text-align: right; }
 .social-moment-score b { display: block; font-size: 44px; font-weight: 400; line-height: .9; color: var(--creator-gold); }
 .social-moment-score span { font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+/* Feed (4:5) and square: the post's own headline already takes two big lines, so the hero card runs tighter to fit at full size. */
+.social-graphic.creator-portrait .social-moment, .social-graphic.creator-square .social-moment { padding: 16px 18px 14px; }
+.social-graphic.creator-portrait .social-moment-heat, .social-graphic.creator-square .social-moment-heat { padding: 3px 10px; font-size: 11px; }
+.social-graphic.creator-portrait .social-moment-name, .social-graphic.creator-square .social-moment-name { margin-top: 10px; }
+.social-graphic.creator-portrait .social-moment-team, .social-graphic.creator-square .social-moment-team { margin-top: 4px; font-size: 12px; }
+.social-graphic.creator-portrait .social-moment-stat, .social-graphic.creator-square .social-moment-stat { margin-top: 6px; }
+.social-graphic.creator-portrait .social-moment-stat span, .social-graphic.creator-square .social-moment-stat span { font-size: 22px; }
+.social-graphic.creator-portrait .social-moment-chips, .social-graphic.creator-square .social-moment-chips { margin-top: 10px; gap: 6px; }
+.social-graphic.creator-portrait .social-moment-chips span, .social-graphic.creator-square .social-moment-chips span { padding: 4px 10px; font-size: 13px; }
+.social-graphic.creator-portrait .social-moment-foot, .social-graphic.creator-square .social-moment-foot { margin-top: 12px; padding-top: 8px; font-size: 13px; }
+.social-graphic.creator-portrait .social-moment-score b, .social-graphic.creator-square .social-moment-score b { font-size: 36px; }
+.social-graphic.creator-portrait .social-moment-name { font-size: 48px; }
+.social-graphic.creator-portrait .social-moment-stat strong { font-size: 112px; }
 .social-graphic.creator-square .social-moment-name { font-size: 40px; }
 .social-graphic.creator-square .social-moment-stat strong { font-size: 88px; }
 .social-graphic.look-carbon .social-moment { border-radius: 2px; }

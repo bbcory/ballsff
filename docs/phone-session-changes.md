@@ -2,6 +2,10 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part M): Big moment posts fit the Feed (4:5) size
+
+- `src/styles.css` only (Big moment block): in Feed 4:5 and square, the hero card runs tighter (padding, chip and footer spacing; name 48px, stat 112px in 4:5). A one-player Big moment was over the 0.85 fit floor in 4:5 because the two-line post headline plus the 150px stat left too little room, so it showed "Too full to read on a phone" and refused to export. Story size unchanged.
+
 ## 2026-11-09 (part L): Games — every sport current (MLB through 2026, seasons in progress)
 
 - MLB 2023-2026: `scripts/games-data/mlb-espn.ts` reads ESPN game logs from WalrusQuant/sportsleader-data (Parquet release assets; `scripts/games-data/parquet.ts` is a small zstd/gzip Parquet reader for build time only). Doubles, triples, SB/CS, HBP and SF are split game by game from the team's line (checked against Lahman 2022: AB/H/HR/IP/K/GS exact, 2B r=.89, 3B/SB/HBP ~.5-.6, season totals right). ESPN players are linked to Lahman ids on 2022 (same team + season + name), then by a name only one recent Lahman player has; everyone else gets `e<espnId>`. MLB pack now has ESPN headshots (`face`). 2023-25 MVP / Cy Young / ROY in `MLB_AWARDS_RECENT` (build.ts).
