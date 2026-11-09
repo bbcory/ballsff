@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { reloadForNewBuild } from "@/lib/stale-build";
 
 /**
  * Coming back to the app after a while should feel like a fresh open:
@@ -55,11 +56,15 @@ export function LaunchReset() {
         if (at && Date.now() - at >= REFRESH_AFTER_MS) void qc.refetchQueries({ type: "active", stale: true });
       }
     };
+    // Vite reports a screen file that's gone after a Publish: reload once instead of failing the screen.
+    const onPreloadError = (e: Event) => { if (reloadForNewBuild()) e.preventDefault(); };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("pagehide", onVis);
+    window.addEventListener("vite:preloadError", onPreloadError);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pagehide", onVis);
+      window.removeEventListener("vite:preloadError", onPreloadError);
     };
   }, [router, qc]);
   return null;

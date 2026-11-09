@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part P): Featured league scoring follows ESPN; stale-build auto reload
+
+- Cause of BB vs ESPN gaps (wk 10: Chase +1.0, Eagles D/ST +2.0): the featured league's scoring_json never had ESPN's extra rules (receiving-yard game bonus, D/ST yards-allowed brackets). Nothing copied ESPN scoring into it.
+- `espn.server.ts`: `EspnLeague.scoringItems` (from mSettings scoringSettings). Pure `espn-scoring.ts` (+ test): `scoringFromEspn` maps ESPN stat ids → ScoringRules (missing = 0), TE premium from slot-6 override, exclusive 100-199/200+ bonuses turned into our stacking ones, per-N-yard items as per-yard rates, every D/ST TD type → def_td; returns changes + ESPN rules we can't score (40+/50+ yd TD bonuses, return yards).
+- New optional `def_pa_22_27` (ScoringRules; scoring.ts exact + projected brackets): when set, 18-21 uses def_pa_18_27 and 22-27 uses it. Unset = unchanged for every other league.
+- `espn-scoring.server.ts` `syncEspnScoring` (writes only on change); runs first in the nightly `runScoringCheck` (result saved as `scoring_check.scoringSync`) and from Admin → Health "Match ESPN scoring" (`syncEspnScoringRules`, site admin, featured league via new `featuredLeagueId()`).
+- New `lib/stale-build.ts` (+ test): AppError reloads once (max once a minute) on "Importing a module script failed"/chunk errors, and launch-reset handles `vite:preloadError` — an app left open across a Publish no longer shows "This page didn't load" on the next lazy screen.
+
 ## 2026-11-09 (part O): Faster post approvals (review queue, deep links, morning digest)
 
 - `components/creator/content-calendar.tsx`: `ContentCalendar` takes `openPost` / `startReview`. New approval queue (`needsApproval`: ready/submitted, today → +2 days, from its own query `["creator","calendar","queue",…]`), a "N posts need your approval · Review" banner, and `ReviewEditor` that walks the queue in `CalendarEditor` (position "2 of 7", Skip, "Approve & next"; closes with "All caught up"). `CalendarEditor` gains `me`, `position`, `skip()`, and for TikTok posts the admin posts himself (`handPost`: unassigned or assigned to him) approving also saves the graphic (saveImageToPhotos → share sheet → download) and copies the caption (copied before any await so iOS allows it).

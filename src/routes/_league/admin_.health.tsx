@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { syncEspnScoringRules } from "@/lib/espn.functions";
 
 import { useAuth } from "@/lib/auth";
 import { adminDataHealthQuery, adminHealthQuery, adminModelHealthQuery, nflRolloverQuery } from "@/lib/admin-insights.functions";
@@ -121,6 +124,7 @@ function HealthPage() {
 
           <section className="panel p-4">
             <p className="text-sm font-bold">Scores vs ESPN (featured league)</p>
+            <MatchEspnScoring />
             {!sc.data ? (
               <p className="mt-1 text-xs text-muted-foreground">Runs nightly once a week has finished.</p>
             ) : sc.data.diffs.length === 0 ? (
@@ -249,5 +253,25 @@ function ModelHealth({ data, loading }: { data: ModelHealthData | undefined; loa
         )}
       </section>
     </>
+  );
+}
+
+/** Copy ESPN's scoring rules into the featured league (also runs nightly). */
+function MatchEspnScoring() {
+  const sync = useServerFn(syncEspnScoringRules);
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<{ changes: string[]; unsupported: string[] } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  async function go() {
+    setBusy(true); setErr(null);
+    try { setOut(await sync()); } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't reach ESPN."); } finally { setBusy(false); }
+  }
+  return (
+    <div className="mt-2 space-y-1 text-xs">
+      <button type="button" disabled={busy} onClick={() => void go()} className="inline-flex min-h-9 items-center rounded-md border border-input bg-background px-3 font-medium disabled:opacity-60">{busy ? "Checking ESPN…" : "Match ESPN scoring"}</button>
+      {err && <p className="text-destructive">{err}</p>}
+      {out && (out.changes.length ? <><p className="text-success">Updated {out.changes.length} scoring rule{out.changes.length === 1 ? "" : "s"} to match ESPN:</p>{out.changes.map((c) => <p key={c} className="font-mono text-muted-foreground">{c}</p>)}</> : <p className="text-success">Scoring already matches ESPN.</p>)}
+      {out && out.unsupported.length > 0 && <p className="text-warning">ESPN also scores: {out.unsupported.join(", ")}. BB can't score these yet.</p>}
+    </div>
   );
 }

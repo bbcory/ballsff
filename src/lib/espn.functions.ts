@@ -31,3 +31,12 @@ export const applyEspnRosterSync = createServerFn({ method: "POST" })
     await assertFeaturedLeague(data.leagueId);
     return applyEspnRosters(data.leagueId, userId);
   });
+
+/** Owner-only: copy ESPN's scoring rules into the featured league so both score the same. */
+export const syncEspnScoringRules = createServerFn({ method: "POST" })
+  .handler(async () => {
+    await requireSiteAdmin();
+    const { featuredLeagueId } = await import("./espn-roster-sync.server");
+    const { syncEspnScoring } = await import("./espn-scoring.server");
+    return syncEspnScoring(await featuredLeagueId());
+  });

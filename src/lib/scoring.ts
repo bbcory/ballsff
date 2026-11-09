@@ -35,19 +35,22 @@ export const POINTS_ALLOWED_SD = 9.5;
 
 const PA_BRACKETS: Array<[number, keyof ScoringRules]> = [
   [0.5, "def_pa_0"], [6.5, "def_pa_1_6"], [13.5, "def_pa_7_13"], [17.5, "def_pa_14_17"],
-  [27.5, "def_pa_18_27"], [34.5, "def_pa_28_34"], [45.5, "def_pa_35_45"], [Infinity, "def_pa_46_plus"],
+  [21.5, "def_pa_18_27"], [27.5, "def_pa_22_27"], [34.5, "def_pa_28_34"], [45.5, "def_pa_35_45"], [Infinity, "def_pa_46_plus"],
 ];
+
+/** 22-27 points allowed: its own rule when the league splits it (ESPN), else the 18-27 rule. */
+const pa2227 = (s: ScoringRules) => s.def_pa_22_27 ?? s.def_pa_18_27;
 
 /** Points-allowed bracket points: exact for results, probability-weighted for projections. */
 export function pointsAllowedPoints(pa: number, s: ScoringRules, expected = false): number {
   if (!expected) {
-    return pa === 0 ? s.def_pa_0 : pa <= 6 ? s.def_pa_1_6 : pa <= 13 ? s.def_pa_7_13 : pa <= 17 ? s.def_pa_14_17 : pa <= 27 ? s.def_pa_18_27 : pa <= 34 ? s.def_pa_28_34 : pa <= 45 ? s.def_pa_35_45 : s.def_pa_46_plus;
+    return pa === 0 ? s.def_pa_0 : pa <= 6 ? s.def_pa_1_6 : pa <= 13 ? s.def_pa_7_13 : pa <= 17 ? s.def_pa_14_17 : pa <= 21 ? s.def_pa_18_27 : pa <= 27 ? pa2227(s) : pa <= 34 ? s.def_pa_28_34 : pa <= 45 ? s.def_pa_35_45 : s.def_pa_46_plus;
   }
   let prev = 0;
   let total = 0;
   for (const [upper, key] of PA_BRACKETS) {
     const cdf = upper === Infinity ? 1 : normalCdf((upper - pa) / POINTS_ALLOWED_SD);
-    total += (cdf - prev) * (Number(s[key]) || 0);
+    total += (cdf - prev) * (Number(key === "def_pa_22_27" ? pa2227(s) : s[key]) || 0);
     prev = cdf;
   }
   return total;

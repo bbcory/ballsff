@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { browserStorage, signOutEverywhereOrLocal } from "@/lib/session-keeper";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { reportClientError } from "@/lib/client-error-report";
+import { isStaleBuildError, reloadForNewBuild } from "@/lib/stale-build";
 
 function errorText(error: unknown): string {
   if (error instanceof Response) return `Request failed (${error.status})`;
@@ -47,6 +48,12 @@ export function AppError({
     if (!looksLikeAuthProblem(error)) reportClientError(error, { boundary });
   }, [error, boundary]);
 
+  // A screen file from before the last Publish: reload once to get the new build.
+  const staleBuild = isStaleBuildError(error);
+  const [reloading, setReloading] = useState(false);
+  useEffect(() => {
+    if (staleBuild && reloadForNewBuild()) setReloading(true);
+  }, [staleBuild]);
   const authProblem = looksLikeAuthProblem(error);
   // Brand-new accounts have no league yet: send them to the create/join hub
   // instead of stranding them on an error screen.
@@ -58,6 +65,13 @@ export function AppError({
     window.location.replace("/leagues");
   }, [needsLeague]);
 
+  if (reloading) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <p className="text-sm text-muted-foreground">Updating to the newest version…</p>
+      </div>
+    );
+  }
   if (needsLeague) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center px-4">

@@ -12,6 +12,13 @@ async function admin() {
 
 const FEATURED_FALLBACK_LEAGUE_ID = "f1d20746-4f05-4f58-b75b-8d45d309b832";
 
+/** The featured (ESPN-linked) league's id. */
+export async function featuredLeagueId() {
+  const db = await admin();
+  const { data } = await db.from("site_settings").select("value").eq("key", "featured_league_id").maybeSingle();
+  return ((data?.value ?? {}) as { leagueId?: string | null }).leagueId ?? FEATURED_FALLBACK_LEAGUE_ID;
+}
+
 /** The one league this tool may ever touch (Big Balls). */
 export async function assertFeaturedLeague(leagueId: string) {
   const db = await admin();

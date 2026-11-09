@@ -78,6 +78,8 @@ export interface ScoringRules {
   def_pa_7_13: number;
   def_pa_14_17: number;
   def_pa_18_27: number;
+  /** Optional split (ESPN scores 18-21 and 22-27 apart): when set, 22-27 uses this and def_pa_18_27 covers 18-21. */
+  def_pa_22_27?: number;
   def_pa_28_34: number;
   def_pa_35_45: number;
   def_pa_46_plus: number;

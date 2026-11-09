@@ -43,6 +43,8 @@ export interface EspnLeague {
   drafted: boolean;
   teams: EspnTeam[];
   matchups: EspnMatchup[];
+  /** The league's scoring rules as ESPN lists them (only items worth points). */
+  scoringItems: { statId: number; points: number; pointsOverrides?: Record<string, number> }[];
   error: string | null;
 }
 
@@ -135,6 +137,7 @@ export async function fetchEspnLeague(): Promise<EspnLeague> {
     drafted: false,
     teams: [],
     matchups: [],
+    scoringItems: [],
     error: null,
   };
 
@@ -206,6 +209,8 @@ export async function fetchEspnLeague(): Promise<EspnLeague> {
       drafted: Boolean(data["draftDetail"]?.drafted),
       teams,
       matchups,
+      scoringItems: ((data["settings"]?.scoringSettings?.scoringItems ?? []) as any[])
+        .map((i) => ({ statId: num(i.statId), points: num(i.points), ...(i.pointsOverrides && typeof i.pointsOverrides === "object" ? { pointsOverrides: Object.fromEntries(Object.entries(i.pointsOverrides as Record<string, unknown>).map(([k, v]) => [k, num(v)])) } : {}) })),
     };
   } catch (error) {
     return {

@@ -18,6 +18,9 @@ export async function runScoringCheck() {
   const { fetchEspnLeague } = await import("./espn.server");
   const league = await fetchEspnLeague();
   if (league.error) return { skipped: league.error };
+  // Keep our scoring rules on ESPN's first, so every future score matches.
+  const { syncEspnScoring } = await import("./espn-scoring.server");
+  const scoringSync = await syncEspnScoring(leagueId, league).catch((e) => ({ changes: [] as string[], unsupported: [] as string[], error: e instanceof Error ? e.message : String(e) }));
   const { mapEspnTeams } = await import("./espn-import.server");
   const { map } = await mapEspnTeams(leagueId, league);
   const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);
@@ -31,7 +34,7 @@ export async function runScoringCheck() {
   const ours = new Map(((rows ?? []) as { team_id: string; actual: number }[]).map((r) => [r.team_id, Number(r.actual)]));
   const diffs = compareTeamScores(espnScores, ours, teamOf);
 
-  const result = { week: checkWeek, checkedAt: new Date().toISOString(), compared: espnScores.length, diffs };
+  const result = { week: checkWeek, checkedAt: new Date().toISOString(), compared: espnScores.length, diffs, scoringSync };
   await db.from("site_settings").upsert({ key: "scoring_check", value: result, updated_at: new Date().toISOString() }, { onConflict: "key" });
   if (diffs.length) {
     const { once, notify } = await import("./notify.server");
