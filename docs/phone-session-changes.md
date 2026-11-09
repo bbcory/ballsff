@@ -12,6 +12,10 @@ Built on the `games` branch and merged once CI was green.
 
 - New: `lib/games/*` (pure, tested in `lib/games/games.test.ts`: pack format, fitted team-strength model, season sim, Perfect Season, Build-a-Player, 1v1, knowledge games, verification, rewards), `lib/games.server.ts`, `lib/games.functions.ts`, `lib/games-duel.functions.ts`, `components/games/*`, routes `games*.tsx`.
 - Data: `public/games-data/{nba,nfl,wnba}.v1.json` built by `scripts/games-data/fetch.sh` + `build.ts` (run outside the app with bun). Rebuild after each season; bump `PACK_VERSION` if the shape changes.
+## 2026-11-09 (part H): Start screen is fixed (no scroll); section info opens as an overlay
+
+**Overlap:** `routes/start.tsx` — the screen no longer scrolls (`overflow-hidden`, column fills the height, "Ask me each time" pinned to the bottom); the Cards/Lab/Status/Stubs/Games dropdown info now opens as an overlay above the tags (tap outside to close) instead of pushing the page down; the "Go to Cards" / "Play today's games" buttons inside the info were removed (the tag itself opens the section); phones shorter than 740 pt hide the Fantasy/Live bullet lines so everything fits.
+
 ## 2026-11-09 (part G): Retention dashboard, launch-time polish, legal, ship notes
 
 **Overlap:** `lib/admin-insights.server.ts` (`adminEngagement` adds `cohorts`, `active`, `firstDays`), `routes/_league/admin_.engagement.tsx` (daily actives, sign-up week cohorts, what stayers did first), `components/finale/finale-banner.tsx` + `components/brackets/brackets-promo.tsx` (pop-up queries wait 4–6 s after launch), `routes/privacy.tsx` (stub photos, invites, brackets, open leagues, polls), `routes/terms.tsx` (invites, free brackets), `lib/app-config.ts` (terms date → November 9, 2026), `lib/account.functions.ts` (account deletion removes stub photos, bracket entries, poll votes, finale views), `lib/whats-new.ts` (4 highlights), `src/lib/AGENTS.md`.

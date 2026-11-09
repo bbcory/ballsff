@@ -116,9 +116,10 @@ function StartPage() {
   if (!user) return <PublicWelcome />;
 
   return (
-    <main className="h-[100dvh] overflow-y-auto overscroll-contain bg-background px-5 pb-[max(1.5rem,var(--safe-bottom))] pt-[calc(var(--safe-top,0px)+0.75rem)]">
+    // A fixed screen: no scrolling. Everything fits, and the section info opens as an overlay above the tags.
+    <main className="h-[100dvh] overflow-hidden overscroll-none bg-background px-5 pb-[max(1rem,var(--safe-bottom))] pt-[calc(var(--safe-top,0px)+0.75rem)]">
       <Onboarding />
-      <div className="mx-auto flex max-w-md flex-col">
+      <div className="mx-auto flex h-full max-w-md flex-col">
         {/* Compact header so the four section tags and their dropdowns fit on one screen. */}
         <div className="mb-3 flex items-center justify-center gap-3 text-center">
           <BrandLogo className="h-11 w-11" />
@@ -151,7 +152,9 @@ function StartPage() {
         </div>
 
         {/* Cards, Lab, Status, Stubs and Games: equal tags, each with a dropdown that says what it is (Games spans the last row). */}
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="relative mt-4">
+        {info && <button type="button" aria-label="Close" onClick={() => setInfo(null)} className="fixed inset-0 z-10 cursor-default" />}
+        <div className="relative z-20 grid grid-cols-2 gap-2">
           {SECTION_TAGS.map((t) => (
             <div key={t.key} className={`flex items-stretch overflow-hidden rounded-lg border transition-transform active:scale-95 ${t.key === "games" ? "col-span-2" : ""} ${t.tone}`}>
               <button type="button" onClick={() => void navigate(t.go as never)} className="flex min-w-0 flex-1 items-center justify-center gap-1.5 py-2">
@@ -168,26 +171,17 @@ function StartPage() {
         {info && (() => {
           const t = SECTION_TAGS.find((x) => x.key === info)!;
           return (
-            <div className={`mx-auto mt-2 w-full rounded-lg border bg-surface-2 px-3 py-2.5 text-[12px] leading-snug text-muted-foreground ${t.panel}`}>
+            <div className={`absolute inset-x-0 bottom-full z-20 mb-2 max-h-[45dvh] overflow-y-auto rounded-lg border bg-surface-2 px-3 py-2.5 text-[12px] leading-snug text-muted-foreground shadow-2xl ${t.panel}`}>
               <p>{t.blurb}</p>
               {t.points && (
                 <ul className="mt-1.5 space-y-1">
                   {t.points.map((p) => <li key={p} className="flex gap-1.5"><span className={`mt-1.5 h-1 w-1 shrink-0 rounded-full ${t.dot}`} />{p}</li>)}
                 </ul>
               )}
-              {t.key === "cards" && (
-                <Button className="mt-2.5 h-9 w-full" onClick={() => void navigate({ to: "/cards", search: { view: "packs", u: undefined } })}>
-                  {packReady ? "Open today's free pack" : "Go to Cards"}
-                </Button>
-              )}
-              {t.key === "games" && (
-                <Button className="mt-2.5 h-9 w-full" onClick={() => void navigate({ to: "/games" })}>
-                  Play today's games
-                </Button>
-              )}
             </div>
           );
         })()}
+        </div>
 
         {defaultPick !== "choose" && (
           <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-center text-[11px] text-primary">
@@ -195,7 +189,7 @@ function StartPage() {
           </p>
         )}
 
-        <Button variant="ghost" className="mt-4 h-10" onClick={() => saveDefault("choose")}>
+        <Button variant="ghost" className="mt-auto h-10 shrink-0" onClick={() => saveDefault("choose")}>
           Ask me each time
         </Button>
       </div>
@@ -244,7 +238,8 @@ function ChoiceCard({
         </button>
       </div>
       {live}
-      <div className="mt-3 grid gap-1.5">
+      {/* Shorter phones drop the bullet lines so the start screen never needs to scroll. */}
+      <div className="mt-3 grid gap-1.5 [@media(max-height:740px)]:hidden">
         {bullets.map((b) => (
           <p key={b} className="flex items-center gap-2 text-[12px] text-muted-foreground">
             <BarChart3 className="h-3.5 w-3.5 text-primary" /> {b}
