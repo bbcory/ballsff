@@ -15,10 +15,10 @@ import { useGamesSport } from "@/components/games/sport-pref";
 export const Route = createFileRoute("/games/")({
   head: () => ({
     meta: [
-      { title: `Games — 82-0, 17-0, Build-a-Player and daily puzzles | ${APP_NAME}` },
+      { title: `Games — 82-0, 17-0, 162-0, Build-a-Player and daily puzzles | ${APP_NAME}` },
       { name: "description", content: "Draft an unbeaten season from every player since the early 2000s, build a player from spun skills, and play daily ball-knowledge games." },
       { property: "og:title", content: `Games | ${APP_NAME}` },
-      { property: "og:description", content: "82-0, 17-0, Build-a-Player, 1v1, Mystery Player, Grid and more." },
+      { property: "og:description", content: "82-0, 17-0, 162-0, Build-a-Player, 1v1, Mystery Player, Grid and more across the NBA, NFL, MLB, NHL, WNBA and college." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -240,7 +240,7 @@ function GamesHome() {
             {home.data!.recent.map((r) => (
               <li key={r.id} className="flex items-center justify-between py-2 text-[13px]">
                 <span>
-                  <span className="font-display text-base">{gameTitle(r.game, r.sport)}</span> <span className="g-dim">· {r.sport.toUpperCase()} · {r.mode === "daily" ? "Daily" : "Unlimited"}</span>
+                  <span className="font-display text-base">{gameTitle(r.game, r.sport)}</span> <span className="g-dim">· {SPORT_GAMES[r.sport]?.label ?? String(r.sport).toUpperCase()} · {r.mode === "daily" ? "Daily" : "Unlimited"}</span>
                 </span>
                 <span className="font-display text-lg g-accent">{r.line}</span>
               </li>
@@ -255,14 +255,17 @@ function GamesHome() {
 }
 
 function Credits({ sport }: { sport: GameSport }) {
-  const text = useMemo(
-    () =>
-      sport === "nfl"
-        ? "NFL stats, schedules and players from nflverse (1999 on)."
-        : sport === "nba"
-          ? "NBA box scores from ESPN via the SportsDataverse (2001-02 on)."
-          : "WNBA box scores from ESPN via the SportsDataverse (2003 on).",
-    [sport],
-  );
+  const text = useMemo(() => CREDITS[sport], [sport]);
   return <p className="mt-6 px-2 text-center text-[11px] leading-snug g-dim">{text} Ratings and records come from the app's own model, fitted on every real team-season.</p>;
 }
+
+const CREDITS: Record<GameSport, string> = {
+  nfl: "NFL stats, schedules and players from nflverse (1999 on).",
+  nba: "NBA box scores from ESPN via the SportsDataverse (2001-02 on).",
+  wnba: "WNBA box scores from ESPN via the SportsDataverse (2003 on).",
+  mlb: "MLB stats from the Lahman Baseball Database (1901-2022), © Sean Lahman, CC BY-SA 3.0. The Games baseball file is shared under the same license.",
+  nhl: "NHL box scores, schedules and rosters from the NHL via the SportsDataverse (2009-10 on).",
+  ncaaf: "College football box scores and rosters from ESPN via the SportsDataverse (2004 on).",
+  ncaam: "Men's college basketball box scores from ESPN via the SportsDataverse (2004-05 on).",
+  ncaaw: "Women's college basketball box scores from ESPN via the SportsDataverse (2013-14 on).",
+};

@@ -29,6 +29,8 @@ export const appPostSchema = z.object({
   games: z.array(game).max(6).default([]),
   bullets: z.array(z.string().max(120)).max(4).default([]),
   cta: z.string().max(90),
+  /** The question a caption closes on (Games posts). */
+  ask: z.string().max(120).default(""),
   /** Big-moment posts: the player and the night. */
   hero: z.object({ name: z.string().max(60), team: z.string().max(12), heat: z.string().max(24), stat: z.string().max(10), unit: z.string().max(14), chips: z.array(z.string().max(30)).max(4), score: z.number().nullable(), result: z.string().max(80) }).nullable().default(null),
   /** Players featured (so the calendar can avoid repeats). */

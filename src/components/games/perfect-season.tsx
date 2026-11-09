@@ -31,7 +31,7 @@ import { projectedRecord, type SimGame } from "@/lib/games/season";
 import { modeUnlocked, unlocked } from "@/lib/games/rewards";
 import { eraKeys } from "@/lib/games/pack";
 import { searchPlayers } from "@/lib/games/knowledge";
-import { Face, HelpButton, HowToPlay, confetti, sfx, useHowTo, useShuffleFrames } from "./kit";
+import { Face, HelpButton, HowToPlay, confetti, sfx, sportSurface, useHowTo, useShuffleFrames } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, useRun, useSaved, useSubmit, type RunMode } from "./run";
 import { rowLabel, statLine, teamSeasonName } from "./stat-lines";
 
@@ -41,7 +41,7 @@ interface Saved {
   phase: "setup" | "draft" | "season" | "result";
 }
 
-const surface = (sport: GameSport) => (sport === "nfl" ? "g-turf" : sport === "wnba" ? "g-floor-wnba" : "g-court");
+const surface = (sport: GameSport) => sportSurface(sport);
 
 export function PerfectSeason({ index, sport, mode, variant }: { index: PackIndex; sport: GameSport; mode: RunMode; variant: string | undefined }) {
   const navigate = useNavigate();
@@ -57,7 +57,7 @@ export function PerfectSeason({ index, sport, mode, variant }: { index: PackInde
         </div>
         <HelpButton onClick={howTo.show} />
       </div>
-      <HowToPlay game="perfect" open={howTo.open} onClose={howTo.close} extra={<p className="text-[12px] g-dim">Ratings and records come from a model fitted on every real team-season. A sharp drafter goes unbeaten about once in {sport === "nfl" ? "25" : "150"} runs.</p>} />
+      <HowToPlay game="perfect" open={howTo.open} onClose={howTo.close} extra={<p className="text-[12px] g-dim">Ratings and records come from a model fitted on every real team-season. A sharp drafter goes unbeaten about once in {Math.round(1 / Math.max(0.001, index.pack.model.calibration.target || 1 / 150))} runs.</p>} />
       {error && <p className="g-panel-2 p-2 text-center text-[12px] g-dim">Offline: this run won't count. ({error})</p>}
       {!info ? null : info.done ? (
         <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
@@ -531,11 +531,13 @@ function SeasonAndResult({
       }
       return;
     }
-    const speed = sport === "nfl" ? 230 : sport === "wnba" ? 75 : 42;
+    // About four seconds for a whole season, whatever its length.
+    const len = SPORT_GAMES[sport].seasonGames;
+    const speed = Math.max(22, Math.min(230, Math.round(3600 / len)));
     const t = setTimeout(() => {
       const g = games[i];
       if (g && !g.win) sfx("lose");
-      else if (i % (sport === "nfl" ? 1 : 4) === 0) sfx("tick");
+      else if (i % (len <= 20 ? 1 : len <= 50 ? 2 : len <= 90 ? 4 : 8) === 0) sfx("tick");
       setI((x) => x + 1);
     }, speed);
     return () => clearTimeout(t);

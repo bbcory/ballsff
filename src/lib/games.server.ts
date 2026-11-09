@@ -22,9 +22,17 @@ export async function gamesAdmin() {
 const packs = new Map<GameSport, Promise<PackIndex>>();
 
 /** The sport's pack, read from this app's own static files (cached per server instance). */
+/** Packs kept in memory per worker: the biggest take ~65 MB once rated, and Workers have 128 MB, so one at a time. */
+const MAX_PACKS = 1;
+
 export function serverPack(sport: GameSport): Promise<PackIndex> {
   const hit = packs.get(sport);
-  if (hit) return hit;
+  if (hit) {
+    // Most recently used goes last.
+    packs.delete(sport);
+    packs.set(sport, hit);
+    return hit;
+  }
   const req = getRequest();
   const origin = req?.url ? new URL(req.url).origin : "https://bbsports.app";
   const p = fetch(`${origin}/games-data/${sport}.v${PACK_VERSION}.json`)
@@ -32,8 +40,18 @@ export function serverPack(sport: GameSport): Promise<PackIndex> {
       if (!r.ok) throw new Error(`Games data didn't load (${r.status}).`);
       return r.json() as Promise<GamesPack>;
     })
-    .then((pack) => indexPack(pack));
+    .then((pack) => {
+      const index = indexPack(pack);
+      // The indexed column store holds every number; drop the parsed row arrays.
+      pack.rows = [];
+      return index;
+    });
   packs.set(sport, p);
+  while (packs.size > MAX_PACKS) {
+    const oldest = packs.keys().next().value;
+    if (oldest === undefined) break;
+    packs.delete(oldest);
+  }
   p.catch(() => packs.delete(sport));
   return p;
 }

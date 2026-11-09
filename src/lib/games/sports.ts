@@ -7,7 +7,7 @@
 
 export type GameSport = "nba" | "nfl" | "mlb" | "nhl" | "wnba" | "ncaaf" | "ncaam" | "ncaaw";
 /** Sports with a shipped pack (public/games-data), in the order the app shows them. */
-export const GAME_SPORTS: readonly GameSport[] = ["nba", "nfl", "wnba"];
+export const GAME_SPORTS: readonly GameSport[] = ["nba", "nfl", "mlb", "nhl", "wnba", "ncaaf", "ncaam", "ncaaw"];
 
 export type GameKey =
   | "perfect"

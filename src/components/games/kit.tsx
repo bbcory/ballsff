@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { smartBack } from "@/lib/nav-history";
 import { loadPack } from "@/lib/games/load";
-import { GAME_INFO, type GameKey, type GameSport } from "@/lib/games/sports";
+import { GAME_INFO, SPORT_GAMES, type GameKey, type GameSport } from "@/lib/games/sports";
 import { faceUrl, player, type PackIndex } from "@/lib/games/pack";
 import { gamesHomeQuery } from "@/lib/games.functions";
 
@@ -233,6 +233,27 @@ export function Face({ index, p, color, size = 44, className = "" }: { index: Pa
   );
 }
 
+/** The board surface for a sport (court, turf, ice, diamond). */
+export function sportSurface(sport: GameSport): string {
+  switch (sport) {
+    case "nfl":
+      return "g-turf";
+    case "ncaaf":
+      return "g-turf-college";
+    case "wnba":
+      return "g-floor-wnba";
+    case "ncaam":
+    case "ncaaw":
+      return "g-court-college";
+    case "nhl":
+      return "g-ice";
+    case "mlb":
+      return "g-diamond";
+    default:
+      return "g-court";
+  }
+}
+
 export function initials(name: string) {
   return name
     .split(" ")
@@ -337,7 +358,7 @@ export function useShuffleFrames<T>(items: readonly T[], running: boolean, every
 
 export function SportPills({ sport, onPick, sports }: { sport: GameSport; onPick: (s: GameSport) => void; sports: readonly GameSport[] }) {
   return (
-    <div className="flex gap-1.5">
+    <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
       {sports.map((s) => (
         <button
           key={s}
@@ -346,9 +367,9 @@ export function SportPills({ sport, onPick, sports }: { sport: GameSport; onPick
             sfx("tap");
             onPick(s);
           }}
-          className={`h-9 flex-1 rounded-full font-display text-lg tracking-wide transition-colors ${s === sport ? "g-btn !min-h-9 !rounded-full !text-lg" : "g-panel-2"}`}
+          className={`h-9 min-w-[3.6rem] shrink-0 flex-1 rounded-full px-3 font-display text-lg tracking-wide transition-colors ${s === sport ? "g-btn !min-h-9 !rounded-full !text-lg" : "g-panel-2"}`}
         >
-          {s.toUpperCase()}
+          {SPORT_GAMES[s].label}
         </button>
       ))}
     </div>

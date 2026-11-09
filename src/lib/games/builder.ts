@@ -119,6 +119,126 @@ export const BUILDERS: BuilderVersion[] = [
   },
 ];
 
+const per60 = (stat: string) => (r: PackRow) => (rowStat(r, stat) * 60) / Math.max(1, rowStat(r, "toi"));
+const perPa = (stat: string, per = 600) => (r: PackRow) => (rowStat(r, stat) * per) / Math.max(1, rowStat(r, "pa"));
+const per9 = (stat: string) => (r: PackRow) => (rowStat(r, stat) * 27) / Math.max(1, rowStat(r, "ipo"));
+const avgOf = (r: PackRow) => rowStat(r, "h") / Math.max(1, rowStat(r, "ab"));
+
+BUILDERS.push(
+  {
+    sport: "ncaam",
+    key: "baller",
+    label: "Build a Baller",
+    qualifies: (_i, r) => rowStat(r, "min") >= 400 && rowStat(r, "gp") >= 15,
+    skills: BALLER_SKILLS,
+  },
+  {
+    sport: "ncaaw",
+    key: "baller",
+    label: "Build a Baller",
+    qualifies: (_i, r) => rowStat(r, "min") >= 400 && rowStat(r, "gp") >= 15,
+    skills: BALLER_SKILLS,
+  },
+  {
+    sport: "ncaaf",
+    key: "qb",
+    label: "Build a QB",
+    qualifies: (i, r) => player(i, r.p).p === "QB" && rowStat(r, "att") >= 150,
+    skills: [
+      { key: "arm", label: "Arm", unit: "YDS/ATT", raw: ratio("pyd", "att"), dp: 2 },
+      { key: "accuracy", label: "Accuracy", unit: "CMP%", raw: (r) => ratio("cmp", "att")(r) * 100, dp: 1 },
+      { key: "touch", label: "TD Maker", unit: "TD%", raw: (r) => ratio("ptd", "att")(r) * 100, dp: 1 },
+      { key: "decisions", label: "Decisions", unit: "INT%", raw: (r) => ratio("int", "att")(r) * 100, low: true, dp: 1 },
+      { key: "qbr", label: "Clutch", unit: "QBR", raw: (r) => rowStat(r, "qbr"), dp: 1 },
+      { key: "legs", label: "Legs", unit: "RUSH YDS/G", raw: pergame("ryd"), dp: 1 },
+      { key: "volume", label: "Gunslinger", unit: "ATT/G", raw: pergame("att"), dp: 1 },
+      { key: "iron", label: "Durability", unit: "GAMES", raw: (r) => rowStat(r, "gp"), dp: 0 },
+    ],
+  },
+  {
+    sport: "ncaaf",
+    key: "rb",
+    label: "Build a Back",
+    qualifies: (i, r) => player(i, r.p).p === "RB" && rowStat(r, "car") >= 80,
+    skills: [
+      { key: "vision", label: "Vision", unit: "YDS/CAR", raw: ratio("ryd", "car"), dp: 2 },
+      { key: "power", label: "Power", unit: "TD/100 CAR", raw: (r) => ratio("rtd", "car")(r) * 100, dp: 1 },
+      { key: "breakaway", label: "Breakaway", unit: "LONG", raw: (r) => rowStat(r, "lr"), dp: 0 },
+      { key: "workhorse", label: "Workhorse", unit: "CAR/G", raw: pergame("car"), dp: 1 },
+      { key: "hands", label: "Hands", unit: "REC/G", raw: pergame("rec"), dp: 1 },
+      { key: "receiving", label: "Receiving", unit: "REC YDS/G", raw: pergame("wyd"), dp: 1 },
+      { key: "burst", label: "Burst", unit: "10+ GAMES%", raw: (r) => ratio("r10", "gp")(r) * 100, dp: 0 },
+      { key: "iron", label: "Durability", unit: "GAMES", raw: (r) => rowStat(r, "gp"), dp: 0 },
+    ],
+  },
+  {
+    sport: "ncaaf",
+    key: "wr",
+    label: "Build a Wideout",
+    qualifies: (i, r) => ["WR", "TE"].includes(player(i, r.p).p) && rowStat(r, "rec") >= 25,
+    skills: [
+      { key: "volume", label: "Volume", unit: "REC/G", raw: pergame("rec"), dp: 1 },
+      { key: "ypc", label: "Speed", unit: "YDS/REC", raw: ratio("wyd", "rec"), dp: 1 },
+      { key: "scoring", label: "Red Zone", unit: "TD/100 REC", raw: (r) => ratio("wtd", "rec")(r) * 100, dp: 1 },
+      { key: "bigplay", label: "Big Play", unit: "20+ GAMES%", raw: (r) => ratio("w20", "gp")(r) * 100, dp: 0 },
+      { key: "yards", label: "Yardage", unit: "YDS/G", raw: pergame("wyd"), dp: 1 },
+      { key: "long", label: "Home Run", unit: "LONG", raw: (r) => rowStat(r, "lw"), dp: 0 },
+      { key: "iron", label: "Durability", unit: "GAMES", raw: (r) => rowStat(r, "gp"), dp: 0 },
+    ],
+  },
+  {
+    sport: "nhl",
+    key: "skater",
+    label: "Build a Skater",
+    qualifies: (i, r) => player(i, r.p).p !== "G" && rowStat(r, "toi") >= 600 && rowStat(r, "gp") >= 40,
+    skills: [
+      { key: "sniper", label: "Sniper", unit: "G/60", raw: per60("g"), dp: 2 },
+      { key: "playmaker", label: "Playmaker", unit: "A/60", raw: per60("a"), dp: 2 },
+      { key: "shooter", label: "Shot Volume", unit: "SOG/60", raw: per60("sog"), dp: 1 },
+      { key: "finish", label: "Finishing", unit: "SH%", raw: (r) => ratio("g", "sog")(r) * 100, dp: 1 },
+      { key: "pp", label: "Power Play", unit: "PPG/82", raw: (r) => (rowStat(r, "ppg") * 82) / Math.max(1, rowStat(r, "gp")), dp: 1 },
+      { key: "twoway", label: "Two-Way", unit: "TK-GV/60", raw: (r) => ((rowStat(r, "tk") - rowStat(r, "gv")) * 60) / Math.max(1, rowStat(r, "toi")), dp: 2 },
+      { key: "blocks", label: "Shot Blocking", unit: "BLK/60", raw: per60("blk"), dp: 1 },
+      { key: "physical", label: "Physical", unit: "HIT/60", raw: per60("hit"), dp: 1 },
+      { key: "minutes", label: "Ice Time", unit: "TOI/G", raw: ratio("toi", "gp"), dp: 1 },
+      { key: "iron", label: "Durability", unit: "GAMES", raw: (r) => rowStat(r, "gp"), dp: 0 },
+    ],
+  },
+  {
+    sport: "mlb",
+    key: "slugger",
+    label: "Build a Slugger",
+    qualifies: (_i, r) => rowStat(r, "pa") >= 350 && rowStat(r, "ipo") < rowStat(r, "pa"),
+    skills: [
+      { key: "contact", label: "Contact", unit: "AVG", raw: avgOf, dp: 3 },
+      { key: "eye", label: "Eye", unit: "BB%", raw: (r) => ratio("bb", "pa")(r) * 100, dp: 1 },
+      { key: "power", label: "Power", unit: "ISO", raw: (r) => (rowStat(r, "d") + 2 * rowStat(r, "t") + 3 * rowStat(r, "hr")) / Math.max(1, rowStat(r, "ab")), dp: 3 },
+      { key: "homers", label: "Home Runs", unit: "HR/600", raw: perPa("hr"), dp: 1 },
+      { key: "gap", label: "Gap Power", unit: "XBH/600", raw: (r) => ((rowStat(r, "d") + rowStat(r, "t")) * 600) / Math.max(1, rowStat(r, "pa")), dp: 1 },
+      { key: "speed", label: "Speed", unit: "SB/600", raw: perPa("sb"), dp: 1 },
+      { key: "whiff", label: "Bat Control", unit: "K%", raw: (r) => ratio("so", "pa")(r) * 100, low: true, dp: 1 },
+      { key: "clutch", label: "Run Producer", unit: "RBI/600", raw: perPa("rbi"), dp: 1 },
+      { key: "iron", label: "Durability", unit: "GAMES", raw: (r) => rowStat(r, "gp"), dp: 0 },
+    ],
+  },
+  {
+    sport: "mlb",
+    key: "ace",
+    label: "Build an Ace",
+    qualifies: (_i, r) => rowStat(r, "gs") >= 15 && rowStat(r, "ipo") >= 300,
+    skills: [
+      { key: "stuff", label: "Strikeouts", unit: "K/9", raw: per9("pso"), dp: 1 },
+      { key: "control", label: "Control", unit: "BB/9", raw: per9("pbb"), low: true, dp: 1 },
+      { key: "yard", label: "Keep It In", unit: "HR/9", raw: per9("phr"), low: true, dp: 2 },
+      { key: "hits", label: "Hard to Hit", unit: "H/9", raw: per9("ph"), low: true, dp: 1 },
+      { key: "prevent", label: "Run Prevention", unit: "ERA", raw: per9("per"), low: true, dp: 2 },
+      { key: "length", label: "Workhorse", unit: "IP/GS", raw: (r) => rowStat(r, "ipo") / 3 / Math.max(1, rowStat(r, "gs")), dp: 1 },
+      { key: "winner", label: "Winner", unit: "W%", raw: (r) => (rowStat(r, "w") / Math.max(1, rowStat(r, "w") + rowStat(r, "l"))) * 100, dp: 0 },
+      { key: "iron", label: "Durability", unit: "STARTS", raw: (r) => rowStat(r, "gs"), dp: 0 },
+    ],
+  },
+);
+
 export function builderVersion(sport: GameSport, key: string): BuilderVersion | undefined {
   return BUILDERS.find((b) => b.sport === sport && b.key === key);
 }
@@ -418,8 +538,75 @@ function seasonLine(index: PackIndex, v: BuilderVersion, p: readonly number[], f
     return k >= 0 ? rawAt(cache, v, k, pp) : 0;
   };
   const f1 = (x: number) => x.toFixed(1);
-  if (v.sport !== "nfl") {
-    const seasonGames = SPORT_GAMES[v.sport].seasonGames;
+  const family = SPORT_GAMES[v.sport].family;
+  const seasonGames = SPORT_GAMES[v.sport].seasonGames;
+  if (family === "hockey") {
+    const games = Math.max(20, Math.min(82, Math.round(at("iron") * Math.min(1, factor + 0.1))));
+    const toi = Math.min(26, at("minutes"));
+    const hours = (toi * games) / 60;
+    const g = Math.round(at("sniper") * hours);
+    const a = Math.round(at("playmaker") * hours);
+    return {
+      games,
+      headline: g,
+      line: [
+        { label: "G", value: String(g) },
+        { label: "A", value: String(a) },
+        { label: "PTS", value: String(g + a) },
+        { label: "SOG", value: String(Math.round(at("shooter") * hours)) },
+        { label: "PPG", value: String(Math.round((at("pp") * games) / 82)) },
+        { label: "TOI", value: f1(toi) },
+        { label: "GP", value: String(games) },
+      ],
+    };
+  }
+  if (family === "baseball" && v.key === "slugger") {
+    const games = Math.max(60, Math.min(162, Math.round(at("iron") * Math.min(1, factor + 0.1))));
+    const pa = Math.round(games * 4.3);
+    const avg = at("contact");
+    const bbr = at("eye") / 100;
+    const ab = Math.round(pa * (1 - bbr - 0.01));
+    const h = Math.round(ab * avg);
+    const hr = Math.round((at("homers") * pa) / 600);
+    const iso = at("power");
+    const obp = (h + pa * bbr) / Math.max(1, pa);
+    return {
+      games,
+      headline: hr,
+      line: [
+        { label: "AVG", value: avg.toFixed(3).replace(/^0/, "") },
+        { label: "OBP", value: obp.toFixed(3).replace(/^0/, "") },
+        { label: "SLG", value: (avg + iso).toFixed(3).replace(/^0/, "") },
+        { label: "HR", value: String(hr) },
+        { label: "RBI", value: String(Math.round((at("clutch") * pa) / 600)) },
+        { label: "SB", value: String(Math.round((at("speed") * pa) / 600)) },
+        { label: "G", value: String(games) },
+      ],
+    };
+  }
+  if (family === "baseball") {
+    const starts = Math.max(12, Math.min(34, Math.round(at("iron") * Math.min(1, factor + 0.1))));
+    const ip = starts * Math.min(8, at("length"));
+    const era = at("prevent");
+    const k = Math.round((at("stuff") * ip) / 9);
+    const wPct = at("winner") / 100;
+    const decisions = Math.round(starts * 0.75);
+    const w = Math.round(decisions * wPct);
+    const whip = (at("hits") + at("control")) / 9;
+    return {
+      games: starts,
+      headline: k,
+      line: [
+        { label: "W-L", value: `${w}-${decisions - w}` },
+        { label: "ERA", value: era.toFixed(2) },
+        { label: "IP", value: ip.toFixed(0) },
+        { label: "K", value: String(k) },
+        { label: "WHIP", value: whip.toFixed(2) },
+        { label: "GS", value: String(starts) },
+      ],
+    };
+  }
+  if (family === "hoops") {
     const mpg = Math.min(40, at("motor"));
     const scale = mpg / 36;
     const games = Math.max(10, Math.round(seasonGames * Math.min(1, 0.72 + 0.28 * (p[9] ?? 0.5)) * Math.min(1, factor + 0.1)));
@@ -441,7 +628,7 @@ function seasonLine(index: PackIndex, v: BuilderVersion, p: readonly number[], f
       ],
     };
   }
-  const games = Math.max(4, Math.min(17, Math.round(at("iron") * Math.min(1, factor + 0.15))));
+  const games = Math.max(4, Math.min(seasonGames, Math.round(at("iron") * Math.min(1, factor + 0.15))));
   if (v.key === "qb") {
     const att = 34 * games;
     const yds = Math.round(att * at("arm"));
@@ -482,10 +669,12 @@ function seasonLine(index: PackIndex, v: BuilderVersion, p: readonly number[], f
       ],
     };
   }
-  const tgt = Math.round(at("volume") * games);
-  const rec = Math.round((tgt * at("hands")) / 100);
+  // College box scores have catches, not targets.
+  const college = v.sport === "ncaaf";
+  const tgt = Math.round(at("volume") * games * (college ? 1.55 : 1));
+  const rec = college ? Math.round(at("volume") * games) : Math.round((tgt * at("hands")) / 100);
   const yds = Math.round(rec * at("ypc"));
-  const td = Math.round((tgt * at("scoring")) / 100);
+  const td = Math.round(((college ? rec : tgt) * at("scoring")) / 100);
   return {
     games,
     headline: yds,
@@ -494,7 +683,7 @@ function seasonLine(index: PackIndex, v: BuilderVersion, p: readonly number[], f
       { label: "YDS", value: yds.toLocaleString("en-US") },
       { label: "TD", value: String(td) },
       { label: "Y/R", value: (yds / Math.max(1, rec)).toFixed(1) },
-      { label: "TGT", value: String(tgt) },
+      ...(college ? [] : [{ label: "TGT", value: String(tgt) }]),
       { label: "GP", value: String(games) },
     ],
   };
@@ -508,7 +697,11 @@ function leaderMark(index: PackIndex, v: BuilderVersion): number {
     const r = row(index, i);
     const s = teamSeason(index, r.ts).s;
     let h: number;
-    if (v.sport !== "nfl") h = rowStat(r, "pts") / Math.max(1, rowStat(r, "gp"));
+    const family = SPORT_GAMES[v.sport].family;
+    if (family === "hoops") h = rowStat(r, "pts") / Math.max(1, rowStat(r, "gp"));
+    else if (family === "hockey") h = rowStat(r, "g");
+    else if (v.key === "slugger") h = rowStat(r, "hr");
+    else if (v.key === "ace") h = rowStat(r, "pso");
     else if (v.key === "qb") h = rowStat(r, "pyd");
     else if (v.key === "rb") h = rowStat(r, "ryd");
     else h = rowStat(r, "wyd");
@@ -517,6 +710,21 @@ function leaderMark(index: PackIndex, v: BuilderVersion): number {
   const list = [...bySeason.values()];
   return list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
 }
+
+/** How much one player moves an average team's margin, in units of a game's spread. */
+const IMPACT = { lead: 0.72, role: 0.27, ace: 0.2 };
+
+type AwardNames = { big: string; first: string; second: string; third: string; title: string };
+const AWARDS: Record<GameSport, (key: string) => AwardNames> = {
+  nba: () => ({ big: "MVP", first: "All-NBA 1st team", second: "All-NBA 2nd team", third: "All-Star", title: "Scoring title" }),
+  wnba: () => ({ big: "MVP", first: "All-WNBA 1st team", second: "All-WNBA 2nd team", third: "All-Star", title: "Scoring title" }),
+  ncaam: () => ({ big: "National Player of the Year", first: "1st-team All-American", second: "2nd-team All-American", third: "All-Conference", title: "Scoring title" }),
+  ncaaw: () => ({ big: "National Player of the Year", first: "1st-team All-American", second: "2nd-team All-American", third: "All-Conference", title: "Scoring title" }),
+  nfl: (k) => ({ big: k === "qb" ? "MVP" : "Offensive Player of the Year", first: "1st-team All-Pro", second: "Pro Bowl", third: "Pro Bowl", title: k === "qb" ? "Passing title" : k === "rb" ? "Rushing title" : "Receiving title" }),
+  ncaaf: (k) => ({ big: "Heisman Trophy", first: "1st-team All-American", second: "2nd-team All-American", third: "All-Conference", title: k === "qb" ? "Passing title" : k === "rb" ? "Rushing title" : "Receiving title" }),
+  nhl: () => ({ big: "Hart Trophy", first: "1st-team All-Star", second: "2nd-team All-Star", third: "All-Star Game", title: "Rocket Richard (goals)" }),
+  mlb: (k) => (k === "ace" ? { big: "Cy Young", first: "Cy Young finalist", second: "All-Star", third: "All-Star", title: "Strikeout title" } : { big: "MVP", first: "Silver Slugger", second: "All-Star", third: "All-Star", title: "Home run title" }),
+};
 
 /** Finish a build: season (and career), awards, closest comparison. */
 export function finishBuild(index: PackIndex, state: BuilderState, values: readonly number[]): BuildResult {
@@ -533,17 +741,17 @@ export function finishBuild(index: PackIndex, state: BuilderState, values: reado
     const sl = seasonLine(index, v, p, factor, rng);
     const rating = Math.max(40, Math.min(99, Math.round(ovr + (factor - 1) * 40)));
     // An average team with this player: margin grows with his rating above an average starter (70).
-    const m = ((rating - 70) / 29) * (v.sport === "nfl" ? (v.key === "qb" ? 9 : 3.5) : 9);
+    const m = ((rating - 70) / 29) * cfg.sigma * IMPACT[v.key === "qb" || v.key === "baller" ? "lead" : v.key === "ace" ? "ace" : "role"];
     let wp = 0;
     for (const o of pool) wp += phi((m - actualMargin(index, o)) / cfg.sigma);
     const wins = Math.round((wp / Math.max(1, pool.length)) * cfg.seasonGames);
     const awards: string[] = [];
-    const big = v.sport === "nfl" ? (v.key === "qb" ? "MVP" : "Offensive Player of the Year") : "MVP";
-    if (rating >= 95 && wins >= cfg.seasonGames * 0.62) awards.push(big);
-    if (rating >= 93) awards.push(v.sport === "nfl" ? "1st-team All-Pro" : "All-League 1st team");
-    else if (rating >= 88) awards.push(v.sport === "nfl" ? "Pro Bowl" : "All-League 2nd team");
-    else if (rating >= 84) awards.push(v.sport === "nfl" ? "Pro Bowl" : "All-Star");
-    if (sl.headline >= leader * 0.97) awards.push(v.sport === "nfl" ? (v.key === "qb" ? "Passing title" : v.key === "rb" ? "Rushing title" : "Receiving title") : "Scoring title");
+    const names = AWARDS[v.sport](v.key);
+    if (rating >= 95 && wins >= cfg.seasonGames * 0.62) awards.push(names.big);
+    if (rating >= 93) awards.push(names.first);
+    else if (rating >= 88) awards.push(names.second);
+    else if (rating >= 84) awards.push(names.third);
+    if (sl.headline >= leader * 0.97) awards.push(names.title);
     return { year, line: sl.line, rating, wins, losses: cfg.seasonGames - wins, awards };
   };
   const prime = season(1, 1);
@@ -592,21 +800,29 @@ export function rawSkillText(index: PackIndex, v: BuilderVersion, rowIdx: number
   return skill.raw(row(index, rowIdx)).toFixed(skill.dp);
 }
 
+/** Score shape of a 1v1 game: total points, spread, and margin per OVR point (NBA/WNBA/NFL keep the original shape so old duels replay unchanged). */
+function duelShape(sport: GameSport | undefined): { total: number; spread: number; jitter: number; per: number; home: number } {
+  const cfg = sport ? SPORT_GAMES[sport] : undefined;
+  if (!cfg || sport === "nba" || sport === "wnba" || sport === "nfl") return { total: 210, spread: 11, jitter: 14, per: 0.9, home: 1.5 };
+  return { total: cfg.teamPoints * 2, spread: cfg.sigma, jitter: cfg.teamPoints * 0.12, per: (cfg.sigma * 0.9) / 11, home: cfg.home };
+}
+
 /** The seven-game series between two builds (1v1). */
-export function duelSeries(seed: number, a: number, b: number): { games: Array<{ a: number; b: number }>; winsA: number; winsB: number } {
+export function duelSeries(seed: number, a: number, b: number, sport?: GameSport): { games: Array<{ a: number; b: number }>; winsA: number; winsB: number } {
+  const shape = duelShape(sport);
   const rng = makeRng(mixSeed(seed, "duel-series"));
   const games: Array<{ a: number; b: number }> = [];
   let wa = 0;
   let wb = 0;
   let g = 0;
   while (wa < 4 && wb < 4) {
-    const edge = (a - b) * 0.9 + (g % 2 === 0 ? 1.5 : -1.5);
+    const edge = (a - b) * shape.per + (g % 2 === 0 ? shape.home : -shape.home);
     let s = 0;
     for (let i = 0; i < 12; i++) s += rng.next();
-    const margin = edge + 11 * (s - 6);
-    const total = 210 + 14 * (rng.next() - 0.5);
-    let pa = Math.round((total + margin) / 2);
-    let pb = Math.round((total - margin) / 2);
+    const margin = edge + shape.spread * (s - 6);
+    const total = shape.total + shape.jitter * (rng.next() - 0.5);
+    let pa = Math.max(0, Math.round((total + margin) / 2));
+    let pb = Math.max(0, Math.round((total - margin) / 2));
     if (pa === pb) {
       if (margin >= 0) pa++;
       else pb++;

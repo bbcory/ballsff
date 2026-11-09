@@ -52,7 +52,7 @@ export const PLAN_PRINCIPLES = [
   "The fantasy week sets the topic: recaps Monday, waivers Tuesday, trades Wednesday, start/sit Thursday–Saturday, final calls Sunday before 1 PM.",
   "Trade calculator posts run every day on both apps: people argue about trades, and every one shows the calculator working.",
   "NFL fantasy is the majority in football season (at least three posts a day per app); basketball, hockey, baseball and college football fantasy join when they're in season.",
-  "Every app gets one app post a day: last night's scores on X each morning, and a rotation of card pulls, new features, scores and tonight's games on TikTok at lunch.",
+  "Every app gets one app post a day: last night's scores on X each morning (a BB Sports Games post on Fridays), and a rotation of card pulls, Games, new features, scores and tonight's games on TikTok at lunch.",
   "Big moments jump the line: a huge individual night in any sport becomes a ready post within 10 minutes, on top of the plan (four a day at most).",
   "No app ever goes past five planned posts a day; when the extras would push it over, the lightest football post of the day gives way.",
   "No two posts in a row on one app share a design, and no player repeats within three days.",
@@ -160,7 +160,8 @@ export const OFFSEASON_WEEK: PlanSlot[][] = [0, 1, 2, 3, 4, 5, 6].map((d) => {
 /* ------------------------------------------------------------------ */
 
 const FAN_ROTATION: FanMode[] = ["fan_hot", "fan_adds", "fan_breakouts", "fan_hot", "fan_adds", "fan_hot", "fan_breakouts"];
-const TIKTOK_APP: AppKind[] = ["app_cards", "app_feature", "app_cards", "app_scores", "app_feature", "app_cards", "app_tonight"];
+// Sunday → Saturday. Games on Monday and Friday.
+const TIKTOK_APP: AppKind[] = ["app_cards", "app_games", "app_cards", "app_scores", "app_feature", "app_games", "app_tonight"];
 
 /** Which daily sport fills an other-sport fantasy slot that day. */
 export function otherSport(day: string, prefer?: DailySport): DailySport | null {
@@ -174,8 +175,9 @@ export function otherSport(day: string, prefer?: DailySport): DailySport | null 
 export function mixSlots(day: string): PlanSlot[] {
   const w = weekdayOf(day), nfl = inSeason("nfl", day), out: PlanSlot[] = [];
   const add = (time: string, platform: Platform, kind: SlotKind, why: string, sport: string, lane: Lane) => out.push({ time, platform, kind, why, sport, lane });
-  // X: last night's finals every morning (sports X readers check scores first thing).
-  add("08:36", "x", "app_scores", "Morning scores check, before the 9 AM X peak", "all", "app");
+  // X: last night's finals every morning (sports X readers check scores first thing); Fridays it's a Games post (the daily puzzles reset at midnight).
+  if (w === 5) add("08:36", "x", "app_games", "Friday morning: today's puzzles just reset", "all", "app");
+  else add("08:36", "x", "app_scores", "Morning scores check, before the 9 AM X peak", "all", "app");
   // TikTok: an app post at lunch, rotating cards, features, scores and tonight's slate.
   add("12:18", "tiktok", TIKTOK_APP[w]!, "Lunch scroll (TikTok's 12–1 PM check-in)", "all", "app");
   if (nfl && w === 2) add("21:36", "x", "app_feature", "Late-evening X: what's new in the app", "all", "app");
@@ -243,7 +245,7 @@ export function daySlots(day: string): PlanSlot[] {
       f.splice(worst, 1);
     }
     // Over five even then: app extras give way before other-sport fantasy, the morning scores last.
-    const keep = (s: PlanSlot) => (s.lane === "fantasy" ? 3 : s.kind === "app_scores" ? 2 : 1);
+    const keep = (s: PlanSlot) => (s.lane === "fantasy" ? 3 : s.kind === "app_scores" || s.kind === "app_games" ? 2 : 1);
     while (f.length + x.length > MAX_PER_APP) { let low = 0; x.forEach((s, i) => { if (keep(s) < keep(x[low]!)) low = i; }); x.splice(low, 1); }
     out.push(...f, ...x);
   }
@@ -330,7 +332,7 @@ const TAGS: Partial<Record<SlotKind, string[]>> = {
 };
 
 const SPORT_TAGS: Record<string, string[]> = { nba: ["fantasybasketball", "nba"], nhl: ["fantasyhockey", "nhl"], mlb: ["fantasybaseball", "mlb"], ncaaf: ["collegefootball", "cfb"] };
-const APP_TAGS: Record<AppKind, string[]> = { app_scores: ["sports", "scores"], app_tonight: ["sports", "gamenight"], app_cards: ["sportscards", "packopening"], app_feature: ["sportsapp", "fantasysports"], app_moment: ["sports", "highlights"] };
+const APP_TAGS: Record<AppKind, string[]> = { app_scores: ["sports", "scores"], app_tonight: ["sports", "gamenight"], app_cards: ["sportscards", "packopening"], app_feature: ["sportsapp", "fantasysports"], app_moment: ["sports", "highlights"], app_games: ["sportstrivia", "sportsgames"] };
 
 export function hashtagsFor(kind: SlotKind, platform: Platform, sport = "nfl") {
   const base = kind === "app_moment" ? [SPORT_TAGS[sport]?.[1] ?? sport, "highlights", "bbsports"] : isAppKind(kind) ? [...APP_TAGS[kind], "bbsports"] : sport !== "nfl" && SPORT_TAGS[sport] ? [...SPORT_TAGS[sport]!, "fantasysports"] : ["fantasyfootball", ...(TAGS[kind] ?? ["fantasyfootballadvice"])];
@@ -353,14 +355,15 @@ const ASK: Partial<Record<SlotKind, string>> = {
   app_tonight: "Which one are you watching?",
   app_scores: "Best finish of the night?",
   app_moment: "Where does this one rank?",
+  app_games: "How far would you get?",
 };
 
 /** X post: a hook line, up to three names, a question, two tags. Always 280 characters or fewer, no link (links cost more to post). */
-export function xPostText(kind: SlotKind, headline: string, names: string[], line?: string, sport = "nfl") {
+export function xPostText(kind: SlotKind, headline: string, names: string[], line?: string, sport = "nfl", askText?: string) {
   const parts = [headline.trim()];
   if (line?.trim()) parts.push(line.trim());
   if (names.length) parts.push(names.slice(0, 3).join(" · "));
-  const ask = ASK[kind];
+  const ask = askText ?? ASK[kind];
   if (ask) parts.push(ask);
   parts.push(`Free on BB Sports ${hashtagsFor(kind, "x", sport).join(" ")}`);
   let text = parts.join("\n\n");
@@ -369,7 +372,16 @@ export function xPostText(kind: SlotKind, headline: string, names: string[], lin
 }
 
 /** TikTok caption: hook, one line per player, a question, then tags. */
-export function tiktokCaption(kind: SlotKind, headline: string, lines: string[], sport = "nfl") {
-  const ask = ASK[kind];
+export function tiktokCaption(kind: SlotKind, headline: string, lines: string[], sport = "nfl", askText?: string) {
+  const ask = askText ?? ASK[kind];
   return [headline.trim(), lines.slice(0, 5).join("\n"), ask ?? "", "Free on the App Store: BB Sports (link in bio)", hashtagsFor(kind, "tiktok", sport).join(" ")].filter((p) => p.trim()).join("\n\n").slice(0, 2200);
+}
+
+/** What a post shows, for writing its caption: the headline, one line per player or item, and an optional closing question. */
+export interface CaptionFacts { headline: string; lines: string[]; names: string[]; line?: string; ask?: string }
+
+/** The caption for a post as it stands (the calendar rewrites it whenever the post changes). */
+export function captionFromFacts(kind: SlotKind, platform: Platform, sport: string, f: CaptionFacts): string {
+  if (platform === "x") return xPostText(kind, f.headline, f.names, f.line, sport, f.ask || undefined);
+  return tiktokCaption(kind, f.headline, f.lines, sport, f.ask || undefined);
 }

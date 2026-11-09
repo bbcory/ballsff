@@ -59,7 +59,7 @@ const SECTION_TAGS: Array<{ key: SectionKey; label: string; icon: typeof Trophy;
     key: "games", label: "Games", icon: Gamepad2, go: { to: "/games" },
     tone: "border-games/50 bg-games/10 text-games", panel: "border-games/30", dot: "bg-games",
     blurb: "Sports games built on every player since the early 2000s: draft an unbeaten season, build a player from spun skills, and daily ball-knowledge puzzles.",
-    points: ["82-0, 17-0 and 44-0: spin a team and season, draft, play the year", "Build-a-Player and 1v1 against friends", "Daily Mystery Player, Grid, Career Path and more — they pay BB Points"],
+    points: ["82-0, 17-0, 162-0 and more: spin a team and season, draft, play the year and the playoffs", "Build-a-Player and 1v1 against friends", "NBA, NFL, MLB, NHL, WNBA and college — daily Mystery Player, Grid and more pay BB Points"],
   },
 ];
 

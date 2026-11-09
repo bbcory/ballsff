@@ -1,5 +1,6 @@
 /** Stat Match: six name plates, six podium slots. Two checks. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SPORT_GAMES } from "@/lib/games/sports";
 import { useNavigate } from "@tanstack/react-router";
 
 import type { GameSport } from "@/lib/games/sports";
@@ -105,7 +106,7 @@ function Stage({ index, sport, scope, info, onAgain }: { index: PackIndex; sport
         onAgain={onAgain}
         againLabel="New match"
         share={{
-          kicker: `${sport.toUpperCase()} Stat Match`,
+          kicker: `${SPORT_GAMES[sport].label} Stat Match`,
           title: pack.label,
           headline: `${finalCorrect}/6`,
           sub: saved.tries.length === 1 ? "first check" : "two checks",

@@ -1,5 +1,6 @@
 /** Higher or Lower: a face-off. One miss ends the run. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SPORT_GAMES } from "@/lib/games/sports";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Flame } from "lucide-react";
 
@@ -97,7 +98,7 @@ function FaceOff({ index, sport, stat, scope, info, onAgain }: { index: PackInde
         onAgain={onAgain}
         againLabel="Run it back"
         share={{
-          kicker: `${sport.toUpperCase()} Higher or Lower · ${pack.label}`,
+          kicker: `${SPORT_GAMES[sport].label} Higher or Lower · ${pack.label}`,
           title: "Streak",
           headline: String(streak),
           sub: "Beat it.",

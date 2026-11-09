@@ -185,7 +185,12 @@ export function hockeyPlayerValue(index: PackIndex, rowIdx: number, healthy: boo
   return one - empty;
 }
 
-/** Replacement levels: depth skaters (13th–20th in ice time on real teams) and backup goalies. */
+/**
+ * Fill-in levels. Six drafted players cover only about a third of a game's
+ * skater minutes, so the rest is a real team's supporting cast: every skater
+ * outside each team's top six in ice time, weighted by minutes. The fill-in
+ * goalie is a backup (under 25 starts).
+ */
 export function hockeyReplacement(index: PackIndex): Record<string, number[]> {
   const n = hockeyNorms(index);
   const sk = new Array<number>(DIMS).fill(0);
@@ -195,10 +200,11 @@ export function hockeyReplacement(index: PackIndex): Record<string, number[]> {
   for (let t = 0; t < index.pack.ts.length; t++) {
     const rows = (index.byTeamSeason[t] ?? []).map((i) => row(index, i));
     const skaters = rows.filter((r) => groupOfRow(index, r) !== "G").sort((a, b) => rowStat(b, "toi") - rowStat(a, "toi"));
-    for (const r of skaters.slice(12, 20)) {
+    for (const r of skaters.slice(6)) {
       const z = n.z[r.i] ?? [];
-      for (let k = 0; k < SKATER_DIMS; k++) sk[k] = (sk[k] ?? 0) + (z[k] ?? 0);
-      cnt++;
+      const w = rowStat(r, "toi");
+      for (let k = 0; k < SKATER_DIMS; k++) sk[k] = (sk[k] ?? 0) + w * (z[k] ?? 0);
+      cnt += w;
     }
     for (const r of rows) {
       if (groupOfRow(index, r) !== "G" || rowStat(r, "gs") >= 25) continue;

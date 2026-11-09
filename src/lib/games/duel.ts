@@ -126,6 +126,6 @@ export function duelResult(index: PackIndex, state: DuelState): DuelResult {
   const weights = skillWeights(index, v, ratingCache(index).value);
   const overallA = overallOf(weights, v, state.a);
   const overallB = overallOf(weights, v, state.b);
-  const series = duelSeries(state.seed, overallA, overallB);
+  const series = duelSeries(state.seed, overallA, overallB, index.pack.sport);
   return { overallA, overallB, winsA: series.winsA, winsB: series.winsB, winner: series.winsA > series.winsB ? "a" : "b", games: series.games };
 }

@@ -2,6 +2,8 @@
  * Fitting and calibration for the Games packs (offline only). Shared by
  * build.ts (fresh packs from raw data) and refit.ts (new model on a built pack).
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { indexPack, rowStat, type GamesPack, type StrengthModel } from "../../src/lib/games/pack";
 import { HOOPS_FEATURES, NFL_FEATURES, actualMargin, hoopsNorms, nflCore, nflNorms, nflSlotFeatures, phi, rawMargin, teamFeatures } from "../../src/lib/games/strength";
 import { hockeyReplacement } from "../../src/lib/games/strength-hockey";
@@ -117,6 +119,15 @@ function hoopsImpactFit(index: ReturnType<typeof indexPack>, keep: (season: numb
   return c.slice(1);
 }
 
+/** A built pro pack's fitted player weights (same features), for leagues without plus-minus data. */
+function proWeights(sport: "nba" | "wnba"): number[] {
+  const file = join(process.cwd(), "public", "games-data", `${sport}.v1.json`);
+  const pro = JSON.parse(readFileSync(file, "utf8")) as GamesPack;
+  if (pro.model.features.join() !== HOOPS_FEATURES.join()) throw new Error(`${sport} pack has an older model; refit it first.`);
+  log(`  borrowing ${sport} player weights`);
+  return pro.model.w;
+}
+
 export function fitModel(pack: GamesPack) {
   const sport = pack.sport;
   const cfg = SPORT_GAMES[sport];
@@ -157,7 +168,16 @@ export function fitModel(pack: GamesPack) {
   const even = teamsUsed.map((x, k) => (x.t.s % 2 === 0 ? k : -1)).filter((k) => k >= 0);
   const odd = teamsUsed.map((x, k) => (x.t.s % 2 === 1 ? k : -1)).filter((k) => k >= 0);
   /** Fit on a set of seasons; returns intercept + weights in margin units. */
+  // College feeds have no plus-minus: borrow the pro league's player weights (fitted on on/off data) and fit only their scale here.
+  const borrowed = sport === "ncaam" || sport === "ncaaw" ? proWeights(sport === "ncaam" ? "nba" : "wnba") : null;
   const fitOn = (keep: (season: number) => boolean): number[] => {
+    if (borrowed) {
+      const ks = teamsUsed.map((_, k) => k).filter((k) => keep(teamsUsed[k]!.t.s));
+      const lin = ks.map((k) => rawMargin(0, borrowed, X[k]!));
+      const sosAt = borrowed.length;
+      const ab = ridge(lin.map((v, j) => [1, v, X[ks[j]!]![sosAt] ?? 0]), ks.map((k) => y[k]!), 0);
+      return [ab[0]!, ...borrowed.map((c) => c * ab[1]!), ab[2]!];
+    }
     if (family === "hoops") {
       const fromImpact = hoopsImpactFit(index, keep);
       if (fromImpact) {
@@ -169,7 +189,14 @@ export function fitModel(pack: GamesPack) {
       }
     }
     const ks = teamsUsed.map((_, k) => k).filter((k) => keep(teamsUsed[k]!.t.s));
-    return ridge(ks.map((k) => [1, ...X[k]!]), ks.map((k) => y[k]!), family === "football" ? 8 : 4);
+    if (sport === "nfl" || family === "hoops") return ridge(ks.map((k) => [1, ...X[k]!]), ks.map((k) => y[k]!), family === "football" ? 8 : 4);
+    // Standardized ridge: features on very different scales (goals saved vs shot rates) get the same pull.
+    const sd = new Array(dims).fill(0).map((_, j) => {
+      const m = ks.reduce((a, k) => a + X[k]![j]!, 0) / ks.length;
+      return Math.sqrt(ks.reduce((a, k) => a + (X[k]![j]! - m) ** 2, 0) / ks.length) || 1;
+    });
+    const c = ridge(ks.map((k) => [1, ...X[k]!.map((v, j) => v / sd[j]!)]), ks.map((k) => y[k]!), 2);
+    return [c[0]!, ...c.slice(1).map((v, j) => v / sd[j]!)];
   };
   const wEven = fitOn((s) => s % 2 === 0);
   let maeM = 0;

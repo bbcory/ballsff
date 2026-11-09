@@ -1,7 +1,7 @@
 /** Kinds, labels and seasons for app and other-sport posts (no dependencies, shared by the plan and the post builders). */
 export type DailySport = "nba" | "nhl" | "mlb" | "ncaaf";
 export type FanMode = "fan_hot" | "fan_adds" | "fan_breakouts";
-export type AppKind = "app_scores" | "app_tonight" | "app_cards" | "app_feature" | "app_moment";
+export type AppKind = "app_scores" | "app_tonight" | "app_cards" | "app_feature" | "app_moment" | "app_games";
 
 export const APP_KINDS: Record<AppKind, { title: string }> = {
   app_scores: { title: "Last night on BB Sports Live" },
@@ -9,13 +9,14 @@ export const APP_KINDS: Record<AppKind, { title: string }> = {
   app_cards: { title: "Today's top card pulls" },
   app_feature: { title: "New on BB Sports" },
   app_moment: { title: "Big moment" },
+  app_games: { title: "Play BB Sports Games" },
 };
 export const FAN_KINDS: Record<FanMode, { title: string; unit: string }> = {
   fan_hot: { title: "Hottest fantasy players right now", unit: "FPTS/G" },
   fan_adds: { title: "Pickups worth a roster spot", unit: "FPTS/G" },
   fan_breakouts: { title: "Breakout watch", unit: "FPTS/G" },
 };
-export const SPORT_LABEL: Record<string, string> = { nfl: "NFL", nba: "NBA", nhl: "NHL", mlb: "MLB", ncaaf: "College football", ncaab: "College hoops", wnba: "WNBA", soccer: "Soccer", mls: "MLS" };
+export const SPORT_LABEL: Record<string, string> = { nfl: "NFL", nba: "NBA", nhl: "NHL", mlb: "MLB", ncaaf: "College football", ncaab: "College hoops", ncaam: "College hoops", ncaaw: "Women's college hoops", wnba: "WNBA", soccer: "Soccer", mls: "MLS" };
 
 export const isAppKind = (k: string): k is AppKind => k in APP_KINDS;
 export const isFanKind = (k: string): k is FanMode => k in FAN_KINDS;

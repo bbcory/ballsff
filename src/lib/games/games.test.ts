@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
@@ -10,11 +10,14 @@ import { indexPack, recordLine, type GamesPack, type PackIndex } from "./pack";
 import { actualMargin, marginFrom, phi, teamFeatures } from "./strength";
 import { applyAction, boardOptions, botRun, finishRun, replayRun, startRun, PerfectError, type PerfectAction, type PerfectConfig } from "./perfect";
 import { applyBuild, builderNowFrom, buildersFor, dealPool, finishBuild, replayBuild, startBuild, type BuilderAction } from "./builder";
-import { careerFacts, checkChain, higherSequence, makeChain, makeGrid, makeMatch, makePath, makeRank, mysteryTarget, mysteryTiles, nowFrom, rankScore, searchPlayers } from "./knowledge";
-import { overall, ratingCache } from "./ratings";
+import { careerFacts, checkChain, higherSequence, makeChain, makeGrid, makeMatch, makePath, makeRank, mysteryTarget, mysteryTiles, nowFrom, rankScore, searchPlayers, statPacks } from "./knowledge";
+import { fitsSlot, overall, ratingCache } from "./ratings";
+import { statLine } from "../../components/games/stat-lines";
 import { scoreSubmission } from "./verify";
 import { nextStreak, streakPayouts } from "./rewards";
 import { SPORT_GAMES, playoffCut, playoffName, type GameSport } from "./sports";
+import { buildGamesPost, gamesPostPlan } from "../games-posts";
+import { xPostText } from "../content-plan";
 
 const packs = new Map<GameSport, PackIndex>();
 function load(sport: GameSport): PackIndex {
@@ -308,6 +311,106 @@ describe.each(["nba", "nfl", "wnba"] as const)("%s knowledge games", (sport) => 
     const name = ix.pack.players[mysteryTarget(ix, 9, "legends")]!.n;
     const hits = searchPlayers(ix, name.split(" ").slice(-1)[0]!);
     expect(hits.some((h) => h.name === name)).toBe(true);
+  });
+});
+
+// ---------- every sport ----------
+
+const NEW_SPORTS = (["mlb", "nhl", "ncaaf", "ncaam", "ncaaw"] as const).filter((s) => existsSync(join(process.cwd(), "public", "games-data", `${s}.v1.json`)));
+
+describe.each(NEW_SPORTS)("%s pack", (sport) => {
+  const ix = load(sport);
+  it("has seasons, teams with records, and one champion a season (where there was one)", () => {
+    expect(ix.seasons.length).toBeGreaterThan(8);
+    const champs = new Map<number, number>();
+    for (const i of ix.champions) champs.set(ix.pack.ts[i]!.s, (champs.get(ix.pack.ts[i]!.s) ?? 0) + 1);
+    for (const n of champs.values()) expect(n).toBe(1);
+    // Seasons without a champion: no World Series in 1901, 1902, 1904 and 1994; no college tournaments in 2020.
+    expect(champs.size).toBeGreaterThanOrEqual(ix.seasons.length - 4);
+  });
+  it("fits real teams better than guessing the average", () => {
+    const m = ix.pack.model;
+    const spread = ix.pack.ts.map((_, i) => Math.abs(actualMargin(ix, i)));
+    const avg = spread.reduce((a, b) => a + b, 0) / spread.length;
+    expect(m.heldOutMaeMargin).toBeLessThan(avg * 0.8);
+  });
+  it("Perfect Season replays, plays a season and a cut-based playoff", () => {
+    const config: PerfectConfig = { sport, seed: 4242, mode: "classic", era: "all", playoffs: false };
+    const st = botRun(ix, config);
+    expect(st.phase).toBe("done");
+    expect(st.picks.length).toBe(SPORT_GAMES[sport].slots.length);
+    const actions: PerfectAction[] = st.picks.map((p) => ({ t: "pick", row: p.row, slot: p.slot }));
+    if (SPORT_GAMES[sport].coach) actions.push({ t: "coach" });
+    const scored = scoreSubmission(ix, { game: "perfect", config, actions });
+    const r = finishRun(ix, st);
+    expect(scored.line.startsWith(r.record)).toBe(true);
+    expect(r.season.games.length).toBe(SPORT_GAMES[sport].seasonGames);
+    expect(r.season.playoffs === null).toBe(r.season.wins < playoffCut(sport));
+  });
+  it("every slot can be filled from real boards", () => {
+    for (const slot of SPORT_GAMES[sport].slots) {
+      const any = ix.rows.some((r) => fitsSlot(ix, r.i, slot.key));
+      expect(any).toBe(true);
+    }
+  });
+  for (const v of buildersFor(sport)) {
+    it(`${v.label} finishes with a stat line`, () => {
+      let s = startBuild(ix, { sport, version: v.key, seed: 31, career: true, pool: "now" });
+      for (const skill of v.skills) s = applyBuild(ix, s, { t: "take", skill: skill.key });
+      const r = finishBuild(ix, s, ratingCache(ix).value);
+      expect(r.season.line.length).toBeGreaterThan(3);
+      expect(r.career?.length).toBe(15);
+      for (const l of r.season.line) expect(l.value).not.toMatch(/NaN|Infinity/);
+    });
+  }
+  it("knowledge games build for today's players and all-time", () => {
+    for (const scope of ["now", "all"] as const) {
+      const g = makeGrid(ix, 3, 3, scope);
+      expect(g.cols.length).toBe(3);
+      expect(makeMatch(ix, 5, scope).entries.length).toBe(6);
+      expect(makeRank(ix, 5, 5, scope).entries.length).toBe(5);
+      expect(higherSequence(ix, 9, statPacks(sport)[0]!.key, 80, scope).length).toBeGreaterThan(20);
+      const p = makePath(ix, 7, 1, scope);
+      expect(p.stops.length).toBeGreaterThanOrEqual(1);
+    }
+    const t = mysteryTarget(ix, 5, "current");
+    expect(mysteryTiles(ix, t, t).every((x) => x.state === "hit")).toBe(true);
+    expect(ix.pack.players[t]!.p).not.toBe("DEF");
+  });
+  it("stat lines read cleanly", () => {
+    for (const r of ix.rows.slice(0, 400)) expect(statLine(ix, r.i)).not.toMatch(/NaN|undefined|Infinity/);
+  });
+});
+
+describe("Games posts for the content calendar", () => {
+  it("a week's three Games posts are three different games", () => {
+    const sports = ["nba", "nfl", "nhl"] as const;
+    for (const day of ["2026-11-09", "2026-11-16", "2027-01-04"]) {
+      const games = [0, 1, 2].map((slot) => gamesPostPlan(day, sports, slot).game);
+      expect(new Set(games).size).toBe(3);
+    }
+  });
+  it("only picks a sport in season when one is", () => {
+    expect(["nba", "nhl", "nfl", "ncaaf", "ncaam"]).toContain(gamesPostPlan("2026-11-13", ["nba", "nhl", "nfl", "ncaaf", "ncaam", "mlb", "wnba"], 1).sport);
+    expect(["mlb", "wnba"]).toContain(gamesPostPlan("2026-07-10", ["nba", "nfl", "mlb", "wnba"], 0).sport);
+  });
+  it.each(["grid", "perfect", "mystery", "higher"] as const)("%s post reads cleanly and fits an X post", (game) => {
+    for (const sport of ["nba", "nfl"] as const) {
+      const post = buildGamesPost(load(sport), game, "2026-11-09");
+      expect(post.headline.length).toBeGreaterThan(8);
+      expect(post.lines.length).toBeGreaterThan(0);
+      for (const l of [post.headline, ...post.lines, ...post.bullets]) expect(l).not.toMatch(/undefined|NaN/);
+      const x = xPostText("app_games", post.headline, [], post.lines.join(" · "), sport, post.ask);
+      expect(x.length).toBeLessThanOrEqual(280);
+      expect(x).toContain(post.headline);
+    }
+  });
+  it("today's Grid post shows today's real Daily Grid", () => {
+    const ix = load("nba");
+    const post = buildGamesPost(ix, "grid", "2026-11-09");
+    const g = makeGrid(ix, dailySeed("2026-11-09", "grid", "nba"), 3, "now");
+    const first = g.cols[0]!;
+    expect(post.bullets[0]).toContain(first.team !== undefined ? ix.pack.teams[first.team]!.n : first.label);
   });
 });
 

@@ -49,11 +49,18 @@ function TermsPage() {
 
       <h2>Not affiliated, and not gambling</h2>
       <p>
-        {APP_NAME} is not affiliated with, endorsed by or sponsored by the NFL, the NFLPA, ESPN,
-        Yahoo, Sleeper or any professional team or player. Fantasy sports played here are games of
+        {APP_NAME} is not affiliated with, endorsed by or sponsored by the NFL, the NFLPA, the NBA,
+        the WNBA, MLB, the NHL, the NCAA, ESPN, Yahoo, Sleeper or any professional or college team or
+        player. Fantasy sports played here are games of
         skill among friends. The app does not accept entry fees, does not hold money and does not
         award prizes. Any dues or side bets your league arranges are strictly between you and your
         league members, and we are not part of them.
+      </p>
+      <p>
+        Games are built from public sports statistics; each sport's sources are named at the bottom
+        of the Games screen. Baseball statistics come from the Lahman Baseball Database (© Sean
+        Lahman, Creative Commons Attribution-ShareAlike 3.0), and the baseball data file the app
+        builds from it is shared under that same license.
       </p>
 
       <h2>BB Points and the shop</h2>

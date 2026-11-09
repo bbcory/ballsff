@@ -2,13 +2,22 @@
 import { ArrowDown, ArrowUp, Swords } from "lucide-react";
 
 import { GAME_INFO, SPORT_GAMES, type GameKey, type GameSport } from "@/lib/games/sports";
+import { sportSurface } from "./kit";
+
+/** Skill tags floating around the blueprint on the Build-a-Player cover. */
+const BUILDER_TAGS: Record<string, string[]> = {
+  hoops: ["SCO", "3PT", "AST", "REB", "STL", "BLK"],
+  football: ["ARM", "ACC", "LEGS", "VIS", "HNDS", "SPD"],
+  hockey: ["SNP", "PLAY", "SHOT", "TWO", "BLK", "HIT"],
+  baseball: ["AVG", "EYE", "PWR", "SPD", "K/9", "CTL"],
+};
 
 export function GameCover({ game, sport }: { game: GameKey; sport: GameSport }) {
   const cfg = SPORT_GAMES[sport];
   switch (game) {
     case "perfect":
       return (
-        <div className={`relative h-full w-full overflow-hidden rounded-[inherit] ${sport === "nfl" ? "g-turf" : sport === "wnba" ? "g-floor-wnba" : "g-court"}`}>
+        <div className={`relative h-full w-full overflow-hidden rounded-[inherit] ${sportSurface(sport)}`}>
           <div className="g-jumbotron absolute left-1/2 top-3 flex h-[58%] w-[70%] -translate-x-1/2 items-center justify-center">
             <span className="g-title text-[2.6rem] g-chrome">{cfg.perfectName}</span>
           </div>
@@ -26,7 +35,7 @@ export function GameCover({ game, sport }: { game: GameKey; sport: GameSport }) 
             <circle cx="30" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
             <path d="M30 22 L30 55 M14 34 L46 34 M30 55 L18 84 M30 55 L42 84" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" fill="none" />
           </svg>
-          {["SCO", "3PT", "AST", "REB", "STL", "BLK"].map((k, i) => (
+          {(BUILDER_TAGS[SPORT_GAMES[sport].family] ?? BUILDER_TAGS["hoops"]!).map((k, i) => (
             <span key={k} className="absolute rounded-md border border-[color:var(--g-ink)]/30 bg-[color:var(--g-shade)]/30 px-1 font-display text-[11px] text-[color:var(--g-ink)]/85" style={{ left: i % 2 ? "70%" : "8%", top: `${12 + Math.floor(i / 2) * 28}%` }}>
               {k}
             </span>

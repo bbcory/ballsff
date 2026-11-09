@@ -1,5 +1,6 @@
 /** Teammate Chain: a coach's whiteboard. Link two players through teammates. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SPORT_GAMES } from "@/lib/games/sports";
 import { useNavigate } from "@tanstack/react-router";
 import { Timer, Undo2 } from "lucide-react";
 
@@ -137,7 +138,7 @@ function Board({ index, sport, timed, scope, info, onAgain }: { index: PackIndex
         onAgain={onAgain}
         againLabel="New chain"
         share={{
-          kicker: `${sport.toUpperCase()} Teammate Chain`,
+          kicker: `${SPORT_GAMES[sport].label} Teammate Chain`,
           title: `${player(index, puzzle.from).n.split(" ").slice(-1)[0]} to ${player(index, puzzle.to).n.split(" ").slice(-1)[0]}`,
           headline: solved ? `${links}` : "X",
           sub: solved ? `links (best ${puzzle.best})` : "broken chain",

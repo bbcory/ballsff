@@ -13,7 +13,12 @@ const BLANK: AppPost = appPostSchema.parse({ kind: "app_post", type: "feature", 
 export default function AppPostBuilder({ initial, calendarApi }: { initial?: AppPost | undefined; calendarApi?: CalendarApiRef | undefined }) {
   const [post, set] = useState<AppPost>(() => appPostSchema.safeParse(initial).success ? appPostSchema.parse(initial) : BLANK);
   const renderRef = useRef<(() => Promise<Blob | null>) | null>(null);
-  if (calendarApi) calendarApi.current = { render: () => renderRef.current?.() ?? Promise.resolve(null), config: post };
+  const itemLines =
+    post.type === "list" ? post.rows.map((r, i) => `${i + 1}. ${r.title}${r.tag ? ` (${r.tag.toLowerCase()})` : ""}`)
+    : post.type === "scores" ? post.games.map((g) => (g.as !== null ? `${g.away} ${g.as}, ${g.home} ${g.hs}` : `${g.away} at ${g.home}, ${g.status}`))
+    : post.type === "moment" && post.hero ? [`${post.hero.name}: ${post.hero.result || post.hero.heat}`]
+    : post.bullets;
+  if (calendarApi) calendarApi.current = { render: () => renderRef.current?.() ?? Promise.resolve(null), config: post, facts: { headline: post.headline, names: [], line: itemLines.slice(0, 3).join(" · "), lines: itemLines, ...(post.ask ? { ask: post.ask } : {}) } };
   const update = (patch: Partial<AppPost>) => set((p) => ({ ...p, ...patch }));
   function move<T>(list: T[], i: number, d: number) { const next = [...list]; const a = next[i], b = next[i + d]; if (a === undefined || b === undefined) return list; next[i] = b; next[i + d] = a; return next; }
 

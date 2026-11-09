@@ -1814,6 +1814,30 @@ html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"
 }
 .g-turf { background: linear-gradient(180deg, transparent 0 60%, oklch(0 0 0 / 0.35)), repeating-linear-gradient(0deg, oklch(0.45 0.13 145) 0 34px, oklch(0.42 0.13 145) 34px 68px); }
 .g-floor-wnba { background: linear-gradient(180deg, transparent 0 60%, oklch(0 0 0 / 0.35)), repeating-linear-gradient(90deg, oklch(0.62 0.1 40) 0 22px, oklch(0.59 0.1 38) 22px 44px); }
+/* Ice: white sheet, faint blue lines, red center line. */
+.g-ice {
+  background:
+    linear-gradient(180deg, transparent 0 60%, oklch(0 0 0 / 0.35)),
+    linear-gradient(90deg, transparent calc(50% - 3px), oklch(0.58 0.2 25 / 0.75) calc(50% - 3px) calc(50% + 3px), transparent calc(50% + 3px)),
+    linear-gradient(90deg, transparent 22%, oklch(0.55 0.15 255 / 0.6) 22% calc(22% + 6px), transparent calc(22% + 6px) calc(78% - 6px), oklch(0.55 0.15 255 / 0.6) calc(78% - 6px) 78%, transparent 78%),
+    radial-gradient(120% 90% at 50% 20%, oklch(0.93 0.02 230), oklch(0.82 0.03 235));
+}
+/* Diamond: mown outfield stripes with an infield-dirt band. */
+.g-diamond {
+  background:
+    linear-gradient(180deg, transparent 0 60%, oklch(0 0 0 / 0.35)),
+    linear-gradient(180deg, transparent 0 72%, oklch(0.58 0.09 55) 72% 100%),
+    repeating-linear-gradient(135deg, oklch(0.5 0.13 142) 0 30px, oklch(0.46 0.13 142) 30px 60px);
+}
+/* College field: turf with painted end-zone stripes. */
+.g-turf-college {
+  background:
+    linear-gradient(180deg, transparent 0 60%, oklch(0 0 0 / 0.35)),
+    repeating-linear-gradient(90deg, transparent 0 46px, oklch(1 0 0 / 0.16) 46px 48px),
+    repeating-linear-gradient(0deg, oklch(0.47 0.13 148) 0 30px, oklch(0.43 0.13 148) 30px 60px);
+}
+/* College hardwood: lighter maple. */
+.g-court-college { background: linear-gradient(180deg, transparent 0 60%, oklch(0 0 0 / 0.35)), repeating-linear-gradient(90deg, oklch(0.7 0.1 75) 0 24px, oklch(0.67 0.1 72) 24px 48px, oklch(0.72 0.105 78) 48px 72px); }
 .g-board-night { filter: saturate(.75) brightness(.7) hue-rotate(-12deg); }
 .g-board-legend { box-shadow: inset 0 0 0 2px oklch(0.85 0.14 85 / 0.8), inset 0 0 40px oklch(0.85 0.14 85 / 0.25); }
 .g-jumbotron {

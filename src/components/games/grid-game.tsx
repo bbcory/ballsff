@@ -1,5 +1,6 @@
 /** Grid: a glass 3×3. Nine guesses, rarer answers score better. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SPORT_GAMES } from "@/lib/games/sports";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -184,7 +185,7 @@ function Board({ index, sport, mode, scope, info, onAgain }: { index: PackIndex;
           onAgain={onAgain}
           againLabel="New grid"
           share={{
-            kicker: `${sport.toUpperCase()} Grid ${mode === "daily" ? info.day : ""}`,
+            kicker: `${SPORT_GAMES[sport].label} Grid ${mode === "daily" ? info.day : ""}`,
             title: correct.size === 9 ? "Immaculate" : "Grid",
             headline: `${correct.size}/9`,
             sub: `Rarity ${Math.round(totalRarity)}`,

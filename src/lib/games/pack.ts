@@ -44,6 +44,8 @@ export interface PackTeamSeason {
   coach: string;
   /** Schedule-adjusted rating (points of margin per game against an average team), where the pack has one (college). */
   r?: number;
+  /** Schedule strength: average rating of the opponents it played (college). */
+  sos?: number;
 }
 
 export interface PackPlayer {
@@ -108,8 +110,10 @@ export interface GamesPack {
   players: PackPlayer[];
   /** [playerIdx, teamSeasonIdx, ...cols] */
   rows: number[][];
-  /** MVP by season → player index. */
-  mvp: Record<string, number>;
+  /** MVP by season → player index (a list where a season has more than one, as baseball's two leagues). */
+  mvp: Record<string, number | number[]>;
+  /** Career honors by key ("allstar", "hof", "cy"…) → player indexes. */
+  honors?: Record<string, number[]>;
   model: StrengthModel;
 }
 
@@ -150,8 +154,30 @@ export function rowStat(row: PackRow, col: string): number {
   return k === undefined ? 0 : (row.v[row.o + k] ?? 0);
 }
 
+/**
+ * Packs are written compact: player fields that are empty are left out (and an
+ * ESPN id equal to the source id is left out). Fill them back in once.
+ */
+function fillPlayers(pack: GamesPack) {
+  for (const p of pack.players as Array<Partial<PackPlayer> & { id: string }>) {
+    p.n ??= "";
+    p.p ??= "";
+    p.j ??= "";
+    p.h ??= "";
+    p.ht ??= 0;
+    p.wt ??= 0;
+    p.col ??= "";
+    p.dy ??= 0;
+    p.dr ??= 0;
+    p.dp ??= 0;
+    p.by ??= 0;
+    p.e ??= p.id;
+  }
+}
+
 /** Build the lookup indexes once per pack. */
 export function indexPack(pack: GamesPack): PackIndex {
+  fillPlayers(pack);
   const width = pack.cols.length;
   const store = new Float64Array(pack.rows.length * width);
   const colIndex: Record<string, number> = {};
@@ -182,7 +208,7 @@ export function indexPack(pack: GamesPack): PackIndex {
   const playerById = new Map<string, number>();
   pack.players.forEach((p, i) => playerById.set(p.id, i));
   const mvpKeys = new Set<string>();
-  for (const [season, idx] of Object.entries(pack.mvp)) mvpKeys.add(`${season}-${idx}`);
+  for (const [season, idx] of Object.entries(pack.mvp)) for (const i of Array.isArray(idx) ? idx : [idx]) mvpKeys.add(`${season}-${i}`);
   const champions = new Set<number>();
   pack.ts.forEach((t, i) => {
     if (t.po === 4) champions.add(i);

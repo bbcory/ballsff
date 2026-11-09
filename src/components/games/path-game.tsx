@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Lightbulb } from "lucide-react";
 
-import { seasonLabel, type GameSport } from "@/lib/games/sports";
+import { seasonLabel, type GameSport, SPORT_GAMES } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
 import { makePath, PATH_MAX_POINTS, type Scope } from "@/lib/games/knowledge";
 import { Face, HelpButton, HowToPlay, sfx, useHowTo } from "./kit";
@@ -109,7 +109,7 @@ function CareerLine({ index, sport, tier, scope, info, onAgain }: { index: PackI
         onAgain={onAgain}
         againLabel="New career"
         share={{
-          kicker: `${sport.toUpperCase()} Career Path`,
+          kicker: `${SPORT_GAMES[sport].label} Career Path`,
           title: solved ? "Got him" : "Stumped",
           headline: solved ? `${points}/5` : "0/5",
           sub: `${puzzle.stops.length} stops`,

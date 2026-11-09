@@ -7,7 +7,9 @@
 #   MLB: Lahman Baseball Database 1871-2022 (CC BY-SA 3.0), SQLite build by jknecht
 # Usage: scripts/games-data/fetch.sh <raw-dir> [first-season] [last-season]
 set -u
-RAW="${1:?raw dir}"; FIRST="${2:-1999}"; LAST="${3:-2025}"
+RAW="${1:?raw dir}"; FIRST="${2:-1999}"; LAST="${3:-2026}"
+# Packs hold finished seasons: the NFL season in progress is left out.
+NFL_LAST=2025
 mkdir -p "$RAW/nfl" "$RAW/nba" "$RAW/wnba" "$RAW/nhl" "$RAW/ncaaf" "$RAW/ncaam" "$RAW/ncaaw" "$RAW/mlb"
 get() { # url file
   [ -s "$2" ] && return 0
@@ -24,7 +26,7 @@ SD=https://github.com/sportsdataverse/sportsdataverse-data/releases/download
 get "$NV/players/players.csv" "$RAW/nfl/players.csv"
 get "$NV/schedules/games.csv" "$RAW/nfl/games.csv"
 for y in $(seq "$FIRST" "$LAST"); do
-  get "$NV/stats_player/stats_player_week_$y.csv" "$RAW/nfl/week_$y.csv"
+  [ "$y" -le "$NFL_LAST" ] && get "$NV/stats_player/stats_player_week_$y.csv" "$RAW/nfl/week_$y.csv"
   [ "$y" -ge 2002 ] && get "$SD/espn_nba_player_boxscores/player_box_$y.csv" "$RAW/nba/box_$y.csv"
   [ "$y" -ge 2003 ] && get "$SD/espn_wnba_player_boxscores/player_box_$y.csv" "$RAW/wnba/box_$y.csv"
 done
@@ -39,6 +41,16 @@ for y in $(seq 2003 2026); do
     get "$SD/nhl_goalie_boxscores/goalie_box_$y.csv" "$RAW/nhl/goalie_$y.csv"
     get "$SD/nhl_schedules/nhl_schedule_$y.csv" "$RAW/nhl/sched_$y.csv"
     get "$SD/nhl_rosters/rosters_$y.csv" "$RAW/nhl/rosters_$y.csv"
+    get "$SD/nhl_game_rosters/game_rosters_$y.csv" "$RAW/nhl/game_rosters_$y.csv"
+  fi
+  # College football game rosters are ~200 MB a season: keep one slim row per player-team.
+  if [ "$y" -ge 2004 ] && [ ! -s "$RAW/ncaaf/roster_$y.csv" ]; then
+    mkdir -p "$RAW/tmp"
+    get "$SD/espn_cfb_game_rosters/game_rosters_$y.csv" "$RAW/tmp/gr.csv" && python3 -I "$(dirname "$0")/slim_cfb_rosters.py" "$RAW/tmp/gr.csv" "$RAW/ncaaf/roster_$y.csv"
+    rm -f "$RAW/tmp/gr.csv"
   fi
 done
+# College hoops box scores are ~80 MB a season: keep only the columns the build reads.
+python3 -I "$(dirname "$0")/slim_college_hoops.py" "$RAW/ncaam"
+python3 -I "$(dirname "$0")/slim_college_hoops.py" "$RAW/ncaaw"
 echo done

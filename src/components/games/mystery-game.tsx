@@ -1,5 +1,6 @@
 /** Mystery Player: a scout's case file. Eight guesses, clue tiles, free hints. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SPORT_GAMES } from "@/lib/games/sports";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Lightbulb } from "lucide-react";
 
@@ -83,7 +84,7 @@ function Case({ index, sport, pool, info, onAgain }: { index: PackIndex; sport: 
         onAgain={onAgain}
         againLabel="New case"
         share={{
-          kicker: `${sport.toUpperCase()} Mystery Player`,
+          kicker: `${SPORT_GAMES[sport].label} Mystery Player`,
           title: solved ? "Case closed" : "Case cold",
           headline: solved ? `${guesses.indexOf(target) + 1}/8` : "X/8",
           sub: "Can you name him faster?",
@@ -107,7 +108,7 @@ function Case({ index, sport, pool, info, onAgain }: { index: PackIndex; sport: 
   return (
     <div className="space-y-3">
       <div className={`g-case relative overflow-hidden p-4 ${shake ? "g-shake" : ""}`}>
-        <p className="text-[10px] font-extrabold uppercase tracking-[0.3em] opacity-70">Case file · {sport.toUpperCase()}</p>
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.3em] opacity-70">Case file · {SPORT_GAMES[sport].label}</p>
         <div className="mt-2 flex items-center gap-3">
           <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-[color:var(--g-shade)]/80 font-display text-3xl text-[color:var(--g-ink)]/90">?</span>
           <div className="flex-1 space-y-1.5">

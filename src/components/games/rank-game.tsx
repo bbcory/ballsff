@@ -1,5 +1,6 @@
 /** Blind Rank: a ladder. Lock each player into a rung before the next appears. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SPORT_GAMES } from "@/lib/games/sports";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
@@ -90,7 +91,7 @@ function Ladder({ index, sport, size, scope, info, onAgain }: { index: PackIndex
         onAgain={onAgain}
         againLabel="New ladder"
         share={{
-          kicker: `${sport.toUpperCase()} Blind Rank`,
+          kicker: `${SPORT_GAMES[sport].label} Blind Rank`,
           title: puzzle.label,
           headline: `${r.score}/${size * 2}`,
           sub: `${exact} exact`,

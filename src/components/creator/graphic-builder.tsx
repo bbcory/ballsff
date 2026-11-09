@@ -141,7 +141,12 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
   const summaryOf = (p: LabPlayer) => config.notes[p.id] ?? (drafts[p.id]?.key === summaryKey ? drafts[p.id]?.text ?? "" : "");
   const resolvedConfig = { ...config, notes: { ...Object.fromEntries(chosen.map((p) => [p.id, summaryOf(p)])), ...config.notes } };
   // The content calendar's editor approves exactly what is on screen.
-  if (calendarApi) calendarApi.current = { render: () => renderRef.current?.() ?? Promise.resolve(null), config: resolvedConfig };
+  if (calendarApi)
+    calendarApi.current = {
+      render: () => renderRef.current?.() ?? Promise.resolve(null),
+      config: resolvedConfig,
+      facts: { headline: config.headline, names: chosen.map((p) => p.name), lines: chosen.map((p, i) => `${i + 1}. ${p.name}${config.calls[p.id] ? ` — ${config.calls[p.id]}` : ""}`) },
+    };
   function redraft(p: LabPlayer) {
     history.current = rememberTakes(history.current, [...chosen.map(summaryOf), ...Object.values(config.notes)]);
     const others = chosen.filter((o) => o.id !== p.id).flatMap((o) => drafts[o.id]?.key === summaryKey && config.notes[o.id] === undefined ? [drafts[o.id]!.angle] : []);

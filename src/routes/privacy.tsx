@@ -34,8 +34,8 @@ function PrivacyPage() {
         AI fantasy helper.
       </p>
       <p>
-        {APP_NAME} is not affiliated with, endorsed by or sponsored by the NFL, the NFLPA, ESPN,
-        Yahoo, Sleeper or any professional team. Questions?{" "}
+        {APP_NAME} is not affiliated with, endorsed by or sponsored by the NFL, the NFLPA, the NBA,
+        the WNBA, MLB, the NHL, the NCAA, ESPN, Yahoo, Sleeper or any professional or college team. Questions?{" "}
         <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
       </p>
 
@@ -208,6 +208,8 @@ function PrivacyPage() {
       <p>
         Public scores, schedules, standings and player news shown in the Scores section come from
         public sports feeds, including ESPN's public endpoints. Nothing about you is sent to them.
+        Player photos in Scores and Games load straight from ESPN's and the NHL's image servers,
+        which, like any website image, see your device's network address.
         When you add an outside league in the Lab, we read it from Sleeper, ESPN or
         MyFantasyLeague using only the league ID (and, for a private ESPN league, the cookies you
         provided). MyFantasyLeague players are matched to ours using DynastyProcess's public

@@ -171,6 +171,19 @@ export async function buildAppSlot(row: Pick<CalendarRow, "kind" | "platform" | 
     const config = { ...base, type: "list" as const, sport: "all", headline, kicker: "BB Sports Cards · Packs opened today", rows, cta: "One free pack every day. Collect on BB Sports." };
     return { config, ids: [], caption: cap(headline, rows.map((r) => `${r.title} (${r.tag.toLowerCase()})`), kind), error: rows.length ? null : "No standout pulls yet today. Try again tonight." };
   }
+  if (kind === "app_games") {
+    const G = await import("./games-posts");
+    const { GAME_SPORTS } = await import("./games/sports");
+    const { serverPack } = await import("./games.server");
+    // The week's Games posts take turns: Monday TikTok, Friday X, Friday TikTok.
+    const w = new Date(`${row.day}T12:00:00Z`).getUTCDay();
+    const slot = w === 5 ? (row.platform === "x" ? 1 : 2) : 0;
+    const plan = G.gamesPostPlan(row.day, GAME_SPORTS, slot);
+    const post = G.buildGamesPost(await serverPack(plan.sport), plan.game, row.day);
+    const config = { ...base, type: (post.rows.length ? "list" : "feature") as "list" | "feature", sport: post.sport, headline: post.headline.slice(0, 100), kicker: post.kicker.slice(0, 80), bullets: post.bullets.map((b) => b.slice(0, 120)).slice(0, 4), rows: post.rows, cta: post.cta, ask: post.ask.slice(0, 120) };
+    const caption = row.platform === "x" ? xPostText(kind, post.headline, [], post.lines.join(" · "), row.sport, post.ask) : tiktokCaption(kind, post.headline, post.lines, row.sport, post.ask);
+    return { config, ids: [], caption, error: null };
+  }
   // app_feature: rotate through What's New highlights by day.
   const { RECENT_HIGHLIGHTS, visibleHighlights } = await import("./whats-new");
   const { ballerShown, admin } = await import("./baller.server");

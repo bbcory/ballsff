@@ -143,6 +143,13 @@ export function hoopsNorms(index: PackIndex): HoopsNorms {
   return out;
 }
 
+/**
+ * College packs add one feature: schedule strength. A player's box score
+ * against a weak schedule overstates him, so every player carries his team's
+ * schedule strength (opponents' average rating), weighted like his box score.
+ */
+const usesSos = (index: PackIndex) => index.pack.model.features.length > HOOPS_DIMS;
+
 /** Real team-season features: every player's profile weighted by his share of the team's minutes. */
 export function hoopsTeamFeatures(index: PackIndex, tsIdx: number): number[] {
   const n = hoopsNorms(index);
@@ -150,11 +157,14 @@ export function hoopsTeamFeatures(index: PackIndex, tsIdx: number): number[] {
   const t = teamSeason(index, tsIdx);
   const total = Math.max(1, t.g * shape.gameMin);
   const x = new Array<number>(HOOPS_DIMS).fill(0);
+  let used = 0;
   for (const ri of index.byTeamSeason[tsIdx] ?? []) {
     const share = (5 * rowStat(row(index, ri), "min")) / total;
+    used += share;
     const z = n.z[ri] ?? [];
     for (let k = 0; k < HOOPS_DIMS; k++) x[k] = (x[k] ?? 0) + share * (z[k] ?? 0);
   }
+  if (usesSos(index)) x.push(used * (t.sos ?? 0));
   return x;
 }
 
@@ -193,6 +203,15 @@ export function hoopsRosterFeatures(index: PackIndex, model: StrengthModel, rowI
   });
   const rest = Math.max(0, 5 - used);
   for (let k = 0; k < HOOPS_DIMS; k++) x[k] = (x[k] ?? 0) + rest * (bench[k] ?? 0);
+  if (usesSos(index)) {
+    // Drafted players bring their own team's schedule; the bench is an average one.
+    let sos = 0;
+    rowIdxs.forEach((ri, i) => {
+      const mins = hoopsMinutes(index, ri, i < 5);
+      sos += (mins / shape.period) * (present[i] ?? 1) * (teamSeason(index, row(index, ri).ts).sos ?? 0);
+    });
+    x.push(sos);
+  }
   return x;
 }
 
@@ -368,6 +387,7 @@ const familyOfIndex = (index: PackIndex) => SPORT_GAMES[index.pack.sport].family
 /** Feature names of a sport family. */
 export function featuresOf(sport: GameSport): readonly string[] {
   const f = SPORT_GAMES[sport].family;
+  if (sport === "ncaam" || sport === "ncaaw") return [...HOOPS_FEATURES, "sos"];
   return f === "football" ? NFL_FEATURES : f === "hockey" ? HOCKEY_FEATURES : f === "baseball" ? BASEBALL_FEATURES : HOOPS_FEATURES;
 }
 

@@ -10,6 +10,7 @@ import { SPORT_GAMES, seasonLabel, type GameSport } from "./sports";
 import { careerPath, player, row, rowStat, teamSeason, type PackIndex, type PackRow } from "./pack";
 import { overall, ratingCache } from "./ratings";
 import { nflGroup } from "./strength";
+import { isUnit, knowledgeProfile, type CareerFacts, type ClueDef, type GridClue, type MysteryTile, type StatPack } from "./knowledge-sports";
 
 // ---------- player pools ----------
 
@@ -28,35 +29,15 @@ export function nowFrom(index: PackIndex): number {
 
 // ---------- career facts ----------
 
-export interface CareerFacts {
-  p: number;
-  name: string;
-  pos: string;
-  /** Franchises (team indexes) in order of first appearance. */
-  teams: number[];
-  /** Franchise with the most games. */
-  main: number;
-  first: number;
-  last: number;
-  seasons: number;
-  games: number;
-  /** Fame: how well-known the player is (drives difficulty tiers). */
-  fame: number;
-  /** Fame from the last three seasons only (who's known right now). */
-  recent: number;
-  titles: number;
-  mvps: number;
-  /** Per-game career averages (basketball) or per-season bests (football). */
-  stat: Record<string, number>;
-  best: Record<string, number>;
-}
+export type { CareerFacts, ClueDef, GridClue, MysteryTile, StatPack, TileState } from "./knowledge-sports";
+export { isUnit, knowledgeProfile } from "./knowledge-sports";
 
 const factCache = new WeakMap<PackIndex, CareerFacts[]>();
 
 export function careerFacts(index: PackIndex): CareerFacts[] {
   const hit = factCache.get(index);
   if (hit) return hit;
-  const nfl = index.pack.sport === "nfl";
+  const prof = knowledgeProfile(index.pack.sport);
   const recentFrom = (index.seasons[index.seasons.length - 1] ?? 0) - 2;
   const out: CareerFacts[] = index.pack.players.map((pl, p) => {
     const rows = (index.byPlayer[p] ?? []).map((i) => row(index, i));
@@ -79,10 +60,10 @@ export function careerFacts(index: PackIndex): CareerFacts[] {
       first = Math.min(first, t.s);
       last = Math.max(last, t.s);
       gp += rowStat(r, "gp");
-      const f = Math.max(0, overall(index, r.i) - 62) * Math.min(1, rowStat(r, "gp") / (nfl ? 12 : 50));
+      const f = Math.max(0, overall(index, r.i) - 62) * Math.min(1, rowStat(r, "gp") / prof.fullSeason);
       fame += f;
       if (t.s >= recentFrom) recent += f;
-      if (t.po === 4 && rowStat(r, "gp") >= (nfl ? 4 : 20)) titles++;
+      if (t.po === 4 && rowStat(r, "gp") >= prof.titleGames) titles++;
       for (const c of index.pack.cols) sum[c] = (sum[c] ?? 0) + rowStat(r, c);
     }
     // Season bests (all teams combined that season).
@@ -90,62 +71,22 @@ export function careerFacts(index: PackIndex): CareerFacts[] {
       const rs = rows.filter((r) => teamSeason(index, r.ts).s === s);
       const tot = (c: string) => rs.reduce((n, r) => n + rowStat(r, c), 0);
       const g = Math.max(1, tot("gp"));
-      for (const [k, v] of Object.entries(seasonStats(index.pack.sport, tot, g))) best[k] = Math.max(best[k] ?? -Infinity, v);
+      for (const [k, v] of Object.entries(prof.season(tot, g))) best[k] = Math.max(best[k] ?? -Infinity, v);
     }
-    const mvps = Object.entries(index.pack.mvp).filter(([, idx]) => idx === p).length;
+    const mvps = Object.values(index.pack.mvp).filter((idx) => (Array.isArray(idx) ? idx.includes(p) : idx === p)).length;
     let main = teams[0] ?? 0;
     let mainGames = -1;
     for (const [t, g] of games) if (g > mainGames) {
       main = t;
       mainGames = g;
     }
-    const stat: Record<string, number> = {};
-    if (!nfl) {
-      const g = Math.max(1, sum["gp"] ?? 0);
-      stat["ppg"] = (sum["pts"] ?? 0) / g;
-      stat["rpg"] = ((sum["orb"] ?? 0) + (sum["drb"] ?? 0)) / g;
-      stat["apg"] = (sum["ast"] ?? 0) / g;
-    } else {
-      stat["pyd"] = sum["pyd"] ?? 0;
-      stat["ryd"] = sum["ryd"] ?? 0;
-      stat["wyd"] = sum["wyd"] ?? 0;
-      stat["sacks"] = sum["sacks"] ?? 0;
-      stat["dint"] = sum["dint"] ?? 0;
-      stat["td"] = (sum["ptd"] ?? 0) + (sum["rtd"] ?? 0) + (sum["wtd"] ?? 0);
-    }
+    const stat = prof.career((c) => sum[c] ?? 0);
+    // A team unit (college defense) never counts as a known player.
+    if (pl.p === "DEF") fame = recent = 0;
     return { p, name: pl.n, pos: pl.p, teams, main, first, last, seasons: seasons.size, games: gp, fame: Math.round(fame * 10) / 10, recent: Math.round(recent * 10) / 10, titles, mvps, stat, best };
   });
   factCache.set(index, out);
   return out;
-}
-
-/** Season stat marks used by Grid, Higher or Lower, Stat Match and Blind Rank. */
-function seasonStats(sport: GameSport, tot: (c: string) => number, g: number): Record<string, number> {
-  if (sport === "nfl") {
-    return {
-      pyd: tot("pyd"),
-      ptd: tot("ptd"),
-      ryd: tot("ryd"),
-      rtd: tot("rtd"),
-      wyd: tot("wyd"),
-      rec: tot("rec"),
-      wtd: tot("wtd"),
-      sacks: tot("sacks"),
-      dint: tot("dint"),
-      ppr: tot("ppr"),
-      td: tot("ptd") + tot("rtd") + tot("wtd"),
-    };
-  }
-  const enough = g >= (sport === "wnba" ? 20 : 40);
-  return {
-    ppg: enough ? tot("pts") / g : 0,
-    rpg: enough ? (tot("orb") + tot("drb")) / g : 0,
-    apg: enough ? tot("ast") / g : 0,
-    bpg: enough ? tot("blk") / g : 0,
-    spg: enough ? tot("stl") / g : 0,
-    tpm: tot("tpm"),
-    pts: tot("pts"),
-  };
 }
 
 /**
@@ -156,7 +97,7 @@ function seasonStats(sport: GameSport, tot: (c: string) => number, g: number): R
 export function knowledgePool(index: PackIndex, tier: 0 | 1 | 2, extra?: (f: CareerFacts) => boolean, scope: Scope = "all"): number[] {
   const facts = careerFacts(index);
   const from = nowFrom(index);
-  const minGames = index.pack.sport === "nfl" ? 16 : 60;
+  const minGames = knowledgeProfile(index.pack.sport).careerGames;
   if (scope === "now") {
     const active = facts.filter((f) => f.last >= from && f.games >= minGames / 2 && f.recent > 0).sort((a, b) => b.recent - a.recent);
     const cut = tier === 0 ? 0.12 : tier === 1 ? 0.35 : 0.7;
@@ -165,7 +106,7 @@ export function knowledgePool(index: PackIndex, tier: 0 | 1 | 2, extra?: (f: Car
       .filter((f) => !extra || extra(f))
       .map((f) => f.p);
   }
-  const sorted = facts.filter((f) => f.games >= minGames).sort((a, b) => b.fame - a.fame);
+  const sorted = facts.filter((f) => f.games >= minGames && f.fame > 0).sort((a, b) => b.fame - a.fame);
   const cut = tier === 0 ? 0.08 : tier === 1 ? 0.25 : 0.6;
   return sorted
     .slice(0, Math.max(30, Math.round(sorted.length * cut)))
@@ -196,7 +137,7 @@ export function searchPlayers(index: PackIndex, text: string, limit = 8): Search
   let list = searchCache.get(index);
   if (!list) {
     const facts = careerFacts(index);
-    list = index.pack.players.map((pl, p) => ({ p, key: normalize(pl.n), fame: facts[p]?.fame ?? 0 }));
+    list = index.pack.players.map((pl, p) => ({ p, key: pl.p === "DEF" ? "" : normalize(pl.n), fame: facts[p]?.fame ?? 0 })).filter((e) => e.key);
     searchCache.set(index, list);
   }
   const q = normalize(text);
@@ -214,17 +155,6 @@ export function searchPlayers(index: PackIndex, text: string, limit = 8): Search
 
 // ---------- Mystery Player ----------
 
-export type TileState = "hit" | "close" | "miss";
-
-export interface MysteryTile {
-  key: string;
-  label: string;
-  value: string;
-  state: TileState;
-  /** Arrow for numeric tiles: the target is higher (up) or lower (down). */
-  arrow: "up" | "down" | null;
-}
-
 export type MysteryPool = "current" | "all" | "legends";
 
 export function mysteryTarget(index: PackIndex, seed: number, pool: MysteryPool): number {
@@ -240,6 +170,8 @@ export function mysteryTarget(index: PackIndex, seed: number, pool: MysteryPool)
 }
 
 const POS_ORDER: Record<string, number> = { PG: 1, SG: 2, SF: 3, PF: 4, C: 5, QB: 1, RB: 2, FB: 2, WR: 3, TE: 4 };
+const HOCKEY_POS_ORDER: Record<string, number> = { L: 1, C: 2, R: 3, D: 5, G: 7 };
+const BASE_POS_ORDER: Record<string, number> = { C: 1, "1B": 3, "2B": 4, SS: 5, "3B": 6, OF: 8, DH: 10, SP: 20, RP: 21 };
 
 export function mysteryTiles(index: PackIndex, guess: number, target: number): MysteryTile[] {
   const facts = careerFacts(index);
@@ -258,26 +190,21 @@ export function mysteryTiles(index: PackIndex, guess: number, target: number): M
     state: gv === tv ? "hit" : gv > 0 && tv > 0 && Math.abs(gv - tv) <= near ? "close" : "miss",
     arrow: gv === tv || gv <= 0 || tv <= 0 ? null : tv > gv ? "up" : "down",
   });
-  const tiles: MysteryTile[] = [
-    { key: "team", label: "Team", value: gTeam?.a ?? "", state: g.main === t.main ? "hit" : t.teams.includes(g.main) ? "close" : "miss", arrow: null },
-    { key: "conf", label: "Conf", value: gTeam?.conf ?? "", state: gTeam?.conf && gTeam.conf === tTeam?.conf ? "hit" : "miss", arrow: null },
-  ];
+  const sport = index.pack.sport;
+  const family = SPORT_GAMES[sport].family;
+  const tiles: MysteryTile[] = [{ key: "team", label: family === "hoops" && knowledgeProfile(sport).college ? "School" : "Team", value: gTeam?.a ?? "", state: g.main === t.main ? "hit" : t.teams.includes(g.main) ? "close" : "miss", arrow: null }];
+  if (gTeam?.conf || tTeam?.conf) tiles.push({ key: "conf", label: family === "baseball" ? "Lg" : "Conf", value: gTeam?.conf ?? "", state: gTeam?.conf && gTeam.conf === tTeam?.conf ? "hit" : "miss", arrow: null });
   if (gTeam?.div || tTeam?.div) tiles.push({ key: "div", label: "Div", value: gTeam?.div ?? "", state: gTeam?.div && gTeam.div === tTeam?.div && gTeam.conf === tTeam?.conf ? "hit" : "miss", arrow: null });
   const gpos = g.pos;
   const tpos = t.pos;
-  const nfl = index.pack.sport === "nfl";
-  const sameGroup = nfl ? nflGroup(gpos) === nflGroup(tpos) : false;
-  const adjacent = Math.abs((POS_ORDER[gpos] ?? 0) - (POS_ORDER[tpos] ?? 0)) === 1;
+  const order = family === "hockey" ? HOCKEY_POS_ORDER : family === "baseball" ? BASE_POS_ORDER : POS_ORDER;
+  const sameGroup =
+    family === "football" ? nflGroup(gpos) === nflGroup(tpos) : family === "hockey" ? (gpos === "G") === (tpos === "G") && (gpos === "D") === (tpos === "D") : family === "baseball" ? ["SP", "RP"].includes(gpos) === ["SP", "RP"].includes(tpos) : false;
+  const adjacent = Math.abs((order[gpos] ?? 0) - (order[tpos] ?? 0)) === 1;
   tiles.push({ key: "pos", label: "Pos", value: gpos, state: gpos === tpos ? "hit" : sameGroup || adjacent ? "close" : "miss", arrow: null });
-  tiles.push(num("jersey", "#", Number(gp.j) || 0, Number(tp.j) || 0, 2, (n) => String(n)));
-  if (nfl) {
-    tiles.push(num("height", "Ht", gp.ht, tp.ht, 1, (n) => `${Math.floor(n / 12)}'${n % 12}"`));
-    tiles.push({ key: "college", label: "College", value: gp.col || "—", state: gp.col && gp.col === tp.col ? "hit" : "miss", arrow: null });
-    tiles.push(num("draft", "Draft", gp.dy, tp.dy, 2, (n) => String(n)));
-  } else {
-    tiles.push(num("ppg", "PPG", Math.round(g.stat["ppg"] ?? 0), Math.round(t.stat["ppg"] ?? 0), 2, (n) => String(n)));
-  }
-  tiles.push(num("debut", "Debut", g.first, t.first, 2, (n) => (index.pack.sport === "nba" ? seasonLabel("nba", n) : String(n))));
+  if (gp.j || tp.j) tiles.push(num("jersey", "#", Number(gp.j) || 0, Number(tp.j) || 0, 2, (n) => String(n)));
+  tiles.push(...knowledgeProfile(sport).mysteryTiles(index, g, t, gp, tp, num));
+  tiles.push(num("debut", "Debut", g.first, t.first, 2, (n) => (SPORT_GAMES[sport].splitYear ? seasonLabel(sport, n) : String(n))));
   return tiles;
 }
 
@@ -289,70 +216,18 @@ export function mysteryHints(index: PackIndex, target: number): string[] {
   const pl = player(index, target);
   if (!t) return [];
   const teams = t.teams.map((i) => index.pack.teams[i]?.a).filter(Boolean);
-  const hints: string[] = [];
-  if (index.pack.sport === "nfl") hints.push(pl.col ? `College: ${pl.col}` : `${t.seasons} seasons in the data`);
-  else hints.push(`${t.seasons} seasons, ${t.games} games`);
-  if (index.pack.sport === "nfl") {
-    const k = nflGroup(t.pos);
-    hints.push(k === "QB" ? `Career passing yards: ${Math.round(t.stat["pyd"] ?? 0).toLocaleString("en-US")}` : k === "RB" ? `Career rushing yards: ${Math.round(t.stat["ryd"] ?? 0).toLocaleString("en-US")}` : k === "EDGE" ? `Career sacks: ${(t.stat["sacks"] ?? 0).toFixed(1)}` : k === "DB" ? `Career interceptions: ${t.stat["dint"] ?? 0}` : `Career receiving yards: ${Math.round(t.stat["wyd"] ?? 0).toLocaleString("en-US")}`);
-  } else hints.push(`Career: ${(t.stat["ppg"] ?? 0).toFixed(1)} PPG, ${(t.stat["rpg"] ?? 0).toFixed(1)} RPG, ${(t.stat["apg"] ?? 0).toFixed(1)} APG`);
+  const prof = knowledgeProfile(index.pack.sport);
+  const hints: string[] = [prof.firstHint(t, pl), prof.careerLine(t)];
   hints.push(`Teams: ${teams.join(", ")}`);
   return hints;
 }
 
 // ---------- Grid ----------
 
-export interface GridClue {
-  key: string;
-  label: string;
-  /** "team" clues show the team's colors. */
-  kind: "team" | "mark" | "award" | "career";
-  team?: number;
-}
-
-interface ClueDef extends GridClue {
-  fits: (f: CareerFacts) => boolean;
-}
-
 function clueDefs(index: PackIndex): ClueDef[] {
-  const sport = index.pack.sport;
-  const facts = careerFacts(index);
-  void facts;
+  const prof = knowledgeProfile(index.pack.sport);
   const defs: ClueDef[] = index.pack.teams.map((t, i) => ({ key: `team:${i}`, label: t.n, kind: "team" as const, team: i, fits: (f: CareerFacts) => f.teams.includes(i) }));
-  const mark = (key: string, label: string, stat: string, min: number): ClueDef => ({ key, label, kind: "mark", fits: (f) => (f.best[stat] ?? 0) >= min });
-  if (sport === "nfl") {
-    defs.push(
-      mark("m:pyd4000", "4,000+ pass yd season", "pyd", 4000),
-      mark("m:ryd1000", "1,000+ rush yd season", "ryd", 1000),
-      mark("m:wyd1000", "1,000+ rec yd season", "wyd", 1000),
-      mark("m:sacks10", "10+ sack season", "sacks", 10),
-      mark("m:dint5", "5+ INT season (defense)", "dint", 5),
-      mark("m:td15", "15+ TD season", "td", 15),
-      { key: "a:mvp", label: "MVP", kind: "award", fits: (f) => f.mvps > 0 },
-      { key: "a:ring", label: "Won a Super Bowl", kind: "award", fits: (f) => f.titles > 0 },
-      { key: "c:first", label: "1st-round pick", kind: "career", fits: (f) => player(index, f.p).dr === 1 },
-      { key: "c:undrafted", label: "Undrafted", kind: "career", fits: (f) => player(index, f.p).dy === 0 && player(index, f.p).dr === 0 },
-      { key: "c:12", label: "12+ seasons", kind: "career", fits: (f) => f.seasons >= 12 },
-    );
-    const colleges = new Map<string, number>();
-    for (const pl of index.pack.players) if (pl.col) colleges.set(pl.col, (colleges.get(pl.col) ?? 0) + 1);
-    for (const [col] of [...colleges].sort((a, b) => b[1] - a[1]).slice(0, 12)) defs.push({ key: `col:${col}`, label: `College: ${col}`, kind: "career", fits: (f) => player(index, f.p).col === col });
-  } else {
-    const wnba = sport === "wnba";
-    defs.push(
-      mark("m:ppg", wnba ? "20+ PPG season" : "25+ PPG season", "ppg", wnba ? 20 : 25),
-      mark("m:rpg", "10+ RPG season", "rpg", 10),
-      mark("m:apg", wnba ? "6+ APG season" : "8+ APG season", "apg", wnba ? 6 : 8),
-      mark("m:bpg", wnba ? "2+ BPG season" : "2.5+ BPG season", "bpg", wnba ? 2 : 2.5),
-      mark("m:spg", "2+ SPG season", "spg", 2),
-      mark("m:tpm", wnba ? "80+ threes in a season" : "200+ threes in a season", "tpm", wnba ? 80 : 200),
-      { key: "a:mvp", label: "MVP", kind: "award", fits: (f) => f.mvps > 0 },
-      { key: "a:ring", label: "Won a title", kind: "award", fits: (f) => f.titles > 0 },
-      { key: "c:15", label: wnba ? "12+ seasons" : "15+ seasons", kind: "career", fits: (f) => f.seasons >= (wnba ? 12 : 15) },
-      { key: "c:5teams", label: "Played for 5+ teams", kind: "career", fits: (f) => f.teams.length >= 5 },
-    );
-  }
-  return defs;
+  return [...defs, ...prof.clues(index)];
 }
 
 export interface GridPuzzle {
@@ -376,22 +251,47 @@ function gridDefs(index: PackIndex): ClueDef[] {
 /** Generate a grid where every square has at least `minAnswers` valid players. */
 export function makeGrid(index: PackIndex, seed: number, minAnswers = 3, scope: Scope = "all"): GridPuzzle {
   const defs = gridDefs(index);
-  const from = nowFrom(index);
-  const facts = careerFacts(index).filter((f) => f.games >= (index.pack.sport === "nfl" ? 4 : 10) && (scope === "all" || f.last >= from));
+  const prof = knowledgeProfile(index.pack.sport);
+  // College careers are short: "today's players" there means the last six seasons.
+  const from = prof.college ? (index.seasons[index.seasons.length - 1] ?? 0) - 5 : nowFrom(index);
+  const facts = careerFacts(index).filter((f) => f.games >= prof.gridGames && !isUnit(index, f.p) && (scope === "all" || f.last >= from));
   const teams = defs.filter((d) => d.kind === "team");
+  const strip = (d: ClueDef): GridClue => ({ key: d.key, label: d.label, kind: d.kind, ...(d.team !== undefined ? { team: d.team } : {}) });
+  if (prof.college) {
+    // Hundreds of schools: pick three marks, then three schools that have enough answers under every one.
+    const marks = defs.filter((d) => d.kind !== "team");
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const rng = makeRng(mixSeed(seed, `grid-${attempt}`));
+      const rows = rng.shuffle(marks).slice(0, 3);
+      const counts = rows.map(() => new Map<number, number[]>());
+      for (const f of facts) {
+        rows.forEach((r, k) => {
+          if (!r.fits(f)) return;
+          for (const t of f.teams) {
+            const list = counts[k]!.get(t) ?? [];
+            list.push(f.p);
+            counts[k]!.set(t, list);
+          }
+        });
+      }
+      const ok = teams.filter((t) => counts.every((m) => (m.get(t.team ?? -1)?.length ?? 0) >= minAnswers));
+      if (ok.length < 3) continue;
+      const cols = rng.shuffle(ok).slice(0, 3);
+      return { cols: cols.map(strip), rows: rows.map(strip), answers: rows.map((_, k) => cols.map((c) => counts[k]!.get(c.team ?? -1) ?? [])) };
+    }
+  }
   const others = defs.filter((d) => d.kind !== "team");
   const both = (a: ClueDef, b: ClueDef) => facts.filter((f) => a.fits(f) && b.fits(f)).map((f) => f.p);
   for (let attempt = 0; attempt < 200; attempt++) {
     const rng = makeRng(mixSeed(seed, `grid-${attempt}`));
     const cols = rng.shuffle(teams).slice(0, 3);
-    // Rows: two teams and one mark, or one team and two marks.
-    const nMarks = 1 + rng.int(2);
+    // Rows: two teams and one mark, or one team and two marks (college: three marks).
+    const nMarks = prof.college ? 3 : 1 + rng.int(2);
     const rowTeams = rng.shuffle(teams.filter((t) => !cols.includes(t))).slice(0, 3 - nMarks);
     const rowMarks = rng.shuffle(others).slice(0, nMarks);
     const rows = rng.shuffle([...rowTeams, ...rowMarks]);
     const answers = rows.map((r) => cols.map((c) => both(r, c)));
     if (answers.every((line) => line.every((cell) => cell.length >= minAnswers))) {
-      const strip = (d: ClueDef): GridClue => ({ key: d.key, label: d.label, kind: d.kind, ...(d.team !== undefined ? { team: d.team } : {}) });
       return { cols: cols.map(strip), rows: rows.map(strip), answers };
     }
   }
@@ -399,7 +299,6 @@ export function makeGrid(index: PackIndex, seed: number, minAnswers = 3, scope: 
   const rng = makeRng(seed);
   const cols = rng.shuffle(teams).slice(0, 3);
   const rows = rng.shuffle(teams.filter((t) => !cols.includes(t))).slice(0, 3);
-  const strip = (d: ClueDef): GridClue => ({ key: d.key, label: d.label, kind: d.kind, ...(d.team !== undefined ? { team: d.team } : {}) });
   return { cols: cols.map(strip), rows: rows.map(strip), answers: rows.map((r) => cols.map((c) => both(r, c))) };
 }
 
@@ -433,20 +332,7 @@ export function makePath(index: PackIndex, seed: number, tier: 0 | 1 | 2, scope:
   const clues: string[] = [];
   clues.push(`Position: ${f?.pos ?? pl.p}`);
   clues.push(`Debut: ${seasonLabel(sport, f?.first ?? 0)}`);
-  if (sport === "nfl") {
-    const g = nflGroup(f?.pos ?? "");
-    clues.push(
-      g === "QB"
-        ? `Career passing yards: ${Math.round(f?.stat["pyd"] ?? 0).toLocaleString("en-US")}`
-        : g === "RB"
-          ? `Career rushing yards: ${Math.round(f?.stat["ryd"] ?? 0).toLocaleString("en-US")}`
-          : g === "EDGE"
-            ? `Career sacks: ${(f?.stat["sacks"] ?? 0).toFixed(1)}`
-            : g === "DB"
-              ? `Career interceptions: ${f?.stat["dint"] ?? 0}`
-              : `Career receiving yards: ${Math.round(f?.stat["wyd"] ?? 0).toLocaleString("en-US")}`,
-    );
-  } else clues.push(`Career: ${(f?.stat["ppg"] ?? 0).toFixed(1)} PPG, ${(f?.stat["rpg"] ?? 0).toFixed(1)} RPG, ${(f?.stat["apg"] ?? 0).toFixed(1)} APG`);
+  if (f) clues.push(knowledgeProfile(sport).careerLine(f));
   clues.push(`Initials: ${pl.n.split(" ").map((w) => w[0]).join(".")}.`);
   return { target, stops, clues };
 }
@@ -465,14 +351,15 @@ export interface ChainPuzzle {
 
 /** Teammates with a real overlap (both played 5+ games for the same team-season; 2+ in football). */
 export function realTeammates(index: PackIndex, p: number): Set<number> {
-  const min = index.pack.sport === "nfl" ? 2 : 5;
+  const min = knowledgeProfile(index.pack.sport).chainGames;
   const out = new Set<number>();
+  if (isUnit(index, p)) return out;
   for (const ri of index.byPlayer[p] ?? []) {
     const r = row(index, ri);
     if (rowStat(r, "gp") < min) continue;
     for (const oi of index.byTeamSeason[r.ts] ?? []) {
       const o = row(index, oi);
-      if (o.p !== p && rowStat(o, "gp") >= min) out.add(o.p);
+      if (o.p !== p && rowStat(o, "gp") >= min && !isUnit(index, o.p)) out.add(o.p);
     }
   }
   return out;
@@ -485,7 +372,7 @@ export function realTeammates(index: PackIndex, p: number): Set<number> {
  */
 export function shortestChain(index: PackIndex, from: number, to: number, maxDepth = 5): number[] | null {
   if (from === to) return [from];
-  const min = index.pack.sport === "nfl" ? 2 : 5;
+  const min = knowledgeProfile(index.pack.sport).chainGames;
   const prevPlayer = new Map<number, number>([[from, -1]]);
   const openedTs = new Set<number>();
   let frontier = [from];
@@ -498,7 +385,7 @@ export function shortestChain(index: PackIndex, from: number, to: number, maxDep
         openedTs.add(r.ts);
         for (const oi of index.byTeamSeason[r.ts] ?? []) {
           const o = row(index, oi);
-          if (rowStat(o, "gp") < min || prevPlayer.has(o.p)) continue;
+          if (rowStat(o, "gp") < min || prevPlayer.has(o.p) || isUnit(index, o.p)) continue;
           prevPlayer.set(o.p, p);
           if (o.p === to) {
             const path = [to];
@@ -558,48 +445,8 @@ export function sharedTeam(index: PackIndex, a: number, b: number): string {
 
 // ---------- stat packs (Higher or Lower, Stat Match, Blind Rank) ----------
 
-export interface StatPack {
-  key: string;
-  label: string;
-  /** Short unit after numbers. */
-  unit: string;
-  dp: number;
-  /** Season value for a player-season (sum over teams), or null when he doesn't qualify. */
-  value: (tot: (c: string) => number) => number | null;
-  /** "Fantasy" pack is the app's signature one. */
-  fantasy?: boolean;
-}
-
 export function statPacks(sport: GameSport): StatPack[] {
-  if (sport === "nfl") {
-    return [
-      { key: "pyd", label: "Passing yards", unit: "YDS", dp: 0, value: (t) => (t("att") >= 150 ? t("pyd") : null) },
-      { key: "ptd", label: "Passing TDs", unit: "TD", dp: 0, value: (t) => (t("att") >= 150 ? t("ptd") : null) },
-      { key: "ryd", label: "Rushing yards", unit: "YDS", dp: 0, value: (t) => (t("car") >= 80 ? t("ryd") : null) },
-      { key: "wyd", label: "Receiving yards", unit: "YDS", dp: 0, value: (t) => (t("tgt") >= 50 ? t("wyd") : null) },
-      { key: "rec", label: "Receptions", unit: "REC", dp: 0, value: (t) => (t("tgt") >= 50 ? t("rec") : null) },
-      { key: "sacks", label: "Sacks", unit: "SACKS", dp: 1, value: (t) => (t("sacks") >= 3 ? t("sacks") : null) },
-      { key: "ppr", label: "Fantasy points (PPR)", unit: "PTS", dp: 1, fantasy: true, value: (t) => (t("ppr") >= 80 ? t("ppr") : null) },
-    ];
-  }
-  const g = (t: (c: string) => number) => Math.max(1, t("gp"));
-  const min = sport === "wnba" ? 20 : 40;
-  return [
-    { key: "ppg", label: "Points per game", unit: "PPG", dp: 1, value: (t) => (t("gp") >= min ? t("pts") / g(t) : null) },
-    { key: "rpg", label: "Rebounds per game", unit: "RPG", dp: 1, value: (t) => (t("gp") >= min ? (t("orb") + t("drb")) / g(t) : null) },
-    { key: "apg", label: "Assists per game", unit: "APG", dp: 1, value: (t) => (t("gp") >= min ? t("ast") / g(t) : null) },
-    { key: "tpm", label: "Threes made", unit: "3PM", dp: 0, value: (t) => (t("gp") >= min && t("tpm") >= 20 ? t("tpm") : null) },
-    { key: "bpg", label: "Blocks per game", unit: "BPG", dp: 1, value: (t) => (t("gp") >= min ? t("blk") / g(t) : null) },
-    {
-      key: "fpts",
-      label: "Fantasy points per game",
-      unit: "FPTS",
-      dp: 1,
-      fantasy: true,
-      // Points-league scoring: PTS 1, REB 1.2, AST 1.5, STL 3, BLK 3, TOV −1.
-      value: (t) => (t("gp") >= min ? (t("pts") + 1.2 * (t("orb") + t("drb")) + 1.5 * t("ast") + 3 * t("stl") + 3 * t("blk") - t("tov")) / g(t) : null),
-    },
-  ];
+  return knowledgeProfile(sport).statPacks;
 }
 
 export interface StatEntry {
@@ -624,7 +471,8 @@ export function statEntries(index: PackIndex, packKey: string): StatEntry[] {
   const pack = statPacks(index.pack.sport).find((s) => s.key === packKey);
   if (!pack) return [];
   const out: StatEntry[] = [];
-  index.pack.players.forEach((_, p) => {
+  index.pack.players.forEach((pl, p) => {
+    if (pl.p === "DEF") return;
     const bySeason = new Map<number, PackRow[]>();
     for (const ri of index.byPlayer[p] ?? []) {
       const r = row(index, ri);

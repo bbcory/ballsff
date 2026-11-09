@@ -181,8 +181,23 @@ export function seasonRankOf(index: PackIndex, rowIdx: number): number {
   return ratingCache(index).seasonRank[rowIdx] ?? 9999;
 }
 
+const posCache = new WeakMap<PackIndex, Array<string[] | undefined>>();
+
 /** Positions a row can play: basketball and baseball from the season's mask, football by group, hockey by position. */
 export function rowPositions(index: PackIndex, rowIdx: number): string[] {
+  let c = posCache.get(index);
+  if (!c) {
+    c = new Array<string[] | undefined>(index.rows.length);
+    posCache.set(index, c);
+  }
+  const hit = c[rowIdx];
+  if (hit) return hit;
+  const out = computePositions(index, rowIdx);
+  c[rowIdx] = out;
+  return out;
+}
+
+function computePositions(index: PackIndex, rowIdx: number): string[] {
   const family = SPORT_GAMES[index.pack.sport].family;
   const g = ratingCache(index).group[rowIdx] ?? "";
   if (family === "football") return g ? [g] : [];

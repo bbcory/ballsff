@@ -6,7 +6,7 @@ import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Copy, 
 import { toast } from "sonner";
 import { getGuestLab } from "@/lib/guest-lab.functions";
 import { approveCalendarItem, assignCalendarRange, getCalendarTeam, getContentCalendar, markCalendarPosted, postCalendarNow, refreshCalendarItem, submitCalendarItem, updateCalendarItem } from "@/lib/content-calendar.functions";
-import { addDays, easternDay, isTradeKind, PLAN_PRINCIPLES, PLATFORMS, POSTING_RESEARCH, slotTitle, TRADE_KINDS, type Platform } from "@/lib/content-plan";
+import { addDays, captionFromFacts, easternDay, isTradeKind, PLAN_PRINCIPLES, PLATFORMS, POSTING_RESEARCH, slotTitle, TRADE_KINDS, type Platform, type SlotKind } from "@/lib/content-plan";
 import { isAppKind, isFanKind, SPORT_LABEL } from "@/lib/app-post-kinds";
 import { GRAPHIC_LOOKS, templateInfo, type GraphicTemplate } from "./graphic-model";
 import { Button } from "@/components/ui/button";
@@ -276,6 +276,46 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
   const limit = row.platform === "x" ? 280 : 2200;
   const trade = isTradeKind(row.kind), appPost = isAppKind(row.kind) || isFanKind(row.kind);
   useEffect(() => { const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, []);
+  // The caption follows the post: when the players or headline change, it's rewritten from what the post now shows.
+  // A caption typed by hand is kept (the button below rewrites it on request).
+  const captionRef = useRef(caption);
+  captionRef.current = caption;
+  const shownKey = useRef<string | null>(null);
+  const autoText = useRef<string | null>(null);
+  const [handTyped, setHandTyped] = useState(false);
+  const [stale, setStale] = useState(false);
+  const fromPost = () => {
+    const f = api.current?.facts;
+    return f ? captionFromFacts(row.kind as SlotKind, row.platform, row.sport ?? "nfl", f) : null;
+  };
+  useEffect(() => {
+    const t = setInterval(() => {
+      const f = api.current?.facts;
+      if (!f) return;
+      const key = JSON.stringify(f);
+      // First look: the saved caption stays as it is.
+      if (shownKey.current === null) { shownKey.current = key; return; }
+      if (key === shownKey.current) return;
+      shownKey.current = key;
+      const next = fromPost();
+      if (!next || next === captionRef.current) return;
+      if (handTyped) { setStale(true); return; }
+      autoText.current = next;
+      onCaption(next);
+      setStale(false);
+      toast.message("Caption updated to match the post");
+    }, 700);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handTyped, row.id]);
+  const matchPost = () => {
+    const next = fromPost();
+    if (!next) { toast.error("The post is still loading."); return; }
+    autoText.current = next;
+    onCaption(next);
+    setHandTyped(false);
+    setStale(false);
+  };
   async function image(): Promise<{ image: string; mime: "image/png" | "image/jpeg" } | null> {
     const blob = await api.current?.render();
     if (!blob) return null;
@@ -309,7 +349,8 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
         <AppBadge platform={row.platform} /><p className="min-w-0 flex-1 truncate font-semibold">{row.title} <span className="font-normal text-muted-foreground">· {niceDay(row.day)} {label12(row.post_time)} ET</span></p>
         {admin ? <Button disabled={busy} onClick={() => void go("approve")}><Check className="h-4 w-4" />{busy ? "Saving…" : row.platform === "x" ? "Approve & schedule" : "Approve"}</Button> : mine ? <Button disabled={busy} onClick={() => void go("submit")}><Send className="h-4 w-4" />{busy ? "Sending…" : "Submit for approval"}</Button> : null}
       </div>
-      <div className="mx-auto mt-2 max-w-[1440px]"><label className="block"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text (goes out with the graphic)" : "TikTok caption (copy it when you post)"}</span><span className={capLen(caption, row.platform) > limit ? "text-destructive" : ""}>{capLen(caption, row.platform)}/{limit}</span></span><textarea aria-label="Post text" value={caption} onChange={(e) => onCaption(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-border bg-surface p-2 text-sm" /></label></div>
+      <div className="mx-auto mt-2 max-w-[1440px]"><label className="block"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text (goes out with the graphic)" : "TikTok caption (copy it when you post)"}</span><span className={capLen(caption, row.platform) > limit ? "text-destructive" : ""}>{capLen(caption, row.platform)}/{limit}</span></span><textarea aria-label="Post text" value={caption} onChange={(e) => { onCaption(e.target.value); setHandTyped(e.target.value !== autoText.current); }} rows={2} className="mt-1 w-full rounded-md border border-border bg-surface p-2 text-sm" /></label>
+        <div className="mt-1 flex items-center justify-between gap-2 text-[11px]"><span className={stale ? "text-destructive" : "text-muted-foreground"}>{stale ? "The post changed after you edited the caption. It may not match anymore." : handTyped ? "Your own caption. It won't change by itself." : "Follows the post: change the players or headline and it rewrites itself."}</span><Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-[11px]" onClick={matchPost}><RefreshCw className="h-3 w-3" />Match the post</Button></div></div>
     </div>
     <div className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6"><Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening the editor…</LoadingLine>}>
       {appPost ? <AppPostBuilder initial={initial ?? undefined} calendarApi={api} /> : trade ? <TradePostBuilder initial={initial ?? undefined} calendarApi={api} /> : <GraphicBuilder savedConfig={initial ?? undefined} calendarApi={api} />}
@@ -324,7 +365,7 @@ function ResearchSheet({ open, onClose }: { open: boolean; onClose: () => void }
       <div className="mt-4 space-y-5">
         <section><p className="text-[10px] font-bold uppercase text-dynasty">How the plan works</p><ul className="mt-2 space-y-2">{PLAN_PRINCIPLES.map((p) => <li key={p} className="flex gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-dynasty" />{p}</li>)}</ul></section>
         <section><p className="text-[10px] font-bold uppercase text-dynasty">The research</p><div className="mt-2 space-y-2">{POSTING_RESEARCH.map((r) => <a key={r.title} href={r.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-border bg-surface p-3 transition hover:border-dynasty/60"><p className="flex items-center justify-between gap-2 text-sm font-semibold">{r.title}<ExternalLink className="h-3.5 w-3.5 text-muted-foreground" /></p><p className="mt-1 text-xs text-muted-foreground">{r.finding}</p><p className="mt-1 text-[10px] font-bold uppercase text-lab">{r.source}</p></a>)}</div></section>
-        <section><p className="text-[10px] font-bold uppercase text-dynasty">The mix</p><div className="mt-2 grid grid-cols-1 gap-1.5 text-sm">{[["NFL fantasy", "At least 3 posts a day per app from September to mid-January, including a trade calculator post every day"], ["Other sports", "Basketball fantasy most evenings in season, hockey on Wednesdays, college football on Saturday mornings, baseball from April to September"], ["Live scores", "Last night's best finishes on X every morning; tonight's must-watch games on TikTok Saturdays"], ["Cards", "Today's rarest pulls on TikTok three days a week and X on Saturday nights"], ["New features", "A What's New spotlight on TikTok twice a week and on X Tuesdays"], ["Big moments", "Any sport, any night: a huge individual game becomes a ready post within 10 minutes. Each sport has its own rules written the way fans read a box score: raw milestones (50 points, a hat trick, three homers), all-round lines (a 5x5, a monster triple-double, a 20-20), combinations that beat any one number (four touchdowns on 110 yards, two homers and five RBI, a goal and two assists), defensive takeovers, and any BB Score of 92+. You get a push; approve and it goes out on X 25 minutes after it's found, TikTok an hour after. Six a day at most."]].map(([d, t]) => <p key={d} className="flex gap-3 rounded-lg bg-surface px-3 py-2"><b className="w-24 shrink-0 text-dynasty">{d}</b><span className="text-muted-foreground">{t}</span></p>)}</div></section>
+        <section><p className="text-[10px] font-bold uppercase text-dynasty">The mix</p><div className="mt-2 grid grid-cols-1 gap-1.5 text-sm">{[["NFL fantasy", "At least 3 posts a day per app from September to mid-January, including a trade calculator post every day"], ["Other sports", "Basketball fantasy most evenings in season, hockey on Wednesdays, college football on Saturday mornings, baseball from April to September"], ["Live scores", "Last night's best finishes on X every morning; tonight's must-watch games on TikTok Saturdays"], ["Cards", "Today's rarest pulls on TikTok Sundays and Tuesdays and X on Saturday nights"], ["New features", "A What's New spotlight on TikTok Thursdays and on X Tuesdays"], ["Games", "A BB Sports Games post on X Friday mornings (the daily puzzles just reset) and TikTok Mondays and Fridays: today's real Grid, Mystery Player clues, a Higher or Lower matchup or a Can-you-go-82-0 challenge, in a sport that's in season"], ["Big moments", "Any sport, any night: a huge individual game becomes a ready post within 10 minutes. Each sport has its own rules written the way fans read a box score: raw milestones (50 points, a hat trick, three homers), all-round lines (a 5x5, a monster triple-double, a 20-20), combinations that beat any one number (four touchdowns on 110 yards, two homers and five RBI, a goal and two assists), defensive takeovers, and any BB Score of 92+. You get a push; approve and it goes out on X 25 minutes after it's found, TikTok an hour after. Six a day at most."]].map(([d, t]) => <p key={d} className="flex gap-3 rounded-lg bg-surface px-3 py-2"><b className="w-24 shrink-0 text-dynasty">{d}</b><span className="text-muted-foreground">{t}</span></p>)}</div></section>
         <section><p className="text-[10px] font-bold uppercase text-dynasty">The fantasy week</p><div className="mt-2 grid grid-cols-1 gap-1.5 text-sm">{[["Mon", "Recaps: booms, duds, panic meter; first trade debate"], ["Tue", "Waiver day: priorities, tiers, risers, trade idea"], ["Wed", "Trade day: buy low, sell high, fair-or-fleece, trade trap"], ["Thu", "Start/sit opens: tiers, smash spots, start/sit before TNF"], ["Fri", "Sit 'em, my plays, playoff targets"], ["Sat", "Weekend start/sit, trade debates"], ["Sun", "Final calls before 1 PM, top performers at night"]].map(([d, t]) => <p key={d} className="flex gap-3 rounded-lg bg-surface px-3 py-2"><b className="w-9 shrink-0 text-dynasty">{d}</b><span className="text-muted-foreground">{t}</span></p>)}</div></section>
         <p className="text-xs text-muted-foreground">Research gives a starting point, not a rule. After a month, compare your own best-performing slots in each app's analytics and move times that underperform.</p>
       </div>

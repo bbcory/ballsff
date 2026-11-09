@@ -1,5 +1,5 @@
 /**
- * Perfect Season (82-0, 17-0, 44-0): spin a team-season, draft one player into
+ * Perfect Season (82-0, 17-0, 162-0…): spin a team-season, draft one player into
  * an open slot, repeat, then play the year. A run is a config (seed, mode, era)
  * plus a list of actions; replaying them always gives the same state, which is
  * how the server checks a result before paying or ranking it.
@@ -132,8 +132,14 @@ export function boardOptions(index: PackIndex, state: PerfectState): Array<{ row
   return out;
 }
 
-function hasOption(index: PackIndex, state: PerfectState, tsIdx: number): boolean {
-  return boardOptions(index, { ...state, board: tsIdx }).length > 0;
+/** Is there anyone on this team-season who can go somewhere now? (Stops at the first one.) */
+function hasOption(index: PackIndex, state: PerfectState, tsIdx: number, open: readonly string[], drafted: ReadonlySet<number>): boolean {
+  for (const ri of index.byTeamSeason[tsIdx] ?? []) {
+    if (drafted.has(row(index, ri).p)) continue;
+    if (!rowAllowed(index, state.config, ri)) continue;
+    for (const slot of open) if (fitsSlot(index, ri, slot)) return true;
+  }
+  return false;
 }
 
 /** Team-seasons that may be dealt, given mode, era and what's been dealt. */
@@ -162,7 +168,9 @@ function eraSeasonsOf(index: PackIndex, era: string): number[] {
 /** Deal the next board. Every eligible team-season has the same chance. */
 function deal(index: PackIndex, state: PerfectState, keep?: { team?: number; season?: number }): number {
   const rng = makeRng(mixSeed(state.config.seed, `spin-${state.spins}`));
-  const pool = candidates(index, state, keep).filter((i) => (state.phase === "coach" ? teamSeason(index, i).coach !== "" : hasOption(index, state, i)));
+  const open = openSlots(index, state);
+  const drafted = new Set(state.picks.map((p) => row(index, p.row).p));
+  const pool = candidates(index, state, keep).filter((i) => (state.phase === "coach" ? teamSeason(index, i).coach !== "" : hasOption(index, state, i, open, drafted)));
   if (pool.length) return pool[rng.int(pool.length)] ?? -1;
   if (keep) return deal(index, state);
   return -1;

@@ -23,7 +23,8 @@ export default function TradePostBuilder({ initial, calendarApi }: { initial?: T
   const values = sides.map(packageValue), a = values[0] ?? 0, b = values[1] ?? 0, gap = a + b > 0 ? (a - b) / (a + b) : 0;
   const forecasts = useForecasts(q.data?.pool.players, q.data?.intel);
   const renderRef = useRef<(() => Promise<Blob | null>) | null>(null);
-  if (calendarApi) calendarApi.current = { render: () => renderRef.current?.() ?? Promise.resolve(null), config };
+  const tradeLine = `${(sides[0] ?? []).map((p) => p.name).join(" + ")} for ${(sides[1] ?? []).map((p) => p.name).join(" + ")}`;
+  if (calendarApi) calendarApi.current = { render: () => renderRef.current?.() ?? Promise.resolve(null), config, facts: { headline: config.headline, names: [], line: tradeLine, lines: [tradeLine] } };
   const verdict = tradeVerdict(gap), ready = Boolean(sides[0]?.length && sides[1]?.length);
   const shareA = a + b > 0 ? Math.round(100 * b / (a + b)) : 50;
   const caption = [config.headline, config.caption, `Team A sends ${sides[0]?.map((p) => p.name).join(" + ")}; Team B sends ${sides[1]?.map((p) => p.name).join(" + ")}.`, `${verdict}. Team A gets ${shareA}% of the value, Team B ${100 - shareA}%.`, "Analyze your trade at bbsports.app"].filter(Boolean).join("\n\n");

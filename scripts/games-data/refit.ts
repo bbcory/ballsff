@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { PACK_VERSION, type GamesPack } from "../../src/lib/games/pack";
 import { featuresOf } from "../../src/lib/games/strength";
 import { calibrate, emptyModel, fitModel, TARGETS } from "./model";
+import { compactPack } from "./compact";
 import type { GameSport } from "../../src/lib/games/sports";
 
 const [dir, ...sports] = process.argv.slice(2);
@@ -21,6 +22,6 @@ for (const sport of sports as GameSport[]) {
   fitModel(pack);
   calibrate(pack, TARGETS[sport], Number(process.env["CAL_RUNS"] ?? 3000));
   pack.built = new Date().toISOString().slice(0, 10);
-  writeFileSync(file, JSON.stringify(pack));
+  writeFileSync(file, JSON.stringify(compactPack(pack)));
   console.log(`${sport}: refit written to ${file}`);
 }

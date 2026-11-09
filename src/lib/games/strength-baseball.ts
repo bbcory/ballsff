@@ -205,7 +205,11 @@ function quantile(values: number[], q: number): number {
   return (s[i] ?? 0) + ((s[Math.min(s.length - 1, i + 1)] ?? 0) - (s[i] ?? 0)) * (pos - i);
 }
 
-/** Replacement levels (per PA / per out): a solid depth player, the 30th percentile of regulars. */
+/**
+ * Fill-in levels (per PA / per out). One lineup spot goes to a solid depth bat
+ * (30th percentile of regulars); the rest of the staff (three more starters and
+ * most of the bullpen) is a typical staff, the median of regulars.
+ */
 export function baseballReplacement(index: PackIndex): Record<string, number[]> {
   const n = baseballNorms(index);
   const hitters = index.rows.filter((r) => rowStat(r, "pa") >= 300);
@@ -214,8 +218,8 @@ export function baseballReplacement(index: PackIndex): Record<string, number[]> 
   const r4 = (v: number) => Math.round(v * 100000) / 100000;
   const bat = [0, 1, 2].map((k) => r4(quantile(hitters.map((r) => n.bat[r.i]?.[k] ?? 0), 0.3)));
   const sp = new Array<number>(DIMS).fill(0);
-  sp[3] = r4(quantile(sps.map((r) => n.pit[r.i] ?? 0), 0.3));
+  sp[3] = r4(quantile(sps.map((r) => n.pit[r.i] ?? 0), 0.5));
   const rp = new Array<number>(DIMS).fill(0);
-  rp[4] = r4(quantile(rps.map((r) => n.pit[r.i] ?? 0), 0.3));
+  rp[4] = r4(quantile(rps.map((r) => n.pit[r.i] ?? 0), 0.5));
   return { bat: [...bat, 0, 0], sp, rp };
 }

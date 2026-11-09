@@ -140,7 +140,7 @@ function DuelHome() {
                       <span>
                         <span className="block text-[14px] font-bold">vs {d.rival?.name ?? "—"}</span>
                         <span className="text-[11px] g-dim">
-                          {d.sport.toUpperCase()} · {SPORT_GAMES[d.sport].builders.find((b) => b.key === d.version)?.label ?? d.version}
+                          {SPORT_GAMES[d.sport]?.label ?? d.sport.toUpperCase()} · {SPORT_GAMES[d.sport].builders.find((b) => b.key === d.version)?.label ?? d.version}
                         </span>
                       </span>
                       <span className={`flex items-center gap-1 font-display text-lg ${myTurn ? "g-accent g-glow rounded-full px-2" : d.status === "done" ? (d.winner === d.side ? "g-good" : "g-bad") : "g-dim"}`}>
