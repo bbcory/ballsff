@@ -16,7 +16,7 @@ import { haptic } from "@/lib/haptics";
 import { smartBack } from "@/lib/nav-history";
 import { loadPack } from "@/lib/games/load";
 import { GAME_INFO, type GameKey, type GameSport } from "@/lib/games/sports";
-import { player, type PackIndex } from "@/lib/games/pack";
+import { faceUrl, player, type PackIndex } from "@/lib/games/pack";
 import { gamesHomeQuery } from "@/lib/games.functions";
 
 // ---------------------------------------------------------------- pack
@@ -216,13 +216,14 @@ export function PackGate({ sport, children }: { sport: GameSport; children: (ind
 /** A player's face (headshot when one exists) or a jersey-number tile in team colors. */
 export function Face({ index, p, color, size = 44, className = "" }: { index: PackIndex; p: number; color?: string | undefined; size?: number; className?: string }) {
   const pl = player(index, p);
+  const src = faceUrl(index, p);
   const [broken, setBroken] = useState(false);
   const bg = color ?? "var(--g-panel-2)";
   const style: CSSProperties = { width: size, height: size, background: `linear-gradient(160deg, ${bg}, var(--g-bg))` };
-  if (pl.h && !broken)
+  if (src && !broken)
     return (
       <span className={`relative inline-flex shrink-0 items-end justify-center overflow-hidden rounded-xl ${className}`} style={style}>
-        <img src={pl.h} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="h-[112%] w-auto max-w-none object-cover object-top" />
+        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="h-[112%] w-auto max-w-none object-cover object-top" />
       </span>
     );
   return (

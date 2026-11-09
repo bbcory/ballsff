@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
-import { entryLabel, makeMatch, statPacks, type Scope, type Scope } from "@/lib/games/knowledge";
+import { entryLabel, makeMatch, statPacks, type Scope } from "@/lib/games/knowledge";
 import { Face, HelpButton, HowToPlay, sfx, useHowTo } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 

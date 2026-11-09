@@ -99,6 +99,8 @@ export interface GamesPack {
   last: number;
   /** Credit line the app must show for this data. */
   credit: string;
+  /** Headshot URL pattern for players without one ("{e}" = ESPN id, "{id}" = source id). */
+  face?: string;
   /** Stat column names for rows (after the two index columns). */
   cols: string[];
   teams: PackTeam[];
@@ -201,6 +203,15 @@ export function teamSeason(index: PackIndex, tsIdx: number): PackTeamSeason {
 
 export function player(index: PackIndex, pIdx: number): PackPlayer {
   return index.pack.players[pIdx] as PackPlayer;
+}
+
+/** A player's headshot: his own URL, else the pack's pattern, else "" (the tile shows his number). */
+export function faceUrl(index: PackIndex, pIdx: number): string {
+  const p = player(index, pIdx);
+  if (p.h) return p.h;
+  const f = index.pack.face;
+  if (!f || (f.includes("{e}") && !p.e)) return "";
+  return f.replace("{e}", p.e).replace("{id}", p.id);
 }
 
 export function row(index: PackIndex, rowIdx: number): PackRow {

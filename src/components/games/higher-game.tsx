@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Flame } from "lucide-react";
 
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
-import { dailyHigherStat, entryLabel, higherSequence, statPacks, type Scope, type Scope } from "@/lib/games/knowledge";
+import { dailyHigherStat, entryLabel, higherSequence, statPacks, type Scope } from "@/lib/games/knowledge";
 import { Face, HelpButton, HowToPlay, Roll, sfx, useHowTo } from "./kit";
 import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 
