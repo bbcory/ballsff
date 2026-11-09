@@ -56,6 +56,14 @@ export const registerAccount = createServerFn({ method: "POST" })
     const key = normalizeUsername(name);
     if ((data.password ?? "").length < 8) throw new Error("Password must be at least 8 characters.");
     if (!data.acceptedTerms) throw new Error("Please accept the Terms and Privacy Policy.");
+    const { hasBlockedName, BLOCKED_NAME_MESSAGE } = await import("./word-filter");
+    if (hasBlockedName(name) || hasBlockedName(data.displayName ?? "")) throw new Error(BLOCKED_NAME_MESSAGE);
+    // Bots: a handful of new accounts per network per hour, and a daily ceiling.
+    const { takeRate, clientIp } = await import("./rate-limit.server");
+    const ip = clientIp();
+    if (ip !== "unknown" && (!(await takeRate(`signup:${ip}`, 3600, 5)) || !(await takeRate(`signup-day:${ip}`, 86_400, 15)))) {
+      throw new Error("Too many new accounts from this network. Try again in a little while.");
+    }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -92,6 +100,22 @@ export const registerAccount = createServerFn({ method: "POST" })
     await supabaseAdmin.from("user_roles").insert({ user_id: userId, role: "member" });
 
     return { ok: true as const };
+  });
+
+/** Live check while someone types a username on sign-up. Rate limited per network. */
+export const checkUsername = createServerFn({ method: "POST" })
+  .inputValidator((d: { username: string }) => ({ username: String(d?.username ?? "").slice(0, 40) }))
+  .handler(async ({ data }) => {
+    const name = tidyUsername(data.username);
+    const problem = usernameProblem(name);
+    if (problem) return { ok: false as const, problem };
+    const { hasBlockedName, BLOCKED_NAME_MESSAGE } = await import("./word-filter");
+    if (hasBlockedName(name)) return { ok: false as const, problem: BLOCKED_NAME_MESSAGE };
+    const { takeRate, clientIp } = await import("./rate-limit.server");
+    if (!(await takeRate(`username-check:${clientIp()}`, 60, 60))) return { ok: true as const, problem: null };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: taken } = await supabaseAdmin.from("profiles").select("user_id").eq("username_key", normalizeUsername(name)).maybeSingle();
+    return taken ? { ok: false as const, problem: "That username is already taken." } : { ok: true as const, problem: null };
   });
 
 /**

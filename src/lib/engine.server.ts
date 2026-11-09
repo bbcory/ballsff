@@ -62,6 +62,10 @@ export async function createLeague(
   const scoringFormat: ScoringFormat = sport !== "nfl" && sport !== "ncaaf" && (asked === "categories" || asked === "roto") ? asked : "points";
   const clean = name.trim().slice(0, 60);
   if (clean.length < 2) throw new Error("Give the league a name.");
+  {
+    const { hasBlockedName, BLOCKED_NAME_MESSAGE } = await import("./word-filter");
+    if (hasBlockedName(clean) || hasBlockedName(options?.teamName ?? "")) throw new Error(BLOCKED_NAME_MESSAGE);
+  }
   const safe = sanitizeSettingsForSport(settings, sport);
   const count = safe.teamCount;
 
@@ -302,11 +306,24 @@ export async function joinLeagueByCode(userId: string, inviteCode: string) {
     .eq("user_id", userId)
     .eq("status", "active")
     .maybeSingle();
-  if (existing) return { leagueId: league.id, leagueName: league.name, already: true };
+  if (existing) return { leagueId: league.id, leagueName: league.name, already: true, openTeams: await openTeamCount(db, league.id) };
 
-  await db.from("league_members").insert({ league_id: league.id, user_id: userId, role: "member", status: "active" });
+  // Someone the commissioner removed needs to be let back in first.
+  const { data: removed, error: removedErr } = await (db as any)
+    .from("league_removed_members")
+    .select("user_id")
+    .eq("league_id", league.id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!removedErr && removed) throw new Error("The commissioner removed you from this league. Ask them to let you back in.");
 
-  // No auto-claim: the new member picks their own team from the open list.
+  // Clear any old inactive row so the insert below can't silently collide with it.
+  await db.from("league_members").delete().eq("league_id", league.id).eq("user_id", userId).neq("status", "active");
+  const { error: joinErr } = await db.from("league_members").insert({ league_id: league.id, user_id: userId, role: "member", status: "active" });
+  if (joinErr) throw new Error("Couldn't join that league. Try again.");
+
+  // No auto-claim here: the app opens a "Pick your team" step right after joining.
+  const openTeams = await openTeamCount(db, league.id);
 
 
   await db.from("user_preferences").upsert(
@@ -332,7 +349,12 @@ export async function joinLeagueByCode(userId: string, inviteCode: string) {
     // Joining never fails because of a notification.
   }
 
-  return { leagueId: league.id, leagueName: league.name, already: false };
+  return { leagueId: league.id, leagueName: league.name, already: false, openTeams };
+}
+
+async function openTeamCount(db: Awaited<ReturnType<typeof admin>>, leagueId: string) {
+  const { count } = await db.from("teams_v2").select("id", { count: "exact", head: true }).eq("league_id", leagueId).is("owner_user_id", null);
+  return count ?? 0;
 }
 
 /** Site-admin overview of every league on the platform. */

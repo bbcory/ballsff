@@ -16,6 +16,8 @@ const Input = z.object({
 export const reportClientError = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => Input.parse(d))
   .handler(async ({ data }) => {
+    const { takeRate, clientIp } = await import("./rate-limit.server");
+    if (!(await takeRate(`client-error:${clientIp()}`, 60, 30))) return { saved: false };
     const { recordClientError } = await import("./automation.server");
     return recordClientError({ message: data.message, stack: data.stack ?? null, route: data.route, userAgent: data.userAgent ?? null });
   });

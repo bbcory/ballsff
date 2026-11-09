@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy, Search, Share2, UserPlus } from "lucide-react";
@@ -27,7 +27,7 @@ export function InviteMembersButton({
   );
 }
 
-function InviteSheet({ open, onOpenChange, leagueId, leagueName, inviteCode }: {
+export function InviteSheet({ open, onOpenChange, leagueId, leagueName, inviteCode }: {
   open: boolean; onOpenChange: (o: boolean) => void; leagueId: string; leagueName: string; inviteCode?: string | undefined;
 }) {
   const { user } = useAuth();
@@ -45,6 +45,13 @@ function InviteSheet({ open, onOpenChange, leagueId, leagueName, inviteCode }: {
     enabled: term.trim().length >= 2 && Boolean(user),
   });
   const link = inviteCode && typeof window !== "undefined" ? `${window.location.origin}/join?code=${inviteCode}` : "";
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!link) return;
+    let alive = true;
+    void import("qrcode").then((Q) => Q.toDataURL(link, { margin: 1, width: 360 })).then((url) => { if (alive) setQr(url); }).catch(() => null);
+    return () => { alive = false; };
+  }, [link]);
   const people: Person[] = term.trim().length >= 2 ? (search.data ?? []) : (friends.data?.friends ?? []);
   const members = new Set(state.data?.memberIds ?? []);
   const invited = new Set(state.data?.invitedIds ?? []);
@@ -87,6 +94,13 @@ function InviteSheet({ open, onOpenChange, leagueId, leagueName, inviteCode }: {
             <Button size="sm" onClick={() => void share()}><Share2 />Share</Button>
           </div>
         )}
+        {qr && (
+          <div className="mt-3 flex items-center gap-3 rounded-lg border border-border bg-surface-2 p-2.5">
+            {/* QR codes need black on white to scan, whatever the theme. */}
+            <img src={qr} alt="QR code for the join link" className="h-24 w-24 rounded bg-white p-1" />
+            <p className="text-[12px] text-muted-foreground">Together in person? They can scan this with their phone camera to join.</p>
+          </div>
+        )}
         <div className="relative mt-4">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name or @username" className="pl-9" />
@@ -122,4 +136,25 @@ function InviteSheet({ open, onOpenChange, leagueId, leagueName, inviteCode }: {
       </SheetContent>
     </Sheet>
   );
+}
+
+/**
+ * Right after creating a league, open the invite sheet once (the Leagues page
+ * leaves a note in sessionStorage). Mounted in the league layout.
+ */
+export function NewLeagueInvitePrompt({ leagueId, leagueName, inviteCode }: { leagueId: string | null; leagueName: string; inviteCode?: string | undefined }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!leagueId) return;
+    try {
+      if (sessionStorage.getItem("bb-invite-prompt") === leagueId) {
+        sessionStorage.removeItem("bb-invite-prompt");
+        const t = setTimeout(() => setOpen(true), 600);
+        return () => clearTimeout(t);
+      }
+    } catch { /* private mode */ }
+    return undefined;
+  }, [leagueId]);
+  if (!open || !leagueId) return null;
+  return <InviteSheet open={open} onOpenChange={setOpen} leagueId={leagueId} leagueName={leagueName} inviteCode={inviteCode} />;
 }

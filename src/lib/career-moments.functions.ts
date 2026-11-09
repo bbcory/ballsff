@@ -21,6 +21,9 @@ export const advanceCareerMoments = createServerFn({ method: "POST" })
   .inputValidator(clean)
   .handler(async ({ data }) => {
     if (!data.athleteId) return { status: "done", total: 0, done: 0 };
+    // Open to signed-out visitors, so cap how often one network can start this work.
+    const { takeRate, clientIp } = await import("./rate-limit.server");
+    if (!(await takeRate(`career-moments:${clientIp()}`, 60, 40))) return { status: "running", total: 0, done: 0 };
     const { advanceCareer } = await import("./career-moments.server");
     return advanceCareer(data.sport, data.athleteId);
   });

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { notifyChatSent } from "@/lib/notify.functions";
 import { logAction } from "@/lib/activity";
+import { toast } from "sonner";
+import { BLOCKED_MESSAGE, hasBlockedTerm } from "@/lib/word-filter";
 
 export const CHAT_PAGE_SIZE = 30;
 export const QUICK_REACTIONS = ["🔥", "😂", "💀", "👍", "😭", "🏈"];
@@ -103,6 +105,8 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMore, setHasMore] = useState(false);
+  /** False while the live connection is down (phone slept, network dropped). */
+  const [connected, setConnected] = useState(true);
   const key = roomKey(room);
   const messagesRef = useRef<ChatMessage[]>([]);
   messagesRef.current = messages;
@@ -158,6 +162,7 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
         void loadReactions(rows.map((m) => m.id));
       });
 
+    let everConnected = false;
     const channel = supabase
       .channel(`chat-${key}`)
       .on(
@@ -192,14 +197,61 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: tables(room).reactions },
-        () => {
-          void loadReactions(messagesRef.current.map((m) => m.id));
+        (payload) => {
+          // Only reload the one message that changed, and only if it's in this room.
+          const row = ((payload.new && Object.keys(payload.new).length ? payload.new : payload.old) ?? {}) as Row;
+          const id = row["message_id"] ? String(row["message_id"]) : null;
+          const ids = messagesRef.current.map((m) => m.id);
+          if (id) {
+            if (ids.includes(id)) void loadReactions([id]);
+            return;
+          }
+          void loadReactions(ids);
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          // A reconnect (not the first join): pick up anything sent while we were away.
+          if (everConnected) void catchUp();
+          everConnected = true;
+          setConnected(true);
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setConnected(false);
+        }
+      });
+
+    /** Load messages newer than the newest one on screen (after sleep or a dropped connection). */
+    async function catchUp() {
+      const newest = [...messagesRef.current].reverse().find((m) => m.status !== "pending" && m.status !== "failed");
+      if (!newest) return;
+      const { data } = await supabase
+        .from(table)
+        .select("*")
+        .eq(scope.column, scope.value)
+        .gt("created_at", newest.createdAt)
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (!active || !data?.length) return;
+      const rows = (data as Row[]).map(toMessage);
+      setMessages((prev) => {
+        const have = new Set(prev.map((m) => m.id));
+        const fresh = rows.filter((m) => !have.has(m.id));
+        return fresh.length ? [...prev, ...fresh] : prev;
+      });
+      void loadReactions(rows.map((m) => m.id));
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void catchUp();
+    };
+    const onOnline = () => void catchUp();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
 
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
       void supabase.removeChannel(channel);
     };
   }, [key, room, loadReactions]);
@@ -229,6 +281,10 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
       if (!room || !me) return false;
       const text = input.body.trim();
       if (!text && !input.imagePath && !input.attachment) return false;
+      if (hasBlockedTerm(text)) {
+        toast.error(BLOCKED_MESSAGE);
+        return false;
+      }
       const tempId = `tmp-${crypto.randomUUID()}`;
       const optimistic: ChatMessage = {
         id: tempId,
@@ -290,21 +346,7 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
       const saved = toMessage(data as Row);
       // Fire-and-forget: alert whoever should hear about this message.
       void notifyChatSent({
-        data:
-          room.kind === "league"
-            ? {
-                kind: "league",
-                leagueId: room.leagueId,
-                body: text,
-                mentions: input.mentions ?? [],
-                authorName: me.displayName,
-              }
-            : {
-                kind: "dm",
-                threadId: room.threadId,
-                body: text,
-                authorName: me.displayName,
-              },
+        data: { kind: room.kind === "league" ? "league" : "dm", messageId: saved.id },
       }).catch(() => {});
       setMessages((prev) => {
         const withoutTemp = prev.filter((m) => m.id !== tempId);
@@ -407,6 +449,7 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
     retry,
     toggleReaction,
     reactionsByMessage,
+    connected,
   };
 }
 

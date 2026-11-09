@@ -58,7 +58,9 @@ const SECTION_TAGS: Array<{ key: SectionKey; label: string; icon: typeof Trophy;
 ];
 
 function StartPage() {
-  const { ready, user } = useAuth();
+  const { ready, user, profile } = useAuth();
+  // Accounts made in the last day get a welcome, not a "welcome back".
+  const isNew = Boolean(profile?.created_at && Date.now() - new Date(profile.created_at).getTime() < 86_400_000);
   const navigate = useNavigate();
   const [defaultPick, setDefaultPick] = useState<EntryDestination>("choose");
   const [info, setInfo] = useState<SectionKey | null>(null);
@@ -115,7 +117,7 @@ function StartPage() {
         <div className="mb-3 flex items-center justify-center gap-3 text-center">
           <BrandLogo className="h-11 w-11" />
           <div className="text-left">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">Welcome back</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">{isNew ? "Welcome to BB Sports" : "Welcome back"}</p>
             <h1 className="text-2xl font-extrabold uppercase leading-none tracking-tight">Where to start?</h1>
           </div>
         </div>

@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (night 4): Full app audit build — part 1 (security, chat, joining, sign-up)
+
+**Migration `0211_app_audit_fixes.sql`** (journal + snapshot added): chat photo read/delete limited to people who can read the message; `chat_message_identity` trigger (name/team from profile + teams_v2, service role keeps labels); site_settings readable allowlist (`app_design`, `formulas_published`, `pff_public`, `predict_enabled`, `projection_accuracy_published`, `feedback_enabled`, `public_*`); `rate_limit_hits` + `rate_limit_take`; `league_removed_members`; `notification_preferences.time_zone`; `live_watch_starts`; `feedback_submissions.admin_reply/replied_at`; `support_requests`; word filter functions/triggers (`has_blocked_term`, `has_blocked_name`) on chat, profiles, teams_v2, leagues (names skip service role so ESPN renames never break).
+
+**Overlap:** `lib/chat.ts`, `components/chat/chat-room.tsx`, `lib/notify.functions.ts` (notifyChatSent now takes `messageId`), `lib/engine.server.ts` (joinLeagueByCode, createLeague name check), `lib/engine.functions.ts` (removal recorded; listRemovedMembers / allowRemovedMember / resetInviteCode), `lib/account.functions.ts` (rate limit, name filter, checkUsername), `lib/profile.functions.ts`, `routes/login.tsx`, `routes/start.tsx`, `routes/_league/leagues.tsx`, `routes/_league/join.tsx`, `routes/_league/route.tsx` (more screens allowed without a league; invite prompt), `components/league/invite-sheet.tsx` (QR, exported sheet, NewLeagueInvitePrompt), `components/onboarding.tsx`, career-moments / ufc / client-errors functions (rate limits).
+
+- New: `lib/word-filter.ts` (+ test), `lib/rate-limit.server.ts`, `components/league/pick-team-sheet.tsx`.
+
 ## 2026-11-08 (night 3): Sport guides ("How it works" on Scores)
 
 **Overlap:** `routes/live.index.tsx` (Rules button next to Search + "How it works" More tile), `routes/live.$gameId.tsx` (pre-game "New to X?" link), `routeTree.gen.ts` (hand-added `/live/guide/$sport`, 11 entries mirroring `/live/stats/$sport`).

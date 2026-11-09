@@ -8,13 +8,16 @@ import { Plus, LogIn, Users, Shield, Settings2, Copy, Pencil, UserMinus } from "
 import { ConfirmButton } from "@/components/league/confirm-button";
 import { myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
-import { assignTeamOwner, claimTeam, createLeague, deleteLeague, joinLeague, removeLeagueMember, transferCommissioner } from "@/lib/engine.functions";
+import { allowRemovedMember, assignTeamOwner, claimTeam, createLeague, deleteLeague, joinLeague, listRemovedMembers, removeLeagueMember, resetInviteCode, transferCommissioner } from "@/lib/engine.functions";
 import { useAuth } from "@/lib/auth";
 import { DEFAULT_SETTINGS, settingsForSport, scoringLabel, starterCount, withKnockoutDefaults, type LeagueSettings } from "@/lib/league-settings";
 import { FORMAT_LABELS } from "@/lib/dynasty";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
+import { PickTeamSheet } from "@/components/league/pick-team-sheet";
 import { PageHeader } from "@/components/league/page-header";
 import { InviteMembersButton } from "@/components/league/invite-sheet";
+import { askConfirm } from "@/components/confirm-host";
+import { toast } from "sonner";
 import { TeamLogo } from "@/components/league/identity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { Button } from "@/components/ui/button";
@@ -70,12 +73,18 @@ function LeaguesPage() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
 
-  async function finish(leagueId: string) {
+  const [picking, setPicking] = useState<{ leagueId: string; name: string } | null>(null);
+
+  async function finish(leagueId: string, opts: { created?: boolean } = {}) {
     // Refresh the league list first so the new league is known, then switch
     // the active league in context (not just storage) — otherwise the draft
     // room renders the previously active league (e.g. Big Balls).
     await queryClient.refetchQueries({ queryKey: ["engine", "leagues"] });
     activeLeagueCtx.switchLeague(leagueId);
+    // A brand-new league: ask the commissioner to invite people the moment the draft room opens.
+    if (opts.created) {
+      try { sessionStorage.setItem("bb-invite-prompt", leagueId); } catch { /* private mode */ }
+    }
     // New leagues haven't drafted yet: land straight on the draft room
     // (pre-draft rankings/queue) while the rest of the league data warms up.
     void navigate({ to: "/draft" });
@@ -87,7 +96,7 @@ function LeaguesPage() {
     setError("");
     try {
       const res = await create({ data: { name, settings, teamName, sport, scoringFormat: format } });
-      await finish(res.leagueId);
+      await finish(res.leagueId, { created: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the league.");
       setBusy(null);
@@ -100,7 +109,11 @@ function LeaguesPage() {
     setError("");
     try {
       const res = await join({ data: { inviteCode: code } });
-      await finish(res.leagueId);
+      await queryClient.refetchQueries({ queryKey: ["engine", "leagues"] });
+      activeLeagueCtx.switchLeague(res.leagueId);
+      setBusy(null);
+      // Same step as invite links: pick a team before anything else.
+      setPicking({ leagueId: res.leagueId, name: res.leagueName });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not join that league.");
       setBusy(null);
@@ -114,6 +127,12 @@ function LeaguesPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
+      <PickTeamSheet
+        open={Boolean(picking)}
+        leagueId={picking?.leagueId ?? null}
+        leagueName={picking?.name ?? "the league"}
+        onDone={() => { setPicking(null); void navigate({ to: "/" }); }}
+      />
       <PageHeader title={`${sportName} leagues`} description={`Start your own ${sportName.toLowerCase()} league or join one with an invite code.`} />
 
       {leagues.length > 0 && (
@@ -217,7 +236,7 @@ function LeaguesPage() {
                 </button>
               ))}
             </div>
-            {settings.format === "knockout" && <p className="text-[11px] text-muted-foreground">No head-to-head. The lowest score each week is knocked out and its whole roster goes to waivers. $1,000 season budget, 3-spot bench, trades off. Last teams standing play for the title.</p>}
+            {settings.format === "knockout" && <p className="text-[11px] text-muted-foreground">No head-to-head. The lowest score each week is knocked out and its whole roster goes to waivers. 1,000 FAAB season budget, 3-spot bench, trades off. Last teams standing play for the title.</p>}
             {settings.format === "dynasty" && <p className="text-[11px] text-muted-foreground">Keep your roster every year. Startup draft ranked by long-term value, then a two-round rookie draft each offseason with picks tradable three years out.</p>}
           </div>
           <p className="text-[11px] text-muted-foreground">
@@ -225,16 +244,22 @@ function LeaguesPage() {
               ? `${settings.teamCount} teams · ${FORMAT_LABELS[settings.format]} · ${scoringLabel(settings.scoring)} · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters. You become the commissioner.`
               : `${settings.teamCount} teams · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters with daily lineups. You become the commissioner.`}
           </p>
-          <div className="flex items-center justify-between gap-3">
+          <div>
             <span className="text-sm font-semibold">League size</span>
-            <select
-              aria-label="Number of teams"
-              value={settings.teamCount}
-              onChange={(e) => setSettings({ ...settings, teamCount: Number(e.target.value), schedule: { ...settings.schedule, playoff_teams: Math.min(settings.schedule.playoff_teams, Number(e.target.value)) } })}
-              className="h-10 rounded-md border border-border bg-surface-2 px-2 text-sm"
-            >
-              {(settings.format === "knockout" ? [8, 10, 12, 13, 14, 15, 16, 17, 18] : [4, 6, 8, 10, 12, 14, 16]).map((n) => <option key={n} value={n}>{n} teams</option>)}
-            </select>
+            <div className="no-scrollbar mt-1.5 flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Number of teams">
+              {(settings.format === "knockout" ? [8, 10, 12, 13, 14, 15, 16, 17, 18] : [4, 6, 8, 10, 12, 14, 16]).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.teamCount === n}
+                  onClick={() => setSettings({ ...settings, teamCount: n, schedule: { ...settings.schedule, playoff_teams: Math.min(settings.schedule.playoff_teams, n) } })}
+                  className={`h-10 min-w-11 shrink-0 rounded-lg px-3 text-sm font-semibold ${settings.teamCount === n ? "bg-primary text-primary-foreground" : "bg-surface-2"}`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
           </div>
           {(
             <Button
@@ -369,6 +394,7 @@ function TeamsPanel() {
           </div>
         ))}
       </div>
+      {isCommish && <InviteAccessTools leagueId={activeLeagueId} inviteCode={activeLeague?.inviteCode} />}
       {editTeam && activeLeagueId && (
         <TeamEditDialog
           leagueId={activeLeagueId}
@@ -558,6 +584,58 @@ function DangerZone() {
               </Button>
             </div>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Commissioner: change the invite code, and let removed members back in. */
+function InviteAccessTools({ leagueId, inviteCode }: { leagueId: string; inviteCode?: string | undefined }) {
+  const qc = useQueryClient();
+  const loadRemoved = useServerFn(listRemovedMembers);
+  const allow = useServerFn(allowRemovedMember);
+  const reset = useServerFn(resetInviteCode);
+  const removed = useQuery({ queryKey: ["engine", "removed-members", leagueId], queryFn: () => loadRemoved({ data: { leagueId } }) });
+  const [busy, setBusy] = useState(false);
+
+  async function newCode() {
+    const ok = await askConfirm({
+      title: "Make a new invite code?",
+      description: `The current code${inviteCode ? ` (${inviteCode})` : ""} and old invite links stop working. Anyone already in the league stays in.`,
+      confirmLabel: "New code",
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const res = await reset({ data: { leagueId } });
+      await qc.invalidateQueries({ queryKey: ["engine", "leagues"] });
+      toast.success(`New invite code: ${res.inviteCode}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't change the code.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-xl border border-border bg-surface-2/50 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Invite code</span>
+          <span className="num font-semibold tracking-widest">{inviteCode ?? "—"}</span>
+        </span>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void newCode()}>New code</Button>
+      </div>
+      {(removed.data?.removed.length ?? 0) > 0 && (
+        <div>
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Removed — can't rejoin with the code</p>
+          {removed.data!.removed.map((r) => (
+            <div key={r.userId} className="flex items-center justify-between gap-2 py-1 text-sm">
+              <span className="truncate">{r.name}</span>
+              <Button size="sm" variant="ghost" onClick={() => void allow({ data: { leagueId, userId: r.userId } }).then(() => { toast.success(`${r.name} can rejoin with the code.`); return removed.refetch(); })}>Let back in</Button>
+            </div>
+          ))}
         </div>
       )}
     </div>

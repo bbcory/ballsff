@@ -11,7 +11,6 @@ import { ArrowRight, Check, Crown, FlaskConical, Layers, Search, Sparkles, Ticke
 
 import { Button } from "@/components/ui/button";
 import { LoadingMark } from "@/components/loading";
-import { useDesignMode } from "@/components/design-mode";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { DEFAULT_SPORT_ORDER, SPORTS, type SportKey } from "@/lib/sports-config";
@@ -22,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { useBallerOn } from "@/components/baller/use-baller-on";
 
 const KEY = "bb-onboarded";
-const TEAM_SPORTS: SportKey[] = ["nfl", "nba", "mlb", "nhl"];
+const TEAM_SPORTS: SportKey[] = ["nfl", "nba", "mlb", "nhl", "wnba", "soccer"];
 
 function seen(userId: string) {
   try { return localStorage.getItem(`${KEY}:${userId}`) === "1"; } catch { return true; }
@@ -33,7 +32,7 @@ function markSeen(userId: string) {
 
 /** Mount on the start screen; renders nothing unless this account is new here. */
 export function Onboarding() {
-  const premium = useDesignMode() === "premium";
+  // Shown in both designs: every new account gets the welcome steps.
   const { user, profile } = useAuth();
   const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
   const [open, setOpen] = useState(false);
@@ -44,7 +43,7 @@ export function Onboarding() {
     const createdRecently = profile?.created_at ? Date.now() - new Date(profile.created_at).getTime() < 7 * 86_400_000 : false;
     if (fresh && createdRecently && !seen(user.id)) setOpen(true);
   }, [user, profile, prefs.isSuccess, prefs.data]);
-  if (!premium || !open || !user) return null;
+  if (!open || !user) return null;
   return <OnboardingFlow onDone={() => { markSeen(user.id); setOpen(false); }} />;
 }
 
@@ -143,7 +142,7 @@ function OnboardingFlow({ onDone }: { onDone: () => void }) {
               {[
                 { to: "/leagues", icon: Users, title: "Create a league", sub: "Redraft, dynasty, keeper, Knockout, best ball" },
                 { to: "/join", icon: Search, title: "Join with a code", sub: "Your commissioner sent you an invite code" },
-                { to: "/lab/leagues", icon: Upload, title: "Import from ESPN", sub: "Bring your team, history and all" },
+                { to: "/lab/leagues", icon: Upload, title: "Link your ESPN or Sleeper team", sub: "Lab advice for the team you already have" },
               ].map((o) => (
                 <Link key={o.to} to={o.to} search={{} as never} onClick={() => void finishEarly()} className="panel flex items-center gap-3.5 p-4 active:bg-surface-2">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary"><o.icon className="h-5 w-5" /></span>

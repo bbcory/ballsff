@@ -288,6 +288,11 @@ export function ChatRoomView({
         onScroll={onScroll}
         className="relative -mx-4 mt-2 flex-1 overflow-y-auto overscroll-contain px-4"
       >
+        {!chat.connected && (
+          <p className="sticky top-0 z-10 mx-auto my-1 w-fit rounded-full bg-warning/15 px-3 py-1 text-center text-[11px] font-semibold text-warning">
+            Reconnecting… new messages will show when you're back online.
+          </p>
+        )}
         {chat.loadingOlder && (
           <p className="py-2 text-center text-[11px] uppercase tracking-wide text-muted-foreground">
             Loading older messages…

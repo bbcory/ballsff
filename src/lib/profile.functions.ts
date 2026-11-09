@@ -176,6 +176,12 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     }
 
     if (Object.keys(patch).length === 0) return { ok: true as const };
+    {
+      const { hasBlockedName, BLOCKED_NAME_MESSAGE } = await import("./word-filter");
+      if (hasBlockedName(String(patch["username"] ?? "")) || hasBlockedName(String(patch["display_name"] ?? "")) || hasBlockedName(String(patch["bio"] ?? ""))) {
+        throw new Error(BLOCKED_NAME_MESSAGE);
+      }
+    }
 
     const { error } = await supabaseAdmin.from("profiles").update(patch).eq("user_id", userId);
     if (error) throw new Error("Couldn't save your profile.");

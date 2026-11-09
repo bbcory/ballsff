@@ -2,7 +2,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, EyeOff } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, KeyRound, Ticket } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { safeReturnPath } from "@/lib/growth";
 import {
   DEMO_PASSWORD,
   DEMO_USERNAME,
+  checkUsername,
   ensureDemoAccount,
   registerAccount,
   tidyUsername,
@@ -20,7 +21,7 @@ import {
   USERNAME_MAX,
   USERNAME_RULE,
 } from "@/lib/account.functions";
-import { resetPasswordWithCode } from "@/lib/recovery.functions";
+import { createRecoveryCode, resetPasswordWithCode } from "@/lib/recovery.functions";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): { demo?: "1"; mode?: "signup" } => ({
@@ -56,6 +57,14 @@ function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  /** Someone arriving from a league invite link (the return path is /join). */
+  const [invited, setInvited] = useState(false);
+  /** Shown once right after sign-up; holds the redirect until they've saved it. */
+  const [newCode, setNewCode] = useState<string | null>(null);
+  const [holdRedirect, setHoldRedirect] = useState(false);
+  const [nameCheck, setNameCheck] = useState<{ name: string; ok: boolean; problem: string | null } | null>(null);
+  const checkName = useServerFn(checkUsername);
+  const makeCode = useServerFn(createRecoveryCode);
 
   const createAccount = useServerFn(registerAccount);
   const seedDemo = useServerFn(ensureDemoAccount);
@@ -76,13 +85,30 @@ function LoginPage() {
   };
 
   useEffect(() => {
-    if (ready && user) openPreferredStart();
-  }, [ready, user]);
+    if (ready && user && !holdRedirect) openPreferredStart();
+  }, [ready, user, holdRedirect]);
 
   useEffect(() => {
     const last = rememberedUsername();
     if (last) setUsername(last);
+    // Invite links and brand-new installs start on Create account; people who've signed in before start on Sign in.
+    const back = (() => { try { return sessionStorage.getItem("bb-after-login") ?? ""; } catch { return ""; } })();
+    const fromInvite = back.startsWith("/join");
+    setInvited(fromInvite);
+    if (!initialMode && demo !== "1" && (fromInvite || !last)) setMode("signup");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Tell people a username is taken while they type, not after they tap Create.
+  useEffect(() => {
+    if (mode !== "signup") return;
+    const name = tidyUsername(username);
+    if (name.length < 4) { setNameCheck(null); return; }
+    const t = setTimeout(() => {
+      void checkName({ data: { username: name } }).then((r) => setNameCheck({ name, ok: r.ok, problem: r.problem })).catch(() => setNameCheck(null));
+    }, 450);
+    return () => clearTimeout(t);
+  }, [username, mode, checkName]);
 
   useEffect(() => {
     if (demo !== "1") return;
@@ -123,6 +149,7 @@ function LoginPage() {
         toast.success("Password changed. Make a new recovery code in Password & security.");
       }
       if (mode === "signup") {
+        setHoldRedirect(true);
         await createAccount({
           data: {
             username: tidyUsername(username),
@@ -135,13 +162,29 @@ function LoginPage() {
       }
       await signIn(username, password, remember);
       await refresh();
+      if (mode === "signup") {
+        // Usernames have no email, so a recovery code is the only way back in after a forgotten password.
+        try {
+          const res = await makeCode({});
+          setNewCode(res.code);
+          setBusy(false);
+          return;
+        } catch {
+          setHoldRedirect(false);
+        }
+      }
       if (mode !== "reset") toast.success(mode === "signup" ? "Account created" : "Welcome back");
       openPreferredStart();
     } catch (err) {
+      setHoldRedirect(false);
       toast.error(err instanceof Error ? err.message : "Something went wrong.");
     }
     setBusy(false);
   };
+
+  if (newCode) {
+    return <SaveRecoveryCode code={newCode} username={tidyUsername(username)} onDone={() => { setNewCode(null); setHoldRedirect(false); toast.success("Account created"); openPreferredStart(); }} />;
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background px-5 pt-[max(2rem,var(--safe-top))] pb-[max(1.5rem,var(--safe-bottom))]">
@@ -158,8 +201,14 @@ function LoginPage() {
           </div>
         )}
 
+        {invited && (
+          <div className="mt-5 flex items-start gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2.5 text-[13px]">
+            <Ticket className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <span>You've been invited to a league. {mode === "signup" ? "Create your account and you'll go straight to it." : "Sign in and you'll go straight to it."}</span>
+          </div>
+        )}
+
         <div className="mt-6 space-y-3">
-          <Button asChild variant="outline" className="w-full"><Link to="/live" search={{ sport: "nfl", tab: "scores", date: undefined }}>Explore scores without an account</Link></Button>
           <Field label="Username">
             <Input
               value={username}
@@ -172,7 +221,9 @@ function LoginPage() {
             />
           </Field>
           {mode === "signup" && (
-            <p className="-mt-1 text-[11px] text-muted-foreground">{USERNAME_RULE}</p>
+            <p className={`-mt-1 text-[11px] ${nameCheck && nameCheck.name === tidyUsername(username) ? (nameCheck.ok ? "text-success" : "text-destructive") : "text-muted-foreground"}`}>
+              {nameCheck && nameCheck.name === tidyUsername(username) ? (nameCheck.ok ? "✓ That username is available." : nameCheck.problem) : USERNAME_RULE}
+            </p>
           )}
 
           {mode === "signup" && (
@@ -181,7 +232,7 @@ function LoginPage() {
                 <Input
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="User"
+                  placeholder="What your league sees, e.g. Cory R."
                 />
               </Field>
             </>
@@ -230,6 +281,9 @@ function LoginPage() {
             </button>
             </div>
           </Field>
+          {mode !== "signin" && (
+            <p className={`-mt-1 text-[11px] ${password.length >= 8 ? "text-success" : "text-muted-foreground"}`}>{password.length >= 8 ? "✓ " : ""}At least 8 characters.</p>
+          )}
 
           <label className="flex items-center gap-2.5 py-1 text-sm">
             <input
@@ -288,6 +342,9 @@ function LoginPage() {
           >
             {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
           </button>
+          <Link to="/live" search={{ sport: "nfl", tab: "scores", date: undefined }} className="block w-full py-1 text-center text-xs text-muted-foreground underline">
+            Just looking? Explore scores without an account
+          </Link>
         </div>
       </div>
 
@@ -316,5 +373,45 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       </span>
       {children}
     </label>
+  );
+}
+
+/** One screen after sign-up: the recovery code, shown once. */
+function SaveRecoveryCode({ code, username, onDone }: { code: string; username: string; onDone: () => void }) {
+  const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const text = `BB Sports recovery code for ${username}: ${code}`;
+  const copy = () => {
+    void navigator.clipboard?.writeText(code);
+    setCopied(true);
+    setSaved(true);
+  };
+  const share = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: "BB Sports recovery code", text }); setSaved(true); return; } catch { /* cancelled */ }
+    }
+    copy();
+  };
+  return (
+    <div className="flex min-h-screen flex-col bg-background px-5 pt-[max(2rem,var(--safe-top))] pb-[max(1.5rem,var(--safe-bottom))]">
+      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-primary"><KeyRound className="h-7 w-7" /></span>
+        <h1 className="mt-4 text-center font-display text-2xl uppercase">Save your recovery code</h1>
+        <p className="mt-2 text-center text-sm text-muted-foreground">
+          Your account doesn't use an email, so this code is how you get back in if you forget your password. We only show it once.
+        </p>
+        <p className="mt-5 select-all rounded-xl border border-border bg-surface-2 px-4 py-4 text-center font-mono text-xl font-bold tracking-widest">{code}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button variant="outline" className="h-11" onClick={copy}>{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy"}</Button>
+          <Button variant="outline" className="h-11" onClick={() => void share()}>Save / share</Button>
+        </div>
+        <p className="mt-3 text-center text-[12px] text-muted-foreground">Put it in your notes or password manager. You can make a new one any time in Password &amp; security.</p>
+        <label className="mt-4 flex items-center gap-2.5 text-sm">
+          <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="h-5 w-5 rounded border-border accent-[hsl(var(--primary))]" />
+          I saved my code
+        </label>
+        <Button className="mt-4 h-11 w-full" disabled={!saved} onClick={onDone}>Continue</Button>
+      </div>
+    </div>
   );
 }

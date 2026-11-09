@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
 import { joinLeague } from "@/lib/engine.functions";
+import { PickTeamSheet } from "@/components/league/pick-team-sheet";
 import { previewLeagueCode } from "@/lib/invites.functions";
 import { Button } from "@/components/ui/button";
 import { DynastyCrown } from "@/components/league/dynasty-badge";
@@ -37,6 +38,7 @@ function JoinPage() {
   const navigate = useNavigate();
   const { switchLeague } = useActiveLeague();
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState<{ leagueId: string; name: string } | null>(null);
   const q = useQuery({ queryKey: ["join-preview", code], queryFn: () => preview({ data: { code } }), enabled: Boolean(user && code.length >= 4) });
 
   if (!user) {
@@ -55,8 +57,9 @@ function JoinPage() {
       const res = await join({ data: { inviteCode: code } });
       await qc.refetchQueries({ queryKey: ["engine", "leagues"] });
       switchLeague(res.leagueId);
-      toast.success(`You joined ${d.name}. Pick an open team.`);
-      void navigate({ to: "/leagues", search: { sport: d.sport } as never });
+      toast.success(`You joined ${d.name}.`);
+      setBusy(false);
+      setPicking({ leagueId: res.leagueId, name: d.name });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't join that league.");
       setBusy(false);
@@ -64,6 +67,12 @@ function JoinPage() {
   }
   return (
     <div className="panel mx-auto mt-6 max-w-sm space-y-3 p-6 text-center">
+      <PickTeamSheet
+        open={Boolean(picking)}
+        leagueId={picking?.leagueId ?? null}
+        leagueName={picking?.name ?? "the league"}
+        onDone={() => { setPicking(null); void navigate({ to: "/" }); }}
+      />
       {q.isLoading ? (
         <LoadingLine className="text-sm text-muted-foreground">Loading invite…</LoadingLine>
       ) : !d ? (

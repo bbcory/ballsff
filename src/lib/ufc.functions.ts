@@ -51,6 +51,8 @@ export const gradeUfcFinalFn = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     if (!data.gameId || data.fighterIds.length !== 2) return { graded: false };
+    const { takeRate, clientIp } = await import("./rate-limit.server");
+    if (!(await takeRate(`ufc-grade:${clientIp()}`, 60, 20))) return { graded: false };
     const { gradeUfcFinal } = await import("./career-moments.server");
     return { graded: await gradeUfcFinal(data.gameId, data.fighterIds) };
   });

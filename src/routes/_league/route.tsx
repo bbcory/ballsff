@@ -1,3 +1,4 @@
+import { NewLeagueInvitePrompt } from "@/components/league/invite-sheet";
 import { BrandSplash } from "@/components/brand-splash";
 import { useRef, useEffect, useState, type ReactNode } from "react";
 import {
@@ -156,7 +157,11 @@ function LeagueGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const needsLeague = !loading && leagues.length === 0;
-  const allowed = pathname === "/leagues" || pathname === "/join" || pathname === "/profile" || pathname.startsWith("/live");
+  // Screens that work without a league: a mock draft, chat with friends, your day, badges and settings.
+  const allowed =
+    pathname === "/leagues" || pathname === "/join" || pathname === "/profile" || pathname.startsWith("/live") ||
+    pathname === "/mock-draft" || pathname === "/chat" || (pathname.startsWith("/chat/") && !pathname.startsWith("/chat/league/")) ||
+    pathname === "/friends" || pathname === "/today" || pathname === "/badges" || pathname.startsWith("/settings") || pathname.startsWith("/people/");
 
   useEffect(() => {
     if (needsLeague && !allowed) void navigate({ to: "/leagues", replace: true });
@@ -424,6 +429,7 @@ function LeagueLayout() {
           <LeagueGate>
             <PreDraftGate>
               <PageTransition><Outlet /></PageTransition>
+              <LayoutInvitePrompt />
             </PreDraftGate>
           </LeagueGate>
 
@@ -475,4 +481,10 @@ function LeagueLayout() {
     </PlayerSheetProvider>
     </>
   );
+}
+
+/** After creating a league, the invite sheet opens once (see NewLeagueInvitePrompt). */
+function LayoutInvitePrompt() {
+  const { activeLeague, activeLeagueId } = useActiveLeague();
+  return <NewLeagueInvitePrompt leagueId={activeLeagueId} leagueName={activeLeague?.name ?? "your league"} inviteCode={activeLeague?.inviteCode} />;
 }

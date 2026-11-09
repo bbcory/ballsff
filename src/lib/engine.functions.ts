@@ -447,7 +447,59 @@ export const removeLeagueMember = createServerFn({ method: "POST" })
       .eq("owner_user_id", data.userId);
     await (supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient).from("team_managers").delete().eq("league_id", data.leagueId).eq("user_id", data.userId);
     await supabaseAdmin.from("league_members").delete().eq("league_id", data.leagueId).eq("user_id", data.userId);
+    // Remember the removal so the same invite code can't bring them straight back.
+    await (supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient)
+      .from("league_removed_members")
+      .upsert({ league_id: data.leagueId, user_id: data.userId, removed_by: context.userId, removed_at: new Date().toISOString() }, { onConflict: "league_id,user_id" });
     return { ok: true };
+  });
+
+async function assertCommish(leagueId: string, userId: string, supabase: Parameters<typeof assertSiteAdmin>[0]) {
+  const role = await assertMember(leagueId, userId).catch(() => null);
+  if (role !== "commissioner" && role !== "co_commissioner") await assertSiteAdmin(supabase, userId);
+}
+
+/** People the commissioner removed (they can't rejoin with the code until let back in). */
+export const listRemovedMembers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await assertCommish(data.leagueId, context.userId, context.supabase);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const { data: rows, error } = await db.from("league_removed_members").select("user_id, removed_at").eq("league_id", data.leagueId).order("removed_at", { ascending: false });
+    if (error || !rows?.length) return { removed: [] as { userId: string; name: string; removedAt: string }[] };
+    const { data: profs } = await supabaseAdmin.from("profiles").select("user_id, display_name, username").in("user_id", rows.map((r) => r.user_id as string));
+    const name = new Map((profs ?? []).map((p) => [p.user_id, p.display_name || p.username || "Member"]));
+    return { removed: rows.map((r) => ({ userId: r.user_id as string, name: name.get(r.user_id as string) ?? "Member", removedAt: r.removed_at as string })) };
+  });
+
+/** Let a removed person rejoin with the invite code. */
+export const allowRemovedMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; userId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40), userId: String(d.userId).slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await assertCommish(data.leagueId, context.userId, context.supabase);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await (supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient).from("league_removed_members").delete().eq("league_id", data.leagueId).eq("user_id", data.userId);
+    return { ok: true };
+  });
+
+/** New invite code: old links and codes stop working. */
+export const resetInviteCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await assertCommish(data.leagueId, context.userId, context.supabase);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const bytes = crypto.getRandomValues(new Uint8Array(6));
+      const code = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+      const { error } = await supabaseAdmin.from("leagues").update({ invite_code: code }).eq("id", data.leagueId);
+      if (!error) return { inviteCode: code };
+    }
+    throw new Error("Couldn't make a new code. Try again.");
   });
 
 /** Hand the league to another member: they become commissioner, you become a member. */

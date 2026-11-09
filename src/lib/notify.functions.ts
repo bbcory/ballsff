@@ -159,51 +159,55 @@ export const removePushDevice = createServerFn({ method: "POST" })
 /** Called right after a chat message saves, so the right people get pinged. */
 export const notifyChatSent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: {
-      kind: "league" | "dm";
-      leagueId?: string;
-      threadId?: string;
-      body: string;
-      mentions?: string[];
-      authorName: string;
-    }) =>
-      z
-        .object({
-          kind: z.enum(["league", "dm"]),
-          leagueId: z.string().uuid().optional(),
-          threadId: z.string().uuid().optional(),
-          body: z.string().max(4000),
-          mentions: z.array(z.string().uuid()).max(30).optional(),
-          authorName: z.string().max(80),
-        })
-        .parse(input),
+  .inputValidator((input: { kind: "league" | "dm"; messageId: string; leagueId?: string; threadId?: string; body?: string; mentions?: string[]; authorName?: string }) =>
+    z
+      .object({
+        kind: z.enum(["league", "dm"]),
+        messageId: z.string().uuid(),
+        // Older builds still send these; they're ignored — everything is read from the saved message.
+        leagueId: z.string().uuid().optional(),
+        threadId: z.string().uuid().optional(),
+        body: z.string().max(4000).optional(),
+        mentions: z.array(z.string().uuid()).max(30).optional(),
+        authorName: z.string().max(80).optional(),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     const n = await import("./notify.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
+    // The push is tied to a real message the caller just sent: text, room and mentions come from the saved row.
+    const table = data.kind === "league" ? "chat_messages" : "dm_messages";
+    const { data: msg } = await db.from(table).select("*").eq("id", data.messageId).maybeSingle();
+    if (!msg || msg.user_id !== context.userId) return { ok: false };
+    if (Date.now() - new Date(msg.created_at).getTime() > 5 * 60_000) return { ok: false };
+    if (!(await n.once(`chat-push:${data.messageId}`))) return { ok: true };
+    const { takeRate } = await import("./rate-limit.server");
+    if (!(await takeRate(`chat-push:${context.userId}`, 60, 12))) return { ok: false };
     // The sender's name comes from their profile, never from the request, so nobody can push as someone else.
     const { data: me } = await db.from("profiles").select("display_name, username").eq("user_id", context.userId).maybeSingle();
     const authorName = String(me?.display_name || me?.username || "Someone").slice(0, 80);
-    if (data.kind === "league" && data.leagueId) {
+    const body = String(msg.body ?? "").slice(0, 4000) || (msg.image_path ? "Sent a photo" : msg.attachment ? "Shared something" : "");
+    if (data.kind === "league" && msg.league_id) {
       // Only active members can alert a league, and only other members can be mentioned.
-      const { data: members } = await db.from("league_members").select("user_id").eq("league_id", data.leagueId).eq("status", "active");
+      const { data: members } = await db.from("league_members").select("user_id").eq("league_id", msg.league_id).eq("status", "active");
       const ids = new Set(((members ?? []) as { user_id: string }[]).map((m) => m.user_id));
-      if (!ids.has(context.userId)) throw new Error("Only league members can post here.");
+      if (!ids.has(context.userId)) return { ok: false };
+      const mentions = Array.isArray(msg.mentions) ? (msg.mentions as string[]) : [];
       await n.notifyLeagueChat({
-        leagueId: data.leagueId,
+        leagueId: msg.league_id,
         authorId: context.userId,
         authorName,
-        body: data.body,
-        mentions: (data.mentions ?? []).filter((id) => ids.has(id)),
+        body,
+        mentions: mentions.filter((id) => ids.has(id)),
       });
-    } else if (data.kind === "dm" && data.threadId) {
+    } else if (data.kind === "dm" && msg.thread_id) {
       await n.notifyDirectMessage({
-        threadId: data.threadId,
+        threadId: msg.thread_id,
         authorId: context.userId,
         authorName,
-        body: data.body,
+        body,
       });
     }
     return { ok: true };
