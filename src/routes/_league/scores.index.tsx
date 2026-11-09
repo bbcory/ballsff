@@ -12,6 +12,7 @@ import {
   TopPerformersSection,
 } from "@/components/league/scores-broadcast";
 import { SectionCard } from "@/components/league/section-card";
+import { RootingGuideCard } from "@/components/league/season-implications";
 import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, standingsQuery, weekInfoQuery, leagueBundleQuery, leagueSettingsQuery } from "@/lib/engine-queries";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
@@ -202,6 +203,8 @@ function ScoresPage() {
               <MatchupBroadcastCard key={g.id} game={g} myTeamId={myTeamId} {...(isRivalryWeek && rivalry?.name ? { rivalryName: rivalry.name } : {})} />
             ))}
           </div>
+
+          <div className="mt-4"><RootingGuideCard leagueId={activeLeagueId} week={week} myTeamId={myTeamId} /></div>
 
           <SectionCard title="Top performers" eyebrow="This week" icon={Flame}>
             <TopPerformersSection performers={board.data.topPerformers ?? []} />

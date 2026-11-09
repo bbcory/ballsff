@@ -24,6 +24,7 @@ import { GamePager } from "@/components/live/game-pager";
 import { ManagerLink } from "@/components/account/manager-link";
 import { MatchupTalk } from "@/components/league/matchup-talk";
 import { SeriesRecord } from "@/components/league/series-record";
+import { SeasonImplicationsCard } from "@/components/league/season-implications";
 import { useDesignMode } from "@/components/design-mode";
 import { StorylinesCard } from "@/components/league/storylines-card";
 import { RollingNumber } from "@/components/rolling-number";
@@ -73,7 +74,7 @@ function MatchupDetail() {
   const premium = useDesignMode() === "premium";
   const { week: weekParam, home } = Route.useParams();
   const week = Number(weekParam);
-  const { activeLeagueId } = useActiveLeague();
+  const { activeLeagueId, activeLeague } = useActiveLeague();
   const [historyOpen, setHistoryOpen] = useState(false);
   const qc = useQueryClient();
   const boardOpts = scoreboardQuery(activeLeagueId, week);
@@ -318,6 +319,7 @@ function MatchupDetail() {
         <div className="mt-2">
           <MatchupSection title="Bench & IR" away={leftBench} home={rightBench} bench premium={premium} />
         </div>
+        <div className="mt-3"><SeasonImplicationsCard leagueId={activeLeague?.isKnockout ? null : activeLeagueId} week={week} homeId={home} awayId={awayId} myTeamId={myTeamId} homeLeft={homeLeft} /></div>
         <SeriesRecord leagueId={activeLeagueId} homeId={home} awayId={awayId} />
         {/* The series line above already covers the record and streak. */}
         <div className="mt-3"><StorylinesCard leagueId={activeLeagueId} week={week} home={home} skip={["series", "streak"]} /></div>

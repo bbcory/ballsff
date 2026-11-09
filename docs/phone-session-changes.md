@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (night 2): Season implications + What-if machine
+
+**Overlap:** `lib/playoff-odds.ts` (simulator now tallies every team's odds under each current-week result → `implications`; new `forced` picks + `gameKey`), `lib/playoff-odds.server.ts` (base inputs cached separately: `oddsBase`, new `getWhatIfOdds`, `remainingSchedule`), `components/league/scores-broadcast.tsx` (stakes chip + pinned "Playoff odds: win → / lose →" line), `routes/_league/scores.index.tsx`, `routes/_league/scores.$week.$home.tsx`, `routes/_league/playoffs.tsx`.
+
+- New pure `lib/season-implications.ts` (gameMeaning, rootingGuide, headlineFor, stakesLabel, stakesChip) + `tests/season-implications.test.ts`.
+- New `lib/season-implications.functions.ts` (Zod; member check): getRemainingSchedule, runWhatIf (+ query options).
+- New `components/league/season-implications.tsx`: SeasonImplicationsCard (matchup page, after bench), RootingGuideCard (scoreboard), ImplicationsChip/GameImplicationsChip, MyStakesLine, WhatIfSheet, WhatIfButton (Playoffs page).
+- Only the current fantasy week has implications; knockout and roto leagues show nothing.
+
 ## 2026-11-08 (night, later): Lab audit build — every item from the Lab audit
 
 Built in one pass from the Lab audit. **Overlap risk for the terminal session:** `components/lab/{lab-context,lab-ui,workspace-header,lab-tools}`, most `routes/lab.*.tsx`, `lib/lab.ts`, `lib/lab.server.ts`, `lib/lab.functions.ts`, `routes/_league/trades.tsx` (new search params), `lib/notify.{server,functions}.ts`, `routeTree.gen.ts` (one new job route added by hand in the generator's format — keep the generator's output if it rewrites it).

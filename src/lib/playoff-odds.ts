@@ -25,6 +25,17 @@ export interface OddsInput {
   fieldSize: number;
   sims?: number;
   seed?: number;
+  /**
+   * What-if picks: remaining games whose winner is fixed. Scores are still drawn
+   * (so points-for tiebreaks stay realistic); the two are swapped when the drawn
+   * result disagrees with the pick.
+   */
+  forced?: { week: number; winner: string; loser: string }[];
+}
+
+/** Stable key for a game regardless of home/away order. */
+export function gameKey(week: number, x: string, y: string) {
+  return x < y ? `${week}|${x}|${y}` : `${week}|${y}|${x}`;
 }
 
 export interface TeamOdds {
@@ -47,12 +58,38 @@ export interface TeamOdds {
   mean: number;
 }
 
+/** One team's odds under one outcome of one current-week game. */
+export interface ConditionalOdds {
+  playoffPct: number;
+  byePct: number;
+  champPct: number;
+  avgSeed: number;
+}
+
+/**
+ * What one current-week game means for the whole league: every team's odds if
+ * side A wins versus if side B wins. `stakes` is the total playoff-odds movement
+ * across all teams (how much the league should care about this game).
+ */
+export interface GameImplications {
+  week: number;
+  a: string;
+  b: string;
+  /** Share of sims in which A won (A's win chance by the model). */
+  aWinPct: number;
+  ifA: Record<string, ConditionalOdds>;
+  ifB: Record<string, ConditionalOdds>;
+  stakes: number;
+}
+
 export interface OddsResult {
   fieldSize: number;
   byes: number;
   weeksLeft: number;
   sims: number;
   teams: TeamOdds[];
+  /** Current-week games only; empty once the regular season is over. */
+  implications: GameImplications[];
 }
 
 export function byesFor(fieldSize: number) {
@@ -132,8 +169,22 @@ export function simulateOdds(input: OddsInput): OddsResult {
     } else left.push({ week: g.week, a, b });
   }
   const weeksLeft = new Set(left.map((g) => g.week)).size;
+  // Forced winners by game (only games still to play, both teams in the league).
+  const forcedWinner = new Map<string, number>();
+  for (const f of input.forced ?? []) {
+    const wi = idx.get(f.winner), li = idx.get(f.loser);
+    if (wi === undefined || li === undefined || wi === li) continue;
+    forcedWinner.set(gameKey(f.week, f.winner, f.loser), wi);
+  }
+  const leftForced = left.map((g) => forcedWinner.get(gameKey(g.week, ids[g.a]!, ids[g.b]!)) ?? -1);
   const nowGame = new Map<number, number>(); // team -> index in `left` of its current-week game
   left.forEach((g, i) => { if (g.week === input.currentWeek) { nowGame.set(g.a, i); nowGame.set(g.b, i); } });
+  // Current-week games, for league-wide implications (every team's odds under either result).
+  const nowIdx = left.map((g, i) => (g.week === input.currentWeek ? i : -1)).filter((i) => i >= 0);
+  const G = nowIdx.length;
+  const condMade = new Float64Array(2 * G * N), condBye = new Float64Array(2 * G * N), condChamp = new Float64Array(2 * G * N), condSeed = new Float64Array(2 * G * N);
+  const condRuns = new Float64Array(2 * G);
+  const sideWon = new Int8Array(G); // per sim: 0 = A won, 1 = B won
 
   const made = new Float64Array(N), bye = new Float64Array(N), top = new Float64Array(N), champ = new Float64Array(N), seedSum = new Float64Array(N);
   const seedCount = Array.from({ length: N }, () => new Float64Array(field));
@@ -150,11 +201,14 @@ export function simulateOdds(input: OddsInput): OddsResult {
     nowResult.fill(0);
     for (let k = 0; k < left.length; k++) {
       const g = left[k]!;
-      const sa = form[g.a]! + sd * gauss(r), sb = form[g.b]! + sd * gauss(r);
+      let sa = form[g.a]! + sd * gauss(r), sb = form[g.b]! + sd * gauss(r);
+      const fw = leftForced[k]!;
+      if ((fw === g.a && sa <= sb) || (fw === g.b && sb < sa)) { const tmp = sa; sa = sb; sb = tmp; if (fw === g.a && sa === sb) sa += 0.01; }
       pf[g.a] = pf[g.a]! + sa; pf[g.b] = pf[g.b]! + sb;
       if (sa > sb) { w[g.a] = w[g.a]! + 1; l[g.b] = l[g.b]! + 1; } else { w[g.b] = w[g.b]! + 1; l[g.a] = l[g.a]! + 1; }
       if (g.week === input.currentWeek) { nowResult[g.a] = sa > sb ? 1 : -1; nowResult[g.b] = sb > sa ? 1 : -1; }
     }
+    for (let gi = 0; gi < G; gi++) { const g = left[nowIdx[gi]!]!; sideWon[gi] = nowResult[g.a] === 1 ? 0 : 1; condRuns[gi * 2 + sideWon[gi]!] = condRuns[gi * 2 + sideWon[gi]!]! + 1; }
     order.sort((x, y) => {
       const px = (w[x]! + 0.5 * t[x]!) / Math.max(1, w[x]! + l[x]! + t[x]!);
       const py = (w[y]! + 0.5 * t[y]!) / Math.max(1, w[y]! + l[y]! + t[y]!);
@@ -164,7 +218,10 @@ export function simulateOdds(input: OddsInput): OddsResult {
     for (let p = 0; p < N; p++) {
       const team = order[p]!;
       const inField = p < field;
-      if (inField) { made[team] = made[team]! + 1; { const sc = seedCount[team]!; sc[p] = sc[p]! + 1; } seedSum[team] = seedSum[team]! + p + 1; if (p < byes) bye[team] = bye[team]! + 1; if (p === 0) top[team] = top[team]! + 1; }
+      if (inField) {
+        made[team] = made[team]! + 1; { const sc = seedCount[team]!; sc[p] = sc[p]! + 1; } seedSum[team] = seedSum[team]! + p + 1; if (p < byes) bye[team] = bye[team]! + 1; if (p === 0) top[team] = top[team]! + 1;
+        for (let gi = 0; gi < G; gi++) { const at = (gi * 2 + sideWon[gi]!) * N + team; condMade[at] = condMade[at]! + 1; condSeed[at] = condSeed[at]! + p + 1; if (p < byes) condBye[at] = condBye[at]! + 1; }
+      }
       if (nowResult[team] === 1) { winGames[team] = winGames[team]! + 1; if (inField) winMade[team] = winMade[team]! + 1; }
       else if (nowResult[team] === -1) { loseGames[team] = loseGames[team]! + 1; if (inField) loseMade[team] = loseMade[team]! + 1; }
     }
@@ -180,7 +237,10 @@ export function simulateOdds(input: OddsInput): OddsResult {
       for (let i = 0; i < alive.length / 2; i++) round.push(duel(alive[i]!, alive[alive.length - 1 - i]!));
       alive = round;
     }
-    if (alive[0] !== undefined) champ[alive[0]] = champ[alive[0]]! + 1;
+    if (alive[0] !== undefined) {
+      champ[alive[0]] = champ[alive[0]]! + 1;
+      for (let gi = 0; gi < G; gi++) { const at = (gi * 2 + sideWon[gi]!) * N + alive[0]; condChamp[at] = condChamp[at]! + 1; }
+    }
   }
   function duel(a: number, b: number) {
     const sa = form[a]! + sd * gauss(r), sb = form[b]! + sd * gauss(r);
@@ -206,5 +266,29 @@ export function simulateOdds(input: OddsInput): OddsResult {
     mean: Math.round(mean[i]! * 10) / 10,
   }));
   teams.sort((a, b) => b.playoffPct - a.playoffPct || a.avgSeed - b.avgSeed);
-  return { fieldSize: field, byes, weeksLeft, sims, teams };
+
+  const implications: GameImplications[] = nowIdx.map((li, gi) => {
+    const g = left[li]!;
+    const side = (s: 0 | 1) => {
+      const runs = condRuns[gi * 2 + s]!;
+      const out: Record<string, ConditionalOdds> = {};
+      for (let i = 0; i < N; i++) {
+        const at = (gi * 2 + s) * N + i;
+        const m = condMade[at]!;
+        out[ids[i]!] = {
+          playoffPct: pct(m, runs),
+          byePct: pct(condBye[at]!, runs),
+          champPct: pct(condChamp[at]!, runs),
+          avgSeed: m > 0 ? Math.round((condSeed[at]! / m) * 10) / 10 : 0,
+        };
+      }
+      return out;
+    };
+    const ifA = side(0), ifB = side(1);
+    let stakes = 0;
+    for (const id of ids) stakes += Math.abs((ifA[id]?.playoffPct ?? 0) - (ifB[id]?.playoffPct ?? 0));
+    return { week: g.week, a: ids[g.a]!, b: ids[g.b]!, aWinPct: pct(condRuns[gi * 2]!), ifA, ifB, stakes: Math.round(stakes * 10) / 10 };
+  });
+  implications.sort((x, y) => y.stakes - x.stakes);
+  return { fieldSize: field, byes, weeksLeft, sims, teams, implications };
 }

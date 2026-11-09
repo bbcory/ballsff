@@ -11,6 +11,7 @@ import { leagueBundleQuery, leaguePlayoffsQuery, projectedBracketQuery } from "@
 import { rebuildPlayoffBracket } from "@/lib/engine.functions";
 import { Button } from "@/components/ui/button";
 import { PlayoffOddsTable } from "@/components/league/playoff-odds";
+import { WhatIfButton } from "@/components/league/season-implications";
 
 export const Route = createFileRoute("/_league/playoffs")({
   head: () => ({
@@ -97,6 +98,7 @@ function PlayoffsPage() {
         }
       />
 
+      <WhatIfButton leagueId={leagueId} myTeamId={bundle.data?.myTeamId ?? null} className="mb-3" />
       <PlayoffOddsTable leagueId={leagueId} myTeamId={bundle.data?.myTeamId ?? null} />
 
       {seeds.length > 0 && (

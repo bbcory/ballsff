@@ -1,3 +1,4 @@
+import { GameImplicationsChip, MyStakesLine } from "@/components/league/season-implications";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, MessageCircle } from "lucide-react";
@@ -219,6 +220,7 @@ export function PinnedMyMatchupCard({
           compact
         />
       </div>
+      <MyStakesLine week={game.week} homeId={game.home.id} awayId={game.away.id} myTeamId={myTeamId} />
       <div className="mt-2 grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-2">
         <div>
           <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
@@ -283,6 +285,7 @@ export function MatchupBroadcastCard({
         </button>
         </span>
       </div>
+      <div className="px-3 pb-1 empty:hidden"><GameImplicationsChip week={game.week} homeId={game.home.id} awayId={game.away.id} myTeamId={myTeamId} /></div>
       <Link
         to="/scores/$week/$home"
         params={{ week: String(game.week), home: game.home.id }}
