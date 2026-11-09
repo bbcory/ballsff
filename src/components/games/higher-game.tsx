@@ -5,9 +5,9 @@ import { ArrowDown, ArrowUp, Flame } from "lucide-react";
 
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
-import { dailyHigherStat, entryLabel, higherSequence, statPacks } from "@/lib/games/knowledge";
+import { dailyHigherStat, entryLabel, higherSequence, statPacks, type Scope, type Scope } from "@/lib/games/knowledge";
 import { Face, HelpButton, HowToPlay, Roll, sfx, useHowTo } from "./kit";
-import { DoneToday, ModeSwitch, ResultPanel, useRun, useSaved, useSubmit, type RunMode } from "./run";
+import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 
 type Call = "higher" | "lower";
 
@@ -16,7 +16,9 @@ export function HigherGame({ index, sport, mode, variant }: { index: PackIndex; 
   const packs = statPacks(sport);
   const [stat, setStat] = useState(variant && packs.some((p) => p.key === variant) ? variant : (packs.find((p) => p.fantasy)?.key ?? packs[0]!.key));
   const [nonce, setNonce] = useState(0);
-  const { info } = useRun(sport, "higher", mode, mode === "daily" ? "" : stat, nonce);
+  const [scope, setScope] = useScope();
+  const eff = mode === "daily" ? "now" : scope;
+  const { info } = useRun(sport, "higher", mode, `${mode === "daily" ? "" : stat}-${eff}`, nonce);
   const howTo = useHowTo("higher");
   const switchMode = (m: RunMode) => void navigate({ to: "/games/$sport/$game", params: { sport, game: "higher" }, search: { mode: m, v: undefined }, replace: true });
   const useStat = mode === "daily" && info ? dailyHigherStat(sport, info.seed) : stat;
@@ -29,6 +31,7 @@ export function HigherGame({ index, sport, mode, variant }: { index: PackIndex; 
         <HelpButton onClick={howTo.show} />
       </div>
       <HowToPlay game="higher" open={howTo.open} onClose={howTo.close} />
+      {mode === "unlimited" && <ScopeSwitch scope={scope} onScope={setScope} />}
       {mode === "unlimited" && (
         <div className="-mx-3 flex gap-1 overflow-x-auto px-3">
           {packs.map((p) => (
@@ -42,7 +45,7 @@ export function HigherGame({ index, sport, mode, variant }: { index: PackIndex; 
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <FaceOff key={`${info.key}-${useStat}`} index={index} sport={sport} stat={useStat} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <FaceOff key={`${info.key}-${useStat}`} scope={eff} index={index} sport={sport} stat={useStat} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
@@ -52,8 +55,8 @@ function flameTone(streak: number) {
   return streak >= 50 ? "g-accent-2" : streak >= 25 ? "g-good" : streak >= 10 ? "g-near" : streak >= 5 ? "g-accent" : "g-dim";
 }
 
-function FaceOff({ index, sport, stat, info, onAgain }: { index: PackIndex; sport: GameSport; stat: string; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
-  const seq = useMemo(() => higherSequence(index, info.seed, stat), [index, info.seed, stat]);
+function FaceOff({ index, sport, stat, scope, info, onAgain }: { index: PackIndex; sport: GameSport; stat: string; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+  const seq = useMemo(() => higherSequence(index, info.seed, stat, 80, scope), [index, info.seed, stat, scope]);
   const pack = statPacks(sport).find((p) => p.key === stat)!;
   const [calls, setCalls] = useSaved<Call[]>(info.key, () => []);
   const [reveal, setReveal] = useState<null | { right: boolean }>(null);
@@ -76,7 +79,7 @@ function FaceOff({ index, sport, stat, info, onAgain }: { index: PackIndex; spor
   useEffect(() => {
     if (over && !sent.current && !submit.data) {
       sent.current = true;
-      submit.mutate({ game: "higher", seed: info.seed, stat, calls });
+      submit.mutate({ game: "higher", seed: info.seed, stat, calls, scope });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);

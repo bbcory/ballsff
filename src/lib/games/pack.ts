@@ -42,6 +42,8 @@ export interface PackTeamSeason {
   po: number;
   /** Head coach that season (empty where the source has none). */
   coach: string;
+  /** Schedule-adjusted rating (points of margin per game against an average team), where the pack has one (college). */
+  r?: number;
 }
 
 export interface PackPlayer {

@@ -4,9 +4,9 @@ import { useNavigate } from "@tanstack/react-router";
 
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
-import { entryLabel, makeMatch, statPacks } from "@/lib/games/knowledge";
+import { entryLabel, makeMatch, statPacks, type Scope, type Scope } from "@/lib/games/knowledge";
 import { Face, HelpButton, HowToPlay, sfx, useHowTo } from "./kit";
-import { DoneToday, ModeSwitch, ResultPanel, useRun, useSaved, useSubmit, type RunMode } from "./run";
+import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 
 interface Saved {
   /** placed[slot] = entry index or −1. */
@@ -17,7 +17,9 @@ interface Saved {
 export function MatchGame({ index, sport, mode }: { index: PackIndex; sport: GameSport; mode: RunMode }) {
   const navigate = useNavigate();
   const [nonce, setNonce] = useState(0);
-  const { info } = useRun(sport, "match", mode, "", nonce);
+  const [scope, setScope] = useScope();
+  const eff = mode === "daily" ? "now" : scope;
+  const { info } = useRun(sport, "match", mode, eff, nonce);
   const howTo = useHowTo("match");
   const switchMode = (m: RunMode) => void navigate({ to: "/games/$sport/$game", params: { sport, game: "match" }, search: { mode: m, v: undefined }, replace: true });
   return (
@@ -29,18 +31,19 @@ export function MatchGame({ index, sport, mode }: { index: PackIndex; sport: Gam
         <HelpButton onClick={howTo.show} />
       </div>
       <HowToPlay game="match" open={howTo.open} onClose={howTo.close} />
+      {mode === "unlimited" && <ScopeSwitch scope={scope} onScope={setScope} />}
       {info &&
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <Stage key={info.key} index={index} sport={sport} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <Stage key={info.key} scope={eff} index={index} sport={sport} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
 }
 
-function Stage({ index, sport, info, onAgain }: { index: PackIndex; sport: GameSport; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
-  const puzzle = useMemo(() => makeMatch(index, info.seed), [index, info.seed]);
+function Stage({ index, sport, scope, info, onAgain }: { index: PackIndex; sport: GameSport; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+  const puzzle = useMemo(() => makeMatch(index, info.seed, scope), [index, info.seed, scope]);
   const pack = statPacks(sport).find((p) => p.key === puzzle.stat)!;
   const truth = useMemo(() => puzzle.entries.map((_, i) => i).sort((a, b) => (puzzle.entries[b]?.value ?? 0) - (puzzle.entries[a]?.value ?? 0)), [puzzle]);
   const [saved, setSaved] = useSaved<Saved>(info.key, () => ({ placed: new Array(6).fill(-1), tries: [] }));
@@ -54,7 +57,7 @@ function Stage({ index, sport, info, onAgain }: { index: PackIndex; sport: GameS
   useEffect(() => {
     if (over && !sent.current && !submit.data) {
       sent.current = true;
-      submit.mutate({ game: "match", seed: info.seed, tries: saved.tries });
+      submit.mutate({ game: "match", seed: info.seed, tries: saved.tries, scope });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);

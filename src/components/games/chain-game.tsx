@@ -5,9 +5,9 @@ import { Timer, Undo2 } from "lucide-react";
 
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
-import { makeChain, realTeammates, sharedTeam } from "@/lib/games/knowledge";
+import { makeChain, realTeammates, sharedTeam, type Scope } from "@/lib/games/knowledge";
 import { Face, HelpButton, HowToPlay, confetti, sfx, useHowTo } from "./kit";
-import { DoneToday, ModeSwitch, ResultPanel, useRun, useSaved, useSubmit, type RunMode } from "./run";
+import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 import { GuessBox } from "./guess-box";
 
 interface Saved {
@@ -23,7 +23,9 @@ export function ChainGame({ index, sport, mode }: { index: PackIndex; sport: Gam
   const navigate = useNavigate();
   const [timed, setTimed] = useState(false);
   const [nonce, setNonce] = useState(0);
-  const { info } = useRun(sport, "chain", mode, timed ? "timed" : "", nonce);
+  const [scope, setScope] = useScope();
+  const eff = mode === "daily" ? "now" : scope;
+  const { info } = useRun(sport, "chain", mode, `${timed ? "timed" : ""}-${eff}`, nonce);
   const howTo = useHowTo("chain");
   const switchMode = (m: RunMode) => void navigate({ to: "/games/$sport/$game", params: { sport, game: "chain" }, search: { mode: m, v: undefined }, replace: true });
   return (
@@ -35,6 +37,7 @@ export function ChainGame({ index, sport, mode }: { index: PackIndex; sport: Gam
         <HelpButton onClick={howTo.show} />
       </div>
       <HowToPlay game="chain" open={howTo.open} onClose={howTo.close} />
+      {mode === "unlimited" && <ScopeSwitch scope={scope} onScope={setScope} />}
       {mode === "unlimited" && (
         <button type="button" onClick={() => setTimed((t) => !t)} className={`flex h-9 w-full items-center justify-center gap-2 rounded-full text-[12px] font-extrabold uppercase ${timed ? "g-btn !min-h-9 !rounded-full !text-base" : "g-panel-2"}`}>
           <Timer className="h-4 w-4" /> Timed: 90 seconds {timed ? "on" : "off"}
@@ -44,7 +47,7 @@ export function ChainGame({ index, sport, mode }: { index: PackIndex; sport: Gam
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <Board key={info.key} index={index} sport={sport} timed={mode === "unlimited" && timed} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <Board key={info.key} index={index} sport={sport} scope={eff} timed={mode === "unlimited" && timed} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
@@ -61,8 +64,8 @@ function Magnet({ index, p, tone }: { index: PackIndex; p: number; tone: "start"
   );
 }
 
-function Board({ index, sport, timed, info, onAgain }: { index: PackIndex; sport: GameSport; timed: boolean; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
-  const puzzle = useMemo(() => makeChain(index, info.seed), [index, info.seed]);
+function Board({ index, sport, timed, scope, info, onAgain }: { index: PackIndex; sport: GameSport; timed: boolean; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+  const puzzle = useMemo(() => makeChain(index, info.seed, scope), [index, info.seed, scope]);
   const [saved, setSaved] = useSaved<Saved>(info.key, () => ({ chain: [puzzle.from], gaveUp: false, startedAt: Date.now() }));
   const [bad, setBad] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -81,7 +84,7 @@ function Board({ index, sport, timed, info, onAgain }: { index: PackIndex; sport
   useEffect(() => {
     if (over && !sent.current && !submit.data) {
       sent.current = true;
-      submit.mutate({ game: "chain", seed: info.seed, chain });
+      submit.mutate({ game: "chain", seed: info.seed, chain, scope });
       if (solved) confetti(50);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

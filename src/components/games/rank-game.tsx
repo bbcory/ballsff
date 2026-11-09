@@ -8,10 +8,10 @@ import { useAuth } from "@/lib/auth";
 import { gamesHomeQuery } from "@/lib/games.functions";
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
-import { entryLabel, makeRank, rankScore, statPacks } from "@/lib/games/knowledge";
+import { entryLabel, makeRank, rankScore, statPacks, type Scope, type Scope } from "@/lib/games/knowledge";
 import { unlocked } from "@/lib/games/rewards";
 import { Face, HelpButton, HowToPlay, sfx, useHowTo } from "./kit";
-import { DoneToday, ModeSwitch, ResultPanel, useRun, useSaved, useSubmit, type RunMode } from "./run";
+import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 
 export function RankGame({ index, sport, mode }: { index: PackIndex; sport: GameSport; mode: RunMode }) {
   const navigate = useNavigate();
@@ -21,7 +21,9 @@ export function RankGame({ index, sport, mode }: { index: PackIndex; sport: Game
   const [size, setSize] = useState<5 | 10>(5);
   const [nonce, setNonce] = useState(0);
   const useSize = mode === "daily" ? 5 : size;
-  const { info } = useRun(sport, "rank", mode, String(useSize), nonce);
+  const [scope, setScope] = useScope();
+  const eff = mode === "daily" ? "now" : scope;
+  const { info } = useRun(sport, "rank", mode, `${useSize}-${eff}`, nonce);
   const howTo = useHowTo("rank");
   const switchMode = (m: RunMode) => void navigate({ to: "/games/$sport/$game", params: { sport, game: "rank" }, search: { mode: m, v: undefined }, replace: true });
   return (
@@ -33,6 +35,7 @@ export function RankGame({ index, sport, mode }: { index: PackIndex; sport: Game
         <HelpButton onClick={howTo.show} />
       </div>
       <HowToPlay game="rank" open={howTo.open} onClose={howTo.close} />
+      {mode === "unlimited" && <ScopeSwitch scope={scope} onScope={setScope} />}
       {mode === "unlimited" && (
         <div className="flex gap-1">
           {([5, 10] as const).map((n) => (
@@ -47,14 +50,14 @@ export function RankGame({ index, sport, mode }: { index: PackIndex; sport: Game
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <Ladder key={info.key} index={index} sport={sport} size={useSize} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <Ladder key={info.key} scope={eff} index={index} sport={sport} size={useSize} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
 }
 
-function Ladder({ index, sport, size, info, onAgain }: { index: PackIndex; sport: GameSport; size: 5 | 10; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
-  const puzzle = useMemo(() => makeRank(index, info.seed, size), [index, info.seed, size]);
+function Ladder({ index, sport, size, scope, info, onAgain }: { index: PackIndex; sport: GameSport; size: 5 | 10; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+  const puzzle = useMemo(() => makeRank(index, info.seed, size, scope), [index, info.seed, size, scope]);
   const pack = statPacks(sport).find((p) => p.key === puzzle.stat)!;
   // slots[rung] = entry index or −1; entries arrive in puzzle order.
   const [slots, setSlots] = useSaved<number[]>(info.key, () => new Array(size).fill(-1));
@@ -65,7 +68,7 @@ function Ladder({ index, sport, size, info, onAgain }: { index: PackIndex; sport
   useEffect(() => {
     if (over && !sent.current && !submit.data) {
       sent.current = true;
-      submit.mutate({ game: "rank", seed: info.seed, placed: slots, size });
+      submit.mutate({ game: "rank", seed: info.seed, placed: slots, size, scope });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);

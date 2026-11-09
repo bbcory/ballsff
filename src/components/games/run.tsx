@@ -15,6 +15,7 @@ import { beginRun, submitRun } from "@/lib/games.functions";
 import { dailySeed, freshSeed } from "@/lib/games/rng";
 import { scoreSubmission, type Scored, type Submission } from "@/lib/games/verify";
 import type { PackIndex } from "@/lib/games/pack";
+import type { Scope } from "@/lib/games/knowledge";
 import { GAMES_BADGES } from "@/lib/games/rewards";
 import { GAME_INFO, type GameKey, type GameSport } from "@/lib/games/sports";
 import { renderShareCard, type ShareCardInput } from "@/lib/games/share-card";
@@ -302,6 +303,50 @@ export function ModeSwitch({ mode, onMode, hasDaily = true }: { mode: RunMode; o
           className={`h-8 rounded-full text-[12px] font-extrabold uppercase tracking-[0.14em] ${mode === m ? "g-btn !min-h-8 !rounded-full !text-base" : "g-dim"}`}
         >
           {m === "daily" ? "Daily" : "Unlimited"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const SCOPE_KEY = "bb-games-scope";
+
+/** Player pool for the guessing games: today's players (default) or all-time. Remembered on the device. */
+export function useScope(): [Scope, (s: Scope) => void] {
+  const [scope, setScope] = useState<Scope>(() => {
+    try {
+      const v = typeof window === "undefined" ? null : localStorage.getItem(SCOPE_KEY);
+      return v === "all" ? "all" : "now";
+    } catch {
+      return "now";
+    }
+  });
+  const pick = (s: Scope) => {
+    setScope(s);
+    try {
+      localStorage.setItem(SCOPE_KEY, s);
+    } catch {
+      /* ignore */
+    }
+  };
+  return [scope, pick];
+}
+
+/** Now / All-time switch (Unlimited only: dailies always use today's players). */
+export function ScopeSwitch({ scope, onScope }: { scope: Scope; onScope: (s: Scope) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-full p-1 g-panel-2">
+      {(["now", "all"] as const).map((s) => (
+        <button
+          key={s}
+          type="button"
+          onClick={() => {
+            sfx("tap");
+            onScope(s);
+          }}
+          className={`h-7 rounded-full text-[11px] font-extrabold uppercase tracking-[0.14em] ${scope === s ? "g-btn !min-h-7 !rounded-full !text-sm" : "g-dim"}`}
+        >
+          {s === "now" ? "Today's players" : "All-time"}
         </button>
       ))}
     </div>

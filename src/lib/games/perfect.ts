@@ -9,7 +9,7 @@ import { SPORT_GAMES, type GameSport } from "./sports";
 import { row, rowStat, teamSeason, type PackIndex } from "./pack";
 import { fitsSlot, ratingCache, rowSeason, seasonRankOf, valuePercentile } from "./ratings";
 import { availability, marginFrom, rosterFeatures, type DraftedPlayer } from "./strength";
-import { isPerfect, opponentPool, projectedRecord, simulateSeason, type SimSeason } from "./season";
+import { isFlawless, isPerfect, opponentPool, playoffText, projectedRecord, simulateSeason, type SimSeason } from "./season";
 
 export type PerfectMode = "classic" | "knower" | "cap" | "nomvp" | "franchise" | "season" | "role" | "daily";
 
@@ -30,6 +30,7 @@ export interface PerfectConfig {
   mode: PerfectMode;
   /** "all" or a decade key ("2010s"). */
   era: string;
+  /** Kept for old saved runs; the playoffs now follow any season that makes the cut. */
   /** One Franchise: team index. One Season: season year. */
   team?: number;
   season?: number;
@@ -70,14 +71,21 @@ export interface PerfectState {
 export interface PerfectResult {
   projected: { wins: number; losses: number; winPct: number; margin: number };
   season: SimSeason;
+  /** Unbeaten regular season. */
   perfect: boolean;
-  /** Record string from the played season (with playoffs if on). */
+  /** Unbeaten season plus a title without a playoff loss. */
+  flawless: boolean;
+  /** Regular-season record ("82-0"), or the full record when flawless ("98-0"). */
   record: string;
+  /** How the playoffs went ("Champions", "Lost in the NBA Finals", "Missed the playoffs"). */
+  playoffs: string;
 }
 
 /** Salary cap budget and the price scale. */
 export function capBudget(sport: GameSport): number {
-  return sport === "nfl" ? 160 : 130;
+  // About $20 a spot plus room for two stars.
+  const budgets: Partial<Record<GameSport, number>> = { nfl: 160, ncaaf: 145, mlb: 210 };
+  return budgets[sport] ?? 130;
 }
 
 /** Price 1–50 from a row's value percentile (stars cost a lot more than role players). */
@@ -87,7 +95,7 @@ export function rowPrice(index: PackIndex, rowIdx: number): number {
 }
 
 /** "All-Star level" cut per season: top N overall (basketball) or top N at the position (football). */
-const ROLE_CUT: Record<string, number> = { all: 24, QB: 6, RB: 8, WR: 12, TE: 6, EDGE: 16, DB: 16 };
+const ROLE_CUT: Record<string, number> = { all: 24, QB: 6, RB: 8, WR: 12, TE: 6, EDGE: 16, DB: 16, DEF: 10, C: 8, W: 16, D: 12, G: 6, BAT: 30, SP: 15, RP: 10 };
 
 /** Is this row allowed in this mode? */
 export function rowAllowed(index: PackIndex, config: PerfectConfig, rowIdx: number): boolean {
@@ -98,7 +106,7 @@ export function rowAllowed(index: PackIndex, config: PerfectConfig, rowIdx: numb
     if (seasonRankOf(index, rowIdx) <= 5) return false;
   }
   if (config.mode === "role") {
-    const g = index.pack.sport === "nfl" ? (ratingCache(index).group[rowIdx] ?? "") : "all";
+    const g = SPORT_GAMES[index.pack.sport].family !== "hoops" ? (ratingCache(index).group[rowIdx] ?? "") : "all";
     if (seasonRankOf(index, rowIdx) <= (ROLE_CUT[g] ?? 12)) return false;
   }
   return true;
@@ -247,16 +255,13 @@ export function finishRun(index: PackIndex, state: PerfectState): PerfectResult 
   const pool = runPool(index, state.config);
   const roster = rosterOf(state);
   const projected = projectedRecord(index, roster, state.coach, pool);
-  const season = simulateSeason(index, roster, state.coach, pool, state.config.seed, state.config.playoffs);
+  const season = simulateSeason(index, roster, state.coach, pool, state.config.seed);
   const perfect = isPerfect(season);
+  const flawless = isFlawless(season);
   const cfg = SPORT_GAMES[index.pack.sport];
   let record = `${season.wins}-${cfg.seasonGames - season.wins}`;
-  if (season.playoffs) {
-    const pw = season.playoffs.reduce((n, s) => n + s.wins, 0);
-    const pl = season.playoffs.reduce((n, s) => n + s.losses, 0);
-    record = `${season.wins + pw}-${cfg.seasonGames - season.wins + pl}`;
-  }
-  return { projected, season, perfect, record };
+  if (flawless) record = `${season.wins + (season.playoffs ?? []).reduce((n, s) => n + s.wins, 0)}-0`;
+  return { projected, season, perfect, flawless, record, playoffs: playoffText(index, season) };
 }
 
 /** Live roster features while drafting (for the chemistry meter and the running projection). */

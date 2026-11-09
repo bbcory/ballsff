@@ -11,6 +11,21 @@ import { careerPath, player, row, rowStat, teamSeason, type PackIndex, type Pack
 import { overall, ratingCache } from "./ratings";
 import { nflGroup } from "./strength";
 
+// ---------- player pools ----------
+
+/** "now": players from the last two seasons in the data (the default); "all": every season on record. */
+export type Scope = "now" | "all";
+
+export function isScope(v: unknown): v is Scope {
+  return v === "now" || v === "all";
+}
+
+/** First season that counts as "now". */
+export function nowFrom(index: PackIndex): number {
+  const last = index.seasons[index.seasons.length - 1] ?? 0;
+  return last - 1;
+}
+
 // ---------- career facts ----------
 
 export interface CareerFacts {
@@ -27,6 +42,8 @@ export interface CareerFacts {
   games: number;
   /** Fame: how well-known the player is (drives difficulty tiers). */
   fame: number;
+  /** Fame from the last three seasons only (who's known right now). */
+  recent: number;
   titles: number;
   mvps: number;
   /** Per-game career averages (basketball) or per-season bests (football). */
@@ -40,11 +57,13 @@ export function careerFacts(index: PackIndex): CareerFacts[] {
   const hit = factCache.get(index);
   if (hit) return hit;
   const nfl = index.pack.sport === "nfl";
+  const recentFrom = (index.seasons[index.seasons.length - 1] ?? 0) - 2;
   const out: CareerFacts[] = index.pack.players.map((pl, p) => {
     const rows = (index.byPlayer[p] ?? []).map((i) => row(index, i));
     const games = new Map<number, number>();
     const teams: number[] = [];
     let fame = 0;
+    let recent = 0;
     let titles = 0;
     let gp = 0;
     const seasons = new Set<number>();
@@ -60,7 +79,9 @@ export function careerFacts(index: PackIndex): CareerFacts[] {
       first = Math.min(first, t.s);
       last = Math.max(last, t.s);
       gp += rowStat(r, "gp");
-      fame += Math.max(0, overall(index, r.i) - 62) * Math.min(1, rowStat(r, "gp") / (nfl ? 12 : 50));
+      const f = Math.max(0, overall(index, r.i) - 62) * Math.min(1, rowStat(r, "gp") / (nfl ? 12 : 50));
+      fame += f;
+      if (t.s >= recentFrom) recent += f;
       if (t.po === 4 && rowStat(r, "gp") >= (nfl ? 4 : 20)) titles++;
       for (const c of index.pack.cols) sum[c] = (sum[c] ?? 0) + rowStat(r, c);
     }
@@ -92,7 +113,7 @@ export function careerFacts(index: PackIndex): CareerFacts[] {
       stat["dint"] = sum["dint"] ?? 0;
       stat["td"] = (sum["ptd"] ?? 0) + (sum["rtd"] ?? 0) + (sum["wtd"] ?? 0);
     }
-    return { p, name: pl.n, pos: pl.p, teams, main, first, last, seasons: seasons.size, games: gp, fame: Math.round(fame * 10) / 10, titles, mvps, stat, best };
+    return { p, name: pl.n, pos: pl.p, teams, main, first, last, seasons: seasons.size, games: gp, fame: Math.round(fame * 10) / 10, recent: Math.round(recent * 10) / 10, titles, mvps, stat, best };
   });
   factCache.set(index, out);
   return out;
@@ -127,10 +148,24 @@ function seasonStats(sport: GameSport, tot: (c: string) => number, g: number): R
   };
 }
 
-/** Players worth asking about at a difficulty: 0 = stars only, 1 = starters, 2 = anyone with a real career. */
-export function knowledgePool(index: PackIndex, tier: 0 | 1 | 2, extra?: (f: CareerFacts) => boolean): number[] {
+/**
+ * Players worth asking about at a difficulty: 0 = stars only, 1 = starters,
+ * 2 = anyone with a real career. "now" ranks today's players by what they've
+ * done lately, so a third-year star counts as a star.
+ */
+export function knowledgePool(index: PackIndex, tier: 0 | 1 | 2, extra?: (f: CareerFacts) => boolean, scope: Scope = "all"): number[] {
   const facts = careerFacts(index);
-  const sorted = facts.filter((f) => f.games >= (index.pack.sport === "nfl" ? 16 : 60)).sort((a, b) => b.fame - a.fame);
+  const from = nowFrom(index);
+  const minGames = index.pack.sport === "nfl" ? 16 : 60;
+  if (scope === "now") {
+    const active = facts.filter((f) => f.last >= from && f.games >= minGames / 2 && f.recent > 0).sort((a, b) => b.recent - a.recent);
+    const cut = tier === 0 ? 0.12 : tier === 1 ? 0.35 : 0.7;
+    return active
+      .slice(0, Math.max(20, Math.round(active.length * cut)))
+      .filter((f) => !extra || extra(f))
+      .map((f) => f.p);
+  }
+  const sorted = facts.filter((f) => f.games >= minGames).sort((a, b) => b.fame - a.fame);
   const cut = tier === 0 ? 0.08 : tier === 1 ? 0.25 : 0.6;
   return sorted
     .slice(0, Math.max(30, Math.round(sorted.length * cut)))
@@ -197,7 +232,7 @@ export function mysteryTarget(index: PackIndex, seed: number, pool: MysteryPool)
   const last = index.seasons[index.seasons.length - 1] ?? 0;
   const list =
     pool === "current"
-      ? knowledgePool(index, 2, (f) => f.last === last)
+      ? knowledgePool(index, 1, (f) => f.last >= last - 1, "now")
       : pool === "legends"
         ? knowledgePool(index, 0)
         : knowledgePool(index, 1);
@@ -339,9 +374,10 @@ function gridDefs(index: PackIndex): ClueDef[] {
 }
 
 /** Generate a grid where every square has at least `minAnswers` valid players. */
-export function makeGrid(index: PackIndex, seed: number, minAnswers = 3): GridPuzzle {
+export function makeGrid(index: PackIndex, seed: number, minAnswers = 3, scope: Scope = "all"): GridPuzzle {
   const defs = gridDefs(index);
-  const facts = careerFacts(index).filter((f) => f.games >= (index.pack.sport === "nfl" ? 4 : 10));
+  const from = nowFrom(index);
+  const facts = careerFacts(index).filter((f) => f.games >= (index.pack.sport === "nfl" ? 4 : 10) && (scope === "all" || f.last >= from));
   const teams = defs.filter((d) => d.kind === "team");
   const others = defs.filter((d) => d.kind !== "team");
   const both = (a: ClueDef, b: ClueDef) => facts.filter((f) => a.fits(f) && b.fits(f)).map((f) => f.p);
@@ -384,10 +420,11 @@ export interface PathPuzzle {
   clues: string[];
 }
 
-export function makePath(index: PackIndex, seed: number, tier: 0 | 1 | 2): PathPuzzle {
+export function makePath(index: PackIndex, seed: number, tier: 0 | 1 | 2, scope: Scope = "all"): PathPuzzle {
   const rng = makeRng(mixSeed(seed, "path"));
   const facts = careerFacts(index);
-  const list = knowledgePool(index, tier, (f) => f.teams.length >= 3);
+  let list = knowledgePool(index, tier, (f) => f.teams.length >= 3, scope);
+  if (list.length < 10) list = knowledgePool(index, tier, (f) => f.teams.length >= 2, scope);
   const target = list[rng.int(list.length)] ?? 0;
   const stops = careerPath(index, target);
   const f = facts[target];
@@ -481,8 +518,8 @@ export function shortestChain(index: PackIndex, from: number, to: number, maxDep
   return null;
 }
 
-export function makeChain(index: PackIndex, seed: number): ChainPuzzle {
-  const pool = knowledgePool(index, 0);
+export function makeChain(index: PackIndex, seed: number, scope: Scope = "all"): ChainPuzzle {
+  const pool = knowledgePool(index, 0, undefined, scope);
   for (let attempt = 0; attempt < 80; attempt++) {
     const rng = makeRng(mixSeed(seed, `chain-${attempt}`));
     const a = pool[rng.int(pool.length)] ?? 0;
@@ -607,10 +644,11 @@ export function statEntries(index: PackIndex, packKey: string): StatEntry[] {
   return out;
 }
 
-/** Entries weighted toward recognisable seasons (top ~40% of each stat). */
-function topEntries(index: PackIndex, packKey: string): StatEntry[] {
-  const all = statEntries(index, packKey);
-  return all.slice(0, Math.max(40, Math.round(all.length * 0.4)));
+/** Entries weighted toward recognisable seasons (top ~40% of each stat); "now" keeps the last two seasons. */
+function topEntries(index: PackIndex, packKey: string, scope: Scope = "all"): StatEntry[] {
+  const from = nowFrom(index);
+  const all = statEntries(index, packKey).filter((e) => scope === "all" || e.season >= from);
+  return all.slice(0, Math.max(40, Math.round(all.length * (scope === "now" ? 0.6 : 0.4))));
 }
 
 export interface HigherItem extends StatEntry {
@@ -618,9 +656,9 @@ export interface HigherItem extends StatEntry {
 }
 
 /** A Higher or Lower run: a long sequence; each new item differs from the one before. */
-export function higherSequence(index: PackIndex, seed: number, packKey: string, length = 80): HigherItem[] {
+export function higherSequence(index: PackIndex, seed: number, packKey: string, length = 80, scope: Scope = "all"): HigherItem[] {
   const rng = makeRng(mixSeed(seed, `higher-${packKey}`));
-  const pool = topEntries(index, packKey);
+  const pool = topEntries(index, packKey, scope);
   const out: HigherItem[] = [];
   const used = new Set<string>();
   let guard = 0;
@@ -644,11 +682,11 @@ export interface MatchPuzzle {
 }
 
 /** Six player-seasons with clearly different values for one stat. */
-export function makeMatch(index: PackIndex, seed: number): MatchPuzzle {
+export function makeMatch(index: PackIndex, seed: number, scope: Scope = "all"): MatchPuzzle {
   const rng = makeRng(mixSeed(seed, "match"));
   const packs = statPacks(index.pack.sport);
   const pack = packs[rng.int(packs.length)] ?? packs[0]!;
-  const pool = topEntries(index, pack.key);
+  const pool = topEntries(index, pack.key, scope);
   const picked: StatEntry[] = [];
   const players = new Set<number>();
   let guard = 0;
@@ -670,11 +708,11 @@ export interface RankPuzzle {
   entries: StatEntry[];
 }
 
-export function makeRank(index: PackIndex, seed: number, size = 5): RankPuzzle {
+export function makeRank(index: PackIndex, seed: number, size = 5, scope: Scope = "all"): RankPuzzle {
   const rng = makeRng(mixSeed(seed, "rank"));
   const packs = statPacks(index.pack.sport);
   const pack = packs[rng.int(packs.length)] ?? packs[0]!;
-  const pool = topEntries(index, pack.key).slice(0, 400);
+  const pool = topEntries(index, pack.key, scope).slice(0, 400);
   const picked: StatEntry[] = [];
   const players = new Set<number>();
   let guard = 0;

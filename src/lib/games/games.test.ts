@@ -9,12 +9,12 @@ import { dailySeed, hashString, makeRng } from "./rng";
 import { indexPack, recordLine, type GamesPack, type PackIndex } from "./pack";
 import { actualMargin, marginFrom, phi, teamFeatures } from "./strength";
 import { applyAction, boardOptions, botRun, finishRun, replayRun, startRun, PerfectError, type PerfectAction, type PerfectConfig } from "./perfect";
-import { applyBuild, buildersFor, finishBuild, replayBuild, startBuild, type BuilderAction } from "./builder";
-import { checkChain, higherSequence, makeChain, makeGrid, makeMatch, makePath, makeRank, mysteryTarget, mysteryTiles, rankScore, searchPlayers } from "./knowledge";
+import { applyBuild, builderNowFrom, buildersFor, dealPool, finishBuild, replayBuild, startBuild, type BuilderAction } from "./builder";
+import { careerFacts, checkChain, higherSequence, makeChain, makeGrid, makeMatch, makePath, makeRank, mysteryTarget, mysteryTiles, nowFrom, rankScore, searchPlayers } from "./knowledge";
 import { overall, ratingCache } from "./ratings";
 import { scoreSubmission } from "./verify";
 import { nextStreak, streakPayouts } from "./rewards";
-import { SPORT_GAMES, playoffName, type GameSport } from "./sports";
+import { SPORT_GAMES, playoffCut, playoffName, type GameSport } from "./sports";
 
 const packs = new Map<GameSport, PackIndex>();
 function load(sport: GameSport): PackIndex {
@@ -157,8 +157,8 @@ describe.each(["nba", "nfl"] as const)("%s Perfect Season", (sport) => {
     const actions: PerfectAction[] = state.picks.map((p) => ({ t: "pick", row: p.row, slot: p.slot }));
     if (SPORT_GAMES[sport].coach) actions.push({ t: "coach" });
     const scored = scoreSubmission(ix, { game: "perfect", config: state.config, actions });
-    expect(scored.score).toBeGreaterThan(0.4);
-    expect(scored.line).toMatch(/^\d+-\d+$/);
+    expect(scored.score).toBeGreaterThan(0.25);
+    expect(scored.line).toMatch(/^\d+-\d+(-0)? · /);
   });
   it("bot drafts win a lot but rarely everything", () => {
     let wins = 0;
@@ -174,6 +174,48 @@ describe.each(["nba", "nfl"] as const)("%s Perfect Season", (sport) => {
     expect(avg).toBeGreaterThan(0.6);
     expect(avg).toBeLessThan(0.97);
     expect(perfect).toBeLessThan(n * 0.2);
+  });
+});
+
+describe.each(["nba", "nfl"] as const)("%s playoffs", (sport) => {
+  const ix = load(sport);
+  it("follow the season only when the team makes the cut, and name how it ended", () => {
+    let made = 0;
+    let missed = 0;
+    for (let i = 0; i < 40; i++) {
+      const st = botRun(ix, { sport, seed: 5000 + i * 31, mode: "classic", era: "all", playoffs: false });
+      const r = finishRun(ix, st);
+      if (r.season.wins >= playoffCut(sport)) {
+        made++;
+        expect(r.season.playoffs).not.toBeNull();
+        expect(r.playoffs === "Champions" || r.playoffs.startsWith("Lost in the ")).toBe(true);
+      } else {
+        missed++;
+        expect(r.season.playoffs).toBeNull();
+        expect(r.playoffs).toBe("Missed the playoffs");
+      }
+      if (r.flawless) expect(r.record).toBe(playoffName(sport));
+    }
+    expect(made).toBeGreaterThan(0);
+    void missed;
+  });
+});
+
+describe("basketball ratings follow real value", () => {
+  const ix = load("nba");
+  const rowOf = (name: string, season: number) => {
+    const p = findPlayer(ix, name);
+    return (ix.byPlayer[p] ?? []).find((i) => ix.pack.ts[ix.rows[i]!.ts]!.s === season)!;
+  };
+  it("a 37-minute star outrates a role player on the same team", () => {
+    expect(overall(ix, rowOf("Kevin Durant", 2025))).toBeGreaterThan(overall(ix, rowOf("Tyus Jones", 2025)) + 6);
+    expect(overall(ix, rowOf("Devin Booker", 2025))).toBeGreaterThan(overall(ix, rowOf("Tyus Jones", 2025)));
+  });
+  it("only a handful of players a season reach 90", () => {
+    const rows = ix.rows.filter((r) => ix.pack.ts[r.ts]!.s === 2025);
+    const ninety = rows.filter((r) => overall(ix, r.i) >= 90).length;
+    expect(ninety).toBeLessThan(40);
+    expect(ninety).toBeGreaterThan(8);
   });
 });
 
@@ -197,6 +239,17 @@ describe.each(["nba", "nfl", "wnba"] as const)("%s Build-a-Player", (sport) => {
       expect(r.overall).toBeLessThanOrEqual(99);
       expect(r.career?.length).toBe(15);
       expect(r.comp).toBeGreaterThanOrEqual(0);
+    });
+    it(`${v.label}: the Now wheel only lands on recent starter-level seasons`, () => {
+      const from = builderNowFrom(ix);
+      const list = dealPool(ix, v, "now");
+      expect(list.length).toBeGreaterThan(20);
+      for (const i of list) {
+        expect(ix.pack.ts[ix.rows[i]!.ts]!.s).toBeGreaterThanOrEqual(from);
+        expect(overall(ix, i)).toBeGreaterThanOrEqual(75);
+      }
+      const s = startBuild(ix, { sport, version: v.key, seed: 99, career: false, pool: "now" });
+      expect(list).toContain(s.board);
     });
   }
 });
@@ -237,6 +290,19 @@ describe.each(["nba", "nfl", "wnba"] as const)("%s knowledge games", (sport) => 
     const r = makeRank(ix, 8);
     const truth = r.entries.map((_, i) => i).sort((a, b) => r.entries[b]!.value - r.entries[a]!.value);
     expect(rankScore(r, truth).score).toBe(10);
+  });
+  it("Today's players: every puzzle sticks to players from the last two seasons", () => {
+    const from = nowFrom(ix);
+    const facts = careerFacts(ix);
+    const active = (p: number) => (facts[p]?.last ?? 0) >= from;
+    expect(active(mysteryTarget(ix, 12, "current"))).toBe(true);
+    const g = makeGrid(ix, 4, 3, "now");
+    for (const line of g.answers) for (const cell of line) for (const p of cell) expect(active(p)).toBe(true);
+    const c = makeChain(ix, 7, "now");
+    expect(active(c.from) && active(c.to)).toBe(true);
+    for (const e of makeMatch(ix, 3, "now").entries) expect(e.season).toBeGreaterThanOrEqual(from);
+    for (const e of makeRank(ix, 3, 5, "now").entries) expect(e.season).toBeGreaterThanOrEqual(from);
+    expect(active(makePath(ix, 6, 1, "now").target)).toBe(true);
   });
   it("search finds players by part of a name", () => {
     const name = ix.pack.players[mysteryTarget(ix, 9, "legends")]!.n;

@@ -9,7 +9,7 @@ import { Lock, RefreshCw, Shuffle, Trophy } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { gamesHomeQuery } from "@/lib/games.functions";
-import { SPORT_GAMES, playoffName, seasonLabel, type GameSport } from "@/lib/games/sports";
+import { SPORT_GAMES, playoffCut, playoffName, seasonLabel, type GameSport } from "@/lib/games/sports";
 import { player, recordLine, row, teamSeason, type PackIndex } from "@/lib/games/pack";
 import {
   applyAction,
@@ -152,7 +152,6 @@ function Run({ index, sport, mode, info, onAgain }: { index: PackIndex; sport: G
 function Setup({ index, sport, level, onStart }: { index: PackIndex; sport: GameSport; level: number; onStart: (c: Omit<PerfectConfig, "seed">) => void }) {
   const [mode, setMode] = useState<PerfectMode>("classic");
   const [era, setEra] = useState("all");
-  const [playoffs, setPlayoffs] = useState(false);
   const [team, setTeam] = useState(0);
   const [season, setSeason] = useState(index.seasons[index.seasons.length - 1] ?? 2020);
   const cfg = SPORT_GAMES[sport];
@@ -161,8 +160,8 @@ function Setup({ index, sport, level, onStart }: { index: PackIndex; sport: Game
     <div className="space-y-3 g-rise">
       <div className={`relative overflow-hidden rounded-[1.3rem] ${surface(sport)} p-4`}>
         <div className="g-jumbotron mx-auto flex h-28 max-w-[16rem] flex-col items-center justify-center">
-          <span className="g-title text-6xl g-chrome">{playoffs ? playoffName(sport) : cfg.perfectName}</span>
-          <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-[color:var(--g-ink)]/70">{playoffs ? "Season + playoffs" : "Regular season"}</span>
+          <span className="g-title text-6xl g-chrome">{cfg.perfectName}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-[color:var(--g-ink)]/70">Then the playoffs</span>
         </div>
       </div>
       <div className="g-panel p-3">
@@ -219,13 +218,9 @@ function Setup({ index, sport, level, onStart }: { index: PackIndex; sport: Game
             </button>
           ))}
         </div>
-        <label className="mt-3 flex items-center justify-between gap-2 text-sm">
-          <span>
-            <span className="font-display text-lg">Playoffs</span>
-            <span className="block text-[11px] g-dim">Chase {playoffName(sport)} against the best teams in history.</span>
-          </span>
-          <input type="checkbox" checked={playoffs} onChange={(e) => setPlayoffs(e.target.checked)} className="h-6 w-6 accent-[color:var(--ga)]" />
-        </label>
+        <p className="mt-3 text-[11px] leading-snug g-dim">
+          Win {playoffCut(sport)}+ and your team plays the playoffs against real playoff teams. Go {cfg.perfectName}, then sweep them all, for {playoffName(sport)}.
+        </p>
       </div>
       <button
         type="button"
@@ -235,7 +230,7 @@ function Setup({ index, sport, level, onStart }: { index: PackIndex; sport: Game
             sport,
             mode,
             era,
-            playoffs,
+            playoffs: false,
             ...(mode === "franchise" ? { team } : {}),
             ...(mode === "season" ? { season } : {}),
           })
@@ -518,6 +513,8 @@ function SeasonAndResult({
   const cfg = SPORT_GAMES[sport];
   const result = useMemo(() => finishRun(index, state), [index, state]);
   const games = useMemo(() => [...result.season.games, ...(result.season.playoffs ?? []).flatMap((s) => s.games)], [result]);
+  /** Playoff round of each played game (−1 for the regular season). */
+  const roundOf = useMemo(() => [...result.season.games.map(() => -1), ...(result.season.playoffs ?? []).flatMap((s, k) => s.games.map(() => k))], [result]);
   const [i, setI] = useState(phase === "result" ? games.length : 0);
   const sent = useRef(false);
   useEffect(() => {
@@ -562,18 +559,18 @@ function SeasonAndResult({
       <ResultPanel
         game="perfect"
         sport={sport}
-        title={state.config.playoffs ? `${playoffName(sport)} chase` : `${cfg.perfectName} chase`}
+        title={`${cfg.perfectName} chase`}
         headline={result.record}
-        sub={perfect ? "PERFECT. Nobody beat you." : `Projected ${result.projected.wins}-${result.projected.losses} · best streak ${result.season.bestStreak}`}
+        sub={`${result.flawless ? "FLAWLESS. Unbeaten, then swept the playoffs." : perfect ? "PERFECT. Nobody beat you all season." : `Projected ${result.projected.wins}-${result.projected.losses} · best streak ${result.season.bestStreak}`} · ${result.playoffs}`}
         result={submit.data ?? null}
         win={perfect}
         onAgain={onAgain}
         againLabel="New draft"
         share={{
           kicker: `${cfg.label} ${state.config.mode === "daily" ? "Daily" : state.config.mode} · ${state.config.era === "all" ? "All-time" : state.config.era}`,
-          title: perfect ? `${cfg.perfectName}!` : `${cfg.perfectName} chase`,
+          title: result.flawless ? `${playoffName(sport)}!` : perfect ? `${cfg.perfectName}!` : `${cfg.perfectName} chase`,
           headline: result.record,
-          sub: `Projected ${result.projected.wins}-${result.projected.losses}${state.coach ? ` · Coach ${state.coach}` : ""}`,
+          sub: `${result.playoffs}${state.coach ? ` · Coach ${state.coach}` : ""}`,
           lines: roster,
         }}
       >
@@ -593,12 +590,16 @@ function SeasonAndResult({
               );
             })}
           </ul>
+          {!result.season.playoffs && <p className="mt-3 text-[13px] g-dim">Missed the playoffs: {playoffCut(sport)} wins gets you in.</p>}
           {result.season.playoffs && (
             <div className="mt-3 space-y-1">
               <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] g-dim">Playoffs</p>
               {result.season.playoffs.map((s, k) => (
-                <p key={k} className="flex justify-between text-[13px]">
-                  <span>vs {teamSeasonName(index, s.opp)}</span>
+                <p key={k} className="flex justify-between gap-2 text-[13px]">
+                  <span className="min-w-0">
+                    <span className="block text-[10px] font-extrabold uppercase tracking-[0.15em] g-dim">{cfg.playoffRounds[k] ?? "Playoffs"}</span>
+                    <span className="block truncate">vs {teamSeasonName(index, s.opp)}</span>
+                  </span>
                   <span className={`font-display text-lg ${s.won ? "g-good" : "g-bad"}`}>
                     {s.won ? "W" : "L"} {s.wins}-{s.losses}
                   </span>
@@ -619,11 +620,22 @@ function SeasonAndResult({
   return (
     <div className="space-y-3">
       <div className="g-jumbotron p-5 text-center">
-        <p className="text-[10px] font-extrabold uppercase tracking-[0.3em] text-[color:var(--g-ink)]/60">{i > cfg.seasonGames ? "Playoffs" : `Game ${Math.min(i, cfg.seasonGames)} of ${cfg.seasonGames}`}</p>
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.3em] text-[color:var(--g-ink)]/60">{i > cfg.seasonGames ? (cfg.playoffRounds[roundOf[i - 1] ?? 0] ?? "Playoffs") : `Game ${Math.min(i, cfg.seasonGames)} of ${cfg.seasonGames}`}</p>
         <p className={`g-title mt-1 text-7xl leading-none ${l === 0 ? "g-chrome" : "text-[color:var(--g-ink)]"}`}>
           {w}-{l}
         </p>
-        <p className="mt-1 font-display text-lg text-[color:var(--g-ink)]/80">{streak > 2 ? `${streak} straight` : " "}</p>
+        <p className="mt-1 font-display text-lg text-[color:var(--g-ink)]/80">
+          {i > cfg.seasonGames
+            ? (() => {
+                const k = roundOf[i - 1] ?? 0;
+                const sg = played.filter((_, n) => roundOf[n] === k);
+                const sw = sg.filter((g) => g.win).length;
+                return `Series ${sw}-${sg.length - sw}`;
+              })()
+            : streak > 2
+              ? `${streak} straight`
+              : " "}
+        </p>
         <div className="g-bar mx-auto mt-2 max-w-xs">
           <i style={{ width: `${(Math.min(i, games.length) / games.length) * 100}%` }} />
         </div>

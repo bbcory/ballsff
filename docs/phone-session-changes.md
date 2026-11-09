@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part I): Games — fixed ratings, playoffs after the season, today's players by default
+
+- Basketball model (`lib/games/strength.ts`): features are now scoring (points above a replacement scorer on every possession used, turnovers included), threes, assists, boards, steals, blocks. Fouls and raw turnovers are gone (low counts rewarded passive role players). A drafted player brings his **real minutes per game** (capped 38 / 6th man 30), not per-36 stretched to starter minutes. Held-out fit improved (NBA 2.09 → 1.91 pts). OVR now comes from `playerQuality` (no availability discount) through a stricter curve (`ovrFromPercentile`: ~7% of a season at 90+). Packs refit: NBA rebuilt with 2025-26, WNBA refit (`scripts/games-data/refit.ts`, fitting moved to `scripts/games-data/model.ts`).
+- Perfect Season (`season.ts`, `perfect.ts`, `perfect-season.tsx`, `verify.ts`): the playoffs play automatically after any season at or above the sport's `playoffLine` (NBA 43 wins, NFL 11, WNBA 22) against real playoff teams, round names per sport. `perfect` = unbeaten regular season; `flawless` = that plus a sweep of the playoffs (record shows 98-0 / 20-0). The playoff toggle is gone; run lines read "71-11 · Lost NBA Finals".
+- Player pools: guessing games (`knowledge.ts` Scope, `run.tsx` useScope/ScopeSwitch) default to **today's players** (last two seasons) with an All-time switch; Mystery has Today's players / All-time / Legends; Dailies use today's players (old runs without a scope still count). Build-a-Player (`builder.ts` BuilderPool, `dealPool`) has Now (last five seasons) / Classic / All-time and only deals starter-level seasons (75+ OVR); skill percentiles still use every season. 1v1 duels keep the full wheel so running duels replay unchanged.
+- Groundwork for MLB, NHL, college football and men's/women's college hoops (`sports.ts` families, `strength-hockey.ts`, `strength-baseball.ts`, `math.ts`); not listed in `GAME_SPORTS` until their packs ship.
+
 ## 2026-11-09 (part H): Games — its own section (82-0 / 17-0 / 44-0, Build-a-Player, 1v1, seven daily games)
 
 Built on the `games` branch and merged once CI was green.

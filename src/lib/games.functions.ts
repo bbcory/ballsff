@@ -167,7 +167,9 @@ export const submitRun = createServerFn({ method: "POST" })
     }
     if (run.mode === "daily") {
       if (game === "path" && Number(sub.tier) !== 1) throw new Error("Daily Career Path uses the Starters pool.");
-      if (game === "mystery" && sub.pool !== "all") throw new Error("Daily Mystery Player uses every player.");
+      // Dailies use today's players; runs started before that change (no scope sent) still count.
+      if (game === "mystery" && sub.pool !== "current" && sub.pool !== "all") throw new Error("Daily Mystery Player uses today's players.");
+      if (sub.scope !== undefined && sub.scope !== "now" && game !== "mystery") throw new Error("Dailies use today's players.");
       if (game === "higher") {
         const { dailyHigherStat } = await import("./games/knowledge");
         if (sub.stat !== dailyHigherStat(sport, Number(run.seed))) throw new Error("Daily Higher or Lower uses today's stat.");

@@ -9,6 +9,7 @@ import { SPORT_GAMES, type GameSport } from "./sports";
 import { player, row, rowStat, teamSeason, type PackIndex, type PackRow } from "./pack";
 import { phi } from "./strength";
 import { opponentPool } from "./season";
+import { overall } from "./ratings";
 import { actualMargin } from "./strength";
 
 export interface SkillDef {
@@ -179,11 +180,22 @@ export function rowSkills(index: PackIndex, v: BuilderVersion, rowIdx: number): 
 
 // ---------- the run ----------
 
+/** Who the wheel can land on: "now" (the last five seasons), "classic" (before that), "all". */
+export type BuilderPool = "now" | "classic" | "all";
+
+export const BUILDER_POOLS: Array<{ key: BuilderPool; label: string }> = [
+  { key: "now", label: "Now" },
+  { key: "classic", label: "Classic" },
+  { key: "all", label: "All-time" },
+];
+
 export interface BuilderConfig {
   sport: GameSport;
   version: string;
   seed: number;
   career: boolean;
+  /** Player pool (missing on runs saved before pools existed: every qualifying season). */
+  pool?: BuilderPool;
   /** Daily: same spins for everyone. */
   daily?: boolean;
 }
@@ -206,15 +218,52 @@ export const BUILDER_PASSES = 3;
 
 export class BuilderError extends Error {}
 
+/** First season of the "now" builder pool (the last five seasons on record). */
+export function builderNowFrom(index: PackIndex): number {
+  return (index.seasons[index.seasons.length - 1] ?? 0) - 4;
+}
+
+const dealCaches = new WeakMap<PackIndex, Map<string, number[]>>();
+
+/**
+ * Seasons the wheel deals: qualifying seasons in the chosen era from players
+ * people know (a starter-level season, 75+ OVR). Skill ratings still come from
+ * every qualifying season, so a 60 is still a 60.
+ */
+export function dealPool(index: PackIndex, v: BuilderVersion, pool: BuilderPool | undefined): number[] {
+  let m = dealCaches.get(index);
+  if (!m) {
+    m = new Map();
+    dealCaches.set(index, m);
+  }
+  const key = `${v.key}:${pool ?? "legacy"}`;
+  const hit = m.get(key);
+  if (hit) return hit;
+  const base = skillCache(index, v).pool;
+  let out = base;
+  if (pool) {
+    const from = builderNowFrom(index);
+    out = base.filter((i) => {
+      const s = teamSeason(index, row(index, i).ts).s;
+      if (pool === "now" && s < from) return false;
+      if (pool === "classic" && s >= from) return false;
+      return overall(index, i) >= 75;
+    });
+    if (out.length < 40) out = base;
+  }
+  m.set(key, out);
+  return out;
+}
+
 function dealRow(index: PackIndex, v: BuilderVersion, state: BuilderState): number {
-  const cache = skillCache(index, v);
+  const list = dealPool(index, v, state.config.pool);
   const rng = makeRng(mixSeed(state.config.seed, `bspin-${state.spins}`));
   const seenPlayers = new Set(state.dealt.map((i) => row(index, i).p));
   for (let tries = 0; tries < 60; tries++) {
-    const pick = cache.pool[rng.int(cache.pool.length)] ?? -1;
+    const pick = list[rng.int(list.length)] ?? -1;
     if (pick >= 0 && !seenPlayers.has(row(index, pick).p)) return pick;
   }
-  return cache.pool[rng.int(cache.pool.length)] ?? -1;
+  return list[rng.int(list.length)] ?? -1;
 }
 
 export function startBuild(index: PackIndex, config: BuilderConfig): BuilderState {

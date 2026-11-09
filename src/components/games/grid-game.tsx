@@ -8,15 +8,17 @@ import { useAuth } from "@/lib/auth";
 import { getGridRarity } from "@/lib/games.functions";
 import type { GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
-import { careerFacts, estimatedRarity, makeGrid, type GridClue } from "@/lib/games/knowledge";
+import { careerFacts, estimatedRarity, makeGrid, type GridClue, type Scope } from "@/lib/games/knowledge";
 import { Face, HelpButton, HowToPlay, confetti, sfx, useHowTo } from "./kit";
-import { DoneToday, ModeSwitch, ResultPanel, useRun, useSaved, useSubmit, type RunMode } from "./run";
+import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 import { GuessBox } from "./guess-box";
 
 export function GridGame({ index, sport, mode }: { index: PackIndex; sport: GameSport; mode: RunMode }) {
   const navigate = useNavigate();
   const [nonce, setNonce] = useState(0);
-  const { info } = useRun(sport, "grid", mode, "", nonce);
+  const [scope, setScope] = useScope();
+  const eff = mode === "daily" ? "now" : scope;
+  const { info } = useRun(sport, "grid", mode, eff, nonce);
   const howTo = useHowTo("grid");
   const switchMode = (m: RunMode) => void navigate({ to: "/games/$sport/$game", params: { sport, game: "grid" }, search: { mode: m, v: undefined }, replace: true });
   return (
@@ -28,11 +30,12 @@ export function GridGame({ index, sport, mode }: { index: PackIndex; sport: Game
         <HelpButton onClick={howTo.show} />
       </div>
       <HowToPlay game="grid" open={howTo.open} onClose={howTo.close} />
+      {mode === "unlimited" && <ScopeSwitch scope={scope} onScope={setScope} />}
       {info &&
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <Board key={info.key} index={index} sport={sport} mode={mode} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <Board key={info.key} index={index} sport={sport} mode={mode} scope={eff} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
@@ -55,9 +58,9 @@ interface Pick {
   p: number;
 }
 
-function Board({ index, sport, mode, info, onAgain }: { index: PackIndex; sport: GameSport; mode: RunMode; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+function Board({ index, sport, mode, scope, info, onAgain }: { index: PackIndex; sport: GameSport; mode: RunMode; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
   const { user } = useAuth();
-  const puzzle = useMemo(() => makeGrid(index, info.seed), [index, info.seed]);
+  const puzzle = useMemo(() => makeGrid(index, info.seed, 3, scope), [index, info.seed, scope]);
   const [picks, setPicks] = useSaved<Pick[]>(info.key, () => []);
   const [open, setOpen] = useState<number | null>(null);
   const [miss, setMiss] = useState<number | null>(null);
@@ -76,7 +79,7 @@ function Board({ index, sport, mode, info, onAgain }: { index: PackIndex; sport:
   useEffect(() => {
     if (over && !sent.current && !submit.data) {
       sent.current = true;
-      submit.mutate({ game: "grid", seed: info.seed, answers: picks });
+      submit.mutate({ game: "grid", seed: info.seed, answers: picks, scope });
       if (correct.size === 9) confetti();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

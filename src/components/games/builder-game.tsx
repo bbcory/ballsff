@@ -5,9 +5,9 @@ import { Lock, SkipForward } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { gamesHomeQuery } from "@/lib/games.functions";
-import { SPORT_GAMES, type GameSport } from "@/lib/games/sports";
+import { SPORT_GAMES, seasonLabel, type GameSport } from "@/lib/games/sports";
 import { player, row, teamSeason, type PackIndex } from "@/lib/games/pack";
-import { builderVersion, buildersFor, finishBuild, rawSkillText, replayBuild, rowSkills, skillRating, type BuilderAction } from "@/lib/games/builder";
+import { BUILDER_POOLS, builderNowFrom, builderVersion, buildersFor, finishBuild, rawSkillText, replayBuild, rowSkills, skillRating, type BuilderAction, type BuilderPool } from "@/lib/games/builder";
 import { ratingCache } from "@/lib/games/ratings";
 import { unlocked } from "@/lib/games/rewards";
 import { Face, HelpButton, HowToPlay, Roll, sfx, useHowTo } from "./kit";
@@ -17,12 +17,34 @@ import { rowLabel } from "./stat-lines";
 interface Saved {
   version: string;
   career: boolean;
+  /** Missing on builds saved before pools existed. */
+  pool?: BuilderPool;
   actions: BuilderAction[];
   started: boolean;
 }
 
 function skillTone(r: number) {
   return r >= 85 ? "g-good" : r >= 60 ? "g-near" : r >= 35 ? "" : "g-bad";
+}
+
+const POOL_KEY = "bb-games-builder-pool";
+
+function lastPool(): BuilderPool {
+  try {
+    const v = localStorage.getItem(POOL_KEY);
+    if (v === "now" || v === "classic" || v === "all") return v;
+  } catch {
+    /* ignore */
+  }
+  return "now";
+}
+
+function rememberPool(p: BuilderPool) {
+  try {
+    localStorage.setItem(POOL_KEY, p);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function BuilderGame({ index, sport, variant }: { index: PackIndex; sport: GameSport; variant: string | undefined }) {
@@ -60,9 +82,9 @@ function Build({ index, sport, version, info, onAgain }: { index: PackIndex; spo
   const level = home.data?.level ?? 1;
   const careerOpen = unlocked("ranked", level);
   const v = builderVersion(sport, version)!;
-  const [saved, setSaved] = useSaved<Saved>(info.key, () => ({ version, career: false, actions: [], started: false }));
+  const [saved, setSaved] = useSaved<Saved>(info.key, () => ({ version, career: false, pool: lastPool(), actions: [], started: false }));
   const submit = useSubmit(index, info);
-  const config = { sport, version, seed: info.seed, career: saved.career };
+  const config = { sport, version, seed: info.seed, career: saved.career, ...(saved.pool ? { pool: saved.pool } : {}) };
   const state = useMemo(() => {
     try {
       return replayBuild(index, config, saved.actions);
@@ -70,7 +92,7 @@ function Build({ index, sport, version, info, onAgain }: { index: PackIndex; spo
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, info.seed, saved.career, saved.actions, version]);
+  }, [index, info.seed, saved.career, saved.pool, saved.actions, version]);
   const [flip, setFlip] = useState(0);
   const sent = useRef(false);
   useEffect(() => {
@@ -86,6 +108,31 @@ function Build({ index, sport, version, info, onAgain }: { index: PackIndex; spo
       <div className="g-blueprint g-rise p-5 text-center">
         <p className="g-title text-5xl g-chrome">{v.label}</p>
         <p className="mt-1 text-sm text-[color:var(--g-ink)]/80">{v.skills.length} skills from {v.skills.length} spins. 3 passes.</p>
+        <div className="mt-4 rounded-xl bg-[color:var(--g-shade)]/30 p-3 text-left">
+          <span className="font-display text-lg">Players</span>
+          <div className="mt-1.5 flex gap-1">
+            {BUILDER_POOLS.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => {
+                  rememberPool(p.key);
+                  setSaved((s) => ({ ...s, pool: p.key }));
+                }}
+                className={`h-8 flex-1 rounded-full text-[12px] font-extrabold uppercase ${(saved.pool ?? "all") === p.key ? "g-btn !min-h-8 !rounded-full !text-base" : "g-panel-2"}`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <span className="mt-1.5 block text-[11px] text-[color:var(--g-ink)]/70">
+            {(saved.pool ?? "all") === "now"
+              ? `${seasonLabel(sport, builderNowFrom(index))} to today. Starter-level seasons only.`
+              : saved.pool === "classic"
+                ? `Before ${seasonLabel(sport, builderNowFrom(index))}. Starter-level seasons only.`
+                : "Every era. Starter-level seasons only."}
+          </span>
+        </div>
         <label className={`mt-4 flex items-center justify-between rounded-xl bg-[color:var(--g-shade)]/30 p-3 text-left ${careerOpen ? "" : "opacity-50"}`}>
           <span>
             <span className="flex items-center gap-1 font-display text-lg">{!careerOpen && <Lock className="h-4 w-4" />} Career mode</span>

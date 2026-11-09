@@ -5,9 +5,9 @@ import { Lightbulb } from "lucide-react";
 
 import { seasonLabel, type GameSport } from "@/lib/games/sports";
 import { player, type PackIndex } from "@/lib/games/pack";
-import { makePath, PATH_MAX_POINTS } from "@/lib/games/knowledge";
+import { makePath, PATH_MAX_POINTS, type Scope } from "@/lib/games/knowledge";
 import { Face, HelpButton, HowToPlay, sfx, useHowTo } from "./kit";
-import { DoneToday, ModeSwitch, ResultPanel, useRun, useSaved, useSubmit, type RunMode } from "./run";
+import { DoneToday, ModeSwitch, ResultPanel, ScopeSwitch, useRun, useSaved, useScope, useSubmit, type RunMode } from "./run";
 import { GuessBox } from "./guess-box";
 
 const TIERS: Array<{ key: 0 | 1 | 2; label: string }> = [
@@ -20,7 +20,9 @@ export function PathGame({ index, sport, mode }: { index: PackIndex; sport: Game
   const navigate = useNavigate();
   const [tier, setTier] = useState<0 | 1 | 2>(1);
   const [nonce, setNonce] = useState(0);
-  const { info } = useRun(sport, "path", mode, String(mode === "daily" ? 1 : tier), nonce);
+  const [scope, setScope] = useScope();
+  const eff = mode === "daily" ? "now" : scope;
+  const { info } = useRun(sport, "path", mode, `${mode === "daily" ? 1 : tier}-${eff}`, nonce);
   const howTo = useHowTo("path");
   const switchMode = (m: RunMode) => void navigate({ to: "/games/$sport/$game", params: { sport, game: "path" }, search: { mode: m, v: undefined }, replace: true });
   return (
@@ -32,6 +34,7 @@ export function PathGame({ index, sport, mode }: { index: PackIndex; sport: Game
         <HelpButton onClick={howTo.show} />
       </div>
       <HowToPlay game="path" open={howTo.open} onClose={howTo.close} />
+      {mode === "unlimited" && <ScopeSwitch scope={scope} onScope={setScope} />}
       {mode === "unlimited" && (
         <div className="flex gap-1">
           {TIERS.map((t) => (
@@ -45,14 +48,14 @@ export function PathGame({ index, sport, mode }: { index: PackIndex; sport: Game
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <CareerLine key={info.key} index={index} sport={sport} tier={mode === "daily" ? 1 : tier} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <CareerLine key={info.key} index={index} sport={sport} tier={mode === "daily" ? 1 : tier} scope={eff} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
 }
 
-function CareerLine({ index, sport, tier, info, onAgain }: { index: PackIndex; sport: GameSport; tier: 0 | 1 | 2; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
-  const puzzle = useMemo(() => makePath(index, info.seed, tier), [index, info.seed, tier]);
+function CareerLine({ index, sport, tier, scope, info, onAgain }: { index: PackIndex; sport: GameSport; tier: 0 | 1 | 2; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+  const puzzle = useMemo(() => makePath(index, info.seed, tier, scope), [index, info.seed, tier, scope]);
   const [guesses, setGuesses] = useSaved<number[]>(info.key, () => []);
   const [shake, setShake] = useState(false);
   const submit = useSubmit(index, info);
@@ -62,7 +65,7 @@ function CareerLine({ index, sport, tier, info, onAgain }: { index: PackIndex; s
   useEffect(() => {
     if (over && !sent.current && !submit.data) {
       sent.current = true;
-      submit.mutate({ game: "path", seed: info.seed, tier, guesses });
+      submit.mutate({ game: "path", seed: info.seed, tier, guesses, scope });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);

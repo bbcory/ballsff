@@ -22,18 +22,19 @@ import {
   MYSTERY_GUESSES,
   PATH_MAX_POINTS,
   type MysteryPool,
+  type Scope,
 } from "./knowledge";
 
 export type Submission =
   | { game: "perfect"; config: PerfectConfig; actions: PerfectAction[] }
   | { game: "builder"; config: BuilderConfig; actions: BuilderAction[] }
   | { game: "mystery"; seed: number; pool: MysteryPool; guesses: number[] }
-  | { game: "grid"; seed: number; answers: Array<{ cell: number; p: number }> }
-  | { game: "path"; seed: number; tier: 0 | 1 | 2; guesses: number[] }
-  | { game: "chain"; seed: number; chain: number[] }
-  | { game: "higher"; seed: number; stat: string; calls: Array<"higher" | "lower"> }
-  | { game: "match"; seed: number; tries: number[][] }
-  | { game: "rank"; seed: number; placed: number[]; size?: 5 | 10 };
+  | { game: "grid"; seed: number; answers: Array<{ cell: number; p: number }>; scope?: Scope }
+  | { game: "path"; seed: number; tier: 0 | 1 | 2; guesses: number[]; scope?: Scope }
+  | { game: "chain"; seed: number; chain: number[]; scope?: Scope }
+  | { game: "higher"; seed: number; stat: string; calls: Array<"higher" | "lower">; scope?: Scope }
+  | { game: "match"; seed: number; tries: number[][]; scope?: Scope }
+  | { game: "rank"; seed: number; placed: number[]; size?: 5 | 10; scope?: Scope };
 
 export interface Scored {
   game: GameKey;
@@ -71,9 +72,11 @@ function scoreInner(index: PackIndex, sub: Submission): Scored {
       return {
         game: "perfect",
         score: Math.round(r.projected.winPct * 10000) / 10000,
-        line: r.record,
+        line: `${r.record} · ${r.season.champion ? "Champs" : r.season.playoffs ? r.playoffs.replace("Lost in the ", "Lost ") : "No playoffs"}`,
         detail: {
           record: r.record,
+          flawless: r.flawless,
+          playoffResult: r.playoffs,
           projected: `${r.projected.wins}-${r.projected.losses}`,
           projectedWins: r.projected.wins,
           wins: r.season.wins,
@@ -112,7 +115,7 @@ function scoreInner(index: PackIndex, sub: Submission): Scored {
       };
     }
     case "grid": {
-      const puzzle = makeGrid(index, sub.seed);
+      const puzzle = makeGrid(index, sub.seed, 3, sub.scope ?? "all");
       const usedPlayers = new Set<number>();
       const filled = new Set<number>();
       let correct = 0;
@@ -130,21 +133,21 @@ function scoreInner(index: PackIndex, sub: Submission): Scored {
       return { game: "grid", score: correct, line: `${correct}/9`, detail: { correct, cells } };
     }
     case "path": {
-      const puzzle = makePath(index, sub.seed, sub.tier);
+      const puzzle = makePath(index, sub.seed, sub.tier, sub.scope ?? "all");
       const guesses = sub.guesses.slice(0, PATH_MAX_POINTS);
       const hit = guesses.indexOf(puzzle.target);
       const points = hit >= 0 ? PATH_MAX_POINTS - hit : 0;
       return { game: "path", score: points, line: hit >= 0 ? `${points}/${PATH_MAX_POINTS}` : "Missed", detail: { solved: hit >= 0, misses: hit >= 0 ? hit : guesses.length, target: puzzle.target } };
     }
     case "chain": {
-      const puzzle = makeChain(index, sub.seed);
+      const puzzle = makeChain(index, sub.seed, sub.scope ?? "all");
       const check = checkChain(index, puzzle, sub.chain.slice(0, 12));
       const links = sub.chain.length - 1;
       const score = check.ok ? Math.max(1, 10 - 2 * Math.max(0, links - puzzle.best)) : 0;
       return { game: "chain", score, line: check.ok ? `${links} link${links === 1 ? "" : "s"}` : "Broken", detail: { solved: check.ok, links, best: puzzle.best } };
     }
     case "higher": {
-      const seq = higherSequence(index, sub.seed, sub.stat);
+      const seq = higherSequence(index, sub.seed, sub.stat, 80, sub.scope ?? "all");
       let streak = 0;
       for (let i = 0; i < sub.calls.length && i + 1 < seq.length; i++) {
         const a = seq[i];
@@ -157,7 +160,7 @@ function scoreInner(index: PackIndex, sub: Submission): Scored {
       return { game: "higher", score: streak, line: `Streak ${streak}`, detail: { streak, stat: sub.stat } };
     }
     case "match": {
-      const puzzle = makeMatch(index, sub.seed);
+      const puzzle = makeMatch(index, sub.seed, sub.scope ?? "all");
       // tries[t][slot] = entry index placed in that value slot (slots sorted best value first).
       const truth = puzzle.entries.map((_, i) => i).sort((a, b) => (puzzle.entries[b]?.value ?? 0) - (puzzle.entries[a]?.value ?? 0));
       const last = sub.tries.slice(0, 2).at(-1) ?? [];
@@ -165,7 +168,7 @@ function scoreInner(index: PackIndex, sub: Submission): Scored {
       return { game: "match", score: correct, line: `${correct}/6`, detail: { correct, tries: Math.min(2, sub.tries.length) } };
     }
     case "rank": {
-      const puzzle = makeRank(index, sub.seed, sub.size === 10 ? 10 : 5);
+      const puzzle = makeRank(index, sub.seed, sub.size === 10 ? 10 : 5, sub.scope ?? "all");
       const placed = sub.placed.slice(0, puzzle.entries.length);
       if (new Set(placed).size !== placed.length || placed.length !== puzzle.entries.length) throw new SubmissionError("Every player needs one slot.");
       const r = rankScore(puzzle, placed);

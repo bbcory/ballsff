@@ -5,7 +5,8 @@
  * than run on partial data.
  */
 
-export type GameSport = "nba" | "nfl" | "wnba";
+export type GameSport = "nba" | "nfl" | "mlb" | "nhl" | "wnba" | "ncaaf" | "ncaam" | "ncaaw";
+/** Sports with a shipped pack (public/games-data), in the order the app shows them. */
 export const GAME_SPORTS: readonly GameSport[] = ["nba", "nfl", "wnba"];
 
 export type GameKey =
@@ -32,8 +33,12 @@ export interface SlotDef {
   fits: readonly string[];
 }
 
+/** Sports that share a strength model and stat layout. */
+export type SportFamily = "hoops" | "football" | "hockey" | "baseball";
+
 export interface SportGames {
   sport: GameSport;
+  family: SportFamily;
   label: string;
   /** Regular-season length the Perfect Season chases. */
   seasonGames: number;
@@ -41,6 +46,10 @@ export interface SportGames {
   perfectName: string;
   /** Playoff series lengths (best-of), first round to final. The playoff name counts the wins they need. */
   playoffSeries: readonly number[];
+  /** Regular-season win share that gets a team into the playoffs (the season is followed by the playoffs only above it). */
+  playoffLine: number;
+  /** Name of each playoff round, first to last. */
+  playoffRounds: readonly string[];
   /** Perfect Season roster slots in draft order of display. */
   slots: readonly SlotDef[];
   /** A coach is the last spin (only where coaching data exists). */
@@ -76,13 +85,27 @@ const NFL_SLOTS: SlotDef[] = [
   { key: "DB", label: "DB", fits: ["DB"] },
 ];
 
+const COLLEGE_HOOPS_SLOTS: SlotDef[] = [
+  { key: "G1", label: "G", fits: ["PG", "SG"] },
+  { key: "G2", label: "G", fits: ["PG", "SG"] },
+  { key: "F1", label: "F", fits: ["SF", "PF"] },
+  { key: "F2", label: "F", fits: ["SF", "PF"] },
+  { key: "C", label: "C", fits: ["C"] },
+  { key: "6", label: "6th", fits: [] },
+];
+
+const MARCH: readonly string[] = ["Round of 64", "Round of 32", "Sweet 16", "Elite Eight", "Final Four", "National championship"];
+
 export const SPORT_GAMES: Record<GameSport, SportGames> = {
   nba: {
     sport: "nba",
+    family: "hoops",
     label: "NBA",
     seasonGames: 82,
     perfectName: "82-0",
     playoffSeries: [7, 7, 7, 7],
+    playoffLine: 0.52,
+    playoffRounds: ["First round", "Conference semis", "Conference finals", "NBA Finals"],
     slots: NBA_SLOTS,
     coach: false,
     splitYear: true,
@@ -93,10 +116,13 @@ export const SPORT_GAMES: Record<GameSport, SportGames> = {
   },
   wnba: {
     sport: "wnba",
+    family: "hoops",
     label: "WNBA",
     seasonGames: 44,
     perfectName: "44-0",
     playoffSeries: [3, 5, 7],
+    playoffLine: 0.5,
+    playoffRounds: ["First round", "Semifinals", "WNBA Finals"],
     slots: [
       { key: "G1", label: "G", fits: ["PG", "SG"] },
       { key: "G2", label: "G", fits: ["PG", "SG"] },
@@ -114,10 +140,13 @@ export const SPORT_GAMES: Record<GameSport, SportGames> = {
   },
   nfl: {
     sport: "nfl",
+    family: "football",
     label: "NFL",
     seasonGames: 17,
     perfectName: "17-0",
     playoffSeries: [1, 1, 1],
+    playoffLine: 0.59,
+    playoffRounds: ["Divisional round", "Conference title game", "Super Bowl"],
     slots: NFL_SLOTS,
     coach: true,
     splitYear: false,
@@ -129,6 +158,125 @@ export const SPORT_GAMES: Record<GameSport, SportGames> = {
     teamPoints: 22,
     sigma: 13.5,
     home: 1.8,
+  },
+  mlb: {
+    sport: "mlb",
+    family: "baseball",
+    label: "MLB",
+    seasonGames: 162,
+    perfectName: "162-0",
+    playoffSeries: [5, 7, 7],
+    playoffLine: 0.54,
+    playoffRounds: ["Division Series", "League Championship Series", "World Series"],
+    slots: [
+      { key: "C", label: "C", fits: ["C"] },
+      { key: "1B", label: "1B", fits: ["1B"] },
+      { key: "2B", label: "2B", fits: ["2B"] },
+      { key: "3B", label: "3B", fits: ["3B"] },
+      { key: "SS", label: "SS", fits: ["SS"] },
+      { key: "OF1", label: "OF", fits: ["OF"] },
+      { key: "OF2", label: "OF", fits: ["OF"] },
+      { key: "OF3", label: "OF", fits: ["OF"] },
+      { key: "SP1", label: "SP", fits: ["SP"] },
+      { key: "SP2", label: "SP", fits: ["SP"] },
+      { key: "RP", label: "RP", fits: ["RP"] },
+    ],
+    coach: false,
+    splitYear: false,
+    builders: [
+      { key: "slugger", label: "Build a Slugger", blurb: "Contact, eye, pop, wheels" },
+      { key: "ace", label: "Build an Ace", blurb: "Stuff, control, durability" },
+    ],
+    teamPoints: 4.5,
+    sigma: 4.3,
+    home: 0.2,
+  },
+  nhl: {
+    sport: "nhl",
+    family: "hockey",
+    label: "NHL",
+    seasonGames: 82,
+    perfectName: "82-0-0",
+    playoffSeries: [7, 7, 7, 7],
+    playoffLine: 0.55,
+    playoffRounds: ["First round", "Second round", "Conference final", "Stanley Cup Final"],
+    slots: [
+      { key: "C", label: "C", fits: ["C"] },
+      { key: "LW", label: "LW", fits: ["L", "R"] },
+      { key: "RW", label: "RW", fits: ["L", "R"] },
+      { key: "D1", label: "D", fits: ["D"] },
+      { key: "D2", label: "D", fits: ["D"] },
+      { key: "G", label: "G", fits: ["G"] },
+    ],
+    coach: false,
+    splitYear: true,
+    builders: [{ key: "skater", label: "Build a Skater", blurb: "Hands, shot, motor, grit" }],
+    teamPoints: 3,
+    sigma: 2.3,
+    home: 0.2,
+  },
+  ncaaf: {
+    sport: "ncaaf",
+    family: "football",
+    label: "CFB",
+    seasonGames: 12,
+    perfectName: "12-0",
+    playoffSeries: [1, 1, 1],
+    playoffLine: 0.8,
+    playoffRounds: ["Playoff quarterfinal", "Playoff semifinal", "National championship"],
+    slots: [
+      { key: "QB", label: "QB", fits: ["QB"] },
+      { key: "RB", label: "RB", fits: ["RB"] },
+      { key: "WR1", label: "WR", fits: ["WR"] },
+      { key: "WR2", label: "WR", fits: ["WR"] },
+      { key: "TE", label: "TE", fits: ["TE"] },
+      { key: "FLEX", label: "Flex", fits: ["RB", "WR", "TE"] },
+      { key: "DEF", label: "Defense", fits: ["DEF"] },
+    ],
+    coach: false,
+    splitYear: false,
+    builders: [
+      { key: "qb", label: "Build a QB", blurb: "Arm, touch, legs, nerve" },
+      { key: "rb", label: "Build a Back", blurb: "Vision, power, burst, hands" },
+      { key: "wr", label: "Build a Wideout", blurb: "Hands, speed, scoring" },
+    ],
+    teamPoints: 28,
+    sigma: 16,
+    home: 2.5,
+  },
+  ncaam: {
+    sport: "ncaam",
+    family: "hoops",
+    label: "CBB",
+    seasonGames: 32,
+    perfectName: "32-0",
+    playoffSeries: [1, 1, 1, 1, 1, 1],
+    playoffLine: 0.66,
+    playoffRounds: MARCH,
+    slots: COLLEGE_HOOPS_SLOTS,
+    coach: false,
+    splitYear: true,
+    builders: [{ key: "baller", label: "Build a Baller", blurb: "Ten skills from ten spins" }],
+    teamPoints: 72,
+    sigma: 11,
+    home: 3.2,
+  },
+  ncaaw: {
+    sport: "ncaaw",
+    family: "hoops",
+    label: "WCBB",
+    seasonGames: 32,
+    perfectName: "32-0",
+    playoffSeries: [1, 1, 1, 1, 1, 1],
+    playoffLine: 0.66,
+    playoffRounds: MARCH,
+    slots: COLLEGE_HOOPS_SLOTS,
+    coach: false,
+    splitYear: true,
+    builders: [{ key: "baller", label: "Build a Baller", blurb: "Ten skills from ten spins" }],
+    teamPoints: 68,
+    sigma: 12,
+    home: 3.2,
   },
 };
 
@@ -195,7 +343,13 @@ export const GAME_INFO: Record<GameKey, { name: string; short: string; blurb: st
   },
 };
 
-/** Wins a perfect playoff run needs (a top seed's bye in the NFL, so three games). */
+/** Regular-season wins a team needs to reach the playoffs. */
+export function playoffCut(sport: GameSport): number {
+  const cfg = SPORT_GAMES[sport];
+  return Math.ceil(cfg.playoffLine * cfg.seasonGames);
+}
+
+/** Wins a perfect playoff run needs (a top seed's bye in the NFL, so three games; the First Four and wild-card rounds are skipped). */
 export function playoffWins(sport: GameSport): number {
   return SPORT_GAMES[sport].playoffSeries.reduce((n, best) => n + Math.ceil(best / 2), 0);
 }
@@ -209,6 +363,10 @@ export function playoffName(sport: GameSport): string {
 export function seasonLabel(sport: GameSport, season: number): string {
   if (!SPORT_GAMES[sport].splitYear) return String(season);
   return `${season - 1}-${String(season).slice(-2)}`;
+}
+
+export function familyOf(sport: GameSport): SportFamily {
+  return SPORT_GAMES[sport].family;
 }
 
 export function isGameSport(value: unknown): value is GameSport {

@@ -4,7 +4,7 @@
  * schedule, results and score lines (arithmetic only, see strength.ts).
  */
 import { makeRng, mixSeed, type Rng } from "./rng";
-import { SPORT_GAMES, playoffWins } from "./sports";
+import { SPORT_GAMES, playoffCut, playoffWins } from "./sports";
 import { teamSeason, type PackIndex } from "./pack";
 import { actualMargin, availability, marginFrom, phi, rosterFeatures, type DraftedPlayer } from "./strength";
 
@@ -30,7 +30,7 @@ export interface SimSeason {
   /** Longest win streak and the game the first loss came in (−1 if none). */
   bestStreak: number;
   firstLoss: number;
-  /** Playoff series, if played. */
+  /** Playoff series, if the team made it (null = missed the playoffs). */
   playoffs: SimSeries[] | null;
   champion: boolean;
 }
@@ -115,8 +115,8 @@ function playGame(index: PackIndex, rng: Rng, roster: readonly DraftedPlayer[], 
   return { opp, home, us, them, win, chance, out, star };
 }
 
-/** One played-out season (and optional playoffs) from a seed. */
-export function simulateSeason(index: PackIndex, roster: readonly DraftedPlayer[], coach: string, pool: readonly number[], seed: number, withPlayoffs = false): SimSeason {
+/** One played-out season from a seed; a team that makes the cut plays the playoffs after it. */
+export function simulateSeason(index: PackIndex, roster: readonly DraftedPlayer[], coach: string, pool: readonly number[], seed: number): SimSeason {
   const cfg = SPORT_GAMES[index.pack.sport];
   const rng = makeRng(mixSeed(seed, "season"));
   const coachEdge = index.pack.model.coaches[coach] ?? 0;
@@ -140,11 +140,12 @@ export function simulateSeason(index: PackIndex, roster: readonly DraftedPlayer[
   }
   let playoffs: SimSeries[] | null = null;
   let champion = false;
-  if (withPlayoffs) {
+  if (wins >= playoffCut(index.pack.sport)) {
     playoffs = [];
     champion = true;
-    // Playoff opponents: the best real teams in the pool, toughest last.
-    const best = [...pool].sort((a, b) => actualMargin(index, b) - actualMargin(index, a)).slice(0, 64);
+    // Playoff opponents: real playoff teams from the pool, tougher every round.
+    const made = pool.filter((i) => teamSeason(index, i).po >= 1);
+    const best = [...(made.length >= 16 ? made : pool)].sort((a, b) => actualMargin(index, b) - actualMargin(index, a)).slice(0, 96);
     const prng = makeRng(mixSeed(seed, "playoffs"));
     const rounds = cfg.playoffSeries.length;
     for (let r = 0; r < rounds; r++) {
@@ -173,21 +174,23 @@ export function simulateSeason(index: PackIndex, roster: readonly DraftedPlayer[
   return { games, wins, losses: cfg.seasonGames - wins, bestStreak, firstLoss, playoffs, champion };
 }
 
-/** True when the season (and playoffs, if played) had no losses. */
+/** True when the regular season had no losses (82-0, 17-0…). */
 export function isPerfect(season: SimSeason): boolean {
-  if (season.losses > 0) return false;
-  if (!season.playoffs) return true;
-  return season.champion && season.playoffs.every((s) => s.losses === 0);
+  return season.losses === 0;
 }
 
-export function perfectLabel(index: PackIndex, season: SimSeason): string {
-  const cfg = SPORT_GAMES[index.pack.sport];
-  if (season.playoffs) {
-    const pw = season.playoffs.reduce((n, s) => n + s.wins, 0);
-    const pl = season.playoffs.reduce((n, s) => n + s.losses, 0);
-    return `${season.wins + pw}-${season.losses + pl}`;
-  }
-  return `${season.wins}-${cfg.seasonGames - season.wins}`;
+/** Unbeaten season and a title without dropping a playoff game (98-0, 20-0…). */
+export function isFlawless(season: SimSeason): boolean {
+  return season.losses === 0 && season.champion && (season.playoffs ?? []).every((s) => s.losses === 0);
+}
+
+/** "Champions", "Lost in the Conference finals", "Missed the playoffs". */
+export function playoffText(index: PackIndex, season: SimSeason): string {
+  const rounds = SPORT_GAMES[index.pack.sport].playoffRounds;
+  if (!season.playoffs) return "Missed the playoffs";
+  if (season.champion) return "Champions";
+  const lost = season.playoffs.length - 1;
+  return `Lost in the ${rounds[lost] ?? "playoffs"}`;
 }
 
 export { playoffWins };
