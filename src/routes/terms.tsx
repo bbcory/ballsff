@@ -59,10 +59,10 @@ function TermsPage() {
       <h2>BB Points and the shop</h2>
       <p>
         BB Points are earned for free — through your fantasy leagues, watching live games, daily
-        challenges, Stubs, free Live Picks and levels. They cannot be bought with money, sold,
+        challenges, Stubs, free Live Picks, awards, inviting friends and levels. They cannot be bought with money, sold,
         transferred or exchanged for money or prizes, and they have no cash value. You can spend
         them on card packs, Player Cards and cosmetic items (frames, titles, banners, chat styles
-        and taunts). Live Picks are free calls: nothing is put at risk and nothing can be lost. We
+        and taunts). Live Picks are free calls and brackets and pick'em are free to enter: nothing is put at risk and nothing can be lost. Invite rewards are paid once per friend, up to a limit, and only for real accounts; we can withhold them for fake or duplicate accounts. We
         may adjust balances to fix errors or abuse. Taunts must stay friendly; the content rules
         below apply to them.
       </p>

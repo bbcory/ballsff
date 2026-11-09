@@ -47,6 +47,52 @@ function EngagementPage() {
           </section>
 
           <section className="panel p-4">
+            <p className="text-sm font-bold">Daily active people</p>
+            <p className="text-xs text-muted-foreground">{data.active.wau} this week · {data.active.mau} this month · stickiness {data.active.stickiness}% (average day ÷ month)</p>
+            <div className="mt-3 flex h-20 items-end gap-[2px]">
+              {data.active.days.map((d) => {
+                const max = Math.max(1, ...data.active.days.map((x) => x.users));
+                return <div key={d.day} title={`${d.day}: ${d.users}`} className="flex-1 rounded-t bg-primary/70" style={{ height: `${Math.max(3, (d.users / max) * 100)}%` }} />;
+              })}
+            </div>
+          </section>
+
+          <section className="panel p-4">
+            <p className="text-sm font-bold">Sign-up weeks: who came back</p>
+            <p className="text-xs text-muted-foreground">Share of each week's new people seen again after 1, 7 and 30 days.</p>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="text-muted-foreground"><th className="py-1 text-left font-semibold">Week of</th><th className="text-right font-semibold">New</th><th className="text-right font-semibold">1 day</th><th className="text-right font-semibold">7 days</th><th className="text-right font-semibold">30 days</th></tr></thead>
+                <tbody>
+                  {data.cohorts.map((c) => (
+                    <tr key={c.week} className="border-t border-border">
+                      <td className="py-1.5">{c.week}</td>
+                      <td className="num text-right">{c.signups}</td>
+                      {[c.d1, c.d7, c.d30].map((v, i) => <td key={i} className={`num text-right ${v === null ? "text-muted-foreground" : v >= 40 ? "text-success" : v < 15 ? "text-destructive" : ""}`}>{v === null ? "—" : `${v}%`}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {data.firstDays.cohort > 0 && (
+            <section className="panel p-4">
+              <p className="text-sm font-bold">What people who stayed did first</p>
+              <p className="text-xs text-muted-foreground">People who joined 8–30 days ago ({data.firstDays.stayed} stayed, {data.firstDays.left} didn't): share who used each feature in their first 3 days.</p>
+              <div className="mt-2 space-y-1.5">
+                {data.firstDays.features.map((f) => (
+                  <div key={f.feature} className="flex items-center gap-2 text-xs">
+                    <span className="min-w-0 flex-1 truncate font-semibold">{f.feature}</span>
+                    <span className="num w-20 text-right text-success">stayed {f.stayedPct}%</span>
+                    <span className="num w-20 text-right text-muted-foreground">left {f.leftPct}%</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="panel p-4">
             <p className="text-sm font-bold">Features people use</p>
             <p className="text-xs text-muted-foreground">Bar = screen views. % = share of the {data.activeUsers} active people who opened it.</p>
             <div className="mt-3 space-y-2">

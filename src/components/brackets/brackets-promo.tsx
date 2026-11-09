@@ -25,7 +25,10 @@ const KEY = "bb-bracket-prompt";
 export function BracketPrompt() {
   const { user, ready } = useAuth();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const q = useQuery({ ...bracketEventsQuery(), enabled: ready && !!user });
+  // Wait until the app has settled after launch so this never competes with the first screen.
+  const [idle, setIdle] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setIdle(true), 6000); return () => clearTimeout(t); }, []);
+  const q = useQuery({ ...bracketEventsQuery(), enabled: ready && !!user && idle });
   const [seen, setSeen] = useState<Record<string, string>>({});
   useEffect(() => { try { setSeen(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, string>); } catch { /* storage off */ } }, []);
   const today = new Date().toISOString().slice(0, 10);

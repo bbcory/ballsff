@@ -46,7 +46,10 @@ const DISMISS_KEY = "bb-finale-prompt";
 export function SeasonFinalePrompt() {
   const { user, ready } = useAuth();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const q = useQuery({ ...myFinalesQuery(), enabled: ready && !!user });
+  // Wait until the app has settled after launch so this never competes with the first screen.
+  const [idle, setIdle] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setIdle(true), 4000); return () => clearTimeout(t); }, []);
+  const q = useQuery({ ...myFinalesQuery(), enabled: ready && !!user && idle });
   const [dismissed, setDismissed] = useState<string[]>([]);
   useEffect(() => {
     try { setDismissed(JSON.parse(localStorage.getItem(DISMISS_KEY) ?? "[]") as string[]); } catch { /* storage off */ }

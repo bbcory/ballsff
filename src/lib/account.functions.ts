@@ -215,6 +215,17 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       if (failures.length) console.error("[deleteMyAccount] cleanup steps failed", failures);
     }
 
+    // Private stub photos live in storage under the person's folder.
+    try {
+      const { data: files } = await supabaseAdmin.storage.from("stub-photos").list(userId, { limit: 1000 });
+      const paths = (files ?? []).map((f) => `${userId}/${f.name}`);
+      if (paths.length) await supabaseAdmin.storage.from("stub-photos").remove(paths);
+    } catch { /* bucket may not exist before 0216 */ }
+    // Brackets, poll votes and keeper picks (rows also cascade with the auth user).
+    const loose = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+    await loose.from("bracket_entries").delete().eq("user_id", userId);
+    await loose.from("chat_poll_votes").delete().eq("user_id", userId);
+    await loose.from("season_finale_views").delete().eq("user_id", userId);
     await supabaseAdmin.from("chat_reactions").delete().eq("user_id", userId);
     await supabaseAdmin.from("dm_reactions").delete().eq("user_id", userId);
     await supabaseAdmin.from("chat_reads").delete().eq("user_id", userId);

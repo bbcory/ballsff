@@ -203,7 +203,14 @@ export async function adminEngagement() {
     return { days: n, eligible: eligible.length, pct: eligible.length ? Math.round((back / eligible.length) * 100) : 0 };
   });
 
+  const { cohortTable, dailyActive, firstDaysFeatures } = await import("./retention");
+  const lite = events.map((e) => ({ user_id: e.user_id, created_at: e.created_at, feature: feature(e.name) })).filter((e) => e.feature !== "Admin" && e.feature !== "Other");
+  const profs = (profiles.data ?? []) as { user_id: string; created_at: string | null; last_seen_at: string | null }[];
+
   return {
+    cohorts: cohortTable(profs),
+    active: dailyActive(lite),
+    firstDays: firstDaysFeatures(lite, profs),
     features,
     rarelyUsed: features.filter((f) => f.reach < 15).map((f) => f.name),
     sports: [...bySport.entries()].sort((a, b) => b[1] - a[1]).map(([sport, views]) => ({ sport, views })),

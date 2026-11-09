@@ -2,6 +2,12 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part G): Retention dashboard, launch-time polish, legal, ship notes
+
+**Overlap:** `lib/admin-insights.server.ts` (`adminEngagement` adds `cohorts`, `active`, `firstDays`), `routes/_league/admin_.engagement.tsx` (daily actives, sign-up week cohorts, what stayers did first), `components/finale/finale-banner.tsx` + `components/brackets/brackets-promo.tsx` (pop-up queries wait 4–6 s after launch), `routes/privacy.tsx` (stub photos, invites, brackets, open leagues, polls), `routes/terms.tsx` (invites, free brackets), `lib/app-config.ts` (terms date → November 9, 2026), `lib/account.functions.ts` (account deletion removes stub photos, bracket entries, poll votes, finale views), `lib/whats-new.ts` (4 highlights), `src/lib/AGENTS.md`.
+
+- New: `lib/retention.ts` (pure) + `tests/retention.test.ts`.
+
 ## 2026-11-09 (part F): Chat extras, stub photos, team-page record, college teams in onboarding, projection check, Big Baller prompt cap
 
 **Migration `0216_chat_and_stubs.sql`** (journal + snapshot): `chat_messages.edited_at/pinned_at/pinned_by`, `dm_messages.edited_at`, `chat_poll_votes` (members read/vote; realtime), `attendance.photo_path`, private `stub-photos` bucket (own folder only).

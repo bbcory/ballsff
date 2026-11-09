@@ -117,6 +117,26 @@ function PrivacyPage() {
           form on the Support page, the username, contact details and message you enter, so we can
           get you back in. Closed requests are deleted after 30 days, and every request after 90.
         </li>
+        <li>
+          <strong>Stub photos (optional)</strong> — a photo you add to a game in Stubs. It's stored
+          privately, only you can see it, and it's deleted when you remove it or delete the stub or
+          your account.
+        </li>
+        <li>
+          <strong>Invites</strong> — if you sign up with a friend's invite link, we record that they
+          invited you so we can give you both the invite reward.
+        </li>
+        <li>
+          <strong>Brackets and pick'em</strong> — your picks, tiebreaker and bracket name. After picks
+          lock, your bracket name, score and picks can be seen by other players on the leaderboard.
+        </li>
+        <li>
+          <strong>Open leagues (optional)</strong> — if a commissioner lists a league as open, its name,
+          format and note are shown to signed-in people looking for a league.
+        </li>
+        <li>
+          <strong>Chat polls</strong> — your vote on a league chat poll, visible to the league as a count.
+        </li>
       </ul>
 
       <h2>What we do not collect</h2>
