@@ -36,7 +36,7 @@ function CreatorRoute() {
 function Studio() {
   const [tab,setTab] = useState<StudioTab>("home");
   // Push links open straight on the calendar: ?tab=calendar, plus &post=<id> (one post) or &review=1 (the approval queue).
-  const [deepLink, setDeepLink] = useState<{ post?: string; review?: boolean } | null>(null);
+  const [deepLink, setDeepLink] = useState<{ post: string | undefined; review: boolean } | null>(null);
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     if (sp.get("tab") !== "calendar") return;
