@@ -44,6 +44,15 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
             await new Promise((r) => setTimeout(r, 1_000));
           }
 
+          // Live games outside the boards read above (other leagues, divisions, older days).
+          const { sweepStaleLive } = await import("@/lib/sports-scores.server");
+          const sweep = Date.now() - started < 25_000
+            ? await sweepStaleLive().catch((err) => {
+                console.error("[scores] stale sweep", err);
+                return null;
+              })
+            : null;
+
           // Live Picks settle off the scores just written (free calls; pays BB Points only).
           const { settleLivePicks } = await import("@/lib/live-picks.server");
           const picks = await settleLivePicks().catch((err) => {
@@ -51,7 +60,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
             return null;
           });
 
-          return { dates, ms: Date.now() - started, results, picks };
+          return { dates, ms: Date.now() - started, results, sweep, picks };
         });
 
         if (outcome.skipped) {

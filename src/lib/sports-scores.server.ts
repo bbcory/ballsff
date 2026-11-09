@@ -1626,6 +1626,57 @@ export async function collectLiveSports(dates: string[], sports: SportKey[], liv
     });
 }
 
+/**
+ * Re-read live games nobody else refreshes: other soccer leagues and college
+ * divisions (refresh-scores only reads each sport's default board) and games
+ * from before yesterday. They were stored as "in" when someone opened them and
+ * otherwise stayed "live" forever, which also tripped the stale-scores alert.
+ * A game still "in" two or more days later, after its board was re-read, is
+ * marked final so it stops showing as live.
+ */
+export async function sweepStaleLive(now = Date.now(), maxBoards = 6) {
+  const { staleBoards, abandonedLive } = await import("./stale-live");
+  const db = await admin();
+  const { data } = await db
+    .from("sport_games")
+    .select("sport, competition, game_date, external_id")
+    .eq("status", "in")
+    .lt("updated_at", new Date(now - 5 * 60_000).toISOString())
+    .order("game_date")
+    .limit(200);
+  const rows = (data ?? []) as Array<{ sport: string; competition: string | null; game_date: string; external_id: string }>;
+  const live = rows.filter((r) => !isEventSport(r.sport));
+  if (live.length === 0) return { stale: 0, boards: 0, closed: 0 };
+
+  const targets = staleBoards(live, maxBoards);
+  const read = await pooled(targets, 2, async (t) => {
+    const res = await syncScoreboard(t.sport as SportKey, t.date, t.competition).catch(() => ({ ok: false, games: 0 }));
+    return res.ok ? `${t.sport}|${t.competition}|${t.date}` : null;
+  });
+  const readOk = new Set(read.filter((k): k is string => k !== null));
+
+  // Only close out games whose board answered and still left them "in".
+  const { data: still } = await db
+    .from("sport_games")
+    .select("sport, competition, game_date, external_id")
+    .eq("status", "in")
+    .lt("updated_at", new Date(now - 5 * 60_000).toISOString())
+    .lte("game_date", easternDayKey(new Date(now), -2))
+    .limit(200);
+  const old = abandonedLive((still ?? []) as typeof rows, easternDayKey(new Date(now)))
+    .filter((r) => readOk.has(`${r.sport}|${r.competition ?? ""}|${r.game_date}`));
+  for (const r of old) {
+    await db
+      .from("sport_games")
+      .update({ status: "post", updated_at: new Date(now).toISOString() })
+      .eq("sport", r.sport)
+      .eq("competition", r.competition ?? "")
+      .eq("external_id", r.external_id)
+      .eq("status", "in");
+  }
+  return { stale: live.length, boards: readOk.size, closed: old.length };
+}
+
 /* -------------------------------------------------------------- standings */
 
 interface StandingsEntry {

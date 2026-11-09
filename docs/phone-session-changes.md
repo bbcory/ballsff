@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part N): Stuck "live" games swept (stale-scores alert)
+
+- Cause: refresh-scores only reads each sport's default board (Premier League for soccer, FBS for CFB) for yesterday/today/tomorrow. Games in other soccer leagues, other CFB divisions, or older days were stored as "in" when someone opened them and never re-read, so they stayed live forever and fired "Live scores are stale" (35 of 35) every hour.
+- New pure `src/lib/stale-live.ts` (+ `stale-live.test.ts`): `staleBoards` (one board per sport + competition + day, oldest first, capped) and `abandonedLive` (2+ days old).
+- `sports-scores.server.ts` `sweepStaleLive()`: rows `status = 'in'` not updated in 5 min (field sports skipped) → re-read up to 6 of their boards via syncScoreboard (shared claims respected); games still "in" from 2+ days ago whose board answered are set to `post`.
+- `refresh-scores` hook runs the sweep each minute (only if the pass took < 25 s) and returns `sweep` in its result. No migration.
+
 ## 2026-11-09 (part M): Big moment posts fit the Feed (4:5) size
 
 - `src/styles.css` only (Big moment block): in Feed 4:5 and square, the hero card runs tighter (padding, chip and footer spacing; name 48px, stat 112px in 4:5). A one-player Big moment was over the 0.85 fit floor in 4:5 because the two-line post headline plus the 150px stat left too little room, so it showed "Too full to read on a phone" and refused to export. Story size unchanged.
