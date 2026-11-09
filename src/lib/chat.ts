@@ -216,7 +216,7 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
         },
       )
       .on("broadcast", { event: "typing" }, (payload) => {
-        const p = (payload.payload ?? {}) as { userId?: string; name?: string };
+        const p = (payload["payload"] ?? {}) as { userId?: string; name?: string };
         if (!p.userId || p.userId === meRef.current?.userId) return;
         setTypers((prev) => ({ ...prev, [p.userId!]: { name: p.name ?? "Someone", at: Date.now() } }));
       })
