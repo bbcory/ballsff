@@ -119,15 +119,15 @@ function color(v: unknown): string | null {
 function row(v: unknown): ShareRow | null {
   if (!v || typeof v !== "object") return null;
   const r = v as Record<string, unknown>;
-  const label = str(r.label, LIMITS.short);
-  const value = str(r.value, LIMITS.short) ?? "";
+  const label = str(r["label"], LIMITS.short);
+  const value = str(r["value"], LIMITS.short) ?? "";
   if (!label) return null;
   const out: ShareRow = { label, value };
-  const sub = str(r.sub, LIMITS.short);
+  const sub = str(r["sub"], LIMITS.short);
   if (sub) out.sub = sub;
-  const image = safeImage(r.image);
+  const image = safeImage(r["image"]);
   if (image) out.image = image;
-  if (r.highlight === true) out.highlight = true;
+  if (r["highlight"] === true) out.highlight = true;
   return out;
 }
 
@@ -139,20 +139,20 @@ function rows(v: unknown, max = LIMITS.rows): ShareRow[] {
 function side(v: unknown): ShareSide | null {
   if (!v || typeof v !== "object") return null;
   const s = v as Record<string, unknown>;
-  const name = str(s.name, LIMITS.short);
+  const name = str(s["name"], LIMITS.short);
   if (!name) return null;
   const out: ShareSide = { name };
-  const short = str(s.short, 8);
+  const short = str(s["short"], 8);
   if (short) out.short = short;
-  const logo = safeImage(s.logo);
+  const logo = safeImage(s["logo"]);
   if (logo) out.logo = logo;
-  const c = color(s.color);
+  const c = color(s["color"]);
   if (c) out.color = c;
-  const score = str(s.score, 12);
+  const score = str(s["score"], 12);
   if (score) out.score = score;
-  const sub = str(s.sub, LIMITS.short);
+  const sub = str(s["sub"], LIMITS.short);
   if (sub) out.sub = sub;
-  if (s.win === true) out.win = true;
+  if (s["win"] === true) out.win = true;
   return out;
 }
 
@@ -170,82 +170,82 @@ function plainSpec(v: unknown): Record<string, unknown> | null {
 /** Minimal checks so the card renderers get the fields they draw with. */
 export function artLooksValid(art: ShareArt): boolean {
   const s = art.spec;
-  const named = typeof s.name === "string" && typeof s.sport === "string";
+  const named = typeof s["name"] === "string" && typeof s["sport"] === "string";
   if (!named) return false;
-  if (art.kind === "player") return typeof s.tier === "string" && typeof s.mint === "number";
-  if (art.kind === "set") return typeof s.finish === "string" && typeof s.design === "string" && typeof s.statLine === "object";
-  return typeof s.rarity === "string" && typeof s.statLine === "object";
+  if (art.kind === "player") return typeof s["tier"] === "string" && typeof s["mint"] === "number";
+  if (art.kind === "set") return typeof s["finish"] === "string" && typeof s["design"] === "string" && typeof s["statLine"] === "object";
+  return typeof s["rarity"] === "string" && typeof s["statLine"] === "object";
 }
 
 /** Clean any share (from a caller or from the database). Null when unusable. */
 export function sanitizeShare(input: unknown, now = new Date()): ShareAttachment | null {
   if (!input || typeof input !== "object") return null;
   const x = input as Record<string, unknown>;
-  const kind = x.kind as ShareKind;
+  const kind = x["kind"] as ShareKind;
   if (!SHARE_KINDS.includes(kind)) return null;
-  const path = safePath(x.path);
-  const title = str(x.title, LIMITS.title);
+  const path = safePath(x["path"]);
+  const title = str(x["title"], LIMITS.title);
   if (!path || !title) return null;
 
   const out: ShareAttachment = { type: "share", v: 1, kind, path, title, at: "" };
-  const at = typeof x.at === "string" && Number.isFinite(Date.parse(x.at)) ? x.at : now.toISOString();
+  const at = typeof x["at"] === "string" && Number.isFinite(Date.parse(x["at"])) ? x["at"] : now.toISOString();
   out.at = at;
-  const kicker = str(x.kicker, LIMITS.short);
+  const kicker = str(x["kicker"], LIMITS.short);
   if (kicker) out.kicker = kicker;
-  const subtitle = str(x.subtitle, LIMITS.text);
+  const subtitle = str(x["subtitle"], LIMITS.text);
   if (subtitle) out.subtitle = subtitle;
-  const image = safeImage(x.image);
+  const image = safeImage(x["image"]);
   if (image) out.image = image;
-  const accent = color(x.accent);
+  const accent = color(x["accent"]);
   if (accent) out.accent = accent;
-  const badge = str(x.badge, 24);
+  const badge = str(x["badge"], 24);
   if (badge) out.badge = badge;
 
-  if (Array.isArray(x.sides)) {
-    const sides = x.sides.map(side).filter((s): s is ShareSide => s !== null);
+  if (Array.isArray(x["sides"])) {
+    const sides = x["sides"].map(side).filter((s): s is ShareSide => s !== null);
     if (sides.length === 2) out.sides = sides;
   }
-  const r = rows(x.rows);
-  if (r.length) out.rows = r;
-  if (Array.isArray(x.columns)) {
-    const cols = x.columns
+  const r = rows(x["rows"]);
+  if (r["length"]) out.rows = r;
+  if (Array.isArray(x["columns"])) {
+    const cols = x["columns"]
       .map((c) => {
         if (!c || typeof c !== "object") return null;
-        const t = str((c as Record<string, unknown>).title, LIMITS.short);
+        const t = str((c as Record<string, unknown>)["title"], LIMITS.short);
         if (!t) return null;
-        return { title: t, rows: rows((c as Record<string, unknown>).rows, 8) };
+        return { title: t, rows: rows((c as Record<string, unknown>)["rows"], 8) };
       })
       .filter((c): c is ShareColumn => c !== null)
       .slice(0, LIMITS.columns);
     if (cols.length >= 2) out.columns = cols;
   }
-  if (Array.isArray(x.stats)) {
-    const stats = x.stats
+  if (Array.isArray(x["stats"])) {
+    const stats = x["stats"]
       .map((s) => {
         if (!s || typeof s !== "object") return null;
-        const label = str((s as Record<string, unknown>).label, 24);
-        const value = str((s as Record<string, unknown>).value, 24);
+        const label = str((s as Record<string, unknown>)["label"], 24);
+        const value = str((s as Record<string, unknown>)["value"], 24);
         return label && value ? { label, value } : null;
       })
       .filter((s): s is ShareStat => s !== null)
       .slice(0, LIMITS.stats);
     if (stats.length) out.stats = stats;
   }
-  if (typeof x.leagueId === "string" && UUID.test(x.leagueId)) out.leagueId = x.leagueId.toLowerCase();
-  if (x.live && typeof x.live === "object") {
-    const l = x.live as Record<string, unknown>;
-    const sport = str(l.sport, 24);
-    const gameId = str(l.gameId, 64);
+  if (typeof x["leagueId"] === "string" && UUID.test(x["leagueId"])) out.leagueId = x["leagueId"].toLowerCase();
+  if (x["live"] && typeof x["live"] === "object") {
+    const l = x["live"] as Record<string, unknown>;
+    const sport = str(l["sport"], 24);
+    const gameId = str(l["gameId"], 64);
     if (sport && gameId && /^[\w-]+$/.test(sport) && /^[\w:.-]+$/.test(gameId)) {
       out.live = { sport, gameId };
-      const competition = str(l.competition, 40);
+      const competition = str(l["competition"], 40);
       if (competition && /^[\w.-]+$/.test(competition)) out.live.competition = competition;
     }
   }
-  if (x.art && typeof x.art === "object") {
-    const a = x.art as Record<string, unknown>;
-    const artKind = a.kind as ShareArtKind;
-    const spec = plainSpec(a.spec);
+  if (x["art"] && typeof x["art"] === "object") {
+    const a = x["art"] as Record<string, unknown>;
+    const artKind = a["kind"] as ShareArtKind;
+    const spec = plainSpec(a["spec"]);
     if ((artKind === "player" || artKind === "set" || artKind === "moment") && spec) {
       const art = { kind: artKind, spec };
       if (artLooksValid(art)) out.art = art;
