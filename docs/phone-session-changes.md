@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part E): Keeper planner and keepers in the draft
+
+**Migration `0215_keepers.sql`** (journal + snapshot): `league_keepers` (members read; writes via server fns).
+
+**Overlap:** `lib/engine.server.ts` (`startDraft`: keeper leagues reset rosters to keepers and fill each keeper's cost-round pick via `applyKeepersToDraft`, then advance the clock), `lib/dynasty.ts` (`DynastyRules.keeperCost`), `lib/growth.functions.ts` (keeper planner fns), `components/league/home/offseason-card.tsx` (Keeper planner link), `routeTree.gen.ts` (`/keepers`).
+
+- New: `lib/keepers.ts` (pure: cost by rule, advice by surplus rounds from the dynasty board, keeper pick slots) + `tests/keepers.test.ts`, `lib/keepers.server.ts`, `routes/_league/keepers.tsx`.
+- CI note: the brackets commit (`7b27080`) failed the type check (a `/live` link without its search); fixed in the next commit.
+
 ## 2026-11-09 (part D): Invite rewards, open leagues, Mock the real draft, matchup share card
 
 **Migration `0214_growth.sql`** (journal + snapshot): `referrals` (own rows), `leagues.open_listing` + `open_note`, `draft_prospects` (public read).

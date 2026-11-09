@@ -774,6 +774,13 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
   for (let i = 0; i < rows.length; i += 500) await db.from("draft_picks_v2").insert(rows.slice(i, i + 500));
 
   await db.from("leagues").update({ status: "drafting" }).eq("id", leagueId);
+
+  // Keeper leagues: keepers fill their cost-round picks and everyone else goes back in the pool.
+  const settings = await getLeagueSettings(leagueId).catch(() => null);
+  if (settings?.format === "keeper") {
+    const k = await (await import("./keepers.server")).applyKeepersToDraft(leagueId, draft.id, rounds).catch((e) => { console.error("keepers", e); return { applied: 0 }; });
+    if (k.applied > 0) await advanceDraft(leagueId);
+  }
   return draft;
 }
 

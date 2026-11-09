@@ -66,3 +66,23 @@ export const adminImportProspects = createServerFn({ method: "POST" })
     const { draftYear } = await import("./real-mock");
     return (await import("./real-mock.server")).importFromEspn(data.sport, draftYear(data.sport));
   });
+
+/* ------------------------------------------------------------ keepers */
+
+export const getKeeperPlanner = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => (await import("./keepers.server")).getKeeperPlanner(data.leagueId, context.userId));
+
+export const keeperPlannerQuery = (leagueId: string | null) =>
+  queryOptions({ queryKey: ["keepers", leagueId], queryFn: () => getKeeperPlanner({ data: { leagueId: leagueId! } }), enabled: !!leagueId, staleTime: 60_000 });
+
+export const saveKeepers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid(), playerIds: z.array(z.string().uuid()).max(20) }).parse(d))
+  .handler(async ({ data, context }) => (await import("./keepers.server")).saveKeepers(data.leagueId, context.userId, data.playerIds));
+
+export const setKeeperRules = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid(), keeperCount: z.number().int().min(0).max(20), keeperCost: z.enum(["round", "round_minus_one", "free"]) }).parse(d))
+  .handler(async ({ data, context }) => (await import("./keepers.server")).setKeeperRules(data.leagueId, context.userId, { keeperCount: data.keeperCount, keeperCost: data.keeperCost }));

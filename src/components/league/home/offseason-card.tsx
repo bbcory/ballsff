@@ -36,6 +36,10 @@ export function OffseasonCard() {
             <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Live {SPORT_NAME[onNow[0]]} scores</span><span className="text-[11px] text-muted-foreground">Box scores, play cards and BB Score</span></span>
           </Link>
         )}
+        <Link to="/keepers" className={row}>
+          <Crown className="h-4 w-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Keeper planner</span><span className="text-[11px] text-muted-foreground">Who's worth keeping, what it costs and where they'd go next year</span></span>
+        </Link>
         {activeLeague?.isDynasty && (
           <Link to="/dynasty" className={row}>
             <Crown className="h-4 w-4 shrink-0 text-primary" />

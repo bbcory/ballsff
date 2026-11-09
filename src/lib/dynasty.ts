@@ -82,6 +82,8 @@ export interface DynastyRules {
   deadCapPct: number;
   /** Keeper leagues only — how many players carry over. */
   keeperCount: number;
+  /** Keeper leagues only — what a keeper costs (see keepers.ts). Defaults to the round he was drafted. */
+  keeperCost?: "round" | "round_minus_one" | "free";
 }
 
 export const DEFAULT_DYNASTY: DynastyRules = {
