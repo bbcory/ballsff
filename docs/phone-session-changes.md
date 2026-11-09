@@ -38,6 +38,10 @@ Built in one pass from the Lab audit. **Overlap risk for the terminal session:**
 **Lab alerts** — `lib/lab-alerts.ts` (pure plan, tested) + `lab-alerts.server.ts` + `/api/public/hooks/lab-alerts` (job token + `runJob`). Sleeper/ESPN/MFL teams only: starters (saved lineup, else best lineup) ruled out (Out or IR/long-term, fresh `nfl_players.injury_status`) before a kickoff within 6 days → one message per league per week; Tuesday 9 AM–9 PM ET → top usage riser who's a free agent in that league. Deduped by `lab_alert_log`, pruned after 60 days.
 
 Privacy page: Lab leagues / ESPN cookies / MFL + DynastyProcess lines. What's New line added. Tests: `tests/lab-alerts.test.ts`, `tests/lab-daily-week.test.ts` (new). Typecheck/full test run not possible here (no node_modules); Lab tests ran green under bun.
+## 2026-11-08 (late night, after): Feed starts higher on the game page
+
+- `routes/live.$gameId.tsx` Feed tab: "Your players in this game" is now one horizontally scrolling row ("Yours" + name chips, no title/footnote lines); the Live Pick button moved into the All / Scoring / Key plays row as a chip (the full-width button still shows on Game / team tabs). Saves ~90 px so 2–3 plays show on the first screen.
+
 ## 2026-11-08 (late night): Live scores audit build — every item in "BB Sports Live Scores Audit — Nov 2026"
 
 **Overlap risk for the terminal session:** `routes/__root.tsx`, `routes/_league/route.tsx`, `routes/lab.tsx` (ActiveLeagueProvider moved to the root), `routes/live.{index,$gameId,team.$sport.$teamId,player.$sport.$playerId,leaderboard,matchups,compare,settings.index,settings.notifications}.tsx`, `components/live/{play-row,score-box,player-jumps,world-toggle,standings-table,team-box-table,bb-score-info}.tsx`, `lib/{active-league.tsx,sports-scores.functions.ts,sports-scores.server.ts,sports-scores-queries.ts}`.

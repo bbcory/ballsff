@@ -709,7 +709,7 @@ function GameCenterPage() {
                   ))}
                 </div>
                 </div>
-              {live && !ufc ? (
+              {live && !ufc && tab !== "feed" && tab !== "chat" ? (
                 <button type="button" onClick={() => setPicksOpen(true)} className="mb-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 text-[12px] font-bold text-primary">
                   <Target className="h-3.5 w-3.5" /> Make a free Live Pick
                 </button>
@@ -765,27 +765,32 @@ function GameCenterPage() {
                     ) : ufc ? (
                       <div className="mb-2 opacity-90"><UfcFightCenter gameId={gameId} /></div>
                     ) : null}
-                    {!ufc && plays.length > 0 ? (
-                      <div className="mb-2 flex gap-1" role="tablist" aria-label="Which plays">
-                        {(["all", "scoring", "key"] as const).map((v) => (
-                          <button key={v} type="button" role="tab" aria-selected={feedView === v} onClick={() => setFeedView(v)}
-                            className={`h-7 rounded-full px-3 text-[11px] font-bold uppercase ${feedView === v ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
-                            {v === "all" ? "All plays" : v === "scoring" ? "Scoring" : "Key plays"}
+                    {/* Kept to two short rows so 2–3 plays still show on the first screen. */}
+                    {!ufc && (plays.length > 0 || live) ? (
+                      <div className="mb-1.5 flex items-center gap-1">
+                        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Which plays">
+                          {(["all", "scoring", "key"] as const).map((v) => (
+                            <button key={v} type="button" role="tab" aria-selected={feedView === v} onClick={() => setFeedView(v)}
+                              className={`h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold uppercase ${feedView === v ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+                              {v === "all" ? "All" : v === "scoring" ? "Scoring" : "Key plays"}
+                            </button>
+                          ))}
+                        </div>
+                        {live ? (
+                          <button type="button" onClick={() => setPicksOpen(true)} className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 text-[11px] font-bold uppercase text-primary">
+                            <Target className="h-3 w-3" /> Live Pick
                           </button>
-                        ))}
+                        ) : null}
                       </div>
                     ) : null}
                     {myInGame.length > 0 ? (
-                      <div className="mb-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
-                        <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary"><Trophy className="h-3 w-3" />Your players in this game</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {myInGame.map((m) => (
-                            <Link key={m.id} to="/live/player/$sport/$playerId" params={{ sport, playerId: m.id }} search={{ date: undefined }} className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-semibold active:opacity-70" title={m.leagues.map((l) => `${l.team} · ${l.league}`).join(", ")}>
-                              {m.name}
-                            </Link>
-                          ))}
-                        </div>
-                        <p className="mt-1 text-[10px] text-muted-foreground">Their plays are marked <span className="font-bold text-primary">Yours</span> in the feed.</p>
+                      <div className="mb-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="Your players in this game">
+                        <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-primary"><Trophy className="h-3 w-3" />Yours</span>
+                        {myInGame.map((m) => (
+                          <Link key={m.id} to="/live/player/$sport/$playerId" params={{ sport, playerId: m.id }} search={{ date: undefined }} className="flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-primary/30 bg-primary/5 px-2 text-[11px] font-semibold active:opacity-70" title={m.leagues.map((l) => `${l.team} · ${l.league}`).join(", ")}>
+                            {m.name}
+                          </Link>
+                        ))}
                       </div>
                     ) : null}
                     <LiveInjuryRibbon plays={plays} live={live} />
