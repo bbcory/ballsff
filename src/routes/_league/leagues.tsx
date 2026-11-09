@@ -23,6 +23,8 @@ import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FANTASY_SPORTS, isDailySport, sportNoun, startWord, type DailySport } from "@/lib/fantasy-sports";
+import { supabase } from "@/integrations/supabase/client";
+import { setLeagueOpenListing } from "@/lib/growth.functions";
 
 export const Route = createFileRoute("/_league/leagues")({
   head: () => ({
@@ -300,6 +302,12 @@ function LeaguesPage() {
           {busy === "join" ? "Joining…" : "Join league"}
         </Button>
       </form>}
+      {shown === "join" && (
+        <Link to="/open-leagues" className="panel flex items-center gap-3 p-3">
+          <Users className="h-5 w-5 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold">No code? Find an open league</span><span className="block text-[11px] text-muted-foreground">Leagues with open teams that anyone can join.</span></span>
+        </Link>
+      )}
 
       <p className="flex items-center justify-center gap-1.5 pb-2 text-[11px] text-muted-foreground">
         <Shield className="h-3 w-3" /> Every league is private and separate.
@@ -395,6 +403,7 @@ function TeamsPanel() {
         ))}
       </div>
       {isCommish && <InviteAccessTools leagueId={activeLeagueId} inviteCode={activeLeague?.inviteCode} />}
+      {isCommish && activeLeagueId && <OpenListingToggle leagueId={activeLeagueId} />}
       {editTeam && activeLeagueId && (
         <TeamEditDialog
           leagueId={activeLeagueId}
@@ -639,5 +648,42 @@ function InviteAccessTools({ leagueId, inviteCode }: { leagueId: string; inviteC
         </div>
       )}
     </div>
+  );
+}
+
+/** Commissioner: list the league on Open leagues while it has empty teams. */
+function OpenListingToggle({ leagueId }: { leagueId: string }) {
+  const qc = useQueryClient();
+  const row = useQuery({
+    queryKey: ["league-open-listing", leagueId],
+    queryFn: async () => {
+      const { data } = await supabase.from("leagues").select("*").eq("id", leagueId).maybeSingle();
+      const r = (data ?? {}) as { open_listing?: boolean; open_note?: string };
+      return { open: !!r.open_listing, note: r.open_note ?? "", supported: data ? "open_listing" in data : false };
+    },
+  });
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!row.data?.supported) return null;
+  const save = async (open: boolean) => {
+    setBusy(true);
+    try {
+      await setLeagueOpenListing({ data: { leagueId, open, note: note ?? row.data?.note ?? "" } });
+      await qc.invalidateQueries({ queryKey: ["league-open-listing", leagueId] });
+      toast.success(open ? "Listed on Open leagues." : "Taken off Open leagues.");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="panel space-y-2 p-3">
+      <div className="flex items-center gap-2">
+        <Users className="h-4 w-4 text-primary" />
+        <p className="flex-1 text-[13px] font-bold">Open to anyone</p>
+        <span className={`text-[11px] font-semibold ${row.data.open ? "text-success" : "text-muted-foreground"}`}>{row.data.open ? "Listed" : "Private"}</span>
+      </div>
+      <p className="text-[11px] text-muted-foreground">List this league on Open leagues so people without a code can take an empty team. It only shows while you have empty teams.</p>
+      <Input value={note ?? row.data.note} onChange={(e) => setNote(e.target.value.slice(0, 140))} placeholder="Short note (draft night, vibe, rules)" className="h-9" />
+      <Button size="sm" variant={row.data.open ? "outline" : "default"} disabled={busy} onClick={() => void save(!row.data!.open)}>{row.data.open ? "Make private" : "List it"}</Button>
+    </section>
   );
 }

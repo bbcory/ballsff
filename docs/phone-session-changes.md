@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part D): Invite rewards, open leagues, Mock the real draft, matchup share card
+
+**Migration `0214_growth.sql`** (journal + snapshot): `referrals` (own rows), `leagues.open_listing` + `open_note`, `draft_prospects` (public read).
+
+**Overlap:** `lib/account.functions.ts` (`registerAccount` takes `ref`, records the invite), `routes/login.tsx` (sends saved `bb-ref`), `components/time-zone-sync.tsx` (`InviteRefCapture` saves `?ref=`), `routes/__root.tsx`, `lib/points.server.ts` (daily check-in calls `maybeRewardReferral`: 500 BB Points each + a bonus pack for the inviter after the new person's 3rd check-in, max 10), `routes/_league/profile.tsx` + `routes/points.tsx` (Invite friends card), `routes/_league/leagues.tsx` ("Find an open league" link, commissioner `OpenListingToggle`), `routes/live.index.tsx` ("Mock the draft" tile for NFL/NBA/NHL/MLB), `routes/_league/admin_.brackets.tsx` (prospect boards: ESPN pull or paste), `routes/_league/scores.$week.$home.tsx` (share button → story card), `routeTree.gen.ts` (`/open-leagues`, `/real-mock`).
+
+- New: `lib/growth.server.ts`, `lib/growth.functions.ts`, `lib/real-mock.ts` (pure: order from standings, CPU picks, grades, pasted boards) + `tests/real-mock.test.ts`, `lib/real-mock.server.ts`, `components/growth/invite-card.tsx`, routes `open-leagues.tsx`, `real-mock.tsx`.
+
 ## 2026-11-09 (part C): Bracket challenges, bowl pick'em, new notification switches, rivalry week alert
 
 **Migration `0213_brackets.sql`** (journal + snapshot): `bracket_events` (public read unless draft), `bracket_entries` (own rows; all writes via server fns so the lock is enforced), `notification_preferences` gets `brackets`, `points`, `live_picks`, `rivalry`, `knockout` (default on).

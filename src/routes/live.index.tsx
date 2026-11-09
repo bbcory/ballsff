@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BracketsStrip } from "@/components/brackets/brackets-promo";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, BarChart3, CalendarDays, ChevronDown, ChevronRight, GitCompare, LayoutGrid, Medal, RefreshCw, Search, Settings, Sparkles, Sun, Trophy } from "lucide-react";
+import { BookOpen, BarChart3, CalendarDays, ChevronDown, ChevronRight, GitCompare, LayoutGrid, ListOrdered, Medal, RefreshCw, Search, Settings, Sparkles, Sun, Trophy } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { lastScoresSport, rememberScoresSport } from "@/lib/scores-sport";
 import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
@@ -624,6 +624,7 @@ function ScoreboardPage() {
             {hasBBScore(sport) && day && <MoreTile to="/live/grades" search={{ sport, date: day }} icon={Medal} label="BB Scores" hint="Today's grades" />}
             {showBracket && <MoreTile to="/live/postseason/$sport" params={{ sport }} icon={Trophy} label="Bracket" hint="Postseason" />}
             <MoreTile to="/brackets" icon={Trophy} label="Bracket challenges" hint="Fill one out" />
+            {(sport === "nfl" || sport === "nba" || sport === "nhl" || sport === "mlb") && <MoreTile to="/real-mock" search={{ sport }} icon={ListOrdered} label="Mock the draft" hint="Real draft, your picks" />}
             {isCardSport(sport) && <MoreTile to="/cards" search={{ view: "locker", u: undefined }} icon={Sparkles} label="Cards" hint="Your collection" />}
             {user && <MoreTile to="/today" icon={Sun} label="My Day" hint="Your teams today" />}
             <MoreTile to="/live/guide/$sport" params={{ sport }} icon={BookOpen} label="How it works" hint={`${SPORT_LONG_NAMES[sport]} rules`} />

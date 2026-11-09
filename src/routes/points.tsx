@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { InviteFriendsCard } from "@/components/growth/invite-card";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Coins, Flame, Layers, Package, Sparkles, Store, Target, Trophy } from "lucide-react";
@@ -112,7 +113,7 @@ function PointsPage() {
 
             {tab === "overview" && <Overview d={d} onLevels={() => setTab("levels")} />}
             {tab === "levels" && <LevelLadder info={d.level} />}
-            {tab === "earn" && <EarnGuide />}
+            {tab === "earn" && <><InviteFriendsCard className="mb-3" /><EarnGuide /></>}
             {tab === "history" && <History rows={d.history} />}
 
             <p className="pt-1 text-center text-[10px] text-muted-foreground">

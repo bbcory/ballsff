@@ -45,6 +45,8 @@ type RegisterInput = {
   displayName?: string;
   espnTeamId?: number | null;
   acceptedTerms?: boolean;
+  /** Username of the friend whose invite link brought them here. */
+  ref?: string | null;
 };
 
 export const registerAccount = createServerFn({ method: "POST" })
@@ -98,6 +100,7 @@ export const registerAccount = createServerFn({ method: "POST" })
     }
 
     await supabaseAdmin.from("user_roles").insert({ user_id: userId, role: "member" });
+    if (data.ref) await (await import("./growth.server")).recordReferral(userId, String(data.ref).slice(0, 40)).catch(() => null);
 
     return { ok: true as const };
   });

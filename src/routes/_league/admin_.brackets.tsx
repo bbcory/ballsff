@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { askConfirm } from "@/components/confirm-host";
 import { useAuth } from "@/lib/auth";
 import { BRACKET_NAMES, BRACKET_SPORTS, roundName, totalRounds, type BracketSport, type BracketStructure, type BracketTeam } from "@/lib/brackets";
+import { adminImportProspects, adminSaveProspects } from "@/lib/growth.functions";
+import { MOCK_LABEL, MOCK_SPORTS, type MockSport } from "@/lib/real-mock";
 import { adminBracketTeams, adminCreateBracket, adminEnsureBowls, adminFillBracket, adminGetBracket, adminListBrackets, adminRefreshBracket, adminSaveBracket } from "@/lib/brackets.functions";
 
 export const Route = createFileRoute("/_league/admin_/brackets")({
@@ -67,6 +69,8 @@ function AdminBrackets() {
       </section>
 
       {editing && <BracketEditor id={editing} onSaved={() => void qc.invalidateQueries({ queryKey: ["admin", "brackets"] })} />}
+
+      <ProspectBoards />
     </AdminShell>
   );
 }
@@ -209,5 +213,32 @@ function ManualResults({ st, manual, onSave }: { st: BracketStructure; manual: {
       </div>
       <Button size="sm" className="mt-2" onClick={submit}>Save results</Button>
     </details>
+  );
+}
+
+/** Real-draft prospect boards for Mock the draft: ESPN import, or paste your own. */
+function ProspectBoards() {
+  const [sport, setSport] = useState<MockSport>("nfl");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<{ imported?: number; saved?: number }>) => {
+    setBusy(true);
+    try { const r = await fn(); toast.success(`${r.imported ?? r.saved ?? 0} prospects saved.`); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Didn't work."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="panel space-y-2 p-3">
+      <p className="text-sm font-bold">Mock the draft — prospect boards</p>
+      <p className="text-[11px] text-muted-foreground">The app pulls ESPN's board on its own when someone opens a mock. If ESPN doesn't have one yet, paste a board here: one prospect per line, best first, as "Name, POS, School".</p>
+      <div className="flex gap-2">
+        <select value={sport} onChange={(e) => setSport(e.target.value as MockSport)} className="h-9 flex-1 rounded-md border border-border bg-surface-2 px-2 text-sm">
+          {MOCK_SPORTS.map((s) => <option key={s} value={s}>{MOCK_LABEL[s]}</option>)}
+        </select>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => adminImportProspects({ data: { sport } }))}>Pull from ESPN</Button>
+      </div>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} placeholder={"Arch Manning, QB, Texas\nJeremiah Smith, WR, Ohio State"} className="w-full rounded-md border border-border bg-surface-2 p-2 font-mono text-[12px]" />
+      <Button size="sm" disabled={busy || text.trim().length < 10} onClick={() => void run(() => adminSaveProspects({ data: { sport, text } }))}>Save pasted board</Button>
+    </section>
   );
 }

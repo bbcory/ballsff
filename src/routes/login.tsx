@@ -157,6 +157,7 @@ function LoginPage() {
             displayName: displayName.trim() || tidyUsername(username),
             espnTeamId: null,
             acceptedTerms: true,
+            ref: (() => { try { return localStorage.getItem("bb-ref"); } catch { return null; } })(),
           },
         });
       }

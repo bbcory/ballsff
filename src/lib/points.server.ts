@@ -115,6 +115,8 @@ async function dailyCheckin(db: any, userId: string, p: Progress, today: string,
   if (!won?.length) return p;
   const paid = await awardOnce(db, userId, streakPay(next), "daily_streak", "points_daily", today);
   if (paid) events.push({ kind: "streak", amount: paid, label: `Day ${next} check-in` });
+  // A friend's invite pays both people after the new person's third check-in.
+  await import("./growth.server").then((g) => g.maybeRewardReferral(userId)).catch(() => null);
   const bonus = streakBonus(next);
   if (bonus) {
     const b = await awardOnce(db, userId, bonus, "streak_bonus", "points_streak", `${next}:${today}`, false);

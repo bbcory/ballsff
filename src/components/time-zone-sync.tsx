@@ -25,3 +25,14 @@ export function TimeZoneSync() {
   }, [user]);
   return null;
 }
+
+/** Remember a friend's invite (?ref=username) until this device signs up. Renders nothing. */
+export function InviteRefCapture() {
+  useEffect(() => {
+    try {
+      const ref = new URLSearchParams(window.location.search).get("ref");
+      if (ref && /^[A-Za-z0-9 ._-]{2,40}$/.test(ref)) localStorage.setItem("bb-ref", ref);
+    } catch { /* storage off */ }
+  }, []);
+  return null;
+}

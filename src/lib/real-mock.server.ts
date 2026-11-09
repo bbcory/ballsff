@@ -1,0 +1,88 @@
+/**
+ * Real-draft mocks I/O: the order from current standings, the prospect board
+ * from draft_prospects (ESPN's draft board import, or a board the site admin
+ * pastes in). Nothing about a user's mock is stored on the server.
+ */
+import { draftYear, parseBoard, type MockSport, type MockTeam, type Prospect } from "./real-mock";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function db() {
+  return (await import("@/integrations/supabase/client.server")).supabaseAdmin as any;
+}
+
+const lastImport = new Map<string, number>();
+
+export async function getMockSetup(sport: MockSport) {
+  const year = draftYear(sport);
+  const { listStandings } = await import("./sports-scores.server");
+  const { groups } = await listStandings(sport as never).catch(() => ({ groups: [] as any[] }));
+  const seen = new Map<string, MockTeam>();
+  for (const g of groups as any[]) for (const t of g.teams ?? []) {
+    if (!t.code || seen.has(t.code)) continue;
+    seen.set(t.code, { code: t.code, name: t.name, logo: t.logo, winPct: Number(t.winPct ?? 0), diff: Number(t.pointsFor ?? 0) - Number(t.pointsAgainst ?? 0) });
+  }
+  let prospects = await readBoard(sport, year);
+  const key = `${sport}:${year}`;
+  if (prospects.length < 20 && Date.now() - (lastImport.get(key) ?? 0) > 12 * 3_600_000) {
+    lastImport.set(key, Date.now());
+    await importFromEspn(sport, year).catch((e) => console.error("prospect import", e));
+    prospects = await readBoard(sport, year);
+  }
+  return { sport, year, teams: [...seen.values()], prospects };
+}
+
+async function readBoard(sport: MockSport, year: number): Promise<Prospect[]> {
+  const { data } = await (await db()).from("draft_prospects").select("rank, name, position, school, espn_id").eq("sport", sport).eq("draft_year", year).order("rank").limit(600);
+  return ((data ?? []) as any[]).map((r) => ({ id: String(r.espn_id ?? `r${r.rank}`), rank: r.rank, name: r.name, position: r.position, school: r.school }));
+}
+
+const LEAGUE_PATH: Record<MockSport, [string, string]> = { nfl: ["football", "nfl"], nba: ["basketball", "nba"], nhl: ["hockey", "nhl"], mlb: ["baseball", "mlb"] };
+
+/** ESPN's draft board for the year: the athletes list, each resolved for name, position, school and rank. */
+export async function importFromEspn(sport: MockSport, year: number) {
+  const { espnJsonAny } = await import("./espn-http.server");
+  const [group, league] = LEAGUE_PATH[sport];
+  const base = `https://sports.core.api.espn.com/v2/sports/${group}/leagues/${league}/seasons/${year}/draft`;
+  const list = await espnJsonAny<any>([`${base}/athletes?limit=500`]).catch(() => null);
+  const refs: string[] = ((list?.items ?? []) as any[]).map((i) => String(i.$ref ?? "")).filter(Boolean).slice(0, 400);
+  if (!refs.length) return { imported: 0 };
+  const rows: { name: string; position: string; school: string; espnId: string; rank: number | null; order: number }[] = [];
+  for (let i = 0; i < refs.length; i += 20) {
+    const part = await Promise.all(refs.slice(i, i + 20).map((r) => espnJsonAny<any>([r.replace(/^http:/, "https:")]).catch(() => null)));
+    part.forEach((a, k) => {
+      if (!a) return;
+      const name = String(a.displayName ?? a.fullName ?? "").trim();
+      if (!name) return;
+      const attrs = (a.attributes ?? []) as { name?: string; value?: unknown; displayValue?: string }[];
+      const rankAttr = attrs.find((x) => /rank/i.test(String(x.name ?? "")) && !/pos/i.test(String(x.name ?? "")));
+      const rank = Number(rankAttr?.value ?? a.rank ?? a.overallRank ?? NaN);
+      rows.push({
+        name, position: String(a.position?.abbreviation ?? a.position?.name ?? "").toUpperCase().slice(0, 6),
+        school: String(a.college?.shortName ?? a.college?.name ?? a.team?.shortDisplayName ?? a.team?.location ?? ""),
+        espnId: String(a.id ?? ""), rank: Number.isFinite(rank) && rank > 0 ? rank : null, order: i + k,
+      });
+    });
+  }
+  if (rows.length < 20) return { imported: 0 };
+  rows.sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.order - b.order);
+  await saveBoard(sport, year, rows.map((r, i) => ({ rank: i + 1, name: r.name, position: r.position, school: r.school, espn_id: r.espnId || null })), "espn");
+  return { imported: rows.length };
+}
+
+async function saveBoard(sport: MockSport, year: number, rows: { rank: number; name: string; position: string; school: string; espn_id: string | null }[], source: string) {
+  const conn = await db();
+  await conn.from("draft_prospects").delete().eq("sport", sport).eq("draft_year", year);
+  for (let i = 0; i < rows.length; i += 200) {
+    const { error } = await conn.from("draft_prospects").insert(rows.slice(i, i + 200).map((r) => ({ ...r, sport, draft_year: year, source, updated_at: new Date().toISOString() })));
+    if (error) throw new Error(error.message);
+  }
+}
+
+/** Site admin pastes a board: one prospect per line, "Name, POS, School". */
+export async function saveBoardText(sport: MockSport, text: string) {
+  const year = draftYear(sport);
+  const rows = parseBoard(text);
+  if (rows.length < 5) throw new Error("Paste at least 5 prospects, one per line: Name, POS, School.");
+  await saveBoard(sport, year, rows.map((r) => ({ ...r, espn_id: null })), "admin");
+  return { saved: rows.length, year };
+}

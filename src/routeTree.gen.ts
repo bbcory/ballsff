@@ -24,6 +24,8 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as StatusRouteImport } from './routes/status'
+import { Route as RealMockRouteImport } from './routes/real-mock'
+import { Route as OpenLeaguesRouteImport } from './routes/open-leagues'
 import { Route as BracketsRouteImport } from './routes/brackets'
 import { Route as WrappedRouteImport } from './routes/wrapped'
 import { Route as StubsRouteImport } from './routes/stubs'
@@ -299,6 +301,16 @@ const StartRoute = StartRouteImport.update({
 const StatusRoute = StatusRouteImport.update({
   id: '/status',
   path: '/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealMockRoute = RealMockRouteImport.update({
+  id: '/real-mock',
+  path: '/real-mock',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpenLeaguesRoute = OpenLeaguesRouteImport.update({
+  id: '/open-leagues',
+  path: '/open-leagues',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BracketsRoute = BracketsRouteImport.update({
@@ -1377,6 +1389,8 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
+  '/real-mock': typeof RealMockRoute
+  '/open-leagues': typeof OpenLeaguesRoute
   '/brackets': typeof BracketsRoute
   '/wrapped': typeof WrappedRoute
   '/stubs': typeof StubsRouteWithChildren
@@ -1593,6 +1607,8 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
+  '/real-mock': typeof RealMockRoute
+  '/open-leagues': typeof OpenLeaguesRoute
   '/brackets': typeof BracketsRoute
   '/wrapped': typeof WrappedRoute
   '/support': typeof SupportRoute
@@ -1810,6 +1826,8 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
+  '/real-mock': typeof RealMockRoute
+  '/open-leagues': typeof OpenLeaguesRoute
   '/brackets': typeof BracketsRoute
   '/wrapped': typeof WrappedRoute
   '/stubs': typeof StubsRouteWithChildren
@@ -2031,6 +2049,8 @@ export interface FileRouteTypes {
     | '/shop'
     | '/start'
     | '/status'
+    | '/real-mock'
+    | '/open-leagues'
     | '/brackets'
     | '/wrapped'
     | '/stubs'
@@ -2247,6 +2267,8 @@ export interface FileRouteTypes {
     | '/shop'
     | '/start'
     | '/status'
+    | '/real-mock'
+    | '/open-leagues'
     | '/brackets'
     | '/wrapped'
     | '/support'
@@ -2463,6 +2485,8 @@ export interface FileRouteTypes {
     | '/shop'
     | '/start'
     | '/status'
+    | '/real-mock'
+    | '/open-leagues'
     | '/brackets'
     | '/wrapped'
     | '/stubs'
@@ -2683,6 +2707,8 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   StartRoute: typeof StartRoute
   StatusRoute: typeof StatusRoute
+  RealMockRoute: typeof RealMockRoute
+  OpenLeaguesRoute: typeof OpenLeaguesRoute
   BracketsRoute: typeof BracketsRoute
   WrappedRoute: typeof WrappedRoute
   StubsRoute: typeof StubsRouteWithChildren
@@ -2868,6 +2894,20 @@ declare module '@tanstack/react-router' {
       path: '/status'
       fullPath: '/status'
       preLoaderRoute: typeof StatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-mock': {
+      id: '/real-mock'
+      path: '/real-mock'
+      fullPath: '/real-mock'
+      preLoaderRoute: typeof RealMockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/open-leagues': {
+      id: '/open-leagues'
+      path: '/open-leagues'
+      fullPath: '/open-leagues'
+      preLoaderRoute: typeof OpenLeaguesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/brackets': {
@@ -4617,6 +4657,8 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   StartRoute: StartRoute,
   StatusRoute: StatusRoute,
+  RealMockRoute: RealMockRoute,
+  OpenLeaguesRoute: OpenLeaguesRoute,
   BracketsRoute: BracketsRoute,
   WrappedRoute: WrappedRoute,
   StubsRoute: StubsRouteWithChildren,

@@ -5,7 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
 import { storedActiveLeagueId } from "@/lib/my-team-cache";
-import { ChevronLeft, RefreshCw } from "lucide-react";
+import { ChevronLeft, RefreshCw, Share2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -211,6 +212,29 @@ function MatchupDetail() {
                   className={`h-3.5 w-3.5 ${board.isFetching || homeWeek.isFetching || awayWeek.isFetching ? "animate-spin" : ""}`}
                 />
               </button>
+              {game && (
+                <button
+                  type="button"
+                  aria-label="Share this matchup"
+                  onClick={() => {
+                    const [l, r] = sides;
+                    const ls = l?.data?.actual ?? l?.board?.actual ?? 0;
+                    const rs = r?.data?.actual ?? r?.board?.actual ?? 0;
+                    const final = leftPlay.live + leftPlay.left + rightPlay.live + rightPlay.left === 0;
+                    const f1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
+                    void import("@/lib/finale-card").then((m) => m.shareFinaleCard({
+                      kicker: `Week ${week} · ${activeLeague?.name ?? "Fantasy"}`,
+                      title: `${leftName} vs ${rightName}`,
+                      big: `${f1(ls)}–${f1(rs)}`,
+                      bigLabel: final ? (ls > rs ? `${leftName} wins` : rs > ls ? `${rightName} wins` : "Tie game") : `Live · ${leftPlay.live + rightPlay.live} playing, ${leftPlay.left + rightPlay.left} to go`,
+                      sub: activeLeague?.name,
+                    }, `matchup-week-${week}.png`)).catch(() => toast.error("Couldn't make that image."));
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                </button>
+              )}
               {LIVE_ACTIVITIES_ENABLED && game && activeLeagueId && (
                 <LiveActivityButton
                   sport="fantasy"
