@@ -631,7 +631,7 @@ function ScoreboardPage() {
 /** One big tile in the More sheet. */
 function MoreTile({ icon: Icon, label, hint, ...link }: { icon: typeof Trophy; label: string; hint: string; to: string; params?: Record<string, string>; search?: Record<string, unknown> }) {
   return (
-    <Link {...(link as never)} className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface-2/60 px-1 text-center active:bg-surface-2">
+    <Link {...(link as unknown as Record<string, never>)} className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface-2/60 px-1 text-center active:bg-surface-2">
       <Icon className="h-5 w-5 text-primary" />
       <span className="text-[12px] font-bold">{label}</span>
       <span className="text-[10px] leading-tight text-muted-foreground">{hint}</span>
