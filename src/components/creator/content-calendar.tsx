@@ -1,3 +1,4 @@
+import { xLength } from "@/lib/x-post";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -252,14 +253,14 @@ function PostSheet({ row, names, data, onClose }: { row: Row | null; names: Map<
           </section>}
           {row.platform !== "x" && mine && !admin && !["approved", "posted"].includes(row.status) && <p className="text-xs text-muted-foreground">Build it in the editor and submit it. Once the admin approves, post it on {APP_NAME[row.platform]} and mark it posted here.</p>}
 
-          <label className="block space-y-1"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text" : "Caption"}</span><span className={caption.length > limit ? "text-destructive" : ""}>{caption.length}/{limit}</span></span><textarea aria-label="Caption" value={caption} disabled={!canEdit || row.status === "posted"} onChange={(e) => setCaption(e.target.value)} className="min-h-32 w-full rounded-md border border-border bg-background p-3 text-sm" /></label>
+          <label className="block space-y-1"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text" : "Caption"}</span><span className={capLen(caption, row.platform) > limit ? "text-destructive" : ""}>{capLen(caption, row.platform)}/{limit}</span></span><textarea aria-label="Caption" value={caption} disabled={!canEdit || row.status === "posted"} onChange={(e) => setCaption(e.target.value)} className="min-h-32 w-full rounded-md border border-border bg-background p-3 text-sm" /></label>
           <label className="block space-y-1"><span className="text-[10px] font-bold uppercase text-muted-foreground">Notes for the team</span><textarea aria-label="Notes" value={notes} maxLength={500} disabled={!canEdit} onChange={(e) => setNotes(e.target.value)} className="min-h-16 w-full rounded-md border border-border bg-background p-3 text-sm" /></label>
           {admin && <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1 text-[10px] font-bold uppercase text-muted-foreground">Time (ET)<input type="time" aria-label="Post time" value={time} onChange={(e) => setTime(e.target.value)} className="h-10 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground" /></label>
             <label className="space-y-1 text-[10px] font-bold uppercase text-muted-foreground">Assigned to<select aria-label="Assign to" value={row.assignee ?? ""} onChange={(e) => void run(() => update({ data: { id: row.id, assignee: e.target.value || null } }), e.target.value ? "Assigned" : "Unassigned")} className="h-10 w-full rounded-md border border-border bg-background px-2 text-sm normal-case text-foreground"><option value="">Nobody</option>{(t.data ?? []).map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name || m.username}</option>)}</select></label>
           </div>}
           {!admin && row.assignee && <p className="text-xs text-muted-foreground">Assigned to {data.names[row.assignee] ?? "a creator"}.</p>}
-          {canEdit && row.status !== "posted" && <Button variant="secondary" className="w-full" disabled={busy || caption.length > limit} onClick={() => void save()}>Save changes</Button>}
+          {canEdit && row.status !== "posted" && <Button variant="secondary" className="w-full" disabled={busy || capLen(caption, row.platform) > limit} onClick={() => void save()}>Save changes</Button>}
         </div>
       </SheetContent>
     </Sheet>
@@ -288,7 +289,7 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
   }
   async function go(kind: "approve" | "submit") {
     if (!api.current) { toast.error("The editor is still loading."); return; }
-    if (caption.length > limit) { toast.error(`Keep it to ${limit} characters.`); return; }
+    if (capLen(caption, row.platform) > limit) { toast.error(`Keep it to ${limit} characters.`); return; }
     setBusy(true);
     try {
       const config = api.current.config;
@@ -308,7 +309,7 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
         <AppBadge platform={row.platform} /><p className="min-w-0 flex-1 truncate font-semibold">{row.title} <span className="font-normal text-muted-foreground">· {niceDay(row.day)} {label12(row.post_time)} ET</span></p>
         {admin ? <Button disabled={busy} onClick={() => void go("approve")}><Check className="h-4 w-4" />{busy ? "Saving…" : row.platform === "x" ? "Approve & schedule" : "Approve"}</Button> : mine ? <Button disabled={busy} onClick={() => void go("submit")}><Send className="h-4 w-4" />{busy ? "Sending…" : "Submit for approval"}</Button> : null}
       </div>
-      <div className="mx-auto mt-2 max-w-[1440px]"><label className="block"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text (goes out with the graphic)" : "TikTok caption (copy it when you post)"}</span><span className={caption.length > limit ? "text-destructive" : ""}>{caption.length}/{limit}</span></span><textarea aria-label="Post text" value={caption} onChange={(e) => onCaption(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-border bg-surface p-2 text-sm" /></label></div>
+      <div className="mx-auto mt-2 max-w-[1440px]"><label className="block"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text (goes out with the graphic)" : "TikTok caption (copy it when you post)"}</span><span className={capLen(caption, row.platform) > limit ? "text-destructive" : ""}>{capLen(caption, row.platform)}/{limit}</span></span><textarea aria-label="Post text" value={caption} onChange={(e) => onCaption(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-border bg-surface p-2 text-sm" /></label></div>
     </div>
     <div className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6"><Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening the editor…</LoadingLine>}>
       {appPost ? <AppPostBuilder initial={initial ?? undefined} calendarApi={api} /> : trade ? <TradePostBuilder initial={initial ?? undefined} calendarApi={api} /> : <GraphicBuilder savedConfig={initial ?? undefined} calendarApi={api} />}
@@ -329,4 +330,9 @@ function ResearchSheet({ open, onClose }: { open: boolean; onClose: () => void }
       </div>
     </SheetContent>
   </Sheet>;
+}
+
+/** X counts links as 23 and emoji as 2; other platforms count plain characters. */
+function capLen(text: string, platform: string) {
+  return platform === "x" ? xLength(text) : text.length;
 }

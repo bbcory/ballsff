@@ -273,10 +273,25 @@ export async function claimLiveWatchFor(db: any, userId: string, sport: string, 
   const { getSportGameRow } = await import("./sports-scores.server");
   const game = await getSportGameRow(sport as never, gameId, competition).catch(() => null);
   if (!game || (game as any).status !== "in") return { amount: 0, reason: "not_live" as const };
+  // The minutes are timed on the server from when the page first said "watching", not by the phone.
+  const { LIVE_WATCH_MINUTES } = await import("./points");
+  const { data: start, error: startErr } = await db.from("live_watch_starts").select("started_at").eq("user_id", userId).eq("game_id", `${sport}:${gameId}`).maybeSingle();
+  if (!startErr) {
+    if (!start) return { amount: 0, reason: "not_started" as const };
+    if (Date.now() - new Date(start.started_at).getTime() < LIVE_WATCH_MINUTES * 60_000 - 20_000) return { amount: 0, reason: "too_soon" as const };
+  }
+  // One claim at a time per person, so fast repeated calls can't slip past the daily count.
+  const { takeRate } = await import("./rate-limit.server");
+  if (!(await takeRate(`live-watch-claim:${userId}`, 5, 1))) return { amount: 0, reason: "limit" as const };
   const { count } = await db.from("predict_ledger").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("ref_type", "live_watch").like("ref_id", `${today}:%`);
   if (Number(count ?? 0) >= LIVE_WATCH_PER_DAY) return { amount: 0, reason: "limit" as const };
   const amount = await awardOnce(db, userId, EARN.liveWatch, "live_watch", "live_watch", `${today}:${sport}:${gameId}`.slice(0, 120));
   return { amount, reason: "ok" as const };
+}
+
+/** The live game page opened: remember when (the first time today) so the claim can be timed. */
+export async function startLiveWatchFor(db: any, userId: string, sport: string, gameId: string) {
+  await db.from("live_watch_starts").upsert({ user_id: userId, game_id: `${sport}:${gameId}`, started_at: new Date().toISOString() }, { onConflict: "user_id,game_id", ignoreDuplicates: true });
 }
 
 /* --------------------------------------------------------------- sync */
@@ -286,11 +301,12 @@ export async function syncPoints(db: any, userId: string) {
   const events: PointsEvent[] = [];
   const today = easternDay();
   let p = await getProgress(db, userId);
-  if (p) {
-    p = await dailyCheckin(db, userId, p, today, events);
-    await relaunchGift(db, userId, p, events);
-  }
-  const challenges = await challengeState(db, userId, today, events);
+  if (p) p = await dailyCheckin(db, userId, p, today, events);
+  // The relaunch gift and the challenge checks don't depend on each other: run them together.
+  const [, challenges] = await Promise.all([
+    p ? relaunchGift(db, userId, p, events) : Promise.resolve(null),
+    challengeState(db, userId, today, events),
+  ]);
   await syncLevel(db, userId, events);
   return { events, challenges, progress: p ? await getProgress(db, userId) : null, today };
 }

@@ -77,6 +77,17 @@ export const getPointsHub = createServerFn({ method: "POST" })
     return pointsHub(db, context.userId);
   });
 
+/** The live game page is open and visible: start the server-side watch timer. */
+export const startLiveWatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; gameId: string }) => z.object({ sport: z.string().min(2).max(20), gameId: z.string().min(1).max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { startLiveWatchFor } = await import("./points.server");
+    await startLiveWatchFor(db, context.userId, data.sport, data.gameId).catch(() => null);
+    return { ok: true };
+  });
+
 /** Following a live game for a few minutes. The server checks the game is live right now. */
 export const claimLiveWatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

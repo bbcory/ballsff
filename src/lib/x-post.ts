@@ -81,3 +81,24 @@ export async function postImageToX(keys: XKeys, imageBase64: string, text: strin
   const id = (JSON.parse(body) as { data?: { id?: string } }).data?.id ?? "";
   return { id, url: id ? `https://x.com/i/web/status/${id}` : null };
 }
+
+/**
+ * Length the way X counts it: every link is 23, most emoji and CJK characters
+ * are 2, everything else 1. (Plain .length undercounts emoji and overcounts links.)
+ */
+export function xLength(text: string): number {
+  const withoutUrls = (text ?? "").replace(/https?:\/\/\S+/gi, "");
+  const urls = ((text ?? "").match(/https?:\/\/\S+/gi) ?? []).length;
+  let n = urls * 23;
+  // Count each emoji sequence (with joiners, skin tones and variation selectors) once, as 2.
+  const seq = /\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})?(?:‍\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})?)*/gu;
+  const emoji = withoutUrls.match(seq) ?? [];
+  n += emoji.length * 2;
+  for (const ch of withoutUrls.replace(seq, "")) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp === 0xfe0f || cp === 0x200d) continue;
+    const light = cp <= 4351 || (cp >= 8192 && cp <= 8205) || (cp >= 8208 && cp <= 8223) || (cp >= 8242 && cp <= 8247);
+    n += light ? 1 : 2;
+  }
+  return n;
+}

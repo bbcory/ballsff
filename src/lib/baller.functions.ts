@@ -155,6 +155,9 @@ export const askBaller = createServerFn({ method: "POST" })
       result = await s.callBaller(data.mode, ctx, data.question, history, data.tagged);
     } catch (e) {
       await db.rpc("baller_refund", { _uid: context.userId, _day: day, _mode: data.mode });
+      // The person gets their question back, but tokens already spent still count toward the $90 cap.
+      const spent = Number((e as { ballerMicros?: number })?.ballerMicros ?? 0);
+      if (spent > 0) await s.recordSpend(db, data.mode, spent).catch(() => null);
       throw e;
     }
     await s.recordSpend(db, data.mode, result.micros);

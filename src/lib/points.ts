@@ -542,3 +542,19 @@ export function goalStatus(history: PointsEntry[], now = Date.now()): GoalStatus
 export function earnedSince(history: PointsEntry[], since: number): number {
   return history.reduce((n, h) => (h.amount > 0 && Date.parse(h.at) >= since ? n + h.amount : n), 0);
 }
+
+/** Milliseconds until the next Eastern midnight (when free packs, check-ins and daily challenges reset). */
+export function msUntilEasternMidnight(now = Date.now()): number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(new Date(now));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const elapsed = ((get("hour") % 24) * 3600 + get("minute") * 60 + get("second")) * 1000;
+  return Math.max(0, 86_400_000 - elapsed);
+}
+
+/** "3h 12m" / "12m" until the daily reset. */
+export function resetCountdown(now = Date.now()): string {
+  const mins = Math.ceil(msUntilEasternMidnight(now) / 60_000);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}

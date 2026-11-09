@@ -130,6 +130,17 @@ export const updateCalendarItem = createServerFn({ method: "POST" })
     if (row.status === "approved" && (data.config !== undefined || data.caption !== undefined) && !admin) patch["status"] = "submitted";
     const { error } = await conn.from("content_calendar").update(patch).eq("id", data.id);
     if (error) throw new Error("Couldn't save this post.");
+    // The admin left a note or sent the post back: tell the creator, so they don't have to keep checking.
+    const noteChanged = admin && data.notes !== undefined && data.notes.trim() && data.notes !== row.notes;
+    const sentBack = admin && (data.status === "planned" || data.status === "ready") && (row.status === "submitted" || row.status === "approved");
+    if (row.assignee && row.assignee !== context.userId && (noteChanged || sentBack)) {
+      const { notify } = await import("./notify.server");
+      await notify([row.assignee], "league_announcements", {
+        title: sentBack ? `Sent back: ${row.title}` : `New note on ${row.title}`,
+        body: (noteChanged ? data.notes!.trim() : "Open the calendar to see what changed.").slice(0, 200),
+        path: "/admin/creator",
+      }).catch(() => null);
+    }
     if (data.assignee && data.assignee !== context.userId) {
       const { notify } = await import("./notify.server");
       await notify([data.assignee], "league_announcements", { title: `New post job: ${row.title}`, body: `${row.platform === "x" ? "X" : row.platform === "tiktok" ? "TikTok" : "Instagram"} · ${row.day} at ${row.post_time} ET. Open the calendar in Creator Studio.`, path: "/admin/creator" }).catch(() => null);
@@ -220,7 +231,8 @@ export const approveCalendarItem = createServerFn({ method: "POST" })
       image_path = `${row.id}.${ext}`;
       const { error } = await conn.storage.from(s.BUCKET).upload(image_path, bytes, { contentType: data.mime, upsert: true });
       if (error) throw new Error("Couldn't save the graphic for posting. Try again.");
-      if (data.caption.length > 280) throw new Error("X posts are 280 characters or fewer.");
+      const { xLength } = await import("./x-post");
+      if (xLength(data.caption) > 280) throw new Error("X posts are 280 characters or fewer (links count as 23, most emoji as 2).");
     }
     await conn.from("content_calendar").update({ status: "approved", caption: data.caption, config: data.config, image_path, approved_by: context.userId, approved_at: now(), error: null, reminded_at: null, updated_at: now() }).eq("id", data.id);
     if (row.assignee && row.assignee !== context.userId && row.platform !== "x") {
@@ -230,8 +242,14 @@ export const approveCalendarItem = createServerFn({ method: "POST" })
     const due = row.platform === "x" && Date.parse(row.post_at) <= Date.now();
     if (due) {
       const { row: fresh } = await rowFor(data.id);
-      const posted = await s.publishX(fresh);
-      return { ok: true, posted: posted.url };
+      try {
+        const posted = await s.publishX(fresh);
+        return { ok: true, posted: posted.url };
+      } catch (e) {
+        // The 2-minute timer got there first — that's fine, it's going out.
+        if (e instanceof s.AlreadySending) return { ok: true, posted: null };
+        throw e;
+      }
     }
     return { ok: true, posted: null };
   });
@@ -247,6 +265,7 @@ export const postCalendarNow = createServerFn({ method: "POST" })
     if (row.platform !== "x") throw new Error("Only X posts publish from here.");
     if (!["approved", "failed"].includes(row.status)) throw new Error("Approve this post first.");
     try { return { ok: true, url: (await s.publishX(row)).url }; } catch (e) {
+      if (e instanceof s.AlreadySending) throw new Error("This post is already going out. Refresh in a moment.");
       const message = e instanceof Error ? e.message : "X post failed.";
       await conn.from("content_calendar").update({ status: "failed", error: message, updated_at: now() }).eq("id", data.id);
       throw new Error(message);

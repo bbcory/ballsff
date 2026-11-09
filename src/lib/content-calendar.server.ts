@@ -259,32 +259,83 @@ export async function remindDue(now = Date.now()) {
 
 /* ----------------------------------------------------------- publishing */
 
-/** Post one approved X item now. */
+/** Thrown when someone else (the timer, another tap) is already sending this post. */
+export class AlreadySending extends Error {
+  constructor() {
+    super("This post is already being sent.");
+  }
+}
+
+/**
+ * Post one approved X item now. The row is claimed first (approved/failed →
+ * posting) in one conditional update, so the timer, "Publish now" and approving
+ * a late post can never send the same post twice.
+ */
 export async function publishX(row: CalendarRow) {
   const conn = await db();
   const { postImageToX, xKeysFrom } = await import("./x-post");
   const keys = xKeysFrom(process.env as Record<string, string | undefined>);
   if (!keys) throw new Error("X isn't connected yet. Add the four X_ secrets in Lovable Cloud.");
   if (!row.image_path) throw new Error("No approved graphic saved for this post. Approve it again.");
-  const { data: file, error } = await conn.storage.from(BUCKET).download(row.image_path);
-  if (error || !file) throw new Error("The approved graphic is missing. Approve it again.");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  const posted = await postImageToX(keys, btoa(bin), row.caption);
-  await conn.from("content_calendar").update({ status: "posted", posted_at: new Date().toISOString(), post_url: posted.url, error: null, image_path: null, updated_at: new Date().toISOString() }).eq("id", row.id);
+  const { data: claimed } = await conn
+    .from("content_calendar")
+    .update({ status: "posting", updated_at: new Date().toISOString() })
+    .eq("id", row.id)
+    .in("status", ["approved", "failed"])
+    .select("id")
+    .maybeSingle();
+  if (!claimed) throw new AlreadySending();
+  let posted: Awaited<ReturnType<typeof postImageToX>>;
+  try {
+    const { data: file, error } = await conn.storage.from(BUCKET).download(row.image_path);
+    if (error || !file) throw new Error("The approved graphic is missing. Approve it again.");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    posted = await postImageToX(keys, btoa(bin), row.caption);
+  } catch (e) {
+    // Not sent: hand the post back so it can be retried (callers decide approved vs failed).
+    await conn.from("content_calendar").update({ status: "approved", updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "posting");
+    throw e;
+  }
+  const { error: saveErr } = await conn.from("content_calendar").update({ status: "posted", posted_at: new Date().toISOString(), post_url: posted.url, error: null, image_path: null, updated_at: new Date().toISOString() }).eq("id", row.id);
+  if (saveErr) {
+    // It's live on X; never let it be sent again. Keep the link so the admin can see it.
+    await conn.from("content_calendar").update({ status: "posted", post_url: posted.url, error: `Posted, but saving failed: ${saveErr.message}`.slice(0, 400) }).eq("id", row.id);
+  }
   await conn.storage.from(BUCKET).remove([row.image_path]).catch(() => null);
   return posted;
+}
+
+/** How late a post may still go out, by kind: previews go stale fast, recaps and evergreen posts don't. */
+export function lateWindowMs(kind: string) {
+  if (/preview|tonight|slate|start_sit|lineup|gameday|kickoff/i.test(kind)) return 30 * 60_000;
+  if (/live|moment/i.test(kind)) return 3 * 3_600_000;
+  return 6 * 3_600_000;
 }
 
 /** Every 2 minutes: approved X posts whose time has come (up to 6 hours late). */
 export async function publishDue(now = Date.now()) {
   const conn = await db();
-  const { data } = await conn.from("content_calendar").select("*").eq("platform", "x").eq("status", "approved").lte("post_at", new Date(now).toISOString()).gte("post_at", new Date(now - 6 * 3_600_000).toISOString()).order("post_at").limit(3);
-  const rows = (data ?? []) as CalendarRow[];
+  // A send that died halfway (worker stopped) stays "posting": flag it instead of risking a double post.
+  const { data: stuck } = await conn.from("content_calendar").select("id, title").eq("platform", "x").eq("status", "posting").lt("updated_at", new Date(now - 15 * 60_000).toISOString());
+  for (const r of (stuck ?? []) as { id: string; title: string }[]) {
+    await conn.from("content_calendar").update({ status: "failed", error: "Sending was interrupted. Check X before posting it again.", updated_at: new Date(now).toISOString() }).eq("id", r.id).eq("status", "posting");
+  }
+  const { data } = await conn.from("content_calendar").select("*").eq("platform", "x").eq("status", "approved").lte("post_at", new Date(now).toISOString()).gte("post_at", new Date(now - 6 * 3_600_000).toISOString()).order("post_at").limit(6);
+  const all = (data ?? []) as CalendarRow[];
+  // Past its window (a "tonight" preview hours late): mark it missed and tell the admin instead of posting.
+  const rows: CalendarRow[] = [];
+  for (const r of all) {
+    if (now - Date.parse(r.post_at) <= lateWindowMs(r.kind)) { rows.push(r); continue; }
+    await conn.from("content_calendar").update({ status: "failed", error: "Missed: too late to post this one. Reschedule it or post it now if it still fits.", updated_at: new Date(now).toISOString() }).eq("id", r.id).eq("status", "approved");
+    const { notify } = await import("./notify.server");
+    await notify(await adminIds(), "league_announcements", { title: `X post missed: ${r.title}`, body: "It was too late to go out. Open the calendar to reschedule it.", path: "/admin/creator" }).catch(() => null);
+  }
   let posted = 0, failed = 0;
-  for (const r of rows) {
+  for (const r of rows.slice(0, 3)) {
     try { await publishX(r); posted++; } catch (e) {
+      if (e instanceof AlreadySending) continue;
       failed++;
       const message = e instanceof Error ? e.message : "X post failed.";
       const retry = /rate limit/i.test(message);

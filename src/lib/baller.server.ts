@@ -304,6 +304,7 @@ export async function callBaller(
   const deadline = Date.now() + (mode === "deep" ? 75_000 : 35_000);
   let answerInput: J = null;
 
+  try {
   for (let step = 0; step < steps && answerInput == null; step++) {
     const last = step === steps - 1 || Date.now() > deadline - 12_000;
     const j = await postMessages(key, {
@@ -323,6 +324,12 @@ export async function callBaller(
     messages.push({ role: "assistant", content: blocks });
     const results = await Promise.all(calls.map(async (c) => ({ type: "tool_result", tool_use_id: c.id, content: (await tools.runTool(ctx, c.name, c.input)).slice(0, 6000) })));
     messages.push({ role: "user", content: results });
+  }
+  // No answer (the model declined or stopped early): a clear message, and the question is refunded.
+  if (answerInput == null) throw new Error("I couldn't answer that one. Try asking it a different way.");
+  } catch (e) {
+    // Steps that already ran were billed: carry their cost out so it still counts toward the monthly cap.
+    throw Object.assign(e instanceof Error ? e : new Error("Big Baller couldn't answer that. Try again."), { ballerMicros: costMicros(mode, usage) });
   }
 
   const raw = (answerInput ?? {}) as J;

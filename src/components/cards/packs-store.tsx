@@ -1,3 +1,4 @@
+import { resetCountdown } from "@/lib/points";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -271,7 +272,7 @@ export function PacksStore() {
           ) : (
             <div className="grid gap-2">
               <Button type="button" className="h-12 text-base" disabled={data.freeLeft <= 0} onClick={() => void open(true)}>
-                <Gift className="h-5 w-5" /> {data.freeLeft > 50 ? "Open a free pack" : data.freeLeft > 1 ? `Open a free pack · ${data.freeLeft} left today` : data.freeLeft > 0 ? "Open today's free pack" : "Free pack opened · back tomorrow"}
+                <Gift className="h-5 w-5" /> {data.freeLeft > 50 ? "Open a free pack" : data.freeLeft > 1 ? `Open a free pack · ${data.freeLeft} left today` : data.freeLeft > 0 ? "Open today's free pack" : `Free pack opened · next in ${resetCountdown()}`}
               </Button>
               <Button type="button" variant="secondary" className="h-12" disabled={!canBuy} onClick={() => void open(false)}>
                 <Coins className="h-4 w-4" /> Open a pack · {data.prices[sport].toLocaleString()} BB

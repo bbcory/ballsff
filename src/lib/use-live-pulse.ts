@@ -57,6 +57,8 @@ export function useLiveWatchReward(sport: SportKey, gameId: string, competition:
     let seen = 0;
     let last = Date.now();
     let done = false;
+    // Start the server's clock; the claim later is only paid once the server agrees the minutes have passed.
+    void import("./points.functions").then(({ startLiveWatch }) => startLiveWatch({ data: { sport, gameId } })).catch(() => undefined);
     const timer = window.setInterval(() => {
       const now = Date.now();
       if (document.visibilityState === "visible") seen += now - last;
