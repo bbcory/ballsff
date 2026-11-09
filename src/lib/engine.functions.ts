@@ -953,6 +953,8 @@ async function playoffs() {
   return await import("./playoffs.server");
 }
 
+const maintainedAt = new Map<string, number>();
+
 export const leaguePlayoffs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)
@@ -960,7 +962,12 @@ export const leaguePlayoffs = createServerFn({ method: "POST" })
     await assertMember(data.leagueId, context.userId);
     if (isDailySport(await leagueSport(data.leagueId))) return (await import("./hoops.server")).getHoopsPlayoffs(data.leagueId);
     const p = await playoffs();
-    await p.maintainPlayoffs(data.leagueId).catch(() => null);
+    // The weekly job keeps the bracket moving; a view only nudges it at most every 15 minutes per league.
+    const last = maintainedAt.get(data.leagueId) ?? 0;
+    if (Date.now() - last > 15 * 60_000) {
+      maintainedAt.set(data.leagueId, Date.now());
+      await p.maintainPlayoffs(data.leagueId).catch(() => null);
+    }
     return p.getPlayoffs(data.leagueId);
   });
 

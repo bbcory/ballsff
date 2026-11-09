@@ -5,6 +5,7 @@
  * is_playoff = true and a round_name.
  */
 import { currentWeek, getStandings, leagueWeeks, snapshotWeekScores } from "./lineup.server";
+import { seedOrder } from "./playoff-mode";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -33,8 +34,9 @@ export function roundsFor(teams: number) {
   return Math.max(1, Math.ceil(Math.log2(Math.max(2, teams))));
 }
 
+/** round is 0-based, so the last round (totalRounds - 1) is the Championship. */
 export function roundLabel(round: number, totalRounds: number) {
-  const left = totalRounds - round;
+  const left = totalRounds - 1 - round;
   if (left === 0) return "Championship";
   if (left === 1) return "Semifinal";
   if (left === 2) return "Quarterfinal";
@@ -147,18 +149,10 @@ export async function buildPlayoffBracket(leagueId: string) {
 
   // Byes: the top seeds sit out round one when the field is not a power of two.
   const byes = bracketSize - seeds.length;
-  let alive: (string | null)[] = [];
   const bySeed = [...seeds].sort((a, b) => a.seed - b.seed).map((s) => s.team_id);
-  for (let i = 0; i < bracketSize; i++) {
-    const seedNo = i + 1;
-    alive.push(seedNo <= seeds.length ? bySeed[seedNo - 1]! : null);
-  }
-  // Standard bracket pairing: 1 v N, 2 v N-1 ...
-  let slots: (string | null)[] = [];
-  for (let i = 0; i < bracketSize / 2; i++) {
-    slots.push(alive[i]!);
-    slots.push(alive[bracketSize - 1 - i]!);
-  }
+  // Standard bracket order (1 v 8, 4 v 5, 2 v 7, 3 v 6): the top seeds only meet in the final,
+  // and with byes the 1 seed plays the lowest seed left.
+  let slots: (string | null)[] = seedOrder(bracketSize).map((sd) => (sd <= seeds.length ? bySeed[sd - 1]! : null));
 
   let champion: string | null = null;
 
@@ -236,6 +230,12 @@ export async function getPlayoffs(leagueId: string) {
     : { data: [] };
   const score = (teamId: string, week: number) =>
     Number((scores ?? []).find((s) => s.team_id === teamId && s.week === week)?.actual ?? 0);
+  // Teams that missed the playoffs still score each week: the consolation ladder reads these.
+  const consolationIds = seeds.filter((s) => s.bracket !== "championship").map((s) => s.team_id as string);
+  const pastWeeks = cfg.weeks.filter((w) => w < nowWeek);
+  const { data: consScores } = consolationIds.length && pastWeeks.length
+    ? await db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).in("team_id", consolationIds).in("week", pastWeeks)
+    : { data: [] as { team_id: string; week: number; actual: number }[] };
 
   return {
     season,
@@ -270,6 +270,7 @@ export async function getPlayoffs(leagueId: string) {
       },
       final: g.week < nowWeek,
     })),
+    consolationScores: (consScores ?? []).map((r) => ({ teamId: r.team_id as string, week: r.week as number, points: Number(r.actual ?? 0) })),
   };
 }
 
@@ -291,11 +292,7 @@ export async function getProjectedBracket(leagueId: string) {
     const t = field[i];
     bySeed.push(t ? { teamId: t.id, seed: i + 1, name: t.name, logo: t.logo_url ?? null } : null);
   }
-  let slots: Entry[] = [];
-  for (let i = 0; i < bracketSize / 2; i++) {
-    slots.push(bySeed[i] ?? null);
-    slots.push(bySeed[bracketSize - 1 - i] ?? null);
-  }
+  let slots: Entry[] = seedOrder(bracketSize).map((sd) => bySeed[sd - 1] ?? null);
 
   const rounds: {
     round: number;
@@ -367,6 +364,27 @@ export async function maintainPlayoffs(leagueId: string) {
           .map((s) => s.team_id as string),
       })
       .catch(() => null);
+
+    // Round stakes for this week's games, and eliminations from last week's.
+    try {
+      const { buildBracketView, playoffSituation } = await import("./playoff-mode");
+      const po = await getPlayoffs(leagueId);
+      const seedsIn = po.seeds.map((x) => ({ teamId: x.teamId, seed: x.seed, bracket: x.bracket }));
+      const view = buildBracketView({
+        seeds: seedsIn, weeks: po.playoffWeeks, nowWeek,
+        games: po.games.map((g) => ({ week: g.week, round: g.round, final: g.final, home: { id: g.home.id, seed: g.home.seed, points: g.home.points }, away: { id: g.away.id, seed: g.away.seed, points: g.away.points } })),
+      });
+      for (const s of seedsIn.filter((x) => x.bracket === "championship")) {
+        const sit = playoffSituation(view, { myTeamId: s.teamId, nowWeek, regularWeeks: regular, seeds: seedsIn });
+        if (sit.myStatus === "alive" && sit.myGame && sit.opponent?.teamId && sit.stakes) {
+          await n.notifyPlayoffRound({ leagueId, week: nowWeek, teamId: s.teamId, opponentId: sit.opponent.teamId, label: sit.roundLabel ?? "Playoffs", stakes: sit.stakes }).catch(() => null);
+        } else if (sit.myStatus === "eliminated" && sit.eliminatedBy && sit.eliminatedIn && !res.champion) {
+          await n.notifyEliminated({ leagueId, teamId: s.teamId, byId: sit.eliminatedBy, label: sit.eliminatedIn, season }).catch(() => null);
+        }
+      }
+    } catch (e) {
+      console.error("playoff round alerts", e);
+    }
 
     // The final round only resolves once its games are scored.
     if (res.champion) {

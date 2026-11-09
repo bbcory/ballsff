@@ -26,6 +26,7 @@ import { TradeOffersStrip } from "@/components/league/home/trade-offers-strip";
 import { ExpansionLiveBanner } from "@/components/league/expansion-panel";
 import { ChampionBanner } from "@/components/history/champion-banner";
 import { SeasonFinaleCard } from "@/components/finale/finale-banner";
+import { PlayoffModeHero } from "@/components/league/playoff-mode";
 import { WeekAwardsStrip } from "@/components/superlatives/superlative-wins";
 import { useActiveLeague } from "@/lib/active-league";
 import { ProjectionAccuracyCard } from "@/components/league/projection-accuracy-card";
@@ -102,6 +103,7 @@ function FootballDashboard() {
       <MyDayEntry earned={earned} />
       <OffseasonCard />
       <KnockoutHomeCard />
+      {!activeLeague?.isKnockout && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} />}
       {!activeLeague?.isKnockout && <EngineHero />}
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       <TradeOffersStrip leagueId={activeLeagueId} />

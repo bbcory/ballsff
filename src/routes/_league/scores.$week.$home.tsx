@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { PlayoffMatchBanner } from "@/components/league/playoff-mode";
 import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/points-breakdown";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -178,6 +179,7 @@ function MatchupDetail() {
 
   return (
     <div className={`pb-4 ${premium ? "[&_[data-matchup-top]]:mb-0 [&_[data-matchup-top]]:rounded-b-none [&_[data-matchup-top]]:border-b-0 [&_[data-matchup-scores]]:rounded-t-none [&_[data-matchup-scores]]:border-t-0" : ""}`}>
+      <PlayoffMatchBanner leagueId={activeLeagueId} week={week} homeId={home} myTeamId={myTeamId} />
       <GamePager
         index={pager.index}
         total={pager.total}

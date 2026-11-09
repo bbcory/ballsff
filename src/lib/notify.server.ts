@@ -688,6 +688,30 @@ export async function notifyPlayoffSeeding(opts: {
   }
 }
 
+/** A playoff round is set: tell both teams what's on the line. Once per team per week. */
+export async function notifyPlayoffRound(opts: { leagueId: string; week: number; teamId: string; opponentId: string; label: string; stakes: string }) {
+  if (!(await once(`playoff-round:${opts.leagueId}:${opts.week}:${opts.teamId}`))) return;
+  const [owner, opp] = await Promise.all([teamOwner(opts.teamId), teamOwner(opts.opponentId)]);
+  if (!owner.userIds.length) return;
+  await notify(owner.userIds, "playoffs", {
+    title: `${opts.label}: ${owner.name} vs ${opp.name}`,
+    body: opts.stakes,
+    path: "/playoffs",
+  });
+}
+
+/** Knocked out of the playoffs. Once per team per season. */
+export async function notifyEliminated(opts: { leagueId: string; teamId: string; byId: string; label: string; season: number }) {
+  if (!(await once(`playoff-out:${opts.leagueId}:${opts.season}:${opts.teamId}`))) return;
+  const [owner, by] = await Promise.all([teamOwner(opts.teamId), teamOwner(opts.byId)]);
+  if (!owner.userIds.length) return;
+  await notify(owner.userIds, "playoffs", {
+    title: "Your playoff run is over",
+    body: `${owner.name} fell to ${by.name} in the ${opts.label}. Awards Night and your Season Wrapped open after the title game.`,
+    path: "/playoffs",
+  });
+}
+
 export async function notifyChampion(opts: { leagueId: string; teamId: string; score?: string }) {
   if (!(await once(`champion:${opts.leagueId}:${opts.teamId}`))) return;
   const [owner, league, ids] = await Promise.all([

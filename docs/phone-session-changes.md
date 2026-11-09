@@ -2,6 +2,12 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part B): Playoff mode
+
+**Overlap:** `lib/playoffs.server.ts` (**bracket order fixed** to the standard 1v8/4v5/2v7/3v6 — before, the 1 and 2 seeds met in the semis and a 6-team bracket gave byes into a 1-vs-2 semifinal; **round names fixed** — `roundLabel` was off by one, so the final was saved as "Semifinal"; round-stakes and elimination alerts in `maintainPlayoffs`; `getPlayoffs` returns `consolationScores`), `lib/notify.server.ts` (`notifyPlayoffRound`, `notifyEliminated`), `lib/engine.functions.ts` (`leaguePlayoffs` only nudges the bracket every 15 min per league; the weekly job maintains it), `routes/_league/playoffs.tsx` (bracket view, projected bracket as a real bracket, consolation ladder), `routes/_league/index.tsx` (PlayoffModeHero), `routes/_league/scores.$week.$home.tsx` (PlayoffMatchBanner).
+
+- New: `lib/playoff-mode.ts` (pure: `seedOrder`, `buildBracketView` with "Winner of #4/#5" slots, `playoffSituation`, `nextOpponentLabel`, `consolationView`) + `tests/playoff-mode.test.ts`, `components/league/playoff-mode.tsx`.
+
 ## 2026-11-09 (part A): Season Wrapped, Awards Night, automatic season finale
 
 **Migration `0212_season_finale.sql`** (journal + snapshot): `league_seasons` (frozen standings, ceremony, league + team wraps per league season; members read) and `season_finale_views` (own rows).
