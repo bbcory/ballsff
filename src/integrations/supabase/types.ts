@@ -1105,6 +1105,27 @@ export type Database = {
           },
         ]
       }
+      chat_mutes: {
+        Row: {
+          created_at: string
+          muted_until: string | null
+          room_key: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          muted_until?: string | null
+          room_key: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          muted_until?: string | null
+          room_key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       chat_poll_votes: {
         Row: {
           created_at: string
