@@ -244,7 +244,12 @@ export const notifyChatSent = createServerFn({ method: "POST" })
     // The sender's name comes from their profile, never from the request, so nobody can push as someone else.
     const { data: me } = await db.from("profiles").select("display_name, username").eq("user_id", context.userId).maybeSingle();
     const authorName = String(me?.display_name || me?.username || "Someone").slice(0, 80);
-    const body = String(msg.body ?? "").slice(0, 4000) || (msg.image_path ? "Sent a photo" : msg.attachment ? "Shared something" : "");
+    const { sanitizeShare, sharePreview } = await import("./chat-share");
+    const share = sanitizeShare(msg.attachment);
+    const note = String(msg.body ?? "").slice(0, 4000);
+    const body = share
+      ? (note ? `${note} · ${sharePreview(share)}` : sharePreview(share)).slice(0, 4000)
+      : note || (msg.image_path ? "Sent a photo" : msg.attachment ? "Shared something" : "");
     if (data.kind === "league" && msg.league_id) {
       // Only active members can alert a league, and only other members can be mentioned.
       const { data: members } = await db.from("league_members").select("user_id").eq("league_id", msg.league_id).eq("status", "active");

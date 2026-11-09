@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ShareButton } from "@/components/chat/share-sheet";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { askConfirm } from "@/components/confirm-host";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -521,6 +522,33 @@ function MyTeamPage() {
               {editingOther ? <span className="font-semibold text-primary">Editing as commissioner</span> : editableTeam?.slogan || activeLeague?.name || "Your lineup"}
             </p>
           </div>
+          {data && (
+            <ShareButton
+              size="sm"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2"
+              share={() => {
+                const f1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
+                const starterIds = new Set(
+                  slots.filter((sl) => sl.slot !== "BN" && sl.slot !== "IR").map((sl) => sl.player?.id).filter((id): id is string => Boolean(id)),
+                );
+                const top = roster.filter((pl) => starterIds.has(pl.id)).sort((a, b) => b.points - a.points).slice(0, 5);
+                return {
+                  kind: "team",
+                  path: "/roster",
+                  leagueId: activeLeagueId,
+                  kicker: `Week ${week ?? ""} · ${activeLeague?.name ?? "Fantasy"}`.trim(),
+                  title: teamName,
+                  subtitle: editableTeam?.slogan || null,
+                  stats: [
+                    { label: "Points", value: f1(data.actual ?? 0) },
+                    { label: "Proj", value: f1(data.liveProjected ?? data.projected ?? 0) },
+                    ...(chance ? [{ label: "Win odds", value: `${Math.round(chance.mine)}%` }] : benchLeft ? [{ label: "Left on bench", value: f1(benchLeft.left) }] : []),
+                  ],
+                  rows: top.map((pl) => ({ label: pl.name, sub: [pl.position, pl.nflTeam].filter(Boolean).join(" · ") || null, image: pl.headshot || null, value: f1(pl.points) })),
+                };
+              }}
+            />
+          )}
           {isCommish && leagueTeams.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

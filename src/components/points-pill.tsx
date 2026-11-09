@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type { LevelReward } from "@/lib/points";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
@@ -19,6 +20,18 @@ function short(n: number) {
   return String(n);
 }
 
+/** One line per level reward for the chat share. */
+function rewardLabel(r: LevelReward): string {
+  switch (r.type) {
+    case "points": return `+${r.amount.toLocaleString()} BB Points`;
+    case "packs": return `${r.count} bonus ${r.count === 1 ? "pack" : "packs"}`;
+    case "vault": return `${r.count} Vault ${r.count === 1 ? "pack" : "packs"}`;
+    case "set_points": return `+${r.amount.toLocaleString()} Set Points`;
+    case "perk": return r.text;
+    default: return r.name;
+  }
+}
+
 /** Full-screen level-up: the new crest and everything that level gave you. */
 export function celebrateLevel(e: PointsEvent) {
   if (!e.level) return;
@@ -26,6 +39,14 @@ export function celebrateLevel(e: PointsEvent) {
     kicker: "BB Level up",
     title: `Level ${e.level}`,
     sub: levelTier(e.level),
+    share: {
+      kind: "level",
+      path: "/points",
+      title: `Reached BB Level ${e.level}`,
+      subtitle: levelTier(e.level),
+      badge: `Level ${e.level}`,
+      rows: (e.rewards ?? []).slice(0, 4).map((r) => ({ label: rewardLabel(r), value: "" })),
+    },
     hero: (
       <div className="mx-auto flex w-[280px] flex-col items-center gap-4">
         <LevelBadge level={e.level} size="xl" />

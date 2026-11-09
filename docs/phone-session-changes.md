@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part S): Share anything to chats
+
+- **Core:** `src/lib/chat-share.ts` (pure, tested in `tests/chat-share.test.ts`): `ShareAttachment` (`type: "share"`, 16 kinds), `sanitizeShare` (clamps text/lists, in-app paths only, https/site images, hex colors, uuid leagueId, safe live ids, card art size cap + required fields), previews, `canOpenShare`. `ChatAttachment` now includes shares; `asAttachment` sanitizes on read. Chat list previews and push bodies say "Shared a play: …".
+- **Sending:** `src/lib/chat-share-send.ts` `sendShare(target, share, note, me)` → chat_messages / dm_messages (+ dm_threads bump, notifyChatSent). Friends without a DM get one via openDmThread.
+- **Sheet:** `components/chat/share-sheet.tsx` — `openShare()`, `<ShareButton share={...} image={...}>`, `<ShareHost/>` mounted in `__root.tsx`. Card preview, recent chats as faces, search over league chats/DMs/groups/friends, multi-select, note, Send; with nothing picked: Share outside (item image or system share) and Copy link. Replaces `u=me` in paths with the sender's id.
+- **In chat:** `components/chat/share-card.tsx` — one card layout driven by sides/rows/columns/stats/art; live games poll `sport_games` (20 s while live, stops at final); private-league items show "Snapshot · not in your leagues"; real card art for Cards/Moments inside an error boundary. In `chat-room.tsx`, tap opens the item, long-press opens reactions/reply; replies and the reply chip show the share title.
+- **Entry points:** live play cards (`PlayRow` new `gameId`/`competition` props), game header (both designs), box score graphic sheet ("Send to a chat": top performers or one player's line), fantasy matchup (`scores.$week.$home`), My Team (`roster.tsx`), trade offers (`offers-tab.tsx`, note never shared), public trade calculator image dialog (`sharePath` prop; admin Trade Lab doesn't pass it), Set Card / Player Card / Moment sheets, pack summary (Send under each pulled card), player card sheet, every Games result (`ResultPanel`), bracket challenges, standings, power rankings, Stubs (seat/note never shared).
+- **Celebrations:** `Celebration.share` adds a Send button (new card, level-up, Moment, BB Level, badge, league title).
+- No migration. Tests/typecheck not run here (no installs) — pure tests run with plain Node; CI covers both.
+
 ## 2026-11-09 (part R): Chats rework (full-screen rooms, new list, mute)
 
 - **Bug fixed:** conversations opened on the oldest message with the typing box cut off. Cause: under the premium design, PullToRefresh's inner div and PageTransition (`flex-1` in a non-flex parent) have no height, so `h-full` on the room resolved to its content height and `main` (overflow-hidden) clipped it. `/chat/*` now renders `<Outlet />` directly in a full-height container in `_league/route.tsx`, without those wrappers.

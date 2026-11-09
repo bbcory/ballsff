@@ -195,6 +195,14 @@ export function BadgeReveal() {
       sub: `${SOURCE_LABEL[badge.source]} · ${badge.detail || badge.description}`,
       hero: <div className="flex justify-center"><BadgeMark name={badge.name} tier={badge.tier} source={badge.source} size="reveal" /></div>,
       onClose: advance,
+      share: {
+        kind: "badge",
+        path: "/badges",
+        kicker: `${style.label} badge`,
+        title: badge.name,
+        subtitle: `${SOURCE_LABEL[badge.source]} · ${badge.detail || badge.description}`,
+        badge: style.label,
+      },
     });
   }, [premium, badge, advance]);
 

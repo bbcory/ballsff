@@ -5,6 +5,10 @@
  * finish — a quick flip for Standard up to a full-screen takeover for a Moment
  * (the pack even shakes before it tears). Skip jumps to the summary.
  */
+import { ShareButton } from "@/components/chat/share-sheet";
+import { setCardShare } from "./card-share";
+import { setCardImage } from "@/lib/card-art";
+import { useAuth } from "@/lib/auth";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -397,6 +401,7 @@ export function PackOpening({
   againLabel?: string | undefined;
 }) {
   const [phase, setPhase] = useState<"pack" | "reveal" | "summary">("pack");
+  const { user: packUser } = useAuth();
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState<boolean[]>([]);
   const [burst, setBurst] = useState<{ key: number; finish: Finish; colors: string[] } | null>(null);
@@ -516,6 +521,18 @@ export function PackOpening({
                   {it.kind === "card" ? <SetCardArt spec={specFromSetCard(it.card)} width={96} interactive={false} /> : <MultiplierArt spec={specFromMultiplier(it.m, set)} width={96} interactive={false} />}
                   <p className="mt-1 truncate text-center text-[10px] font-semibold uppercase">{it.kind === "card" ? it.card.name : "Multiplier"}</p>
                   <p className="truncate text-center text-[9px] uppercase text-white/50">{it.kind === "card" ? (it.card.duplicate ? "Duplicate" : FINISH_LABEL[it.card.finish]) : FINISH_LABEL[it.m.finish]}</p>
+                  {it.kind === "card" && (
+                    <div className="mt-1 flex justify-center">
+                      <ShareButton
+                        size="sm"
+                        label="Send"
+                        className="inline-flex h-7 items-center gap-1 rounded-full bg-white/10 px-2.5 text-[10px] font-semibold uppercase tracking-wide text-white active:bg-white/20"
+                        share={() => setCardShare(specFromSetCard(it.card), packUser?.id ?? null)}
+                        image={() => setCardImage(specFromSetCard(it.card))}
+                        filename={`${it.card.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-pull.png`}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

@@ -20,6 +20,7 @@ import { GAMES_BADGES } from "@/lib/games/rewards";
 import { GAME_INFO, type GameKey, type GameSport } from "@/lib/games/sports";
 import { renderShareCard, type ShareCardInput } from "@/lib/games/share-card";
 import { shareImage } from "@/lib/story-card";
+import { ShareButton } from "@/components/chat/share-sheet";
 import { confetti, sfx } from "./kit";
 
 export type RunMode = "daily" | "unlimited";
@@ -273,6 +274,21 @@ export function ResultPanel({
         >
           <Share2 className="h-4 w-4" /> Share
         </button>
+        <ShareButton
+          label="Send to a chat"
+          className="g-btn-ghost col-span-2 order-last"
+          share={() => ({
+            kind: "games",
+            path: `/games/${sport}/${game}`,
+            kicker: `${GAME_INFO[game].name} · ${share.kicker}`,
+            title: `${share.headline} — ${share.title}`,
+            subtitle: [share.sub, result?.rank ? `#${result.rank} today` : ""].filter(Boolean).join(" · ") || null,
+            badge: win ? "Win" : null,
+            rows: share.lines.slice(0, 8).map((l) => ({ label: l.left, value: l.right ?? "" })),
+          })}
+          image={() => renderShareCard({ game, ...share })}
+          filename={`bb-${game}-${sport}.png`}
+        />
         {onAgain ? (
           <button type="button" className="g-btn !min-h-[2.6rem] !text-lg" onClick={onAgain}>
             {againLabel}

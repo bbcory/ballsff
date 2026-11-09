@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Image, Share2, Link as LinkIcon } from "lucide-react";
+import { Download, Image, Send, Share2, Link as LinkIcon } from "lucide-react";
 import { gameShareUrl } from "@/lib/growth";
 import { toast } from "sonner";
 
@@ -8,6 +8,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { graphicFilename, playerForGraphic, topPerformers, type GraphicPlayer, type GraphicTable, type TopPerformer, type TopRank } from "@/lib/box-score-graphic";
 import { saveImageToPhotos } from "@/lib/median-native";
 import { sportConfig, type SportKey } from "@/lib/sports-config";
+import { openShare } from "@/components/chat/share-sheet";
+import type { ShareInput } from "@/lib/chat-share";
 
 export type ShareGame = {
   externalId: string;
@@ -298,6 +300,48 @@ export function BoxScoreShare({ sport, competition = "", game, linescore, tables
   }, [game, linescore, open, player, sport, story, link, top, performers, rank]);
   const filename = graphicFilename(player ? "player" : "game", game.externalId, top ? "top-performers" : player?.name).replace(/\.png$/, story ? "-story.png" : ".png");
   const save = async () => { if (!url || !blob) return; try { if (await saveImageToPhotos(blob)) { toast.success("Saved to Photos"); return; } } catch { /* fall back */ } const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); toast.success("Image saved"); };
+  // Into a chat: the box score card (top performers), or one player's line.
+  const sendToChat = () => {
+    const comp = competition && competition !== "all" ? `&competition=${encodeURIComponent(competition)}` : "";
+    const path = `/live/${encodeURIComponent(game.externalId)}?sport=${sport}${comp}`;
+    const sides = [
+      { name: game.away.name || game.away.code, short: game.away.code, logo: game.away.logo || null, score: game.status === "pre" ? null : String(game.away.score) },
+      { name: game.home.name || game.home.code, short: game.home.code, logo: game.home.logo || null, score: game.status === "pre" ? null : String(game.home.score) },
+    ];
+    const badge = game.status === "post" ? "Final" : game.statusDetail || null;
+    let input: ShareInput;
+    if (player) {
+      input = {
+        kind: "boxscore",
+        path,
+        kicker: "Box score line",
+        title: player.name,
+        subtitle: `${player.team ? `${player.team} · ` : ""}${game.away.code} ${game.away.score} – ${game.home.code} ${game.home.score}${badge ? ` · ${badge}` : ""}`,
+        image: player.headshot || null,
+        stats: player.stats.slice(0, 6).map((st) => ({ label: st.label, value: st.value })),
+      };
+    } else {
+      const leaders = topPerformers(sport, tables, grades, football ? "ppr" : "bb", 5);
+      input = {
+        kind: "boxscore",
+        path,
+        title: `${game.away.code} ${game.away.score}, ${game.home.code} ${game.home.score}`,
+        sides,
+        badge,
+        subtitle: leaders.length ? "Top performers" : null,
+        rows: leaders.map((pl) => ({
+          label: pl.name,
+          sub: pl.team || null,
+          image: pl.headshot || null,
+          value: pl.stats.slice(0, 3).map((st) => `${st.value} ${st.label}`).join(" · "),
+        })),
+      };
+    }
+    const shot = blob;
+    onOpenChange(false);
+    openShare({ share: input, image: shot ? async () => shot : undefined, filename });
+  };
+
   const share = async () => {
     if (!blob) return;
     const file = new File([blob], filename, { type: "image/png" });
@@ -336,6 +380,7 @@ export function BoxScoreShare({ sport, competition = "", game, linescore, tables
       <div className="mx-auto mt-4 grid w-full max-w-md grid-cols-2 gap-2">
         <Button type="button" variant="outline" disabled={!blob || busy} onClick={() => void save()}><Download />Save image</Button>
         <Button type="button" disabled={!blob || busy} onClick={() => void share()}><Share2 />Share</Button>
+        <Button type="button" className="col-span-2" variant="secondary" onClick={sendToChat}><Send />Send to a chat</Button>
         <Button type="button" className="col-span-2" variant="ghost" onClick={async () => { try { await navigator.clipboard.writeText(gameShareUrl(sport, game.externalId, competition)); toast.success("Game link copied"); } catch { toast.error("Couldn't copy the game link"); } }}><LinkIcon /> Copy game link</Button>
       </div>
     </SheetContent>

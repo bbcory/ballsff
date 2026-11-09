@@ -250,7 +250,7 @@ function Calculator() {
               });
               return <>
                 <ShareButton label="Save image" onShare={() => setImageOpen(true)} />
-                <TradeImageDialog open={imageOpen} onOpenChange={setImageOpen} build={build} options={[
+                <TradeImageDialog open={imageOpen} onOpenChange={setImageOpen} build={build} sharePath="/lab/trade" options={[
                   { key: "photos", label: "Player photos", on: true },
                   { key: "grades", label: "Value grades", on: true },
                   { key: "split", label: "Value split bar", on: true },

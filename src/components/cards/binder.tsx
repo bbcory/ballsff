@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { ShareButton } from "@/components/chat/share-sheet";
+import { setCardShare } from "./card-share";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layers, Package, Sparkles, Table2, Trophy, X, Zap } from "lucide-react";
@@ -29,9 +31,11 @@ function slug(text: string) {
 }
 
 export function SetCardSheet({ card, open, onOpenChange, owned = true }: { card: SetCardView | null; open: boolean; onOpenChange: (o: boolean) => void; owned?: boolean }) {
+  const { user: shareUser } = useAuth();
   const [flipped, setFlipped] = useState(false);
   if (!card) return null;
   const spec = specFromSetCard(card);
+  const shareOwner = shareUser?.id ?? null;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="max-h-[94dvh] overflow-y-auto pb-[max(1.25rem,var(--safe-bottom))]">
@@ -55,6 +59,7 @@ export function SetCardSheet({ card, open, onOpenChange, owned = true }: { card:
               <Table2 className="h-4 w-4" /> Box score
             </BoxScoreLink>
             <SaveImageButton make={() => setCardImage(spec)} filename={`${slug(card.name)}-${slug(card.setName)}-${card.finish}.png`} title={`${card.name} ${card.setName} card`} />
+            <ShareButton label="Send to a chat" className="col-span-2 inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-surface-1 px-3 text-sm font-semibold text-foreground active:bg-surface-2" share={() => setCardShare(spec, owned ? shareOwner : null)} image={() => setCardImage(spec)} filename={`${slug(card.name)}-${slug(card.setName)}-${card.finish}.png`} />
           </div>
         </div>
       </SheetContent>

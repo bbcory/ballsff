@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { sanitizeShare, type ShareAttachment } from "@/lib/chat-share";
 
 import { supabase } from "@/integrations/supabase/client";
 import { notifyChatSent } from "@/lib/notify.functions";
@@ -10,6 +11,7 @@ export const CHAT_PAGE_SIZE = 30;
 export const QUICK_REACTIONS = ["🔥", "😂", "💀", "👍", "😭", "🏈"];
 
 export type ChatAttachment =
+  | ShareAttachment
   | { type: "gif"; url: string; preview?: string; width?: number; height?: number }
   | { type: "poll"; question: string; options: string[] }
   | {
@@ -54,6 +56,8 @@ type Row = Record<string, unknown>;
 function asAttachment(value: unknown): ChatAttachment | null {
   if (!value || typeof value !== "object") return null;
   const v = value as { type?: string };
+  // Shares are cleaned on every read so a bad row can't break a chat.
+  if (v.type === "share") return sanitizeShare(value);
   return v.type === "gif" || v.type === "player" || v.type === "poll" ? (value as ChatAttachment) : null;
 }
 

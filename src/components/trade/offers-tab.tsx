@@ -10,6 +10,7 @@ import { askConfirm } from "@/components/confirm-host";
 import { PlayerHead } from "@/components/draft/shared";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { tradeValueGrade } from "@/lib/trade-scale";
+import { ShareButton } from "@/components/chat/share-sheet";
 import { leagueTradesQuery, leagueTransactionsQuery } from "@/lib/engine-queries";
 import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
 import { logAction } from "@/lib/activity";
@@ -193,7 +194,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
                 });
               };
               return (
-                <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr} highlight={iReceived} byPlayer={byPlayer} maxValue={maxValue}>
+                <TradeCard key={t.id} leagueId={leagueId} trade={t} teamName={teamName} teamAbbr={teamAbbr} highlight={iReceived} byPlayer={byPlayer} maxValue={maxValue}>
                   <div className="flex flex-wrap gap-2">
                     {t.status === "pending" && iReceived && (
                       <>
@@ -256,7 +257,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
         ) : (
           <div className="space-y-3">
             {done.map((t) => (
-              <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr} byPlayer={byPlayer} maxValue={maxValue} />
+              <TradeCard key={t.id} leagueId={leagueId} trade={t} teamName={teamName} teamAbbr={teamAbbr} byPlayer={byPlayer} maxValue={maxValue} />
             ))}
           </div>
         )}
@@ -293,7 +294,9 @@ function TradeCard({
   highlight = false,
   byPlayer,
   maxValue,
+  leagueId,
 }: {
+  leagueId?: string | undefined;
   trade: TradeRow;
   teamName: (id: string | null) => string;
   teamAbbr: (id: string | null) => string;
@@ -318,7 +321,38 @@ function TradeCard({
           {multi && <span className="rounded-full bg-dynasty/15 px-2 py-0.5 text-[10px] font-bold uppercase text-dynasty">{teamIds.length}-team</span>}
           <StatusPill status={trade.status} />
         </div>
-        <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-muted-foreground">
+          <ShareButton
+            size="sm"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border text-muted-foreground"
+            share={() => {
+              const statusTag: Record<string, string> = { pending: "Pending", in_review: "In review", accepted: "Done", completed: "Done", rejected: "Declined", cancelled: "Cancelled", vetoed: "Vetoed" };
+              return {
+                kind: "trade",
+                path: "/trades",
+                leagueId: leagueId ?? null,
+                title: teamIds.map(teamName).join(" ↔ "),
+                badge: statusTag[trade.status] ?? null,
+                // The trade's note stays private: only who gets what is shared.
+                columns: teamIds.map((teamId) => {
+                  const v = sideValue(teamId);
+                  return {
+                    title: `${teamName(teamId)} gets${showValues && v > 0 ? ` · ${tradeValueGrade(v, maxValue)}` : ""}`,
+                    rows: trade.items
+                      .filter((i) => i.toTeamId === teamId)
+                      .map((i) => {
+                        const hp = i.playerId ? byPlayer.get(i.playerId) : undefined;
+                        return {
+                          label: i.name,
+                          sub: [i.position, i.nflTeam].filter(Boolean).join(" · ") || null,
+                          value: hp && hp.value > 0 ? String(tradeValueGrade(hp.value, maxValue)) : "",
+                        };
+                      }),
+                  };
+                }),
+              };
+            }}
+          />
           {trade.status === "in_review" && trade.reviewUntil
             ? `Review ends ${new Date(trade.reviewUntil).toLocaleString([], { month: "short", day: "numeric", hour: "numeric" })}`
             : new Date(trade.createdAt).toLocaleDateString()}

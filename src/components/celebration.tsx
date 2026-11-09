@@ -6,13 +6,15 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Download, X } from "lucide-react";
+import { Download, Send, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { haptic } from "@/lib/haptics";
 import { shareImage } from "@/lib/story-card";
 import { useDesignMode } from "@/components/design-mode";
+import { openShare } from "@/components/chat/share-sheet";
+import type { ShareInput } from "@/lib/chat-share";
 
 export interface Celebration {
   kicker: string;
@@ -24,6 +26,8 @@ export interface Celebration {
   image?: (() => Promise<Blob | null>) | undefined;
   filename?: string;
   onClose?: (() => void) | undefined;
+  /** Adds "Send" to share this moment into a chat. */
+  share?: ShareInput | undefined;
 }
 
 const EVENT = "bb:celebrate";
@@ -71,6 +75,20 @@ export function CelebrationHost() {
         {current.sub ? <p className="bb-celebrate-sub mt-2 text-[14px] text-muted-foreground">{current.sub}</p> : null}
         <div className="bb-celebrate-actions mt-7 flex w-full gap-2">
           {current.image ? <Button type="button" variant="outline" className="h-12 flex-1 rounded-xl text-[14px] font-bold" disabled={saving} onClick={() => void save()}><Download className="h-4 w-4" />{saving ? "Saving…" : "Save"}</Button> : null}
+          {current.share ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-12 flex-1 rounded-xl text-[14px] font-bold"
+              onClick={() => {
+                const req = { share: current.share!, image: current.image, filename: current.filename };
+                close();
+                openShare(req);
+              }}
+            >
+              <Send className="h-4 w-4" />Send
+            </Button>
+          ) : null}
           <Button type="button" className="h-12 flex-1 rounded-xl text-[14px] font-bold" onClick={close}>Done</Button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { ShareButton } from "@/components/chat/share-sheet";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
@@ -83,6 +84,32 @@ function StandingsPage() {
         eyebrow={`Season${standings.data?.season ? ` ${standings.data.season}` : ""}`}
         title="Standings"
         {...(roto ? { description: "Ranked by roto points across every category." } : field ? { description: `Top ${field} make the playoffs. Tiebreaker: ${String(standings.data?.tiebreaker ?? "points for").replace(/_/g, " ")}.` } : {})}
+        {...(rows.length
+          ? {
+              action: (
+                <ShareButton
+                  label="Send"
+                  share={() => ({
+                    kind: "standings",
+                    path: "/standings",
+                    leagueId: activeLeagueId,
+                    kicker: `Standings · ${activeLeague?.name ?? "League"}`,
+                    title: `${activeLeague?.name ?? "League"} standings`,
+                    subtitle: field ? `Top ${field} make the playoffs` : null,
+                    rows: rows.slice(0, 10).map((r, i) => {
+                      const pct = oddsById.get(r.id);
+                      return {
+                        label: `${i + 1}. ${r.name}`,
+                        sub: roto ? `${r.pointsFor.toFixed(1)} PF` : `${r.pointsFor.toFixed(1)} PF${typeof pct === "number" ? ` · ${Math.round(pct)}% playoffs` : ""}`,
+                        value: roto ? String(r.roto?.points ?? "—") : `${r.wins}-${r.losses}${r.ties ? `-${r.ties}` : ""}`,
+                        highlight: r.id === myTeamId,
+                      };
+                    }),
+                  })}
+                />
+              ),
+            }
+          : {})}
       />
 
       {standings.isLoading ? (

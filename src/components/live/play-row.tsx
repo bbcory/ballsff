@@ -12,6 +12,7 @@ import { PlayScoreBadge } from "./career-moments";
 import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
 import { injuryLabel, playInjuries } from "@/lib/live-injuries";
 import { isFoulRibbon, playTextPending, unresolvedPlay, type FeedChip, type PlayAthlete } from "@/lib/live-feed-details";
+import { ShareButton } from "@/components/chat/share-sheet";
 
 export interface LivePlay {
   sequence: number;
@@ -646,6 +647,8 @@ export const PlayRow = memo(function PlayRow({
   chips = [],
   live = false,
   mine = false,
+  gameId,
+  competition,
 }: {
   sport: SportKey;
   play: LivePlay;
@@ -665,6 +668,9 @@ export const PlayRow = memo(function PlayRow({
   live?: boolean;
   /** The play's player is on one of your fantasy teams. */
   mine?: boolean;
+  /** Game id + competition: turns on the Share button (strings keep the memo working). */
+  gameId?: string | undefined;
+  competition?: string | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
   const statLine = statLineProp ?? statFor?.(play) ?? "";
@@ -835,6 +841,30 @@ export const PlayRow = memo(function PlayRow({
                 <p className="line-clamp-2 break-words font-semibold text-foreground/85">{summary}</p>
               ) : null}
             </div>
+            {gameId && !shell && !pending ? (
+              <ShareButton
+                size="sm"
+                className="-mr-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2"
+                share={() => {
+                  const who = special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team);
+                  const title = who && !headline.toLowerCase().includes(who.toLowerCase().split(" ").pop() ?? "") ? `${who} · ${headline}` : headline;
+                  const comp = competition && competition !== "all" ? `&competition=${encodeURIComponent(competition)}` : "";
+                  return {
+                    kind: "play",
+                    path: `/live/${encodeURIComponent(gameId)}?sport=${sport}${comp}`,
+                    title,
+                    subtitle: [`${away} ${play.awayScore} – ${home} ${play.homeScore}`, when].filter(Boolean).join(" · "),
+                    image: play.athleteId ? headshotUrl(sport, play.athleteId) : logoFor(play.team) || null,
+                    stats: [
+                      ...(hoops && play.shotDistance ? [{ label: "Distance", value: `${play.shotDistance} ft` }] : []),
+                      ...(playScore > 0 ? [{ label: "Play Score", value: playScore.toFixed(1) }] : []),
+                      ...(statLine ? [{ label: "Today", value: statLine.split("·")[0]!.trim() }] : []),
+                    ],
+                    badge: play.isScoring ? "Score" : play.isTurnover ? "Turnover" : null,
+                  };
+                }}
+              />
+            ) : null}
             {canExpand ? (
               <Button
                 type="button"

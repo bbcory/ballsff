@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ShareButton } from "@/components/chat/share-sheet";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, Clock, Lock, Sparkles, Trophy, Users, Wand2 } from "lucide-react";
@@ -128,6 +129,29 @@ function BracketEventPage() {
             : countdown ? <Chip icon={<Clock className="h-3.5 w-3.5" />} hot>{isPickem ? `First kickoff in ${countdown}` : `Locks in ${countdown}`}</Chip> : null}
           <Chip icon={<Users className="h-3.5 w-3.5" />}>{ev.entries.toLocaleString("en-US")} {isPickem ? "players" : "brackets"}</Chip>
           {d.mine?.rank && <Chip icon={<Sparkles className="h-3.5 w-3.5" />} hot>You're #{d.mine.rank}</Chip>}
+          {d.mine && progress.made > 0 && (
+            <ShareButton
+              size="sm"
+              label="Send"
+              className="ml-auto inline-flex h-7 items-center gap-1 rounded-full border border-border bg-surface-1 px-2.5 text-[11px] font-semibold"
+              share={() => ({
+                kind: "bracket",
+                path: `/brackets/${slug}`,
+                kicker: `${isPickem ? "Pick'em" : "Bracket challenge"} · ${ev.season}`,
+                title: ev.name,
+                subtitle: champTeam ? `Champion pick: ${champTeam.name}` : `${progress.made}/${progress.total} picks made`,
+                image: champTeam?.logo ?? null,
+                badge: d.mine?.rank ? `#${d.mine.rank}` : d.locked ? "Locked" : "Open",
+                stats: d.locked && d.mine
+                  ? [
+                      { label: "Points", value: String(d.mine.score) },
+                      { label: "Right", value: `${d.mine.correct}/${d.mine.decided}` },
+                      { label: "Possible", value: String(d.mine.maxPossible) },
+                    ]
+                  : [{ label: "Picks", value: `${progress.made}/${progress.total}` }],
+              })}
+            />
+          )}
         </div>
         {d.mine && d.locked && (
           <p className="relative mt-2 text-[12px] text-muted-foreground">{d.mine.score} points · {d.mine.correct}/{d.mine.decided} right{d.mine.decided ? ` (${Math.round((d.mine.correct / d.mine.decided) * 100)}%)` : ""} · {d.mine.maxPossible} still possible</p>

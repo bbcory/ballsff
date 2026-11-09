@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Download, ImageIcon, Loader2 } from "lucide-react";
+import { openShare } from "@/components/chat/share-sheet";
+import type { ShareInput } from "@/lib/chat-share";
+import { Download, ImageIcon, Loader2, Send } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -9,7 +11,9 @@ import { tradeCardBlob, type TradeCardSpec } from "@/lib/trade-card";
 export type ImageOption = { key: string; label: string; on: boolean };
 
 /** Preview + toggles + save for the trade share image. `build` maps toggles to a card. */
-export function TradeImageDialog({ open, onOpenChange, options, build, filename = "bb-trade.png" }: {
+export function TradeImageDialog({ open, onOpenChange, options, build, filename = "bb-trade.png", sharePath }: {
+  /** Turns on "Send to a chat" (public calculator only — the admin Trade Lab never passes it). */
+  sharePath?: string | undefined;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   options: ImageOption[];
@@ -65,6 +69,32 @@ export function TradeImageDialog({ open, onOpenChange, options, build, filename 
         <Button type="button" disabled={!blob || busy} onClick={() => void save()} className="h-11 w-full font-bold">
           <Download className="h-4 w-4" /> Save image
         </Button>
+        {sharePath && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 w-full font-bold"
+            onClick={() => {
+              const spec = build(on, "post");
+              const shot = blob;
+              const input: ShareInput = {
+                kind: "trade",
+                path: sharePath,
+                kicker: spec.kicker || "Trade check",
+                title: spec.headline || `${spec.sides[0].label} ↔ ${spec.sides[1].label}`,
+                subtitle: spec.verdict || null,
+                columns: spec.sides.map((side) => ({
+                  title: `${side.label}${side.pct != null ? ` · ${Math.round(side.pct)}%` : ""}${side.winner ? " ▲" : ""}`,
+                  rows: side.players.map((pl) => ({ label: pl.name, sub: pl.meta || null, value: pl.grade != null ? String(pl.grade) : "" })),
+                })),
+              };
+              onOpenChange(false);
+              openShare({ share: input, image: shot ? async () => shot : undefined, filename });
+            }}
+          >
+            <Send className="h-4 w-4" /> Send to a chat
+          </Button>
+        )}
       </DialogContent>
     </Dialog>
   );

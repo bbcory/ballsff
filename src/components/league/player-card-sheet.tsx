@@ -1,4 +1,5 @@
 import { InjuryDetail } from "@/components/status/injury-detail";
+import { ShareButton } from "@/components/chat/share-sheet";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -142,6 +143,27 @@ export function PlayerCardSheet({
                   {d.live.statLine && <p className="truncate text-xs text-foreground/80">{d.live.statLine}</p>}
 
                 </div>
+                <ShareButton
+                  size="sm"
+                  className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full border border-border text-muted-foreground"
+                  share={() => ({
+                    kind: "player",
+                    path: d.player.espnId ? `/live/player/${sport}/${d.player.espnId}` : `/players/${d.player.id}`,
+                    title: d.player.name,
+                    subtitle: [
+                      `${d.player.position} · ${d.player.nflTeam || "FA"}`,
+                      d.player.rank ? (daily ? `${leagueAbbr(sport)} #${d.player.rank}` : `PPR #${d.player.rank}`) : "",
+                      d.player.injury || "",
+                    ].filter(Boolean).join(" · "),
+                    image: d.player.headshot || null,
+                    badge: d.live.gameStatus === "in" ? "Live" : null,
+                    stats: [
+                      { label: daily ? "Today" : `Week ${d.week}`, value: d.live.points.toFixed(1) },
+                      { label: daily ? "Proj / game" : "Projected", value: d.live.liveProjected.toFixed(1) },
+                      { label: daily ? `Last ${daily.games.length}` : "Season", value: d.seasonPoints.toFixed(1) },
+                    ],
+                  })}
+                />
               </div>
             </SheetHeader>
 

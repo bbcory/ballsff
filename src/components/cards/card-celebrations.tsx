@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { celebrate } from "@/components/celebration";
+import { momentShare, playerCardShare } from "@/components/cards/card-share";
 import { MomentArt, PlayerCardArt, specFromCard, specFromMoment } from "@/components/cards/card-art-view";
 import { cardImage, momentImage } from "@/lib/card-art";
 import { TIER_LABEL, tierIndex } from "@/lib/cards";
@@ -15,7 +16,7 @@ import type { DropRow, LockerCard } from "@/lib/cards.functions";
 function cardHero(card: LockerCard, levelUpFrom?: LockerCard["tier"]) {
   const spec = specFromCard(card);
   const levelUp = levelUpFrom ? { from: levelUpFrom, token: Date.now() } : undefined;
-  return { hero: <div className="mx-auto w-[240px]"><PlayerCardArt spec={spec} width={240} interactive reveal={!levelUp} levelUp={levelUp} /></div>, image: () => cardImage(spec), filename: `${card.name.replace(/\s+/g, "-").toLowerCase()}-card.png` };
+  return { hero: <div className="mx-auto w-[240px]"><PlayerCardArt spec={spec} width={240} interactive reveal={!levelUp} levelUp={levelUp} /></div>, image: () => cardImage(spec), filename: `${card.name.replace(/\s+/g, "-").toLowerCase()}-card.png`, share: playerCardShare(spec, "me") };
 }
 
 /** The tier-up reveal: the old stone cracks, shatters and recrystallizes as the new one. */
@@ -45,6 +46,7 @@ export function celebrateMoment(drop: DropRow, copyNo: number, copies: number) {
     hero: <div className="mx-auto w-[220px]"><MomentArt spec={spec} width={220} /></div>,
     image: () => momentImage(spec),
     filename: `${drop.athleteName.replace(/\s+/g, "-").toLowerCase()}-moment.png`,
+    share: momentShare(spec, "me"),
   });
 }
 

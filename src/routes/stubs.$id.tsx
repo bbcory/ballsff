@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ShareButton } from "@/components/chat/share-sheet";
 import { StubPhoto } from "@/components/stubs/stub-photo";
 import { useAuth } from "@/lib/auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -125,6 +126,34 @@ function StubDetail() {
       )}
 
       <ShareStubButton stub={stub} />
+      {user && (stub as { user_id?: string }).user_id === user.id && (
+        <ShareButton
+          label="Send to a chat"
+          className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-surface-1 text-sm font-semibold active:bg-surface-2"
+          share={() => {
+            const comp = stub.competition && stub.competition !== "all" ? `&competition=${encodeURIComponent(stub.competition)}` : "";
+            const scored = stub.home_score != null && stub.away_score != null;
+            return {
+              kind: "stub",
+              path: stub.game_id ? `/live/${encodeURIComponent(stub.game_id)}?sport=${stub.sport}${comp}` : "/stubs",
+              kicker: `${sportLabel(stub.sport)} · I was there`,
+              title: stubTitle(stub),
+              // Seat and notes stay private.
+              subtitle: [stub.venue, stubDate(stub.game_date, "long")].filter(Boolean).join(" · "),
+              badge: stub.stage || (stubFinal(stub) ? "Final" : null),
+              ...(event
+                ? { stats: eventWinner(stub) ? [{ label: "Winner", value: String(eventWinner(stub)) }] : [] }
+                : {
+                    sides: [
+                      { name: stub.away_team, short: stub.away_code, logo: stub.away_logo || null, color: stub.away_color || null, score: scored ? String(stub.away_score) : null },
+                      { name: stub.home_team, short: stub.home_code, logo: stub.home_logo || null, color: stub.home_color || null, score: scored ? String(stub.home_score) : null },
+                    ],
+                  }),
+              rows: stub.leaders.slice(0, 3).map((l) => ({ label: l.player, sub: l.label, image: l.headshot || null, value: l.stat })),
+            };
+          }}
+        />
+      )}
 
       {editing ? <EditStub stub={stub} onDone={() => setEditing(false)} /> : <Actions stub={stub} onEdit={() => setEditing(true)} />}
     </StubsShell>

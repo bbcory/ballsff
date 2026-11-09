@@ -6,6 +6,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
 import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { ChevronLeft, RefreshCw, Share2 } from "lucide-react";
+import { ShareButton } from "@/components/chat/share-sheet";
 import { toast } from "sonner";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
@@ -234,6 +235,45 @@ function MatchupDetail() {
                 >
                   <Share2 className="h-3.5 w-3.5" />
                 </button>
+              )}
+              {game && (
+                <ShareButton
+                  size="sm"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+                  share={() => {
+                    const [l, r] = sides;
+                    const ls = l?.data?.actual ?? l?.board?.actual ?? 0;
+                    const rs = r?.data?.actual ?? r?.board?.actual ?? 0;
+                    const final = leftPlay.live + leftPlay.left + rightPlay.live + rightPlay.left === 0;
+                    const f1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
+                    const top = leftStarters
+                      .flatMap((sl) => (sl.player ? [sl.player] : []))
+                      .sort((a, b) => b.points - a.points)
+                      .slice(0, 4);
+                    const bench = leftBench.reduce((sum, sl) => sum + (sl.player?.points ?? 0), 0);
+                    const proj = (side: typeof l) => side?.data?.liveProjected ?? side?.board?.liveProjected ?? null;
+                    const lp = proj(l);
+                    const rp = proj(r);
+                    return {
+                      kind: "matchup",
+                      path: `/scores/${weekParam}/${home}`,
+                      leagueId: activeLeagueId,
+                      kicker: `Week ${week} · ${activeLeague?.name ?? "Fantasy"}`,
+                      title: `${leftName} ${f1(ls)}, ${rightName} ${f1(rs)}`,
+                      sides: [
+                        { name: leftName, score: f1(ls), sub: final ? null : lp != null ? `Proj ${f1(lp)}` : null, win: final && ls > rs },
+                        { name: rightName, score: f1(rs), sub: final ? null : rp != null ? `Proj ${f1(rp)}` : null, win: final && rs > ls },
+                      ],
+                      badge: final ? "Final" : `${leftPlay.live + rightPlay.live} playing`,
+                      subtitle: final ? null : `${leftPlay.left + rightPlay.left} players still to go`,
+                      stats: [
+                        ...(chance && !final ? [{ label: "Win odds", value: `${Math.round(chance.mine)}%` }] : []),
+                        ...(bench > 0 ? [{ label: "Bench pts", value: f1(bench) }] : []),
+                      ],
+                      rows: top.map((pl) => ({ label: pl.name, sub: [pl.position, pl.nflTeam].filter(Boolean).join(" · ") || null, image: pl.headshot || null, value: f1(pl.points) })),
+                    };
+                  }}
+                />
               )}
               {LIVE_ACTIVITIES_ENABLED && game && activeLeagueId && (
                 <LiveActivityButton

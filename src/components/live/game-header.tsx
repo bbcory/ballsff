@@ -12,6 +12,8 @@ import { toast } from "sonner";
 
 import { sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
+import { ShareButton } from "@/components/chat/share-sheet";
+import type { ShareInput } from "@/lib/chat-share";
 import { GameActions } from "@/components/live/game-actions";
 import { MicroFootballField } from "@/components/live/field-map";
 import { GameAlertMenu } from "@/components/live/game-alert-menu";
@@ -277,6 +279,30 @@ function DetailStrip({
   );
 }
 
+/** The game as a chat share: both sides, the score and a live link that keeps updating in the chat. */
+function gameShareInput(sport: SportKey, competition: string, game: GameHeaderGame, status: string): ShareInput {
+  const comp = competition && competition !== "all" ? `&competition=${encodeURIComponent(competition)}` : "";
+  const pre = game.status === "pre";
+  const side = (t: GameHeaderSide) => ({
+    name: t.name || t.code,
+    short: t.code,
+    logo: t.logo || null,
+    color: t.color || null,
+    score: pre ? null : String(t.score),
+    sub: t.record || null,
+  });
+  return {
+    kind: "game",
+    path: `/live/${encodeURIComponent(game.externalId)}?sport=${sport}${comp}`,
+    title: pre ? `${game.away.name || game.away.code} at ${game.home.name || game.home.code}` : `${game.away.code} ${game.away.score}, ${game.home.code} ${game.home.score}`,
+    subtitle: [game.broadcast, game.seasonType === "postseason" ? "Playoffs" : ""].filter(Boolean).join(" · ") || null,
+    sides: [side(game.away), side(game.home)],
+    badge: game.status === "post" ? "Final" : status || null,
+    accent: game.home.color || null,
+    live: { sport, gameId: game.externalId, competition: competition && competition !== "all" ? competition : null },
+  };
+}
+
 export function GameHeader({
   sport,
   competition,
@@ -379,6 +405,7 @@ export function GameHeader({
           </span>
           <span className="flex items-center justify-end gap-1">
             <GameViewers gameId={gameId} />
+            <ShareButton size="sm" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground" share={() => gameShareInput(sport, competition, game, status)} />
             <GameActions
               sport={sport}
               competition={competition}
@@ -543,6 +570,7 @@ function PremiumHeader({
             </PopoverContent>
           </Popover>
         ) : null}
+        <ShareButton className={icon} label={undefined} share={() => gameShareInput(sport, competition, game, status)} />
         <button type="button" onClick={() => void share()} aria-label="Share game" className={icon}><Share2 className="h-4 w-4" /></button>
         {stubsSearch ? (
           <Link to="/stubs/new" search={stubsSearch as never} aria-label={live ? "I'm here — check in to Stubs" : "I was there — add to Stubs"} className={icon}>

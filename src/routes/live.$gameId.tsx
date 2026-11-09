@@ -836,6 +836,8 @@ function GameCenterPage() {
                            chips={extras.chips}
                            statLine={extras.statLine}
                            tagged={extras.tagged}
+                           gameId={gameId}
+                           competition={activeCompetition}
                          />
                          </FeedItem>
                          );})}

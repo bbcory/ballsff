@@ -31,6 +31,7 @@ import { AppWorker } from "@/components/app-worker";
 import { NavProgress, SplashHandoff } from "@/components/loading";
 import { PageTransition } from "@/components/page-transition";
 import { WarmScreens } from "@/components/warm-screens";
+import { ShareHost } from "@/components/chat/share-sheet";
 import { CelebrationHost } from "@/components/celebration";
 import { ConfirmHost } from "@/components/confirm-host";
 import { InviteRefCapture, TimeZoneSync } from "@/components/time-zone-sync";
@@ -140,6 +141,7 @@ function RootComponent() {
         <WarmScreens />
         <SplashHandoff />
         <CelebrationHost />
+        <ShareHost />
         <ConfirmHost />
         <TimeZoneSync />
         <InviteRefCapture />

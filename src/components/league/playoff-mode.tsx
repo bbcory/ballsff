@@ -257,7 +257,7 @@ function useAdvanceMoments(leagueId: string | null, pm: ReturnType<typeof usePla
     const mark = (id: string) => { try { localStorage.setItem(key, JSON.stringify([...seen, id].slice(-20))); } catch { /* storage off */ } };
     if (s.myStatus === "champion" && !seen.includes("champion")) {
       mark("champion");
-      celebrate({ kicker: `${pm.data.season} season`, title: "League champion", sub: "Awards Night is up next.", hero: <div className="flex justify-center"><AwardArt awardKey="champion" tier="champion" size={180} /></div> });
+      celebrate({ kicker: `${pm.data.season} season`, title: "League champion", sub: "Awards Night is up next.", share: { kind: "standings", path: "/playoffs", leagueId, kicker: `${pm.data.season} season`, title: "Won the league title", badge: "Champion" }, hero: <div className="flex justify-center"><AwardArt awardKey="champion" tier="champion" size={180} /></div> });
       return;
     }
     if (s.myStatus === "alive" && s.roundLabel && s.myGame && (s.myGame.round ?? 0) > 0 && !seen.includes(s.roundLabel)) {

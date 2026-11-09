@@ -63,6 +63,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getBadgeShowcases } from "@/lib/badges.functions";
+import { sharePreview } from "@/lib/chat-share";
+import { ShareCard } from "@/components/chat/share-card";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -74,6 +76,49 @@ export type ChatVariant = "league" | "dm" | "group";
 /** Messages the app posts into a league room (draft lottery, expansion draft) carry team_name "League". */
 function isAppPost(m: ChatMessage) {
   return m.teamName === "League";
+}
+
+/** Short text for replies and the composer chip: the note, a share's title, or "photo". */
+function snippet(m: ChatMessage): string {
+  if (m.attachment?.type === "share") return m.body ? `${m.body} · ${m.attachment.title}` : sharePreview(m.attachment);
+  if (m.attachment?.type === "gif") return m.body || "GIF";
+  if (m.attachment?.type === "poll") return `Poll: ${m.attachment.question}`;
+  return m.body || "photo";
+}
+
+/** Long-press (or right-click) opens the reaction / reply menu on shared cards, whose tap opens the item. */
+function useLongPress(onLong: () => void) {
+  const timer = useRef<number | null>(null);
+  const clear = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  return {
+    onTouchStart: () => {
+      clear();
+      timer.current = window.setTimeout(() => {
+        timer.current = null;
+        onLong();
+      }, 420);
+    },
+    onTouchEnd: clear,
+    onTouchMove: clear,
+    onTouchCancel: clear,
+    onContextMenu: (e: { preventDefault: () => void }) => {
+      e.preventDefault();
+      onLong();
+    },
+  };
+}
+
+function SharedItem({ m, onLong }: { m: ChatMessage; onLong: () => void }) {
+  const press = useLongPress(onLong);
+  if (m.attachment?.type !== "share") return null;
+  return (
+    <div {...press} className="select-none [-webkit-touch-callout:none]">
+      <ShareCard share={m.attachment} />
+    </div>
+  );
 }
 
 function Body({ text, highlight }: { text: string; highlight: boolean }) {
@@ -598,9 +643,24 @@ export function ChatRoomView({
                       {parent && (
                         <span className={`mb-[-6px] max-w-full truncate rounded-2xl border border-border bg-surface-1 px-3 pb-2.5 pt-1.5 text-[12px] text-muted-foreground ${mine ? "mr-1" : "ml-1"}`}>
                           <CornerUpLeft className="mr-1 inline h-3 w-3" />
-                          {parent.userId === me?.userId ? "You" : parent.displayName}: {parent.body || "photo"}
+                          {parent.userId === me?.userId ? "You" : parent.displayName}: {snippet(parent)}
                         </span>
                       )}
+                      {m.attachment?.type === "share" && (
+                        <div className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
+                          {m.body && (
+                            <button
+                              type="button"
+                              onClick={() => setOpenActions((cur) => (cur === m.id ? null : m.id))}
+                              className={`chat-bubble rounded-[20px] px-3.5 py-2 text-left ${mine ? "rounded-br-[6px] bg-primary text-primary-foreground" : "rounded-bl-[6px] bg-surface-2 text-foreground"}`}
+                            >
+                              <Body text={m.body} highlight={mentionsMe} />
+                            </button>
+                          )}
+                          <SharedItem m={m} onLong={() => setOpenActions(m.id)} />
+                        </div>
+                      )}
+                      {m.attachment?.type !== "share" && (
                       <button
                         type="button"
                         onClick={() => setOpenActions((cur) => (cur === m.id ? null : m.id))}
@@ -636,6 +696,7 @@ export function ChatRoomView({
                         {m.body && m.attachment?.type !== "poll" && <Body text={m.body} highlight={mentionsMe} />}
                         {m.attachment?.type === "poll" && <p className="text-[15px] font-semibold">📊 {m.attachment.question}</p>}
                       </button>
+                      )}
 
                       {m.attachment?.type === "poll" && !m.id.startsWith("tmp-") && (
                         <PollCard poll={m.attachment} votes={polls.votes[m.id] ?? []} myId={me?.userId ?? null} onVote={(idx) => void polls.vote(m.id, idx)} />
@@ -810,7 +871,7 @@ export function ChatRoomView({
         )}
         {replyTo && (
           <ComposerChip icon={<CornerUpLeft className="h-3.5 w-3.5 text-primary" />} onClose={() => setReplyTo(null)} closeLabel="Cancel reply">
-            <span className="font-semibold text-foreground">{replyTo.userId === me?.userId ? "You" : replyTo.displayName}</span> {replyTo.body || "photo"}
+            <span className="font-semibold text-foreground">{replyTo.userId === me?.userId ? "You" : replyTo.displayName}</span> {snippet(replyTo)}
           </ComposerChip>
         )}
         {attachment && (

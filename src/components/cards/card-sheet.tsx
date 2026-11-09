@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { ShareButton } from "@/components/chat/share-sheet";
+import { momentShare, playerCardShare } from "./card-share";
+import { useAuth } from "@/lib/auth";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pin, PinOff, Table2, UserRound, Zap } from "lucide-react";
@@ -46,6 +49,7 @@ export function CardSheet({
   showcase?: string[];
 }) {
   const qc = useQueryClient();
+  const { user: shareUser } = useAuth();
   const [side, setSide] = useState<"front" | "back">("front");
   const [moment, setMoment] = useState<OwnedMoment | null>(null);
   const [setCard, setSetCard] = useState<SetCardView | null>(null);
@@ -232,6 +236,7 @@ export function CardSheet({
 
           <div className="mx-auto mt-5 grid w-full max-w-sm grid-cols-2 gap-2">
             <SaveImageButton make={() => cardImage(spec)} filename={`${slug(card.name)}-${card.tier}.png`} title={`${card.name} card`} />
+            <ShareButton label="Send to a chat" className="col-span-2 inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-surface-1 px-3 text-sm font-semibold text-foreground active:bg-surface-2" share={() => playerCardShare(baseSpec, editable ? (shareUser?.id ?? null) : null)} image={() => cardImage(baseSpec)} filename={`${slug(card.name)}-${card.tier}.png`} />
             <Button asChild variant="secondary">
               <Link to="/live/player/$sport/$playerId" params={{ sport: card.sport, playerId: card.athleteId }} search={{ date: undefined }}>
                 <UserRound className="h-4 w-4" /> Player page
@@ -257,6 +262,7 @@ export function MomentSheet({ moment, copyNo, open, onOpenChange }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { user: shareUser } = useAuth();
   if (!moment) return null;
   const spec = specFromMoment(moment, copyNo);
   return (
@@ -275,6 +281,7 @@ export function MomentSheet({ moment, copyNo, open, onOpenChange }: {
             <Table2 className="h-4 w-4" /> Box score
           </BoxScoreLink>
           <SaveImageButton className="w-full max-w-sm" make={() => momentImage(spec)} filename={`${slug(moment.athleteName)}-moment.png`} title={`${moment.athleteName} Moment Card`} />
+          <ShareButton label="Send to a chat" className="w-full max-w-sm inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-surface-1 px-3 text-sm font-semibold text-foreground active:bg-surface-2" share={() => momentShare(spec, shareUser?.id ?? null)} image={() => momentImage(spec)} filename={`${slug(moment.athleteName)}-moment.png`} />
         </div>
       </SheetContent>
     </Sheet>

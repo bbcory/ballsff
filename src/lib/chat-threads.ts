@@ -6,6 +6,18 @@ import { useQuery } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import { loadPeople, type Person } from "@/lib/friends";
+import { sanitizeShare, sharePreview } from "@/lib/chat-share";
+
+/** List preview for a message with no text: "Shared a play: …", "sent a GIF". */
+function attachmentPreview(attachment: unknown): string {
+  const share = sanitizeShare(attachment);
+  if (share) return sharePreview(share);
+  const type = (attachment as { type?: string } | null)?.type;
+  if (type === "gif") return "sent a GIF";
+  if (type === "poll") return "started a poll";
+  if (type === "player") return "shared a player";
+  return "sent an attachment";
+}
 
 export type ChatThread = {
   id: string;
@@ -43,7 +55,7 @@ export function useLeagueRooms(userId: string | null) {
         const league = row.leagues as { name: string } | null;
         const { data: last } = await supabase
           .from("chat_messages")
-          .select("body, display_name, created_at, user_id")
+          .select("body, display_name, created_at, user_id, attachment")
           .eq("league_id", row.league_id)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -52,7 +64,7 @@ export function useLeagueRooms(userId: string | null) {
           leagueId: row.league_id,
           name: league?.name ?? "League",
           lastMessageAt: last?.created_at ?? null,
-          preview: last ? `${last.display_name}: ${last.body || "sent an attachment"}` : "No messages yet",
+          preview: last ? `${last.display_name}: ${last.body || attachmentPreview(last.attachment)}` : "No messages yet",
           lastUserId: last?.user_id ?? null,
         };
       }));
@@ -105,7 +117,7 @@ export function useChatThreads(userId: string | null) {
 
         const { data: last } = await supabase
           .from("dm_messages")
-          .select("body, display_name, created_at, user_id")
+          .select("body, display_name, created_at, user_id, attachment")
           .eq("thread_id", row.id)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -121,7 +133,7 @@ export function useChatThreads(userId: string | null) {
           members,
           lastMessageAt: last?.created_at ?? row.last_message_at,
           preview: last
-            ? `${row.kind === "group" ? `${last.display_name}: ` : ""}${last.body || "sent an attachment"}`
+            ? `${row.kind === "group" ? `${last.display_name}: ` : ""}${last.body || attachmentPreview(last.attachment)}`
             : "No messages yet",
           lastUserId: last?.user_id ?? null,
         };

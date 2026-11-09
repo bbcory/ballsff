@@ -11,6 +11,8 @@ import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks
 import { deleteRankingWeek, generateRankingWeek, saveRankingWeek } from "@/lib/league.functions";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
+import { ShareButton } from "@/components/chat/share-sheet";
+import type { ShareInput } from "@/lib/chat-share";
 import { Movement } from "./index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,6 +65,25 @@ function RankingsPage() {
     previous ? data.entries.filter((e) => e.week_id === previous.id).map((e) => [e.team_id, e.rank]) : [],
   );
 
+  const powerShare = (): ShareInput => ({
+    kind: "power",
+    path: "/rankings",
+    leagueId: oddsLeagueId,
+    kicker: "Power rankings",
+    title: selected ? `Week ${selected.week} power rankings` : "Power rankings",
+    rows: entries.slice(0, 10).map((entry) => {
+      const team = teamById.get(entry.team_id);
+      const prev = prevRanks.get(entry.team_id);
+      const move = prev ? prev - entry.rank : 0;
+      return {
+        label: `${entry.rank}. ${team?.name ?? "Team"}`,
+        sub: entry.note ? entry.note.slice(0, 60) : null,
+        value: move > 0 ? `▲${move}` : move < 0 ? `▼${-move}` : "–",
+        highlight: myTeamId !== null && entry.team_id === myTeamId,
+      };
+    }),
+  });
+
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingWeekId, setEditingWeekId] = useState<string | null>(null);
   const [meta, setMeta] = useState({ season: new Date().getFullYear(), week: 1, intro: "" });
@@ -111,6 +132,7 @@ function RankingsPage() {
         action={
           isCommish ? (
             <div className="flex flex-wrap justify-end gap-2">
+              {entries.length > 0 && <ShareButton share={powerShare} />}
               <Button
                 size="sm"
                 variant="outline"
@@ -142,6 +164,8 @@ function RankingsPage() {
                 <Plus className="mr-1.5 h-3.5 w-3.5" /> New week
               </Button>
             </div>
+          ) : entries.length > 0 ? (
+            <ShareButton label="Send" share={powerShare} />
           ) : undefined
         }
       />
