@@ -263,7 +263,7 @@ export async function remindDue(now = Date.now()) {
     const to = needsApproval && r.platform === "x" ? admins : r.assignee ? [r.assignee] : admins;
     const title = needsApproval && r.platform === "x" ? `Approve by ${clock(r.post_at)}: ${r.title}` : `Time to post on ${APP[r.platform]}: ${r.title}`;
     const body = needsApproval && r.platform === "x" ? "This X post publishes only after approval." : `Scheduled for ${clock(r.post_at)}. Open the calendar for the slides and caption.`;
-    await notify(to, "league_announcements", { title, body, path: "/admin/creator" }).catch(() => null);
+    await notify(to, "league_announcements", { title, body, path: `/admin/creator?tab=calendar&post=${r.id}` }).catch(() => null);
     await conn.from("content_calendar").update({ reminded_at: new Date(now).toISOString() }).eq("id", r.id);
     reminded++;
   }
@@ -343,7 +343,7 @@ export async function publishDue(now = Date.now()) {
     if (now - Date.parse(r.post_at) <= lateWindowMs(r.kind)) { rows.push(r); continue; }
     await conn.from("content_calendar").update({ status: "failed", error: "Missed: too late to post this one. Reschedule it or post it now if it still fits.", updated_at: new Date(now).toISOString() }).eq("id", r.id).eq("status", "approved");
     const { notify } = await import("./notify.server");
-    await notify(await adminIds(), "league_announcements", { title: `X post missed: ${r.title}`, body: "It was too late to go out. Open the calendar to reschedule it.", path: "/admin/creator" }).catch(() => null);
+    await notify(await adminIds(), "league_announcements", { title: `X post missed: ${r.title}`, body: "It was too late to go out. Open the calendar to reschedule it.", path: `/admin/creator?tab=calendar&post=${r.id}` }).catch(() => null);
   }
   let posted = 0, failed = 0;
   for (const r of rows.slice(0, 3)) {
@@ -355,7 +355,7 @@ export async function publishDue(now = Date.now()) {
       await conn.from("content_calendar").update({ status: retry ? "approved" : "failed", error: message, updated_at: new Date().toISOString() }).eq("id", r.id);
       if (!retry) {
         const { notify } = await import("./notify.server");
-        await notify(await adminIds(), "league_announcements", { title: `X post failed: ${r.title}`, body: message, path: "/admin/creator" }).catch(() => null);
+        await notify(await adminIds(), "league_announcements", { title: `X post failed: ${r.title}`, body: message, path: `/admin/creator?tab=calendar&post=${r.id}` }).catch(() => null);
       }
     }
   }
@@ -412,16 +412,44 @@ export async function watchMoments(now = Date.now()) {
       const caption = platform === "x" ? xPostText("app_moment", `${r.athlete_name}: ${r.headline}`, [], `${reason}. ${result}. BB Score ${hero.score}.`, r.sport) : tiktokCaption("app_moment", `${r.athlete_name}: ${r.headline}`, [reason, result, `BB Score ${hero.score}`], r.sport);
       await conn.from("content_calendar").insert({ day, slot: 100 + (n ?? 0) + i, platform, sport: r.sport, lane: "app", post_time: time, post_at: easternToUtc(day, time), kind: "app_moment", look: config.look, why: "Big moment: posted while people are still talking about it", title: headline.slice(0, 100), config, caption, status: "ready" });
     }
-    await notify(admins, "league_announcements", { title: `Big moment: ${r.athlete_name}`, body: `${r.headline} (${reason}). Posts are ready to approve: X at ${xTime}, TikTok at ${tTime} ET.`, path: "/admin/creator" }).catch(() => null);
+    await notify(admins, "league_announcements", { title: `Big moment: ${r.athlete_name}`, body: `${r.headline} (${reason}). Posts are ready to approve: X at ${xTime}, TikTok at ${tTime} ET.`, path: "/admin/creator?tab=calendar&review=1" }).catch(() => null);
     room--; made++;
   }
   return { moments: made };
 }
 
 /** The 30-minute job. */
+/**
+ * Once a day at about 8 AM ET: one push to the admin with how many of today's
+ * posts are waiting on him. It opens the review queue, so a morning's approvals
+ * take one tap to start instead of one push per post.
+ */
+export async function morningDigest(now = Date.now()) {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(now)));
+  if (hour < 8 || hour >= 12) return { digest: 0 };
+  const conn = await db();
+  const today = easternDay(now);
+  const { data: mark } = await conn.from("site_settings").select("value").eq("key", "content_digest").maybeSingle();
+  if ((mark?.value as { day?: string } | null)?.day === today) return { digest: 0 };
+  const { data } = await conn.from("content_calendar").select("platform, post_at").eq("day", today).in("status", ["ready", "submitted"]).gte("post_at", new Date(now).toISOString());
+  const rows = (data ?? []) as Array<{ platform: string; post_at: string }>;
+  await conn.from("site_settings").upsert({ key: "content_digest", value: { day: today } as never, updated_at: new Date(now).toISOString() });
+  if (!rows.length) return { digest: 0 };
+  const x = rows.filter((r) => r.platform === "x").length, other = rows.length - x;
+  const first = rows.map((r) => r.post_at).sort()[0]!;
+  const { notify } = await import("./notify.server");
+  await notify(await adminIds(), "league_announcements", {
+    title: `${rows.length} post${rows.length === 1 ? "" : "s"} to approve today`,
+    body: `${[x ? `${x} on X` : "", other ? `${other} on TikTok` : ""].filter(Boolean).join(", ")}. First one goes at ${clock(first)} ET. Tap to review them in a row.`,
+    path: "/admin/creator?tab=calendar&review=1",
+  }).catch(() => null);
+  return { digest: rows.length };
+}
+
 export async function runContentPlan() {
   const plan = await ensurePlan();
   const prep = await prepareUpcoming();
   const reminders = await remindDue();
-  return { ...plan, ...prep, ...reminders };
+  const digest = await morningDigest().catch(() => ({ digest: 0 }));
+  return { ...plan, ...prep, ...reminders, ...digest };
 }

@@ -205,7 +205,7 @@ export const submitCalendarItem = createServerFn({ method: "POST" })
     await conn.from("content_calendar").update({ status: "submitted", caption: data.caption, config: data.config, updated_at: now() }).eq("id", data.id);
     const { data: admins } = await conn.from("user_roles").select("user_id").eq("role", "admin");
     const { notify } = await import("./notify.server");
-    await notify((admins ?? []).map((a: { user_id: string }) => a.user_id), "league_announcements", { title: `Ready for approval: ${row.title}`, body: `${row.platform === "x" ? "X" : "TikTok"} · ${row.day} at ${row.post_time} ET`, path: "/admin/creator" }).catch(() => null);
+    await notify((admins ?? []).map((a: { user_id: string }) => a.user_id), "league_announcements", { title: `Ready for approval: ${row.title}`, body: `${row.platform === "x" ? "X" : "TikTok"} · ${row.day} at ${row.post_time} ET`, path: `/admin/creator?tab=calendar&post=${row.id}` }).catch(() => null);
     return { ok: true };
   });
 
@@ -237,7 +237,7 @@ export const approveCalendarItem = createServerFn({ method: "POST" })
     await conn.from("content_calendar").update({ status: "approved", caption: data.caption, config: data.config, image_path, approved_by: context.userId, approved_at: now(), error: null, reminded_at: null, updated_at: now() }).eq("id", data.id);
     if (row.assignee && row.assignee !== context.userId && row.platform !== "x") {
       const { notify } = await import("./notify.server");
-      await notify([row.assignee], "league_announcements", { title: `Approved: ${row.title}`, body: `Post it on TikTok at ${row.post_time} ET, then tap Mark posted.`, path: "/admin/creator" }).catch(() => null);
+      await notify([row.assignee], "league_announcements", { title: `Approved: ${row.title}`, body: `Post it on TikTok at ${row.post_time} ET, then tap Mark posted.`, path: `/admin/creator?tab=calendar&post=${row.id}` }).catch(() => null);
     }
     const due = row.platform === "x" && Date.parse(row.post_at) <= Date.now();
     if (due) {

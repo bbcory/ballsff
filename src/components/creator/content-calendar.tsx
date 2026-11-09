@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, LayoutGrid, Pencil, RefreshCw, Send, SkipForward, Undo2, UserRound, X as Close } from "lucide-react";
 import { toast } from "sonner";
 import { getGuestLab } from "@/lib/guest-lab.functions";
+import { saveImageToPhotos } from "@/lib/median-native";
 import { approveCalendarItem, assignCalendarRange, getCalendarTeam, getContentCalendar, markCalendarPosted, postCalendarNow, refreshCalendarItem, submitCalendarItem, updateCalendarItem } from "@/lib/content-calendar.functions";
 import { addDays, captionFromFacts, easternDay, isTradeKind, PLAN_PRINCIPLES, PLATFORMS, POSTING_RESEARCH, slotTitle, TRADE_KINDS, type Platform, type SlotKind } from "@/lib/content-plan";
 import { isAppKind, isFanKind, SPORT_LABEL } from "@/lib/app-post-kinds";
@@ -71,7 +72,12 @@ function StatusPill({ status }: { status: string }) {
   return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${s.tone}`}><i className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />{s.label}</span>;
 }
 
-export default function ContentCalendar() {
+/** Posts waiting on the admin, soonest first: picks are filled in and nothing has approved, skipped or posted them yet. */
+function needsApproval(rows: Row[], now = Date.now()) {
+  return rows.filter((r) => ["ready", "submitted"].includes(r.status) && Date.parse(r.post_at) >= now - 60 * 60_000).sort((a, b) => a.post_at.localeCompare(b.post_at));
+}
+
+export default function ContentCalendar({ openPost, startReview }: { openPost?: string | undefined; startReview?: boolean | undefined } = {}) {
   const today = easternDay();
   const [view, setView] = useState<"week" | "month">("week");
   const [anchor, setAnchor] = useState(today);
@@ -89,13 +95,39 @@ export default function ContentCalendar() {
   }, [view, anchor]);
   const load = useServerFn(getContentCalendar);
   const q = useQuery({ queryKey: ["creator", "calendar", range.from, range.to], queryFn: () => load({ data: range }), staleTime: 20_000, refetchInterval: 60_000 });
+  // The approval queue always covers today through two days out, whatever week is on screen.
+  const queueRange = useMemo(() => ({ from: today, to: addDays(today, 2) }), [today]);
+  const qq = useQuery({ queryKey: ["creator", "calendar", "queue", queueRange.from, queueRange.to], queryFn: () => load({ data: queueRange }), staleTime: 20_000, refetchInterval: 60_000 });
+  const queue = qq.data?.admin ? needsApproval(qq.data.rows) : [];
+  // Review mode walks the queue in the editor: approve or skip, and the next post opens by itself.
+  const [review, setReview] = useState<{ ids: string[]; at: number } | null>(null);
+  const linked = useRef(false);
+  useEffect(() => {
+    if (linked.current || !qq.data) return;
+    if (startReview && qq.data.admin) { linked.current = true; const ids = needsApproval(qq.data.rows).map((r) => r.id); if (ids.length) setReview({ ids, at: 0 }); else toast.success("Nothing waiting on you right now"); return; }
+    if (openPost) {
+      linked.current = true;
+      const r = [...qq.data.rows, ...(q.data?.rows ?? [])].find((x) => x.id === openPost);
+      if (r) { setAnchor(r.day); setSelected(r.day); }
+      // A post waiting on the admin opens straight in the editor, with the rest of the queue behind it.
+      if (qq.data.admin && r && ["ready", "submitted"].includes(r.status)) { setReview({ ids: [r.id, ...needsApproval(qq.data.rows).map((x) => x.id).filter((id) => id !== r.id)], at: 0 }); return; }
+      setOpen(openPost);
+    }
+  }, [qq.data, q.data, openPost, startReview]);
+  const reviewRow = review ? [...(qq.data?.rows ?? []), ...(q.data?.rows ?? [])].find((r) => r.id === review.ids[review.at]) ?? null : null;
+  function nextInReview() {
+    if (!review) return;
+    const at = review.at + 1;
+    if (at >= review.ids.length) { setReview(null); toast.success("All caught up"); return; }
+    setReview({ ...review, at });
+  }
   const lab = useServerFn(getGuestLab);
   const pool = useQuery({ queryKey: ["guest-lab", "ppr"], queryFn: () => lab({ data: { preset: "ppr" } }), staleTime: 300_000 });
   const names = useMemo(() => new Map((pool.data?.pool.players ?? []).map((p) => [p.id, p.name])), [pool.data]);
   const rows = (q.data?.rows ?? []).filter((r) => (app === "all" || r.platform === app) && (!mine || r.assignee === q.data?.me) && (lane === "all" || (lane === "app" ? r.lane === "app" : r.lane !== "app")));
   const byDay = useMemo(() => { const m = new Map<string, Row[]>(); for (const r of rows) (m.get(r.day) ?? m.set(r.day, []).get(r.day)!).push(r); return m; }, [rows]);
   const days = view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(range.from, i)) : Array.from({ length: 42 }, (_, i) => addDays(range.from, i));
-  const active = (q.data?.rows ?? []).find((r) => r.id === open) ?? null;
+  const active = (q.data?.rows ?? []).find((r) => r.id === open) ?? (qq.data?.rows ?? []).find((r) => r.id === open) ?? null;
   const next = (q.data?.rows ?? []).filter((r) => Date.parse(r.post_at) >= Date.now() && !["posted", "skipped"].includes(r.status)).sort((a, b) => a.post_at.localeCompare(b.post_at))[0];
   const weekRows = (q.data?.rows ?? []).filter((r) => r.day >= weekStart(selected) && r.day <= addDays(weekStart(selected), 6));
   const counts = Object.fromEntries(Object.keys(STATUS).map((k) => [k, weekRows.filter((r) => r.status === k).length]));
@@ -110,6 +142,12 @@ export default function ContentCalendar() {
       <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-dynasty">Publishing desk</p><h2 className="mt-1 text-3xl sm:text-4xl">Content calendar</h2><p className="mt-1 text-sm text-muted-foreground">Every post, on every app, at the best time. Tap a post to build, approve or post it.</p></div>
       <Button variant="outline" onClick={() => setResearch(true)}><BookOpen className="h-4 w-4" />Why these times</Button>
     </header>
+
+    {queue.length > 0 && <button type="button" onClick={() => setReview({ ids: queue.map((r) => r.id), at: 0 })} className="flex w-full items-center gap-3 rounded-2xl border border-warning/50 bg-surface p-3 text-left sm:p-4">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-warning/15 font-display text-2xl text-warning">{queue.length}</span>
+      <span className="min-w-0 flex-1"><span className="block font-semibold">{queue.length === 1 ? "1 post needs your approval" : `${queue.length} posts need your approval`}</span><span className="mt-0.5 block text-xs text-muted-foreground">Next: {queue[0]!.title} · {niceDay(queue[0]!.day)} {label12(queue[0]!.post_time)} ET. Approve or skip each one and the next opens by itself.</span></span>
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-dynasty px-3 py-2 text-sm font-bold text-background"><Check className="h-4 w-4" />Review</span>
+    </button>}
 
     {next && <button type="button" onClick={() => setOpen(next.id)} className="cal-next flex w-full items-center gap-3 rounded-2xl border border-dynasty/40 p-3 text-left sm:p-4">
       <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-surface-2"><Clock className="h-4 w-4 text-dynasty" /><span className="mt-0.5 text-[10px] font-bold text-dynasty">NEXT</span></span>
@@ -169,7 +207,8 @@ export default function ContentCalendar() {
 
     <div className="flex flex-wrap gap-2 text-[10px]">{Object.keys(STATUS).map((k) => <StatusPill key={k} status={k} />)}</div>
 
-    <PostSheet row={active} names={names} data={q.data} onClose={() => setOpen(null)} />
+    <PostSheet row={review ? null : active} names={names} data={q.data ?? qq.data} onClose={() => setOpen(null)} />
+    {review && reviewRow && (q.data ?? qq.data) && <ReviewEditor key={reviewRow.id} row={reviewRow} me={(q.data ?? qq.data)?.me ?? null} xConnected={Boolean((q.data ?? qq.data)?.xConnected)} position={{ at: review.at + 1, total: review.ids.length }} onNext={nextInReview} onClose={() => setReview(null)} />}
     <ResearchSheet open={research} onClose={() => setResearch(false)} />
   </div>;
 }
@@ -264,14 +303,23 @@ function PostSheet({ row, names, data, onClose }: { row: Row | null; names: Map<
         </div>
       </SheetContent>
     </Sheet>
-    {editing && <CalendarEditor row={row} admin={admin} mine={mine} caption={caption} onCaption={setCaption} xConnected={data.xConnected} onClose={() => setEditing(false)} onDone={() => { setEditing(false); void done(); }} />}
+    {editing && <CalendarEditor row={row} admin={admin} mine={mine} me={data.me ?? null} caption={caption} onCaption={setCaption} xConnected={data.xConnected} onClose={() => setEditing(false)} onDone={() => { setEditing(false); void done(); }} />}
   </>;
 }
 
+/** The approval queue: the editor for one post at a time, with its own caption state. */
+function ReviewEditor({ row, me, xConnected, position, onNext, onClose }: { row: Row; me: string | null; xConnected: boolean; position: { at: number; total: number }; onNext: () => void; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [caption, setCaption] = useState(row.caption ?? "");
+  return <CalendarEditor row={row} admin mine={row.assignee === me} me={me} caption={caption} onCaption={setCaption} xConnected={xConnected} position={position} onClose={onClose} onDone={() => { void qc.invalidateQueries({ queryKey: ["creator", "calendar"] }); onNext(); }} />;
+}
+
 /** Full-screen editor: the normal builder with the calendar's approve / submit bar on top. */
-function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onClose, onDone }: { row: Row; admin: boolean; mine: boolean; caption: string; onCaption: (s: string) => void; xConnected: boolean; onClose: () => void; onDone: () => void }) {
+function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, position, onClose, onDone }: { row: Row; admin: boolean; mine: boolean; me: string | null; caption: string; onCaption: (s: string) => void; xConnected: boolean; position?: { at: number; total: number } | undefined; onClose: () => void; onDone: () => void }) {
   const api = useRef<CalendarApi | null>(null);
-  const approve = useServerFn(approveCalendarItem), submit = useServerFn(submitCalendarItem);
+  const approve = useServerFn(approveCalendarItem), submit = useServerFn(submitCalendarItem), update = useServerFn(updateCalendarItem);
+  // TikTok posts the admin posts himself: approving also saves the graphic to Photos and copies the caption.
+  const handPost = row.platform !== "x" && admin && (!row.assignee || row.assignee === me);
   const [busy, setBusy] = useState(false);
   const limit = row.platform === "x" ? 280 : 2200;
   const trade = isTradeKind(row.kind), appPost = isAppKind(row.kind) || isFanKind(row.kind);
@@ -327,9 +375,26 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
     const b64 = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => { const s = String(fr.result); res(s.slice(s.indexOf(",") + 1)); }; fr.onerror = () => rej(fr.error); fr.readAsDataURL(out); });
     return { image: b64, mime };
   }
+  async function skip() {
+    setBusy(true);
+    try { await update({ data: { id: row.id, status: "skipped" } }); toast.success("Skipped"); onDone(); } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't skip"); } finally { setBusy(false); }
+  }
+  async function saveForTikTok() {
+    const blob = await api.current?.render();
+    if (!blob) return false;
+    try { if (await saveImageToPhotos(blob)) return true; } catch { /* fall back below */ }
+    const file = new File([blob], `bb-sports-${row.id.slice(0, 8)}.png`, { type: blob.type || "image/png" });
+    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+      try { await navigator.share({ files: [file] }); return true; } catch { /* cancelled or unsupported */ }
+    }
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); URL.revokeObjectURL(url);
+    return true;
+  }
   async function go(kind: "approve" | "submit") {
     if (!api.current) { toast.error("The editor is still loading."); return; }
     if (capLen(caption, row.platform) > limit) { toast.error(`Keep it to ${limit} characters.`); return; }
+    // Copy first, while the tap still counts as the user's: iPhones block clipboard writes after a wait.
+    const copied = kind === "approve" && handPost ? navigator.clipboard?.writeText(caption).then(() => true, () => false) : null;
     setBusy(true);
     try {
       const config = api.current.config;
@@ -337,7 +402,11 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
       const img = row.platform === "x" ? await image() : null;
       if (row.platform === "x" && !img) return;
       const res = await approve({ data: { id: row.id, caption, config, image: img?.image ?? null, mime: img?.mime ?? "image/png" } });
-      toast.success(res.posted ? "Posted to X" : row.platform === "x" ? (xConnected ? `Approved — posts itself at ${label12(row.post_time)} ET` : "Approved — it posts once X is connected") : "Approved");
+      if (row.platform !== "x" && handPost) {
+        const saved = await saveForTikTok().catch(() => false);
+        const didCopy = copied ? await copied : false;
+        toast.success(`Approved${saved ? " · graphic saved" : ""}${didCopy ? " · caption copied" : ""}`, { description: `Post it on ${APP_NAME[row.platform]} at ${label12(row.post_time)} ET, then tap Mark posted.` });
+      } else toast.success(res.posted ? "Posted to X" : row.platform === "x" ? (xConnected ? `Approved — posts itself at ${label12(row.post_time)} ET` : "Approved — it posts once X is connected") : "Approved");
       onDone();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save"); } finally { setBusy(false); }
   }
@@ -346,8 +415,9 @@ function CalendarEditor({ row, admin, mine, caption, onCaption, xConnected, onCl
     <div className="cal-editor-bar sticky top-0 z-[60] border-b border-border px-3 pb-3 pt-[max(0.75rem,var(--safe-top))] sm:px-6">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2">
         <Button size="icon" variant="ghost" aria-label="Close editor" onClick={onClose}><Close className="h-5 w-5" /></Button>
-        <AppBadge platform={row.platform} /><p className="min-w-0 flex-1 truncate font-semibold">{row.title} <span className="font-normal text-muted-foreground">· {niceDay(row.day)} {label12(row.post_time)} ET</span></p>
-        {admin ? <Button disabled={busy} onClick={() => void go("approve")}><Check className="h-4 w-4" />{busy ? "Saving…" : row.platform === "x" ? "Approve & schedule" : "Approve"}</Button> : mine ? <Button disabled={busy} onClick={() => void go("submit")}><Send className="h-4 w-4" />{busy ? "Sending…" : "Submit for approval"}</Button> : null}
+        <AppBadge platform={row.platform} /><p className="min-w-0 flex-1 truncate font-semibold">{position && <span className="mr-1.5 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-bold text-dynasty">{position.at} of {position.total}</span>}{row.title} <span className="font-normal text-muted-foreground">· {niceDay(row.day)} {label12(row.post_time)} ET</span></p>
+        {admin && position && <Button variant="ghost" disabled={busy} onClick={() => void skip()}><SkipForward className="h-4 w-4" />Skip</Button>}
+        {admin ? <Button disabled={busy} onClick={() => void go("approve")}><Check className="h-4 w-4" />{busy ? "Saving…" : row.platform === "x" ? (position && position.at < position.total ? "Approve & next" : "Approve & schedule") : handPost ? (position && position.at < position.total ? "Approve, save & next" : "Approve & save") : position && position.at < position.total ? "Approve & next" : "Approve"}</Button> : mine ? <Button disabled={busy} onClick={() => void go("submit")}><Send className="h-4 w-4" />{busy ? "Sending…" : "Submit for approval"}</Button> : null}
       </div>
       <div className="mx-auto mt-2 max-w-[1440px]"><label className="block"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text (goes out with the graphic)" : "TikTok caption (copy it when you post)"}</span><span className={capLen(caption, row.platform) > limit ? "text-destructive" : ""}>{capLen(caption, row.platform)}/{limit}</span></span><textarea aria-label="Post text" value={caption} onChange={(e) => { onCaption(e.target.value); setHandTyped(e.target.value !== autoText.current); }} rows={2} className="mt-1 w-full rounded-md border border-border bg-surface p-2 text-sm" /></label>
         <div className="mt-1 flex items-center justify-between gap-2 text-[11px]"><span className={stale ? "text-destructive" : "text-muted-foreground"}>{stale ? "The post changed after you edited the caption. It may not match anymore." : handTyped ? "Your own caption. It won't change by itself." : "Follows the post: change the players or headline and it rewrites itself."}</span><Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-[11px]" onClick={matchPost}><RefreshCw className="h-3 w-3" />Match the post</Button></div></div>

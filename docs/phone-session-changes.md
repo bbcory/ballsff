@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part O): Faster post approvals (review queue, deep links, morning digest)
+
+- `components/creator/content-calendar.tsx`: `ContentCalendar` takes `openPost` / `startReview`. New approval queue (`needsApproval`: ready/submitted, today → +2 days, from its own query `["creator","calendar","queue",…]`), a "N posts need your approval · Review" banner, and `ReviewEditor` that walks the queue in `CalendarEditor` (position "2 of 7", Skip, "Approve & next"; closes with "All caught up"). `CalendarEditor` gains `me`, `position`, `skip()`, and for TikTok posts the admin posts himself (`handPost`: unassigned or assigned to him) approving also saves the graphic (saveImageToPhotos → share sheet → download) and copies the caption (copied before any await so iOS allows it).
+- `routes/admin.creator.tsx`: reads `?tab=calendar&post=<id>` or `&review=1` once on mount (window.location, no validateSearch so existing Links stay untyped), opens the Calendar tab and strips the query. A linked post that needs approval opens straight in the editor with the rest of the queue behind it.
+- Push paths now deep link: Ready for approval, Approved (to the creator), 20-min reminders, X missed/failed → `?tab=calendar&post=<id>`; Big moment → `?tab=calendar&review=1`.
+- `content-calendar.server.ts` `morningDigest()` (in runContentPlan, so ~8:11 AM ET): one push with today's count waiting on approval, opens the queue; once a day via site_settings `content_digest`. No migration.
+
 ## 2026-11-09 (part N): Stuck "live" games swept (stale-scores alert)
 
 - Cause: refresh-scores only reads each sport's default board (Premier League for soccer, FBS for CFB) for yesterday/today/tomorrow. Games in other soccer leagues, other CFB divisions, or older days were stored as "in" when someone opened them and never re-read, so they stayed live forever and fired "Live scores are stale" (35 of 35) every hour.
