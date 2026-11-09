@@ -1145,7 +1145,8 @@ export async function getStandings(leagueId: string) {
   const { week: nowWeek, season } = await currentWeek();
   const [{ data: teams }, { data: games }] = await Promise.all([
     db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("league_id", leagueId).order("draft_slot"),
-    db.from("schedule_matchups").select("week, home_team_id, away_team_id").eq("league_id", leagueId).lt("week", nowWeek),
+    // Regular season only: playoff games never change the standings.
+    db.from("schedule_matchups").select("week, home_team_id, away_team_id").eq("league_id", leagueId).lt("week", nowWeek).not("is_playoff", "is", true),
   ]);
   const rows = new Map(
     (teams ?? []).map((t) => [t.id, { ...t, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0 }]),

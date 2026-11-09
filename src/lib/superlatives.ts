@@ -84,6 +84,13 @@ export function optimalPoints(players: { position: string; pts: number }[], slot
   return r1(total);
 }
 
+/** No game logged that week but games logged before and after it: he sat (injury, inactive), not a data gap. */
+function missed(p: RetroPlayerFacts, w: number) {
+  if (p.pts[w] !== undefined) return false;
+  const played = Object.keys(p.pts).map(Number);
+  return played.some((x) => x < w) && played.some((x) => x > w);
+}
+
 const res = (a: number, b: number) => (a > b ? 1 : a < b ? -1 : 0);
 
 export function computeSuperlatives(input: SuperlativesInput): Award[] {
@@ -100,12 +107,12 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
     overProj: number; bench: number; actualStart: number; optimal: number; costly: number; costlyWeeks: number[];
     toughLosses: number; luckyWins: number; streak: number; bestStreak: number; scores: number[]; pickupPts: number; pickupTop: { name: string; pts: number } | null;
     marginSum: number; closeW: number; closeL: number;
-    steadyWeeks: number; assassinWeeks: number; giantWins: number; giantGames: number; botW: number; botL: number; topW: number; topL: number; qbPts: number; tePts: number; streamPts: number; streamTop: { name: string; pts: number } | null;
+    steadyWeeks: number; assassinWeeks: number; results: number[]; ghosts: number; ghostTop: string | null; giantWins: number; giantGames: number; botW: number; botL: number; topW: number; topL: number; qbPts: number; tePts: number; streamPts: number; streamTop: { name: string; pts: number } | null;
   };
   const S = new Map<string, T>(teams.map((t) => [t.id, {
     id: t.id, pf: 0, pa: 0, w: 0, l: 0, apW: 0, apL: 0, overProj: 0, bench: 0, actualStart: 0, optimal: 0, costly: 0, costlyWeeks: [],
     toughLosses: 0, luckyWins: 0, streak: 0, bestStreak: 0, scores: [], pickupPts: 0, pickupTop: null, marginSum: 0, closeW: 0, closeL: 0,
-    steadyWeeks: 0, assassinWeeks: 0, giantWins: 0, giantGames: 0, botW: 0, botL: 0, topW: 0, topL: 0, qbPts: 0, tePts: 0, streamPts: 0, streamTop: null,
+    steadyWeeks: 0, assassinWeeks: 0, results: [], ghosts: 0, ghostTop: null, giantWins: 0, giantGames: 0, botW: 0, botL: 0, topW: 0, topL: 0, qbPts: 0, tePts: 0, streamPts: 0, streamTop: null,
   }]));
   const drafted = new Map<string, Set<string>>();
   for (const p of input.draft) if (p.playerId) (drafted.get(p.teamId) ?? drafted.set(p.teamId, new Set()).get(p.teamId)!).add(p.playerId);
@@ -154,6 +161,7 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
         st.marginSum += margin;
         if (w > 1 && (before.get(o) ?? 0.5) > (before.get(t) ?? 0.5)) { st.giantGames++; if (c > 0) st.giantWins++; }
         if (topHalf.has(o)) { if (c > 0) st.topW++; else if (c < 0) st.topL++; } else { if (c > 0) st.botW++; else if (c < 0) st.botL++; }
+        st.results.push(c);
         if (c > 0) { st.w++; st.streak = st.streak >= 0 ? st.streak + 1 : 1; if (s.actual < median) st.luckyWins++; if (margin < 10) st.closeW++; }
         if (c < 0) { st.l++; st.streak = st.streak <= 0 ? st.streak - 1 : -1; if (s.actual >= median) st.toughLosses++; if (-margin < 10) st.closeL++; }
         st.bestStreak = Math.max(st.bestStreak, st.streak);
@@ -177,6 +185,8 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
         for (const id of lu.starters) {
           const p = input.facts.get(id);
           const v = pts(id, w);
+          // Started someone who didn't suit up: on bye, or no game logged for him that week.
+          if (p && p.position !== "DEF" && (p.bye === w || missed(p, w))) { st.ghosts++; st.ghostTop = `${p.name} · Wk ${w}${p.bye === w ? " (bye)" : ""}`; }
           if (p?.position === "QB") st.qbPts += v;
           if (p?.position === "TE") st.tePts += v;
           const ev = (acq.get(`${t}:${id}`) ?? []).filter((e) => e.week <= w).at(-1);
@@ -324,11 +334,35 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
     awards.push(team("te-premium", "scoring", "TE Premium", "Started tight end points above the league average.", (x) => x.tePts - ta, (x) => sgn(x.tePts - ta), (x) => `${f1(x.tePts)} TE pts`));
   }
 
+  // Turnarounds and activity
+  if (weeks.length >= 6) {
+    const half = (x: T) => {
+      const mid = Math.floor(x.results.length / 2);
+      const rate = (xs: number[]) => (xs.length ? xs.filter((c) => c > 0).length / xs.length : 0);
+      const first = x.results.slice(0, mid), second = x.results.slice(mid);
+      return { diff: rate(second) - rate(first), a: `${first.filter((c) => c > 0).length}-${first.filter((c) => c < 0).length}`, b: `${second.filter((c) => c > 0).length}-${second.filter((c) => c < 0).length}` };
+    };
+    awards.push(team("surge", "luck", "Second-Half Surge", "Biggest jump in win rate from the first half of the season to the second.",
+      (x) => 100 * half(x).diff, (x) => half(x).b, (x) => `${half(x).a} first half → ${half(x).b} second half`));
+  }
+  const moveCount = new Map<string, number>();
+  for (const a of input.acquisitions) if (a.how === "pickup") moveCount.set(a.teamId, (moveCount.get(a.teamId) ?? 0) + 1);
+  for (const t of input.trades) if (t.count) moveCount.set(t.teamId, (moveCount.get(t.teamId) ?? 0) + t.count);
+  if (moveCount.size) {
+    awards.push({
+      key: "tinkerer", category: "office", title: "The Tinkerer", blurb: "Most logged roster moves: waiver and free-agent adds plus trades.",
+      rows: teams.map((t) => ({ teamId: t.id, value: moveCount.get(t.id) ?? 0, display: `${moveCount.get(t.id) ?? 0}`, detail: tr.get(t.id)?.count ? `${tr.get(t.id)!.count} trade${tr.get(t.id)!.count === 1 ? "" : "s"}` : undefined })).sort((a, b) => b.value - a.value),
+    });
+  }
+  if (hasLineups) {
+    awards.push(team("ghost", "coach", "Ghost Starts", "Starters who didn't play that week (bye or no game logged).", (x) => x.ghosts, (x) => `${x.ghosts}`, (x) => (x.ghostTop ? `Latest: ${x.ghostTop}` : undefined)));
+  }
+
   return awards.map((a) => ({ ...a, ...META[a.key] })).filter(meaningful);
 }
 
 /** Awards with nothing behind them (all zeros, all tied) are hidden, never shown as 0.0 winners. */
-const NEED_POSITIVE = new Set(["waiver-wizard", "streaming", "giant-killer", "tough-luck", "lucky-wins", "costly", "assassin", "steady-eddie", "empty-calories", "schedule-loser", "fleece", "moves", "best-add", "worst-drop", "bench-bomb", "head-in-hands"]);
+const NEED_POSITIVE = new Set(["surge", "tinkerer", "ghost", "waiver-wizard", "streaming", "giant-killer", "tough-luck", "lucky-wins", "costly", "assassin", "steady-eddie", "empty-calories", "schedule-loser", "fleece", "moves", "best-add", "worst-drop", "bench-bomb", "head-in-hands"]);
 function meaningful(a: Award) {
   if (NEED_POSITIVE.has(a.key)) a = Object.assign(a, { rows: a.rows.filter((r) => r.value > 0) });
   if (a.key === "casualty") a = Object.assign(a, { rows: a.rows.filter((r) => r.value < 0) });
@@ -382,6 +416,9 @@ const META: Record<string, Pick<Award, "why" | "fun" | "negative">> = {
   "player-week": { why: "The best single game from a started player.", fun: true },
   "qb-factory": { why: "Most production from the QB spot." },
   "te-premium": { why: "Actually gets points from tight end." },
+  surge: { why: "Started slow, finished strong.", fun: true },
+  tinkerer: { why: "Never met a waiver claim he didn't like.", fun: true },
+  ghost: { why: "Started guys who weren't playing.", fun: true, negative: true },
 };
 
 /** Keys that make sense for a single week, with week-specific titles. */

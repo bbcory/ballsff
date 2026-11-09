@@ -167,7 +167,21 @@ async function runLeagueWeekly(leagueId: string, week: number, mode: string) {
     await step("superlatives", async () => {
       await (await import("./superlatives.server")).recordSuperlatives(leagueId);
     });
+  } else {
+    await step("superlatives", async () => {
+      await (await import("./superlatives.server")).recordSuperlatives(leagueId);
+    });
   }
+  if (isNfl && league.league_format !== "knockout") {
+    // Seed the bracket once the regular season ends and advance it every week, so
+    // nobody has to open Playoffs for it to move.
+    await step("playoffs", async () => {
+      await (await import("./playoffs.server")).maintainPlayoffs(leagueId);
+    });
+  }
+  await step("season finale", async () => {
+    await (await import("./season-finale.server")).finalizeSeasonIfDone(leagueId);
+  });
   return errors;
 }
 

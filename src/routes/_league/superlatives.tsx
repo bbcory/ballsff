@@ -7,6 +7,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery } from "@/lib/engine-queries";
 import { superlativesQuery } from "@/lib/trade-history.functions";
 import type { Award, AwardCategory } from "@/lib/superlatives";
+import { AwardArt, tierForAward } from "@/components/finale/award-art";
 
 export const Route = createFileRoute("/_league/superlatives")({
   head: () => ({
@@ -118,7 +119,7 @@ function SuperlativesPage() {
           </div>
           {myTeamId && myWeekWins > 0 && <p className="px-1 text-[12px] font-semibold text-primary">You won {myWeekWins} award{myWeekWins === 1 ? "" : "s"} in Week {wk?.week}.</p>}
           {!wk?.awards.length && <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No weekly awards for this week yet.</p>}
-          {wk?.awards.map((a) => <AwardCard key={a.key} award={a} name={name} myTeamId={myTeamId} reward={a.negative ? null : 10} />)}
+          {wk?.awards.map((a) => <AwardCard key={a.key} award={a} name={name} myTeamId={myTeamId} reward={a.negative || weekIdx !== 0 ? null : 25} />)}
           <p className="px-1 text-[10px] leading-snug text-muted-foreground">Winners of positive weekly awards earn 25 BB Points for the latest finished week, and a badge the first time they win Boom, Top Score, Best Waiver Add or Player of the Week.</p>
         </>
       ) : (
@@ -162,6 +163,7 @@ function AwardCard({ award, name, myTeamId, reward }: { award: Award; name: Map<
     <div className="panel overflow-hidden">
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full px-3 pb-2.5 pt-2.5 text-left">
         <div className="flex items-center gap-2">
+          <AwardArt awardKey={award.key} tier={tierForAward(award)} size={34} className="shrink-0" />
           <p className="flex-1 text-[13px] font-bold">{award.title}</p>
           {reward && <span className="flex items-center gap-0.5 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"><Coins className="h-3 w-3" />+{reward}</span>}
           <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />

@@ -1529,8 +1529,13 @@ export async function getHoopsStandings(leagueId: string) {
 export async function getHoopsPlayoffs(leagueId: string) {
   const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
   const info = await getHoopsWeekInfo(leagueId);
-  const standings = await computeStandings(b, poolMap, ros, Math.min(info.week, info.weeks + 1));
-  const bracket = await computeBracket(b, poolMap, ros, standings, info.week);
+  // getHoopsWeekInfo stops at the last regular week; the bracket needs the real
+  // week so playoff rounds can finish (a round is done once its week has passed).
+  const field = Math.min(Number(b.state.playoff_teams) || 0, b.teams.length);
+  const rounds = field >= 2 ? Math.ceil(Math.log2(field)) : 0;
+  const playWeek = b.state.season_start ? Math.min(info.weeks + rounds + 1, weekOf(b.state.season_start, easternDayKey())) : info.week;
+  const standings = await computeStandings(b, poolMap, ros, Math.min(playWeek, info.weeks + 1));
+  const bracket = await computeBracket(b, poolMap, ros, standings, playWeek);
   const team = (id: string) => b.teams.find((item) => item.id === id);
   const seeds = standings.slice(0, bracket?.field ?? 0).map((row, index) => ({ seed: index + 1, bracket: "championship", teamId: row.teamId, name: team(row.teamId)?.name ?? "Team", logo: team(row.teamId)?.logo_url ?? null }));
   const games = (bracket?.rounds ?? []).flatMap((round) => round.games.flatMap((game, index) => {
@@ -1539,7 +1544,7 @@ export async function getHoopsPlayoffs(leagueId: string) {
     const away = home === game.a ? game.b : game.a;
     return [{ id: `${leagueId}:${round.round}:${index}`, week: round.week, round: round.name, home: { id: home.teamId, seed: home.seed, name: team(home.teamId)?.name ?? "Team", logo: team(home.teamId)?.logo_url ?? null, points: home.score ?? 0 }, away: { id: away.teamId, seed: away.seed, name: team(away.teamId)?.name ?? "Team", logo: team(away.teamId)?.logo_url ?? null, points: away.score ?? 0 }, final: game.status === "done" }];
   }));
-  return { season: info.season, week: info.week, playoffWeeks: bracket?.rounds.map((round) => round.week) ?? [], fieldSize: bracket?.field ?? 0, seeded: seeds.length > 0, seeds, games, bracket };
+  return { season: info.season, week: playWeek, playoffWeeks: bracket?.rounds.map((round) => round.week) ?? [], fieldSize: bracket?.field ?? 0, seeded: seeds.length > 0, seeds, games, bracket };
 }
 
 export async function getHoopsProjectedBracket(leagueId: string) {
@@ -2585,7 +2590,7 @@ export async function ensurePlayerPool(sport: DailySport) {
 export async function hoopsLoreGames(leagueId: string) {
   const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
   const info = await getHoopsWeekInfo(leagueId);
-  if (!b.state.season_start) return { season: info.season, games: [] as { week: number; home: string; away: string; homePts: number; awayPts: number; playoff: boolean }[] };
+  if (!b.state.season_start) return { season: info.season, regularWeeks: Number(b.state.weeks) || 0, games: [] as { week: number; home: string; away: string; homePts: number; awayPts: number; playoff: boolean }[] };
   const { data } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", leagueId).lt("week", info.week);
   const games = [];
   const rows = ((data ?? []) as { week: number; team_a: string; team_b: string | null }[]).filter((g) => g.team_b);
@@ -2594,7 +2599,7 @@ export async function hoopsLoreGames(leagueId: string) {
     const x = scored.get(`${g.team_a}:${g.week}`)!, y = scored.get(`${g.team_b}:${g.week}`)!;
     games.push({ week: g.week, home: g.team_a, away: g.team_b!, homePts: Math.round(x.points * 10) / 10, awayPts: Math.round(y.points * 10) / 10, playoff: g.week > (b.state.weeks as number) });
   }
-  return { season: info.season, games };
+  return { season: info.season, regularWeeks: Number(b.state.weeks) || 0, games };
 }
 
 /** Trade-history facts for daily sports: weekly fantasy points per player in this league's scoring. */

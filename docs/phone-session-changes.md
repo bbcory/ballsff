@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part A): Season Wrapped, Awards Night, automatic season finale
+
+**Migration `0212_season_finale.sql`** (journal + snapshot): `league_seasons` (frozen standings, ceremony, league + team wraps per league season; members read) and `season_finale_views` (own rows).
+
+**Overlap:** `lib/superlatives.ts` (new awards: Second-Half Surge, The Tinkerer, Ghost Starts; robust "didn't play" check), `lib/superlatives.server.ts` (new exported `buildSuperlativesInput`; season awards cover regular weeks only — playoff weeks no longer leak into season totals; weekly awards pay the latest finished week incl. playoffs; daily sports' season awards only pay once the full regular season is over — they used to pay after week 1), `lib/hoops.server.ts` (`hoopsLoreGames` returns `regularWeeks`; `getHoopsPlayoffs` uses the real week so daily-sport brackets finish and standings include the last regular week), `lib/lineup.server.ts` (`getStandings` ignores playoff games), `lib/league-weekly.server.ts` (superlatives for daily leagues too; NFL bracket maintained every week; `season finale` step), `lib/cleanup.server.ts` (nightly `sweepSeasonFinales`), `routes/_league/index.tsx` (SeasonFinaleCard), `routes/__root.tsx` (SeasonFinalePrompt), `routes/_league/superlatives.tsx` (trophy art, weekly reward label), `routes/_league/profile.tsx` (Wrapped button), `styles.css` (finale animations), `routeTree.gen.ts` (hand-added `/wrapped`, `/wrapped/$leagueId` (file `wrapped_.$leagueId`), `/awards-night/$leagueId`).
+
+- New: `lib/season-finale.ts` (pure: playoff outcomes, finale awards, ceremony order), `lib/season-wrap.ts` (pure: per-team Wrapped + league story + manager types), `lib/season-finale.server.ts`, `lib/season-finale.functions.ts`, `lib/bb-year.server.ts` (Your year on BB Sports, Dec 1–Jan 31), `lib/finale-card.ts` (1080×1920 share images), `components/finale/{award-art,awards-night,wrapped-story,bb-year-story,finale-banner}.tsx`, routes `wrapped.tsx`, `wrapped_.$leagueId.tsx`, `awards-night.$leagueId.tsx`, `tests/season-finale.test.ts`.
+
 ## 2026-11-09: Ship notes for the audit build
 
 **Overlap:** `lib/whats-new.ts` (3 new RECENT_HIGHLIGHTS: season stakes, sport guides, everyday fixes), `routes/privacy.tsx` (abuse limits by IP kept 2 days, time zone, locked-out form), `lib/app-config.ts` (privacyUpdated → November 9, 2026), `lib/cleanup.server.ts` (support_requests: closed after 30 days, all after 90), `src/lib/AGENTS.md` (season implications, sport guides, rate limits/word filter, notifications, nightly cleanup, injury ID matching).

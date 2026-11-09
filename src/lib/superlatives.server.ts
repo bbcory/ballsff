@@ -39,14 +39,31 @@ async function buildSuperlatives(leagueId: string): Promise<LeagueSuperlatives> 
   if (isDailySport(lg?.sport)) {
     return dailySuperlatives(leagueId);
   }
+  const ctx = await buildSuperlativesInput(leagueId);
+  const { input, season, lastFinal, regular, teams } = ctx;
+  // Season awards cover the regular season only; playoff weeks still get weekly awards.
+  const seasonWeeks = input.weeks.filter((w) => w <= regular);
+  const awards = computeSuperlatives({ ...input, weeks: seasonWeeks });
+  const weekly = [...input.weeks].reverse().map((w) => ({ week: w, awards: computeWeekAwards(input, w) }));
+  return { season, throughWeek: Math.min(lastFinal, regular), teams, awards, weekly, regularWeeks: regular };
+}
+
+/**
+ * Everything the season engines read, for every finished week (regular season
+ * and playoffs). Shared by superlatives, Season Wrapped and Awards Night.
+ */
+export async function buildSuperlativesInput(leagueId: string) {
+  const db = await admin();
   const { season, week } = await currentWeek();
-  const lastFinal = await lastFinalWeek(leagueId, week);
+  const { leagueWeeks } = await import("./lineup.server");
+  const regular = await leagueWeeks(leagueId);
+  const lastFinal = Math.min(await lastFinalWeek(leagueId, week), 18);
   const weeks = Array.from({ length: Math.max(0, lastFinal) }, (_, i) => i + 1);
   const settings = await getLeagueSettings(leagueId);
   const [history, whatIf, { data: games }, { data: scores }, { data: lineups }, { data: picks }] = await Promise.all([
     buildTradeHistory(leagueId),
     buildDraftWhatIf(leagueId),
-    db.from("schedule_matchups").select("week, home_team_id, away_team_id").eq("league_id", leagueId).eq("is_playoff", false),
+    db.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff").eq("league_id", leagueId),
     db.from("team_week_scores").select("team_id, week, actual, projected").eq("league_id", leagueId),
     db.from("lineups").select("id, team_id, week").eq("league_id", leagueId).lte("week", lastFinal),
     db.from("league_draft_results").select("team_id, player_id, round, overall_pick, player_name").eq("league_id", leagueId).eq("season", season),
@@ -76,7 +93,7 @@ async function buildSuperlatives(leagueId: string): Promise<LeagueSuperlatives> 
   const input: SuperlativesInput = {
     teams: history.teams,
     weeks,
-    games: (games ?? []).map((g) => ({ week: g.week, home: g.home_team_id, away: g.away_team_id })),
+    games: (games ?? []).map((g: any) => ({ week: g.week, home: g.home_team_id, away: g.away_team_id })),
     score: (t, w) => sc.get(`${t}:${w}`) ?? null,
     lineup: (t, w) => lu.get(`${t}:${w}`) ?? null,
     facts,
@@ -90,10 +107,7 @@ async function buildSuperlatives(leagueId: string): Promise<LeagueSuperlatives> 
     whatIf: whatIf.results.map((r) => ({ teamId: r.teamId, draftedPf: r.drafted.pf, movesWins: r.movesWins, movesPoints: r.movesPoints })),
     drops,
   };
-  const awards = computeSuperlatives(input);
-  const weekly = [...weeks].reverse().map((w) => ({ week: w, awards: computeWeekAwards(input, w) }));
-  const regularWeeks = Number((settings as any)?.schedule?.regular_season_weeks ?? 14) || 14;
-  return { season, throughWeek: lastFinal, teams: history.teams, awards, weekly, regularWeeks };
+  return { input, season, lastFinal, regular, teams: history.teams, settings, playoffGames: (games ?? []).filter((g: any) => g.is_playoff).map((g: any) => ({ week: g.week as number, home: g.home_team_id as string, away: g.away_team_id as string })) };
 }
 
 type Drop = { teamId: string; playerId: string; week: number };
@@ -176,10 +190,11 @@ export async function recordSuperlatives(leagueId: string) {
   const { data: teams } = await db.from("teams_v2").select("id, owner_user_id").eq("league_id", leagueId);
   const owner = new Map((teams ?? []).map((t: any) => [t.id, t.owner_user_id as string | null]));
   const rows: any[] = [];
+  const latest = data.weekly[0]?.week ?? 0;
   for (const wk of data.weekly) for (const a of wk.awards) {
     const top = a.rows[0];
     if (!top) continue;
-    const pay = !a.negative && wk.week === data.throughWeek ? WEEK_POINTS : 0;
+    const pay = !a.negative && wk.week === latest ? WEEK_POINTS : 0;
     rows.push({ league_id: leagueId, season: data.season, week: wk.week, scope: "week", award_key: a.key, title: a.title, team_id: top.teamId, user_id: owner.get(top.teamId) ?? null, display: top.display, detail: top.detail ?? null, points: pay, _badge: !a.negative ? WEEK_BADGE[a.key] : undefined });
   }
   if (data.throughWeek >= data.regularWeeks) for (const a of data.awards) {
@@ -218,7 +233,7 @@ export async function listSuperlativeWins(leagueId: string) {
 async function dailySuperlatives(leagueId: string): Promise<LeagueSuperlatives> {
   const db = await admin();
   const { hoopsLoreGames } = await import("./hoops.server");
-  const [{ season, games }, { data: teams }, settings] = await Promise.all([
+  const [{ season, games, regularWeeks: dailyRegular }, { data: teams }, settings] = await Promise.all([
     hoopsLoreGames(leagueId),
     db.from("teams_v2").select("id, name, logo_url").eq("league_id", leagueId),
     getLeagueSettings(leagueId),
@@ -244,5 +259,6 @@ async function dailySuperlatives(leagueId: string): Promise<LeagueSuperlatives> 
     awards = computeSuperlatives(input);
     weekly = [...weeks].reverse().map((w) => ({ week: w, awards: computeWeekAwards(input, w) }));
   } catch (e) { console.error("daily superlatives", e); }
-  return { season, throughWeek: weeks[weeks.length - 1] ?? 0, teams: t, awards, weekly, regularWeeks: weeks.length };
+  // regularWeeks is the league's full regular season, so season awards only pay once it's really over.
+  return { season, throughWeek: weeks[weeks.length - 1] ?? 0, teams: t, awards, weekly, regularWeeks: dailyRegular || 99 };
 }

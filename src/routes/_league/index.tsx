@@ -25,6 +25,7 @@ import { DraftHub } from "@/components/league/home/draft-hub";
 import { TradeOffersStrip } from "@/components/league/home/trade-offers-strip";
 import { ExpansionLiveBanner } from "@/components/league/expansion-panel";
 import { ChampionBanner } from "@/components/history/champion-banner";
+import { SeasonFinaleCard } from "@/components/finale/finale-banner";
 import { WeekAwardsStrip } from "@/components/superlatives/superlative-wins";
 import { useActiveLeague } from "@/lib/active-league";
 import { ProjectionAccuracyCard } from "@/components/league/projection-accuracy-card";
@@ -104,6 +105,7 @@ function FootballDashboard() {
       {!activeLeague?.isKnockout && <EngineHero />}
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       <TradeOffersStrip leagueId={activeLeagueId} />
+      <SeasonFinaleCard />
       <ChampionBanner />
       <ExpansionLiveBanner leagueId={activeLeagueId} />
 

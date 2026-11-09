@@ -24,6 +24,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as StatusRouteImport } from './routes/status'
+import { Route as WrappedRouteImport } from './routes/wrapped'
 import { Route as StubsRouteImport } from './routes/stubs'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -130,6 +131,8 @@ import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
 import { Route as StatusBodyRouteImport } from './routes/status_.body'
+import { Route as AwardsNightLeagueIdRouteImport } from './routes/awards-night.$leagueId'
+import { Route as WrappedLeagueIdRouteImport } from './routes/wrapped_.$leagueId'
 import { Route as StubsIndexRouteImport } from './routes/stubs.index'
 import { Route as StubsIdRouteImport } from './routes/stubs.$id'
 import { Route as StubsNewRouteImport } from './routes/stubs.new'
@@ -293,6 +296,11 @@ const StartRoute = StartRouteImport.update({
 const StatusRoute = StatusRouteImport.update({
   id: '/status',
   path: '/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WrappedRoute = WrappedRouteImport.update({
+  id: '/wrapped',
+  path: '/wrapped',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StubsRoute = StubsRouteImport.update({
@@ -826,6 +834,16 @@ const StatusBodyRoute = StatusBodyRouteImport.update({
   path: '/status/body',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AwardsNightLeagueIdRoute = AwardsNightLeagueIdRouteImport.update({
+  id: '/awards-night/$leagueId',
+  path: '/awards-night/$leagueId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WrappedLeagueIdRoute = WrappedLeagueIdRouteImport.update({
+  id: '/wrapped_/$leagueId',
+  path: '/wrapped/$leagueId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StubsIndexRoute = StubsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1341,6 +1359,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
+  '/wrapped': typeof WrappedRoute
   '/stubs': typeof StubsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -1443,6 +1462,8 @@ export interface FileRoutesByFullPath {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/status/body': typeof StatusBodyRoute
+  '/awards-night/$leagueId': typeof AwardsNightLeagueIdRoute
+  '/wrapped/$leagueId': typeof WrappedLeagueIdRoute
   '/stubs/$id': typeof StubsIdRoute
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
@@ -1551,6 +1572,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
+  '/wrapped': typeof WrappedRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
@@ -1650,6 +1672,8 @@ export interface FileRoutesByTo {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/status/body': typeof StatusBodyRoute
+  '/awards-night/$leagueId': typeof AwardsNightLeagueIdRoute
+  '/wrapped/$leagueId': typeof WrappedLeagueIdRoute
   '/stubs/$id': typeof StubsIdRoute
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
@@ -1762,6 +1786,7 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
+  '/wrapped': typeof WrappedRoute
   '/stubs': typeof StubsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -1864,6 +1889,8 @@ export interface FileRoutesById {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/status_/body': typeof StatusBodyRoute
+  '/awards-night/$leagueId': typeof AwardsNightLeagueIdRoute
+  '/wrapped_/$leagueId': typeof WrappedLeagueIdRoute
   '/stubs/$id': typeof StubsIdRoute
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
@@ -1977,6 +2004,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/start'
     | '/status'
+    | '/wrapped'
     | '/stubs'
     | '/support'
     | '/terms'
@@ -2079,6 +2107,8 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/status/body'
+    | '/awards-night/$leagueId'
+    | '/wrapped/$leagueId'
     | '/stubs/$id'
     | '/stubs/new'
     | '/stubs/venues'
@@ -2187,6 +2217,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/start'
     | '/status'
+    | '/wrapped'
     | '/support'
     | '/terms'
     | '/unlock'
@@ -2286,6 +2317,8 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/status/body'
+    | '/awards-night/$leagueId'
+    | '/wrapped/$leagueId'
     | '/stubs/$id'
     | '/stubs/new'
     | '/stubs/venues'
@@ -2397,6 +2430,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/start'
     | '/status'
+    | '/wrapped'
     | '/stubs'
     | '/support'
     | '/terms'
@@ -2499,6 +2533,8 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/status_/body'
+    | '/awards-night/$leagueId'
+    | '/wrapped_/$leagueId'
     | '/stubs/$id'
     | '/stubs/new'
     | '/stubs/venues'
@@ -2611,6 +2647,7 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   StartRoute: typeof StartRoute
   StatusRoute: typeof StatusRoute
+  WrappedRoute: typeof WrappedRoute
   StubsRoute: typeof StubsRouteWithChildren
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
@@ -2629,6 +2666,8 @@ export interface RootRouteChildren {
   PredictMiniRoute: typeof PredictMiniRouteWithChildren
   PredictPicksRoute: typeof PredictPicksRoute
   StatusBodyRoute: typeof StatusBodyRoute
+  AwardsNightLeagueIdRoute: typeof AwardsNightLeagueIdRoute
+  WrappedLeagueIdRoute: typeof WrappedLeagueIdRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
   PredictIndexRoute: typeof PredictIndexRoute
@@ -2791,6 +2830,13 @@ declare module '@tanstack/react-router' {
       path: '/status'
       fullPath: '/status'
       preLoaderRoute: typeof StatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wrapped': {
+      id: '/wrapped'
+      path: '/wrapped'
+      fullPath: '/wrapped'
+      preLoaderRoute: typeof WrappedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stubs': {
@@ -3533,6 +3579,20 @@ declare module '@tanstack/react-router' {
       path: '/status/body'
       fullPath: '/status/body'
       preLoaderRoute: typeof StatusBodyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/awards-night/$leagueId': {
+      id: '/awards-night/$leagueId'
+      path: '/awards-night/$leagueId'
+      fullPath: '/awards-night/$leagueId'
+      preLoaderRoute: typeof AwardsNightLeagueIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wrapped_/$leagueId': {
+      id: '/wrapped_/$leagueId'
+      path: '/wrapped/$leagueId'
+      fullPath: '/wrapped/$leagueId'
+      preLoaderRoute: typeof WrappedLeagueIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stubs/': {
@@ -4496,6 +4556,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   StartRoute: StartRoute,
   StatusRoute: StatusRoute,
+  WrappedRoute: WrappedRoute,
   StubsRoute: StubsRouteWithChildren,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
@@ -4514,6 +4575,8 @@ const rootRouteChildren: RootRouteChildren = {
   PredictMiniRoute: PredictMiniRouteWithChildren,
   PredictPicksRoute: PredictPicksRoute,
   StatusBodyRoute: StatusBodyRoute,
+  AwardsNightLeagueIdRoute: AwardsNightLeagueIdRoute,
+  WrappedLeagueIdRoute: WrappedLeagueIdRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
   PredictIndexRoute: PredictIndexRoute,
