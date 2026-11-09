@@ -1897,3 +1897,8 @@ html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"
   .g-sweep::after, .g-pop, .g-rise, .g-stamp, .g-shake, .g-flip, .g-flicker, .g-flame, .g-glow, .g-confetti-bit, .g-marquee { animation: none !important; }
   .g-confetti-bit { display: none; }
 }
+
+/* Chat bubbles: keep the theme's metal on your bubbles but drop the button glow,
+   which turned a run of messages into a wall of shine. */
+html[data-design="premium"] .chat-bubble.bg-primary.text-primary-foreground { box-shadow: none; }
+html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; box-shadow: none; }

@@ -342,6 +342,10 @@ function LeagueLayout() {
   // chooser check happens before paint so "/" never flashes behind the redirect.
   // The draft room is a full-screen surface: no app header, no bottom nav.
   const isDraftRoom = pathname === "/draft";
+  // Opening a conversation hides the app's bars so the chat gets the whole screen.
+  const isChatRoom = pathname.startsWith("/chat/");
+  // Chats and People aren't tied to one league or sport, so no sport chips or league picker there.
+  const hideSportTabs = isChatRoom || pathname === "/chat" || pathname === "/friends";
 
   // Latch the redirect: marking the launch as asked flips launchNeedsChooser()
   // to false, so without this the screen behind would paint for a frame.
@@ -415,17 +419,32 @@ function LeagueLayout() {
       style={kbOpen ? { position: "fixed", left: 0, right: 0, top: keyboard.top, height: keyboard.height } : undefined}
       className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+6.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]"
     >
-      {!isDraftRoom && (
+      {!isDraftRoom && !isChatRoom && (
         <AppTopBar
           title="Fantasy"
           settingsTo="/settings"
         />
       )}
 
-      {!isDraftRoom && <SportTabs />}
-      <main ref={mainRef} data-scroll-restoration-id="league-main" className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
-        <PullToRefresh scrollRef={mainRef} className={isDraftRoom || pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}>
-        <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : `px-3 [html[data-design=premium]_&]:px-4 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}`}>
+      {!isDraftRoom && !hideSportTabs && <SportTabs />}
+      {isChatRoom ? (
+        // A conversation is a full-screen surface locked to the phone's height:
+        // the messages scroll inside it and the typing box stays pinned. It skips
+        // pull-to-refresh and the page slide, whose wrappers have no height and
+        // let the chat grow past the screen (composer cut off, opened on the oldest message).
+        <main ref={mainRef} data-scroll-restoration-id="league-main" className="min-h-0 flex-1 overflow-hidden">
+          <div className="mx-auto h-full min-h-0 max-w-2xl">
+            <LeagueGate>
+              <PreDraftGate>
+                <Outlet />
+              </PreDraftGate>
+            </LeagueGate>
+          </div>
+        </main>
+      ) : (
+      <main ref={mainRef} data-scroll-restoration-id="league-main" className={`min-h-0 flex-1 ${isDraftRoom ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
+        <PullToRefresh scrollRef={mainRef} className={isDraftRoom ? "h-full min-h-0" : ""}>
+        <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : "px-3 [html[data-design=premium]_&]:px-4 pt-2.5 pb-6"}`}>
           <LeagueGate>
             <PreDraftGate>
               <PageTransition><Outlet /></PageTransition>
@@ -436,6 +455,7 @@ function LeagueLayout() {
         </div>
         </PullToRefresh>
       </main>
+      )}
 
       <UsernameGate />
       <BadgeReveal />
@@ -446,7 +466,7 @@ function LeagueLayout() {
 
       <LeagueMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} onSignOut={() => void signOut()} />
 
-      {!isDraftRoom && !keyboard && (
+      {!isDraftRoom && !isChatRoom && !keyboard && (
       <nav data-app-nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
           {TABS.map((tab) => (

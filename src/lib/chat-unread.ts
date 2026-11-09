@@ -44,6 +44,34 @@ async function lastSeen(userId: string, room: string): Promise<string> {
   return remote > local ? remote : local;
 }
 
+/**
+ * When you last opened every chat, keyed by room ("league:<id>" / "dm:<id>"):
+ * the newer of this device's copy and the saved one. Refreshes when a room is marked seen.
+ */
+export function useChatReads(userId: string | null): Record<string, string> {
+  const [reads, setReads] = useState<Record<string, string>>({});
+  const refresh = useCallback(async () => {
+    if (!userId) return;
+    const { data } = await supabase.from("chat_reads").select("room_key, last_seen_at").eq("user_id", userId);
+    const out: Record<string, string> = {};
+    for (const r of data ?? []) {
+      const local = localSeen(r.room_key);
+      out[r.room_key] = local > r.last_seen_at ? local : r.last_seen_at;
+    }
+    setReads(out);
+  }, [userId]);
+  useEffect(() => {
+    void refresh();
+    const onSeen = (e: Event) => {
+      const room = (e as CustomEvent<string>).detail;
+      if (room) setReads((cur) => ({ ...cur, [room]: new Date().toISOString() }));
+    };
+    window.addEventListener(SEEN_EVENT, onSeen);
+    return () => window.removeEventListener(SEEN_EVENT, onSeen);
+  }, [refresh]);
+  return reads;
+}
+
 export type ChatUnread = { total: number; league: number; dm: number; mention: boolean };
 
 const EMPTY: ChatUnread = { total: 0, league: 0, dm: 0, mention: false };

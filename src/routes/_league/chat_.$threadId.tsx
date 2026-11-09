@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Users } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
@@ -9,6 +9,7 @@ import { loadThread, loadThreadMembers } from "@/lib/chat-threads";
 import { loadPeople, type Person } from "@/lib/friends";
 import { useMyLeagueTeam } from "@/lib/league-hooks";
 import { ChatRoomView } from "@/components/chat/chat-room";
+import { UserAvatar } from "@/components/league/identity";
 
 export const Route = createFileRoute("/_league/chat_/$threadId")({
   head: () => ({
@@ -29,8 +30,8 @@ function ThreadPage() {
   const { user, profile } = useAuth();
   const { activeLeagueId } = useActiveLeague();
   const myTeam = useMyLeagueTeam();
-  const [title, setTitle] = useState("Messages");
-  const [subtitle, setSubtitle] = useState("Private conversation");
+  const [kind, setKind] = useState<"dm" | "group">("dm");
+  const [groupName, setGroupName] = useState("Group chat");
   const [others, setOthers] = useState<Person[]>([]);
 
   useEffect(() => {
@@ -44,15 +45,9 @@ function ThreadPage() {
           ? await loadThreadMembers(threadId)
           : [thread.user_low, thread.user_high].filter((id): id is string => Boolean(id));
       const people = await loadPeople(ids.filter((id) => id !== user.id));
-      const list = [...people.values()];
-      setOthers(list);
-      if (thread.kind === "group") {
-        setTitle(thread.name || "Group chat");
-        setSubtitle(`${list.length + 1} people`);
-      } else {
-        setTitle(list[0]?.name ?? "Direct message");
-        setSubtitle(list[0]?.username ? `@${list[0].username}` : "Private conversation");
-      }
+      setOthers([...people.values()]);
+      setKind(thread.kind === "group" ? "group" : "dm");
+      if (thread.kind === "group") setGroupName(thread.name || "Group chat");
     })();
   }, [user, threadId]);
 
@@ -73,6 +68,17 @@ function ThreadPage() {
     [others],
   );
 
+  const other = kind === "dm" ? others[0] : undefined;
+  const title = kind === "group" ? groupName : (other?.name ?? "Messages");
+  const subtitle =
+    kind === "group"
+      ? others.length
+        ? `You, ${others.slice(0, 3).map((p) => p.name.split(" ")[0]).join(", ")}${others.length > 3 ? ` +${others.length - 3}` : ""}`
+        : "Group chat"
+      : other?.username
+        ? `@${other.username}`
+        : "";
+
   return (
     <ChatRoomView
       room={{ kind: "dm", threadId }}
@@ -80,20 +86,18 @@ function ThreadPage() {
       members={members}
       leagueId={activeLeagueId}
       canDeleteAny={false}
-      header={
-        <div className="flex items-center gap-3">
-          <Link
-            to="/chat"
-            aria-label="Back to chats"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-2 text-muted-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          <div className="min-w-0">
-            {others.length === 1 && others[0] ? <Link to="/people/$userId" params={{ userId: others[0].userId }} className="truncate font-display text-xl uppercase leading-none hover:text-primary">{title}</Link> : <h1 className="truncate font-display text-xl uppercase leading-none">{title}</h1>}
-            <p className="mt-1 text-[11px] uppercase tracking-wide text-muted-foreground">{subtitle}</p>
-          </div>
-        </div>
+      variant={kind}
+      title={title}
+      subtitle={subtitle}
+      profileUserId={other?.userId ?? null}
+      avatar={
+        kind === "group" ? (
+          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-primary/15 text-primary">
+            <Users className="h-[18px] w-[18px]" />
+          </span>
+        ) : (
+          <UserAvatar name={title} path={other?.avatarPath ?? null} size={38} />
+        )
       }
     />
   );

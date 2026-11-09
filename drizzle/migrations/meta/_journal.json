@@ -1541,6 +1541,13 @@
       "when": 1794217821902,
       "tag": "0218_apply_pending_0210_to_0217",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1794265197626,
+      "tag": "0219_chat_mutes",
+      "breakpoints": true
     }
   ]
 }

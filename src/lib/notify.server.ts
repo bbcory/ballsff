@@ -261,6 +261,22 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 /* ---------- Chat ---------- */
 
 /** A new league chat message: everyone who opted into all chat, plus anyone mentioned. */
+/** Drops people who muted this chat (chat_mutes, muted_until null = until they unmute). Fails open. */
+async function withoutMuted(ids: string[], roomKey: string): Promise<string[]> {
+  if (ids.length === 0) return ids;
+  try {
+    // chat_mutes (0219) isn't in the generated types yet.
+    const db = (await admin()) as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const { data, error } = await db.from("chat_mutes").select("user_id, muted_until").eq("room_key", roomKey).in("user_id", ids);
+    if (error) return ids;
+    const now = new Date().toISOString();
+    const muted = new Set(((data ?? []) as { user_id: string; muted_until: string | null }[]).filter((r) => !r.muted_until || r.muted_until > now).map((r) => r.user_id));
+    return ids.filter((id) => !muted.has(id));
+  } catch {
+    return ids;
+  }
+}
+
 export async function notifyLeagueChat(opts: {
   leagueId: string;
   authorId: string;
@@ -270,23 +286,26 @@ export async function notifyLeagueChat(opts: {
 }) {
   const preview = opts.body.slice(0, 120) || "Sent an attachment";
   const league = await leagueName(opts.leagueId);
+  // A mention still reaches you in a muted chat; everything else respects the mute.
   const mentioned = opts.mentions.filter((id) => id !== opts.authorId);
-  const others = (await leagueMemberIds(opts.leagueId, opts.authorId)).filter(
-    (id) => !mentioned.includes(id),
+  const others = await withoutMuted(
+    (await leagueMemberIds(opts.leagueId, opts.authorId)).filter((id) => !mentioned.includes(id)),
+    `league:${opts.leagueId}`,
   );
+  const path = `/chat/league/${opts.leagueId}`;
   await Promise.all([
     mentioned.length
       ? notify(mentioned, "chat_mentions", {
           title: `${opts.authorName} mentioned you in ${league}`,
           body: preview,
-          path: "/chat",
+          path,
         })
       : null,
     others.length
       ? notify(others, "chat_all", {
           title: `${opts.authorName} in ${league}`,
           body: preview,
-          path: "/chat",
+          path,
         })
       : null,
   ]);
@@ -310,6 +329,7 @@ export async function notifyDirectMessage(opts: {
   if (data.user_low !== opts.authorId && data.user_high !== opts.authorId) return;
   const recipient = [data.user_low, data.user_high].find((id) => id && id !== opts.authorId);
   if (!recipient) return;
+  if ((await withoutMuted([recipient], `dm:${opts.threadId}`)).length === 0) return;
   await notify([recipient], "direct_messages", {
     title: `${opts.authorName} messaged you`,
     body: opts.body.slice(0, 120) || "Sent an attachment",

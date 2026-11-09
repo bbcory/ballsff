@@ -14,6 +14,8 @@ export type ChatThread = {
   members: Person[];
   lastMessageAt: string;
   preview: string;
+  /** Who sent the newest message (unread dots skip your own). */
+  lastUserId: string | null;
 };
 
 export type LeagueRoom = {
@@ -21,6 +23,7 @@ export type LeagueRoom = {
   name: string;
   lastMessageAt: string | null;
   preview: string;
+  lastUserId: string | null;
 };
 
 export function useLeagueRooms(userId: string | null) {
@@ -40,7 +43,7 @@ export function useLeagueRooms(userId: string | null) {
         const league = row.leagues as { name: string } | null;
         const { data: last } = await supabase
           .from("chat_messages")
-          .select("body, display_name, created_at")
+          .select("body, display_name, created_at, user_id")
           .eq("league_id", row.league_id)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -50,6 +53,7 @@ export function useLeagueRooms(userId: string | null) {
           name: league?.name ?? "League",
           lastMessageAt: last?.created_at ?? null,
           preview: last ? `${last.display_name}: ${last.body || "sent an attachment"}` : "No messages yet",
+          lastUserId: last?.user_id ?? null,
         };
       }));
       rooms.sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""));
@@ -101,7 +105,7 @@ export function useChatThreads(userId: string | null) {
 
         const { data: last } = await supabase
           .from("dm_messages")
-          .select("body, display_name, created_at")
+          .select("body, display_name, created_at, user_id")
           .eq("thread_id", row.id)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -119,6 +123,7 @@ export function useChatThreads(userId: string | null) {
           preview: last
             ? `${row.kind === "group" ? `${last.display_name}: ` : ""}${last.body || "sent an attachment"}`
             : "No messages yet",
+          lastUserId: last?.user_id ?? null,
         };
       }));
       const hiddenAt = new Map(

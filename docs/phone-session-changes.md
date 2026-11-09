@@ -2,6 +2,18 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part R): Chats rework (full-screen rooms, new list, mute)
+
+- **Bug fixed:** conversations opened on the oldest message with the typing box cut off. Cause: under the premium design, PullToRefresh's inner div and PageTransition (`flex-1` in a non-flex parent) have no height, so `h-full` on the room resolved to its content height and `main` (overflow-hidden) clipped it. `/chat/*` now renders `<Outlet />` directly in a full-height container in `_league/route.tsx`, without those wrappers.
+- **Full-screen rooms:** `/chat/*` hides AppTopBar, SportTabs and the bottom nav (`isChatRoom`). `/chat` and `/friends` hide SportTabs (`hideSportTabs`).
+- **ChatRoomView rewritten** (`components/chat/chat-room.tsx`). New props: `variant` (league/dm/group), `title`, `subtitle`, `avatar`, `profileUserId`; the `header` prop is gone (both callers updated). Own header (back, avatar, name, Online / Active Xm ago, ⋯ menu: search, profile, mute, report, block). Runs from pure `src/lib/chat-layout.ts` (tested in `tests/chat-layout.test.ts`): names + one badge on the first message of a run (league/group only, none in DMs), times only after 15-min gaps, smaller day labels, tail corners, Seen line, typing dots, + tray for photo/GIF/player/poll/taunt, send button inside the input. App posts (team_name "League") render as announcement cards. Pins collapse into one bar that cycles. Read marker is refreshed while the room is open (throttled 4 s).
+- **Read receipts / activity:** new `getThreadStatus` (`src/lib/chat-status.functions.ts`): checks `is_dm_participant`, reads other members' `chat_reads` server-side, `social_last_seen` for 1-on-1.
+- **Mute:** migration **0219_chat_mutes** (owner-only RLS). `useChatMute` (`src/lib/chat-mute.ts`); `notify.server` `withoutMuted()` skips muted recipients for league chat and DMs (mentions still push). League chat pushes now open the room (`/chat/league/<id>`) instead of `/chat`.
+- **Chats list** (`_league/chat.tsx`): one list — league rooms pinned on top, DMs/groups below, unread bold + dot (`useChatReads` in chat-unread.ts; `useLeagueRooms`/`useChatThreads` now return `lastUserId`), one search, People button, compose sheet (friends → `openDmThread`, New group). Inbox tab removed (the top-bar Inbox already shows trades, invites, requests, activity). `/friends` is now titled People with a back button.
+- **Chat icon badge** now counts unread chats only (requests/follows stay on the Inbox icon) and only marks the league room read when that room is open, not when the Chats list is.
+- Premium CSS: `.chat-bubble` drops the gold button glow.
+- Not run here: tests/typecheck (no package installs in the phone session) — CI covers both.
+
 ## 2026-11-09 (part Q): X posts can't sit silently "approved"
 
 - `publishDue` now looks back 7 days (was 6 h, limit 20): an approved X post past its window is marked Missed and pushed instead of silently staying "approved" forever when the poster didn't run in time.

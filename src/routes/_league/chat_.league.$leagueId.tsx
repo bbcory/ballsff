@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -8,8 +7,8 @@ import { markRoomSeen } from "@/lib/chat-unread";
 import { useLeagueChatMembers } from "@/lib/chat-members";
 import { useActiveLeague } from "@/lib/active-league";
 import { useMyLeagueTeam } from "@/lib/league-hooks";
-import { useLeaguePresence } from "@/lib/presence";
 import { ChatRoomView } from "@/components/chat/chat-room";
+import { Trophy } from "lucide-react";
 
 export const Route = createFileRoute("/_league/chat_/league/$leagueId")({
   head: () => ({
@@ -31,7 +30,6 @@ function LeagueChatPage() {
   const { isCommish, activeLeagueId } = useActiveLeague();
   const myTeam = useMyLeagueTeam();
   const members = useLeagueChatMembers(leagueId);
-  const { count: online } = useLeaguePresence();
   const [leagueName, setLeagueName] = useState("League");
 
   useEffect(() => {
@@ -65,22 +63,13 @@ function LeagueChatPage() {
       members={members.filter((m) => m.userId !== user?.id)}
       leagueId={leagueId}
       canDeleteAny={isCommish && activeLeagueId === leagueId}
-      header={
-        <div className="flex items-center gap-3">
-          <Link
-            to="/chat"
-            aria-label="Back to chats"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-2 text-muted-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="truncate font-display text-2xl uppercase leading-none">{leagueName}</h1>
-            <p className="mt-1 text-[11px] uppercase tracking-wide text-muted-foreground">
-              {members.length} members · {online} online
-            </p>
-          </div>
-        </div>
+      variant="league"
+      title={leagueName}
+      subtitle={`League chat · ${members.length} members`}
+      avatar={
+        <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-primary/15 text-primary">
+          <Trophy className="h-[18px] w-[18px]" />
+        </span>
       }
     />
   );
