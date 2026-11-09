@@ -35,6 +35,7 @@ import { CelebrationHost } from "@/components/celebration";
 import { ConfirmHost } from "@/components/confirm-host";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { SeasonFinalePrompt } from "@/components/finale/finale-banner";
+import { BracketPrompt } from "@/components/brackets/brackets-promo";
 import { ActiveLeagueProvider } from "@/lib/active-league";
 
 function NotFoundComponent() {
@@ -142,6 +143,7 @@ function RootComponent() {
         <ConfirmHost />
         <TimeZoneSync />
         <SeasonFinalePrompt />
+        <BracketPrompt />
         <GetAppBanner />
         <ErrorReporter />
         <PageTransition scope="root"><Outlet /></PageTransition>

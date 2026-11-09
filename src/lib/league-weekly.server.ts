@@ -179,6 +179,16 @@ async function runLeagueWeekly(leagueId: string, week: number, mode: string) {
       await (await import("./playoffs.server")).maintainPlayoffs(leagueId);
     });
   }
+  if (isNfl && mode === "rollover") {
+    await step("rivalry week", async () => {
+      const [{ loadRivalryData }, rs, n] = await Promise.all([import("./rivalry-data.server"), import("./rivalry-series"), import("./notify.server")]);
+      const d = await loadRivalryData(leagueId);
+      if (!d.upcoming) return;
+      const pick = rs.rivalryOfWeek(rs.buildSeries(d.games), d.upcoming.pairs, d.upcoming.season);
+      if (!pick || pick.heat.score < 45) return;
+      await n.notifyRivalryWeek({ leagueId, week: d.upcoming.week, homeId: pick.pair.homeId, awayId: pick.pair.awayId, score: pick.heat.score, reason: pick.heat.reasons[0] ?? null }).catch(() => null);
+    });
+  }
   await step("season finale", async () => {
     await (await import("./season-finale.server")).finalizeSeasonIfDone(leagueId);
   });

@@ -84,7 +84,14 @@ export async function settleLivePicks(now: Date = new Date()) {
         if (got !== points) await db.from("live_picks").update({ points: got }).eq("id", p.id);
         streak += 1;
         const bonus = streakBonusAt(streak);
-        if (bonus) paid += await awardOnce(db, userId, bonus, `Live Picks: ${streak} in a row`, "live_pick_streak", p.id);
+        if (bonus) {
+          const got = await awardOnce(db, userId, bonus, `Live Picks: ${streak} in a row`, "live_pick_streak", p.id);
+          paid += got;
+          if (got > 0) {
+            const n = await import("./notify.server");
+            if (await n.once(`live-pick-streak:${p.id}`)) await n.notify([userId], "live_picks", { title: `${streak} Live Picks in a row`, body: `+${got} BB Points for the streak. Keep it going.`, path: "/live" }).catch(() => null);
+          }
+        }
       } else if (p.status === "lost") {
         streak = 0;
       }

@@ -24,6 +24,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as StatusRouteImport } from './routes/status'
+import { Route as BracketsRouteImport } from './routes/brackets'
 import { Route as WrappedRouteImport } from './routes/wrapped'
 import { Route as StubsRouteImport } from './routes/stubs'
 import { Route as SupportRouteImport } from './routes/support'
@@ -131,6 +132,7 @@ import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
 import { Route as StatusBodyRouteImport } from './routes/status_.body'
+import { Route as BracketsSlugRouteImport } from './routes/brackets_.$slug'
 import { Route as AwardsNightLeagueIdRouteImport } from './routes/awards-night.$leagueId'
 import { Route as WrappedLeagueIdRouteImport } from './routes/wrapped_.$leagueId'
 import { Route as StubsIndexRouteImport } from './routes/stubs.index'
@@ -143,6 +145,7 @@ import { Route as LeagueAdminCardsRouteImport } from './routes/_league/admin_.ca
 import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admin_.engagement'
 import { Route as LeagueAdminFeedbackRouteImport } from './routes/_league/admin_.feedback'
 import { Route as LeagueAdminHealthRouteImport } from './routes/_league/admin_.health'
+import { Route as LeagueAdminBracketsRouteImport } from './routes/_league/admin_.brackets'
 import { Route as LeagueAdminHonorsRouteImport } from './routes/_league/admin_.honors'
 import { Route as LeagueAdminLeagueHistoryRouteImport } from './routes/_league/admin_.league-history'
 import { Route as LeagueAdminLeaguesRouteImport } from './routes/_league/admin_.leagues'
@@ -296,6 +299,11 @@ const StartRoute = StartRouteImport.update({
 const StatusRoute = StatusRouteImport.update({
   id: '/status',
   path: '/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BracketsRoute = BracketsRouteImport.update({
+  id: '/brackets',
+  path: '/brackets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WrappedRoute = WrappedRouteImport.update({
@@ -834,6 +842,11 @@ const StatusBodyRoute = StatusBodyRouteImport.update({
   path: '/status/body',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BracketsSlugRoute = BracketsSlugRouteImport.update({
+  id: '/brackets_/$slug',
+  path: '/brackets/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AwardsNightLeagueIdRoute = AwardsNightLeagueIdRouteImport.update({
   id: '/awards-night/$leagueId',
   path: '/awards-night/$leagueId',
@@ -892,6 +905,11 @@ const LeagueAdminFeedbackRoute = LeagueAdminFeedbackRouteImport.update({
 const LeagueAdminHealthRoute = LeagueAdminHealthRouteImport.update({
   id: '/admin_/health',
   path: '/admin/health',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueAdminBracketsRoute = LeagueAdminBracketsRouteImport.update({
+  id: '/admin_/brackets',
+  path: '/admin/brackets',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueAdminHonorsRoute = LeagueAdminHonorsRouteImport.update({
@@ -1359,6 +1377,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
+  '/brackets': typeof BracketsRoute
   '/wrapped': typeof WrappedRoute
   '/stubs': typeof StubsRouteWithChildren
   '/support': typeof SupportRoute
@@ -1462,6 +1481,7 @@ export interface FileRoutesByFullPath {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/status/body': typeof StatusBodyRoute
+  '/brackets/$slug': typeof BracketsSlugRoute
   '/awards-night/$leagueId': typeof AwardsNightLeagueIdRoute
   '/wrapped/$leagueId': typeof WrappedLeagueIdRoute
   '/stubs/$id': typeof StubsIdRoute
@@ -1477,6 +1497,7 @@ export interface FileRoutesByFullPath {
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
+  '/admin/brackets': typeof LeagueAdminBracketsRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
@@ -1572,6 +1593,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
+  '/brackets': typeof BracketsRoute
   '/wrapped': typeof WrappedRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -1672,6 +1694,7 @@ export interface FileRoutesByTo {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/status/body': typeof StatusBodyRoute
+  '/brackets/$slug': typeof BracketsSlugRoute
   '/awards-night/$leagueId': typeof AwardsNightLeagueIdRoute
   '/wrapped/$leagueId': typeof WrappedLeagueIdRoute
   '/stubs/$id': typeof StubsIdRoute
@@ -1688,6 +1711,7 @@ export interface FileRoutesByTo {
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
   '/admin/health': typeof LeagueAdminHealthRoute
+  '/admin/brackets': typeof LeagueAdminBracketsRoute
   '/admin/honors': typeof LeagueAdminHonorsRoute
   '/admin/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
@@ -1786,6 +1810,7 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
+  '/brackets': typeof BracketsRoute
   '/wrapped': typeof WrappedRoute
   '/stubs': typeof StubsRouteWithChildren
   '/support': typeof SupportRoute
@@ -1889,6 +1914,7 @@ export interface FileRoutesById {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/status_/body': typeof StatusBodyRoute
+  '/brackets_/$slug': typeof BracketsSlugRoute
   '/awards-night/$leagueId': typeof AwardsNightLeagueIdRoute
   '/wrapped_/$leagueId': typeof WrappedLeagueIdRoute
   '/stubs/$id': typeof StubsIdRoute
@@ -1905,6 +1931,7 @@ export interface FileRoutesById {
   '/_league/admin_/engagement': typeof LeagueAdminEngagementRoute
   '/_league/admin_/feedback': typeof LeagueAdminFeedbackRoute
   '/_league/admin_/health': typeof LeagueAdminHealthRoute
+  '/_league/admin_/brackets': typeof LeagueAdminBracketsRoute
   '/_league/admin_/honors': typeof LeagueAdminHonorsRoute
   '/_league/admin_/league-history': typeof LeagueAdminLeagueHistoryRoute
   '/_league/admin_/leagues': typeof LeagueAdminLeaguesRoute
@@ -2004,6 +2031,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/start'
     | '/status'
+    | '/brackets'
     | '/wrapped'
     | '/stubs'
     | '/support'
@@ -2107,6 +2135,7 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/status/body'
+    | '/brackets/$slug'
     | '/awards-night/$leagueId'
     | '/wrapped/$leagueId'
     | '/stubs/$id'
@@ -2122,6 +2151,7 @@ export interface FileRouteTypes {
     | '/admin/engagement'
     | '/admin/feedback'
     | '/admin/health'
+    | '/admin/brackets'
     | '/admin/honors'
     | '/admin/league-history'
     | '/admin/leagues'
@@ -2217,6 +2247,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/start'
     | '/status'
+    | '/brackets'
     | '/wrapped'
     | '/support'
     | '/terms'
@@ -2317,6 +2348,7 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/status/body'
+    | '/brackets/$slug'
     | '/awards-night/$leagueId'
     | '/wrapped/$leagueId'
     | '/stubs/$id'
@@ -2333,6 +2365,7 @@ export interface FileRouteTypes {
     | '/admin/engagement'
     | '/admin/feedback'
     | '/admin/health'
+    | '/admin/brackets'
     | '/admin/honors'
     | '/admin/league-history'
     | '/admin/leagues'
@@ -2430,6 +2463,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/start'
     | '/status'
+    | '/brackets'
     | '/wrapped'
     | '/stubs'
     | '/support'
@@ -2533,6 +2567,7 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/status_/body'
+    | '/brackets_/$slug'
     | '/awards-night/$leagueId'
     | '/wrapped_/$leagueId'
     | '/stubs/$id'
@@ -2549,6 +2584,7 @@ export interface FileRouteTypes {
     | '/_league/admin_/engagement'
     | '/_league/admin_/feedback'
     | '/_league/admin_/health'
+    | '/_league/admin_/brackets'
     | '/_league/admin_/honors'
     | '/_league/admin_/league-history'
     | '/_league/admin_/leagues'
@@ -2647,6 +2683,7 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   StartRoute: typeof StartRoute
   StatusRoute: typeof StatusRoute
+  BracketsRoute: typeof BracketsRoute
   WrappedRoute: typeof WrappedRoute
   StubsRoute: typeof StubsRouteWithChildren
   SupportRoute: typeof SupportRoute
@@ -2666,6 +2703,7 @@ export interface RootRouteChildren {
   PredictMiniRoute: typeof PredictMiniRouteWithChildren
   PredictPicksRoute: typeof PredictPicksRoute
   StatusBodyRoute: typeof StatusBodyRoute
+  BracketsSlugRoute: typeof BracketsSlugRoute
   AwardsNightLeagueIdRoute: typeof AwardsNightLeagueIdRoute
   WrappedLeagueIdRoute: typeof WrappedLeagueIdRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
@@ -2830,6 +2868,13 @@ declare module '@tanstack/react-router' {
       path: '/status'
       fullPath: '/status'
       preLoaderRoute: typeof StatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brackets': {
+      id: '/brackets'
+      path: '/brackets'
+      fullPath: '/brackets'
+      preLoaderRoute: typeof BracketsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wrapped': {
@@ -3581,6 +3626,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatusBodyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/brackets_/$slug': {
+      id: '/brackets_/$slug'
+      path: '/brackets/$slug'
+      fullPath: '/brackets/$slug'
+      preLoaderRoute: typeof BracketsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/awards-night/$leagueId': {
       id: '/awards-night/$leagueId'
       path: '/awards-night/$leagueId'
@@ -3663,6 +3715,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/health'
       fullPath: '/admin/health'
       preLoaderRoute: typeof LeagueAdminHealthRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/admin_/brackets': {
+      id: '/_league/admin_/brackets'
+      path: '/admin/brackets'
+      fullPath: '/admin/brackets'
+      preLoaderRoute: typeof LeagueAdminBracketsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/admin_/honors': {
@@ -4316,6 +4375,7 @@ interface LeagueRouteRouteChildren {
   LeagueAdminEngagementRoute: typeof LeagueAdminEngagementRoute
   LeagueAdminFeedbackRoute: typeof LeagueAdminFeedbackRoute
   LeagueAdminHealthRoute: typeof LeagueAdminHealthRoute
+  LeagueAdminBracketsRoute: typeof LeagueAdminBracketsRoute
   LeagueAdminHonorsRoute: typeof LeagueAdminHonorsRoute
   LeagueAdminLeagueHistoryRoute: typeof LeagueAdminLeagueHistoryRoute
   LeagueAdminLeaguesRoute: typeof LeagueAdminLeaguesRoute
@@ -4401,6 +4461,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminEngagementRoute: LeagueAdminEngagementRoute,
   LeagueAdminFeedbackRoute: LeagueAdminFeedbackRoute,
   LeagueAdminHealthRoute: LeagueAdminHealthRoute,
+  LeagueAdminBracketsRoute: LeagueAdminBracketsRoute,
   LeagueAdminHonorsRoute: LeagueAdminHonorsRoute,
   LeagueAdminLeagueHistoryRoute: LeagueAdminLeagueHistoryRoute,
   LeagueAdminLeaguesRoute: LeagueAdminLeaguesRoute,
@@ -4556,6 +4617,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   StartRoute: StartRoute,
   StatusRoute: StatusRoute,
+  BracketsRoute: BracketsRoute,
   WrappedRoute: WrappedRoute,
   StubsRoute: StubsRouteWithChildren,
   SupportRoute: SupportRoute,
@@ -4575,6 +4637,7 @@ const rootRouteChildren: RootRouteChildren = {
   PredictMiniRoute: PredictMiniRouteWithChildren,
   PredictPicksRoute: PredictPicksRoute,
   StatusBodyRoute: StatusBodyRoute,
+  BracketsSlugRoute: BracketsSlugRoute,
   AwardsNightLeagueIdRoute: AwardsNightLeagueIdRoute,
   WrappedLeagueIdRoute: WrappedLeagueIdRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,

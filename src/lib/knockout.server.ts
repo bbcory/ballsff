@@ -343,7 +343,7 @@ async function announce(leagueId: string, msg: { title: string; body: string; pa
   const ids = (members ?? []).map((m) => m.user_id).filter(Boolean) as string[];
   if (!ids.length) return;
   const { notify } = await import("./notify.server");
-  await notify(ids, "waivers", msg).catch(() => null);
+  await notify(ids, "knockout", msg).catch(() => null);
 }
 
 /** Tuesday rollover: settle every knockout league's finished week(s), oldest first. */

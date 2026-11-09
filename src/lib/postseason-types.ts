@@ -15,6 +15,8 @@ export interface PostseasonGame {
   date: string;
   status: "pre" | "in" | "post";
   detail: string;
+  /** The feed's game note, e.g. "Rose Bowl Game presented by Prudential". */
+  note?: string;
   home: PostseasonTeam;
   away: PostseasonTeam;
 }

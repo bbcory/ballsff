@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BracketsStrip } from "@/components/brackets/brackets-promo";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, BarChart3, CalendarDays, ChevronDown, ChevronRight, GitCompare, LayoutGrid, Medal, RefreshCw, Search, Settings, Sparkles, Sun, Trophy } from "lucide-react";
@@ -331,6 +332,8 @@ function ScoreboardPage() {
         </div>
       )}
 
+      {tab === "scores" && <BracketsStrip sport={sport} />}
+
       {sport === "soccer" && (
         <section className="relative mb-2 rounded-xl border border-border/70 bg-surface-2/60 p-2">
           <button type="button" onClick={() => setCompetitionOpen((open) => !open)} className="flex w-full items-center gap-2 text-left">
@@ -620,6 +623,7 @@ function ScoreboardPage() {
             {hasBBScore(sport) && <MoreTile to="/live/bb-leaders" search={{ sport, range: "season", mode: "game" }} icon={Medal} label="BB Leaders" hint="Best games" />}
             {hasBBScore(sport) && day && <MoreTile to="/live/grades" search={{ sport, date: day }} icon={Medal} label="BB Scores" hint="Today's grades" />}
             {showBracket && <MoreTile to="/live/postseason/$sport" params={{ sport }} icon={Trophy} label="Bracket" hint="Postseason" />}
+            <MoreTile to="/brackets" icon={Trophy} label="Bracket challenges" hint="Fill one out" />
             {isCardSport(sport) && <MoreTile to="/cards" search={{ view: "locker", u: undefined }} icon={Sparkles} label="Cards" hint="Your collection" />}
             {user && <MoreTile to="/today" icon={Sun} label="My Day" hint="Your teams today" />}
             <MoreTile to="/live/guide/$sport" params={{ sport }} icon={BookOpen} label="How it works" hint={`${SPORT_LONG_NAMES[sport]} rules`} />

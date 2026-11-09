@@ -108,6 +108,8 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
       { key: "matchup_results", label: "Final scores", hint: "Your result once the week is done." },
       { key: "weekly_recap", label: "Weekly recap", hint: "When the new recap is posted." },
       { key: "playoffs", label: "Playoffs", hint: "Clinching, elimination, bracket and the title." },
+      { key: "rivalry", label: "Rivalry weeks", hint: "When you face your biggest rival, and Rivalry of the Week." },
+      { key: "knockout", label: "Knockout leagues", hint: "Who got cut each week and when you're in danger." },
     ],
   },
   {
@@ -141,8 +143,21 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
     ],
   },
   {
+    title: "BB Points",
+    items: [
+      { key: "points", label: "Points and levels", hint: "Level-ups, challenge rewards and gifts." },
+    ],
+  },
+  {
+    title: "Brackets",
+    items: [
+      { key: "brackets", label: "Bracket challenges", hint: "When a new bracket opens, before picks lock, and how you finished." },
+    ],
+  },
+  {
     title: "Live scores",
     items: [
+      { key: "live_picks", label: "Live Picks", hint: "How your calls finished and streak milestones." },
       {
         key: "game_alerts",
         label: "Followed game alerts",

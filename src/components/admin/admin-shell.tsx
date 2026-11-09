@@ -12,6 +12,7 @@ export const ADMIN_GROUPS = [
     { to: "/admin/trade-lab", label: "Trade Lab", hint: "Values and fantasy HQ", icon: FlaskConical },
     { to: "/admin/rank-gaps", label: "Rank Gaps", hint: "Where boards disagree", icon: ListOrdered },
     { to: "/admin/whats-new", label: "What's New", hint: "Announce features", icon: Megaphone },
+    { to: "/admin/brackets", label: "Brackets", hint: "Bracket challenges and pick'em", icon: Trophy },
     { to: "/admin/store", label: "App Store Kit", hint: "Screenshots and listing text", icon: Smartphone },
   ] },
   { label: "Members", items: [

@@ -251,6 +251,7 @@ export async function buildPostseason(sport: SportKey, season: number): Promise<
       date: ev.date ?? "",
       status: state === "in" ? "in" : state === "post" ? "post" : "pre",
       detail: comp.status?.type?.shortDetail ?? ev.status?.type?.shortDetail ?? "",
+      note: headline,
       home,
       away,
     };

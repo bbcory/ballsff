@@ -28,7 +28,12 @@ export type NotifyCategory =
   | "game_alerts"
   | "cards"
   | "friend_polls"
-  | "lab_alerts";
+  | "lab_alerts"
+  | "brackets"
+  | "points"
+  | "live_picks"
+  | "rivalry"
+  | "knockout";
 
 export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   chat_all: false,
@@ -50,6 +55,11 @@ export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   cards: true,
   friend_polls: true,
   lab_alerts: true,
+  brackets: true,
+  points: true,
+  live_picks: true,
+  rivalry: true,
+  knockout: true,
 };
 
 type PrefRow = {
@@ -684,6 +694,20 @@ export async function notifyPlayoffSeeding(opts: {
       title: "Season's over for you",
       body: `${owner.name} missed the ${league} playoffs. Draft picks and keepers are next.`,
       path: "/playoffs",
+    });
+  }
+}
+
+/** Rivalry of the Week: tell the two teams. Once per league week. */
+export async function notifyRivalryWeek(opts: { leagueId: string; week: number; homeId: string; awayId: string; score: number; reason: string | null }) {
+  if (!(await once(`rivalry-week:${opts.leagueId}:${opts.week}`))) return;
+  const [home, away] = await Promise.all([teamOwner(opts.homeId), teamOwner(opts.awayId)]);
+  for (const [me, them] of [[home, away], [away, home]] as const) {
+    if (!me.userIds.length) continue;
+    await notify(me.userIds, "rivalry", {
+      title: `Rivalry week: ${me.name} vs ${them.name}`,
+      body: `Rivalry of the Week in your league (score ${opts.score}).${opts.reason ? ` ${opts.reason.replace(/[.!]$/, "")}.` : ""}`,
+      path: "/rivalries",
     });
   }
 }

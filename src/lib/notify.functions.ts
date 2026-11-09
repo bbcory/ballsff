@@ -22,6 +22,11 @@ export const NOTIFY_KEYS = [
   "cards",
   "friend_polls",
   "lab_alerts",
+  "brackets",
+  "points",
+  "live_picks",
+  "rivalry",
+  "knockout",
 ] as const;
 
 export type NotifyKey = (typeof NOTIFY_KEYS)[number];
@@ -56,6 +61,11 @@ const DEFAULTS: NotifyPrefs = {
   cards: true,
   friend_polls: true,
   lab_alerts: true,
+  brackets: true,
+  points: true,
+  live_picks: true,
+  rivalry: true,
+  knockout: true,
   push_enabled: true,
   quiet_hours_enabled: false,
   quiet_start: 22,
@@ -104,6 +114,11 @@ const prefsSchema = z.object({
   cards: z.boolean(),
   friend_polls: z.boolean(),
   lab_alerts: z.boolean(),
+  brackets: z.boolean().optional().default(true),
+  points: z.boolean().optional().default(true),
+  live_picks: z.boolean().optional().default(true),
+  rivalry: z.boolean().optional().default(true),
+  knockout: z.boolean().optional().default(true),
   push_enabled: z.boolean(),
   quiet_hours_enabled: z.boolean(),
   quiet_start: z.number().int().min(0).max(23),
@@ -125,6 +140,11 @@ export const saveNotifyPrefs = createServerFn({ method: "POST" })
     let { error } = await upsert({ ...base, ...(zone ? { time_zone: zone } : {}), user_id: context.userId });
     // Before migration 0211 the time_zone column doesn't exist yet.
     if (error && /time_zone/.test(error.message)) ({ error } = await upsert({ ...base, user_id: context.userId }));
+    // Before 0213 adds the newer switches (brackets, points, live picks, rivalry, knockout), save the rest.
+    if (error && /brackets|points|live_picks|rivalry|knockout/.test(error.message)) {
+      const { brackets: _b, points: _pt, live_picks: _lp, rivalry: _rv, knockout: _ko, ...rest } = base;
+      ({ error } = await upsert({ ...rest, ...(zone ? { time_zone: zone } : {}), user_id: context.userId }));
+    }
     // Before a migration adds a newer switch (Cards 0205, Lab 0210), save everything else.
     if (error && /friend_polls|lab_alerts/.test(error.message)) {
       const { friend_polls: _p, lab_alerts: _l, ...rest } = base;
