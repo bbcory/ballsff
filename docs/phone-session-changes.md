@@ -2,6 +2,10 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09: Ship notes for the audit build
+
+**Overlap:** `lib/whats-new.ts` (3 new RECENT_HIGHLIGHTS: season stakes, sport guides, everyday fixes), `routes/privacy.tsx` (abuse limits by IP kept 2 days, time zone, locked-out form), `lib/app-config.ts` (privacyUpdated → November 9, 2026), `lib/cleanup.server.ts` (support_requests: closed after 30 days, all after 90), `src/lib/AGENTS.md` (season implications, sport guides, rate limits/word filter, notifications, nightly cleanup, injury ID matching).
+
 ## 2026-11-08 (night 7): Full app audit build — part 4 (app restart, ID matching, score check, feedback replies, locked-out help)
 
 **Overlap:** `routes/__root.tsx` (CardsIntroGate replaces the eager CardsIntro), `components/cards/cards-intro.tsx` (`initiallyOpen`), `components/launch-reset.tsx` (soft restart through the router + refetch of active stale queries instead of a full reload; refresh on return after 60 s+ away), `lib/sports-teams.server.ts` (TeamInjury carries `athleteId`), `lib/player-lines.server.ts` (sidelined check by athlete ID first, name only for rows without an ID), `lib/daily-picks.server.ts` (name-only fallback removed), `lib/cleanup.server.ts` (nightly scoring check step), `lib/feedback.functions.ts` (replyToFeedback, notifyFeedbackResolved, submitLockedOut, listSupportRequests, closeSupportRequest, myFeedback), `routes/_league/admin_.feedback.tsx` (reply box, locked-out requests with temporary password, "resolved" sends the fixed notice), `routes/_league/admin_.health.tsx` ("Scores vs ESPN"), `routes/_league/admin.tsx` (overview "Needs you" strip: new feedback, locked out, score mismatches), `routes/support.tsx` (#locked-out form), `routes/login.tsx` (reset text links there), `routes/feedback.tsx` (My feedback with replies).

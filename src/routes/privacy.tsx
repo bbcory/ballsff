@@ -103,6 +103,20 @@ function PrivacyPage() {
           read that league from ESPN, never shown in the app, and deleted when you remove the league.
           Lab alerts about these teams follow your notification settings.
         </li>
+        <li>
+          <strong>Abuse limits</strong> — to stop spam and repeated sign-up or sign-in attempts, our
+          server briefly records your network (IP) address or account ID with the time of the
+          request. These records are deleted automatically after 2 days.
+        </li>
+        <li>
+          <strong>Time zone</strong> — your device's time zone name (for example America/New_York),
+          saved so notification quiet hours follow your local time.
+        </li>
+        <li>
+          <strong>Locked-out help (optional)</strong> — if you can't get into your account and use the
+          form on the Support page, the username, contact details and message you enter, so we can
+          get you back in. Closed requests are deleted after 30 days, and every request after 90.
+        </li>
       </ul>
 
       <h2>What we do not collect</h2>
