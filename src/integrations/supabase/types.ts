@@ -145,6 +145,7 @@ export type Database = {
           id: string
           leaders: Json
           note: string | null
+          photo_path: string | null
           seat: string | null
           side: string
           sport: string
@@ -172,6 +173,7 @@ export type Database = {
           id?: string
           leaders?: Json
           note?: string | null
+          photo_path?: string | null
           seat?: string | null
           side?: string
           sport: string
@@ -199,6 +201,7 @@ export type Database = {
           id?: string
           leaders?: Json
           note?: string | null
+          photo_path?: string | null
           seat?: string | null
           side?: string
           sport?: string
@@ -543,6 +546,122 @@ export type Database = {
           blocked_user_id?: string
           created_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      bracket_entries: {
+        Row: {
+          complete: boolean
+          correct: number
+          decided: number
+          event_id: string
+          id: string
+          max_possible: number
+          name: string
+          picks: Json
+          rank: number | null
+          score: number
+          submitted_at: string
+          tiebreak: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          complete?: boolean
+          correct?: number
+          decided?: number
+          event_id: string
+          id?: string
+          max_possible?: number
+          name?: string
+          picks?: Json
+          rank?: number | null
+          score?: number
+          submitted_at?: string
+          tiebreak?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          complete?: boolean
+          correct?: number
+          decided?: number
+          event_id?: string
+          id?: string
+          max_possible?: number
+          name?: string
+          picks?: Json
+          rank?: number | null
+          score?: number
+          submitted_at?: string
+          tiebreak?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bracket_entries_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "bracket_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bracket_events: {
+        Row: {
+          created_at: string
+          entries_count: number
+          id: string
+          kind: string
+          lock_at: string | null
+          manual_results: Json
+          name: string
+          promo: boolean
+          refreshed_at: string | null
+          results: Json
+          season: number
+          slug: string
+          sport: string
+          status: string
+          structure: Json
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          entries_count?: number
+          id?: string
+          kind?: string
+          lock_at?: string | null
+          manual_results?: Json
+          name: string
+          promo?: boolean
+          refreshed_at?: string | null
+          results?: Json
+          season: number
+          slug: string
+          sport: string
+          status?: string
+          structure?: Json
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          entries_count?: number
+          id?: string
+          kind?: string
+          lock_at?: string | null
+          manual_results?: Json
+          name?: string
+          promo?: boolean
+          refreshed_at?: string | null
+          results?: Json
+          season?: number
+          slug?: string
+          sport?: string
+          status?: string
+          structure?: Json
+          updated_at?: string
         }
         Relationships: []
       }
@@ -926,10 +1045,13 @@ export type Database = {
           body: string
           created_at: string
           display_name: string
+          edited_at: string | null
           id: string
           image_path: string | null
           league_id: string | null
           mentions: Json
+          pinned_at: string | null
+          pinned_by: string | null
           reply_to_id: string | null
           team_name: string
           user_id: string
@@ -939,10 +1061,13 @@ export type Database = {
           body?: string
           created_at?: string
           display_name?: string
+          edited_at?: string | null
           id?: string
           image_path?: string | null
           league_id?: string | null
           mentions?: Json
+          pinned_at?: string | null
+          pinned_by?: string | null
           reply_to_id?: string | null
           team_name?: string
           user_id: string
@@ -952,10 +1077,13 @@ export type Database = {
           body?: string
           created_at?: string
           display_name?: string
+          edited_at?: string | null
           id?: string
           image_path?: string | null
           league_id?: string | null
           mentions?: Json
+          pinned_at?: string | null
+          pinned_by?: string | null
           reply_to_id?: string | null
           team_name?: string
           user_id?: string
@@ -971,6 +1099,35 @@ export type Database = {
           {
             foreignKeyName: "chat_messages_reply_to_id_fkey"
             columns: ["reply_to_id"]
+            isOneToOne: false
+            referencedRelation: "chat_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_poll_votes: {
+        Row: {
+          created_at: string
+          message_id: string
+          option_index: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          message_id: string
+          option_index: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          message_id?: string
+          option_index?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_poll_votes_message_id_fkey"
+            columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "chat_messages"
             referencedColumns: ["id"]
@@ -1655,6 +1812,7 @@ export type Database = {
           body: string
           created_at: string
           display_name: string
+          edited_at: string | null
           id: string
           image_path: string | null
           reply_to_id: string | null
@@ -1666,6 +1824,7 @@ export type Database = {
           body?: string
           created_at?: string
           display_name?: string
+          edited_at?: string | null
           id?: string
           image_path?: string | null
           reply_to_id?: string | null
@@ -1677,6 +1836,7 @@ export type Database = {
           body?: string
           created_at?: string
           display_name?: string
+          edited_at?: string | null
           id?: string
           image_path?: string | null
           reply_to_id?: string | null
@@ -2006,6 +2166,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      draft_prospects: {
+        Row: {
+          draft_year: number
+          espn_id: string | null
+          name: string
+          position: string
+          rank: number
+          school: string
+          source: string
+          sport: string
+          updated_at: string
+        }
+        Insert: {
+          draft_year: number
+          espn_id?: string | null
+          name: string
+          position?: string
+          rank: number
+          school?: string
+          source?: string
+          sport: string
+          updated_at?: string
+        }
+        Update: {
+          draft_year?: number
+          espn_id?: string | null
+          name?: string
+          position?: string
+          rank?: number
+          school?: string
+          source?: string
+          sport?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       draft_queues: {
         Row: {
@@ -2551,6 +2747,7 @@ export type Database = {
       feedback_submissions: {
         Row: {
           admin_notes: string
+          admin_reply: string | null
           category: string
           created_at: string
           id: string
@@ -2558,6 +2755,7 @@ export type Database = {
           metadata: Json
           priority: string
           rating: number | null
+          replied_at: string | null
           reviewed_at: string | null
           reviewed_by: string | null
           screenshot_path: string | null
@@ -2567,6 +2765,7 @@ export type Database = {
         }
         Insert: {
           admin_notes?: string
+          admin_reply?: string | null
           category?: string
           created_at?: string
           id?: string
@@ -2574,6 +2773,7 @@ export type Database = {
           metadata?: Json
           priority?: string
           rating?: number | null
+          replied_at?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           screenshot_path?: string | null
@@ -2583,6 +2783,7 @@ export type Database = {
         }
         Update: {
           admin_notes?: string
+          admin_reply?: string | null
           category?: string
           created_at?: string
           id?: string
@@ -2590,6 +2791,7 @@ export type Database = {
           metadata?: Json
           priority?: string
           rating?: number | null
+          replied_at?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           screenshot_path?: string | null
@@ -3145,6 +3347,195 @@ export type Database = {
           temp_f?: number | null
           week?: number
           wind_mph?: number | null
+        }
+        Relationships: []
+      }
+      games_duels: {
+        Row: {
+          a_user: string
+          actions: Json
+          b_user: string | null
+          code: string
+          created_at: string
+          id: string
+          league_id: string | null
+          move_count: number
+          open_match: boolean
+          pack_version: number
+          ranked: boolean
+          result: Json | null
+          seed: number
+          sport: string
+          status: string
+          updated_at: string
+          version: string
+          winner: string | null
+        }
+        Insert: {
+          a_user: string
+          actions?: Json
+          b_user?: string | null
+          code: string
+          created_at?: string
+          id?: string
+          league_id?: string | null
+          move_count?: number
+          open_match?: boolean
+          pack_version?: number
+          ranked?: boolean
+          result?: Json | null
+          seed: number
+          sport: string
+          status?: string
+          updated_at?: string
+          version: string
+          winner?: string | null
+        }
+        Update: {
+          a_user?: string
+          actions?: Json
+          b_user?: string | null
+          code?: string
+          created_at?: string
+          id?: string
+          league_id?: string | null
+          move_count?: number
+          open_match?: boolean
+          pack_version?: number
+          ranked?: boolean
+          result?: Json | null
+          seed?: number
+          sport?: string
+          status?: string
+          updated_at?: string
+          version?: string
+          winner?: string | null
+        }
+        Relationships: []
+      }
+      games_grid_answers: {
+        Row: {
+          cell: number
+          day: string
+          n: number
+          pack_version: number
+          player: number
+          sport: string
+        }
+        Insert: {
+          cell: number
+          day: string
+          n?: number
+          pack_version: number
+          player: number
+          sport: string
+        }
+        Update: {
+          cell?: number
+          day?: string
+          n?: number
+          pack_version?: number
+          player?: number
+          sport?: string
+        }
+        Relationships: []
+      }
+      games_progress: {
+        Row: {
+          badges: string[]
+          best_streak: number
+          duel_wins: number
+          last_day: string | null
+          perfect: Json
+          recent: Json
+          sound: boolean
+          streak: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          badges?: string[]
+          best_streak?: number
+          duel_wins?: number
+          last_day?: string | null
+          perfect?: Json
+          recent?: Json
+          sound?: boolean
+          streak?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          badges?: string[]
+          best_streak?: number
+          duel_wins?: number
+          last_day?: string | null
+          perfect?: Json
+          recent?: Json
+          sound?: boolean
+          streak?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      games_runs: {
+        Row: {
+          created_at: string
+          day: string
+          detail: Json
+          finished_at: string | null
+          game: string
+          id: string
+          line: string
+          mode: string
+          pack_version: number
+          points: number
+          score: number
+          seed: number
+          sport: string
+          status: string
+          submission: Json | null
+          user_id: string
+          variant: string
+        }
+        Insert: {
+          created_at?: string
+          day: string
+          detail?: Json
+          finished_at?: string | null
+          game: string
+          id?: string
+          line?: string
+          mode?: string
+          pack_version?: number
+          points?: number
+          score?: number
+          seed: number
+          sport: string
+          status?: string
+          submission?: Json | null
+          user_id: string
+          variant?: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          detail?: Json
+          finished_at?: string | null
+          game?: string
+          id?: string
+          line?: string
+          mode?: string
+          pack_version?: number
+          points?: number
+          score?: number
+          seed?: number
+          sport?: string
+          status?: string
+          submission?: Json | null
+          user_id?: string
+          variant?: string
         }
         Relationships: []
       }
@@ -3708,6 +4099,24 @@ export type Database = {
         }
         Relationships: []
       }
+      lab_alert_log: {
+        Row: {
+          alert_key: string
+          sent_at: string
+          user_id: string
+        }
+        Insert: {
+          alert_key: string
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          alert_key?: string
+          sent_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       lab_cache: {
         Row: {
           built_at: string
@@ -3725,6 +4134,35 @@ export type Database = {
           payload?: Json
         }
         Relationships: []
+      }
+      lab_espn_credentials: {
+        Row: {
+          espn_s2: string
+          lab_team_id: string
+          swid: string
+          updated_at: string
+        }
+        Insert: {
+          espn_s2: string
+          lab_team_id: string
+          swid: string
+          updated_at?: string
+        }
+        Update: {
+          espn_s2?: string
+          lab_team_id?: string
+          swid?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lab_espn_credentials_lab_team_id_fkey"
+            columns: ["lab_team_id"]
+            isOneToOne: true
+            referencedRelation: "lab_teams"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       lab_poll_votes: {
         Row: {
@@ -4345,6 +4783,48 @@ export type Database = {
           },
         ]
       }
+      league_keepers: {
+        Row: {
+          cost_round: number | null
+          created_at: string
+          league_id: string
+          player_id: string
+          season: number
+          team_id: string
+        }
+        Insert: {
+          cost_round?: number | null
+          created_at?: string
+          league_id: string
+          player_id: string
+          season: number
+          team_id: string
+        }
+        Update: {
+          cost_round?: number | null
+          created_at?: string
+          league_id?: string
+          player_id?: string
+          season?: number
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_keepers_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_keepers_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_members: {
         Row: {
           created_at: string
@@ -4443,6 +4923,35 @@ export type Database = {
           },
         ]
       }
+      league_removed_members: {
+        Row: {
+          league_id: string
+          removed_at: string
+          removed_by: string | null
+          user_id: string
+        }
+        Insert: {
+          league_id: string
+          removed_at?: string
+          removed_by?: string | null
+          user_id: string
+        }
+        Update: {
+          league_id?: string
+          removed_at?: string
+          removed_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_removed_members_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_rule_proposals: {
         Row: {
           closes_at: string
@@ -4521,6 +5030,53 @@ export type Database = {
             columns: ["proposal_id"]
             isOneToOne: false
             referencedRelation: "league_rule_proposals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_seasons: {
+        Row: {
+          ceremony: Json
+          champion_team_id: string | null
+          finalized_at: string
+          league_id: string
+          league_wrap: Json
+          runner_up_team_id: string | null
+          season: number
+          sport: string
+          standings: Json
+          team_wraps: Json
+        }
+        Insert: {
+          ceremony?: Json
+          champion_team_id?: string | null
+          finalized_at?: string
+          league_id: string
+          league_wrap?: Json
+          runner_up_team_id?: string | null
+          season: number
+          sport?: string
+          standings?: Json
+          team_wraps?: Json
+        }
+        Update: {
+          ceremony?: Json
+          champion_team_id?: string | null
+          finalized_at?: string
+          league_id?: string
+          league_wrap?: Json
+          runner_up_team_id?: string | null
+          season?: number
+          sport?: string
+          standings?: Json
+          team_wraps?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_seasons_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
             referencedColumns: ["id"]
           },
         ]
@@ -5103,6 +5659,8 @@ export type Database = {
           is_test_league: boolean
           league_format: string
           name: string
+          open_listing: boolean
+          open_note: string
           scoring_format: string
           season_year: number
           slug: string
@@ -5118,6 +5676,8 @@ export type Database = {
           is_test_league?: boolean
           league_format?: string
           name: string
+          open_listing?: boolean
+          open_note?: string
           scoring_format?: string
           season_year?: number
           slug: string
@@ -5133,6 +5693,8 @@ export type Database = {
           is_test_league?: boolean
           league_format?: string
           name?: string
+          open_listing?: boolean
+          open_note?: string
           scoring_format?: string
           season_year?: number
           slug?: string
@@ -5528,6 +6090,24 @@ export type Database = {
         Update: {
           key?: string
           next_at?: string
+        }
+        Relationships: []
+      }
+      live_watch_starts: {
+        Row: {
+          game_id: string
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          game_id: string
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          game_id?: string
+          started_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -6713,6 +7293,7 @@ export type Database = {
       }
       notification_preferences: {
         Row: {
+          brackets: boolean
           cards: boolean
           chat_all: boolean
           chat_mentions: boolean
@@ -6720,18 +7301,26 @@ export type Database = {
           direct_messages: boolean
           draft: boolean
           draft_reminders: boolean
+          friend_polls: boolean
           game_alerts: boolean
+          games: boolean
+          knockout: boolean
+          lab_alerts: boolean
           league_announcements: boolean
           lineup_reminders: boolean
+          live_picks: boolean
           matchup_results: boolean
           matchup_swings: boolean
           player_news: boolean
           playoffs: boolean
+          points: boolean
           push_enabled: boolean
           quiet_end: number
           quiet_hours_enabled: boolean
           quiet_start: number
+          rivalry: boolean
           roster_moves: boolean
+          time_zone: string | null
           timezone_offset_minutes: number
           trades: boolean
           updated_at: string
@@ -6740,6 +7329,7 @@ export type Database = {
           weekly_recap: boolean
         }
         Insert: {
+          brackets?: boolean
           cards?: boolean
           chat_all?: boolean
           chat_mentions?: boolean
@@ -6747,18 +7337,26 @@ export type Database = {
           direct_messages?: boolean
           draft?: boolean
           draft_reminders?: boolean
+          friend_polls?: boolean
           game_alerts?: boolean
+          games?: boolean
+          knockout?: boolean
+          lab_alerts?: boolean
           league_announcements?: boolean
           lineup_reminders?: boolean
+          live_picks?: boolean
           matchup_results?: boolean
           matchup_swings?: boolean
           player_news?: boolean
           playoffs?: boolean
+          points?: boolean
           push_enabled?: boolean
           quiet_end?: number
           quiet_hours_enabled?: boolean
           quiet_start?: number
+          rivalry?: boolean
           roster_moves?: boolean
+          time_zone?: string | null
           timezone_offset_minutes?: number
           trades?: boolean
           updated_at?: string
@@ -6767,6 +7365,7 @@ export type Database = {
           weekly_recap?: boolean
         }
         Update: {
+          brackets?: boolean
           cards?: boolean
           chat_all?: boolean
           chat_mentions?: boolean
@@ -6774,18 +7373,26 @@ export type Database = {
           direct_messages?: boolean
           draft?: boolean
           draft_reminders?: boolean
+          friend_polls?: boolean
           game_alerts?: boolean
+          games?: boolean
+          knockout?: boolean
+          lab_alerts?: boolean
           league_announcements?: boolean
           lineup_reminders?: boolean
+          live_picks?: boolean
           matchup_results?: boolean
           matchup_swings?: boolean
           player_news?: boolean
           playoffs?: boolean
+          points?: boolean
           push_enabled?: boolean
           quiet_end?: number
           quiet_hours_enabled?: boolean
           quiet_start?: number
+          rivalry?: boolean
           roster_moves?: boolean
+          time_zone?: string | null
           timezone_offset_minutes?: number
           trades?: boolean
           updated_at?: string
@@ -8682,6 +9289,42 @@ export type Database = {
           },
         ]
       }
+      rate_limit_hits: {
+        Row: {
+          hit_at: string
+          key: string
+        }
+        Insert: {
+          hit_at?: string
+          key: string
+        }
+        Update: {
+          hit_at?: string
+          key?: string
+        }
+        Relationships: []
+      }
+      referrals: {
+        Row: {
+          created_at: string
+          referred_user_id: string
+          referrer_user_id: string
+          rewarded_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          referred_user_id: string
+          referrer_user_id: string
+          rewarded_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          referred_user_id?: string
+          referrer_user_id?: string
+          rewarded_at?: string | null
+        }
+        Relationships: []
+      }
       rookie_class: {
         Row: {
           class_rank: number | null
@@ -8987,6 +9630,38 @@ export type Database = {
           text?: string
         }
         Relationships: []
+      }
+      season_finale_views: {
+        Row: {
+          awards_seen_at: string | null
+          league_id: string
+          season: number
+          user_id: string
+          wrapped_seen_at: string | null
+        }
+        Insert: {
+          awards_seen_at?: string | null
+          league_id: string
+          season: number
+          user_id: string
+          wrapped_seen_at?: string | null
+        }
+        Update: {
+          awards_seen_at?: string | null
+          league_id?: string
+          season?: number
+          user_id?: string
+          wrapped_seen_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_finale_views_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       set_prints: {
         Row: {
@@ -9779,6 +10454,39 @@ export type Database = {
           title?: string
           user_id?: string | null
           week?: number
+        }
+        Relationships: []
+      }
+      support_requests: {
+        Row: {
+          contact: string
+          created_at: string
+          id: string
+          kind: string
+          message: string
+          resolved_at: string | null
+          status: string
+          username: string
+        }
+        Insert: {
+          contact?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string
+          resolved_at?: string | null
+          status?: string
+          username: string
+        }
+        Update: {
+          contact?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string
+          resolved_at?: string | null
+          status?: string
+          username?: string
         }
         Relationships: []
       }
@@ -11620,6 +12328,16 @@ export type Database = {
         Args: { p_duration_ms: number; p_job: string; p_result: string }
         Returns: undefined
       }
+      games_grid_bump: {
+        Args: {
+          _cell: number
+          _day: string
+          _player: number
+          _sport: string
+          _v: number
+        }
+        Returns: undefined
+      }
       grant_badge: {
         Args: {
           _detail?: string
@@ -11630,6 +12348,8 @@ export type Database = {
         }
         Returns: boolean
       }
+      has_blocked_name: { Args: { _text: string }; Returns: boolean }
+      has_blocked_term: { Args: { _text: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -11796,6 +12516,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      rate_limit_take: {
+        Args: { _key: string; _max: number; _window_seconds: number }
+        Returns: boolean
       }
       record_client_error: {
         Args: {
