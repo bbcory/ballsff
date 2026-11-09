@@ -41,6 +41,7 @@ Privacy page: Lab leagues / ESPN cookies / MFL + DynastyProcess lines. What's Ne
 ## 2026-11-08 (late night, after): Feed starts higher on the game page
 
 - `routes/live.$gameId.tsx` Feed tab: "Your players in this game" is now one horizontally scrolling row ("Yours" + name chips, no title/footnote lines); the Live Pick button moved into the All / Scoring / Key plays row as a chip (the full-width button still shows on Game / team tabs). Saves ~90 px so 2–3 plays show on the first screen.
+- `lib/lab.ts` checkTrade: `playoff?.length` guard. The Lab audit build (cd652b7) broke `tests/trade-engine.test.ts` because its test players have no `playoff` array.
 
 ## 2026-11-08 (late night): Live scores audit build — every item in "BB Sports Live Scores Audit — Nov 2026"
 
