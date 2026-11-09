@@ -177,16 +177,17 @@ async function eligibleByTeam(sport: SportKey, teams: string[]) {
           getTeamRoster(sport, code),
           getTeamInjuries(sport, code, code).catch(() => []),
         ]);
-        const sidelined = new Set(
-          injuries.filter((i) => UNAVAILABLE.test(i.status ?? "")).map((i) => normName(i.player)),
-        );
+        // Match the report by ESPN athlete id; a name is used only for rows the report didn't link to an id.
+        const out = injuries.filter((i) => UNAVAILABLE.test(i.status ?? ""));
+        const sidelinedIds = new Set(out.flatMap((i) => (i.athleteId ? [i.athleteId] : [])));
+        const sidelined = new Set(out.filter((i) => !i.athleteId).map((i) => normName(i.player)));
         // Position comes from the live roster, not the old stat row.
         const ids = new Map<string, string>();
         for (const g of groups) {
           for (const p of g.players) {
             if (!p.id) continue;
             if (UNAVAILABLE.test(p.injury ?? "")) continue;
-            if (sidelined.has(normName(p.name))) continue;
+            if (sidelinedIds.has(String(p.id)) || sidelined.has(normName(p.name))) continue;
             ids.set(p.id, (p.position || "").toUpperCase());
           }
         }

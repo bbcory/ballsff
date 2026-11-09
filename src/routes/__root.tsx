@@ -23,7 +23,7 @@ import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 import { SwipeBackNavigator } from "@/components/swipe-back";
 import { LaunchReset } from "@/components/launch-reset";
 import { WhatsNewPopup } from "@/components/whats-new/whats-new-popup";
-import { CardsIntro } from "@/components/cards/cards-intro";
+import { CardsIntroGate } from "@/components/cards/cards-intro-gate";
 import { DesignMode } from "@/components/design-mode";
 import { GetAppBanner } from "@/components/get-app-banner";
 import { StaleAppReload } from "@/components/stale-app-reload";
@@ -144,7 +144,7 @@ function RootComponent() {
         <ErrorReporter />
         <PageTransition scope="root"><Outlet /></PageTransition>
         <WhatsNewPopup />
-        <CardsIntro />
+        <CardsIntroGate />
         {/* Offset below the notch/status bar so native-app toasts are never
             clipped by the top of the screen (Median full-screen WebView). */}
         <Toaster

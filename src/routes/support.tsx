@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { submitLockedOut } from "@/lib/feedback.functions";
 
 import { APP_NAME, DELETE_ACCOUNT_MAILTO, SUPPORT_EMAIL } from "@/lib/app-config";
 import { LegalShell } from "./privacy";
@@ -29,6 +30,9 @@ function SupportPage() {
   const ballerOn = useBallerOn();
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (window.location.hash === "#locked-out") {
+      document.getElementById("locked-out")?.scrollIntoView({ behavior: "smooth" });
+    }
     if (window.location.hash === "#delete-account") {
       document.getElementById("delete-account")?.scrollIntoView({ behavior: "smooth" });
     }
@@ -47,6 +51,10 @@ function SupportPage() {
         Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. We reply within 1–2 business
         days.
       </p>
+
+      <h2 id="locked-out">Can't get in?</h2>
+      <p>Forgot your password and don't have a recovery code? Send this and we'll set a temporary password for you.</p>
+      <LockedOutForm />
 
       <h2>Common questions</h2>
       <ul>
@@ -135,5 +143,32 @@ function SupportPage() {
         will complete it within 30 days.
       </p>
     </LegalShell>
+  );
+}
+
+function LockedOutForm() {
+  const [username, setUsername] = useState("");
+  const [contact, setContact] = useState("");
+  const [message, setMessage] = useState("");
+  const [state, setState] = useState<"idle" | "busy" | "sent" | string>("idle");
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    setState("busy");
+    try {
+      await submitLockedOut({ data: { username, contact, message } });
+      setState("sent");
+    } catch (err) {
+      setState(err instanceof Error ? err.message : "Couldn't send that.");
+    }
+  }
+  if (state === "sent") return <p className="rounded-lg border border-border p-3 text-sm">Got it. We'll reach out at <b>{contact}</b> with a temporary password.</p>;
+  return (
+    <form onSubmit={(e) => void send(e)} className="not-prose space-y-2 rounded-lg border border-border p-3">
+      <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Your username" autoCapitalize="none" className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm" />
+      <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="How to reach you (email, phone, Discord or X)" className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm" />
+      <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Anything else (optional)" rows={2} className="w-full rounded-md border border-border bg-background p-3 text-sm" />
+      {state !== "idle" && state !== "busy" && <p className="text-sm text-destructive">{state}</p>}
+      <button type="submit" disabled={state === "busy"} className="h-10 w-full rounded-md bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{state === "busy" ? "Sending…" : "Send request"}</button>
+    </form>
   );
 }

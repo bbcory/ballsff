@@ -314,7 +314,7 @@ export async function getTeamNews(sport: SportKey, teamId: string): Promise<Team
   );
 }
 
-export type TeamInjury = { player: string; position: string; status: string; detail: string; date: string };
+export type TeamInjury = { player: string; position: string; status: string; detail: string; date: string; /** ESPN athlete id when the report links one. */ athleteId?: string };
 
 /** The league injury report, narrowed to one team. */
 export async function getTeamInjuries(sport: SportKey, teamId: string, teamCode: string): Promise<TeamInjury[]> {
@@ -328,10 +328,11 @@ export async function getTeamInjuries(sport: SportKey, teamId: string, teamCode:
         shortComment?: string;
         longComment?: string;
         date?: string;
-        athlete?: { displayName?: string; position?: { abbreviation?: string } };
+        athlete?: { id?: string; displayName?: string; position?: { abbreviation?: string }; links?: { href?: string }[]; headshot?: { href?: string } };
       }>;
     }>;
   }>(site(`${cfg.path}/injuries`));
+  const { espnAthleteId } = await import("./injury-report");
 
   const team = (json?.injuries ?? []).find(
     (t) => t.id === teamId || (t.displayName ?? "").toUpperCase().includes(teamCode.toUpperCase()),
@@ -346,6 +347,7 @@ export async function getTeamInjuries(sport: SportKey, teamId: string, teamCode:
             status: i.status ?? "",
             detail: i.shortComment ?? i.longComment ?? "",
             date: i.date ?? "",
+            ...(espnAthleteId(i.athlete) ? { athleteId: espnAthleteId(i.athlete)! } : {}),
           },
         ]
       : [],

@@ -8,8 +8,9 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { LegalShell } from "./privacy";
+import { myFeedback } from "@/lib/feedback.functions";
 import {
-  FEEDBACK_CATEGORIES, FEEDBACK_MAX, deviceLabel, validFeedback, type FeedbackCategory,
+  FEEDBACK_CATEGORIES, FEEDBACK_MAX, deviceLabel, statusLabel, validFeedback, type FeedbackCategory,
 } from "@/lib/feedback";
 
 export const Route = createFileRoute("/feedback")({
@@ -96,6 +97,7 @@ function FeedbackPage() {
     <LegalShell title="Send feedback">
       {!enabled && <p className="rounded-lg border border-border bg-surface-2 p-3 text-sm">Feedback is paused right now. Check back soon, or email us from the Support page.</p>}
       {ready && !user && <p>Please <Link to="/login">sign in</Link> to send feedback.</p>}
+      {user && <MyFeedback />}
       {user && enabled && (
         <div className="not-prose space-y-5">
           <div>
@@ -161,5 +163,24 @@ function FeedbackPage() {
         </div>
       )}
     </LegalShell>
+  );
+}
+
+/** What you've sent before, with replies. */
+function MyFeedback() {
+  const q = useQuery({ queryKey: ["my-feedback"], queryFn: () => myFeedback() });
+  const items = q.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <div className="not-prose mb-5 space-y-2 rounded-xl border border-border p-3">
+      <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Your recent feedback</p>
+      {items.map((f) => (
+        <div key={f.id} className="border-t border-border pt-2 text-sm first:border-0 first:pt-0">
+          <p className="line-clamp-2">{f.message}</p>
+          <p className="text-[11px] text-muted-foreground">{new Date(f.created_at).toLocaleDateString()} · {statusLabel(f.status)}</p>
+          {f.admin_reply && <p className="mt-1 rounded-lg bg-primary/10 p-2 text-[13px]"><b>Reply:</b> {f.admin_reply}</p>}
+        </div>
+      ))}
+    </div>
   );
 }

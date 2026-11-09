@@ -300,7 +300,8 @@ async function applyFantasyRanks(sport: SportKey, candidates: Candidate[]) {
       if (!Number.isFinite(rank)) continue;
       const team = canonicalTeamCode(String(row["nfl_team"] ?? ""));
       const key = nameKey(String(row["full_name"] ?? ""));
-      for (const k of [`${team}|${key}`, key]) {
+      // Team + name only: a name-only fallback let a same-named player on another team borrow a rank.
+      for (const k of [`${team}|${key}`]) {
         const existing = byKey.get(k);
         if (existing == null || rank < existing) byKey.set(k, rank);
       }
@@ -309,7 +310,7 @@ async function applyFantasyRanks(sport: SportKey, candidates: Candidate[]) {
     for (const candidate of candidates) {
       const key = nameKey(candidate.name);
       const team = canonicalTeamCode(candidate.team);
-      candidate.rank = byKey.get(`${team}|${key}`) ?? byKey.get(key) ?? null;
+      candidate.rank = byKey.get(`${team}|${key}`) ?? null;
     }
   } catch {
     // Ranks are ordering polish only; the pool stays usable without them.

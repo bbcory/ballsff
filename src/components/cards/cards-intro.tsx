@@ -184,13 +184,13 @@ function Steps({
 }
 
 /** One-time walkthrough of Cards; reopenable with openCardsIntro(). */
-export function CardsIntro() {
+export function CardsIntro({ initiallyOpen = false }: { initiallyOpen?: boolean } = {}) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const path = useRouterState({ select: (r) => r.location.pathname });
   const quiet = QUIET.some((r) => r.test(path));
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(initiallyOpen);
   const [dismissed, setDismissed] = useState(false);
   const localSeen = typeof window !== "undefined" && (() => { try { return localStorage.getItem(LOCAL_KEY) === "1"; } catch { return false; } })();
   const intro = useQuery({ ...cardIntroQuery(), enabled: Boolean(user) && (!localSeen || manual) });

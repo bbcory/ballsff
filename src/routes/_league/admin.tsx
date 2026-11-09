@@ -32,6 +32,8 @@ import { Input } from "@/components/ui/input";
 import { AdminTabs, Bars, Stat } from "@/components/admin/admin-shell";
 import { adminOverviewQuery } from "@/lib/admin-insights.functions";
 import { LoadingLine } from "@/components/loading";
+import { supabase } from "@/integrations/supabase/client";
+import { listSupportRequests } from "@/lib/feedback.functions";
 
 function OverviewPanel() {
   const { data, isLoading } = useQuery(adminOverviewQuery);
@@ -39,6 +41,7 @@ function OverviewPanel() {
   if (!data) return null;
   return (
     <section className="panel space-y-3 p-4">
+      <NeedsYou />
       <div className="grid grid-cols-4 gap-2">
         <Stat label="Today" value={data.activeToday} />
         <Stat label="7 days" value={data.activeWeek} />
@@ -571,6 +574,38 @@ function QuickTestLeague() {
       <Button size="sm" disabled={busy} onClick={go}>
         {busy ? "Creating and drafting…" : "Create & draft instantly"}
       </Button>
+    </div>
+  );
+}
+
+/** The things waiting on the admin right now, each tapping through to its page. */
+function NeedsYou() {
+  const fb = useQuery({
+    queryKey: ["admin", "needs-you", "feedback"],
+    queryFn: async () => {
+      const { count } = await supabase.from("feedback_submissions").select("id", { count: "exact", head: true }).eq("status", "new");
+      return count ?? 0;
+    },
+  });
+  const locked = useQuery({ queryKey: ["admin", "support-requests"], queryFn: () => listSupportRequests() });
+  const sc = useQuery({
+    queryKey: ["admin", "scoring-check"],
+    queryFn: async () => {
+      const { data } = await supabase.from("site_settings").select("value").eq("key", "scoring_check").maybeSingle();
+      return (data?.value ?? null) as { week: number; diffs: unknown[] } | null;
+    },
+  });
+  const items = [
+    { n: fb.data ?? 0, label: "new feedback", to: "/admin/feedback" },
+    { n: locked.data?.requests.length ?? 0, label: "locked out", to: "/admin/feedback" },
+    { n: sc.data?.diffs.length ?? 0, label: `score mismatch${(sc.data?.diffs.length ?? 0) === 1 ? "" : "es"} vs ESPN`, to: "/admin/health" },
+  ].filter((i) => i.n > 0);
+  if (items.length === 0) return <p className="text-xs text-success">Nothing waiting on you.</p>;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {items.map((i) => (
+        <Link key={i.label} to={i.to} className="rounded-full bg-warning/15 px-2.5 py-1 text-xs font-semibold text-warning">{i.n} {i.label} ›</Link>
+      ))}
     </div>
   );
 }

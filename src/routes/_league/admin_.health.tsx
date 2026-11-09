@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { adminDataHealthQuery, adminHealthQuery, adminModelHealthQuery, nflRolloverQuery } from "@/lib/admin-insights.functions";
 import { AdminShell, timeAgo } from "@/components/admin/admin-shell";
 import { LoadingLine } from "@/components/loading";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_league/admin_/health")({
   head: () => ({
@@ -26,6 +27,15 @@ function HealthPage() {
   const dh = useQuery({ ...adminDataHealthQuery, enabled: ready && isSiteAdmin });
   const ro = useQuery({ ...nflRolloverQuery, enabled: ready && isSiteAdmin });
   const mh = useQuery({ ...adminModelHealthQuery, enabled: ready && isSiteAdmin });
+  // Nightly check of the ESPN-linked league's final scores (cleanup-nightly → scoring_check).
+  const sc = useQuery({
+    queryKey: ["admin", "scoring-check"],
+    enabled: ready && isSiteAdmin,
+    queryFn: async () => {
+      const { data } = await supabase.from("site_settings").select("value").eq("key", "scoring_check").maybeSingle();
+      return (data?.value ?? null) as { week: number; checkedAt: string; compared: number; diffs: { teamName: string; espn: number; ours: number; diff: number }[] } | null;
+    },
+  });
 
   return (
     <AdminShell title="Health" description="Is everything updating like it should?">
@@ -98,6 +108,22 @@ function HealthPage() {
                 </span>
               </div>
             ))}
+          </section>
+
+          <section className="panel p-4">
+            <p className="text-sm font-bold">Scores vs ESPN (featured league)</p>
+            {!sc.data ? (
+              <p className="mt-1 text-xs text-muted-foreground">Runs nightly once a week has finished.</p>
+            ) : sc.data.diffs.length === 0 ? (
+              <p className="mt-1 text-xs text-success">Week {sc.data.week}: all {sc.data.compared} team scores match ESPN · checked {timeAgo(sc.data.checkedAt)}</p>
+            ) : (
+              <div className="mt-2 space-y-1 text-xs">
+                <p className="text-destructive">Week {sc.data.week}: {sc.data.diffs.length} team{sc.data.diffs.length === 1 ? "" : "s"} don't match · checked {timeAgo(sc.data.checkedAt)}</p>
+                {sc.data.diffs.map((d) => (
+                  <p key={d.teamName} className="flex justify-between"><span>{d.teamName}</span><span className="tabular-nums">BB {d.ours} · ESPN {d.espn} ({d.diff > 0 ? "+" : ""}{d.diff})</span></p>
+                ))}
+              </div>
+            )}
           </section>
 
           <section className="panel p-4">

@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-08 (night 7): Full app audit build — part 4 (app restart, ID matching, score check, feedback replies, locked-out help)
+
+**Overlap:** `routes/__root.tsx` (CardsIntroGate replaces the eager CardsIntro), `components/cards/cards-intro.tsx` (`initiallyOpen`), `components/launch-reset.tsx` (soft restart through the router + refetch of active stale queries instead of a full reload; refresh on return after 60 s+ away), `lib/sports-teams.server.ts` (TeamInjury carries `athleteId`), `lib/player-lines.server.ts` (sidelined check by athlete ID first, name only for rows without an ID), `lib/daily-picks.server.ts` (name-only fallback removed), `lib/cleanup.server.ts` (nightly scoring check step), `lib/feedback.functions.ts` (replyToFeedback, notifyFeedbackResolved, submitLockedOut, listSupportRequests, closeSupportRequest, myFeedback), `routes/_league/admin_.feedback.tsx` (reply box, locked-out requests with temporary password, "resolved" sends the fixed notice), `routes/_league/admin_.health.tsx` ("Scores vs ESPN"), `routes/_league/admin.tsx` (overview "Needs you" strip: new feedback, locked out, score mismatches), `routes/support.tsx` (#locked-out form), `routes/login.tsx` (reset text links there), `routes/feedback.tsx` (My feedback with replies).
+
+- New: `components/cards/cards-intro-gate.tsx`, `lib/scoring-check.ts` (+ test), `lib/scoring-check.server.ts` (saves `site_settings.scoring_check`, alerts the admin once per week on mismatches).
+- No new migration (uses 0211's `support_requests` and feedback reply columns).
+
 ## 2026-11-09 — Nightly check: 11-08 changes not logged above
 
 - `700eae2` Creator graphics fit a phone: at most 4 players on a 9:16 story and 3 on a 4:5 or square post (`capSlate` in `post-brief.ts` keeps Start and Sit bands); scoreboards, card pulls and other-sport lists show 4 rows; stat tiles never repeat the hero number; over-full posts are re-picked when the calendar opens.

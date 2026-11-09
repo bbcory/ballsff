@@ -1,3 +1,4 @@
+import { adminSetTemporaryPassword } from "@/lib/recovery.functions";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { setFeedbackEnabled } from "@/lib/feedback.functions";
+import { closeSupportRequest, listSupportRequests, notifyFeedbackResolved, replyToFeedback, setFeedbackEnabled } from "@/lib/feedback.functions";
 import {
   FEEDBACK_CATEGORIES, FEEDBACK_PRIORITIES, FEEDBACK_STATUSES, categoryLabel, statusLabel,
 } from "@/lib/feedback";
@@ -129,6 +130,8 @@ function AdminFeedback() {
         <Input placeholder="Search message or member" value={q} onChange={(e) => setQ(e.target.value)} className="bg-surface-2" />
       </div>
 
+      <LockedOutRequests />
+
       {shown.length === 0 && <p className="text-sm text-muted-foreground">Nothing here.</p>}
       {shown.map((r) => (
         <FeedbackCard key={r.id} row={r} name={names[r.user_id] ?? "Member"} open={open === r.id}
@@ -168,17 +171,76 @@ function FeedbackCard({ row: r, name, open, onToggle, onUpdate }: {
           </p>
           {shot && <a href={shot} target="_blank" rel="noreferrer"><img src={shot} alt="Screenshot" className="max-h-80 rounded-lg border border-border" /></a>}
           <div className="flex flex-wrap gap-2">
-            <select value={r.status} onChange={(e) => onUpdate({ status: e.target.value })} className="rounded-md border border-border bg-surface-2 px-2 py-1 text-sm">
+            <select value={r.status} onChange={(e) => { onUpdate({ status: e.target.value }); if (e.target.value === "resolved") void notifyFeedbackResolved({ data: { id: r.id } }); }} className="rounded-md border border-border bg-surface-2 px-2 py-1 text-sm">
               {FEEDBACK_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
             <select value={r.priority} onChange={(e) => onUpdate({ priority: e.target.value })} className="rounded-md border border-border bg-surface-2 px-2 py-1 text-sm capitalize">
               {FEEDBACK_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           </div>
+          <FeedbackReply row={r} />
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Private admin notes" rows={2} className="bg-surface-2" />
           {notes !== r.admin_notes && <Button size="sm" onClick={() => onUpdate({ admin_notes: notes })}>Save note</Button>}
         </div>
       )}
     </div>
+  );
+}
+
+/** Reply to the sender: they get a push and an Activity item. */
+function FeedbackReply({ row }: { row: Row }) {
+  const qc = useQueryClient();
+  const existing = (row as Row & { admin_reply?: string | null }).admin_reply ?? null;
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    setBusy(true);
+    try {
+      await replyToFeedback({ data: { id: row.id, reply: text, ...(row.status === "new" ? { status: "under_review" } : {}) } });
+      toast.success("Reply sent.");
+      setText("");
+      void qc.invalidateQueries({ queryKey: KEY });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-1.5 rounded-lg border border-border bg-surface-2/50 p-2.5">
+      {existing && <p className="text-[12px]"><span className="font-bold">Your reply:</span> {existing}</p>}
+      <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Reply to them (they'll get a notification)" rows={2} className="bg-background" />
+      <Button size="sm" disabled={busy || text.trim().length < 2} onClick={() => void send()}>{busy ? "Sending…" : "Send reply"}</Button>
+    </div>
+  );
+}
+
+/** Signed-out "I can't get in" requests, with a one-tap temporary password. */
+function LockedOutRequests() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin", "support-requests"], queryFn: () => listSupportRequests() });
+  const [temp, setTemp] = useState<Record<string, string>>({});
+  const list = q.data?.requests ?? [];
+  if (list.length === 0) return null;
+  return (
+    <section className="panel space-y-2 p-4">
+      <p className="text-sm font-bold">Locked out · {list.length}</p>
+      {list.map((r) => (
+        <div key={r.id} className="space-y-1 border-t border-border pt-2 text-sm">
+          <p><b>{r.username}</b> <span className="text-xs text-muted-foreground">· {new Date(r.created_at).toLocaleString()}</span></p>
+          <p className="text-xs">Reach them: {r.contact}</p>
+          {r.message && <p className="text-xs text-muted-foreground">{r.message}</p>}
+          {temp[r.id] && <p className="rounded bg-surface-2 px-2 py-1 font-mono text-xs">Temporary password: {temp[r.id]}</p>}
+          <div className="flex gap-2">
+            {r.userId ? (
+              <Button size="sm" variant="outline" onClick={() => void adminSetTemporaryPassword({ data: { userId: r.userId! } }).then((res) => setTemp((t) => ({ ...t, [r.id]: String((res as { password?: string }).password ?? "") }))).catch((e: Error) => toast.error(e.message))}>Set temporary password</Button>
+            ) : (
+              <span className="text-xs text-destructive">No account with that username.</span>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => void closeSupportRequest({ data: { id: r.id } }).then(() => qc.invalidateQueries({ queryKey: ["admin", "support-requests"] }))}>Done</Button>
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }

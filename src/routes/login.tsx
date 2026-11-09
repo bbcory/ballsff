@@ -241,7 +241,7 @@ function LoginPage() {
           {mode === "reset" && (
             <>
               <p className="-mt-1 text-[11px] text-muted-foreground">
-                Enter the recovery code you saved in Password &amp; security. No code? <Link to="/support" className="underline">Contact support</Link> and the site admin can reset it for you.
+                Enter the recovery code you saved in Password &amp; security. No code? <Link to="/support" hash="locked-out" className="underline">Ask for a temporary password</Link> and the site admin will reset it for you.
               </p>
               <Field label="Recovery code">
                 <Input
