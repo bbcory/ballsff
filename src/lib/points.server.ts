@@ -151,6 +151,10 @@ async function challengeEvidence(db: any, userId: string, keys: ChallengeKey[], 
   }
   if (need.has("league_chat")) jobs.push(count(db.from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", userId).not("league_id", "is", null).gte("created_at", sinceIso)).then((n) => { done.set("league_chat", n > 0); }));
   if (need.has("matchup_talk")) jobs.push(count(db.from("matchup_messages").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", sinceIso)).then((n) => { done.set("matchup_talk", n > 0); }));
+  if (need.has("games_daily")) jobs.push(count(db.from("games_runs").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("mode", "daily").eq("status", "done").eq("day", today)).then((n) => { done.set("games_daily", n > 0); }));
+  if (need.has("games_season60")) jobs.push(count(db.from("games_runs").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("game", "perfect").eq("status", "done").gte("score", 0.73).gte("finished_at", sinceIso)).then((n) => { done.set("games_season60", n > 0); }));
+  if (need.has("games_higher8")) jobs.push(count(db.from("games_runs").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("game", "higher").eq("status", "done").gte("score", 8).gte("finished_at", sinceIso)).then((n) => { done.set("games_higher8", n > 0); }));
+  if (need.has("games_grid9")) jobs.push(count(db.from("games_runs").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("game", "grid").eq("status", "done").gte("score", 9).gte("finished_at", sinceIso)).then((n) => { done.set("games_grid9", n > 0); }));
   if (teamIds.length) {
     if (need.has("roster_move")) jobs.push(count(db.from("league_transactions").select("id", { count: "exact", head: true }).in("team_id", teamIds).gte("created_at", sinceIso)).then((n) => { done.set("roster_move", n > 0); }));
     if (need.has("trade_offer")) jobs.push(count(db.from("league_trades").select("id", { count: "exact", head: true }).in("from_team_id", teamIds).gte("created_at", sinceIso)).then((n) => { done.set("trade_offer", n > 0); }));

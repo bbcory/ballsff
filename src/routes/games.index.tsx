@@ -1,0 +1,268 @@
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Award, Check, ChevronRight, Clock, Lock, Swords, Trophy } from "lucide-react";
+
+import { APP_NAME } from "@/lib/app-config";
+import { useAuth } from "@/lib/auth";
+import { gamesHomeQuery } from "@/lib/games.functions";
+import { DAILY_GAMES, GAME_INFO, GAME_SPORTS, SPORT_GAMES, type GameKey, type GameSport } from "@/lib/games/sports";
+import { GAMES_BADGES, GAMES_UNLOCKS } from "@/lib/games/rewards";
+import { GamesShell, SportPills, sfx } from "@/components/games/kit";
+import { GameCover, gameTitle } from "@/components/games/covers";
+import { useGamesSport } from "@/components/games/sport-pref";
+
+export const Route = createFileRoute("/games/")({
+  head: () => ({
+    meta: [
+      { title: `Games — 82-0, 17-0, Build-a-Player and daily puzzles | ${APP_NAME}` },
+      { name: "description", content: "Draft an unbeaten season from every player since the early 2000s, build a player from spun skills, and play daily ball-knowledge games." },
+      { property: "og:title", content: `Games | ${APP_NAME}` },
+      { property: "og:description", content: "82-0, 17-0, Build-a-Player, 1v1, Mystery Player, Grid and more." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: GamesHome,
+});
+
+const SHELF: GameKey[] = ["perfect", "builder", "duel", "mystery", "grid", "path", "chain", "higher", "match", "rank"];
+
+function msToMidnightEastern(): number {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "numeric", second: "numeric", hour12: false }).formatToParts(now);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const secs = (get("hour") % 24) * 3600 + get("minute") * 60 + get("second");
+  return (86400 - secs) * 1000;
+}
+
+function Countdown() {
+  const [ms, setMs] = useState(msToMidnightEastern());
+  useEffect(() => {
+    const id = setInterval(() => setMs(msToMidnightEastern()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const s = Math.floor((ms % 60_000) / 1000);
+  return (
+    <span className="inline-flex items-center gap-1 font-display text-lg tabular-nums">
+      <Clock className="h-3.5 w-3.5" />
+      {String(h).padStart(2, "0")}:{String(m).padStart(2, "0")}:{String(s).padStart(2, "0")}
+    </span>
+  );
+}
+
+function GamesHome() {
+  const { user } = useAuth();
+  const [sport, setSport] = useGamesSport();
+  const home = useQuery({ ...gamesHomeQuery(), enabled: Boolean(user) });
+  const today = home.data?.today[sport] ?? {};
+  const doneCount = DAILY_GAMES.filter((g) => today[g]).length;
+  const cfg = SPORT_GAMES[sport];
+  const level = home.data?.level ?? 1;
+  const nextUnlock = GAMES_UNLOCKS.find((u) => u.level > level);
+
+  return (
+    <GamesShell title="Games" back={false}>
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-[1.4rem] g-panel p-4">
+        <div className="pointer-events-none absolute inset-x-0 top-2 overflow-hidden whitespace-nowrap opacity-[0.07]">
+          <div className="g-marquee inline-block g-title text-6xl">
+            82-0 · 17-0 · 44-0 · BUILD A BALLER · BUILD A QB · MYSTERY PLAYER · GRID · CAREER PATH · CHAIN · HIGHER OR LOWER · STAT MATCH · BLIND RANK · 82-0 · 17-0 · 44-0 · BUILD A BALLER · BUILD A QB · MYSTERY PLAYER · GRID · CAREER PATH ·
+          </div>
+        </div>
+        <p className="relative text-[11px] font-extrabold uppercase tracking-[0.3em] g-dim">BB Sports</p>
+        <h1 className="relative g-title g-title-xl g-chrome">Games</h1>
+        <p className="relative mt-1 text-sm g-dim">Every player, every team, every season since the early 2000s.</p>
+        <div className="relative mt-3">
+          <SportPills sport={sport} sports={GAME_SPORTS} onPick={setSport} />
+        </div>
+      </section>
+
+      {/* Today */}
+      <section className="mt-4">
+        <div className="mb-2 flex items-end justify-between px-1">
+          <div>
+            <h2 className="g-title text-3xl">Today</h2>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] g-dim">
+              {user ? `${doneCount} of ${DAILY_GAMES.length} done · ${cfg.label}` : `${DAILY_GAMES.length} dailies · ${cfg.label}`}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] g-dim">New in</p>
+            <Countdown />
+          </div>
+        </div>
+        <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1">
+          {DAILY_GAMES.map((g, i) => {
+            const done = today[g];
+            return (
+              <Link
+                key={g}
+                to="/games/$sport/$game"
+                params={{ sport, game: g }}
+                search={{ mode: "daily", v: undefined }}
+                onClick={() => sfx("tap")}
+                className={`g-rise relative w-28 shrink-0 snap-start overflow-hidden rounded-2xl ${done ? "g-panel-2" : "g-panel g-glow"}`}
+                style={{ animationDelay: `${i * 40}ms` }}
+                data-game={g}
+              >
+                <div className="games-arcade h-20 !bg-transparent" data-game={g}>
+                  <GameCover game={g} sport={sport} />
+                </div>
+                <div className="px-2 py-1.5">
+                  <p className="truncate font-display text-[17px] leading-tight">{g === "perfect" ? cfg.perfectName : GAME_INFO[g].short}</p>
+                  <p className={`truncate text-[11px] font-bold ${done ? "g-good" : "g-dim"}`}>{done ? done.line || "Done" : "Play"}</p>
+                </div>
+                {done && (
+                  <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[color:var(--g-good)] text-[color:var(--g-shade)] g-pop">
+                    <Check className="h-4 w-4" />
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Shelf */}
+      <section className="mt-5">
+        <h2 className="mb-2 px-1 g-title text-3xl">Play</h2>
+        <div className="grid grid-cols-2 gap-2.5">
+          {SHELF.map((g, i) => {
+            const big = g === "perfect" || g === "builder";
+            const body = (
+              <>
+                <div className={big ? "h-36" : "h-24"}>
+                  <GameCover game={g} sport={sport} />
+                </div>
+                <div className="flex items-center gap-2 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className={`truncate g-title ${big ? "text-3xl" : "text-2xl"} g-accent`}>{gameTitle(g, sport)}</p>
+                    <p className="line-clamp-2 text-[12px] leading-snug g-dim">{GAME_INFO[g].blurb}</p>
+                  </div>
+                  {g === "duel" && (home.data?.duelsWaiting ?? 0) > 0 ? (
+                    <span className="g-chip">
+                      <Swords className="h-3.5 w-3.5" />
+                      {home.data?.duelsWaiting}
+                    </span>
+                  ) : (
+                    <ChevronRight className="h-5 w-5 shrink-0 g-dim" />
+                  )}
+                </div>
+              </>
+            );
+            const cls = `games-arcade g-rise overflow-hidden rounded-[1.2rem] border border-[color:var(--g-line)] ${big ? "col-span-2" : ""}`;
+            const style = { animationDelay: `${i * 35}ms` };
+            if (g === "duel")
+              return (
+                <Link key={g} to="/games/duel" search={{ code: undefined }} onClick={() => sfx("tap")} className={cls} data-game={g} style={style}>
+                  {body}
+                </Link>
+              );
+            return (
+              <Link
+                key={g}
+                to="/games/$sport/$game"
+                params={{ sport, game: g }}
+                search={{ mode: g === "builder" ? "unlimited" : "daily", v: undefined }}
+                onClick={() => sfx("tap")}
+                className={cls}
+                data-game={g}
+                style={style}
+              >
+                {body}
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Leaderboards */}
+      <Link to="/games/board" search={{ sport, game: "perfect" }} className="mt-5 flex items-center gap-3 g-panel p-4" onClick={() => sfx("tap")}>
+        <Trophy className="h-8 w-8 g-accent" />
+        <div className="flex-1">
+          <p className="g-title text-2xl">Leaderboards</p>
+          <p className="text-[12px] g-dim">Today, this week, all time — everyone, friends and your leagues.</p>
+        </div>
+        <ChevronRight className="h-5 w-5 g-dim" />
+      </Link>
+
+      {/* Level unlocks */}
+      {user && (
+        <section className="mt-4 g-panel p-4">
+          <div className="flex items-center justify-between">
+            <p className="g-title text-2xl">Unlocks</p>
+            <span className="g-chip">Level {level}</span>
+          </div>
+          <ul className="mt-2 space-y-1.5">
+            {GAMES_UNLOCKS.filter((u) => u.level > 1).map((u) => {
+              const open = level >= u.level;
+              return (
+                <li key={u.key} className={`flex items-center gap-2 text-[13px] ${open ? "" : "g-dim"}`}>
+                  {open ? <Check className="h-4 w-4 g-good" /> : <Lock className="h-4 w-4" />}
+                  <span className="w-12 shrink-0 font-display text-base">Lv {u.level}</span>
+                  <span>{u.label}</span>
+                </li>
+              );
+            })}
+          </ul>
+          {nextUnlock && <p className="mt-2 text-[12px] g-accent">Next at Level {nextUnlock.level}: {nextUnlock.label}.</p>}
+        </section>
+      )}
+
+      {/* Trophy case */}
+      {user && (
+        <section className="mt-4 g-panel p-4">
+          <p className="g-title text-2xl">Trophy case</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {GAMES_BADGES.map((b) => {
+              const have = home.data?.badges.includes(b.key);
+              return (
+                <div key={b.key} className={`flex flex-col items-center gap-1 rounded-xl p-2 text-center ${have ? "g-panel-2" : "opacity-35"}`}>
+                  <Award className={`h-6 w-6 ${have ? "g-accent" : ""}`} />
+                  <span className="font-display text-[15px] leading-none">{b.label}</span>
+                  <span className="text-[10px] leading-tight g-dim">{b.blurb}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[12px] g-dim">Best streak: {home.data?.bestStreak ?? 0} days</p>
+        </section>
+      )}
+
+      {/* History */}
+      {user && (home.data?.recent.length ?? 0) > 0 && (
+        <section className="mt-4 g-panel p-4">
+          <p className="g-title text-2xl">History</p>
+          <ul className="mt-2 divide-y divide-[color:var(--g-line)]">
+            {home.data!.recent.map((r) => (
+              <li key={r.id} className="flex items-center justify-between py-2 text-[13px]">
+                <span>
+                  <span className="font-display text-base">{gameTitle(r.game, r.sport)}</span> <span className="g-dim">· {r.sport.toUpperCase()} · {r.mode === "daily" ? "Daily" : "Unlimited"}</span>
+                </span>
+                <span className="font-display text-lg g-accent">{r.line}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <Credits sport={sport} />
+    </GamesShell>
+  );
+}
+
+function Credits({ sport }: { sport: GameSport }) {
+  const text = useMemo(
+    () =>
+      sport === "nfl"
+        ? "NFL stats, schedules and players from nflverse (1999 on)."
+        : sport === "nba"
+          ? "NBA box scores from ESPN via the SportsDataverse (2001-02 on)."
+          : "WNBA box scores from ESPN via the SportsDataverse (2003 on).",
+    [sport],
+  );
+  return <p className="mt-6 px-2 text-center text-[11px] leading-snug g-dim">{text} Ratings and records come from the app's own model, fitted on every real team-season.</p>;
+}

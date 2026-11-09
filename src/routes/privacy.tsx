@@ -30,8 +30,8 @@ function PrivacyPage() {
         {APP_NAME} is operated by {LEGAL_NAME}, an individual developer. It is a sports app:
         fantasy leagues that groups of friends run themselves (teams, rosters, lineups, waivers,
         trades, matchups, standings and league chat), live scores, the Lab's fantasy tools, Player
-        Cards, Stubs (a log of games you've been to), BB Points and Ask the Big Baller, an AI
-        fantasy helper.
+        Cards, Stubs (a log of games you've been to), Games, BB Points and Ask the Big Baller, an
+        AI fantasy helper.
       </p>
       <p>
         {APP_NAME} is not affiliated with, endorsed by or sponsored by the NFL, the NFLPA, ESPN,
@@ -67,6 +67,12 @@ function PrivacyPage() {
           <strong>Player Cards and BB Points</strong> — the cards and packs you own and open, your
           Set Points, Multipliers, BB Points balance and history, level, challenges and the items
           you unlock. Free picks you make in Live Picks are stored with their result.
+        </li>
+        <li>
+          <strong>Games</strong> — the runs you finish (the choices you made, the result and the
+          points paid), your Games streak, badges and 1v1 duels. Your display name and scores show
+          on Games leaderboards to everyone, your friends or your league, and to the player you
+          duel. Daily Grid answers are counted (without your name) to show how rare each answer is.
         </li>
         <li>
           <strong>Stubs</strong> — the games, races and events you log as attended, with the venue

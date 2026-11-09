@@ -149,6 +149,12 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
     ],
   },
   {
+    title: "Games",
+    items: [
+      { key: "games", label: "Games", hint: "Your turn in a 1v1, a friend's challenge, and streak reminders." },
+    ],
+  },
+  {
     title: "Brackets",
     items: [
       { key: "brackets", label: "Bracket challenges", hint: "When a new bracket opens, before picks lock, and how you finished." },

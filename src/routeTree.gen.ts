@@ -142,6 +142,12 @@ import { Route as StubsIndexRouteImport } from './routes/stubs.index'
 import { Route as StubsIdRouteImport } from './routes/stubs.$id'
 import { Route as StubsNewRouteImport } from './routes/stubs.new'
 import { Route as StubsVenuesRouteImport } from './routes/stubs.venues'
+import { Route as GamesRouteImport } from './routes/games'
+import { Route as GamesIndexRouteImport } from './routes/games.index'
+import { Route as GamesBoardRouteImport } from './routes/games.board'
+import { Route as GamesDuelIndexRouteImport } from './routes/games.duel.index'
+import { Route as GamesDuelIdRouteImport } from './routes/games.duel.$id'
+import { Route as GamesSportGameRouteImport } from './routes/games.$sport.$game'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueAdminBallerRouteImport } from './routes/_league/admin_.baller'
 import { Route as LeagueAdminCardsRouteImport } from './routes/_league/admin_.cards'
@@ -327,6 +333,11 @@ const WrappedRoute = WrappedRouteImport.update({
 const StubsRoute = StubsRouteImport.update({
   id: '/stubs',
   path: '/stubs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GamesRoute = GamesRouteImport.update({
+  id: '/games',
+  path: '/games',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupportRoute = SupportRouteImport.update({
@@ -895,6 +906,31 @@ const StubsVenuesRoute = StubsVenuesRouteImport.update({
   path: '/venues',
   getParentRoute: () => StubsRoute,
 } as any)
+const GamesIndexRoute = GamesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => GamesRoute,
+} as any)
+const GamesBoardRoute = GamesBoardRouteImport.update({
+  id: '/board',
+  path: '/board',
+  getParentRoute: () => GamesRoute,
+} as any)
+const GamesDuelIndexRoute = GamesDuelIndexRouteImport.update({
+  id: '/duel/',
+  path: '/duel/',
+  getParentRoute: () => GamesRoute,
+} as any)
+const GamesDuelIdRoute = GamesDuelIdRouteImport.update({
+  id: '/duel/$id',
+  path: '/duel/$id',
+  getParentRoute: () => GamesRoute,
+} as any)
+const GamesSportGameRoute = GamesSportGameRouteImport.update({
+  id: '/$sport/$game',
+  path: '/$sport/$game',
+  getParentRoute: () => GamesRoute,
+} as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   id: '/support_/delete-account',
   path: '/support/delete-account',
@@ -1400,6 +1436,7 @@ export interface FileRoutesByFullPath {
   '/brackets': typeof BracketsRoute
   '/wrapped': typeof WrappedRoute
   '/stubs': typeof StubsRouteWithChildren
+  '/games': typeof GamesRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
@@ -1513,6 +1550,11 @@ export interface FileRoutesByFullPath {
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
+  '/games/': typeof GamesIndexRoute
+  '/games/board': typeof GamesBoardRoute
+  '/games/duel/': typeof GamesDuelIndexRoute
+  '/games/duel/$id': typeof GamesDuelIdRoute
+  '/games/$sport/$game': typeof GamesSportGameRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
@@ -1730,6 +1772,11 @@ export interface FileRoutesByTo {
   '/live': typeof LiveIndexRoute
   '/predict': typeof PredictIndexRoute
   '/stubs': typeof StubsIndexRoute
+  '/games': typeof GamesIndexRoute
+  '/games/board': typeof GamesBoardRoute
+  '/games/duel': typeof GamesDuelIndexRoute
+  '/games/duel/$id': typeof GamesDuelIdRoute
+  '/games/$sport/$game': typeof GamesSportGameRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
@@ -1839,6 +1886,7 @@ export interface FileRoutesById {
   '/brackets': typeof BracketsRoute
   '/wrapped': typeof WrappedRoute
   '/stubs': typeof StubsRouteWithChildren
+  '/games': typeof GamesRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
@@ -1953,6 +2001,11 @@ export interface FileRoutesById {
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
+  '/games/': typeof GamesIndexRoute
+  '/games/board': typeof GamesBoardRoute
+  '/games/duel/': typeof GamesDuelIndexRoute
+  '/games/duel/$id': typeof GamesDuelIdRoute
+  '/games/$sport/$game': typeof GamesSportGameRoute
   '/_league/admin_/baller': typeof LeagueAdminBallerRoute
   '/_league/admin_/cards': typeof LeagueAdminCardsRoute
   '/_league/admin_/engagement': typeof LeagueAdminEngagementRoute
@@ -2063,6 +2116,7 @@ export interface FileRouteTypes {
     | '/brackets'
     | '/wrapped'
     | '/stubs'
+    | '/games'
     | '/support'
     | '/terms'
     | '/unlock'
@@ -2176,6 +2230,11 @@ export interface FileRouteTypes {
     | '/live/'
     | '/predict/'
     | '/stubs/'
+    | '/games/'
+    | '/games/board'
+    | '/games/duel/'
+    | '/games/duel/$id'
+    | '/games/$sport/$game'
     | '/admin/baller'
     | '/admin/cards'
     | '/admin/engagement'
@@ -2393,6 +2452,11 @@ export interface FileRouteTypes {
     | '/live'
     | '/predict'
     | '/stubs'
+    | '/games'
+    | '/games/board'
+    | '/games/duel'
+    | '/games/duel/$id'
+    | '/games/$sport/$game'
     | '/admin/baller'
     | '/admin/cards'
     | '/admin/engagement'
@@ -2501,6 +2565,7 @@ export interface FileRouteTypes {
     | '/brackets'
     | '/wrapped'
     | '/stubs'
+    | '/games'
     | '/support'
     | '/terms'
     | '/unlock'
@@ -2615,6 +2680,11 @@ export interface FileRouteTypes {
     | '/live/'
     | '/predict/'
     | '/stubs/'
+    | '/games/'
+    | '/games/board'
+    | '/games/duel/'
+    | '/games/duel/$id'
+    | '/games/$sport/$game'
     | '/_league/admin_/baller'
     | '/_league/admin_/cards'
     | '/_league/admin_/engagement'
@@ -2724,6 +2794,7 @@ export interface RootRouteChildren {
   BracketsRoute: typeof BracketsRoute
   WrappedRoute: typeof WrappedRoute
   StubsRoute: typeof StubsRouteWithChildren
+  GamesRoute: typeof GamesRouteWithChildren
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
@@ -2941,6 +3012,13 @@ declare module '@tanstack/react-router' {
       path: '/stubs'
       fullPath: '/stubs'
       preLoaderRoute: typeof StubsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/games': {
+      id: '/games'
+      path: '/games'
+      fullPath: '/games'
+      preLoaderRoute: typeof GamesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support': {
@@ -3712,6 +3790,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/stubs/'
       preLoaderRoute: typeof StubsIndexRouteImport
       parentRoute: typeof StubsRoute
+    }
+    '/games/': {
+      id: '/games/'
+      path: '/'
+      fullPath: '/games/'
+      preLoaderRoute: typeof GamesIndexRouteImport
+      parentRoute: typeof GamesRoute
+    }
+    '/games/board': {
+      id: '/games/board'
+      path: '/board'
+      fullPath: '/games/board'
+      preLoaderRoute: typeof GamesBoardRouteImport
+      parentRoute: typeof GamesRoute
+    }
+    '/games/duel/': {
+      id: '/games/duel/'
+      path: '/duel'
+      fullPath: '/games/duel/'
+      preLoaderRoute: typeof GamesDuelIndexRouteImport
+      parentRoute: typeof GamesRoute
+    }
+    '/games/duel/$id': {
+      id: '/games/duel/$id'
+      path: '/duel/$id'
+      fullPath: '/games/duel/$id'
+      preLoaderRoute: typeof GamesDuelIdRouteImport
+      parentRoute: typeof GamesRoute
+    }
+    '/games/$sport/$game': {
+      id: '/games/$sport/$game'
+      path: '/$sport/$game'
+      fullPath: '/games/$sport/$game'
+      preLoaderRoute: typeof GamesSportGameRouteImport
+      parentRoute: typeof GamesRoute
     }
     '/stubs/$id': {
       id: '/stubs/$id'
@@ -4636,6 +4749,24 @@ const StubsRouteChildren: StubsRouteChildren = {
 
 const StubsRouteWithChildren = StubsRoute._addFileChildren(StubsRouteChildren)
 
+interface GamesRouteChildren {
+  GamesBoardRoute: typeof GamesBoardRoute
+  GamesIndexRoute: typeof GamesIndexRoute
+  GamesDuelIndexRoute: typeof GamesDuelIndexRoute
+  GamesDuelIdRoute: typeof GamesDuelIdRoute
+  GamesSportGameRoute: typeof GamesSportGameRoute
+}
+
+const GamesRouteChildren: GamesRouteChildren = {
+  GamesBoardRoute: GamesBoardRoute,
+  GamesIndexRoute: GamesIndexRoute,
+  GamesDuelIndexRoute: GamesDuelIndexRoute,
+  GamesDuelIdRoute: GamesDuelIdRoute,
+  GamesSportGameRoute: GamesSportGameRoute,
+}
+
+const GamesRouteWithChildren = GamesRoute._addFileChildren(GamesRouteChildren)
+
 interface LiveSettingsRouteChildren {
   LiveSettingsNotificationsRoute: typeof LiveSettingsNotificationsRoute
   LiveSettingsIndexRoute: typeof LiveSettingsIndexRoute
@@ -4683,6 +4814,7 @@ const rootRouteChildren: RootRouteChildren = {
   BracketsRoute: BracketsRoute,
   WrappedRoute: WrappedRoute,
   StubsRoute: StubsRouteWithChildren,
+  GamesRoute: GamesRouteWithChildren,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,

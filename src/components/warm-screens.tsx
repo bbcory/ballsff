@@ -12,6 +12,8 @@ import { useRouter } from "@tanstack/react-router";
 const MAIN_SCREENS = [
   "/live/",
   "/cards",
+  "/games",
+  "/games/",
   "/live/$gameId",
   "/_league/",
   "/_league/scores/",

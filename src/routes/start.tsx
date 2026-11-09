@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { liveCountsQuery } from "@/lib/sports-scores-queries";
 import { useDesignMode } from "@/components/design-mode";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronDown, FlaskConical, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { BarChart3, ChevronDown, FlaskConical, Gamepad2, HeartPulse, Layers, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 import { packBadgeQuery } from "@/lib/packs-queries";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/start")({
   component: StartPage,
 });
 
-type SectionKey = "cards" | "lab" | "status" | "stubs";
+type SectionKey = "cards" | "lab" | "status" | "stubs" | "games";
 
 const SECTION_TAGS: Array<{ key: SectionKey; label: string; icon: typeof Trophy; go: object; tone: string; panel: string; dot: string; blurb: string; points?: string[] }> = [
   {
@@ -54,6 +54,12 @@ const SECTION_TAGS: Array<{ key: SectionKey; label: string; icon: typeof Trophy;
     key: "stubs", label: "Stubs", icon: Ticket, go: { to: "/stubs" },
     tone: "border-primary/50 bg-primary/10 text-primary", panel: "border-border", dot: "bg-primary",
     blurb: "Your own log of every game you've been to — the score, the stadium and how it turned out.",
+  },
+  {
+    key: "games", label: "Games", icon: Gamepad2, go: { to: "/games" },
+    tone: "border-games/50 bg-games/10 text-games", panel: "border-games/30", dot: "bg-games",
+    blurb: "Sports games built on every player since the early 2000s: draft an unbeaten season, build a player from spun skills, and daily ball-knowledge puzzles.",
+    points: ["82-0, 17-0 and 44-0: spin a team and season, draft, play the year", "Build-a-Player and 1v1 against friends", "Daily Mystery Player, Grid, Career Path and more — they pay BB Points"],
   },
 ];
 
@@ -144,10 +150,10 @@ function StartPage() {
           />
         </div>
 
-        {/* Cards, Lab, Status and Stubs: four equal tags, each with a dropdown that says what it is. */}
+        {/* Cards, Lab, Status, Stubs and Games: equal tags, each with a dropdown that says what it is (Games spans the last row). */}
         <div className="mt-4 grid grid-cols-2 gap-2">
           {SECTION_TAGS.map((t) => (
-            <div key={t.key} className={`flex items-stretch overflow-hidden rounded-lg border transition-transform active:scale-95 ${t.tone}`}>
+            <div key={t.key} className={`flex items-stretch overflow-hidden rounded-lg border transition-transform active:scale-95 ${t.key === "games" ? "col-span-2" : ""} ${t.tone}`}>
               <button type="button" onClick={() => void navigate(t.go as never)} className="flex min-w-0 flex-1 items-center justify-center gap-1.5 py-2">
                 <t.icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="text-[11px] font-bold uppercase tracking-[0.18em]">{t.label}</span>
@@ -172,6 +178,11 @@ function StartPage() {
               {t.key === "cards" && (
                 <Button className="mt-2.5 h-9 w-full" onClick={() => void navigate({ to: "/cards", search: { view: "packs", u: undefined } })}>
                   {packReady ? "Open today's free pack" : "Go to Cards"}
+                </Button>
+              )}
+              {t.key === "games" && (
+                <Button className="mt-2.5 h-9 w-full" onClick={() => void navigate({ to: "/games" })}>
+                  Play today's games
                 </Button>
               )}
             </div>

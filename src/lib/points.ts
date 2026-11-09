@@ -97,7 +97,7 @@ export function dayBefore(day: string): string {
 
 /* -------------------------------------------------------- challenges */
 
-export type ChallengeKey = "open_pack" | "watch_live" | "watch_two" | "roster_move" | "league_chat" | "trade_offer" | "matchup_talk";
+export type ChallengeKey = "open_pack" | "watch_live" | "watch_two" | "roster_move" | "league_chat" | "trade_offer" | "matchup_talk" | "games_daily" | "games_season60" | "games_higher8" | "games_grid9";
 
 export interface Challenge {
   key: ChallengeKey;
@@ -117,7 +117,15 @@ export const CHALLENGES: Record<ChallengeKey, Challenge> = {
   league_chat: { key: "league_chat", label: "Post in league chat", how: "Any message in one of your leagues", to: "/chat", league: true },
   trade_offer: { key: "trade_offer", label: "Send a trade offer", how: "Offer a trade in any league", to: "/trades", league: true },
   matchup_talk: { key: "matchup_talk", label: "Talk in your matchup", how: "Post in this week's matchup talk", to: "/matchups", league: true },
+  games_daily: { key: "games_daily", label: "Play a daily game", how: "Finish any daily in Games", to: "/games", league: false },
+  games_season60: { key: "games_season60", label: "Win big in Perfect Season", how: "Finish a Perfect Season run at a .730 pace or better (60-22 in the NBA)", to: "/games", league: false },
+  games_higher8: { key: "games_higher8", label: "Streak of 8", how: "Reach a streak of 8 in Higher or Lower", to: "/games", league: false },
+  games_grid9: { key: "games_grid9", label: "Clean Grid", how: "Finish a Grid with no misses", to: "/games", league: false },
 };
+
+/** Games challenges join the daily mix from this Eastern day on (so nobody's day changes mid-way when they ship). */
+export const GAMES_CHALLENGES_FROM = "2026-11-11";
+const GAMES_CHALLENGE_KEYS: ChallengeKey[] = ["games_daily", "games_season60", "games_higher8", "games_grid9"];
 
 export const CHALLENGES_PER_DAY = 3;
 
@@ -136,7 +144,7 @@ function hash(s: string): number {
  * same three. "Follow a live game" and "Follow two" never appear together.
  */
 export function dailyChallenges(userId: string, day: string, inLeague: boolean): ChallengeKey[] {
-  const pool = (Object.keys(CHALLENGES) as ChallengeKey[]).filter((k) => inLeague || !CHALLENGES[k].league);
+  const pool = (Object.keys(CHALLENGES) as ChallengeKey[]).filter((k) => (inLeague || !CHALLENGES[k].league) && (day >= GAMES_CHALLENGES_FROM || !GAMES_CHALLENGE_KEYS.includes(k)));
   const ranked = pool
     .map((k) => ({ k, r: hash(`${userId}:${day}:${k}`) }))
     .sort((a, b) => a.r - b.r || a.k.localeCompare(b.k))

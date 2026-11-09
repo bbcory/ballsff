@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-09 (part H): Games — its own section (82-0 / 17-0 / 44-0, Build-a-Player, 1v1, seven daily games)
+
+Built on the `games` branch and merged once CI was green.
+
+**Migration `0217_games.sql`** (journal + snapshot): `games_runs` (own rows; one Daily per game/sport/day), `games_progress` (streak, badges, perfect seasons, recent spins, sound), `games_grid_answers` + `games_grid_bump()` (service only, Daily Grid rarity), `games_duels` (players read), `notification_preferences.games`, and `predict_ledger_once_idx` re-created with the nine `games_*` ref types added (keeps every earlier type).
+
+**Overlap:** `components/live/world-toggle.tsx` (Games tab + dot), `routes/start.tsx` (fifth section tag, Games, spans the last row), `components/app-top-bar.tsx` (`/games` in ROOTS), `components/warm-screens.tsx`, `lib/points.ts` + `lib/points.server.ts` (four Games daily challenges, only offered from 2026-11-11 so nobody's day changes mid-way), `lib/notify.server.ts` / `notify.functions.ts` / `routes/_league/settings.notifications.tsx` (`games` switch), `lib/cleanup.server.ts` (abandoned Unlimited runs, unjoined duels), `routes/terms.tsx` + `routes/privacy.tsx` + `lib/app-config.ts` (Games earn BB Points, leaderboards; terms date), `lib/whats-new.ts`, `styles.css` (Games arcade layer, all scoped to `.games-arcade`; `--games` token), `routeTree.gen.ts` (hand-added `/games`, `/games/`, `/games/board`, `/games/duel/`, `/games/duel/$id`, `/games/$sport/$game`).
+
+- New: `lib/games/*` (pure, tested in `lib/games/games.test.ts`: pack format, fitted team-strength model, season sim, Perfect Season, Build-a-Player, 1v1, knowledge games, verification, rewards), `lib/games.server.ts`, `lib/games.functions.ts`, `lib/games-duel.functions.ts`, `components/games/*`, routes `games*.tsx`.
+- Data: `public/games-data/{nba,nfl,wnba}.v1.json` built by `scripts/games-data/fetch.sh` + `build.ts` (run outside the app with bun). Rebuild after each season; bump `PACK_VERSION` if the shape changes.
 ## 2026-11-09 (part G): Retention dashboard, launch-time polish, legal, ship notes
 
 **Overlap:** `lib/admin-insights.server.ts` (`adminEngagement` adds `cohorts`, `active`, `firstDays`), `routes/_league/admin_.engagement.tsx` (daily actives, sign-up week cohorts, what stayers did first), `components/finale/finale-banner.tsx` + `components/brackets/brackets-promo.tsx` (pop-up queries wait 4–6 s after launch), `routes/privacy.tsx` (stub photos, invites, brackets, open leagues, polls), `routes/terms.tsx` (invites, free brackets), `lib/app-config.ts` (terms date → November 9, 2026), `lib/account.functions.ts` (account deletion removes stub photos, bracket entries, poll votes, finale views), `lib/whats-new.ts` (4 highlights), `src/lib/AGENTS.md`.

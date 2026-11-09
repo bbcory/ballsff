@@ -1,0 +1,323 @@
+/**
+ * Run flow shared by every game: get a seed (the server deals it when you're
+ * signed in, so results count), keep progress on the device so a refresh
+ * resumes, submit at the end (the server replays and scores it), and show the
+ * result with points, rank, badges and a share card.
+ */
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Award, Share2, Trophy } from "lucide-react";
+import { toast } from "sonner";
+
+import { useAuth } from "@/lib/auth";
+import { beginRun, submitRun } from "@/lib/games.functions";
+import { dailySeed, freshSeed } from "@/lib/games/rng";
+import { scoreSubmission, type Scored, type Submission } from "@/lib/games/verify";
+import type { PackIndex } from "@/lib/games/pack";
+import { GAMES_BADGES } from "@/lib/games/rewards";
+import { GAME_INFO, type GameKey, type GameSport } from "@/lib/games/sports";
+import { renderShareCard, type ShareCardInput } from "@/lib/games/share-card";
+import { shareImage } from "@/lib/story-card";
+import { confetti, sfx } from "./kit";
+
+export type RunMode = "daily" | "unlimited";
+
+export interface RunInfo {
+  key: string;
+  runId: string | null;
+  seed: number;
+  day: string;
+  mode: RunMode;
+  /** Already finished today (Daily): show the saved line instead of replaying. */
+  done: { line: string; score: number } | null;
+  avoid: number[];
+}
+
+export interface RunResult {
+  scored: Scored;
+  paid: Array<{ label: string; amount: number }>;
+  rank: number | null;
+  streak: number | null;
+  newBadges: string[];
+  /** Saved only on this device (signed out, or the server couldn't be reached). */
+  local: boolean;
+}
+
+export function easternToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+}
+
+const SAVE = "bb-games-save:";
+
+/** Progress saved on the device for one run (resume after a refresh). */
+export function useSaved<T>(key: string | null, initial: () => T): [T, (v: T | ((p: T) => T)) => void] {
+  const [value, setValue] = useState<T>(() => {
+    if (!key || typeof window === "undefined") return initial();
+    try {
+      const raw = localStorage.getItem(SAVE + key);
+      return raw ? (JSON.parse(raw) as T) : initial();
+    } catch {
+      return initial();
+    }
+  });
+  const keyRef = useRef(key);
+  useEffect(() => {
+    if (keyRef.current === key) return;
+    keyRef.current = key;
+    try {
+      const raw = key ? localStorage.getItem(SAVE + key) : null;
+      setValue(raw ? (JSON.parse(raw) as T) : initial());
+    } catch {
+      setValue(initial());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const set = (v: T | ((p: T) => T)) => {
+    setValue((prev) => {
+      const next = typeof v === "function" ? (v as (p: T) => T)(prev) : v;
+      if (key) {
+        try {
+          localStorage.setItem(SAVE + key, JSON.stringify(next));
+        } catch {
+          /* storage full or private */
+        }
+      }
+      return next;
+    });
+  };
+  return [value, set];
+}
+
+export function clearSaved(key: string) {
+  try {
+    localStorage.removeItem(SAVE + key);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Start (or resume) a run. `nonce` changes start a new Unlimited run. */
+export function useRun(sport: GameSport, game: GameKey, mode: RunMode, variant: string, nonce: number) {
+  const { user, ready } = useAuth();
+  const [info, setInfo] = useState<RunInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    setInfo(null);
+    setError(null);
+    const day = easternToday();
+    if (!user) {
+      const seed = mode === "daily" ? dailySeed(day, game, sport) : freshSeed();
+      setInfo({ key: `local:${game}:${sport}:${mode}:${mode === "daily" ? day : seed}:${variant}`, runId: null, seed, day, mode, done: null, avoid: [] });
+      return;
+    }
+    beginRun({ data: { sport, game, mode, variant, fresh: nonce > 0 } })
+      .then((r) => {
+        if (cancelled) return;
+        setInfo({ key: `run:${r.runId}`, runId: r.runId, seed: r.seed, day: r.day, mode, done: r.done ? { line: r.line, score: r.score } : null, avoid: r.avoid });
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        // Server unreachable: play on the device; the result just won't count.
+        const seed = mode === "daily" ? dailySeed(day, game, sport) : freshSeed();
+        setError(e instanceof Error ? e.message : "Couldn't reach the server");
+        setInfo({ key: `local:${game}:${sport}:${mode}:${mode === "daily" ? day : seed}:${variant}`, runId: null, seed, day, mode, done: null, avoid: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, user, sport, game, mode, variant, nonce]);
+  return { info, error };
+}
+
+/** Submit a finished run: server-checked when signed in, scored on the device otherwise. */
+export function useSubmit(index: PackIndex, info: RunInfo | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (sub: Submission): Promise<RunResult> => {
+      const local = (): RunResult => ({ scored: scoreSubmission(index, sub), paid: [], rank: null, streak: null, newBadges: [], local: true });
+      if (!info?.runId) return local();
+      try {
+        const r = await submitRun({ data: { runId: info.runId, submission: sub as unknown as Record<string, unknown> } });
+        return {
+          scored: { game: sub.game, score: r.score, line: r.line, detail: JSON.parse(r.detail || "{}") as Record<string, unknown> },
+          paid: r.paid ?? [],
+          rank: r.rank ?? null,
+          streak: r.streak ?? null,
+          newBadges: r.newBadges ?? [],
+          local: false,
+        };
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Couldn't save that run");
+        return local();
+      }
+    },
+    onSuccess: (r) => {
+      if (info) clearSaved(info.key);
+      void qc.invalidateQueries({ queryKey: ["games", "home"] });
+      void qc.invalidateQueries({ queryKey: ["games", "dot"] });
+      void qc.invalidateQueries({ queryKey: ["games", "board"] });
+      void qc.invalidateQueries({ queryKey: ["points"] });
+      if (r.paid.length) sfx("win");
+    },
+  });
+}
+
+/** The result screen every game ends on. */
+export function ResultPanel({
+  game,
+  sport,
+  title,
+  headline,
+  sub,
+  result,
+  share,
+  children,
+  onAgain,
+  againLabel = "Play again",
+  win,
+}: {
+  game: GameKey;
+  sport: GameSport;
+  title: string;
+  headline: string;
+  sub: string;
+  result: RunResult | null;
+  share: Omit<ShareCardInput, "game">;
+  children?: ReactNode;
+  onAgain?: (() => void) | undefined;
+  againLabel?: string;
+  win?: boolean;
+}) {
+  const { user } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const fired = useRef(false);
+  useEffect(() => {
+    if (fired.current) return;
+    fired.current = true;
+    if (win) {
+      confetti(90);
+      sfx("horn");
+    }
+  }, [win]);
+  const total = result?.paid.reduce((n, p) => n + p.amount, 0) ?? 0;
+  return (
+    <section className="g-rise space-y-3">
+      <div className="g-panel g-sweep overflow-hidden p-5 text-center">
+        <p className="text-[11px] font-bold uppercase tracking-[0.25em] g-dim">{title}</p>
+        <p className="g-title g-title-xl g-chrome mt-1 g-pop">{headline}</p>
+        <p className="mt-1 text-sm g-dim">{sub}</p>
+        {result?.rank && (
+          <p className="mt-3 inline-flex items-center gap-1.5 g-chip">
+            <Trophy className="h-3.5 w-3.5" /> #{result.rank} today
+          </p>
+        )}
+      </div>
+      {children}
+      {result && !result.local && (result.paid.length > 0 || result.newBadges.length > 0) && (
+        <div className="g-panel p-4">
+          {result.paid.length > 0 && (
+            <>
+              <div className="flex items-baseline justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] g-dim">BB Points</p>
+                <p className="g-title text-3xl g-accent">+{total}</p>
+              </div>
+              <ul className="mt-2 space-y-1 text-sm">
+                {result.paid.map((p) => (
+                  <li key={p.label} className="flex justify-between g-rise">
+                    <span>{p.label}</span>
+                    <span className="font-display text-lg g-accent">{p.amount > 0 ? `+${p.amount}` : "🎁"}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {result.newBadges.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {result.newBadges.map((b) => {
+                const def = GAMES_BADGES.find((x) => x.key === b);
+                return (
+                  <span key={b} className="g-chip g-stamp">
+                    <Award className="h-3.5 w-3.5" /> {def?.label ?? b}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      {result?.local && (
+        <p className="g-panel-2 p-3 text-center text-[12px] g-dim">
+          {user ? "Saved on this phone only — the server couldn't check it." : "Sign in to save streaks, climb leaderboards and earn BB Points."}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className="g-btn-ghost"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const blob = await renderShareCard({ game, ...share });
+              await shareImage(blob, `bb-${game}-${sport}.png`, GAME_INFO[game].name, "https://bbsports.app/games");
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Couldn't make the image");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Share2 className="h-4 w-4" /> Share
+        </button>
+        {onAgain ? (
+          <button type="button" className="g-btn !min-h-[2.6rem] !text-lg" onClick={onAgain}>
+            {againLabel}
+          </button>
+        ) : (
+          <Link to="/games" className="g-btn !min-h-[2.6rem] !text-lg">
+            Games home
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Daily / Unlimited switch at the top of a game. */
+export function ModeSwitch({ mode, onMode, hasDaily = true }: { mode: RunMode; onMode: (m: RunMode) => void; hasDaily?: boolean }) {
+  if (!hasDaily) return null;
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-full p-1 g-panel-2">
+      {(["daily", "unlimited"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => {
+            sfx("tap");
+            onMode(m);
+          }}
+          className={`h-8 rounded-full text-[12px] font-extrabold uppercase tracking-[0.14em] ${mode === m ? "g-btn !min-h-8 !rounded-full !text-base" : "g-dim"}`}
+        >
+          {m === "daily" ? "Daily" : "Unlimited"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Daily already played today: the saved line and a way to Unlimited. */
+export function DoneToday({ line, onUnlimited }: { line: string; onUnlimited: () => void }) {
+  return (
+    <div className="g-panel mt-4 p-6 text-center g-rise">
+      <p className="text-[11px] font-bold uppercase tracking-[0.25em] g-dim">Today's daily</p>
+      <p className="g-title g-title-xl g-chrome mt-1">{line || "Done"}</p>
+      <p className="mt-2 text-sm g-dim">A new one drops at midnight Eastern.</p>
+      <button type="button" className="g-btn mt-4 w-full" onClick={onUnlimited}>
+        Play Unlimited
+      </button>
+    </div>
+  );
+}

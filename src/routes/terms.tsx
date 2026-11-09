@@ -36,8 +36,8 @@ function TermsPage() {
       <p>
         A sports app. Friends run their own fantasy leagues (football, basketball, hockey, baseball
         and college) with rosters, lineups, waivers, trades, matchups, standings and chat. It also
-        has live scores, the Lab's fantasy tools, Player Cards, Stubs, BB Points, Live Picks and Ask
-        the Big Baller, an AI fantasy helper.
+        has live scores, the Lab's fantasy tools, Player Cards, Stubs, Games, BB Points, Live Picks
+        and Ask the Big Baller, an AI fantasy helper.
       </p>
 
       <h2>Eligibility</h2>
@@ -59,7 +59,8 @@ function TermsPage() {
       <h2>BB Points and the shop</h2>
       <p>
         BB Points are earned for free — through your fantasy leagues, watching live games, daily
-        challenges, Stubs, free Live Picks, awards, inviting friends and levels. They cannot be bought with money, sold,
+        challenges, Stubs, free Live Picks, awards, inviting friends, Games and levels. Games are free
+        to play: points are never spent to spin, re-spin or enter. They cannot be bought with money, sold,
         transferred or exchanged for money or prizes, and they have no cash value. You can spend
         them on card packs, Player Cards and cosmetic items (frames, titles, banners, chat styles
         and taunts). Live Picks are free calls and brackets and pick'em are free to enter: nothing is put at risk and nothing can be lost. Invite rewards are paid once per friend, up to a limit, and only for real accounts; we can withhold them for fake or duplicate accounts. We

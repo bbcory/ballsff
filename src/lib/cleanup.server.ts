@@ -30,6 +30,9 @@ export async function runNightlyCleanup() {
     { name: "chat_push_keys", run: () => del("notification_log", (q) => q.like("dedupe_key", "chat-push:%").lt("created_at", ago(2))) },
     { name: "rate_limit_hits", run: () => del("rate_limit_hits", (q) => q.lt("hit_at", ago(2))) },
     { name: "live_watch_starts", run: () => del("live_watch_starts", (q) => q.lt("started_at", ago(2))) },
+    // Games: Unlimited runs started and never finished (Dailies stay so a day's attempt is kept); duels nobody joined.
+    { name: "games_runs_open", run: () => del("games_runs", (q) => q.eq("status", "open").eq("mode", "unlimited").lt("created_at", ago(3))) },
+    { name: "games_duels_stale", run: () => del("games_duels", (q) => q.eq("status", "waiting").lt("created_at", ago(7))) },
     // Locked-out requests: closed ones after 30 days, anything after 90.
     { name: "support_requests_closed", run: () => del("support_requests", (q) => q.neq("status", "open").lt("created_at", ago(30))) },
     { name: "support_requests_old", run: () => del("support_requests", (q) => q.lt("created_at", ago(90))) },

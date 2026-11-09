@@ -33,7 +33,8 @@ export type NotifyCategory =
   | "points"
   | "live_picks"
   | "rivalry"
-  | "knockout";
+  | "knockout"
+  | "games";
 
 export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   chat_all: false,
@@ -60,6 +61,7 @@ export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   live_picks: true,
   rivalry: true,
   knockout: true,
+  games: true,
 };
 
 type PrefRow = {
