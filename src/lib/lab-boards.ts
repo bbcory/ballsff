@@ -210,7 +210,7 @@ export const HANDCUFF_MODEL = { ownScale: 1.39, gapShare: 0.35, missRate: 0.11 }
 /* ------------------------------- Usage movers ------------------------------- */
 
 /** 0 = whole season (second half vs first half). */
-export type MoverWindow = 1 | 3 | 5 | 0;
+export type MoverWindow = 1 | 2 | 3 | 5 | 0;
 
 export interface Mover {
   player: LabPlayer;
