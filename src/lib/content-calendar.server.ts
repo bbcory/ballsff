@@ -257,8 +257,8 @@ export async function remindDue(now = Date.now()) {
   const admins = await adminIds();
   let reminded = 0;
   for (const r of rows) {
-    // An approved X post publishes itself: nothing to remind.
-    if (r.platform === "x" && r.status === "approved") { await conn.from("content_calendar").update({ reminded_at: new Date(now).toISOString() }).eq("id", r.id); continue; }
+    // An approved X post publishes itself, and the admin's own TikToks are scheduled in his posting sessions: nothing to remind.
+    if ((r.platform === "x" && r.status === "approved") || (r.platform !== "x" && !r.assignee)) { await conn.from("content_calendar").update({ reminded_at: new Date(now).toISOString() }).eq("id", r.id); continue; }
     const needsApproval = r.status !== "approved";
     const to = needsApproval && r.platform === "x" ? admins : r.assignee ? [r.assignee] : admins;
     const title = needsApproval && r.platform === "x" ? `Approve by ${clock(r.post_at)}: ${r.title}` : `Time to post on ${APP[r.platform]}: ${r.title}`;
@@ -345,6 +345,9 @@ export async function publishDue(now = Date.now()) {
     const { notify } = await import("./notify.server");
     await notify(await adminIds(), "league_announcements", { title: `X post missed: ${r.title}`, body: "It was too late to go out. Open the calendar to reschedule it.", path: `/admin/creator?tab=calendar&post=${r.id}` }).catch(() => null);
   }
+  // Hand-scheduled TikToks (TikTok Studio) count as posted once their time passes; then the session push, if one is due.
+  const scheduled = await settleScheduled(now).catch(() => 0);
+  const session = await sessionPush(now).catch(() => ({ session: 0 }));
   let posted = 0, failed = 0;
   for (const r of rows.slice(0, 3)) {
     try { await publishX(r); posted++; } catch (e) {
@@ -359,7 +362,50 @@ export async function publishDue(now = Date.now()) {
       }
     }
   }
-  return { due: rows.length, posted, failed };
+  return { due: rows.length, posted, failed, scheduled, ...session };
+}
+
+/* ----------------------------------------------------- posting sessions */
+
+/** Scheduled in TikTok Studio and past their time: posted. */
+export async function settleScheduled(now = Date.now()) {
+  const conn = await db();
+  const { data } = await conn.from("content_calendar").select("id, post_at").eq("status", "scheduled").lte("post_at", new Date(now).toISOString()).limit(50);
+  let n = 0;
+  for (const r of (data ?? []) as { id: string; post_at: string }[]) {
+    await conn.from("content_calendar").update({ status: "posted", posted_at: r.post_at, updated_at: new Date(now).toISOString() }).eq("id", r.id).eq("status", "scheduled");
+    n++;
+  }
+  return n;
+}
+
+/**
+ * At the start of each posting session (posting-sessions.ts: weekday mornings
+ * 7:30, Saturday 2:30 AM, Sunday 6:45 PM): one push to the admin with what the
+ * session holds, opening the calendar's session card. Recap posts in the
+ * window are re-picked first so a Sunday-night recap uses the latest data.
+ */
+export async function sessionPush(now = Date.now()) {
+  const { sessionPushDue } = await import("./posting-sessions");
+  const s = sessionPushDue(now, easternDay(now));
+  if (!s) return { session: 0 };
+  const { once, notify } = await import("./notify.server");
+  const conn = await db();
+  const { data: stale } = await conn.from("content_calendar").select("id, kind").eq("status", "ready").gte("post_at", s.startsAt).lt("post_at", s.endsAt).in("kind", [...RECAP]);
+  if (!(await once(`posting-session:${s.key}`))) return { session: 0 };
+  for (const r of (stale ?? []) as { id: string }[]) await prepareUpcoming(now, r.id).catch(() => null);
+  const { data } = await conn.from("content_calendar").select("platform, status, post_at, assignee").gte("post_at", s.startsAt).lt("post_at", s.endsAt).in("status", ["ready", "submitted", "approved"]);
+  const rows = (data ?? []) as Array<{ platform: string; status: string; post_at: string; assignee: string | null }>;
+  const tiktok = rows.filter((r) => r.platform === "tiktok" && !r.assignee);
+  const x = rows.filter((r) => r.platform === "x" && r.status !== "approved");
+  if (!tiktok.length && !x.length) return { session: 0 };
+  const first = tiktok.map((r) => r.post_at).sort()[0];
+  await notify(await adminIds(), "league_announcements", {
+    title: tiktok.length ? `Posting time: ${tiktok.length} TikTok${tiktok.length === 1 ? "" : "s"} to schedule` : `Posting time: ${x.length} X post${x.length === 1 ? "" : "s"} to approve`,
+    body: [tiktok.length && first ? `First one goes at ${clock(first)}.` : "", x.length && tiktok.length ? `Plus ${x.length} X post${x.length === 1 ? "" : "s"} to approve.` : "", "Tap Start session: approve, download the pack, schedule in TikTok Studio."].filter(Boolean).join(" "),
+    path: "/admin/creator?tab=calendar&session=1",
+  }).catch(() => null);
+  return { session: tiktok.length + x.length };
 }
 
 /**
@@ -505,6 +551,6 @@ export async function runContentPlan() {
   const plan = await ensurePlan();
   const prep = await prepareUpcoming();
   const reminders = await remindDue();
-  const digest = await morningDigest().catch(() => ({ digest: 0 }));
-  return { ...plan, ...prep, ...reminders, ...digest };
+  // The morning approval digest is replaced by the posting-session push (sessionPush, every 2 minutes in publishDue).
+  return { ...plan, ...prep, ...reminders };
 }

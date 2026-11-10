@@ -35,13 +35,13 @@ function CreatorRoute() {
 }
 function Studio() {
   const [tab,setTab] = useState<StudioTab>("home");
-  // Push links open straight on the calendar: ?tab=calendar, plus &post=<id> (one post) or &review=1 (the approval queue).
-  const [deepLink, setDeepLink] = useState<{ post: string | undefined; review: boolean } | null>(null);
+  // Push links open straight on the calendar: ?tab=calendar, plus &post=<id> (one post) or &review=1 (the approval queue), or &session=1 (the posting session card).
+  const [deepLink, setDeepLink] = useState<{ post: string | undefined; review: boolean; session: boolean } | null>(null);
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     if (sp.get("tab") !== "calendar") return;
     setTab("calendar");
-    setDeepLink({ post: sp.get("post") ?? undefined, review: sp.get("review") === "1" });
+    setDeepLink({ post: sp.get("post") ?? undefined, review: sp.get("review") === "1", session: sp.get("session") === "1" });
     window.history.replaceState(window.history.state, "", window.location.pathname);
   }, []);
   const { isSiteAdmin } = useAuth();
@@ -49,7 +49,7 @@ function Studio() {
   const [draft, setDraft] = useState<GraphicConfig | undefined>();
   function sendToContent(selection: IntelSelection) { setDraft(undefined); setContentPlayer(selection); setTab("content"); }
   function sendDraft(config: GraphicConfig) { setContentPlayer(undefined); setDraft(config); setTab("content"); }
-  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab === "calendar" ? <Suspense fallback={<LoadingLine>Opening the calendar…</LoadingLine>}><ContentCalendar openPost={deepLink?.post} startReview={deepLink?.review} /></Suspense> : tab === "home" ? <Suspense fallback={<LoadingLine>Opening your desk…</LoadingLine>}><CenterOverview onTab={setTab} onQuick={(template) => sendDraft(starterConfig(template))}/></Suspense> : tab === "rankings" || tab === "review" ? <Suspense fallback={<LoadingLine>Opening rankings…</LoadingLine>}><RankingsDesk review={tab==='review'}/></Suspense> : tab === "content" || tab === "library" ? <Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening content studio…</LoadingLine>}><ContentStudio key={`${tab}:${contentPlayer?.id ?? ""}:${draft?.ids.join(",") ?? ""}:${draft?.template ?? ""}`} initial={contentPlayer} initialDraft={draft} onResearch={() => setTab("intel")} onLibrary={() => setTab("library")} library={tab === "library"} onReviews={() => { if(isSiteAdmin)setTab("history"); }} /></Suspense> : tab === "intel" ? <Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening intel research…</LoadingLine>}><IntelDatabase onContent={sendToContent} onDraft={sendDraft} /></Suspense> : isSiteAdmin ? <><Button className="mb-4" variant="outline" onClick={() => setTab(tab === "history" ? "library" : "history")}>{tab === "history" ? "Back to library" : "Review history"}</Button><StreamDesk history={tab === "history"} onContent={sendToContent} /></> : null}</CreatorWorkspace>;
+  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab === "calendar" ? <Suspense fallback={<LoadingLine>Opening the calendar…</LoadingLine>}><ContentCalendar openPost={deepLink?.post} startReview={deepLink?.review} startSession={deepLink?.session} /></Suspense> : tab === "home" ? <Suspense fallback={<LoadingLine>Opening your desk…</LoadingLine>}><CenterOverview onTab={setTab} onQuick={(template) => sendDraft(starterConfig(template))}/></Suspense> : tab === "rankings" || tab === "review" ? <Suspense fallback={<LoadingLine>Opening rankings…</LoadingLine>}><RankingsDesk review={tab==='review'}/></Suspense> : tab === "content" || tab === "library" ? <Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening content studio…</LoadingLine>}><ContentStudio key={`${tab}:${contentPlayer?.id ?? ""}:${draft?.ids.join(",") ?? ""}:${draft?.template ?? ""}`} initial={contentPlayer} initialDraft={draft} onResearch={() => setTab("intel")} onLibrary={() => setTab("library")} library={tab === "library"} onReviews={() => { if(isSiteAdmin)setTab("history"); }} /></Suspense> : tab === "intel" ? <Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening intel research…</LoadingLine>}><IntelDatabase onContent={sendToContent} onDraft={sendDraft} /></Suspense> : isSiteAdmin ? <><Button className="mb-4" variant="outline" onClick={() => setTab(tab === "history" ? "library" : "history")}>{tab === "history" ? "Back to library" : "Review history"}</Button><StreamDesk history={tab === "history"} onContent={sendToContent} /></> : null}</CreatorWorkspace>;
 }
 function StreamDesk({ history, onContent }: { history:boolean; onContent:(selection:IntelSelection) => void }) {
   const [lookup, setLookup] = useState<IntelSelection | null>(null);

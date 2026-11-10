@@ -323,3 +323,22 @@ export const retryFailedXPosts = createServerFn({ method: "POST" })
     const s = await import("./content-calendar.server");
     return s.retryFailedX();
   });
+
+/**
+ * Site admin: TikToks he scheduled himself in TikTok Studio (from the posting
+ * session's pack). They show as Scheduled and switch to Posted at their times;
+ * "undo" puts them back to approved.
+ */
+export const markCalendarScheduled = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ ids: z.array(z.string().uuid()).min(1).max(60), undo: z.boolean().default(false) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    if (!admin) throw new Error("Only the admin schedules posts.");
+    const s = await load();
+    const conn = await s.db();
+    const q = conn.from("content_calendar").update({ status: data.undo ? "approved" : "scheduled", updated_at: now() }).in("id", data.ids).neq("platform", "x");
+    const { data: rows, error } = await (data.undo ? q.eq("status", "scheduled") : q.in("status", ["ready", "submitted", "approved"])).select("id");
+    if (error) throw new Error(error.code === "23514" ? "The calendar's database update (0222) isn't applied yet. Publish in Lovable, then try again." : `Couldn't save: ${error.message}`);
+    return { ok: true, count: (rows ?? []).length };
+  });

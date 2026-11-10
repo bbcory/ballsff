@@ -144,6 +144,7 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
   if (calendarApi)
     calendarApi.current = {
       render: () => renderRef.current?.() ?? Promise.resolve(null),
+      renderSlides: () => renderSlideBlobs(),
       config: resolvedConfig,
       facts: { headline: config.headline, names: chosen.map((p) => p.name), lines: chosen.map((p, i) => `${i + 1}. ${p.name}${config.calls[p.id] ? ` — ${config.calls[p.id]}` : ""}`) },
     };
@@ -186,6 +187,21 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
     } catch (error) { toast.error(error instanceof Error && error.message.includes("isn't yours") ? error.message : "Couldn’t save this graphic"); } finally { setSaving(false); }
   }
   const slideKeys = chosen.length > 1 && config.template !== "outlook" ? ["all", ...chosen.map((p) => p.id)] : [];
+  /** Every slide in posting order (just the one image when there's no carousel); null when the stage can't render. */
+  async function renderSlideBlobs(): Promise<Blob[] | null> {
+    if (!renderRef.current) return null;
+    if (!slideKeys.length) { const b = await renderRef.current(); return b ? [b] : null; }
+    const before = slide, out: Blob[] = [];
+    try {
+      for (const key of slideKeys) {
+        setSlide(key); await nextFrame(); await new Promise((r) => setTimeout(r, 150));
+        const blob = await renderRef.current?.();
+        if (!blob) return null;
+        out.push(blob);
+      }
+      return out;
+    } finally { setSlide(before); }
+  }
   /** Save every carousel slide in order: shared together on a phone, downloaded one after another on a computer. */
   async function saveAllSlides() {
     if (!slideKeys.length || savingAll || !renderRef.current) return;

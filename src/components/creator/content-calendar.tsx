@@ -1,12 +1,12 @@
 import { xLength } from "@/lib/x-post";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BookOpen, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, LayoutGrid, Pencil, RefreshCw, Send, SkipForward, Undo2, UserRound, X as Close } from "lucide-react";
+import { BookOpen, CalendarDays, Check, CheckCheck, Download, PlayCircle, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, LayoutGrid, Pencil, RefreshCw, Send, SkipForward, Undo2, UserRound, X as Close } from "lucide-react";
 import { toast } from "sonner";
 import { getGuestLab } from "@/lib/guest-lab.functions";
 import { saveImageToPhotos } from "@/lib/median-native";
-import { approveCalendarItem, assignCalendarRange, checkXConnection, getCalendarTeam, getContentCalendar, markCalendarPosted, postCalendarNow, refreshCalendarItem, retryFailedXPosts, submitCalendarItem, updateCalendarItem } from "@/lib/content-calendar.functions";
+import { approveCalendarItem, assignCalendarRange, checkXConnection, getCalendarTeam, getContentCalendar, markCalendarPosted, markCalendarScheduled, postCalendarNow, refreshCalendarItem, retryFailedXPosts, submitCalendarItem, updateCalendarItem } from "@/lib/content-calendar.functions";
 import { askConfirm } from "@/components/confirm-host";
 import { addDays, captionFromFacts, easternDay, isTradeKind, PLAN_PRINCIPLES, PLATFORMS, POSTING_RESEARCH, slotTitle, TRADE_KINDS, type Platform, type SlotKind } from "@/lib/content-plan";
 import { isAppKind, isFanKind, SPORT_LABEL } from "@/lib/app-post-kinds";
@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { LoadingLine } from "@/components/loading";
 import type { CalendarApi } from "./calendar-api";
+import { packFolder, packSchedule, niceClock, sessionWindows, workingSession, type SessionWindow } from "@/lib/posting-sessions";
+import { makeZip } from "@/lib/zip";
 
 const GraphicBuilder = lazy(() => import("./graphic-builder"));
 const TradePostBuilder = lazy(() => import("./trade-post"));
@@ -27,6 +29,7 @@ const STATUS: Record<string, { label: string; tone: string; dot: string }> = {
   ready: { label: "Ready to check", tone: "text-lab border-lab/50", dot: "bg-lab" },
   submitted: { label: "Waiting approval", tone: "text-warning border-warning/50", dot: "bg-warning" },
   approved: { label: "Approved", tone: "text-success border-success/50", dot: "bg-success" },
+  scheduled: { label: "Scheduled", tone: "text-success border-success/50", dot: "bg-success" },
   posted: { label: "Posted", tone: "text-dynasty border-dynasty/60", dot: "bg-dynasty" },
   skipped: { label: "Skipped", tone: "text-muted-foreground border-border line-through", dot: "bg-border" },
   failed: { label: "Failed", tone: "text-destructive border-destructive/50", dot: "bg-destructive" },
@@ -78,7 +81,7 @@ function needsApproval(rows: Row[], now = Date.now()) {
   return rows.filter((r) => ["ready", "submitted"].includes(r.status) && Date.parse(r.post_at) >= now - 60 * 60_000).sort((a, b) => a.post_at.localeCompare(b.post_at));
 }
 
-export default function ContentCalendar({ openPost, startReview }: { openPost?: string | undefined; startReview?: boolean | undefined } = {}) {
+export default function ContentCalendar({ openPost, startReview, startSession }: { openPost?: string | undefined; startReview?: boolean | undefined; startSession?: boolean | undefined } = {}) {
   const today = easternDay();
   const [view, setView] = useState<"week" | "month">("week");
   const [anchor, setAnchor] = useState(today);
@@ -101,16 +104,28 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
   const qq = useQuery({ queryKey: ["creator", "calendar", "queue", queueRange.from, queueRange.to], queryFn: () => load({ data: queueRange }), staleTime: 20_000, refetchInterval: 60_000 });
   const queue = qq.data?.admin ? needsApproval(qq.data.rows) : [];
   // Review mode walks the queue in the editor: approve or skip, and the next post opens by itself.
-  const [review, setReview] = useState<{ ids: string[]; at: number; auto?: boolean } | null>(null);
+  const [review, setReview] = useState<{ ids: string[]; at: number; auto?: boolean; pack?: boolean } | null>(null);
+  // Posting session: TikToks rendered during the run, zipped at the end, then the checklist sheet.
+  const packed = useRef<PackedPost[]>([]);
+  const [packSheet, setPackSheet] = useState<PackedPost[] | null>(null);
+  const sessionCardRef = useRef<HTMLElement | null>(null);
   // Approve all: what happened to each post, for the summary at the end.
   const autoLog = useRef<{ ok: number; failed: { title: string; reason: string }[] }>({ ok: 0, failed: [] });
   function onAutoResult(title: string, reason: string | null) {
     if (reason) autoLog.current.failed.push({ title, reason });
     else autoLog.current.ok++;
   }
-  function finishAuto() {
+  function finishAuto(pack = false) {
     const { ok, failed } = autoLog.current;
     autoLog.current = { ok: 0, failed: [] };
+    if (pack) {
+      const posts = [...packed.current].sort((a, b) => a.postAt.localeCompare(b.postAt));
+      packed.current = [];
+      if (posts.length) { void downloadPack(posts); setPackSheet(posts); }
+      if (failed.length) toast.error(`${failed.length} post${failed.length === 1 ? "" : "s"} need a look`, { description: failed.slice(0, 3).map((f) => `${f.title}: ${f.reason}`).join("\n"), duration: 12_000 });
+      else if (!posts.length) toast.success(`Approved ${ok}`);
+      return;
+    }
     if (failed.length) toast.error(`Approved ${ok} · ${failed.length} need a look`, { description: failed.slice(0, 3).map((f) => `${f.title}: ${f.reason}`).join("\n"), duration: 12_000 });
     else toast.success(`Approved all ${ok} X post${ok === 1 ? "" : "s"}`);
   }
@@ -143,9 +158,26 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
     if (!ids.length) { finishAuto(); return; }
     setReview({ ids, at: 0, auto: true });
   }
+  const sessionInfo = useMemo(() => qq.data ? sessionTodo(qq.data.rows, qq.data.me ?? null) : null, [qq.data]);
+  async function runSession(extra: boolean) {
+    if (!sessionInfo) return;
+    const rows = extra ? [...sessionInfo.todo, ...sessionInfo.nextTodo] : sessionInfo.todo;
+    if (!rows.length) { toast.success("Nothing left to do this session"); return; }
+    const t = rows.filter((r) => r.platform !== "x").length, x = rows.length - t;
+    const ok = await askConfirm({
+      title: "Start the posting session?",
+      description: `${[t ? `${t} TikTok${t === 1 ? "" : "s"} are approved and saved into one zip` : "", x ? `${x} X post${x === 1 ? "" : "s"} are approved to post themselves` : ""].filter(Boolean).join(", ")}. Keep this screen open until it finishes, then schedule the TikToks in TikTok Studio from the checklist.`,
+      confirmLabel: "Start",
+    });
+    if (!ok) return;
+    autoLog.current = { ok: 0, failed: [] };
+    packed.current = [];
+    setReview({ ids: rows.map((r) => r.id), at: 0, auto: true, pack: true });
+  }
   const linked = useRef(false);
   useEffect(() => {
     if (linked.current || !qq.data) return;
+    if (startSession && qq.data.admin) { linked.current = true; setTimeout(() => sessionCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 200); return; }
     if (startReview && qq.data.admin) { linked.current = true; const ids = needsApproval(qq.data.rows).map((r) => r.id); if (ids.length) setReview({ ids, at: 0 }); else toast.success("Nothing waiting on you right now"); return; }
     if (openPost) {
       linked.current = true;
@@ -155,12 +187,12 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
       if (qq.data.admin && r && ["ready", "submitted"].includes(r.status)) { setReview({ ids: [r.id, ...needsApproval(qq.data.rows).map((x) => x.id).filter((id) => id !== r.id)], at: 0 }); return; }
       setOpen(openPost);
     }
-  }, [qq.data, q.data, openPost, startReview]);
+  }, [qq.data, q.data, openPost, startReview, startSession]);
   const reviewRow = review ? [...(qq.data?.rows ?? []), ...(q.data?.rows ?? [])].find((r) => r.id === review.ids[review.at]) ?? null : null;
   function nextInReview() {
     if (!review) return;
     const at = review.at + 1;
-    if (at >= review.ids.length) { setReview(null); if (review.auto) finishAuto(); else toast.success("All caught up"); return; }
+    if (at >= review.ids.length) { setReview(null); if (review.auto) finishAuto(Boolean(review.pack)); else toast.success("All caught up"); return; }
     setReview({ ...review, at });
   }
   const lab = useServerFn(getGuestLab);
@@ -184,6 +216,8 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
       <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-dynasty">Publishing desk</p><h2 className="mt-1 text-3xl sm:text-4xl">Content calendar</h2><p className="mt-1 text-sm text-muted-foreground">Every post, on every app, at the best time. Tap a post to build, approve or post it.</p></div>
       <Button variant="outline" onClick={() => setResearch(true)}><BookOpen className="h-4 w-4" />Why these times</Button>
     </header>
+
+    {qq.data?.admin && sessionInfo && <SessionCard info={sessionInfo} cardRef={sessionCardRef} busy={Boolean(review)} onStart={(extra) => void runSession(extra)} />}
 
     {(queue.length > 0 || queueX.length > 0) && <div className="flex w-full flex-wrap items-center gap-3 rounded-2xl border border-warning/50 bg-surface p-3 sm:p-4">
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-warning/15 font-display text-2xl text-warning">{Math.max(queue.length, queueX.length)}</span>
@@ -253,7 +287,8 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
     <div className="flex flex-wrap gap-2 text-[10px]">{Object.keys(STATUS).map((k) => <StatusPill key={k} status={k} />)}</div>
 
     <PostSheet row={review ? null : active} names={names} data={q.data ?? qq.data} onClose={() => setOpen(null)} />
-    {review && reviewRow && (q.data ?? qq.data) && <ReviewEditor key={reviewRow.id} row={reviewRow} me={(q.data ?? qq.data)?.me ?? null} xConnected={Boolean((q.data ?? qq.data)?.xConnected)} position={{ at: review.at + 1, total: review.ids.length }} auto={Boolean(review.auto)} onAutoResult={onAutoResult} onNext={nextInReview} onClose={() => { if (review.auto) finishAuto(); setReview(null); }} />}
+    {review && reviewRow && (q.data ?? qq.data) && <ReviewEditor key={reviewRow.id} row={reviewRow} me={(q.data ?? qq.data)?.me ?? null} xConnected={Boolean((q.data ?? qq.data)?.xConnected)} position={{ at: review.at + 1, total: review.ids.length }} auto={Boolean(review.auto)} pack={Boolean(review.pack)} onPacked={(p) => packed.current.push(p)} onAutoResult={onAutoResult} onNext={nextInReview} onClose={() => { if (review.auto) finishAuto(Boolean(review.pack)); setReview(null); }} />}
+    {packSheet && <PackSheet posts={packSheet} onClose={() => setPackSheet(null)} onDownload={() => void downloadPack(packSheet)} />}
     <ResearchSheet open={research} onClose={() => setResearch(false)} />
   </div>;
 }
@@ -353,14 +388,14 @@ function PostSheet({ row, names, data, onClose }: { row: Row | null; names: Map<
 }
 
 /** The approval queue: the editor for one post at a time, with its own caption state. */
-function ReviewEditor({ row, me, xConnected, position, auto, onAutoResult, onNext, onClose }: { row: Row; me: string | null; xConnected: boolean; position: { at: number; total: number }; auto: boolean; onAutoResult: (title: string, reason: string | null) => void; onNext: () => void; onClose: () => void }) {
+function ReviewEditor({ row, me, xConnected, position, auto, pack, onPacked, onAutoResult, onNext, onClose }: { row: Row; me: string | null; xConnected: boolean; position: { at: number; total: number }; auto: boolean; pack: boolean; onPacked: (p: PackedPost) => void; onAutoResult: (title: string, reason: string | null) => void; onNext: () => void; onClose: () => void }) {
   const qc = useQueryClient();
   const [caption, setCaption] = useState(row.caption ?? "");
-  return <CalendarEditor row={row} admin mine={row.assignee === me} me={me} caption={caption} onCaption={setCaption} xConnected={xConnected} position={position} auto={auto} onAutoResult={onAutoResult} onClose={onClose} onDone={() => { void qc.invalidateQueries({ queryKey: ["creator", "calendar"] }); onNext(); }} />;
+  return <CalendarEditor row={row} admin mine={row.assignee === me} me={me} caption={caption} onCaption={setCaption} xConnected={xConnected} position={position} auto={auto} pack={pack} onPacked={onPacked} onAutoResult={onAutoResult} onClose={onClose} onDone={() => { void qc.invalidateQueries({ queryKey: ["creator", "calendar"] }); onNext(); }} />;
 }
 
 /** Full-screen editor: the normal builder with the calendar's approve / submit bar on top. */
-function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, position, auto = false, onAutoResult, onClose, onDone }: { row: Row; admin: boolean; mine: boolean; me: string | null; caption: string; onCaption: (s: string) => void; xConnected: boolean; position?: { at: number; total: number } | undefined; auto?: boolean; onAutoResult?: (title: string, reason: string | null) => void; onClose: () => void; onDone: () => void }) {
+function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, position, auto = false, pack = false, onPacked, onAutoResult, onClose, onDone }: { row: Row; admin: boolean; mine: boolean; me: string | null; caption: string; onCaption: (s: string) => void; xConnected: boolean; position?: { at: number; total: number } | undefined; auto?: boolean; pack?: boolean; onPacked?: (p: PackedPost) => void; onAutoResult?: (title: string, reason: string | null) => void; onClose: () => void; onDone: () => void }) {
   const api = useRef<CalendarApi | null>(null);
   const approve = useServerFn(approveCalendarItem), submit = useServerFn(submitCalendarItem), update = useServerFn(updateCalendarItem);
   // TikTok posts the admin posts himself: approving also saves the graphic to Photos and copies the caption.
@@ -435,6 +470,22 @@ function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, 
     const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); URL.revokeObjectURL(url);
     return true;
   }
+  /** Posting session: render every slide, approve if needed, hand the slides to the pack. */
+  async function packIt() {
+    const fail = (reason: string) => { onAutoResult?.(row.title, reason); onDone(); };
+    const a = api.current;
+    if (!a) { fail("The editor is still loading."); return; }
+    if (capLen(caption, row.platform) > limit) { fail(`Keep the caption to ${limit} characters.`); return; }
+    setBusy(true);
+    try {
+      const slides = a.renderSlides ? await a.renderSlides() : await a.render().then((b) => (b ? [b] : null));
+      if (!slides?.length) { fail("The graphic didn't render."); return; }
+      if (row.status !== "approved") await approve({ data: { id: row.id, caption, config: a.config, image: null, mime: "image/png" } });
+      onPacked?.({ id: row.id, day: row.day, time: row.post_time, postAt: row.post_at, title: row.title, caption, slides });
+      onAutoResult?.(row.title, null);
+      onDone();
+    } catch (e) { fail(e instanceof Error ? e.message : "Couldn't save"); } finally { setBusy(false); }
+  }
   async function go(kind: "approve" | "submit", unattended = false) {
     // Approve all: a problem is logged and the run moves on to the next post.
     const fail = (reason: string) => {
@@ -477,7 +528,7 @@ function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, 
       if (loaded && stableSince && Date.now() - stableSince >= 1500) {
         autoStarted.current = true;
         clearInterval(t);
-        void go("approve", true);
+        if (pack && row.platform !== "x") void packIt(); else void go("approve", true);
       } else if (Date.now() - began > 30_000) {
         autoStarted.current = true;
         clearInterval(t);
@@ -494,7 +545,7 @@ function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, 
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2">
         <Button size="icon" variant="ghost" aria-label="Close editor" onClick={onClose}><Close className="h-5 w-5" /></Button>
         <AppBadge platform={row.platform} /><p className="min-w-0 flex-1 truncate font-semibold">{position && <span className="mr-1.5 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-bold text-dynasty">{position.at} of {position.total}</span>}{row.title} <span className="font-normal text-muted-foreground">· {niceDay(row.day)} {label12(row.post_time)} ET</span></p>
-        {auto ? <><span className="inline-flex items-center gap-1.5 rounded-lg bg-dynasty/15 px-3 py-2 text-sm font-bold text-dynasty"><CheckCheck className="h-4 w-4 animate-pulse" />Approving all X…</span><Button variant="outline" onClick={onClose}>Stop</Button></> : null}
+        {auto ? <><span className="inline-flex items-center gap-1.5 rounded-lg bg-dynasty/15 px-3 py-2 text-sm font-bold text-dynasty"><CheckCheck className="h-4 w-4 animate-pulse" />{pack ? "Posting session…" : "Approving all X…"}</span><Button variant="outline" onClick={onClose}>Stop</Button></> : null}
         {!auto && admin && position && <Button variant="ghost" disabled={busy} onClick={() => void skip()}><SkipForward className="h-4 w-4" />Skip</Button>}
         {auto ? null : admin ? <Button disabled={busy} onClick={() => void go("approve")}><Check className="h-4 w-4" />{busy ? "Saving…" : row.platform === "x" ? (position && position.at < position.total ? "Approve & next" : "Approve & schedule") : handPost ? (position && position.at < position.total ? "Approve, save & next" : "Approve & save") : position && position.at < position.total ? "Approve & next" : "Approve"}</Button> : mine ? <Button disabled={busy} onClick={() => void go("submit")}><Send className="h-4 w-4" />{busy ? "Sending…" : "Submit for approval"}</Button> : null}
       </div>
@@ -584,4 +635,101 @@ function XStatus({ data, rows }: { data: CalendarData; rows: Row[] }) {
 /** X counts links as 23 and emoji as 2; other platforms count plain characters. */
 function capLen(text: string, platform: string) {
   return platform === "x" ? xLength(text) : text.length;
+}
+
+/* ------------------------------------------------------ posting sessions */
+
+interface PackedPost { id: string; day: string; time: string; postAt: string; title: string; caption: string; slides: Blob[] }
+
+/** What the current (or next) posting session holds for the admin: his TikToks to schedule and X posts to approve. */
+function sessionTodo(rows: Row[], me: string | null, now = Date.now()) {
+  const work = workingSession(now, easternDay(now));
+  if (!work) return null;
+  const next = sessionWindows(work.session.day, 3).find((s) => s.startsAt === work.session.endsAt) ?? null;
+  const inWin = (r: Row, s: SessionWindow) => r.post_at >= s.startsAt && r.post_at < s.endsAt && Date.parse(r.post_at) > now + 15 * 60_000;
+  const mineTikTok = (r: Row) => r.platform !== "x" && (!r.assignee || r.assignee === me);
+  const todoIn = (s: SessionWindow) => rows.filter((r) => inWin(r, s) && ((mineTikTok(r) && ["ready", "submitted", "approved"].includes(r.status)) || (r.platform === "x" && ["ready", "submitted"].includes(r.status)))).sort((a, b) => a.post_at.localeCompare(b.post_at));
+  const todo = todoIn(work.session);
+  const scheduled = rows.filter((r) => inWin(r, work.session) && r.status === "scheduled").length;
+  const planned = rows.filter((r) => inWin(r, work.session) && mineTikTok(r) && r.status === "planned").length;
+  return { session: work.session, current: work.current, todo, scheduled, planned, next, nextTodo: next ? todoIn(next) : [] };
+}
+
+function SessionCard({ info, cardRef, busy, onStart }: { info: NonNullable<ReturnType<typeof sessionTodo>>; cardRef: MutableRefObject<HTMLElement | null>; busy: boolean; onStart: (extra: boolean) => void }) {
+  const t = info.todo.filter((r) => r.platform !== "x").length, x = info.todo.length - t;
+  const nt = info.nextTodo.filter((r) => r.platform !== "x").length;
+  const starts = new Date(info.session.startsAt).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
+  const first = info.todo.find((r) => r.platform !== "x");
+  const done = !info.todo.length;
+  return <section ref={cardRef} aria-label="Posting session" className={`rounded-2xl border bg-surface p-3 sm:p-4 ${done ? "border-success/40" : "border-dynasty/50"}`}>
+    <div className="flex flex-wrap items-center gap-3">
+      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${done ? "bg-success/15 text-success" : "bg-dynasty/15 text-dynasty"}`}>{done ? <Check className="h-6 w-6" /> : <PlayCircle className="h-6 w-6" />}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-dynasty">{info.current ? "Posting session now" : `Next posting session · ${starts} ET`}</span>
+        <span className="mt-0.5 block font-semibold">{done ? (info.scheduled ? `All set: ${info.scheduled} TikTok${info.scheduled === 1 ? "" : "s"} scheduled` : "Nothing to do this session") : [t ? `${t} TikTok${t === 1 ? "" : "s"} to schedule` : "", x ? `${x} X to approve` : ""].filter(Boolean).join(" · ")}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{info.session.label}{first ? ` · first TikTok at ${niceClock(first.post_time)}` : ""}{info.scheduled && !done ? ` · ${info.scheduled} already scheduled` : ""}{info.planned ? ` · ${info.planned} still being picked` : ""}</span>
+      </span>
+      <span className="flex w-full shrink-0 flex-wrap gap-2 sm:w-auto">
+        {!done && <Button className="flex-1 sm:flex-none" disabled={busy} onClick={() => onStart(false)}><PlayCircle className="h-4 w-4" />Start session</Button>}
+        {info.nextTodo.length > 0 && <Button variant="outline" className="flex-1 sm:flex-none" disabled={busy} onClick={() => onStart(true)}>{done ? `Get ahead: next session (${nt} TikTok${nt === 1 ? "" : "s"})` : "Include next session"}</Button>}
+      </span>
+    </div>
+    {!done && <p className="mt-2 text-xs text-muted-foreground">One tap approves everything, saves every TikTok's slides into one zip (a folder per post, named by its time, with the caption inside), then shows a checklist for TikTok Studio. Approved X posts go out by themselves.</p>}
+  </section>;
+}
+
+async function downloadPack(posts: PackedPost[]) {
+  try {
+    const enc = new TextEncoder();
+    const entries: { name: string; data: Uint8Array }[] = [{ name: "SCHEDULE.txt", data: enc.encode(packSchedule(posts.map((p) => ({ day: p.day, time: p.time, title: p.title, caption: p.caption, slides: p.slides.length })))) }];
+    for (const [i, p] of posts.entries()) {
+      const folder = packFolder(i + 1, p.day, p.time, p.title);
+      for (const [j, b] of p.slides.entries()) entries.push({ name: `${folder}/${String(j + 1).padStart(2, "0")}.png`, data: new Uint8Array(await b.arrayBuffer()) });
+      entries.push({ name: `${folder}/caption.txt`, data: enc.encode(p.caption) });
+    }
+    const zip = new Blob([makeZip(entries).buffer as ArrayBuffer], { type: "application/zip" });
+    const name = `bb-sports-tiktok-${posts[0]!.day}.zip`;
+    const url = URL.createObjectURL(zip); const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    toast.success(`Downloaded ${posts.length} TikTok${posts.length === 1 ? "" : "s"} in one zip`, { description: "Open the zip, then schedule each folder in TikTok Studio." });
+  } catch (e) { console.error("TikTok pack failed", e); toast.error("Couldn't build the zip. Tap Download again."); }
+}
+
+/** After the run: the TikTok Studio checklist. Copy each caption, tick it off, mark them scheduled. */
+function PackSheet({ posts, onClose, onDownload }: { posts: PackedPost[]; onClose: () => void; onDownload: () => void }) {
+  const qc = useQueryClient();
+  const mark = useServerFn(markCalendarScheduled);
+  const [done, setDone] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  async function copy(p: PackedPost) {
+    try { await navigator.clipboard.writeText(p.caption); toast.success("Caption copied"); } catch { toast.error("Couldn't copy. It's also in caption.txt in the post's folder."); }
+  }
+  async function markAll() {
+    setBusy(true);
+    try {
+      const ids = done.size ? [...done] : posts.map((p) => p.id);
+      const res = await mark({ data: { ids, undo: false } });
+      toast.success(`${res.count} marked scheduled`, { description: "They switch to Posted at their times." });
+      await qc.invalidateQueries({ queryKey: ["creator", "calendar"] });
+      onClose();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save"); } finally { setBusy(false); }
+  }
+  return <Sheet open onOpenChange={(v) => { if (!v) onClose(); }}>
+    <SheetContent className="creator-hub cal-sheet z-[140] w-full overflow-y-auto overscroll-contain sm:max-w-lg">
+      <SheetHeader className="text-left"><SheetTitle>Schedule in TikTok Studio</SheetTitle><SheetDescription>For each post: Upload, pick the images in its folder (in order), paste the caption, turn on Schedule, set the time below, Schedule. Tick it off as you go.</SheetDescription></SheetHeader>
+      <ol className="mt-4 space-y-2">{posts.map((p, i) => {
+        const on = done.has(p.id);
+        return <li key={p.id} className={`flex items-center gap-3 rounded-xl border p-3 ${on ? "border-success/50 bg-success/5" : "border-border bg-surface"}`}>
+          <button type="button" aria-pressed={on} aria-label={on ? "Scheduled" : "Mark this one scheduled"} onClick={() => setDone((d) => { const n = new Set(d); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${on ? "border-success bg-success text-success-foreground" : "border-border"}`}>{on ? <Check className="h-4 w-4" /> : <span className="text-xs font-bold text-muted-foreground">{i + 1}</span>}</button>
+          <span className="min-w-0 flex-1"><span className="block font-semibold">{niceDay(p.day)} · {niceClock(p.time)} ET</span><span className="block truncate text-xs text-muted-foreground">{p.title} · {p.slides.length} image{p.slides.length === 1 ? "" : "s"}</span></span>
+          <Button size="sm" variant="outline" onClick={() => void copy(p)}><Copy className="h-3.5 w-3.5" />Caption</Button>
+        </li>;
+      })}</ol>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button className="flex-1" disabled={busy} onClick={() => void markAll()}><CheckCheck className="h-4 w-4" />{done.size && done.size < posts.length ? `Mark ${done.size} scheduled` : "Mark all scheduled"}</Button>
+        <Button variant="outline" onClick={onDownload}><Download className="h-4 w-4" />Download again</Button>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">Skipping one? Tick only the ones you scheduled; the rest stay approved in the calendar.</p>
+    </SheetContent>
+  </Sheet>;
 }
