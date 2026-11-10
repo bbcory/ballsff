@@ -12,6 +12,8 @@
  * by how many plays each returns. Results land in `espn_fresh_test` and show
  * on Site Admin, where the switch lives. Pure comparison in espn-fresh.ts.
  */
+import type { Json } from "@/integrations/supabase/types";
+
 import { addFresh, compareSample, emptyFreshTest, recordSample, type FreshEndpoint, type FreshTest } from "./espn-fresh";
 
 export const ESPN_FRESH_KEY = "espn_fresh_reads";
@@ -78,7 +80,7 @@ export async function sampleEspnFresh(endpoint: FreshEndpoint, url: string, coun
     const { data } = await supabaseAdmin.from("site_settings").select("value").eq("key", ESPN_FRESH_TEST_KEY).maybeSingle();
     const current = (data?.value as FreshTest | null) ?? emptyFreshTest(new Date().toISOString());
     await supabaseAdmin.from("site_settings").upsert(
-      { key: ESPN_FRESH_TEST_KEY, value: recordSample(current, endpoint, sample, new Date().toISOString()), updated_at: new Date().toISOString() },
+      { key: ESPN_FRESH_TEST_KEY, value: recordSample(current, endpoint, sample, new Date().toISOString()) as unknown as Json, updated_at: new Date().toISOString() },
       { onConflict: "key" },
     );
   } catch (err) {

@@ -92,7 +92,7 @@ export const resetEspnFreshTest = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     const { error } = await supabaseAdmin
       .from("site_settings")
-      .upsert({ key: ESPN_FRESH_TEST_KEY, value: emptyFreshTest(now), updated_at: now }, { onConflict: "key" });
+      .upsert({ key: ESPN_FRESH_TEST_KEY, value: emptyFreshTest(now) as unknown as import("@/integrations/supabase/types").Json, updated_at: now }, { onConflict: "key" });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
