@@ -113,6 +113,16 @@ export interface ScoringRules {
   xp_miss?: number;
   /** Every fumble, lost or not (usually negative; on top of fumbles lost). */
   fum?: number;
+  /**
+   * Long-touchdown bonuses, per TD. They stack like ESPN's and Sleeper's: a
+   * 55-yard TD earns the 40+ bonus and the 50+ bonus.
+   */
+  pass_td_40?: number;
+  pass_td_50?: number;
+  rush_td_40?: number;
+  rush_td_50?: number;
+  rec_td_40?: number;
+  rec_td_50?: number;
 }
 
 /** The optional scoring categories, with labels, for settings screens and imports. */
@@ -126,6 +136,12 @@ export const EXTRA_SCORING_FIELDS: { key: keyof ScoringRules; label: string; hin
   { key: "bonus_rush_200", label: "200+ rushing yards", hint: "bonus per game" },
   { key: "bonus_rec_100", label: "100+ receiving yards", hint: "bonus per game" },
   { key: "bonus_rec_200", label: "200+ receiving yards", hint: "bonus per game" },
+  { key: "pass_td_40", label: "40+ yd passing TD", hint: "bonus per TD" },
+  { key: "pass_td_50", label: "50+ yd passing TD", hint: "bonus per TD, on top of 40+" },
+  { key: "rush_td_40", label: "40+ yd rushing TD", hint: "bonus per TD" },
+  { key: "rush_td_50", label: "50+ yd rushing TD", hint: "bonus per TD, on top of 40+" },
+  { key: "rec_td_40", label: "40+ yd receiving TD", hint: "bonus per TD" },
+  { key: "rec_td_50", label: "50+ yd receiving TD", hint: "bonus per TD, on top of 40+" },
   { key: "ret_yd", label: "Return yards (player)", hint: "per yard" },
   { key: "st_td", label: "Return TD (player)", hint: "per TD" },
   { key: "xp_miss", label: "Missed extra point", hint: "per miss" },

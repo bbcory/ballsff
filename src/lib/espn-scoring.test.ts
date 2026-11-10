@@ -9,7 +9,7 @@ describe("scoringFromEspn", () => {
     { statId: 3, points: 0.04 }, { statId: 4, points: 4 }, { statId: 20, points: -2 },
     { statId: 56, points: 1 }, { statId: 57, points: 3 },
     { statId: 99, points: 1 }, { statId: 96, points: 2 }, { statId: 130, points: 2 }, { statId: 121, points: 0 }, { statId: 122, points: -1 },
-    { statId: 45, points: 2 },
+    { statId: 45, points: 2 }, { statId: 46, points: 1 }, { statId: 114, points: 0.04 },
   ];
   const { rules, changes, unsupported } = scoringFromEspn(items, DEFAULT_SCORING);
 
@@ -25,7 +25,16 @@ describe("scoringFromEspn", () => {
   });
 
   it("names ESPN rules BB can't score", () => {
-    expect(unsupported).toEqual(["40+ yd receiving TD bonus (2)"]);
+    expect(unsupported).toEqual(["kickoff return yards (0.04)"]);
+  });
+
+  it("maps the 40+ and 50+ yard TD bonuses, which stack", () => {
+    expect(rules.rec_td_40).toBe(2);
+    expect(rules.rec_td_50).toBe(1);
+    // A 55-yard TD catch: 6 for the TD + 2 (40+) + 1 (50+) + 5.5 yards + 1 catch.
+    expect(scoreStatLine({ rec: 1, rec_yd: 55, rec_td: 1, rec_td_40p: 1, rec_td_50p: 1 }, "WR", rules)).toBeCloseTo(15.5);
+    // A 45-yarder only gets the 40+ bonus.
+    expect(scoreStatLine({ rec: 1, rec_yd: 45, rec_td: 1, rec_td_40p: 1 }, "WR", rules)).toBeCloseTo(13.5);
   });
 
   it("scores 18-21 and 22-27 points allowed apart once split", () => {

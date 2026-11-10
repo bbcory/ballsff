@@ -84,3 +84,29 @@ describe("weekly stat correction detection", () => {
     expect(statFingerprint({ pass_2pt: 1, pts_ppr: 12 })).toBe(statFingerprint({ pts_ppr: 12, pass_2pt: 1 }));
   });
 });
+
+describe("live long touchdowns", () => {
+  const longGame = {
+    boxscore: { players: [{ team: { abbreviation: "CIN", id: "4" }, statistics: [
+      { name: "passing", athletes: [{ athlete: { id: "qb", displayName: "Joe Burrow" }, stats: [] }] },
+      { name: "rushing", athletes: [{ athlete: { id: "rb", displayName: "Chase Brown" }, stats: [] }] },
+      { name: "receiving", athletes: [{ athlete: { id: "wr", displayName: "Ja'Marr Chase" }, stats: [] }] },
+    ] }] },
+  };
+  it("credits 40+ and 50+ to the receiver and passer, stacking at 50+", () => {
+    const parsed = boxToFantasyStats({ ...longGame, scoringPlays: [{ id: "a", team: { abbreviation: "CIN" }, text: "Ja'Marr Chase 52 Yd pass from Joe Burrow (Evan McPherson Kick)" }] } as never);
+    expect(parsed.athletes.get("wr")?.rec_td_40p).toBe(1);
+    expect(parsed.athletes.get("wr")?.rec_td_50p).toBe(1);
+    expect(parsed.athletes.get("qb")?.pass_td_40p).toBe(1);
+    expect(parsed.athletes.get("qb")?.pass_td_50p).toBe(1);
+  });
+  it("credits a 44-yard run with only the 40+ bonus and skips short TDs", () => {
+    const parsed = boxToFantasyStats({ ...longGame, scoringPlays: [
+      { id: "b", team: { abbreviation: "CIN" }, text: "Chase Brown 44 Yd Run (Evan McPherson Kick)" },
+      { id: "c", team: { abbreviation: "CIN" }, text: "Ja'Marr Chase 12 Yd pass from Joe Burrow (Evan McPherson Kick)" },
+    ] } as never);
+    expect(parsed.athletes.get("rb")?.rush_td_40p).toBe(1);
+    expect(parsed.athletes.get("rb")?.rush_td_50p ?? 0).toBe(0);
+    expect(parsed.athletes.get("wr")?.rec_td_40p ?? 0).toBe(0);
+  });
+});

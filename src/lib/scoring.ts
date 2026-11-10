@@ -84,6 +84,13 @@ function extraParts(st: StatLine, position: string, s: ScoringRules, expected = 
     ["200+ rushing yards", bonus("rush_yd", 200), r(s.bonus_rush_200)],
     ["100+ receiving yards", bonus("rec_yd", 100), r(s.bonus_rec_100)],
     ["200+ receiving yards", bonus("rec_yd", 200), r(s.bonus_rec_200)],
+    // Long TDs: counts use Sleeper's keys (official rows) and the live parser writes the same ones.
+    ["40+ yd passing TD", n(st, "pass_td_40p"), r(s.pass_td_40)],
+    ["50+ yd passing TD", n(st, "pass_td_50p"), r(s.pass_td_50)],
+    ["40+ yd rushing TD", n(st, "rush_td_40p"), r(s.rush_td_40)],
+    ["50+ yd rushing TD", n(st, "rush_td_50p"), r(s.rush_td_50)],
+    ["40+ yd receiving TD", n(st, "rec_td_40p"), r(s.rec_td_40)],
+    ["50+ yd receiving TD", n(st, "rec_td_50p"), r(s.rec_td_50)],
     ["Missed extra points", n(st, "xpmiss"), r(s.xp_miss)],
     ["Fumbles", n(st, "fum"), r(s.fum)],
   ];

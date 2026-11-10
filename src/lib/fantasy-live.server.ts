@@ -187,6 +187,39 @@ export function boxToFantasyStats(json: Summary) {
     add(get(k.id), bucket, 1);
   }
 
+  // Long touchdowns (40+ / 50+ yards) come from the scoring summary, written
+  // with Sleeper's keys so live and official lines score the same. Names are
+  // resolved inside the scoring team and role, never globally.
+  const longSeen = new Set<string>();
+  for (const sp of json.scoringPlays ?? []) {
+    const text = sp.text ?? "";
+    const key = sp.id ?? text;
+    if (longSeen.has(key)) continue;
+    longSeen.add(key);
+    const team = canonicalTeamCode(sp.team?.abbreviation ?? "");
+    const teamId = sp.team?.id ?? sp.start?.team?.id;
+    const resolveIn = (name: string, role: string) => {
+      const normalized = norm(name.trim());
+      const candidates = identities.filter((x) => x.role === role && (team ? x.team === team : Boolean(teamId) && x.teamId === teamId));
+      const ids = [...new Set(candidates.filter((x) => norm(x.name) === normalized).map((x) => x.id))];
+      return ids.length === 1 ? ids[0] : undefined;
+    };
+    const credit = (id: string | undefined, prefix: "pass" | "rush" | "rec", yards: number) => {
+      if (!id || yards < 40) return;
+      add(get(id), `${prefix}_td_40p`, 1);
+      if (yards >= 50) add(get(id), `${prefix}_td_50p`, 1);
+    };
+    const pass = /^\s*(.+?)\s+(\d+)\s*Yd\s+pass from\s+(.+?)(?:\s*\(|$)/i.exec(text);
+    if (pass) {
+      const yards = Number(pass[2]);
+      credit(resolveIn(pass[1] ?? "", "receiving"), "rec", yards);
+      credit(resolveIn(pass[3] ?? "", "passing"), "pass", yards);
+      continue;
+    }
+    const run = /^\s*(.+?)\s+(\d+)\s*Yd\s+(?:Run|Rush)\b/i.exec(text);
+    if (run) credit(resolveIn(run[1] ?? "", "rushing"), "rush", Number(run[2]));
+  }
+
   // Safeties come from the scoring summary (credited to the scoring team's D/ST).
   for (const sp of json.scoringPlays ?? []) {
     if (!/safety/i.test(`${sp.type?.text ?? ""} ${sp.text ?? ""}`)) continue;

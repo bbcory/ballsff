@@ -23,6 +23,7 @@ const DIRECT: Array<[Key, number]> = [
   ["def_ya_0_99", 128], ["def_ya_100_199", 129], ["def_ya_200_299", 130], ["def_ya_300_349", 131], ["def_ya_350_399", 132],
   ["def_ya_400_449", 133], ["def_ya_450_499", 134], ["def_ya_500_549", 135], ["def_ya_550_plus", 136],
   ["bonus_pass_300", 17], ["bonus_rush_100", 37], ["bonus_rec_100", 56],
+  ["pass_td_40", 15], ["pass_td_50", 16], ["rush_td_40", 35], ["rush_td_50", 36], ["rec_td_40", 45], ["rec_td_50", 46],
 ];
 
 /** ESPN stats we read through a rule below (not DIRECT). */
@@ -39,9 +40,6 @@ const HANDLED = new Set([
 
 /** Names for ESPN items BB can't score yet, for the admin summary. */
 export const UNSUPPORTED_NAMES: Record<number, string> = {
-  15: "40+ yd passing TD bonus", 16: "50+ yd passing TD bonus",
-  35: "40+ yd rushing TD bonus", 36: "50+ yd rushing TD bonus",
-  45: "40+ yd receiving TD bonus", 46: "50+ yd receiving TD bonus",
   114: "kickoff return yards", 115: "punt return yards",
 };
 

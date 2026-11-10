@@ -34,6 +34,14 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - **Check on the first live NBA game:** shot chart left/right orientation (league `xLegacy` mapped as `25 + x/10`; flip the sign in `courtSpot` if shots show mirrored).
 - No migration. Tests/typecheck not run with the repo's tools (no installs here) — all three new test files pass on plain Node with the repo's strict compiler settings; CI covers both.
 
+## 2026-11-10 (part V): 40+ / 50+ yard TD bonuses (ESPN score gap)
+
+- Cory's ESPN league pays bonuses for 40+ and 50+ yard TDs; BB ignored them (ESPN ids 15/16, 35/36, 45/46 were in UNSUPPORTED_NAMES).
+- New optional rules `pass_td_40/50`, `rush_td_40/50`, `rec_td_40/50` (league-settings.ts, also in EXTRA_SCORING_FIELDS so any league can set them). Scored in scoring.ts extraParts from Sleeper's stat keys `*_td_40p` / `*_td_50p` (official rows already carry them). They stack: a 55-yarder earns both.
+- espn-scoring.ts maps the six ESPN items; live parser (fantasy-live.server.ts boxToFantasyStats) reads "N Yd pass from" / "N Yd Run" scoring plays and writes the same keys, names resolved inside the scoring team + role.
+- Tests: espn-scoring.test.ts, tests/fantasy-live.test.ts.
+- Did not touch espn-roster-sync (terminal session's ESPN sweep). Still open from the audit: name-based player matching in matchPlayer (should be ESPN id first), and floored "1 point per N yards" items.
+
 ## 2026-11-10 (part U): Becoming a Baller, the real core (replaces the key-game prototype)
 
 - Cory: the key-game preview wasn't the idea. The game is Build-a-Baller turned into a career: pick attributes on the wheel, get drafted by a real team based on how good the player is, play seasons, pick a new team every few seasons, retire. "Revised core" section added at the top of the plan doc.
