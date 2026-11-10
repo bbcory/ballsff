@@ -647,7 +647,7 @@ function sessionTodo(rows: Row[], me: string | null, now = Date.now()) {
   if (!work) return null;
   const next = sessionWindows(work.session.day, 3).find((s) => s.startsAt === work.session.endsAt) ?? null;
   const inWin = (r: Row, s: SessionWindow) => r.post_at >= s.startsAt && r.post_at < s.endsAt && Date.parse(r.post_at) > now + 15 * 60_000;
-  const mineTikTok = (r: Row) => r.platform !== "x" && (!r.assignee || r.assignee === me);
+  const mineTikTok = (r: Row) => r.platform !== "x" && r.kind !== "app_moment" && (!r.assignee || r.assignee === me);
   const todoIn = (s: SessionWindow) => rows.filter((r) => inWin(r, s) && ((mineTikTok(r) && ["ready", "submitted", "approved"].includes(r.status)) || (r.platform === "x" && ["ready", "submitted"].includes(r.status)))).sort((a, b) => a.post_at.localeCompare(b.post_at));
   const todo = todoIn(work.session);
   const scheduled = rows.filter((r) => inWin(r, work.session) && r.status === "scheduled").length;

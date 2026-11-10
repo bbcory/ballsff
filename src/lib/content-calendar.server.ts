@@ -583,6 +583,8 @@ export async function morningDigest(now = Date.now()) {
 }
 
 export async function runContentPlan() {
+  // Big moments are X only: clear out any TikTok ones left from before (same as 0224, in case that update didn't apply).
+  await (await db()).from("content_calendar").update({ status: "skipped", updated_at: new Date().toISOString() }).eq("kind", "app_moment").neq("platform", "x").in("status", ["planned", "ready", "submitted", "approved"]).then(() => null, () => null);
   const plan = await ensurePlan();
   const prep = await prepareUpcoming();
   const reminders = await remindDue();
