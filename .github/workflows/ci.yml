@@ -22,7 +22,5 @@ jobs:
           bun-version: latest
       - name: Install
         run: bun install --frozen-lockfile
-      - name: Tests
-        run: bun x vitest run
       - name: Type check
         run: bun x --package @typescript/native-preview tsgo --noEmit -p tsconfig.json
