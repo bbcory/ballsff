@@ -9,6 +9,8 @@
  * falls back to the existing feed.
  */
 
+import type { NbaAction, NbaBoxTeam } from "./nba-feed";
+import type { NhlFeed } from "./nhl-feed";
 import type { SportKey } from "./sports-config";
 
 export interface FastGame {
@@ -48,9 +50,14 @@ export function hasFastScores(sport: SportKey) {
   return sport === "mlb" || sport === "nhl" || sport === "nba";
 }
 
-/** Leagues whose first-party feed also carries readable play text. */
+/**
+ * Leagues whose first-party feed also carries the play feed. NBA plays come
+ * from the league's liveData feed and are rewritten into the general feed's
+ * shape by nba-feed.ts (see fetchNbaFeed); NHL plays from the league's
+ * gamecenter feed, written into sentences by nhl-feed.ts (see fetchNhlFeed).
+ */
 export function hasFastPlays(sport: SportKey) {
-  return sport === "mlb";
+  return sport === "mlb" || sport === "nba" || sport === "nhl";
 }
 
 /** Per-host brake: after a 429/5xx the host is held to one call every 3 s for a minute. */
@@ -322,6 +329,41 @@ export async function fetchFastGames(sport: SportKey, date: string): Promise<Fas
     return json ? nbaGames(json) : null;
   }
   return null;
+}
+
+/**
+ * The NBA's own live play-by-play plus its box score (for the jersey numbers
+ * that bridge league player IDs to the general feed's). The play file only
+ * exists once a game tips off. Jerseys don't change mid-game, so the box score
+ * is read at most once a minute per game.
+ */
+const nbaBoxCache = new Map<string, { at: number; box: { homeTeam?: NbaBoxTeam; awayTeam?: NbaBoxTeam } }>();
+
+export async function fetchNbaFeed(gameId: string): Promise<{ actions: NbaAction[]; box: { homeTeam?: NbaBoxTeam; awayTeam?: NbaBoxTeam } } | null> {
+  const id = encodeURIComponent(gameId);
+  const cached = nbaBoxCache.get(gameId);
+  const boxFresh = cached && Date.now() - cached.at < 60_000;
+  const [pbp, boxJson] = await Promise.all([
+    getJson<{ game?: { actions?: NbaAction[] } }>(`https://cdn.nba.com/static/json/liveData/playbyplay/playbyplay_${id}.json`, 5_000),
+    boxFresh
+      ? Promise.resolve(null)
+      : getJson<{ game?: { homeTeam?: NbaBoxTeam; awayTeam?: NbaBoxTeam } }>(`https://cdn.nba.com/static/json/liveData/boxscore/boxscore_${id}.json`, 5_000),
+  ]);
+  if (boxJson?.game) {
+    if (nbaBoxCache.size > 200) nbaBoxCache.clear();
+    nbaBoxCache.set(gameId, { at: Date.now(), box: boxJson.game });
+  }
+  const box = boxJson?.game ?? cached?.box;
+  const actions = pbp?.game?.actions;
+  if (!actions || actions.length === 0 || !box) return null;
+  return { actions, box };
+}
+
+/** The NHL's own live play-by-play (plays + roster with sweater numbers). */
+export async function fetchNhlFeed(gameId: string): Promise<NhlFeed | null> {
+  const json = await getJson<NhlFeed>(`https://api-web.nhle.com/v1/gamecenter/${encodeURIComponent(gameId)}/play-by-play`, 5_000);
+  if (!json?.plays || json.plays.length === 0) return null;
+  return json;
 }
 
 /** One game's play feed from the league's own source, or null. */

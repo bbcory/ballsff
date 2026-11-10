@@ -122,3 +122,16 @@ Each step passes `bunx vitest run` + `tsgo`. Add a `RECENT_HIGHLIGHTS` line afte
 - Open a live game nobody's watching: plays visible in ~150–300 ms (was: full ESPN round trip, often 1–3 s).
 - New single play: on screen within ~1–1.5 s of ESPN publishing (lead ping 1 s + realtime), drawn in one frame instead of a 100-row re-render.
 - Bunch of 4: all four visible within ~1.2 s, each with its own arrival.
+
+
+---
+
+## Part 2 (2026-11-09): faster sources — SHIPPED
+
+ESPN publishes plays ~30-45 s after they happen; the app already checked ESPN about once a second while a game is watched, so the wait was ESPN's, not ours.
+
+- **NBA and NHL plays** now come from the leagues' own live feeds (the same files the NBA and NHL apps read), rewritten into the exact shape the app already uses. Details in docs/phone-session-changes.md part T.
+- **MLB** was already on its league feed.
+- **NFL / college football:** no free faster source exists (NFL's API needs a login token; its old public game feed is gone; mid-priced paid feeds quote 20-30 s behind the broadcast, no better than ESPN). Only Sportradar is truly faster, at enterprise pricing.
+- **ESPN fresh-copy reads:** built and being tested side by side on live games; switch it on in Site Admin once the panel says the fresh copy is ahead.
+- **Next:** the early "play in progress" card and streamed reveal (looks-faster polish), then a lag readout using the stored play time (`wallclock`) vs when the play reached the app.

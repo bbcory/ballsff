@@ -264,7 +264,14 @@ async function getJson<T>(url: string, timeoutMs = 7_000): Promise<T | null> {
   if (!hostUsable(host)) return null;
   try {
     const { englishSportsUrl } = await import("./sports-language");
-    const res = await fetch(englishSportsUrl(url), {
+    let target = englishSportsUrl(url);
+    // Fresh-copy reads (Site Admin switch, tested first — see espn-fresh.server.ts).
+    const { espnFreshOn, isEspnApiUrl } = await import("./espn-fresh.server");
+    if (isEspnApiUrl(target) && (await espnFreshOn())) {
+      const { addFresh } = await import("./espn-fresh");
+      target = addFresh(target);
+    }
+    const res = await fetch(target, {
       signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: "application/json", "user-agent": "curl/8.5.0", "accept-language": "en-US,en;q=0.9" },
     });
@@ -1028,6 +1035,145 @@ export function textLeadAthlete(
   return match ? { ...match, role: match.statGroup ?? "" } : null;
 }
 
+type FastPlayRow = import("./fast-live.server").FastPlay & Partial<Omit<import("./nba-feed").NbaPlay, keyof import("./fast-live.server").FastPlay>>;
+
+interface NbaGameRow {
+  home_code?: string | null;
+  away_code?: string | null;
+  home_name?: string | null;
+  away_name?: string | null;
+  status?: string | null;
+}
+
+/**
+ * The general feed's roster for one game (athlete id, name, jersey, side), used
+ * to put general-feed IDs and names on the NBA's / NHL's own plays. Read at most every
+ * 5 minutes per game; every minute while a listed league player is unresolved.
+ */
+const espnRosterCache = new Map<string, { at: number; ttl: number; athletes: import("./nba-feed").EspnRosterAthlete[] }>();
+
+async function espnRosterByJersey(sport: SportKey, externalId: string, codes: { home: string; away: string }) {
+  const cached = espnRosterCache.get(externalId);
+  if (cached && Date.now() - cached.at < cached.ttl) return cached.athletes;
+  const json = await getJsonAny<{
+    boxscore?: { players?: Array<{ homeAway?: string; team?: { abbreviation?: string }; statistics?: Array<{ athletes?: Array<{ athlete?: { id?: string; displayName?: string; jersey?: string } }> }> }> };
+  }>(mirrors(`${feedPath(sport)}/summary`, `event=${encodeURIComponent(externalId)}`));
+  if (!json) return cached?.athletes ?? [];
+  const seen = new Set<string>();
+  const athletes: import("./nba-feed").EspnRosterAthlete[] = [];
+  for (const team of json.boxscore?.players ?? []) {
+    const abbr = team.team?.abbreviation ?? "";
+    const side = team.homeAway === "home" || team.homeAway === "away"
+      ? team.homeAway
+      : abbr && abbr === codes.home ? "home" : abbr && abbr === codes.away ? "away" : null;
+    if (!side) continue;
+    for (const group of team.statistics ?? []) {
+      for (const row of group.athletes ?? []) {
+        const a = row.athlete;
+        if (!a?.id || seen.has(a.id)) continue;
+        seen.add(a.id);
+        athletes.push({ id: a.id, name: a.displayName ?? "", jersey: a.jersey ?? "", side });
+      }
+    }
+  }
+  if (espnRosterCache.size > 200) espnRosterCache.clear();
+  espnRosterCache.set(externalId, { at: Date.now(), ttl: 300_000, athletes });
+  return athletes;
+}
+
+/**
+ * NBA / NHL plays from the league's own feed (seconds after the whistle
+ * instead of ~30-45 s), rewritten by nba-feed.ts / nhl-feed.ts into the
+ * general feed's wording, fields and athlete IDs. "skip" = another refresh
+ * holds this game's turn right now. null = unavailable (caller falls back to
+ * the general feed).
+ */
+async function syncLeaguePlays(
+  sport: "nba" | "nhl",
+  db: Awaited<ReturnType<typeof admin>>,
+  externalId: string,
+  feedId: string,
+  row: NbaGameRow,
+): Promise<FastPlayRow[] | null | "skip"> {
+  // The league feed only takes a game over from tip-off / puck drop. A game
+  // already under way (or finished) on the general feed stays there: play
+  // numbers differ between the feeds, and alerts, Moments and graded plays are
+  // keyed by them, so switching mid-game could re-send alerts. The same rule
+  // keeps a game that fell back to the general feed (leagueFeedStalled) there
+  // for the rest of the night. A play or two from the general feed is fine.
+  const playCount = async (league: boolean) => {
+    const q = db.from("game_plays").select("id", { count: "exact", head: true }).eq("sport", sport).eq("external_game_id", externalId);
+    const { count } = await (league ? q.eq("source", "league") : q.neq("source", "league"));
+    return count ?? 0;
+  };
+  if ((await playCount(true)) === 0 && (await playCount(false)) > 3) return null;
+  // The league's file is shared by every viewer of the game: one read every
+  // 2 s per game, whoever is watching (the NBA's rate-limits hard bursts).
+  const { claimRefresh } = await import("./shared-refresh.server");
+  if (!await claimRefresh(`feed-${sport}-pbp:${externalId}`, 2000)) return "skip";
+
+  const codes = { home: row.home_code ?? "", away: row.away_code ?? "" };
+  // Stored names are the general feed's short names ("Celtics", "Maple Leafs").
+  const names = { home: (row.home_name ?? "").trim(), away: (row.away_name ?? "").trim() };
+  const fast = await import("./fast-live.server");
+  const markUnresolved = (people: Map<number, { id: string | null }>) => {
+    // A league player with no general-feed match: look again in a minute
+    // (late call-ups appear in the general box score late).
+    if ([...people.values()].some((p) => p.id === null)) {
+      const c = espnRosterCache.get(externalId);
+      if (c) c.ttl = 60_000;
+    }
+  };
+
+  if (sport === "nba") {
+    const feed = await fast.fetchNbaFeed(feedId).catch(() => null);
+    if (!feed) return null;
+    const { bridgeNbaRoster, buildNbaPlays } = await import("./nba-feed");
+    const espn = await espnRosterByJersey(sport, externalId, codes).catch(() => []);
+    const { people, sideOfTeam } = bridgeNbaRoster(feed.box, espn);
+    markUnresolved(people);
+    const plays = buildNbaPlays(feed.actions, { people, sideOfTeam, codes, names });
+    return identityOk(sport, externalId, plays) ? plays : null;
+  }
+
+  const feed = await fast.fetchNhlFeed(feedId).catch(() => null);
+  if (!feed) return null;
+  const { bridgeNhlRoster, buildNhlPlays } = await import("./nhl-feed");
+  const espn = await espnRosterByJersey(sport, externalId, codes).catch(() => []);
+  const { people, sideOfTeam } = bridgeNhlRoster(feed, espn);
+  markUnresolved(people);
+  const plays = buildNhlPlays(feed, { people, sideOfTeam, codes, names });
+  return identityOk(sport, externalId, plays) ? plays : null;
+}
+
+/**
+ * Guard for the jersey bridge: if most named players on the league feed's
+ * plays didn't resolve to a general-feed athlete ID (headshots, stat lines,
+ * Moments and fantasy marks all key on it), keep the game on the general feed.
+ */
+function identityOk(sport: SportKey, externalId: string, plays: FastPlayRow[]) {
+  if (plays.length === 0) return false;
+  const named = plays.filter((p) => p.athleteName);
+  if (named.length < 5) return true;
+  const resolved = named.filter((p) => p.athleteId).length;
+  if (resolved / named.length >= 0.6) return true;
+  console.warn(`[scores] ${sport} league feed: only ${resolved}/${named.length} players matched, staying on the general feed`, externalId);
+  return false;
+}
+
+/** A live NBA/NHL game whose newest league-feed play is 3+ minutes old. */
+async function leagueFeedStalled(db: Awaited<ReturnType<typeof admin>>, sport: SportKey, externalId: string) {
+  if (sport !== "nba" && sport !== "nhl") return false;
+  const [{ data: game }, { data: last }] = await Promise.all([
+    db.from("sport_games").select("status").eq("sport", sport).eq("external_id", externalId).maybeSingle(),
+    db.from("game_plays").select("created_at").eq("sport", sport).eq("external_game_id", externalId).eq("source", "league")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (game?.status !== "in" || !last?.created_at) return false;
+  return Date.now() - new Date(last.created_at as string).getTime() > 180_000;
+}
+
+
 /**
  * Play-by-play straight from the league's own feed, when it publishes readable
  * play text. Returns false when that path is unavailable so the caller falls
@@ -1039,19 +1185,26 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
   const db = await admin();
   const { data: row } = await db
     .from("sport_games")
-    .select("feed_id, home_code, away_code")
+    .select("feed_id, home_code, away_code, home_name, away_name, status")
     .eq("sport", sport)
     .eq("external_id", externalId)
     .maybeSingle();
   const feedId = row?.feed_id as string | null | undefined;
   if (!feedId) return false;
 
-  const plays = await fetchFastPlays(
-    sport,
-    feedId,
-    (row?.home_code as string) ?? "",
-    (row?.away_code as string) ?? "",
-  ).catch(() => null);
+  let plays: FastPlayRow[] | null;
+  if (sport === "nba" || sport === "nhl") {
+    const league = await syncLeaguePlays(sport, db, externalId, feedId, row as NbaGameRow);
+    if (league === "skip") return true;
+    plays = league;
+  } else {
+    plays = await fetchFastPlays(
+      sport,
+      feedId,
+      (row?.home_code as string) ?? "",
+      (row?.away_code as string) ?? "",
+    ).catch(() => null);
+  }
   if (!plays || plays.length === 0) return false;
 
   const season = new Date().getFullYear();
@@ -1073,10 +1226,17 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     home_score: p.homeScore,
     away_score: p.awayScore,
     drive_id: null,
-    wallclock: null,
+    wallclock: p.wallclock ?? null,
     athlete_id: p.athleteId,
     athlete_name: p.athleteName,
     athlete_role: p.athleteRole,
+    shooting_play: p.shootingPlay ?? null,
+    shot_made: p.shotMade ?? null,
+    shot_distance: p.shotDistance ?? null,
+    score_value: p.scoreValue ?? null,
+    assist_name: p.assistName ?? null,
+    coord_x: p.coordX ?? null,
+    coord_y: p.coordY ?? null,
     source: "league",
   }));
   const { onlyChanged, rememberWritten } = await import("./write-diff.server");
@@ -1296,7 +1456,15 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
       .eq("sport", sport)
       .eq("external_game_id", externalId)
       .eq("source", "league");
-    if ((count ?? 0) > 0) return { ok: false, plays: 0 };
+    if ((count ?? 0) > 0) {
+      // NBA/NHL: if the league feed has gone quiet on a live game for 3 minutes and
+      // still isn't answering, hand the game back to the general feed rather
+      // than freezing it. Its plays are replaced wholesale, so the two feeds
+      // never mix.
+      if (!(await leagueFeedStalled(db, sport, externalId))) return { ok: false, plays: 0 };
+      console.warn(`[scores] ${sport} league feed stalled, back to general feed`, externalId);
+      await db.from("game_plays").delete().eq("sport", sport).eq("external_game_id", externalId).eq("source", "league");
+    }
   }
 
   const [json, corePlays] = await Promise.all([getJsonAny<{
@@ -1321,6 +1489,25 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
   }>(mirrors(`${feedPath(sport, competition)}/summary`, `event=${encodeURIComponent(externalId)}`)),
     fetchCorePlays(feedPath(sport, competition), externalId)]);
   if (!json) return { ok: false, plays: 0 };
+  // While the fresh-copy switch is off, sample live games side by side (at most
+  // one sample every 15 s app-wide, after the response is sent).
+  if (json.header?.competitions?.[0]?.status?.type?.state === "in") {
+    const { runInBackground } = await import("./background.server");
+    const path = feedPath(sport, competition);
+    const [group, league] = path.split("/");
+    const useCore = Math.random() < 0.5 && Boolean(group && league) && path.split("/").length === 2;
+    runInBackground(async () => {
+      const { sampleEspnFresh } = await import("./espn-fresh.server");
+      const { englishSportsUrl } = await import("./sports-language");
+      const { summaryPlayCount, corePlayCount } = await import("./espn-fresh");
+      const id = encodeURIComponent(externalId);
+      if (useCore) {
+        await sampleEspnFresh("core", englishSportsUrl(`https://sports.core.api.espn.com/v2/sports/${group}/leagues/${league}/events/${id}/competitions/${id}/plays?limit=1000`), corePlayCount);
+      } else {
+        await sampleEspnFresh("summary", englishSportsUrl(`https://site.api.espn.com/apis/site/v2/sports/${path}/summary?event=${id}`), summaryPlayCount);
+      }
+    });
+  }
   // The core play list is the same ESPN feed, published several plays sooner.
   // Index-ordered sports take it whole only when it extends the summary's list
   // exactly; sequence-numbered (football) feeds just gain the newer plays.

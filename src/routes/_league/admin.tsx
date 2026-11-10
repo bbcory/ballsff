@@ -1,6 +1,7 @@
 import { askConfirm } from "@/components/confirm-host";
 import { getAutoRankSettings, setAutoRank } from "@/lib/auto-rank.functions";
 import { DesignSwitch, SpeedReadoutSwitch } from "@/components/admin/design-switch";
+import { EspnFreshSwitch } from "@/components/admin/espn-fresh-switch";
 import { PffSwitch } from "@/components/admin/pff-switch";
 import { PointsAdjuster } from "@/components/admin/points-adjuster";
 import { useState, type ReactNode } from "react";
@@ -478,6 +479,7 @@ function OwnerTools() {
       <DesignSwitch />
       <SpeedReadoutSwitch />
       <PffSwitch />
+      <EspnFreshSwitch />
 
 
       <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
