@@ -14,6 +14,7 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - **Upload:** `x-post.ts` sends `media_type` with the JSON upload and falls back to multipart form data on 400/415/422. Failure messages now carry X's own detail (`xErrorDetail`), name upload vs post, and spell out credits / Read+Write permission / duplicate. New `checkXAccount` (GET /2/users/me, reads `x-access-level` → flags read-only tokens) + pure `readAccountCheck`. Tests: `tests/x-post-errors.test.ts`.
 - **Retry:** `retryFailedX` puts last-week failed X posts back to approved (Missed ones move to now; ones without a saved graphic go back to ready) and runs publishDue. Server fns `checkXConnection`, `retryFailedXPosts` (admin).
 - **Calendar UI:** the three conditional banners are replaced by one always-on admin `XStatus` panel (working / reason, keys, poster last run, last post on X, latest failure reason, Check X, Retry N).
+- **Approve all (X only, follow-up):** the button is "Approve all X (n)" and walks only the X posts in the queue; TikTok posts stay in Review.
 - **Approve all:** the approval-queue card has Review and Approve all. Approve all (askConfirm) walks the queue in the editor with `auto`: waits until the post's facts have loaded and held still 1.5 s (gives up after 30 s), approves it as it stands (no clipboard/Photos for hand-posted TikTok), logs problems and moves on; summary toast at the end; Stop closes the run.
 - No migration.
 

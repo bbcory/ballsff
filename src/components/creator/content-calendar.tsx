@@ -112,19 +112,21 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
     const { ok, failed } = autoLog.current;
     autoLog.current = { ok: 0, failed: [] };
     if (failed.length) toast.error(`Approved ${ok} · ${failed.length} need a look`, { description: failed.slice(0, 3).map((f) => `${f.title}: ${f.reason}`).join("\n"), duration: 12_000 });
-    else toast.success(`Approved all ${ok}`);
+    else toast.success(`Approved all ${ok} X post${ok === 1 ? "" : "s"}`);
   }
+  // Approve all covers X only: X posts publish themselves; TikTok is posted by hand, so it stays in Review.
+  const queueX = queue.filter((r) => r.platform === "x");
   async function approveAll() {
-    const n = queue.length;
+    const n = queueX.length;
     if (!n) return;
     const ok = await askConfirm({
-      title: `Approve all ${n} post${n === 1 ? "" : "s"}?`,
-      description: "Each one opens, its graphic is made and it's approved as it stands. X posts then go out at their times. Keep this screen open until it finishes.",
-      confirmLabel: "Approve all",
+      title: `Approve all ${n} X post${n === 1 ? "" : "s"}?`,
+      description: "Each one opens, its graphic is made and it's approved as it stands. They go out on X at their scheduled times (right away if the time has passed). Keep this screen open until it finishes.",
+      confirmLabel: "Approve all X",
     });
     if (!ok) return;
     autoLog.current = { ok: 0, failed: [] };
-    setReview({ ids: queue.map((r) => r.id), at: 0, auto: true });
+    setReview({ ids: queueX.map((r) => r.id), at: 0, auto: true });
   }
   const linked = useRef(false);
   useEffect(() => {
@@ -170,10 +172,10 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
 
     {queue.length > 0 && <div className="flex w-full flex-wrap items-center gap-3 rounded-2xl border border-warning/50 bg-surface p-3 sm:p-4">
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-warning/15 font-display text-2xl text-warning">{queue.length}</span>
-      <span className="min-w-0 flex-1"><span className="block font-semibold">{queue.length === 1 ? "1 post needs your approval" : `${queue.length} posts need your approval`}</span><span className="mt-0.5 block text-xs text-muted-foreground">Next: {queue[0]!.title} · {niceDay(queue[0]!.day)} {label12(queue[0]!.post_time)} ET. Review them one by one, or approve them all as they stand.</span></span>
+      <span className="min-w-0 flex-1"><span className="block font-semibold">{queue.length === 1 ? "1 post needs your approval" : `${queue.length} posts need your approval`}</span><span className="mt-0.5 block text-xs text-muted-foreground">Next: {queue[0]!.title} · {niceDay(queue[0]!.day)} {label12(queue[0]!.post_time)} ET. {queueX.length > 0 ? `Approve all X posts in one tap${queue.length > queueX.length ? "; TikTok posts stay in Review" : ""}.` : "TikTok posts are reviewed one by one."}</span></span>
       <span className="flex w-full shrink-0 gap-2 sm:w-auto">
         <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setReview({ ids: queue.map((r) => r.id), at: 0 })}><Check className="h-4 w-4" />Review</Button>
-        <Button className="flex-1 sm:flex-none" onClick={() => void approveAll()}><CheckCheck className="h-4 w-4" />Approve all</Button>
+        {queueX.length > 0 && <Button className="flex-1 sm:flex-none" onClick={() => void approveAll()}><CheckCheck className="h-4 w-4" />Approve all X ({queueX.length})</Button>}
       </span>
     </div>}
 
@@ -477,7 +479,7 @@ function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, 
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2">
         <Button size="icon" variant="ghost" aria-label="Close editor" onClick={onClose}><Close className="h-5 w-5" /></Button>
         <AppBadge platform={row.platform} /><p className="min-w-0 flex-1 truncate font-semibold">{position && <span className="mr-1.5 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-bold text-dynasty">{position.at} of {position.total}</span>}{row.title} <span className="font-normal text-muted-foreground">· {niceDay(row.day)} {label12(row.post_time)} ET</span></p>
-        {auto ? <><span className="inline-flex items-center gap-1.5 rounded-lg bg-dynasty/15 px-3 py-2 text-sm font-bold text-dynasty"><CheckCheck className="h-4 w-4 animate-pulse" />Approving all…</span><Button variant="outline" onClick={onClose}>Stop</Button></> : null}
+        {auto ? <><span className="inline-flex items-center gap-1.5 rounded-lg bg-dynasty/15 px-3 py-2 text-sm font-bold text-dynasty"><CheckCheck className="h-4 w-4 animate-pulse" />Approving all X…</span><Button variant="outline" onClick={onClose}>Stop</Button></> : null}
         {!auto && admin && position && <Button variant="ghost" disabled={busy} onClick={() => void skip()}><SkipForward className="h-4 w-4" />Skip</Button>}
         {auto ? null : admin ? <Button disabled={busy} onClick={() => void go("approve")}><Check className="h-4 w-4" />{busy ? "Saving…" : row.platform === "x" ? (position && position.at < position.total ? "Approve & next" : "Approve & schedule") : handPost ? (position && position.at < position.total ? "Approve, save & next" : "Approve & save") : position && position.at < position.total ? "Approve & next" : "Approve"}</Button> : mine ? <Button disabled={busy} onClick={() => void go("submit")}><Send className="h-4 w-4" />{busy ? "Sending…" : "Submit for approval"}</Button> : null}
       </div>
