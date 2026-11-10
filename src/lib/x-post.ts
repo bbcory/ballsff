@@ -52,25 +52,74 @@ const POST_URL = "https://api.x.com/2/tweets";
 /** X's image limit is 5 MB. */
 export const X_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-function explain(status: number, body: string) {
+/** X's own words from an error body ("detail" / "title" / v1 "errors[0].message"), trimmed. */
+export function xErrorDetail(body: string) {
+  try {
+    const j = JSON.parse(body) as { detail?: string; title?: string; errors?: Array<{ message?: string; detail?: string }> };
+    const text = j.detail || j.errors?.[0]?.message || j.errors?.[0]?.detail || j.title || "";
+    return text.replace(/\s+/g, " ").trim().slice(0, 160);
+  } catch {
+    return body.replace(/\s+/g, " ").trim().slice(0, 160);
+  }
+}
+
+export function explain(status: number, body: string) {
+  const detail = xErrorDetail(body);
   if (status === 401) return "X rejected the keys. Check the four X_ secrets in Lovable Cloud.";
-  if (status === 402 || /credits?|payment|billing/i.test(body)) return "X needs credit on the developer account before it will post.";
-  if (status === 403) return "X refused the post (the app needs Read and Write permission, or the text was flagged as a duplicate).";
+  if (status === 402 || /credits?|payment|billing|insufficient|balance/i.test(body)) return "X needs credit on the developer account before it will post (console.x.com → Billing).";
+  if (status === 403) {
+    if (/duplicate/i.test(body)) return "X refused the post as a duplicate of a recent one.";
+    if (/oauth1|permission|not permitted|forbidden|read-only|access level/i.test(body)) return "X refused the post: the app's permission must be Read and Write, then make a new access token and update X_ACCESS_TOKEN / X_ACCESS_SECRET.";
+    return `X refused the post (403)${detail ? `: ${detail}` : ""}.`;
+  }
   if (status === 429) return "X rate limit hit. It will retry on the next run.";
-  return `X didn't accept the post (${status}).`;
+  return `X didn't accept the post (${status})${detail ? `: ${detail}` : ""}.`;
+}
+
+/** "image/png" / "image/jpeg" from the first bytes of a base64 image. */
+export function imageMime(imageBase64: string) {
+  return imageBase64.startsWith("/9j/") ? "image/jpeg" : "image/png";
+}
+
+function bytesFromBase64(b64: string) {
+  const raw = atob(b64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+/**
+ * Upload one image. JSON (base64) first; if X turns that format down, the same
+ * image again as multipart form data (the other format X documents). Neither
+ * body is part of the OAuth 1.0a signature.
+ */
+async function uploadImage(keys: XKeys, imageBase64: string): Promise<string> {
+  const media_type = imageMime(imageBase64);
+  const asJson = await fetch(MEDIA_URL, {
+    method: "POST",
+    headers: { Authorization: await oauthHeader("POST", MEDIA_URL, keys), "Content-Type": "application/json" },
+    body: JSON.stringify({ media: imageBase64, media_category: "tweet_image", media_type }),
+  });
+  let text = await asJson.text();
+  let res = asJson;
+  if (!asJson.ok && [400, 415, 422].includes(asJson.status)) {
+    const form = new FormData();
+    form.append("media", new Blob([bytesFromBase64(imageBase64)], { type: media_type }), media_type === "image/jpeg" ? "post.jpg" : "post.png");
+    form.append("media_category", "tweet_image");
+    form.append("media_type", media_type);
+    res = await fetch(MEDIA_URL, { method: "POST", headers: { Authorization: await oauthHeader("POST", MEDIA_URL, keys) }, body: form });
+    text = await res.text();
+  }
+  if (!res.ok) throw new Error(`Image upload: ${explain(res.status, text)}`);
+  const parsed = JSON.parse(text) as { data?: { id?: string }; media_id_string?: string };
+  const mediaId = parsed.data?.id ?? parsed.media_id_string;
+  if (!mediaId) throw new Error("X didn't return the uploaded image.");
+  return mediaId;
 }
 
 /** Upload one image and publish a post with it. Returns the new post's id and link. */
 export async function postImageToX(keys: XKeys, imageBase64: string, text: string) {
-  const up = await fetch(MEDIA_URL, {
-    method: "POST",
-    headers: { Authorization: await oauthHeader("POST", MEDIA_URL, keys), "Content-Type": "application/json" },
-    body: JSON.stringify({ media: imageBase64, media_category: "tweet_image" }),
-  });
-  const upText = await up.text();
-  if (!up.ok) throw new Error(explain(up.status, upText));
-  const mediaId = (JSON.parse(upText) as { data?: { id?: string } }).data?.id;
-  if (!mediaId) throw new Error("X didn't return the uploaded image.");
+  const mediaId = await uploadImage(keys, imageBase64);
   const res = await fetch(POST_URL, {
     method: "POST",
     headers: { Authorization: await oauthHeader("POST", POST_URL, keys), "Content-Type": "application/json" },
@@ -80,6 +129,40 @@ export async function postImageToX(keys: XKeys, imageBase64: string, text: strin
   if (!res.ok) throw new Error(explain(res.status, body));
   const id = (JSON.parse(body) as { data?: { id?: string } }).data?.id ?? "";
   return { id, url: id ? `https://x.com/i/web/status/${id}` : null };
+}
+
+export interface XAccountCheck {
+  ok: boolean;
+  username: string | null;
+  /** From X's x-access-level header: "read", "read-write", "read-write-directmessages". */
+  access: string | null;
+  message: string;
+}
+
+/** Pure: turn the account lookup's response into a plain answer. */
+export function readAccountCheck(status: number, body: string, access: string | null): XAccountCheck {
+  if (status >= 200 && status < 300) {
+    let username: string | null = null;
+    try { username = (JSON.parse(body) as { data?: { username?: string } }).data?.username ?? null; } catch { /* keep null */ }
+    const canPost = !access || /write/i.test(access);
+    return {
+      ok: canPost,
+      username,
+      access,
+      message: canPost
+        ? `Connected${username ? ` as @${username}` : ""}. The keys work and can post.`
+        : `Connected${username ? ` as @${username}` : ""}, but the access token is read-only. In the X developer console set the app's permission to Read and Write, make a new access token, and update X_ACCESS_TOKEN / X_ACCESS_SECRET.`,
+    };
+  }
+  return { ok: false, username: null, access, message: explain(status, body) };
+}
+
+const ME_URL = "https://api.x.com/2/users/me";
+
+/** Check the keys without posting anything: who they belong to and whether they can post. */
+export async function checkXAccount(keys: XKeys): Promise<XAccountCheck> {
+  const res = await fetch(ME_URL, { headers: { Authorization: await oauthHeader("GET", ME_URL, keys) } });
+  return readAccountCheck(res.status, await res.text(), res.headers.get("x-access-level"));
 }
 
 /**

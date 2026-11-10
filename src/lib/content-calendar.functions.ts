@@ -297,3 +297,29 @@ export const markCalendarPosted = createServerFn({ method: "POST" })
     await conn.from("content_calendar").update({ status: "posted", posted_by: context.userId, posted_at: now(), post_url: data.url, updated_at: now() }).eq("id", data.id);
     return { ok: true };
   });
+
+/** Site admin: check the X keys without posting (who they belong to, whether they can post) and the auto-poster's state. */
+export const checkXConnection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    if (!admin) throw new Error("Only the admin checks X.");
+    const { xKeysFrom, checkXAccount } = await import("./x-post");
+    const keys = xKeysFrom(process.env as Record<string, string | undefined>);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: lock } = await supabaseAdmin.from("job_locks").select("last_run_at, last_result").eq("job", "social-publish").maybeSingle();
+    const poster = { lastRun: (lock?.last_run_at as string | null) ?? null, lastResult: (lock?.last_result as string | null) ?? null };
+    if (!keys) return { ok: false, message: "X isn't connected: add X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN and X_ACCESS_SECRET in Lovable Cloud secrets.", poster };
+    const account = await checkXAccount(keys).catch((e) => ({ ok: false, username: null, access: null, message: e instanceof Error ? `Couldn't reach X: ${e.message}` : "Couldn't reach X." }));
+    return { ok: account.ok, message: account.message, poster };
+  });
+
+/** Site admin: send every failed X post from the last week again (missed ones move to now). */
+export const retryFailedXPosts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { admin } = await roles(context as unknown as Ctx);
+    if (!admin) throw new Error("Only the admin posts to X.");
+    const s = await import("./content-calendar.server");
+    return s.retryFailedX();
+  });

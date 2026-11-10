@@ -362,6 +362,61 @@ export async function publishDue(now = Date.now()) {
   return { due: rows.length, posted, failed };
 }
 
+/**
+ * Backup trigger for the X poster, called every minute from the live-scores
+ * job (which is known to run): if an approved X post is due, run the same
+ * publishDue under the same "social-publish" lock, so a missing or broken
+ * 2-minute schedule can never leave approved posts sitting. One cheap count
+ * when nothing is due.
+ */
+export async function kickXPublisher(now = Date.now()) {
+  const conn = await db();
+  const { count } = await conn
+    .from("content_calendar")
+    .select("id", { count: "exact", head: true })
+    .eq("platform", "x")
+    .eq("status", "approved")
+    .lte("post_at", new Date(now).toISOString());
+  if (!count) return { kicked: false as const };
+  const { runJob } = await import("./job-guard.server");
+  const out = await runJob("social-publish", 110_000, () => publishDue(now));
+  return out.skipped ? { kicked: false as const } : { kicked: true as const, ...out.result };
+}
+
+/**
+ * Admin: send every failed X post from the last 7 days again. A post that was
+ * marked Missed (too late) is moved to now first, so it's inside its window.
+ */
+export async function retryFailedX(now = Date.now()) {
+  const conn = await db();
+  const { data } = await conn
+    .from("content_calendar")
+    .select("id, post_at, kind, image_path")
+    .eq("platform", "x")
+    .eq("status", "failed")
+    .gte("post_at", new Date(now - 7 * 86_400_000).toISOString());
+  const rows = (data ?? []) as Array<{ id: string; post_at: string; kind: string; image_path: string | null }>;
+  let queued = 0, needsApproval = 0;
+  for (const r of rows) {
+    // No saved graphic: it has to be approved again (the graphic is made at approval).
+    if (!r.image_path) {
+      await conn.from("content_calendar").update({ status: "ready", error: "Approve this one again — its graphic wasn't saved.", updated_at: new Date(now).toISOString() }).eq("id", r.id).eq("status", "failed");
+      needsApproval++;
+      continue;
+    }
+    const late = now - Date.parse(r.post_at) > lateWindowMs(r.kind);
+    await conn.from("content_calendar").update({
+      status: "approved", error: null, updated_at: new Date(now).toISOString(),
+      ...(late ? { post_at: new Date(now).toISOString() } : {}),
+    }).eq("id", r.id).eq("status", "failed");
+    queued++;
+  }
+  if (!queued) return { queued, needsApproval, due: 0, posted: 0, failed: 0 };
+  const { runJob } = await import("./job-guard.server");
+  const out = await runJob("social-publish", 110_000, () => publishDue(now));
+  return { queued, needsApproval, ...(out.skipped ? { due: queued, posted: 0, failed: 0 } : out.result) };
+}
+
 /* --------------------------------------------------------- big moments */
 
 const MOMENTS_PER_DAY = 6;

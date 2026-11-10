@@ -2,11 +2,12 @@ import { xLength } from "@/lib/x-post";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, LayoutGrid, Pencil, RefreshCw, Send, SkipForward, Undo2, UserRound, X as Close } from "lucide-react";
+import { BookOpen, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, LayoutGrid, Pencil, RefreshCw, Send, SkipForward, Undo2, UserRound, X as Close } from "lucide-react";
 import { toast } from "sonner";
 import { getGuestLab } from "@/lib/guest-lab.functions";
 import { saveImageToPhotos } from "@/lib/median-native";
-import { approveCalendarItem, assignCalendarRange, getCalendarTeam, getContentCalendar, markCalendarPosted, postCalendarNow, refreshCalendarItem, submitCalendarItem, updateCalendarItem } from "@/lib/content-calendar.functions";
+import { approveCalendarItem, assignCalendarRange, checkXConnection, getCalendarTeam, getContentCalendar, markCalendarPosted, postCalendarNow, refreshCalendarItem, retryFailedXPosts, submitCalendarItem, updateCalendarItem } from "@/lib/content-calendar.functions";
+import { askConfirm } from "@/components/confirm-host";
 import { addDays, captionFromFacts, easternDay, isTradeKind, PLAN_PRINCIPLES, PLATFORMS, POSTING_RESEARCH, slotTitle, TRADE_KINDS, type Platform, type SlotKind } from "@/lib/content-plan";
 import { isAppKind, isFanKind, SPORT_LABEL } from "@/lib/app-post-kinds";
 import { GRAPHIC_LOOKS, templateInfo, type GraphicTemplate } from "./graphic-model";
@@ -100,7 +101,31 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
   const qq = useQuery({ queryKey: ["creator", "calendar", "queue", queueRange.from, queueRange.to], queryFn: () => load({ data: queueRange }), staleTime: 20_000, refetchInterval: 60_000 });
   const queue = qq.data?.admin ? needsApproval(qq.data.rows) : [];
   // Review mode walks the queue in the editor: approve or skip, and the next post opens by itself.
-  const [review, setReview] = useState<{ ids: string[]; at: number } | null>(null);
+  const [review, setReview] = useState<{ ids: string[]; at: number; auto?: boolean } | null>(null);
+  // Approve all: what happened to each post, for the summary at the end.
+  const autoLog = useRef<{ ok: number; failed: { title: string; reason: string }[] }>({ ok: 0, failed: [] });
+  function onAutoResult(title: string, reason: string | null) {
+    if (reason) autoLog.current.failed.push({ title, reason });
+    else autoLog.current.ok++;
+  }
+  function finishAuto() {
+    const { ok, failed } = autoLog.current;
+    autoLog.current = { ok: 0, failed: [] };
+    if (failed.length) toast.error(`Approved ${ok} · ${failed.length} need a look`, { description: failed.slice(0, 3).map((f) => `${f.title}: ${f.reason}`).join("\n"), duration: 12_000 });
+    else toast.success(`Approved all ${ok}`);
+  }
+  async function approveAll() {
+    const n = queue.length;
+    if (!n) return;
+    const ok = await askConfirm({
+      title: `Approve all ${n} post${n === 1 ? "" : "s"}?`,
+      description: "Each one opens, its graphic is made and it's approved as it stands. X posts then go out at their times. Keep this screen open until it finishes.",
+      confirmLabel: "Approve all",
+    });
+    if (!ok) return;
+    autoLog.current = { ok: 0, failed: [] };
+    setReview({ ids: queue.map((r) => r.id), at: 0, auto: true });
+  }
   const linked = useRef(false);
   useEffect(() => {
     if (linked.current || !qq.data) return;
@@ -118,7 +143,7 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
   function nextInReview() {
     if (!review) return;
     const at = review.at + 1;
-    if (at >= review.ids.length) { setReview(null); toast.success("All caught up"); return; }
+    if (at >= review.ids.length) { setReview(null); if (review.auto) finishAuto(); else toast.success("All caught up"); return; }
     setReview({ ...review, at });
   }
   const lab = useServerFn(getGuestLab);
@@ -143,11 +168,14 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
       <Button variant="outline" onClick={() => setResearch(true)}><BookOpen className="h-4 w-4" />Why these times</Button>
     </header>
 
-    {queue.length > 0 && <button type="button" onClick={() => setReview({ ids: queue.map((r) => r.id), at: 0 })} className="flex w-full items-center gap-3 rounded-2xl border border-warning/50 bg-surface p-3 text-left sm:p-4">
+    {queue.length > 0 && <div className="flex w-full flex-wrap items-center gap-3 rounded-2xl border border-warning/50 bg-surface p-3 sm:p-4">
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-warning/15 font-display text-2xl text-warning">{queue.length}</span>
-      <span className="min-w-0 flex-1"><span className="block font-semibold">{queue.length === 1 ? "1 post needs your approval" : `${queue.length} posts need your approval`}</span><span className="mt-0.5 block text-xs text-muted-foreground">Next: {queue[0]!.title} · {niceDay(queue[0]!.day)} {label12(queue[0]!.post_time)} ET. Approve or skip each one and the next opens by itself.</span></span>
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-dynasty px-3 py-2 text-sm font-bold text-background"><Check className="h-4 w-4" />Review</span>
-    </button>}
+      <span className="min-w-0 flex-1"><span className="block font-semibold">{queue.length === 1 ? "1 post needs your approval" : `${queue.length} posts need your approval`}</span><span className="mt-0.5 block text-xs text-muted-foreground">Next: {queue[0]!.title} · {niceDay(queue[0]!.day)} {label12(queue[0]!.post_time)} ET. Review them one by one, or approve them all as they stand.</span></span>
+      <span className="flex w-full shrink-0 gap-2 sm:w-auto">
+        <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setReview({ ids: queue.map((r) => r.id), at: 0 })}><Check className="h-4 w-4" />Review</Button>
+        <Button className="flex-1 sm:flex-none" onClick={() => void approveAll()}><CheckCheck className="h-4 w-4" />Approve all</Button>
+      </span>
+    </div>}
 
     {next && <button type="button" onClick={() => setOpen(next.id)} className="cal-next flex w-full items-center gap-3 rounded-2xl border border-dynasty/40 p-3 text-left sm:p-4">
       <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-surface-2"><Clock className="h-4 w-4 text-dynasty" /><span className="mt-0.5 text-[10px] font-bold text-dynasty">NEXT</span></span>
@@ -155,9 +183,7 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
       <StatusPill status={next.status} />
     </button>}
 
-    {q.data?.admin && q.data.xConnected && q.data.publisher && (!q.data.publisher.lastRun || Date.now() - Date.parse(q.data.publisher.lastRun) > 10 * 60_000) && <p className="rounded-xl border border-destructive/40 bg-surface p-3 text-sm"><b>The X auto-poster isn't running.</b> <span className="text-muted-foreground">{q.data.publisher.lastRun ? `Last run ${new Date(q.data.publisher.lastRun).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET.` : "It has never run."} Approved posts go out when you open this screen until it's fixed. Publish in Lovable so its schedule is set up.</span></p>}
-    {q.data?.admin && q.data.publisher?.lastResult && q.data.publisher.lastResult !== "ok" && <p className="rounded-xl border border-destructive/40 bg-surface p-3 text-sm"><b>The X auto-poster's last run failed.</b> <span className="text-muted-foreground">{q.data.publisher.lastResult}</span></p>}
-    {!q.data?.xConnected && q.data?.admin && <p className="rounded-xl border border-warning/40 bg-surface p-3 text-sm"><b>X isn't connected yet.</b> <span className="text-muted-foreground">Approved X posts wait until the four X keys are added in Lovable Cloud secrets (X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET).</span></p>}
+    {q.data?.admin && <XStatus data={q.data} rows={[...(qq.data?.rows ?? []), ...(q.data?.rows ?? [])]} />}
 
     <div className="cal-toolbar sticky top-[60px] z-20 -mx-1 flex flex-wrap items-center gap-2 rounded-2xl border border-border p-2">
       <div className="flex items-center gap-1"><Button size="icon" variant="ghost" aria-label="Previous" onClick={() => shift(-1)}><ChevronLeft className="h-4 w-4" /></Button><Button size="sm" variant="ghost" onClick={() => { setAnchor(today); setSelected(today); }}>Today</Button><Button size="icon" variant="ghost" aria-label="Next" onClick={() => shift(1)}><ChevronRight className="h-4 w-4" /></Button></div>
@@ -210,7 +236,7 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
     <div className="flex flex-wrap gap-2 text-[10px]">{Object.keys(STATUS).map((k) => <StatusPill key={k} status={k} />)}</div>
 
     <PostSheet row={review ? null : active} names={names} data={q.data ?? qq.data} onClose={() => setOpen(null)} />
-    {review && reviewRow && (q.data ?? qq.data) && <ReviewEditor key={reviewRow.id} row={reviewRow} me={(q.data ?? qq.data)?.me ?? null} xConnected={Boolean((q.data ?? qq.data)?.xConnected)} position={{ at: review.at + 1, total: review.ids.length }} onNext={nextInReview} onClose={() => setReview(null)} />}
+    {review && reviewRow && (q.data ?? qq.data) && <ReviewEditor key={reviewRow.id} row={reviewRow} me={(q.data ?? qq.data)?.me ?? null} xConnected={Boolean((q.data ?? qq.data)?.xConnected)} position={{ at: review.at + 1, total: review.ids.length }} auto={Boolean(review.auto)} onAutoResult={onAutoResult} onNext={nextInReview} onClose={() => { if (review.auto) finishAuto(); setReview(null); }} />}
     <ResearchSheet open={research} onClose={() => setResearch(false)} />
   </div>;
 }
@@ -310,14 +336,14 @@ function PostSheet({ row, names, data, onClose }: { row: Row | null; names: Map<
 }
 
 /** The approval queue: the editor for one post at a time, with its own caption state. */
-function ReviewEditor({ row, me, xConnected, position, onNext, onClose }: { row: Row; me: string | null; xConnected: boolean; position: { at: number; total: number }; onNext: () => void; onClose: () => void }) {
+function ReviewEditor({ row, me, xConnected, position, auto, onAutoResult, onNext, onClose }: { row: Row; me: string | null; xConnected: boolean; position: { at: number; total: number }; auto: boolean; onAutoResult: (title: string, reason: string | null) => void; onNext: () => void; onClose: () => void }) {
   const qc = useQueryClient();
   const [caption, setCaption] = useState(row.caption ?? "");
-  return <CalendarEditor row={row} admin mine={row.assignee === me} me={me} caption={caption} onCaption={setCaption} xConnected={xConnected} position={position} onClose={onClose} onDone={() => { void qc.invalidateQueries({ queryKey: ["creator", "calendar"] }); onNext(); }} />;
+  return <CalendarEditor row={row} admin mine={row.assignee === me} me={me} caption={caption} onCaption={setCaption} xConnected={xConnected} position={position} auto={auto} onAutoResult={onAutoResult} onClose={onClose} onDone={() => { void qc.invalidateQueries({ queryKey: ["creator", "calendar"] }); onNext(); }} />;
 }
 
 /** Full-screen editor: the normal builder with the calendar's approve / submit bar on top. */
-function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, position, onClose, onDone }: { row: Row; admin: boolean; mine: boolean; me: string | null; caption: string; onCaption: (s: string) => void; xConnected: boolean; position?: { at: number; total: number } | undefined; onClose: () => void; onDone: () => void }) {
+function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, position, auto = false, onAutoResult, onClose, onDone }: { row: Row; admin: boolean; mine: boolean; me: string | null; caption: string; onCaption: (s: string) => void; xConnected: boolean; position?: { at: number; total: number } | undefined; auto?: boolean; onAutoResult?: (title: string, reason: string | null) => void; onClose: () => void; onDone: () => void }) {
   const api = useRef<CalendarApi | null>(null);
   const approve = useServerFn(approveCalendarItem), submit = useServerFn(submitCalendarItem), update = useServerFn(updateCalendarItem);
   // TikTok posts the admin posts himself: approving also saves the graphic to Photos and copies the caption.
@@ -392,34 +418,68 @@ function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, 
     const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); URL.revokeObjectURL(url);
     return true;
   }
-  async function go(kind: "approve" | "submit") {
-    if (!api.current) { toast.error("The editor is still loading."); return; }
-    if (capLen(caption, row.platform) > limit) { toast.error(`Keep it to ${limit} characters.`); return; }
+  async function go(kind: "approve" | "submit", unattended = false) {
+    // Approve all: a problem is logged and the run moves on to the next post.
+    const fail = (reason: string) => {
+      if (unattended) { onAutoResult?.(row.title, reason); onDone(); } else toast.error(reason);
+    };
+    if (!api.current) { fail("The editor is still loading."); return; }
+    if (capLen(caption, row.platform) > limit) { fail(`Keep it to ${limit} characters.`); return; }
     // Copy first, while the tap still counts as the user's: iPhones block clipboard writes after a wait.
-    const copied = kind === "approve" && handPost ? navigator.clipboard?.writeText(caption).then(() => true, () => false) : null;
+    const copied = kind === "approve" && handPost && !unattended ? navigator.clipboard?.writeText(caption).then(() => true, () => false) : null;
     setBusy(true);
     try {
       const config = api.current.config;
       if (kind === "submit") { await submit({ data: { id: row.id, caption, config } }); toast.success("Sent to the admin for approval"); onDone(); return; }
       const img = row.platform === "x" ? await image() : null;
-      if (row.platform === "x" && !img) return;
+      if (row.platform === "x" && !img) { fail("The graphic didn't render."); return; }
       const res = await approve({ data: { id: row.id, caption, config, image: img?.image ?? null, mime: img?.mime ?? "image/png" } });
+      if (unattended) { onAutoResult?.(row.title, null); onDone(); return; }
       if (row.platform !== "x" && handPost) {
         const saved = await saveForTikTok().catch(() => false);
         const didCopy = copied ? await copied : false;
         toast.success(`Approved${saved ? " · graphic saved" : ""}${didCopy ? " · caption copied" : ""}`, { description: `Post it on ${APP_NAME[row.platform]} at ${label12(row.post_time)} ET, then tap Mark posted.` });
       } else toast.success(res.posted ? "Posted to X" : row.platform === "x" ? (xConnected ? `Approved — posts itself at ${label12(row.post_time)} ET` : "Approved — it posts once X is connected") : "Approved");
       onDone();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save"); } finally { setBusy(false); }
+    } catch (e) { fail(e instanceof Error ? e.message : "Couldn't save"); } finally { setBusy(false); }
   }
+  // Approve all: wait until the post has loaded its players/data and stopped
+  // changing for a moment, then approve it as it stands. Gives up after 30 s.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!auto || autoStarted.current) return;
+    const began = Date.now();
+    let lastKey = "", stableSince = 0;
+    const t = setInterval(() => {
+      if (autoStarted.current) return;
+      const a = api.current;
+      const f = a?.facts;
+      const loaded = Boolean(a && f && ((f.names?.length ?? 0) > 0 || (f.lines?.length ?? 0) > 0 || Boolean(f.line)));
+      const key = loaded ? JSON.stringify([f, a?.config]) : "";
+      if (key && key === lastKey) { if (!stableSince) stableSince = Date.now(); } else { lastKey = key; stableSince = 0; }
+      if (loaded && stableSince && Date.now() - stableSince >= 1500) {
+        autoStarted.current = true;
+        clearInterval(t);
+        void go("approve", true);
+      } else if (Date.now() - began > 30_000) {
+        autoStarted.current = true;
+        clearInterval(t);
+        onAutoResult?.(row.title, "It didn't finish loading. Open it and approve it by hand.");
+        onDone();
+      }
+    }, 300);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, row.id]);
   const initial = row.config as never;
   return <div className="creator-hub fixed inset-0 z-[150] overflow-y-auto bg-background" role="dialog" aria-modal="true" aria-label="Post editor">
     <div className="cal-editor-bar sticky top-0 z-[60] border-b border-border px-3 pb-3 pt-[max(0.75rem,var(--safe-top))] sm:px-6">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2">
         <Button size="icon" variant="ghost" aria-label="Close editor" onClick={onClose}><Close className="h-5 w-5" /></Button>
         <AppBadge platform={row.platform} /><p className="min-w-0 flex-1 truncate font-semibold">{position && <span className="mr-1.5 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-bold text-dynasty">{position.at} of {position.total}</span>}{row.title} <span className="font-normal text-muted-foreground">· {niceDay(row.day)} {label12(row.post_time)} ET</span></p>
-        {admin && position && <Button variant="ghost" disabled={busy} onClick={() => void skip()}><SkipForward className="h-4 w-4" />Skip</Button>}
-        {admin ? <Button disabled={busy} onClick={() => void go("approve")}><Check className="h-4 w-4" />{busy ? "Saving…" : row.platform === "x" ? (position && position.at < position.total ? "Approve & next" : "Approve & schedule") : handPost ? (position && position.at < position.total ? "Approve, save & next" : "Approve & save") : position && position.at < position.total ? "Approve & next" : "Approve"}</Button> : mine ? <Button disabled={busy} onClick={() => void go("submit")}><Send className="h-4 w-4" />{busy ? "Sending…" : "Submit for approval"}</Button> : null}
+        {auto ? <><span className="inline-flex items-center gap-1.5 rounded-lg bg-dynasty/15 px-3 py-2 text-sm font-bold text-dynasty"><CheckCheck className="h-4 w-4 animate-pulse" />Approving all…</span><Button variant="outline" onClick={onClose}>Stop</Button></> : null}
+        {!auto && admin && position && <Button variant="ghost" disabled={busy} onClick={() => void skip()}><SkipForward className="h-4 w-4" />Skip</Button>}
+        {auto ? null : admin ? <Button disabled={busy} onClick={() => void go("approve")}><Check className="h-4 w-4" />{busy ? "Saving…" : row.platform === "x" ? (position && position.at < position.total ? "Approve & next" : "Approve & schedule") : handPost ? (position && position.at < position.total ? "Approve, save & next" : "Approve & save") : position && position.at < position.total ? "Approve & next" : "Approve"}</Button> : mine ? <Button disabled={busy} onClick={() => void go("submit")}><Send className="h-4 w-4" />{busy ? "Sending…" : "Submit for approval"}</Button> : null}
       </div>
       <div className="mx-auto mt-2 max-w-[1440px]"><label className="block"><span className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground"><span>{row.platform === "x" ? "Post text (goes out with the graphic)" : "TikTok caption (copy it when you post)"}</span><span className={capLen(caption, row.platform) > limit ? "text-destructive" : ""}>{capLen(caption, row.platform)}/{limit}</span></span><textarea aria-label="Post text" value={caption} onChange={(e) => { onCaption(e.target.value); setHandTyped(e.target.value !== autoText.current); }} rows={2} className="mt-1 w-full rounded-md border border-border bg-surface p-2 text-sm" /></label>
         <div className="mt-1 flex items-center justify-between gap-2 text-[11px]"><span className={stale ? "text-destructive" : "text-muted-foreground"}>{stale ? "The post changed after you edited the caption. It may not match anymore." : handTyped ? "Your own caption. It won't change by itself." : "Follows the post: change the players or headline and it rewrites itself."}</span><Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-[11px]" onClick={matchPost}><RefreshCw className="h-3 w-3" />Match the post</Button></div></div>
@@ -443,6 +503,65 @@ function ResearchSheet({ open, onClose }: { open: boolean; onClose: () => void }
       </div>
     </SheetContent>
   </Sheet>;
+}
+
+type CalendarData = Awaited<ReturnType<typeof getContentCalendar>>;
+
+const agoText = (iso: string | null) => {
+  if (!iso) return "never";
+  const min = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+  return min < 1 ? "just now" : min < 60 ? `${min} min ago` : min < 48 * 60 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} days ago`;
+};
+
+/**
+ * Site admin: one always-visible line on whether X auto-posting works, with
+ * the reason when it doesn't, a no-post connection check, and a retry for
+ * failed posts.
+ */
+function XStatus({ data, rows }: { data: CalendarData; rows: Row[] }) {
+  const qc = useQueryClient();
+  const check = useServerFn(checkXConnection), retry = useServerFn(retryFailedXPosts);
+  const [busy, setBusy] = useState<"check" | "retry" | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const seen = new Set<string>();
+  const xRows = rows.filter((r) => r.platform === "x" && !seen.has(r.id) && seen.add(r.id));
+  const failed = xRows.filter((r) => r.status === "failed").sort((a, b) => b.post_at.localeCompare(a.post_at));
+  const waiting = xRows.filter((r) => r.status === "approved" && Date.parse(r.post_at) <= Date.now() - 5 * 60_000);
+  const lastPosted = xRows.filter((r) => r.status === "posted" && r.posted_at).sort((a, b) => (b.posted_at ?? "").localeCompare(a.posted_at ?? ""))[0];
+  const p = data.publisher;
+  const quiet = !p?.lastRun || Date.now() - Date.parse(p.lastRun) > 10 * 60_000;
+  const runFailed = Boolean(p?.lastResult && p.lastResult !== "ok");
+  const problem = !data.xConnected ? "X isn't connected" : failed.length ? `${failed.length} X post${failed.length === 1 ? "" : "s"} failed` : runFailed ? "The last posting run failed" : waiting.length ? `${waiting.length} approved post${waiting.length === 1 ? " is" : "s are"} late` : null;
+
+  async function doCheck() {
+    setBusy("check");
+    try { const r = await check(); setResult({ ok: r.ok, message: r.message }); } catch (e) { setResult({ ok: false, message: e instanceof Error ? e.message : "Couldn't check X." }); } finally { setBusy(null); }
+  }
+  async function doRetry() {
+    setBusy("retry");
+    try {
+      const r = await retry();
+      await qc.invalidateQueries({ queryKey: ["creator", "calendar"] });
+      const parts = [r.posted ? `${r.posted} posted` : "", r.failed ? `${r.failed} failed again` : "", r.needsApproval ? `${r.needsApproval} need approving again` : ""].filter(Boolean);
+      (r.failed ? toast.error : toast.success)(parts.join(" · ") || "Nothing to retry");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't retry"); } finally { setBusy(null); }
+  }
+
+  return <section className={`rounded-2xl border bg-surface p-3 sm:p-4 ${problem ? "border-destructive/50" : "border-border"}`} aria-label="X auto-posting">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${problem ? "bg-destructive" : "bg-success"}`} aria-hidden />
+      <p className="min-w-0 flex-1 font-semibold">X auto-posting: {problem ?? "working"}</p>
+      <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void doCheck()}><RefreshCw className={`h-3.5 w-3.5 ${busy === "check" ? "animate-spin" : ""}`} />Check X</Button>
+      {failed.length > 0 && <Button size="sm" disabled={busy !== null} onClick={() => void doRetry()}><Send className="h-3.5 w-3.5" />{busy === "retry" ? "Sending…" : `Retry ${failed.length}`}</Button>}
+    </div>
+    <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+      <li>Keys: {data.xConnected ? "saved" : "missing — add X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN and X_ACCESS_SECRET in Lovable Cloud secrets"}</li>
+      <li>Poster last ran {agoText(p?.lastRun ?? null)}{runFailed ? ` — failed: ${p?.lastResult}` : ""}{quiet ? " · the live-scores job also sends due posts every minute" : ""}</li>
+      <li>Last post on X: {lastPosted ? `${agoText(lastPosted.posted_at)} (${lastPosted.title})` : "none in this view"}</li>
+      {failed[0] && <li className="text-destructive">Latest failure — {failed[0].title}: {failed[0].error ?? "no reason saved"}</li>}
+    </ul>
+    {result && <p className={`mt-2 rounded-lg px-2.5 py-2 text-xs font-semibold ${result.ok ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{result.message}</p>}
+  </section>;
 }
 
 /** X counts links as 23 and emoji as 2; other platforms count plain characters. */

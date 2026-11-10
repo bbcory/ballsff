@@ -15,6 +15,14 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
         const denied = await requireJobToken(request);
         if (denied) return denied;
 
+        // Backup trigger for approved X posts (runs after the response, never slows scores).
+        const kickX = async () => {
+          const { kickXPublisher } = await import("@/lib/content-calendar.server");
+          await kickXPublisher().catch((err) => console.error("[x] backup publish", err));
+        };
+        const { runInBackground } = await import("@/lib/background.server");
+        const kickedInBackground = runInBackground(kickX);
+
         const outcome = await runJob("refresh-scores", 45_000, async () => {
           const { collectLiveSports } = await import("@/lib/sports-scores.server");
           const { SPORT_KEYS, easternDayKey, isEventSport } = await import("@/lib/sports-config");
@@ -63,6 +71,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
           return { dates, ms: Date.now() - started, results, sweep, picks };
         });
 
+        // No background slot on this runtime: do the (cheap) X check now, after the scores.
+        if (!kickedInBackground) await kickX();
         if (outcome.skipped) {
           return new Response(JSON.stringify({ ok: true, skipped: "already running" }), {
             headers: { "Content-Type": "application/json" },
