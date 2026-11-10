@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-10 (part Y): Projections follow a new starting QB (trade, signing, starter back)
+
+- New layer `applyQbSwitch` in `projection.server.ts` (runs in `rebuildProjections` after hand-offs/backup-QB; factor flag `qbSwitch`, contribution key `qbSwitch`, judged by `checkFactors` like `qb`; label "New starting QB" in the engine panel).
+- Starter = the available QB Sleeper projects highest (≥ 8 pts) — the market decides, we don't guess. Fires when he isn't the QB who took the dropbacks in the team's latest game (`lastTeamStarters` in `qb-splits.server.ts`, from nfl_game_lines; skipped if those lines are 4+ weeks old). The exact injured-starter case `applyQbChange` handles is left to it.
+- Each WR/TE/RB: receiving scaled by `qbSwitchMultiplier` (pure, `projection-context.ts`, tested): his own PPR-receiving rate with the new QB vs with the QB who's been throwing (QB splits), weight games/(games+4), the rest from the splits outlook; half the move when Sleeper's number is in; capped ±20%. Note on the projection says the basis.
+- Real-data check (nflverse): Jefferson +14%, Addison +17%, Hockenson +20% (cap) for Cousins replacing Wentz.
+- `sleeper.server.ts` player sync now also rebuilds projections when a player's team changes (was injury status only), so a trade shows up on the next sync.
+- What's New line added.
+
 ## 2026-11-10 (part X): ESPN scoring sync can no longer wipe receiving scoring
 
 - Symptom: QB splits showed Justin Jefferson at 0.4 pts/game with Cousins (really 21.9). Reproduced from the nflverse logs: the numbers match scoring with `rec`, `rec_yd` and `rec_td` all at 0 — the featured league's stored rules. The nightly ESPN scoring copy (added 11-09) writes every rule it can't find in ESPN's reply as 0.

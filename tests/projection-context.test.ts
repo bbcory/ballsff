@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defenseStyleEdges, playerStyle, vacatedHandoff, type UsageGame } from "@/lib/projection-context";
+import { defenseStyleEdges, playerStyle, qbSwitchMultiplier, QB_SWITCH_CAP, vacatedHandoff, type UsageGame } from "@/lib/projection-context";
 
 const weeks = [1, 2, 3, 4, 5, 6];
 
@@ -113,5 +113,40 @@ describe("judgeFactor prior evidence", () => {
     const recent = Array.from({ length: 139 }, () => ({ actual: 10, withFactor: 14.6, withoutFactor: 14.48 }));
     expect(judgeFactor(recent).keep).toBe(false);
     expect(judgeFactor(recent, PRIOR_EVIDENCE.routes).keep).toBe(true);
+  });
+});
+
+describe("qbSwitchMultiplier (new starter arrives)", () => {
+  // Jefferson: 22 games with Cousins, 8 with Wentz (who has been throwing).
+  const cousins = { games: 22, rec: 7.6, recYd: 108.6, recTd: 0.6 };
+  const wentz = { games: 8, rec: 6.2, recYd: 85.3, recTd: 0.45 };
+
+  it("lifts receivers toward their history with the new QB, half on top of the market, capped", () => {
+    const r = qbSwitchMultiplier({ together: cousins, recent: wentz, outlookRatio: null, anchored: true })!;
+    expect(r.mult).toBeGreaterThan(1.08);
+    expect(r.mult).toBeLessThanOrEqual(1 + QB_SWITCH_CAP);
+    const raw = qbSwitchMultiplier({ together: cousins, recent: wentz, outlookRatio: null, anchored: false })!;
+    expect(raw.mult).toBeGreaterThan(r.mult);
+    expect(raw.mult).toBeLessThanOrEqual(1 + QB_SWITCH_CAP);
+  });
+
+  it("works as a downgrade too", () => {
+    const r = qbSwitchMultiplier({ together: wentz, recent: cousins, outlookRatio: null, anchored: false })!;
+    expect(r.mult).toBeLessThan(1);
+    expect(r.mult).toBeGreaterThanOrEqual(1 - QB_SWITCH_CAP);
+  });
+
+  it("a game or two together barely counts; the outlook covers the rest", () => {
+    const short = { games: 1, rec: 12, recYd: 200, recTd: 2 };
+    const r = qbSwitchMultiplier({ together: short, recent: wentz, outlookRatio: 1.04, anchored: false })!;
+    expect(r.weight).toBe(0.2);
+    expect(r.mult).toBeLessThanOrEqual(1 + QB_SWITCH_CAP);
+    expect(qbSwitchMultiplier({ together: null, recent: wentz, outlookRatio: 1.06, anchored: false })!.mult).toBeCloseTo(1.06);
+  });
+
+  it("does nothing without evidence or for tiny moves", () => {
+    expect(qbSwitchMultiplier({ together: null, recent: wentz, outlookRatio: null, anchored: false })).toBeNull();
+    expect(qbSwitchMultiplier({ together: wentz, recent: wentz, outlookRatio: null, anchored: false })).toBeNull();
+    expect(qbSwitchMultiplier({ together: cousins, recent: { ...wentz, games: 1 }, outlookRatio: null, anchored: false })).toBeNull();
   });
 });

@@ -149,6 +149,7 @@ const FACTOR_LABEL: Record<string, string> = {
   style: "Defense vs player style",
   handoff: "Injury hand-offs",
   qb: "Backup QB effect",
+  qbSwitch: "New starting QB",
   slot: "Slot vs outside matchup",
   pace: "Game pace",
   volume: "Red-zone & air-yards share",

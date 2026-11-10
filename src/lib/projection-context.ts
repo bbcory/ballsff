@@ -346,6 +346,52 @@ export function backupQbFactor(starter: StatLine[], backup: StatLine[]): number 
 }
 
 // ---------------------------------------------------------------------------
+// 4b. Quarterback switch: a new starter arrives (trade, signing, a starter back
+//     from injury). The receivers' recent games came with someone else, so
+//     their own history with the new QB, and his offenses vs the old QB's,
+//     re-scale their receiving. Works both ways (upgrade or downgrade).
+
+/** Largest move either way, as a share of receiving. */
+export const QB_SWITCH_CAP = 0.2;
+/** Games together at which his own history counts half. */
+export const QB_SWITCH_SHRINK = 4;
+/** The market (Sleeper's number) prices big QB news fast; we add half the move on top of it. */
+export const QB_SWITCH_MARKET_DAMP = 0.5;
+
+export interface ReceivingRate { games: number; rec: number; recYd: number; recTd: number }
+
+/** PPR receiving points per game — neutral, so league scoring can't tilt the ratio. */
+export function receivingValue(r: Pick<ReceivingRate, "rec" | "recYd" | "recTd">): number {
+  return r.rec + r.recYd * 0.1 + r.recTd * 6;
+}
+
+/**
+ * Multiplier on a pass catcher's receiving when `together` (his games with the
+ * new starter) replaces `recent` (his games with the QB who has been throwing).
+ * `outlookRatio` is the QB-splits outlook (new QB's offenses vs the old one's)
+ * as a ratio, used for the part his own history can't cover. Null when there is
+ * nothing to go on or the move is too small to matter.
+ */
+export function qbSwitchMultiplier(input: {
+  together: ReceivingRate | null;
+  recent: ReceivingRate | null;
+  outlookRatio: number | null;
+  anchored: boolean;
+}): { mult: number; history: number | null; weight: number } | null {
+  const { together, recent, outlookRatio, anchored } = input;
+  const base = recent && recent.games >= 2 ? receivingValue(recent) : 0;
+  const history = together && together.games >= 1 && base > 0 ? receivingValue(together) / base : null;
+  const outlook = outlookRatio !== null && Number.isFinite(outlookRatio) && outlookRatio > 0 ? outlookRatio : null;
+  if (history === null && outlook === null) return null;
+  const weight = history !== null ? together!.games / (together!.games + QB_SWITCH_SHRINK) : 0;
+  const raw = weight * (history ?? 1) + (1 - weight) * (outlook ?? 1);
+  const move = (raw - 1) * (anchored ? QB_SWITCH_MARKET_DAMP : 1);
+  const mult = 1 + Math.max(-QB_SWITCH_CAP, Math.min(QB_SWITCH_CAP, move));
+  if (Math.abs(mult - 1) < 0.02) return null;
+  return { mult: Math.round(mult * 1000) / 1000, history: history === null ? null : Math.round(history * 100) / 100, weight: Math.round(weight * 100) / 100 };
+}
+
+// ---------------------------------------------------------------------------
 // 5. Factor check: keep a factor only if it has not made projections worse.
 
 export interface FactorSample {

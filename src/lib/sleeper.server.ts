@@ -118,11 +118,11 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
   const fresh = marker?.value && lastUpdated && Date.now() - new Date(lastUpdated).getTime() < 3 * 60 * 60 * 1000;
   if (fresh && !force) return { synced: 0, skipped: true, lastUpdated };
 
-  // Statuses before the sync, so a change can trigger a projection rebuild.
+  // Statuses and teams before the sync, so a change (injury or trade) can trigger a projection rebuild.
   const before = new Map<string, string>();
   for (let from = 0; ; from += 1000) {
-    const { data } = await db.from("nfl_players").select("external_id, injury_status").eq("external_source", "sleeper").eq("is_fantasy", true).range(from, from + 999);
-    for (const r of data ?? []) before.set(r.external_id, r.injury_status ?? "");
+    const { data } = await db.from("nfl_players").select("external_id, injury_status, nfl_team").eq("external_source", "sleeper").eq("is_fantasy", true).range(from, from + 999);
+    for (const r of data ?? []) before.set(r.external_id, `${r.injury_status ?? ""}|${r.nfl_team ?? ""}`);
     if ((data ?? []).length < 1000) break;
   }
 
@@ -184,7 +184,7 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
   const { reapplyInjuryReport } = await import("./news.server");
   await reapplyInjuryReport().catch(() => 0);
 
-  const changed = rows.some((r) => before.has(String(r["external_id"])) && before.get(String(r["external_id"])) !== r["injury_status"]);
+  const changed = rows.some((r) => before.has(String(r["external_id"])) && before.get(String(r["external_id"])) !== `${r["injury_status"] ?? ""}|${r["nfl_team"] ?? ""}`);
   if (changed) {
     try {
       const { currentWeek } = await import("./lineup.server");

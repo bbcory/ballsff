@@ -10,6 +10,8 @@ import { GRADE_POSITIONS, getGradeTable } from "./matchup-grade.server";
 import {
   STYLE_LABEL,
   backupQbFactor,
+  qbSwitchMultiplier,
+  receivingValue,
   defenseStyleEdges,
   judgeFactor,
   PRIOR_EVIDENCE,
@@ -685,10 +687,120 @@ export function applyQbChange(inputs: WeekInputs, rows: ProjectedRow[], names: M
   return touched;
 }
 
+const SWITCH_CATCHERS = ["WR", "TE", "RB"];
+/** Sleeper must project a QB at least this high to call him the starter. */
+const STARTER_MARKET_FLOOR = 8;
+
+/**
+ * New starter at QB — a trade, a signing, a starter back from injury. The team's
+ * starter is whoever the market (Sleeper's weekly number) projects as one; when
+ * he isn't the QB who took the dropbacks in the team's latest game, each pass
+ * catcher's receiving is re-scaled by his own history with the new QB (QB
+ * splits), pulled toward "no change" for few games together and filled in by
+ * the splits outlook when they've barely played together. Half the move when
+ * the market number is in (it prices big QB news fast); capped at ±20%.
+ * A hurt starter's backup stays applyQbChange's job.
+ */
+export async function applyQbSwitch(inputs: WeekInputs, rows: ProjectedRow[], names: Map<string, string>): Promise<number> {
+  const rowById = new Map(rows.map((r) => [r.playerId, r]));
+  const byTeam = new Map<string, WeekInputs["players"]>();
+  for (const p of inputs.players) {
+    if (!p.team || p.bye || !["QB", ...SWITCH_CATCHERS].includes(p.position)) continue;
+    const team = canonicalTeamCode(p.team) ?? p.team;
+    (byTeam.get(team) ?? byTeam.set(team, []).get(team)!).push(p);
+  }
+  const plans: Array<{ team: string; starter: WeekInputs["players"][number]; members: WeekInputs["players"] }> = [];
+  for (const [team, members] of byTeam) {
+    const qbs = members.filter((m) => m.position === "QB");
+    const starter = qbs
+      .filter((q) => availabilityMultiplier(q.injuryStatus) >= 0.9 && (q.anchorPoints ?? 0) >= STARTER_MARKET_FLOOR)
+      .sort((a, b) => (b.anchorPoints ?? 0) - (a.anchorPoints ?? 0))[0];
+    if (!starter) continue;
+    // Exactly the case applyQbChange handles (his usual starter just got hurt after
+    // playing the last two weeks): leave it there so the move isn't counted twice.
+    const usualTop = [...qbs].sort((a, b) => b.priorPoints - a.priorPoints)[0];
+    if (usualTop && usualTop.id !== starter.id && availabilityMultiplier(usualTop.injuryStatus) < 0.5) {
+      const lastTwo = (inputs.teamWeeks.get(usualTop.team) ?? []).slice(-2);
+      if ((inputs.seasonObserved.get(usualTop.id) ?? []).some((w) => lastTwo.includes(w.week))) continue;
+    }
+    plans.push({ team, starter, members });
+  }
+  if (!plans.length) return 0;
+
+  const db = await admin();
+  const { data } = await db.from("nfl_players").select("id, espn_id, full_name").in("id", plans.map((p) => p.starter.id));
+  const qbRows = (data ?? []) as Array<{ id: string; espn_id: string | null; full_name: string | null }>;
+  const espnOf = new Map<string, string | null>(qbRows.map((r) => [r.id, r.espn_id]));
+  for (const r of qbRows) if (r.full_name) names.set(r.id, r.full_name);
+  const { lastTeamStarters, getQbSplitsView } = await import("./qb-splits.server");
+  const { starters: last, gsisByEspn } = await lastTeamStarters(
+    inputs.season,
+    plans.map((p) => p.team),
+    [...espnOf.values()].filter((e): e is string => Boolean(e)),
+  );
+
+  let touched = 0;
+  for (const plan of plans) {
+    const espn = espnOf.get(plan.starter.id);
+    const gsis = espn ? gsisByEspn.get(espn) : undefined;
+    const thrower = last.get(plan.team);
+    // No NFL passing on record for the new starter, stale game lines, or the same QB: nothing to say.
+    if (!gsis || !thrower || thrower.week < inputs.week - 3 || thrower.gsis === gsis) continue;
+    const who = names.get(plan.starter.id) || "the new starter";
+    for (const m of plan.members) {
+      if (!SWITCH_CATCHERS.includes(m.position)) continue;
+      const row = rowById.get(m.id);
+      if (!row || row.points <= 0) continue;
+      let view: Awaited<ReturnType<typeof getQbSplitsView>>;
+      try {
+        view = await getQbSplitsView(m.id, DEFAULT_SCORING, plan.starter.id);
+      } catch {
+        continue;
+      }
+      const splits = view?.splits?.splits ?? [];
+      const together = splits.find((s) => s.qb.id === gsis) ?? null;
+      const withThrower = splits.find((s) => s.qb.id === thrower.gsis) ?? null;
+      const usualId = view?.usual?.id ?? null;
+      const usual = usualId ? splits.find((s) => s.qb.id === usualId) ?? null : null;
+      // Baseline: the QB who has been throwing to him; his usual QB if they've barely played together.
+      const recent = withThrower && withThrower.games >= 2 ? withThrower : usual;
+      if (!recent || recent.qb.id === gsis) continue;
+      const outlook = recent === usual ? view?.choices.find((c) => c.qb.id === gsis)?.outlook ?? null : null;
+      const usualValue = usual ? receivingValue(usual.sum) : 0;
+      const outlookRatio = outlook && usualValue > 0 ? receivingValue({ rec: outlook.line.rec, recYd: outlook.line.recYd, recTd: outlook.line.recTd }) / usualValue : null;
+      const res = qbSwitchMultiplier({
+        together: together ? { ...together.sum, games: together.games } : null,
+        recent: { ...recent.sum, games: recent.games },
+        outlookRatio,
+        anchored: m.anchorPoints !== null,
+      });
+      if (!res) continue;
+      const stats = scaleStats(row.stats, res.mult, REC_PREFIX);
+      const oldNeutral = neutralPoints(row.stats, row.position);
+      const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
+      const next = Math.round(row.points * lift * 100) / 100;
+      const delta = next - row.points;
+      if (Math.abs(delta) < 0.1) continue;
+      row.stats = stats;
+      row.points = next;
+      const c = row.contributions as unknown as Record<string, number> & { notes: string[]; total: number };
+      c["qbSwitch"] = Math.round(((c["qbSwitch"] ?? 0) + delta) * 100) / 100;
+      c.total = next;
+      const basis = together
+        ? `${together.games} game${together.games === 1 ? "" : "s"} together: ${together.sum.recYd} rec yds/g vs ${recent.sum.recYd} with ${recent.qb.name}`
+        : `from ${who}'s offenses vs ${recent.qb.name}'s`;
+      c.notes = [...(c.notes ?? []), `${delta > 0 ? "+" : ""}${delta.toFixed(1)} with ${who} taking over at QB (${basis})`];
+      touched += 1;
+    }
+  }
+  return touched;
+}
+
 export interface FactorFlags {
   style: boolean;
   handoff: boolean;
   qb: boolean;
+  qbSwitch: boolean;
   slot: boolean;
   pace: boolean;
   volume: boolean;
@@ -696,7 +808,7 @@ export interface FactorFlags {
   routes: boolean;
   trench: boolean;
 }
-const ALL_ON: FactorFlags = { style: true, handoff: true, qb: true, slot: true, pace: true, volume: true, pressure: true, routes: true, trench: true };
+const ALL_ON: FactorFlags = { style: true, handoff: true, qb: true, qbSwitch: true, slot: true, pace: true, volume: true, pressure: true, routes: true, trench: true };
 
 const FACTOR_KEY = "projection_factors";
 
@@ -730,7 +842,7 @@ export async function checkFactors(season: number, throughWeek: number): Promise
   const db = await admin();
   const weeks = [throughWeek - 2, throughWeek - 1, throughWeek].filter((w) => w >= 2);
   const replayed: Record<"style" | LayerKey, FactorSample[]> = { style: [], slot: [], pace: [], volume: [], pressure: [], routes: [], trench: [] };
-  const stored: Record<"handoff" | "qb", FactorSample[]> = { handoff: [], qb: [] };
+  const stored: Record<"handoff" | "qb" | "qbSwitch", FactorSample[]> = { handoff: [], qb: [], qbSwitch: [] };
   for (const week of weeks) {
     const actual = new Map<string, number>();
     for (let page = 0; page < 10; page += 1) {
@@ -766,7 +878,7 @@ export async function checkFactors(season: number, throughWeek: number): Promise
       const real = actual.get(r.player_id);
       if (real === undefined) continue;
       const c = (r.contributions ?? {}) as Record<string, number>;
-      for (const k of ["handoff", "qb"] as const) {
+      for (const k of ["handoff", "qb", "qbSwitch"] as const) {
         const d = Number(c[k] ?? 0);
         if (!d) continue;
         const points = Number(r.points_ppr ?? 0);
@@ -778,6 +890,7 @@ export async function checkFactors(season: number, throughWeek: number): Promise
     { factor: "style", ...judgeFactor(replayed.style) },
     { factor: "handoff", ...judgeFactor(stored.handoff) },
     { factor: "qb", ...judgeFactor(stored.qb) },
+    { factor: "qbSwitch", ...judgeFactor(stored.qbSwitch) },
     ...LAYER_KEYS.map((k) => ({ factor: k, ...judgeFactor(replayed[k], PRIOR_EVIDENCE[k]) })),
   ];
   const flags = { ...ALL_ON };
@@ -854,6 +967,14 @@ export async function rebuildProjections(season: number, week: number): Promise<
     }
   } catch (err) {
     console.error("[projections] hand-off skipped", err);
+  }
+  // A new starter at QB (trade, signing, back from injury) re-scales his pass catchers.
+  if (flags.qbSwitch) {
+    try {
+      await applyQbSwitch(inputs, projected, new Map());
+    } catch (err) {
+      console.error("[projections] QB switch skipped", err);
+    }
   }
 
   const now = new Date().toISOString();

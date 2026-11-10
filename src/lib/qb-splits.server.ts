@@ -406,3 +406,30 @@ export async function getQbSplitsView(playerId: string, rules: ScoringRules, cus
   }
   return view;
 }
+
+export interface TeamStarter { gsis: string; espn: string | null; name: string; week: number }
+
+/**
+ * Who took the dropbacks in each team's most recent game this season (from the
+ * same game lines as the splits), plus gsis ids for the given ESPN ids. Used by
+ * the projection engine to spot a new starter.
+ */
+export async function lastTeamStarters(season: number, teams: string[], espnIds: string[]): Promise<{ starters: Map<string, TeamStarter>; gsisByEspn: Map<string, string> }> {
+  const wanted = new Set(teams.map((t) => canonicalTeamCode(t) ?? t));
+  const rows = wanted.size
+    ? await pageRows((c) => c.from("nfl_game_lines").select(COLS).eq("season", season).eq("position", "QB").in("team", [...wanted]).order("game_id").order("gsis_id"))
+    : [];
+  const starters = new Map<string, TeamStarter>();
+  for (const g of teamGames(rows.map(toLine)).values()) {
+    if (!g.primary) continue;
+    const prev = starters.get(g.team);
+    if (!prev || g.week > prev.week) starters.set(g.team, { gsis: g.primary.id, espn: g.primary.espn, name: g.primary.name, week: g.week });
+  }
+  const gsisByEspn = new Map<string, string>();
+  const ids = [...new Set(espnIds.filter(Boolean))];
+  if (ids.length) {
+    const qbRows = await pageRows((c) => c.from("nfl_game_lines").select("gsis_id, espn_id").in("espn_id", ids).eq("position", "QB").order("game_id"));
+    for (const r of qbRows) if (r.espn_id) gsisByEspn.set(r.espn_id, r.gsis_id);
+  }
+  return { starters, gsisByEspn };
+}
