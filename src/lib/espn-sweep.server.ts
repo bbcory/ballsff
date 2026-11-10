@@ -27,7 +27,7 @@ async function admin() {
 async function readState(): Promise<SweepState> {
   const db = await admin();
   const { data } = await db.from("site_settings").select("value").eq("key", "espn_sweep").maybeSingle();
-  return ((data?.value ?? {}) as SweepState) ?? {};
+  return (data?.value ?? {}) as SweepState;
 }
 
 async function writeState(state: SweepState) {
