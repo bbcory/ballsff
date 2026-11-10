@@ -624,9 +624,10 @@ function restOfNight(s: BallerSkills, rng: Rng): FinalLine {
 export function finishKeyGame(game: KeyGame, results: readonly SpotResult[]): KeyGameResult {
   const rng = makeRng(mixSeed(game.config.seed, "finish"));
   const line = restOfNight(game.config.skills, rng);
+  const add = line as unknown as Record<string, number>;
   for (const r of results) {
     for (const [k, v] of Object.entries(r.stat)) {
-      if (typeof v === "number") (line as Record<string, number>)[k] = ((line as Record<string, number>)[k] ?? 0) + v;
+      if (typeof v === "number") add[k] = (add[k] ?? 0) + v;
     }
   }
   const before = liveScore(game, results.slice(0, -1));
