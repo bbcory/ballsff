@@ -81,3 +81,20 @@ describe("TikTok LIVE days", () => {
     expect(liveTeaser(streamOn("2026-11-15")!).headline).toBe("LIVE at 11:00 AM ET: start/sit");
   });
 });
+
+describe("TikTok times", () => {
+  it("land on 5-minute marks (TikTok Studio's scheduler) and never collide; X keeps its minute", async () => {
+    const { snapTime } = await import("../src/lib/content-plan");
+    expect(snapTime("09:26")).toBe("09:25");
+    expect(snapTime("16:08")).toBe("16:10");
+    expect(snapTime("12:31", 5, true)).toBe("12:35");
+    expect(snapTime("23:58")).toBe("23:55");
+    for (let i = 0; i < 14; i++) {
+      const day = `2026-11-${String(9 + i).padStart(2, "0")}`;
+      const tik = planDay(day).filter((p) => p.platform === "tiktok").map((p) => p.time);
+      for (const t of tik) expect(Number(t.slice(3)) % 5).toBe(0);
+      expect(new Set(tik).size).toBe(tik.length);
+    }
+    expect(planDay("2026-11-10").some((p) => p.platform === "x" && p.time === "09:04")).toBe(true);
+  });
+});

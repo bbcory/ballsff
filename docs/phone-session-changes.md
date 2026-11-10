@@ -999,3 +999,8 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 - `src/lib/stream-plan.ts` (pure): weekly streams in football season (Sun 11:00 start/sit, Wed 17:00 trades, Thu 17:30 start/sit ET) and the teaser text. New AppKind `app_live` (app-post-kinds, APP_TAGS/ASK in content-plan); `mixSlots` adds the teaser TikTok and `daySlots` keeps it ahead of other extras.
 - `content-calendar.server.ts`: `buildAppSlot` builds the teaser (feature post); `streamReminder` push 15 min before (needs the teaser approved/scheduled/posted), from `publishDue`; `replanUntouched` in `ensurePlan` re-lays already-planned days nobody has worked when the plan changes (previously plan changes never reached days already in the table).
 - `admin.creator.tsx`: `?tab=queue` deep link opens the stream question desk.
+
+## 2026-11-10 (later) — TikTok times on 5-minute marks (phone session)
+
+- `content-plan.ts` `snapTime`/`handScheduled`: planDay puts TikTok (any non-X) times on the nearest 5-minute mark; moment TikToks round up; `updateCalendarItem` snaps edited TikTok times; time input step 300 for TikTok. Stream teasers 10:15 / 16:15 / 16:45.
+- `drizzle/migrations/0223_tiktok_five_minute_times.sql` (+ journal/snapshot): moves upcoming planned/ready/submitted/approved TikTok rows to the nearest mark.

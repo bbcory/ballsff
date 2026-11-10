@@ -42,9 +42,9 @@ export interface StreamSlot { weekday: number; time: string; teaser: string; min
 
 /** Sunday = 0. */
 export const STREAM_SLOTS: StreamSlot[] = [
-  { weekday: 0, time: "11:00", teaser: "10:14", minutes: 105, topic: "start_sit", title: "Sunday start/sit LIVE", why: "Inactives drop around 11:30 and everyone sets lineups before 1 PM kickoffs", bullets: ["Your start/sit questions answered live", "Inactives as they drop", "Last-minute lineup calls before 1 PM"] },
-  { weekday: 3, time: "17:00", teaser: "16:16", minutes: 60, topic: "trades", title: "Trade talk LIVE", why: "Wednesday is trade day; after-work scroll", bullets: ["Send your trade, get a verdict", "Fair or fleece, graded live", "Buy-low and sell-high targets"] },
-  { weekday: 4, time: "17:30", teaser: "16:46", minutes: 60, topic: "start_sit", title: "Thursday start/sit LIVE", why: "Before Thursday Night Football, early weekend calls", bullets: ["TNF start/sit calls", "Early looks at Sunday lineups", "Your questions, answered live"] },
+  { weekday: 0, time: "11:00", teaser: "10:15", minutes: 105, topic: "start_sit", title: "Sunday start/sit LIVE", why: "Inactives drop around 11:30 and everyone sets lineups before 1 PM kickoffs", bullets: ["Your start/sit questions answered live", "Inactives as they drop", "Last-minute lineup calls before 1 PM"] },
+  { weekday: 3, time: "17:00", teaser: "16:15", minutes: 60, topic: "trades", title: "Trade talk LIVE", why: "Wednesday is trade day; after-work scroll", bullets: ["Send your trade, get a verdict", "Fair or fleece, graded live", "Buy-low and sell-high targets"] },
+  { weekday: 4, time: "17:30", teaser: "16:45", minutes: 60, topic: "start_sit", title: "Thursday start/sit LIVE", why: "Before Thursday Night Football, early weekend calls", bullets: ["TNF start/sit calls", "Early looks at Sunday lineups", "Your questions, answered live"] },
 ];
 
 const weekdayOf = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();

@@ -256,9 +256,23 @@ export function daySlots(day: string): PlanSlot[] {
   return out;
 }
 
+/**
+ * TikTok Studio's scheduler only offers 5-minute marks, and TikToks are
+ * scheduled by hand there, so their times sit on the nearest mark. X keeps its
+ * exact minute (it posts itself).
+ */
+export function snapTime(time: string, step = 5, up = false) {
+  const [h, m] = time.split(":").map(Number) as [number, number];
+  let t = h * 60 + m;
+  t = up ? Math.ceil(t / step) * step : Math.round(t / step) * step;
+  t = Math.min(t, 23 * 60 + 55);
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
+export const handScheduled = (platform: string) => platform !== "x";
+
 /** Every planned post for one day, enabled apps only. */
 export function planDay(day: string, enabled: Platform[] = PLATFORMS.filter((p) => p.enabled).map((p) => p.key)): PlannedItem[] {
-  const slots = daySlots(day).filter((s) => enabled.includes(s.platform)).sort((a, b) => a.time.localeCompare(b.time));
+  const slots = daySlots(day).filter((s) => enabled.includes(s.platform)).map((s) => (handScheduled(s.platform) ? { ...s, time: snapTime(s.time) } : s)).sort((a, b) => a.time.localeCompare(b.time));
   const seen: Record<string, number> = {};
   return slots.map((s, slot) => {
     const n = seen[s.platform] ?? 0;

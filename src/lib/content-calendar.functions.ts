@@ -136,8 +136,10 @@ export const updateCalendarItem = createServerFn({ method: "POST" })
     if (data.notes !== undefined) patch["notes"] = data.notes;
     if (data.config !== undefined) patch["config"] = data.config;
     if (data.postTime !== undefined) {
-      const { easternToUtc } = await import("./content-plan");
-      patch["post_time"] = data.postTime; patch["post_at"] = easternToUtc(row.day, data.postTime); patch["reminded_at"] = null;
+      const { easternToUtc, handScheduled, snapTime } = await import("./content-plan");
+      // TikTok Studio only schedules on 5-minute marks.
+      const t = handScheduled(row.platform) ? snapTime(data.postTime) : data.postTime;
+      patch["post_time"] = t; patch["post_at"] = easternToUtc(row.day, t); patch["reminded_at"] = null;
     }
     // Edits after approval need a fresh approval.
     if (row.status === "approved" && (data.config !== undefined || data.caption !== undefined) && !admin) patch["status"] = "submitted";

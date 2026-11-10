@@ -540,7 +540,8 @@ export async function watchMoments(now = Date.now()) {
     // X goes out 25 minutes after it's found; TikTok an hour after. Late at night, both wait for the morning.
     const late = etClock(now).h >= 23 || etClock(now).h < 7;
     const day = late && etClock(now).h >= 23 ? addDays(today, 1) : today;
-    const xTime = late ? "08:52" : etClock(now + 25 * 60_000).text, tTime = late ? "12:34" : etClock(now + 60 * 60_000).text;
+    const { snapTime } = await import("./content-plan");
+    const xTime = late ? "08:52" : etClock(now + 25 * 60_000).text, tTime = late ? "12:35" : snapTime(etClock(now + 60 * 60_000).text, 5, true);
     const { count: n } = await conn.from("content_calendar").select("id", { count: "exact", head: true }).eq("day", day).gte("slot", 100);
     const headline = `${r.athlete_name} ${hero.heat === "Historic" ? "made history" : hero.heat === "On fire" ? "was on fire" : "went off"}`;
     for (const [i, platform, time] of [[0, "x", xTime], [1, "tiktok", tTime]] as const) {
