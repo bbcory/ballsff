@@ -114,19 +114,34 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
     if (failed.length) toast.error(`Approved ${ok} · ${failed.length} need a look`, { description: failed.slice(0, 3).map((f) => `${f.title}: ${f.reason}`).join("\n"), duration: 12_000 });
     else toast.success(`Approved all ${ok} X post${ok === 1 ? "" : "s"}`);
   }
-  // Approve all covers X only: X posts publish themselves; TikTok is posted by hand, so it stays in Review.
-  const queueX = queue.filter((r) => r.platform === "x");
+  // Approve all = every X post planned for today (Eastern) that hasn't gone out yet. X posts publish
+  // themselves at their times; TikTok is posted by hand, so it stays in Review.
+  const refreshPost = useServerFn(refreshCalendarItem);
+  const todayX = (rows: Row[]) => rows.filter((r) => r.platform === "x" && r.day === today && ["planned", "ready", "submitted"].includes(r.status) && Date.parse(r.post_at) >= Date.now() - 60 * 60_000).sort((a, b) => a.post_at.localeCompare(b.post_at));
+  const queueX = qq.data?.admin ? todayX(qq.data.rows) : [];
   async function approveAll() {
     const n = queueX.length;
     if (!n) return;
     const ok = await askConfirm({
-      title: `Approve all ${n} X post${n === 1 ? "" : "s"}?`,
-      description: "Each one opens, its graphic is made and it's approved as it stands. They go out on X at their scheduled times (right away if the time has passed). Keep this screen open until it finishes.",
-      confirmLabel: "Approve all X",
+      title: `Approve all ${n} of today's X post${n === 1 ? "" : "s"}?`,
+      description: "Each one is filled in if needed, its graphic is made and it's approved as it stands. Each posts on X at its own time today (right away if its time has passed). Keep this screen open until it finishes.",
+      confirmLabel: "Approve today's X",
     });
     if (!ok) return;
     autoLog.current = { ok: 0, failed: [] };
-    setReview({ ids: queueX.map((r) => r.id), at: 0, auto: true });
+    // Posts not filled in yet get their players/data now, so nothing planned for today is left behind.
+    const unfilled = queueX.filter((r) => r.status === "planned");
+    if (unfilled.length) {
+      const t = toast.loading(`Filling in ${unfilled.length} post${unfilled.length === 1 ? "" : "s"}…`);
+      for (const r of unfilled) await refreshPost({ data: { id: r.id } }).catch(() => null);
+      toast.dismiss(t);
+    }
+    const fresh = unfilled.length ? (await qq.refetch()).data?.rows ?? qq.data?.rows ?? [] : qq.data?.rows ?? [];
+    const ready = todayX(fresh);
+    for (const r of ready.filter((x) => x.status === "planned")) autoLog.current.failed.push({ title: r.title, reason: r.error ?? "Couldn't fill it in. Open it and pick what goes on it." });
+    const ids = ready.filter((x) => x.status !== "planned").map((x) => x.id);
+    if (!ids.length) { finishAuto(); return; }
+    setReview({ ids, at: 0, auto: true });
   }
   const linked = useRef(false);
   useEffect(() => {
@@ -170,12 +185,12 @@ export default function ContentCalendar({ openPost, startReview }: { openPost?: 
       <Button variant="outline" onClick={() => setResearch(true)}><BookOpen className="h-4 w-4" />Why these times</Button>
     </header>
 
-    {queue.length > 0 && <div className="flex w-full flex-wrap items-center gap-3 rounded-2xl border border-warning/50 bg-surface p-3 sm:p-4">
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-warning/15 font-display text-2xl text-warning">{queue.length}</span>
-      <span className="min-w-0 flex-1"><span className="block font-semibold">{queue.length === 1 ? "1 post needs your approval" : `${queue.length} posts need your approval`}</span><span className="mt-0.5 block text-xs text-muted-foreground">Next: {queue[0]!.title} · {niceDay(queue[0]!.day)} {label12(queue[0]!.post_time)} ET. {queueX.length > 0 ? `Approve all X posts in one tap${queue.length > queueX.length ? "; TikTok posts stay in Review" : ""}.` : "TikTok posts are reviewed one by one."}</span></span>
+    {(queue.length > 0 || queueX.length > 0) && <div className="flex w-full flex-wrap items-center gap-3 rounded-2xl border border-warning/50 bg-surface p-3 sm:p-4">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-warning/15 font-display text-2xl text-warning">{Math.max(queue.length, queueX.length)}</span>
+      <span className="min-w-0 flex-1"><span className="block font-semibold">{queueX.length > 0 ? `${queueX.length} X post${queueX.length === 1 ? "" : "s"} today waiting for approval` : queue.length === 1 ? "1 post needs your approval" : `${queue.length} posts need your approval`}</span><span className="mt-0.5 block text-xs text-muted-foreground">{queueX.length > 0 ? `One tap approves all of today's X posts; each goes out at its own time.${queue.some((r) => r.platform !== "x") ? " TikTok posts stay in Review." : ""}` : `Next: ${queue[0]!.title} · ${niceDay(queue[0]!.day)} ${label12(queue[0]!.post_time)} ET.`}</span></span>
       <span className="flex w-full shrink-0 gap-2 sm:w-auto">
-        <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setReview({ ids: queue.map((r) => r.id), at: 0 })}><Check className="h-4 w-4" />Review</Button>
-        {queueX.length > 0 && <Button className="flex-1 sm:flex-none" onClick={() => void approveAll()}><CheckCheck className="h-4 w-4" />Approve all X ({queueX.length})</Button>}
+        {queue.length > 0 && <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setReview({ ids: queue.map((r) => r.id), at: 0 })}><Check className="h-4 w-4" />Review</Button>}
+        {queueX.length > 0 && <Button className="flex-1 sm:flex-none" onClick={() => void approveAll()}><CheckCheck className="h-4 w-4" />Approve today's X ({queueX.length})</Button>}
       </span>
     </div>}
 
