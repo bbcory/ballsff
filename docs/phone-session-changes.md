@@ -65,6 +65,12 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - Premium CSS: `.chat-bubble` drops the gold button glow.
 - Not run here: tests/typecheck (no package installs in the phone session) — CI covers both.
 
+## 2026-11-10 (part R): ESPN auto-sync sweep (trades graded, pickups/drops, lineups)
+
+- New pure `espn-sweep.ts` (+ test): detectTrades / tradeKey / lineupKey. New `espn-sweep.server.ts` `sweepEspn()`: preview vs ESPN → record + grade trades (league_trades source espn, publishTradeNews with pre-trade rosters) → `writeRosterChanges` (extracted from applyEspnRosters) + one league_transactions line per team ("Team: Added X · Dropped Y (on ESPN)") → mirror lineups only for teams whose ESPN lineup changed since last sweep / roster changed / new week. First sweep aligns only (no trades).
+- `previewEspnRosters` now matches by ESPN player id first (espnPlayerMap), name fallback.
+- Hook `api/public/hooks/espn-sweep` (requireJobToken + runJob) and migration 0221 (cron :03/:13/…/:53). Admin: ESPN roster sync panel → "Auto-sync with ESPN" (on/off, Sync now, last sweep result) via getEspnSweepStatus / setEspnSweepOn / runEspnSweepNow.
+
 ## 2026-11-09 (part Q): X posts can't sit silently "approved"
 
 - `publishDue` now looks back 7 days (was 6 h, limit 20): an approved X post past its window is marked Missed and pushed instead of silently staying "approved" forever when the poster didn't run in time.

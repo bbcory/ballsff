@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { featuredLeagueQuery } from "@/lib/engine-queries";
-import { applyEspnRosterSync, previewEspnRosterSync } from "@/lib/espn.functions";
+import { applyEspnRosterSync, getEspnSweepStatus, previewEspnRosterSync, runEspnSweepNow, setEspnSweepOn } from "@/lib/espn.functions";
 
 interface TeamDiff {
   teamId: string;
@@ -86,6 +86,7 @@ export function EspnRosterSyncPanel() {
         </div>
       </div>
 
+      <AutoSweep />
       {ranAt && <p className="text-[11px] text-muted-foreground">Last synced {ranAt}.</p>}
 
       {plan && (
@@ -122,6 +123,43 @@ export function EspnRosterSyncPanel() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The automatic sweep: every 10 minutes, ESPN trades, pickups/drops and lineup changes come over on their own. */
+function AutoSweep() {
+  const qc = useQueryClient();
+  const status = useServerFn(getEspnSweepStatus), toggle = useServerFn(setEspnSweepOn), runNow = useServerFn(runEspnSweepNow);
+  const q = useQuery({ queryKey: ["admin", "espn-sweep"], queryFn: () => status(), refetchInterval: 60_000 });
+  const [busy, setBusy] = useState(false);
+  const last = q.data?.last;
+  async function flip() {
+    setBusy(true);
+    try { await toggle({ data: { enabled: !q.data?.enabled } }); await qc.invalidateQueries({ queryKey: ["admin", "espn-sweep"] }); } finally { setBusy(false); }
+  }
+  async function sweep() {
+    setBusy(true);
+    try {
+      const r = (await runNow()) as { skipped?: string; trades?: number; moves?: number; lineups?: number };
+      if (r.skipped) toast.message("A sweep is already running.");
+      else toast.success(`Synced: ${r.trades ?? 0} trade${r.trades === 1 ? "" : "s"}, ${r.moves ?? 0} roster move${r.moves === 1 ? "" : "s"}, ${r.lineups ?? 0} lineup${r.lineups === 1 ? "" : "s"} updated.`);
+      await qc.invalidateQueries({ queryKey: ["admin", "espn-sweep"] });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Sweep failed."); } finally { setBusy(false); }
+  }
+  return (
+    <div className="rounded-lg border border-border bg-surface-2 p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Auto-sync with ESPN {q.data ? (q.data.enabled ? "· On" : "· Off") : ""}</p>
+          <p className="text-muted-foreground">Every 10 minutes: trades made on ESPN (graded like app trades), pickups and drops, and any lineup a manager changed on ESPN.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" disabled={busy || !q.data} onClick={() => void sweep()}>Sync now</Button>
+          <Button size="sm" variant={q.data?.enabled ? "outline" : "default"} disabled={busy || !q.data} onClick={() => void flip()}>{q.data?.enabled ? "Turn off" : "Turn on"}</Button>
+        </div>
+      </div>
+      {last && <p className={`mt-2 ${last.error ? "text-destructive" : "text-muted-foreground"}`}>Last sweep {new Date(last.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}: {last.error ? last.error : `${last.trades} trades, ${last.moves} roster moves, ${last.lineups} lineups updated.`}</p>}
     </div>
   );
 }

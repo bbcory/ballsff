@@ -40,3 +40,26 @@ export const syncEspnScoringRules = createServerFn({ method: "POST" })
     const { syncEspnScoring } = await import("./espn-scoring.server");
     return syncEspnScoring(await featuredLeagueId());
   });
+
+/** Owner-only: the automatic ESPN sweep (every 10 min) — status, on/off, run now. */
+export const getEspnSweepStatus = createServerFn({ method: "POST" }).handler(async () => {
+  await requireSiteAdmin();
+  const { espnSweepStatus } = await import("./espn-sweep.server");
+  return espnSweepStatus();
+});
+
+export const setEspnSweepOn = createServerFn({ method: "POST" })
+  .inputValidator((d: { enabled: boolean }) => ({ enabled: Boolean(d.enabled) }))
+  .handler(async ({ data }) => {
+    await requireSiteAdmin();
+    const { setEspnSweep } = await import("./espn-sweep.server");
+    return setEspnSweep(data.enabled);
+  });
+
+export const runEspnSweepNow = createServerFn({ method: "POST" }).handler(async () => {
+  await requireSiteAdmin();
+  const { runJob } = await import("./job-guard.server");
+  const { sweepEspn } = await import("./espn-sweep.server");
+  const out = await runJob("espn-sweep", 110_000, () => sweepEspn());
+  return out.skipped ? { skipped: "already running" as const } : out.result;
+});

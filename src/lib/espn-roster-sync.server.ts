@@ -185,6 +185,9 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
     push(baseName(full), p);
   }
   const nameById = new Map(players.map((p) => [p.id, p]));
+  // ESPN player id → our player first; the name match is only a fallback for players without one.
+  const { espnPlayerMap } = await import("./trade-history.server");
+  const byEspnId = await espnPlayerMap(league.teams.flatMap((t) => t.roster.map((r) => r.playerId)).filter((x) => Number.isFinite(x) && x !== 0)).catch(() => new Map<number, string>());
   const teamNames = new Map((ourTeams ?? []).map((t) => [t.id, t.name]));
 
   const current = new Map<string, Map<string, { spotId: string; name: string; position: string }>>();
@@ -207,7 +210,8 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
     const wanted = new Map<string, { name: string; position: string }>();
     const espnSlots: Record<string, string> = {};
     for (const r of espnTeam.roster) {
-      const hit = matchPlayer(players, byName, r);
+      const viaId = byEspnId.get(r.playerId);
+      const hit = (viaId ? nameById.get(viaId) : undefined) ?? matchPlayer(players, byName, r);
       if (!hit) {
         unmatched.push({ team: espnTeam.name, name: r.name, position: r.position, proTeam: r.proTeam });
         continue;
@@ -261,6 +265,34 @@ export async function applyEspnRosters(leagueId: string, userId: string) {
     return { ...plan, renames, applied: lineups.updated > 0 || renames.length > 0, lineups, message: `Rosters already match ESPN.${renameNote} ${lineupNote(lineups)}` };
   }
 
+  await writeRosterChanges(leagueId, plan);
+
+  await db.from("league_transactions").insert({
+    league_id: leagueId,
+    kind: "commissioner",
+    created_by: userId,
+    summary: `ESPN roster sync — ${plan.totalAdds} added, ${plan.totalDrops} removed`,
+    detail: {
+      source: "espn",
+      adds: plan.totalAdds,
+      drops: plan.totalDrops,
+      teams: plan.teams.filter((t) => t.adds.length || t.drops.length).map((t) => t.teamName),
+    },
+  });
+
+  const lineups = await mirrorEspnLineups(leagueId, plan);
+  return {
+    ...plan,
+    renames,
+    applied: true,
+    lineups,
+    message: `Updated ${plan.teams.filter((t) => t.adds.length || t.drops.length).length} teams.${renameNote} ${lineupNote(lineups)}`,
+  };
+}
+
+/** Write a plan's drops and adds to roster_spots (no log, no lineups). */
+export async function writeRosterChanges(leagueId: string, plan: RosterSyncPlan) {
+  const db = await admin();
   // Drops first so players who switched teams have a free spot on the way in.
   for (const team of plan.teams) {
     if (team.drops.length === 0) continue;
@@ -303,28 +335,6 @@ export async function applyEspnRosters(leagueId: string, userId: string) {
     const { error } = await db.from("roster_spots").insert(inserts.slice(i, i + 400));
     if (error) throw new Error(error.message);
   }
-
-  await db.from("league_transactions").insert({
-    league_id: leagueId,
-    kind: "commissioner",
-    created_by: userId,
-    summary: `ESPN roster sync — ${plan.totalAdds} added, ${plan.totalDrops} removed`,
-    detail: {
-      source: "espn",
-      adds: plan.totalAdds,
-      drops: plan.totalDrops,
-      teams: plan.teams.filter((t) => t.adds.length || t.drops.length).map((t) => t.teamName),
-    },
-  });
-
-  const lineups = await mirrorEspnLineups(leagueId, plan);
-  return {
-    ...plan,
-    renames,
-    applied: true,
-    lineups,
-    message: `Updated ${plan.teams.filter((t) => t.adds.length || t.drops.length).length} teams.${renameNote} ${lineupNote(lineups)}`,
-  };
 }
 
 function lineupNote(l: { updated: number; failed: string[] }) {
