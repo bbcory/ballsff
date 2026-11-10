@@ -1004,3 +1004,7 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 
 - `content-plan.ts` `snapTime`/`handScheduled`: planDay puts TikTok (any non-X) times on the nearest 5-minute mark; moment TikToks round up; `updateCalendarItem` snaps edited TikTok times; time input step 300 for TikTok. Stream teasers 10:15 / 16:15 / 16:45.
 - `drizzle/migrations/0223_tiktok_five_minute_times.sql` (+ journal/snapshot): moves upcoming planned/ready/submitted/approved TikTok rows to the nearest mark.
+
+## 2026-11-10 (later) — Big moments X only (phone session)
+
+- `watchMoments` creates only the X post (no TikTok); push text updated. `0224_moments_x_only.sql` (+ journal/snapshot) skips pending TikTok app_moment rows. Calendar "The mix" copy updated.

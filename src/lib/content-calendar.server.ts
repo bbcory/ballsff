@@ -537,19 +537,18 @@ export async function watchMoments(now = Date.now()) {
     const result = g ? `Final: ${g.away_code} ${g.away_score}, ${g.home_code} ${g.home_score}` : "Final";
     const hero = A.momentHero({ name: r.athlete_name, team: r.team_code, headline: r.headline, bb: Number(r.bb_score) }, moment, result);
     const label = A.SPORT_LABEL[r.sport] ?? r.sport.toUpperCase();
-    // X goes out 25 minutes after it's found; TikTok an hour after. Late at night, both wait for the morning.
+    // X only (TikTok was too much to schedule by hand): it goes out 25 minutes after it's found; late at night it waits for the morning.
     const late = etClock(now).h >= 23 || etClock(now).h < 7;
     const day = late && etClock(now).h >= 23 ? addDays(today, 1) : today;
-    const { snapTime } = await import("./content-plan");
-    const xTime = late ? "08:52" : etClock(now + 25 * 60_000).text, tTime = late ? "12:35" : snapTime(etClock(now + 60 * 60_000).text, 5, true);
+    const xTime = late ? "08:52" : etClock(now + 25 * 60_000).text;
     const { count: n } = await conn.from("content_calendar").select("id", { count: "exact", head: true }).eq("day", day).gte("slot", 100);
     const headline = `${r.athlete_name} ${hero.heat === "Historic" ? "made history" : hero.heat === "On fire" ? "was on fire" : "went off"}`;
-    for (const [i, platform, time] of [[0, "x", xTime], [1, "tiktok", tTime]] as const) {
-      const config = { kind: "app_post", type: "moment", sport: r.sport, headline: headline.slice(0, 100), kicker: `${label} · ${reason}`.slice(0, 80), caption: "", rows: [], games: [], bullets: [], ids: [r.athlete_id], hero, cta: "Every game graded live. Free on BB Sports.", look: platform === "x" ? "headline" : "blitz", format: platform === "tiktok" ? "story" : "portrait" };
-      const caption = platform === "x" ? xPostText("app_moment", `${r.athlete_name}: ${r.headline}`, [], `${reason}. ${result}. BB Score ${hero.score}.`, r.sport) : tiktokCaption("app_moment", `${r.athlete_name}: ${r.headline}`, [reason, result, `BB Score ${hero.score}`], r.sport);
+    for (const [i, platform, time] of [[0, "x", xTime]] as const) {
+      const config = { kind: "app_post", type: "moment", sport: r.sport, headline: headline.slice(0, 100), kicker: `${label} · ${reason}`.slice(0, 80), caption: "", rows: [], games: [], bullets: [], ids: [r.athlete_id], hero, cta: "Every game graded live. Free on BB Sports.", look: "headline", format: "portrait" };
+      const caption = xPostText("app_moment", `${r.athlete_name}: ${r.headline}`, [], `${reason}. ${result}. BB Score ${hero.score}.`, r.sport);
       await conn.from("content_calendar").insert({ day, slot: 100 + (n ?? 0) + i, platform, sport: r.sport, lane: "app", post_time: time, post_at: easternToUtc(day, time), kind: "app_moment", look: config.look, why: "Big moment: posted while people are still talking about it", title: headline.slice(0, 100), config, caption, status: "ready" });
     }
-    await notify(admins, "league_announcements", { title: `Big moment: ${r.athlete_name}`, body: `${r.headline} (${reason}). Posts are ready to approve: X at ${xTime}, TikTok at ${tTime} ET.`, path: "/admin/creator?tab=calendar&review=1" }).catch(() => null);
+    await notify(admins, "league_announcements", { title: `Big moment: ${r.athlete_name}`, body: `${r.headline} (${reason}). The X post is ready to approve. It goes out at ${xTime} ET.`, path: "/admin/creator?tab=calendar&review=1" }).catch(() => null);
     room--; made++;
   }
   return { moments: made };
