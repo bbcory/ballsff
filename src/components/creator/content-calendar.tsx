@@ -478,10 +478,19 @@ function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, 
     if (capLen(caption, row.platform) > limit) { fail(`Keep the caption to ${limit} characters.`); return; }
     setBusy(true);
     try {
-      const slides = a.renderSlides ? await a.renderSlides() : await a.render().then((b) => (b ? [b] : null));
-      if (!slides?.length) { fail("The graphic didn't render."); return; }
-      if (row.status !== "approved") await approve({ data: { id: row.id, caption, config: a.config, image: null, mime: "image/png" } });
-      onPacked?.({ id: row.id, day: row.day, time: row.post_time, postAt: row.post_at, title: row.title, caption, slides });
+      const renderAll = async () => { const cur = api.current; return cur ? (cur.renderSlides ? await cur.renderSlides() : await cur.render().then((b) => (b ? [b] : null))) : null; };
+      let slides = await renderAll();
+      let text = caption;
+      // Too full for a phone screen: drop the last player (down to 2) and try again, and let the caption follow.
+      for (let tries = 0; !slides?.length && tries < 2 && api.current?.trim?.(); tries++) {
+        await new Promise((r) => setTimeout(r, 900));
+        if (!handTyped) text = fromPost() ?? text;
+        slides = await renderAll();
+      }
+      if (!slides?.length) { fail("The graphic didn't render. Open it, remove a player or shorten a note, then approve it."); return; }
+      const finalConfig = api.current?.config ?? a.config;
+      if (row.status !== "approved" || text !== caption) await approve({ data: { id: row.id, caption: text, config: finalConfig, image: null, mime: "image/png" } });
+      onPacked?.({ id: row.id, day: row.day, time: row.post_time, postAt: row.post_at, title: row.title, caption: text, slides });
       onAutoResult?.(row.title, null);
       onDone();
     } catch (e) { fail(e instanceof Error ? e.message : "Couldn't save"); } finally { setBusy(false); }

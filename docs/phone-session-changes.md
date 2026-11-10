@@ -1016,3 +1016,4 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 ## 2026-11-10 (later) — Big moments X only (phone session)
 
 - `watchMoments` creates only the X post (no TikTok); push text updated. `0224_moments_x_only.sql` (+ journal/snapshot) skips pending TikTok app_moment rows. Calendar "The mix" copy updated.
+- Posting session: a TikTok that's too full for the story size drops its last player (down to 2) and re-renders, up to twice; the caption follows (CalendarApi.trim in graphic-builder).

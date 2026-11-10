@@ -145,6 +145,14 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
     calendarApi.current = {
       render: () => renderRef.current?.() ?? Promise.resolve(null),
       renderSlides: () => renderSlideBlobs(),
+      trim: () => {
+        if (config.ids.length <= 2) return false;
+        const gone = config.ids[config.ids.length - 1]!;
+        const { [gone]: _note, ...notes } = config.notes;
+        const { [gone]: _call, ...calls } = config.calls;
+        update({ ids: config.ids.slice(0, -1), notes, calls });
+        return true;
+      },
       config: resolvedConfig,
       facts: { headline: config.headline, names: chosen.map((p) => p.name), lines: chosen.map((p, i) => `${i + 1}. ${p.name}${config.calls[p.id] ? ` — ${config.calls[p.id]}` : ""}`) },
     };
