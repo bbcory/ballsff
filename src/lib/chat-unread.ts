@@ -153,7 +153,9 @@ export function useUnreadChat(
     const onSeen = () => void refresh();
     window.addEventListener(SEEN_EVENT, onSeen);
     // Listen only to this league's room and this user's own DM threads, not every message in the app.
-    let channel = supabase.channel(`chat-unread-${userId}-${leagueId ?? "none"}`);
+    // Unique per mounted badge: Supabase hands back an already-subscribed channel for a
+    // repeated name, and adding listeners to it throws (crashed every page when two badges mounted).
+    let channel = supabase.channel(`chat-unread-${userId}-${leagueId ?? "none"}-${++unreadChannelSeq}`);
     if (leagueId) {
       channel = channel.on(
         "postgres_changes",
@@ -182,6 +184,8 @@ export function useUnreadChat(
 
   return state;
 }
+
+let unreadChannelSeq = 0;
 
 export function formatUnread(count: number): string {
   return count > 99 ? "99+" : String(count);

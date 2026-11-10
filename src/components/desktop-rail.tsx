@@ -6,7 +6,6 @@ import { useAuth } from "@/lib/auth";
 import { railVisible, useDesktop } from "@/lib/desktop";
 import { BrandLogo } from "@/components/brand-logo";
 import { WorldToggle } from "@/components/live/world-toggle";
-import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
 
 /** Width of the rail; the page shifts right by the same amount (desk:pl-60). */
 export const RAIL_PAD = "desk:pl-60";
@@ -52,10 +51,8 @@ export function DesktopRail() {
           <nav aria-label="Shortcuts" className="flex flex-col gap-0.5">
             <Link to="/today" className={row} activeProps={active}><Sun className="h-[18px] w-[18px] shrink-0" />My Day</Link>
             <Link to="/matchups" className={row} activeProps={active}><Trophy className="h-[18px] w-[18px] shrink-0" />Matchups</Link>
-            <Link to="/chat" className={`relative ${row}`} activeProps={active}>
-              <MessageCircle className="h-[18px] w-[18px] shrink-0" />Chats
-              <span className="relative ml-auto mr-3"><ChatTabBadge /></span>
-            </Link>
+            {/* No unread badge here: the top bar's Chats button already shows it. */}
+            <Link to="/chat" className={row} activeProps={active}><MessageCircle className="h-[18px] w-[18px] shrink-0" />Chats</Link>
             <Link to="/points" className={row} activeProps={active}><Coins className="h-[18px] w-[18px] shrink-0" />BB Points</Link>
           </nav>
         </>

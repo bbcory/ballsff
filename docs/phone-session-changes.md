@@ -2,6 +2,11 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-10 (part W fix): pages crashed on computers ("cannot add postgres_changes callbacks … after subscribe()")
+
+- Cause: the new desktop rail mounted a second `ChatTabBadge`; both called `useUnreadChat`, which opened a Supabase channel with the same name — Supabase returns the already-subscribed channel and `.on()` throws, so every page hit the error screen on a computer. Phones/app were not affected (the rail's links only mount on desktop).
+- Fix: rail no longer shows the unread badge (the top bar has it), and `chat-unread.ts` now gives every badge's channel a unique name (`…-${seq}`) so a second badge can never crash a page again.
+
 ## 2026-11-10 (part W): Desktop layout for bbsports.app (phones and the app unchanged)
 
 - **Gate:** new `desk:` variant in `src/styles.css` = `(min-width: 1024px) and (hover: hover) and (pointer: fine)` and not `html.median-native`. `src/lib/desktop.ts`: `DESKTOP_QUERY`, `useDesktop()` (matchMedia + watches the Median class), pure `railVisible(path, signedIn)` (tested in `desktop.test.ts`). Every desktop change is `desk:`-prefixed or behind `useDesktop()` — no plain `lg:`.
