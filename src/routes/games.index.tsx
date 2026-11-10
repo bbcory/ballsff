@@ -126,6 +126,17 @@ function GamesHome() {
         </div>
       </section>
 
+      {sport === "nba" && (
+        <Link to="/games/career" onClick={() => sfx("tap")} className="career-gold g-rise mt-5 block overflow-hidden rounded-[1.2rem] border border-[color:var(--ga)]/60 p-4" style={{ background: "linear-gradient(135deg, color-mix(in oklch, var(--ga) 30%, var(--g-bg)), var(--g-bg) 70%)" }}>
+          <span className="g-chip">Preview</span>
+          <p className="mt-2 g-title text-4xl g-chrome">Becoming a Baller</p>
+          <p className="mt-1 text-[13px] leading-snug g-dim">Try the key game: six big moments against a real NBA team, real defenders, your timing on every shot.</p>
+          <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-bold" style={{ color: "var(--ga)" }}>
+            Play it <ChevronRight className="h-4 w-4" />
+          </span>
+        </Link>
+      )}
+
       {/* Shelf */}
       <section className="mt-5">
         <h2 className="mb-2 px-1 g-title text-3xl">Play</h2>

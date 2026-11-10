@@ -1923,3 +1923,6 @@ html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"
    which turned a run of messages into a wall of shine. */
 html[data-design="premium"] .chat-bubble.bg-primary.text-primary-foreground { box-shadow: none; }
 html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; box-shadow: none; }
+
+/* Becoming a Baller (career mode): gold accent inside the Games arcade. */
+.career-gold { --ga: oklch(0.83 0.14 85); --gb: oklch(0.62 0.12 60); }

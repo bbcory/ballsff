@@ -25,6 +25,14 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - **Check on the first live NBA game:** shot chart left/right orientation (league `xLegacy` mapped as `25 + x/10`; flip the sign in `courtSpot` if shots show mirrored).
 - No migration. Tests/typecheck not run with the repo's tools (no installs here) — all three new test files pass on plain Node with the repo's strict compiler settings; CI covers both.
 
+## 2026-11-10 (part T): Becoming a Baller, key game prototype
+
+- Plan: Claude doc "BB Sports — Baller Career Mode Master Plan". Cory's answers: prototype first; Today careers allowed; number + name + crest for launch; era-scaled contract dollars; open to everyone; keep the quick instant career in Build-a-Baller; 8 chapters; name "Becoming a Baller"; points table as proposed.
+- New `src/lib/games/career/key-game.ts` (pure) + `key-game.test.ts` (8 tests, real NBA pack). Balance check over 600 games: random picks win ~35% with bad timing, ~52% average, ~70% perfect.
+- New route `/games/career` (`src/routes/games.career.tsx`) and `components/games/career/key-game-proto.tsx`: setup (name, number, 5 style presets, random real matchup), 6 spots with a timing meter, final with box score, grade, moments list, Send to chat. Nothing saved or paid.
+- NBA Games page: "Becoming a Baller · Preview" tile above the shelf. `.career-gold` accent in styles.css.
+- Next (after Cory signs off on the feel): Phase 1 of the plan — creation, wheel with ceilings, draft, seasons, saves.
+
 ## 2026-11-09 (part S): Share anything to chats
 
 - **Core:** `src/lib/chat-share.ts` (pure, tested in `tests/chat-share.test.ts`): `ShareAttachment` (`type: "share"`, 16 kinds), `sanitizeShare` (clamps text/lists, in-app paths only, https/site images, hex colors, uuid leagueId, safe live ids, card art size cap + required fields), previews, `canOpenShare`. `ChatAttachment` now includes shares; `asAttachment` sanitizes on read. Chat list previews and push bodies say "Shared a play: …".
