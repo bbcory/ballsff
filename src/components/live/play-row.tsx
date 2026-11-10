@@ -1,7 +1,7 @@
 import { EspnImg } from "@/components/espn-img";
 import { isHoops, isBaseball } from "@/lib/sports-config";
 import { memo, useMemo, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronUp, Cross, CircleDot, Crosshair, Flame, Footprints, Goal, Hand, Hourglass, TrendingUp, RotateCcw, Shield, TriangleAlert, Trophy, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, Cross, CircleDot, Crosshair, Flame, Footprints, Goal, Hand, Hourglass, TrendingUp, RotateCcw, Shield, TriangleAlert, Trophy, Tv, Zap, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
@@ -13,6 +13,8 @@ import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
 import { injuryLabel, playInjuries } from "@/lib/live-injuries";
 import { isFoulRibbon, playTextPending, unresolvedPlay, type FeedChip, type PlayAthlete } from "@/lib/live-feed-details";
 import { ShareButton } from "@/components/chat/share-sheet";
+import { scoreBanner, touchdownHeadline } from "@/lib/score-banner";
+import { isReviewStoppage, reviewedPlay, reviewHeadline, reviewOutcome, type ReviewOutcome } from "@/lib/play-review";
 
 export interface LivePlay {
   sequence: number;
@@ -649,6 +651,7 @@ export const PlayRow = memo(function PlayRow({
   mine = false,
   gameId,
   competition,
+  review,
 }: {
   sport: SportKey;
   play: LivePlay;
@@ -671,6 +674,8 @@ export const PlayRow = memo(function PlayRow({
   /** Game id + competition: turns on the Share button (strings keep the memo working). */
   gameId?: string | undefined;
   competition?: string | undefined;
+  /** This timeout was a video review (found from the plays beside it), with its result. */
+  review?: ReviewOutcome | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
   const statLine = statLineProp ?? statFor?.(play) ?? "";
@@ -686,11 +691,17 @@ export const PlayRow = memo(function PlayRow({
   // chip, so it is trimmed here rather than repeated.
   const down = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
   const downPlate = playDown(sport, play);
-  const cue = playCue(sport, play);
+  const reviewState: ReviewOutcome | null = review ?? (isReviewStoppage(play) ? reviewOutcome(play.text) : null);
+  const reviewedResult = reviewState ? null : reviewedPlay(play);
+  const banner = scoreBanner(sport, play);
+  const cue = reviewState ? { ...CUES.warning, label: "Video review", Icon: Tv } : playCue(sport, play);
   const special = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, play.text) : null;
   const firstDown = isFirstDownPlay(sport, play);
   const impact = special ? "" : impactLabel(play);
-  const headline = resultHeadline(sport, play, cue);
+  // A touchdown's banner already says "Touchdown"; the headline says what the play was.
+  const headline = reviewState
+    ? reviewHeadline(reviewState)
+    : banner?.label === "Touchdown" && !special ? touchdownHeadline(play) : resultHeadline(sport, play, cue);
   const summary = playSummary(sport, play);
   const mainText = playMainText(play);
   const pitchTrail = isBaseball(sport) ? play.text.match(/Pitches:\s*([^—]+)/)?.[1]?.trim() ?? "" : "";
@@ -738,12 +749,25 @@ export const PlayRow = memo(function PlayRow({
 
   return (
     <li data-play-sequence={play.sequence} data-major={major || playScore >= 7 ? "" : undefined} data-latest={latest ? "" : undefined}
-      className={`group relative overflow-hidden border-b border-l-[3px] border-border/60 transition-colors ${mine ? "border-l-primary" : firstDown ? "border-l-success" : cue.railClass} ${major ? "bg-primary/5" : "bg-surface-2/25"} ${latest ? `live-play-arrival live-play-arrival-${sport} bg-primary/5` : "[content-visibility:auto] [contain-intrinsic-size:auto_92px]"}`}
+      className={`group relative overflow-hidden border-b border-l-[3px] border-border/60 transition-colors ${banner ? "border-l-primary ring-1 ring-inset ring-primary/60" : mine ? "border-l-primary" : firstDown ? "border-l-success" : cue.railClass} ${banner ? "bg-primary/10" : major ? "bg-primary/5" : "bg-surface-2/25"} ${latest ? `live-play-arrival live-play-arrival-${sport} bg-primary/5` : "[content-visibility:auto] [contain-intrinsic-size:auto_92px]"}`}
     >
       {mine ? (
         <span className="pointer-events-none absolute bottom-1 right-1.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-primary/90 px-1.5 py-px text-[9px] font-black uppercase text-primary-foreground" aria-label="Your fantasy player">
           <Trophy className="h-2.5 w-2.5" />Yours
         </span>
+      ) : null}
+      {banner ? (
+        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-primary px-3 text-primary-foreground ${latest ? "score-banner-live py-2.5" : "py-2"}`} role="status" aria-label={`${banner.label}${play.team ? `, ${play.team}` : ""}`}>
+          {sport === "nhl" || sport === "soccer" ? <Goal className="size-5 shrink-0" strokeWidth={2.5} aria-hidden /> : <Trophy className="size-5 shrink-0" strokeWidth={2.5} aria-hidden />}
+          <span className={`min-w-0 truncate font-black uppercase leading-none tracking-wide ${latest ? "text-[22px]" : "text-[18px]"}`}>{banner.label}</span>
+          {banner.points ? <span className="shrink-0 rounded bg-primary-foreground/15 px-1.5 py-0.5 text-[12px] font-black tabular-nums leading-none">+{banner.points}</span> : null}
+          {play.team ? (
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[13px] font-black uppercase tabular-nums">
+              {logoFor(play.team) ? <EspnImg src={logoFor(play.team)} px={20} alt="" className="size-5 object-contain" /> : null}
+              {play.team}
+            </span>
+          ) : null}
+        </div>
       ) : null}
       {topMilestone ? (
         <div className="flex items-center gap-1.5 border-b border-primary/25 bg-primary/10 px-2.5 py-1.5 text-primary">
@@ -777,6 +801,11 @@ export const PlayRow = memo(function PlayRow({
               </span>
             ) : null}
             {impact && !headDistance ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
+            {reviewedResult ? (
+              <span className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-1 text-[10px] font-bold uppercase leading-none ${reviewedResult === "reversed" ? "border-warning/40 bg-warning/15 text-warning" : "border-border bg-surface-2 text-muted-foreground"}`}>
+                <Tv className="size-3.5" aria-hidden />{reviewedResult === "reversed" ? "Reviewed · reversed" : reviewedResult === "upheld" ? "Reviewed · stands" : "Reviewed"}
+              </span>
+            ) : null}
           </div>
           {football && athletes.length > 0 && !special ? (
             <div className="mt-1 space-y-0.5">
@@ -860,7 +889,7 @@ export const PlayRow = memo(function PlayRow({
                       ...(playScore > 0 ? [{ label: "Play Score", value: playScore.toFixed(1) }] : []),
                       ...(statLine ? [{ label: "Today", value: statLine.split("·")[0]!.trim() }] : []),
                     ],
-                    badge: play.isScoring ? "Score" : play.isTurnover ? "Turnover" : null,
+                    badge: banner?.label ?? (play.isScoring ? "Score" : play.isTurnover ? "Turnover" : null),
                   };
                 }}
               />

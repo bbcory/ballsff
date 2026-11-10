@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Scores you can't miss: touchdowns, field goals, goals and runs now land with a gold banner across the play card — what scored, the points and the team — and review stoppages say Play under review or Video review with the result | /live",
   "Faster live plays: NBA and NHL games now take their play-by-play straight from the leagues' own live feeds, so plays land seconds after they happen instead of half a minute later | /live",
   "Send anything to a chat: tap the paper plane on a live play, a game (the score stays live in the chat), a box score, your matchup or team, a trade, a card you pulled, a Moment, a player, a Games result, your bracket, standings, power rankings or a Stub. Pick one or more chats, add a message, and it lands as its own card — tap it to open the real thing. New cards, level-ups, badges and titles get a Send button too | /chat",
   "Chats, rebuilt: opening a chat now takes the whole screen and lands on the newest message, with the typing box pinned above the keyboard. Messages stack by person, times show only after a pause, your last message says Seen, and the header shows when someone is online. One + button holds photos, GIFs, players and polls. The Chats list puts your leagues on top, marks unread chats, and has a new-message button; People has its own screen. Mute any chat from its ⋯ menu | /chat",

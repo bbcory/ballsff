@@ -218,9 +218,18 @@ describe("buildNbaPlays", () => {
     expect(plays[1]).toMatchObject({ homeScore: 12, awayScore: 10 });
   });
 
+  it("writes replay reviews as video reviews with the result", () => {
+    const plays = buildNbaPlays([
+      { ...base, actionNumber: 90, teamId: LAL, actionType: "instantreplay", subType: "challenge", description: "Instant Replay: Challenge (Overturn Ruling)" },
+      { ...base, actionNumber: 91, actionType: "instantreplay", subType: "request", description: "Instant Replay: Request (Support Ruling)" },
+    ], ctx());
+    expect(plays.map((p) => p.text)).toEqual(["Video review — call reversed (Lakers coach's challenge)", "Video review — call stands"]);
+    expect(plays[0]!.playType).toBe("Video Review");
+  });
+
   it("falls back to the league's own sentence for unknown action types", () => {
-    const [p] = buildNbaPlays([{ ...base, actionNumber: 90, actionType: "instantreplay", subType: "challenge", description: "Instant Replay: Challenge (Support Ruling)" }], ctx());
-    expect(p!.text).toBe("Instant Replay: Challenge (Support Ruling)");
+    const [p] = buildNbaPlays([{ ...base, actionNumber: 92, actionType: "stoppage", subType: "out-of-bounds", description: "Stoppage: Out-of-Bounds" }], ctx());
+    expect(p!.text).toBe("Stoppage: Out-of-Bounds");
   });
 
   it("keeps the name but no ID for an unresolved player", () => {

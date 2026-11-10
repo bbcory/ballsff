@@ -36,6 +36,7 @@ import { LoadingLine } from "@/components/loading";
 import { tagPlays, type PlayContext } from "@/lib/play-tags";
 import { PregameReady } from "@/components/live/pregame-ready";
 import { groupLivePlays, PlayRow, splitBasketballSubstitutions, type LivePlay, type PlayMilestone } from "@/components/live/play-row";
+import { reviewTimeouts } from "@/lib/play-review";
 import { BasketballSubstitutions } from "@/components/live/basketball-substitutions";
 import { PlayFeedSkeleton } from "@/components/live/scoreboard-skeleton";
 import { BoxScore } from "@/components/live/box-score";
@@ -293,6 +294,8 @@ function GameCenterPage() {
         : separatedPlays.action;
     return groupLivePlays(sport, source);
   }, [feedView, highlights, separatedPlays.action, sport]);
+  // Timeouts that were really video reviews (ESPN logs them as plain timeouts).
+  const reviews = useMemo(() => reviewTimeouts(plays), [plays]);
   // Long games: draw the newest plays first, older ones on request.
   const [feedLimit, setFeedLimit] = useState(80);
   useEffect(() => setFeedLimit(80), [gameId, feedView]);
@@ -838,6 +841,7 @@ function GameCenterPage() {
                            tagged={extras.tagged}
                            gameId={gameId}
                            competition={activeCompetition}
+                           review={reviews.get(play.sequence)}
                          />
                          </FeedItem>
                          );})}

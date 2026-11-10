@@ -108,6 +108,16 @@ describe("buildNhlPlays", () => {
     expect(g).toMatchObject({ isScoring: false, homeScore: 0, periodLabel: "SO", text: "Shootout goal by Auston Matthews, Wrist Shot" });
   });
 
+  it("writes video reviews and coach's challenges", () => {
+    const f = feed([
+      { ...p1, eventId: 4, sortOrder: 4, typeDescKey: "stoppage", details: { reason: "video-review" } },
+      { ...p1, eventId: 5, sortOrder: 5, typeDescKey: "stoppage", details: { reason: "goalie-stopped-after-sog", secondaryReason: "chlg-vis-goal-interference" } },
+    ]);
+    const plays = buildNhlPlays(f, ctx(f));
+    expect(plays.map((p) => p.text)).toEqual(["Video review", "Video review (Bruins coach's challenge: goal interference)"]);
+    expect(plays.every((p) => p.playType === "Video Review")).toBe(true);
+  });
+
   it("skips unknown event types and reasonless stoppages", () => {
     const f = feed([
       { ...p1, eventId: 1, sortOrder: 1, typeDescKey: "something-new" },

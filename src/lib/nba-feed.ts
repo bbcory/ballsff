@@ -347,6 +347,14 @@ export function buildNbaPlays(actions: NbaAction[], ctx: NbaContext): NbaPlay[] 
       if (sub !== "end") continue;
       text = "End of Game";
       playType = "End Game";
+    } else if (type === "instantreplay") {
+      // "Instant Replay: Challenge (Overturn Ruling)" -> "Video review — call reversed (coach's challenge)"
+      const desc = a.description ?? "";
+      const ruling = /\(([^)]+)\)/.exec(desc)?.[1]?.toLowerCase() ?? "";
+      const outcome = /overturn|revers/.test(ruling) ? "call reversed" : /support|stand|confirm/.test(ruling) ? "call stands" : "";
+      const challenge = /challenge/i.test(`${sub} ${desc}`) ? `${teamName ? `${teamName} ` : ""}coach's challenge` : "";
+      text = ["Video review", outcome ? `— ${outcome}` : "", challenge ? `(${challenge})` : ""].filter(Boolean).join(" ");
+      playType = "Video Review";
     } else if (type === "ejection") {
       text = `${leadName || teamName} ejected`;
       playType = "Ejection";

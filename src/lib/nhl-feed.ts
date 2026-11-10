@@ -313,10 +313,20 @@ export function buildNhlPlays(feed: NhlFeed, ctx: NhlContext): NhlOutPlay[] {
       text = "Shootout complete";
       playType = "Shootout Complete";
     } else if (type === "stoppage") {
-      const why = [words(d.reason), words(d.secondaryReason)].filter(Boolean).join(", ");
-      if (!why) continue;
-      text = `Stoppage: ${why}`;
-      playType = "Stoppage";
+      const reasons = [d.reason, d.secondaryReason].filter((r): r is string => Boolean(r));
+      const review = reasons.find((r) => /video-review|chlg-/.test(r));
+      if (review) {
+        // "chlg-hm-goal-interference" -> "Video review (coach's challenge: goal interference)"
+        const m = /^chlg-(hm|vis)-(.+)$/.exec(review);
+        const who = m ? (m[1] === "hm" ? ctx.names.home || ctx.codes.home : ctx.names.away || ctx.codes.away) : "";
+        text = m ? `Video review (${who ? `${who} ` : ""}coach's challenge: ${words(m[2])})` : "Video review";
+        playType = "Video Review";
+      } else {
+        const why = reasons.map(words).join(", ");
+        if (!why) continue;
+        text = `Stoppage: ${why}`;
+        playType = "Stoppage";
+      }
     } else {
       // Anything new the league adds: skip rather than show a raw key.
       continue;
