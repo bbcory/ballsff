@@ -461,7 +461,7 @@ function rawAt(cache: SkillCache, v: BuilderVersion, k: number, p: number): numb
 }
 
 /** Overall 40–99 from skill percentiles: weighted by how much each skill separates good seasons (fitted from the pool). */
-function overallFrom(weights: readonly number[], p: readonly number[]): number {
+export function overallFrom(weights: readonly number[], p: readonly number[]): number {
   let s = 0;
   let w = 0;
   weights.forEach((wk, k) => {
@@ -506,7 +506,7 @@ export function skillWeights(index: PackIndex, v: BuilderVersion, values: readon
   return out;
 }
 
-function nearest(index: PackIndex, v: BuilderVersion, p: readonly number[]): { row: number; score: number } {
+export function nearest(index: PackIndex, v: BuilderVersion, p: readonly number[]): { row: number; score: number } {
   const cache = skillCache(index, v);
   let best = -1;
   let bestD = Infinity;
@@ -527,7 +527,7 @@ function nearest(index: PackIndex, v: BuilderVersion, p: readonly number[]): { r
 }
 
 /** Stat line for a sport from built percentiles (scaled by a career-year factor). */
-function seasonLine(index: PackIndex, v: BuilderVersion, p: readonly number[], factor: number, rng: ReturnType<typeof makeRng>): { line: Array<{ label: string; value: string }>; headline: number; games: number } {
+export function seasonLine(index: PackIndex, v: BuilderVersion, p: readonly number[], factor: number, rng: ReturnType<typeof makeRng>): { line: Array<{ label: string; value: string }>; headline: number; games: number } {
   const cache = skillCache(index, v);
   const at = (key: string) => {
     const k = v.skills.findIndex((s) => s.key === key);
@@ -690,7 +690,7 @@ function seasonLine(index: PackIndex, v: BuilderVersion, p: readonly number[], f
 }
 
 /** Typical league-leading headline number (average of each season's best), for titles. */
-function leaderMark(index: PackIndex, v: BuilderVersion): number {
+export function leaderMark(index: PackIndex, v: BuilderVersion): number {
   const cache = skillCache(index, v);
   const bySeason = new Map<number, number>();
   for (const i of cache.pool) {
@@ -712,10 +712,10 @@ function leaderMark(index: PackIndex, v: BuilderVersion): number {
 }
 
 /** How much one player moves an average team's margin, in units of a game's spread. */
-const IMPACT = { lead: 0.72, role: 0.27, ace: 0.2 };
+export const IMPACT = { lead: 0.72, role: 0.27, ace: 0.2 };
 
-type AwardNames = { big: string; first: string; second: string; third: string; title: string };
-const AWARDS: Record<GameSport, (key: string) => AwardNames> = {
+export type AwardNames = { big: string; first: string; second: string; third: string; title: string };
+export const AWARDS: Record<GameSport, (key: string) => AwardNames> = {
   nba: () => ({ big: "MVP", first: "All-NBA 1st team", second: "All-NBA 2nd team", third: "All-Star", title: "Scoring title" }),
   wnba: () => ({ big: "MVP", first: "All-WNBA 1st team", second: "All-WNBA 2nd team", third: "All-Star", title: "Scoring title" }),
   ncaam: () => ({ big: "National Player of the Year", first: "1st-team All-American", second: "2nd-team All-American", third: "All-Conference", title: "Scoring title" }),

@@ -13,6 +13,9 @@ import { unlocked } from "@/lib/games/rewards";
 import { Face, HelpButton, HowToPlay, Roll, sfx, useHowTo } from "./kit";
 import { ResultPanel, useRun, useSaved, useSubmit } from "./run";
 import { rowLabel } from "./stat-lines";
+import { Link } from "@tanstack/react-router";
+import { CAREER_SPORTS } from "@/lib/games/career/career";
+import { startCareerFromBuild } from "./career/career-game";
 
 interface Saved {
   version: string;
@@ -181,6 +184,24 @@ function Build({ index, sport, version, info, onAgain }: { index: PackIndex; spo
           lines: r.skills.map((s) => ({ left: `${s.label}${s.from >= 0 ? ` · ${player(index, row(index, s.from).p).n}` : ""}`, right: String(s.rating) })),
         }}
       >
+        {CAREER_SPORTS.includes(sport) && (
+          <Link
+            to="/games/career"
+            search={{ sport, v: version }}
+            onClick={() => {
+              sfx("horn");
+              startCareerFromBuild(sport, version, { config: { sport, version, seed: info.seed, career: false, ...(saved.pool ? { pool: saved.pool } : {}) }, actions: saved.actions });
+            }}
+            className="career-gold block overflow-hidden rounded-[1.2rem] border border-[color:var(--ga)] p-4"
+            style={{ background: "linear-gradient(135deg, color-mix(in oklch, var(--ga) 32%, var(--g-bg)), var(--g-bg) 75%)" }}
+          >
+            <p className="g-title text-3xl g-chrome">Become a Baller</p>
+            <p className="mt-0.5 text-[12.5px] g-dim">Take this {r.overall} OVR player to the draft and play out his career on a real team.</p>
+            <span className="mt-2 inline-flex items-center gap-1 text-[13px] font-bold" style={{ color: "var(--ga)" }}>
+              Go to the draft →
+            </span>
+          </Link>
+        )}
         <div className="g-panel p-3">
           <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] g-dim">Season</p>
           <div className="mt-2 grid grid-cols-4 gap-2">

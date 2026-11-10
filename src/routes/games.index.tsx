@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Award, Check, ChevronRight, Clock, Lock, Swords, Trophy } from "lucide-react";
+import { CAREER_SPORTS } from "@/lib/games/career/career";
 
 import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
@@ -126,13 +127,13 @@ function GamesHome() {
         </div>
       </section>
 
-      {sport === "nba" && (
-        <Link to="/games/career" onClick={() => sfx("tap")} className="career-gold g-rise mt-5 block overflow-hidden rounded-[1.2rem] border border-[color:var(--ga)]/60 p-4" style={{ background: "linear-gradient(135deg, color-mix(in oklch, var(--ga) 30%, var(--g-bg)), var(--g-bg) 70%)" }}>
-          <span className="g-chip">Preview</span>
+      {CAREER_SPORTS.includes(sport) && (
+        <Link to="/games/career" search={{ sport, v: undefined }} onClick={() => sfx("tap")} className="career-gold g-rise mt-5 block overflow-hidden rounded-[1.2rem] border border-[color:var(--ga)]/60 p-4" style={{ background: "linear-gradient(135deg, color-mix(in oklch, var(--ga) 30%, var(--g-bg)), var(--g-bg) 70%)" }}>
+          <span className="g-chip">New</span>
           <p className="mt-2 g-title text-4xl g-chrome">Becoming a Baller</p>
-          <p className="mt-1 text-[13px] leading-snug g-dim">Try the key game: six big moments against a real NBA team, real defenders, your timing on every shot.</p>
+          <p className="mt-1 text-[13px] leading-snug g-dim">Build your player from real players' attributes, get drafted by a real team, play out your career and chase the Hall of Fame.</p>
           <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-bold" style={{ color: "var(--ga)" }}>
-            Play it <ChevronRight className="h-4 w-4" />
+            Start a career <ChevronRight className="h-4 w-4" />
           </span>
         </Link>
       )}

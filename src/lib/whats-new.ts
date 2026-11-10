@@ -6,7 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
-  "Becoming a Baller preview: play the key game from the coming NBA career mode. Six big moments against a real team, real defenders, odds from your skills, and a timing meter on every shot | /games/career",
+  "Becoming a Baller: build your player from real players' attributes on the wheel, get drafted by a real team based on how good you made him, play out each season against the real league, pick a new team when your contract runs out, and get your Hall of Fame verdict. NBA, WNBA, NFL, MLB and NHL | /games/career",
   "Scores you can't miss: touchdowns, field goals, goals and runs now land with a gold banner across the play card — what scored, the points and the team — and review stoppages say Play under review or Video review with the result | /live",
   "Faster live plays: NBA and NHL games now take their play-by-play straight from the leagues' own live feeds, so plays land seconds after they happen instead of half a minute later | /live",
   "Send anything to a chat: tap the paper plane on a live play, a game (the score stays live in the chat), a box score, your matchup or team, a trade, a card you pulled, a Moment, a player, a Games result, your bracket, standings, power rankings or a Stub. Pick one or more chats, add a message, and it lands as its own card — tap it to open the real thing. New cards, level-ups, badges and titles get a Send button too | /chat",

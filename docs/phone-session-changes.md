@@ -25,6 +25,16 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - **Check on the first live NBA game:** shot chart left/right orientation (league `xLegacy` mapped as `25 + x/10`; flip the sign in `courtSpot` if shots show mirrored).
 - No migration. Tests/typecheck not run with the repo's tools (no installs here) — all three new test files pass on plain Node with the repo's strict compiler settings; CI covers both.
 
+## 2026-11-10 (part U): Becoming a Baller, the real core (replaces the key-game prototype)
+
+- Cory: the key-game preview wasn't the idea. The game is Build-a-Baller turned into a career: pick attributes on the wheel, get drafted by a real team based on how good the player is, play seasons, pick a new team every few seasons, retire. "Revised core" section added at the top of the plan doc.
+- Removed: `src/lib/games/career/key-game.ts`, its test, `components/games/career/key-game-proto.tsx`.
+- New `src/lib/games/career/career.ts` (pure) + `career.test.ts` (7 tests over real packs, all five sports). builder.ts now exports overallFrom, seasonLine, leaderMark, IMPACT, AWARDS, AwardNames, nearest (no behavior change).
+- New `components/games/career/career-game.tsx` at `/games/career?sport=&v=` (route rewritten): intro, new career (name, number, draft class), draft night reveal, hub, season card, offseason training, free agency offers, retirement page; Send to chat on draft, seasons and career. Saves are device-local (`bb-career:<sport>:<version>`, pending build in `bb-career-pending`).
+- Build-a-Baller result now has a "Become a Baller" card (career sports only). Games home tile for career sports.
+- Balance (200 NBA careers): 90+ builds go ~3rd, 80–84 ~17th, 70–74 ~42nd, ~1 in 3 sub-70 builds undrafted; loyal elite careers ~15 seasons, ~1 title, ~0.6 MVP; ring-chasing in free agency wins more.
+- No BB Points from careers yet (needs server replay + ledger ref types); the build itself still pays as before.
+
 ## 2026-11-10 (part T): Becoming a Baller, key game prototype
 
 - Plan: Claude doc "BB Sports — Baller Career Mode Master Plan". Cory's answers: prototype first; Today careers allowed; number + name + crest for launch; era-scaled contract dollars; open to everyone; keep the quick instant career in Build-a-Baller; 8 chapters; name "Becoming a Baller"; points table as proposed.
