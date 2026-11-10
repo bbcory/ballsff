@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Becoming a Baller, deeper: scouts grade your potential on draft night (the real grade shows after three seasons), training is safe or push-it with breakthroughs and setbacks, injuries can cost games or skill for good, every summer can bring an event to decide, you can get traded or ask out, free-agent offers differ (contender, max, fair deal) with bonuses and counters, and each season tells its story — MVP races against that year's real players, big games, milestones and legends you pass | /games/career",
   "Projections follow QB changes: when a team gets a new starting quarterback — a trade, a signing or a starter back from injury — his receivers' projections now move by how they actually played with that QB, and each one shows why on his projection | /lab/qb-splits",
   "BB Sports on a computer: bbsports.app now has a real desktop layout — sections in a left sidebar, Fantasy home in two columns, scores two to four games across, the box score beside the live play feed, the trade calculator side by side, and wider Cards and Games. Phones and the app look exactly the same as before",
   "Becoming a Baller: build your player from real players' attributes on the wheel, get drafted by a real team based on how good you made him, play out each season against the real league, pick a new team when your contract runs out, and get your Hall of Fame verdict. NBA, WNBA, NFL, MLB and NHL | /games/career",

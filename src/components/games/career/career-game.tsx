@@ -2,10 +2,13 @@
  * Becoming a Baller: your Build-a-Baller player's career. Draft night, then a
  * season at a time on a real team, an offseason to train, free agency when a
  * contract ends, and a Hall of Fame verdict at the end. Saved on the device.
+ * Variety stays inside the same loop: season stories on the season card, one
+ * event and the training roll in the offseason, offer types and counters in
+ * free agency.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Crown, Dumbbell, Flag, Medal, Trophy } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, Crown, Dumbbell, Flag, Medal, Sparkles, Trophy } from "lucide-react";
 
 import { player, row, type PackIndex } from "@/lib/games/pack";
 import { buildersFor, builderVersion, finishBuild, replayBuild, type BuilderAction, type BuilderConfig } from "@/lib/games/builder";
@@ -19,15 +22,17 @@ import {
   draftClasses,
   money,
   nextSeasonRating,
-  replayCareer,
+  potentialShown,
+  replayCareerCounted,
   skillRatings,
   summarize,
-  trainingGain,
+  trainingPreview,
   type CareerAction,
   type CareerConfig,
   type CareerState,
   type Offer,
   type SeasonRecord,
+  type TrainMode,
 } from "@/lib/games/career/career";
 import { askConfirm } from "@/components/confirm-host";
 import { ShareButton } from "@/components/chat/share-sheet";
@@ -146,6 +151,24 @@ function SeasonTable({ seasons }: { seasons: SeasonRecord[] }) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** What happened this offseason (growth, event outcomes, training, trades). */
+function News({ items, title = "This offseason" }: { items: string[]; title?: string }) {
+  if (!items.length) return null;
+  return (
+    <div className="g-panel p-3">
+      <Label>{title}</Label>
+      <ul className="mt-1.5 space-y-1">
+        {items.map((n, i) => (
+          <li key={i} className="flex gap-2 text-[13px]">
+            <span className="g-accent">•</span>
+            <span>{n}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -329,13 +352,18 @@ function NewCareer({ index, sport, version, build, onStart, onDiscard }: { index
 
 function Career({ index, save, setSave }: { index: PackIndex; save: Save; setSave: (s: Save | null) => void }) {
   const values = ratingCache(index).value;
-  const state = useMemo(() => {
+  const replay = useMemo(() => {
     try {
-      return replayCareer(index, save.config, save.actions, values);
+      return replayCareerCounted(index, save.config, save.actions, values);
     } catch {
       return null;
     }
   }, [index, save, values]);
+  const state = replay?.state ?? null;
+  // An older save can hold a step the current engine doesn't accept: keep the career up to there.
+  useEffect(() => {
+    if (replay && replay.applied < save.actions.length) setSave({ ...save, actions: save.actions.slice(0, replay.applied) });
+  }, [replay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!state)
     return (
@@ -360,8 +388,19 @@ function Career({ index, save, setSave }: { index: PackIndex; save: Save; setSav
 
   if (!save.draftSeen) return <DraftNight index={index} state={state} onDone={() => setSave({ ...save, draftSeen: true })} />;
   if (state.phase === "retired") return <Retired index={index} state={state} onNew={() => setSave(null)} />;
-  if (state.phase === "freeAgency") return <FreeAgency state={state} onSign={(o, years) => act({ t: "sign", team: o.team, years })} onRetire={() => act({ t: "retire" })} />;
-  if (state.phase === "offseason") return <Offseason index={index} state={state} onTrain={(skill) => act({ t: "train", skill })} onRetire={() => act({ t: "retire" })} />;
+  if (state.phase === "freeAgency") return <FreeAgency state={state} onSign={(o, years) => act({ t: "sign", team: o.team, years })} onCounter={(o) => act({ t: "counter", team: o.team })} onRetire={() => act({ t: "retire" })} />;
+  if (state.phase === "offseason")
+    return (
+      <Offseason
+        index={index}
+        state={state}
+        onTrain={(skill, mode) => act({ t: "train", skill, mode })}
+        onEvent={(choice) => act({ t: "event", choice })}
+        onRequestTrade={() => act({ t: "requestTrade" })}
+        onTradeTo={(team) => act({ t: "tradeTo", team })}
+        onRetire={() => act({ t: "retire" })}
+      />
+    );
   return (
     <Hub
       index={index}
@@ -397,6 +436,10 @@ function PlayerHeader({ index, state }: { index: PackIndex; state: CareerState }
           </p>
           <p className="text-[11.5px] text-white/70">
             {state.contractLeft > 0 ? `Contract: ${state.contractLeft} of ${state.contractYears} years left · ${money(state.salary)}/yr` : "Contract up"}
+          </p>
+          <p className="text-[11.5px] text-white/70">
+            {potentialShown(state).label}: <span className="font-bold text-white">{potentialShown(state).grade}</span>
+            {state.injuries.length ? ` · ${state.injuries.length} ${state.injuries.length === 1 ? "injury" : "injuries"}` : ""}
           </p>
         </div>
         <div className="text-right text-white">
@@ -437,7 +480,9 @@ function DraftNight({ index, state, onDone }: { index: PackIndex; state: CareerS
       <section className="g-panel p-4 text-center">
         <Label>Draft night</Label>
         <p className="mt-1 g-title text-4xl g-chrome">{d.label}</p>
-        <p className="text-[12px] g-dim">Your overall going in: {d.rating}</p>
+        <p className="text-[12px] g-dim">
+          Your overall going in: {d.rating} · Scouts grade your potential <span className="font-bold g-accent">{state.scoutGrade}</span>
+        </p>
       </section>
       {!d.undrafted && (
         <div className="space-y-1.5">
@@ -512,6 +557,7 @@ function Hub({ index, state, onSim, onRetire }: { index: PackIndex; state: Caree
   return (
     <div className="space-y-3 pb-6">
       <PlayerHeader index={index} state={state} />
+      <News items={state.news} />
       <button type="button" className="g-btn w-full" onClick={onSim}>
         Play the {label} season
       </button>
@@ -522,10 +568,10 @@ function Hub({ index, state, onSim, onRetire }: { index: PackIndex; state: Caree
   );
 }
 
-function Skills({ state, pick, onPick, gain }: { state: CareerState; pick?: string | null; onPick?: (k: string) => void; gain?: number }) {
+function Skills({ state, pick, onPick, gain, chip }: { state: CareerState; pick?: string | null; onPick?: (k: string) => void; gain?: number; chip?: string }) {
   return (
     <div className="g-panel p-3">
-      <Label>{onPick ? `Train one attribute (+${gain} this offseason)` : "Attributes"}</Label>
+      <Label>{onPick ? "Train one attribute" : "Attributes"}</Label>
       <div className="mt-2 grid grid-cols-2 gap-1.5">
         {skillRatings(state).map((s) => {
           const on = pick === s.key;
@@ -533,7 +579,7 @@ function Skills({ state, pick, onPick, gain }: { state: CareerState; pick?: stri
             <>
               <span className="text-[12px] font-bold">{s.label}</span>
               <span className="flex items-baseline gap-1">
-                {onPick && gain ? <span className="text-[11px] font-bold g-good">+{Math.min(gain, 99 - s.rating)}</span> : null}
+                {onPick && chip ? <span className="text-[11px] font-bold g-good">{chip}</span> : onPick && gain ? <span className="text-[11px] font-bold g-good">+{Math.min(gain, 99 - s.rating)}</span> : null}
                 <span className={`font-display text-xl leading-none ${tone(s.rating)}`}>{s.rating}</span>
               </span>
             </>
@@ -594,6 +640,16 @@ function SeasonCard({ state, s }: { state: CareerState; s: SeasonRecord }) {
           <AwardChips awards={s.awards} />
         </div>
       )}
+      {(s.notes?.length ?? 0) > 0 && (
+        <ul className="mt-3 space-y-1 rounded-xl bg-black/25 p-2.5">
+          {s.notes.map((n, i) => (
+            <li key={i} className="flex gap-2 text-[12.5px] text-white/90">
+              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/60" />
+              <span>{n}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-3 flex justify-end">
         <ShareButton
           size="sm"
@@ -615,67 +671,184 @@ function SeasonCard({ state, s }: { state: CareerState; s: SeasonRecord }) {
   );
 }
 
-function Offseason({ index, state, onTrain, onRetire }: { index: PackIndex; state: CareerState; onTrain: (skill: string) => void; onRetire: () => void }) {
+function Offseason({
+  index,
+  state,
+  onTrain,
+  onEvent,
+  onRequestTrade,
+  onTradeTo,
+  onRetire,
+}: {
+  index: PackIndex;
+  state: CareerState;
+  onTrain: (skill: string, mode: TrainMode) => void;
+  onEvent: (choice: string) => void;
+  onRequestTrade: () => void;
+  onTradeTo: (team: number) => void;
+  onRetire: () => void;
+}) {
   const last = state.seasons[state.seasons.length - 1]!;
   const [pick, setPick] = useState<string | null>(null);
-  const gain = trainingGain(state.age);
+  const [mode, setMode] = useState<TrainMode>("safe");
+  const preview = trainingPreview(state);
+  const e = state.event;
+  const choosingTeam = state.tradeOffers.length > 0;
+  const canAskTrade = state.contractLeft > 0 && !state.tradeAsked && !state.tradedThisOffseason && !e && !choosingTeam;
   void index;
   return (
     <div className="space-y-3 pb-6">
       <SeasonCard state={state} s={last} />
-      <div className="g-panel flex items-center gap-2 p-3">
-        <Dumbbell className="h-5 w-5 g-accent" />
-        <p className="text-[13px]">
-          <span className="font-bold">Offseason.</span> {gain > 0 ? "Pick one attribute to work on." : "At this age, training keeps you sharp but won't add points."}
-          {state.contractLeft <= 0 ? " Your contract is up: free agency is next." : ` ${state.contractLeft} ${state.contractLeft === 1 ? "year" : "years"} left on your deal.`}
-        </p>
-      </div>
-      <Skills state={state} pick={pick} onPick={setPick} gain={gain} />
-      <button
-        type="button"
-        className="g-btn w-full"
-        disabled={!pick}
-        onClick={() => {
-          if (!pick) return;
-          sfx("lock");
-          onTrain(pick);
-        }}
-      >
-        {state.contractLeft <= 0 ? "Train and hit free agency" : "Train and start next season"}
-      </button>
+      <News items={state.news} />
+      {e && (
+        <section className="g-panel border border-[color:var(--ga)] p-4 g-rise">
+          <Label>{e.title}</Label>
+          <p className="mt-1 text-[14px] leading-snug">{e.text}</p>
+          <div className="mt-3 grid gap-2">
+            {e.choices.map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                className="g-panel-2 rounded-xl px-3 py-2.5 text-left active:scale-[.98]"
+                onClick={() => {
+                  sfx("lock");
+                  onEvent(c.key);
+                }}
+              >
+                <span className="block text-[14px] font-bold">{c.label}</span>
+                <span className="block text-[12px] g-dim">{c.detail}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {choosingTeam && (
+        <section className="space-y-2">
+          <Label>Pick your next team</Label>
+          {state.tradeOffers.map((o) => (
+            <Plate key={o.team} color={o.color} className="p-3 text-white">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="g-title text-2xl leading-tight">{o.teamName}</p>
+                  <p className="text-[12px] text-white/80">
+                    Last season {o.lastRecord} · Proj. {o.projWins} wins with you
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="h-9 rounded-full bg-white px-4 font-display text-lg text-black active:scale-95"
+                  onClick={() => {
+                    sfx("stamp");
+                    onTradeTo(o.team);
+                  }}
+                >
+                  Go
+                </button>
+              </div>
+            </Plate>
+          ))}
+        </section>
+      )}
+      {!e && !choosingTeam && (
+        <>
+          {state.skipTraining ? (
+            <div className="g-panel flex items-center gap-2 p-3">
+              <Dumbbell className="h-5 w-5 g-accent" />
+              <p className="text-[13px]">Your summer went to camp, so there's no regular training this year.</p>
+            </div>
+          ) : (
+            <>
+              <div className="g-panel p-3">
+                <div className="flex items-center gap-2">
+                  <Dumbbell className="h-5 w-5 g-accent" />
+                  <p className="text-[13px]">
+                    <span className="font-bold">Offseason.</span>
+                    {state.contractLeft <= 0 ? " Your contract is up: free agency is next." : ` ${state.contractLeft} ${state.contractLeft === 1 ? "year" : "years"} left on your deal.`}
+                  </p>
+                </div>
+                <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      ["safe", "Safe drills", `+${preview.safe} for sure`],
+                      ["push", "Push it", `0 to +${preview.high} · breakthrough or setback`],
+                    ] as const
+                  ).map(([k, label, sub]) => (
+                    <button key={k} type="button" onClick={() => setMode(k)} className={`rounded-xl px-2.5 py-2 text-left ${mode === k ? "border border-[color:var(--ga)] bg-[color:color-mix(in_oklch,var(--ga)_18%,transparent)]" : "g-panel-2"}`}>
+                      <span className="block text-[13px] font-bold">{label}</span>
+                      <span className="block text-[11px] g-dim">{sub}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <Skills state={state} pick={pick} onPick={setPick} chip={mode === "safe" ? `+${preview.safe}` : "+?"} />
+            </>
+          )}
+          <button
+            type="button"
+            className="g-btn w-full"
+            disabled={!state.skipTraining && !pick}
+            onClick={() => {
+              const skill = state.skipTraining ? state.version.skills[0]!.key : pick;
+              if (!skill) return;
+              sfx("lock");
+              onTrain(skill, mode);
+            }}
+          >
+            {state.contractLeft <= 0 ? (state.skipTraining ? "Hit free agency" : "Train and hit free agency") : state.skipTraining ? "Start next season" : "Train and start next season"}
+          </button>
+          {canAskTrade && (
+            <button
+              type="button"
+              className="mx-auto flex items-center gap-1.5 text-[12px] g-dim"
+              onClick={async () => {
+                if (await askConfirm({ title: "Request a trade?", description: "The front office can say no. If they say yes, you pick from the teams that want you.", confirmLabel: "Request" })) onRequestTrade();
+              }}
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" /> Request a trade
+            </button>
+          )}
+        </>
+      )}
       <SeasonTable seasons={state.seasons} />
       <RetireButton onRetire={onRetire} />
     </div>
   );
 }
 
-function FreeAgency({ state, onSign, onRetire }: { state: CareerState; onSign: (o: Offer, years: number) => void; onRetire: () => void }) {
+const KIND_LABEL: Record<Offer["kind"], string> = { home: "Your team", contender: "Contender", max: "Max offer", role: "Fair deal" };
+
+function FreeAgency({ state, onSign, onCounter, onRetire }: { state: CareerState; onSign: (o: Offer, years: number) => void; onCounter: (o: Offer) => void; onRetire: () => void }) {
   const [years, setYears] = useState<Record<number, number>>({});
   return (
     <div className="space-y-3 pb-6">
       <section className="g-panel p-4 text-center">
         <Label>Free agency · Age {state.age}</Label>
         <p className="mt-1 g-title text-4xl g-chrome">{state.offers.length} {state.offers.length === 1 ? "team wants" : "teams want"} you</p>
-        <p className="text-[12px] g-dim">Projected wins include you on the roster.</p>
+        <p className="text-[12px] g-dim">Projected wins include you on the roster. Counter once per team — they might raise it or walk away.</p>
       </section>
+      <News items={state.news} title="This summer" />
       {state.offers.map((o) => {
         const y = Math.min(years[o.team] ?? Math.min(3, o.maxYears), o.maxYears);
         return (
           <Plate key={o.team} color={o.color} className="p-4 text-white g-rise">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-white/70">{o.current ? "Your team" : `Last season ${o.lastRecord}`}</p>
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-white/70">
+                  {KIND_LABEL[o.kind ?? "role"]} · {o.current ? "Re-sign" : `Last season ${o.lastRecord}`}
+                </p>
                 <p className="g-title text-3xl leading-tight">{o.teamName}</p>
                 <p className="text-[12.5px] text-white/85">
                   {o.role} · {money(o.salary)}/yr
                 </p>
+                {o.pitch && <p className="text-[11.5px] text-white/70">{o.pitch}</p>}
+                {o.incentive && <p className="text-[11.5px] font-bold text-white/90">+ {money(o.incentive.amount)} {o.incentive.label}</p>}
               </div>
               <div className="text-right">
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">Proj. wins</p>
                 <p className="g-title text-4xl leading-none">{o.projWins}</p>
               </div>
             </div>
-            <div className="mt-3 flex items-center gap-1.5">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold uppercase tracking-wide text-white/70">Years</span>
               {Array.from({ length: o.maxYears }, (_, i) => i + 1).map((n) => (
                 <button key={n} type="button" onClick={() => setYears((m) => ({ ...m, [o.team]: n }))} className={`h-8 w-8 rounded-full font-display text-lg ${n === y ? "bg-white text-black" : "bg-black/30 text-white"}`}>
@@ -683,6 +856,17 @@ function FreeAgency({ state, onSign, onRetire }: { state: CareerState; onSign: (
                 </button>
               ))}
               <span className="flex-1" />
+              {!o.countered && (
+                <button
+                  type="button"
+                  className="h-9 rounded-full bg-black/30 px-3 font-display text-lg text-white active:scale-95"
+                  onClick={async () => {
+                    if (await askConfirm({ title: `Counter the ${o.teamName}?`, description: "They might raise their offer — or pull it.", confirmLabel: "Counter" })) onCounter(o);
+                  }}
+                >
+                  Counter
+                </button>
+              )}
               <button
                 type="button"
                 className="h-9 rounded-full bg-white px-4 font-display text-lg text-black active:scale-95"
@@ -743,6 +927,9 @@ function Retired({ index, state, onNew }: { index: PackIndex; state: CareerState
         </div>
         <p className="mt-2 text-[11.5px] g-dim">
           Drafted {state.draft.undrafted ? "undrafted" : `#${state.draft.overall} in the ${state.draft.label}`} · Career earnings {money(sum.earnings)}
+        </p>
+        <p className="mt-1 text-[11.5px] g-dim">
+          Potential {sum.potential.real} (scouts said {sum.potential.scout}) · {sum.injuries ? `${sum.injuries} ${sum.injuries === 1 ? "injury" : "injuries"}, ${sum.gamesMissed} games missed` : "Never injured"} · {sum.trades ? `Traded ${sum.trades}×` : "Never traded"}
         </p>
       </section>
       <section className="g-panel p-3">

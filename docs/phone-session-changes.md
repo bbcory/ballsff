@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-10 (part X): Becoming a Baller — randomness and depth (same loop)
+
+- Engine (`src/lib/games/career/career.ts`, pure, seeded): hidden `potential` + `scoutGrade` at the draft (`gradeOf`, `potentialMult`, `potentialShown`, reveal after 3 seasons); `train` takes `mode` "safe" | "push" (default safe for old saves) — `trainingPreview` for the screen; natural summer growth for players under peak (`summerGrowth`); injuries each season (`rollInjury`, durability skill lowers the risk; `share` scales the stat line via `scaleLine` and your team impact; lasting losses in `state.loss`); one offseason event (`makeEvent`/`resolveEvent`: legend camp, new coach, extension, holdout, mentor, endorsement, injury scare, trade rumors); trades (forced, rumors, `requestTrade` → `tradeOffers` → `tradeTo`); offers have `kind`/`pitch`/`incentive`/`countered` and a `counter` action (raise or pull; never zero offers); award races vs that season's real players (`candidates`, all-league slots per type; MVP winner named only from `pack.mvp`); `SeasonRecord.notes` (signature game, milestones, real career totals passed), `injury`, `share`. New actions: event, requestTrade, tradeTo, counter.
+- `replayCareerCounted` stops at a step an old save can't apply; the screen trims the save to that point (old careers keep loading, results re-roll under the new engine).
+- Screens (`career-game.tsx`): potential + injuries in the header, scout grade on draft night, season story on the season card, offseason news, event card, trade picker + Request a trade, Safe drills / Push it, offer type + bonus + Counter, potential/injuries/trades on the retired screen.
+- Tests added in `career.test.ts` (run on plain Node here; CI runs them with Vitest). No migration.
+
 ## 2026-11-10 (part Y): Projections follow a new starting QB (trade, signing, starter back)
 
 - New layer `applyQbSwitch` in `projection.server.ts` (runs in `rebuildProjections` after hand-offs/backup-QB; factor flag `qbSwitch`, contribution key `qbSwitch`, judged by `checkFactors` like `qb`; label "New starting QB" in the engine panel).
