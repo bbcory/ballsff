@@ -14,10 +14,10 @@ export async function syncEspnScoring(leagueId: string, league?: EspnLeague) {
   const { normalizeSettings } = await import("./league-settings");
   const current = normalizeSettings({ scoring_json: row?.scoring_json }).scoring;
   const { scoringFromEspn } = await import("./espn-scoring");
-  const { rules, changes, unsupported } = scoringFromEspn(espn.scoringItems, current);
+  const { rules, changes, unsupported, kept } = scoringFromEspn(espn.scoringItems, current);
   if (changes.length) {
     const { error } = await supabaseAdmin.from("league_settings").update({ scoring_json: rules as never }).eq("league_id", leagueId);
     if (error) throw new Error(error.message);
   }
-  return { changes, unsupported };
+  return { changes, unsupported, kept };
 }

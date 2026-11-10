@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-10 (part X): ESPN scoring sync can no longer wipe receiving scoring
+
+- Symptom: QB splits showed Justin Jefferson at 0.4 pts/game with Cousins (really 21.9). Reproduced from the nflverse logs: the numbers match scoring with `rec`, `rec_yd` and `rec_td` all at 0 — the featured league's stored rules. The nightly ESPN scoring copy (added 11-09) writes every rule it can't find in ESPN's reply as 0.
+- `espn-scoring.ts`: reads ESPN's per-position values (`pointsOverrides` by lineup slot) when an item has no main value; a whole group ESPN doesn't send (passing / rushing / receiving) is left as it is; core yardage/TD rules are never written as 0 (keep current, or the default if already wiped); a wiped receiving group also gets 1 per catch back. Each guard is reported in a new `kept` list.
+- `syncEspnScoring` returns `kept`; Admin → Health "Match ESPN scoring" shows those lines in yellow. Tests in `espn-scoring.test.ts`.
+- To repair the league now: Admin → Health → Match ESPN scoring (or wait for the nightly check).
+
 ## 2026-11-10 (part W fix): pages crashed on computers ("cannot add postgres_changes callbacks … after subscribe()")
 
 - Cause: the new desktop rail mounted a second `ChatTabBadge`; both called `useUnreadChat`, which opened a Supabase channel with the same name — Supabase returns the already-subscribed channel and `.on()` throws, so every page hit the error screen on a computer. Phones/app were not affected (the rail's links only mount on desktop).

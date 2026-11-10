@@ -20,7 +20,7 @@ export async function runScoringCheck() {
   if (league.error) return { skipped: league.error };
   // Keep our scoring rules on ESPN's first, so every future score matches.
   const { syncEspnScoring } = await import("./espn-scoring.server");
-  const scoringSync = await syncEspnScoring(leagueId, league).catch((e) => ({ changes: [] as string[], unsupported: [] as string[], error: e instanceof Error ? e.message : String(e) }));
+  const scoringSync = await syncEspnScoring(leagueId, league).catch((e) => ({ changes: [] as string[], unsupported: [] as string[], kept: [] as string[], error: e instanceof Error ? e.message : String(e) }));
   const { mapEspnTeams } = await import("./espn-import.server");
   const { map } = await mapEspnTeams(leagueId, league);
   const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);

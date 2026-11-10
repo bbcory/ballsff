@@ -20,7 +20,9 @@ describe("scoringFromEspn", () => {
     expect(rules.bonus_rec_200).toBe(2);
     expect(rules.def_ya_200_299).toBe(2);
     expect(rules.def_pa_22_27).toBe(-1);
-    expect(rules.rush_yd).toBe(0); // ESPN lists no rushing yards here, so it scores nothing
+    // ESPN sent no rushing items at all here: rushing is left as it was, never zeroed.
+    expect(rules.rush_yd).toBe(DEFAULT_SCORING.rush_yd);
+    expect(rules.rush_td).toBe(DEFAULT_SCORING.rush_td);
     expect(changes.length).toBeGreaterThan(0);
   });
 
@@ -41,5 +43,41 @@ describe("scoringFromEspn", () => {
     expect(scoreStatLine({ pts_allow: 19 }, "DEF", rules)).toBe(0);
     expect(scoreStatLine({ pts_allow: 24 }, "DEF", rules)).toBe(-1);
     expect(scoreStatLine({ pts_allow: 24 }, "DEF", DEFAULT_SCORING)).toBe(0);
+  });
+
+  it("reads per-position values when ESPN sends no main value", () => {
+    const r = scoringFromEspn(
+      [
+        { statId: 53, points: 0, pointsOverrides: { "2": 1, "4": 1, "6": 1.5 } },
+        { statId: 42, points: 0, pointsOverrides: { "4": 0.1, "6": 0.1 } },
+        { statId: 43, points: 0, pointsOverrides: { "4": 6 } },
+        { statId: 24, points: 0.1 }, { statId: 25, points: 6 }, { statId: 3, points: 0.04 }, { statId: 4, points: 4 },
+      ],
+      DEFAULT_SCORING,
+    ).rules;
+    expect(r.rec).toBe(1);
+    expect(r.rec_te_bonus).toBe(0.5);
+    expect(r.rec_yd).toBe(0.1);
+    expect(r.rec_td).toBe(6);
+    // A 9-catch, 150-yard, 1-TD game is 30 points, not 0.
+    expect(scoreStatLine({ rec: 9, rec_yd: 150, rec_td: 1 }, "WR", r)).toBeCloseTo(30);
+  });
+
+  it("never wipes receiving when ESPN sends none of it, and repairs a wiped league", () => {
+    const passRush = [{ statId: 3, points: 0.04 }, { statId: 4, points: 4 }, { statId: 24, points: 0.1 }, { statId: 25, points: 6 }];
+    const kept = scoringFromEspn(passRush, { ...DEFAULT_SCORING, rec: 0.5 });
+    expect(kept.rules.rec).toBe(0.5);
+    expect(kept.rules.rec_yd).toBe(0.1);
+    expect(kept.kept.some((k) => k.includes("receiving"))).toBe(true);
+
+    const wiped = { ...DEFAULT_SCORING, rec: 0, rec_yd: 0, rec_td: 0 };
+    const fixed = scoringFromEspn(passRush, wiped).rules;
+    expect(scoreStatLine({ rec: 9, rec_yd: 150, rec_td: 1 }, "WR", fixed)).toBeCloseTo(30);
+  });
+
+  it("keeps a standard (0 per catch) league at 0 per catch", () => {
+    const r = scoringFromEspn([{ statId: 42, points: 0.1 }, { statId: 43, points: 6 }, { statId: 24, points: 0.1 }, { statId: 25, points: 6 }, { statId: 3, points: 0.04 }, { statId: 4, points: 4 }], DEFAULT_SCORING).rules;
+    expect(r.rec).toBe(0);
+    expect(r.rec_yd).toBe(0.1);
   });
 });

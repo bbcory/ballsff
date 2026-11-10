@@ -3,8 +3,15 @@
  * exactly like ESPN. ESPN only lists the items a league gives points for, so
  * every rule we can map is set from ESPN (missing = 0). Stat ids follow ESPN's
  * scoringItems (the same ids espn-api uses).
+ *
+ * Two guards keep one odd ESPN reply from wiping a league's scoring:
+ *  - ESPN can send a rule as per-position values (pointsOverrides by lineup
+ *    slot) with no main value; we read the slot that position plays in.
+ *  - A whole group ESPN doesn't list (no passing, rushing or receiving items at
+ *    all) is left as it is, and the core yardage/touchdown rules are never
+ *    set to 0 — no real league scores receiving yards at 0. Both are reported.
  */
-import type { ScoringRules } from "./league-settings";
+import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 
 export interface EspnScoringItem { statId: number; points: number; pointsOverrides?: Record<string, number> | undefined }
 
@@ -43,10 +50,40 @@ export const UNSUPPORTED_NAMES: Record<number, string> = {
   114: "kickoff return yards", 115: "punt return yards",
 };
 
-const pts = (items: Map<number, EspnScoringItem>, id: number) => items.get(id)?.points ?? 0;
+/** ESPN lineup slot each stat group is played in (0 QB, 2 RB, 4 WR, 17 K, 16 D/ST). */
+function slotFor(id: number): string | null {
+  if (id <= 22) return "0";
+  if (id <= 40) return "2";
+  if (id <= 63) return "4";
+  if (id >= 74 && id <= 88) return "17";
+  if (id >= 89) return "16";
+  return null;
+}
+
+/** An item's points: its main value, or its per-position value when ESPN only sends those. */
+function pts(items: Map<number, EspnScoringItem>, id: number): number {
+  const item = items.get(id);
+  if (!item) return 0;
+  if (item.points !== 0 || !item.pointsOverrides) return item.points;
+  const o = item.pointsOverrides;
+  const slot = slotFor(id);
+  if (slot && Number.isFinite(o[slot])) return o[slot]!;
+  const first = Object.values(o).find((v) => Number.isFinite(v) && v !== 0);
+  return first ?? 0;
+}
 const has = (items: Map<number, EspnScoringItem>, id: number) => items.has(id);
 
-export function scoringFromEspn(list: EspnScoringItem[], current: ScoringRules): { rules: ScoringRules; changes: string[]; unsupported: string[] } {
+/** Stat groups: if ESPN lists none of a group's items, that group is left untouched. */
+const GROUPS: Array<{ name: string; ids: number[]; keys: Key[] }> = [
+  { name: "passing", ids: [3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20], keys: ["pass_yd", "pass_td", "pass_int", "pass_2pt", "pass_td_40", "pass_td_50", "bonus_pass_300", "bonus_pass_400"] },
+  { name: "rushing", ids: [24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36, 37, 38], keys: ["rush_yd", "rush_td", "rush_td_40", "rush_td_50", "bonus_rush_100", "bonus_rush_200"] },
+  { name: "receiving", ids: [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 56, 57], keys: ["rec", "rec_te_bonus", "rec_yd", "rec_td", "rec_td_40", "rec_td_50", "bonus_rec_100", "bonus_rec_200"] },
+];
+
+/** Rules every real league pays for; never written as 0. */
+const CORE: Key[] = ["pass_yd", "pass_td", "rush_yd", "rush_td", "rec_yd", "rec_td"];
+
+export function scoringFromEspn(list: EspnScoringItem[], current: ScoringRules): { rules: ScoringRules; changes: string[]; unsupported: string[]; kept: string[] } {
   const items = new Map(list.filter((i) => Number.isFinite(i.statId) && Number.isFinite(i.points)).map((i) => [i.statId, i]));
   const next: ScoringRules = { ...current, preset: "custom" };
   const set = (k: Key, v: number) => { (next as unknown as Record<string, number>)[k] = Math.round(v * 1000) / 1000; };
@@ -72,6 +109,28 @@ export function scoringFromEspn(list: EspnScoringItem[], current: ScoringRules):
   const td = [94, 104, 103, 101, 102, 93].find((id) => has(items, id));
   set("def_td", td !== undefined ? pts(items, td) : 0);
 
+  // Guards (see top of file). A group ESPN didn't send stays as it was.
+  const kept: string[] = [];
+  const cur = current as unknown as Record<string, number | undefined>;
+  const nxt = next as unknown as Record<string, number | undefined>;
+  for (const g of GROUPS) {
+    if (g.ids.some((id) => has(items, id))) continue;
+    for (const k of g.keys) nxt[k] = cur[k];
+    kept.push(`ESPN sent no ${g.name} rules — kept the current ${g.name} scoring`);
+  }
+  // A core rule never goes to 0: keep the current value, or the default if that was wiped too.
+  for (const k of CORE) {
+    if (Number(nxt[k] ?? 0) !== 0) continue;
+    const fallback = Number(cur[k] ?? 0) !== 0 ? Number(cur[k]) : DEFAULT_SCORING[k] as number;
+    nxt[k] = fallback;
+    kept.push(`${k}: ESPN gave 0 — kept ${fallback}`);
+  }
+  // Receptions are only restored with the rest of a wiped receiving group (standard leagues pay 0).
+  if (Number(cur["rec_yd"] ?? 0) === 0 && Number(nxt["rec"] ?? 0) === 0 && !GROUPS[2]!.ids.some((id) => has(items, id))) {
+    nxt["rec"] = DEFAULT_SCORING.rec;
+    kept.push(`rec: receiving scoring was empty — restored ${DEFAULT_SCORING.rec} per catch; check ESPN's league settings`);
+  }
+
   const changes: string[] = [];
   for (const k of Object.keys(next) as Key[]) {
     if (k === "preset") continue;
@@ -79,5 +138,5 @@ export function scoringFromEspn(list: EspnScoringItem[], current: ScoringRules):
     if (Math.abs(a - b) > 1e-9) changes.push(`${k}: ${a} → ${b}`);
   }
   const unsupported = [...items.values()].filter((i) => i.points !== 0 && !HANDLED.has(i.statId)).map((i) => `${UNSUPPORTED_NAMES[i.statId] ?? `ESPN stat ${i.statId}`} (${i.points})`);
-  return { rules: next, changes, unsupported };
+  return { rules: next, changes, unsupported, kept };
 }

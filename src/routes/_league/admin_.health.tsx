@@ -260,7 +260,7 @@ function ModelHealth({ data, loading }: { data: ModelHealthData | undefined; loa
 function MatchEspnScoring() {
   const sync = useServerFn(syncEspnScoringRules);
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ changes: string[]; unsupported: string[] } | null>(null);
+  const [out, setOut] = useState<{ changes: string[]; unsupported: string[]; kept?: string[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   async function go() {
     setBusy(true); setErr(null);
@@ -271,6 +271,7 @@ function MatchEspnScoring() {
       <button type="button" disabled={busy} onClick={() => void go()} className="inline-flex min-h-9 items-center rounded-md border border-input bg-background px-3 font-medium disabled:opacity-60">{busy ? "Checking ESPN…" : "Match ESPN scoring"}</button>
       {err && <p className="text-destructive">{err}</p>}
       {out && (out.changes.length ? <><p className="text-success">Updated {out.changes.length} scoring rule{out.changes.length === 1 ? "" : "s"} to match ESPN:</p>{out.changes.map((c) => <p key={c} className="font-mono text-muted-foreground">{c}</p>)}</> : <p className="text-success">Scoring already matches ESPN.</p>)}
+      {out?.kept?.map((k) => <p key={k} className="text-warning">{k}</p>)}
       {out && out.unsupported.length > 0 && <p className="text-warning">ESPN also scores: {out.unsupported.join(", ")}. BB can't score these yet.</p>}
     </div>
   );
