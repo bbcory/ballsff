@@ -49,7 +49,33 @@ export async function ensurePlan(days = 21, today = easternDay()) {
     ({ error } = await conn.from("content_calendar").upsert(rows.map(({ sport: _s, lane: _l, ...r }) => r), { onConflict: "day,platform,slot", ignoreDuplicates: true }));
   }
   if (error) throw new Error(`calendar plan: ${error.message}`);
-  return { slots: rows.length };
+  const replanned = await replanUntouched(rows, conn).catch(() => 0);
+  return { slots: rows.length, replanned };
+}
+
+/**
+ * When the plan itself changes (a new kind of post, a moved time), days that
+ * were planned earlier keep their old slots, because the upsert never touches
+ * existing rows. A day nobody has worked yet (every regular slot still planned
+ * or ready, nobody assigned) is re-laid from the current plan instead.
+ */
+async function replanUntouched(rows: Array<{ day: string; slot: number; platform: string; kind: string; post_time: string }>, conn: SupabaseClient) {
+  const days = [...new Set(rows.map((r) => r.day))];
+  if (!days.length) return 0;
+  const { data } = await conn.from("content_calendar").select("id, day, slot, platform, kind, post_time, status, assignee").in("day", days).lt("slot", 100);
+  const have = (data ?? []) as Array<{ id: string; day: string; slot: number; platform: string; kind: string; post_time: string; status: string; assignee: string | null }>;
+  const sig = (r: { slot: number; platform: string; kind: string; post_time: string }) => `${r.slot}|${r.platform}|${r.kind}|${r.post_time.slice(0, 5)}`;
+  let n = 0;
+  for (const day of days) {
+    const want = rows.filter((r) => r.day === day), cur = have.filter((r) => r.day === day);
+    if (!cur.length || want.map(sig).sort().join(",") === cur.map(sig).sort().join(",")) continue;
+    if (cur.some((r) => !["planned", "ready"].includes(r.status) || r.assignee)) continue;
+    const { error } = await conn.from("content_calendar").delete().in("id", cur.map((r) => r.id)).in("status", ["planned", "ready"]);
+    if (error) continue;
+    const { error: insErr } = await conn.from("content_calendar").upsert(want, { onConflict: "day,platform,slot", ignoreDuplicates: true });
+    if (!insErr) n++;
+  }
+  return n;
 }
 
 async function snapshot(): Promise<{ pool: LabPool; intel: LabIntel } | null> {
@@ -183,6 +209,14 @@ export async function buildAppSlot(row: Pick<CalendarRow, "kind" | "platform" | 
     const config = { ...base, type: (post.rows.length ? "list" : "feature") as "list" | "feature", sport: post.sport, headline: post.headline.slice(0, 100), kicker: post.kicker.slice(0, 80), bullets: post.bullets.map((b) => b.slice(0, 120)).slice(0, 4), rows: post.rows, cta: post.cta, ask: post.ask.slice(0, 120) };
     const caption = row.platform === "x" ? xPostText(kind, post.headline, [], post.lines.join(" · "), row.sport, post.ask) : tiktokCaption(kind, post.headline, post.lines, row.sport, post.ask);
     return { config, ids: [], caption, error: null };
+  }
+  if (kind === "app_live") {
+    const { streamOn, liveTeaser } = await import("./stream-plan");
+    const slot = streamOn(row.day);
+    if (!slot) return { config: null, ids: [], caption: "", error: "No stream is planned this day." };
+    const t = liveTeaser(slot);
+    const config = { ...base, type: "feature" as const, sport: "nfl", headline: t.headline, kicker: t.kicker, bullets: t.bullets, cta: t.cta, ask: t.ask };
+    return { config, ids: [], caption: tiktokCaption(kind, t.headline, t.lines, "nfl", t.ask), error: null };
   }
   // app_feature: rotate through What's New highlights by day.
   const { RECENT_HIGHLIGHTS, visibleHighlights } = await import("./whats-new");
@@ -348,6 +382,7 @@ export async function publishDue(now = Date.now()) {
   // Hand-scheduled TikToks (TikTok Studio) count as posted once their time passes; then the session push, if one is due.
   const scheduled = await settleScheduled(now).catch(() => 0);
   const session = await sessionPush(now).catch(() => ({ session: 0 }));
+  await streamReminder(now).catch(() => null);
   let posted = 0, failed = 0;
   for (const r of rows.slice(0, 3)) {
     try { await publishX(r); posted++; } catch (e) {
@@ -553,4 +588,28 @@ export async function runContentPlan() {
   const reminders = await remindDue();
   // The morning approval digest is replaced by the posting-session push (sessionPush, every 2 minutes in publishDue).
   return { ...plan, ...prep, ...reminders };
+}
+
+/**
+ * 15 minutes before a planned TikTok LIVE (stream-plan.ts): one push, only
+ * when that day's teaser was approved, scheduled or posted.
+ */
+export async function streamReminder(now = Date.now()) {
+  const { streamOn, clock12 } = await import("./stream-plan");
+  const today = easternDay(now);
+  const slot = streamOn(today);
+  if (!slot) return 0;
+  const startMs = Date.parse(easternToUtc(today, slot.time));
+  if (now < startMs - 20 * 60_000 || now > startMs - 5 * 60_000) return 0;
+  const conn = await db();
+  const { data } = await conn.from("content_calendar").select("id").eq("day", today).eq("kind", "app_live").in("status", ["approved", "scheduled", "posted"]).limit(1);
+  if (!(data ?? []).length) return 0;
+  const { once, notify } = await import("./notify.server");
+  if (!(await once(`stream-reminder:${today}`))) return 0;
+  await notify(await adminIds(), "league_announcements", {
+    title: `Going live at ${clock12(slot.time)}: ${slot.title}`,
+    body: "Open TikTok LIVE Studio, pin bbsports.app/ask in the chat, and talk through the questions as they come in.",
+    path: "/admin/creator?tab=queue",
+  }).catch(() => null);
+  return 1;
 }

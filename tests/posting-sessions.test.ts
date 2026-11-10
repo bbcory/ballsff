@@ -66,3 +66,18 @@ describe("TikTok pack", () => {
     expect(v.getUint16(z.length - 12, true)).toBe(1);
   });
 });
+
+describe("TikTok LIVE days", () => {
+  it("adds a teaser TikTok before each football-season stream, inside the 5-a-day cap", async () => {
+    const { streamOn, liveTeaser } = await import("../src/lib/stream-plan");
+    for (const day of ["2026-11-15", "2026-11-11", "2026-11-12"]) {
+      const slot = streamOn(day)!;
+      const tik = planDay(day).filter((p) => p.platform === "tiktok");
+      expect(tik.some((p) => p.kind === "app_live" && p.time === slot.teaser)).toBe(true);
+      expect(tik.length).toBeLessThanOrEqual(5);
+    }
+    expect(streamOn("2026-11-10")).toBeNull();
+    expect(streamOn("2026-03-15")).toBeNull();
+    expect(liveTeaser(streamOn("2026-11-15")!).headline).toBe("LIVE at 11:00 AM ET: start/sit");
+  });
+});

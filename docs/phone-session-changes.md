@@ -993,3 +993,9 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 - `drizzle/migrations/0222_calendar_scheduled.sql` (+ journal/snapshot): content_calendar status may be `scheduled`, and `posting` is now allowed too — 0201's check never allowed `posting`, so publishX's claim could fail and look like "already sending".
 - Server: `publishDue` also runs `settleScheduled` (scheduled → posted at post time) and `sessionPush` (one push per session via `once`, re-picks unapproved recap posts in the window first). `remindDue` no longer pings the admin before each of his own TikToks (assigned creators still get theirs). The 8 AM `morningDigest` call is removed from `runContentPlan` (the session push covers X approvals). New `markCalendarScheduled` server fn.
 - UI: `content-calendar.tsx` Session card (Start session / Include next session) runs the existing auto-approve walk in pack mode: TikToks render every slide (`CalendarApi.renderSlides`, implemented in graphic-builder; others fall back to `render`), get approved, and are zipped; then `PackSheet` (copy captions, tick off, Mark scheduled). `?session=1` deep link in `admin.creator.tsx`.
+
+## 2026-11-10 (later) — TikTok LIVE days (phone session)
+
+- `src/lib/stream-plan.ts` (pure): weekly streams in football season (Sun 11:00 start/sit, Wed 17:00 trades, Thu 17:30 start/sit ET) and the teaser text. New AppKind `app_live` (app-post-kinds, APP_TAGS/ASK in content-plan); `mixSlots` adds the teaser TikTok and `daySlots` keeps it ahead of other extras.
+- `content-calendar.server.ts`: `buildAppSlot` builds the teaser (feature post); `streamReminder` push 15 min before (needs the teaser approved/scheduled/posted), from `publishDue`; `replanUntouched` in `ensurePlan` re-lays already-planned days nobody has worked when the plan changes (previously plan changes never reached days already in the table).
+- `admin.creator.tsx`: `?tab=queue` deep link opens the stream question desk.

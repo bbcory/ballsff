@@ -1,7 +1,7 @@
 /** Kinds, labels and seasons for app and other-sport posts (no dependencies, shared by the plan and the post builders). */
 export type DailySport = "nba" | "nhl" | "mlb" | "ncaaf";
 export type FanMode = "fan_hot" | "fan_adds" | "fan_breakouts";
-export type AppKind = "app_scores" | "app_tonight" | "app_cards" | "app_feature" | "app_moment" | "app_games";
+export type AppKind = "app_scores" | "app_tonight" | "app_cards" | "app_feature" | "app_moment" | "app_games" | "app_live";
 
 export const APP_KINDS: Record<AppKind, { title: string }> = {
   app_scores: { title: "Last night on BB Sports Live" },
@@ -10,6 +10,7 @@ export const APP_KINDS: Record<AppKind, { title: string }> = {
   app_feature: { title: "New on BB Sports" },
   app_moment: { title: "Big moment" },
   app_games: { title: "Play BB Sports Games" },
+  app_live: { title: "Going live on TikTok" },
 };
 export const FAN_KINDS: Record<FanMode, { title: string; unit: string }> = {
   fan_hot: { title: "Hottest fantasy players right now", unit: "FPTS/G" },

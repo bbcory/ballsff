@@ -39,6 +39,8 @@ function Studio() {
   const [deepLink, setDeepLink] = useState<{ post: string | undefined; review: boolean; session: boolean } | null>(null);
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
+    // The stream reminder opens the live question desk.
+    if (sp.get("tab") === "queue") { setTab("queue"); window.history.replaceState(window.history.state, "", window.location.pathname); return; }
     if (sp.get("tab") !== "calendar") return;
     setTab("calendar");
     setDeepLink({ post: sp.get("post") ?? undefined, review: sp.get("review") === "1", session: sp.get("session") === "1" });

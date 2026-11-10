@@ -10,6 +10,7 @@
  */
 import type { GraphicTemplate } from "@/components/creator/graphic-model";
 import { APP_KINDS, FAN_KINDS, inSeason, isAppKind, isFanKind, SPORT_LABEL, type AppKind, type DailySport, type FanMode } from "./app-post-kinds";
+import { streamOn } from "./stream-plan";
 
 export type Platform = "x" | "tiktok" | "instagram";
 export type TradeKind = "trade_fair" | "trade_idea" | "trade_trap";
@@ -182,6 +183,9 @@ export function mixSlots(day: string): PlanSlot[] {
   add("12:18", "tiktok", TIKTOK_APP[w]!, "Lunch scroll (TikTok's 12–1 PM check-in)", "all", "app");
   if (nfl && w === 2) add("21:36", "x", "app_feature", "Late-evening X: what's new in the app", "all", "app");
   if (nfl && w === 6) add("22:06", "x", "app_cards", "Saturday night: the day's best pulls", "all", "app");
+  // TikTok LIVE days (stream-plan.ts): a teaser before each stream, kept ahead of every other extra.
+  const live = streamOn(day);
+  if (live) add(live.teaser, "tiktok", "app_live", `Teaser: ${live.title} at ${live.time} ET. ${live.why}`, "nfl", "app");
   // Other sports' fantasy, when they're in season.
   if (nfl) {
     if (w === 6 && inSeason("ncaaf", day)) add("10:24", "x", "fan_hot", "College football Saturday morning", "ncaaf", "fantasy");
@@ -245,7 +249,7 @@ export function daySlots(day: string): PlanSlot[] {
       f.splice(worst, 1);
     }
     // Over five even then: app extras give way before other-sport fantasy, the morning scores last.
-    const keep = (s: PlanSlot) => (s.lane === "fantasy" ? 3 : s.kind === "app_scores" || s.kind === "app_games" ? 2 : 1);
+    const keep = (s: PlanSlot) => (s.kind === "app_live" ? 4 : s.lane === "fantasy" ? 3 : s.kind === "app_scores" || s.kind === "app_games" ? 2 : 1);
     while (f.length + x.length > MAX_PER_APP) { let low = 0; x.forEach((s, i) => { if (keep(s) < keep(x[low]!)) low = i; }); x.splice(low, 1); }
     out.push(...f, ...x);
   }
@@ -332,7 +336,7 @@ const TAGS: Partial<Record<SlotKind, string[]>> = {
 };
 
 const SPORT_TAGS: Record<string, string[]> = { nba: ["fantasybasketball", "nba"], nhl: ["fantasyhockey", "nhl"], mlb: ["fantasybaseball", "mlb"], ncaaf: ["collegefootball", "cfb"] };
-const APP_TAGS: Record<AppKind, string[]> = { app_scores: ["sports", "scores"], app_tonight: ["sports", "gamenight"], app_cards: ["sportscards", "packopening"], app_feature: ["sportsapp", "fantasysports"], app_moment: ["sports", "highlights"], app_games: ["sportstrivia", "sportsgames"] };
+const APP_TAGS: Record<AppKind, string[]> = { app_scores: ["sports", "scores"], app_tonight: ["sports", "gamenight"], app_cards: ["sportscards", "packopening"], app_feature: ["sportsapp", "fantasysports"], app_moment: ["sports", "highlights"], app_games: ["sportstrivia", "sportsgames"], app_live: ["fantasyfootball", "tiktoklive"] };
 
 export function hashtagsFor(kind: SlotKind, platform: Platform, sport = "nfl") {
   const base = kind === "app_moment" ? [SPORT_TAGS[sport]?.[1] ?? sport, "highlights", "bbsports"] : isAppKind(kind) ? [...APP_TAGS[kind], "bbsports"] : sport !== "nfl" && SPORT_TAGS[sport] ? [...SPORT_TAGS[sport]!, "fantasysports"] : ["fantasyfootball", ...(TAGS[kind] ?? ["fantasyfootballadvice"])];
@@ -356,6 +360,7 @@ const ASK: Partial<Record<SlotKind, string>> = {
   app_scores: "Best finish of the night?",
   app_moment: "Where does this one rank?",
   app_games: "How far would you get?",
+  app_live: "Who are you stuck between?",
 };
 
 /** X post: a hook line, up to three names, a question, two tags. Always 280 characters or fewer, no link (links cost more to post). */
