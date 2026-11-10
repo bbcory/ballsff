@@ -95,6 +95,7 @@ import { Route as AwardsNightLeagueIdRouteImport } from './routes/awards-night.$
 import { Route as BracketsSlugRouteImport } from './routes/brackets_.$slug'
 import { Route as GamesIndexRouteImport } from './routes/games.index'
 import { Route as GamesBoardRouteImport } from './routes/games.board'
+import { Route as GamesCareerRouteImport } from './routes/games.career'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
 import { Route as LabAskRouteImport } from './routes/lab.ask'
 import { Route as LabBoomBustRouteImport } from './routes/lab.boom-bust'
@@ -196,6 +197,7 @@ import { Route as ApiPublicHooksContentPlanRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksDiscordAutoRouteImport } from './routes/api/public/hooks/discord-auto'
 import { Route as ApiPublicHooksDraftClockRouteImport } from './routes/api/public/hooks/draft-clock'
 import { Route as ApiPublicHooksErrorDigestRouteImport } from './routes/api/public/hooks/error-digest'
+import { Route as ApiPublicHooksEspnSweepRouteImport } from './routes/api/public/hooks/espn-sweep'
 import { Route as ApiPublicHooksHealthAlertsRouteImport } from './routes/api/public/hooks/health-alerts'
 import { Route as ApiPublicHooksLabAlertsRouteImport } from './routes/api/public/hooks/lab-alerts'
 import { Route as ApiPublicHooksLeagueWeeklyRouteImport } from './routes/api/public/hooks/league-weekly'
@@ -664,6 +666,11 @@ const GamesIndexRoute = GamesIndexRouteImport.update({
 const GamesBoardRoute = GamesBoardRouteImport.update({
   id: '/board',
   path: '/board',
+  getParentRoute: () => GamesRoute,
+} as any)
+const GamesCareerRoute = GamesCareerRouteImport.update({
+  id: '/career',
+  path: '/career',
   getParentRoute: () => GamesRoute,
 } as any)
 const LabIndexRoute = LabIndexRouteImport.update({
@@ -1184,6 +1191,11 @@ const ApiPublicHooksErrorDigestRoute =
     path: '/api/public/hooks/error-digest',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksEspnSweepRoute = ApiPublicHooksEspnSweepRouteImport.update({
+  id: '/api/public/hooks/espn-sweep',
+  path: '/api/public/hooks/espn-sweep',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksHealthAlertsRoute =
   ApiPublicHooksHealthAlertsRouteImport.update({
     id: '/api/public/hooks/health-alerts',
@@ -1499,6 +1511,7 @@ export interface FileRoutesByFullPath {
   '/awards-night/$leagueId': typeof AwardsNightLeagueIdRoute
   '/brackets/$slug': typeof BracketsSlugRoute
   '/games/board': typeof GamesBoardRoute
+  '/games/career': typeof GamesCareerRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1601,6 +1614,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/discord-auto': typeof ApiPublicHooksDiscordAutoRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
+  '/api/public/hooks/espn-sweep': typeof ApiPublicHooksEspnSweepRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/lab-alerts': typeof ApiPublicHooksLabAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
@@ -1721,6 +1735,7 @@ export interface FileRoutesByTo {
   '/awards-night/$leagueId': typeof AwardsNightLeagueIdRoute
   '/brackets/$slug': typeof BracketsSlugRoute
   '/games/board': typeof GamesBoardRoute
+  '/games/career': typeof GamesCareerRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1823,6 +1838,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/discord-auto': typeof ApiPublicHooksDiscordAutoRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
+  '/api/public/hooks/espn-sweep': typeof ApiPublicHooksEspnSweepRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/lab-alerts': typeof ApiPublicHooksLabAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
@@ -1949,6 +1965,7 @@ export interface FileRoutesById {
   '/awards-night/$leagueId': typeof AwardsNightLeagueIdRoute
   '/brackets_/$slug': typeof BracketsSlugRoute
   '/games/board': typeof GamesBoardRoute
+  '/games/career': typeof GamesCareerRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -2052,6 +2069,7 @@ export interface FileRoutesById {
   '/api/public/hooks/discord-auto': typeof ApiPublicHooksDiscordAutoRoute
   '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
   '/api/public/hooks/error-digest': typeof ApiPublicHooksErrorDigestRoute
+  '/api/public/hooks/espn-sweep': typeof ApiPublicHooksEspnSweepRoute
   '/api/public/hooks/health-alerts': typeof ApiPublicHooksHealthAlertsRoute
   '/api/public/hooks/lab-alerts': typeof ApiPublicHooksLabAlertsRoute
   '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
@@ -2179,6 +2197,7 @@ export interface FileRouteTypes {
     | '/awards-night/$leagueId'
     | '/brackets/$slug'
     | '/games/board'
+    | '/games/career'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2281,6 +2300,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/discord-auto'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
+    | '/api/public/hooks/espn-sweep'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/lab-alerts'
     | '/api/public/hooks/league-weekly'
@@ -2401,6 +2421,7 @@ export interface FileRouteTypes {
     | '/awards-night/$leagueId'
     | '/brackets/$slug'
     | '/games/board'
+    | '/games/career'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2503,6 +2524,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/discord-auto'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
+    | '/api/public/hooks/espn-sweep'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/lab-alerts'
     | '/api/public/hooks/league-weekly'
@@ -2628,6 +2650,7 @@ export interface FileRouteTypes {
     | '/awards-night/$leagueId'
     | '/brackets_/$slug'
     | '/games/board'
+    | '/games/career'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2731,6 +2754,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/discord-auto'
     | '/api/public/hooks/draft-clock'
     | '/api/public/hooks/error-digest'
+    | '/api/public/hooks/espn-sweep'
     | '/api/public/hooks/health-alerts'
     | '/api/public/hooks/lab-alerts'
     | '/api/public/hooks/league-weekly'
@@ -2830,6 +2854,7 @@ export interface RootRouteChildren {
   ApiPublicHooksDiscordAutoRoute: typeof ApiPublicHooksDiscordAutoRoute
   ApiPublicHooksDraftClockRoute: typeof ApiPublicHooksDraftClockRoute
   ApiPublicHooksErrorDigestRoute: typeof ApiPublicHooksErrorDigestRoute
+  ApiPublicHooksEspnSweepRoute: typeof ApiPublicHooksEspnSweepRoute
   ApiPublicHooksHealthAlertsRoute: typeof ApiPublicHooksHealthAlertsRoute
   ApiPublicHooksLabAlertsRoute: typeof ApiPublicHooksLabAlertsRoute
   ApiPublicHooksLeagueWeeklyRoute: typeof ApiPublicHooksLeagueWeeklyRoute
@@ -3473,6 +3498,13 @@ declare module '@tanstack/react-router' {
       path: '/board'
       fullPath: '/games/board'
       preLoaderRoute: typeof GamesBoardRouteImport
+      parentRoute: typeof GamesRoute
+    }
+    '/games/career': {
+      id: '/games/career'
+      path: '/career'
+      fullPath: '/games/career'
+      preLoaderRoute: typeof GamesCareerRouteImport
       parentRoute: typeof GamesRoute
     }
     '/lab/': {
@@ -4182,6 +4214,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksErrorDigestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/espn-sweep': {
+      id: '/api/public/hooks/espn-sweep'
+      path: '/api/public/hooks/espn-sweep'
+      fullPath: '/api/public/hooks/espn-sweep'
+      preLoaderRoute: typeof ApiPublicHooksEspnSweepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/health-alerts': {
       id: '/api/public/hooks/health-alerts'
       path: '/api/public/hooks/health-alerts'
@@ -4664,6 +4703,7 @@ const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
 
 interface GamesRouteChildren {
   GamesBoardRoute: typeof GamesBoardRoute
+  GamesCareerRoute: typeof GamesCareerRoute
   GamesIndexRoute: typeof GamesIndexRoute
   GamesSportGameRoute: typeof GamesSportGameRoute
   GamesDuelIdRoute: typeof GamesDuelIdRoute
@@ -4672,6 +4712,7 @@ interface GamesRouteChildren {
 
 const GamesRouteChildren: GamesRouteChildren = {
   GamesBoardRoute: GamesBoardRoute,
+  GamesCareerRoute: GamesCareerRoute,
   GamesIndexRoute: GamesIndexRoute,
   GamesSportGameRoute: GamesSportGameRoute,
   GamesDuelIdRoute: GamesDuelIdRoute,
@@ -4850,6 +4891,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksDiscordAutoRoute: ApiPublicHooksDiscordAutoRoute,
   ApiPublicHooksDraftClockRoute: ApiPublicHooksDraftClockRoute,
   ApiPublicHooksErrorDigestRoute: ApiPublicHooksErrorDigestRoute,
+  ApiPublicHooksEspnSweepRoute: ApiPublicHooksEspnSweepRoute,
   ApiPublicHooksHealthAlertsRoute: ApiPublicHooksHealthAlertsRoute,
   ApiPublicHooksLabAlertsRoute: ApiPublicHooksLabAlertsRoute,
   ApiPublicHooksLeagueWeeklyRoute: ApiPublicHooksLeagueWeeklyRoute,
