@@ -2,6 +2,12 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-10 — Nightly check: 11-09 changes not logged above
+
+- Lovable (gpt-engineer-app bot) applied the database changes from parts A–H and R: `0218_apply_pending_0210_to_0217` (marker `SELECT 1`; runs 0210–0217 — season finale, brackets, growth, keepers, chat polls/stubs, Games) and `0220_apply_pending_0219` (runs 0219 chat mutes). It regenerated `src/integrations/supabase/types.ts` for the new tables and rewrote `src/routeTree.gen.ts` in the generator's own format (replacing the hand-added route entries; same routes).
+- Lovable also widened the preview-host check in `src/integrations/supabase/previewAuthStorage.ts` (accepts `live--<id>` preview hosts). Its own file; no app change.
+- Nightly review: CI green on the latest push (`a3e8ed0`); two short-lived typecheck failures (parts S and T) were fixed by the follow-up commits. New tables all have RLS + policies/grants (`games_grid_answers` is server-only by design). No secrets, Node-only imports in server code, auto sign-outs, betting wording or name-based player matching found.
+
 ## 2026-11-09 (part T): NBA + NHL plays from the leagues' own feeds; ESPN fresh-copy test
 
 - **NBA plays** now come from `cdn.nba.com` liveData play-by-play (measured elsewhere at ~4-12 s behind the whistle vs ~45 s for ESPN). `src/lib/nba-feed.ts` (pure, tested in `nba-feed.test.ts`) rewrites league actions into the general feed's wording ("X makes 25-foot three point pullup jump shot (Y assists)", "X blocks Y 's 3-foot driving layup", "X bad pass (Y steals)", "X enters the game for Y", free throws "1 of 2", etc.), structured shot fields (`shooting_play`, `shot_made`, `shot_distance`, `score_value`, `assist_name`, court `coord_x/y`) and `wallclock` (league `timeActual`). Blocks, steals and sub-outs are folded into their play; dead-ball team rebounds dropped. Sequence = league `actionNumber`, ordered by `orderNumber`.
