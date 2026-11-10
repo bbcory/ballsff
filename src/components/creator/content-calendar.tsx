@@ -78,7 +78,7 @@ function StatusPill({ status }: { status: string }) {
 
 /** Posts waiting on the admin, soonest first: picks are filled in and nothing has approved, skipped or posted them yet. */
 function needsApproval(rows: Row[], now = Date.now()) {
-  return rows.filter((r) => ["ready", "submitted"].includes(r.status) && Date.parse(r.post_at) >= now - 60 * 60_000).sort((a, b) => a.post_at.localeCompare(b.post_at));
+  return rows.filter((r) => ["ready", "submitted"].includes(r.status) && r.error !== "Sending to X…" && Date.parse(r.post_at) >= now - 60 * 60_000).sort((a, b) => a.post_at.localeCompare(b.post_at));
 }
 
 export default function ContentCalendar({ openPost, startReview, startSession }: { openPost?: string | undefined; startReview?: boolean | undefined; startSession?: boolean | undefined } = {}) {
@@ -478,19 +478,12 @@ function CalendarEditor({ row, admin, mine, me, caption, onCaption, xConnected, 
     if (capLen(caption, row.platform) > limit) { fail(`Keep the caption to ${limit} characters.`); return; }
     setBusy(true);
     try {
-      const renderAll = async () => { const cur = api.current; return cur ? (cur.renderSlides ? await cur.renderSlides() : await cur.render().then((b) => (b ? [b] : null))) : null; };
-      let slides = await renderAll();
-      let text = caption;
-      // Too full for a phone screen: drop the last player (down to 2) and try again, and let the caption follow.
-      for (let tries = 0; !slides?.length && tries < 2 && api.current?.trim?.(); tries++) {
-        await new Promise((r) => setTimeout(r, 900));
-        if (!handTyped) text = fromPost() ?? text;
-        slides = await renderAll();
-      }
-      if (!slides?.length) { fail("The graphic didn't render. Open it, remove a player or shorten a note, then approve it."); return; }
+      // The builder fits the layout to the size before each render (more compact layouts, never fewer players).
+      const slides = a.renderSlides ? await a.renderSlides() : await a.render().then((b) => (b ? [b] : null));
+      if (!slides?.length) { fail("The graphic didn't render. Open it and approve it by hand."); return; }
       const finalConfig = api.current?.config ?? a.config;
-      if (row.status !== "approved" || text !== caption) await approve({ data: { id: row.id, caption: text, config: finalConfig, image: null, mime: "image/png" } });
-      onPacked?.({ id: row.id, day: row.day, time: row.post_time, postAt: row.post_at, title: row.title, caption: text, slides });
+      await approve({ data: { id: row.id, caption, config: finalConfig, image: null, mime: "image/png" } });
+      onPacked?.({ id: row.id, day: row.day, time: row.post_time, postAt: row.post_at, title: row.title, caption, slides });
       onAutoResult?.(row.title, null);
       onDone();
     } catch (e) { fail(e instanceof Error ? e.message : "Couldn't save"); } finally { setBusy(false); }

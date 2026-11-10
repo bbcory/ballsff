@@ -35,7 +35,7 @@ export function BroadcastPlayer({ player, metric = "week", label, onChoose, sele
   return onChoose ? <Button variant="ghost" aria-label={`Choose ${player.name}`} aria-pressed={selected} onClick={onChoose} className={`${classes} block h-auto whitespace-normal hover:bg-surface-2`}>{content}</Button> : <div className={classes}>{content}</div>;
 }
 
-export function CreatorStage({ title, kicker, caption, children, verdict, footer, controls, revealKey, promotion, qr = false, social = false, safe = true, formatValue, onFormatChange, actions, renderRef, onShared, look = "metal" }: { look?: string; actions?: ReactNode; title: string; kicker: string; caption?: string; children: ReactNode; verdict?: string | null; footer?: string; controls?: ReactNode; revealKey?: string; promotion?: string; qr?: boolean; social?: boolean; safe?: boolean; formatValue?: GraphicFormat; onFormatChange?: (format: GraphicFormat) => void; /** Lets a builder render this stage itself (Save all slides). */ renderRef?: MutableRefObject<(() => Promise<Blob | null>) | null>; /** Called after a successful save to device or post to Discord. */ onShared?: () => void }) {
+export function CreatorStage({ title, kicker, caption, children, verdict, footer, controls, revealKey, promotion, qr = false, social = false, safe = true, formatValue, onFormatChange, actions, renderRef, onShared, look = "metal", prepare, fitRef }: { /** Runs before every export (layout fitting). */ prepare?: () => Promise<void>; /** Exposes the too-full check to the builder. */ fitRef?: MutableRefObject<(() => boolean) | null>; look?: string; actions?: ReactNode; title: string; kicker: string; caption?: string; children: ReactNode; verdict?: string | null; footer?: string; controls?: ReactNode; revealKey?: string; promotion?: string; qr?: boolean; social?: boolean; safe?: boolean; formatValue?: GraphicFormat; onFormatChange?: (format: GraphicFormat) => void; /** Lets a builder render this stage itself (Save all slides). */ renderRef?: MutableRefObject<(() => Promise<Blob | null>) | null>; /** Called after a successful save to device or post to Discord. */ onShared?: () => void }) {
   const [localFormat, setLocalFormat] = useState<GraphicFormat>("story");
   const format = formatValue ?? localFormat;
   const setFormat = (value: GraphicFormat) => { setLocalFormat(value); onFormatChange?.(value); };
@@ -58,7 +58,17 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
     return () => { document.body.style.overflow = previous; window.removeEventListener("keydown",close); };
   },[full, clean]);
   /** Render the graphic to its final 1080-wide PNG. Shared by Download and Post to Discord so both send the same image. Null = already explained to the user. */
+  /** True when the details don't fit the graphic at the smallest readable size. */
+  function tooFull() {
+    const node = ref.current; if (!node || !social) return false;
+    const content = node.querySelector<HTMLElement>(".social-content");
+    const detailsBottom = content?.querySelector<HTMLElement>(".social-content-inner")?.getBoundingClientRect().bottom;
+    return node.scrollHeight > node.clientHeight + 2 || Boolean(content && detailsBottom !== undefined && detailsBottom > content.getBoundingClientRect().bottom + 2) || Boolean(node.querySelector(".social-content [role='status']"));
+  }
+  if (fitRef) fitRef.current = tooFull;
   async function renderPng(): Promise<Blob | null> {
+    // The builder switches to a more compact layout first when the post doesn't fit.
+    if (prepare) await prepare();
     const node = ref.current; if (!node) return null;
     let restoreImages: (() => void) | undefined;
     try {

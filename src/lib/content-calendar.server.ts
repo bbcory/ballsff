@@ -318,19 +318,34 @@ export class AlreadySending extends Error {
  * posting) in one conditional update, so the timer, "Publish now" and approving
  * a late post can never send the same post twice.
  */
+/** Marks a post mid-send when the table can't hold "posting" yet (before 0222). */
+const SENDING = "Sending to X…";
+
 export async function publishX(row: CalendarRow) {
   const conn = await db();
   const { postImageToX, xKeysFrom } = await import("./x-post");
   const keys = xKeysFrom(process.env as Record<string, string | undefined>);
   if (!keys) throw new Error("X isn't connected yet. Add the four X_ secrets in Lovable Cloud.");
   if (!row.image_path) throw new Error("No approved graphic saved for this post. Approve it again.");
-  const { data: claimed } = await conn
+  let { data: claimed, error: claimErr } = await conn
     .from("content_calendar")
     .update({ status: "posting", updated_at: new Date().toISOString() })
     .eq("id", row.id)
     .in("status", ["approved", "failed"])
     .select("id")
     .maybeSingle();
+  // Before 0222 the table didn't allow "posting" (23514), which made every send look "already sending" and fail silently.
+  // Claim with a status the old table allows instead, marked so nothing else picks it up.
+  if (claimErr?.code === "23514") {
+    ({ data: claimed, error: claimErr } = await conn
+      .from("content_calendar")
+      .update({ status: "submitted", error: SENDING, updated_at: new Date().toISOString() })
+      .eq("id", row.id)
+      .in("status", ["approved", "failed"])
+      .select("id")
+      .maybeSingle());
+  }
+  if (claimErr) throw new Error(`Couldn't start sending: ${claimErr.message}`);
   if (!claimed) throw new AlreadySending();
   let posted: Awaited<ReturnType<typeof postImageToX>>;
   try {
@@ -343,6 +358,7 @@ export async function publishX(row: CalendarRow) {
   } catch (e) {
     // Not sent: hand the post back so it can be retried (callers decide approved vs failed).
     await conn.from("content_calendar").update({ status: "approved", updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "posting");
+    await conn.from("content_calendar").update({ status: "approved", error: null, updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "submitted").eq("error", SENDING);
     throw e;
   }
   const { error: saveErr } = await conn.from("content_calendar").update({ status: "posted", posted_at: new Date().toISOString(), post_url: posted.url, error: null, image_path: null, updated_at: new Date().toISOString() }).eq("id", row.id);
@@ -366,6 +382,10 @@ export async function publishDue(now = Date.now()) {
   const conn = await db();
   // A send that died halfway (worker stopped) stays "posting": flag it instead of risking a double post.
   const { data: stuck } = await conn.from("content_calendar").select("id, title").eq("platform", "x").eq("status", "posting").lt("updated_at", new Date(now - 15 * 60_000).toISOString());
+  const { data: stuckOld } = await conn.from("content_calendar").select("id, title").eq("platform", "x").eq("status", "submitted").eq("error", SENDING).lt("updated_at", new Date(now - 15 * 60_000).toISOString());
+  for (const r of (stuckOld ?? []) as { id: string; title: string }[]) {
+    await conn.from("content_calendar").update({ status: "failed", error: "Sending was interrupted. Check X before posting it again.", updated_at: new Date(now).toISOString() }).eq("id", r.id).eq("status", "submitted");
+  }
   for (const r of (stuck ?? []) as { id: string; title: string }[]) {
     await conn.from("content_calendar").update({ status: "failed", error: "Sending was interrupted. Check X before posting it again.", updated_at: new Date(now).toISOString() }).eq("id", r.id).eq("status", "posting");
   }

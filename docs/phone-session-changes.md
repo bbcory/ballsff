@@ -1017,3 +1017,9 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 
 - `watchMoments` creates only the X post (no TikTok); push text updated. `0224_moments_x_only.sql` (+ journal/snapshot) skips pending TikTok app_moment rows. Calendar "The mix" copy updated.
 - Posting session: a TikTok that's too full for the story size drops its last player (down to 2) and re-renders, up to twice; the caption follows (CalendarApi.trim in graphic-builder).
+
+## 2026-11-10 (later) — Fit-by-layout, new waiver model, X send fallback (phone session)
+
+- Too-full posts no longer drop players: `CreatorStage` takes `prepare` + `fitRef`; `graphic-builder` `fitLayout` steps hero → editorial → stack → list before every export (Download, Save all slides, calendar). `CalendarApi.trim` removed.
+- `src/lib/waiver-picks.ts` (pure, `tests/waiver-picks.test.ts`): waiver posts need under 45% rostered, a real recent job (RB 10+ touches/40% carries or lead on IR; WR 5.5+ targets/17% share; TE 5+ targets/15% share; QB starter), and a projection within reach of a 12-team starter; ranked by gap to starter line, share jump (usageMovers, 2 games), lead on IR, hot stretch, breakout score, market interest; under 3% rostered needs a role change. One per team, max 1 QB/TE, 2 RB/WR. `post-brief` waiver/waiver_tiers use it (was: under 50% rostered sorted by VOR).
+- `publishX`: if the "posting" claim hits 23514 (0222 not applied), claims with status submitted + error "Sending to X…" instead of failing silently; stuck ones flagged after 15 min; claim errors now surface.

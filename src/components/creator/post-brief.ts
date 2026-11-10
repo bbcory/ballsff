@@ -6,7 +6,8 @@
  *    never locks like a top-12 RB — nobody needs to be told to start him;
  *  - sit posts need a reason a manager would hesitate to bench: a usual
  *    starter in a bad spot, a cold stretch, weather;
- *  - waiver posts need availability (under 50% rostered) and a real role;
+ *  - waiver posts come from waiver-picks.ts: under 45% rostered, a real recent
+ *    job, and within reach of a 12-team starter at the position;
  *  - recap posts are about the surprise (the gap to the projection), not the
  *    biggest names.
  * Each player on a post gets a call (START, SIT, ADD, BUY…) and one line of
@@ -18,6 +19,7 @@ import { isOut, type LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
 import { depthChart } from "@/lib/player-context";
 import { forecastBoard, type Forecast } from "@/lib/prediction-engine";
+import { pickWaivers, waiverBoard } from "@/lib/waiver-picks";
 import { defenseVs, graphicCandidates, recapDelta, recentEvidence, weekEvidence, type GraphicTemplate } from "./graphic-model";
 
 export type Call = "START" | "SIT" | "FLEX" | "ADD" | "STASH" | "BUY" | "SELL" | "HOLD" | "BENCH" | "MOVE ON" | "BOOM" | "DUD" | "RISING" | "TARGET" | "SMASH" | "FADE" | "PLAY" | "STAR";
@@ -193,11 +195,13 @@ export function buildSlate(template: GraphicTemplate, players: LabPlayer[], inte
     }
     case "waiver":
     case "waiver_tiers": {
-      const cand = live.filter((p) => { const r = L.rostered(p); return r !== null && r < 50 && !roles.get(p.id)?.fillIn; }).sort((a, b) => b.vor - a.vor);
-      const stash = pool.filter((p) => { const r = L.rostered(p); return r !== null && r < 40 && /out|questionable|doubtful/i.test(p.injury) && p.ppg >= 9; }).slice(0, 1);
-      const why = (p: LabPlayer) => { const r = L.rostered(p), role = roles.get(p.id); return join(r !== null ? `${Math.round(r)}% rostered` : null, role?.role === "lead" ? `the lead ${p.pos} in ${p.team}` : usageLine(p, intel), formLine(p, intel)?.hot ? formLine(p, intel)?.text : null); };
-      const adds = pickVaried(cand, 4, 2);
-      return finish([{ label: "Claim first", call: "ADD", players: adds, why }, { label: "Stash", call: "STASH", players: stash.filter((s) => !adds.includes(s)), why }], 3);
+      // waiver-picks.ts: available, a real job, within reach of a 12-team starter, ranked by need-to-claim.
+      const board = waiverBoard(pool, intel, roles, { recent: ctx.recent, exclude: ctx.exclude, forecasts });
+      const picked = pickWaivers(board, template === "waiver_tiers" ? 5 : 4);
+      const reasons = new Map(picked.map((w) => [w.player.id, `${w.reason}.`]));
+      const why = (p: LabPlayer) => reasons.get(p.id) ?? "";
+      const first = picked.slice(0, 2).map((w) => w.player), next = picked.slice(2).map((w) => w.player);
+      return finish([{ label: "Claim first", call: "ADD", players: first, why }, { label: "Worth a claim", call: "ADD", players: next, why }], 3);
     }
     case "booms":
     case "duds": {
