@@ -265,7 +265,7 @@ export function Binder({ userId }: { userId?: string } = {}) {
                   <span className="font-display text-xl uppercase" style={{ color: grp.set.color }}>{grp.set.name}</span>
                   <span className="text-[11px] text-muted-foreground">{grp.set.legacy ? "Retired" : `Set ${String(grp.set.number).padStart(2, "0")}`} · {grp.cards.length} card{grp.cards.length === 1 ? "" : "s"}</span>
                 </p>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 desk:grid-cols-6 desk:gap-3">
                   {grp.cards.map((c) => (
                     <button key={c.id} type="button" onClick={() => setOpen(c)} className="text-left">
                       <SetCardArt spec={specFromSetCard(c)} width={150} interactive={false} />

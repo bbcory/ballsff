@@ -71,7 +71,8 @@ export function ScoreSchedule({ games: allGames, date, favorites, competition = 
               {g.key === "in" ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" /> : null}
               {g.title} · {g.rows.length} {g.rows.length === 1 ? "game" : "games"}
             </h2>
-            <div className="panel divide-y divide-border/60 overflow-hidden p-0">{g.rows.map(row)}</div>
+            {/* Computer (desk:): two games per row instead of one long list. */}
+            <div className="panel divide-y divide-border/60 overflow-hidden p-0 desk:grid desk:grid-cols-2 desk:divide-y-0 desk:[&>*]:border-b desk:[&>*]:border-border/60 desk:[&>*:nth-child(odd)]:border-r">{g.rows.map(row)}</div>
           </section>
         ))}
       </div>
@@ -87,7 +88,7 @@ export function ScoreSchedule({ games: allGames, date, favorites, competition = 
             <h2 id="score-group-mine" className="text-[11px] font-bold uppercase text-primary">My games</h2>
             <span className="text-[10px] tabular-nums text-muted-foreground">{mine.length}</span>
           </div>
-          <div className="grid grid-cols-2 gap-1.5">{mine.map(box)}</div>
+          <div className="grid grid-cols-2 gap-1.5 desk:grid-cols-4 desk:gap-2">{mine.map(box)}</div>
         </section>
       )}
       {GROUPS.map(({ status, title, Icon, tone }) => {
@@ -103,7 +104,7 @@ export function ScoreSchedule({ games: allGames, date, favorites, competition = 
               <span className="text-[10px] tabular-nums text-muted-foreground">{rows.length}</span>
               {status === "in" && <span className="ml-auto h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
             </div>
-            <div className="grid grid-cols-2 gap-1.5">{rows.map(box)}</div>
+            <div className="grid grid-cols-2 gap-1.5 desk:grid-cols-4 desk:gap-2">{rows.map(box)}</div>
           </section>
         );
       })}

@@ -97,7 +97,7 @@ function PlayersView() {
 
 function LockerGrid({ cards, onOpen }: { cards: LockerCard[]; onOpen: (c: LockerCard) => void }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-5 desk:gap-4">
       {cards.map((c) => (
         <button key={c.id} type="button" onClick={() => onOpen(c)} className="text-left">
           <PlayerCardArt spec={{ ...specFromCard(c), setCards: c.collection.cards }} width={200} interactive={false} />

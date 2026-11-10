@@ -65,7 +65,7 @@ function GamesHome() {
   const nextUnlock = GAMES_UNLOCKS.find((u) => u.level > level);
 
   return (
-    <GamesShell title="Games" back={false}>
+    <GamesShell title="Games" back={false} deskWide>
       {/* Hero */}
       <section className="relative overflow-hidden rounded-[1.4rem] g-panel p-4">
         <div className="pointer-events-none absolute inset-x-0 top-2 overflow-hidden whitespace-nowrap opacity-[0.07]">
@@ -95,7 +95,7 @@ function GamesHome() {
             <Countdown />
           </div>
         </div>
-        <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1">
+        <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 desk:mx-0 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] desk:overflow-visible desk:px-0">
           {DAILY_GAMES.map((g, i) => {
             const done = today[g];
             return (
@@ -105,7 +105,7 @@ function GamesHome() {
                 params={{ sport, game: g }}
                 search={{ mode: "daily", v: undefined }}
                 onClick={() => sfx("tap")}
-                className={`g-rise relative w-28 shrink-0 snap-start overflow-hidden rounded-2xl ${done ? "g-panel-2" : "g-panel g-glow"}`}
+                className={`g-rise relative w-28 shrink-0 snap-start desk:w-auto overflow-hidden rounded-2xl ${done ? "g-panel-2" : "g-panel g-glow"}`}
                 style={{ animationDelay: `${i * 40}ms` }}
                 data-game={g}
               >
@@ -141,7 +141,7 @@ function GamesHome() {
       {/* Shelf */}
       <section className="mt-5">
         <h2 className="mb-2 px-1 g-title text-3xl">Play</h2>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5 desk:grid-cols-4 desk:gap-3">
           {SHELF.map((g, i) => {
             const big = g === "perfect" || g === "builder";
             const body = (

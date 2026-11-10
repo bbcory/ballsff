@@ -11,6 +11,7 @@ export function LiveShell({
   subtitle,
   back,
   backSearch,
+  wide = false,
   children,
 }: {
   title: string;
@@ -19,6 +20,8 @@ export function LiveShell({
   backSearch?: { sport: string; competition?: string | undefined; date?: string | undefined } | undefined;
   /** Kept for callers; the shared top bar always shows the account controls. */
   controls?: boolean;
+  /** Computer only: use the full content width (screens with a side panel). */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -45,7 +48,7 @@ export function LiveShell({
         />
       </div>
 
-      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 [html[data-design=premium]_&]:px-4 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl">
+      <main className={`mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 [html[data-design=premium]_&]:px-4 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl ${wide ? "desk:max-w-6xl" : "desk:max-w-5xl"}`}>
         {/* No pull-to-refresh here: Scores screens are full of sideways swipes (sport chips,
             card carousels, stat comparisons) that a vertical pull gesture fights with. Live
             data already refreshes on its own. */}

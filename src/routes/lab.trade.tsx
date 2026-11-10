@@ -127,20 +127,22 @@ function Calculator() {
     else { toast.success("Trade saved"); void qc.invalidateQueries({ queryKey: ["lab", "saved"] }); }
   };
 
+  // Computer (desk:): the two sides stay on the left, the grade and details on the right.
   return (
-    <div>
-      <div className="grid grid-cols-2 gap-2">
+    <div className="desk:grid desk:grid-cols-2 desk:items-start desk:gap-5">
+      <div className="grid grid-cols-2 gap-2 desk:sticky desk:top-3">
         <Side title={labelGive} list={give} roles={roles} total={gv} winning={favors === "give"} onRemove={(p) => set(give.filter((x) => x.id !== p.id), get)}
           picker={<PlayerPicker label="Add player" from={personal ? roster : undefined} exclude={used} onPick={(p) => set([...give, p], get)} />} />
         <Side title={labelGet} list={get} roles={roles} total={tv} winning={favors === "get"} onRemove={(p) => set(give, get.filter((x) => x.id !== p.id))}
           picker={<PlayerPicker label="Add player" exclude={new Set([...used, ...(personal ? roster.map((p) => p.id) : [])])} from={partner ? partner.playerIds.map((id) => byId.get(id)).filter(Boolean) as LabPlayer[] : undefined} onPick={(p) => set(give, [...get, p])} />} />
       </div>
 
+      <div className="min-w-0">
       {!ready ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">Add at least one player to each side to see the grade.</p>
+        <p className="py-6 text-center text-sm text-muted-foreground desk:pt-2">Add at least one player to each side to see the grade.</p>
       ) : (
         <>
-          <section className={`mt-3 rounded-2xl border p-3 ${verdict === "Fair" ? "border-lab/40 bg-lab/5" : "border-border bg-surface-1"}`}>
+          <section className={`mt-3 rounded-2xl border p-3 desk:mt-0 ${verdict === "Fair" ? "border-lab/40 bg-lab/5" : "border-border bg-surface-1"}`}>
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Verdict <GradeLegend kind="trade" /></span>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${verdict === "Fair" ? "bg-lab/20 text-lab" : verdict === "Slight edge" ? "bg-warning/20 text-warning" : "bg-destructive/20 text-destructive"}`}>{verdict}</span>
@@ -268,6 +270,7 @@ function Calculator() {
           </div>
         </>
       )}
+      </div>
     </div>
   );
 }

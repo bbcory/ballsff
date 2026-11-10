@@ -32,6 +32,7 @@ import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
+import { useDesktop } from "@/lib/desktop";
 import { LoadingLine } from "@/components/loading";
 import { tagPlays, type PlayContext } from "@/lib/play-tags";
 import { PregameReady } from "@/components/live/pregame-ready";
@@ -238,6 +239,7 @@ function GameCenterPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"feed" | "game" | "away" | "home" | "chat">("feed");
   const [picksOpen, setPicksOpen] = useState(false);
+  const desktop = useDesktop();
   // Sticky score bar: shows once the big header scrolls out of view.
   const headerEnd = useRef<HTMLDivElement>(null);
   const [headerGone, setHeaderGone] = useState(false);
@@ -422,8 +424,13 @@ function GameCenterPage() {
   };
 
 
+  // Computer only: the box score sits beside the play feed once a game has started.
+  // Mounted only on a computer so phones and the app never load a second box score.
+  const deskSide = desktop && Boolean(game) && game?.status !== "pre" && !ufc;
+
   return (
     <LiveShell
+      wide={deskSide}
       title={game ? `${game.away.code} ${ufc ? "vs" : "@"} ${game.home.code}` : ufc ? "Fight" : "Game"}
       subtitle={
         game
@@ -749,6 +756,8 @@ function GameCenterPage() {
               ) : tab === "away" || tab === "home" ? (
                 <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view={tab} />
               ) : (
+                 // Computer (desk:): the play feed gets the box score beside it.
+                 <div className={deskSide ? "desk:grid desk:grid-cols-[minmax(0,1fr)_380px] desk:items-start desk:gap-5" : undefined}>
                  <div className="min-w-0">
                     {situation.data?.card?.kind === "football" ? null : situation.data?.card ? (
                        <div className="mb-1.5 opacity-90">
@@ -853,6 +862,14 @@ function GameCenterPage() {
                     ) : null}
                     </>
                   )}
+                 </div>
+                 {deskSide ? (
+                   <aside aria-label="Box score" className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] space-y-4 overflow-y-auto pb-4 desk:block">
+                     <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="linescore" />
+                     <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="stats" />
+                     <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} awayColor={game.away.color} homeColor={game.home.color} />
+                   </aside>
+                 ) : null}
                  </div>
               )}
             </section>

@@ -114,12 +114,15 @@ export function GamesShell({
   back = true,
   children,
   wide = false,
+  deskWide = false,
 }: {
   title: string;
   game?: GameKey;
   back?: boolean;
   children: ReactNode;
   wide?: boolean;
+  /** Computer only: full content width (phones/the app keep their normal width). */
+  deskWide?: boolean;
 }) {
   const router = useRouter();
   const navigate = useNavigate();
@@ -130,7 +133,7 @@ export function GamesShell({
         <AppTopBar title={title} onBack={back ? goBack : undefined} settingsTo="/live/settings" />
         <GamesStrip />
       </div>
-      <main className={`mx-auto box-border w-full ${wide ? "max-w-3xl" : "max-w-xl"} flex-1 px-3 pb-[max(2.5rem,var(--safe-bottom))] pt-3`}>{children}</main>
+      <main className={`mx-auto box-border w-full ${wide ? "max-w-3xl" : "max-w-xl"} ${deskWide ? "desk:max-w-5xl" : wide ? "desk:max-w-4xl" : "desk:max-w-2xl"} flex-1 px-3 pb-[max(2.5rem,var(--safe-bottom))] pt-3`}>{children}</main>
     </div>
   );
 }

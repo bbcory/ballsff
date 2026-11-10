@@ -151,7 +151,7 @@ function ShopPage() {
       <div className="sticky top-0 z-20">
         <AppTopBar title="Shop" subtitle="Spend your BB Points" onBack={() => smartBack(router, () => void router.navigate({ to: "/" }))} settingsTo="/live/settings" />
       </div>
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
+      <main className="mx-auto w-full max-w-3xl desk:max-w-5xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
         {!user ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
             <Link to="/login" className="font-semibold text-primary">Sign in</Link> to see your points and the shop.

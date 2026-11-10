@@ -78,7 +78,7 @@ function PointsPage() {
       <div className="sticky top-0 z-20">
         <AppTopBar title="BB Points" subtitle={d ? `Level ${d.level.level} · ${d.level.tier}` : "Earn, level up, spend"} onBack={() => smartBack(router, () => void router.navigate({ to: "/" }))} settingsTo="/live/settings" />
       </div>
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
+      <main className="mx-auto w-full max-w-3xl desk:max-w-5xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
         {!user ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
             <Link to="/login" className="font-semibold text-primary">Sign in</Link> to earn BB Points and level up.

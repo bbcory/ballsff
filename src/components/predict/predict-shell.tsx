@@ -37,7 +37,7 @@ export function PredictShell({
           backTo={back}
           settingsTo="/live/settings"
         />
-        <nav className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-3 pb-1.5 pt-1.5">
+        <nav className="mx-auto flex max-w-3xl desk:max-w-5xl gap-1 overflow-x-auto px-3 pb-1.5 pt-1.5">
           {TABS.map((t) => {
             const on = t.to === "/predict" ? pathname === "/predict" : pathname.startsWith(t.to);
             return (
@@ -55,7 +55,7 @@ export function PredictShell({
         </nav>
       </header>
 
-      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-hidden px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl">
+      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-hidden px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl desk:max-w-5xl">
         {children}
       </main>
       <BadgeReveal />

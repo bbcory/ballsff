@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "BB Sports on a computer: bbsports.app now has a real desktop layout — sections in a left sidebar, Fantasy home in two columns, scores two to four games across, the box score beside the live play feed, the trade calculator side by side, and wider Cards and Games. Phones and the app look exactly the same as before",
   "Becoming a Baller: build your player from real players' attributes on the wheel, get drafted by a real team based on how good you made him, play out each season against the real league, pick a new team when your contract runs out, and get your Hall of Fame verdict. NBA, WNBA, NFL, MLB and NHL | /games/career",
   "Scores you can't miss: touchdowns, field goals, goals and runs now land with a gold banner across the play card — what scored, the points and the team — and review stoppages say Play under review or Video review with the result | /live",
   "Faster live plays: NBA and NHL games now take their play-by-play straight from the leagues' own live feeds, so plays land seconds after they happen instead of half a minute later | /live",

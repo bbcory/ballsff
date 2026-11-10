@@ -2,6 +2,14 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-10 (part W): Desktop layout for bbsports.app (phones and the app unchanged)
+
+- **Gate:** new `desk:` variant in `src/styles.css` = `(min-width: 1024px) and (hover: hover) and (pointer: fine)` and not `html.median-native`. `src/lib/desktop.ts`: `DESKTOP_QUERY`, `useDesktop()` (matchMedia + watches the Median class), pure `railVisible(path, signedIn)` (tested in `desktop.test.ts`). Every desktop change is `desk:`-prefixed or behind `useDesktop()` — no plain `lg:`.
+- **Shell:** `components/desktop-rail.tsx` — fixed left rail (brand, `WorldToggle vertical`, My Day / Matchups / Chats / BB Points). `__root.tsx` wraps the outlet in `RailFrame` (`desk:pl-60` when the rail shows). `AppTopBar` hides the section tab row and brand on desktop. League and Lab bottom tabs become a tab strip under the top bar (`desk:order-1`, main `desk:order-2`); Lab "Tools" opens as a right side panel on desktop.
+- **Widths:** Live `desk:max-w-5xl` (`wide` prop → 6xl), Cards/Predict/Points/Shop/Picks 5xl, Lab 6xl, Status 4xl, Stubs 3xl, Games 2xl (`deskWide` → 5xl on Games home).
+- **Screens:** Fantasy home two columns (split after the Breaking News group, so phone order is unchanged); scoreboard 2 rows across (premium list) / 4 boxes (grid); game page shows linescore + team stats + leaders in a sticky right panel beside the play feed (mounted only on desktop); trade calculator sides left / verdict right; packs store pack + buttons left, vault/guarantees/top pulls right; card locker 5 across, binder 6; Games dailies wrap into a grid, shelf 4 across; Lab workspaces 3 across; Start screen cards side by side. Pointer cursor, hover tints and thin scrollbars on desktop only.
+- What's New line added. Rule added to root AGENTS.md. No migration, no data or behavior changes.
+
 ## 2026-11-10 — Nightly check: 11-09 changes not logged above
 
 - Lovable (gpt-engineer-app bot) applied the database changes from parts A–H and R: `0218_apply_pending_0210_to_0217` (marker `SELECT 1`; runs 0210–0217 — season finale, brackets, growth, keepers, chat polls/stubs, Games) and `0220_apply_pending_0219` (runs 0219 chat mutes). It regenerated `src/integrations/supabase/types.ts` for the new tables and rewrote `src/routeTree.gen.ts` in the generator's own format (replacing the hand-added route entries; same routes).

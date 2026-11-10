@@ -432,7 +432,7 @@ function LeagueLayout() {
         // the messages scroll inside it and the typing box stays pinned. It skips
         // pull-to-refresh and the page slide, whose wrappers have no height and
         // let the chat grow past the screen (composer cut off, opened on the oldest message).
-        <main ref={mainRef} data-scroll-restoration-id="league-main" className="min-h-0 flex-1 overflow-hidden">
+        <main ref={mainRef} data-scroll-restoration-id="league-main" className="min-h-0 flex-1 overflow-hidden desk:order-2">
           <div className="mx-auto h-full min-h-0 max-w-2xl">
             <LeagueGate>
               <PreDraftGate>
@@ -442,7 +442,7 @@ function LeagueLayout() {
           </div>
         </main>
       ) : (
-      <main ref={mainRef} data-scroll-restoration-id="league-main" className={`min-h-0 flex-1 ${isDraftRoom ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
+      <main ref={mainRef} data-scroll-restoration-id="league-main" className={`min-h-0 flex-1 desk:order-2 ${isDraftRoom ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
         <PullToRefresh scrollRef={mainRef} className={isDraftRoom ? "h-full min-h-0" : ""}>
         <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : "px-3 [html[data-design=premium]_&]:px-4 pt-2.5 pb-6"}`}>
           <LeagueGate>
@@ -467,30 +467,31 @@ function LeagueLayout() {
       <LeagueMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} onSignOut={() => void signOut()} />
 
       {!isDraftRoom && !isChatRoom && !keyboard && (
-      <nav data-app-nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
-        <ul className="mx-auto flex max-w-md items-stretch">
+      // Phone: bottom tab bar. Computer (desk:): the same tabs as a strip under the top bar.
+      <nav data-app-nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)] desk:order-1 desk:border-b desk:border-t-0 desk:pb-0">
+        <ul className="mx-auto flex max-w-md items-stretch desk:max-w-6xl desk:gap-1 desk:px-3 desk:py-1.5">
           {TABS.map((tab) => (
-            <li key={tab.to} className="flex-1">
+            <li key={tab.to} className="flex-1 desk:flex-none">
               <Link
                 to={tab.to}
                 activeOptions={{ exact: tab.exact }}
-                className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground"
-                activeProps={{ className: "text-primary" }}
+                className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-lg desk:px-3 desk:py-1.5 desk:text-[12px] desk:normal-case"
+                activeProps={{ className: "text-primary desk:bg-primary/10" }}
               >
                 <span className="relative">
-                  <tab.icon className="h-5 w-5" />
+                  <tab.icon className="h-5 w-5 desk:h-4 desk:w-4" />
                 </span>
                 {tab.label}
               </Link>
             </li>
           ))}
-          <li className="flex-1">
+          <li className="flex-1 desk:ml-auto desk:flex-none">
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground"
+              className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-lg desk:px-3 desk:py-1.5 desk:text-[12px] desk:normal-case"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-5 w-5 desk:h-4 desk:w-4" />
               League
             </button>
           </li>

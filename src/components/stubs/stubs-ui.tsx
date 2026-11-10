@@ -26,7 +26,7 @@ export function StubsShell({ title, subtitle, back, children }: { title: string;
       <div className="sticky top-0 z-40">
         <AppTopBar title={title} subtitle={subtitle} onBack={back ? goBack : undefined} settingsTo="/live/settings" />
       </div>
-      <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">{children}</main>
+      <main className="mx-auto box-border w-full max-w-xl desk:max-w-3xl flex-1 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">{children}</main>
     </div>
   );
 }

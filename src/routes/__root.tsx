@@ -38,6 +38,7 @@ import { InviteRefCapture, TimeZoneSync } from "@/components/time-zone-sync";
 import { SeasonFinalePrompt } from "@/components/finale/finale-banner";
 import { BracketPrompt } from "@/components/brackets/brackets-promo";
 import { ActiveLeagueProvider } from "@/lib/active-league";
+import { DesktopRail, RAIL_PAD, useRailShown } from "@/components/desktop-rail";
 
 function NotFoundComponent() {
   return (
@@ -121,6 +122,12 @@ function ErrorReporter() {
   return null;
 }
 
+/** On a computer, shifts every screen right of the left rail. Phones and the app: no wrapper change. */
+function RailFrame({ children }: { children: ReactNode }) {
+  const rail = useRailShown();
+  return <div className={rail ? RAIL_PAD : undefined}>{children}</div>;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -149,7 +156,8 @@ function RootComponent() {
         <BracketPrompt />
         <GetAppBanner />
         <ErrorReporter />
-        <PageTransition scope="root"><Outlet /></PageTransition>
+        <DesktopRail />
+        <RailFrame><PageTransition scope="root"><Outlet /></PageTransition></RailFrame>
         <WhatsNewPopup />
         <CardsIntroGate />
         {/* Offset below the notch/status bar so native-app toasts are never

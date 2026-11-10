@@ -16,6 +16,7 @@ import { AdminQuickMenu } from "@/components/admin/admin-shell";
 import { CreatorEntry, useCreatorAllowed } from "@/components/creator/creator-entry";
 import { PointsPill } from "@/components/points-pill";
 import { useInboxCount } from "@/components/inbox/inbox-button";
+import { useRailShown } from "@/components/desktop-rail";
 
 /**
  * The one header shared by every section: top row = back, optional picker
@@ -42,6 +43,8 @@ export function AppTopBar({
   const [creatorWelcomeOpen, setCreatorWelcomeOpen] = useState(false);
   const path = useRouterState({ select: (r) => r.location.pathname });
   const home = sectionHome(path);
+  // On a computer the left rail carries the sections, so the tab row and brand step aside.
+  const rail = useRailShown();
   const newFollowers = useNewFollowers();
   const unseen = path === "/profile" ? 0 : (newFollowers.data?.length ?? 0);
   const icon =
@@ -67,7 +70,7 @@ export function AppTopBar({
         )}
         {/* Never squeezed to nothing: the right-hand buttons give way first. */}
         <div className="min-w-[4.5rem] flex-1 overflow-hidden">
-          {middle ?? <Link to="/start" aria-label="Home" className="block truncate font-display text-lg uppercase leading-none tracking-tight">BB <span className="text-primary">Sports</span></Link>}
+          {middle ?? <Link to="/start" aria-label="Home" className={`block truncate ${rail ? "desk:invisible" : ""} font-display text-lg uppercase leading-none tracking-tight`}>BB <span className="text-primary">Sports</span></Link>}
         </div>
         {user ? (
           <div className="flex shrink-0 items-center gap-1.5">
@@ -102,7 +105,7 @@ export function AppTopBar({
           <Link to="/login" className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">Sign in</Link>
         )}
       </div>
-      <div className="mx-auto max-w-6xl px-2 pb-1.5">
+      <div className={`mx-auto max-w-6xl px-2 pb-1.5 ${rail ? "desk:hidden" : ""}`}>
         <WorldToggle />
       </div>
     </header>

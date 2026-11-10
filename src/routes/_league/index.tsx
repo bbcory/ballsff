@@ -97,8 +97,11 @@ function FootballDashboard() {
   if (preDraft) return <DraftHub />;
 
   // Order: your matchup, what needs you, standings — then everything else.
+  // On a computer (desk:) the page splits into two columns at the same point in that
+  // order, so the phone's single column is exactly the same as before.
   return (
-    <>
+    <div className="desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(0,400px)] desk:items-start desk:gap-5">
+      <div className="min-w-0">
       <PinnedNote />
       <MyDayEntry earned={earned} />
       <OffseasonCard />
@@ -126,7 +129,9 @@ function FootballDashboard() {
 
         {sport !== "ncaaf" && <BreakingNews sport={sport} />}
       </Deferred>
+      </div>
 
+      <div className="min-w-0">
       <Deferred ready={ready}>
         <EngineLeaguePulse />
       </Deferred>
@@ -171,7 +176,8 @@ function FootballDashboard() {
       )}
 
       <AnnouncementsPanel isCommish={isCommish} />
-    </>
+      </div>
+    </div>
   );
 }
 

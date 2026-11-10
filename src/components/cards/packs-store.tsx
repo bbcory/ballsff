@@ -252,7 +252,10 @@ export function PacksStore() {
       )}
 
       {set && (
-        <>
+        // Computer (desk:): pack + open buttons on the left, vault/guarantees/top pulls on
+        // the right. Same order as the phone's single column.
+        <div className="space-y-4 desk:grid desk:grid-cols-[minmax(0,360px)_minmax(0,1fr)] desk:items-start desk:gap-6 desk:space-y-0">
+          <div className="space-y-4 desk:sticky desk:top-24">
           <div className="flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
             {PACK_KINDS.map((s) => (
               <button key={s} type="button" onClick={() => setSport(s)} className={`flex h-10 flex-1 flex-col items-center justify-center rounded-md leading-tight ${sport === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
@@ -281,6 +284,9 @@ export function PacksStore() {
               {data.boughtLeft > 0 && data.balance < data.prices[sport] && <p className="text-center text-[11px] text-muted-foreground">You have {data.balance.toLocaleString()} BB Points.</p>}
             </div>
           )}
+          </div>
+
+          <div className="min-w-0 space-y-4">
 
           {data.available[sport] && (() => {
             const counts = (vault.data?.vault ?? {}) as Partial<Record<VaultFloor, number>>;
@@ -324,7 +330,8 @@ export function PacksStore() {
             <Button type="button" variant="ghost" className="w-full" onClick={() => setOdds(true)}><Info className="h-4 w-4" /> Odds and rules</Button>
           </div>
           <TopPulls />
-        </>
+          </div>
+        </div>
       )}
 
       {data.next && set && (

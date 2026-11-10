@@ -4,6 +4,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { AlertTriangle, ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, MessageCircleQuestion, Plus, RefreshCw, Search, Share2, Users, Vote, X } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
+import { useDesktop } from "@/lib/desktop";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
@@ -36,36 +37,39 @@ export function LabShell({ children }: { children: ReactNode }) {
   const labMain = useRef<HTMLElement>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [more, setMore] = useState(false);
+  const desktop = useDesktop();
   const moreActive = [...MORE, ...LAB_TOOLS.filter((t) => !["/lab/trade", "/lab/start-sit"].includes(t.to))].some((m) => pathname.startsWith(m.to));
   return (
     <div className="lab-look flex h-[100dvh] flex-col overflow-hidden bg-background">
       <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
       <div className="h-0.5 shrink-0 bg-gradient-to-r from-lab/0 via-lab/80 to-lab/0" />
-      <main ref={labMain} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        <PullToRefresh scrollRef={labMain}><div className="mx-auto w-full max-w-4xl px-3 [html[data-design=premium]_&]:px-4 pb-8 pt-3"><LeagueErrorBanner /><WorkspaceHeader /><PageTransition>{children}</PageTransition></div></PullToRefresh>
+      <main ref={labMain} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain desk:order-2">
+        <PullToRefresh scrollRef={labMain}><div className="mx-auto w-full max-w-4xl desk:max-w-6xl px-3 [html[data-design=premium]_&]:px-4 pb-8 pt-3"><LeagueErrorBanner /><WorkspaceHeader /><PageTransition>{children}</PageTransition></div></PullToRefresh>
       </main>
-      <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
-        <ul className="mx-auto flex max-w-md items-stretch">
+      {/* Phone: bottom tabs. Computer (desk:): a tab strip under the top bar. */}
+      <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)] desk:order-1 desk:border-b desk:border-t-0 desk:pb-0">
+        <ul className="mx-auto flex max-w-md items-stretch desk:max-w-6xl desk:gap-1 desk:px-3 desk:py-1.5">
           {TABS.map((t) => (
-            <li key={t.to} className="flex-1">
-              <Link to={t.to} activeOptions={{ exact: t.exact }} className="flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground" activeProps={{ className: "text-lab" }}>
-                <t.icon className="h-5 w-5" />
+            <li key={t.to} className="flex-1 desk:flex-none">
+              <Link to={t.to} activeOptions={{ exact: t.exact }} className="flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-lg desk:px-3 desk:py-1.5 desk:text-[12px] desk:normal-case" activeProps={{ className: "text-lab desk:bg-lab/10" }}>
+                <t.icon className="h-5 w-5 desk:h-4 desk:w-4" />
                 {t.label}
               </Link>
             </li>
           ))}
-          <li className="flex-1">
-            <button type="button" onClick={() => setMore(true)} className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 py-2 text-[9px] font-semibold uppercase ${moreActive ? "text-lab" : "text-muted-foreground"}`}>
-              <LayoutGrid className="h-5 w-5" />
+          <li className="flex-1 desk:ml-auto desk:flex-none">
+            <button type="button" onClick={() => setMore(true)} className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 py-2 text-[9px] font-semibold uppercase desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-lg desk:px-3 desk:py-1.5 desk:text-[12px] desk:normal-case ${moreActive ? "text-lab" : "text-muted-foreground"}`}>
+              <LayoutGrid className="h-5 w-5 desk:h-4 desk:w-4" />
               Tools
             </button>
           </li>
         </ul>
       </nav>
       <Sheet open={more} onOpenChange={setMore}>
-        <SheetContent side="bottom" className="rounded-t-2xl bg-background pb-[max(1.5rem,var(--safe-bottom))]">
+        {/* On a computer the tools open as a side panel instead of a bottom sheet. */}
+        <SheetContent side={desktop ? "right" : "bottom"} className={desktop ? "w-[440px] overflow-y-auto bg-background sm:max-w-[440px]" : "rounded-t-2xl bg-background pb-[max(1.5rem,var(--safe-bottom))]"}>
           <SheetHeader><SheetTitle className="flex items-center gap-2 uppercase"><FlaskConical className="h-4 w-4 text-lab" /> All tools</SheetTitle></SheetHeader>
-          <div className="mt-2 max-h-[70dvh] overflow-y-auto">
+          <div className={desktop ? "mt-2" : "mt-2 max-h-[70dvh] overflow-y-auto"}>
             <div className="mb-4 grid grid-cols-3 gap-2">
               {MORE.map((m) => (
                 <Link key={m.to} to={m.to} onClick={() => setMore(false)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface-1 px-2 py-2 text-center">

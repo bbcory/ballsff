@@ -80,7 +80,7 @@ export function CardsShell({ view, title, children, tabs = true }: { view: CardV
         <AppTopBar title={title ?? "Cards"} subtitle={set ? `${set.name} · Set ${String(set.number).padStart(2, "0")}` : "Packs · Players · Locker"} settingsTo="/live/settings" />
       </div>
 
-      <main className="relative z-10 mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl [html[data-design=premium]_&]:px-4">
+      <main className="relative z-10 mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl desk:max-w-5xl [html[data-design=premium]_&]:px-4">
         {tabs && (
           <>
             <header className="mb-3 flex items-end justify-between gap-3">

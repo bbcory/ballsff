@@ -119,17 +119,17 @@ function StartPage() {
     // A fixed screen: no scrolling. Everything fits, and the section info opens as an overlay above the tags.
     <main className="h-[100dvh] overflow-hidden overscroll-none bg-background px-5 pb-[max(1rem,var(--safe-bottom))] pt-[calc(var(--safe-top,0px)+0.75rem)]">
       <Onboarding />
-      <div className="mx-auto flex h-full max-w-md flex-col">
+      <div className="mx-auto flex h-full max-w-md flex-col desk:max-w-3xl desk:pt-[8vh]">
         {/* Compact header so the four section tags and their dropdowns fit on one screen. */}
         <div className="mb-3 flex items-center justify-center gap-3 text-center">
           <BrandLogo className="h-11 w-11" />
           <div className="text-left">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">{isNew ? "Welcome to BB Sports" : "Welcome back"}</p>
-            <h1 className="text-2xl font-extrabold uppercase leading-none tracking-tight">Where to start?</h1>
+            <h1 className="text-2xl desk:text-3xl font-extrabold uppercase leading-none tracking-tight">Where to start?</h1>
           </div>
         </div>
 
-        <div className="grid gap-3">
+        <div className="grid gap-3 desk:grid-cols-2 desk:gap-4">
           <ChoiceCard
             icon={Trophy}
             title="Fantasy"
@@ -154,9 +154,9 @@ function StartPage() {
         {/* Cards, Lab, Status, Stubs and Games: equal tags, each with a dropdown that says what it is (Games spans the last row). */}
         <div className="relative mt-4">
         {info && <button type="button" aria-label="Close" onClick={() => setInfo(null)} className="fixed inset-0 z-10 cursor-default" />}
-        <div className="relative z-20 grid grid-cols-2 gap-2">
+        <div className="relative z-20 grid grid-cols-2 gap-2 desk:grid-cols-5">
           {SECTION_TAGS.map((t) => (
-            <div key={t.key} className={`flex items-stretch overflow-hidden rounded-lg border transition-transform active:scale-95 ${t.key === "games" ? "col-span-2" : ""} ${t.tone}`}>
+            <div key={t.key} className={`flex items-stretch overflow-hidden rounded-lg border transition-transform active:scale-95 ${t.key === "games" ? "col-span-2 desk:col-span-1" : ""} ${t.tone}`}>
               <button type="button" onClick={() => void navigate(t.go as never)} className="flex min-w-0 flex-1 items-center justify-center gap-1.5 py-2">
                 <t.icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="text-[11px] font-bold uppercase tracking-[0.18em]">{t.label}</span>

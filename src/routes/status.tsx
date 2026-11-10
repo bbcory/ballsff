@@ -204,7 +204,7 @@ function StatusPage() {
         )}
       </header>
 
-      <div className="mx-auto max-w-2xl px-3 pt-3">
+      <div className="mx-auto max-w-2xl desk:max-w-4xl px-3 pt-3">
         {q.isLoading ? (
           <div className="space-y-2 pt-2">{[0, 1, 2, 3].map((i) => <div key={i} className="panel h-28 animate-pulse" />)}</div>
         ) : allRows.length > 0 && rows.length === 0 ? (
