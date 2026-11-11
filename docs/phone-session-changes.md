@@ -30,6 +30,13 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - Cause: the new desktop rail mounted a second `ChatTabBadge`; both called `useUnreadChat`, which opened a Supabase channel with the same name — Supabase returns the already-subscribed channel and `.on()` throws, so every page hit the error screen on a computer. Phones/app were not affected (the rail's links only mount on desktop).
 - Fix: rail no longer shows the unread badge (the top bar has it), and `chat-unread.ts` now gives every badge's channel a unique name (`…-${seq}`) so a second badge can never crash a page again.
 
+## 2026-11-10 (part X): Waiver posts understand injury openings
+
+- Cause: `waiverBoard` skipped every `fillIn` (backup starting because the lead is out short-term) and `hasJob` needed past touches — so the week's top adds (backups whose starter just got hurt) never made a waiver post.
+- New `openingFor(p, roles, players)` (waiver-picks.ts, tested): RB/TE/QB = depth #2 behind a lead who is out/doubtful/questionable, or the new #1 with the old lead on IR; WR = #4 behind an injured top-three WR, or top-four with a 10+ ppg teammate on IR. An opening counts as the job (and as a role change); a questionable lead only opens it when market heat ≥ 0.4.
+- Opened players are projected at INHERIT share (QB .85 / RB .7 / TE .6 / WR .5) of the lead's max(perWeek, ppg) (×0.8 when the lead is questionable), still subject to the floor / reach bars; +9 (out) / +10 (IR) / +4 (questionable) score; reason "next up with X out / doubtful / banged up" or "takes over with X on IR". Fill-ins now make waiver posts only through an opening; rest-of-season posts still exclude them.
+- Limitation: needs the starter's status on the injury report (or a strong add wave for questionable). A starter hurt Sunday with no tag yet isn't detected from the report alone.
+
 ## 2026-11-10 (part W): Desktop layout for bbsports.app (phones and the app unchanged)
 
 - **Gate:** new `desk:` variant in `src/styles.css` = `(min-width: 1024px) and (hover: hover) and (pointer: fine)` and not `html.median-native`. `src/lib/desktop.ts`: `DESKTOP_QUERY`, `useDesktop()` (matchMedia + watches the Median class), pure `railVisible(path, signedIn)` (tested in `desktop.test.ts`). Every desktop change is `desk:`-prefixed or behind `useDesktop()` — no plain `lg:`.

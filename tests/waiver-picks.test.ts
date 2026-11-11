@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pickWaivers, waiverBoard } from "../src/lib/waiver-picks";
+import { openingFor, pickWaivers, waiverBoard } from "../src/lib/waiver-picks";
+import { depthChart } from "../src/lib/player-context";
 import type { LabPlayer } from "../src/lib/lab";
 import type { LabIntel } from "../src/lib/lab-boards";
 import type { RoleInfo } from "../src/lib/player-context";
@@ -80,5 +81,61 @@ describe("waiver picks: other managers' adds", () => {
     expect(waiverBoard(players, intel, roles).map((w) => w.player.id)).not.toContain("deadWr");
     const market = new Map([["deadWr", { adds: 8000, change: 4 }], ["wrJob", { adds: 9000, change: 2 }]]);
     expect(waiverBoard(players, intel, roles, { market }).map((w) => w.player.id)).toContain("deadWr");
+  });
+});
+
+describe("waiver picks: jobs that just opened (injuries)", () => {
+  // A backfield: the starter just got hurt; the backup barely played; a third-stringer never did.
+  const team = (leadInjury: string) => {
+    const lead = { ...P("lead", "RB", "OPN", 16), injury: leadInjury, ppg: 16 };
+    const next = P("next", "RB", "OPN", 5.5);
+    const third = P("third", "RB", "OPN", 3);
+    const wr1 = { ...P("wr1o", "WR", "OPN", 15), injury: leadInjury, ppg: 15 };
+    const wr2 = P("wr2o", "WR", "OPN", 11), wr3 = P("wr3o", "WR", "OPN", 10), wr4 = P("wr4o", "WR", "OPN", 6);
+    const list = [...starters, lead, next, third, wr1, wr2, wr3, wr4];
+    const i = {
+      ...intel,
+      rostered: { ...intel.rostered, next: 14, third: 2, wr4o: 8 },
+      usage: {
+        ...intel.usage,
+        lead: [U(7, 3, 18, 0.1, 0.7, 17), U(8, 3, 19, 0.1, 0.72, 16), U(9, 2, 17, 0.08, 0.7, 15)],
+        next: [U(7, 1, 3, 0.03, 0.12, 3), U(8, 0, 4, 0, 0.15, 3), U(9, 1, 3, 0.03, 0.12, 2)],
+        wr1o: [U(9, 9, 0, 0.27, 0, 15)], wr2o: [U(9, 7, 0, 0.21, 0, 11)], wr3o: [U(9, 6, 0, 0.18, 0, 10)], wr4o: [U(9, 2, 0, 0.06, 0, 3)],
+      },
+    } as unknown as LabIntel;
+    return { list, i, roles: depthChart(list, i.usage) };
+  };
+
+  it("puts the backup on the post the week the starter is out, with the reason and an inherited projection", () => {
+    const { list, i, roles } = team("Out");
+    expect(openingFor(list.find((p) => p.id === "next")!, roles, list)?.status).toBe("out");
+    const board = waiverBoard(list, i, roles);
+    const pick = board.find((w) => w.player.id === "next");
+    expect(pick).toBeTruthy();
+    expect(pick!.reason).toMatch(/next up with lead out/);
+    expect(pick!.proj).toBeGreaterThanOrEqual(11);
+    expect(board.map((w) => w.player.id)).not.toContain("third");
+  });
+
+  it("names a doubtful starter as doubtful", () => {
+    const { list, i, roles } = team("Doubtful");
+    expect(waiverBoard(list, i, roles).find((w) => w.player.id === "next")!.reason).toMatch(/lead doubtful/);
+  });
+
+  it("a questionable starter opens the job only when other managers are clearly moving", () => {
+    const { list, i, roles } = team("Questionable");
+    expect(waiverBoard(list, i, roles).map((w) => w.player.id)).not.toContain("next");
+    const market = new Map([["next", { adds: 9000, change: 8 }]]);
+    expect(waiverBoard(list, i, roles, { market }).map((w) => w.player.id)).toContain("next");
+  });
+
+  it("moves the fourth receiver up when a top-three receiver is out", () => {
+    const { list, i, roles } = team("Out");
+    expect(openingFor(list.find((p) => p.id === "wr4o")!, roles, list)?.lead.id).toBe("wr1o");
+  });
+
+  it("keeps a healthy starter's backup off the post", () => {
+    const { list, i, roles } = team("");
+    expect(waiverBoard(list, i, roles).map((w) => w.player.id)).not.toContain("next");
   });
 });

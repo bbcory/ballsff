@@ -18,6 +18,12 @@
  * nobody rosters (under 3%) only make it with a clear role change or a real
  * add wave.
  *
+ * Openings (context): the week's best adds are often backups whose starter
+ * just got hurt. A player next in line behind a starter who is out, doubtful
+ * or on IR counts as having the job (no past touches needed) and is projected
+ * to inherit most of the starter's work. A starter who is only questionable
+ * opens the job when other managers are clearly moving on the backup.
+ *
  * Other managers (market): Sleeper's trending adds (last 48 h) and ESPN's
  * week-over-week roster change are a vote, never a pass. A player still has to
  * clear all three bars above; the market only moves him up the board, and a
@@ -27,7 +33,7 @@ import type { LabPlayer } from "./lab";
 import { isOut } from "./lab";
 import type { LabIntel } from "./lab-boards";
 import { usageMovers } from "./lab-boards";
-import type { RoleInfo } from "./player-context";
+import { availability, type RoleInfo } from "./player-context";
 import type { Forecast } from "./prediction-engine";
 
 export const WAIVER_MAX_ROSTERED = 45;
@@ -48,6 +54,47 @@ export function marketHeat(m: MarketSignal | undefined, maxAdds: number) {
   const adds = isNum(m.adds) && maxAdds > 0 ? Math.min(1, m.adds / maxAdds) : 0;
   const change = isNum(m.change) && m.change > 0 ? Math.min(1, m.change / 15) : 0;
   return Math.max(adds, change);
+}
+
+/** A job that just opened: the starter ahead of him is hurt. */
+export interface Opening { lead: LabPlayer; status: "long" | "out" | "questionable" }
+
+/** Share of the injured starter's weekly points the next man up is projected to take. */
+const INHERIT: Record<string, number> = { QB: 0.85, RB: 0.7, TE: 0.6, WR: 0.5 };
+
+/**
+ * Is he next in line for a starter's job that just opened? RB/TE/QB: the
+ * number-two behind a starter who is out/doubtful/questionable, or the new
+ * lead with the old one on IR. WR: the number-four behind an injured top-three
+ * receiver, or a top-four receiver with a teammate's real role on IR.
+ */
+export function openingFor(p: LabPlayer, roles: Map<string, RoleInfo>, players: LabPlayer[]): Opening | null {
+  const role = roles.get(p.id);
+  if (!role || availability(p.injury) !== "healthy" && availability(p.injury) !== "questionable") return null;
+  const mates = players.filter((o) => o.team === p.team && o.pos === p.pos && o.id !== p.id);
+  const hurt = (o: LabPlayer) => availability(o.injury);
+  const statusOf = (o: LabPlayer): Opening["status"] | null => { const a = hurt(o); return a === "long" ? "long" : a === "out" ? "out" : a === "questionable" ? "questionable" : null; };
+  const worth = (o: LabPlayer) => Math.max(o.perWeek, o.ppg);
+  if (p.pos === "WR") {
+    if (role.order === 4) {
+      const lead = mates.filter((o) => (roles.get(o.id)?.order ?? 99) <= 3 && statusOf(o) && statusOf(o) !== "long").sort((a, b) => worth(b) - worth(a))[0];
+      if (lead) return { lead, status: statusOf(lead)! };
+    }
+    if (role.order <= 4) {
+      const lead = mates.filter((o) => statusOf(o) === "long" && o.ppg >= 10 && o.ppg > p.ppg).sort((a, b) => b.ppg - a.ppg)[0];
+      if (lead) return { lead, status: "long" };
+    }
+    return null;
+  }
+  if (role.order === 2 && role.lead && role.lead.id !== p.id) {
+    const st = statusOf(role.lead);
+    if (st && st !== "long") return { lead: role.lead, status: st };
+  }
+  if (role.order === 1 && role.leadOnIr) {
+    const lead = mates.filter((o) => statusOf(o) === "long").sort((a, b) => worth(b) - worth(a))[0];
+    if (lead) return { lead, status: "long" };
+  }
+  return null;
 }
 
 export interface WaiverPick {
@@ -117,27 +164,40 @@ export function waiverBoard(players: LabPlayer[], intel: LabIntel | null | undef
     if (!isNum(rostered) || rostered >= WAIVER_MAX_ROSTERED) continue;
     if (isOut(p.injury) || /doubtful/i.test(p.injury ?? "")) continue;
     const role = roles.get(p.id);
-    if (role?.fillIn) continue;
+    const market = opts.market?.get(p.id);
+    const heat = marketHeat(market, maxAdds);
+    // A starter who's only questionable opens the job when other managers are clearly moving.
+    const open = openingFor(p, roles, players);
+    const opened = open && (open.status !== "questionable" || heat >= 0.4) ? open : null;
+    // A fill-in is a waiver add the week the starter is out — that's the opening.
+    if (role?.fillIn && !opened) continue;
     const job = recentJob(p, intel);
-    if (!hasJob(p, job, role)) continue;
-    const proj = p.week > 0 ? 0.45 * p.week + 0.55 * p.perWeek : p.perWeek;
+    if (!hasJob(p, job, role) && !opened) continue;
+    let proj = p.week > 0 ? 0.45 * p.week + 0.55 * p.perWeek : p.perWeek;
+    if (opened) {
+      const inherit = (INHERIT[p.pos] ?? 0.5) * Math.max(opened.lead.perWeek, opened.lead.ppg) * (opened.status === "questionable" ? 0.8 : 1);
+      proj = Math.max(proj, inherit);
+    }
     const gap = proj - (lines[p.pos] ?? 0);
     if (proj < (FLOOR[p.pos] ?? 8) || gap < -(REACH[p.pos] ?? 4)) continue;
     const move = movers.get(p.id);
     const jump = move ? Math.max(0, move.jump) : 0;
-    const roleChange = Boolean(role?.leadOnIr) || jump >= 10;
-    const market = opts.market?.get(p.id);
-    const heat = marketHeat(market, maxAdds);
+    const roleChange = Boolean(role?.leadOnIr) || jump >= 10 || Boolean(opened);
     // Nobody's adding him and nothing about his job changed: not a post.
     if (rostered < 3 && !roleChange && heat < 0.3) continue;
     const hot = job.ppr !== null && p.ppg > 0 && job.ppr >= p.ppg * 1.15 + 1;
     const b = breakout.get(p.id) ?? 0;
     let score = 50 + Math.max(-25, Math.min(25, (gap / (REACH[p.pos] ?? 4)) * 10));
     score += Math.min(20, jump) * 1.2 + (role?.leadOnIr ? 8 : 0) + (hot ? 5 : 0) + (b >= 55 ? (b - 55) * 0.3 : 0);
+    // The job just opened this week: the most urgent claim on the wire.
+    if (opened && !role?.leadOnIr) score += opened.status === "long" ? 10 : opened.status === "out" ? 9 : 4;
     score += rostered >= 15 ? 3 : rostered < 3 ? -6 : 0;
     // Other managers are already moving: a claim this week has competition.
     score += heat * 14;
-    const why = role?.leadOnIr && role.lead
+    const injuryWord = (o: Opening) => o.status === "long" ? "on IR" : /doubt/i.test(o.lead.injury) ? "doubtful" : o.status === "out" ? "out" : "banged up";
+    const why = opened
+      ? `${opened.status === "long" ? "takes over" : "next up"} with ${opened.lead.name} ${injuryWord(opened)}`
+      : role?.leadOnIr && role.lead
       ? `starting with ${role.lead.name} on IR`
       : move && move.jump >= 5
         ? `${move.kind === "carries" ? "carry" : "target"} share up to ${Math.round(move.now)}% (from ${Math.round(move.before)}%) the last ${move.games} games`
