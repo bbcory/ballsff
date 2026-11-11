@@ -18,6 +18,7 @@ import { WorkspaceHeader } from "./workspace-header";
 import { PageTransition } from "@/components/page-transition";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { CountUp } from "@/components/count-up";
+import { ShareFrame } from "./share-frame";
 
 const TABS = [
   { to: "/lab", label: "Home", icon: Home, exact: true },
@@ -143,6 +144,7 @@ function LeagueErrorBanner() {
   );
 }
 
+/** Plain page title (no screenshot button) — pages that want one wrap their content in ShareFrame instead. */
 export function PageTitle({ title, sub }: { title: string; sub?: string }) {
   return (
     <div className="mb-3">
@@ -247,7 +249,7 @@ export function PlayerPicker({ label, onPick, exclude, from, positions }: { labe
   }, [q, list, exclude, positions]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-sm font-semibold text-muted-foreground active:bg-surface-2">
+      <button type="button" onClick={() => setOpen(true)} className="share-hide flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-sm font-semibold text-muted-foreground active:bg-surface-2">
         <Plus className="h-4 w-4" /> {label}
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
@@ -423,16 +425,13 @@ export function ToolGrid({ onPick, preview }: { onPick?: () => void; preview?: R
 }
 
 /** Shared layout for every Lab tool page. */
-export function ToolPage({ title, blurb, chips, children }: { title: string; blurb: string; chips?: ReactNode; children: ReactNode }) {
+/** Every Lab tool page: title, blurb, optional filter chips — and the full-screen screenshot button. */
+export function ToolPage({ title, blurb, chips, children, share = true }: { title: string; blurb: string; chips?: ReactNode; children: ReactNode; share?: boolean }) {
   return (
-    <div>
-      <div className="mb-3">
-        <h1 className="font-display text-2xl uppercase leading-none">{title}</h1>
-        <p className="mt-1 text-xs text-muted-foreground">{blurb}</p>
-      </div>
-      {chips && <div className="sticky top-0 z-10 -mx-3 mb-3 flex gap-1.5 overflow-x-auto bg-background/95 px-3 py-1.5 backdrop-blur">{chips}</div>}
+    <ShareFrame title={title} sub={blurb} share={share}>
+      {chips && <div className="share-static sticky top-0 z-10 -mx-3 mb-3 flex gap-1.5 overflow-x-auto bg-background/95 px-3 py-1.5 backdrop-blur">{chips}</div>}
       {children}
-    </div>
+    </ShareFrame>
   );
 }
 
@@ -471,7 +470,7 @@ export function TeamToggle({ what = "your roster" }: { what?: string }) {
   const { league, useMyTeam, setUseMyTeam } = useLab();
   if (!league) {
     return (
-      <Link to="/lab/leagues" className="mb-3 block rounded-xl border border-lab/50 bg-lab/10 px-3 py-2.5 text-[12px]">
+      <Link to="/lab/leagues" className="share-hide mb-3 block rounded-xl border border-lab/50 bg-lab/10 px-3 py-2.5 text-[12px]">
         <span className="flex items-center justify-between gap-2">
           <span className="font-semibold text-foreground">Showing general advice</span>
           <span className="shrink-0 rounded-full bg-lab px-2.5 py-1 text-[11px] font-bold text-background">Add a league</span>
@@ -483,7 +482,7 @@ export function TeamToggle({ what = "your roster" }: { what?: string }) {
   const team = league.teams.find((t) => t.id === league.myTeamId);
   return (
     <button type="button" role="switch" aria-checked={useMyTeam} onClick={() => setUseMyTeam(!useMyTeam)}
-      className={`mb-3 flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[12px] ${useMyTeam ? "border-lab/50 bg-lab/10" : "border-border bg-surface-1"}`}>
+      className={`share-hide mb-3 flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[12px] ${useMyTeam ? "border-lab/50 bg-lab/10" : "border-border bg-surface-1"}`}>
       <span className="min-w-0"><span className="block font-semibold">Use my team</span><span className="block truncate text-muted-foreground">{useMyTeam ? `Tailored to ${team?.name ?? "your team"} in ${league.name}` : `Off — turn on for advice built around ${what}`}</span></span>
       <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${useMyTeam ? "bg-lab" : "bg-surface-2"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-foreground transition-all ${useMyTeam ? "left-[18px]" : "left-0.5"}`} /></span>
     </button>

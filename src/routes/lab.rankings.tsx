@@ -1,3 +1,4 @@
+import { ShareFrame } from "@/components/lab/share-frame";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -42,8 +43,7 @@ function RankingsPage() {
   if (poolLoading || !pool) return <div><PageTitle title="Rankings" sub="BB Sports analysts"/>{clock.data&&<ApprovedRankings season={clock.data.pool.season} week={clock.data.pool.week} kind={mode==='week'?'week':'ros'} preset={preset}/>}<Loading /></div>;
   const grouped = mode === "ros" ? tiers(list.slice(0, 80)) : [list.slice(0, 80)];
   return (
-    <div>
-      <PageTitle title="Rankings" sub={league ? `Using ${league.name}'s scoring.` : "Pick a scoring style below."} />
+    <ShareFrame title="Rankings" sub={league ? `Using ${league.name}'s scoring.` : "Pick a scoring style below."}>
       {mode !== 'compare' && <ApprovedRankings key={`${pool.season}:${pool.week}:${mode}:${preset}`} season={pool.season} week={pool.week} kind={mode==='week'?'week':'ros'} preset={preset}/>} 
       <div className="sticky top-0 z-10 bg-background py-2">
       <div className="mb-2 flex gap-1.5 overflow-x-auto"><PosChips value={pos} onChange={(v) => setPos(v as (typeof POS)[number])} options={[...POS]} /></div>
@@ -102,7 +102,7 @@ function RankingsPage() {
           ))}
         </>
       )}
-    </div>
+    </ShareFrame>
   );
 }
 

@@ -1,10 +1,11 @@
+import { ShareFrame } from "@/components/lab/share-frame";
 import { useEffect, useMemo, useState } from "react";
 import { AskBallerButton } from "@/components/baller/ask-button";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { footballBreakouts } from "@/lib/breakout-model";
-import { Card, Empty, GradeLegend, PickupChip, PosChips, Loading, PageTitle, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
+import { Card, Empty, GradeLegend, PickupChip, PosChips, Loading, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
 import { bestPickups, dropCandidate, faabRange, myTeam, stashes, streamers, usuallyAvailable } from "@/lib/lab";
 import { pickupGrade } from "@/lib/pickup-grade";
 import { letter } from "@/lib/lab";
@@ -60,10 +61,9 @@ function WaiversPage() {
   if (poolLoading || !pool) return <Loading />;
   const budget = team?.faabLeft ?? null;
   return (
-    <div>
-      <PageTitle title="Waivers" sub={personal ? `Free agents in ${league!.name}, ranked by what they add to your lineup.` : "Players usually available (under 50% rostered on ESPN), graded against available players at their position."} />
+    <ShareFrame title="Waivers" sub={personal ? `Free agents in ${league!.name}, ranked by what they add to your lineup.` : "Players usually available (under 50% rostered on ESPN), graded against available players at their position."}>
       <TeamToggle what="your roster and league's free agents" />
-      {personal && picks[0] ? <AskBallerButton variant="bar" className="mb-3" leagueId={league?.key.match(/[0-9a-f]{8}-[0-9a-f-]{27}/i)?.[0]} question={`Should I pick up ${picks[0].player.name}, and who do I drop?`} label={`Ask Big Baller about ${picks[0].player.name}`} /> : null}
+      {personal && picks[0] ? <AskBallerButton variant="bar" className="share-hide mb-3" leagueId={league?.key.match(/[0-9a-f]{8}-[0-9a-f-]{27}/i)?.[0]} question={`Should I pick up ${picks[0].player.name}, and who do I drop?`} label={`Ask Big Baller about ${picks[0].player.name}`} /> : null}
       {personal && picks[0] && (
         <Verdict tone="good" title={`Grab ${picks[0].player.name}`}>
           Adds about {picks[0].gain} pts/week to your best lineup{drop ? `. ${drop.name} is your safest drop.` : "."}
@@ -140,6 +140,6 @@ function WaiversPage() {
         </Card>
       )}
       {drop && <Card title="Safest drop"><PlayerLine p={drop} sub={`Lowest-value bench player · ${drop.perWeek}/wk`} right={<PickupChip label="Keep value" grade={{ letter: letter(drop.value), score: drop.value, reasons: ["Overall roster value, not a pickup percentile.", "Lowest-value eligible bench option; review your depth before dropping."] }} />} /></Card>}
-    </div>
+    </ShareFrame>
   );
 }

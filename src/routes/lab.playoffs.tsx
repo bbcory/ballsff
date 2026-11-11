@@ -1,7 +1,8 @@
+import { ShareFrame } from "@/components/lab/share-frame";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
-import { Card, Loading, MatchupDot, PageTitle, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
+import { Card, Loading, MatchupDot, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
 import { playoffLabel, playoffStrength, scheduleBoard, type LabPlayer } from "@/lib/lab";
 import { playoffDefenseBoard, streamPlan } from "@/lib/stream-plan";
 
@@ -71,8 +72,7 @@ function PlayoffsPage() {
   const selectClass = "h-8 min-w-0 rounded-full border border-border bg-surface-1 px-3 text-xs";
 
   return (
-    <div>
-      <PageTitle title="Playoffs" sub={`Fantasy ${playoffLabel(WEEKS).toLowerCase()}${league?.playoffWeeks ? ` (${league.name})` : ""}. Dots: green easy, red hard.`} />
+    <ShareFrame title="Playoffs" sub={`Fantasy ${playoffLabel(WEEKS).toLowerCase()}${league?.playoffWeeks ? ` (${league.name})` : ""}. Dots: green easy, red hard.`}>
       <TeamToggle what="your playoff roster" />
       <Segmented value={tab} onChange={setTab} options={[...(roster.length ? [{ value: "mine" as const, label: "My players" }] : []), { value: "best", label: "Best schedules" }, { value: "stream", label: "DEF / K by week" }]} />
 
@@ -126,6 +126,6 @@ function PlayoffsPage() {
           </Card>
         </>
       )}
-    </div>
+    </ShareFrame>
   );
 }

@@ -1947,3 +1947,7 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
   /* The rail and sub-tab hover tint. */
   html:not(.median-native) .desk-hover:hover { background: color-mix(in oklab, var(--foreground) 6%, transparent); color: var(--foreground); }
 }
+
+/* Lab full-screen screenshot mode (components/lab/share-frame.tsx). */
+.share-mode .share-hide { display: none !important; }
+.share-mode .share-static, .share-mode .sticky { position: static !important; backdrop-filter: none !important; }

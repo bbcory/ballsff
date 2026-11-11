@@ -178,7 +178,7 @@ function PlayerView({ p, pos, onPick, onClose }: { p: LabPlayer; pos: string; on
     <div className="flex flex-wrap items-center gap-2">
       {compare.map((id, i) => <Chip key={id} active={false} onClick={() => setCompare((c) => c.filter((x) => x !== id))}><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: `var(--chart-${i + 2})` }} />{players.find((x) => x.id === id)?.name} ×</Chip>)}
     </div>
-    {compare.length < 2 && <TrendSearch players={players} intel={intel} pos={p.pos} recent={[]} exclude={new Set(ids)} placeholder={`Compare with another ${p.pos}`} onPick={(x) => setCompare((c) => [...c, x.id])} />}
+    <div className="share-hide">{compare.length < 2 && <TrendSearch players={players} intel={intel} pos={p.pos} recent={[]} exclude={new Set(ids)} placeholder={`Compare with another ${p.pos}`} onPick={(x) => setCompare((c) => [...c, x.id])} />}</div>
 
     <div className="flex gap-1 rounded-2xl bg-surface-1 p-1">{TABS.map((t) => <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`flex-1 rounded-xl py-2 text-xs font-semibold ${tab === t.key ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{t.label}</button>)}</div>
     <div className="flex flex-wrap gap-1">{([[1, "Last game"], [3, "Last 3"], [5, "Last 5"], [0, "Season"]] as const).map(([n, label]) => <Chip key={n} active={range === n} onClick={() => setRange(n)}>{label}</Chip>)}</div>

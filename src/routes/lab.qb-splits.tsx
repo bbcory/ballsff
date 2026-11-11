@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 
 import { useLab } from "@/components/lab/lab-context";
 import { Card, Loading, PlayerLine, PlayerPicker, ToolPage } from "@/components/lab/lab-ui";
@@ -52,6 +52,11 @@ function QbSplitsPage() {
             {p ? <PlayerLine p={p} /> : null}
             <PlayerPicker label="Change player" positions={POSITIONS} onPick={pick} />
           </Card>
+          {p && p.pos !== "QB" ? (
+            <Link to="/lab/compare" search={{ ids: p.id, mode: "qb" }} className="share-hide mb-3 flex min-h-11 items-center justify-center rounded-xl border border-lab/40 bg-lab/10 text-[12px] font-semibold text-lab">
+              Compare him with teammates by QB
+            </Link>
+          ) : null}
           <QbSplitsPanel key={player} playerId={player!} leagueId={leagueId} scoring={leagueId ? null : scoring} inLab />
         </>
       ) : (

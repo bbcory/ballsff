@@ -112,6 +112,7 @@ import { Route as LabPlayoffsRouteImport } from './routes/lab.playoffs'
 import { Route as LabPointsAllowedRouteImport } from './routes/lab.points-allowed'
 import { Route as LabPollsRouteImport } from './routes/lab.polls'
 import { Route as LabQbSplitsRouteImport } from './routes/lab.qb-splits'
+import { Route as LabCompareRouteImport } from './routes/lab.compare'
 import { Route as LabRangeRouteImport } from './routes/lab.range'
 import { Route as LabRankingsRouteImport } from './routes/lab.rankings'
 import { Route as LabRisersRouteImport } from './routes/lab.risers'
@@ -746,6 +747,11 @@ const LabPointsAllowedRoute = LabPointsAllowedRouteImport.update({
 const LabPollsRoute = LabPollsRouteImport.update({
   id: '/polls',
   path: '/polls',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabCompareRoute = LabCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
   getParentRoute: () => LabRoute,
 } as any)
 const LabQbSplitsRoute = LabQbSplitsRouteImport.update({
@@ -1527,6 +1533,7 @@ export interface FileRoutesByFullPath {
   '/lab/points-allowed': typeof LabPointsAllowedRoute
   '/lab/polls': typeof LabPollsRoute
   '/lab/qb-splits': typeof LabQbSplitsRoute
+  '/lab/compare': typeof LabCompareRoute
   '/lab/range': typeof LabRangeRoute
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
@@ -1751,6 +1758,7 @@ export interface FileRoutesByTo {
   '/lab/points-allowed': typeof LabPointsAllowedRoute
   '/lab/polls': typeof LabPollsRoute
   '/lab/qb-splits': typeof LabQbSplitsRoute
+  '/lab/compare': typeof LabCompareRoute
   '/lab/range': typeof LabRangeRoute
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
@@ -1981,6 +1989,7 @@ export interface FileRoutesById {
   '/lab/points-allowed': typeof LabPointsAllowedRoute
   '/lab/polls': typeof LabPollsRoute
   '/lab/qb-splits': typeof LabQbSplitsRoute
+  '/lab/compare': typeof LabCompareRoute
   '/lab/range': typeof LabRangeRoute
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
@@ -2213,6 +2222,7 @@ export interface FileRouteTypes {
     | '/lab/points-allowed'
     | '/lab/polls'
     | '/lab/qb-splits'
+    | '/lab/compare'
     | '/lab/range'
     | '/lab/rankings'
     | '/lab/risers'
@@ -2437,6 +2447,7 @@ export interface FileRouteTypes {
     | '/lab/points-allowed'
     | '/lab/polls'
     | '/lab/qb-splits'
+    | '/lab/compare'
     | '/lab/range'
     | '/lab/rankings'
     | '/lab/risers'
@@ -2666,6 +2677,7 @@ export interface FileRouteTypes {
     | '/lab/points-allowed'
     | '/lab/polls'
     | '/lab/qb-splits'
+    | '/lab/compare'
     | '/lab/range'
     | '/lab/rankings'
     | '/lab/risers'
@@ -3610,6 +3622,13 @@ declare module '@tanstack/react-router' {
       path: '/polls'
       fullPath: '/lab/polls'
       preLoaderRoute: typeof LabPollsRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/compare': {
+      id: '/lab/compare'
+      path: '/compare'
+      fullPath: '/lab/compare'
+      preLoaderRoute: typeof LabCompareRouteImport
       parentRoute: typeof LabRoute
     }
     '/lab/qb-splits': {
@@ -4737,6 +4756,7 @@ interface LabRouteChildren {
   LabPointsAllowedRoute: typeof LabPointsAllowedRoute
   LabPollsRoute: typeof LabPollsRoute
   LabQbSplitsRoute: typeof LabQbSplitsRoute
+  LabCompareRoute: typeof LabCompareRoute
   LabRangeRoute: typeof LabRangeRoute
   LabRankingsRoute: typeof LabRankingsRoute
   LabRisersRoute: typeof LabRisersRoute
@@ -4771,6 +4791,7 @@ const LabRouteChildren: LabRouteChildren = {
   LabPointsAllowedRoute: LabPointsAllowedRoute,
   LabPollsRoute: LabPollsRoute,
   LabQbSplitsRoute: LabQbSplitsRoute,
+  LabCompareRoute: LabCompareRoute,
   LabRangeRoute: LabRangeRoute,
   LabRankingsRoute: LabRankingsRoute,
   LabRisersRoute: LabRisersRoute,

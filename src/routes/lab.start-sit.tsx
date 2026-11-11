@@ -1,3 +1,4 @@
+import { ShareFrame } from "@/components/lab/share-frame";
 import { useEffect, useMemo, useState } from "react";
 import { AskBallerButton } from "@/components/baller/ask-button";
 import { useQuery } from "@tanstack/react-query";
@@ -12,7 +13,7 @@ import { toast } from "sonner";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { dash, gameFlags, matchupRanks, startReason, usageSummary } from "@/lib/lab-boards";
 import * as B from "@/lib/lab-boards";
-import { Card, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, ShareButton, TeamToggle, Why, shareLabCard } from "@/components/lab/lab-ui";
+import { Card, InjuryTag, Loading, PlayerLine, PlayerPicker, ShareButton, TeamToggle, Why, shareLabCard } from "@/components/lab/lab-ui";
 import { createLabPoll, startSitTake } from "@/lib/lab.functions";
 import { lineupSwaps, myTeam, type LabPlayer } from "@/lib/lab";
 import { availability } from "@/lib/player-context";
@@ -79,10 +80,9 @@ function StartSitPage() {
   const [first, second] = order;
   const verdictText = result ? `${result.summary} ${result.caveat}` : "";
   return (
-    <div>
-      <PageTitle title="Start / Sit" sub={`Week ${pool.week}. Add any players — up to four — and we'll call it.`} />
+    <ShareFrame title="Start / Sit" sub={`Week ${pool.week}. Add any players — up to four — and we'll call it.`}>
       <TeamToggle what="your lineup" />
-      {first && second && rostered(first.id) && rostered(second.id) ? <AskBallerButton variant="bar" className="mb-3" question={`${first.name} or ${second.name} this week?`} label="Ask Big Baller to break it down" /> : null}
+      {first && second && rostered(first.id) && rostered(second.id) ? <AskBallerButton variant="bar" className="share-hide mb-3" question={`${first.name} or ${second.name} this week?`} label="Ask Big Baller to break it down" /> : null}
 
       {result?.pick && first && second && (() => {
         const toss = conf === "Toss-up";
@@ -261,7 +261,7 @@ function StartSitPage() {
           ) : <BestLineup />}
         </Card>
       )}
-    </div>
+    </ShareFrame>
   );
 }
 
