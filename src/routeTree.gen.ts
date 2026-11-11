@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
 import { Route as AskRouteImport } from './routes/ask'
+import { Route as StreamOutRouteImport } from './routes/stream.out'
 import { Route as BallerRouteImport } from './routes/baller'
 import { Route as BracketsRouteImport } from './routes/brackets'
 import { Route as CardsRouteImport } from './routes/cards'
@@ -241,6 +242,11 @@ import { Route as LiveUfcFighterIdRouteImport } from './routes/live.ufc.fighter.
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StreamOutRoute = StreamOutRouteImport.update({
+  id: '/stream/out',
+  path: '/stream/out',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AskRoute = AskRouteImport.update({
@@ -1435,6 +1441,7 @@ const LiveUfcFighterIdRoute = LiveUfcFighterIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
   '/ask': typeof AskRoute
+  '/stream/out': typeof StreamOutRoute
   '/baller': typeof BallerRoute
   '/brackets': typeof BracketsRoute
   '/cards': typeof CardsRoute
@@ -1664,6 +1671,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/ask': typeof AskRoute
+  '/stream/out': typeof StreamOutRoute
   '/baller': typeof BallerRoute
   '/brackets': typeof BracketsRoute
   '/cards': typeof CardsRoute
@@ -1891,6 +1899,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_league': typeof LeagueRouteRouteWithChildren
   '/ask': typeof AskRoute
+  '/stream/out': typeof StreamOutRoute
   '/baller': typeof BallerRoute
   '/brackets': typeof BracketsRoute
   '/cards': typeof CardsRoute
@@ -2124,6 +2133,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ask'
+    | '/stream/out'
     | '/baller'
     | '/brackets'
     | '/cards'
@@ -2353,6 +2363,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/ask'
+    | '/stream/out'
     | '/baller'
     | '/brackets'
     | '/cards'
@@ -2579,6 +2590,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_league'
     | '/ask'
+    | '/stream/out'
     | '/baller'
     | '/brackets'
     | '/cards'
@@ -2811,6 +2823,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
   AskRoute: typeof AskRoute
+  StreamOutRoute: typeof StreamOutRoute
   BallerRoute: typeof BallerRoute
   BracketsRoute: typeof BracketsRoute
   CardsRoute: typeof CardsRoute
@@ -2915,6 +2928,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof LeagueRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stream/out': {
+      id: '/stream/out'
+      path: '/stream/out'
+      fullPath: '/stream/out'
+      preLoaderRoute: typeof StreamOutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ask': {
@@ -4857,6 +4877,7 @@ const PredictMiniRouteWithChildren = PredictMiniRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
   AskRoute: AskRoute,
+  StreamOutRoute: StreamOutRoute,
   BallerRoute: BallerRoute,
   BracketsRoute: BracketsRoute,
   CardsRoute: CardsRoute,

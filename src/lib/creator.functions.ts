@@ -21,11 +21,13 @@ export const getCreatorQueue = createServerFn({ method: "GET" })
 
 export const reviewCreatorQuestion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), status: z.enum(["pending", "answered", "skipped"]), verdict: z.string().max(40).nullable(), note: z.string().max(500) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), status: z.enum(["pending", "answered", "skipped"]), verdict: z.string().max(40).nullable(), note: z.string().max(500), alsoIds: z.array(z.string().uuid()).max(30).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: allowed, error: accessError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     assertStudioAccess(allowed, accessError);
-    const { error } = await context.supabase.from("stream_submissions").update({ status: data.status, verdict: data.verdict, creator_note: data.note, answered_at: data.status === "pending" ? null : new Date().toISOString() }).eq("id", data.id);
+    // The same question asked again by other viewers gets the same call (live desk folds repeats together).
+    const ids = [data.id, ...(data.alsoIds ?? []).filter((x) => x !== data.id)];
+    const { error } = await context.supabase.from("stream_submissions").update({ status: data.status, verdict: data.verdict, creator_note: data.note, answered_at: data.status === "pending" ? null : new Date().toISOString() }).in("id", ids);
     if (error) throw new Error("Could not save this review.");
     return { ok: true };
   });
@@ -133,4 +135,18 @@ export const changeCreatorAccess = createServerFn({ method: "POST" }).middleware
       await notifyCreatorAccess(data.userId).catch(() => console.error("Creator access announcement could not be sent."));
     }
     return { ok: true };
+  });
+
+/** Go live / end the stream: the Ask page shows "Live now" and the on-air timer starts (site_settings public_stream_live, readable by anyone). */
+export const setStreamLive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ on: z.boolean(), title: z.string().trim().max(60).optional() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: allowed, error: accessError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    assertStudioAccess(allowed, accessError);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const value = { on: data.on, since: data.on ? new Date().toISOString() : null, title: data.title ?? "" };
+    const { error } = await supabaseAdmin.from("site_settings").upsert({ key: "public_stream_live", value: value as never, updated_at: new Date().toISOString() } as never, { onConflict: "key" });
+    if (error) throw new Error("Could not update the live status.");
+    return value;
   });

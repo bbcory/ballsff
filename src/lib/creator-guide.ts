@@ -55,10 +55,11 @@ const PAGES: GuidePage[] = [
     "Search by title and reopen any saved graphic to edit it. Saving it again updates it instead of making a duplicate.",
     "Your saved work is private to your account.",
   ] },
-  { title: "Live Stream Desk", lead: "Answer viewer questions sent from bbsports.app/ask.", tab: "queue", adminOnly: true, points: [
-    "Questions come in on the left. Filter by start/sit, trade or lineup.",
-    "Turn on BB evidence to show the app’s data next to your answer.",
-    "Save & next marks it answered. Skip moves on. Review history shows past answers.",
+  { title: "Live desk", lead: "Your stream console: what's on screen, the viewer queue and every number you need.", tab: "queue", adminOnly: true, points: [
+    "The big screen is exactly what viewers see. Scene buttons (or keys 0–3, Q, P, C, B, S) switch it — Nothing gives a BB wall, green screen, black or a clear overlay.",
+    "Stream it: the pop-out button opens just the on-air screen in its own window; the QR button opens it on your phone. On-air here fills this screen with a hidden controls button.",
+    "Questions come in on the left, repeats folded together. ← / → picks a side, Space reveals the call, Enter saves it for everyone who asked and moves on.",
+    "The right side has players (with talking points — PFF stays off screen), boards, live scores, recent calls and your notes. Go live tells the Ask page you're on.",
   ] },
   { title: "Editorial Review", lead: "Approve creator boards before they go app-wide.", tab: "review", adminOnly: true, points: [
     "Open a submitted board to see where it differs from the consensus.",
