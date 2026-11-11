@@ -15,7 +15,13 @@
  * Ranking: how close he is to starter level (the biggest part), a rising role
  * (share jump over the last two games, a lead on IR), a hot stretch, the Lab's
  * breakout call, and whether other managers are already noticing him. Players
- * nobody rosters (under 3%) only make it with a clear role change.
+ * nobody rosters (under 3%) only make it with a clear role change or a real
+ * add wave.
+ *
+ * Other managers (market): Sleeper's trending adds (last 48 h) and ESPN's
+ * week-over-week roster change are a vote, never a pass. A player still has to
+ * clear all three bars above; the market only moves him up the board, and a
+ * trending player our numbers say isn't startable stays off the post.
  */
 import type { LabPlayer } from "./lab";
 import { isOut } from "./lab";
@@ -33,6 +39,17 @@ const FLOOR: Record<string, number> = { QB: 14, RB: 8, WR: 8, TE: 7 };
 /** How far under the starter line still counts as "within reach". */
 const REACH: Record<string, number> = { QB: 5, RB: 4, WR: 4, TE: 3 };
 
+/** What other managers are doing with a player: Sleeper adds in the last 48 h, ESPN roster change (percentage points, a week). */
+export interface MarketSignal { adds?: number | null; change?: number | null }
+
+/** 0–1: how loud the add wave is (Sleeper adds against the busiest add on the list, ESPN change against +15 points). */
+export function marketHeat(m: MarketSignal | undefined, maxAdds: number) {
+  if (!m) return 0;
+  const adds = isNum(m.adds) && maxAdds > 0 ? Math.min(1, m.adds / maxAdds) : 0;
+  const change = isNum(m.change) && m.change > 0 ? Math.min(1, m.change / 15) : 0;
+  return Math.max(adds, change);
+}
+
 export interface WaiverPick {
   player: LabPlayer;
   score: number;
@@ -43,6 +60,8 @@ export interface WaiverPick {
   gap: number;
   /** One line on why he's worth a claim. */
   reason: string;
+  /** 0–1 how hard other managers are adding him. */
+  heat?: number;
 }
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -86,7 +105,8 @@ export function starterLines(players: LabPlayer[]) {
   return out;
 }
 
-export function waiverBoard(players: LabPlayer[], intel: LabIntel | null | undefined, roles: Map<string, RoleInfo>, opts: { recent?: Set<string> | undefined; exclude?: Set<string> | undefined; forecasts?: Forecast[] | undefined } = {}): WaiverPick[] {
+export function waiverBoard(players: LabPlayer[], intel: LabIntel | null | undefined, roles: Map<string, RoleInfo>, opts: { recent?: Set<string> | undefined; exclude?: Set<string> | undefined; forecasts?: Forecast[] | undefined; market?: Map<string, MarketSignal> | undefined } = {}): WaiverPick[] {
+  const maxAdds = Math.max(0, ...[...(opts.market?.values() ?? [])].map((m) => (isNum(m.adds) ? m.adds : 0)));
   const lines = starterLines(players);
   const movers = new Map(usageMovers(players, intel ?? null, { window: 2, dir: "up" }).map((m) => [m.player.id, m]));
   const breakout = new Map((opts.forecasts ?? []).map((f) => [f.id, f.scores.breakout]));
@@ -106,19 +126,26 @@ export function waiverBoard(players: LabPlayer[], intel: LabIntel | null | undef
     const move = movers.get(p.id);
     const jump = move ? Math.max(0, move.jump) : 0;
     const roleChange = Boolean(role?.leadOnIr) || jump >= 10;
+    const market = opts.market?.get(p.id);
+    const heat = marketHeat(market, maxAdds);
     // Nobody's adding him and nothing about his job changed: not a post.
-    if (rostered < 3 && !roleChange) continue;
+    if (rostered < 3 && !roleChange && heat < 0.3) continue;
     const hot = job.ppr !== null && p.ppg > 0 && job.ppr >= p.ppg * 1.15 + 1;
     const b = breakout.get(p.id) ?? 0;
     let score = 50 + Math.max(-25, Math.min(25, (gap / (REACH[p.pos] ?? 4)) * 10));
     score += Math.min(20, jump) * 1.2 + (role?.leadOnIr ? 8 : 0) + (hot ? 5 : 0) + (b >= 55 ? (b - 55) * 0.3 : 0);
     score += rostered >= 15 ? 3 : rostered < 3 ? -6 : 0;
+    // Other managers are already moving: a claim this week has competition.
+    score += heat * 14;
     const why = role?.leadOnIr && role.lead
       ? `starting with ${role.lead.name} on IR`
       : move && move.jump >= 5
         ? `${move.kind === "carries" ? "carry" : "target"} share up to ${Math.round(move.now)}% (from ${Math.round(move.before)}%) the last ${move.games} games`
         : p.pos === "RB" ? `${Math.round(job.touches)} touches a game lately` : p.pos === "QB" ? "the starter" : `${Math.round(job.targets)} targets a game lately`;
-    out.push({ player: p, score: r1(score), rostered, proj: r1(proj), gap: r1(gap), reason: `${Math.round(rostered)}% rostered; ${why}; projects ${r1(proj)} a week` });
+    const buzz = market && isNum(market.change) && market.change >= 2
+      ? `; up ${r1(market.change)}% in rostered leagues this week`
+      : market && isNum(market.adds) && heat >= 0.25 ? "; one of the most-added players right now" : "";
+    out.push({ player: p, score: r1(score), rostered, proj: r1(proj), gap: r1(gap), reason: `${Math.round(rostered)}% rostered; ${why}; projects ${r1(proj)} a week${buzz}`, heat: r1(heat) });
   }
   return out.sort((a, b) => b.score - a.score || b.proj - a.proj);
 }

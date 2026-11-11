@@ -12,24 +12,109 @@ const r1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 
 /* ------------------------------------------------------ fantasy lists */
 
-export interface DailyPlayerLite { id: string; name: string; team: string; pos: string[]; injury: string; season: number; last5: number | null; gp: number; rostered: number | null; proj: number }
+export interface DailyPlayerLite {
+  id: string; name: string; team: string; pos: string[]; injury: string; season: number; last5: number | null; gp: number; rostered: number | null; proj: number;
+  /** Lab value rank in the sport (1 = best). */
+  rank?: number;
+  /** Games logged in the last 45 days. */
+  recent?: number;
+  /** Date (YYYY-MM-DD) of his last game. */
+  lastPlayed?: string | null;
+  /** ESPN roster change this week, percentage points (other managers adding / dropping). */
+  change?: number | null;
+  /** Playing time per game (minutes; plate appearances / innings in baseball): last 5 vs before. */
+  use?: { now: number; before: number | null } | null;
+  /** His team's next game (null = none scheduled). */
+  next?: { date: string } | null;
+  /** Value per week above a 12-team waiver line (our model's "worth a roster spot"). */
+  trade?: number;
+}
+
+/** Sport and today's Eastern date, for the "does he actually play" checks. */
+export interface FanContext { sport: string; today: string }
 
 const healthy = (p: DailyPlayerLite) => !/out|injured|suspend|day-to-day|dtd|il\d*/i.test(p.injury ?? "");
 
-/** Players for a fantasy list post. Recently used ids are skipped; one per team. */
-export function fantasyRows(mode: FanMode, players: DailyPlayerLite[], recent: Set<string>, breakoutIds: string[] = [], n = 4): { ids: string[]; rows: AppRow[] } {
-  const pool = players.filter((p) => healthy(p) && !recent.has(p.id) && p.gp >= 5 && p.last5 !== null);
+/** Players a 12-team league rosters, by Lab rank. */
+const DEPTH: Record<string, number> = { nba: 160, wnba: 70, nhl: 200, mlb: 280, ncaaf: 150, ncaab: 150, ncaam: 150 };
+/** Days since his last game before he counts as out of the rotation. */
+const STALE_DAYS: Record<string, number> = { nba: 6, wnba: 6, nhl: 7, mlb: 5, ncaaf: 10, ncaab: 6, ncaam: 6 };
+/** Minutes a game below which he isn't a real part of the rotation. */
+const MIN_USE: Record<string, number> = { nba: 20, wnba: 18, nhl: 12, ncaab: 18, ncaam: 18 };
+/** How far over his season average a "hot" stretch has to be, in fantasy points a game. */
+const HOT_BUMP: Record<string, number> = { nba: 4, wnba: 3, nhl: 1, mlb: 1.5, ncaaf: 3 };
+
+const dayNum = (d: string) => Math.floor(Date.parse(`${d.slice(0, 10)}T12:00:00Z`) / 86_400_000);
+
+/**
+ * He actually plays right now: healthy, played within the last week, has a
+ * game coming, and his minutes haven't fallen off. Checks only apply when the
+ * data is there.
+ */
+export function playsNow(p: DailyPlayerLite, ctx?: FanContext) {
+  if (!healthy(p) || p.gp < 5 || p.last5 === null) return false;
+  const sport = ctx?.sport ?? "nba";
+  if (ctx && p.lastPlayed && dayNum(ctx.today) - dayNum(p.lastPlayed) > (STALE_DAYS[sport] ?? 7)) return false;
+  if (typeof p.recent === "number" && p.recent < 3) return false;
+  if (p.next === null) return false;
+  if (ctx && p.next && dayNum(p.next.date) - dayNum(ctx.today) > 7) return false;
+  const min = MIN_USE[sport];
+  if (min && p.use) {
+    if (p.use.now < min) return false;
+    if (p.use.before !== null && p.use.now < p.use.before * 0.7) return false;
+  }
+  return true;
+}
+
+/** Our model says he's worth a roster spot in a 12-team league (above the waiver line, or ranked inside the rostered pool). */
+export function rosterWorthy(p: DailyPlayerLite, sport = "nba") {
+  const depth = DEPTH[sport] ?? 160;
+  if (typeof p.trade === "number" && p.trade > 0) return true;
+  if (typeof p.rank === "number") return p.rank <= depth * 0.8;
+  return typeof p.trade !== "number";
+}
+
+const rising = (p: DailyPlayerLite) => Boolean(p.use && p.use.before !== null && p.use.now >= p.use.before * 1.1);
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+
+/**
+ * Players for a fantasy list post. Every pick has to actually be playing and
+ * be worth a roster spot by our numbers. "Pickups" also weigh what other
+ * managers are doing (ESPN roster change this week) — a vote, never a pass:
+ * a player everyone is adding who our numbers don't back stays off.
+ * Recently used ids are skipped; one per team.
+ */
+export function fantasyRows(mode: FanMode, players: DailyPlayerLite[], recent: Set<string>, breakoutIds: string[] = [], n = 4, ctx?: FanContext): { ids: string[]; rows: AppRow[] } {
+  const sport = ctx?.sport ?? "nba";
+  const pool = players.filter((p) => !recent.has(p.id) && playsNow(p, ctx) && rosterWorthy(p, sport));
   let list: DailyPlayerLite[];
-  if (mode === "fan_hot") list = pool.filter((p) => (p.last5 ?? 0) > p.season * 1.15 && p.season >= p.proj * 0.6).sort((a, b) => ((b.last5 ?? 0) - b.season) - ((a.last5 ?? 0) - a.season));
-  else if (mode === "fan_adds") list = pool.filter((p) => p.rostered !== null && p.rostered < 45 && (p.last5 ?? 0) >= p.season).sort((a, b) => (b.last5 ?? 0) - (a.last5 ?? 0));
-  else { const order = new Map(breakoutIds.map((id, i) => [id, i])); list = pool.filter((p) => order.has(p.id)).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)); }
+  if (mode === "fan_hot") {
+    const bump = HOT_BUMP[sport] ?? 2;
+    list = pool
+      .filter((p) => (p.last5 ?? 0) > p.season * 1.15 && (p.last5 ?? 0) - p.season >= bump && p.season >= p.proj * 0.6)
+      // Bigger jumps first, with a nudge toward players who were already good.
+      .map((p) => ({ p, s: ((p.last5 ?? 0) - p.season) + 0.25 * p.season + clamp(p.change ?? 0, 0, 15) * 0.2 }))
+      .sort((a, b) => b.s - a.s).map((x) => x.p);
+  } else if (mode === "fan_adds") {
+    list = pool
+      .filter((p) => p.rostered !== null && p.rostered < 45 && (p.change ?? 0) > -5 && ((p.last5 ?? 0) >= p.season || rising(p)))
+      .map((p) => ({
+        p,
+        // Our numbers carry the most weight; other managers' adds move him up.
+        s: clamp(p.trade ?? 0, -10, 30) / 3 + clamp((p.last5 ?? 0) - p.season, -5, 10) * 0.5 + (rising(p) ? 2 : 0) + clamp(p.change ?? 0, 0, 20) * 0.6,
+      }))
+      .sort((a, b) => b.s - a.s).map((x) => x.p);
+  } else {
+    const order = new Map(breakoutIds.map((id, i) => [id, i]));
+    list = pool.filter((p) => order.has(p.id)).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  }
   const out: DailyPlayerLite[] = [], teams = new Set<string>();
   for (const p of list) { if (out.length >= n) break; if (teams.has(p.team)) continue; teams.add(p.team); out.push(p); }
   return {
     ids: out.map((p) => p.id),
     rows: out.map((p) => ({
       title: p.name.slice(0, 60),
-      sub: `${p.team} · ${p.pos.slice(0, 2).join("/")} · season ${r1(p.season)}${mode === "fan_adds" && p.rostered !== null ? ` · ${Math.round(p.rostered)}% rostered` : ""}`.slice(0, 90),
+      sub: `${p.team} · ${p.pos.slice(0, 2).join("/")} · season ${r1(p.season)}${mode === "fan_adds" && p.rostered !== null ? ` · ${Math.round(p.rostered)}% rostered${(p.change ?? 0) >= 1 ? ` (+${r1(p.change!)} this week)` : ""}` : ""}`.slice(0, 90),
       value: r1(p.last5 ?? 0),
       unit: "LAST 5",
       tag: mode === "fan_hot" ? `+${r1((p.last5 ?? 0) - p.season)}` : mode === "fan_adds" ? "ADD" : "RISING",

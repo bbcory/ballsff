@@ -93,7 +93,7 @@ function idsOf(config: unknown): string[] {
 }
 
 /** Build one post's setup: players, headline, size, look and default caption. */
-export function buildSlot(row: Pick<CalendarRow, "kind" | "platform" | "look" | "day">, pool: LabPool, intel: LabIntel, recent: Set<string>, now: number, picks: typeof import("./content-picks"), forecasts: import("./prediction-engine").Forecast[], exclude?: Set<string>) {
+export function buildSlot(row: Pick<CalendarRow, "kind" | "platform" | "look" | "day">, pool: LabPool, intel: LabIntel, recent: Set<string>, now: number, picks: typeof import("./content-picks"), forecasts: import("./prediction-engine").Forecast[], exclude?: Set<string>, market?: Map<string, import("./waiver-picks").MarketSignal>) {
   const kind = adjustKind(row.kind as SlotKind, pool.week);
   const byId = new Map(pool.players.map((p) => [p.id, p]));
   const names = (ids: string[]) => ids.map((id) => byId.get(id)?.name).filter((n): n is string => Boolean(n));
@@ -108,7 +108,7 @@ export function buildSlot(row: Pick<CalendarRow, "kind" | "platform" | "look" | 
     return { kind, config, caption, error: null };
   }
   const template = kind as GraphicTemplate;
-  const slate = picks.pickSlate(template, pool.players, intel, { ...ctx, format: row.platform === "tiktok" ? "story" : "portrait", ...(exclude ? { exclude } : {}) }, forecasts);
+  const slate = picks.pickSlate(template, pool.players, intel, { ...ctx, format: row.platform === "tiktok" ? "story" : "portrait", ...(exclude ? { exclude } : {}), ...(market ? { market } : {}) }, forecasts);
   const ids = slate.ids;
   const base = starterConfig(template);
   const config: GraphicConfig = {
@@ -145,7 +145,12 @@ async function dailyPool(sport: string, data: AppData) {
   if (hit) return hit;
   const { getLabDaily } = await import("./lab-daily.server");
   const lab = await getLabDaily(sport as "nba" | "nhl" | "mlb" | "ncaaf");
-  const list = lab.players.map((p) => ({ id: p.id, name: p.name, team: p.team, pos: p.pos, injury: p.injury, season: p.season, last5: p.last5, gp: p.gp, rostered: p.rostered, proj: p.proj }));
+  const list: import("./app-posts").DailyPlayerLite[] = lab.players.map((p) => ({
+    id: p.id, name: p.name, team: p.team, pos: p.pos, injury: p.injury, season: p.season, last5: p.last5, gp: p.gp, rostered: p.rostered, proj: p.proj,
+    rank: p.rank, recent: p.recent, lastPlayed: p.lastPlayed ?? null, change: p.change, next: p.next ? { date: p.next.date } : null,
+    use: p.use ? { now: p.use.now, before: p.use.before } : null,
+    ...(typeof p.trade === "number" ? { trade: p.trade } : {}),
+  }));
   data.daily.set(sport, list);
   return list;
 }
@@ -167,7 +172,7 @@ export async function buildAppSlot(row: Pick<CalendarRow, "kind" | "platform" | 
       const b = pickBoard(dailyBreakouts(lab.players, "next", (p) => usageLabel(row.sport as "nba", p)));
       breakoutIds = [...b.safe, ...b.bold].map((x) => x.id);
     }
-    const { ids, rows } = A.fantasyRows(row.kind as FanMode, pool, recent, breakoutIds);
+    const { ids, rows } = A.fantasyRows(row.kind as FanMode, pool, recent, breakoutIds, 4, { sport: row.sport, today: easternDay(now) });
     const label = A.SPORT_LABEL[row.sport] ?? row.sport.toUpperCase();
     const headline = A.FAN_KINDS[row.kind as FanMode].title;
     const config = { ...base, type: "list" as const, sport: row.sport, headline, kicker: `${label} fantasy · Last 5 games`, rows, ids, cta: `${label} fantasy, free on BB Sports.` };
@@ -228,6 +233,30 @@ export async function buildAppSlot(row: Pick<CalendarRow, "kind" | "platform" | 
   return { config, ids: [], caption: cap(f.headline, f.bullets, kind), error: null };
 }
 
+/**
+ * What other NFL managers are doing right now, keyed by Lab player id:
+ * Sleeper's trending adds over the last 48 hours and ESPN's week-over-week
+ * roster change. Either source failing just leaves it out.
+ */
+export async function nflMarket(players: LabPlayer[]): Promise<Map<string, import("./waiver-picks").MarketSignal>> {
+  const out = new Map<string, import("./waiver-picks").MarketSignal>();
+  const [trending, espn] = await Promise.all([
+    fetch("https://api.sleeper.app/v1/players/nfl/trending/add?lookback_hours=48&limit=100", { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8_000) })
+      .then((r) => (r.ok ? r.json() as Promise<Array<{ player_id?: string; count?: number }>> : []))
+      .catch(() => [] as Array<{ player_id?: string; count?: number }>),
+    import("./market-roster.server").then((m) => m.readMarketRoster("nfl")).catch(() => null),
+  ]);
+  const adds = new Map((Array.isArray(trending) ? trending : []).filter((t) => t.player_id && typeof t.count === "number").map((t) => [String(t.player_id), t.count!]));
+  const changes = espn?.players ?? {};
+  for (const p of players) {
+    const a = p.sleeperId ? adds.get(p.sleeperId) : undefined;
+    const c = p.espnId ? changes[p.espnId]?.change : undefined;
+    if (a === undefined && (c === undefined || c === null)) continue;
+    out.set(p.id, { adds: a ?? null, change: c ?? null });
+  }
+  return out;
+}
+
 /** Pick players for every planned post in the next 36 hours (and any just missed). */
 export async function prepareUpcoming(now = Date.now(), onlyId?: string, options: { different?: boolean } = {}) {
   const conn = await db();
@@ -247,6 +276,8 @@ export async function prepareUpcoming(now = Date.now(), onlyId?: string, options
   const picks = await import("./content-picks");
   const { buildForecasts } = await import("./prediction-engine");
   const forecasts = buildForecasts(snap.pool.players as LabPlayer[], snap.intel);
+  // Other managers' adds, read once and only when an NFL graphic is being filled.
+  const market = rows.some((r) => !isAppKind(r.kind) && !isFanKind(r.kind)) ? await nflMarket(snap.pool.players as LabPlayer[]).catch(() => undefined) : undefined;
   let prepared = 0;
   const appData: AppData = { games: null, pulls: null, daily: new Map() };
   for (const row of rows) {
@@ -259,7 +290,7 @@ export async function prepareUpcoming(now = Date.now(), onlyId?: string, options
     }
     // "New picks" on an already-filled post asks for different players.
     const exclude = options.different ? new Set(idsOf(row.config)) : undefined;
-    const built = buildSlot(row, snap.pool, snap.intel, recent, now, picks, forecasts, exclude);
+    const built = buildSlot(row, snap.pool, snap.intel, recent, now, picks, forecasts, exclude, market);
     for (const id of idsOf(built.config)) recent.add(id);
     await conn.from("content_calendar").update({
       kind: built.kind, title: built.config && "headline" in built.config ? built.config.headline : titleFor(built.kind),

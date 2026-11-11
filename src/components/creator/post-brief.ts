@@ -42,6 +42,8 @@ export interface SlateContext {
   exclude?: Set<string> | undefined;
   /** Recorded week for recaps. */
   week: number;
+  /** Other managers' adds (Sleeper trending, ESPN roster change) by player id — a vote on waiver posts, never a pass. */
+  market?: Map<string, import("@/lib/waiver-picks").MarketSignal> | undefined;
 }
 
 /* ------------------------------------------------------------ bands */
@@ -196,7 +198,7 @@ export function buildSlate(template: GraphicTemplate, players: LabPlayer[], inte
     case "waiver":
     case "waiver_tiers": {
       // waiver-picks.ts: available, a real job, within reach of a 12-team starter, ranked by need-to-claim.
-      const board = waiverBoard(pool, intel, roles, { recent: ctx.recent, exclude: ctx.exclude, forecasts });
+      const board = waiverBoard(pool, intel, roles, { recent: ctx.recent, exclude: ctx.exclude, forecasts, market: ctx.market });
       const picked = pickWaivers(board, template === "waiver_tiers" ? 5 : 4);
       const reasons = new Map(picked.map((w) => [w.player.id, `${w.reason}.`]));
       const why = (p: LabPlayer) => reasons.get(p.id) ?? "";

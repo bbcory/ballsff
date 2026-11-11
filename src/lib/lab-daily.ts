@@ -29,6 +29,8 @@ export interface LabDailyPlayer {
   last10: number | null;
   /** Games logged in the last 45 days. */
   recent: number;
+  /** Date (YYYY-MM-DD) of his last logged game. */
+  lastPlayed?: string | null;
   rostered: number | null;
   change: number | null;
   next: { date: string; opp: string; home: boolean } | null;

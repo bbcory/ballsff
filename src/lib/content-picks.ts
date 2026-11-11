@@ -98,8 +98,8 @@ export function pickGraphic(kind: GraphicTemplate, players: LabPlayer[], intel: 
 }
 
 /** The editorial slate for a post: players, their calls, the why-lines, the bands, and any reason it doesn't clear the bar. */
-export function pickSlate(kind: GraphicTemplate, players: LabPlayer[], intel: LabIntel | null, ctx: PickContext & { exclude?: Set<string>; format?: string }, forecasts?: Forecast[]) {
-  const slate = capSlate(buildSlate(kind, players, intel, { now: ctx.now, recent: ctx.recent, exclude: ctx.exclude, week: ctx.week }, forecasts ?? buildForecasts(players, intel)), maxPlayersFor(ctx.format ?? "story"));
+export function pickSlate(kind: GraphicTemplate, players: LabPlayer[], intel: LabIntel | null, ctx: PickContext & { exclude?: Set<string>; format?: string; market?: Map<string, import("./waiver-picks").MarketSignal> }, forecasts?: Forecast[]) {
+  const slate = capSlate(buildSlate(kind, players, intel, { now: ctx.now, recent: ctx.recent, exclude: ctx.exclude, week: ctx.week, market: ctx.market }, forecasts ?? buildForecasts(players, intel)), maxPlayersFor(ctx.format ?? "story"));
   return { ...slate, issues: [...slate.issues, ...slateProblems(slate.ids, players, intel, kind)] };
 }
 

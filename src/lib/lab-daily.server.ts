@@ -107,6 +107,7 @@ export async function getLabDaily(sport: LabDailySport, leagueId: string | null 
       last5: g.length >= 3 ? avg(g.slice(0, 5).map((x) => x.pts)) : null,
       last10: g.length >= 6 ? avg(g.slice(0, 10).map((x) => x.pts)) : null,
       recent: g.length,
+      lastPlayed: g[0]?.d ?? null,
       rostered: typeof mk[p.id]?.rostered === "number" ? r1(mk[p.id]!.rostered) : college ? (appRostered.get(p.id) ?? 0) : null,
       change: typeof mk[p.id]?.change === "number" ? r1(mk[p.id]!.change as number) : null,
       next: ng ? { date: ng.date, opp: ng.opp, home: ng.home } : null,

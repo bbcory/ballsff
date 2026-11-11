@@ -54,3 +54,31 @@ describe("waiver picks", () => {
     expect(pickWaivers(board, 4).length).toBeLessThanOrEqual(4);
   });
 });
+
+describe("waiver picks: other managers' adds", () => {
+  it("moves a player other managers are adding up the board, with the reason", () => {
+    const plain = waiverBoard(players, intel, roles);
+    const market = new Map([["wrJob", { adds: 9000, change: 6.5 }], ["rbRise", { adds: 1200, change: 0.5 }]]);
+    const withMarket = waiverBoard(players, intel, roles, { market });
+    const plainScore = plain.find((w) => w.player.id === "wrJob")!.score;
+    const marketPick = withMarket.find((w) => w.player.id === "wrJob")!;
+    expect(marketPick.score).toBeGreaterThan(plainScore);
+    expect(marketPick.reason).toMatch(/up 6\.5% in rostered leagues/);
+    // A role change still outranks buzz: the back whose carries jumped stays on top.
+    expect(withMarket[0]!.player.id).toBe("rbRise");
+  });
+
+  it("never lets the market pass a player our numbers reject", () => {
+    // Everyone is adding the blocking tight end and the rostered receiver: still off the post.
+    const market = new Map([["blockTe", { adds: 20000, change: 15 }], ["rostered", { adds: 20000, change: 15 }]]);
+    const ids = waiverBoard(players, intel, roles, { market }).map((w) => w.player.id);
+    expect(ids).not.toContain("blockTe");
+    expect(ids).not.toContain("rostered");
+  });
+
+  it("lets a real add wave stand in for a role change on a barely-rostered player", () => {
+    expect(waiverBoard(players, intel, roles).map((w) => w.player.id)).not.toContain("deadWr");
+    const market = new Map([["deadWr", { adds: 8000, change: 4 }], ["wrJob", { adds: 9000, change: 2 }]]);
+    expect(waiverBoard(players, intel, roles, { market }).map((w) => w.player.id)).toContain("deadWr");
+  });
+});

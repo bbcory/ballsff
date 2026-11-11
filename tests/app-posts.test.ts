@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bigMoment, featureFromHighlight, fantasyRows, gameInterest, momentHero, pullRows, scoresPost } from "@/lib/app-post-builders";
+import { bigMoment, featureFromHighlight, fantasyRows, gameInterest, momentHero, playsNow, pullRows, rosterWorthy, scoresPost } from "@/lib/app-post-builders";
 
 const G = (o: Partial<Parameters<typeof gameInterest>[0]>) => ({ sport: "nba", away: "AAA", home: "BBB", awayScore: 100, homeScore: 99, status: "post", detail: "", period: 4, start: null, awayRank: null, homeRank: null, leaders: [], ...o });
 
@@ -65,6 +65,51 @@ describe("app posts", () => {
     expect(r.ids).toEqual(["a"]);
     expect(r.rows[0]!.tag).toBe("+10.0");
   });
+  it("only picks players who actually play right now", () => {
+    const ctx = { sport: "nba", today: "2026-11-10" };
+    const base = { name: "x", team: "AAA", pos: ["PG"], injury: "", season: 30, last5: 35, gp: 12, rostered: 30, proj: 30, recent: 8, lastPlayed: "2026-11-09", next: { date: "2026-11-11" }, use: { now: 32, before: 31 } };
+    expect(playsNow({ id: "ok", ...base }, ctx)).toBe(true);
+    // Hasn't played in two weeks: out of the rotation.
+    expect(playsNow({ id: "stale", ...base, lastPlayed: "2026-10-27" }, ctx)).toBe(false);
+    // Bench minutes.
+    expect(playsNow({ id: "bench", ...base, use: { now: 12, before: 13 } }, ctx)).toBe(false);
+    // Minutes fell off a cliff.
+    expect(playsNow({ id: "cut", ...base, use: { now: 21, before: 34 } }, ctx)).toBe(false);
+    // No game coming.
+    expect(playsNow({ id: "nogame", ...base, next: null }, ctx)).toBe(false);
+    expect(playsNow({ id: "inj", ...base, injury: "Day-To-Day" }, ctx)).toBe(false);
+  });
+
+  it("needs our model to say he's worth a roster spot", () => {
+    expect(rosterWorthy({ id: "a", name: "a", team: "A", pos: ["C"], injury: "", season: 20, last5: 22, gp: 10, rostered: 20, proj: 20, trade: 2 }, "nba")).toBe(true);
+    expect(rosterWorthy({ id: "b", name: "b", team: "A", pos: ["C"], injury: "", season: 12, last5: 20, gp: 10, rostered: 5, proj: 12, trade: -4, rank: 260 }, "nba")).toBe(false);
+    expect(rosterWorthy({ id: "c", name: "c", team: "A", pos: ["C"], injury: "", season: 25, last5: 26, gp: 10, rostered: 40, proj: 25, trade: -1, rank: 90 }, "nba")).toBe(true);
+  });
+
+  it("drops a bench player's small bump from the hot list", () => {
+    const ctx = { sport: "nba", today: "2026-11-10" };
+    const P = (id: string, team: string, season: number, last5: number, extra: Record<string, unknown> = {}) => ({ id, name: id, team, pos: ["SG"], injury: "", season, last5, gp: 12, rostered: 30, proj: season, recent: 8, lastPlayed: "2026-11-09", next: { date: "2026-11-11" }, use: { now: 30, before: 29 }, trade: 3, rank: 80, ...extra });
+    const r = fantasyRows("fan_hot", [
+      P("benchBump", "AAA", 6, 9, { use: { now: 14, before: 13 }, trade: -6, rank: 300 }),
+      P("realHot", "BBB", 32, 41),
+      P("tinyBump", "CCC", 30, 33),
+    ], new Set(), [], 4, ctx);
+    expect(r.ids).toEqual(["realHot"]);
+  });
+
+  it("pickups need our numbers; other managers' adds rank them, never pass them", () => {
+    const ctx = { sport: "nba", today: "2026-11-10" };
+    const P = (id: string, team: string, extra: Record<string, unknown>) => ({ id, name: id, team, pos: ["PF"], injury: "", season: 24, last5: 27, gp: 12, rostered: 20, proj: 24, recent: 8, lastPlayed: "2026-11-09", next: { date: "2026-11-11" }, use: { now: 28, before: 25 }, trade: 4, rank: 120, change: 0, ...extra });
+    const r = fantasyRows("fan_adds", [
+      P("quiet", "AAA", { change: 0 }),
+      P("everyoneAdding", "BBB", { change: 14 }),
+      P("hype", "CCC", { change: 20, trade: -8, rank: 280 }),
+      P("rostered", "DDD", { rostered: 70, change: 10 }),
+    ], new Set(), [], 4, ctx);
+    expect(r.ids).toEqual(["everyoneAdding", "quiet"]);
+    expect(r.rows[0]!.sub).toMatch(/20% rostered \(\+14\.0 this week\)/);
+  });
+
   it("turns a What's New line into a feature post and pulls into rows without usernames", () => {
     const f = featureFromHighlight("Player Cards: collect any NFL or NBA player. Cards level up from real games | /cards");
     expect(f).toEqual({ headline: "Player Cards", bullets: ["collect any NFL or NBA player", "Cards level up from real games"], path: "/cards" });
