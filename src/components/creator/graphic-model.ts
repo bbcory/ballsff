@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { statSheet } from "./stat-sheet";
+import { DESIGN_KEYS } from "./graphic-design-model";
 import { isOut, type LabPlayer } from "@/lib/lab";
 import type { LabIntel, UsageWeek } from "@/lib/lab-boards";
 
@@ -52,7 +53,7 @@ export const graphicConfigSchema = z.object({
   template: z.preprocess((v) => (v === "rankings" ? "plays" : v), z.enum(TEMPLATE_KEYS)),
   preset: z.enum(["ppr", "half", "std", "sf", "tep"]), ids: z.array(z.string().min(1).max(40)).max(5),
   headline: z.string().max(100), caption: z.string().max(280), week: z.number().int().min(1).max(18),
-  format: z.enum(["story", "portrait", "square"]), layout: z.enum(["stack", "hero", "list", "editorial"]), position: z.string().max(8),
+  format: z.enum(["story", "portrait", "square"]), layout: z.enum(["stack", "hero", "list", "editorial", ...DESIGN_KEYS]), position: z.string().max(8),
   notes: z.record(z.string().max(320)), tags: z.record(z.string().max(40)).default({}), ratings: z.record(ratingSchema).default({}), qr: z.boolean(), safe: z.boolean(),
   /** Outlook tiles the creator chose to call out (tile keys from outlook-model). */
   highlights: z.array(z.string().max(20)).max(8).default([]),

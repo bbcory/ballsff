@@ -5,6 +5,8 @@ import { PlayerPhoto } from "./player-photo";
 import { cardContext, FAAB_RANGE, ratingLabel, RATING_SCALES, suggestRating, type CardSection, type GraphicConfig, type GraphicRating, type Tone } from "./graphic-model";
 import { draftSummary } from "./graphic-summary";
 import type { Call } from "./post-brief";
+import { designFits, isDesign } from "./graphic-design-model";
+import { GraphicDesign, designRows } from "./graphic-designs";
 
 /** The call a topic implies when a player was added by hand (no slate call saved). */
 const DEFAULT_CALL: Record<string, Call> = { booms: "BOOM", duds: "DUD", top_performers: "STAR", superlatives: "STAR", waiver: "ADD", waiver_tiers: "ADD", buy_low: "BUY", sell_high: "SELL", smash: "SMASH", tough: "FADE", panic: "HOLD", plays: "PLAY", risers: "RISING", playoffs: "TARGET", spotlight: "STAR", outlook: "STAR", start_sit: "START", matchup_tiers: "START", shock: "STAR" };
@@ -122,6 +124,12 @@ function spotlightSections(p: LabPlayer, intel: LabIntel | null | undefined, con
 /** rank: position in the full post when this renders one carousel slide (keeps "02" on player two's slide). */
 export function GraphicPlayers({ players, intel, config, onDetail, rank, spotlight = false }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void; rank?: number | undefined; spotlight?: boolean }) {
   const ordered = ["waiver_tiers", "matchup_tiers"].includes(config.template) && !config.groups.length ? [...players].sort((a,b) => Number(playerRating(config,b,intel)) - Number(playerRating(config,a,intel))) : players;
+  // Designs v3: render the chosen design when the post can fill it; otherwise the editorial layout.
+  if (isDesign(config.layout)) {
+    const rows = designRows(ordered, intel, config, rank ?? 0);
+    if (designFits(config.layout, rows.map((r) => r.d))) return <GraphicDesign design={config.layout} rows={rows} week={config.week} groups={config.groups} onDetail={onDetail} />;
+    return <Editorial players={ordered} intel={intel} config={config} onDetail={onDetail} rank={rank} />;
+  }
   if (config.layout === "editorial" && !spotlight) return <Editorial players={ordered} intel={intel} config={config} onDetail={onDetail} rank={rank} />;
   // Ranked list: one compact row per player, built for "Top 5" posts that must read on a phone.
   if (config.layout === "list" && !spotlight && ordered.length > 1) {

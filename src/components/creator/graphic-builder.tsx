@@ -17,6 +17,8 @@ import { WriterSettings } from "./writer-settings";
 import { FORMAT_HEIGHT } from "./stage";
 import { saveImageToPhotos } from "@/lib/median-native";
 import { GraphicPlayers } from "./graphic-players";
+import { DesignPicker, designRows } from "./graphic-designs";
+import { DESIGN_KEYS } from "./graphic-design-model";
 import { CreatorStage } from "./stage";
 import { CreatorPlayerDetail } from "./player-detail";
 import { PlayerPicker } from "./player-picker";
@@ -48,7 +50,7 @@ function readDefaults(accountId: string): Partial<CreatorDefaults> {
     const out: Partial<CreatorDefaults> = {};
     if (["ppr", "half", "std", "sf", "tep"].includes(String(v["preset"]))) out.preset = v["preset"] as CreatorDefaults["preset"];
     if (["story", "portrait", "square"].includes(String(v["format"]))) out.format = v["format"] as CreatorDefaults["format"];
-    if (["stack", "hero", "list", "editorial"].includes(String(v["layout"]))) out.layout = v["layout"] as CreatorDefaults["layout"];
+    if (["stack", "hero", "list", "editorial", ...DESIGN_KEYS].includes(String(v["layout"]))) out.layout = v["layout"] as CreatorDefaults["layout"];
     if (typeof v["safe"] === "boolean") out.safe = v["safe"];
     if (typeof v["qr"] === "boolean") out.qr = v["qr"];
     return out;
@@ -322,7 +324,7 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi, requ
     {chosen.length < maxPlayers && <PlayerPicker players={players} excluded={config.ids} onPick={(p) => update({ ids: [...config.ids, p.id] })} />}
     <details className="rounded-md border border-border bg-surface px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Layout & extras</summary><div className="mt-3 space-y-3">
     <div className="space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">Look</p><div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Graphic look">{GRAPHIC_LOOKS.map((l) => <Button key={l.key} size="sm" variant={config.look === l.key ? "secondary" : "outline"} aria-pressed={config.look === l.key} className={`h-auto flex-col items-start whitespace-normal px-2 py-1.5 text-left ${config.look === l.key ? "border-dynasty" : ""}`} onClick={() => update({ look: l.key })}><span className="text-xs font-semibold">{l.label}</span><span className="text-[10px] font-normal text-muted-foreground">{l.detail}</span></Button>)}</div></div>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Graphic layout"><Button variant={config.layout === "editorial" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "editorial" })}>Editorial</Button><Button variant={config.layout === "stack" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "stack" })}>Equal rows</Button><Button variant={config.layout === "hero" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "hero" })}>Lead spotlight</Button><Button variant={config.layout === "list" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "list" })}>Ranked list</Button></div>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Graphic layout"><Button variant={config.layout === "editorial" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "editorial" })}>Editorial</Button><Button variant={config.layout === "stack" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "stack" })}>Equal rows</Button><Button variant={config.layout === "hero" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "hero" })}>Lead spotlight</Button><Button variant={config.layout === "list" ? "secondary" : "outline"} size="sm" onClick={() => update({ layout: "list" })}>Ranked list</Button></div><DesignPicker value={config.layout} rows={chosen.length ? designRows(chosen, intel, config) : []} onPick={(layout) => update({ layout })} />
     <div className="space-y-2"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={config.safe} onChange={(e) => update({ safe: e.target.checked })} />Keep TikTok safe area</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={config.qr} onChange={(e) => update({ qr: e.target.checked })} />App QR code</label></div>
     <p className="text-[11px] text-muted-foreground">Scoring, size, layout, safe area and QR are remembered for your next post.</p></div></details>
 

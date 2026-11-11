@@ -1104,3 +1104,9 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 ## 2026-11-11 (later) — "Make a post" box up front (phone session)
 
 - Cory couldn't find the box: it only lived inside Content studio → Social cards, and the studio opens on Model picks. New `MakePostBox` (make-post.tsx) now sits on the Creator home (`center-overview.tsx`, `onMake`) and at the top of every Content studio tab except Social cards (which has the full box). Typing there opens Social cards with the request (`admin.creator.tsx` `sendRequest` → `ContentStudio initialRequest` → `GraphicBuilder request` → `MakePost initialText`, run once the player pool loads). Changing tabs by hand clears the request (`go`).
+
+## 2026-11-11 (later) — Graphic designs v3: ten new social layouts (phone session)
+
+- New `src/components/creator/graphic-designs.tsx` (ten designs + `designRows` + builder `DesignPicker`) and pure `graphic-design-model.ts` (`designPlayer`, `tapeRows`, `tierRows`, `climbOf`, `formChange`, `posterNumber`, `designFits`, `DESIGN_KEYS`), tests `tests/graphic-designs.test.ts`. Styles: "Graphic designs v3" block at the end of `styles.css` (gd-*).
+- Designs: Final (box score vs projection + season line), Tale of the tape (2 players, mirrored bars), Tiers, The climb (weekly line), Cover (magazine), Receipt, Ticker (market rows, ▲▼ = last-3 PPG vs season), Heat map (schedule grid + grade), Poster (one huge number; uses the jump when the headline is a rank), Card (trading card).
+- `graphic-model.ts` layout enum gains the ten keys (saved configs stay valid); `graphic-players.tsx` renders a design when `designFits`, else editorial; `graphic-builder.tsx` shows the Designs picker under the layout buttons and accepts the keys in saved defaults. Fit ladder unchanged (a too-full design steps to hero → editorial → …).
