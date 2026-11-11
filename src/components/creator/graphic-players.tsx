@@ -64,7 +64,7 @@ function Editorial({ players, intel, config, onDetail, rank }: { players: LabPla
   </div>;
 }
 
-const toneClass = { booms: "text-success", duds: "text-destructive", top_performers: "text-lab", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", tough: "text-destructive", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", outlook: "text-dynasty", start_sit: "text-lab", waiver_tiers: "text-dynasty", matchup_tiers: "text-success", shock: "text-lab", superlatives: "text-dynasty" };
+const toneClass = { stat_sheet: "text-lab", booms: "text-success", duds: "text-destructive", top_performers: "text-lab", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", tough: "text-destructive", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", outlook: "text-dynasty", start_sit: "text-lab", waiver_tiers: "text-dynasty", matchup_tiers: "text-success", shock: "text-lab", superlatives: "text-dynasty" };
 const toneText = (t?: Tone) => t === "good" ? "text-success" : t === "bad" ? "text-destructive" : "text-foreground";
 const RATING_CENTRIC = new Set(["buy_low", "sell_high", "panic"]);
 
