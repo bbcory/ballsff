@@ -23,7 +23,7 @@ import { buildSlate, formLine, isBorderline, isLock, lensFor, matchupLine, usage
 const TOPIC_WORDS: [GraphicTemplate, RegExp][] = [
   ["waiver_tiers", /waiver tiers?|tier sheet/],
   ["matchup_tiers", /start\s*\/?\s*sit tiers?|matchup tiers?/],
-  ["start_sit", /start\s*(\/|or|vs\.?)?\s*sit|who (do i|should i|to) start|\bor\b.*\bstart\b/],
+  ["start_sit", /start\s*(\/|or|vs\.?)?\s*sit|who (do i|should i|to) start|should i start|\bor\b.*\bstart\b|\bstart\b.*\b(or|vs\.?|versus)\b/],
   ["buy_low", /buy[- ]?low|\bbuy\b/],
   ["sell_high", /sell[- ]?high|\bsell\b/],
   ["waiver", /waiver|pick ?ups?|adds?\b|grab|claim|faab|wire/],
@@ -58,7 +58,9 @@ const bare = (s: string) => norm(s).replace(SUFFIX, "").replace(/\s+/g, " ").tri
 const FILLER = new Set(("post posts make me a an the for of on with and or vs versus about do give create build tiktok x graphic graphics please " +
   "waiver waivers wire tiers tier sheet pickup pickups add adds grab claim start sit buy sell low high smash matchup matchups watch tough fade panic meter " +
   "booms boom duds dud top performers performer risers riser rising playoff playoffs targets target outlook rest season dynasty deep dive spotlight breakdown " +
-  "my plays play week weekly this these guys players player who should i is are qb rb wr te fantasy football nfl em 'em unsung superlatives one stat shock crazy").split(" "));
+  "my plays play week weekly this these guys players player who should i is are qb rb wr te fantasy football nfl em 'em unsung superlatives one stat shock crazy " +
+  "being be been best good great top bottom worst why because as at in to from that it its they them their he his him so than then up down new now today tonight next last " +
+  "can could would will might must just really very more most less all any some every each other others guy dudes options option names pick picks").split(" "));
 
 /** Split a message into the name chunks it mentions. */
 export function nameChunks(text: string): string[] {
@@ -96,8 +98,12 @@ function editDistance(a: string, b: string) {
 const POS = ["QB", "RB", "WR", "TE"];
 const relevance = (p: LabPlayer) => Math.max(p.week, p.perWeek, p.ppg);
 
-/** Find one name in the pool: full name, then last name, then first+last start, then a close spelling. */
-export function matchName(query: string, players: LabPlayer[]): NameMatch {
+/**
+ * Find one name in the pool: full name, then last name, then first+last start,
+ * then a close spelling. `strict` (used while scanning a sentence) skips the
+ * loose steps so ordinary words never turn into players.
+ */
+export function matchName(query: string, players: LabPlayer[], strict = false): NameMatch {
   const q = bare(query);
   const pool = players.filter((p) => POS.includes(p.pos));
   const byRelevance = (list: LabPlayer[]) => [...list].sort((a, b) => relevance(b) - relevance(a));
@@ -121,9 +127,12 @@ export function matchName(query: string, players: LabPlayer[]): NameMatch {
   } else {
     const r = done(pool.filter((p) => { const n = bare(p.name).split(" "); return n[n.length - 1] === last && (n[0] ?? "").startsWith(words[0]!.slice(0, 1)); }));
     if (r) return r;
-    const contains = done(pool.filter((p) => bare(p.name).includes(q)));
-    if (contains) return contains;
+    if (!strict) {
+      const contains = done(pool.filter((p) => bare(p.name).includes(q)));
+      if (contains) return contains;
+    }
   }
+  if (strict && words.length === 1) return { query, player: null, options: [] };
   // Close spelling ("Estimey", "Nakua"): within 2 edits of the full or last name.
   const close = pool
     .map((p) => { const n = bare(p.name); return { p, d: Math.min(editDistance(q, n), words.length === 1 ? editDistance(q, n.split(" ").pop() ?? n) : 99) }; })
@@ -138,8 +147,35 @@ export interface PostRequest {
   matches: NameMatch[];
 }
 
+/**
+ * Every player named in one chunk of the message. Walks the words left to right
+ * and takes the longest run (up to 4 words) that is a player, so "kaleb johnson
+ * corey kiner" and "audric estime being the best" both read right. A chunk with
+ * no clean match falls back to the loose search, which offers choices.
+ */
+export function namesIn(chunk: string, players: LabPlayer[]): NameMatch[] {
+  const words = chunk.split(" ").filter(Boolean);
+  const out: NameMatch[] = [];
+  for (let i = 0; i < words.length;) {
+    let hit: NameMatch | null = null, len = 0;
+    for (let n = Math.min(4, words.length - i); n >= 1 && !hit; n--) {
+      const m = matchName(words.slice(i, i + n).join(" "), players, true);
+      if (m.player || m.options.length) { hit = m; len = n; }
+    }
+    if (hit) { out.push(hit); i += len; } else i++;
+  }
+  return out.length ? out : [matchName(chunk, players)];
+}
+
 export function parseRequest(text: string, players: LabPlayer[]): PostRequest {
-  return { template: topicFrom(text), matches: nameChunks(text).map((c) => matchName(c, players)) };
+  const seen = new Set<string>();
+  const matches = nameChunks(text).flatMap((c) => namesIn(c, players)).filter((m) => {
+    const key = m.player?.id ?? `?${m.query}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { template: topicFrom(text), matches };
 }
 
 /* ------------------------------------------------------------ the case */

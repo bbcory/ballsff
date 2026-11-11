@@ -55,6 +55,22 @@ describe("reading the message", () => {
     expect(matchName("williams", [P("a", "Mike Williams", "WR", "LV", 0.5), P("b", "Javonte Williams", "RB", "DAL", 12)]).player?.id).toBe("b");
   });
 
+  it("reads names out of a normal sentence", () => {
+    const r = parseRequest("make me a post for kaleb johnson, corey kiner, and audric estime being the best waiver pickups.", pool);
+    expect(r.template).toBe("waiver");
+    expect(r.matches.map((m) => m.player?.id)).toEqual(["kjohn", "kiner", "estime"]);
+    expect(parseRequest("kaleb johnson corey kiner audric estime waiver post", pool).matches.map((m) => m.player?.id)).toEqual(["kjohn", "kiner", "estime"]);
+    expect(parseRequest("best waiver adds this week are estime and kiner", pool).matches.map((m) => m.player?.id)).toEqual(["estime", "kiner"]);
+    const s = parseRequest("should i start puka or jamarr chase this week", pool);
+    expect(s.template).toBe("start_sit");
+    expect(s.matches.map((m) => m.player?.id)).toEqual(["nacua", "chase"]);
+  });
+
+  it("never turns ordinary words into players", () => {
+    const withWords = [...pool, P("wl", "Will Levis", "QB", "TEN", 14), P("tb", "Tyler Best", "WR", "XX", 0.2)];
+    expect(parseRequest("this will be the best buy low: estime", withWords).matches.map((m) => m.player?.id)).toEqual(["estime"]);
+  });
+
   it("reads a whole request", () => {
     const r = parseRequest("waiver post Estime, Kaleb Johnson, Kiner", pool);
     expect(r.template).toBe("waiver");
