@@ -1100,3 +1100,7 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 - New `/lab/compare` (`src/routes/lab.compare.tsx`, `src/lib/lab-compare.ts`, `tests/lab-compare.test.ts`): up to 4 players in the URL (`ids`, `mode=qb`, `window=3|5`, `qbs`). Stats: every free stat at least one player has (PPR, projection, targets, target/air share, WOPR, catches, yards, aDOT, YAC, carries, carry share, touches, QB attempts/CPOE, snaps, xFP, TDs, red-zone looks, games), best per row in green. QB splits: QBs from each player's splits (most shared first, default top 2–3), a points-a-game headline table then a stat × QB card per player. Registered in `lab-tools.ts` (Key group, standalone), linked from QB splits ("Compare him with teammates by QB").
 - `src/routeTree.gen.ts`: hand-added `/lab/compare` (Lovable will regenerate in its own format).
 - whats-new line added.
+
+## 2026-11-11 (later) — "Make a post" box up front (phone session)
+
+- Cory couldn't find the box: it only lived inside Content studio → Social cards, and the studio opens on Model picks. New `MakePostBox` (make-post.tsx) now sits on the Creator home (`center-overview.tsx`, `onMake`) and at the top of every Content studio tab except Social cards (which has the full box). Typing there opens Social cards with the request (`admin.creator.tsx` `sendRequest` → `ContentStudio initialRequest` → `GraphicBuilder request` → `MakePost initialText`, run once the player pool loads). Changing tabs by hand clears the request (`go`).

@@ -8,11 +8,12 @@ import { PlayerPhoto } from './player-photo';
 import type { StudioTab } from './workspace';
 import { templateInfo, type GraphicTemplate } from './graphic-model';
 import { LoadingLine } from "@/components/loading";
+import { MakePostBox } from "./make-post";
 
 /** The posts creators make most, one tap from the desk. */
 const QUICK: GraphicTemplate[] = ['waiver','booms','top_performers','smash','tough','start_sit','buy_low','sell_high'];
 
-export default function CenterOverview({onTab,onQuick}:{onTab:(tab:StudioTab)=>void; onQuick?:(template:GraphicTemplate)=>void}) {
+export default function CenterOverview({onTab,onQuick,onMake}:{onTab:(tab:StudioTab)=>void; onQuick?:(template:GraphicTemplate)=>void; onMake?:(text:string)=>void}) {
  const q=useQuery({queryKey:['creator','personal-boards'],queryFn:()=>getPersonalRankingBoards(),staleTime:15_000});
  const snapshot=useQuery({queryKey:['guest-lab','ppr'],queryFn:()=>getGuestLab({data:{preset:'ppr'}}),staleTime:60_000});
  const mine=q.data?.boards.filter(b=>b.creator_id===q.data?.userId)??[];
@@ -21,6 +22,7 @@ export default function CenterOverview({onTab,onQuick}:{onTab:(tab:StudioTab)=>v
  const leaders=[...(data?.pool.players??[])].sort((a,b)=>b.week-a.week).slice(0,4);
  const desks=[{key:'rankings',title:'Rankings desk',label:'01 / EDITORIAL',detail:'Personal boards · Tiers · Player notes',icon:ListOrdered,tone:'text-lab'}, {key:'content',title:'Content studio',label:'02 / PRODUCTION',detail:'Social cards · Trades · Game posts',icon:Wand2,tone:'text-dynasty'}, {key:'intel',title:'Research desk',label:'03 / INTELLIGENCE',detail:'Player dossiers · Metric explorer · CSV',icon:Database,tone:'text-success'}, {key:'library',title:'Your library',label:'04 / ARCHIVE',detail:'Saved graphics · Presentations',icon:History,tone:'text-foreground'}] as const;
  return <div className="min-w-0"><div className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-6"><div><p className="text-xs font-bold uppercase text-lab">{q.data?.admin?'Executive desk':'Creator desk'}</p><h2 className="mt-2 font-display text-4xl uppercase">Your workspace</h2></div><div className="creator-editorial-counts flex flex-wrap gap-6 sm:gap-10">{[[mine.length,'Personal boards','text-foreground'],[mine.filter(b=>b.publishedRevision!==null).length,'Published','text-success'],[q.data?.admin?pending.length:mine.filter(b=>b.status==='pending').length,'In review','text-dynasty']].map(([n,label,tone])=><div key={String(label)}><strong className={`font-mono text-3xl font-bold ${tone}`}>{q.isPending?'—':q.isError?'—':n}</strong><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}</div></div>
+ {onMake&&<MakePostBox className="mt-6" onMake={onMake}/>}
  {onQuick&&<section className="creator-quick mt-6" aria-label="Quick create"><div className="mb-3 flex items-baseline justify-between gap-3"><p className="text-[11px] font-bold uppercase tracking-[0.22em] text-dynasty">Quick create</p><span className="text-xs text-muted-foreground">Pick a topic · players come next</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{QUICK.map(t=>{const info=templateInfo(t);return <Button key={t} variant="ghost" onClick={()=>onQuick(t)} className="creator-quick-tile h-auto min-w-0 flex-col items-start justify-start gap-1 whitespace-normal px-3.5 py-3 text-left"><span className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{info.category}</span><span className="font-display text-[19px] uppercase leading-[1.02]">{info.title}</span></Button>;})}</div></section>}
  {q.isError&&<div role="alert" className="flex items-center gap-3 py-4 text-sm">Your boards couldn’t load.<Button variant="outline" size="sm" onClick={()=>void q.refetch()}><RefreshCw/>Retry</Button></div>}
  {q.data?.admin&&pending.length>0&&<div className="my-6 flex flex-wrap items-center justify-between gap-4 border-y border-dynasty/40 bg-dynasty/5 px-4 py-5"><div className="flex items-center gap-3"><ClipboardCheck className="h-7 w-7 text-dynasty"/><div><h3 className="text-2xl">{pending.length} {pending.length===1?'board':'boards'} awaiting approval</h3><p className="text-sm text-muted-foreground">Editorial review</p></div></div><Button onClick={()=>onTab('review')}>Review boards<ArrowUpRight/></Button></div>}

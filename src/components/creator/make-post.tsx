@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Sparkles, ThumbsDown, ThumbsUp, Info, Wand2 } from "lucide-react";
 import type { LabPlayer } from "@/lib/lab";
 import { Button } from "@/components/ui/button";
@@ -12,14 +12,22 @@ import { parseRequest, playersFor, type NameMatch, type SelectionBrief } from ".
  * post. Names that could be two players come back as choices to tap; a missing
  * topic comes back as topic chips. Nothing is saved or posted by itself.
  */
-export function MakePost({ players, disabled, onBuild }: { players: LabPlayer[]; disabled: boolean; onBuild: (template: GraphicTemplate, chosen: LabPlayer[]) => void }) {
-  const [text, setText] = useState("");
+export function MakePost({ players, disabled, onBuild, initialText }: { players: LabPlayer[]; disabled: boolean; onBuild: (template: GraphicTemplate, chosen: LabPlayer[]) => void; initialText?: string | undefined }) {
+  const [text, setText] = useState(initialText ?? "");
+  const ran = useRef(false);
   const [topic, setTopic] = useState<GraphicTemplate | null>(null);
   const [matches, setMatches] = useState<NameMatch[] | null>(null);
   const [asked, setAsked] = useState(false);
 
-  function read() {
-    const req = parseRequest(text, players);
+  // A request typed on the studio's front box runs as soon as the player pool is in.
+  useEffect(() => {
+    if (ran.current || disabled || !initialText?.trim() || !players.length) return;
+    ran.current = true;
+    read(initialText);
+  }, [disabled, initialText, players.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function read(from = text) {
+    const req = parseRequest(from, players);
     setTopic(req.template);
     setMatches(req.matches);
     setAsked(true);
@@ -49,7 +57,7 @@ export function MakePost({ players, disabled, onBuild }: { players: LabPlayer[];
     <p className="flex items-center gap-2 font-semibold"><Wand2 className="h-4 w-4 text-dynasty" />Make a post</p>
     <textarea aria-label="Describe the post" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && text.trim()) { e.preventDefault(); read(); } }}
       placeholder={'e.g. "waiver post Estime, Kaleb Johnson, Kiner" or "start/sit Chase vs Nacua"'} rows={2} className="w-full rounded-md border border-border bg-surface p-2 text-sm" />
-    <Button className="w-full" disabled={disabled || !text.trim()} onClick={read}><Sparkles className="h-4 w-4" />Make it</Button>
+    <Button className="w-full" disabled={disabled || !text.trim()} onClick={() => read()}><Sparkles className="h-4 w-4" />Make it</Button>
     {asked && !topic && <div className="space-y-1"><p className="text-xs font-semibold">What kind of post?</p><div className="flex flex-wrap gap-1">{GRAPHIC_TEMPLATES.map((t) => <Button key={t.key} size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => chooseTopic(t.key)}>{t.title}</Button>)}</div></div>}
     {asked && matches && !matches.length && <p className="text-xs text-muted-foreground">No player names found in that. Add who you want on it.</p>}
     {unclear.map(({ m, i }) => <div key={`${m.query}-${i}`} className="space-y-1">
@@ -115,4 +123,16 @@ export function TalkingPointsPanel({ players, points }: { players: LabPlayer[]; 
       </div>;
     })}
   </section>;
+}
+
+/** The front "Make a post" box (Creator home, every studio tab): hands the typed request to the Social cards builder. */
+export function MakePostBox({ onMake, className = "" }: { onMake: (text: string) => void; className?: string }) {
+  const [text, setText] = useState("");
+  const go = () => { const t = text.trim(); if (t) { onMake(t); setText(""); } };
+  return <form className={`space-y-2 rounded-md border border-dynasty/50 bg-dynasty/5 p-3 ${className}`} onSubmit={(e) => { e.preventDefault(); go(); }}>
+    <p className="flex items-center gap-2 font-semibold"><Wand2 className="h-4 w-4 text-dynasty" />Make a post</p>
+    <textarea aria-label="Describe the post" value={text} maxLength={300} rows={2} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } }}
+      placeholder={'e.g. "waiver post Estime, Kaleb Johnson, Kiner" or "stat sheet Puka"'} className="w-full rounded-md border border-border bg-surface p-2 text-sm" />
+    <Button type="submit" className="w-full" disabled={!text.trim()}><Sparkles className="h-4 w-4" />Make it</Button>
+  </form>;
 }
