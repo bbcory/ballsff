@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { statSheet } from "./stat-sheet";
 import { isOut, type LabPlayer } from "@/lib/lab";
 import type { LabIntel, UsageWeek } from "@/lib/lab-boards";
 
@@ -16,6 +17,7 @@ export const GRAPHIC_TEMPLATES = [
   { key: "risers", question: "Who's moving up, and why?", title: "Players on the rise", category: "Rankings", tone: "lab", cta: "Follow ranking movement and the reasons behind it." },
   { key: "playoffs", question: "Who wins you weeks 15–17?", title: "Fantasy playoff targets", category: "Long view", tone: "dynasty", cta: "Build for the playoff run with BB Sports intel." },
   { key: "spotlight", question: "What's the full picture on one player?", title: "Player deep dive", category: "Deep dive", tone: "lab", cta: "Your players. The full picture. Free on BB Sports." },
+  { key: "stat_sheet", question: "What do the numbers say about one player?", title: "Player stat sheet", category: "Deep dive", tone: "lab", cta: "Every number that matters. Free on BB Sports." },
   { key: "outlook", question: "Now, the season and the future?", title: "Fantasy outlook", category: "Full outlook", tone: "dynasty", cta: "Now, the season and the future. All on BB Sports." },
   { key: "start_sit", question: "Player A or player B?", title: "Who gets the start?", category: "Start / Sit", tone: "lab", cta: "Compare the matchup, the workload and the upside." },
   { key: "waiver_tiers", question: "How do this week's adds stack up?", title: "Waiver tier sheet", category: "Roster moves", tone: "dynasty", cta: "Your Tuesday shortlist. Free on BB Sports." },
@@ -92,6 +94,7 @@ export const RATING_SCALES: Record<GraphicTemplate, { name: string; labels: stri
   plays: { name: "Confidence", labels: ["Lean", "Like", "Love", "Lock", "Max confidence"] },
   risers: { name: "Rise level", labels: ["Watch", "Rising", "Surging", "Breakout", "Must-roster"] },
   playoffs: { name: "Target level", labels: ["Nice-to-have", "Useful", "Target", "Priority", "League-winner"] },
+  stat_sheet: { name: "Outlook", labels: ["Fade", "Cautious", "Steady", "Rising", "Elite"] },
   spotlight: { name: "Outlook", labels: ["Fade", "Cautious", "Steady", "Rising", "Elite"] },
   outlook: { name: "Overall outlook", labels: ["Fade", "Cautious", "Steady", "Rising", "Elite"] },
   start_sit: { name: "Confidence", labels: ["Coin flip", "Lean", "Confident", "Strong", "No-brainer"] },
@@ -231,6 +234,10 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
   if (template === "waiver_tiers") return cardContext(player, intel, "waiver", week);
   if (template === "matchup_tiers") return cardContext(player, intel, "plays", week);
   if (template === "superlatives") return cardContext(player, intel, "top_performers", week);
+  if (template === "stat_sheet") {
+    const sheet = statSheet(player, intel);
+    return { headline: sheet.headline, sections: sheet.sections as CardSection[], facts: { name: player.name, last: player.name.split(" ").slice(1).join(" ") || player.name, pos: player.pos, team: player.team, opp: player.opp, ppg: player.ppg, injury: player.injury || undefined } };
+  }
   if (template === "shock") {
     const row = weekEvidence(player, intel, week).game;
     const value = recordedShockStat(player, intel, week, stat);

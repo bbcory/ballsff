@@ -4,6 +4,7 @@ import type { LabPlayer } from "@/lib/lab";
 import { Button } from "@/components/ui/button";
 import { GRAPHIC_TEMPLATES, type GraphicTemplate } from "./graphic-model";
 import { PlayerPhoto } from "./player-photo";
+import type { TalkingPoints } from "./stat-sheet";
 import { parseRequest, playersFor, type NameMatch, type SelectionBrief } from "./post-request";
 
 /**
@@ -82,6 +83,35 @@ export function SelectionCase({ briefs }: { briefs: SelectionBrief[] }) {
           <ChevronDown className={`h-4 w-4 shrink-0 transition ${on ? "rotate-180" : ""}`} />
         </button>
         {on && <ul className="space-y-1.5 border-t border-border px-3 py-2">{b.points.map((p, i) => { const t = TONE[p.tone]; return <li key={i} className="flex gap-2 text-xs"><t.Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${t.cls}`} aria-label={t.label} /><span>{p.text}</span></li>; })}</ul>}
+      </div>;
+    })}
+  </section>;
+}
+
+/**
+ * Talking points for the chosen players: free stats with how they rank, then
+ * PFF charting (routes, per-route rates, grades) marked as "say it, don't post
+ * it" — PFF is licensed, so it never goes on the image.
+ */
+export function TalkingPointsPanel({ players, points }: { players: LabPlayer[]; points: Map<string, TalkingPoints> }) {
+  const [open, setOpen] = useState<string | null>(players[0]?.id ?? null);
+  if (!players.length) return null;
+  return <section aria-label="Talking points" className="space-y-2 rounded-md border border-border p-3">
+    <p className="flex items-center gap-2 font-semibold"><Info className="h-4 w-4 text-dynasty" />Talking points</p>
+    <p className="text-[11px] text-muted-foreground">For you to say, not on the graphic. PFF numbers stay off posted images.</p>
+    {players.map((p) => {
+      const tp = points.get(p.id); const on = open === p.id;
+      if (!tp || (!tp.free.length && !tp.pff.length)) return null;
+      return <div key={p.id} className="rounded-md border border-border bg-surface">
+        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left" aria-expanded={on} onClick={() => setOpen(on ? null : p.id)}>
+          <PlayerPhoto player={p} className="h-7 w-7" /><span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</span>
+          <span className="text-[11px] text-muted-foreground">{tp.free.length + tp.pff.length} points</span><ChevronDown className={`h-4 w-4 shrink-0 transition ${on ? "rotate-180" : ""}`} />
+        </button>
+        {on && <div className="space-y-2 border-t border-border px-3 py-2">
+          {tp.free.length > 0 && <ul className="space-y-1.5">{tp.free.map((t, i) => <li key={i} className="text-xs">• {t}</li>)}</ul>}
+          {tp.pff.length > 0 && <div><p className="text-[10px] font-bold uppercase text-warning">PFF · say it, don't post it</p><ul className="mt-1 space-y-1.5">{tp.pff.map((t, i) => <li key={i} className="text-xs">• {t}</li>)}</ul></div>}
+          {!tp.hasPff && <p className="text-[11px] text-muted-foreground">No PFF charting for him yet (or the PFF switch in Site Admin is off).</p>}
+        </div>}
       </div>;
     })}
   </section>;

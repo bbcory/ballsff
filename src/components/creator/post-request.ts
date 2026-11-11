@@ -35,6 +35,7 @@ const TOPIC_WORDS: [GraphicTemplate, RegExp][] = [
   ["top_performers", /top performers?|best games?|studs? of the week/],
   ["risers", /risers?|rising|on the rise|moving up/],
   ["playoffs", /playoffs?|weeks? 15|championship/],
+  ["stat_sheet", /stat ?sheet|stats? (post|card|graphic)|numbers on|all (his|the) stats|target share|routes?|advanced stats/],
   ["outlook", /outlook|rest of (the )?season|dynasty/],
   ["spotlight", /deep dive|spotlight|breakdown|full picture/],
   ["plays", /my plays|favorite starts|plays of the week|\bplays\b/],
@@ -58,7 +59,7 @@ const bare = (s: string) => norm(s).replace(SUFFIX, "").replace(/\s+/g, " ").tri
 const FILLER = new Set(("post posts make me a an the for of on with and or vs versus about do give create build tiktok x graphic graphics please " +
   "waiver waivers wire tiers tier sheet pickup pickups add adds grab claim start sit buy sell low high smash matchup matchups watch tough fade panic meter " +
   "booms boom duds dud top performers performer risers riser rising playoff playoffs targets target outlook rest season dynasty deep dive spotlight breakdown " +
-  "my plays play week weekly this these guys players player who should i is are qb rb wr te fantasy football nfl em 'em unsung superlatives one stat shock crazy " +
+  "stat stats sheet numbers advanced share routes route card my plays play week weekly this these guys players player who should i is are qb rb wr te fantasy football nfl em 'em unsung superlatives one stat shock crazy " +
   "being be been best good great top bottom worst why because as at in to from that it its they them their he his him so than then up down new now today tonight next last " +
   "can could would will might must just really very more most less all any some every each other others guy dudes options option names pick picks").split(" "));
 
@@ -287,7 +288,7 @@ export function selectionBrief(input: BriefInput): SelectionBrief[] {
 
 /** How many players the topic holds (start/sit is a pair, deep dives one). */
 export function playersFor(template: GraphicTemplate) {
-  return template === "start_sit" ? 2 : template === "spotlight" || template === "outlook" || template === "shock" ? 1 : 5;
+  return template === "start_sit" ? 2 : template === "spotlight" || template === "outlook" || template === "shock" || template === "stat_sheet" ? 1 : 5;
 }
 
 export const topicTitle = (t: GraphicTemplate) => templateInfo(t).title;

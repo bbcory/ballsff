@@ -29,7 +29,7 @@ const ROS: GraphicTemplate[] = ["waiver", "waiver_tiers", "risers", "buy_low", "
 /** How many players each kind of post shows. */
 export function slotSize(kind: GraphicTemplate) {
   if (kind === "start_sit") return 2;
-  if (kind === "spotlight" || kind === "outlook" || kind === "shock") return 1;
+  if (kind === "spotlight" || kind === "outlook" || kind === "shock" || kind === "stat_sheet") return 1;
   if (kind === "waiver_tiers" || kind === "matchup_tiers") return 5;
   return 4;
 }

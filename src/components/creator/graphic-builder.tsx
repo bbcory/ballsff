@@ -23,7 +23,8 @@ import { PlayerPicker } from "./player-picker";
 import { PlayerPhoto } from "./player-photo";
 import { CoverSlide } from "./cover-slide";
 import { TalkBoardPanel } from "./talk-board";
-import { MakePost, SelectionCase } from "./make-post";
+import { MakePost, SelectionCase, TalkingPointsPanel } from "./make-post";
+import { talkingPoints } from "./stat-sheet";
 import { selectionBrief, type SelectionBrief } from "./post-request";
 import { cardFacts, cardTrend, type TalkBoard, type TalkSection } from "./talk-board-model";
 import { playerPhotoSources } from "@/lib/player-photo";
@@ -100,7 +101,7 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
     setAutoFill(false);
     if (!config.ids.length) fillSlate();
   }, [autoFill, q.data]);
-  const maxPlayers = config.template === "shock" ? 1 : config.template === "spotlight" || config.template === "outlook" ? 1 : config.template === "start_sit" ? 2 : 5;
+  const maxPlayers = config.template === "shock" ? 1 : config.template === "spotlight" || config.template === "outlook" || config.template === "stat_sheet" ? 1 : config.template === "start_sit" ? 2 : 5;
   const recap = config.template === "booms" || config.template === "duds" || config.template === "top_performers" || config.template === "shock" || config.template === "superlatives";
   const weeks = [...new Set(Object.values(intel?.usage ?? {}).flatMap((u) => u.map((w) => w.w)))].sort((a, b) => b - a);
   const partial = new Set(intel?.partialWeeks ?? []);
@@ -202,7 +203,7 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
     const cases = selectionBrief({ template, chosen: picked, players, intel, forecasts: fc, week, now: Date.now() });
     changeTemplate(template);
     update({
-      ids: picked.map((p) => p.id), week, layout: "editorial",
+      ids: picked.map((p) => p.id), week, layout: template === "stat_sheet" ? "stack" : "editorial",
       calls: Object.fromEntries(cases.map((c) => [c.id, c.call])),
       whys: Object.fromEntries(cases.filter((c) => c.why).map((c) => [c.id, c.why.slice(0, 160)])),
       groups: template === "start_sit" && picked.length === 2 ? [{ label: "Start", ids: [picked[0]!.id] }, { label: "Sit", ids: [picked[1]!.id] }] : [],
@@ -217,7 +218,7 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
     setAutoFill(true);
   }
   function update(patch: Partial<GraphicConfig>) { setConfig((c) => ({ ...c, ...patch })); }
-  function changeTemplate(template: GraphicTemplate) { update({ template, headline: templateInfo(template).title, ids: [], notes: {}, tags: {}, ratings: {}, calls: {}, whys: {}, groups: [], caption: "", highlights: [], gameId: template === "top_performers" ? "latest" : "" }); }
+  function changeTemplate(template: GraphicTemplate) { update({ template, headline: templateInfo(template).title, ids: [], notes: {}, tags: {}, ratings: {}, calls: {}, whys: {}, groups: [], caption: "", highlights: [], gameId: template === "top_performers" ? "latest" : "", ...(template === "stat_sheet" ? { layout: "stack" as const } : {}) }); }
   function move(index: number, direction: number) { const ids = [...config.ids]; const other = ids[index + direction], current = ids[index]; if (!other || !current) return; ids[index] = other; ids[index + direction] = current; update({ ids }); }
   async function save(copy = false) {
     if (!chosen.length || saving) return; setSaving(true);
@@ -314,6 +315,7 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
     <div className="space-y-3"><Input aria-label="Graphic headline" value={config.headline} maxLength={100} onChange={(e) => update({ headline: e.target.value })} /><textarea aria-label="Graphic subheading" placeholder="Your opening take…" value={config.caption} maxLength={280} onChange={(e) => update({ caption: e.target.value })} className="min-h-20 w-full rounded-md border border-border bg-surface p-3 text-sm" /></div>
     <CoverSlide title={config.headline || info.title} kicker={gameMode ? gameLabel : `Week ${recap ? config.week : (q.data?.pool.week ?? config.week)} · Fantasy football`} players={chosen.map((p) => { const w = intel?.usage[p.id]?.find((u) => u.w === config.week); return { player: p, stat: recap ? (w ? `${w.ppr.toFixed(1)} PTS` : "") : `${p.week.toFixed(1)} PROJ` }; })} />
     <SelectionCase briefs={brief.filter((b) => config.ids.includes(b.id))} />
+    <TalkingPointsPanel players={chosen} points={new Map(chosen.map((p) => [p.id, talkingPoints(p, intel, players)]))} />
     <TalkBoardPanel board={talkBoard} />
     <div className="divide-y divide-border">{chosen.map((p, i) => <div key={p.id} className="space-y-2 py-3"><div className="flex items-center gap-2"><PlayerPhoto player={p} className="h-12 w-12 shrink-0" /><span className="min-w-0 flex-1 truncate text-sm font-semibold">{i + 1}. {p.name}</span><Button size="icon" variant="ghost" aria-label={`Move ${p.name} up`} title="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Move ${p.name} down`} title="Move down" disabled={i === chosen.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => update({ ids: config.ids.filter((id) => id !== p.id) })}><X className="h-4 w-4" /></Button></div><div className="space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">{RATING_SCALES[config.template].name}</p><div className="flex flex-wrap gap-1" role="group" aria-label={`${p.name} ${RATING_SCALES[config.template].name}`}>{(config.template === "panic" ? [...PANIC_CALLS] : [1, 2, 3, 4, 5]).map((r) => <Button key={String(r)} size="sm" variant={ratingOf(p) === r ? "secondary" : "outline"} className="h-7 px-2 text-[11px]" aria-pressed={ratingOf(p) === r} onClick={() => update({ ratings: { ...config.ratings, [p.id]: r as GraphicRating } })}>{ratingLabel(config.template, r as GraphicRating)}</Button>)}</div></div><div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase text-muted-foreground">Your take</span><Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => redraft(p)}><RefreshCw className="h-3 w-3" />Re-draft</Button></div><textarea aria-label={`${p.name} commentary`} maxLength={320} value={summaryOf(p)} onChange={(e) => update({ notes: { ...config.notes, [p.id]: e.target.value } })} className="min-h-20 w-full rounded-md border border-border bg-surface p-2 text-xs" /></div>)}</div>
     {config.template === "outlook" && chosen[0] && (() => { const tiles = outlookModel(chosen[0], intel, players, ageQ.data ?? null).horizons.flatMap((h) => h.tiles.map((t) => ({ ...t, h: h.title }))); return <div className="space-y-2"><p className="text-[10px] font-bold uppercase text-dynasty">Highlight up to 4 · {config.highlights.length}/4</p><div className="flex flex-wrap gap-1" role="group" aria-label="Outlook highlights">{tiles.map((t) => { const on = config.highlights.includes(t.key); return <Button key={t.key} size="sm" variant={on ? "secondary" : "outline"} aria-pressed={on} className={`h-auto whitespace-normal px-2 py-1 text-left text-[11px] ${on ? "border-dynasty" : ""}`} disabled={!on && config.highlights.length >= 4} onClick={() => update({ highlights: on ? config.highlights.filter((k) => k !== t.key) : [...config.highlights, t.key] })}><span className="text-muted-foreground">{t.h} ·</span> {t.label}</Button>; })}</div>{ageQ.isSuccess && ageQ.data.age === null && <p className="text-xs text-muted-foreground">No recorded age for this player, so the dynasty section is hidden.</p>}</div>; })()}
