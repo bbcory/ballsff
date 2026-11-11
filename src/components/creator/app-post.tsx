@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GRAPHIC_LOOKS } from "./graphic-model";
 import { CreatorStage } from "./stage";
+import { TalkBoardPanel } from "./talk-board";
+import { appBoard } from "./talk-board-model";
 import type { CalendarApiRef } from "./calendar-api";
 
 const BLANK: AppPost = appPostSchema.parse({ kind: "app_post", type: "feature", sport: "all", headline: "New on BB Sports", kicker: "BB Sports", caption: "", cta: "Free on the App Store: BB Sports.", bullets: ["Live scores for every sport", "Fantasy leagues and the Lab", "Player Cards from real games"] });
@@ -59,6 +61,7 @@ export default function AppPostBuilder({ initial, calendarApi }: { initial?: App
       {post.type === "scores" && <section className="space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">Games</p>{post.games.map((g, i) => <div key={`${g.away}-${g.home}-${i}`} className="flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-sm"><span className="min-w-0 flex-1 truncate">{g.away} {g.as ?? ""} · {g.home} {g.hs ?? ""} <span className="text-muted-foreground">{g.status}</span></span><Button size="icon" variant="ghost" aria-label="Move up" disabled={i === 0} onClick={() => update({ games: move(post.games, i, -1) })}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label="Remove game" onClick={() => update({ games: post.games.filter((_, j) => j !== i) })}><X className="h-4 w-4" /></Button></div>)}</section>}
       {post.type === "moment" && post.hero && <section className="space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">Stamp</p><div className="flex gap-1.5">{["On fire", "Historic", "Unreal", "Takeover"].map((h) => <Button key={h} size="sm" variant={post.hero?.heat === h ? "secondary" : "outline"} onClick={() => update({ hero: post.hero ? { ...post.hero, heat: h } : null })}>{h}</Button>)}</div></section>}
       {post.type === "feature" && <section className="space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">Points</p>{post.bullets.map((b, i) => <textarea key={i} aria-label={`Point ${i + 1}`} value={b} maxLength={120} onChange={(e) => update({ bullets: post.bullets.map((x, j) => (j === i ? e.target.value : x)) })} className="min-h-14 w-full rounded-md border border-border bg-surface p-2 text-sm" />)}</section>}
+      <TalkBoardPanel board={appBoard(post)} />
       <section className="space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">Look</p><div className="grid grid-cols-2 gap-1.5">{GRAPHIC_LOOKS.map((l) => <Button key={l.key} size="sm" variant={post.look === l.key ? "secondary" : "outline"} aria-pressed={post.look === l.key} className={`h-auto flex-col items-start whitespace-normal px-2 py-1.5 text-left ${post.look === l.key ? "border-dynasty" : ""}`} onClick={() => update({ look: l.key })}><span className="text-xs font-semibold">{l.label}</span><span className="text-[10px] font-normal text-muted-foreground">{l.detail}</span></Button>)}</div></section>
     </aside>
     <section className="min-w-0">

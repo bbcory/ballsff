@@ -22,6 +22,9 @@ import { CreatorPlayerDetail } from "./player-detail";
 import { PlayerPicker } from "./player-picker";
 import { PlayerPhoto } from "./player-photo";
 import { CoverSlide } from "./cover-slide";
+import { TalkBoardPanel } from "./talk-board";
+import { cardFacts, cardTrend, type TalkBoard, type TalkSection } from "./talk-board-model";
+import { playerPhotoSources } from "@/lib/player-photo";
 import { OutlookGraphic } from "./outlook-graphic";
 import { outlookModel } from "./outlook-model";
 import { creatorGameEvidence } from "@/lib/creator-game";
@@ -140,6 +143,27 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
   }, [summaryKey, historyAccount, user?.id, config.notes, config.template, writerReady]);
   const summaryOf = (p: LabPlayer) => config.notes[p.id] ?? (drafts[p.id]?.key === summaryKey ? drafts[p.id]?.text ?? "" : "");
   const resolvedConfig = { ...config, notes: { ...Object.fromEntries(chosen.map((p) => [p.id, summaryOf(p)])), ...config.notes } };
+  // Talk-over background: every player with his call, the big number, the card's facts and the why.
+  const boardKicker = gameMode ? gameLabel : `${info.category} · Week ${recap ? config.week : (q.data?.pool.week ?? config.week)}`;
+  const talkBoard: TalkBoard | null = chosen.length ? {
+    kicker: boardKicker,
+    title: config.headline || info.title,
+    rows: chosen.map((p) => {
+      const ctx = cardContext(p, intel, config.template, config.week, config.stat);
+      const why = config.whys[p.id] || summaryOf(p);
+      const trend = cardTrend(ctx.sections as TalkSection[]);
+      return {
+        name: p.name,
+        meta: [p.pos, p.team, !recap && p.opp ? `vs ${p.opp}` : ""].filter(Boolean).join(" · "),
+        ...(config.calls[p.id] ? { call: config.calls[p.id] } : {}),
+        value: ctx.headline.value, unit: ctx.headline.unit, note: ctx.headline.sub,
+        facts: cardFacts(ctx.sections as TalkSection[], 8, { series: !trend }),
+        ...(why ? { why } : {}),
+        ...(trend ? { trend } : {}),
+        photo: playerPhotoSources(p),
+      };
+    }),
+  } : null;
   // The content calendar's editor approves exactly what is on screen.
   if (calendarApi)
     calendarApi.current = {
@@ -268,6 +292,7 @@ export default function GraphicBuilder({ savedConfig, savedId, calendarApi }: { 
     {recap && <p className="text-xs text-muted-foreground">Candidates compare each recorded score with the projection we saved before that game; players without one use their earlier average and the card says so.</p>}{["buy_low", "sell_high", "panic"].includes(config.template) && <p className="text-xs text-muted-foreground">Research candidates, not automatic trade advice. Add your own take; no market price or injury cause is assumed.</p>}{config.template === "waiver" && <p className="text-xs text-muted-foreground">Candidates are under 50% rostered in the outside-league feed. Availability in your league may differ.</p>}{q.data && !candidates.length && <p className="text-xs text-muted-foreground">No supported candidates in this selection. Pick players manually.</p>}
     <div className="space-y-3"><Input aria-label="Graphic headline" value={config.headline} maxLength={100} onChange={(e) => update({ headline: e.target.value })} /><textarea aria-label="Graphic subheading" placeholder="Your opening take…" value={config.caption} maxLength={280} onChange={(e) => update({ caption: e.target.value })} className="min-h-20 w-full rounded-md border border-border bg-surface p-3 text-sm" /></div>
     <CoverSlide title={config.headline || info.title} kicker={gameMode ? gameLabel : `Week ${recap ? config.week : (q.data?.pool.week ?? config.week)} · Fantasy football`} players={chosen.map((p) => { const w = intel?.usage[p.id]?.find((u) => u.w === config.week); return { player: p, stat: recap ? (w ? `${w.ppr.toFixed(1)} PTS` : "") : `${p.week.toFixed(1)} PROJ` }; })} />
+    <TalkBoardPanel board={talkBoard} />
     <div className="divide-y divide-border">{chosen.map((p, i) => <div key={p.id} className="space-y-2 py-3"><div className="flex items-center gap-2"><PlayerPhoto player={p} className="h-12 w-12 shrink-0" /><span className="min-w-0 flex-1 truncate text-sm font-semibold">{i + 1}. {p.name}</span><Button size="icon" variant="ghost" aria-label={`Move ${p.name} up`} title="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Move ${p.name} down`} title="Move down" disabled={i === chosen.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => update({ ids: config.ids.filter((id) => id !== p.id) })}><X className="h-4 w-4" /></Button></div><div className="space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">{RATING_SCALES[config.template].name}</p><div className="flex flex-wrap gap-1" role="group" aria-label={`${p.name} ${RATING_SCALES[config.template].name}`}>{(config.template === "panic" ? [...PANIC_CALLS] : [1, 2, 3, 4, 5]).map((r) => <Button key={String(r)} size="sm" variant={ratingOf(p) === r ? "secondary" : "outline"} className="h-7 px-2 text-[11px]" aria-pressed={ratingOf(p) === r} onClick={() => update({ ratings: { ...config.ratings, [p.id]: r as GraphicRating } })}>{ratingLabel(config.template, r as GraphicRating)}</Button>)}</div></div><div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase text-muted-foreground">Your take</span><Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => redraft(p)}><RefreshCw className="h-3 w-3" />Re-draft</Button></div><textarea aria-label={`${p.name} commentary`} maxLength={320} value={summaryOf(p)} onChange={(e) => update({ notes: { ...config.notes, [p.id]: e.target.value } })} className="min-h-20 w-full rounded-md border border-border bg-surface p-2 text-xs" /></div>)}</div>
     {config.template === "outlook" && chosen[0] && (() => { const tiles = outlookModel(chosen[0], intel, players, ageQ.data ?? null).horizons.flatMap((h) => h.tiles.map((t) => ({ ...t, h: h.title }))); return <div className="space-y-2"><p className="text-[10px] font-bold uppercase text-dynasty">Highlight up to 4 · {config.highlights.length}/4</p><div className="flex flex-wrap gap-1" role="group" aria-label="Outlook highlights">{tiles.map((t) => { const on = config.highlights.includes(t.key); return <Button key={t.key} size="sm" variant={on ? "secondary" : "outline"} aria-pressed={on} className={`h-auto whitespace-normal px-2 py-1 text-left text-[11px] ${on ? "border-dynasty" : ""}`} disabled={!on && config.highlights.length >= 4} onClick={() => update({ highlights: on ? config.highlights.filter((k) => k !== t.key) : [...config.highlights, t.key] })}><span className="text-muted-foreground">{t.h} ·</span> {t.label}</Button>; })}</div>{ageQ.isSuccess && ageQ.data.age === null && <p className="text-xs text-muted-foreground">No recorded age for this player, so the dynasty section is hidden.</p>}</div>; })()}
     {chosen.length < maxPlayers && <PlayerPicker players={players} excluded={config.ids} onPick={(p) => update({ ids: [...config.ids, p.id] })} />}
