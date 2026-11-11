@@ -68,8 +68,10 @@ describe("start/sit tiers", () => {
 describe("other topics", () => {
   it("waivers need availability and skip fill-ins; panic needs a usual starter who went cold", () => {
     const players = pool();
-    const i = intel({}, {});
-    i.rostered = { rb16: 30, rb17: 45, wr24: 20, wr25: 80, rb18: 10 };
+    // The waiver model needs a real job (waiver-picks.ts): backs with 10+ touches, receivers with 5.5+ targets.
+    const job = (car: number, tgt: number) => [7, 8, 9].map((w) => ({ w, tgt, tgtShare: null, air: null, car, carShare: null, ppr: 10 }));
+    const i = intel({ rb16: job(13, 2), rb17: job(12, 2), wr24: job(0, 7), wr25: job(0, 8) }, {});
+    i.rostered = { rb16: 30, rb17: 40, wr24: 20, wr25: 80, rb18: 10 };
     const w = buildSlate("waiver", players, i, ctx);
     expect(w.ids).toEqual(expect.arrayContaining(["rb16", "rb17", "wr24"]));
     expect(w.ids).not.toContain("wr25");
