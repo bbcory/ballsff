@@ -100,21 +100,21 @@ const questionable = (p: LabPlayer) => /questionable|^q$/i.test(p.injury ?? "");
 const posWord = (pos: string) => (pos === "QB" ? "QBs" : pos === "RB" ? "backs" : pos === "WR" ? "receivers" : "tight ends");
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 
-function matchupLine(p: LabPlayer, intel: LabIntel | null | undefined) {
+export function matchupLine(p: LabPlayer, intel: LabIntel | null | undefined) {
   const d = defenseVs(intel, p.opp, p.pos);
   if (!d || !p.opp) return null;
   const soft = d.rank <= Math.ceil(d.of / 4), hard = d.rank > d.of - Math.ceil(d.of / 4);
   return { d, soft, hard, text: soft ? `${p.opp} gives up the ${ordinal(d.rank)}-most points to ${posWord(p.pos)}` : hard ? `${p.opp} allows the ${ordinal(d.of - d.rank + 1)}-fewest points to ${posWord(p.pos)}` : `${p.opp} is a middle-of-the-road matchup for ${posWord(p.pos)}` };
 }
 
-function formLine(p: LabPlayer, intel: LabIntel | null | undefined) {
+export function formLine(p: LabPlayer, intel: LabIntel | null | undefined) {
   const r = recentEvidence(p, intel);
   if (r.ppr === null || r.rows.length < 2) return null;
   const hot = r.ppr >= p.ppg * 1.15 + 1, cold = r.ppr <= p.ppg * 0.8 - 1;
   return { r, hot, cold, text: `${r1(r.ppr)} a game his last ${r.rows.length} (${r1(p.ppg)} on the season)` };
 }
 
-const usageLine = (p: LabPlayer, intel: LabIntel | null | undefined) => {
+export const usageLine = (p: LabPlayer, intel: LabIntel | null | undefined) => {
   const r = recentEvidence(p, intel);
   if (p.pos === "RB" && isNum(r.carries)) return `${Math.round(r.carries)} carries a game lately`;
   if ((p.pos === "WR" || p.pos === "TE") && isNum(r.targets)) return `${Math.round(r.targets)} targets a game lately`;

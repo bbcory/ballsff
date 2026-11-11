@@ -11,6 +11,11 @@ A second Claude session (from Cory's phone) pushes to `main` while a terminal se
 - Note on ESPN roster sync (`espn-roster-sync.server.ts`, from the part R sweep): players are now matched by ESPN id first; the old name match is only a fallback when the id lookup misses.
 - CI: four pushes on 11-10 went red mid-day (`7df2c50`, `a77ea61`, `711f6d2`, `2e3bb5f`); the latest push (`9d018e2`) passes tests and typecheck.
 
+## 2026-11-10 (part Z): "Make a post" from a message + "Why these picks"
+
+- New pure `components/creator/post-request.ts` (tests/post-request.test.ts): `topicFrom` (keyword → template, most specific first), `nameChunks` (splits on , and & vs or / and drops filler/topic words), `matchName` (full name → last name → first name → first-initial + last → contains → close spelling within 1–2 edits; a fantasy-relevant player beats an obscure namesake; otherwise returns up to 4 options — never guesses), `parseRequest`, and `selectionBrief` (per player: points for / context / against from waiverBoard reasons, openingFor, forecast support/against/risks, matchupLine/formLine/usageLine (now exported from post-brief.ts), recentJob snaps/shares, lock/borderline, rostered/started, market, injuries; runs the topic's own buildSlate over the full pool to say whether the model agrees and to take its call/why; START/SIT for start_sit pairs).
+- `components/creator/make-post.tsx`: `MakePost` box (top of the builder: type, Enter or Make it; tap-to-choose for unclear names, topic chips if no topic word) and `SelectionCase` panel ("Why these picks": per player call, Model agrees / Your call, expandable points). graphic-builder `buildFromMessage` sets template, ids, week (last week for recaps), calls, whys, start/sit groups; toast flags picks the model wouldn't make. Nothing saves or posts by itself. No model/API calls.
+
 ## 2026-11-10 (part Y): Talk-over backgrounds (TikTok green screen) for every content type
 
 - New `components/creator/talk-board-model.ts` (pure, tests/talk-board.test.ts) + `talk-board.tsx` (canvas painter `paintTalkBoard` 1080x1920 and `TalkBoardPanel`: page tabs, Save, Save all → camera roll in the app, zip on web).
