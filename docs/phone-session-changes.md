@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-11 — Nightly check: 11-10 changes not logged above
+
+- Lovable (gpt-engineer-app bot) restored the Lab D/ST + K streaming code in `src/lib/stream-plan.ts` (`playoffDefenseBoard`, `streamPlan`). The TikTok LIVE days change (`3a95d64`) had replaced those exports with the LIVE schedule, which broke the Lab screens until the restore (`bca5e3b` / `aa80750`). Lovable also added a note to `src/lib/AGENTS.md`: that file holds both features — never drop either set of exports.
+- Lovable regenerated `src/routeTree.gen.ts` to add the new `/games/career` page and the `api/public/hooks/espn-sweep` hook (generator's own output; same routes as the code).
+- Lovable widened `MoverWindow` in `src/lib/lab-boards.ts` to allow a 2-week window (typecheck fix).
+- Lovable applied the database changes for 0221–0224 (ESPN sweep cron, calendar Scheduled status, TikTok 5-minute times, Big moments X only) with marker migration `0225_apply_pending_0221_to_0224` (journal + snapshot included).
+- Note on ESPN roster sync (`espn-roster-sync.server.ts`, from the part R sweep): players are now matched by ESPN id first; the old name match is only a fallback when the id lookup misses.
+- CI: four pushes on 11-10 went red mid-day (`7df2c50`, `a77ea61`, `711f6d2`, `2e3bb5f`); the latest push (`9d018e2`) passes tests and typecheck.
+
 ## 2026-11-10 (part Y): Talk-over backgrounds (TikTok green screen) for every content type
 
 - New `components/creator/talk-board-model.ts` (pure, tests/talk-board.test.ts) + `talk-board.tsx` (canvas painter `paintTalkBoard` 1080x1920 and `TalkBoardPanel`: page tabs, Save, Save all → camera roll in the app, zip on web).
