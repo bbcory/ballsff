@@ -1604,6 +1604,27 @@
       "when": 1794456747586,
       "tag": "0227_power_ranking_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1794461717606,
+      "tag": "0228_chat_photo_owner_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1794461761628,
+      "tag": "0229_chat_photo_owner_check_tidy",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1794461806452,
+      "tag": "0230_chat_photo_upload_own_folder",
+      "breakpoints": true
     }
   ]
 }

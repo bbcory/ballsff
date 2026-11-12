@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
 import { Route as AskRouteImport } from './routes/ask'
-import { Route as StreamOutRouteImport } from './routes/stream.out'
 import { Route as BallerRouteImport } from './routes/baller'
 import { Route as BracketsRouteImport } from './routes/brackets'
 import { Route as CardsRouteImport } from './routes/cards'
@@ -102,6 +101,7 @@ import { Route as LabAskRouteImport } from './routes/lab.ask'
 import { Route as LabBoomBustRouteImport } from './routes/lab.boom-bust'
 import { Route as LabBreakoutsRouteImport } from './routes/lab.breakouts'
 import { Route as LabByesRouteImport } from './routes/lab.byes'
+import { Route as LabCompareRouteImport } from './routes/lab.compare'
 import { Route as LabDefensesRouteImport } from './routes/lab.defenses'
 import { Route as LabGraphsRouteImport } from './routes/lab.graphs'
 import { Route as LabHandcuffsRouteImport } from './routes/lab.handcuffs'
@@ -113,7 +113,6 @@ import { Route as LabPlayoffsRouteImport } from './routes/lab.playoffs'
 import { Route as LabPointsAllowedRouteImport } from './routes/lab.points-allowed'
 import { Route as LabPollsRouteImport } from './routes/lab.polls'
 import { Route as LabQbSplitsRouteImport } from './routes/lab.qb-splits'
-import { Route as LabCompareRouteImport } from './routes/lab.compare'
 import { Route as LabRangeRouteImport } from './routes/lab.range'
 import { Route as LabRankingsRouteImport } from './routes/lab.rankings'
 import { Route as LabRisersRouteImport } from './routes/lab.risers'
@@ -143,6 +142,7 @@ import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
 import { Route as StatusBodyRouteImport } from './routes/status_.body'
+import { Route as StreamOutRouteImport } from './routes/stream.out'
 import { Route as StubsIndexRouteImport } from './routes/stubs.index'
 import { Route as StubsIdRouteImport } from './routes/stubs.$id'
 import { Route as StubsNewRouteImport } from './routes/stubs.new'
@@ -242,11 +242,6 @@ import { Route as LiveUfcFighterIdRouteImport } from './routes/live.ufc.fighter.
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StreamOutRoute = StreamOutRouteImport.update({
-  id: '/stream/out',
-  path: '/stream/out',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AskRoute = AskRouteImport.update({
@@ -705,6 +700,11 @@ const LabByesRoute = LabByesRouteImport.update({
   path: '/byes',
   getParentRoute: () => LabRoute,
 } as any)
+const LabCompareRoute = LabCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => LabRoute,
+} as any)
 const LabDefensesRoute = LabDefensesRouteImport.update({
   id: '/defenses',
   path: '/defenses',
@@ -753,11 +753,6 @@ const LabPointsAllowedRoute = LabPointsAllowedRouteImport.update({
 const LabPollsRoute = LabPollsRouteImport.update({
   id: '/polls',
   path: '/polls',
-  getParentRoute: () => LabRoute,
-} as any)
-const LabCompareRoute = LabCompareRouteImport.update({
-  id: '/compare',
-  path: '/compare',
   getParentRoute: () => LabRoute,
 } as any)
 const LabQbSplitsRoute = LabQbSplitsRouteImport.update({
@@ -908,6 +903,11 @@ const PredictPicksRoute = PredictPicksRouteImport.update({
 const StatusBodyRoute = StatusBodyRouteImport.update({
   id: '/status_/body',
   path: '/status/body',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StreamOutRoute = StreamOutRouteImport.update({
+  id: '/stream/out',
+  path: '/stream/out',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StubsIndexRoute = StubsIndexRouteImport.update({
@@ -1441,7 +1441,6 @@ const LiveUfcFighterIdRoute = LiveUfcFighterIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
   '/ask': typeof AskRoute
-  '/stream/out': typeof StreamOutRoute
   '/baller': typeof BallerRoute
   '/brackets': typeof BracketsRoute
   '/cards': typeof CardsRoute
@@ -1529,6 +1528,7 @@ export interface FileRoutesByFullPath {
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
   '/lab/byes': typeof LabByesRoute
+  '/lab/compare': typeof LabCompareRoute
   '/lab/defenses': typeof LabDefensesRoute
   '/lab/graphs': typeof LabGraphsRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
@@ -1540,7 +1540,6 @@ export interface FileRoutesByFullPath {
   '/lab/points-allowed': typeof LabPointsAllowedRoute
   '/lab/polls': typeof LabPollsRoute
   '/lab/qb-splits': typeof LabQbSplitsRoute
-  '/lab/compare': typeof LabCompareRoute
   '/lab/range': typeof LabRangeRoute
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
@@ -1568,6 +1567,7 @@ export interface FileRoutesByFullPath {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/status/body': typeof StatusBodyRoute
+  '/stream/out': typeof StreamOutRoute
   '/stubs/$id': typeof StubsIdRoute
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
@@ -1671,7 +1671,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/ask': typeof AskRoute
-  '/stream/out': typeof StreamOutRoute
   '/baller': typeof BallerRoute
   '/brackets': typeof BracketsRoute
   '/cards': typeof CardsRoute
@@ -1755,6 +1754,7 @@ export interface FileRoutesByTo {
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
   '/lab/byes': typeof LabByesRoute
+  '/lab/compare': typeof LabCompareRoute
   '/lab/defenses': typeof LabDefensesRoute
   '/lab/graphs': typeof LabGraphsRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
@@ -1766,7 +1766,6 @@ export interface FileRoutesByTo {
   '/lab/points-allowed': typeof LabPointsAllowedRoute
   '/lab/polls': typeof LabPollsRoute
   '/lab/qb-splits': typeof LabQbSplitsRoute
-  '/lab/compare': typeof LabCompareRoute
   '/lab/range': typeof LabRangeRoute
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
@@ -1793,6 +1792,7 @@ export interface FileRoutesByTo {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/status/body': typeof StatusBodyRoute
+  '/stream/out': typeof StreamOutRoute
   '/stubs/$id': typeof StubsIdRoute
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
@@ -1899,7 +1899,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_league': typeof LeagueRouteRouteWithChildren
   '/ask': typeof AskRoute
-  '/stream/out': typeof StreamOutRoute
   '/baller': typeof BallerRoute
   '/brackets': typeof BracketsRoute
   '/cards': typeof CardsRoute
@@ -1987,6 +1986,7 @@ export interface FileRoutesById {
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
   '/lab/byes': typeof LabByesRoute
+  '/lab/compare': typeof LabCompareRoute
   '/lab/defenses': typeof LabDefensesRoute
   '/lab/graphs': typeof LabGraphsRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
@@ -1998,7 +1998,6 @@ export interface FileRoutesById {
   '/lab/points-allowed': typeof LabPointsAllowedRoute
   '/lab/polls': typeof LabPollsRoute
   '/lab/qb-splits': typeof LabQbSplitsRoute
-  '/lab/compare': typeof LabCompareRoute
   '/lab/range': typeof LabRangeRoute
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
@@ -2026,6 +2025,7 @@ export interface FileRoutesById {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/status_/body': typeof StatusBodyRoute
+  '/stream/out': typeof StreamOutRoute
   '/stubs/$id': typeof StubsIdRoute
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
@@ -2133,7 +2133,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ask'
-    | '/stream/out'
     | '/baller'
     | '/brackets'
     | '/cards'
@@ -2221,6 +2220,7 @@ export interface FileRouteTypes {
     | '/lab/boom-bust'
     | '/lab/breakouts'
     | '/lab/byes'
+    | '/lab/compare'
     | '/lab/defenses'
     | '/lab/graphs'
     | '/lab/handcuffs'
@@ -2232,7 +2232,6 @@ export interface FileRouteTypes {
     | '/lab/points-allowed'
     | '/lab/polls'
     | '/lab/qb-splits'
-    | '/lab/compare'
     | '/lab/range'
     | '/lab/rankings'
     | '/lab/risers'
@@ -2260,6 +2259,7 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/status/body'
+    | '/stream/out'
     | '/stubs/$id'
     | '/stubs/new'
     | '/stubs/venues'
@@ -2363,7 +2363,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/ask'
-    | '/stream/out'
     | '/baller'
     | '/brackets'
     | '/cards'
@@ -2447,6 +2446,7 @@ export interface FileRouteTypes {
     | '/lab/boom-bust'
     | '/lab/breakouts'
     | '/lab/byes'
+    | '/lab/compare'
     | '/lab/defenses'
     | '/lab/graphs'
     | '/lab/handcuffs'
@@ -2458,7 +2458,6 @@ export interface FileRouteTypes {
     | '/lab/points-allowed'
     | '/lab/polls'
     | '/lab/qb-splits'
-    | '/lab/compare'
     | '/lab/range'
     | '/lab/rankings'
     | '/lab/risers'
@@ -2485,6 +2484,7 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/status/body'
+    | '/stream/out'
     | '/stubs/$id'
     | '/stubs/new'
     | '/stubs/venues'
@@ -2590,7 +2590,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_league'
     | '/ask'
-    | '/stream/out'
     | '/baller'
     | '/brackets'
     | '/cards'
@@ -2678,6 +2677,7 @@ export interface FileRouteTypes {
     | '/lab/boom-bust'
     | '/lab/breakouts'
     | '/lab/byes'
+    | '/lab/compare'
     | '/lab/defenses'
     | '/lab/graphs'
     | '/lab/handcuffs'
@@ -2689,7 +2689,6 @@ export interface FileRouteTypes {
     | '/lab/points-allowed'
     | '/lab/polls'
     | '/lab/qb-splits'
-    | '/lab/compare'
     | '/lab/range'
     | '/lab/rankings'
     | '/lab/risers'
@@ -2717,6 +2716,7 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/status_/body'
+    | '/stream/out'
     | '/stubs/$id'
     | '/stubs/new'
     | '/stubs/venues'
@@ -2823,7 +2823,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
   AskRoute: typeof AskRoute
-  StreamOutRoute: typeof StreamOutRoute
   BallerRoute: typeof BallerRoute
   BracketsRoute: typeof BracketsRoute
   CardsRoute: typeof CardsRoute
@@ -2862,6 +2861,7 @@ export interface RootRouteChildren {
   PredictMiniRoute: typeof PredictMiniRouteWithChildren
   PredictPicksRoute: typeof PredictPicksRoute
   StatusBodyRoute: typeof StatusBodyRoute
+  StreamOutRoute: typeof StreamOutRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   WrappedLeagueIdRoute: typeof WrappedLeagueIdRoute
   LiveIndexRoute: typeof LiveIndexRoute
@@ -2928,13 +2928,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof LeagueRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/stream/out': {
-      id: '/stream/out'
-      path: '/stream/out'
-      fullPath: '/stream/out'
-      preLoaderRoute: typeof StreamOutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ask': {
@@ -3574,6 +3567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabByesRouteImport
       parentRoute: typeof LabRoute
     }
+    '/lab/compare': {
+      id: '/lab/compare'
+      path: '/compare'
+      fullPath: '/lab/compare'
+      preLoaderRoute: typeof LabCompareRouteImport
+      parentRoute: typeof LabRoute
+    }
     '/lab/defenses': {
       id: '/lab/defenses'
       path: '/defenses'
@@ -3642,13 +3642,6 @@ declare module '@tanstack/react-router' {
       path: '/polls'
       fullPath: '/lab/polls'
       preLoaderRoute: typeof LabPollsRouteImport
-      parentRoute: typeof LabRoute
-    }
-    '/lab/compare': {
-      id: '/lab/compare'
-      path: '/compare'
-      fullPath: '/lab/compare'
-      preLoaderRoute: typeof LabCompareRouteImport
       parentRoute: typeof LabRoute
     }
     '/lab/qb-splits': {
@@ -3859,6 +3852,13 @@ declare module '@tanstack/react-router' {
       path: '/status/body'
       fullPath: '/status/body'
       preLoaderRoute: typeof StatusBodyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stream/out': {
+      id: '/stream/out'
+      path: '/stream/out'
+      fullPath: '/stream/out'
+      preLoaderRoute: typeof StreamOutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stubs/': {
@@ -4765,6 +4765,7 @@ interface LabRouteChildren {
   LabBoomBustRoute: typeof LabBoomBustRoute
   LabBreakoutsRoute: typeof LabBreakoutsRoute
   LabByesRoute: typeof LabByesRoute
+  LabCompareRoute: typeof LabCompareRoute
   LabDefensesRoute: typeof LabDefensesRoute
   LabGraphsRoute: typeof LabGraphsRoute
   LabHandcuffsRoute: typeof LabHandcuffsRoute
@@ -4776,7 +4777,6 @@ interface LabRouteChildren {
   LabPointsAllowedRoute: typeof LabPointsAllowedRoute
   LabPollsRoute: typeof LabPollsRoute
   LabQbSplitsRoute: typeof LabQbSplitsRoute
-  LabCompareRoute: typeof LabCompareRoute
   LabRangeRoute: typeof LabRangeRoute
   LabRankingsRoute: typeof LabRankingsRoute
   LabRisersRoute: typeof LabRisersRoute
@@ -4800,6 +4800,7 @@ const LabRouteChildren: LabRouteChildren = {
   LabBoomBustRoute: LabBoomBustRoute,
   LabBreakoutsRoute: LabBreakoutsRoute,
   LabByesRoute: LabByesRoute,
+  LabCompareRoute: LabCompareRoute,
   LabDefensesRoute: LabDefensesRoute,
   LabGraphsRoute: LabGraphsRoute,
   LabHandcuffsRoute: LabHandcuffsRoute,
@@ -4811,7 +4812,6 @@ const LabRouteChildren: LabRouteChildren = {
   LabPointsAllowedRoute: LabPointsAllowedRoute,
   LabPollsRoute: LabPollsRoute,
   LabQbSplitsRoute: LabQbSplitsRoute,
-  LabCompareRoute: LabCompareRoute,
   LabRangeRoute: LabRangeRoute,
   LabRankingsRoute: LabRankingsRoute,
   LabRisersRoute: LabRisersRoute,
@@ -4877,7 +4877,6 @@ const PredictMiniRouteWithChildren = PredictMiniRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
   AskRoute: AskRoute,
-  StreamOutRoute: StreamOutRoute,
   BallerRoute: BallerRoute,
   BracketsRoute: BracketsRoute,
   CardsRoute: CardsRoute,
@@ -4916,6 +4915,7 @@ const rootRouteChildren: RootRouteChildren = {
   PredictMiniRoute: PredictMiniRouteWithChildren,
   PredictPicksRoute: PredictPicksRoute,
   StatusBodyRoute: StatusBodyRoute,
+  StreamOutRoute: StreamOutRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   WrappedLeagueIdRoute: WrappedLeagueIdRoute,
   LiveIndexRoute: LiveIndexRoute,

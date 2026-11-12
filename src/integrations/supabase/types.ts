@@ -8427,6 +8427,7 @@ export type Database = {
           id: string
           note: string
           rank: number
+          stats: Json | null
           team_id: string
           week_id: string
         }
@@ -8434,6 +8435,7 @@ export type Database = {
           id?: string
           note?: string
           rank: number
+          stats?: Json | null
           team_id: string
           week_id: string
         }
@@ -8441,6 +8443,7 @@ export type Database = {
           id?: string
           note?: string
           rank?: number
+          stats?: Json | null
           team_id?: string
           week_id?: string
         }
@@ -12675,6 +12678,8 @@ export type Database = {
         Args: { tid: string; uid: string }
         Returns: boolean
       }
+      stream_recent_calls: { Args: never; Returns: Json }
+      stream_ticket_status: { Args: { ticket_id: string }; Returns: Json }
       submit_stream_question: { Args: { payload: Json }; Returns: Json }
     }
     Enums: {
