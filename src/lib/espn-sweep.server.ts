@@ -40,7 +40,7 @@ export async function sweepEspn() {
   if (state.enabled === false) return { skipped: "turned off" };
   const db = await admin();
   const S = await import("./espn-roster-sync.server");
-  const { detectTrades, tradeKey, lineupKey } = await import("./espn-sweep");
+  const { lineupKey } = await import("./espn-sweep");
   const { currentWeek } = await import("./lineup.server");
   const leagueId = await S.featuredLeagueId();
   const { season, week } = await currentWeek();
@@ -55,43 +55,9 @@ export async function sweepEspn() {
   }
   await S.syncEspnTeamNames(leagueId, plan).catch(() => []);
 
-  // Who holds whom, before (our rosters) and after (ESPN).
-  const { data: spots } = await db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId);
-  const before = new Map((spots ?? []).map((r) => [r.player_id as string, r.team_id as string]));
-  const after = new Map<string, string>();
-  for (const t of plan.teams) for (const id of Object.keys(t.espnSlots)) after.set(id, t.teamId);
-
   // 1) Trades — recorded and graded while the old rosters are still in place.
-  let tradesAdded = 0;
   // The first sweep only lines rosters up: old drift between our rosters and ESPN must not read as trades.
-  const found = state.last ? detectTrades(before, after) : [];
-  if (found.length) {
-    const keys = found.map((t) => tradeKey(season, week, t));
-    const { data: existing } = await db.from("league_trades").select("external_key").eq("league_id", leagueId).in("external_key", keys);
-    const seen = new Set((existing ?? []).map((r) => r.external_key));
-    const { publishTradeNews } = await import("./trade-news.server");
-    for (const t of found) {
-      const key = tradeKey(season, week, t);
-      if (seen.has(key)) continue;
-      const now = new Date().toISOString();
-      const { data: trade, error } = await db
-        .from("league_trades")
-        .insert({ league_id: leagueId, from_team_id: t.a, to_team_id: t.b, status: "executed", note: "Made on ESPN", created_at: now, resolved_at: now, source: "espn", external_key: key, effective_week: week })
-        .select("id")
-        .single();
-      if (error || !trade) continue;
-      await db.from("league_trade_items").insert(t.moves.map((m) => ({ trade_id: trade.id, league_id: leagueId, player_id: m.player, from_team_id: m.from, to_team_id: m.to, asset_sport: "nfl" })));
-      await publishTradeNews({
-        leagueId,
-        tradeId: trade.id,
-        teamAId: t.a,
-        teamBId: t.b,
-        sendA: t.moves.filter((m) => m.from === t.a).map((m) => m.player),
-        sendB: t.moves.filter((m) => m.from === t.b).map((m) => m.player),
-      }).catch((e) => console.error("[espn-sweep] trade grade", e));
-      tradesAdded++;
-    }
-  }
+  const { found, added: tradesAdded } = state.last ? await recordEspnTrades(leagueId, plan, season, week) : { found: [] as { moves: { player: string }[] }[], added: 0 };
 
   // 2) Pickups, drops and traded players onto the right rosters.
   const changed = plan.teams.filter((t) => t.adds.length || t.drops.length);
@@ -142,4 +108,51 @@ export async function setEspnSweep(enabled: boolean) {
   const s = await readState();
   await writeState({ ...s, enabled });
   return { enabled };
+}
+
+/**
+ * Record trades made on ESPN before rosters are rewritten: players that moved
+ * straight between two league teams both ways become a league trade (source
+ * "espn"), graded with the Trade Alert story. Used by the sweep and by the
+ * manual "Sync now" so a roster sync can never swallow a trade.
+ */
+export async function recordEspnTrades(leagueId: string, plan: RosterSyncPlan, season: number, week: number) {
+  const db = await admin();
+  const { detectTrades, tradeKey } = await import("./espn-sweep");
+  // Who holds whom, before (our rosters) and after (ESPN).
+  const { data: spots } = await db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId);
+  const before = new Map((spots ?? []).map((r) => [r.player_id as string, r.team_id as string]));
+  const after = new Map<string, string>();
+  for (const t of plan.teams) for (const id of Object.keys(t.espnSlots)) after.set(id, t.teamId);
+
+  let tradesAdded = 0;
+  const found = detectTrades(before, after);
+  if (found.length) {
+    const keys = found.map((t) => tradeKey(season, week, t));
+    const { data: existing } = await db.from("league_trades").select("external_key").eq("league_id", leagueId).in("external_key", keys);
+    const seen = new Set((existing ?? []).map((r) => r.external_key));
+    const { publishTradeNews } = await import("./trade-news.server");
+    for (const t of found) {
+      const key = tradeKey(season, week, t);
+      if (seen.has(key)) continue;
+      const now = new Date().toISOString();
+      const { data: trade, error } = await db
+        .from("league_trades")
+        .insert({ league_id: leagueId, from_team_id: t.a, to_team_id: t.b, status: "executed", note: "Made on ESPN", created_at: now, resolved_at: now, source: "espn", external_key: key, effective_week: week })
+        .select("id")
+        .single();
+      if (error || !trade) continue;
+      await db.from("league_trade_items").insert(t.moves.map((m) => ({ trade_id: trade.id, league_id: leagueId, player_id: m.player, from_team_id: m.from, to_team_id: m.to, asset_sport: "nfl" })));
+      await publishTradeNews({
+        leagueId,
+        tradeId: trade.id,
+        teamAId: t.a,
+        teamBId: t.b,
+        sendA: t.moves.filter((m) => m.from === t.a).map((m) => m.player),
+        sendB: t.moves.filter((m) => m.from === t.b).map((m) => m.player),
+      }).catch((e) => console.error("[espn-sweep] trade grade", e));
+      tradesAdded++;
+    }
+  }
+  return { found, added: tradesAdded };
 }

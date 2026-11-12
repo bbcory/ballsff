@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { suggestTeam } from "./league-history";
 import { confirmedHistoryGames, historyRosterRows, historySeason, type HistorySource } from "./espn-history";
@@ -222,4 +223,50 @@ export const importHistoryDetail = createServerFn({ method: "POST" })
     }
     await a.from("lab_cache").delete().like("key", `lore:%:${leagueId}`);
     return { season, rows: dedup.length, picks: picks.length, trades: trades.length, nextPeriod: endPeriod < lastAvailable ? endPeriod + 1 : null, totalPeriods: lastAvailable };
+  });
+
+/* ------------------------------------------------------------ ESPN trade check */
+
+const moveSchema = z.object({ player: z.string().regex(/^-?\d{1,10}$/), from: z.number().int().min(1).max(99), to: z.number().int().min(1).max(99) });
+
+/** Compare every trade ESPN knows about (activity log, transaction log, weekly rosters) with the app's, for one season. */
+export const auditEspnTradeHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid(), season: z.number().int().min(2000).max(2100).nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const a = await admin(context);
+    const { auditSeason } = await import("./espn-trade-audit.server");
+    return auditSeason(a, data.leagueId, data.season);
+  });
+
+/** Add a trade the check found missing, or one typed by hand. */
+export const addHistoryTrade = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid(), season: z.number().int().min(2000).max(2100), week: z.number().int().min(1).max(25), moves: z.array(moveSchema).min(2).max(30), origin: z.enum(["espn", "manual"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const a = await admin(context);
+    const { addTrade } = await import("./espn-trade-audit.server");
+    const { isTrade } = await import("./espn-trade-audit");
+    if (!isTrade(data.moves)) throw new Error("Each team in a trade has to give and get at least one player.");
+    return { written: await addTrade(a, data.leagueId, data.season, data.week, data.moves, data.origin) };
+  });
+
+/** Remove a trade added by the check or by hand (duplicates, mistakes). */
+export const removeHistoryTrade = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid(), season: z.number().int().min(2000).max(2100), id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const a = await admin(context);
+    const { removeTrade } = await import("./espn-trade-audit.server");
+    await removeTrade(a, data.leagueId, data.season, data.id);
+    return { ok: true };
+  });
+
+export const searchHistoryTradePlayers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid(), season: z.number().int().min(2000).max(2100), q: z.string().max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const a = await admin(context);
+    const { searchTradePlayers } = await import("./espn-trade-audit.server");
+    return searchTradePlayers(a, data.leagueId, data.season, data.q);
   });

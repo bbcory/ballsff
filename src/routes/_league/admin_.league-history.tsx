@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { getHistoryAdmin, importHistory, importHistoryDetail, saveEspnCreds, saveHistoryMapping } from "@/lib/league-history.functions";
 
 import { useActiveLeague } from "@/lib/active-league";
+import { TradeCheck } from "@/components/admin/trade-check";
 
 export const Route = createFileRoute("/_league/admin_/league-history")({
   head: () => ({
@@ -95,6 +96,7 @@ function Page() {
         {data?.source.sport === "nba" && <p className="text-xs text-muted-foreground">Daily lineup history feeds GOAT Ladder. Historical trades require confirmed transaction evidence; missing trades stay unrated.</p>}
         <p className="text-xs text-muted-foreground">Games stored: {Object.entries(data?.counts ?? {}).map(([y, n]) => `${y}: ${n}`).join(" · ") || "none"}</p>
       </section>
+      {LEAGUE && data?.source.sport === "nfl" && (data?.availableSeasons.length ?? 0) > 0 && <TradeCheck leagueId={LEAGUE} seasons={data!.availableSeasons} />}
       {rows.length > 0 && (
         <section className="mt-3 space-y-2">
           {rows.map((f) => {

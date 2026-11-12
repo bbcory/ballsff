@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "League History → Trades now has all-time trade stats: most traded players, the best players anyone traded for, every manager's trade standing, favorite partners and the most lopsided deals | /history",
   "Ask a question on stream: bbsports.app/ask now shows when the stream is live, your place in line, and the call (with the take) the moment it's answered — plus the recent calls from the stream | /ask",
   "Compare in the Lab: put up to four players on one screen for every stat we track, or pick quarterbacks and see how each player did with each one — like Jefferson, Addison and Hockenson with Cousins vs Wentz. Lab pages also have a full-screen button now for clean screenshots | /lab/compare",
   "Becoming a Baller, deeper: scouts grade your potential on draft night (the real grade shows after three seasons), training is safe or push-it with breakthroughs and setbacks, injuries can cost games or skill for good, every summer can bring an event to decide, you can get traded or ask out, free-agent offers differ (contender, max, fair deal) with bonuses and counters, and each season tells its story — MVP races against that year's real players, big games, milestones and legends you pass | /games/career",

@@ -265,6 +265,11 @@ export async function applyEspnRosters(leagueId: string, userId: string) {
     return { ...plan, renames, applied: lineups.updated > 0 || renames.length > 0, lineups, message: `Rosters already match ESPN.${renameNote} ${lineupNote(lineups)}` };
   }
 
+  // Trades first, while our rosters still show who had whom — otherwise the sync would move the players and the trade would never be recorded.
+  const { recordEspnTrades } = await import("./espn-sweep.server");
+  const { currentWeek } = await import("./lineup.server");
+  const { season, week } = await currentWeek();
+  await recordEspnTrades(leagueId, plan, season, week).catch((e) => console.error("[espn-roster-sync] trades", e));
   await writeRosterChanges(leagueId, plan);
 
   await db.from("league_transactions").insert({

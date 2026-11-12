@@ -175,7 +175,7 @@ export const claimFantasyRewards = createServerFn({ method: "POST" })
     const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
     const [{ count: moves }, { count: deals }] = await Promise.all([
       db.from("league_transactions").select("id", { count: "exact", head: true }).eq("team_id", team.id).gte("created_at", since),
-      db.from("league_trades").select("id", { count: "exact", head: true }).eq("status", "accepted").gte("created_at", since)
+      db.from("league_trades").select("id", { count: "exact", head: true }).in("status", ["executed", "accepted"]).gte("created_at", since)
         .or(`from_team_id.eq.${team.id},to_team_id.eq.${team.id}`),
     ]);
     if ((moves ?? 0) > 0) push("Active manager", await award(db, context.userId, EARN.fantasyMoves, "fantasy_moves", "fantasy_moves", `${data.leagueId}:${week}`));

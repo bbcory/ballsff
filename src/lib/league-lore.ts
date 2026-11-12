@@ -397,3 +397,68 @@ export function superlatives(games: LoreGame[], rows: LoreRosterRow[], trades: L
   }
   return out;
 }
+
+// ---------- trade stats (Trades tab) ----------
+
+export interface TradeAsset { player: string; name: string; pos: string; season: number; week: number; to: string; from: string; pts: number; starts: number; tradeId: string }
+export interface TradeStats {
+  mostTraded: { player: string; name: string; pos: string; times: number; seasons: number[]; teams: string[] }[];
+  bestAssets: TradeAsset[];
+  teams: { team: string; trades: number; got: number; gave: number; net: number }[];
+  partners: { a: string; b: string; count: number }[];
+  biggestWins: { tradeId: string; season: number; week: number; winner: string; loser: string; margin: number; won: number; lost: number }[];
+  bySeason: { season: number; count: number }[];
+}
+
+/**
+ * Trade stats across every season the app has: who gets moved the most, the
+ * best players anyone traded for (started points for the team that got him,
+ * from the trade week until he left or the season ended), each manager's net,
+ * favorite partners and the most lopsided deals. Points come only from
+ * imported weekly rosters, so seasons without box scores count trades but
+ * not points.
+ */
+export function tradeStats(trades: LoreTrade[], rows: LoreRosterRow[]): TradeStats {
+  const started = new Map<string, LoreRosterRow[]>();
+  for (const r of rows) if (isStarter(r.slot)) { const k = `${r.season}:${r.team}:${r.player}`; (started.get(k) ?? (started.set(k, []), started.get(k)!)).push(r); }
+  const assetPts = (season: number, team: string, player: string, week: number) => {
+    const list = (started.get(`${season}:${team}:${player}`) ?? []).filter((r) => r.week >= week);
+    return { pts: r1(list.reduce((s, r) => s + r.pts, 0)), starts: list.length };
+  };
+  const times = new Map<string, TradeStats["mostTraded"][number]>();
+  const assets: TradeAsset[] = [];
+  const team = new Map<string, { trades: number; got: number; gave: number }>();
+  const pair = new Map<string, number>();
+  const wins: TradeStats["biggestWins"] = [];
+  const seasons = new Map<number, number>();
+  const bump = (id: string) => team.get(id) ?? (team.set(id, { trades: 0, got: 0, gave: 0 }), team.get(id)!);
+  for (const t of trades) {
+    seasons.set(t.season, (seasons.get(t.season) ?? 0) + 1);
+    const pk = [t.teamA, t.teamB].sort().join("|");
+    pair.set(pk, (pair.get(pk) ?? 0) + 1);
+    bump(t.teamA).trades++; bump(t.teamB).trades++;
+    let a = 0, b = 0;
+    for (const [gets, to, from] of [[t.aGets, t.teamA, t.teamB], [t.bGets, t.teamB, t.teamA]] as const) {
+      for (const p of gets) {
+        const m = times.get(p.id) ?? (times.set(p.id, { player: p.id, name: p.name, pos: p.pos, times: 0, seasons: [], teams: [] }), times.get(p.id)!);
+        m.times++;
+        if (!m.seasons.includes(t.season)) m.seasons.push(t.season);
+        if (!m.teams.includes(to)) m.teams.push(to);
+        const v = assetPts(t.season, to, p.id, t.week);
+        assets.push({ player: p.id, name: p.name, pos: p.pos, season: t.season, week: t.week, to, from, pts: v.pts, starts: v.starts, tradeId: t.id });
+        if (to === t.teamA) a += v.pts; else b += v.pts;
+      }
+    }
+    bump(t.teamA).got += a; bump(t.teamA).gave += b;
+    bump(t.teamB).got += b; bump(t.teamB).gave += a;
+    if (a !== b) wins.push({ tradeId: t.id, season: t.season, week: t.week, winner: a > b ? t.teamA : t.teamB, loser: a > b ? t.teamB : t.teamA, margin: r1(Math.abs(a - b)), won: r1(Math.max(a, b)), lost: r1(Math.min(a, b)) });
+  }
+  return {
+    mostTraded: [...times.values()].sort((x, y) => y.times - x.times || x.name.localeCompare(y.name)).slice(0, 15).map((m) => ({ ...m, seasons: m.seasons.sort((p, q) => p - q) })),
+    bestAssets: assets.filter((x) => x.pts > 0).sort((x, y) => y.pts - x.pts).slice(0, 15),
+    teams: [...team.entries()].map(([id, v]) => ({ team: id, trades: v.trades, got: r1(v.got), gave: r1(v.gave), net: r1(v.got - v.gave) })).sort((x, y) => y.net - x.net || y.trades - x.trades),
+    partners: [...pair.entries()].map(([k, count]) => { const [a = "", b = ""] = k.split("|"); return { a, b, count }; }).sort((x, y) => y.count - x.count).slice(0, 8),
+    biggestWins: wins.sort((x, y) => y.margin - x.margin).slice(0, 8),
+    bySeason: [...seasons.entries()].map(([season, count]) => ({ season, count })).sort((x, y) => y.season - x.season),
+  };
+}

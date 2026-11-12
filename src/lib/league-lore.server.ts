@@ -103,16 +103,29 @@ export async function gather(leagueId: string): Promise<Raw> {
   if (native.length) {
     const [{ data: drafts }, { data: lt }] = await Promise.all([
       a.from("drafts").select("id, season, kind, status").eq("league_id", leagueId).eq("status", "complete"),
-      a.from("league_trades").select("id, from_team_id, to_team_id, effective_week, resolved_at, league_trade_items(player_id, from_team_id, to_team_id, nfl_players(full_name, position))").eq("league_id", leagueId).eq("status", "accepted"),
+      // Finished trades are "executed" (older rows may say "accepted").
+      a.from("league_trades").select("id, from_team_id, to_team_id, effective_week, resolved_at, league_trade_items(player_id, from_team_id, to_team_id, nfl_players(full_name, position, espn_id))").eq("league_id", leagueId).in("status", ["executed", "accepted"]),
     ]);
     const d = (drafts ?? []).find((x: any) => (x.season ?? yr) === yr && x.kind !== "rookie") ?? (drafts ?? [])[0];
     if (d) {
       const { data: dp } = await a.from("draft_picks_v2").select("overall_pick, round, team_id, player_id, nfl_players(full_name, position)").eq("draft_id", d.id).order("overall_pick");
       for (const p of dp ?? []) if (p.player_id) picks.push({ season: yr, overall: p.overall_pick, round: p.round, team: p.team_id, player: p.player_id, name: p.nfl_players?.full_name ?? "Player", pos: p.nfl_players?.position ?? "" });
     }
+    const { sameTrade } = await import("./espn-trade-audit");
     for (const t of lt ?? []) {
       const items = (t.league_trade_items ?? []).filter((i: any) => i.player_id);
-      const it = (i: any) => ({ id: i.player_id, name: i.nfl_players?.full_name ?? "Player", pos: i.nfl_players?.position ?? "" });
+      // ESPN ids when we have them, so points from imported weekly rosters line up with the players.
+      const it = (i: any) => ({ id: i.nfl_players?.espn_id ? String(i.nfl_players.espn_id) : i.player_id, name: i.nfl_players?.full_name ?? "Player", pos: i.nfl_players?.position ?? "" });
+      // The same deal rebuilt from imported roster snapshots this season: keep the app's copy (exact week and makeup).
+      const asMoves = (x: { teamA: string; teamB: string; aGets: { id: string }[]; bGets: { id: string }[] }) => [...x.aGets.map((g) => ({ player: g.id, from: 0, to: 1 })), ...x.bGets.map((g) => ({ player: g.id, from: 1, to: 2 }))];
+      const mine = { teamA: t.from_team_id, teamB: t.to_team_id, aGets: items.filter((i: any) => i.to_team_id === t.from_team_id).map(it), bGets: items.filter((i: any) => i.to_team_id === t.to_team_id).map(it) };
+      for (let k = trades.length - 1; k >= 0; k--) {
+        const h = trades[k]!;
+        if (h.season !== yr) continue;
+        const flip = h.teamA === mine.teamB;
+        const hm = flip ? { teamA: h.teamB, teamB: h.teamA, aGets: h.bGets, bGets: h.aGets } : h;
+        if (hm.teamA === mine.teamA && hm.teamB === mine.teamB && sameTrade({ week: h.week, moves: asMoves(hm) }, { week: t.effective_week ?? 0, moves: asMoves(mine) })) trades.splice(k, 1);
+      }
       trades.push({ id: t.id, season: yr, week: t.effective_week ?? 0, teamA: t.from_team_id, teamB: t.to_team_id, aGets: items.filter((i: any) => i.to_team_id === t.from_team_id).map(it), bGets: items.filter((i: any) => i.to_team_id === t.to_team_id).map(it) });
     }
   }

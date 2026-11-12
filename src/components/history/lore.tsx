@@ -248,6 +248,7 @@ export function TradesTab({ season, team }: { season?: number; team?: string }) 
   const nt = (q.data?.seasons ?? []).filter((s) => s.noTrade.length && (!season || s.season === season));
   return (
     <LoreState q={q}>
+      {!season && <TradeStatsPanel team={team} />}
       {nt.map((s) => (
         <Section key={s.season} title={`${s.season} record with no trades`}>
           {s.noTrade.filter((r) => !team || r.team === team).map((r) => (
@@ -280,6 +281,35 @@ export function TradesTab({ season, team }: { season?: number; team?: string }) 
       )}
     </LoreState>
   );
+}
+
+/** All-time trade stats: most-traded players, best players traded for, each manager's net, partners, lopsided deals. */
+function TradeStatsPanel({ team }: { team?: string | undefined }) {
+  const q = useLore();
+  const st = q.data?.tradeStats;
+  if (!st || !q.data?.trades.length) return null;
+  const hit = (...ids: string[]) => !team || ids.includes(team);
+  const assets = st.bestAssets.filter((x) => hit(x.to, x.from));
+  const wins = st.biggestWins.filter((w) => hit(w.winner, w.loser));
+  return <div className="mb-3 space-y-3">
+    <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">{st.bySeason.map((s) => <span key={s.season} className="rounded-full border border-border px-2 py-0.5"><b className="text-foreground">{s.count}</b> in {s.season}</span>)}</div>
+    {st.mostTraded.some((p) => p.times > 1) && <Section title="Most traded players">
+      <ExpandList items={st.mostTraded.filter((p) => p.times > 1)} initial={5} render={(p) => <div key={p.player} className="flex items-center justify-between gap-2 border-b border-border/50 py-1.5 text-sm last:border-0"><span className="min-w-0 truncate"><b>{p.name}</b> <span className="text-xs text-muted-foreground">{p.pos} · {p.seasons.join(", ")}</span></span><span className="shrink-0 font-mono text-xs">{p.times}× traded · {p.teams.length} teams</span></div>} />
+    </Section>}
+    {assets.length > 0 && <Section title="Best players traded for">
+      <ExpandList items={assets} initial={5} render={(x) => <div key={`${x.tradeId}-${x.player}`} className="border-b border-border/50 py-1.5 text-sm last:border-0"><div className="flex items-center justify-between gap-2"><b className="min-w-0 truncate">{x.name} <span className="text-xs font-normal text-muted-foreground">{x.pos}</span></b><span className="shrink-0 font-mono text-xs">{x.pts.toFixed(1)} pts in {x.starts} starts</span></div><p className="text-xs text-muted-foreground">{q.name(x.to)} got him from {q.name(x.from)} · {x.season} wk {x.week}</p></div>} />
+    </Section>}
+    <Section title="Trade standings">
+      <p className="mb-1 text-xs text-muted-foreground">Started points from players each team got vs. what the players they gave up scored for their new teams.</p>
+      {st.teams.filter((t) => hit(t.team)).map((t) => <div key={t.team} className="flex items-center justify-between gap-2 border-b border-border/50 py-1.5 text-sm last:border-0"><span className="min-w-0 truncate font-semibold">{q.name(t.team)} <span className="text-xs font-normal text-muted-foreground">{t.trades} trade{t.trades === 1 ? "" : "s"}</span></span><span className="shrink-0 font-mono text-xs">+{t.got.toFixed(0)} / −{t.gave.toFixed(0)} <b className={t.net > 0 ? "text-primary" : t.net < 0 ? "text-destructive" : ""}>{t.net > 0 ? "+" : ""}{t.net.toFixed(1)}</b></span></div>)}
+    </Section>
+    {st.partners.length > 0 && <Section title="Favorite trade partners">
+      {st.partners.filter((p) => hit(p.a, p.b)).slice(0, 5).map((p) => <div key={`${p.a}-${p.b}`} className="flex justify-between border-b border-border/50 py-1.5 text-sm last:border-0"><span className="min-w-0 truncate">{q.name(p.a)} ⇄ {q.name(p.b)}</span><span className="font-mono text-xs">{p.count} trades</span></div>)}
+    </Section>}
+    {wins.length > 0 && <Section title="Most lopsided trades">
+      {wins.slice(0, 5).map((w) => <div key={w.tradeId} className="flex items-center justify-between gap-2 border-b border-border/50 py-1.5 text-sm last:border-0"><span className="min-w-0 truncate"><b>{q.name(w.winner)}</b> over {q.name(w.loser)} <span className="text-xs text-muted-foreground">{w.season} wk {w.week}</span></span><span className="shrink-0 font-mono text-xs">{w.won.toFixed(0)}–{w.lost.toFixed(0)} <b className="text-primary">+{w.margin.toFixed(1)}</b></span></div>)}
+    </Section>}
+  </div>;
 }
 
 // ---------- Superlatives ----------
