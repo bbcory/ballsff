@@ -134,3 +134,13 @@ export function overlaps(a: ResolvedMove[], b: ResolvedMove[]) {
 export function importKey(season: number, at: string, moves: ResolvedMove[]) {
   return `list:${season}:${at.slice(0, 16)}:${moves.map((m) => `${m.player}>${m.to}`).sort().join(",")}`.slice(0, 500);
 }
+
+export interface PreviewPick { listed: ListedPlayer; playerId: string | null; matched: PlayerCandidate | null; sure: boolean; note: string; options: PlayerCandidate[] }
+export interface PreviewSide { listed: string; teamId: string | null; fromId: string | null; gets: PreviewPick[] }
+export interface PreviewRow {
+  line: number; at: string; week: number; wrongSeason: boolean; sides: PreviewSide[]; complete: boolean;
+  inApp: { id: string; source: string } | null;
+  overlaps: { id: string; source: string; week: number; canReplace: boolean }[];
+}
+export interface TradeListPreview { season: number; teams: { id: string; name: string }[]; errors: string[]; rows: PreviewRow[] }
+export interface TradeListResult { added: number; skipped: number; replaced: number; graded: number }

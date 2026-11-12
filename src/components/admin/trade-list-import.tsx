@@ -15,8 +15,10 @@ import { askConfirm } from "@/components/confirm-host";
 import { importTradeListFn, previewTradeListFn } from "@/lib/league-history.functions";
 import { TRADE_LIST_2026 } from "@/lib/trade-list-2026";
 
-type Preview = Awaited<ReturnType<typeof previewTradeListFn>>;
-type Row = Preview["rows"][number];
+import type { PreviewRow, TradeListPreview, TradeListResult } from "@/lib/trade-import";
+
+type Preview = TradeListPreview;
+type Row = PreviewRow;
 
 export function TradeListImport({ leagueId }: { leagueId: string }) {
   const qc = useQueryClient();
@@ -39,7 +41,7 @@ export function TradeListImport({ leagueId }: { leagueId: string }) {
 
   async function run() {
     setBusy(true);
-    try { setP(await preview({ data: { leagueId, text } })); setPicks({}); setSkip({}); setKeepOld({}); }
+    try { setP((await preview({ data: { leagueId, text } })) as Preview); setPicks({}); setSkip({}); setKeepOld({}); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't read the list"); }
     finally { setBusy(false); }
   }
@@ -55,7 +57,7 @@ export function TradeListImport({ leagueId }: { leagueId: string }) {
         moves: r.sides.flatMap((s, si) => s.gets.map((_, gi) => ({ player: playerOf(r, si, gi)!, from: s.fromId!, to: s.teamId! }))),
         replace: r.overlaps.filter((o) => o.canReplace && !keepOld[o.id]).map((o) => o.id),
       }));
-      const res = await save({ data: { leagueId, rows } });
+      const res = (await save({ data: { leagueId, rows } })) as TradeListResult;
       toast.success(`${res.added} added${res.skipped ? `, ${res.skipped} already there` : ""}${res.replaced ? `, ${res.replaced} replaced` : ""}${res.graded ? ` · ${res.graded} graded` : ""}`);
       await Promise.all([qc.invalidateQueries({ queryKey: ["lore", leagueId] }), qc.invalidateQueries({ queryKey: ["engine", "trade-history", leagueId] }), qc.invalidateQueries({ queryKey: ["engine", "trade-news", leagueId] })]);
       await run();

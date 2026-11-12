@@ -7,18 +7,20 @@
  * received in one trade and moved on in the next — keep their order. Rosters
  * are never touched: they already show the end result.
  */
-import { foldName, fromTeam, importKey, overlaps, parseTradeList, pickPlayer, pickTeam, sameMoves, type PlayerCandidate, type ResolvedMove } from "./trade-import";
+import { foldName, fromTeam, importKey, overlaps, parseTradeList, pickPlayer, pickTeam, sameMoves, type PlayerCandidate, type PreviewRow, type ResolvedMove, type TradeListPreview, type TradeListResult } from "./trade-import";
 import { effectiveWeekFor } from "./trade-history.server";
 import { currentWeek } from "./lineup.server";
 
 type Db = any;
 
-async function existingTrades(a: Db, leagueId: string, season: number) {
+interface AppTrade { id: string; source: string; week: number; at: string; key: string | null; moves: ResolvedMove[] }
+
+async function existingTrades(a: Db, leagueId: string, season: number): Promise<AppTrade[]> {
   const { data } = await a.from("league_trades").select("id, source, effective_week, created_at, external_key, league_trade_items(player_id, from_team_id, to_team_id)").eq("league_id", leagueId).in("status", ["executed", "accepted"]).gte("created_at", `${season}-07-01`);
   return (data ?? []).map((t: any) => ({ id: t.id as string, source: (t.source ?? "app") as string, week: Number(t.effective_week ?? 0), at: t.created_at as string, key: t.external_key as string | null, moves: (t.league_trade_items ?? []).filter((i: any) => i.player_id).map((i: any) => ({ player: i.player_id, from: i.from_team_id, to: i.to_team_id })) as ResolvedMove[] }));
 }
 
-async function candidates(a: Db, names: string[]) {
+async function candidates(a: Db, names: string[]): Promise<PlayerCandidate[]> {
   const pool: PlayerCandidate[] = [];
   const lasts = [...new Set(names.map((n) => foldName(n).split(" ").pop() ?? "").filter((x) => x.length >= 2))];
   for (let i = 0; i < lasts.length; i += 15) {
@@ -29,16 +31,16 @@ async function candidates(a: Db, names: string[]) {
   return pool;
 }
 
-export async function previewTradeList(a: Db, leagueId: string, text: string) {
+export async function previewTradeList(a: Db, leagueId: string, text: string): Promise<TradeListPreview> {
   const { trades, errors } = parseTradeList(text);
   const { season } = await currentWeek();
   const [{ data: teams }, app] = await Promise.all([
     a.from("teams_v2").select("id, name").eq("league_id", leagueId),
     existingTrades(a, leagueId, season),
   ]);
-  const teamList = (teams ?? []).map((t: any) => ({ id: t.id as string, name: String(t.name).trim() }));
+  const teamList: { id: string; name: string }[] = ((teams ?? []) as { id: string; name: string }[]).map((t) => ({ id: t.id, name: String(t.name).trim() }));
   const pool = await candidates(a, trades.flatMap((t) => t.sides.flatMap((s) => s.gets.map((g) => g.name))));
-  const rows = trades.map((t) => {
+  const rows: PreviewRow[] = trades.map((t): PreviewRow => {
     const year = new Date(t.at).getUTCFullYear();
     const week = effectiveWeekFor(season, new Date(t.at));
     const sides = t.sides.map((s) => {
@@ -85,7 +87,7 @@ async function gradeOnce(a: Db, leagueId: string, tradeId: string, at: string, m
 export interface ImportRow { at: string; week: number; moves: ResolvedMove[]; replace: string[] }
 
 /** Write confirmed trades, oldest first. Returns counts. */
-export async function importTradeList(a: Db, leagueId: string, rows: ImportRow[]) {
+export async function importTradeList(a: Db, leagueId: string, rows: ImportRow[]): Promise<TradeListResult> {
   const { season } = await currentWeek();
   const { data: teams } = await a.from("teams_v2").select("id").eq("league_id", leagueId);
   const teamIds = new Set((teams ?? []).map((t: any) => t.id as string));
