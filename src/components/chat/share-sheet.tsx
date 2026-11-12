@@ -20,6 +20,7 @@ import { haptic } from "@/lib/haptics";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { UserAvatar } from "@/components/league/identity";
 import { ShareCard } from "@/components/chat/share-card";
+import { SHARE_ORIGIN, shareLink } from "@/lib/app-links";
 
 export type ShareRequest = {
   share: ShareInput;
@@ -223,7 +224,7 @@ export function ShareHost() {
 
   const shareOutside = async () => {
     if (!share) return;
-    const url = `${window.location.origin}${share.path}`;
+    const url = shareLink(share.path);
     try {
       if (req?.image) {
         const blob = await req.image();
@@ -237,7 +238,7 @@ export function ShareHost() {
         await nav.share({ title: share.title, text: [share.title, share.subtitle].filter(Boolean).join("\n"), url });
         return;
       }
-      await navigator.clipboard.writeText(shareOutsideText(share, window.location.origin));
+      await navigator.clipboard.writeText(shareOutsideText(share, SHARE_ORIGIN));
       toast.success("Copied.");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
@@ -248,7 +249,7 @@ export function ShareHost() {
   const copyLink = async () => {
     if (!share) return;
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${share.path}`);
+      await navigator.clipboard.writeText(shareLink(share.path));
       toast.success("Link copied.");
     } catch {
       toast.error("Couldn't copy the link.");

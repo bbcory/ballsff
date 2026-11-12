@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-12 — Invite / share links use bbsports.app + join page fixes
+
+- `src/lib/app-links.ts`: `SHARE_ORIGIN`, `shareLink`, `inviteLink`, `inviteCodeFrom` (tests in `app-links.test.ts`). Invite sheet and chat "share outside / copy link" now always build https://bbsports.app links instead of `window.location.origin` (which gave the Lovable/wrapper address).
+- `/join`: code entry box when there's no code (the onboarding "Join with a code" tile used to land on "invite isn't valid"); already a member → opens the league straight away; signed-out Sign in keeps the invite as the return path.
+- `/login`: phone-browser visitors from an invite see "Get BB Sports" + their invite code.
+- `public/_headers`: JSON content type for `/.well-known/apple-app-site-association`. The file itself is NOT added yet — waiting on Cory's Apple Team ID + bundle ID, then Universal Links get turned on in Median App Studio (needs a new App Store build).
+
 ## 2026-11-11 — Power rankings v2 (model + write-ups)
 
 - `src/lib/power-score.ts` rewritten (pure, tests in `power-score.test.ts`): `scheduleMetrics` now takes an options object and returns all-play, expected wins, luck, points against, opponents' average, opponents over their average, close-game record, next-3 and rest-of-season schedule. `powerScores(teams, gamesPlayed)` = rating / résumé / outlook / form with stage-based weights; returns z and parts per component. `cleanPowerStats`, `rankOf`, `ordinal`, `luckLabel` added.

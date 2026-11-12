@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { UserAvatar } from "@/components/league/identity";
+import { inviteLink } from "@/lib/app-links";
 
 /** "Invite" button + sheet: invite friends or anyone by name, or share the join link. */
 export function InviteMembersButton({
@@ -44,7 +45,8 @@ export function InviteSheet({ open, onOpenChange, leagueId, leagueName, inviteCo
     queryFn: () => searchPeople(term, user?.id ?? ""),
     enabled: term.trim().length >= 2 && Boolean(user),
   });
-  const link = inviteCode && typeof window !== "undefined" ? `${window.location.origin}/join?code=${inviteCode}` : "";
+  // Always the public bbsports.app address (never the preview/wrapper address), so it opens the app when installed.
+  const link = inviteCode ? inviteLink(inviteCode) : "";
   const [qr, setQr] = useState<string | null>(null);
   useEffect(() => {
     if (!link) return;

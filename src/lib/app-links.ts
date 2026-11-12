@@ -7,6 +7,31 @@
 export const APP_STORE_URL = "https://apps.apple.com/us/app/bb-sports-and-fantasy/id6812089479";
 export const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=app.bbsports"; // TODO: replace with real Play link when listed
 
+/** The one public address for links people share. Never the preview or wrapper address. */
+export const SHARE_ORIGIN = "https://bbsports.app";
+
+/** Full link for a path inside the app. Once the iPhone app claims bbsports.app
+ *  (Universal Links), these open straight in the app when it's installed and on
+ *  the website when it isn't. */
+export function shareLink(path: string): string {
+  return new URL(path.startsWith("/") ? path : `/${path}`, SHARE_ORIGIN).toString();
+}
+
+/** Join link for a league invite code. */
+export function inviteLink(code: string): string {
+  return shareLink(`/join?code=${encodeURIComponent(code.trim().toUpperCase())}`);
+}
+
+/** Invite code from a /join?code=… path, if it has one. */
+export function inviteCodeFrom(path: string | null | undefined): string | null {
+  if (!path) return null;
+  try {
+    const u = new URL(path, SHARE_ORIGIN);
+    const c = u.pathname === "/join" ? (u.searchParams.get("code") ?? "").trim().toUpperCase() : "";
+    return /^[A-Z0-9-]{4,16}$/.test(c) ? c : null;
+  } catch { return null; }
+}
+
 export const STORE_LINKS_LIVE = true; // App Store listing is live; Play link is still a placeholder
 
 /** True when the app is running as an installed app, not a website tab. */

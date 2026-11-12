@@ -5,3 +5,8 @@
 # The app worker must always be checked fresh so a Publish reaches phones.
 /sw.js
   Cache-Control: no-cache
+
+# iPhone app link file (Universal Links): Apple requires JSON, no redirects, no caching surprises.
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { rememberedUsername, useAuth } from "@/lib/auth";
 import { getEntryDefault } from "@/lib/entry-preference";
 import { safeReturnPath } from "@/lib/growth";
+import { inviteCodeFrom, isInstalledApp, isMobileBrowser, storeUrlForDevice } from "@/lib/app-links";
 import {
   DEMO_PASSWORD,
   DEMO_USERNAME,
@@ -59,6 +60,9 @@ function LoginPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   /** Someone arriving from a league invite link (the return path is /join). */
   const [invited, setInvited] = useState(false);
+  /** Invite code from the link, shown to phone-browser visitors who'd rather use the app. */
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [onPhoneWeb, setOnPhoneWeb] = useState(false);
   /** Shown once right after sign-up; holds the redirect until they've saved it. */
   const [newCode, setNewCode] = useState<string | null>(null);
   const [holdRedirect, setHoldRedirect] = useState(false);
@@ -95,6 +99,8 @@ function LoginPage() {
     const back = (() => { try { return sessionStorage.getItem("bb-after-login") ?? ""; } catch { return ""; } })();
     const fromInvite = back.startsWith("/join");
     setInvited(fromInvite);
+    setInviteCode(fromInvite ? inviteCodeFrom(back) : null);
+    setOnPhoneWeb(isMobileBrowser() && !isInstalledApp());
     if (!initialMode && demo !== "1" && (fromInvite || !last)) setMode("signup");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -206,6 +212,11 @@ function LoginPage() {
           <div className="mt-5 flex items-start gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2.5 text-[13px]">
             <Ticket className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <span>You've been invited to a league. {mode === "signup" ? "Create your account and you'll go straight to it." : "Sign in and you'll go straight to it."}</span>
+          </div>
+        )}
+        {invited && onPhoneWeb && (
+          <div className="mt-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-[13px]">
+            <p>Rather use the app? <a href={storeUrlForDevice()} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline-offset-2 hover:underline">Get BB Sports</a>, then open this link again{inviteCode ? <> or tap Join with a code and enter <span className="font-mono font-semibold">{inviteCode}</span></> : null}.</p>
           </div>
         )}
 
