@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "My Team before your draft: change your team name, logo and slogan, see your draft slot and every pick you have, and line up your draft queue (drag to reorder, add top players) without opening the draft room | /roster",
   "Trade grades are fairer: if you flip a player you just got, that first trade now counts what you got for him, grades use your league's own scoring and waiver level, and a player you cut stops counting toward the rest of the season. Trade HQ → History is also simpler to read | /trades?tab=history",
   "Power rankings, rebuilt: teams are ranked on how good they really are from here (scoring, form and the lineup you actually start), the record with luck taken out, and the schedule behind and ahead. Each team shows its expected score, luck, schedule so far and rest-of-season schedule, and the write-ups explain the spot without blaming injuries to bench players | /rankings",
   "League History → Trades now has all-time trade stats: most traded players, the best players anyone traded for, every manager's trade standing, favorite partners and the most lopsided deals | /history",

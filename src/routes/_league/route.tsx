@@ -1,5 +1,6 @@
 import { NewLeagueInvitePrompt } from "@/components/league/invite-sheet";
 import { BrandSplash } from "@/components/brand-splash";
+import { PreDraftTeam } from "@/components/league/my-team/pre-draft-team";
 import { useRef, useEffect, useState, type ReactNode } from "react";
 import {
   createFileRoute,
@@ -181,11 +182,13 @@ function PreDraftGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const preDraft = activeLeague?.status === "setup" || activeLeague?.status === "drafting";
   if (!preDraft || (pathname !== "/scores" && pathname !== "/roster")) return <>{children}</>;
+  // My Team gets its own pre-draft screen: team card with name/logo editing, your picks and your queue.
+  if (pathname === "/roster") return <PreDraftTeam />;
   return (
     <div className="mx-auto max-w-sm px-2 py-10 text-center">
       <p className="font-display text-2xl uppercase">{activeLeague?.status === "drafting" ? "The draft is on" : "Draft first"}</p>
       <p className="mt-1 text-sm text-muted-foreground">
-        {pathname === "/scores" ? "Matchups and scores start once your league has drafted." : "Your team fills up in the draft. Until then, queue players and check the draft order."}
+        Matchups and scores start once your league has drafted.
       </p>
       <div className="mt-4 grid gap-2">
         <Link to="/draft" className="flex h-11 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">{activeLeague?.status === "drafting" ? "Go to the draft room" : "Draft room & queue"}</Link>
