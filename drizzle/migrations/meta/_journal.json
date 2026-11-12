@@ -1618,6 +1618,13 @@
       "when": 1794461761628,
       "tag": "0229_chat_photo_owner_check_tidy",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1794461806452,
+      "tag": "0230_chat_photo_upload_own_folder",
+      "breakpoints": true
     }
   ]
 }
