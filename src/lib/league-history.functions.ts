@@ -270,3 +270,28 @@ export const searchHistoryTradePlayers = createServerFn({ method: "POST" })
     const { searchTradePlayers } = await import("./espn-trade-audit.server");
     return searchTradePlayers(a, data.leagueId, data.season, data.q);
   });
+
+/** Trade list import: match a pasted (or the saved 2026) trade list to the league for the admin to confirm. */
+export const previewTradeListFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid(), text: z.string().max(40_000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const a = await admin(context);
+    const { previewTradeList } = await import("./trade-import.server");
+    return previewTradeList(a, data.leagueId, data.text);
+  });
+
+const listMove = z.object({ player: z.string().min(1).max(64), from: z.string().uuid(), to: z.string().uuid() });
+
+/** Write the confirmed trades, oldest first (skips ones the app already has). */
+export const importTradeListFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    leagueId: z.string().uuid(),
+    rows: z.array(z.object({ at: z.string().datetime(), week: z.number().int().min(1).max(25), moves: z.array(listMove).min(2).max(30), replace: z.array(z.string().uuid()).max(5) })).min(1).max(150),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const a = await admin(context);
+    const { importTradeList } = await import("./trade-import.server");
+    return importTradeList(a, data.leagueId, data.rows);
+  });

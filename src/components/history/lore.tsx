@@ -302,12 +302,12 @@ function TradeCard({ t, name, onOpen }: { t: TradeRow; name: (id: string) => str
     <div className="min-w-0 flex-1">
       <p className="truncate text-sm font-bold">{name(tm)} {win === tm && <Medal className="inline h-3.5 w-3.5 text-primary" />}</p>
       {gets.map((p) => <p key={p.id} className="truncate text-xs text-muted-foreground">+ {p.name} <span className="opacity-70">{p.pos}</span></p>)}
-      <p className="mt-1 font-mono text-xs">{v.toFixed(1)} started pts after</p>
+      <p className="mt-1 font-mono text-xs">{v.toFixed(1)} pts of value</p>
     </div>
   );
   return (
     <button type="button" onClick={onOpen} className="panel block w-full p-3 text-left transition hover:border-primary/40">
-      <p className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground"><span>{t.season} · Week {t.week}</span>{win && <span className="font-mono normal-case tracking-normal text-primary">+{Math.abs(t.value.a - t.value.b).toFixed(1)}</span>}</p>
+      <p className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground"><span>{t.season} · Week {t.week}{t.flips ? <span className="ml-1.5 rounded bg-surface px-1 normal-case tracking-normal">includes a flip</span> : null}</span>{win && <span className="font-mono normal-case tracking-normal text-primary">+{Math.abs(t.value.a - t.value.b).toFixed(1)}</span>}</p>
       <div className="flex gap-3">{side(t.teamA, t.aGets, t.value.a)}{side(t.teamB, t.bGets, t.value.b)}</div>
     </button>
   );
@@ -326,19 +326,20 @@ function TradeDetail({ id, onClose, onOpen }: { id: string | null; onClose: () =
       <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto">
         {t && <>
           <SheetHeader><SheetTitle>{t.season} · Week {t.week} trade</SheetTitle>
-            <SheetDescription>{t.value.a === t.value.b ? "Even so far." : `${q.name(t.value.a > t.value.b ? t.teamA : t.teamB)} won it by ${Math.abs(t.value.a - t.value.b).toFixed(1)} started points.`}</SheetDescription></SheetHeader>
+            <SheetDescription>{t.value.a === t.value.b ? "Even so far." : `${q.name(t.value.a > t.value.b ? t.teamA : t.teamB)} won it by ${Math.abs(t.value.a - t.value.b).toFixed(1)} points.`} Value = points a player scored in that team's starting lineup after the deal. If they traded him away again, he counts what he scored for them plus his share of what they got for him.</SheetDescription></SheetHeader>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {([[t.teamA, t.aGets, t.value.a, t.value.b], [t.teamB, t.bGets, t.value.b, t.value.a]] as const).map(([tm, gets, mine, theirs]) => (
               <div key={tm} className={`rounded-xl border p-3 ${mine > theirs ? "border-primary/50 bg-primary/5" : "border-border"}`}>
                 <div className="flex items-baseline justify-between gap-2"><p className="min-w-0 truncate font-display text-xl uppercase">{q.name(tm)}</p><span className={`font-mono text-sm ${mine > theirs ? "text-primary" : mine < theirs ? "text-destructive" : ""}`}>{signed(r1n(mine - theirs))}</span></div>
-                <p className="text-[11px] text-muted-foreground">Got {mine.toFixed(1)} started pts · gave up {theirs.toFixed(1)}</p>
+                <p className="text-[11px] text-muted-foreground">Value got {mine.toFixed(1)} · value given {theirs.toFixed(1)}</p>
                 <ul className="mt-2 space-y-2">{gets.map((p) => { const a = assets.find((x) => x.player === p.id && x.to === tm); const again = later(p.id); return <li key={p.id} className="rounded-lg bg-surface px-2.5 py-2">
                   <p className="text-sm font-semibold">{p.name} <span className="text-xs font-normal text-muted-foreground">{p.pos}</span></p>
                   {a ? <div className="mt-1 grid grid-cols-2 gap-2 font-mono text-[11px]">
                     <span><b className="text-foreground">{a.pts.toFixed(1)}</b> pts · {a.starts} starts<br /><span className="text-muted-foreground">{ppg(a.pts, a.starts)} a start for {q.name(tm)}</span></span>
                     <span className="text-muted-foreground">Before: {ppg(a.beforePts, a.beforeStarts)} a start<br />for {q.name(a.from)} ({a.beforeStarts})</span>
                   </div> : <p className="text-[11px] text-muted-foreground">No box scores for this season.</p>}
-                  {again.length > 0 && <button type="button" className="mt-1 text-[11px] font-semibold text-primary" onClick={() => onOpen(again[0]!.tradeId)}>Traded again: {again[0]!.season} wk {again[0]!.week} to {q.name(again[0]!.to)} →</button>}
+                  {a?.flip && (() => { const f = q.data?.trades.find((x) => x.id === a.flip!.tradeId); const got = f ? (f.teamA === tm ? f.aGets : f.bGets).map((g) => g.name).join(", ") : ""; return <button type="button" className="mt-1 block w-full rounded-md border border-primary/30 bg-primary/5 px-2 py-1.5 text-left text-[11px]" onClick={() => onOpen(a.flip!.tradeId)}>Flipped in week {a.flip.week}{got ? ` for ${got}` : ""}. Counts <b>{a.value.toFixed(1)}</b>: {a.flip.held.toFixed(1)} while here + {Math.round(a.flip.share * 100)}% of that deal's return →</button>; })()}
+                  {!a?.flip && again.length > 0 && <button type="button" className="mt-1 text-[11px] font-semibold text-primary" onClick={() => onOpen(again[0]!.tradeId)}>Traded again: {again[0]!.season} wk {again[0]!.week} to {q.name(again[0]!.to)} →</button>}
                 </li>; })}</ul>
               </div>
             ))}
@@ -379,7 +380,7 @@ function TradeStatsPanel({ stats: st, team, onOpen, allTime }: { stats: Stats; t
     </Section>}
 
     <Section title="Trade standings">
-      <p className="mb-1 text-xs text-muted-foreground">Trades won–lost by started points after the deal, and the net. Tap a team for its best and worst trade.</p>
+      <p className="mb-1 text-xs text-muted-foreground">Won–lost: each deal is decided by value (points the players scored in your starting lineup after it; a player you flipped counts his share of what you got for him). The +/− numbers count every point once, where it was scored. Tap a team for its best and worst trade.</p>
       {teams.map((t) => <TeamTradeRow key={t.team} t={t} name={q.name} onOpen={onOpen} />)}
     </Section>
 

@@ -25,7 +25,7 @@ import { LoadingLine } from "@/components/loading";
 type TabKey = "deals" | "build" | "finder" | "market" | "history";
 type LegacyTab = "block" | "teams" | "mine" | "offers" | "calc" | "grades";
 type MarketView = "block" | "teams" | "mine";
-type HistoryView = "trades" | "grades";
+type HistoryView = "trades" | "grades" | "draft";
 
 const LEGACY: Record<LegacyTab, TabKey> = {
   block: "market",
@@ -278,13 +278,13 @@ function TradeHqPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          <SubPills value={historyView} onChange={setHistoryView} options={[["trades", "Trade history"], ["grades", "Grades"]]} />
-          {historyView === "trades" ? (
-            <HistoryTab leagueId={leagueId} myTeamId={hub.myTeamId ?? null} isCommish={isCommish} initialTeam={search.team} />
+          <SubPills value={historyView} onChange={setHistoryView} options={[["trades", "How trades aged"], ["grades", "Trade-day grades"], ["draft", "Draft what-if"]]} />
+          {historyView !== "grades" ? (
+            <HistoryTab view={historyView} leagueId={leagueId} myTeamId={hub.myTeamId ?? null} isCommish={isCommish} initialTeam={search.team} />
           ) : (
             <>
               <TradeNewsArchive mode="all" limit={30} />
-              <p className="px-2 text-center text-[11px] text-muted-foreground">Every completed trade in this league, graded for every side.</p>
+              <p className="px-2 text-center text-[11px] text-muted-foreground">Each trade graded when it was made, using player values at that time. For how it actually turned out, see How trades aged.</p>
             </>
           )}
         </div>

@@ -14,7 +14,7 @@ const SORTS: { key: Sort; label: string }[] = [
   { key: "new", label: "Newest" },
   { key: "old", label: "Oldest" },
   { key: "landslide", label: "Biggest win" },
-  { key: "flips", label: "Flipped" },
+  { key: "flips", label: "Grade changed sides" },
   { key: "close", label: "Closest" },
 ];
 
@@ -35,28 +35,11 @@ function Letter({ l, dim }: { l: string; dim?: boolean }) {
 
 const VERDICT: Record<RetroResult["verdict"], string> = { heist: "Heist", clear: "Clear win", even: "Even so far" };
 
-export function HistoryTab({ leagueId, myTeamId, isCommish, initialTeam }: { leagueId: string; myTeamId: string | null; isCommish: boolean; initialTeam?: string | undefined }) {
-  const [view, setView] = useState<"trades" | "draft">("trades");
-  return (
-    <div className="space-y-3">
-      <div className="flex gap-1.5 rounded-lg bg-surface-2 p-1">
-        {(["trades", "draft"] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => setView(v)}
-            className={`h-7 flex-1 rounded-md text-[11px] font-semibold uppercase tracking-widest ${view === v ? "bg-background text-foreground" : "text-muted-foreground"}`}
-          >
-            {v === "trades" ? "Trade retros" : "Draft what-if"}
-          </button>
-        ))}
-      </div>
-      {view === "trades" ? (
-        <TradeRetros leagueId={leagueId} myTeamId={myTeamId} isCommish={isCommish} initialTeam={initialTeam} />
-      ) : (
-        <DraftWhatIfView leagueId={leagueId} myTeamId={myTeamId} />
-      )}
-    </div>
+export function HistoryTab({ view, leagueId, myTeamId, isCommish, initialTeam }: { view: "trades" | "draft"; leagueId: string; myTeamId: string | null; isCommish: boolean; initialTeam?: string | undefined }) {
+  return view === "trades" ? (
+    <TradeRetros leagueId={leagueId} myTeamId={myTeamId} isCommish={isCommish} initialTeam={initialTeam} />
+  ) : (
+    <DraftWhatIfView leagueId={leagueId} myTeamId={myTeamId} />
   );
 }
 
@@ -127,20 +110,20 @@ function TradeRetros({ leagueId, myTeamId, isCommish, initialTeam }: { leagueId:
 
       {records.length > 0 && (
         <div className="panel overflow-hidden">
-          <p className="px-3 pt-2.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Trade records · now</p>
-          <div className="flex gap-1.5 overflow-x-auto px-3 py-2.5">
+          <p className="px-3 pt-2.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Trade records so far · tap to filter</p>
+          <div className="divide-y divide-border px-3 pb-1">
             {records.map((r) => (
               <button
                 key={r.id}
                 type="button"
                 onClick={() => setTeam(team === r.id ? "all" : r.id)}
-                className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-left ${team === r.id ? "border-primary bg-primary/10" : r.id === myTeamId ? "border-primary/40 bg-surface-2" : "border-border bg-surface-2"}`}
+                className={`flex w-full items-center justify-between gap-2 py-2 text-left ${team === r.id ? "text-primary" : ""}`}
               >
-                <p className="max-w-28 truncate text-[11px] font-semibold">{r.name}</p>
-                <p className="num text-[11px] text-muted-foreground">
-                  {r.wins}-{r.losses}{r.even ? `-${r.even}` : ""} ·{" "}
-                  <span className={r.net >= 0 ? "text-success" : "text-destructive"}>{r.net >= 0 ? "+" : ""}{Math.round(r.net)}</span>
-                </p>
+                <span className={`min-w-0 truncate text-[13px] font-semibold ${r.id === myTeamId ? "text-primary" : ""}`}>{r.name}</span>
+                <span className="num shrink-0 text-[12px] text-muted-foreground">
+                  {r.wins}-{r.losses}{r.even ? `-${r.even}` : ""} in {r.count} ·{" "}
+                  <b className={r.net >= 0 ? "text-success" : "text-destructive"}>{r.net >= 0 ? "+" : ""}{Math.round(r.net)}</b>
+                </span>
               </button>
             ))}
           </div>
@@ -164,7 +147,7 @@ function TradeRetros({ leagueId, myTeamId, isCommish, initialTeam }: { leagueId:
 
       {list.length === 0 ? (
         <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">
-          {sort === "flips" ? "No trade has flipped yet." : "No completed trades yet."}
+          {sort === "flips" ? "No trade has changed winners yet." : "No completed trades yet."}
         </p>
       ) : (
         <div className="space-y-2">
@@ -174,7 +157,7 @@ function TradeRetros({ leagueId, myTeamId, isCommish, initialTeam }: { leagueId:
         </div>
       )}
       <p className="px-2 text-center text-[11px] leading-snug text-muted-foreground">
-        Then = pre-game projections the week of the deal. Now = real points since + today's projections for the rest of the season. Only points above a waiver pickup count.
+        Each team gets two letters: the grade on the day of the trade (faded) → the grade now. Day of = projections that week. Now = real points since the trade + today's projections for the rest of the season. Only points above what a waiver pickup would score in this league (its size, lineup and scoring) count, and points use the league's own scoring. A player a team no longer has stops counting for them. If a team traded a player away again, he counts what he scored for them plus his share of what they got for him.
       </p>
     </div>
   );
@@ -192,7 +175,7 @@ function TradeCard({ t, name, myTeamId, open, onToggle }: { t: RetroResult & { n
           <span className="ml-auto flex items-center gap-1">
             {t.flipped && (
               <span className="flex items-center gap-0.5 rounded border border-warning/40 bg-warning/15 px-1 font-bold text-warning">
-                <Repeat className="h-3 w-3" /> Flipped
+                <Repeat className="h-3 w-3" /> Winner changed
               </span>
             )}
             <span className={`rounded px-1 font-bold ${t.verdict === "heist" ? "bg-success/15 text-success" : t.verdict === "clear" ? "bg-primary/10 text-primary" : "bg-surface-2"}`}>
@@ -207,9 +190,9 @@ function TradeCard({ t, name, myTeamId, open, onToggle }: { t: RetroResult & { n
                 <p className={`truncate text-[13px] font-semibold ${s.teamId === myTeamId ? "text-primary" : ""}`}>{name.get(s.teamId) ?? "Team"}</p>
                 <p className="truncate text-[11px] text-muted-foreground">gets {s.receives.map((p) => p.name).join(", ") || "—"}</p>
               </div>
-              <Letter l={s.letterThen} dim />
+              <span className="flex flex-col items-center"><Letter l={s.letterThen} dim /><span className="text-[8px] uppercase text-muted-foreground">day of</span></span>
               <span className="text-[10px] text-muted-foreground">→</span>
-              <Letter l={s.letterNow} />
+              <span className="flex flex-col items-center"><Letter l={s.letterNow} /><span className="text-[8px] uppercase text-muted-foreground">now</span></span>
             </div>
           ))}
         </div>
@@ -243,7 +226,7 @@ function TradeDetail({ t, name }: { t: RetroResult & { narrative: string }; name
               key={i}
               className={`rounded border px-1.5 py-0.5 text-[10px] ${d.impact >= 0 ? "border-success/30 bg-success/10 text-success" : "border-destructive/30 bg-destructive/10 text-destructive"}`}
             >
-              {d.kind === "injury" ? "Injury" : d.kind === "surge" ? "Hot" : d.kind === "slump" ? "Cold" : d.kind === "role_up" ? "Rising" : "Falling"} · {d.text}
+              {d.kind === "injury" ? "Injury" : d.kind === "surge" ? "Hot" : d.kind === "slump" ? "Cold" : d.kind === "role_up" ? "Rising" : d.kind === "gone" ? "Off the roster" : "Falling"} · {d.text}
             </span>
           ))}
         </div>
@@ -253,7 +236,7 @@ function TradeDetail({ t, name }: { t: RetroResult & { narrative: string }; name
         <div key={s.teamId}>
           <div className="mb-1 flex items-baseline justify-between">
             <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{name.get(s.teamId)} got</p>
-            <p className="num text-[11px] text-muted-foreground">{s.sinceIn} pts since</p>
+            <p className="num text-[11px] text-muted-foreground">{s.sinceIn} pts since the trade</p>
           </div>
           <div className="divide-y divide-border rounded-lg border border-border">
             {s.receives.map((p) => (
@@ -301,14 +284,20 @@ function PlayerLine({ p }: { p: RetroPlayer }) {
           <PosChip position={p.position} /> {p.name}
           {p.injury && <span className="text-[9px] font-bold uppercase text-destructive">{p.injury}</span>}
         </p>
-        <p className="num text-[10px] text-muted-foreground">
-          {p.gamesPlayed} gp{p.gamesMissed ? ` · ${p.gamesMissed} missed` : ""} · {p.ppgSince}/g vs {p.rateThen} exp ·{" "}
-          <span className={delta >= 0 ? "text-success" : "text-destructive"}>{delta >= 0 ? "+" : ""}{Math.round(delta * 10) / 10}</span>
-        </p>
+        {p.flip ? (
+          <p className="text-[10px] leading-snug text-muted-foreground">
+            Flipped in week {p.flip.week} for {p.flip.got.join(", ")}. Counts {p.flip.heldPts} pts while here + his share of that deal.
+          </p>
+        ) : (
+          <p className="num text-[10px] text-muted-foreground">
+            {p.gamesPlayed} games{p.gamesMissed ? ` · ${p.gamesMissed} missed` : ""} · {p.ppgSince} a game vs {p.rateThen} expected ·{" "}
+            <span className={delta >= 0 ? "text-success" : "text-destructive"}>{delta >= 0 ? "+" : ""}{Math.round(delta * 10) / 10}</span>
+          </p>
+        )}
       </div>
       <div className="text-right">
         <p className="num text-[13px] font-bold">{p.pointsSince}</p>
-        <p className="num text-[9px] text-muted-foreground">now {p.rateNow}/wk</p>
+        <p className="num text-[9px] text-muted-foreground">{p.flip ? "pts incl. flip" : `pts · now ${p.rateNow}/wk`}</p>
       </div>
     </div>
   );
@@ -321,7 +310,7 @@ function DraftWhatIfView({ leagueId, myTeamId }: { leagueId: string; myTeamId: s
   const name = useMemo(() => new Map((d?.teams ?? []).map((t) => [t.id, t.name])), [d]);
   if (q.isLoading) return <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">Replaying the season with drafted rosters…</p>;
   if (!d) return <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">Couldn't load the draft.</p>;
-  if (!d.hasDraft) return <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">No draft results saved for this league yet. The commissioner can sync them from ESPN on the Trade retros view.</p>;
+  if (!d.hasDraft) return <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">No draft results saved for this league yet. The commissioner can sync them from ESPN on How trades aged.</p>;
 
   const sel = team ?? myTeamId ?? d.results[0]?.teamId ?? null;
   const rows = [...d.results].sort((a, b) => a.draftedSeed - b.draftedSeed);

@@ -18,10 +18,18 @@ export const getLore = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(context.supabase, data.leagueId, context.userId);
     const { durableLab } = await import("./lab-cache.server");
-    return durableLab(`lore:v9:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
+    return durableLab(`lore:v10:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
       const L = await import("./league-lore");
       const raw = await (await import("./league-lore.server")).gather(data.leagueId);
       const seasons = L.seasonsOf(raw.games);
+      // Each deal is graded with chain credit (a flipped player counts his share
+      // of what he was flipped for); `direct` is the plain started points.
+      const allStats = L.tradeStats(raw.trades, raw.rows);
+      const chained = (t: (typeof raw.trades)[number]) => {
+        const mine = allStats.assets.filter((x) => x.tradeId === t.id);
+        const tot = (team: string) => Math.round(mine.filter((x) => x.to === team).reduce((s, x) => s + x.value, 0) * 10) / 10;
+        return { value: { a: tot(t.teamA), b: tot(t.teamB) }, direct: L.tradeValue(t, raw.rows), flips: mine.filter((x) => x.flip).length };
+      };
       const per = seasons.map((s) => ({
         season: s,
         standings: L.standings(raw.games, s),
@@ -37,9 +45,9 @@ export const getLore = createServerFn({ method: "POST" })
         seasons: per,
         records: L.recordBook(raw.games, 25),
         careers: L.careers(raw.games),
-        trades: raw.trades.map((t) => ({ ...t, value: L.tradeValue(t, raw.rows) })).sort((a, b) => b.season - a.season || b.week - a.week),
+        trades: raw.trades.map((t) => ({ ...t, ...chained(t) })).sort((a, b) => b.season - a.season || b.week - a.week || (b.at ?? "").localeCompare(a.at ?? "")),
         // All-time plus one per season (season stats leave out the player list — the all-time one has every trade's players).
-        tradeStats: L.tradeStats(raw.trades, raw.rows),
+        tradeStats: allStats,
         tradeStatsBySeason: Object.fromEntries([...new Set(raw.trades.map((t) => t.season))].map((yr) => { const { assets: _assets, ...rest } = L.tradeStats(raw.trades.filter((t) => t.season === yr), raw.rows); return [String(yr), rest]; })),
         allTime: L.superlatives(raw.games, raw.rows, raw.trades, raw.picks, "all"),
         goat: (await import("./goat-ladder")).goatLadder(raw.games, raw.rows, raw.trades, raw.picks),

@@ -213,6 +213,9 @@ export async function publishTradeNews(opts: {
   teamBId: string;
   sendA: string[];
   sendB: string[];
+  /** Back-filled trade: no league news post, dated when it happened. */
+  quiet?: boolean;
+  at?: string;
 }) {
   try {
     const grade = await computeTradeGrade({
@@ -228,11 +231,13 @@ export async function publishTradeNews(opts: {
       league_id: opts.leagueId,
       trade_id: opts.tradeId,
       headline: story.headline,
-      summary: story.summary,
+      summary: opts.quiet ? `Added after the fact, so this grade uses player values from the day it was added. How trades aged has the grade from the week it happened. ${story.summary}` : story.summary,
       verdict: story.verdict,
       favors: story.favors,
-      payload: { sides: story.sides, week: story.week } as unknown as never,
+      payload: { sides: story.sides, week: story.week, ...(opts.quiet ? { imported: true } : {}) } as unknown as never,
+      ...(opts.at ? { created_at: opts.at } : {}),
     });
+    if (opts.quiet) return story;
     await db.from("news_posts").insert({
       league_id: opts.leagueId,
       title: `Trade Alert — ${story.sides[0]!.teamName} (${story.sides[0]!.letter}) ↔ ${story.sides[1]!.teamName} (${story.sides[1]!.letter})`,

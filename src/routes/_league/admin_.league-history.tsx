@@ -11,6 +11,7 @@ import { getHistoryAdmin, importHistory, importHistoryDetail, saveEspnCreds, sav
 
 import { useActiveLeague } from "@/lib/active-league";
 import { TradeCheck } from "@/components/admin/trade-check";
+import { TradeListImport } from "@/components/admin/trade-list-import";
 
 export const Route = createFileRoute("/_league/admin_/league-history")({
   head: () => ({
@@ -97,6 +98,7 @@ function Page() {
         <p className="text-xs text-muted-foreground">Games stored: {Object.entries(data?.counts ?? {}).map(([y, n]) => `${y}: ${n}`).join(" · ") || "none"}</p>
       </section>
       {LEAGUE && data?.source.sport === "nfl" && (data?.availableSeasons.length ?? 0) > 0 && <TradeCheck leagueId={LEAGUE} seasons={data!.availableSeasons} />}
+      {LEAGUE && data?.source.sport === "nfl" && <TradeListImport leagueId={LEAGUE} />}
       {rows.length > 0 && (
         <section className="mt-3 space-y-2">
           {rows.map((f) => {

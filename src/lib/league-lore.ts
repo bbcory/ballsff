@@ -37,6 +37,8 @@ export interface LoreTrade {
   teamB: string;
   aGets: { id: string; name: string; pos: string }[];
   bGets: { id: string; name: string; pos: string }[];
+  /** When it happened (ISO), to order trades made in the same week. */
+  at?: string;
 }
 
 export interface LorePick {
@@ -406,6 +408,10 @@ export interface TradeAsset {
   pts: number; starts: number;
   /** Started points for the team that gave him up, earlier that season. */
   beforePts: number; beforeStarts: number;
+  /** What he was worth to the team that got him in this deal: points while there, plus his share of what they flipped him for. */
+  value: number;
+  /** Set when that team traded him away again the same season. */
+  flip?: { tradeId: string; week: number; held: number; share: number };
 }
 export interface TradeStats {
   summary: { trades: number; players: number; managers: number; busiestWeek: { season: number; week: number; count: number } | null };
@@ -447,7 +453,34 @@ export function tradeStats(trades: LoreTrade[], rows: LoreRosterRow[]): TradeSta
   const wins: TradeStats["biggestWins"] = [];
   const seasons = new Map<number, number>(), weeks = new Map<number, number>(), pos = new Map<string, number>(), seasonWeek = new Map<string, number>();
   const bump = (id: string) => team.get(id) ?? (team.set(id, { trades: 0, won: 0, lost: 0, even: 0, got: 0, gave: 0, best: null, worst: null }), team.get(id)!);
-  const chron = [...trades].sort((x, y) => x.season - y.season || x.week - y.week);
+  const chron = [...trades].sort((x, y) => x.season - y.season || x.week - y.week || (x.at ?? "").localeCompare(y.at ?? "") || x.id.localeCompare(y.id));
+  // Chain credit, newest deal first: a player a team got and later flipped is
+  // worth to them what he scored there plus his share of the flip's return.
+  const credit = new Map<string, { value: number; flip?: TradeAsset["flip"] }>();
+  const sideValue = new Map<string, number>();
+  for (let i = chron.length - 1; i >= 0; i--) {
+    const t = chron[i]!;
+    for (const [gets, to] of [[t.aGets, t.teamA], [t.bGets, t.teamB]] as const) {
+      let tot = 0;
+      for (const p of gets) {
+        const next = chron.slice(i + 1).find((n) => n.season === t.season && ((n.teamA === to && n.bGets.some((g) => g.id === p.id)) || (n.teamB === to && n.aGets.some((g) => g.id === p.id))));
+        let c: { value: number; flip?: TradeAsset["flip"] };
+        if (!next) c = { value: sum(t.season, to, p.id, (w) => w >= t.week).pts };
+        else {
+          const held = sum(t.season, to, p.id, (w) => w >= t.week && w < next.week).pts;
+          const other = next.teamA === to ? next.teamB : next.teamA;
+          const gave = next.teamA === to ? next.bGets : next.aGets;
+          const weights = gave.map((g) => Math.max(0, credit.get(`${next.id}:${other}:${g.id}`)?.value ?? 0));
+          const total = weights.reduce((x, y) => x + y, 0);
+          const share = total > 0 ? weights[gave.findIndex((g) => g.id === p.id)]! / total : 1 / gave.length;
+          c = { value: r1(held + share * (sideValue.get(`${next.id}:${to}`) ?? 0)), flip: { tradeId: next.id, week: next.week, held, share: r1(share * 100) / 100 } };
+        }
+        credit.set(`${t.id}:${to}:${p.id}`, c);
+        tot += c.value;
+      }
+      sideValue.set(`${t.id}:${to}`, r1(tot));
+    }
+  }
   for (const t of chron) {
     seasons.set(t.season, (seasons.get(t.season) ?? 0) + 1);
     weeks.set(t.week, (weeks.get(t.week) ?? 0) + 1);
@@ -465,20 +498,23 @@ export function tradeStats(trades: LoreTrade[], rows: LoreRosterRow[]): TradeSta
         pos.set(p.pos || "?", (pos.get(p.pos || "?") ?? 0) + 1);
         const after = sum(t.season, to, p.id, (w) => w >= t.week);
         const before = sum(t.season, from, p.id, (w) => w < t.week);
-        assets.push({ player: p.id, name: p.name, pos: p.pos, season: t.season, week: t.week, to, from, tradeId: t.id, pts: after.pts, starts: after.starts, beforePts: before.pts, beforeStarts: before.starts });
+        const c = credit.get(`${t.id}:${to}:${p.id}`) ?? { value: after.pts };
+        assets.push({ player: p.id, name: p.name, pos: p.pos, season: t.season, week: t.week, to, from, tradeId: t.id, pts: after.pts, starts: after.starts, beforePts: before.pts, beforeStarts: before.starts, value: c.value, ...(c.flip ? { flip: c.flip } : {}) });
+        // Totals count each point once (where it was scored); the deal's grade uses chain credit.
         if (to === t.teamA) a += after.pts; else b += after.pts;
       }
     }
     const A = bump(t.teamA), B = bump(t.teamB);
     A.trades++; B.trades++;
     A.got += a; A.gave += b; B.got += b; B.gave += a;
-    const margin = r1(a - b);
+    const ca = sideValue.get(`${t.id}:${t.teamA}`) ?? a, cb = sideValue.get(`${t.id}:${t.teamB}`) ?? b;
+    const margin = r1(ca - cb);
     if (margin > 0) { A.won++; B.lost++; } else if (margin < 0) { B.won++; A.lost++; } else { A.even++; B.even++; }
     for (const [T, m] of [[A, margin], [B, -margin]] as const) {
       if (!T.best || m > T.best.margin) T.best = { tradeId: t.id, margin: m };
       if (!T.worst || m < T.worst.margin) T.worst = { tradeId: t.id, margin: m };
     }
-    if (a !== b) wins.push({ tradeId: t.id, season: t.season, week: t.week, winner: a > b ? t.teamA : t.teamB, loser: a > b ? t.teamB : t.teamA, margin: r1(Math.abs(a - b)), won: r1(Math.max(a, b)), lost: r1(Math.min(a, b)) });
+    if (margin !== 0) wins.push({ tradeId: t.id, season: t.season, week: t.week, winner: ca > cb ? t.teamA : t.teamB, loser: ca > cb ? t.teamB : t.teamA, margin: Math.abs(margin), won: r1(Math.max(ca, cb)), lost: r1(Math.min(ca, cb)) });
   }
   const per = (pts: number, n: number) => (n ? r1(pts / n) : 0);
   const rated = assets.filter((x) => x.starts >= 2 && x.beforeStarts >= 2).map((x) => ({ ...x, ppgBefore: per(x.beforePts, x.beforeStarts), ppgAfter: per(x.pts, x.starts) }));

@@ -36,6 +36,14 @@ export interface RetroContext {
   finalWeek: number;
   /** Weekly points a waiver pickup gives at each position; only points above it count. */
   replacement?: Record<string, number>;
+  /**
+   * Who is on each team's roster now. A player a team received but no longer
+   * has (dropped, or moved on in a deal chainRetros can't follow) stops
+   * earning rest-of-season value for them. Past weekly rosters aren't used:
+   * saved lineups for past weeks get rewritten to the current roster when
+   * viewed, so they can't say who had whom.
+   */
+  current?: Map<string, Set<string>>;
 }
 
 /** 10-team PPR waiver-level weekly points; bench bodies don't win trades. */
@@ -73,10 +81,17 @@ export interface RetroPlayer {
   valueNow: number;
   weekly: { week: number; pts: number | null; proj: number }[];
   drivers: RetroDriver[];
+  /** No longer on this team's roster (his future no longer counts for them). */
+  gone: boolean;
+  /**
+   * Set when this team traded him away again later: his value to them is what
+   * he scored while they had him plus his share of what they got for him.
+   */
+  flip?: { tradeId: string; week: number; heldPts: number; heldValue: number; flipValue: number; got: string[] };
 }
 
 export interface RetroDriver {
-  kind: "injury" | "surge" | "slump" | "role_up" | "role_down";
+  kind: "injury" | "surge" | "slump" | "role_up" | "role_down" | "gone";
   text: string;
   /** Points effect vs the trade-time expectation (signed). */
   impact: number;
@@ -195,6 +210,7 @@ function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroCon
   let expectedSince = 0;
   let played = 0;
   let missed = 0;
+  const gone = Boolean(ctx.current?.get(to)) && !ctx.current!.get(to)!.has(p.id);
   const weekly: RetroPlayer["weekly"] = [];
   for (let w = eff; w <= ctx.lastFinal; w++) {
     if (w === p.bye) continue;
@@ -217,10 +233,13 @@ function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroCon
   const hurt = nearNow <= 0.5 && (missedAhead > 0 || injuryPhase(p.injury) !== "healthy");
   const healthyNow = hurt ? healthyRate(p, nowStart) * RETURN_UNCERTAINTY : nearNow;
   const rateNow = hurt ? healthyNow : nearNow;
-  const rosNow = hurt ? above(healthyNow) * Math.max(0, remaining - Math.max(1, missedAhead)) : above(rateNow) * remaining;
+  const rosNow = gone ? 0 : hurt ? above(healthyNow) * Math.max(0, remaining - Math.max(1, missedAhead)) : above(rateNow) * remaining;
   const ppgSince = played ? pointsSince / played : 0;
 
   const drivers: RetroDriver[] = [];
+  if (gone) {
+    drivers.push({ kind: "gone", text: `${p.name} isn't on the roster anymore, so his rest of season doesn't count`, impact: r1(-above(rateNow) * remaining) });
+  }
   if (missed >= 2) {
     drivers.push({ kind: "injury", text: `${p.name} missed ${missed} game${missed === 1 ? "" : "s"} since the deal`, impact: r1(-missed * rateThen) });
   }
@@ -230,7 +249,7 @@ function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroCon
     drivers.push({ kind: "slump", text: `${p.name} is scoring ${r1(ppgSince)} a game vs ${r1(rateThen)} expected`, impact: r1((ppgSince - rateThen) * played) });
   }
   const left = weeksLeft(nowStart, ctx.finalWeek, p.bye);
-  if (left > 0 && rateNow - rateThen >= 3) {
+  if (gone) { /* role changes no longer matter to this team */ } else if (left > 0 && rateNow - rateThen >= 3) {
     drivers.push({ kind: "role_up", text: `${p.name}'s projection rose from ${r1(rateThen)} to ${r1(rateNow)} a week`, impact: r1((rateNow - rateThen) * left) });
   } else if (left > 0 && rateThen - rateNow >= 3) {
     drivers.push({ kind: "role_down", text: `${p.name}'s projection fell from ${r1(rateThen)} to ${r1(rateNow)} a week`, impact: r1((rateNow - rateThen) * left) });
@@ -241,6 +260,7 @@ function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroCon
     rateThen: r1(rateThen), valueThen: r1(valueThen), pointsSince: r1(pointsSince), expectedSince: r1(expectedSince),
     gamesPlayed: played, gamesMissed: missed, ppgSince: r1(ppgSince), rateNow: r1(rateNow), rosNow: r1(rosNow),
     valueNow: r1(aboveSince + rosNow), weekly, drivers,
+    gone,
   };
 }
 
@@ -299,6 +319,83 @@ export function retroTrade(t: RetroTradeInput, facts: Map<string, RetroPlayerFac
     sides: [a, b], winnerNow, winnerThen, margin: Math.abs(margin), thenMargin: Math.abs(thenMargin),
     verdict, flipped, timeline,
   };
+}
+
+/**
+ * Chain credit. A player received and later traded away by the same team is
+ * worth, to that team, what he scored while there (above waiver level) plus
+ * his share of what they got for him in the later deal — itself chained, so a
+ * string of flips credits the whole tree. Without this an immediate flip
+ * counted as whatever the player did for someone else afterwards. Both sides
+ * of the first deal use the same number (what one gave = what the other
+ * actually got out of it). Trades are worked newest first so later deals are
+ * final before earlier ones borrow from them. Then grades don't change.
+ */
+export function chainRetros(inputs: RetroTradeInput[], results: RetroResult[], ctx: RetroContext): RetroResult[] {
+  const byId = new Map(results.map((r) => [r.id, r]));
+  const order = inputs.filter((i) => byId.has(i.id)).sort((a, b) => a.effectiveWeek - b.effectiveWeek || Date.parse(a.date) - Date.parse(b.date) || a.id.localeCompare(b.id));
+  const repl = ctx.replacement ?? DEFAULT_REPLACEMENT;
+  const done = new Map<string, RetroResult>();
+  for (let i = order.length - 1; i >= 0; i--) {
+    const inp = order[i]!;
+    const r = byId.get(inp.id)!;
+    const later = order.slice(i + 1);
+    const swap = new Map<string, RetroPlayer>(); // `${to}:${id}`
+    const extra = new Map<string, { fromWeek: number; share: number; players: RetroPlayer[] }>();
+    for (const side of r.sides) for (const p of side.receives) {
+      const next = later.find((t) => t.items.some((it) => it.playerId === p.id && it.from === side.teamId));
+      const nr = next && done.get(next.id);
+      const ns = nr?.sides.find((s) => s.teamId === side.teamId);
+      if (!next || !nr || !ns) continue;
+      const weightOf = (g: RetroPlayer) => Math.max(0, g.valueNow);
+      const total = ns.gives.reduce((s, g) => s + weightOf(g), 0);
+      const mine = ns.gives.find((g) => g.id === p.id);
+      const share = total > 0 ? (mine ? weightOf(mine) : 0) / total : 1 / Math.max(1, ns.gives.length);
+      const until = Math.max(r.effectiveWeek, nr.effectiveWeek);
+      const above = (x: number) => Math.max(0, x - (repl[p.position] ?? 0));
+      const held = p.weekly.filter((w) => w.week < until && typeof w.pts === "number");
+      const heldPts = r1(held.reduce((s, w) => s + (w.pts ?? 0), 0));
+      const heldValue = r1(held.reduce((s, w) => s + above(w.pts ?? 0), 0));
+      const flipValue = r1(ns.nowIn * share);
+      const flipSince = ns.receives.reduce((s, g) => s + g.pointsSince, 0) * share;
+      swap.set(`${side.teamId}:${p.id}`, { ...p, drivers: p.drivers.filter((d) => d.kind !== "gone"), valueNow: r1(heldValue + flipValue), rosNow: 0, pointsSince: r1(heldPts + flipSince), flip: { tradeId: next.id, week: nr.effectiveWeek, heldPts, heldValue, flipValue, got: ns.receives.map((g) => g.name) } });
+      extra.set(`${side.teamId}:${p.id}`, { fromWeek: until, share, players: ns.receives });
+    }
+    if (!swap.size) { done.set(r.id, r); continue; }
+    const fix = (p: RetroPlayer) => swap.get(`${p.to}:${p.id}`) ?? p;
+    const all = r.sides.flatMap((s) => s.receives.map(fix));
+    const top = Math.max(0, ...all.map((p) => p.valueNow));
+    const rebuilt = r.sides.map((s) => {
+      const receives = s.receives.map(fix);
+      const gives = s.gives.map(fix);
+      const nowIn = packageValue(receives.map((p) => p.valueNow), top);
+      const nowOut = packageValue(gives.map((p) => p.valueNow), top);
+      return { ...s, receives, gives, sinceIn: r1(sum(receives, "pointsSince")), sinceOut: r1(sum(gives, "pointsSince")), nowIn: r1(nowIn), nowOut: r1(nowOut), nowNet: r1(nowIn - nowOut), letterNow: retroLetter(nowIn, nowOut) };
+    }) as [RetroSide, RetroSide];
+    const margin = rebuilt[0].nowNet;
+    const verdict = verdictFor(margin);
+    const teamA = rebuilt[0].teamId;
+    // Running edge: a flipped player's raw points stop when he left; his share
+    // of the players they got for him counts from then on.
+    const timeline: RetroResult["timeline"] = [];
+    let run = 0;
+    for (let w = r.effectiveWeek; w <= ctx.lastFinal; w++) {
+      for (const side of r.sides) for (const p of side.receives) {
+        const sign = side.teamId === teamA ? 1 : -1;
+        const x = extra.get(`${side.teamId}:${p.id}`);
+        if (!x || w < x.fromWeek) run += sign * (p.weekly.find((k) => k.week === w)?.pts ?? 0);
+        else run += sign * x.share * x.players.reduce((s, g) => s + (g.weekly.find((k) => k.week === w)?.pts ?? 0), 0);
+      }
+      timeline.push({ week: w, margin: r1(run) });
+    }
+    done.set(r.id, {
+      ...r, sides: rebuilt, margin: Math.abs(margin), verdict,
+      winnerNow: verdict === "even" ? null : margin > 0 ? teamA : rebuilt[1].teamId,
+      flipped: Math.abs(rebuilt[0].thenNet) >= 10 && Math.abs(margin) >= 10 && Math.sign(rebuilt[0].thenNet) !== Math.sign(margin),
+      timeline,
+    });
+  }
+  return results.map((r) => done.get(r.id) ?? r);
 }
 
 /** Per-team trade record: wins/losses by current verdict and net points. */

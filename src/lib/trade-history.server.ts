@@ -9,7 +9,10 @@ import { currentWeek } from "./lineup.server";
 import { weekForDate, weekStart } from "./season-week";
 import {
   draftWhatIf,
+  chainRetros,
+  DEFAULT_REPLACEMENT,
   retroTrade,
+  type RetroTradeInput,
   type RetroPlayerFacts,
   type RetroResult,
   type WhatIfTeam,
@@ -58,16 +61,29 @@ async function byeWeeks(season: number) {
   return bye;
 }
 
-export async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }) {
+/**
+ * Weekly projections and points for players. With `scoring` (the league's own
+ * rules, TE premium and all) each week is scored from the stat line, so trade
+ * grades match the points the league actually played with; the preset column
+ * is only the fallback when a row has no stat line.
+ */
+export async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }, scoring?: import("./league-settings").ScoringRules) {
   const db = await admin();
   const facts = new Map<string, RetroPlayerFacts>();
   if (!ids.length) return facts;
   const bye = await byeWeeks(season);
+  const { scoreProjection, scoreStatLine } = await import("./scoring");
+  const byRules = (r: Record<string, unknown>, position: string, kind: "pts" | "proj") => {
+    const line = r["stats_json"] as Record<string, number> | null | undefined;
+    if (!scoring || !line || typeof line !== "object" || !Object.keys(line).length) return null;
+    const v = kind === "pts" ? scoreStatLine(line, position, scoring) : scoreProjection(line, position, scoring);
+    return Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
+  };
   for (const part of chunks([...new Set(ids)])) {
     const [{ data: players }, { data: proj }, { data: stats }] = await Promise.all([
       db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", part),
-      db.from("player_projections").select(`player_id, week, ${cols.proj}`).eq("season", season).eq("season_type", "regular").in("player_id", part).limit(10000),
-      db.from("player_stats").select(`player_id, week, source, ${cols.pts}`).eq("season", season).eq("season_type", "regular").in("player_id", part).limit(10000),
+      db.from("player_projections").select(`player_id, week, ${cols.proj}${scoring ? ", stats_json" : ""}`).eq("season", season).eq("season_type", "regular").in("player_id", part).limit(10000),
+      db.from("player_stats").select(`player_id, week, source, ${cols.pts}${scoring ? ", stats_json" : ""}`).eq("season", season).eq("season_type", "regular").in("player_id", part).limit(10000),
     ]);
     for (const p of players ?? []) {
       facts.set(p.id, {
@@ -78,7 +94,7 @@ export async function loadFacts(ids: string[], season: number, cols: { pts: PtsC
     }
     for (const r of (proj ?? []) as unknown as Record<string, number | string>[]) {
       const f = facts.get(String(r["player_id"]));
-      if (f) f.proj[Number(r["week"])] = Number(r[cols.proj] ?? 0);
+      if (f) f.proj[Number(r["week"])] = byRules(r, f.position, "proj") ?? Number(r[cols.proj] ?? 0);
     }
     const official = new Set<string>();
     for (const r of (stats ?? []) as unknown as Record<string, number | string>[]) {
@@ -88,7 +104,7 @@ export async function loadFacts(ids: string[], season: number, cols: { pts: PtsC
       const isOfficial = r["source"] !== "live";
       if (official.has(key) && !isOfficial) continue;
       if (isOfficial) official.add(key);
-      f.pts[Number(r["week"])] = Number(r[cols.pts] ?? 0);
+      f.pts[Number(r["week"])] = byRules(r, f.position, "pts") ?? Number(r[cols.pts] ?? 0);
     }
   }
   return facts;
@@ -106,6 +122,62 @@ export function effectiveWeekFor(season: number, at: Date) {
   const w = weekForDate(season, at);
   const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(at);
   return ["Fri", "Sat", "Sun", "Mon"].includes(day) ? w + 1 : w;
+}
+
+/** The league's own scoring rules (custom ones included). */
+export async function leagueRules(leagueId: string) {
+  const db = await admin();
+  const { DEFAULT_SCORING } = await import("./league-settings");
+  const { data } = await db.from("league_settings").select("scoring_json").eq("league_id", leagueId).maybeSingle();
+  return { ...DEFAULT_SCORING, ...((data?.scoring_json ?? {}) as object) } as import("./league-settings").ScoringRules;
+}
+
+/**
+ * Waiver level per position for THIS league: the weekly projection (league
+ * scoring, average of the last three weeks so byes don't skew it) of the first
+ * player past every starting spot and the bench spots teams really use — the
+ * same rule the Trade Lab uses. Falls back to the 10-team PPR defaults for any
+ * position without data, and stays within a sane band of them.
+ */
+export async function leagueReplacement(leagueId: string, season: number, week: number): Promise<Record<string, number>> {
+  const db = await admin();
+  const [settings, rules] = await Promise.all([getLeagueSettings(leagueId), leagueRules(leagueId)]);
+  const { scoreProjection } = await import("./scoring");
+  const { replacementLevels } = await import("./player-value");
+  const weeks = [week - 2, week - 1, week].filter((w) => w >= 1);
+  const rows: { player_id: string; week: number; stats_json: unknown; nfl_players: { position: string } | null }[] = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const { data } = await db.from("player_projections").select("player_id, week, stats_json, nfl_players(position)").eq("season", season).eq("season_type", "regular").in("week", weeks).range(from, from + 999);
+    rows.push(...((data ?? []) as never[]));
+    if ((data?.length ?? 0) < 1000) break;
+  }
+  const per = new Map<string, { pos: string; sum: number; n: number }>();
+  for (const r of rows) {
+    const pos = r.nfl_players?.position === "D/ST" ? "DEF" : r.nfl_players?.position;
+    if (!pos) continue;
+    const v = scoreProjection(r.stats_json as Record<string, number>, pos, rules);
+    if (!(v > 0.5)) continue; // bye or no role
+    const e = per.get(r.player_id) ?? (per.set(r.player_id, { pos, sum: 0, n: 0 }), per.get(r.player_id)!);
+    e.sum += v; e.n++;
+  }
+  const pool: Record<string, number[]> = {};
+  for (const e of per.values()) (pool[e.pos] ??= []).push(e.sum / e.n);
+  const levels = replacementLevels(pool, settings.slots, settings.teamCount) as Record<string, number>;
+  const out: Record<string, number> = { ...DEFAULT_REPLACEMENT };
+  for (const [pos, base] of Object.entries(DEFAULT_REPLACEMENT)) {
+    const v = levels[pos];
+    if (typeof v === "number" && Number.isFinite(v) && (pool[pos]?.length ?? 0) >= 20) out[pos] = Math.round(Math.min(base * 1.6, Math.max(base * 0.5, v)) * 10) / 10;
+  }
+  return out;
+}
+
+/** Each team's roster right now (player ids). */
+export async function currentRosters(leagueId: string) {
+  const db = await admin();
+  const out = new Map<string, Set<string>>();
+  const { data } = await db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId).limit(2000);
+  for (const r of data ?? []) if (r.team_id && r.player_id) (out.get(r.team_id) ?? (out.set(r.team_id, new Set()), out.get(r.team_id)!)).add(r.player_id);
+  return out;
 }
 
 export interface TradeHistoryRow extends RetroResult {
@@ -157,27 +229,33 @@ export async function buildTradeHistory(leagueId: string): Promise<TradeHistory>
     dailyCtx = await hoopsTradeFacts(leagueId, ids);
     facts = dailyCtx.facts;
   } else {
-    facts = await loadFacts(ids, season, await scoringCols(leagueId));
+    facts = await loadFacts(ids, season, await scoringCols(leagueId), await leagueRules(leagueId));
   }
   const narrative = new Map((retros ?? []).map((r) => [r.trade_id, r.narrative]));
-  const ctx = { lastFinal, currentWeek: week, finalWeek };
+  // League-specific grading inputs (football): this league's waiver level and
+  // who still has each player. Daily sports keep defaults.
+  const [replacement, current] = daily ? [undefined, undefined] : await Promise.all([
+    leagueReplacement(leagueId, season, Math.max(1, week)).catch(() => undefined),
+    currentRosters(leagueId).catch(() => undefined),
+  ]);
+  const ctx = { lastFinal, currentWeek: week, finalWeek, ...(replacement ? { replacement } : {}), ...(current?.size ? { current } : {}) };
   const weekAt = (at: Date) => (dailyCtx ? dailyCtx.weekAt(at.toISOString().slice(0, 10)) + 1 : effectiveWeekFor(season, at));
-  const rows: TradeHistoryRow[] = (trades ?? []).map((t) => {
+  const inputs: RetroTradeInput[] = (trades ?? []).map((t) => {
     const at = new Date(t.resolved_at ?? t.created_at);
-    const r = retroTrade(
-      {
-        id: t.id,
-        date: at.toISOString(),
-        effectiveWeek: t.effective_week ?? effectiveWeekFor(season, at),
-        teamA: t.from_team_id,
-        teamB: t.to_team_id,
-        items: items.filter((i) => i.trade_id === t.id && i.player_id).map((i) => ({ playerId: i.player_id!, from: i.from_team_id, to: i.to_team_id })),
-      },
-      facts,
-      ctx,
-    );
-    return { ...r, source: t.source, narrative: narrative.get(t.id) ?? "" };
+    return {
+      id: t.id,
+      date: at.toISOString(),
+      effectiveWeek: t.effective_week ?? effectiveWeekFor(season, at),
+      teamA: t.from_team_id,
+      teamB: t.to_team_id,
+      items: items.filter((i) => i.trade_id === t.id && i.player_id).map((i) => ({ playerId: i.player_id!, from: i.from_team_id, to: i.to_team_id })),
+    };
   });
+  // Chain credit: a player flipped in a later deal counts what he scored while
+  // here plus his share of what he was flipped for (chainRetros).
+  const graded = chainRetros(inputs, inputs.map((i) => retroTrade(i, facts, ctx)), ctx);
+  const src = new Map<string, string>((trades ?? []).map((t) => [t.id as string, String(t.source ?? "app")]));
+  const rows: TradeHistoryRow[] = graded.map((r) => ({ ...r, source: src.get(r.id) ?? "app", narrative: String(narrative.get(r.id) ?? "") }));
   return {
     season,
     lastFinal,

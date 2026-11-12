@@ -126,7 +126,7 @@ export async function gather(leagueId: string): Promise<Raw> {
         const hm = flip ? { teamA: h.teamB, teamB: h.teamA, aGets: h.bGets, bGets: h.aGets } : h;
         if (hm.teamA === mine.teamA && hm.teamB === mine.teamB && sameTrade({ week: h.week, moves: asMoves(hm) }, { week: t.effective_week ?? 0, moves: asMoves(mine) })) trades.splice(k, 1);
       }
-      trades.push({ id: t.id, season: yr, week: t.effective_week ?? 0, teamA: t.from_team_id, teamB: t.to_team_id, aGets: items.filter((i: any) => i.to_team_id === t.from_team_id).map(it), bGets: items.filter((i: any) => i.to_team_id === t.to_team_id).map(it) });
+      trades.push({ id: t.id, season: yr, week: t.effective_week ?? 0, teamA: t.from_team_id, teamB: t.to_team_id, aGets: items.filter((i: any) => i.to_team_id === t.from_team_id).map(it), bGets: items.filter((i: any) => i.to_team_id === t.to_team_id).map(it), ...(t.resolved_at ? { at: t.resolved_at } : {}) });
     }
   }
   const out = new Map<string, Raw["teams"][number]>();
