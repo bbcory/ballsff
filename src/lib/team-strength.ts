@@ -52,6 +52,58 @@ export interface TeamStrength {
   bench: BenchPiece[];
   /** Weeks where the core lineup loses 2+ starters to byes. */
   byeCrunch: number[];
+  /** Injured players who actually cost this lineup points (bench injuries never show). */
+  losses?: LineupLoss[];
+}
+
+export interface LineupLoss {
+  id: string;
+  name: string;
+  position: string;
+  status: string;
+  /** What he gives a week when healthy. */
+  usual: number;
+  /** Weekly lineup points lost versus him healthy (after the next man up). */
+  impact: number;
+  /** Was in this team's starting lineup in recent weeks he was available. */
+  started: boolean;
+}
+
+/** Statuses that keep a player off the field (questionable players usually play). */
+export const SIDELINED = /^(out|o$|ir|injured|pup|nfi|doubtful|d$|sus)/i;
+
+/**
+ * Which injuries really hurt a team: rebuild the average best lineup with the
+ * player at his healthy level and compare. A backup who only plays when the
+ * starter sits (a handcuff) adds nothing to the healthy lineup, so his injury
+ * costs ~0 and is left out. Counted only when the lineup drops 2+ points a
+ * week and the manager was actually starting him — or 4+ points if not.
+ */
+export function lineupLosses(
+  players: (StrengthPlayer & { healthy: number })[],
+  slots: SlotDef[],
+  weeks: number[],
+  replacement: Record<string, number>,
+  startedRecently: Set<string>,
+): LineupLoss[] {
+  const ws = weeks.length ? weeks : [0];
+  const skill = players.filter((p) => GROUPS.includes(p.position));
+  const perWeek = new Map(skill.map((p) => [p.id, mean(ws.map((w) => p.weekly.get(w) ?? 0))]));
+  const total = (override?: { id: string; pts: number }) =>
+    lineupFor(withReplacement(skill.map((p) => ({ id: p.id, position: p.position, pts: override?.id === p.id ? override.pts : perWeek.get(p.id)! })), replacement), slots)
+      .reduce((n, b) => n + b.pts, 0);
+  const base = total();
+  const out: LineupLoss[] = [];
+  for (const p of skill) {
+    if (!p.injury || !SIDELINED.test(p.injury.trim())) continue;
+    const now = perWeek.get(p.id)!;
+    if (!(p.healthy > now)) continue;
+    const impact = total({ id: p.id, pts: p.healthy }) - base;
+    const started = startedRecently.has(p.id);
+    if (impact < 2 || (!started && impact < 4)) continue;
+    out.push({ id: p.id, name: p.name, position: p.position, status: p.injury, usual: round1(p.healthy), impact: round1(impact), started });
+  }
+  return out.sort((a, b) => b.impact - a.impact);
 }
 
 const GROUPS = ["QB", "RB", "WR", "TE"];

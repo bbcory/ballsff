@@ -1,5 +1,5 @@
 /** Loads league rosters + projections and runs the lineup-first team strength model. */
-import { rankStrength, teamStrength, type RankedStrength, type StrengthPlayer } from "./team-strength";
+import { lineupLosses, rankStrength, teamStrength, type RankedStrength, type StrengthPlayer } from "./team-strength";
 
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -93,7 +93,29 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
     hist.set(s.player_id, m);
   }
 
-  const byTeam = new Map<string, StrengthPlayer[]>();
+  // Who each manager actually started over the last four weeks (lineup slots, not bench/IR).
+  const startedBy = new Map<string, Set<string>>();
+  {
+    const wk = values.context.week;
+    const { data: lus } = await db
+      .from("lineups")
+      .select("id, team_id, week")
+      .eq("league_id", leagueId)
+      .gte("week", Math.max(1, wk - 4))
+      .lt("week", wk)
+      .gte("updated_at", `${season}-07-01`);
+    const teamOfLineup = new Map((lus ?? []).map((l) => [l.id as string, l.team_id as string]));
+    if (teamOfLineup.size) {
+      const { data: ls } = await db.from("lineup_slots").select("lineup_id, slot_type, player_id").in("lineup_id", [...teamOfLineup.keys()]);
+      for (const r of ls ?? []) {
+        if (!r.player_id || r.slot_type === "BN" || r.slot_type === "IR") continue;
+        const tm = teamOfLineup.get(r.lineup_id as string);
+        if (tm) (startedBy.get(tm) ?? startedBy.set(tm, new Set()).get(tm)!).add(r.player_id as string);
+      }
+    }
+  }
+
+  const byTeam = new Map<string, (StrengthPlayer & { healthy: number })[]>();
   for (const s of spots ?? []) {
     const p = pInfo.get(s.player_id as string);
     if (!p) continue;
@@ -111,6 +133,12 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
     const fill = missing.length ? Math.max(0, ((values.ros.get(p.id as string) ?? 0) - known) / missing.length) : 0;
     const weekly = new Map(values.weeks.map((w) => [w, (w === byeWk ? 0 : raw.get(w) ?? fill) * nudge * avail]));
     const h = hist.get(p.id as string);
+    // Healthy level = the projection before the injury discount. Projections know his role
+    // (a handcuff projects as a backup while the starter is healthy), so fill-in games
+    // don't inflate him. Real recent games only when the feed has zeroed him out.
+    const projHealthy = values.weeks.length ? values.weeks.reduce((n, w) => n + (w === byeWk ? 0 : raw.get(w) ?? fill) * nudge, 0) / values.weeks.length : 0;
+    const recentGames = h ? [...h.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v.pts).filter((x) => x > 0).slice(-5) : [];
+    const healthy = projHealthy > 1 || recentGames.length < 3 ? projHealthy : recentGames.reduce((a, b) => a + b, 0) / recentGames.length;
     const list = byTeam.get(s.team_id as string) ?? [];
     list.push({
       id: p.id as string,
@@ -119,6 +147,7 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
       weekly,
       injury: (p.injury_status as string | null) ?? null,
       history: h ? [...h.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v.pts) : [],
+      healthy,
     });
     byTeam.set(s.team_id as string, list);
   }
@@ -127,7 +156,12 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
   const levels = replacementLevels(values.pool, settings.slots, settings.teamCount);
   const nWeeks = Math.max(1, values.weeks.length);
   const replacement = Object.fromEntries(Object.entries(levels).map(([k, v]) => [k, v / nWeeks]));
-  const rows = (teams ?? []).map((t) => teamStrength(t.id as string, byTeam.get(t.id as string) ?? [], settings.slots, values.weeks, replacement));
+  const rows = (teams ?? []).map((t) => {
+    const roster = byTeam.get(t.id as string) ?? [];
+    const row = teamStrength(t.id as string, roster, settings.slots, values.weeks, replacement);
+    row.losses = lineupLosses(roster, settings.slots, values.weeks, replacement, startedBy.get(t.id as string) ?? new Set());
+    return row;
+  });
   return { season, week: values.context.week, teams: rows.length ? rankStrength(rows) : [] };
 }
 

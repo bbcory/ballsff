@@ -1597,6 +1597,13 @@
       "when": 1794323692772,
       "tag": "0226_stream_viewer_status",
       "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1794456747586,
+      "tag": "0227_power_ranking_stats",
+      "breakpoints": true
     }
   ]
 }

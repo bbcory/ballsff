@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankStrength, teamStrength, type StrengthPlayer } from "./team-strength";
+import { lineupLosses, rankStrength, teamStrength, type StrengthPlayer } from "./team-strength";
 
 const weeks = [9, 10, 11, 12, 13, 14];
 const slots1 = [{ slot: "QB", count: 1 }, { slot: "RB", count: 2 }, { slot: "WR", count: 2 }, { slot: "TE", count: 1 }, { slot: "FLEX", count: 1 }, { slot: "BN", count: 7 }];
@@ -78,5 +78,43 @@ describe("overall rank", () => {
       { starters: 110, depth: 2, assets: 5, upside: 5 },
     ].map((r, i) => ({ ...r, team_id: `t${i}`, byGroup: { QB: 20, RB: 30, WR: 40, TE: 10 }, lineup: [], bench: [], byeCrunch: [] }));
     expect(rankStrength(rows as never)[0]!.team_id).toBe("t0");
+  });
+});
+
+describe("lineup losses", () => {
+  const withHealthy = (p: StrengthPlayer, healthy: number) => ({ ...p, healthy });
+  it("an injured handcuff who never starts costs nothing", () => {
+    // RB1 healthy, his backup Out: the backup wouldn't crack the lineup, so no loss.
+    const roster = [
+      withHealthy(pl("q", "QB", 20), 20),
+      withHealthy(pl("swift", "RB", 17), 17),
+      withHealthy(pl("r2", "RB", 13), 13),
+      withHealthy(pl("w1", "WR", 15), 15),
+      withHealthy(pl("w2", "WR", 13), 13),
+      withHealthy(pl("w3", "WR", 12), 12),
+      withHealthy(pl("t", "TE", 9), 9),
+      { ...withHealthy(pl("monangai", "RB", 0, undefined, 6), 9.5), injury: "Out" },
+    ];
+    expect(lineupLosses(roster, slots1, weeks, repl, new Set())).toEqual([]);
+  });
+  it("an injured starter the manager was starting counts, with his real lineup cost", () => {
+    const roster = [
+      withHealthy(pl("q", "QB", 20), 20),
+      { ...withHealthy(pl("rb1", "RB", 0, undefined, 6), 17), injury: "Out" },
+      withHealthy(pl("r2", "RB", 13), 13),
+      withHealthy(pl("r3", "RB", 8), 8),
+      withHealthy(pl("w1", "WR", 15), 15),
+      withHealthy(pl("w2", "WR", 13), 13),
+      withHealthy(pl("w3", "WR", 12), 12),
+      withHealthy(pl("t", "TE", 9), 9),
+    ];
+    const out = lineupLosses(roster, slots1, weeks, repl, new Set(["rb1"]));
+    expect(out.map((l) => l.id)).toEqual(["rb1"]);
+    // He'd push r3 (8) out of the lineup: 17 − 8 = 9 a week.
+    expect(out[0]!.impact).toBeCloseTo(9, 0);
+  });
+  it("questionable players are not losses", () => {
+    const roster = [withHealthy(pl("q", "QB", 15), 20)].map((p) => ({ ...p, injury: "Questionable" }));
+    expect(lineupLosses(roster, slots1, weeks, repl, new Set(["q"]))).toEqual([]);
   });
 });

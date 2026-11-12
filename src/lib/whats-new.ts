@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Power rankings, rebuilt: teams are ranked on how good they really are from here (scoring, form and the lineup you actually start), the record with luck taken out, and the schedule behind and ahead. Each team shows its expected score, luck, schedule so far and rest-of-season schedule, and the write-ups explain the spot without blaming injuries to bench players | /rankings",
   "League History → Trades now has all-time trade stats: most traded players, the best players anyone traded for, every manager's trade standing, favorite partners and the most lopsided deals | /history",
   "Ask a question on stream: bbsports.app/ask now shows when the stream is live, your place in line, and the call (with the take) the moment it's answered — plus the recent calls from the stream | /ask",
   "Compare in the Lab: put up to four players on one screen for every stat we track, or pick quarterbacks and see how each player did with each one — like Jefferson, Addison and Hockenson with Cousins vs Wentz. Lab pages also have a full-screen button now for clean screenshots | /lab/compare",

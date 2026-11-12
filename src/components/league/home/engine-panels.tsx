@@ -34,6 +34,7 @@ import { RivalryBanner } from "@/components/league/rivalry-banner";
 import { useDesignMode } from "@/components/design-mode";
 import { ManagerLink } from "@/components/account/manager-link";
 import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
+import { PowerStats, powerStatsOf } from "@/components/league/power-stats";
 import { LoadingLine } from "@/components/loading";
 import { RollingNumber } from "@/components/rolling-number";
 
@@ -541,6 +542,7 @@ export function EngineStandings() {
                       </span>
                     </span>
                     {e.note && <p className="ml-7 text-xs text-muted-foreground">{e.note}</p>}
+                    <div className="ml-7"><PowerStats stats={powerStatsOf(e)} compact /></div>
                   </li>
                 ))}
               </ol>

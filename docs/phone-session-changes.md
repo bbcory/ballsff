@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-11 — Power rankings v2 (model + write-ups)
+
+- `src/lib/power-score.ts` rewritten (pure, tests in `power-score.test.ts`): `scheduleMetrics` now takes an options object and returns all-play, expected wins, luck, points against, opponents' average, opponents over their average, close-game record, next-3 and rest-of-season schedule. `powerScores(teams, gamesPlayed)` = rating / résumé / outlook / form with stage-based weights; returns z and parts per component. `cleanPowerStats`, `rankOf`, `ordinal`, `luckLabel` added.
+- New `src/lib/power-notes.ts` (pure, `power-notes.test.ts`): `assignAngles` moved here (old `power-angles.test.ts` removed), plus `checkNote` / `checkAll` / `checkIntro` / `fallbackNote`.
+- `src/lib/team-strength.ts`: new `lineupLosses` + `SIDELINED`, optional `losses` on TeamStrength. `team-strength.server.ts` loads the last 4 weeks of `lineups`/`lineup_slots` to know who each manager starts and sets `losses` per team.
+- `src/lib/power-rankings-ai.server.ts` rewritten: `gather()` keeps its old fields (playoff-odds.server reads `inputs[].strength`, `facts.team`, `scoreOf`, `games`, `regularWeeks`, `fieldSize`) and adds rating/allPlay/projWinPct/sched per team. Writer can no longer move teams. Claude Sonnet first (ANTHROPIC_API_KEY, counted against the Big Baller monthly cap), Lovable gateway fallback.
+- Migration `0227_power_ranking_stats` (journal + snapshot): `power_ranking_entries.stats jsonb`. Inserts retry without `stats` if the column isn't there yet.
+- UI: `components/league/power-stats.tsx` under each note on `/rankings` and the home Power tab. `saveRankingWeek` keeps stats through commissioner edits.
+- Could not run vitest/tsgo in the phone session (no node_modules); the three pure test files were run with `bun test` and pass. CI will typecheck.
+
 ## 2026-11-12 — Nightly check: 11-11 changes not logged above
 
 - `4a4e12f` Make a post: `post-request.ts` now finds player names inside an ordinary sentence ("make me a post for kaleb johnson, corey kiner, and audric estime being the best waiver pickups" finds all three) by looking for the longest run of words that is a player; "should i start X or Y" reads as start/sit. Names still resolve to player ids from the pool. Tests in `tests/post-request.test.ts`.

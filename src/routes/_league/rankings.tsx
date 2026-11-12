@@ -10,6 +10,7 @@ import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
 import { deleteRankingWeek, generateRankingWeek, saveRankingWeek } from "@/lib/league.functions";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
+import { PowerStats, powerStatsOf, type PowerStatsRow } from "@/components/league/power-stats";
 import { PageHeader } from "@/components/league/page-header";
 import { ShareButton } from "@/components/chat/share-sheet";
 import type { ShareInput } from "@/lib/chat-share";
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/_league/rankings")({
   component: RankingsPage,
 });
 
-type DraftEntry = { team_id: string; note: string };
+type DraftEntry = { team_id: string; note: string; stats?: PowerStatsRow | null };
 
 function RankingsPage() {
   const data = useLeague();
@@ -106,7 +107,7 @@ function RankingsPage() {
 
   function startEditWeek() {
     if (!selected) return;
-    setOrder(entries.map((e) => ({ team_id: e.team_id, note: e.note })));
+    setOrder(entries.map((e) => ({ team_id: e.team_id, note: e.note, stats: powerStatsOf(e) })));
     setMeta({ season: selected.season, week: selected.week, intro: selected.intro });
     setEditingWeekId(selected.id);
     setEditorOpen(true);
@@ -256,7 +257,7 @@ function RankingsPage() {
                         season: meta.season,
                         week: meta.week,
                         intro: meta.intro,
-                        entries: order.map((e, i) => ({ team_id: e.team_id, rank: i + 1, note: e.note })),
+                        entries: order.map((e, i) => ({ team_id: e.team_id, rank: i + 1, note: e.note, stats: e.stats ?? null })),
                       },
                     }),
                   "Rankings published",
@@ -341,6 +342,7 @@ function RankingsPage() {
                         {selected?.id === data.weeks[0]?.id && <OddsChip pct={oddsByName.get((team?.name ?? "").trim().toLowerCase())} />}
                       </div>
                       {entry.note && <p className="mt-0.5 text-sm text-muted-foreground">{entry.note}</p>}
+                      <PowerStats stats={powerStatsOf(entry)} />
                     </div>
                   </li>
                 );

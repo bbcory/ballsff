@@ -385,7 +385,7 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
       season: number;
       week: number;
       intro: string;
-      entries: { team_id: string; rank: number; note: string }[];
+      entries: { team_id: string; rank: number; note: string; stats?: Record<string, number | null> | null }[];
     }) => data,
   )
   .handler(async ({ data }) => {
@@ -397,6 +397,7 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
       "Rankings can only include this league's teams.",
     );
     let weekId = data.id;
+    const keptStats = new Map<string, unknown>();
     if (weekId) {
       const result = await supabase
         .from("power_ranking_weeks")
@@ -405,6 +406,9 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
         .eq("league_id", leagueId)
         .select("id");
       mustMatch(result, "Ranking week");
+      // Keep each team's model numbers through a commissioner edit.
+      const { data: before } = await supabase.from("power_ranking_entries").select("*").eq("week_id", weekId);
+      for (const row of (before ?? []) as unknown as { team_id: string; stats?: unknown }[]) if (row.stats) keptStats.set(row.team_id, row.stats);
       await supabase.from("power_ranking_entries").delete().eq("week_id", weekId);
     } else {
       const { data: created, error } = await supabase
@@ -415,9 +419,11 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       weekId = created.id;
     }
-    const { error: entryError } = await supabase
-      .from("power_ranking_entries")
-      .insert(data.entries.map((e) => ({ ...e, week_id: weekId! })));
+    const { cleanPowerStats } = await import("./power-score");
+    const rows = data.entries.map((e) => ({ team_id: e.team_id, rank: e.rank, note: e.note, week_id: weekId!, stats: cleanPowerStats(e.stats ?? keptStats.get(e.team_id)) }));
+    let { error: entryError } = await supabase.from("power_ranking_entries").insert(rows as never);
+    // Before migration 0227 adds the stats column, save without it.
+    if (entryError && /stats/i.test(entryError.message)) ({ error: entryError } = await supabase.from("power_ranking_entries").insert(rows.map(({ stats: _s, ...r }) => r)));
     if (entryError) throw new Error(entryError.message);
     return { ok: true, id: weekId };
   });

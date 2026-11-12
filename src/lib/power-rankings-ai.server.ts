@@ -1,18 +1,30 @@
 /**
- * Weekly written power rankings for football leagues. Each team gets a score
- * built from record, scoring, recent form and roster strength (rest-of-season
- * value of its best starters, minus injured players). The AI writer gets those
- * facts and may only move a team a couple of spots from the computed order;
- * it writes a short recap/outlook per team plus a league intro.
+ * Weekly power rankings, every sport.
+ *
+ * ORDER: computed by the model in power-score.ts — expected weekly score
+ * going forward (season scoring + recent form + projected best lineup, with
+ * only real starters' injuries counted), the luck-adjusted record, the
+ * outlook from here (record plus the remaining schedule) and recent form.
+ * The writer can't move anyone.
+ *
+ * NOTES: Claude (Sonnet) writes one note per team from structured facts —
+ * luck, schedule so far and ahead, lineup losses, last result — each team
+ * given its own story angle. Every note is checked (numbers must come from
+ * the facts, no bench injuries, no AI phrasing, no repeated openings); bad
+ * notes get one rewrite, then a plain factual fallback. Without the Claude key
+ * (or over the monthly cap) the Lovable AI gateway writes instead.
  * Saved into the same power-ranking tables the commissioner edits.
  */
-import { scheduleMetrics, powerScores, type PowerInput } from "./power-score";
+import { luckLabel, ordinal, powerScores, rankOf, scheduleMetrics, type PowerComponent, type PowerInput, type PowerScore, type ScheduleRow } from "./power-score";
+import { assignAngles, checkAll, checkIntro, fallbackNote, type NoteFacts } from "./power-notes";
+import { simulateOdds, teamModels, type OddsTeam } from "./playoff-odds";
 
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
 
-const MODEL = "openai/gpt-6-astra";
+const CLAUDE_MODEL = "claude-sonnet-5-5";
+const GATEWAY_MODEL = "openai/gpt-6-astra";
 
 /** Ranking rows point at the league's ranking-team list; create/refresh it from the league's teams. */
 export async function ensureRankingTeams(leagueId: string) {
@@ -41,52 +53,101 @@ export async function ensureRankingTeams(leagueId: string) {
   return map;
 }
 
-/** Attach schedule metrics to the score inputs and to the facts the writer sees. */
-function applySchedule(
-  inputs: (PowerInput & { facts: Record<string, unknown> })[],
-  sched: ReturnType<typeof scheduleMetrics>,
-  name: Map<string, string>,
-) {
-  const rank = (key: "sosPast" | "sosFuture") => {
-    const order = [...sched.entries()].sort((a, b) => b[1][key] - a[1][key]).map(([id]) => id);
-    return (id: string) => order.indexOf(id) + 1;
-  };
-  const pastRank = rank("sosPast"), futureRank = rank("sosFuture");
-  for (const i of inputs) {
-    const m = sched.get(i.id);
-    if (!m) continue;
-    i.allPlay = m.allPlay;
-    i.sosPast = m.sosPast;
-    i.sosFuture = m.sosFuture;
-    i.facts["allPlayWinPct"] = Math.round(m.allPlay * 1000) / 10;
-    i.facts["scheduleSoFar"] = `${pastRank(i.id)} of ${inputs.length} toughest (opponents avg ${m.sosPast.toFixed(1)} pts)`;
-    i.facts["upcomingSchedule"] = `${futureRank(i.id)} of ${inputs.length} toughest over the next 3 weeks`;
-  }
-  void name;
+/** One team's raw inputs before the shared model runs. */
+interface BaseTeam {
+  id: string;
+  name: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  standing: number;
+  /** Roto leagues: share of the most roto points possible, used as win %. */
+  rotoPct?: number | undefined;
+  recordText: string;
+  pointsFor: number;
+  strength: number;
+  core: string[];
+  lossesText: string[];
+  ignore: string[];
 }
 
-/** Current win/loss streak per team from finished weeks, e.g. "W5". */
-function addStreaks(
-  inputs: { id: string; facts: Record<string, unknown> }[],
-  games: { week: number; a: string; b: string }[],
-  scoreOf: (team: string, week: number) => number,
-  last: number,
-) {
-  for (const i of inputs) {
-    const res: string[] = [];
-    for (let w = 1; w <= last; w++) {
-      const g = games.find((x) => x.week === w && (x.a === i.id || x.b === i.id));
-      if (!g) continue;
-      const me = scoreOf(i.id, w), op = scoreOf(g.a === i.id ? g.b : g.a, w);
-      if (!(me > 0) && !(op > 0)) continue;
-      res.push(me > op ? "W" : me < op ? "L" : "T");
-    }
-    if (!res.length) continue;
-    const kind = res[res.length - 1]!;
-    let n = 0;
-    for (let k = res.length - 1; k >= 0 && res[k] === kind; k--) n++;
-    i.facts["streak"] = `${kind}${n}`;
+export type RankInput = PowerInput & {
+  facts: Record<string, unknown>;
+  base: BaseTeam;
+  sched: ScheduleRow;
+  weekly: number[];
+};
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+
+/** Current win/loss streak from finished weeks, e.g. "W5". */
+function streakOf(id: string, games: { week: number; a: string; b: string }[], scoreOf: (t: string, w: number) => number, last: number) {
+  const res: string[] = [];
+  for (let w = 1; w <= last; w++) {
+    const g = games.find((x) => x.week === w && (x.a === id || x.b === id));
+    if (!g) continue;
+    const me = scoreOf(id, w), op = scoreOf(g.a === id ? g.b : g.a, w);
+    if (!(me > 0) && !(op > 0)) continue;
+    res.push(me > op ? "W" : me < op ? "L" : "T");
   }
+  if (!res.length) return undefined;
+  const kind = res[res.length - 1]!;
+  let n = 0;
+  for (let k = res.length - 1; k >= 0 && res[k] === kind; k--) n++;
+  return `${kind}${n}`;
+}
+
+/**
+ * Shared model step for every sport: expected weekly score (the playoff
+ * simulator's team model), luck and schedule numbers, and the projected final
+ * record from a short simulation (it prices in the remaining schedule).
+ */
+function finish(opts: {
+  base: BaseTeam[];
+  games: { week: number; a: string; b: string }[];
+  scoreOf: (team: string, week: number) => number;
+  last: number;
+  week: number;
+  regularWeeks: number;
+  fieldSize: number;
+  roto: boolean;
+}) {
+  const { base, games, scoreOf, last, week, regularWeeks, fieldSize, roto } = opts;
+  const finished = Math.min(last, week - 1);
+  const oddsTeams: OddsTeam[] = base.map((b) => {
+    const weekly = new Map<number, number>();
+    for (let w = 1; w <= finished; w++) { const v = scoreOf(b.id, w); if (v > 0) weekly.set(w, v); }
+    return { id: b.id, name: b.name, weekly, strength: b.strength };
+  });
+  const { models, leagueAvg } = teamModels(oddsTeams, finished + 1);
+  const sched = scheduleMetrics({ ids: base.map((b) => b.id), games, scoreOf, ratingOf: (id) => models.get(id) ?? leagueAvg, last, week, regularWeeks });
+  const proj = new Map<string, number>();
+  if (!roto && games.length && week <= regularWeeks) {
+    const sim = simulateOdds({ teams: oddsTeams, games, currentWeek: finished + 1, regularWeeks, fieldSize, sims: 3000, seed: 20261111 });
+    for (const t of sim.teams) proj.set(t.id, t.projWins + t.projLosses > 0 ? t.projWins / (t.projWins + t.projLosses) : 0.5);
+  }
+  const inputs: RankInput[] = base.map((b) => {
+    const s = sched.get(b.id)!;
+    const weekly = Array.from({ length: Math.max(0, last) }, (_, i) => scoreOf(b.id, i + 1)).filter((x) => x > 0);
+    const played = b.wins + b.losses + b.ties;
+    const winPct = b.rotoPct ?? (played ? (b.wins + b.ties * 0.5) / played : 0.5);
+    return {
+      id: b.id,
+      winPct,
+      strength: b.strength,
+      ppg: avg(weekly),
+      recent: avg(weekly.slice(-3)),
+      rating: models.get(b.id) ?? leagueAvg,
+      allPlay: roto ? undefined : s.allPlay,
+      projWinPct: proj.get(b.id) ?? (roto ? winPct : undefined),
+      facts: { team: b.name },
+      base: b,
+      sched: s,
+      weekly,
+    };
+  });
+  return { inputs, leagueAvg };
 }
 
 export async function gather(leagueId: string) {
@@ -106,76 +167,50 @@ export async function gather(leagueId: string) {
   ]);
   const ids = [...new Set((spots ?? []).map((s) => s.player_id))];
   const { data: players } = ids.length
-    ? await db.from("nfl_players").select("id, full_name, position, nfl_team, injury_status").in("id", ids)
+    ? await db.from("nfl_players").select("id, full_name, position, injury_status").in("id", ids)
     : { data: [] };
   const pById = new Map((players ?? []).map((p) => [p.id, p]));
-
   const { getLeagueSettings } = await import("./engine.server");
   const settings = await getLeagueSettings(leagueId);
-  const { loadPlayerValues } = await import("./player-value.server");
-  const values = await loadPlayerValues(settings).catch(() => null);
-  const weeksLeft = Math.max(1, values?.weeks.length ?? 1);
-  const starters = settings.slots.filter((s) => s.slot !== "BN" && s.slot !== "IR").reduce((n, s) => n + s.count, 0) || 9;
+  const strength = await (await import("./team-strength.server")).computeLeagueStrength(leagueId).catch(() => null);
+  const st = new Map((strength?.teams ?? []).map((t) => [t.team_id, t]));
 
-  const lineupStrength = await (await import("./team-strength.server")).computeLeagueStrength(leagueId).then((r) => new Map(r.teams.map((t) => [t.team_id, t.starters]))).catch(() => null);
-  const scoreOf = (team: string, w: number) => Number((scores ?? []).find((s) => s.team_id === team && s.week === w)?.actual ?? 0);
-  const name = new Map(standings.map((s) => [s.id, s.name]));
+  const scoreMap = new Map<string, number>();
+  for (const s of scores ?? []) scoreMap.set(`${s.team_id}|${s.week}`, Number(s.actual ?? 0));
+  const scoreOf = (team: string, w: number) => scoreMap.get(`${team}|${w}`) ?? 0;
 
-  const inputs: (PowerInput & { facts: Record<string, unknown> })[] = standings.map((t) => {
-    const played = t.wins + t.losses + t.ties;
-    const weekly = Array.from({ length: Math.max(0, last) }, (_, i) => scoreOf(t.id, i + 1)).filter((x) => x > 0);
-    const recent = weekly.slice(-3);
-    const roster = (spots ?? [])
-      .filter((s) => s.team_id === t.id)
-      .map((s) => {
-        const p = pById.get(s.player_id);
-        const ros = values?.ros.get(s.player_id) ?? 0;
-        return { name: p?.full_name ?? "?", pos: p?.position ?? "", injury: p?.injury_status ?? null, perWeek: Math.round((ros / weeksLeft) * 10) / 10 };
-      })
-      .sort((a, b) => b.perWeek - a.perWeek);
-    const healthy = roster.filter((r) => !/^(out|ir|pup|doubtful|sus)/i.test(r.injury ?? ""));
-    // Best legal lineup per week (1-QB leagues don't credit a second QB); old top-N fallback.
-    const strength = lineupStrength?.get(t.id) ?? healthy.slice(0, starters).reduce((n, r) => n + r.perWeek, 0);
-    const g = (games ?? []).find((m) => m.week === last && (m.home_team_id === t.id || m.away_team_id === t.id));
-    const opp = g ? (g.home_team_id === t.id ? g.away_team_id : g.home_team_id) : null;
-    const nx = (games ?? []).find((m) => m.week === week && (m.home_team_id === t.id || m.away_team_id === t.id));
-    const nextOpp = nx ? (nx.home_team_id === t.id ? nx.away_team_id : nx.home_team_id) : null;
+  const base: BaseTeam[] = standings.map((t) => {
+    const ts = st.get(t.id);
+    const losses = ts?.losses ?? [];
+    const lossIds = new Set(losses.map((l) => l.id));
+    const ignore = (spots ?? [])
+      .filter((s) => s.team_id === t.id && !lossIds.has(s.player_id))
+      .map((s) => pById.get(s.player_id))
+      .filter((p) => p && p.injury_status && !/^active|healthy/i.test(p.injury_status))
+      .map((p) => String(p!.full_name));
     return {
       id: t.id,
-      winPct: played ? (t.wins + t.ties * 0.5) / played : 0.5,
-      ppg: weekly.length ? weekly.reduce((a, b) => a + b, 0) / weekly.length : 0,
-      recent: recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0,
-      strength,
-      facts: {
-        team: t.name,
-        record: `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`,
-        standing: t.seed,
-        pointsFor: t.pointsFor,
-        pointsAgainst: t.pointsAgainst,
-        weeklyScores: weekly.map((x) => Math.round(x * 10) / 10),
-        lastWeek: g && opp ? { scored: scoreOf(t.id, last), allowed: scoreOf(opp, last), opponent: name.get(opp) } : null,
-        nextOpponent: nextOpp ? name.get(nextOpp) : null,
-        projectedStarterPointsPerWeek: Math.round(strength * 10) / 10,
-        topPlayers: roster.slice(0, 6).map((r) => `${r.name} (${r.pos}, ${r.perWeek}/wk)`),
-        injured: roster.filter((r) => r.injury && r.perWeek >= 6).slice(0, 4).map((r) => `${r.name} (${r.pos}) — ${r.injury}`),
-      },
+      name: t.name,
+      wins: t.wins,
+      losses: t.losses,
+      ties: t.ties,
+      standing: t.seed,
+      recordText: `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`,
+      pointsFor: t.pointsFor,
+      strength: ts?.starters ?? 0,
+      core: (ts?.lineup ?? []).slice().sort((a, b) => b.perWeek - a.perWeek).slice(0, 4).map((p) => `${p.name} (${p.position}, ${p.perWeek}/wk)`),
+      lossesText: losses.slice(0, 2).map((l) => `${l.name} (${l.position}, ${l.status}): lineup loses about ${l.impact}/wk without him`),
+      ignore,
     };
   });
-  const sched = scheduleMetrics(
-    inputs.map((i) => i.id),
-    (games ?? []).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id })),
-    scoreOf,
-    (id) => inputs.find((i) => i.id === id)?.strength ?? 0,
-    last,
-    week,
-  );
-  applySchedule(inputs, sched, name);
-  addStreaks(inputs, (games ?? []).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id })), scoreOf, last);
   const allGames = (games ?? []).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id }));
-  return { season, week, last, inputs, sportWord: "football", unit: "week", games: allGames, scoreOf, regularWeeks: settings.schedule.regular_season_weeks, fieldSize: settings.schedule.playoff_teams };
+  const regularWeeks = settings.schedule.regular_season_weeks;
+  const fieldSize = settings.schedule.playoff_teams;
+  const { inputs, leagueAvg } = finish({ base, games: allGames, scoreOf, last, week, regularWeeks, fieldSize, roto: false });
+  return { season, week, last, inputs, leagueAvg, sportWord: "football", unit: "week", perUnit: "/wk", games: allGames, scoreOf, regularWeeks, fieldSize };
 }
 
-/** Daily sports (basketball, hockey, baseball…): same inputs from the daily engine. */
+/** Daily sports (basketball, hockey, baseball…): same model from the daily engine. */
 async function gatherDaily(leagueId: string, sport: string) {
   const h = await import("./hoops.server");
   const { season, week } = await h.getHoopsWeekInfo(leagueId);
@@ -183,155 +218,423 @@ async function gatherDaily(leagueId: string, sport: string) {
   const last = week > 1 ? week - 1 : 1;
   const table = await h.getHoopsStandings(leagueId);
   const { standings } = table;
-  // Roto leagues: no won-lost record; standing comes from roto points (share of the most possible).
+  const roto = table.format === "roto";
   const rotoMax = Math.max(1, standings.length * (table.categories?.length ?? 0));
   const boards = await Promise.all(Array.from({ length: last }, (_, i) => h.getHoopsScoreboard(leagueId, i + 1)));
-  const next = week > last ? await h.getHoopsScoreboard(leagueId, week) : null;
   const scoreOf = (team: string, w: number) => {
     const g = boards[w - 1]?.games.find((x) => x.home.id === team || x.away.id === team);
     return g ? Number((g.home.id === team ? g.home : g.away).actual ?? 0) : 0;
   };
-  const oppOf = (games: { home: { id: string }; away: { id: string } }[] | undefined, team: string) => {
-    const g = games?.find((x) => x.home.id === team || x.away.id === team);
-    return g ? (g.home.id === team ? g.away.id : g.home.id) : null;
-  };
-  const name = new Map(standings.map((s) => [s.id, s.name]));
   const teamWeeks = await Promise.all(standings.map((t) => h.getHoopsTeamWeek(leagueId, t.id, week)));
   const word: Record<string, string> = { nba: "basketball", wnba: "basketball", ncaam: "basketball", ncaaw: "basketball", nhl: "hockey", mlb: "baseball" };
-  const inputs = standings.map((t, idx) => {
-    const played = t.wins + t.losses + t.ties;
-    const roto = "roto" in t ? t.roto : undefined;
-    const weekly = Array.from({ length: last }, (_, i) => scoreOf(t.id, i + 1)).filter((x) => x > 0);
-    const recent = weekly.slice(-3);
+  const out = /^(out|ir|o$|inj|sus|d$|doubtful)/i;
+  const base: BaseTeam[] = standings.map((t, idx) => {
+    const r = "roto" in t ? (t.roto as { points: number } | undefined) : undefined;
     const slots = teamWeeks[idx]?.slots ?? [];
     const starters = slots.filter((x) => x.slot !== "BN" && x.slot !== "IR").length || 10;
-    const roster = slots.flatMap((x) => (x.player ? [x.player] : [])).map((p) => ({ name: p.name, pos: p.position, injury: p.injury || null, perGame: Math.round(Number(p.projected ?? 0) * 10) / 10 })).sort((a, b) => b.perGame - a.perGame);
-    const healthy = roster.filter((r) => !/^(out|ir|o$|inj|sus)/i.test(r.injury ?? ""));
-    const strength = healthy.slice(0, starters).reduce((n, r) => n + r.perGame, 0);
-    const opp = oppOf(boards[last - 1]?.games, t.id);
-    const nextOpp = oppOf(next?.games, t.id);
+    const roster = slots.flatMap((x) => (x.player ? [x.player] : [])).map((p) => ({ name: p.name, pos: p.position, injury: (p.injury || null) as string | null, perGame: r1(Number(p.projected ?? 0)) })).sort((a, b) => b.perGame - a.perGame);
+    const healthy = roster.filter((p) => !out.test(p.injury ?? ""));
+    const top = new Set(roster.slice(0, starters).map((p) => p.name));
+    const losses = roster.filter((p) => p.injury && out.test(p.injury) && top.has(p.name));
+    const lossNames = new Set(losses.map((p) => p.name));
     return {
       id: t.id,
-      winPct: roto ? roto.points / rotoMax : played ? (t.wins + t.ties * 0.5) / played : 0.5,
-      ppg: weekly.length ? weekly.reduce((a, b) => a + b, 0) / weekly.length : 0,
-      recent: recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0,
-      strength,
-      facts: {
-        team: t.name,
-        record: roto ? `${roto.points} roto points (${idx + 1} of ${standings.length})` : `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`,
-        pointsFor: t.pointsFor,
-        weeklyScores: weekly.map((x) => Math.round(x * 10) / 10),
-        lastWeek: opp ? { week: last, scored: scoreOf(t.id, last), allowed: scoreOf(opp, last), opponent: name.get(opp), inProgress: last === week } : null,
-        nextOpponent: nextOpp ? name.get(nextOpp) : null,
-        projectedStarterPointsPerGame: Math.round(strength * 10) / 10,
-        topPlayers: roster.slice(0, 6).map((r) => `${r.name} (${r.pos}, ${r.perGame}/game)`),
-        injured: roster.filter((r) => r.injury && r.perGame >= 15).slice(0, 4).map((r) => `${r.name} (${r.pos}) — ${r.injury}`),
-      },
+      name: t.name,
+      wins: t.wins,
+      losses: t.losses,
+      ties: t.ties,
+      standing: idx + 1,
+      rotoPct: r ? r.points / rotoMax : undefined,
+      recordText: r ? `${r.points} roto points` : `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`,
+      pointsFor: t.pointsFor,
+      strength: healthy.slice(0, starters).reduce((n, p) => n + p.perGame, 0),
+      core: healthy.slice(0, 4).map((p) => `${p.name} (${p.pos}, ${p.perGame}/game)`),
+      lossesText: losses.slice(0, 2).map((p) => `${p.name} (${p.pos}, ${p.injury}): one of the lineup's top ${starters}, ${p.perGame}/game`),
+      ignore: roster.filter((p) => p.injury && !lossNames.has(p.name)).map((p) => p.name),
     };
   });
   const { data: hm } = await (await admin()).from("hoops_matchups").select("week,team_a,team_b").eq("league_id", leagueId);
-  const sched = scheduleMetrics(
-    inputs.map((i) => i.id),
-    (hm ?? []).filter((g) => g.team_b).map((g) => ({ week: g.week, a: g.team_a, b: g.team_b! })),
-    scoreOf,
-    (id) => inputs.find((i) => i.id === id)?.strength ?? 0,
-    last,
-    week,
-  );
-  applySchedule(inputs, sched, name);
-  addStreaks(inputs, (hm ?? []).filter((g) => g.team_b).map((g) => ({ week: g.week, a: g.team_a, b: g.team_b! })), scoreOf, last);
+  const games = (hm ?? []).filter((g) => g.team_b).map((g) => ({ week: g.week, a: g.team_a, b: g.team_b! }));
   const { getLeagueSettings: dailySettings } = await import("./engine.server");
   const ds = await dailySettings(leagueId).catch(() => null);
   const { weeks: regularWeeks } = await h.getHoopsWeekInfo(leagueId);
-  return { season, week, last, inputs, sportWord: word[sport] ?? sport, unit: "week", games: (hm ?? []).filter((g) => g.team_b).map((g) => ({ week: g.week, a: g.team_a, b: g.team_b! })), scoreOf, regularWeeks, fieldSize: ds?.schedule.playoff_teams ?? 6 };
+  const fieldSize = ds?.schedule.playoff_teams ?? 6;
+  const { inputs, leagueAvg } = finish({ base, games, scoreOf, last, week, regularWeeks, fieldSize, roto });
+  return { season, week, last, inputs, leagueAvg, sportWord: word[sport] ?? sport, unit: "week", perUnit: "/wk", games, scoreOf, regularWeeks, fieldSize, roto };
 }
 
-const SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["intro", "teams"],
-  properties: {
-    intro: { type: "string" },
-    teams: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["team", "note"],
-        properties: { team: { type: "string" }, note: { type: "string" } },
+type Gathered = Awaited<ReturnType<typeof gather>>;
+
+/** Numbers the rankings page shows next to each team. */
+export interface PowerStats {
+  rating: number;
+  ratingRank: number;
+  luck: number;
+  actualWins: number;
+  expectedWins: number;
+  sosRank: number;
+  restRank: number | null;
+  restGames: number;
+  formRank: number;
+  n: number;
+}
+
+const COMPONENT_WORDS: Record<PowerComponent, string> = { rating: "expected score", resume: "luck-adjusted record", outlook: "outlook from here", form: "recent form" };
+
+/** Score, order and describe every team. */
+function analyze(g: Gathered, prevRank: Map<string, number>) {
+  const { inputs, last, week } = g;
+  const roto = "roto" in g && Boolean(g.roto);
+  const gp = [...inputs.map((i) => i.sched.gamesPlayed)].sort((a, b) => a - b)[Math.floor(inputs.length / 2)] ?? 0;
+  const scored = powerScores(inputs, gp);
+  const n = inputs.length;
+  const by = new Map(inputs.map((i) => [i.id, i]));
+  const rk = (f: (i: RankInput) => number, high = true) => rankOf(new Map(inputs.map((i) => [i.id, f(i)])), high);
+  const ratingRank = rk((i) => i.rating ?? 0);
+  const resumeRank = rk((i) => 0.6 * i.winPct + 0.4 * (i.allPlay ?? i.winPct));
+  const outlookRank = rk((i) => i.projWinPct ?? i.winPct);
+  const formRank = rk((i) => i.recent);
+  const ppgRank = rk((i) => i.ppg);
+  const projRank = rk((i) => i.strength);
+  const sosRank = rk((i) => i.sched.oppPpg);
+  const paRank = rk((i) => i.sched.paPerGame);
+  const restRank = rk((i) => i.sched.sosRest);
+  const powerRank = new Map(scored.map((s, i) => [s.id, i + 1]));
+  const anyStrength = inputs.some((i) => i.strength > 0);
+
+  const describe = (s: PowerScore, i: RankInput): string[] => {
+    const text: Record<PowerComponent, string> = {
+      rating: `${ordinal(ratingRank(i.id))}-best expected score going forward (${r1(i.rating ?? 0)}${g.perUnit})`,
+      resume: roto ? `${i.base.recordText} (${ordinal(i.base.standing)})` : `${i.base.recordText} record, ${ordinal(resumeRank(i.id))} once luck is taken out`,
+      outlook: i.sched.restGames ? `outlook ranks ${ordinal(outlookRank(i.id))} (record plus a ${ordinal(restRank(i.id))}-toughest remaining schedule)` : `outlook ranks ${ordinal(outlookRank(i.id))}`,
+      form: `last 3 weeks rank ${ordinal(formRank(i.id))} (${r1(i.recent)}${g.perUnit})`,
+    };
+    const order = (Object.keys(s.parts) as PowerComponent[]).sort((a, b) => s.parts[b] - s.parts[a]);
+    const plus = order.filter((k) => s.parts[k] > 0.05).slice(0, 2).map((k) => `strength: ${text[k]}`);
+    const worst = order[order.length - 1]!;
+    const minus = s.parts[worst] < -0.05 ? [`holding it back: ${text[worst]}`] : [];
+    const out = [...plus, ...minus];
+    return out.length ? out : [`middle of the pack on every measure; ${COMPONENT_WORDS[order[0]!]} is its best`];
+  };
+
+  const facts: NoteFacts[] = scored.map((s, idx) => {
+    const i = by.get(s.id)!;
+    const b = i.base, sc = i.sched;
+    const ws = i.weekly.map(r1);
+    const lw = last >= 1 ? lastGame(g, i.id) : null;
+    const nextOpp = g.games.find((x) => x.week === week && (x.a === i.id || x.b === i.id));
+    const nextId = nextOpp ? (nextOpp.a === i.id ? nextOpp.b : nextOpp.a) : null;
+    const prev = ws.slice(0, -1);
+    return {
+      key: `t${idx + 1}`,
+      team: b.name,
+      rank: idx + 1,
+      lastRank: prevRank.get(i.id) ?? null,
+      record: b.recordText,
+      standing: b.standing,
+      why: describe(s, i),
+      streak: roto ? undefined : streakOf(i.id, g.games, g.scoreOf, last),
+      lastWeek: lw,
+      scoring: {
+        perWeek: r1(i.ppg),
+        perWeekRank: ppgRank(i.id),
+        last3: r1(i.recent),
+        last3Rank: formRank(i.id),
+        weekly: ws.slice(-5),
+        seasonHigh: ws.length >= 3 && last < week && ws.at(-1)! >= Math.max(...prev) ? true : undefined,
+        seasonLow: ws.length >= 3 && last < week && ws.at(-1)! <= Math.min(...prev) ? true : undefined,
+      },
+      luck: {
+        actualWins: sc.actualWins,
+        expectedWins: r1(sc.expectedWins),
+        luck: r1(sc.luck),
+        label: luckLabel(sc.luck),
+        allPlay: `${sc.allPlayW}-${sc.allPlayL}${sc.allPlayT ? `-${sc.allPlayT}` : ""}`,
+        close: sc.closeW + sc.closeL ? `${sc.closeW}-${sc.closeL} in close games` : undefined,
+      },
+      schedule: {
+        soFarRank: sosRank(i.id),
+        oppAvg: sc.oppPpg,
+        pointsAgainst: sc.paPerGame,
+        pointsAgainstRank: paRank(i.id),
+        oppOver: sc.oppOver,
+        restRank: sc.restGames ? restRank(i.id) : undefined,
+        restGames: sc.restGames || undefined,
+        next: nextId ? by.get(nextId)?.base.name : undefined,
+        nextRank: nextId ? powerRank.get(nextId) : undefined,
+      },
+      lineup: { projected: r1(i.strength), projectedRank: anyStrength ? projRank(i.id) : 0, core: b.core, losses: b.lossesText },
+      ignore: b.ignore,
+    };
+  });
+  if (roto) for (const f of facts) { f.luck = { ...f.luck, luck: 0, label: "n/a (roto)" }; }
+  assignAngles(facts, n);
+
+  const stats = new Map<string, PowerStats>(scored.map((s): [string, PowerStats] => {
+    const i = by.get(s.id)!;
+    return [s.id, {
+      rating: r1(i.rating ?? 0),
+      ratingRank: ratingRank(s.id),
+      luck: roto ? 0 : r1(i.sched.luck),
+      actualWins: i.sched.actualWins,
+      expectedWins: r1(i.sched.expectedWins),
+      sosRank: sosRank(s.id),
+      restRank: i.sched.restGames ? restRank(s.id) : null,
+      restGames: i.sched.restGames,
+      formRank: formRank(s.id),
+      n,
+    }];
+  }));
+  return { scored, facts, stats };
+}
+
+function lastGame(g: Gathered, id: string): NoteFacts["lastWeek"] {
+  const gm = g.games.find((x) => x.week === g.last && (x.a === id || x.b === id));
+  if (!gm) return null;
+  const opp = gm.a === id ? gm.b : gm.a;
+  const me = r1(g.scoreOf(id, g.last)), them = r1(g.scoreOf(opp, g.last));
+  if (!(me > 0) && !(them > 0)) return null;
+  const live = g.last === g.week;
+  return {
+    result: live ? "live" : me > them ? "W" : me < them ? "L" : "T",
+    scored: me,
+    allowed: them,
+    opponent: g.inputs.find((i) => i.id === opp)?.base.name ?? "their opponent",
+    margin: r1(Math.abs(me - them)),
+  };
+}
+
+/* ------------------------------------------------------------------ writer */
+
+const SYSTEM = `You write the weekly power rankings blurbs for a fantasy league of friends in the BB Sports app.
+
+The ORDER IS FINAL. A model ranked the teams from: expected score going forward (season scoring, recent form and the projected best lineup, with injuries counted only when they hit a real starter), the record with luck taken out, the outlook from here (record plus remaining schedule) and recent form. Your job is to explain each spot so a manager reads it and thinks "yeah, that's fair" — not to argue with it.
+
+VOICE: a sharp manager in the league posting in the group chat. Casual, specific, a little edge when the spot earns it, never mean about the real people. Not a press release, not an AI. Mix short punchy sentences with longer ones.
+
+EACH NOTE:
+- 1 to 3 sentences, 15 to 45 words.
+- Built around the team's assigned "angle", plus at most one supporting fact. The note must make clear WHY the team sits at this spot (the "why" list is the model's actual reasoning — use it).
+- If the team moved (lastRank vs rank), the note should say what changed, in plain words.
+- Use only facts given. Every number you write must appear in that team's facts or the league facts. Round to one decimal at most. Never invent stats, trades, news or injuries.
+- Injuries: only mention players listed in lineup.losses. Never mention anyone in "ignore" — those are bench players whose injury doesn't change the lineup.
+- Luck: "luck" = actual wins minus the wins its weekly scores would expect. Positive = lucky. "allPlay" is the record if it played every team every week. schedule.oppOver = how far opponents scored above (+) or below (−) their own average against this team. schedule.soFarRank 1 = toughest opponents faced; pointsAgainstRank 1 = most points allowed; restRank 1 = hardest remaining schedule.
+- Don't open with the team name or "They". No two notes may open with the same two words. Vary the shape: statements, fragments, contrasts, the occasional question.
+- No betting talk, odds, playoff chances, hashtags, emojis or em dashes.
+- Banned: "in conclusion", "overall", "continues to", "moving forward", "solid squad", "bounce back", "step up", "one to watch", "poised", "dangerous", "potential", "statement", "testament", "on paper", "remains to be seen", "make no mistake", "look to".
+
+GOOD:
+"Still the best team in the league and it isn't close. Even the losses were by single digits, and nothing on the schedule looks scary."
+"Five straight wins, but the all-play record says 38-34. Some of this run is opponents laying eggs on the right week."
+"Top-three scoring, losing record. Opponents have put up 11.2 above their own average against this team, which is just cruel."
+"Down two after the WR1 went to IR. The lineup loses about 6 a week without him and the bench doesn't cover it."
+
+INTRO: one plain sentence with the most interesting thing in the league this week. No "Week X is here".`;
+
+const PUBLISH_TOOL = {
+  name: "publish_rankings",
+  description: "Publish the intro and one note per team.",
+  input_schema: {
+    type: "object",
+    required: ["intro", "notes"],
+    properties: {
+      intro: { type: "string" },
+      notes: {
+        type: "array",
+        items: { type: "object", required: ["key", "note"], properties: { key: { type: "string" }, note: { type: "string" } } },
       },
     },
   },
 } as const;
 
-async function write(week: number, last: number, ordered: { facts: Record<string, unknown> }[], sportWord = "football", prevNotes: string[] = []) {
+type Written = { intro: string; notes: { key: string; note: string }[] };
+
+function userPrompt(league: Record<string, unknown>, facts: NoteFacts[], prevNotes: string[]) {
+  return [
+    `League: ${JSON.stringify(league)}`,
+    `Teams in final order (write one note per key):\n${facts.map((f) => JSON.stringify(f)).join("\n")}`,
+    prevNotes.length ? `Last week's notes. Don't reuse their openings, phrasing or angles:\n${prevNotes.join("\n")}` : "",
+    "Call publish_rankings with the intro and every team's note.",
+  ].filter(Boolean).join("\n\n");
+}
+
+/** Claude (Sonnet) through the same key and monthly cap as the Big Baller. Returns null when unavailable. */
+async function writeWithClaude(prompt: string, retry?: { previous: Written; problems: string }): Promise<Written | null> {
+  const key = process.env["ANTHROPIC_API_KEY"];
+  if (!key) return null;
+  const { canSpend, recordSpend, admin: ballerDb } = await import("./baller.server");
+  const { costMicros } = await import("./baller");
+  const db = await ballerDb();
+  if (!(await canSpend(db, "deep"))) return null;
+  const messages: { role: "user" | "assistant"; content: unknown }[] = [{ role: "user", content: prompt }];
+  if (retry) {
+    messages.push({ role: "assistant", content: [{ type: "tool_use", id: "prev", name: PUBLISH_TOOL.name, input: retry.previous }] });
+    messages.push({ role: "user", content: [{ type: "tool_result", tool_use_id: "prev", content: `These notes broke the rules. Rewrite only the flagged keys (return every note, unchanged ones as they were):\n${retry.problems}` }] });
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90_000);
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model: CLAUDE_MODEL,
+        max_tokens: 3000,
+        system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+        tools: [PUBLISH_TOOL],
+        tool_choice: { type: "tool", name: PUBLISH_TOOL.name },
+        messages,
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      console.error("[power-rankings] claude failed", res.status, (await res.text().catch(() => "")).slice(0, 300));
+      return null;
+    }
+    const j = (await res.json()) as { usage?: Record<string, number>; content?: { type: string; name?: string; input?: Written }[] };
+    await recordSpend(db, "deep", costMicros("deep", j.usage ?? {})).catch(() => {});
+    const out = j.content?.find((c) => c.type === "tool_use" && c.name === PUBLISH_TOOL.name)?.input;
+    return out && Array.isArray(out.notes) ? out : null;
+  } catch (e) {
+    console.error("[power-rankings] claude error", e);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Fallback writer: the Lovable AI gateway, same prompt and output shape. */
+async function writeWithGateway(prompt: string, retry?: { previous: Written; problems: string }): Promise<Written | null> {
   const key = process.env["LOVABLE_API_KEY"];
-  if (!key) throw new Error("AI key missing");
-  const prompt = [
-    last === week ? `Write fantasy ${sportWord} power rankings for a friends' league during Week ${week}, which is still in progress (scores so far).` : `Write fantasy ${sportWord} power rankings for a friends' league, published before Week ${week} (after Week ${last}).`,
-    "Teams are listed in the order computed from record, points, all-play record, strength of schedule, recent form and roster strength. Keep that order, but you may move a team up or down at most 2 spots when the facts clearly justify it. Return every team exactly once, in your final order, using the exact team names given.",
-    "VOICE: a sharp manager in the league talking to the group chat — casual, specific, a little edge when the ranking earns it (never forced, never mean about real people). Not a press release, not an AI. Vary sentence length: some short and punchy, some longer.",
-    "Each note: 1–3 sentences, under ~40 words, about WHY the team sits here right now — not a season recap. Anchor it on concrete facts (record, last result with score, streak, points for vs against, a top player, an injury, the schedule behind or ahead). If a team's facts are thin, keep it short and honest. Never invent stats, trades, news or playoff odds.",
-    "Good: \"Still the most consistent team in the league. Even the losses have been close, and the schedule doesn't get much harder.\" / \"Rode a hot stretch to climb, but three of the next four are against top-half teams. This ranking might not stick.\" / \"The record looks fine until you notice the points against. They've been lucky more than dominant.\" / \"Lost their top receiver two weeks ago and the offense hasn't looked the same since. Drop feels earned.\"",
-    "Banned: \"In conclusion\", \"Overall\", \"It is important to note\", \"This team has shown\", \"continues to\", \"moving forward\", \"solid squad\", \"bounce back\", \"step up\", \"one to watch\", \"poised\", \"dangerous\", \"potential\". Don't open with the team name or 'They'. No betting talk, hashtags or emojis. Forward-looking lines are fine only when tied to the given schedule facts.",
-    "Facts: streak (e.g. W5), allPlayWinPct (luck-free record), scheduleSoFar and upcomingSchedule, weeklyScores, topPlayers, injured, nextOpponent.",
-    "VARIETY IS REQUIRED. Each team has an assigned `angle` — build its note around THAT angle (one supporting fact allowed). Angles: recent form/streak, last week's game (blowout/nail-biter), points for vs against (luck), schedule behind or ahead, scoring trend, key player or injury, next opponent. Never mention all-play % more than twice total. No two notes may share an opening word or the same sentence shape; mix statements, fragments and contrasts.",
-    prevNotes.length ? `Last week's notes — do NOT reuse their phrasing, openings or angles for the same team:\n${prevNotes.join("\n")}` : "",
-    "Intro: one plain sentence with the week's most interesting fact. No throat-clearing like \"Week X is here\".",
-    "",
-    JSON.stringify(ordered.map((o) => o.facts)),
-  ].join("\n");
+  if (!key) return null;
+  const input = retry
+    ? `${prompt}\n\nYour previous answer:\n${JSON.stringify(retry.previous)}\n\nThese notes broke the rules. Rewrite only the flagged keys and return every note:\n${retry.problems}`
+    : prompt;
   const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: MODEL,
-      reasoning: { effort: "low" },
-      input: prompt,
-      text: { format: { type: "json_schema", name: "power_rankings", strict: true, schema: SCHEMA } },
+      model: GATEWAY_MODEL,
+      reasoning: { effort: "medium" },
+      instructions: SYSTEM,
+      input,
+      text: {
+        format: {
+          type: "json_schema",
+          name: "power_rankings",
+          strict: true,
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["intro", "notes"],
+            properties: {
+              intro: { type: "string" },
+              notes: { type: "array", items: { type: "object", additionalProperties: false, required: ["key", "note"], properties: { key: { type: "string" }, note: { type: "string" } } } },
+            },
+          },
+        },
+      },
     }),
-  });
-  if (!res.ok) throw new Error(`AI request failed [${res.status}]: ${(await res.text()).slice(0, 300)}`);
+  }).catch(() => null);
+  if (!res?.ok) return null;
   const json = (await res.json()) as { output_text?: string; output?: { content?: { type: string; text?: string }[] }[] };
   const text = json.output_text ?? json.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text;
-  if (!text) throw new Error("The writer returned nothing.");
-  return JSON.parse(text) as { intro: string; teams: { team: string; note: string }[] };
+  try { return text ? (JSON.parse(text) as Written) : null; } catch { return null; }
+}
+
+async function writeOnce(prompt: string, retry?: { previous: Written; problems: string }) {
+  return (await writeWithClaude(prompt, retry)) ?? (await writeWithGateway(prompt, retry));
+}
+
+function introProblems(intro: string, facts: NoteFacts[], league: unknown): string[] {
+  return checkIntro(intro, facts, league);
+}
+
+/**
+ * Write and check the notes: one rewrite for anything that breaks the rules,
+ * then a plain factual note for whatever still fails. Never throws for bad
+ * writing — only when no writer is reachable at all, and even then the
+ * fallback notes are used.
+ */
+async function writeNotes(league: Record<string, unknown>, facts: NoteFacts[], prevNotes: string[]) {
+  const prompt = userPrompt(league, facts, prevNotes);
+  let out = await writeOnce(prompt);
+  const toMap = (w: Written | null) => new Map((w?.notes ?? []).map((x) => [String(x.key).trim(), String(x.note ?? "").trim()]));
+  let notes = toMap(out);
+  let problems = checkAll(notes, facts, league);
+  let introBad = out ? introProblems(out.intro, facts, league) : ["missing"];
+  if (out && (problems.length || introBad.length)) {
+    const list = [...problems.map((p) => `${p.key}: ${p.problem}`), ...introBad.map((p) => `intro: ${p}`)].join("\n");
+    const second = await writeOnce(prompt, { previous: out, problems: list });
+    if (second) {
+      const next = toMap(second);
+      const flagged = new Set(problems.map((p) => p.key));
+      for (const f of facts) if (flagged.has(f.key) && next.get(f.key)) notes.set(f.key, next.get(f.key)!);
+      if (introBad.length && second.intro && !introProblems(second.intro, facts, league).length) out = { ...out, intro: second.intro };
+      problems = checkAll(notes, facts, league);
+      introBad = introProblems(out.intro, facts, league);
+    }
+  }
+  const stillBad = new Set(problems.map((p) => p.key));
+  for (const f of facts) if (stillBad.has(f.key)) notes.set(f.key, fallbackNote(f));
+  const intro = out && !introBad.length ? out.intro.trim() : defaultIntro(facts);
+  return { intro, notes, writer: out ? "ai" : "fallback" };
+}
+
+function defaultIntro(facts: NoteFacts[]) {
+  const top = facts[0];
+  const mover = [...facts].filter((f) => f.lastRank).sort((a, b) => Math.abs(b.lastRank! - b.rank) - Math.abs(a.lastRank! - a.rank))[0];
+  if (mover && mover.lastRank && Math.abs(mover.lastRank - mover.rank) >= 2)
+    return `${mover.team} made the biggest move, ${mover.lastRank > mover.rank ? "up" : "down"} to ${ordinal(mover.rank)}, while ${top?.team} holds the top spot.`;
+  return `${top?.team} holds the top spot.`;
+}
+
+/* ----------------------------------------------------------- draft & publish */
+
+/** Last posted ranks, keyed by league team id. */
+async function priorRanks(leagueId: string, season: number, week: number, teamMap: Map<string, string>) {
+  const db = await admin();
+  const { data: prevWeek } = await db.from("power_ranking_weeks").select("id").eq("league_id", leagueId).eq("season", season).lt("week", week).order("week", { ascending: false }).limit(1).maybeSingle();
+  if (!prevWeek) return { ranks: new Map<string, number>(), notes: [] as string[] };
+  const { data: rows } = await db.from("power_ranking_entries").select("team_id, rank, note").eq("week_id", prevWeek.id);
+  const back = new Map([...teamMap.entries()].map(([v2, legacy]) => [legacy, v2]));
+  const ranks = new Map<string, number>();
+  for (const r of rows ?? []) { const id = back.get(r.team_id); if (id) ranks.set(id, r.rank); }
+  return { ranks, notes: (rows ?? []).map((r) => r.note ?? "").filter(Boolean) };
 }
 
 /** Build and write this week's rankings as a draft. Nothing is posted — the commissioner reviews and posts it. */
 export async function draftPowerRankings(leagueId: string) {
   const db = await admin();
-  const { season, week, last, inputs, sportWord } = await gather(leagueId);
+  const g = await gather(leagueId);
+  const { season, week, last, inputs, sportWord } = g;
   if (last < 1 || !inputs.length) throw new Error("No games played yet.");
-  const scored = powerScores(inputs);
-  const ordered = scored.map((s) => inputs.find((i) => i.id === s.id)!);
-  assignAngles(ordered);
-  const { data: prevWeek } = await db.from("power_ranking_weeks").select("id").eq("league_id", leagueId).eq("season", season).lt("week", week).order("week", { ascending: false }).limit(1).maybeSingle();
-  const { data: prevRows } = prevWeek ? await db.from("power_ranking_entries").select("note").eq("week_id", prevWeek.id) : { data: [] };
-  const prevNotes = (prevRows ?? []).map((r: { note: string | null }) => r.note ?? "").filter(Boolean);
-  const out = await write(week, last, ordered, sportWord, prevNotes);
-
-  // Trust the writer's order only if every team appears once and nobody moved more than 2 spots.
-  const nameToId = new Map(ordered.map((o) => [String(o.facts["team"]).trim().toLowerCase(), o.id]));
-  const picked = out.teams.map((t) => ({ id: nameToId.get(t.team.trim().toLowerCase()), note: t.note.trim() }));
-  const valid =
-    picked.length === ordered.length &&
-    new Set(picked.map((p) => p.id)).size === ordered.length &&
-    picked.every((p, i) => p.id && Math.abs(ordered.findIndex((o) => o.id === p.id) - i) <= 2);
-  const notes = new Map(picked.filter((p) => p.id).map((p) => [p.id!, p.note]));
-  const final = valid ? picked.map((p) => p.id!) : ordered.map((o) => o.id);
-
   const teamMap = await ensureRankingTeams(leagueId);
+  const prior = await priorRanks(leagueId, season, week, teamMap);
+  const { scored, facts, stats } = analyze(g, prior.ranks);
+
+  const lastScores = facts.flatMap((f) => (f.lastWeek && f.lastWeek.result !== "live" ? [{ team: f.team, scored: f.lastWeek.scored }] : []));
+  const top = lastScores.sort((a, b) => b.scored - a.scored)[0];
+  const league = {
+    sport: sportWord,
+    timing: last === week ? `Week ${week}, still in progress (scores so far)` : `published before Week ${week}, after Week ${last}`,
+    teams: facts.length,
+    averageScore: Math.round(g.leagueAvg * 10) / 10,
+    topScoreLastWeek: top ?? null,
+  };
+  const { intro, notes } = await writeNotes(league, facts, prior.notes);
+
   const { data: existing } = await db.from("power_ranking_weeks").select("id").eq("league_id", leagueId).eq("season", season).eq("week", week).maybeSingle();
   return {
     season,
     week,
-    intro: out.intro,
+    intro,
     existingId: existing?.id ?? null,
-    entries: final.map((id) => ({ team_id: teamMap.get(id) ?? "", note: notes.get(id) ?? "" })).filter((e) => e.team_id),
+    entries: scored
+      .map((s, i) => ({ team_id: teamMap.get(s.id) ?? "", note: notes.get(facts[i]!.key) ?? "", stats: stats.get(s.id) ?? null }))
+      .filter((e) => e.team_id),
   };
 }
-
 
 /**
  * Auto-publish this week's rankings. Skips a week the commissioner already
@@ -355,8 +658,10 @@ export async function publishPowerRankings(leagueId: string) {
     if (error || !data) throw new Error(error?.message ?? "Could not save rankings.");
     weekId = data.id;
   }
-  const rows = d.entries.map((e, i) => ({ week_id: weekId!, team_id: e.team_id, rank: i + 1, note: e.note }));
-  const { error } = await db.from("power_ranking_entries").insert(rows);
+  const rows = d.entries.map((e, i) => ({ week_id: weekId!, team_id: e.team_id, rank: i + 1, note: e.note, stats: e.stats }));
+  let { error } = await db.from("power_ranking_entries").insert(rows as never);
+  // Before the stats column exists (migration 0227 not applied yet), save without it.
+  if (error && /stats/i.test(error.message)) ({ error } = await db.from("power_ranking_entries").insert(rows.map(({ stats: _s, ...r }) => r)));
   if (error) throw new Error(error.message);
   return { id: weekId, week: d.week, count: rows.length };
 }
@@ -377,55 +682,3 @@ export async function publishAllFootballRankings() {
   if (errors.length) throw new Error(errors.slice(0, 3).join(" · "));
 }
 
-/**
- * Give each team its own story angle (streak, close game, luck, schedule,
- * trend, injury…) so the notes don't all say the same thing. Greedy by how
- * notable each angle is; an angle is used for at most 2 teams.
- */
-export function assignAngles(teams: { winPct: number; facts: Record<string, unknown> }[]) {
-  const n = teams.length;
-  const cands: { t: number; angle: string; why: string; score: number }[] = [];
-  teams.forEach((tm, t) => {
-    const f = tm.facts;
-    const streak = String(f["streak"] ?? "");
-    const sn = Number(streak.slice(1)) || 0;
-    if (sn >= 2) cands.push({ t, angle: "streak", why: `${streak[0] === "W" ? "winning" : "losing"} streak of ${sn}`, score: sn });
-    const lw = f["lastWeek"] as { scored: number; allowed: number } | null;
-    if (lw) {
-      const m = Math.abs(lw.scored - lw.allowed);
-      if (m < 6) cands.push({ t, angle: "close game", why: `last week decided by ${m.toFixed(2)}`, score: 4.5 - m / 2 });
-      if (m > 35) cands.push({ t, angle: "blowout", why: `last week's margin was ${m.toFixed(1)}`, score: 2 + m / 25 });
-    }
-    const ap = Number(f["allPlayWinPct"] ?? NaN) / 100;
-    if (Number.isFinite(ap)) {
-      const gap = ap - tm.winPct;
-      if (Math.abs(gap) > 0.15) cands.push({ t, angle: "luck", why: gap > 0 ? "record worse than its scoring deserves" : "record better than its scoring deserves", score: Math.abs(gap) * 12 });
-    }
-    const past = parseInt(String(f["scheduleSoFar"] ?? ""), 10);
-    if (past && (past <= 2 || past >= n - 1)) cands.push({ t, angle: "schedule so far", why: past <= 2 ? "one of the toughest schedules so far" : "one of the softest schedules so far", score: 2.6 });
-    const next = parseInt(String(f["upcomingSchedule"] ?? ""), 10);
-    if (next && (next <= 2 || next >= n - 1)) cands.push({ t, angle: "schedule ahead", why: next <= 2 ? "brutal next 3 weeks" : "soft next 3 weeks", score: 2.3 });
-    const ws = (f["weeklyScores"] as number[] | undefined) ?? [];
-    if (ws.length >= 3) {
-      const lastS = ws[ws.length - 1]!, prev = ws.slice(0, -1);
-      if (lastS >= Math.max(...prev)) cands.push({ t, angle: "season high", why: `season-high ${lastS} last week`, score: 3.2 });
-      else if (lastS <= Math.min(...prev)) cands.push({ t, angle: "season low", why: `season-low ${lastS} last week`, score: 3.2 });
-      const r3 = ws.slice(-3).reduce((a, b) => a + b, 0) / 3, all = ws.reduce((a, b) => a + b, 0) / ws.length;
-      if (Math.abs(r3 - all) / (all || 1) > 0.1) cands.push({ t, angle: "trend", why: r3 > all ? "scoring trending up over 3 weeks" : "scoring trending down over 3 weeks", score: 2.4 });
-    }
-    const inj = (f["injured"] as string[] | undefined) ?? [];
-    if (inj.length) cands.push({ t, angle: "injury", why: `injury: ${inj[0]}`, score: 2.8 });
-    if (f["nextOpponent"]) cands.push({ t, angle: "next matchup", why: `faces ${f["nextOpponent"]} next`, score: 1.2 });
-  });
-  cands.sort((a, b) => b.score - a.score);
-  const used = new Map<string, number>();
-  const got = new Set<number>();
-  for (const c of cands) {
-    if (got.has(c.t) || (used.get(c.angle) ?? 0) >= 2) continue;
-    got.add(c.t);
-    used.set(c.angle, (used.get(c.angle) ?? 0) + 1);
-    teams[c.t]!.facts["angle"] = `${c.angle}: ${c.why}`;
-  }
-  // Thin facts: fall back to the team's best player rather than repeat an angle.
-  teams.forEach((tm, t) => { if (!got.has(t)) tm.facts["angle"] = "star player: lean on its best player from topPlayers"; });
-}
