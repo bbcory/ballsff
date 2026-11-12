@@ -2,6 +2,13 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-12 — Nightly check: 11-11 changes not logged above
+
+- `4a4e12f` Make a post: `post-request.ts` now finds player names inside an ordinary sentence ("make me a post for kaleb johnson, corey kiner, and audric estime being the best waiver pickups" finds all three) by looking for the longest run of words that is a player; "should i start X or Y" reads as start/sit. Names still resolve to player ids from the pool. Tests in `tests/post-request.test.ts`.
+- `e1f7927` Stat sheet: its color added to the player tile tones in `graphic-players.tsx` (one line).
+- Note: `src/routeTree.gen.ts` was hand-edited twice (`accf2a5` for `/lab/compare`, `2c807c0` for `/stream/out`). CLAUDE.md says never edit it; CI passes and Lovable should regenerate it in its own format on the next build.
+- CI: all of the day's pushes passed tests and typecheck (latest `2c807c0`).
+
 ## 2026-11-11 — Nightly check: 11-10 changes not logged above
 
 - Lovable (gpt-engineer-app bot) restored the Lab D/ST + K streaming code in `src/lib/stream-plan.ts` (`playoffDefenseBoard`, `streamPlan`). The TikTok LIVE days change (`3a95d64`) had replaced those exports with the LIVE schedule, which broke the Lab screens until the restore (`bca5e3b` / `aa80750`). Lovable also added a note to `src/lib/AGENTS.md`: that file holds both features — never drop either set of exports.
