@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chainRetros, retroTrade, type RetroPlayerFacts, type RetroTradeInput } from "../src/lib/trade-retro";
-import { tradeStats, type LoreRosterRow, type LoreTrade } from "../src/lib/league-lore";
+import { tradeHoldRows, tradeStats, type LoreRosterRow, type LoreTrade } from "../src/lib/league-lore";
 
 const P = (id: string, position: string, proj: number, pts: number[]): RetroPlayerFacts => ({
   id, name: id, position, nflTeam: null, headshot: null, injury: null, bye: null,
@@ -85,5 +85,23 @@ describe("players a team no longer has", () => {
   });
   it("without roster info nothing changes", () => {
     expect(retroTrade(t, facts, ctx).sides[0].receives[0]!.gone).toBe(false);
+  });
+});
+
+describe("current-season trade rows", () => {
+  const trades: LoreTrade[] = [
+    { id: "t1", season: 2026, week: 3, teamA: "A", teamB: "B", aGets: [{ id: "p", name: "p", pos: "WR" }], bGets: [{ id: "q", name: "q", pos: "RB" }], at: "2026-09-20T00:00:00Z" },
+    { id: "t2", season: 2026, week: 5, teamA: "C", teamB: "A", aGets: [{ id: "p", name: "p", pos: "WR" }], bGets: [{ id: "r", name: "r", pos: "TE" }], at: "2026-10-04T00:00:00Z" },
+  ];
+  const pts = new Map([["p", { 1: 10, 2: 10, 3: 20, 4: 20, 5: 30, 6: 30, 7: 99 }], ["q", { 3: 5, 4: 5 }], ["r", { 5: 8, 6: 8 }]]);
+  const rows = tradeHoldRows(trades, 2026, pts, 6);
+  it("follows each player from team to team through the trades", () => {
+    const p = rows.filter((r) => r.player === "p").map((r) => `${r.week}${r.team}`);
+    expect(p).toEqual(["1B", "2B", "3A", "4A", "5C", "6C"]);
+  });
+  it("gives the deals real values", () => {
+    const st = tradeStats(trades, rows);
+    expect(st.assets.find((x) => x.tradeId === "t1" && x.player === "p")).toMatchObject({ pts: 40, value: 56, flip: { tradeId: "t2" } });
+    expect(st.biggestWins.find((x) => x.tradeId === "t1")?.winner).toBe("A");
   });
 });

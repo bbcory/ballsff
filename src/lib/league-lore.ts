@@ -240,6 +240,34 @@ export function tradesFromRosters(rows: LoreRosterRow[], season: number): LoreTr
   return out;
 }
 
+/**
+ * Weekly rows for traded players in a season without imported box scores (the
+ * current BB season): who held each player week to week comes from the trades
+ * themselves (the team that gave him up held him from week 1 until his first
+ * trade, then each receiver until the next trade moved him on), and the points
+ * are his real weekly points in league scoring. Rows count as started (slot
+ * "FLEX"), since past weekly lineups aren't kept. Only finished weeks.
+ */
+export function tradeHoldRows(trades: LoreTrade[], season: number, pts: Map<string, Record<number, number>>, lastFinal: number): LoreRosterRow[] {
+  const chron = trades.filter((t) => t.season === season).sort((x, y) => x.week - y.week || (x.at ?? "").localeCompare(y.at ?? "") || x.id.localeCompare(y.id));
+  const moves = new Map<string, { week: number; from: string; to: string; name: string; pos: string }[]>();
+  for (const t of chron) for (const [gets, to, from] of [[t.aGets, t.teamA, t.teamB], [t.bGets, t.teamB, t.teamA]] as const) {
+    for (const p of gets) (moves.get(p.id) ?? (moves.set(p.id, []), moves.get(p.id)!)).push({ week: t.week, from, to, name: p.name, pos: p.pos });
+  }
+  const out: LoreRosterRow[] = [];
+  for (const [player, list] of moves) {
+    const weekly = pts.get(player);
+    if (!weekly) continue;
+    const spans: { team: string; from: number; to: number }[] = [{ team: list[0]!.from, from: 1, to: list[0]!.week - 1 }];
+    list.forEach((m, i) => spans.push({ team: m.to, from: m.week, to: (list[i + 1]?.week ?? lastFinal + 1) - 1 }));
+    for (const s of spans) for (let w = Math.max(1, s.from); w <= Math.min(s.to, lastFinal); w++) {
+      const v = weekly[w];
+      if (typeof v === "number") out.push({ season, week: w, team: s.team, player, name: list[0]!.name, pos: list[0]!.pos, slot: "FLEX", pts: v });
+    }
+  }
+  return out;
+}
+
 /** Started points each side got from what they received, from the trade week on. */
 export function tradeValue(t: LoreTrade, rows: LoreRosterRow[]) {
   const sum = (team: string, ids: string[]) =>
