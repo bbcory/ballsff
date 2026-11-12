@@ -18,7 +18,7 @@ export const getLore = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(context.supabase, data.leagueId, context.userId);
     const { durableLab } = await import("./lab-cache.server");
-    return durableLab(`lore:v8:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
+    return durableLab(`lore:v9:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
       const L = await import("./league-lore");
       const raw = await (await import("./league-lore.server")).gather(data.leagueId);
       const seasons = L.seasonsOf(raw.games);
@@ -38,7 +38,9 @@ export const getLore = createServerFn({ method: "POST" })
         records: L.recordBook(raw.games, 25),
         careers: L.careers(raw.games),
         trades: raw.trades.map((t) => ({ ...t, value: L.tradeValue(t, raw.rows) })).sort((a, b) => b.season - a.season || b.week - a.week),
+        // All-time plus one per season (season stats leave out the player list — the all-time one has every trade's players).
         tradeStats: L.tradeStats(raw.trades, raw.rows),
+        tradeStatsBySeason: Object.fromEntries([...new Set(raw.trades.map((t) => t.season))].map((yr) => { const { assets: _assets, ...rest } = L.tradeStats(raw.trades.filter((t) => t.season === yr), raw.rows); return [String(yr), rest]; })),
         allTime: L.superlatives(raw.games, raw.rows, raw.trades, raw.picks, "all"),
         goat: (await import("./goat-ladder")).goatLadder(raw.games, raw.rows, raw.trades, raw.picks),
       };

@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import { Crown, Medal, Swords, Trophy } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { loreQuery, type Lore } from "@/lib/league-lore.functions";
 import { headToHead, winPct } from "@/lib/league-lore";
 
@@ -242,13 +243,35 @@ function PickLine({ p, name }: { p: Lore["seasons"][number]["draft"]["picks"][nu
 }
 
 // ---------- Trades ----------
-export function TradesTab({ season, team }: { season?: number; team?: string }) {
+type LoreData = NonNullable<ReturnType<typeof useLore>["data"]>;
+type TradeRow = LoreData["trades"][number];
+type Stats = LoreData["tradeStats"];
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}`;
+
+export function TradesTab({ season, team: teamProp }: { season?: number; team?: string }) {
   const q = useLore();
-  const list = (q.data?.trades ?? []).filter((t) => (!season || t.season === season) && (!team || t.teamA === team || t.teamB === team));
-  const nt = (q.data?.seasons ?? []).filter((s) => s.noTrade.length && (!season || s.season === season));
+  const [yr, setYr] = useState<number | "all">(season ?? "all");
+  const [teamSel, setTeamSel] = useState<string>("");
+  const [sort, setSort] = useState<"new" | "lopsided" | "big">("new");
+  const [open, setOpen] = useState<string | null>(null);
+  const team = teamProp ?? (teamSel || undefined);
+  const years = useMemo(() => [...new Set((q.data?.trades ?? []).map((t) => t.season))].sort((a, b) => b - a), [q.data]);
+  const list = useMemo(() => {
+    const l = (q.data?.trades ?? []).filter((t) => (yr === "all" || t.season === yr) && (!team || t.teamA === team || t.teamB === team));
+    if (sort === "lopsided") return [...l].sort((a, b) => Math.abs(b.value.a - b.value.b) - Math.abs(a.value.a - a.value.b));
+    if (sort === "big") return [...l].sort((a, b) => b.aGets.length + b.bGets.length - (a.aGets.length + a.bGets.length));
+    return l;
+  }, [q.data, yr, team, sort]);
+  const stats: Stats | undefined = yr === "all" ? q.data?.tradeStats : (q.data?.tradeStatsBySeason?.[String(yr)] as Stats | undefined);
+  const nt = (q.data?.seasons ?? []).filter((s) => s.noTrade.length && (yr === "all" || s.season === yr));
+  const managers = useMemo(() => [...new Set((q.data?.trades ?? []).flatMap((t) => [t.teamA, t.teamB]))].sort((a, b) => q.name(a).localeCompare(q.name(b))), [q.data, q.name]);
   return (
     <LoreState q={q}>
-      {!season && <TradeStatsPanel team={team} />}
+      {!season && <YearChips years={years} value={yr} onChange={setYr} allowAll />}
+      {!teamProp && managers.length > 2 && <select aria-label="Manager" value={teamSel} onChange={(e) => setTeamSel(e.target.value)} className="mb-3 h-9 w-full rounded-md border border-border bg-surface px-2 text-sm">
+        <option value="">Every manager</option>{managers.map((m) => <option key={m} value={m}>{q.name(m)}</option>)}
+      </select>}
+      {stats && stats.summary.trades > 0 && <TradeStatsPanel stats={stats} team={team} onOpen={setOpen} allTime={yr === "all"} />}
       {nt.map((s) => (
         <Section key={s.season} title={`${s.season} record with no trades`}>
           {s.noTrade.filter((r) => !team || r.team === team).map((r) => (
@@ -259,56 +282,152 @@ export function TradesTab({ season, team }: { season?: number; team?: string }) 
           ))}
         </Section>
       ))}
+      <div className="mb-2 mt-4 flex items-center justify-between gap-2">
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{list.length} trade{list.length === 1 ? "" : "s"}</p>
+        <div className="flex gap-1">{([["new", "Newest"], ["lopsided", "Most lopsided"], ["big", "Biggest"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)} className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${sort === k ? "border-primary/60 bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{l}</button>)}</div>
+      </div>
       {list.length === 0 ? <p className="panel p-6 text-center text-sm text-muted-foreground">No trades found.</p> : (
         <div className="space-y-2">
-          <ExpandList items={list} initial={8} render={(t) => {
-            const win = t.value.a === t.value.b ? null : t.value.a > t.value.b ? t.teamA : t.teamB;
-            const side = (tm: string, gets: typeof t.aGets, v: number) => (
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold">{q.name(tm)} {win === tm && <Medal className="inline h-3.5 w-3.5 text-primary" />}</p>
-                {gets.map((p) => <p key={p.id} className="truncate text-xs text-muted-foreground">+ {p.name} <span className="opacity-70">{p.pos}</span></p>)}
-                <p className="mt-1 font-mono text-xs">{v.toFixed(1)} started pts after</p>
-              </div>
-            );
-            return (
-              <div key={t.id} className="panel p-3">
-                <p className="mb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">{t.season} · Week {t.week}</p>
-                <div className="flex gap-3">{side(t.teamA, t.aGets, t.value.a)}{side(t.teamB, t.bGets, t.value.b)}</div>
-              </div>
-            );
-          }} />
+          <ExpandList items={list} initial={8} render={(t) => <TradeCard t={t} name={q.name} onOpen={() => setOpen(t.id)} />} />
         </div>
       )}
+      <TradeDetail id={open} onClose={() => setOpen(null)} onOpen={setOpen} />
     </LoreState>
   );
 }
 
-/** All-time trade stats: most-traded players, best players traded for, each manager's net, partners, lopsided deals. */
-function TradeStatsPanel({ team }: { team?: string | undefined }) {
+function TradeCard({ t, name, onOpen }: { t: TradeRow; name: (id: string) => string; onOpen: () => void }) {
+  const win = t.value.a === t.value.b ? null : t.value.a > t.value.b ? t.teamA : t.teamB;
+  const side = (tm: string, gets: TradeRow["aGets"], v: number) => (
+    <div className="min-w-0 flex-1">
+      <p className="truncate text-sm font-bold">{name(tm)} {win === tm && <Medal className="inline h-3.5 w-3.5 text-primary" />}</p>
+      {gets.map((p) => <p key={p.id} className="truncate text-xs text-muted-foreground">+ {p.name} <span className="opacity-70">{p.pos}</span></p>)}
+      <p className="mt-1 font-mono text-xs">{v.toFixed(1)} started pts after</p>
+    </div>
+  );
+  return (
+    <button type="button" onClick={onOpen} className="panel block w-full p-3 text-left transition hover:border-primary/40">
+      <p className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground"><span>{t.season} · Week {t.week}</span>{win && <span className="font-mono normal-case tracking-normal text-primary">+{Math.abs(t.value.a - t.value.b).toFixed(1)}</span>}</p>
+      <div className="flex gap-3">{side(t.teamA, t.aGets, t.value.a)}{side(t.teamB, t.bGets, t.value.b)}</div>
+    </button>
+  );
+}
+
+/** One trade, every number: who got whom, what each player scored for his new team after vs his old team before, and the verdict. */
+function TradeDetail({ id, onClose, onOpen }: { id: string | null; onClose: () => void; onOpen: (id: string) => void }) {
   const q = useLore();
-  const st = q.data?.tradeStats;
-  if (!st || !q.data?.trades.length) return null;
+  const t = q.data?.trades.find((x) => x.id === id) ?? null;
+  const assets = (q.data?.tradeStats.assets ?? []).filter((a) => a.tradeId === id);
+  const later = (player: string) => (q.data?.tradeStats.assets ?? []).filter((a) => a.player === player && a.tradeId !== id && (t ? a.season > t.season || (a.season === t.season && a.week > t.week) : false));
+  const history = t ? (q.data?.trades ?? []).filter((x) => x.id !== t.id && [x.teamA, x.teamB].sort().join() === [t.teamA, t.teamB].sort().join()) : [];
+  const ppg = (pts: number, n: number) => (n ? (pts / n).toFixed(1) : "—");
+  return (
+    <Sheet open={Boolean(t)} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto">
+        {t && <>
+          <SheetHeader><SheetTitle>{t.season} · Week {t.week} trade</SheetTitle>
+            <SheetDescription>{t.value.a === t.value.b ? "Even so far." : `${q.name(t.value.a > t.value.b ? t.teamA : t.teamB)} won it by ${Math.abs(t.value.a - t.value.b).toFixed(1)} started points.`}</SheetDescription></SheetHeader>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {([[t.teamA, t.aGets, t.value.a, t.value.b], [t.teamB, t.bGets, t.value.b, t.value.a]] as const).map(([tm, gets, mine, theirs]) => (
+              <div key={tm} className={`rounded-xl border p-3 ${mine > theirs ? "border-primary/50 bg-primary/5" : "border-border"}`}>
+                <div className="flex items-baseline justify-between gap-2"><p className="min-w-0 truncate font-display text-xl uppercase">{q.name(tm)}</p><span className={`font-mono text-sm ${mine > theirs ? "text-primary" : mine < theirs ? "text-destructive" : ""}`}>{signed(r1n(mine - theirs))}</span></div>
+                <p className="text-[11px] text-muted-foreground">Got {mine.toFixed(1)} started pts · gave up {theirs.toFixed(1)}</p>
+                <ul className="mt-2 space-y-2">{gets.map((p) => { const a = assets.find((x) => x.player === p.id && x.to === tm); const again = later(p.id); return <li key={p.id} className="rounded-lg bg-surface px-2.5 py-2">
+                  <p className="text-sm font-semibold">{p.name} <span className="text-xs font-normal text-muted-foreground">{p.pos}</span></p>
+                  {a ? <div className="mt-1 grid grid-cols-2 gap-2 font-mono text-[11px]">
+                    <span><b className="text-foreground">{a.pts.toFixed(1)}</b> pts · {a.starts} starts<br /><span className="text-muted-foreground">{ppg(a.pts, a.starts)} a start for {q.name(tm)}</span></span>
+                    <span className="text-muted-foreground">Before: {ppg(a.beforePts, a.beforeStarts)} a start<br />for {q.name(a.from)} ({a.beforeStarts})</span>
+                  </div> : <p className="text-[11px] text-muted-foreground">No box scores for this season.</p>}
+                  {again.length > 0 && <button type="button" className="mt-1 text-[11px] font-semibold text-primary" onClick={() => onOpen(again[0]!.tradeId)}>Traded again: {again[0]!.season} wk {again[0]!.week} to {q.name(again[0]!.to)} →</button>}
+                </li>; })}</ul>
+              </div>
+            ))}
+          </div>
+          {history.length > 0 && <div className="mt-4"><p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Other trades between these two ({history.length})</p>
+            <div className="mt-2 space-y-1">{history.map((h) => <button key={h.id} type="button" onClick={() => onOpen(h.id)} className="flex w-full justify-between rounded-md border border-border px-2.5 py-2 text-left text-sm"><span>{h.season} · Week {h.week}</span><span className="font-mono text-xs">{h.value.a.toFixed(0)}–{h.value.b.toFixed(0)}</span></button>)}</div></div>}
+        </>}
+      </SheetContent>
+    </Sheet>
+  );
+}
+const r1n = (n: number) => Math.round(n * 10) / 10;
+
+/** Trade stats for the chosen year (or all-time). Every row opens the trade behind it. */
+function TradeStatsPanel({ stats: st, team, onOpen, allTime }: { stats: Stats; team?: string | undefined; onOpen: (id: string) => void; allTime: boolean }) {
+  const q = useLore();
+  const [journey, setJourney] = useState<string | null>(null);
   const hit = (...ids: string[]) => !team || ids.includes(team);
+  const rowCls = "flex w-full items-center justify-between gap-2 border-b border-border/50 py-2 text-left text-sm last:border-0 hover:text-primary";
   const assets = st.bestAssets.filter((x) => hit(x.to, x.from));
   const wins = st.biggestWins.filter((w) => hit(w.winner, w.loser));
+  const steals = st.steals.filter((x) => hit(x.to, x.from)), busts = st.busts.filter((x) => hit(x.to, x.from));
+  const moved = st.mostTraded.filter((p) => p.times > (allTime ? 1 : 0) && (!team || p.moves.some((m) => m.to === team || m.from === team)));
+  const teams = st.teams.filter((t) => hit(t.team));
+  const top = st.teams[0];
+  const maxWeek = Math.max(1, ...st.byWeek.map((w) => w.count));
   return <div className="mb-3 space-y-3">
-    <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">{st.bySeason.map((s) => <span key={s.season} className="rounded-full border border-border px-2 py-0.5"><b className="text-foreground">{s.count}</b> in {s.season}</span>)}</div>
-    {st.mostTraded.some((p) => p.times > 1) && <Section title="Most traded players">
-      <ExpandList items={st.mostTraded.filter((p) => p.times > 1)} initial={5} render={(p) => <div key={p.player} className="flex items-center justify-between gap-2 border-b border-border/50 py-1.5 text-sm last:border-0"><span className="min-w-0 truncate"><b>{p.name}</b> <span className="text-xs text-muted-foreground">{p.pos} · {p.seasons.join(", ")}</span></span><span className="shrink-0 font-mono text-xs">{p.times}× traded · {p.teams.length} teams</span></div>} />
-    </Section>}
-    {assets.length > 0 && <Section title="Best players traded for">
-      <ExpandList items={assets} initial={5} render={(x) => <div key={`${x.tradeId}-${x.player}`} className="border-b border-border/50 py-1.5 text-sm last:border-0"><div className="flex items-center justify-between gap-2"><b className="min-w-0 truncate">{x.name} <span className="text-xs font-normal text-muted-foreground">{x.pos}</span></b><span className="shrink-0 font-mono text-xs">{x.pts.toFixed(1)} pts in {x.starts} starts</span></div><p className="text-xs text-muted-foreground">{q.name(x.to)} got him from {q.name(x.from)} · {x.season} wk {x.week}</p></div>} />
-    </Section>}
-    <Section title="Trade standings">
-      <p className="mb-1 text-xs text-muted-foreground">Started points from players each team got vs. what the players they gave up scored for their new teams.</p>
-      {st.teams.filter((t) => hit(t.team)).map((t) => <div key={t.team} className="flex items-center justify-between gap-2 border-b border-border/50 py-1.5 text-sm last:border-0"><span className="min-w-0 truncate font-semibold">{q.name(t.team)} <span className="text-xs font-normal text-muted-foreground">{t.trades} trade{t.trades === 1 ? "" : "s"}</span></span><span className="shrink-0 font-mono text-xs">+{t.got.toFixed(0)} / −{t.gave.toFixed(0)} <b className={t.net > 0 ? "text-primary" : t.net < 0 ? "text-destructive" : ""}>{t.net > 0 ? "+" : ""}{t.net.toFixed(1)}</b></span></div>)}
-    </Section>
-    {st.partners.length > 0 && <Section title="Favorite trade partners">
-      {st.partners.filter((p) => hit(p.a, p.b)).slice(0, 5).map((p) => <div key={`${p.a}-${p.b}`} className="flex justify-between border-b border-border/50 py-1.5 text-sm last:border-0"><span className="min-w-0 truncate">{q.name(p.a)} ⇄ {q.name(p.b)}</span><span className="font-mono text-xs">{p.count} trades</span></div>)}
-    </Section>}
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <Tile n={st.summary.trades} label={allTime ? "trades all-time" : "trades"} />
+      <Tile n={st.summary.players} label="players moved" />
+      {top && <Tile n={q.name(top.team)} label={`best trader · ${signed(top.net)}`} small />}
+      {st.summary.busiestWeek ? <Tile n={`Wk ${st.summary.busiestWeek.week}`} label={`busiest · ${st.summary.busiestWeek.count} trades${allTime ? ` (${st.summary.busiestWeek.season})` : ""}`} small /> : <Tile n={st.byPos[0]?.pos ?? "—"} label="most traded position" small />}
+    </div>
+    {allTime && st.bySeason.length > 1 && <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">{st.bySeason.map((s) => <span key={s.season} className="rounded-full border border-border px-2 py-0.5"><b className="text-foreground">{s.count}</b> in {s.season}</span>)}</div>}
+
     {wins.length > 0 && <Section title="Most lopsided trades">
-      {wins.slice(0, 5).map((w) => <div key={w.tradeId} className="flex items-center justify-between gap-2 border-b border-border/50 py-1.5 text-sm last:border-0"><span className="min-w-0 truncate"><b>{q.name(w.winner)}</b> over {q.name(w.loser)} <span className="text-xs text-muted-foreground">{w.season} wk {w.week}</span></span><span className="shrink-0 font-mono text-xs">{w.won.toFixed(0)}–{w.lost.toFixed(0)} <b className="text-primary">+{w.margin.toFixed(1)}</b></span></div>)}
+      <ExpandList items={wins} initial={4} render={(w) => <button type="button" key={w.tradeId} onClick={() => onOpen(w.tradeId)} className={rowCls}><span className="min-w-0 truncate"><b>{q.name(w.winner)}</b> over {q.name(w.loser)} <span className="text-xs text-muted-foreground">{w.season} wk {w.week}</span></span><span className="shrink-0 font-mono text-xs">{w.won.toFixed(0)}–{w.lost.toFixed(0)} <b className="text-primary">+{w.margin.toFixed(1)}</b></span></button>} />
     </Section>}
+
+    <Section title="Trade standings">
+      <p className="mb-1 text-xs text-muted-foreground">Trades won–lost by started points after the deal, and the net. Tap a team for its best and worst trade.</p>
+      {teams.map((t) => <TeamTradeRow key={t.team} t={t} name={q.name} onOpen={onOpen} />)}
+    </Section>
+
+    {assets.length > 0 && <Section title="Best players traded for">
+      <ExpandList items={assets} initial={5} render={(x) => <button type="button" key={`${x.tradeId}-${x.player}`} onClick={() => onOpen(x.tradeId)} className={`${rowCls} flex-col items-stretch`}><span className="flex items-center justify-between gap-2"><b className="min-w-0 truncate">{x.name} <span className="text-xs font-normal text-muted-foreground">{x.pos}</span></b><span className="shrink-0 font-mono text-xs">{x.pts.toFixed(1)} pts · {x.starts} starts</span></span><span className="text-xs text-muted-foreground">{q.name(x.to)} got him from {q.name(x.from)} · {x.season} wk {x.week}</span></button>} />
+    </Section>}
+
+    {(steals.length > 0 || busts.length > 0) && <div className="grid gap-3 sm:grid-cols-2">
+      {steals.length > 0 && <Section title="Steals">
+        <p className="mb-1 text-xs text-muted-foreground">Points per start jumped after the trade.</p>
+        <ExpandList items={steals} initial={4} render={(x) => <button type="button" key={`${x.tradeId}-${x.player}`} onClick={() => onOpen(x.tradeId)} className={rowCls}><span className="min-w-0 truncate"><b>{x.name}</b> <span className="text-xs text-muted-foreground">to {q.name(x.to)}</span></span><span className="shrink-0 font-mono text-xs">{x.ppgBefore} → <b className="text-primary">{x.ppgAfter}</b></span></button>} />
+      </Section>}
+      {busts.length > 0 && <Section title="Busts">
+        <p className="mb-1 text-xs text-muted-foreground">Points per start fell off after the trade.</p>
+        <ExpandList items={busts} initial={4} render={(x) => <button type="button" key={`${x.tradeId}-${x.player}`} onClick={() => onOpen(x.tradeId)} className={rowCls}><span className="min-w-0 truncate"><b>{x.name}</b> <span className="text-xs text-muted-foreground">to {q.name(x.to)}</span></span><span className="shrink-0 font-mono text-xs">{x.ppgBefore} → <b className="text-destructive">{x.ppgAfter}</b></span></button>} />
+      </Section>}
+    </div>}
+
+    {moved.length > 0 && <Section title={allTime ? "Most traded players" : "Players moved"}>
+      <ExpandList items={moved} initial={5} render={(p) => <div key={p.player} className="border-b border-border/50 py-2 text-sm last:border-0">
+        <button type="button" onClick={() => setJourney(journey === p.player ? null : p.player)} className="flex w-full items-center justify-between gap-2 text-left"><span className="min-w-0 truncate"><b>{p.name}</b> <span className="text-xs text-muted-foreground">{p.pos}{allTime ? ` · ${p.seasons.join(", ")}` : ""}</span></span><span className="shrink-0 font-mono text-xs">{p.times}× · {p.teams.length} team{p.teams.length === 1 ? "" : "s"}</span></button>
+        {journey === p.player && <ol className="mt-1.5 space-y-1 border-l-2 border-primary/40 pl-3">{p.moves.map((m) => <li key={m.tradeId}><button type="button" onClick={() => onOpen(m.tradeId)} className="text-left text-xs hover:text-primary">{m.season} wk {m.week}: {q.name(m.from)} → <b>{q.name(m.to)}</b></button></li>)}</ol>}
+      </div>} />
+    </Section>}
+
+    {st.partners.filter((p) => hit(p.a, p.b)).length > 0 && <Section title="Favorite trade partners">
+      {st.partners.filter((p) => hit(p.a, p.b)).slice(0, 6).map((p) => <button type="button" key={`${p.a}-${p.b}`} onClick={() => onOpen(p.tradeIds[p.tradeIds.length - 1]!)} className={rowCls}><span className="min-w-0 truncate">{q.name(p.a)} ⇄ {q.name(p.b)}</span><span className="font-mono text-xs">{p.count} trade{p.count === 1 ? "" : "s"}</span></button>)}
+    </Section>}
+
+    {st.byWeek.length > 1 && <Section title="When trades happen">
+      <div className="flex h-20 items-end gap-1">{st.byWeek.map((w) => <div key={w.week} className="flex flex-1 flex-col items-center gap-1"><div className="w-full rounded-t bg-primary/60" style={{ height: `${(w.count / maxWeek) * 56}px` }} title={`${w.count} in week ${w.week}`} /><span className="text-[9px] text-muted-foreground">{w.week}</span></div>)}</div>
+      {st.byPos.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Positions moved: {st.byPos.map((x) => `${x.pos} ${x.count}`).join(" · ")}</p>}
+    </Section>}
+  </div>;
+}
+
+function Tile({ n, label, small }: { n: number | string; label: string; small?: boolean }) {
+  return <div className="panel p-3"><p className={`truncate font-display uppercase leading-none ${small ? "text-lg" : "text-3xl"}`}>{n}</p><p className="mt-1 truncate text-[11px] text-muted-foreground">{label}</p></div>;
+}
+
+function TeamTradeRow({ t, name, onOpen }: { t: Stats["teams"][number]; name: (id: string) => string; onOpen: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return <div className="border-b border-border/50 py-2 text-sm last:border-0">
+    <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-2 text-left"><span className="min-w-0 truncate font-semibold">{name(t.team)} <span className="text-xs font-normal text-muted-foreground">{t.won}–{t.lost}{t.even ? `–${t.even}` : ""} in {t.trades}</span></span><span className="shrink-0 font-mono text-xs">+{t.got.toFixed(0)} / −{t.gave.toFixed(0)} <b className={t.net > 0 ? "text-primary" : t.net < 0 ? "text-destructive" : ""}>{signed(t.net)}</b></span></button>
+    {open && <div className="mt-1.5 flex flex-wrap gap-2">
+      {t.best && <button type="button" onClick={() => onOpen(t.best!.tradeId)} className="rounded-md border border-primary/40 px-2 py-1 text-xs">Best trade <b className="text-primary">{signed(t.best.margin)}</b> →</button>}
+      {t.worst && t.worst.tradeId !== t.best?.tradeId && <button type="button" onClick={() => onOpen(t.worst!.tradeId)} className="rounded-md border border-destructive/40 px-2 py-1 text-xs">Worst trade <b className="text-destructive">{signed(t.worst.margin)}</b> →</button>}
+    </div>}
   </div>;
 }
 

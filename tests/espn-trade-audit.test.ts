@@ -75,4 +75,19 @@ describe("trade stats", () => {
     expect(st.partners[0]).toMatchObject({ a: "A", b: "B", count: 2 });
     expect(st.bySeason).toEqual([{ season: 2026, count: 1 }, { season: 2025, count: 2 }]);
   });
+  it("records each team's trade record, best and worst deal, and the player's journey", () => {
+    expect(st.teams.find((t) => t.team === "A")).toMatchObject({ won: 1, lost: 0, even: 1, best: { tradeId: "t1", margin: 27 } });
+    expect(st.teams.find((t) => t.team === "B")).toMatchObject({ won: 1, lost: 1, worst: { tradeId: "t1", margin: -27 } });
+    expect(st.mostTraded[0]!.moves.map((m) => `${m.from}>${m.to}`)).toEqual(["B>A", "C>B"]);
+    expect(st.summary).toMatchObject({ trades: 3, players: 6, managers: 3 });
+  });
+  it("finds steals and busts from points per start before vs after", () => {
+    const tr = [T("s1", 2025, 6, "A", "B", ["hot"], ["cold"])];
+    const rs = [R(2025, 3, "B", "hot", 6), R(2025, 4, "B", "hot", 6), R(2025, 6, "A", "hot", 20), R(2025, 7, "A", "hot", 22),
+      R(2025, 3, "A", "cold", 18), R(2025, 4, "A", "cold", 16), R(2025, 6, "B", "cold", 5), R(2025, 7, "B", "cold", 3)];
+    const s2 = tradeStats(tr, rs);
+    expect(s2.steals[0]).toMatchObject({ player: "hot", ppgBefore: 6, ppgAfter: 21, jump: 15 });
+    expect(s2.busts[0]).toMatchObject({ player: "cold", ppgBefore: 17, ppgAfter: 4, drop: 13 });
+    expect(s2.assets.find((x) => x.player === "hot")).toMatchObject({ beforePts: 12, beforeStarts: 2, pts: 42, starts: 2 });
+  });
 });
