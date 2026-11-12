@@ -1604,6 +1604,13 @@
       "when": 1794456747586,
       "tag": "0227_power_ranking_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1794461717606,
+      "tag": "0228_chat_photo_owner_check",
+      "breakpoints": true
     }
   ]
 }
