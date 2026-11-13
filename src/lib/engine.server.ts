@@ -500,6 +500,7 @@ export async function listTeamOwners(leagueId: string) {
     const p = (profiles ?? []).find((x) => x.user_id === id);
     return p?.display_name || p?.username || "Unknown member";
   };
+  const usernameOf = (id: string | null) => (id ? (profiles ?? []).find((x) => x.user_id === id)?.username || null : null);
 
   return {
     teams: (teams ?? []).map((t) => ({
@@ -511,6 +512,7 @@ export async function listTeamOwners(leagueId: string) {
       slogan: t.slogan,
       ownerId: t.owner_user_id,
       ownerName: nameOf(t.owner_user_id),
+      ownerUsername: usernameOf(t.owner_user_id),
     })),
     members: (members ?? []).map((m) => ({
       userId: m.user_id,

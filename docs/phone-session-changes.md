@@ -1174,3 +1174,9 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 - `src/components/league/my-team/pre-draft-team.tsx` (new): while a league is in `setup` or `drafting`, My Team (`/roster`) now shows this screen instead of the "Draft first" card. Team card in the same style as the regular My Team with the pencil / "Edit team" button opening the shared `TeamEditDialog` (name, abbreviation, slogan, logo, co-managers); status / draft slot / queued count; Draft room + Draft order buttons; "Your picks" (real `draft_picks_v2` rows when the draft exists, otherwise worked out from `draft_slot` + snake/linear + rounds; none for auction); the draft queue with the same `QueueList` drag-to-reorder and remove, plus "Top available" (+ to add). Reads the same `["draft-room", leagueId]` query as the room and saves through `saveDraftQueue` / hoops `queue` action, so the queue is shared with the room.
 - `src/routes/_league/route.tsx` `PreDraftGate`: `/roster` renders `PreDraftTeam`; `/scores` keeps the old card (text trimmed to the scores line).
 - Not typechecked in the phone session (no packages installed here) — CI typecheck runs on push.
+
+## 2026-11-12 (night) — Usernames next to team names before the draft (phone session)
+
+- `listTeamOwners` (engine.server.ts) now also returns `ownerUsername` (profiles.username).
+- `src/components/league/home/draft-hub.tsx`: the commissioner's pre-draft "Teams" list reads `teamOwnersQuery` (commissioners only) and shows `@username` (plus display name if different) under each team name, or "No manager yet — needs someone to join" for open teams.
+- `src/routes/_league/leagues.tsx` "Teams in …" list: `@username · display name · slogan`, "Open team" for unclaimed teams.

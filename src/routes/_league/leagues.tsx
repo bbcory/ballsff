@@ -362,7 +362,10 @@ function TeamsPanel() {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{t.name}</span>
               <span className="block truncate text-[11px] text-muted-foreground">
-                {t.slogan ? `${t.ownerName ?? "Open team"} · ${t.slogan}` : (t.ownerName ?? "Open team")}
+                {(t.ownerId
+                  ? [t.ownerUsername ? `@${t.ownerUsername}` : null, t.ownerName && t.ownerName !== t.ownerUsername ? t.ownerName : null, t.slogan]
+                  : ["Open team", t.slogan]
+                ).filter(Boolean).join(" · ")}
               </span>
             </span>
             {(isCommish || (user && t.ownerId === user.id)) && (

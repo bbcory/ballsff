@@ -9,7 +9,7 @@ import { LeagueStartGuide } from "@/components/league/home/league-start-guide";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useActiveLeague } from "@/lib/active-league";
-import { draftStateQuery, leagueBundleQuery, myDraftQueueQuery } from "@/lib/engine-queries";
+import { draftStateQuery, leagueBundleQuery, myDraftQueueQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { claimTeam, saveDraftQueue, startLeagueDraft } from "@/lib/engine.functions";
 
 const POS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
@@ -38,6 +38,8 @@ export function DraftHub() {
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const state = useQuery(draftStateQuery(activeLeagueId));
   const queue = useQuery(myDraftQueueQuery(activeLeagueId));
+  // Commissioners see who manages each team (username) so they know who still needs to join.
+  const owners = useQuery({ ...teamOwnersQuery(activeLeagueId), enabled: Boolean(activeLeagueId && isCommish) });
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [rounds, setRounds] = useState(15);
@@ -164,15 +166,28 @@ export function DraftHub() {
                 <Users className="h-3 w-3" /> Teams ({teams.length})
               </p>
               <ul className="divide-y divide-border rounded-lg border border-border">
-                {teams.map((t) => (
-                  <li key={t.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                    <span className="num w-6 text-muted-foreground">{t.draft_slot ?? "—"}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">{t.name}</span>
-                    <span className={`text-[11px] uppercase ${t.owner_user_id ? "text-success" : "text-muted-foreground"}`}>
-                      {t.owner_user_id ? "Claimed" : "Open"}
-                    </span>
-                  </li>
-                ))}
+                {teams.map((t) => {
+                  const o = owners.data?.teams.find((x) => x.id === t.id);
+                  const showName = o?.ownerName && o.ownerName !== o.ownerUsername ? o.ownerName : null;
+                  return (
+                    <li key={t.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                      <span className="num w-6 text-muted-foreground">{t.draft_slot ?? "—"}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{t.name}</span>
+                        <span className="block truncate text-[11px] text-muted-foreground">
+                          {t.owner_user_id
+                            ? o
+                              ? <>{o.ownerUsername ? <span className="font-semibold text-foreground">@{o.ownerUsername}</span> : "No username"}{showName ? ` · ${showName}` : ""}</>
+                              : "Loading…"
+                            : "No manager yet — needs someone to join"}
+                        </span>
+                      </span>
+                      <span className={`text-[11px] uppercase ${t.owner_user_id ? "text-success" : "text-muted-foreground"}`}>
+                        {t.owner_user_id ? "Claimed" : "Open"}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
 
