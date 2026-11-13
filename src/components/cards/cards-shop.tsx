@@ -20,7 +20,7 @@ import { LoadingLine } from "@/components/loading";
 import { haptic } from "@/lib/haptics";
 import { useNewCardCelebration } from "@/components/cards/card-celebrations";
 
-function CollectRow({ sport, athleteId, name, team, position, detail, owned, free, balance, image, jersey = "" }: {
+export function CollectRow({ sport, athleteId, name, team, position, detail, owned, free, balance, image, jersey = "" }: {
   image?: string | undefined;
   jersey?: string;
   sport: CardSport;

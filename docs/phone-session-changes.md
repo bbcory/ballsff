@@ -1233,3 +1233,14 @@ Known gaps (not built): keeper leagues don't have a year-two rollover yet (same 
 - **Taxi stash deadline** setting (`taxiDeadlineWeek`, 0 = none): after that week no new stashes in season; promoting always allowed.
 - **Open teams**: Dynasty HQ lists managerless teams with value rank, firsts, window and age, plus a "Copy recruiting post" with the invite link.
 - Not built: devy players (needs a college player pool tied to NFL ids) and a full salary cap/contract system — both are their own projects.
+
+## 2026-11-13 (night) — Team and Player packs + binder search/sort/by player (phone session)
+
+Decisions (Cory): Regular 5 bought a day (+ free), Team 3 a day per sport (NFL Off/Def share), Player 2 a day; Player packs don't need his Player Card (switch for later); same odds as Regular; Team/Player skip the guarantees; Player packs keep Black 1/1 but no Moments; free/Vault/bonus packs Regular only; prices Team 350/350/275, Player 500.
+
+- Migration `0234_pack_types.sql` (+ journal/snapshot): pack_opens.pack_type/target, card_odds_boosts.pack_types, pack_commit2.
+- `src/lib/pack-types.ts` (+ test): settings shape/defaults/normalize, limits, targets, luck, boost coverage.
+- `packs.server.ts`: packSettings/savePackSettings (packLimits/savePackLimits now map onto them), limitsFor uses settings, opensToday, packTypesReady, poolFor target, openPack type/target (cfg checks, moments/black/inserts/pity, boost coverage, pack_commit2), packState returns `types`, `player`, `total`; packTeams, playerPackInfo; boosts carry packTypes.
+- `packs.functions.ts`: openPackFn type/target, getPackTeams, getPlayerPackInfo, getPackSettings, savePackSettingsFn, saveOddsBoost packTypes. Error texts in cards.functions.
+- UI: type tabs on the Packs page (`targeted-packs.tsx` Team/Player pickers + banner pack art), `pack-settings-admin.tsx` (full settings), boost "Works on" chips; odds sheet + terms text.
+- Binder: search box, sort (By set / Most of a player / Rarest / Newest / Best games) and a "By player" view (cards held, XP waiting, his Player Card tier or a buy row via exported CollectRow).

@@ -2,7 +2,7 @@ import { resetCountdown } from "@/lib/points";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Coins, Gem, Gift, Info, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
+import { CalendarClock, Coins, Gem, Gift, Info, Settings2, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,9 @@ import { TopPulls } from "./top-pulls";
 import { useConfirm } from "./confirm-sheet";
 import { LoadingLine } from "@/components/loading";
 import { AUTO_OPEN_KEY } from "./cards-intro";
+import { PlayerPacks, TeamPacks, type TargetOpen } from "./targeted-packs";
+import { PackSettingsSheet } from "./pack-settings-admin";
+import { PACK_TYPES, PACK_TYPE_LABEL, type PackType } from "@/lib/pack-types";
 
 function pct(n: number) {
   const v = n * 100;
@@ -77,6 +80,7 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             <li>If every copy of a finish is gone, or there's no game for it yet, that card drops one finish (Black 1/1 or Moment → Superfractor → Molten → Gold Foil → Nebula → Stained Glass → Cracked Ice → Refractor → Holo → Base).</li>
             <li>Cards come from <strong className="text-foreground">every game this season</strong> — opening night counts as much as last night. Bigger games show up more often within a finish. The same player never appears twice in one pack.</li>
             <li>NFL packs come two ways: <strong className="text-foreground">Offense</strong> (QBs, running backs, receivers and tight ends, kickers) and <strong className="text-foreground">Defense</strong> (every defensive player, 75 BB Points cheaper). Offensive linemen aren't in packs. Each pack's Multiplier matches its side.</li>
+            <li><strong className="text-foreground">Team and Player packs:</strong> a Team pack's 3 cards all come from one team's games this season (3 different players); a Player pack's 3 cards are all one player, each from a different game (BB Score 30+). They use the same odds as Regular packs unless a different luck is shown on the pack, each has its own daily limit, and by default they don't count toward (or use) the guarantees below. Player packs don't include Moments. Free, Vault and bonus packs are Regular.</li>
             <li><strong className="text-foreground">Guarantees:</strong> Holo or better after {FOIL_PITY} packs in a row without one; Gold Foil or better on the {GOLD_PITY}th pack without one.</li>
             <li>Duplicates are kept as spares: trade them in the Trades tab, or recycle a spare into Set Points ({FINISHES.map((f) => `${FINISH_LABEL[f]} ${DUPE_POINTS[f]}`).join(", ")}). {CRAFT_COST} Set Points makes a Base card of any game this season you're missing in the live set.</li>
           </ul>
@@ -124,6 +128,7 @@ function AdminPackLimits() {
   });
   const lim = q.data;
   const [boosts, setBoosts] = useState(false);
+  const [settings, setSettings] = useState(false);
   if (!lim) return null;
   const rows = [
     { key: "boughtOn" as const, label: "Purchase limit", hint: lim.boughtOn ? `${BOUGHT_PACKS_PER_DAY} a day` : "Unlimited" },
@@ -141,10 +146,14 @@ function AdminPackLimits() {
           <Switch checked={lim[r.key]} disabled={save.isPending} onCheckedChange={(on) => save.mutate({ ...lim, [r.key]: on })} aria-label={r.label} />
         </label>
       ))}
+      <button type="button" onClick={() => setSettings(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-primary px-2.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground" aria-label="Pack settings">
+        <Settings2 className="h-4 w-4" /> Settings
+      </button>
       <button type="button" onClick={() => setBoosts(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2.5 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Pack boosts">
         <Wand2 className="h-4 w-4" /> Boosts
       </button>
       <AdminOddsSheet open={boosts} onOpenChange={setBoosts} />
+      <PackSettingsSheet open={settings} onOpenChange={setSettings} onBoosts={() => { setSettings(false); setBoosts(true); }} />
     </section>
   );
 }
@@ -156,8 +165,9 @@ export function PacksStore() {
   const store = useQuery({ ...packStoreQuery(), enabled: Boolean(user) });
   const live = useQuery({ ...liveSetQuery(), enabled: !user });
   const [sport, setSport] = useState<PackKind>("nba");
+  const [packType, setPackType] = useState<PackType>("regular");
   const [odds, setOdds] = useState(false);
-  const [opening, setOpening] = useState<{ set: CardSetInfo; sport: PackKind; free: boolean; vault?: boolean; result: PackResult | null; failed: boolean } | null>(null);
+  const [opening, setOpening] = useState<{ set: CardSetInfo; sport: PackKind; free: boolean; vault?: boolean; target?: TargetOpen; result: PackResult | null; failed: boolean } | null>(null);
   const vault = useQuery({ queryKey: ["points", "vault"], queryFn: () => myVaultPacks(), enabled: Boolean(user), staleTime: 30_000 });
   const [confirmNode, confirm] = useConfirm();
   const autoTried = useRef(false);
@@ -176,21 +186,24 @@ export function PacksStore() {
     void openPack(true, pick, d.set);
   }, [store.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function openPack(free: boolean, sport: PackKind, set: CardSetInfo | null | undefined) {
+  async function openPack(free: boolean, sport: PackKind, set: CardSetInfo | null | undefined, target?: TargetOpen, skipConfirm = false) {
     const data = store.data;
     if (!set || !data) return;
-    if (!free) {
+    if (!free && !skipConfirm) {
+      const t = data.types[target?.type ?? "regular"];
+      const sp = sport === "nba" ? "nba" : "nfl";
+      const price = t.prices[sport];
       const ok = await confirm({
-        title: `Open a ${set.name} ${PACK_KIND_LABEL[sport]} pack?`,
-        body: `${data.prices[sport].toLocaleString()} BB Points · ${data.limits.unlimited ? "no daily limit on your account" : `${data.boughtLeft} of ${data.limits.bought} left today`}. Odds are on the Pack odds page.`,
-        confirm: `Open · ${data.prices[sport].toLocaleString()}`,
+        title: target ? `Open a ${target.label} pack?` : `Open a ${set.name} ${PACK_KIND_LABEL[sport]} pack?`,
+        body: `${price.toLocaleString()} BB Points · ${t.unlimited ? "no daily limit on your account" : `${t.left[sp]} of ${t.limit} left today`}. Odds are on the Pack odds page.`,
+        confirm: `Open · ${price.toLocaleString()}`,
       });
       if (!ok) return;
     }
     haptic("medium");
-    setOpening({ set, sport, free, result: null, failed: false });
+    setOpening({ set, sport, free, ...(target ? { target } : {}), result: null, failed: false });
     try {
-      const result = await openPackFn({ data: { kind: sport, free } });
+      const result = await openPackFn({ data: { kind: sport, free, type: target?.type ?? "regular", target: target?.target ?? null } });
       setOpening((o) => (o ? { ...o, result } : o));
     } catch (e) {
       toast.error((e as Error).message);
@@ -239,11 +252,32 @@ export function PacksStore() {
   const open = (free: boolean) => openPack(free, sport, set);
 
   const pity = pityStatus(data.pity);
-  const canBuy = data.boughtLeft > 0 && data.balance >= data.prices[sport];
+  const regularLeft = data.types.regular.left[sport === "nba" ? "nba" : "nfl"];
+  const canBuy = regularLeft > 0 && data.balance >= data.prices[sport];
+  const typeTabs = PACK_TYPES.filter((t) => data.types[t].enabled);
 
   return (
     <div className="space-y-4">
       {isSiteAdmin && <AdminPackLimits />}
+      {set && typeTabs.length > 1 && (
+        <div className="grid gap-1 rounded-2xl border border-border bg-surface-2/70 p-1" style={{ gridTemplateColumns: `repeat(${typeTabs.length}, minmax(0, 1fr))` }}>
+          {typeTabs.map((t) => {
+            const info = data.types[t];
+            const left = Math.max(info.left.nba, info.left.nfl);
+            return (
+              <button key={t} type="button" onClick={() => setPackType(t)} className={`flex h-12 flex-col items-center justify-center rounded-xl leading-tight ${packType === t ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                <span className="text-[12px] font-bold uppercase tracking-wide">{PACK_TYPE_LABEL[t]}</span>
+                <span className="text-[9px] font-semibold opacity-80">{t === "regular" ? "Random cards" : t === "team" ? "One team" : "One player"}{info.unlimited ? "" : ` · ${left} left`}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {set && packType !== "regular" && data.types[packType].enabled && (
+        packType === "team"
+          ? <TeamPacks set={set} info={data.types.team} balance={data.balance} onOpen={(t) => void openPack(false, t.kind, set, t)} />
+          : <PlayerPacks set={set} info={data.types.player} balance={data.balance} onOpen={(t) => void openPack(false, t.kind, set, t)} />
+      )}
       {set ? <SetBanner set={set} day={data.day} /> : (
         <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
           <p className="font-display text-2xl uppercase">No set is live</p>
@@ -251,7 +285,7 @@ export function PacksStore() {
         </div>
       )}
 
-      {set && (
+      {set && packType === "regular" && (
         // Computer (desk:): pack + open buttons on the left, vault/guarantees/top pulls on
         // the right. Same order as the phone's single column.
         <div className="space-y-4 desk:grid desk:grid-cols-[minmax(0,360px)_minmax(0,1fr)] desk:items-start desk:gap-6 desk:space-y-0">
@@ -279,9 +313,10 @@ export function PacksStore() {
               </Button>
               <Button type="button" variant="secondary" className="h-12" disabled={!canBuy} onClick={() => void open(false)}>
                 <Coins className="h-4 w-4" /> Open a pack · {data.prices[sport].toLocaleString()} BB
-                <span className="ml-1 text-[11px] font-normal text-muted-foreground">({data.limits.unlimited ? "no limit" : `${data.boughtLeft} of ${data.limits.bought} left today`})</span>
+                <span className="ml-1 text-[11px] font-normal text-muted-foreground">({data.types.regular.unlimited ? "no limit" : `${regularLeft} of ${data.limits.bought} left today`})</span>
               </Button>
-              {data.boughtLeft > 0 && data.balance < data.prices[sport] && <p className="text-center text-[11px] text-muted-foreground">You have {data.balance.toLocaleString()} BB Points.</p>}
+              {regularLeft > 0 && data.balance < data.prices[sport] && <p className="text-center text-[11px] text-muted-foreground">You have {data.balance.toLocaleString()} BB Points.</p>}
+              {data.total.on && <p className="text-center text-[11px] text-muted-foreground">{Math.max(0, data.total.perDay - data.total.used)} of {data.total.perDay} packs left today across every type.</p>}
             </div>
           )}
           </div>
@@ -356,10 +391,19 @@ export function PacksStore() {
           onClose={() => setOpening(null)}
           {...(!opening.result || opening.vault
             ? {}
+            : opening.target
+              ? (() => {
+                  const t = data.types[opening.target.type];
+                  const left = t.left[opening.sport === "nba" ? "nba" : "nfl"] - 1;
+                  const price = t.prices[opening.sport];
+                  return left > 0 && data.balance - price >= price
+                    ? { onAgain: () => { const tg = opening.target!; setOpening(null); setTimeout(() => void openPack(false, tg.kind, set, tg, true), 50); }, againLabel: `Open another · ${price.toLocaleString()} BB` }
+                    : {};
+                })()
             : data.freeLeft - (opening.free ? 1 : 0) > 0
               // Free packs left (or free packs unlimited): the next one is free too.
               ? { onAgain: () => { setOpening(null); setTimeout(() => void open(true), 50); }, againLabel: "Open another · free" }
-              : data.boughtLeft - (opening.free ? 0 : 1) > 0
+              : regularLeft - (opening.free ? 0 : 1) > 0
                 ? { onAgain: () => { setOpening(null); setTimeout(() => void open(false), 50); }, againLabel: `Open another · ${data.prices[opening.sport].toLocaleString()} BB` }
                 : {})}
         />

@@ -48,6 +48,21 @@ import { CARD_SPORTS, isPrimetime, type CardSport } from "./cards";
 import type { VaultFloor } from "./points";
 import { distinctForCollection } from "./card-trade";
 import {
+  PACK_TYPES,
+  UNLIMITED_PACKS,
+  boostCovers,
+  combinedLuck,
+  inTarget,
+  normalizePackSettings,
+  packsLeft,
+  typeLimit,
+  totalLimit,
+  validTarget,
+  type OpenCount,
+  type PackSettings,
+  type PackType,
+} from "./pack-types";
+import {
   ALERT_FINISHES,
   CITY_MIN,
   ROOKIE_MIN,
@@ -117,6 +132,15 @@ export async function tradingReady(db: any): Promise<boolean> {
   const { error } = await db.from("user_set_cards").select("locked_at, on_block, trades").limit(1);
   TRADING = { ok: !error, at: Date.now() };
   return TRADING.ok;
+}
+
+let PACK_TYPES_READY: { ok: boolean; at: number } | null = null;
+/** Is the Team/Player packs migration (0234: pack_opens.pack_type, pack_commit2) applied? */
+export async function packTypesReady(db: any): Promise<boolean> {
+  if (PACK_TYPES_READY && Date.now() - PACK_TYPES_READY.at < (PACK_TYPES_READY.ok ? 3_600_000 : 60_000)) return PACK_TYPES_READY.ok;
+  const { error } = await db.from("pack_opens").select("pack_type, target").limit(1);
+  PACK_TYPES_READY = { ok: !error, at: Date.now() };
+  return PACK_TYPES_READY.ok;
 }
 
 /** The pre-0186 equivalent of a new finish. */
@@ -206,7 +230,7 @@ async function seasonGames(db: any, sport: CardSport, from: string, to: string):
  * fresh random draw of games across the season (so October games show up as often
  * as last night's), and the rare finishes draw from every big game of the season.
  */
-export async function poolFor(db: any, kind: PackKind, _set: CardSetInfo, day: string, rng: () => number = cryptoRng()) {
+export async function poolFor(db: any, kind: PackKind, _set: CardSetInfo, day: string, rng: () => number = cryptoRng(), target?: { type: PackType; value: string } | null) {
   const sport = packSport(kind);
   const from = seasonFloor(sport, day);
   const toRow = (r: any): PoolRow => ({
@@ -225,6 +249,22 @@ export async function poolFor(db: any, kind: PackKind, _set: CardSetInfo, day: s
 
   const season = await seasonGames(db, sport, from, day);
   const allowed = new Set(season.map((g) => g.id));
+  // Team and Player packs: every card-worthy game of that team or player this season.
+  if (target && target.type !== "regular") {
+    let q = base().gte("game_date", from).lte("game_date", day).gte("bb_score", FINISH_POOL_MIN.base);
+    q = target.type === "team" ? q.eq("team_code", target.value.toUpperCase()) : q.eq("athlete_id", target.value);
+    const { data } = await q.order("game_date", { ascending: false }).limit(2000);
+    const games = ((data ?? []) as any[]).map(toRow).filter((g) => (allowed.size === 0 || allowed.has(g.gameId)) && positionInPack(kind, g.position));
+    let mq = db.from("card_moments")
+      .select("id, athlete_id, athlete_name, team_code, position, external_game_id, game_date, bb_score, stat_line, pack_copies, pack_pulled")
+      .eq("sport", sport).gte("game_date", from).lte("game_date", day);
+    mq = target.type === "team" ? mq.eq("team_code", target.value.toUpperCase()) : mq.eq("athlete_id", target.value);
+    const { data: ms } = await mq.limit(200);
+    const momentRows = ((ms ?? []) as any[])
+      .filter((m) => Number(m.pack_pulled) < Number(m.pack_copies) && positionInPack(kind, String(m.position ?? "")))
+      .map((m): PoolRow => ({ ...toRow(m), momentId: String(m.id) }));
+    return buildPools(games, momentRows);
+  }
   const weekAgo = new Date(Date.parse(`${day}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
   const recent = season.filter((g) => g.date >= weekAgo);
   const picks = new Set([...sample(rng, recent, RECENT_SAMPLE), ...sample(rng, season, SEASON_SAMPLE)].map((g) => g.id));
@@ -291,6 +331,8 @@ export interface BoostRow {
   note: string;
   packsUsed: number;
   updatedAt: string;
+  /** Pack types this boost covers (empty = every type). */
+  packTypes: PackType[];
 }
 
 function toBoost(r: any): BoostRow {
@@ -305,6 +347,7 @@ function toBoost(r: any): BoostRow {
     note: String(r.note ?? ""),
     packsUsed: Number(r.packs_used ?? 0),
     updatedAt: String(r.updated_at ?? ""),
+    packTypes: Array.isArray(r.pack_types) ? (r.pack_types as string[]).filter((t): t is PackType => (PACK_TYPES as readonly string[]).includes(t)) : [],
   };
 }
 
@@ -333,11 +376,14 @@ export async function listBoosts(db: any): Promise<Array<BoostRow & { username: 
   return rows.map((r) => ({ ...r, username: String(prof.get(r.userId)?.username ?? ""), displayName: String(prof.get(r.userId)?.display_name ?? ""), active: boostActive(r) }));
 }
 
-export async function saveBoost(db: any, adminId: string, b: { userId: string; luck: number; floor: Finish | null; inserts: number; freePerDay: number | null; packsLeft: number | null; expiresAt: string | null; note: string }) {
-  const { error } = await db.from("card_odds_boosts").upsert({
+export async function saveBoost(db: any, adminId: string, b: { userId: string; luck: number; floor: Finish | null; inserts: number; freePerDay: number | null; packsLeft: number | null; expiresAt: string | null; note: string; packTypes?: PackType[] | undefined }) {
+  const row: Record<string, unknown> = {
     user_id: b.userId, luck: b.luck, floor_finish: b.floor, insert_boost: b.inserts, free_per_day: b.freePerDay,
     packs_left: b.packsLeft, expires_at: b.expiresAt, note: b.note.slice(0, 120), packs_used: 0, created_by: adminId, updated_at: new Date().toISOString(),
-  }, { onConflict: "user_id" });
+  };
+  // Every type = empty list. The column exists once 0234 is applied.
+  if (await packTypesReady(db)) row["pack_types"] = b.packTypes && b.packTypes.length < PACK_TYPES.length ? b.packTypes : [];
+  const { error } = await db.from("card_odds_boosts").upsert(row, { onConflict: "user_id" });
   if (error) throw new Error(error.message?.includes("card_odds_boosts") ? "BOOSTS_NOT_READY" : error.message);
 }
 
@@ -356,62 +402,83 @@ async function useBoost(db: any, b: BoostRow) {
 /* ------------------------------------------------------------- limits */
 
 const LIMITS_KEY = "cards_pack_limits";
+const SETTINGS_KEY = "cards_pack_settings";
 
-/** Site admin switches. Each limit is on (the normal daily count) or off (unlimited). */
+/** Older switch set, still read by the quick switches: each limit on (normal count) or off (unlimited). */
 export interface PackLimits {
-  /** Bought packs limited to BOUGHT_PACKS_PER_DAY a day for everyone. */
+  /** Regular bought packs limited for everyone. */
   boughtOn: boolean;
-  /** Free packs limited to FREE_PACKS_PER_DAY a day for everyone. */
+  /** Free packs limited for everyone. */
   freeOn: boolean;
   /** The limits apply to the site admin's own account too. Off = unlimited for the admin. */
   adminOn: boolean;
 }
 
-const UNLIMITED = 999;
+const UNLIMITED = UNLIMITED_PACKS;
 
-/** The switches the site admin set (site_settings), defaulting to every limit on. */
+/** Pack settings (site_settings cards_pack_settings), falling back to the older limit switches. */
+export async function packSettings(db: any): Promise<PackSettings> {
+  const { data } = await db.from("site_settings").select("key, value").in("key", [SETTINGS_KEY, LIMITS_KEY]);
+  const rows = (data ?? []) as Array<{ key: string; value: unknown }>;
+  return normalizePackSettings(rows.find((r) => r.key === SETTINGS_KEY)?.value ?? null, rows.find((r) => r.key === LIMITS_KEY)?.value ?? null);
+}
+
+export async function savePackSettings(db: any, next: unknown): Promise<PackSettings> {
+  const value = normalizePackSettings(next);
+  const { error } = await db.from("site_settings").upsert({ key: SETTINGS_KEY, value, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) throw error;
+  return value;
+}
+
+/** The quick switches, read from Pack settings. */
 export async function packLimits(db: any): Promise<PackLimits> {
-  const { data } = await db.from("site_settings").select("value").eq("key", LIMITS_KEY).maybeSingle();
-  const v = (data?.value ?? {}) as Record<string, unknown>;
-  return {
-    boughtOn: typeof v["boughtOn"] === "boolean" ? (v["boughtOn"] as boolean) : true,
-    freeOn: typeof v["freeOn"] === "boolean" ? (v["freeOn"] as boolean) : true,
-    adminOn: typeof v["adminOn"] === "boolean" ? (v["adminOn"] as boolean) : !v["adminUnlimited"],
-  };
+  const s = await packSettings(db);
+  return { boughtOn: s.regular.limitOn, freeOn: s.freeOn, adminOn: s.adminOn };
 }
 
 export async function savePackLimits(db: any, next: PackLimits) {
-  const { error } = await db.from("site_settings").upsert({ key: LIMITS_KEY, value: next, updated_at: new Date().toISOString() }, { onConflict: "key" });
-  if (error) throw error;
+  const s = await packSettings(db);
+  await savePackSettings(db, { ...s, regular: { ...s.regular, limitOn: next.boughtOn }, freeOn: next.freeOn, adminOn: next.adminOn });
 }
 
-/** The limits that apply to one person today. */
-export async function limitsFor(db: any, userId: string): Promise<{ free: number; bought: number; unlimited: boolean; bonus?: number; vaultToday?: number }> {
-  const [lim, boost] = await Promise.all([packLimits(db), activeBoost(db, userId).catch(() => null)]);
+type Allowance = { free: number; bought: number; unlimited: boolean; bonus?: number; vaultToday?: number; levelBought?: number; adminUnlimited?: boolean };
+
+/** The Regular-pack limits that apply to one person today (free and bought). */
+export async function limitsFor(db: any, userId: string, settings?: PackSettings): Promise<Allowance> {
+  const [s, boost] = await Promise.all([settings ? Promise.resolve(settings) : packSettings(db), activeBoost(db, userId).catch(() => null)]);
   if (boost?.freePerDay != null) {
-    const base = await limitsWithout(db, userId, lim);
+    const base = await limitsWithout(db, userId, s);
     // Admin boost sets the free count outright; Vault opens today still add on top so they never use it up.
-    return { ...base, free: boost.freePerDay + (base.vaultToday ?? 0), bonus: 0 };
+    return { ...base, free: boost.freePerDay + (base.vaultToday ?? 0), unlimited: base.unlimited };
   }
-  return limitsWithout(db, userId, lim);
+  return limitsWithout(db, userId, s);
 }
 
-async function limitsWithout(db: any, userId: string, lim: PackLimits): Promise<{ free: number; bought: number; unlimited: boolean; bonus?: number; vaultToday?: number }> {
-  if (!lim.adminOn) {
+async function limitsWithout(db: any, userId: string, s: PackSettings): Promise<Allowance> {
+  if (!s.adminOn) {
     const { data: isAdmin } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
-    if (isAdmin) return { free: UNLIMITED, bought: UNLIMITED, unlimited: true };
+    if (isAdmin) return { free: UNLIMITED, bought: UNLIMITED, unlimited: true, levelBought: 0, adminUnlimited: true };
   }
   // BB Level perks (+1/+2 free a day, +1 bought a day) and saved bonus packs from level rewards.
   const { levelPackAllowance } = await import("./points.server");
   const extra = await levelPackAllowance(db, userId);
   return {
     // Vault packs opened today are counted as free opens by pack_commit, so they're added back here.
-    free: lim.freeOn ? FREE_PACKS_PER_DAY + extra.free + extra.bonus + extra.vaultToday : UNLIMITED,
-    bought: lim.boughtOn ? BOUGHT_PACKS_PER_DAY + extra.bought : UNLIMITED,
-    unlimited: !lim.freeOn && !lim.boughtOn,
-    bonus: lim.freeOn ? extra.bonus : 0,
-    vaultToday: lim.freeOn ? extra.vaultToday : 0,
+    free: s.freeOn ? s.freePerDay + extra.free + extra.bonus + extra.vaultToday : UNLIMITED,
+    bought: typeLimit(s, "regular", extra.bought),
+    unlimited: !s.freeOn && !s.regular.limitOn,
+    bonus: s.freeOn ? extra.bonus : 0,
+    vaultToday: s.freeOn ? extra.vaultToday : 0,
+    levelBought: extra.bought,
+    adminUnlimited: false,
   };
+}
+
+/** Today's opens for one person, with their type (older rows are Regular). */
+async function opensToday(db: any, userId: string, day: string): Promise<OpenCount[]> {
+  const typed = await packTypesReady(db);
+  const { data } = await db.from("pack_opens").select(typed ? "free, sport, pack_type" : "free, sport").eq("user_id", userId).eq("day", day);
+  return ((data ?? []) as any[]).map((o) => ({ free: Boolean(o.free), sport: String(o.sport), type: (typed && o.pack_type ? o.pack_type : "regular") as PackType }));
 }
 
 /** Numbered prints already at their run, keyed "finish:game:athlete". */
@@ -816,16 +883,42 @@ export async function packState(db: any, userId: string | null) {
   let used = { free: 0, bought: 0 };
   let pity = { sinceFoil: 0, sinceGold: 0 };
   let setPoints = 0;
-  const lim = userId ? await limitsFor(db, userId) : await packLimits(db).then((l) => ({ free: l.freeOn ? FREE_PACKS_PER_DAY : UNLIMITED, bought: l.boughtOn ? BOUGHT_PACKS_PER_DAY : UNLIMITED, unlimited: false }));
+  const settings = await packSettings(db);
+  const typed = await packTypesReady(db);
+  const lim: Allowance = userId
+    ? await limitsFor(db, userId, settings)
+    : { free: settings.freeOn ? settings.freePerDay : UNLIMITED, bought: typeLimit(settings, "regular"), unlimited: false };
+  let opens: OpenCount[] = [];
   if (userId) {
-    const [{ data: opens }, { data: s }] = await Promise.all([
-      db.from("pack_opens").select("free").eq("user_id", userId).eq("day", day),
+    const [o, { data: s }] = await Promise.all([
+      opensToday(db, userId, day),
       db.from("card_settings").select("packs_since_foil, packs_since_gold, set_points").eq("user_id", userId).maybeSingle(),
     ]);
-    for (const o of (opens ?? []) as any[]) if (o.free) used.free += 1; else used.bought += 1;
+    opens = o;
+    for (const x of opens) if (x.free) used.free += 1; else if (x.type === "regular") used.bought += 1;
     pity = { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) };
     setPoints = Number(s?.set_points ?? 0);
   }
+  const unlimitedAccount = Boolean(lim.adminUnlimited);
+  // Each pack type: on/off, prices, and packs left today per sport.
+  const types = Object.fromEntries(PACK_TYPES.map((t) => {
+    const cfg = settings[t];
+    const live = cfg.enabled && (t === "regular" || typed);
+    const left = Object.fromEntries(CARD_SPORTS.map((sp) => [sp, packsLeft(settings, t, sp, opens, t === "regular" ? lim.levelBought ?? 0 : 0, unlimitedAccount)])) as Record<CardSport, number>;
+    return [t, {
+      enabled: live,
+      prices: cfg.prices,
+      limit: t === "regular" ? lim.bought : typeLimit(settings, t, 0, unlimitedAccount),
+      unlimited: unlimitedAccount || !cfg.limitOn,
+      perSport: cfg.perSport,
+      left,
+      luck: cfg.luck,
+      pity: cfg.pity,
+      inserts: cfg.inserts,
+      moments: cfg.moments,
+      black: cfg.black,
+    }];
+  })) as Record<PackType, { enabled: boolean; prices: Record<PackKind, number>; limit: number; unlimited: boolean; perSport: boolean; left: Record<CardSport, number>; luck: number; pity: boolean; inserts: boolean; moments: boolean; black: boolean }>;
   const available: Record<PackKind, boolean> = { nba: false, nfl_off: false, nfl_def: false };
   if (live) {
     for (const sport of CARD_SPORTS) {
@@ -852,11 +945,97 @@ export async function packState(db: any, userId: string | null) {
     next: upcoming,
     available,
     freeLeft: Math.max(0, lim.free - used.free),
-    boughtLeft: Math.max(0, lim.bought - used.bought),
+    boughtLeft: types.regular.left.nba,
     limits: lim,
     pity,
     setPoints,
-    prices: PACK_PRICES,
+    prices: settings.regular.prices,
+    types,
+    player: { requireCard: settings.player.requireCard, minGames: settings.player.minGames },
+    total: { on: settings.totalOn && !unlimitedAccount, perDay: settings.totalPerDay, used: opens.filter((o) => !o.free).length },
+  };
+}
+
+/* ------------------------------------------------------ team and player packs */
+
+/** Teams with enough card-worthy games this season for a Team pack, with colors. */
+export async function packTeams(db: any, kind: PackKind) {
+  const sport = packSport(kind);
+  const day = await today();
+  const from = seasonFloor(sport, day);
+  const rows: any[] = [];
+  for (let page = 0; page < 10; page += 1) {
+    const { data } = await db.from("player_game_scores").select("team_code, athlete_id, position, bb_score")
+      .eq("sport", sport).eq("is_final", true).gte("game_date", from).lte("game_date", day).gte("bb_score", FINISH_POOL_MIN.base)
+      .range(page * 1000, page * 1000 + 999);
+    const r = (data ?? []) as any[];
+    rows.push(...r);
+    if (r.length < 1000) break;
+  }
+  const by = new Map<string, { games: number; players: Set<string>; best: number }>();
+  for (const r of rows) {
+    if (!r.team_code || !positionInPack(kind, String(r.position ?? ""))) continue;
+    const e = by.get(r.team_code) ?? { games: 0, players: new Set<string>(), best: 0 };
+    e.games += 1; e.players.add(String(r.athlete_id)); e.best = Math.max(e.best, Number(r.bb_score));
+    by.set(r.team_code, e);
+  }
+  const codes = [...by.keys()];
+  const colors = new Map<string, string>();
+  if (codes.length) {
+    const [{ data: home }, { data: away }] = await Promise.all([
+      db.from("sport_games").select("home_code, home_color").eq("sport", sport).in("home_code", codes).neq("home_color", "").order("game_date", { ascending: false }).limit(400),
+      db.from("sport_games").select("away_code, away_color").eq("sport", sport).in("away_code", codes).neq("away_color", "").order("game_date", { ascending: false }).limit(400),
+    ]);
+    for (const r of (home ?? []) as any[]) if (!colors.has(r.home_code)) colors.set(r.home_code, r.home_color);
+    for (const r of (away ?? []) as any[]) if (!colors.has(r.away_code)) colors.set(r.away_code, r.away_color);
+  }
+  return [...by.entries()]
+    .filter(([, e]) => e.players.size >= 3)
+    .map(([code, e]) => ({ code, color: colors.get(code) ? `#${String(colors.get(code)).replace(/^#/, "")}` : "", cards: e.games, players: e.players.size, best: Math.round(e.best * 10) / 10 }))
+    .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/** One player's Player pack: how many card-worthy games he has this season and his best ones. */
+export async function playerPackInfo(db: any, userId: string | null, kind: PackKind, athleteId: string) {
+  const sport = packSport(kind);
+  const day = await today();
+  const from = seasonFloor(sport, day);
+  const settings = await packSettings(db);
+  const { data } = await db.from("player_game_scores").select("athlete_name, team_code, position, external_game_id, game_date, bb_score")
+    .eq("sport", sport).eq("athlete_id", athleteId).eq("is_final", true).gte("game_date", from).lte("game_date", day).gte("bb_score", FINISH_POOL_MIN.base)
+    .order("bb_score", { ascending: false }).limit(200);
+  const rows = ((data ?? []) as any[]);
+  const position = String(rows[0]?.position ?? "");
+  const [names, jerseys, owns] = await Promise.all([
+    fullNamesFor(db, sport, [athleteId]).catch(() => new Map<string, string>()),
+    jerseysFor(db, sport, [athleteId]).catch(() => new Map<string, string>()),
+    userId ? db.from("user_cards").select("id").eq("user_id", userId).eq("sport", sport).eq("athlete_id", athleteId).limit(1) : Promise.resolve({ data: [] }),
+  ]);
+  // NFL: a player's pack is Offense or Defense by his position.
+  const packKind: PackKind = sport === "nba" ? "nba" : positionInPack("nfl_def", position) ? "nfl_def" : "nfl_off";
+  const tiers = { holo: 0, ice: 0, goldfoil: 0, super: 0 };
+  for (const r of rows) {
+    const b = Number(r.bb_score);
+    if (b >= FINISH_POOL_MIN.holo) tiers.holo += 1;
+    if (b >= FINISH_POOL_MIN.ice) tiers.ice += 1;
+    if (b >= FINISH_POOL_MIN.goldfoil) tiers.goldfoil += 1;
+    if (b >= FINISH_POOL_MIN.super) tiers.super += 1;
+  }
+  return {
+    athleteId,
+    sport,
+    kind: packKind,
+    name: bestName(String(rows[0]?.athlete_name ?? ""), names.get(athleteId)),
+    team: String(rows[0]?.team_code ?? ""),
+    position,
+    jersey: jerseys.get(athleteId) ?? "",
+    games: rows.length,
+    minGames: settings.player.minGames,
+    eligible: rows.length >= settings.player.minGames,
+    ownsCard: ((owns as any).data ?? []).length > 0,
+    requireCard: settings.player.requireCard,
+    tiers,
+    best: rows.slice(0, 5).map((r) => ({ gameId: String(r.external_game_id), date: String(r.game_date), bbScore: Number(r.bb_score) })),
   };
 }
 
@@ -892,7 +1071,7 @@ function weighted<T extends { bbScore: number }>(rng: () => number, list: T[]): 
  * counts when the season pool has a game that qualifies; Milestones are checked
  * against the player's earlier games after the roll.
  */
-async function rollInsertCard(db: any, kind: PackKind, day: string, pool: PoolRow[], taken: string[], rng: () => number, insertBoost = 1): Promise<{ row: PoolRow; facts: InsertFacts } | null> {
+async function rollInsertCard(db: any, kind: PackKind, day: string, pool: PoolRow[], taken: string[], rng: () => number, insertBoost = 1, keep: (g: PoolRow) => boolean = () => true): Promise<{ row: PoolRow; facts: InsertFacts } | null> {
   const sport = packSport(kind);
   const free = pool.filter((g) => !taken.includes(g.athleteId));
   const city = free.filter((g) => g.bbScore >= CITY_MIN);
@@ -910,7 +1089,7 @@ async function rollInsertCard(db: any, kind: PackKind, day: string, pool: PoolRo
     holidayRows = ((data ?? []) as any[]).map((r): PoolRow => ({
       sport, athleteId: String(r.athlete_id), gameId: String(r.external_game_id), bbScore: Number(r.bb_score), athleteName: r.athlete_name ?? "",
       teamCode: r.team_code ?? "", position: r.position ?? "", gameDate: String(r.game_date), statLine: (r.stat_line ?? {}) as Record<string, number>,
-    })).filter((g) => positionInPack(kind, g.position) && !taken.includes(g.athleteId));
+    })).filter((g) => positionInPack(kind, g.position) && !taken.includes(g.athleteId) && keep(g));
   }
   const type: InsertType | null = rollInsert(rng, {
     city: city.length > 0, boom: boom.length > 0, duo: duos.length > 0, rookie: rook.length > 0, milestone: milestoneCands.length > 0, holiday: holidayRows.length > 0,
@@ -1047,35 +1226,70 @@ export async function openVaultPack(userId: string, kind: PackKind, floor: Vault
   }
 }
 
-export async function openPack(userId: string, kind: PackKind, free: boolean, opts: { floor?: Finish; vault?: boolean } = {}) {
+export async function openPack(
+  userId: string,
+  kind: PackKind,
+  free: boolean,
+  opts: { floor?: Finish; vault?: boolean; type?: PackType; target?: string | null } = {},
+) {
   const sport = packSport(kind);
+  const type: PackType = opts.type ?? "regular";
+  const target = type === "regular" ? null : (opts.target ?? "").trim();
   const db = await admin();
   const day = await today();
   const sets = await loadSets(db);
   const set = activeSet(sets, day);
   if (!set) throw new Error("NO_ACTIVE_SET");
+  if (!validTarget(type, target)) throw new Error("BAD_PACK_TARGET");
+  // Free packs, Vault packs and BB Level bonus packs are Regular only.
+  if (type !== "regular" && (free || opts.vault)) throw new Error("BAD_PACK_TYPE");
+  const typed = await packTypesReady(db);
+  if (type !== "regular" && !typed) throw new Error("PACK_TYPES_NOT_READY");
+  const settings = await packSettings(db);
+  const cfg = settings[type];
+  if (!cfg.enabled) throw new Error("PACK_TYPE_OFF");
   const rng = cryptoRng();
 
   const ready = await expansionReady(db);
   const [{ data: s }, pools, gone, lim, boost] = await Promise.all([
     db.from("card_settings").select("packs_since_foil, packs_since_gold").eq("user_id", userId).maybeSingle(),
-    poolFor(db, kind, set, day, rng),
+    poolFor(db, kind, set, day, rng, target ? { type, value: target } : null),
     soldOutNumbered(db, set.id, sport, ready),
-    limitsFor(db, userId),
+    limitsFor(db, userId, settings),
     activeBoost(db, userId).catch(() => null),
   ]);
+  if (type === "player") {
+    if (settings.player.requireCard && !lim.adminUnlimited) {
+      const { data: owns } = await db.from("user_cards").select("id").eq("user_id", userId).eq("sport", sport).eq("athlete_id", target).limit(1);
+      if (!(owns ?? []).length) throw new Error("NEED_PLAYER_CARD_FOR_PACK");
+    }
+    if (pools.base.length < settings.player.minGames) throw new Error("NOT_ENOUGH_GAMES");
+  } else if (type === "team" && new Set(pools.base.map((g) => g.athleteId)).size < 3) {
+    throw new Error("NOT_ENOUGH_GAMES");
+  }
   if (!pools.base.length) throw new Error("NO_GAMES");
+  if (!cfg.moments) pools.moment = [];
+  if (!cfg.black) pools.black = [];
+
+  // A boost counts only for the pack types it covers.
+  const covered = boost && boostCovers(boost.packTypes, type) ? boost : null;
   // A Vault floor raises the best card; with an admin boost, the higher floor wins.
-  const floor: Finish | null = opts.floor && (!boost?.floor || FINISHES.indexOf(opts.floor) > FINISHES.indexOf(boost.floor)) ? opts.floor : boost?.floor ?? null;
-  const odds = boost || floor ? { luck: boost?.luck ?? 1, floor, inserts: boost?.inserts ?? 1 } : null;
-  let finishes = rollPackFinishes(rng, { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) }, odds);
+  const floor: Finish | null = opts.floor && (!covered?.floor || FINISHES.indexOf(opts.floor) > FINISHES.indexOf(covered.floor)) ? opts.floor : covered?.floor ?? null;
+  const luck = combinedLuck(cfg.luck, covered?.luck ?? 1);
+  const odds = luck > 1 || floor ? { luck, floor, inserts: covered?.inserts ?? 1 } : null;
+  // Packs that don't count toward the guarantees can't trigger them either.
+  const pity = cfg.pity ? { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) } : { sinceFoil: 0, sinceGold: 0 };
+  let finishes = rollPackFinishes(rng, pity, odds);
   if (!ready) finishes = finishes.map((f) => LEGACY_FINISH[f] ?? f);
-  const picked = pickPackCards(rng, finishes, pools, (f, g) => gone.has(`${f}:${g.gameId}:${g.athleteId}`));
+  if (!cfg.black) finishes = finishes.map((f) => (f === "black" ? "super" : f));
+  const picked = pickPackCards(rng, finishes, pools, (f, g) => gone.has(`${f}:${g.gameId}:${g.athleteId}`), type === "player" ? "game" : "athlete");
   const mult = rollMultiplier(rng, kind);
 
   // One insert (card type) at most, in place of the lowest card in the pack.
   const extras: Array<InsertFacts | undefined> = picked.map(() => undefined);
-  const insert = ready && picked.length ? await rollInsertCard(db, kind, day, pools.base, picked.map((p) => p.game.athleteId), rng, boost?.inserts ?? 1).catch(() => null) : null;
+  const keep = (g: PoolRow) => inTarget(type, target, g);
+  const taken = type === "player" ? [] : picked.map((p) => p.game.athleteId);
+  const insert = ready && cfg.inserts && picked.length ? await rollInsertCard(db, kind, day, pools.base, taken, rng, covered?.inserts ?? 1, keep).catch(() => null) : null;
   if (insert) {
     let slot = 0;
     picked.forEach((p, i) => { if (FINISHES.indexOf(p.finish) < FINISHES.indexOf(picked[slot]!.finish)) slot = i; });
@@ -1097,23 +1311,35 @@ export async function openPack(userId: string, kind: PackKind, free: boolean, op
     return printFacts({ ...p.game, athleteName: bestName(p.game.athleteName, names.get(p.game.athleteId)) }, p.finish, games.get(p.game.gameId), jerseys.get(p.game.athleteId) ?? "", x);
   });
 
-  const { data: res, error } = await db.rpc("pack_commit", {
+  const unlimitedAccount = Boolean(lim.adminUnlimited);
+  const maxBought = type === "regular" ? lim.bought : typeLimit(settings, type, 0, unlimitedAccount);
+  const commonArgs = {
     _uid: userId,
     _sport: sport,
     _set: set.id,
     _day: day,
     _free: free,
-    _price: PACK_PRICES[kind],
+    _price: cfg.prices[kind] ?? PACK_PRICES[kind],
     _cards: cards,
     _mult: { sport, kind, ...mult },
     // A Vault pack is logged as free; it gets its own slot so the daily free pack stays.
     _max_free: opts.vault ? lim.free + 1 : lim.free,
-    _max_bought: lim.bought,
+    _max_bought: maxBought,
     _runs: { ice: PRINT_RUN.ice, glass: PRINT_RUN.glass, nebula: PRINT_RUN.nebula, goldfoil: PRINT_RUN.goldfoil, molten: PRINT_RUN.molten, super: PRINT_RUN.super, black: PRINT_RUN.black },
     _dupe: DUPE_POINTS,
-  });
+  };
+  const { data: res, error } = typed
+    ? await db.rpc("pack_commit2", {
+        ...commonArgs,
+        _type: type,
+        _target: target ?? "",
+        _scope_sport: cfg.perSport,
+        _max_total: totalLimit(settings, unlimitedAccount),
+        _pity: cfg.pity,
+      })
+    : await db.rpc("pack_commit", commonArgs);
   if (error) throw error;
-  if (boost) await useBoost(db, boost).catch(() => undefined);
+  if (covered) await useBoost(db, covered).catch(() => undefined);
   // A free pack past today's daily allowance used one saved bonus pack.
   if (free && !opts.vault && (lim.bonus ?? 0) > 0) {
     const { count } = await db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("day", day).eq("free", true);
@@ -1134,7 +1360,7 @@ export async function openPack(userId: string, kind: PackKind, free: boolean, op
     return [{ ...view, duplicate: Boolean(c.duplicate), setPointsEarned: Number(c.set_points ?? 0), downgraded: normalizeFinish(String(c.rolled ?? c.finish)) !== c.finish }];
   });
   const multiplier: OpenedMultiplier | null = r.multiplier_id ? { id: r.multiplier_id, sport, stat: mult.stat, finish: mult.finish, strength: mult.strength } : null;
-  return { packId: r.pack_id, set, sport, kind, cards: opened, multiplier, setPoints: r.set_points, pity: { sinceFoil: r.since_foil, sinceGold: r.since_gold }, balance: r.balance };
+  return { packId: r.pack_id, set, sport, kind, type, target, cards: opened, multiplier, setPoints: r.set_points, pity: { sinceFoil: r.since_foil, sinceGold: r.since_gold }, balance: r.balance };
 }
 
 /* ------------------------------------------------------------- crafting */
