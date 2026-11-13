@@ -10,7 +10,8 @@
  *  - Fairness compares the two sides by Binder Value points (cardPoints) — a guide, never a block.
  */
 import { cardPoints, type ValueCard } from "./binder-value";
-import type { Finish } from "./packs";
+import { collectionXp, type Finish } from "./packs";
+import { tierFor, tierIndex, type CardTier } from "./cards";
 
 /* --------------------------------------------------------------- settings */
 
@@ -313,4 +314,68 @@ export function tradeErrorText(msg: string): string | null {
   ];
   for (const [re, text] of map) if (re.test(msg)) return text;
   return null;
+}
+
+/* ------------------------------------------------------------ tier impact */
+
+export interface CollectCard extends CopyLike {
+  sport: string;
+  athleteId: string;
+  setId: string;
+  bbScore: number;
+  stamps: unknown[];
+  cardType?: string | null | undefined;
+  partnerId?: string | null | undefined;
+  partnerBbScore?: number | undefined;
+}
+
+/** Collection XP per "sport:athlete" (same rules as the server: one per print, Moments only locked, Duos count twice). */
+export function collectionMap(cards: CollectCard[]): Map<string, number> {
+  const by = new Map<string, OwnedForXp[]>();
+  const push = (k: string, c: OwnedForXp) => (by.get(k) ?? by.set(k, []).get(k)!).push(c);
+  for (const c of distinctForCollection(cards)) {
+    const item = { setId: c.setId, finish: c.finish, bbScore: c.bbScore, stamps: c.stamps.length };
+    push(`${c.sport}:${c.athleteId}`, item);
+    if (c.cardType === "duo" && c.partnerId) push(`${c.sport}:${c.partnerId}`, { ...item, bbScore: c.partnerBbScore || c.bbScore });
+  }
+  const out = new Map<string, number>();
+  for (const [k, list] of by) out.set(k, collectionXp(list).xp);
+  return out;
+}
+
+type OwnedForXp = { setId: string; finish: Finish; bbScore: number; stamps: number };
+
+export interface TierShift {
+  athleteId: string;
+  sport: string;
+  name: string;
+  from: CardTier;
+  to: CardTier;
+  xpBefore: number;
+  xpAfter: number;
+}
+
+/**
+ * What a trade does to your Player Cards: cards leaving (`removeIds`) and arriving (`add`).
+ * Returns only Player Cards whose tier changes, drops first.
+ */
+export function tierImpact(
+  playerCards: Array<{ sport: string; athleteId: string; name: string; gameXp: number }>,
+  owned: CollectCard[],
+  removeIds: string[],
+  add: CollectCard[],
+): TierShift[] {
+  const gone = new Set(removeIds);
+  const before = collectionMap(owned);
+  const after = collectionMap([...owned.filter((c) => !gone.has(c.id)), ...add.map((c) => ({ ...c, locked: false }))]);
+  const out: TierShift[] = [];
+  for (const p of playerCards) {
+    const k = `${p.sport}:${p.athleteId}`;
+    const xb = Math.round((p.gameXp + (before.get(k) ?? 0)) * 10) / 10;
+    const xa = Math.round((p.gameXp + (after.get(k) ?? 0)) * 10) / 10;
+    const from = tierFor(xb);
+    const to = tierFor(xa);
+    if (from !== to) out.push({ athleteId: p.athleteId, sport: p.sport, name: p.name, from, to, xpBefore: xb, xpAfter: xa });
+  }
+  return out.sort((a, b) => (tierIndex(a.to) - tierIndex(a.from)) - (tierIndex(b.to) - tierIndex(b.from)));
 }

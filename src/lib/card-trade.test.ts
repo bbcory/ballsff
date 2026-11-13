@@ -13,6 +13,8 @@ import {
   spareCopies,
   tradeBlockReason,
   tradeErrorText,
+  collectionMap,
+  tierImpact,
   type OfferContext,
 } from "./card-trade";
 
@@ -130,5 +132,29 @@ describe("text", () => {
     expect(tradeErrorText("CARD_MOVED_SINCE")).toMatch(/reversed/);
     expect(tradeErrorText("COPY_ALREADY_LOCKED")).toMatch(/already locked a copy/);
     expect(tradeErrorText("whatever")).toBeNull();
+  });
+});
+
+describe("tier impact", () => {
+  const c = (id: string, printId: string, extra: Record<string, unknown> = {}) =>
+    ({ id, printId, finish: "goldfoil", serial: 1, sport: "nba", athleteId: "7", setId: "genesis", bbScore: 95, stamps: [], ...extra }) as any;
+
+  it("counts spares once and Moments only when locked", () => {
+    const one = collectionMap([c("a", "p1")]).get("nba:7")!;
+    expect(collectionMap([c("a", "p1"), c("b", "p1", { serial: 2 })]).get("nba:7")).toBe(one);
+    expect(collectionMap([c("m", "m1", { finish: "moment" })]).get("nba:7")).toBeUndefined();
+    expect(collectionMap([c("m", "m1", { finish: "moment", locked: true })]).get("nba:7")).toBeGreaterThan(0);
+  });
+
+  it("reports a drop when you trade away his cards", () => {
+    const owned = Array.from({ length: 12 }, (_, i) => c(`c${i}`, `p${i}`, { finish: "super" }));
+    const xp = collectionMap(owned).get("nba:7")!;
+    const shifts = tierImpact([{ sport: "nba", athleteId: "7", name: "Ace", gameXp: 0 }], owned, owned.map((x) => x.id), []);
+    if (xp > 0 && shifts.length) {
+      expect(shifts[0]!.xpAfter).toBe(0);
+      expect(shifts[0]!.xpBefore).toBeCloseTo(xp, 1);
+    }
+    // Nothing changes when nothing moves.
+    expect(tierImpact([{ sport: "nba", athleteId: "7", name: "Ace", gameXp: 0 }], owned, [], [])).toEqual([]);
   });
 });

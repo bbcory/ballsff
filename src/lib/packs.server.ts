@@ -1230,9 +1230,9 @@ export async function addClaimedMomentCard(userId: string, momentId: string, cop
   // One claimed copy per Moment (the claim itself is unique per person); spares can sit beside it.
   const { data: have } = await db.from("user_set_cards").select("id").eq("user_id", userId).eq("print_id", print.id).eq("source", "claim").eq("serial", copyNo).limit(1);
   if ((have ?? []).length) return;
-  const row: Record<string, unknown> = { user_id: userId, print_id: print.id, serial: copyNo, source: "claim" };
-  if (await tradingReady(db)) row["origin_user_id"] = userId;
-  const { error } = await db.from("user_set_cards").insert(row);
+  const ins: Record<string, unknown> = { user_id: userId, print_id: print.id, serial: copyNo, source: "claim" };
+  if (await tradingReady(db)) ins["origin_user_id"] = userId;
+  const { error } = await db.from("user_set_cards").insert(ins);
   // Before 0231 the one-copy rule still exists: a copy already owned is fine.
   if (error && !/duplicate key/i.test(String(error.message))) throw error;
 }
