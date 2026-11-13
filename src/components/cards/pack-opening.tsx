@@ -128,8 +128,20 @@ function SealedPack({
   const moment = bestFinish === "moment";
   const glow = bestFinish ? FINISH_COLORS[bestFinish][1] ?? "#ffffff" : "#ffffff";
 
+  // The tear never waits on the server: once the pull counts, the line runs to the bottom
+  // in one smooth motion. If the cards aren't here yet the open pack glows until they are.
+  const [ripped, setRipped] = useState(false);
+  const rippedRef = useRef(false);
+  const tornRef = useRef(false);
+  const doneRef = useRef(false);
+  const readyRef = useRef(ready);
+  const progressRef = useRef(0);
+  const anim = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(anim.current), []);
+
   const finish = () => {
-    if (done) return;
+    if (doneRef.current) return;
+    doneRef.current = true;
     setDone(true);
     setProgress(1);
     haptic(moment || (bestFinish && weight(bestFinish) >= 2) ? "success" : "medium");
@@ -148,8 +160,28 @@ function SealedPack({
     haptic("warning");
     setTimeout(() => { setShaking(false); setShook(true); }, 950);
   };
+  const completeTear = () => {
+    if (rippedRef.current || doneRef.current) return;
+    rippedRef.current = true;
+    armed.current = true;
+    setRipped(true);
+    setDragging(false);
+    const from = progressRef.current;
+    const t0 = performance.now();
+    const dur = reduced ? 0 : 200 + (1 - from) * 160;
+    const step = (now: number) => {
+      const k = dur ? Math.min(1, (now - t0) / dur) : 1;
+      const eased = 1 - (1 - k) ** 3;
+      const p = from + (1 - from) * eased;
+      progressRef.current = p;
+      setProgress(p);
+      if (k < 1) anim.current = requestAnimationFrame(step);
+      else { tornRef.current = true; if (readyRef.current) finish(); }
+    };
+    anim.current = requestAnimationFrame(step);
+  };
   const begin = (e: PointerEvent<HTMLDivElement>) => {
-    if (done) return;
+    if (done || rippedRef.current) return;
     shake(); // a Moment fights back, but the pull still counts
     e.currentTarget.setPointerCapture?.(e.pointerId);
     start.current = e.clientY;
@@ -162,29 +194,29 @@ function SealedPack({
     const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
     setTilt({ rx: (0.5 - py) * 14, ry: (px - 0.5) * 18 });
     tiltRef.current = { x: (px - 0.5) * 2, y: (0.5 - py) * 2 };
-    if (!dragging || start.current == null || done) return;
+    if (!dragging || start.current == null || done || rippedRef.current) return;
     const dist = Math.max(Math.abs(e.clientY - start.current), Math.abs(e.clientX - startX.current));
-    // About a sixth of the pack's height is a full pull.
-    const p = Math.max(0, Math.min(1, dist / (height * 0.18)));
-    const capped = ready ? p : Math.min(p, 0.85);
-    setProgress((cur) => Math.max(cur, capped));
-    if (capped > 0.12) armed.current = true;
-    if (capped - lastBuzz.current > 0.12) { lastBuzz.current = capped; haptic("light"); }
-    if (ready && capped >= 0.55) finish();
+    // The tear follows the pull; past halfway it lets go and runs to the bottom by itself.
+    const p = Math.max(progressRef.current, Math.max(0, Math.min(1, dist / (height * 0.3))));
+    progressRef.current = p;
+    setProgress(p);
+    if (p > 0.08) armed.current = true;
+    if (p - lastBuzz.current > 0.1) { lastBuzz.current = p; haptic("light"); }
+    if (p >= 0.5) completeTear();
   };
   const end = (e?: PointerEvent<HTMLDivElement>) => {
     const tapped = e && start.current != null && performance.now() - startAt.current < 350 && Math.hypot(e.clientX - startX.current, e.clientY - start.current) < 10;
     setDragging(false);
     start.current = null;
-    if (done) return;
+    if (done || rippedRef.current) return;
     if (tapped) armed.current = true; // a tap rips it too
-    if (!armed.current) { setProgress(0); lastBuzz.current = 0; return; }
-    if (ready) finish();
-    else setProgress((cur) => Math.max(cur, 0.6));
+    if (!armed.current) { progressRef.current = 0; setProgress(0); lastBuzz.current = 0; return; }
+    completeTear();
   };
 
   useEffect(() => {
-    if (ready && !dragging && armed.current && !done) finish();
+    readyRef.current = ready;
+    if (ready && tornRef.current) finish();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The tear: a jagged line from the top down to the finger.
@@ -213,7 +245,7 @@ function SealedPack({
         ? `translateX(${side * 140}%) translateY(30%) rotate(${side * 28}deg) rotateY(${side * 50}deg)`
         : `rotate(${side * open * 7}deg) translateX(${side * open * 8}px)`,
       opacity: done ? 0 : 1,
-      transition: done ? "transform 700ms cubic-bezier(.3,.7,.2,1), opacity 700ms ease" : dragging ? "none" : "transform 300ms ease",
+      transition: done ? "transform 700ms cubic-bezier(.3,.7,.2,1), opacity 700ms ease" : dragging || ripped ? "none" : "transform 300ms ease",
     };
   };
 
@@ -240,7 +272,7 @@ function SealedPack({
           {/* Light leaking out of the tear. */}
           <div
             aria-hidden
-            className="absolute inset-y-0 left-1/2 w-24 -translate-x-1/2"
+            className={`absolute inset-y-0 left-1/2 w-24 -translate-x-1/2 ${ripped && !done && !reduced ? "animate-pulse" : ""}`}
             style={{ background: `radial-gradient(ellipse at 50% ${Math.max(10, progress * 100)}%, ${glow}cc, transparent 70%)`, opacity: Math.min(1, progress * 1.6), filter: "blur(6px)" }}
           />
           {/* The wrapper, torn down the middle: each half shows its side of the same live frame. */}
@@ -255,10 +287,10 @@ function SealedPack({
         {done && !reduced && <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 animate-[burstFlash_700ms_ease-out_forwards] rounded-full" style={{ background: `radial-gradient(circle, ${glow}, transparent 70%)` }} />}
       </div>
       <p className="mt-6 text-center text-sm font-semibold text-white/80">
-        {done ? "" : shaking ? "Something big is in here…" : !ready && armed.current ? "Almost…" : "Swipe or tap the pack to rip it"}
+        {done ? "" : shaking ? "Something big is in here…" : ripped ? (ready ? "" : "Getting your cards…") : "Swipe or tap the pack to rip it"}
       </p>
       {!done && (
-        <button type="button" onClick={() => { armed.current = true; setProgress((cur) => Math.max(cur, 0.6)); if (ready) finish(); }} className="mt-2 text-[12px] font-semibold uppercase tracking-widest text-white/50 underline-offset-4 hover:underline">
+        <button type="button" onClick={completeTear} className="mt-2 text-[12px] font-semibold uppercase tracking-widest text-white/50 underline-offset-4 hover:underline">
           {ready ? "Open it" : "Getting your cards…"}
         </button>
       )}

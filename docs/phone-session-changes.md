@@ -1244,3 +1244,7 @@ Decisions (Cory): Regular 5 bought a day (+ free), Team 3 a day per sport (NFL O
 - `packs.functions.ts`: openPackFn type/target, getPackTeams, getPlayerPackInfo, getPackSettings, savePackSettingsFn, saveOddsBoost packTypes. Error texts in cards.functions.
 - UI: type tabs on the Packs page (`targeted-packs.tsx` Team/Player pickers + banner pack art), `pack-settings-admin.tsx` (full settings), boost "Works on" chips; odds sheet + terms text.
 - Binder: search box, sort (By set / Most of a player / Rarest / Newest / Best games) and a "By player" view (cards held, XP waiting, his Player Card tier or a buy row via exported CollectRow).
+
+## 2026-11-13 (early morning) — Pack rip no longer hangs (phone session)
+
+- `pack-opening.tsx` SealedPack: the tear used to stop at 85% while the server was still sending cards, and jumped when it finished. Now the pull follows the finger, and past halfway (or on release/tap/"Open it") `completeTear` runs the line to the bottom in one eased motion regardless of the server. If the cards aren't back yet the opened pack pulses with "Getting your cards…" and flies apart the moment they arrive.
