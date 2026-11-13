@@ -3,7 +3,7 @@ import { ShareButton } from "@/components/chat/share-sheet";
 import { setCardShare } from "./card-share";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Layers, Package, Sparkles, Table2, Trophy, X, Zap } from "lucide-react";
+import { ArrowLeftRight, Bookmark, BookmarkCheck, Heart, Layers, Loader2, Lock, Package, Recycle, Sparkles, Table2, Trophy, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,9 +13,13 @@ import { binderQuery } from "@/lib/packs-queries";
 import { myLockerQuery } from "@/lib/cards-queries";
 import { applyMultiplier, getUserBinder, removeMultiplier } from "@/lib/packs.functions";
 import { binderValue } from "@/lib/binder-value";
+import { addToWishlist, lockMomentCard, recycleSetCards, setTradeBlock } from "@/lib/card-trades.functions";
+import { copiesByPrint, distinctForValue, keeperCopy, spareCopies } from "@/lib/card-trade";
+import { askConfirm } from "@/components/confirm-host";
+import { openTradeBuilder, type PersonLite } from "./trades/trade-ui";
 import { binderRankingsQuery } from "./binder-rankings";
 import { CARD_SPORT_LABEL, TIER_LABEL, type CardSport } from "@/lib/cards";
-import { FINISH_LABEL, finishRank, multiplierStat, type CardSetInfo } from "@/lib/packs";
+import { DUPE_POINTS, FINISH_LABEL, finishRank, multiplierStat, type CardSetInfo } from "@/lib/packs";
 import { setCardImage } from "@/lib/card-art";
 import type { MultiplierView, SetCardView } from "@/lib/packs.server";
 import type { LockerCard } from "@/lib/cards.functions";
@@ -30,7 +34,16 @@ function slug(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "card";
 }
 
-export function SetCardSheet({ card, open, onOpenChange, owned = true }: { card: SetCardView | null; open: boolean; onOpenChange: (o: boolean) => void; owned?: boolean }) {
+export function SetCardSheet({ card, open, onOpenChange, owned = true, copies, owner }: {
+  card: SetCardView | null;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  owned?: boolean;
+  /** Every copy you own of this card (spares included). */
+  copies?: SetCardView[] | undefined;
+  /** Someone else's binder: who owns it (for "Offer a trade"). */
+  owner?: PersonLite | undefined;
+}) {
   const { user: shareUser } = useAuth();
   const [flipped, setFlipped] = useState(false);
   if (!card) return null;
@@ -61,9 +74,124 @@ export function SetCardSheet({ card, open, onOpenChange, owned = true }: { card:
             <SaveImageButton make={() => setCardImage(spec)} filename={`${slug(card.name)}-${slug(card.setName)}-${card.finish}.png`} title={`${card.name} ${card.setName} card`} />
             <ShareButton label="Send to a chat" className="col-span-2 inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-surface-1 px-3 text-sm font-semibold text-foreground active:bg-surface-2" share={() => setCardShare(spec, owned ? shareOwner : null)} image={() => setCardImage(spec)} filename={`${slug(card.name)}-${slug(card.setName)}-${card.finish}.png`} />
           </div>
+          {owned ? <OwnedCardActions card={card} copies={copies ?? [card]} onDone={() => onOpenChange(false)} /> : <OtherCardActions card={card} owner={owner} onDone={() => onOpenChange(false)} />}
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Your card: lock a Moment in, trade block, trade it, spares to recycle. */
+function OwnedCardActions({ card, copies, onDone }: { card: SetCardView; copies: SetCardView[]; onDone: () => void }) {
+  const qc = useQueryClient();
+  const locker = useQuery(myLockerQuery());
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["cards"] });
+  const list = copies.length ? copies : [card];
+  const keeper = keeperCopy(list);
+  const spares = spareCopies(list);
+  const locked = list.find((c) => c.locked) ?? null;
+  const isMoment = card.finish === "moment";
+  const hasPlayerCard = (locker.data?.cards ?? []).some((c) => c.sport === card.sport && c.athleteId === card.athleteId);
+  // The copy you'd trade: a spare first, else the card itself (never a locked one).
+  const tradeCopy = spares[0] ?? (keeper.locked ? null : keeper);
+
+  const lock = useMutation({
+    mutationFn: (cardId: string) => lockMomentCard({ data: { cardId } }),
+    onSuccess: () => { toast.success(`Locked onto ${card.name}'s Player Card for good.`); refresh(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const block = useMutation({
+    mutationFn: (v: { ids: string[]; on: boolean }) => setTradeBlock({ data: { cardIds: v.ids, on: v.on } }),
+    onSuccess: (_r, v) => { toast.success(v.on ? "On your trade block." : "Off your trade block."); refresh(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const recycle = useMutation({
+    mutationFn: (ids: string[]) => recycleSetCards({ data: { cardIds: ids } }),
+    onSuccess: (r) => { toast.success(`Recycled for ${r.set_points_earned} Set Points.`); refresh(); onDone(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const lockIt = async () => {
+    const target = list.find((c) => !c.locked && c.source === "claim") ?? keeper;
+    const ok = await askConfirm({
+      title: `Lock onto ${card.name}'s Player Card?`,
+      description: "This Moment's XP goes to his Player Card. It's permanent: a locked Moment can never be traded or recycled.",
+      confirmLabel: "Lock it in",
+    });
+    if (ok) lock.mutate(target.id);
+  };
+
+  return (
+    <div className="w-full max-w-sm space-y-2">
+      {isMoment && (
+        locked ? (
+          <p className="flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 p-3 text-[13px]"><Lock className="h-4 w-4 shrink-0 text-primary" /> Locked onto {card.name}'s Player Card. Its XP counts for him, for good.</p>
+        ) : (
+          <div className="rounded-xl border border-primary/40 bg-primary/5 p-3">
+            <p className="text-[13px]"><b>Not adding XP yet.</b> Lock this Moment onto {card.name}'s Player Card to add its {Math.round(card.xp)} XP. Locked Moments can't be traded.</p>
+            <Button type="button" className="mt-2 h-10 w-full font-bold" disabled={!hasPlayerCard || lock.isPending} onClick={() => void lockIt()}>
+              {lock.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />} {hasPlayerCard ? "Lock onto his Player Card" : "Get his Player Card first"}
+            </Button>
+          </div>
+        )
+      )}
+      {tradeCopy && (
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" className="h-10 font-bold" onClick={() => { onDone(); openTradeBuilder({ give: [tradeCopy.id] }); }}>
+            <ArrowLeftRight className="h-4 w-4" /> Trade it
+          </Button>
+          <Button type="button" variant="outline" className="h-10" disabled={block.isPending} onClick={() => block.mutate({ ids: [tradeCopy.id], on: !tradeCopy.onBlock })}>
+            {tradeCopy.onBlock ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />} {tradeCopy.onBlock ? "On the block" : "Trade block"}
+          </Button>
+        </div>
+      )}
+      {list.length > 1 && (
+        <div className="rounded-xl border border-border bg-surface-2/60 p-3">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Your copies · {list.length}</p>
+          <ul className="space-y-1.5">
+            {[keeper, ...spares, ...list.filter((c) => c !== keeper && !spares.includes(c))].map((c) => (
+              <li key={c.id} className="flex items-center gap-2 text-[13px]">
+                <span className="min-w-0 flex-1 truncate">
+                  {c.serial && c.printRun ? `#${c.serial}/${c.printRun}` : "Copy"}
+                  <span className="text-muted-foreground"> · {c === keeper ? "kept" : c.locked ? "locked" : "spare"}{c.onBlock ? " · on block" : ""}{c.source === "claim" ? " · claimed" : ""}</span>
+                </span>
+                {spares.includes(c) && (
+                  <button type="button" disabled={recycle.isPending} onClick={async () => {
+                    if (await askConfirm({ title: "Recycle this spare?", description: `It turns into ${DUPE_POINTS[c.finish] ?? 0} Set Points. Your other copy stays.`, confirmLabel: "Recycle" })) recycle.mutate([c.id]);
+                  }} className="flex shrink-0 items-center gap-1 rounded-full bg-background/70 px-2.5 py-1 text-[11px] font-semibold">
+                    <Recycle className="h-3.5 w-3.5" /> +{DUPE_POINTS[c.finish] ?? 0}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Someone else's card: offer a trade for it, or add it to your wishlist. */
+function OtherCardActions({ card, owner, onDone }: { card: SetCardView; owner: PersonLite | undefined; onDone: () => void }) {
+  const { user } = useAuth();
+  const wish = useMutation({
+    mutationFn: () => addToWishlist({ data: { sport: card.sport, athleteId: card.athleteId, name: card.name, printId: card.printId } }),
+    onSuccess: () => toast.success("Added to your wishlist."),
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (!user) return null;
+  return (
+    <div className="grid w-full max-w-sm grid-cols-2 gap-2">
+      {owner && owner.userId !== user.id && !card.locked && (
+        <Button type="button" className="h-10 font-bold" onClick={() => { onDone(); openTradeBuilder({ partner: owner, get: [card.id] }); }}>
+          <ArrowLeftRight className="h-4 w-4" /> Offer a trade
+        </Button>
+      )}
+      <Button type="button" variant="outline" className={`h-10 ${owner && !card.locked ? "" : "col-span-2"}`} disabled={wish.isPending} onClick={() => wish.mutate()}>
+        <Heart className="h-4 w-4" /> Wishlist
+      </Button>
+      {card.locked && <p className="col-span-2 flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground"><Lock className="h-3.5 w-3.5" /> Locked onto their Player Card — not tradeable.</p>}
+    </div>
   );
 }
 
@@ -181,7 +309,9 @@ export function Binder({ userId }: { userId?: string } = {}) {
   const data = other
     ? (t && t.found && !t.hidden ? { cards: t.cards, sets: t.sets, multipliers: [] as MultiplierView[], setPoints: 0 } : undefined)
     : binder.data;
-  const value = useMemo(() => (data ? binderValue(data.cards) : null), [data]);
+  const value = useMemo(() => (data ? binderValue(distinctForValue(data.cards)) : null), [data]);
+  const copiesOf = useMemo(() => copiesByPrint(data?.cards ?? []), [data]);
+  const owner: PersonLite | undefined = other && t && t.found ? { userId: t.owner.userId, username: t.owner.username, name: t.owner.name } : undefined;
   const myRank = (ranks.data?.ranks ?? []).find((r) => r.userId === (other ? userId : user?.id));
   const total = ranks.data?.ranks.length ?? 0;
 
@@ -191,7 +321,11 @@ export function Binder({ userId }: { userId?: string } = {}) {
     const bySet = new Map<string, SetCardView[]>();
     for (const c of cards) (bySet.get(c.setId) ?? bySet.set(c.setId, []).get(c.setId)!).push(c);
     const order = [...data.sets].sort((a, b) => b.number - a.number);
-    return order.filter((s) => bySet.has(s.id)).map((s) => ({ set: s, cards: bySet.get(s.id)!.sort((a, b) => finishRank(b.finish) - finishRank(a.finish) || b.bbScore - a.bbScore) }));
+    // One tile per card; spares show as ×N on it.
+    return order.filter((s) => bySet.has(s.id)).map((s) => {
+      const one = [...copiesByPrint(bySet.get(s.id)!).values()].map(keeperCopy);
+      return { set: s, cards: one.sort((a, b) => finishRank(b.finish) - finishRank(a.finish) || b.bbScore - a.bbScore) };
+    });
   }, [data, setFilter, sport]);
 
   if (other) {
@@ -204,7 +338,10 @@ export function Binder({ userId }: { userId?: string } = {}) {
   }
   if (!data) return <p className="py-10 text-center text-sm text-muted-foreground">Couldn't load this binder. Pull to refresh.</p>;
   const setsWithCards = data.sets.filter((s) => data.cards.some((c) => c.setId === s.id));
-  const numbered = data.cards.filter((c) => finishRank(c.finish) >= finishRank("ice")).length;
+  const distinct = distinctForValue(data.cards);
+  const numbered = distinct.filter((c) => finishRank(c.finish) >= finishRank("ice")).length;
+  const spareCount = data.cards.length - distinct.length;
+  const unlockedMoments = other ? 0 : distinct.filter((c) => c.finish === "moment" && !(copiesOf.get(c.printId) ?? []).some((x) => x.locked)).length;
 
   return (
     <div className="space-y-4">
@@ -220,7 +357,7 @@ export function Binder({ userId }: { userId?: string } = {}) {
       </Link>
       <section className="grid grid-cols-4 gap-2 text-center">
         {[
-          ["Set Cards", data.cards.length],
+          ["Set Cards", distinct.length],
           ["Sets", setsWithCards.length],
           ["Numbered", numbered],
           other ? ["Players", value?.players ?? 0] : ["Set Points", data.setPoints],
@@ -232,6 +369,19 @@ export function Binder({ userId }: { userId?: string } = {}) {
         ))}
       </section>
 
+      {other && owner && user && owner.userId !== user.id && (
+        <Button type="button" className="h-11 w-full font-bold" onClick={() => openTradeBuilder({ partner: owner })}><ArrowLeftRight className="h-4 w-4" /> Offer {owner.username ? `@${owner.username}` : owner.name} a trade</Button>
+      )}
+      {!other && (spareCount > 0 || unlockedMoments > 0) && (
+        <Link to="/cards" search={{ view: "trades", u: undefined }} className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2/60 p-3">
+          <ArrowLeftRight className="h-5 w-5 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 text-[12px]">
+            {spareCount > 0 && <span className="block font-semibold">{spareCount} spare{spareCount === 1 ? "" : "s"} to trade or recycle</span>}
+            {unlockedMoments > 0 && <span className="block text-muted-foreground">{unlockedMoments} Moment{unlockedMoments === 1 ? "" : "s"} not locked in yet — open {unlockedMoments === 1 ? "it" : "one"} to add its XP to a Player Card.</span>}
+          </span>
+          <span className="shrink-0 text-[11px] font-semibold text-primary">Trades →</span>
+        </Link>
+      )}
       {!other && <MultiplierRow list={data.multipliers} sets={data.sets} cards={locker.data?.cards ?? []} />}
 
       <section className="space-y-2">
@@ -266,20 +416,31 @@ export function Binder({ userId }: { userId?: string } = {}) {
                   <span className="text-[11px] text-muted-foreground">{grp.set.legacy ? "Retired" : `Set ${String(grp.set.number).padStart(2, "0")}`} · {grp.cards.length} card{grp.cards.length === 1 ? "" : "s"}</span>
                 </p>
                 <div className="grid grid-cols-3 gap-2 desk:grid-cols-6 desk:gap-3">
-                  {grp.cards.map((c) => (
+                  {grp.cards.map((c) => {
+                    const all = copiesOf.get(c.printId) ?? [c];
+                    const isLocked = all.some((x) => x.locked);
+                    const onBlock = all.some((x) => x.onBlock);
+                    return (
                     <button key={c.id} type="button" onClick={() => setOpen(c)} className="text-left">
-                      <SetCardArt spec={specFromSetCard(c)} width={150} interactive={false} />
+                      <div className="relative">
+                        <SetCardArt spec={specFromSetCard(c)} width={150} interactive={false} />
+                        {all.length > 1 && <span className="absolute left-1 top-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">×{all.length}</span>}
+                        {onBlock && <span className="absolute right-1 top-1 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary-foreground">Block</span>}
+                        {isLocked && <span className="absolute bottom-1 right-1 rounded-full bg-background/90 p-1"><Lock className="h-3 w-3 text-primary" /></span>}
+                        {!other && !isLocked && c.finish === "moment" && <span className="absolute bottom-1 left-1 rounded-full bg-primary/90 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary-foreground">Lock in</span>}
+                      </div>
                       <p className="mt-1 truncate text-[11px] font-semibold">{c.name}</p>
                       <p className="truncate text-[10px] text-muted-foreground">{c.cardType && c.cardType !== "base" ? `${CARD_TYPE_LABEL[c.cardType]} · ` : ""}{FINISH_LABEL[c.finish]}{c.serial && c.printRun ? ` #${c.serial}/${c.printRun}` : ""} · {c.bbScore.toFixed(1)}</p>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             ))}
           </>
         )}
       </section>
-      <SetCardSheet card={open} owned={!other} open={Boolean(open)} onOpenChange={(o) => { if (!o) setOpen(null); }} />
+      <SetCardSheet card={open} owned={!other} copies={open ? copiesOf.get(open.printId) : undefined} owner={owner} open={Boolean(open)} onOpenChange={(o) => { if (!o) setOpen(null); }} />
     </div>
   );
 }

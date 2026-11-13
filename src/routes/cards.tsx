@@ -24,6 +24,7 @@ import { useLevelUpWatch } from "@/components/cards/card-celebrations";
 import { PacksStore } from "@/components/cards/packs-store";
 import { Binder } from "@/components/cards/binder";
 import { BinderRankings } from "@/components/cards/binder-rankings";
+import { TradeCenter } from "@/components/cards/trades/trade-center";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VIEWS = CARD_VIEWS;
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/cards")({
   }),
   head: () => ({
     meta: [
-      { title: `Cards · Packs, Locker and Binder | ${APP_NAME}` },
+      { title: `Cards · Packs, Binder and Trades | ${APP_NAME}` },
       { name: "description", content: "Open a free pack every day. Set Cards from real games level up your Player Cards." },
       { property: "og:title", content: `Player Cards | ${APP_NAME}` },
       { property: "og:description", content: "A free pack every day: 3 Set Cards from real games and a Multiplier. A new set every two weeks." },
@@ -69,7 +70,7 @@ function CardsPage() {
           <OtherSwitch userId={u!} view={view === "binder" ? "binder" : "locker"} />
           {view === "binder" ? <Binder userId={u!} /> : <PublicLocker userId={u!} />}
         </>
-      ) : view === "drops" ? <Drops /> : view === "packs" ? <PacksStore /> : view === "binder" ? <Binder /> : view === "rankings" ? <BinderRankings /> : view === "players" ? <PlayersView /> : <MyLocker />}
+      ) : view === "drops" ? <Drops /> : view === "packs" ? <PacksStore /> : view === "binder" ? <Binder /> : view === "trades" ? <TradeCenter /> : view === "rankings" ? <BinderRankings /> : view === "players" ? <PlayersView /> : <MyLocker />}
     </CardsShell>
   );
 }

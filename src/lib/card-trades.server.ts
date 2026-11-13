@@ -283,7 +283,7 @@ async function levelOf(db: any, userId: string): Promise<number> {
 export async function createTrade(
   db: any,
   userId: string,
-  input: { toUser: string; give: string[]; get: string[]; note: string; parentId?: string | null; listingId?: string | null },
+  input: { toUser: string; give: string[]; get: string[]; note: string; parentId?: string | null | undefined; listingId?: string | null | undefined },
 ) {
   await requireTrading(db);
   const s = await tradeSettings(db);
