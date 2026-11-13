@@ -992,6 +992,168 @@ export type Database = {
         }
         Relationships: []
       }
+      card_trade_items: {
+        Row: {
+          card_id: string
+          id: string
+          print_id: string
+          serial: number | null
+          side: string
+          trade_id: string
+        }
+        Insert: {
+          card_id: string
+          id?: string
+          print_id: string
+          serial?: number | null
+          side: string
+          trade_id: string
+        }
+        Update: {
+          card_id?: string
+          id?: string
+          print_id?: string
+          serial?: number | null
+          side?: string
+          trade_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "card_trade_items_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "card_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      card_trade_listings: {
+        Row: {
+          card_ids: string[]
+          created_at: string
+          expires_at: string | null
+          id: string
+          note: string
+          status: string
+          user_id: string
+          wants: Json
+        }
+        Insert: {
+          card_ids?: string[]
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          note?: string
+          status?: string
+          user_id: string
+          wants?: Json
+        }
+        Update: {
+          card_ids?: string[]
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          note?: string
+          status?: string
+          user_id?: string
+          wants?: Json
+        }
+        Relationships: []
+      }
+      card_trades: {
+        Row: {
+          created_at: string
+          expires_at: string | null
+          from_user: string
+          id: string
+          listing_id: string | null
+          note: string
+          parent_id: string | null
+          responded_at: string | null
+          reversed_by: string | null
+          status: string
+          to_user: string
+          value_from: number
+          value_to: number
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string | null
+          from_user: string
+          id?: string
+          listing_id?: string | null
+          note?: string
+          parent_id?: string | null
+          responded_at?: string | null
+          reversed_by?: string | null
+          status?: string
+          to_user: string
+          value_from?: number
+          value_to?: number
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string | null
+          from_user?: string
+          id?: string
+          listing_id?: string | null
+          note?: string
+          parent_id?: string | null
+          responded_at?: string | null
+          reversed_by?: string | null
+          status?: string
+          to_user?: string
+          value_from?: number
+          value_to?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "card_trades_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "card_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      card_wishlist: {
+        Row: {
+          athlete_id: string
+          athlete_name: string
+          created_at: string
+          id: string
+          print_id: string | null
+          sport: string
+          user_id: string
+        }
+        Insert: {
+          athlete_id: string
+          athlete_name?: string
+          created_at?: string
+          id?: string
+          print_id?: string | null
+          sport: string
+          user_id: string
+        }
+        Update: {
+          athlete_id?: string
+          athlete_name?: string
+          created_at?: string
+          id?: string
+          print_id?: string | null
+          sport?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "card_wishlist_print_id_fkey"
+            columns: ["print_id"]
+            isOneToOne: false
+            referencedRelation: "set_prints"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       card_xp_log: {
         Row: {
           bb_score: number
@@ -9687,6 +9849,39 @@ export type Database = {
           },
         ]
       }
+      set_card_history: {
+        Row: {
+          at: string
+          card_id: string
+          from_user: string | null
+          id: number
+          kind: string
+          print_id: string
+          to_user: string | null
+          trade_id: string | null
+        }
+        Insert: {
+          at?: string
+          card_id: string
+          from_user?: string | null
+          id?: number
+          kind: string
+          print_id: string
+          to_user?: string | null
+          trade_id?: string | null
+        }
+        Update: {
+          at?: string
+          card_id?: string
+          from_user?: string | null
+          id?: number
+          kind?: string
+          print_id?: string
+          to_user?: string | null
+          trade_id?: string | null
+        }
+        Relationships: []
+      }
       set_prints: {
         Row: {
           athlete_id: string
@@ -11712,28 +11907,50 @@ export type Database = {
         Row: {
           acquired_at: string
           id: string
+          locked_at: string | null
+          locked_card_id: string | null
+          on_block: boolean
+          origin_user_id: string | null
           print_id: string
           serial: number | null
           source: string
+          trades: number
           user_id: string
         }
         Insert: {
           acquired_at?: string
           id?: string
+          locked_at?: string | null
+          locked_card_id?: string | null
+          on_block?: boolean
+          origin_user_id?: string | null
           print_id: string
           serial?: number | null
           source?: string
+          trades?: number
           user_id: string
         }
         Update: {
           acquired_at?: string
           id?: string
+          locked_at?: string | null
+          locked_card_id?: string | null
+          on_block?: boolean
+          origin_user_id?: string | null
           print_id?: string
           serial?: number | null
           source?: string
+          trades?: number
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "user_set_cards_locked_card_id_fkey"
+            columns: ["locked_card_id"]
+            isOneToOne: false
+            referencedRelation: "user_cards"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "user_set_cards_print_id_fkey"
             columns: ["print_id"]
@@ -12331,7 +12548,25 @@ export type Database = {
         }
         Returns: Json
       }
+      card_finish_key: { Args: { _f: string }; Returns: string }
       card_log_xp: { Args: { _rows: Json }; Returns: Json }
+      card_moment_lock: { Args: { _card: string; _uid: string }; Returns: Json }
+      card_recycle: {
+        Args: { _cards: string[]; _dupe: Json; _uid: string }
+        Returns: Json
+      }
+      card_trade_accept: {
+        Args: { _trade: string; _uid: string }
+        Returns: Json
+      }
+      card_trade_release: {
+        Args: { _cards: string[]; _keep: string }
+        Returns: undefined
+      }
+      card_trade_reverse: {
+        Args: { _admin: string; _trade: string }
+        Returns: Json
+      }
       claim_live_refresh: {
         Args: { p_interval_ms: number; p_key: string }
         Returns: boolean
