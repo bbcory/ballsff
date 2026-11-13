@@ -1255,3 +1255,11 @@ Decisions (Cory): Regular 5 bought a day (+ free), Team 3 a day per sport (NFL O
 - `card-sound.ts` rip(); `styles.css` new keyframes (screenShake, shockRing, peelEdge, dealIn, riseIn, labelSlam, heroGlow, sheenDrift).
 - `card-trades.server/functions`: wantersFor / getCardWanters. `packs.server.ts` opened cards use card_id.
 - Reward packs: migration `0236_pack_rewards.sql` (+ journal/snapshot), `pack-rewards.ts` (+ test), `pack-rewards.server.ts`; hooks in points.server (streak), points.functions (fantasy win), live-picks.server, games.server; "Earn free packs" card on the Packs page; terms line; What's New.
+
+## 2026-11-13 (morning, later) — Pack opening tuned from Cory's screen recording (phone session)
+
+Seen in the recording: ~2 s sitting on "Getting your cards…" after every rip; the light in the tear read as a smoky white column and stayed on screen after the pack opened; the risen card faded out and a different-size stack popped in lower down; insert build-ups (Milestone, Rookie) showed an empty dark slab instead of the card back; a Base insert came before plain Base cards; "+0 Card XP" in the summary.
+- Server: openPack reads day/sets/settings/readiness in one Promise.all; openAndScore reads the "before" XP in parallel and openPack awaits it (`hold`) only right before the commit.
+- SealedPack: thin white core + soft halo instead of the fat blurred line (removed the moment it opens); halves open as a V (no sideways slide); a breathing fan of light and rising motes while waiting; the risen card keeps creeping up, then grows to the reveal card's size and position (no fade) and the reveal starts at 600 ms.
+- Reveal: card order = finish, then insert, then BB Score; stack behind is plain CSS (fewer canvases); the card back has a CSS backing and is repainted when a build-up starts; card sits above the build-up layer.
+- Summary: "XP banked" instead of "+0 Card XP".

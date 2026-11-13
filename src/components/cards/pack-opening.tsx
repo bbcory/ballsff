@@ -106,16 +106,16 @@ function Burst({ colors, count, power = 1 }: { colors: string[]; count: number; 
 /* -------------------------------------------------------------- the pack */
 
 /** Foil shards thrown off the tear. One small canvas, drawn only while shards are alive. */
-type ShardApi = { emit: (x: number, y: number, n: number, power?: number) => void };
+type ShardApi = { emit: (x: number, y: number, n: number, power?: number, mote?: boolean) => void };
 function useShards(colors: string[], on: boolean) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const parts = useRef<Array<{ x: number; y: number; vx: number; vy: number; s: number; rot: number; vr: number; life: number; c: string }>>([]);
+  const parts = useRef<Array<{ x: number; y: number; vx: number; vy: number; s: number; rot: number; vr: number; life: number; c: string; mote: boolean }>>([]);
   const raf = useRef(0);
   const palette = useRef(colors);
   palette.current = colors;
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
   const api = useRef<ShardApi>({
-    emit: (x, y, n, power = 1) => {
+    emit: (x, y, n, power = 1, mote = false) => {
       const c = ref.current;
       if (!c || !on) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -125,7 +125,10 @@ function useShards(colors: string[], on: boolean) {
         const side = Math.random() < 0.5 ? -1 : 1;
         const a = (Math.random() * 0.9 + 0.15) * side;
         const v = (2 + Math.random() * 5.5) * power;
-        parts.current.push({ x, y, vx: Math.sin(a) * v * 1.4, vy: -Math.random() * 3.5 * power - 0.5, s: 2.5 + Math.random() * 5, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.5, life: 1, c: palette.current[Math.floor(Math.random() * palette.current.length)] ?? "#fff" });
+        const c0 = palette.current[Math.floor(Math.random() * palette.current.length)] ?? "#fff";
+        // Motes: small sparks of light that drift up out of the open pack.
+        if (mote) parts.current.push({ x: x + (Math.random() - 0.5) * 70, y, vx: (Math.random() - 0.5) * 1.2, vy: -(1.2 + Math.random() * 2.6) * power, s: 1 + Math.random() * 2.2, rot: 0, vr: 0, life: 1, c: Math.random() < 0.5 ? "#ffffff" : c0, mote: true });
+        else parts.current.push({ x, y, vx: Math.sin(a) * v * 1.4, vy: -Math.random() * 3.5 * power - 0.5, s: 2.5 + Math.random() * 5, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.5, life: 1, c: c0, mote: false });
       }
       if (raf.current) return;
       const g = c.getContext("2d");
@@ -135,6 +138,14 @@ function useShards(colors: string[], on: boolean) {
         g.clearRect(0, 0, w, h);
         parts.current = parts.current.filter((p) => p.life > 0);
         for (const p of parts.current) {
+          if (p.mote) {
+            p.x += p.vx + Math.sin(p.life * 9 + p.s) * 0.4; p.y += p.vy; p.vy *= 0.985; p.life -= 0.016;
+            g.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6));
+            g.fillStyle = p.c; g.shadowColor = p.c; g.shadowBlur = 8;
+            g.beginPath(); g.arc(p.x, p.y, p.s, 0, 6.3); g.fill();
+            g.shadowBlur = 0;
+            continue;
+          }
           p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.vx *= 0.985; p.rot += p.vr; p.life -= 0.02;
           g.save();
           g.globalAlpha = Math.max(0, Math.min(1, p.life * 1.4));
@@ -206,6 +217,16 @@ function SealedPack({
   const reached = useRef(0);
   const jag = useMemo(() => Array.from({ length: TEAR_STEPS + 1 }, (_, i) => (i === 0 ? 0 : (i % 2 ? 1 : -1) * (3.5 + Math.random() * 6))), []);
   const [shardRef, shards] = useShards([set.color, "#ffffff", "#dfe6ee", glow], !reduced);
+  // The card that rises out of the pack grows into the first card of the reveal (same size, same spot).
+  const stackW = Math.round(width * 0.74);
+  const revealW = Math.min(300, Math.round((typeof window === "undefined" ? 360 : window.innerWidth) * 0.72));
+  const growTo = revealW / stackW;
+  // While the pack is open and the cards are on their way, light keeps drifting up out of it.
+  useEffect(() => {
+    if (!torn || done || reduced) return;
+    const id = setInterval(() => shards.emit(width * 0.9, height * 0.42, 3, 1, true), 90);
+    return () => clearInterval(id);
+  }, [torn, done, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
   const tipAt = (p: number) => {
     const f = Math.max(0, Math.min(1, p)) * TEAR_STEPS;
     const i = Math.min(TEAR_STEPS - 1, Math.floor(f));
@@ -229,7 +250,7 @@ function SealedPack({
     haptic(moment || hit >= 2 ? "success" : "medium");
     shards.emit(width * 0.9, height * 0.55, 46, 1.5);
     if (hit >= 2) boom();
-    setTimeout(onOpened, reduced ? 150 : 760);
+    setTimeout(onOpened, reduced ? 150 : 600);
   };
 
   // Any touch counts: a swipe in any direction, a short drag, or a tap.
@@ -340,10 +361,10 @@ function SealedPack({
       WebkitClipPath: poly(side),
       transformOrigin: "50% 100%",
       transform: done
-        ? `translateX(${side * 120}%) translateY(26%) rotate(${side * 34}deg) rotateY(${side * 55}deg)`
-        : `rotate(${side * (open * 6 + wide * 7)}deg) translateX(${side * (open * 6 + wide * 10)}px)`,
+        ? `translateX(${side * 135}%) translateY(40%) rotate(${side * 40}deg)`
+        : `rotate(${side * (open * 5 + wide * 8)}deg)`,
       opacity: done ? 0 : 1,
-      transition: done ? "transform 760ms cubic-bezier(.3,.7,.2,1), opacity 760ms ease" : torn ? "transform 420ms cubic-bezier(.2,1.3,.4,1)" : dragging || ripped ? "none" : "transform 300ms ease",
+      transition: done ? "transform 520ms cubic-bezier(.4,.1,.7,.4), opacity 420ms ease 100ms" : torn ? "transform 420ms cubic-bezier(.2,1.3,.4,1)" : dragging || ripped ? "none" : "transform 300ms ease",
     };
   };
 
@@ -373,24 +394,38 @@ function SealedPack({
           }}
         >
           {/* Light spilling out of the tear, following its line. */}
-          {progress > 0 && (
-            <svg className={`pointer-events-none absolute inset-0 ${torn && !done && !reduced ? "animate-pulse" : ""}`} width={width} height={height} aria-hidden style={{ overflow: "visible", filter: "blur(9px)", opacity: Math.min(1, 0.35 + progress) }}>
-              <polyline points={line} fill="none" stroke={glow} strokeWidth={26 + progress * 26} strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+          {progress > 0 && !done && (
+            <>
+              {/* A soft halo in the best card's color, then a thin white-hot core along the tear. */}
+              <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden style={{ overflow: "visible", filter: "blur(7px)", opacity: 0.75 }}>
+                <polyline points={line} fill="none" stroke={glow} strokeWidth={10 + progress * 8} strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden style={{ overflow: "visible", filter: "blur(1.5px)" }}>
+                <polyline points={line} fill="none" stroke="#ffffff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </>
+          )}
+          {/* Once it's open: a fan of light out of the top of the pack, breathing while the cards arrive. */}
+          {torn && !done && !reduced && (
+            <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-34%] h-[80%] w-[150%] -translate-x-1/2 animate-pulse"
+              style={{ background: `conic-gradient(from -32deg at 50% 100%, transparent 0deg, ${glow}55 16deg, #ffffff99 32deg, ${glow}55 48deg, transparent 64deg, transparent 360deg)`, maskImage: "linear-gradient(to top, black 8%, transparent 90%)", WebkitMaskImage: "linear-gradient(to top, black 8%, transparent 90%)", filter: "blur(4px)" }} />
           )}
           {/* The cards inside: they rise out as the wrapper opens. */}
           <div
             aria-hidden
             className="absolute left-1/2 top-[9%] w-[74%] overflow-hidden rounded-[5.6%]"
             style={{
-              transform: `translateX(-50%) translateY(${done ? -34 : torn ? -17 : ripped ? -6 : 4}%) scale(${done ? 1.12 : 1})`,
-              opacity: done ? 0 : ripped ? 1 : 0,
-              transition: done ? "transform 700ms cubic-bezier(.2,.8,.2,1), opacity 500ms ease 250ms" : "transform 520ms cubic-bezier(.2,1.2,.4,1), opacity 200ms ease",
-              boxShadow: `0 0 34px ${glow}aa`,
+              // Open: it keeps creeping up while the cards are fetched, then grows into the first reveal card.
+              transform: `translateX(-50%) translateY(${done ? 13 : torn ? -24 : ripped ? -6 : 4}%) scale(${done ? growTo : 1})`,
+              opacity: ripped ? 1 : 0,
+              zIndex: done ? 5 : undefined,
+              transition: done ? "transform 560ms cubic-bezier(.2,.9,.2,1)" : torn ? "transform 2600ms cubic-bezier(.1,.6,.2,1), opacity 200ms ease" : "transform 420ms cubic-bezier(.2,1.2,.4,1), opacity 200ms ease",
+              boxShadow: done ? "0 24px 30px rgba(0,0,0,0.55)" : `0 0 34px ${glow}aa`,
               aspectRatio: "1000 / 1400",
+              background: `radial-gradient(circle at 50% 45%, ${set.color}66, #0b0b0f 70%)`,
             }}
           >
-            <CardBackCanvas set={set} width={Math.round(width * 0.74)} />
+            <CardBackCanvas set={set} width={stackW} />
           </div>
           {/* The wrapper, torn along the line: each half shows its side of the same live frame. */}
           <div style={halfStyle(-1)}><canvas ref={leftRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /></div>
@@ -408,7 +443,7 @@ function SealedPack({
         {done && !reduced && <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 animate-[burstFlash_700ms_ease-out_forwards] rounded-full" style={{ background: `radial-gradient(circle, ${glow}, transparent 70%)` }} />}
       </div>
       <p className="mt-6 min-h-5 text-center text-sm font-semibold text-white/80">
-        {done ? "" : shaking ? "Something big is in here…" : ripped ? (ready ? "" : "Getting your cards…") : progress > 0.05 ? "Keep pulling…" : "Swipe or tap the pack to rip it"}
+        {done ? "" : shaking ? "Something big is in here…" : ripped ? "" : progress > 0.05 ? "Keep pulling…" : "Swipe or tap the pack to rip it"}
       </p>
       {!done && !ripped && (
         <button type="button" onClick={completeTear} className="mt-2 text-[12px] font-semibold uppercase tracking-widest text-white/50 underline-offset-4 hover:underline">
@@ -525,7 +560,7 @@ function RevealCard({ item, set, width, onDone, revealed, finale = false }: { it
   return (
     <>
     {kind && stage === "charge" && !reduced && <RevealPrelude kind={kind} ms={PRELUDE_MS[kind]} />}
-    <div className={`relative ${kind === "molten" && stage === "charge" ? "animate-[packShake_950ms_ease-in-out_infinite]" : ""}`} style={{ width, height: (width * 1400) / 1000, perspective: 1400 }}>
+    <div className={`relative z-[2] ${kind === "molten" && stage === "charge" ? "animate-[packShake_950ms_ease-in-out_infinite]" : ""}`} style={{ width, height: (width * 1400) / 1000, perspective: 1400 }}>
       {/* Gold and Moment: light beams behind the card. */}
       {big && stage !== "back" && !reduced && (
         <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[220%] w-[220%] -translate-x-1/2 -translate-y-1/2 animate-[beamSpin_6s_linear_infinite]"
@@ -554,7 +589,9 @@ function RevealCard({ item, set, width, onDone, revealed, finale = false }: { it
             ? { zIndex: 2, clipPath: `inset(${peel * 100}% 0 0 0)`, WebkitClipPath: `inset(${peel * 100}% 0 0 0)`, transition: `clip-path ${peel >= 1 ? 280 : 380}ms cubic-bezier(.3,.8,.2,1), -webkit-clip-path ${peel >= 1 ? 280 : 380}ms cubic-bezier(.3,.8,.2,1)`, opacity: stage === "face" ? 0 : 1 }
             : { backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
         >
-          <CardBackCanvas set={set} width={width} />
+          {/* The back is repainted when a build-up starts (a full-screen layer can make the phone drop it), over a plain backing so it is never an empty slab. */}
+          <div className="absolute inset-0 rounded-[5.6%]" style={{ background: `radial-gradient(circle at 50% 45%, ${set.color}88, #0b0b0f 72%)`, border: "2px solid rgba(255,255,255,0.35)" }} />
+          <div className="absolute inset-0"><CardBackCanvas key={stage === "charge" ? "charge" : "rest"} set={set} width={width} /></div>
           {stage === "charge" && <div aria-hidden className="absolute inset-0 animate-pulse rounded-[5.6%]" style={{ boxShadow: `inset 0 0 60px ${finish === "moment" ? "#f5cd57" : "#ffd766"}` }} />}
         </div>
         {/* The sleeve's glowing lip, in the card's own colors: the first hint of what it is. */}
@@ -577,7 +614,7 @@ function RevealCard({ item, set, width, onDone, revealed, finale = false }: { it
       </button>
       </div>
       {roll && stage === "roll" && (
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-7 flex justify-center gap-1.5">
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-5 flex justify-center gap-1.5">
           {ROLL_STOPS.map((_, i) => <span key={i} className="h-1.5 w-6 rounded-full transition-colors duration-300" style={{ background: i < stop ? (colors[1] ?? "#fff") : "rgba(255,255,255,0.18)" }} />)}
         </div>
       )}
@@ -678,7 +715,7 @@ function PackImpact({ result, onClose }: { result: PackResult; onClose: () => vo
   return (
     <div className="mt-4 space-y-2">
       <div className="grid grid-cols-3 gap-1.5 text-center">
-        {[[`+${Math.round(xpTotal).toLocaleString()}`, "Card XP"], [`+${value.toLocaleString()}`, "Binder Value"], [`${fresh.length} new${spares.length ? ` · ${spares.length} spare${spares.length === 1 ? "" : "s"}` : ""}`, "Cards"]].map(([v, l]) => (
+        {[xpTotal > 0 ? [`+${Math.round(xpTotal).toLocaleString()}`, "Card XP"] : [`${Math.round(fresh.reduce((a, c) => a + (c.finish === "moment" ? 0 : c.xp), 0)).toLocaleString()}`, "XP banked"], [`+${value.toLocaleString()}`, "Binder Value"], [`${fresh.length} new${spares.length ? ` · ${spares.length} spare${spares.length === 1 ? "" : "s"}` : ""}`, "Cards"]].map(([v, l]) => (
           <div key={l} className="rounded-xl bg-white/[0.07] px-1 py-2 animate-[riseIn_420ms_ease-out_both]" style={{ animationDelay: "380ms" }}>
             <p className="font-display text-xl leading-none">{v}</p>
             <p className="mt-1 text-[9px] font-semibold uppercase tracking-widest text-white/50">{l}</p>
@@ -775,7 +812,9 @@ export function PackOpening({
 
   const items: Item[] = useMemo(() => {
     if (!result) return [];
-    const cards = [...result.cards].sort((a, b) => finishRank(a.finish) - finishRank(b.finish));
+    // Worst to best: finish first, then an insert beats a plain card, then the bigger game.
+    const special = (c: Opened) => (c.cardType && c.cardType !== "base" ? 1 : 0);
+    const cards = [...result.cards].sort((a, b) => finishRank(a.finish) - finishRank(b.finish) || special(a) - special(b) || a.bbScore - b.bbScore);
     // The Multiplier comes first so the pack ends on its best card.
     return [...(result.multiplier ? [{ kind: "multiplier" as const, m: result.multiplier }] : []), ...cards.map((card) => ({ kind: "card" as const, card }))];
   }, [result]);
@@ -876,13 +915,12 @@ export function PackOpening({
             <div className="relative">
               {/* The rest of the stack behind. */}
               {items.slice(index + 1).map((_, i) => (
-                <div key={i} aria-hidden className="absolute inset-0 overflow-hidden rounded-[5.6%] opacity-70" style={{ transform: `translate(${(i + 1) * 6}px, ${(i + 1) * 6}px)`, zIndex: -1 - i }}>
-                  <CardBackCanvas set={set} width={width} />
-                </div>
+                <div key={i} aria-hidden className="absolute inset-0 rounded-[5.6%] border border-white/25"
+                  style={{ transform: `translate(${(i + 1) * 6}px, ${(i + 1) * 6}px)`, zIndex: -1 - i, opacity: 0.8 - i * 0.15, background: `linear-gradient(135deg, #cfd3da 0%, #5a4334 30%, ${set.color} 100%)` }} />
               ))}
               <RevealCard key={index} item={current} set={set} width={width} revealed={Boolean(shown[index])} onDone={onRevealed} finale={isLast} />
             </div>
-            <div className="mt-5 min-h-[88px] w-full max-w-sm text-center">
+            <div className="mt-7 min-h-[88px] w-full max-w-sm text-center">
               {caption ? (
                 <>
                   <p className="font-display text-3xl uppercase leading-none">{caption.title}</p>

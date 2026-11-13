@@ -1212,12 +1212,12 @@ export interface OpenedMultiplier {
 
 /** Roll and commit one pack. */
 /** Opens a Vault pack (a BB Level reward): a free pack whose best card is at least the floor finish. */
-export async function openVaultPack(userId: string, kind: PackKind, floor: VaultFloor) {
+export async function openVaultPack(userId: string, kind: PackKind, floor: VaultFloor, hold?: Promise<unknown>) {
   const db = await admin();
   const pts = await import("./points.server");
   if (!(await pts.takeVaultPack(db, userId, floor))) throw new Error("NO_VAULT_PACK");
   try {
-    const res = await openPack(userId, kind, true, { floor, vault: true });
+    const res = await openPack(userId, kind, true, { floor, vault: true, hold });
     await pts.logVaultOpen(db, userId, floor, res.packId ?? null).catch((e) => console.error("[packs] vault log", e));
     return res;
   } catch (e) {
@@ -1230,27 +1230,24 @@ export async function openPack(
   userId: string,
   kind: PackKind,
   free: boolean,
-  opts: { floor?: Finish; vault?: boolean; type?: PackType; target?: string | null } = {},
+  opts: { floor?: Finish; vault?: boolean; type?: PackType; target?: string | null; /** Work that must finish before the pack is committed (the "before" XP read). */ hold?: Promise<unknown> | undefined } = {},
 ) {
   const sport = packSport(kind);
   const type: PackType = opts.type ?? "regular";
   const target = type === "regular" ? null : (opts.target ?? "").trim();
   const db = await admin();
-  const day = await today();
-  const sets = await loadSets(db);
+  // Everything that doesn't depend on anything else is read at once (speed: the rip waits on this).
+  const [day, sets, typed, settings, ready] = await Promise.all([today(), loadSets(db), packTypesReady(db), packSettings(db), expansionReady(db)]);
   const set = activeSet(sets, day);
   if (!set) throw new Error("NO_ACTIVE_SET");
   if (!validTarget(type, target)) throw new Error("BAD_PACK_TARGET");
   // Free packs, Vault packs and BB Level bonus packs are Regular only.
   if (type !== "regular" && (free || opts.vault)) throw new Error("BAD_PACK_TYPE");
-  const typed = await packTypesReady(db);
   if (type !== "regular" && !typed) throw new Error("PACK_TYPES_NOT_READY");
-  const settings = await packSettings(db);
   const cfg = settings[type];
   if (!cfg.enabled) throw new Error("PACK_TYPE_OFF");
   const rng = cryptoRng();
 
-  const ready = await expansionReady(db);
   const [{ data: s }, pools, gone, lim, boost] = await Promise.all([
     db.from("card_settings").select("packs_since_foil, packs_since_gold").eq("user_id", userId).maybeSingle(),
     poolFor(db, kind, set, day, rng, target ? { type, value: target } : null),
@@ -1328,6 +1325,7 @@ export async function openPack(
     _runs: { ice: PRINT_RUN.ice, glass: PRINT_RUN.glass, nebula: PRINT_RUN.nebula, goldfoil: PRINT_RUN.goldfoil, molten: PRINT_RUN.molten, super: PRINT_RUN.super, black: PRINT_RUN.black },
     _dupe: DUPE_POINTS,
   };
+  if (opts.hold) await opts.hold.catch(() => null);
   const { data: res, error } = typed
     ? await db.rpc("pack_commit2", {
         ...commonArgs,

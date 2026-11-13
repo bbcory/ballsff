@@ -112,14 +112,20 @@ export interface PackLevelUp {
 }
 
 /** Opens a pack (regular or Vault) and works out which of your Player Cards gained XP or levelled up. */
-async function openAndScore(context: any, kind: PackKind, open: () => Promise<Awaited<ReturnType<typeof import("./packs.server").openPack>>>) {
+async function openAndScore(context: any, kind: PackKind, open: (hold: Promise<unknown>) => Promise<Awaited<ReturnType<typeof import("./packs.server").openPack>>>) {
   const db = await admin();
   try {
     const sport = packSport(kind);
-    const { data: owned } = await db.from("user_cards").select("athlete_id").eq("user_id", context.userId).eq("sport", sport).limit(2000);
-    const ownedIds = ((owned ?? []) as any[]).map((r) => String(r.athlete_id));
-    const before = await cardXpFor(db, context.userId, sport, ownedIds);
-    const res = await open();
+    // The "before" XP is read while the pack is being rolled; the pack waits for it only
+    // at the very end, right before it's committed, so the two never race.
+    const beforeP = (async () => {
+      const { data: owned } = await db.from("user_cards").select("athlete_id").eq("user_id", context.userId).eq("sport", sport).limit(2000);
+      const ownedIds = ((owned ?? []) as any[]).map((r) => String(r.athlete_id));
+      return cardXpFor(db, context.userId, sport, ownedIds);
+    })();
+    beforeP.catch(() => null);
+    const res = await open(beforeP);
+    const before = await beforeP;
     const touched = [...new Set(res.cards.flatMap((c) => [c.athleteId, ...(c.partnerId ? [c.partnerId] : [])]))].filter((id) => before.has(id));
     const after = await cardXpFor(db, context.userId, sport, touched);
     const levelUps: PackLevelUp[] = [];
@@ -149,7 +155,7 @@ export const openPackFn = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const packs = await import("./packs.server");
-    return openAndScore(context, data.kind, () => packs.openPack(context.userId, data.kind, data.free, { type: data.type, target: data.target }));
+    return openAndScore(context, data.kind, (hold) => packs.openPack(context.userId, data.kind, data.free, { type: data.type, target: data.target, hold }));
   });
 
 /** Teams that have a Team pack this season (by pack kind). */
@@ -193,7 +199,7 @@ export const openVaultPackFn = createServerFn({ method: "POST" })
   .inputValidator((d: { kind: string; floor: string }) => ({ kind: z.enum(PACK_KINDS).parse(d.kind), floor: z.enum(VAULT_FLOORS).parse(d.floor) }))
   .handler(async ({ data, context }) => {
     const packs = await import("./packs.server");
-    return openAndScore(context, data.kind, () => packs.openVaultPack(context.userId, data.kind, data.floor));
+    return openAndScore(context, data.kind, (hold) => packs.openVaultPack(context.userId, data.kind, data.floor, hold));
   });
 
 /** Your Vault packs (BB Level rewards), by floor. */
