@@ -840,6 +840,7 @@ export type Database = {
           insert_boost: number
           luck: number
           note: string
+          pack_types: string[]
           packs_left: number | null
           packs_used: number
           updated_at: string
@@ -854,6 +855,7 @@ export type Database = {
           insert_boost?: number
           luck?: number
           note?: string
+          pack_types?: string[]
           packs_left?: number | null
           packs_used?: number
           updated_at?: string
@@ -868,6 +870,7 @@ export type Database = {
           insert_boost?: number
           luck?: number
           note?: string
+          pack_types?: string[]
           packs_left?: number | null
           packs_used?: number
           updated_at?: string
@@ -7591,10 +7594,12 @@ export type Database = {
           day: string
           free: boolean
           id: string
+          pack_type: string
           price: number
           results: Json
           set_id: string
           sport: string
+          target: string
           user_id: string
         }
         Insert: {
@@ -7602,10 +7607,12 @@ export type Database = {
           day: string
           free?: boolean
           id?: string
+          pack_type?: string
           price?: number
           results?: Json
           set_id: string
           sport: string
+          target?: string
           user_id: string
         }
         Update: {
@@ -7613,10 +7620,12 @@ export type Database = {
           day?: string
           free?: boolean
           id?: string
+          pack_type?: string
           price?: number
           results?: Json
           set_id?: string
           sport?: string
+          target?: string
           user_id?: string
         }
         Relationships: [
@@ -10574,6 +10583,52 @@ export type Database = {
         }
         Relationships: []
       }
+      startup_pick_owners: {
+        Row: {
+          current_team_id: string
+          league_id: string
+          original_team_id: string
+          round: number
+          updated_at: string
+        }
+        Insert: {
+          current_team_id: string
+          league_id: string
+          original_team_id: string
+          round: number
+          updated_at?: string
+        }
+        Update: {
+          current_team_id?: string
+          league_id?: string
+          original_team_id?: string
+          round?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "startup_pick_owners_current_team_id_fkey"
+            columns: ["current_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "startup_pick_owners_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "startup_pick_owners_original_team_id_fkey"
+            columns: ["original_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stream_submissions: {
         Row: {
           answered_at: string | null
@@ -12679,6 +12734,28 @@ export type Database = {
           _runs: Json
           _set: string
           _sport: string
+          _uid: string
+        }
+        Returns: Json
+      }
+      pack_commit2: {
+        Args: {
+          _cards: Json
+          _day: string
+          _dupe: Json
+          _free: boolean
+          _max_bought: number
+          _max_free: number
+          _max_total: number
+          _mult: Json
+          _pity: boolean
+          _price: number
+          _runs: Json
+          _scope_sport: boolean
+          _set: string
+          _sport: string
+          _target: string
+          _type: string
           _uid: string
         }
         Returns: Json
