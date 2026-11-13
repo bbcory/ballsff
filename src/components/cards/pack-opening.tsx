@@ -28,7 +28,7 @@ import { haptic } from "@/lib/haptics";
 import { boom, charge, chime, clink, rip, tick } from "@/lib/card-sound";
 import type { openPackFn } from "@/lib/packs.functions";
 import { CardBackCanvas, MultiplierArt, SetCardArt, packSpec, specFromMultiplier, specFromSetCard } from "./set-card-art";
-import { PACK_CLIP, usePackFrames } from "./live-pack";
+import { PACK_CLIP, PackGloss, PackStage, usePackFrames } from "./live-pack";
 import { useReducedMotion } from "./card-art-view";
 import { celebrateLevelUp } from "./card-celebrations";
 import { PRELUDE_COLORS, PRELUDE_MS, RevealPrelude, revealKindFor } from "./reveal-prelude";
@@ -372,13 +372,14 @@ function SealedPack({
     <div className="flex flex-col items-center">
       <div
         className={`relative ${!reduced && !dragging && !ripped && !done ? "animate-[packFloat_3.4s_ease-in-out_infinite]" : ""} ${shaking ? "animate-[packShake_950ms_ease-in-out]" : ""}`}
-        style={{ width, height, perspective: 1200, touchAction: "none" }}
+        style={{ width, height, perspective: 1200, touchAction: "none", isolation: "isolate" }}
         onPointerDown={begin}
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={() => end()}
         onPointerLeave={() => { if (!dragging) { setTilt({ rx: 0, ry: 0 }); tiltRef.current = null; } }}
       >
+        {!done && <PackStage color={set.color} floating={!reduced && !dragging && !ripped} />}
         {/* A big card inside throws light out the back once the pack is open. */}
         {ripped && hit >= 2 && !reduced && (
           <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[230%] w-[230%] animate-[beamSpin_7s_linear_infinite]"
@@ -428,8 +429,8 @@ function SealedPack({
             <CardBackCanvas set={set} width={stackW} />
           </div>
           {/* The wrapper, torn along the line: each half shows its side of the same live frame. */}
-          <div style={halfStyle(-1)}><canvas ref={leftRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /></div>
-          <div style={halfStyle(1)}><canvas ref={rightRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /></div>
+          <div style={halfStyle(-1)}><canvas ref={leftRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /><PackGloss tilt={tiltRef} live={!reduced && !done} /></div>
+          <div style={halfStyle(1)}><canvas ref={rightRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /><PackGloss tilt={tiltRef} live={!reduced && !done} /></div>
           {/* The torn edge itself: a white-hot line with a spark at the tip. */}
           {progress > 0 && !torn && !done && (
             <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden style={{ overflow: "visible" }}>
@@ -538,7 +539,7 @@ function RevealCard({ item, set, width, onDone, revealed, finale = false }: { it
 
   useEffect(() => {
     if (stage !== "flip") return;
-    const ms = finish === "moment" ? 1500 : weight(finish) >= 2 ? 750 : weight(finish) === 1 ? 520 : 420;
+    const ms = finish === "moment" ? 1500 : weight(finish) >= 2 ? 760 : weight(finish) === 1 ? 560 : 480;
     const t = setTimeout(() => {
       setStage("face");
       if (finish === "moment") { haptic("success"); setTimeout(() => haptic("success"), 220); chime(); }
@@ -550,17 +551,33 @@ function RevealCard({ item, set, width, onDone, revealed, finale = false }: { it
   }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flipped = !roll && (stage === "flip" || stage === "face");
+  // Every flip arcs up toward you and turns; the card settles with a small bounce when it lands.
+  const arc = !roll && finish !== "moment" && !reduced;
+  const flipMs = weight(finish) >= 2 ? 760 : weight(finish) === 1 ? 560 : 480;
+  const [settled, setSettled] = useState(revealed);
+  useEffect(() => { if (stage === "face" && !settled) { const t = setTimeout(() => setSettled(true), 320); return () => clearTimeout(t); } return undefined; }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isMult = item.kind === "multiplier";
+  const multColors = isMult ? FINISH_COLORS[item.m.finish] : [];
   const rolling = roll && (stage === "roll" || stage === "face");
   const edgeGradient = `linear-gradient(90deg, transparent, ${colors.join(", ")}, transparent)`;
   const anim =
-    stage === "flip" && finish === "moment" ? "animate-[momentSpin_1500ms_cubic-bezier(.2,.7,.2,1)_forwards]" : "";
+    stage === "flip" && finish === "moment" ? "animate-[momentSpin_1500ms_cubic-bezier(.2,.7,.2,1)_forwards]"
+    : stage === "flip" && arc ? "animate-[cardFlipArc_var(--flip)_cubic-bezier(.35,.75,.25,1)_forwards]"
+    : stage === "face" && arc && !settled ? "animate-[cardSettle_320ms_ease-out_both]"
+    : "";
   const transform = finish === "moment" && stage === "flip" ? undefined : `rotateY(${flipped ? 180 : 0}deg) scale(${stage === "charge" ? 1.08 : 1}) translateY(${stage === "charge" ? -14 : 0}px)`;
   const duration = weight(finish) >= 2 ? 750 : weight(finish) === 1 ? 520 : 420;
 
   return (
     <>
     {kind && stage === "charge" && !reduced && <RevealPrelude kind={kind} ms={PRELUDE_MS[kind]} />}
-    <div className={`relative z-[2] ${kind === "molten" && stage === "charge" ? "animate-[packShake_950ms_ease-in-out_infinite]" : ""}`} style={{ width, height: (width * 1400) / 1000, perspective: 1400 }}>
+    <div className={`relative z-[2] ${kind === "molten" && stage === "charge" ? "animate-[packShake_950ms_ease-in-out_infinite]" : !revealed && !reduced ? "animate-[cardDeal_320ms_cubic-bezier(.2,.9,.3,1)_both]" : ""}`} style={{ width, height: (width * 1400) / 1000, perspective: 1400 }}>
+      {/* Multiplier: a ring of energy in its finish's colors spins around the card once it lands. */}
+      {isMult && stage === "face" && !reduced && (
+        <div aria-hidden className="pointer-events-none absolute -inset-[10px] rounded-[7%] p-[3px] animate-[riseIn_300ms_ease-out_both]" style={{ WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)", WebkitMaskComposite: "xor", mask: "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)", overflow: "hidden", filter: `drop-shadow(0 0 10px ${multColors[1] ?? "#fff"})` }}>
+          <div className="absolute left-1/2 top-1/2 h-[160%] w-[160%] animate-[ringSpin_1.6s_linear_infinite]" style={{ background: `conic-gradient(from 0deg, transparent 0deg, ${multColors.join(", ")}, transparent 200deg, transparent 360deg)` }} />
+        </div>
+      )}
       {/* Gold and Moment: light beams behind the card. */}
       {big && stage !== "back" && !reduced && (
         <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[220%] w-[220%] -translate-x-1/2 -translate-y-1/2 animate-[beamSpin_6s_linear_infinite]"
@@ -577,6 +594,7 @@ function RevealCard({ item, set, width, onDone, revealed, finale = false }: { it
         className={`relative block h-full w-full ${anim}`}
         style={{
           transformStyle: roll ? "flat" : "preserve-3d",
+          ["--flip" as string]: `${flipMs}ms`,
           ...(transform ? { transform: roll && stage === "roll" ? "scale(1.05) translateY(-8px)" : transform } : {}),
           transition: `transform ${stage === "charge" ? 500 : duration}ms cubic-bezier(.3,.8,.2,1)`,
         }}
@@ -604,6 +622,14 @@ function RevealCard({ item, set, width, onDone, revealed, finale = false }: { it
             <SetCardArt spec={specFromSetCard(item.card)} width={width} interactive={stage === "face"} />
           ) : (
             <MultiplierArt spec={specFromMultiplier(item.m, set)} width={width} interactive={stage === "face"} />
+          )}
+          {stage === "face" && !reduced && !settled && (
+            <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[5.6%] animate-[edgeFlash_600ms_ease-out_forwards]" />
+          )}
+          {stage === "face" && weight(finish) === 0 && !roll && !reduced && (
+            <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[5.6%]">
+              <div className="absolute inset-y-0 -left-1/2 w-1/2 animate-[foilSweep_800ms_ease-out_forwards]" style={{ background: "linear-gradient(100deg, transparent, rgba(255,255,255,0.45), transparent)", mixBlendMode: "screen" }} />
+            </div>
           )}
           {stage === "face" && (weight(finish) === 1 || roll) && !reduced && (
             <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[5.6%]">
@@ -650,6 +676,24 @@ function useCountUp(from: number, to: number, ms = 900, run = true) {
     return () => cancelAnimationFrame(raf);
   }, [from, to, ms, run]);
   return v;
+}
+
+/** The Multiplier's caption: the strength counts up from ×1.00 and slams in, in its finish's colors. */
+function MultCaption({ m }: { m: NonNullable<PackResult["multiplier"]> }) {
+  const reduced = useReducedMotion();
+  const v = useCountUp(1, m.strength, 700, !reduced);
+  const stat = multiplierStat(m.sport, m.stat);
+  const colors = FINISH_COLORS[m.finish];
+  return (
+    <div className="flex flex-col items-center">
+      <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-white/55">{FINISH_LABEL[m.finish]} Multiplier</p>
+      <p className="mt-0.5 animate-[multCount_520ms_cubic-bezier(.2,1.2,.4,1)_both] bg-clip-text font-display text-5xl leading-none text-transparent tabular-nums"
+        style={{ backgroundImage: `linear-gradient(90deg, ${colors.join(", ")})`, WebkitBackgroundClip: "text", filter: `drop-shadow(0 0 14px ${colors[1] ?? "#fff"}aa)` }}>
+        ×{v.toFixed(2)}
+      </p>
+      <p className="mt-0.5 font-display text-xl uppercase leading-none">{stat?.label ?? m.stat}</p>
+    </div>
+  );
 }
 
 /** A Player Card's XP filling toward its next tier. */
@@ -923,7 +967,7 @@ export function PackOpening({
             <div className="mt-7 min-h-[88px] w-full max-w-sm text-center">
               {caption ? (
                 <>
-                  <p className="font-display text-3xl uppercase leading-none">{caption.title}</p>
+                  {current.kind === "multiplier" ? <MultCaption key={index} m={current.m} /> : <p className="font-display text-3xl uppercase leading-none">{caption.title}</p>}
                   {current.kind === "card" && (
                     weight(current.card.finish) >= 1 ? (
                       <p className="mt-1.5 animate-[labelSlam_520ms_cubic-bezier(.2,1.2,.4,1)_both] bg-clip-text font-display text-2xl uppercase leading-none text-transparent"

@@ -1263,3 +1263,9 @@ Seen in the recording: ~2 s sitting on "Getting your cards…" after every rip; 
 - SealedPack: thin white core + soft halo instead of the fat blurred line (removed the moment it opens); halves open as a V (no sideways slide); a breathing fan of light and rising motes while waiting; the risen card keeps creeping up, then grows to the reveal card's size and position (no fade) and the reveal starts at 600 ms.
 - Reveal: card order = finish, then insert, then BB Score; stack behind is plain CSS (fewer canvases); the card back has a CSS backing and is repainted when a build-up starts; card sits above the build-up layer.
 - Summary: "XP banked" instead of "+0 Card XP".
+
+## 2026-11-13 (morning) — Pack looks better: gloss, stage, arc flips, Multiplier reveal (phone session)
+
+- `live-pack.tsx`: `PackGloss` (CSS light over the pack canvas, clipped to the pack: holographic band + hot spot sliding against tilt, far-side falloff, crimp ridges that flash, creases, rim light, a glint sweep every ~5 s; one rAF writes --tx/--ty) and `PackStage` (set-color glow behind, floor shadow that breathes with the float). LivePack now wraps canvas + gloss in one tilting div. SealedPack puts a gloss inside each torn half and the stage behind.
+- Reveal: every flip arcs up and turns (cardFlipArc), lands with a settle bounce (cardSettle) and an edge flash; each new card deals in from the stack; Base cards get a white sweep. Multiplier: energy ring in its finish colors spins around it, caption counts ×1.00 → strength.
+- `styles.css`: packGlint, packShadow, cardFlipArc, cardSettle, cardDeal, ringSpin, edgeFlash, multCount.
