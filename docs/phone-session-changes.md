@@ -1180,3 +1180,9 @@ Cory's calls: no AI calls for summaries (keep the built-in writer, rebuilt in Ph
 - `listTeamOwners` (engine.server.ts) now also returns `ownerUsername` (profiles.username).
 - `src/components/league/home/draft-hub.tsx`: the commissioner's pre-draft "Teams" list reads `teamOwnersQuery` (commissioners only) and shows `@username` (plus display name if different) under each team name, or "No manager yet — needs someone to join" for open teams.
 - `src/routes/_league/leagues.tsx` "Teams in …" list: `@username · display name · slogan`, "Open team" for unclaimed teams.
+
+## 2026-11-12 (night) — Binder crash fix: still cards draw only near the screen (phone session)
+
+- Report: opening the binder closed the app every time (large binder after pack limits were turned off for the owner).
+- Cause: the binder mounted a `LiveCard` for every Set Card at once — each one paints a full 1000×1400 print + masks and keeps its own canvas — so a few hundred cards ran the phone out of memory.
+- Fix (`src/components/cards/live-card.tsx`): `LiveCard` is now a thin gate around `LiveCardInner`. Cards with `interactive={false}` (binder/grid thumbnails) render a same-size placeholder until they are within 900px of the viewport (`useNear`, IntersectionObserver) and go back to the placeholder when far away. Interactive cards and `reveal` cards are unchanged. On unmount every card shrinks its canvases to 1×1 so iOS frees the memory right away.

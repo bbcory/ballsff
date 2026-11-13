@@ -28,7 +28,7 @@ type Common = {
   /** Live lighting and tilt. Off = one still render. */
   interactive?: boolean;
   className?: string;
-  style?: CSSProperties;
+  style?: CSSProperties | undefined;
   /** Drawn over the card (links, badges). */
   children?: ReactNode;
   /** Play the short arrival pop. */
@@ -54,7 +54,39 @@ function useVisible(ref: React.RefObject<HTMLElement | null>) {
 const MAX_LIVE = 3;
 let liveCount = 0;
 
+/** True once the element is within a couple of screens of the viewport; false again when it's far away. */
+function useNear(ref: React.RefObject<HTMLElement | null>, on: boolean) {
+  const [near, setNear] = useState(!on || typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => setNear(es.some((e) => e.isIntersecting)), { rootMargin: "900px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref, on]);
+  return near;
+}
+
+/**
+ * Still cards (binder and grid thumbnails) are only drawn while they're near the screen.
+ * A big binder used to draw every card the moment it opened — hundreds of canvases and
+ * full-size prints at once — which ran phones out of memory and closed the app.
+ */
 export function LiveCard(props: LiveCardProps & Common) {
+  const lazy = props.interactive === false && !props.reveal;
+  const holder = useRef<HTMLDivElement>(null);
+  const near = useNear(holder, lazy);
+  if (!lazy) return <LiveCardInner {...props} />;
+  const w = props.width ?? 260;
+  if (near) return <div ref={holder} className={`w-full ${props.className ?? ""}`} style={{ maxWidth: w, ...props.style }}><LiveCardInner {...props} className="" style={undefined} /></div>;
+  return (
+    <div ref={holder} className={`w-full ${props.className ?? ""}`} style={{ maxWidth: w, ...props.style }}>
+      <div aria-hidden className="w-full bg-surface-2" style={{ aspectRatio: "1000 / 1400", borderRadius: props.kind === "set" ? w * 0.056 : 0, clipPath: props.kind === "player" ? CLIP_OCTO : undefined }} />
+    </div>
+  );
+}
+
+function LiveCardInner(props: LiveCardProps & Common) {
   const { width = 260, interactive = true, className = "", style, children, reveal = false } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<HTMLDivElement>(null);
@@ -263,6 +295,12 @@ export function LiveCard(props: LiveCardProps & Common) {
       stage?.removeEventListener("pointercancel", up);
     };
   }, [specKey, width, live, gl, flipped, props.kind === "player" ? props.levelUp?.token : 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Give the canvas memory back as soon as the card leaves (iOS holds it until the canvas is shrunk).
+  useEffect(() => {
+    const canvases = [glRef.current, uiRef.current, backRef.current];
+    return () => { for (const c of canvases) if (c) { c.width = 1; c.height = 1; } };
+  }, []);
 
   const isPlayer = props.kind === "player";
   const glow = isPlayer ? MATERIALS[props.spec.tier].glow : FOILS[props.spec.finish].glow;
