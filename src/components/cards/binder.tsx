@@ -3,7 +3,7 @@ import { ShareButton } from "@/components/chat/share-sheet";
 import { setCardShare } from "./card-share";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Bookmark, BookmarkCheck, Heart, Layers, Loader2, Lock, Package, Recycle, Sparkles, Table2, Trophy, X, Zap } from "lucide-react";
+import { ArrowDownWideNarrow, Search, Users as UsersIcon, ArrowLeftRight, Bookmark, BookmarkCheck, Heart, Layers, Loader2, Lock, Package, Recycle, Sparkles, Table2, Trophy, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,10 @@ import { myLockerQuery } from "@/lib/cards-queries";
 import { applyMultiplier, getUserBinder, removeMultiplier } from "@/lib/packs.functions";
 import { binderValue } from "@/lib/binder-value";
 import { addToWishlist, lockMomentCard, recycleSetCards, setTradeBlock } from "@/lib/card-trades.functions";
-import { copiesByPrint, distinctForValue, keeperCopy, spareCopies } from "@/lib/card-trade";
+import { collectionMap, copiesByPrint, distinctForValue, keeperCopy, spareCopies } from "@/lib/card-trade";
+import { CollectRow } from "./cards-shop";
+import { myPointsQuery } from "@/components/points-pill";
+import { tierFor } from "@/lib/cards";
 import { askConfirm } from "@/components/confirm-host";
 import { openTradeBuilder, type PersonLite } from "./trades/trade-ui";
 import { binderRankingsQuery } from "./binder-rankings";
@@ -293,6 +296,86 @@ function MultiplierRow({ list, sets, cards }: { list: MultiplierView[]; sets: Ca
   );
 }
 
+/** Set Cards grouped by player: how many you hold, XP waiting, and his Player Card (owned or buy). */
+function PlayerTotals({ cards, term, sport, setSport, owned, onFilter }: {
+  cards: SetCardView[];
+  term: string;
+  sport: CardSport | "all";
+  setSport: (s: CardSport | "all") => void;
+  owned: boolean;
+  onFilter: (name: string) => void;
+}) {
+  const locker = useQuery({ ...myLockerQuery(), enabled: owned });
+  const points = useQuery({ ...myPointsQuery(), enabled: owned });
+  const [sortBy, setSortBy] = useState<"cards" | "xp" | "missing">("cards");
+  const rows = useMemo(() => {
+    const xp = collectionMap(cards);
+    const by = new Map<string, { sport: CardSport; athleteId: string; name: string; team: string; position: string; jersey: string; cards: SetCardView[] }>();
+    for (const c of distinctForValue(cards)) {
+      const k = `${c.sport}:${c.athleteId}`;
+      const e = by.get(k) ?? { sport: c.sport, athleteId: c.athleteId, name: c.name, team: c.team, position: c.position, jersey: c.jersey, cards: [] };
+      e.cards.push(c);
+      by.set(k, e);
+    }
+    const mine = new Map((locker.data?.cards ?? []).map((p) => [`${p.sport}:${p.athleteId}`, p]));
+    const q = term.trim().toLowerCase();
+    return [...by.entries()]
+      .map(([k, e]) => {
+        const pc = mine.get(k);
+        const waiting = xp.get(k) ?? 0;
+        return { key: k, ...e, count: e.cards.length, best: e.cards.reduce((a, c) => (finishRank(c.finish) > finishRank(a.finish) ? c : a)), waiting, playerCard: pc ?? null, tierIfBought: tierFor(waiting) };
+      })
+      .filter((r) => (sport === "all" || r.sport === sport) && (!q || r.name.toLowerCase().includes(q) || r.team.toLowerCase() === q))
+      .sort((a, b) =>
+        sortBy === "xp" ? b.waiting - a.waiting
+        : sortBy === "missing" ? Number(Boolean(a.playerCard)) - Number(Boolean(b.playerCard)) || b.waiting - a.waiting
+        : b.count - a.count || b.waiting - a.waiting);
+  }, [cards, locker.data, term, sport, sortBy]);
+  const free = Boolean(locker.data?.settings?.freeAvailable);
+  const balance = points.data?.balance ?? 0;
+  const missing = rows.filter((r) => !r.playerCard).length;
+
+  return (
+    <div className="space-y-2">
+      <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 text-[11px] font-semibold uppercase">
+        {([["cards", "Most cards"], ["xp", "Most XP"], ...(owned ? [["missing", "No Player Card"]] : [])] as Array<[typeof sortBy, string]>).map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setSortBy(k)} className={`h-7 shrink-0 rounded-md px-2.5 ${sortBy === k ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>{l}</button>
+        ))}
+        <span className="mx-1 w-px shrink-0 bg-border" />
+        {(["all", "nba", "nfl"] as const).map((s) => (
+          <button key={s} type="button" onClick={() => setSport(s)} className={`h-7 shrink-0 rounded-md px-2.5 ${sport === s ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>{s === "all" ? "Both" : CARD_SPORT_LABEL[s]}</button>
+        ))}
+      </div>
+      {owned && missing > 0 && <p className="text-[12px] text-muted-foreground">You hold Set Cards of <b className="text-foreground">{missing}</b> player{missing === 1 ? "" : "s"} without their Player Card. Their XP starts counting the moment you get one.</p>}
+      {rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No players match.</p> : (
+        <ul className="divide-y divide-border rounded-2xl border border-border bg-surface-2/40 px-3">
+          {rows.map((r) => (
+            <li key={r.key} className="py-2">
+              <button type="button" onClick={() => onFilter(r.name)} className="flex w-full items-center gap-3 text-left">
+                <div className="w-11 shrink-0"><SetCardArt spec={specFromSetCard(r.best)} width={44} interactive={false} /></div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{r.name}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">{CARD_SPORT_LABEL[r.sport]} · {r.team} · best {FINISH_LABEL[r.best.finish]}</p>
+                  <p className="text-[11px]">
+                    <b>{r.count}</b> card{r.count === 1 ? "" : "s"} · <span className="text-primary">+{Math.round(r.waiting).toLocaleString()} XP</span>
+                    {owned && (r.playerCard ? <span className="text-muted-foreground"> · his card: {TIER_LABEL[r.playerCard.tier]}</span> : <span className="text-muted-foreground"> · starts at {TIER_LABEL[r.tierIfBought]} if you get his card</span>)}
+                  </p>
+                </div>
+                <span className="font-display text-2xl tabular-nums text-muted-foreground">{r.count}</span>
+              </button>
+              {owned && !r.playerCard && (
+                <ul className="-mt-1">
+                  <CollectRow sport={r.sport} athleteId={r.athleteId} name={r.name} team={r.team} position={r.position} jersey={r.jersey} detail={`Get his Player Card · your ${r.count} Set Card${r.count === 1 ? "" : "s"} add ${Math.round(r.waiting).toLocaleString()} XP`} owned={false} free={free} balance={balance} />
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Your binder: Multiplier Cards and every Set Card, by set. */
 /** Your binder, or someone else's (read-only) when `userId` is given. */
 export function Binder({ userId }: { userId?: string } = {}) {
@@ -304,6 +387,9 @@ export function Binder({ userId }: { userId?: string } = {}) {
   const locker = useQuery({ ...myLockerQuery(), enabled: Boolean(user) && !other });
   const [setFilter, setSetFilter] = useState<string>("all");
   const [sport, setSport] = useState<CardSport | "all">("all");
+  const [term, setTerm] = useState("");
+  const [sort, setSort] = useState<"set" | "player" | "rarest" | "newest" | "score">("set");
+  const [mode, setMode] = useState<"cards" | "players">("cards");
   const [open, setOpen] = useState<SetCardView | null>(null);
   const t = theirs.data;
   const data = other
@@ -317,16 +403,31 @@ export function Binder({ userId }: { userId?: string } = {}) {
 
   const groups = useMemo(() => {
     if (!data) return [];
-    const cards = data.cards.filter((c) => (sport === "all" || c.sport === sport) && (setFilter === "all" || c.setId === setFilter));
+    const q = term.trim().toLowerCase();
+    const cards = data.cards.filter((c) => (sport === "all" || c.sport === sport) && (setFilter === "all" || c.setId === setFilter)
+      && (!q || c.name.toLowerCase().includes(q) || c.team.toLowerCase() === q || (c.partnerName ?? "").toLowerCase().includes(q)));
+    // Any sort but "By set" shows one list across sets.
+    if (sort !== "set") {
+      const one = [...copiesByPrint(cards).values()].map(keeperCopy);
+      const count = new Map<string, number>();
+      for (const c of one) count.set(`${c.sport}:${c.athleteId}`, (count.get(`${c.sport}:${c.athleteId}`) ?? 0) + 1);
+      one.sort((a, b) =>
+        sort === "player" ? (count.get(`${b.sport}:${b.athleteId}`)! - count.get(`${a.sport}:${a.athleteId}`)!) || a.name.localeCompare(b.name) || finishRank(b.finish) - finishRank(a.finish)
+        : sort === "rarest" ? finishRank(b.finish) - finishRank(a.finish) || b.bbScore - a.bbScore
+        : sort === "newest" ? Date.parse(b.acquiredAt) - Date.parse(a.acquiredAt)
+        : b.bbScore - a.bbScore);
+      const label = { player: "Most cards of a player first", rarest: "Rarest first", newest: "Newest first", score: "Best games first" }[sort];
+      return one.length ? [{ set: { id: "all", name: label, color: "", number: 0, legacy: true } as unknown as (typeof data.sets)[number], cards: one, flat: true }] : [];
+    }
     const bySet = new Map<string, SetCardView[]>();
     for (const c of cards) (bySet.get(c.setId) ?? bySet.set(c.setId, []).get(c.setId)!).push(c);
     const order = [...data.sets].sort((a, b) => b.number - a.number);
     // One tile per card; spares show as ×N on it.
     return order.filter((s) => bySet.has(s.id)).map((s) => {
       const one = [...copiesByPrint(bySet.get(s.id)!).values()].map(keeperCopy);
-      return { set: s, cards: one.sort((a, b) => finishRank(b.finish) - finishRank(a.finish) || b.bbScore - a.bbScore) };
+      return { set: s, cards: one.sort((a, b) => finishRank(b.finish) - finishRank(a.finish) || b.bbScore - a.bbScore), flat: false };
     });
-  }, [data, setFilter, sport]);
+  }, [data, setFilter, sport, term, sort]);
 
   if (other) {
     if (theirs.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Opening binder…</LoadingLine>;
@@ -397,6 +498,35 @@ export function Binder({ userId }: { userId?: string } = {}) {
           </div>
         ) : (
           <>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
+              {(["cards", "players"] as const).map((m) => (
+                <button key={m} type="button" onClick={() => setMode(m)} className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-[12px] font-bold uppercase ${mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                  {m === "cards" ? <Layers className="h-3.5 w-3.5" /> : <UsersIcon className="h-3.5 w-3.5" />}{m === "cards" ? "Cards" : "By player"}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-surface-2 px-3 text-muted-foreground">
+                <Search className="h-4 w-4 shrink-0" />
+                <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search a player or team" aria-label="Search your binder" className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" />
+                {term && <button type="button" onClick={() => setTerm("")} aria-label="Clear"><X className="h-4 w-4" /></button>}
+              </label>
+              {mode === "cards" && (
+                <label className="relative flex h-10 shrink-0 items-center gap-1 rounded-xl border border-border bg-surface-2 pl-2.5 pr-2 text-[12px] font-semibold">
+                  <ArrowDownWideNarrow className="h-4 w-4 text-muted-foreground" />
+                  <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort" className="appearance-none bg-transparent pr-1 outline-none">
+                    <option value="set">By set</option>
+                    <option value="player">Most of a player</option>
+                    <option value="rarest">Rarest</option>
+                    <option value="newest">Newest</option>
+                    <option value="score">Best games</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            {mode === "players" ? (
+              <PlayerTotals cards={data.cards} term={term} sport={sport} setSport={setSport} owned={!other} onFilter={(name) => { setTerm(name); setMode("cards"); setSort("rarest"); }} />
+            ) : (<>
             <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 text-[11px] font-semibold uppercase">
               <button type="button" onClick={() => setSetFilter("all")} className={`h-7 shrink-0 rounded-md px-2.5 ${setFilter === "all" ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>All sets</button>
               {setsWithCards.map((s) => (
@@ -412,8 +542,8 @@ export function Binder({ userId }: { userId?: string } = {}) {
             {groups.map((grp) => (
               <div key={grp.set.id}>
                 <p className="mb-1.5 mt-3 flex items-baseline justify-between">
-                  <span className="font-display text-xl uppercase" style={{ color: grp.set.color }}>{grp.set.name}</span>
-                  <span className="text-[11px] text-muted-foreground">{grp.set.legacy ? "Retired" : `Set ${String(grp.set.number).padStart(2, "0")}`} · {grp.cards.length} card{grp.cards.length === 1 ? "" : "s"}</span>
+                  <span className={grp.flat ? "text-[11px] font-semibold uppercase tracking-widest text-muted-foreground" : "font-display text-xl uppercase"} style={grp.flat ? undefined : { color: grp.set.color }}>{grp.set.name}</span>
+                  <span className="text-[11px] text-muted-foreground">{grp.flat ? "" : `${grp.set.legacy ? "Retired" : `Set ${String(grp.set.number).padStart(2, "0")}`} · `}{grp.cards.length} card{grp.cards.length === 1 ? "" : "s"}</span>
                 </p>
                 <div className="grid grid-cols-3 gap-2 desk:grid-cols-6 desk:gap-3">
                   {grp.cards.map((c) => {
@@ -437,6 +567,8 @@ export function Binder({ userId }: { userId?: string } = {}) {
                 </div>
               </div>
             ))}
+            {groups.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No cards match{term ? ` "${term}"` : ""}.</p>}
+            </>)}
           </>
         )}
       </section>

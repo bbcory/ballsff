@@ -96,7 +96,9 @@ function TermsPage() {
         </li>
         <li>
           What's in a pack is random. The chance of every finish and Multiplier is shown in the app
-          before you open a pack, and packs are rolled on our server by those numbers.
+          before you open a pack, and packs are rolled on our server by those numbers. Team and
+          Player packs only draw from that team's or player's games this season and can have their
+          own price, daily limit and odds, which are shown on the pack before you open it.
         </li>
         <li>
           Card XP and tiers come from real games, and sets rotate on a schedule. We may change card
