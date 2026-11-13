@@ -311,6 +311,8 @@ export async function writeRosterChanges(leagueId: string, plan: RosterSyncPlan)
         team.drops.map((d) => d.playerId),
       );
     if (error) throw new Error(error.message);
+    // Free their lineup spots (past weeks and already-played starters stay put).
+    await (await import("./lineup.server")).releaseFromLineups(leagueId, team.drops.map((d) => d.playerId), team.teamId).catch(() => null);
   }
 
   // A player can only sit on one roster per league. Two ESPN names can match

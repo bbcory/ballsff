@@ -9,8 +9,12 @@ import {
   normalizeDynasty,
   normalizeFormat,
   isDynastyFormat,
+  lotteryWeights,
+  nextDraftClass,
+  openPickSeasons,
   pickRange,
   pickValue,
+  rookieOrderBasis,
   teamWindow,
   type DynastyRules,
   type LeagueFormat,
@@ -42,18 +46,38 @@ export async function assertDynasty(leagueId: string) {
 /* ---------------- Pick assets ---------------- */
 
 /**
- * Make sure every team owns its own pick in every round for the next
- * `pickYears` seasons. Safe to call repeatedly — existing picks are untouched,
- * so trades already made survive.
+ * Make sure every team owns its own pick in every round of every open rookie
+ * draft (openPickSeasons: the next class to be drafted plus the years after
+ * it). Safe to call repeatedly — existing picks are untouched, so trades
+ * already made survive.
  */
 export async function ensurePickAssets(leagueId: string) {
   const db = await admin();
   const { rules, season } = await leagueMeta(leagueId);
-  const [{ data: teams }, { data: existing }] = await Promise.all([
+  const stage = await getSeasonStage(leagueId);
+  const [{ data: teams }, { data: found }] = await Promise.all([
     db.from("teams_v2").select("id").eq("league_id", leagueId),
-    db.from("dynasty_pick_assets").select("season, round, original_team_id").eq("league_id", leagueId),
+    db.from("dynasty_pick_assets").select("id, season, round, original_team_id, current_team_id, used_player_id").eq("league_id", leagueId),
   ]);
-  const have = new Set((existing ?? []).map((p) => `${p.season}:${p.round}:${p.original_team_id}`));
+  let existing = found ?? [];
+  const seasons = openPickSeasons(season, stage, rules.pickYears);
+
+  // Leagues made before picks were labelled by rookie class: while a season
+  // runs, picks dated with the league's own year are really next spring's
+  // draft. Relabel every pick one year later, once (newest year first).
+  if (stage === "in_season" && existing.length && existing.every((p) => !p.used_player_id) && Math.min(...existing.map((p) => p.season)) === season) {
+    for (const yr of [...new Set(existing.map((p) => p.season))].sort((x, y) => y - x)) {
+      await db.from("dynasty_pick_assets").update({ season: yr + 1 }).eq("league_id", leagueId).eq("season", yr);
+    }
+    existing = existing.map((p) => ({ ...p, season: p.season + 1 }));
+    // The old layout kept one extra year; drop it when nobody has traded any of it.
+    const extra = existing.filter((p) => p.season > seasons[seasons.length - 1]!);
+    if (extra.length && extra.every((p) => p.original_team_id === p.current_team_id)) {
+      await db.from("dynasty_pick_assets").delete().in("id", extra.map((p) => p.id));
+      existing = existing.filter((p) => !extra.includes(p));
+    }
+  }
+  const have = new Set(existing.map((p) => `${p.season}:${p.round}:${p.original_team_id}`));
 
   const rows: {
     league_id: string;
@@ -62,8 +86,7 @@ export async function ensurePickAssets(leagueId: string) {
     original_team_id: string;
     current_team_id: string;
   }[] = [];
-  for (let y = 0; y < rules.pickYears + 1; y++) {
-    const year = season + y;
+  for (const year of seasons) {
     for (let round = 1; round <= rules.rookieRounds; round++) {
       for (const team of teams ?? []) {
         if (have.has(`${year}:${round}:${team.id}`)) continue;
@@ -101,6 +124,7 @@ export interface PickAsset {
 export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
   const db = await admin();
   const { season } = await leagueMeta(leagueId);
+  const nextClass = nextDraftClass(season, await getSeasonStage(leagueId));
   const { data } = await db
     .from("dynasty_pick_assets")
     .select("id, season, round, slot, overall_pick, original_team_id, current_team_id, used_player_id, voided")
@@ -115,7 +139,7 @@ export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
 
   return (data ?? []).map((p) => {
     const slotPct = p.slot ? (p.slot - 1) / Math.max(1, teamCount - 1) : null;
-    const out = Math.max(0, p.season - season);
+    const out = Math.max(0, p.season - nextClass);
     const range = pickRange(p.round, slotPct, out);
     return {
       id: p.id,
@@ -176,16 +200,41 @@ function shuffleWeighted(entries: { teamId: string; weight: number }[]) {
   return out;
 }
 
+/** What the offseason start saved about last season, for the rookie order. */
+export interface SeasonMeta {
+  /** Last season's final order for the draft, first pick first (before any lottery). */
+  basis?: string[];
+  /** Same, under the consolation rule. */
+  consolationBasis?: string[];
+  /** Teams that made last season's playoffs. */
+  playoffIds?: string[];
+  /** When the league rolled into this season (ISO) — trades before it belong to the season before. */
+  rolledAt?: string;
+  entered?: { teamId: string; weight: number }[];
+  result?: string[];
+  drawnAt?: string;
+}
+
+export async function seasonMeta(leagueId: string, season?: number): Promise<SeasonMeta> {
+  const db = await admin();
+  const yr = season ?? (await leagueMeta(leagueId)).season;
+  const { data } = await db.from("dynasty_seasons").select("lottery_json").eq("league_id", leagueId).eq("season", yr).maybeSingle();
+  return (data?.lottery_json && typeof data.lottery_json === "object" ? data.lottery_json : {}) as unknown as SeasonMeta;
+}
+
 /**
- * Work out the rookie draft order for a season and bind every pick asset to a
- * real slot. Order rules come from league settings; a lottery only reshuffles
- * the teams that missed the playoffs.
+ * Work out the rookie draft order for the class being drafted next and bind
+ * every pick of that class to a real slot. In the offseason the order comes
+ * from last season's final results (saved when the offseason started, since
+ * the standings are cleared); a lottery only reshuffles the teams that missed
+ * the playoffs.
  */
 export async function setRookieOrder(leagueId: string, opts?: { manualOrder?: string[] }) {
   const db = await admin();
   const { rules, season } = await assertDynasty(leagueId);
-  const { getStandings } = await import("./lineup.server");
-  const { standings } = await getStandings(leagueId);
+  const stage = await getSeasonStage(leagueId);
+  const classSeason = nextDraftClass(season, stage);
+  const meta = await seasonMeta(leagueId);
   const { data: settingsRow } = await db
     .from("league_settings")
     .select("schedule_json")
@@ -193,7 +242,23 @@ export async function setRookieOrder(leagueId: string, opts?: { manualOrder?: st
     .maybeSingle();
   const playoffTeams = Number((settingsRow?.schedule_json as { playoff_teams?: number } | null)?.playoff_teams ?? 6);
 
-  // Worst record picks first.
+  // Offseason: last season's saved finish. Mid-season (a commissioner peeking
+  // ahead): today's standings, worst record first.
+  let base = rules.orderRule === "toilet_bowl" && meta.consolationBasis?.length ? meta.consolationBasis : meta.basis;
+  let playoffIds = meta.playoffIds ?? [];
+  if (!base?.length) {
+    const { getStandings } = await import("./lineup.server");
+    const { standings } = await getStandings(leagueId);
+    const ids = standings.map((t) => t.id);
+    playoffIds = ids.slice(0, playoffTeams);
+    base = rookieOrderBasis({ standings: ids, playoffTeamIds: playoffIds });
+  }
+  const { data: teamRows } = await db.from("teams_v2").select("id").eq("league_id", leagueId);
+  const teamIds = new Set((teamRows ?? []).map((t) => t.id));
+  base = base.filter((id) => teamIds.has(id));
+  // Teams with no finish on record (added since) pick after the non-playoff teams.
+  const unranked = [...teamIds].filter((id) => !base!.includes(id));
+
   const { data: expansion } = await db
     .from("league_expansions")
     .select("new_team_ids, rookie_entry")
@@ -206,31 +271,30 @@ export async function setRookieOrder(leagueId: string, opts?: { manualOrder?: st
   const expansionIds: string[] = expansion?.new_team_ids ?? [];
   const { insertExpansionTeams } = await import("./expansion");
   const worstFirst = insertExpansionTeams(
-    [...standings].reverse().map((t) => t.id),
+    [...base.filter((id) => !expansionIds.includes(id)), ...unranked.filter((id) => !expansionIds.includes(id))],
     expansionIds,
     playoffTeams,
     (expansion?.rookie_entry as "lottery" | "reverse") ?? "lottery",
   );
   let order = worstFirst;
-  let lottery: unknown = null;
+  let lottery: { entered: { teamId: string; weight: number }[]; result: string[]; drawnAt: string } | null = null;
+  if (stage === "rookie_draft") throw new Error("The rookie draft has already started.");
+  // Mid-season this is only a look ahead from today's standings — no lottery is drawn.
+  const preview = stage === "in_season" || stage === "preseason";
 
   if (rules.orderRule === "manual" && opts?.manualOrder?.length) {
-    order = opts.manualOrder;
-  } else if (rules.orderRule === "lottery") {
-    const missed = worstFirst.slice(0, Math.max(0, worstFirst.length - playoffTeams));
-    const made = worstFirst.slice(missed.length);
+    const manual = opts.manualOrder.filter((id) => teamIds.has(id));
+    order = [...manual, ...worstFirst.filter((id) => !manual.includes(id))];
+  } else if (rules.orderRule === "lottery" && !preview) {
+    const made = worstFirst.filter((id) => playoffIds.includes(id));
+    const missed = worstFirst.filter((id) => !playoffIds.includes(id));
     const others = missed.filter((id) => !expansionIds.includes(id));
-    const weighted = missed.map((teamId) => {
-      // Expansion teams share the worst team's top odds.
-      const i = expansionIds.includes(teamId) ? 0 : others.indexOf(teamId);
-      return { teamId, weight: 1 + (others.length - 1 - i) * ((rules.lotteryWeight - 1) / Math.max(1, others.length - 1)) };
-    });
+    const weights = new Map(lotteryWeights(others, rules.lotteryWeight).map((w) => [w.teamId, w.weight]));
+    // Expansion teams share the worst team's top odds.
+    const weighted = missed.map((teamId) => ({ teamId, weight: weights.get(teamId) ?? rules.lotteryWeight }));
     const drawn = shuffleWeighted(weighted);
     order = [...drawn, ...made];
     lottery = { entered: weighted, result: drawn, drawnAt: new Date().toISOString() };
-  } else if (rules.orderRule === "toilet_bowl") {
-    // Consolation result: same as reverse standings until a bracket exists.
-    order = worstFirst;
   }
 
   const teamCount = order.length;
@@ -241,18 +305,22 @@ export async function setRookieOrder(leagueId: string, opts?: { manualOrder?: st
         .from("dynasty_pick_assets")
         .update({ slot: i + 1, overall_pick: (round - 1) * teamCount + i + 1 })
         .eq("league_id", leagueId)
-        .eq("season", season)
+        .eq("season", classSeason)
         .eq("round", round)
-        .eq("original_team_id", originalTeamId);
+        .eq("original_team_id", originalTeamId)
+        .is("used_player_id", null);
     }
   }
 
+  // Keep what the offseason start saved (final order, rollover time) next to the draw.
+  const { entered: _e, result: _r, drawnAt: _d, ...kept } = meta;
   await db.from("dynasty_seasons").upsert(
     {
       league_id: leagueId,
       season,
-      stage: "order_set",
-      lottery_json: lottery as never,
+      // Setting the order mid-season is only a preview; the stage moves in the offseason.
+      stage: preview ? stage : "order_set",
+      lottery_json: { ...kept, ...(lottery ?? {}) } as never,
       order_json: order as never,
       updated_at: new Date().toISOString(),
     },
@@ -293,21 +361,32 @@ export async function rookieBoard(leagueId: string, season: number, limit = 400)
 
 /**
  * Start the yearly rookie draft. Order comes straight from the pick assets, so
- * every traded pick lands with whoever owns it now. Rosters are untouched.
+ * every traded pick lands with whoever owns it now. Rosters are untouched, and
+ * the draft it replaces (the startup or last year's rookie draft) is saved to
+ * History first.
  */
 export async function startRookieDraft(leagueId: string, secondsPerPick?: number) {
   const db = await admin();
   const { rules, season } = await assertDynasty(leagueId);
   const stage = await getSeasonStage(leagueId);
-  if (stage === "in_season") throw new Error("Finish the season and roll the league over first.");
+  if (stage === "in_season") throw new Error("Finish the season and start the offseason first.");
+  if (stage === "preseason") throw new Error("This year's rookie draft is already done.");
+  const { data: running } = await db.from("drafts").select("id, kind, season, status").eq("league_id", leagueId).maybeSingle();
+  if (running && running.kind === "rookie" && running.season === season && running.status !== "complete") return running as { id: string };
 
-  await refreshRookieClass(season);
+  const cls = await refreshRookieClass(season);
   const picks = (await listPickAssets(leagueId)).filter((p) => p.season === season && !p.used && p.slot !== null);
   if (picks.length === 0) throw new Error("Set the rookie draft order before starting.");
+  if (cls.saved < picks.length) {
+    throw new Error(`Only ${cls.saved} rookies are in the player pool so far and the draft has ${picks.length} picks. The class fills in after the NFL draft in late April — try again then.`);
+  }
   picks.sort((a, b) => a.round - b.round || (a.slot ?? 0) - (b.slot ?? 0));
 
+  // The draft table holds one draft per league: save the old one before it goes.
+  if (running) await (await import("./dynasty-season.server")).archiveDraft(leagueId, running.season ?? season - 1);
   await db.from("drafts").delete().eq("league_id", leagueId);
   const seconds = secondsPerPick ?? rules.rookieSecondsPerPick;
+  const { pickDeadline } = await import("./draft-rules");
 
   const { data: draft } = await db
     .from("drafts")
@@ -321,7 +400,7 @@ export async function startRookieDraft(leagueId: string, secondsPerPick?: number
       seconds_per_pick: seconds,
       current_overall_pick: 1,
       current_team_id: picks[0]!.currentTeamId,
-      pick_expires_at: new Date(Date.now() + seconds * 1000).toISOString(),
+      pick_expires_at: new Date(pickDeadline(Date.now(), seconds)).toISOString(),
       started_at: new Date().toISOString(),
     })
     .select("*")
@@ -340,10 +419,12 @@ export async function startRookieDraft(leagueId: string, secondsPerPick?: number
 
   await db.from("leagues").update({ status: "drafting" }).eq("id", leagueId);
   await setSeasonStage(leagueId, "rookie_draft");
+  const n = await import("./notify.server");
+  await n.notifyDraftState({ leagueId, state: "live" }).catch(() => null);
   return draft;
 }
 
-/* ---------------- Offseason rollover ---------------- */
+/* ---------------- Offseason ---------------- */
 
 export async function getSeasonStage(leagueId: string): Promise<OffseasonStage> {
   const db = await admin();
@@ -369,68 +450,99 @@ export async function setSeasonStage(leagueId: string, stage: OffseasonStage) {
 
 /**
  * Move the league to the next offseason stage, doing that stage's work:
- * rollover ticks contracts and tops up pick assets, order_set runs the order,
- * preseason opens waivers again.
+ *   season → offseason: save the season to History, clear it, move to the new
+ *     year (dynasty-season.server startOffseason)
+ *   → order set: work out the rookie order
+ *   → rookie draft: start it
+ *   → preseason: once the rookie draft is over
+ *   → season: check roster limits, make the schedule, open the season
+ * `force` (test leagues only) skips the "season must be finished" check so an
+ * offseason can be rehearsed.
  */
-export async function advanceOffseason(leagueId: string) {
+export async function advanceOffseason(leagueId: string, opts?: { force?: boolean }) {
   const db = await admin();
-  const { rules, season } = await assertDynasty(leagueId);
+  await assertDynasty(leagueId);
   const current = await getSeasonStage(leagueId);
-  const next = STAGE_ORDER[Math.min(STAGE_ORDER.length - 1, STAGE_ORDER.indexOf(current) + 1)]!;
+  const season = await import("./dynasty-season.server");
 
-  if (next === "rollover") {
-    // Rosters already persist; tick contracts down and refresh the pick window.
-    if (rules.contractsEnabled) {
-      const { data: contracts } = await db
-        .from("player_contracts")
-        .select("id, years_remaining")
-        .eq("league_id", leagueId)
-        .eq("status", "active");
-      for (const c of contracts ?? []) {
-        const years = Math.max(0, c.years_remaining - 1);
-        await db
-          .from("player_contracts")
-          .update({ years_remaining: years, status: years === 0 ? "expiring" : "active" })
-          .eq("id", c.id);
-      }
-    }
-    await ensurePickAssets(leagueId);
+  if (current === "in_season") {
+    await season.startOffseason(leagueId, opts);
+    return { stage: "rollover" as OffseasonStage };
   }
-
-  if (next === "order_set") await setRookieOrder(leagueId);
-
-  if (next === "preseason") {
-    await db.from("leagues").update({ season_year: season + 1, status: "in_season" }).eq("id", leagueId);
-    await ensurePickAssets(leagueId);
+  if (current === "rollover") return setSeasonStage(leagueId, "cut_resign");
+  if (current === "cut_resign") {
+    await setRookieOrder(leagueId);
+    return { stage: "order_set" as OffseasonStage };
   }
-
-  await setSeasonStage(leagueId, next);
-  return { stage: next };
+  if (current === "order_set") {
+    await startRookieDraft(leagueId);
+    return { stage: "rookie_draft" as OffseasonStage };
+  }
+  if (current === "rookie_draft") {
+    const { data: draft } = await db.from("drafts").select("status, kind").eq("league_id", leagueId).maybeSingle();
+    if (draft?.kind === "rookie" && draft.status !== "complete") throw new Error("The rookie draft is still running. It moves to preseason on its own when the last pick is in.");
+    await db.from("leagues").update({ status: "complete" }).eq("id", leagueId);
+    return setSeasonStage(leagueId, "preseason");
+  }
+  await season.startSeason(leagueId);
+  return { stage: "in_season" as OffseasonStage };
 }
 
 /** Step the league back one stage when the commissioner moved too early. */
 export async function rewindOffseason(leagueId: string) {
   const current = await getSeasonStage(leagueId);
+  if (current === "in_season") throw new Error("The season is running — there's nothing to step back to.");
+  if (current === "rollover") throw new Error("Starting the offseason can't be undone: last season is already saved and cleared.");
+  if (current === "rookie_draft") {
+    const db = await admin();
+    const { data: draft } = await db.from("drafts").select("status, kind").eq("league_id", leagueId).maybeSingle();
+    if (draft?.kind === "rookie") throw new Error("The rookie draft has started. Pause it from the draft room instead.");
+  }
+  if (current === "preseason") throw new Error("The rookie draft is done. Start the season when everyone is ready.");
   const prev = STAGE_ORDER[Math.max(0, STAGE_ORDER.indexOf(current) - 1)]!;
   return setSeasonStage(leagueId, prev);
 }
 
+/**
+ * In a dynasty league the incoming rookie class belongs to the rookie draft.
+ * From the end of the season until that draft is over, first-year players
+ * can't be picked up off the wire.
+ */
+export async function assertNotLockedRookie(leagueId: string, playerId: string) {
+  const db = await admin();
+  const { data: league } = await db.from("leagues").select("league_format, status").eq("id", leagueId).maybeSingle();
+  if (league?.league_format !== "dynasty") return;
+  const stage = await getSeasonStage(leagueId);
+  const offseason = stage === "rollover" || stage === "cut_resign" || stage === "order_set" || stage === "rookie_draft" || (stage === "in_season" && league.status === "complete");
+  if (!offseason) return;
+  const { data: p } = await db.from("nfl_players").select("years_exp").eq("id", playerId).maybeSingle();
+  if (p && (p.years_exp ?? 1) === 0) throw new Error("Rookies can't be added until the rookie draft is over.");
+}
+
 /* ---------------- Rookie class ---------------- */
 
-/** Pull this year's real NFL rookies from our cached player table. */
+/**
+ * Pull this year's real NFL rookies from our cached player table, ranked by
+ * the dynasty trade market where it has a value for them (superflex and 1-QB
+ * averaged) and by the player feed's own order otherwise.
+ */
 export async function refreshRookieClass(season?: number) {
   const db = await admin();
   const year = season ?? new Date().getFullYear();
-  const { data: players } = await db
-    .from("nfl_players")
-    .select("id, full_name, position, nfl_team, years_exp, search_rank, adp_ppr, proj_ppr")
-    .eq("is_fantasy", true)
-    .eq("years_exp", 0)
-    .limit(500);
+  const [{ data: players }, market] = await Promise.all([
+    db
+      .from("nfl_players")
+      .select("id, full_name, position, nfl_team, years_exp, search_rank, adp_ppr, proj_ppr")
+      .eq("is_fantasy", true)
+      .eq("years_exp", 0)
+      .limit(500),
+    dynastyValueMap().catch(() => new Map<string, { value: number; sf: number }>()),
+  ]);
+  const worth = (id: string) => { const m = market.get(id); return m ? (Number(m.value) + Number(m.sf)) / 2 : 0; };
 
   const ranked = (players ?? [])
     .filter((p) => ["QB", "RB", "WR", "TE"].includes(p.position ?? ""))
-    .sort((a, b) => (a.search_rank ?? 9999) - (b.search_rank ?? 9999));
+    .sort((a, b) => worth(b.id) - worth(a.id) || (a.search_rank ?? 9999) - (b.search_rank ?? 9999));
 
   const rows = ranked.map((p, i) => ({
     season: year,
@@ -642,6 +754,21 @@ async function playerNames(ids: string[]) {
   return out;
 }
 
+/** Remove players from every taxi squad in the league (they were dropped, traded or moved). */
+export async function clearTaxi(leagueId: string, playerIds: string[]) {
+  const ids = playerIds.filter(Boolean);
+  if (!ids.length) return;
+  const db = await admin();
+  await db.from("taxi_spots").delete().eq("league_id", leagueId).in("player_id", ids);
+  (await import("./lineup.server")).forgetTaxi(leagueId);
+}
+
+/**
+ * Stash a young player on the taxi squad or promote him back. A stashed player
+ * doesn't use a roster spot and can't be in a lineup, so stashing takes him out
+ * of this week's lineup (not allowed once he has played as a starter this
+ * week), and promoting needs an open roster spot.
+ */
 export async function setTaxi(leagueId: string, teamId: string, playerId: string, on: boolean) {
   const db = await admin();
   const { rules } = await assertDynasty(leagueId);
@@ -650,36 +777,63 @@ export async function setTaxi(leagueId: string, teamId: string, playerId: string
     const { data: lg } = await db.from("leagues").select("status").eq("id", leagueId).maybeSingle();
     if (lg?.status === "in_season") throw new Error("Taxi squads are locked during the season.");
   }
+  const lineup = await import("./lineup.server");
+  const [{ data: roster }, { data: taxiRows }] = await Promise.all([
+    db.from("roster_spots").select("player_id").eq("league_id", leagueId).eq("team_id", teamId),
+    db.from("taxi_spots").select("id, player_id").eq("league_id", leagueId).eq("team_id", teamId),
+  ]);
+  const owned = new Set((roster ?? []).map((r) => r.player_id));
+  // Rows for players who left the team some other way are dead; clear them so they don't use a taxi spot.
+  const dead = (taxiRows ?? []).filter((t) => !owned.has(t.player_id));
+  if (dead.length) await db.from("taxi_spots").delete().in("id", dead.map((t) => t.id));
+  const taxi = (taxiRows ?? []).filter((t) => owned.has(t.player_id));
+  if (!owned.has(playerId)) throw new Error("That player is not on your roster.");
+
   if (!on) {
+    if (taxi.some((t) => t.player_id === playerId)) {
+      const { getLeagueSettings } = await import("./engine.server");
+      const settings = await getLeagueSettings(leagueId);
+      const limit = settings.slots.reduce((sum, s) => sum + s.count, 0);
+      const active = owned.size - taxi.length;
+      if (active >= limit) throw new Error("Your roster is full — drop or trade someone before promoting him.");
+    }
     await db.from("taxi_spots").delete().eq("league_id", leagueId).eq("player_id", playerId);
+    lineup.forgetTaxi(leagueId);
+    await lineup.seatNewPlayers(leagueId, [teamId]).catch(() => null);
     return { on: false };
   }
-  const { count } = await db
-    .from("taxi_spots")
-    .select("id", { count: "exact", head: true })
-    .eq("league_id", leagueId)
-    .eq("team_id", teamId);
-  if ((count ?? 0) >= rules.taxiSize) throw new Error(`Your taxi squad is full (${rules.taxiSize}).`);
+  if (taxi.some((t) => t.player_id === playerId)) return { on: true };
+  if (taxi.length >= rules.taxiSize) throw new Error(`Your taxi squad is full (${rules.taxiSize}).`);
 
-  const [{ data: owned }, { data: player }] = await Promise.all([
-    db.from("roster_spots").select("id").eq("league_id", leagueId).eq("team_id", teamId).eq("player_id", playerId).maybeSingle(),
-    db.from("nfl_players").select("years_exp").eq("id", playerId).maybeSingle(),
-  ]);
-  if (!owned) throw new Error("That player is not on your roster.");
+  const { data: player } = await db.from("nfl_players").select("years_exp").eq("id", playerId).maybeSingle();
   if ((player?.years_exp ?? 99) >= rules.taxiMaxYears + 1) {
     throw new Error(`Only players in their first ${rules.taxiMaxYears} season(s) can sit on the taxi squad.`);
   }
+  // He can't be stashed after playing in the starting lineup this week.
+  const { season, week } = await lineup.currentWeek();
+  const { data: lineups } = await db.from("lineups").select("id").eq("league_id", leagueId).eq("team_id", teamId).eq("week", week);
+  if (lineups?.length) {
+    const { data: seat } = await db.from("lineup_slots").select("slot_type").in("lineup_id", lineups.map((l) => l.id)).eq("player_id", playerId).maybeSingle();
+    if (seat && seat.slot_type !== "BN" && seat.slot_type !== "IR") {
+      const row = (await lineup.rosterWithPoints(leagueId, [teamId], season, week)).get(teamId)?.find((p) => p.id === playerId);
+      if (row && (row.gameStatus === "in" || row.gameStatus === "post")) throw new Error("He already played in your lineup this week — stash him after the week ends.");
+    }
+  }
 
   await db.from("taxi_spots").insert({ league_id: leagueId, team_id: teamId, player_id: playerId });
+  lineup.forgetTaxi(leagueId);
+  await lineup.releaseFromLineups(leagueId, [playerId], teamId);
   return { on: true };
 }
 
 export async function listTaxi(leagueId: string) {
   const db = await admin();
-  const { data } = await db
-    .from("taxi_spots")
-    .select("id, team_id, player_id")
-    .eq("league_id", leagueId);
+  const [{ data: all }, { data: roster }] = await Promise.all([
+    db.from("taxi_spots").select("id, team_id, player_id").eq("league_id", leagueId),
+    db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId),
+  ]);
+  const on = new Set((roster ?? []).map((r) => `${r.team_id}:${r.player_id}`));
+  const data = (all ?? []).filter((t) => on.has(`${t.team_id}:${t.player_id}`));
   const names = await playerNames((data ?? []).map((t) => t.player_id));
   return (data ?? []).map((t) => {
     const p = names.get(t.player_id);
@@ -792,11 +946,15 @@ export async function dynastyOverview(leagueId: string, userId: string) {
     rules.contractsEnabled ? listContracts(leagueId) : Promise.resolve([]),
   ]);
 
+  const { data: lg } = await db.from("leagues").select("is_test_league").eq("id", leagueId).maybeSingle();
   return {
     enabled: true as const,
     format,
     rules,
     season,
+    /** The rookie class drafted next — the first year of picks on the board. */
+    nextClass: nextDraftClass(season, stage),
+    isTest: Boolean(lg?.is_test_league),
     stage,
     myTeamId: myTeam?.id ?? null,
     picks,

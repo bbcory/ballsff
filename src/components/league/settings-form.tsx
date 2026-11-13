@@ -273,11 +273,14 @@ export function LeagueSettingsForm({
               {[[60, "1 min"], [90, "90s"], [120, "2 min"], [3600, "1 hour"], [14400, "4 hours"], [28800, "8 hours"], [86400, "24 hours"]].map(([s, l]) => <option key={s} value={s}>{l}</option>)}
             </select>
           </Row>
+          {value.dynasty.rookieSecondsPerPick >= 3600 && (
+            <p className="text-[11px] text-muted-foreground">Clocks of an hour or more only run 8 AM – 11 PM Eastern, so nobody is auto-picked overnight.</p>
+          )}
           <Row label="Rookie draft order">
             <select className={selectClass} value={value.dynasty.orderRule} onChange={(e) => set({ dynasty: { ...value.dynasty, orderRule: e.target.value as never } })}>
               <option value="reverse">Reverse standings</option>
               <option value="lottery">Lottery (non-playoff)</option>
-              <option value="toilet_bowl">Consolation bracket</option>
+              <option value="toilet_bowl">Consolation (most playoff-week points)</option>
               <option value="manual">Commissioner sets</option>
             </select>
           </Row>

@@ -14,7 +14,10 @@ import { leagueSettingsQuery } from "@/lib/engine-queries";
 
 import type { DraftRoomTeam } from "@/lib/draft-room.functions";
 
-const SECONDS_CHOICES = [30, 45, 60, 90, 120, 180, 300];
+import { FAST_CLOCKS, SLOW_CLOCKS, SLOW_CLOCK_SECONDS, clockLabel } from "@/lib/draft-rules";
+import { rosterSize } from "@/lib/league-settings";
+
+const SECONDS_CHOICES = [...FAST_CLOCKS, ...SLOW_CLOCKS];
 const BID_SECONDS_CHOICES = [10, 15, 20, 30, 45, 60];
 
 export type DraftStartOptions = { auction: { budget: number } | null };
@@ -51,6 +54,10 @@ export function DraftSetup({
 
   const { activeLeagueId } = useActiveLeague();
   const { data: settingsData } = useQuery(leagueSettingsQuery(activeLeagueId));
+  const st = settingsData?.settings;
+  const dynastyStartup = st?.format === "dynasty" && !isDynasty;
+  const spots = st ? rosterSize(st.slots) : 0;
+  const taxi = st?.format === "dynasty" && st.dynasty.taxiEnabled ? st.dynasty.taxiSize : 0;
   // Start from the league's saved draft rules instead of fixed numbers.
   useEffect(() => {
     const d = settingsData?.settings?.draft;
@@ -106,6 +113,16 @@ export function DraftSetup({
           </p>
         )}
 
+        {isCommish && !isDynasty && allowAuction && !auction && seconds >= SLOW_CLOCK_SECONDS && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Slow draft: the clock only runs 8 AM – 11 PM Eastern, so nobody is auto-picked overnight. Managers get an alert when they're up.
+          </p>
+        )}
+        {isCommish && !isDynasty && dynastyStartup && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Startup draft: every player is available, rookies included. Your roster holds {spots} players{taxi > 0 ? ` plus ${taxi} taxi spots` : ""}, so {spots + taxi} rounds fills every team{rounds > spots + taxi ? ` — ${rounds} rounds is more than a team can hold` : ""}.
+          </p>
+        )}
         {isCommish && (
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="block">
@@ -113,9 +130,9 @@ export function DraftSetup({
               <input
                 type="number"
                 min={1}
-                max={30}
+                max={40}
                 value={rounds}
-                onChange={(e) => setRounds(Math.max(1, Math.min(30, Number(e.target.value) || 15)))}
+                onChange={(e) => setRounds(Math.max(1, Math.min(40, Number(e.target.value) || 15)))}
                 className="num h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm"
               />
             </label>
@@ -128,7 +145,7 @@ export function DraftSetup({
               >
                 {(auction ? BID_SECONDS_CHOICES : SECONDS_CHOICES).map((s) => (
                   <option key={s} value={s}>
-                    {s}s
+                    {clockLabel(s)}
                   </option>
                 ))}
               </select>

@@ -16,7 +16,7 @@ export async function rankedNflDraftPool(leagueId: string): Promise<RankedDraftP
   const settings = await getLeagueSettings(leagueId);
   const { currentWeek } = await import("./lineup.server");
   const state = await currentWeek();
-  const key = `draft-board-v3:${leagueId}:${state.season}:${state.week}:${JSON.stringify(settings)}`;
+  const key = `draft-board-v4:${leagueId}:${state.season}:${state.week}:${JSON.stringify(settings)}`;
   return durableLab(key, 60_000, 60_000, async () => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const players = [];

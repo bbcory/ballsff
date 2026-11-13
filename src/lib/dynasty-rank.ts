@@ -56,6 +56,107 @@ export function dynastyAgeMultiplier(curveKey: string, age: number | null | unde
   return Math.min(1.7, Math.max(0.25, mult));
 }
 
+/* ---------------- Durability ---------------- */
+
+/** Regular-season games a player appeared in, out of the games his team played. */
+export interface SeasonGames { season: number; played: number; possible: number }
+
+/** Share of games a typical fantasy starter plays; the baseline nobody is punished for. */
+export const TYPICAL_AVAILABILITY = 0.9;
+
+/**
+ * Which seasons count toward durability, from raw game-line counts. A stat
+ * line only exists when a player touched the ball, so a backup's quiet weeks
+ * look like missed games. A season counts only when he was a regular in it
+ * (6+ games) or the season before it (8+ games — he was established, then
+ * missed time). His first counted season starts at his first game, so a late
+ * debut isn't read as an injury. A season with no games at all counts as fully
+ * missed only for an established player.
+ */
+export function regularSeasons(raw: { season: number; played: number; teamGames: number; debut: number | null; weeks: number[] }[]): SeasonGames[] {
+  const sorted = [...raw].sort((a, b) => a.season - b.season);
+  const out: SeasonGames[] = [];
+  let prevPlayed = 0;
+  let any = false;
+  for (const r of sorted) {
+    const regular = r.played >= 6 || prevPlayed >= 8;
+    if (regular && r.teamGames > 0) {
+      let possible = r.teamGames;
+      if (!any && r.debut !== null && prevPlayed < 8) possible = r.weeks.filter((w) => w >= r.debut!).length || r.played;
+      out.push({ season: r.season, played: r.played, possible: Math.max(possible, r.played) });
+      any = true;
+    }
+    prevPlayed = r.played;
+  }
+  return out;
+}
+
+/**
+ * How available a player has been over his last three seasons. The newest
+ * season counts most (50 / 30 / 20), and the result is pulled toward the
+ * typical 90% by ten "ordinary" games so one short season can't sink a player.
+ */
+export function availability(history: SeasonGames[]) {
+  const recent = [...history].filter((h) => h.possible > 0).sort((a, b) => b.season - a.season).slice(0, 3);
+  const weights = [0.5, 0.3, 0.2];
+  let played = 0.3 * 10 * TYPICAL_AVAILABILITY;
+  let possible = 0.3 * 10;
+  let missed = 0;
+  let games = 0;
+  recent.forEach((h, i) => {
+    const got = Math.min(h.played, h.possible);
+    played += weights[i]! * got;
+    possible += weights[i]! * h.possible;
+    missed += h.possible - got;
+    games += h.possible;
+  });
+  return { rate: played / possible, missed, games, seasons: recent.length };
+}
+
+/**
+ * Dynasty value multiplier for durability: 1.0 for a typical record, a small
+ * bonus for an iron man (up to +3%), and up to −20% for a player who keeps
+ * missing time. A player currently on IR / out for the year takes a further
+ * small cut, since part of his prime is already gone.
+ */
+export function durabilityMultiplier(history: SeasonGames[], injuryStatus?: string | null) {
+  const a = availability(history);
+  let mult = Math.pow(a.rate / TYPICAL_AVAILABILITY, 0.75);
+  if (/^(IR|PUP|NFI)$/i.test((injuryStatus ?? "").trim())) mult *= 0.97;
+  return Math.min(1.03, Math.max(0.8, mult));
+}
+
+/**
+ * Our side of the dynasty score, before blending with the trade market:
+ * points per game above what a waiver-level starter at the position scores
+ * (plus a sliver of raw scoring so young backups aren't all zero), carried
+ * forward on the age curve and trimmed for durability.
+ */
+export function dynastyModelValue(opts: { rate: number; replacement: number; ageMult: number; durability: number; position: string }) {
+  const above = Math.max(0, opts.rate - opts.replacement) + 0.12 * Math.max(0, opts.rate);
+  const streamer = opts.position === "K" || opts.position === "DEF" ? 0.25 : 1;
+  return above * opts.ageMult * opts.durability * streamer;
+}
+
+/** Site-admin adjustment, −40%..+40% of a player's blended score. */
+export function clampAdjust(pct: unknown) {
+  const n = Math.round(Number(pct) || 0);
+  return Math.max(-40, Math.min(40, n));
+}
+
+/** Short reasons shown under a player on the dynasty board. */
+export function dynastyNotes(r: { position: string; age: number | null; ageMult: number; durability: number; missed: number; games: number; marketRank: number | null; modelRank: number; adjust: number }): string[] {
+  const out: string[] = [];
+  if (r.ageMult >= 1.08) out.push("Years of prime ahead");
+  else if (r.ageMult <= 0.8 && r.age) out.push(`Age ${r.age}: fewer prime years left`);
+  if (r.durability <= 0.95 && r.games > 0) out.push(`Missed ${r.missed} of his last ${r.games} games`);
+  else if (r.durability >= 1.02 && r.games >= 30) out.push("Rarely misses a game");
+  if (r.marketRank !== null && r.modelRank - r.marketRank >= 12) out.push("Trade market is higher on him than our model");
+  if (r.marketRank !== null && r.marketRank - r.modelRank >= 12) out.push("Our model is higher on him than the trade market");
+  if (r.adjust) out.push(`BB adjustment ${r.adjust > 0 ? "+" : ""}${r.adjust}%`);
+  return out;
+}
+
 export function nbaCurveKey(positions: string[]) {
   return positions.length === 1 && positions[0] === "C" ? "NBA_C" : "NBA";
 }
@@ -73,4 +174,13 @@ export interface DynastyRankRow {
   market: number | null;
   model: number;
   ageMult: number;
+  /** Football only: durability multiplier and the games behind it. */
+  durability?: number;
+  missed?: number;
+  games?: number;
+  marketRank?: number | null;
+  modelRank?: number;
+  /** Site-admin adjustment in percent (0 = none). */
+  adjust?: number;
+  notes?: string[];
 }

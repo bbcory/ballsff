@@ -216,6 +216,11 @@ export async function buildTradeHistory(leagueId: string): Promise<TradeHistory>
     db.from("teams_v2").select("id, name, logo_url").eq("league_id", leagueId),
     db.from("trade_retros").select("trade_id, narrative").eq("league_id", leagueId),
   ]);
+  // A league that has rolled into a new season only grades this season's trades here; earlier ones live in History.
+  const { data: lgYear } = await db.from("leagues").select("season_year").eq("id", leagueId).maybeSingle();
+  const { data: ds } = lgYear?.season_year ? await db.from("dynasty_seasons").select("lottery_json").eq("league_id", leagueId).eq("season", lgYear.season_year).maybeSingle() : { data: null };
+  const rolledAt = (ds?.lottery_json as { rolledAt?: string } | null)?.rolledAt ?? null;
+  if (rolledAt && trades) for (let i = trades.length - 1; i >= 0; i--) if (String(trades[i]!.resolved_at ?? trades[i]!.created_at) < rolledAt) trades.splice(i, 1);
   const tradeIds = (trades ?? []).map((t) => t.id);
   const items: { trade_id: string; player_id: string | null; from_team_id: string; to_team_id: string }[] = [];
   for (const part of chunks(tradeIds)) {

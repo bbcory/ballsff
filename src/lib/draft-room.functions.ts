@@ -145,8 +145,9 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       isDynasty: isDynastyFormat(normalizeFormat(null, leagueRow.data?.league_format ?? null)),
       // A brand-new dynasty league runs a full startup draft first; rookie
       // drafts only take over once a draft has been completed.
+      // Keeper leagues redraft every year (keepers fill their rounds), so only true dynasty leagues switch.
       rookieMode:
-        isDynastyFormat(normalizeFormat(null, leagueRow.data?.league_format ?? null)) &&
+        normalizeFormat(null, leagueRow.data?.league_format ?? null) === "dynasty" &&
         !!d &&
         (String(d["status"]) === "complete" || d["kind"] === "rookie"),
       now: new Date().toISOString(),

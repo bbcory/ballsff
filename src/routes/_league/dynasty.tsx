@@ -16,14 +16,16 @@ import {
   buildPickAssets,
   runRookieOrder,
   savePlayerContract,
-  startRookieDraftFn,
-  syncDynastyValues,
+    syncDynastyValues,
   syncRookieClass,
   toggleTaxiSpot,
 } from "@/lib/dynasty.functions";
+import { askConfirm } from "@/components/confirm-host";
 import {
   STAGE_HINTS,
   STAGE_LABELS,
+  STAGE_NEXT,
+  STAGE_ORDER,
   WINDOW_LABELS,
   WINDOW_TONES,
   pickLabel,
@@ -79,13 +81,25 @@ function DynastyPage() {
       .catch((e: Error) => toast.error(e.message));
 
   const stageMove = useMutation({
-    mutationFn: (direction: "next" | "back") => advanceDynastyStage({ data: { leagueId: leagueId!, direction } }),
+    mutationFn: (v: { direction: "next" | "back"; force?: boolean }) => advanceDynastyStage({ data: { leagueId: leagueId!, direction: v.direction, force: v.force ?? false } }),
     onSuccess: (r) => {
-      toast.success(`Moved to ${STAGE_LABELS[r.stage as OffseasonStage]}`);
+      toast.success(`Now: ${STAGE_LABELS[r.stage as OffseasonStage]}`);
       invalidate();
+      void qc.invalidateQueries({ queryKey: ["lore"] });
+      if (r.stage === "rookie_draft") void navigate({ to: "/draft" });
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  const goNext = async (from: OffseasonStage, force = false) => {
+    const step = STAGE_NEXT[from];
+    const ok = await askConfirm({
+      title: `${step.label}?`,
+      description: force ? `Test league: this skips the check that the season is finished. ${step.confirm}` : step.confirm,
+      confirmLabel: step.label,
+      ...(step.final ? { destructive: true } : {}),
+    });
+    if (ok) stageMove.mutate({ direction: "next", force });
+  };
 
   const myPicks = useMemo(
     () => (data?.enabled ? data.picks.filter((p) => p.currentTeamId === data.myTeamId && !p.used) : []),
@@ -117,6 +131,7 @@ function DynastyPage() {
   }
 
   const stage = (data.stage ?? "in_season") as OffseasonStage;
+  const nextClass = data.nextClass ?? season;
 
   return (
     <div className="space-y-3">
@@ -127,54 +142,68 @@ function DynastyPage() {
       />
 
       {/* Offseason calendar */}
-      <div className="panel space-y-2 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase text-muted-foreground">Right now</p>
-            <p className="font-display text-lg uppercase">{STAGE_LABELS[stage]}</p>
-            <p className="text-xs text-muted-foreground">{STAGE_HINTS[stage]}</p>
-          </div>
-          {isCommish && (
-            <div className="flex shrink-0 gap-1.5">
-              <Button size="sm" variant="outline" onClick={() => stageMove.mutate("back")} disabled={stageMove.isPending}>
-                <Undo2 className="h-3.5 w-3.5" />
-              </Button>
-              <Button size="sm" onClick={() => stageMove.mutate("next")} disabled={stageMove.isPending}>
-                Next <ArrowRight className="ml-1 h-3.5 w-3.5" />
-              </Button>
-            </div>
-          )}
+      <div className="panel space-y-3 p-4">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase text-muted-foreground">Right now · step {STAGE_ORDER.indexOf(stage) + 1} of {STAGE_ORDER.length}</p>
+          <p className="font-display text-lg uppercase">{STAGE_LABELS[stage]}</p>
+          <p className="text-xs text-muted-foreground">{STAGE_HINTS[stage]}</p>
         </div>
+        <ol className="flex gap-1">
+          {STAGE_ORDER.map((st, i) => (
+            <li key={st} title={STAGE_LABELS[st]} className={`h-1.5 flex-1 rounded-full ${i <= STAGE_ORDER.indexOf(stage) ? "bg-primary" : "bg-surface-2"}`} />
+          ))}
+        </ol>
 
         {isCommish && (
-          <div className="flex flex-wrap gap-1.5 border-t border-border pt-2">
-            <Button size="sm" variant="outline" onClick={() => run(() => buildPickAssets({ data: { leagueId } }), "Pick board topped up")}>
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Top up picks
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => run(() => runRookieOrder({ data: { leagueId } }), "Rookie order set")}>
-              <Dice5 className="mr-1.5 h-3.5 w-3.5" /> Set order
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => run(() => syncRookieClass({ data: { leagueId, season } }), "Rookie class refreshed")}>
-              Refresh rookies
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => run(() => syncDynastyValues({ data: { leagueId } }), "Values refreshed")}>
-              Refresh values
-            </Button>
-            {(stage === "order_set" || stage === "rookie_draft") && (
-              <Button
-                size="sm"
-                onClick={() =>
-                  startRookieDraftFn({ data: { leagueId } })
-                    .then(() => navigate({ to: "/draft" }))
-                    .catch((e: Error) => toast.error(e.message))
-                }
-              >
-                <Sparkles className="mr-1.5 h-3.5 w-3.5" /> Open rookie draft
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="text-[10px] font-bold uppercase text-muted-foreground">Commissioner</p>
+            <div className="flex flex-wrap gap-1.5">
+              <Button size="sm" onClick={() => void goNext(stage)} disabled={stageMove.isPending}>
+                {stageMove.isPending ? "Working…" : STAGE_NEXT[stage].label} <ArrowRight className="ml-1 h-3.5 w-3.5" />
               </Button>
-            )}
+              {(stage === "cut_resign" || stage === "order_set") && (
+                <Button size="sm" variant="outline" onClick={() => stageMove.mutate({ direction: "back" })} disabled={stageMove.isPending}>
+                  <Undo2 className="mr-1.5 h-3.5 w-3.5" /> Back a step
+                </Button>
+              )}
+              {stage === "in_season" && data.isTest && (
+                <Button size="sm" variant="outline" onClick={() => void goNext(stage, true)} disabled={stageMove.isPending}>
+                  Rehearse the offseason (test league)
+                </Button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {stage !== "rookie_draft" && (
+                <Button size="sm" variant="outline" onClick={() => run(() => runRookieOrder({ data: { leagueId } }), stage === "in_season" || stage === "preseason" ? "Projected order updated from today's standings" : "Rookie order set")}>
+                  <Dice5 className="mr-1.5 h-3.5 w-3.5" /> {stage === "in_season" || stage === "preseason" ? "Project the rookie order" : "Set order"}
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => run(() => buildPickAssets({ data: { leagueId } }), "Pick board topped up")}>
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Top up picks
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => run(() => syncRookieClass({ data: { leagueId, season: nextClass } }), "Rookie class refreshed")}>
+                Refresh rookies
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => run(() => syncDynastyValues({ data: { leagueId } }), "Values refreshed")}>
+                Refresh values
+              </Button>
+              {stage === "rookie_draft" && (
+                <Button size="sm" onClick={() => navigate({ to: "/draft" })}>
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5" /> Go to the rookie draft
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </div>
+
+      {isCommish && data.rules.orderRule === "manual" && (stage === "rollover" || stage === "cut_resign" || stage === "order_set") && (
+        <ManualOrder
+          teams={teams.map((t) => ({ id: t.id, name: t.name }))}
+          start={data.picks.filter((p) => p.season === nextClass && p.round === 1 && p.slot).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((p) => p.originalTeamId)}
+          onSave={(order) => run(() => runRookieOrder({ data: { leagueId, manualOrder: order } }), "Rookie order saved")}
+        />
+      )}
 
       {/* My picks */}
       <div className="panel p-4">
@@ -212,8 +241,8 @@ function DynastyPage() {
       </div>
 
       {tab === "Teams" && <TeamsTab profiles={data.profiles} myTeamId={data.myTeamId} />}
-      {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={season} />}
-      {tab === "Rookies" && <RookiesTab season={season} />}
+      {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={nextClass} />}
+      {tab === "Rookies" && <RookiesTab season={nextClass} />}
       {tab === "Expansion" && <ExpansionPanel leagueId={leagueId} isCommish={isCommish} />}
       {tab === "My squad" && (
         <MySquadTab
@@ -225,6 +254,36 @@ function DynastyPage() {
           onDone={invalidate}
         />
       )}
+    </div>
+  );
+}
+
+/** Commissioner-set rookie order: arrange the teams first pick to last, then save. */
+function ManualOrder({ teams, start, onSave }: { teams: { id: string; name: string }[]; start: string[]; onSave: (order: string[]) => void }) {
+  const initial = [...start.filter((id) => teams.some((t) => t.id === id)), ...teams.map((t) => t.id).filter((id) => !start.includes(id))];
+  const [order, setOrder] = useState<string[]>(initial);
+  useEffect(() => setOrder(initial), [teams.length, start.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const move = (i: number, dir: -1 | 1) => {
+    const j = i + dir;
+    if (j < 0 || j >= order.length) return;
+    const next = [...order];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    setOrder(next);
+  };
+  return (
+    <div className="panel space-y-2 p-4">
+      <p className="text-[10px] font-bold uppercase text-muted-foreground">Rookie draft order · you set it</p>
+      <ol className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+        {order.map((id, i) => (
+          <li key={id} className="flex items-center gap-2 px-3 py-2 text-sm">
+            <span className="num w-5 text-xs font-bold text-muted-foreground">{i + 1}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{teams.find((t) => t.id === id)?.name ?? "Team"}</span>
+            <Button size="sm" variant="outline" className="h-7 px-2" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</Button>
+            <Button size="sm" variant="outline" className="h-7 px-2" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(i, 1)}>↓</Button>
+          </li>
+        ))}
+      </ol>
+      <Button size="sm" onClick={() => onSave(order)}>Save this order</Button>
     </div>
   );
 }
@@ -327,7 +386,7 @@ function RookiesTab({ season }: { season: number }) {
       ))}
       {rows.length === 0 && (
         <p className="p-5 text-center text-sm text-muted-foreground">
-          The {season} rookie class hasn't been pulled in yet.
+          The {season} rookie class isn't in the player pool yet. It fills in after the NFL draft in late April.
         </p>
       )}
     </div>

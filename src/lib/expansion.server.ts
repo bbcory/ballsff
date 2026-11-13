@@ -241,7 +241,7 @@ export async function makeExpansionPick(opts: { leagueId: string; userId: string
     .update({ team_id: onClock, acquisition: "expansion", acquired_at: new Date().toISOString(), trade_block: false })
     .eq("league_id", opts.leagueId)
     .eq("player_id", spot.player_id);
-  await db.from("lineup_slots").update({ player_id: null }).eq("league_id", opts.leagueId).eq("player_id", spot.player_id);
+  await (await import("./lineup.server")).releaseFromLineups(opts.leagueId, [spot.player_id]);
 
   const next = exp.current_pick + 1;
   const after = await availablePool(opts.leagueId, exp);

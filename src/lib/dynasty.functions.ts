@@ -20,6 +20,15 @@ async function requireCommish(leagueId: string, userId: string) {
   if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
 }
 
+/** Contracts can only be changed by the team's own manager or a commissioner. */
+async function requireOwnTeamOrCommish(leagueId: string, teamId: string, userId: string) {
+  const role = await requireMember(leagueId, userId);
+  if (role === "commissioner" || role === "co_commissioner") return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id").eq("id", teamId).eq("league_id", leagueId).maybeSingle();
+  if (!team || !(await (await import("./team-access.server")).managesTeam(teamId, userId, team.owner_user_id))) throw new Error("You can only change contracts on your own team.");
+}
+
 export const getDynastyOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)
@@ -69,8 +78,11 @@ export const runRookieOrder = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string; manualOrder?: string[] }) => d)
   .handler(async ({ data, context }) => {
     await requireCommish(data.leagueId, context.userId);
-    const { setRookieOrder } = await import("./dynasty.server");
+    const { setRookieOrder, getSeasonStage } = await import("./dynasty.server");
+    const before = await getSeasonStage(data.leagueId);
     const result = await setRookieOrder(data.leagueId, data.manualOrder ? { manualOrder: data.manualOrder } : undefined);
+    // Mid-season this is only a projection from today's standings — no reveal show for it.
+    if (before === "in_season" || before === "preseason") return { order: result.order, lotteryRan: false };
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { topOdds } = await import("./draft-reveal");
@@ -99,13 +111,13 @@ export const runRookieOrder = createServerFn({ method: "POST" })
 
 export const advanceDynastyStage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; direction?: "next" | "back"; stage?: OffseasonStage }) => d)
-  .handler(async ({ data, context }) => {
+  .inputValidator((d: { leagueId: string; direction?: "next" | "back"; force?: boolean }) => ({ leagueId: String(d.leagueId).slice(0, 40), direction: d.direction === "back" ? ("back" as const) : ("next" as const), force: Boolean(d.force) }))
+  .handler(async ({ data, context }): Promise<{ stage: OffseasonStage }> => {
     await requireCommish(data.leagueId, context.userId);
-    const { advanceOffseason, rewindOffseason, setSeasonStage } = await import("./dynasty.server");
-    if (data.stage) return setSeasonStage(data.leagueId, data.stage);
+    const { advanceOffseason, rewindOffseason } = await import("./dynasty.server");
+    // Stages only move one step at a time: each step does real work (saving the season, the draft order, the schedule).
     if (data.direction === "back") return rewindOffseason(data.leagueId);
-    return advanceOffseason(data.leagueId);
+    return advanceOffseason(data.leagueId, { force: data.force });
   });
 
 export const movePickAsset = createServerFn({ method: "POST" })
@@ -133,7 +145,7 @@ export const savePlayerContract = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; teamId: string; playerId: string; years: number; salary: number }) => d)
   .handler(async ({ data, context }) => {
-    await requireMember(data.leagueId, context.userId);
+    await requireOwnTeamOrCommish(data.leagueId, data.teamId, context.userId);
     const { saveContract } = await import("./dynasty.server");
     return saveContract(data);
   });
@@ -142,7 +154,10 @@ export const releasePlayerContract = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; playerId: string }) => d)
   .handler(async ({ data, context }) => {
-    await requireMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: c } = await supabaseAdmin.from("player_contracts").select("team_id").eq("league_id", data.leagueId).eq("player_id", data.playerId).maybeSingle();
+    if (!c) return { dead: 0 };
+    await requireOwnTeamOrCommish(data.leagueId, c.team_id, context.userId);
     const { releaseContract } = await import("./dynasty.server");
     return releaseContract(data.leagueId, data.playerId);
   });

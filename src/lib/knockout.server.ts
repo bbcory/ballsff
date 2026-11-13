@@ -302,7 +302,7 @@ async function releaseRoster(leagueId: string, teamId: string, season: number, w
   }).sort((a, b) => b.points - a.points);
   if (!ids.length) return released;
   await db.from("roster_spots").delete().eq("league_id", leagueId).eq("team_id", teamId);
-  await db.from("lineup_slots").update({ player_id: null }).eq("league_id", leagueId).in("player_id", ids);
+  await (await import("./lineup.server")).releaseFromLineups(leagueId, ids, teamId);
   await db.from("league_waiver_claims").update({ status: "cancelled" } as never).eq("league_id", leagueId).eq("team_id", teamId).eq("status", "pending");
   const w = await import("./waivers.server");
   for (const id of ids) await w.placeOnWaivers(leagueId, id).catch(() => null);

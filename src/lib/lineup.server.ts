@@ -15,6 +15,8 @@ import { gameStillPending, resolveFantasyWeek, seasonForDate, weekForDate } from
 
 
 
+import { keepsSeat } from "./lineup-fill";
+
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
@@ -181,6 +183,8 @@ export interface PlayerRow {
   hasPossession: boolean;
   gameScore: string;
   kickoff: string | null;
+  /** Still in this week's saved lineup but no longer on the team (traded or dropped after playing). */
+  departed?: boolean;
 
 }
 
@@ -198,11 +202,32 @@ async function leagueScoring(leagueId: string): Promise<ScoringRules> {
   return { ...DEFAULT_SCORING, ...raw };
 }
 
-export async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number) {
+/**
+ * Players sitting in each team's saved lineup for a week who are no longer on
+ * that team (traded or dropped after they played, or any past week). They stay
+ * in the lineup so the points they scored for the team are never lost.
+ */
+async function seatedDeparted(leagueId: string, teamIds: string[], week: number, onRoster: Map<string, Set<string>>) {
+  const db = await admin();
+  const out = new Map<string, string[]>();
+  const { data: lineups } = await db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week).in("team_id", teamIds);
+  const ids = (lineups ?? []).map((l) => l.id);
+  if (!ids.length) return out;
+  const teamOf = new Map((lineups ?? []).map((l) => [l.id, l.team_id]));
+  const { data: rows } = await db.from("lineup_slots").select("lineup_id, player_id").in("lineup_id", ids).not("player_id", "is", null);
+  for (const r of rows ?? []) {
+    const team = teamOf.get(r.lineup_id);
+    if (!team || !r.player_id || onRoster.get(team)?.has(r.player_id)) continue;
+    (out.get(team) ?? out.set(team, []).get(team)!).push(r.player_id);
+  }
+  return out;
+}
+
+export async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number, opts?: { seated?: boolean }) {
   const db = await admin();
   // Independent lookups run together — this sits on My Team's load path.
   const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
-  const [{ data: spots }, scoring, games, useApp] = await Promise.all([
+  const [{ data: rosterSpots }, scoring, games, useApp] = await Promise.all([
     db
       .from("roster_spots")
       .select("team_id, player_id, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank, proj_ppr)")
@@ -213,6 +238,22 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
     leagueUsesAppProjections(leagueId).catch(() => false),
     ensureDvp(season, week).catch(() => null),
   ]);
+  type Spot = NonNullable<typeof rosterSpots>[number] & { departed?: boolean };
+  const spots: Spot[] = [...(rosterSpots ?? [])];
+  if (opts?.seated) {
+    const onRoster = new Map<string, Set<string>>();
+    for (const s of spots) (onRoster.get(s.team_id) ?? onRoster.set(s.team_id, new Set()).get(s.team_id)!).add(s.player_id);
+    const gone = await seatedDeparted(leagueId, teamIds, week, onRoster).catch(() => new Map<string, string[]>());
+    const goneIds = [...new Set([...gone.values()].flat())];
+    if (goneIds.length) {
+      const { data: people } = await db.from("nfl_players").select("id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank, proj_ppr").in("id", goneIds);
+      const byPid = new Map((people ?? []).map((p) => [p.id, p]));
+      for (const [team, ids] of gone) for (const id of ids) {
+        const p = byPid.get(id);
+        if (p) spots.push({ team_id: team, player_id: id, nfl_players: p, departed: true } as Spot);
+      }
+    }
+  }
 
   const ids = (spots ?? []).map((s) => s.player_id);
   // Our own projection engine, unless this league opted back to the feed.
@@ -306,6 +347,7 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
       hasPossession: game?.hasPossession ?? false,
       gameScore: game ? `${game.awayTeam} ${game.awayScore}-${game.homeScore} ${game.homeTeam}` : "",
       kickoff: game?.kickoff ?? null,
+      ...(s.departed ? { departed: true } : {}),
     };
 
     const list = byTeam.get(s.team_id) ?? [];
@@ -313,6 +355,71 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
     byTeam.set(s.team_id, list);
   }
   return byTeam;
+}
+
+/* ---------------- Taxi squads ---------------- */
+
+const taxiMemo = new Map<string, { at: number; ids: Set<string> }>();
+
+/** Players stashed on a taxi squad in this league. They can't be in a lineup and don't use a roster spot. */
+export async function taxiPlayerIds(leagueId: string): Promise<Set<string>> {
+  const hit = taxiMemo.get(leagueId);
+  if (hit && Date.now() - hit.at < 10_000) return hit.ids;
+  const db = await admin();
+  const { data } = await db.from("taxi_spots").select("player_id").eq("league_id", leagueId);
+  const ids = new Set((data ?? []).map((t) => t.player_id as string));
+  taxiMemo.set(leagueId, { at: Date.now(), ids });
+  if (taxiMemo.size > 300) taxiMemo.delete(taxiMemo.keys().next().value!);
+  return ids;
+}
+
+export function forgetTaxi(leagueId: string) {
+  taxiMemo.delete(leagueId);
+}
+
+/* ---------------- Players leaving a team ---------------- */
+
+/** Which of these players' NFL games have kicked off in a week. */
+async function startedPlayers(playerIds: string[], season: number, week: number) {
+  const out = new Set<string>();
+  if (!playerIds.length) return out;
+  const db = await admin();
+  const [{ data: people }, games] = await Promise.all([
+    db.from("nfl_players").select("id, nfl_team").in("id", playerIds),
+    gameStateByTeam(season, week).catch(() => new Map()),
+  ]);
+  for (const p of people ?? []) {
+    const g = games.get(p.nfl_team ?? "");
+    if (g && (g.status !== "pre" || (g.kickoff && Date.parse(g.kickoff) <= Date.now()))) out.add(p.id);
+  }
+  return out;
+}
+
+/**
+ * Take players out of lineups when they leave a team (drop, trade, commissioner
+ * move). Past weeks are never touched — they are the box-score record. In the
+ * current week a player who already played in a starting spot stays there, so
+ * the points he scored for that team still count; everything else, and every
+ * later week, is cleared. Pass `teamId` to limit it to one team's lineups.
+ */
+export async function releaseFromLineups(leagueId: string, playerIds: string[], teamId?: string) {
+  const ids = [...new Set(playerIds.filter(Boolean))];
+  if (!ids.length) return;
+  const db = await admin();
+  const { season, week } = await currentWeek();
+  let q = db.from("lineups").select("id, week").eq("league_id", leagueId).gte("week", week);
+  if (teamId) q = q.eq("team_id", teamId);
+  const { data: lineups } = await q;
+  const later = (lineups ?? []).filter((l) => l.week > week).map((l) => l.id);
+  const current = (lineups ?? []).filter((l) => l.week === week).map((l) => l.id);
+  if (later.length) await db.from("lineup_slots").update({ player_id: null }).in("lineup_id", later).in("player_id", ids);
+  if (!current.length) return;
+  const [{ data: rows }, started] = await Promise.all([
+    db.from("lineup_slots").select("id, slot_type, player_id").in("lineup_id", current).in("player_id", ids),
+    startedPlayers(ids, season, week),
+  ]);
+  const clear = (rows ?? []).filter((r) => !keepsSeat(r.slot_type, started.has(r.player_id ?? ""))).map((r) => r.id);
+  if (clear.length) await db.from("lineup_slots").update({ player_id: null }).in("id", clear);
 }
 
 /** Create the week's lineup rows for a team, auto-filling the best legal starters. */
@@ -351,7 +458,8 @@ export async function ensureLineup(leagueId: string, teamId: string, week: numbe
   }
 
   const { season } = await currentWeek();
-  const roster = (await rosterWithPoints(leagueId, [teamId], season, week)).get(teamId) ?? [];
+  const taxi = await taxiPlayerIds(leagueId).catch(() => new Set<string>());
+  const roster = ((await rosterWithPoints(leagueId, [teamId], season, week)).get(teamId) ?? []).filter((p) => !taxi.has(p.id));
   const pool = [...roster].sort((a, b) => a.rank - b.rank);
   const used = new Set((currentRows ?? []).map((row) => row.player_id).filter((id): id is string => Boolean(id)));
   const existingKeys = new Set((currentRows ?? []).map((row) => `${row.slot_type}:${row.slot_index}`));
@@ -394,6 +502,7 @@ export async function applyBestBall(leagueId: string, week: number, teamIds?: st
   const { season } = await currentWeek();
   const ids = teamIds ?? ((await db.from("teams_v2").select("id").eq("league_id", leagueId)).data ?? []).map((t) => t.id as string);
   const rosterMap = await rosterWithPoints(leagueId, ids, season, week);
+  const bbTaxi = await taxiPlayerIds(leagueId).catch(() => new Set<string>());
   const { bestBallLineup } = await import("./lineup-fill");
   const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"];
   const eligible = (slot: string) => POSITIONS.filter((p) => slotAccepts(slot, p)).length;
@@ -401,7 +510,7 @@ export async function applyBestBall(leagueId: string, week: number, teamIds?: st
     try {
       const { lineupId } = await ensureLineup(leagueId, teamId, week);
       const { data: rows } = await db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId);
-      const roster = rosterMap.get(teamId) ?? [];
+      const roster = (rosterMap.get(teamId) ?? []).filter((p) => !bbTaxi.has(p.id));
       const byId = new Map(roster.map((p) => [p.id, p]));
       const value = new Map(roster.map((p) => [p.id, p.gameStatus === "pre" ? p.projected : p.gameStatus === "bye" ? -1 : p.points]));
       const before = (rows ?? []).map((r) => ({ id: r.id as string, slot: r.slot_type as string, playerId: (r.player_id as string) ?? null }));
@@ -418,14 +527,18 @@ export async function applyBestBall(leagueId: string, week: number, teamIds?: st
 /** One team's lineup for a week, with points and the bench pool. */
 export async function getTeamWeek(leagueId: string, teamId: string, week: number) {
   const db = await admin();
-  const { season } = await currentWeek();
-  await applyBestBall(leagueId, week, [teamId]).catch(() => null);
+  const { season, week: nowWeek } = await currentWeek();
+  // A finished week is a record: nothing in it is re-seated, filled or cleared.
+  const isPast = week < nowWeek;
+  if (!isPast) await applyBestBall(leagueId, week, [teamId]).catch(() => null);
   // Everything independent loads at once; only the slot rows wait on the lineup id.
-  const [live, { lineupId, status, slots }, rosterMap, { data: team }] = await Promise.all([
+  // `seated` also returns players who left the team but still sit in this week's saved lineup, with their points.
+  const [live, { lineupId, status, slots }, rosterMap, { data: team }, taxi] = await Promise.all([
     ensureWeekData(season, week),
     ensureLineup(leagueId, teamId, week),
-    rosterWithPoints(leagueId, [teamId], season, week),
+    rosterWithPoints(leagueId, [teamId], season, week, { seated: true }),
     db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("id", teamId).maybeSingle(),
+    taxiPlayerIds(leagueId).catch(() => new Set<string>()),
   ]);
   const { data: slotRows } = await db
     .from("lineup_slots")
@@ -433,23 +546,33 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     .eq("lineup_id", lineupId)
     .order("slot_index");
 
-  const roster = rosterMap.get(teamId) ?? [];
+  const everyone = rosterMap.get(teamId) ?? [];
+  // Active roster: on the team now and not stashed on the taxi squad.
+  const roster = everyone.filter((p) => !p.departed && !taxi.has(p.id));
   const byId = new Map(roster.map((p) => [p.id, p]));
+  const anyone = new Map(everyone.map((p) => [p.id, p]));
   const order = new Map(slots.map((s, i) => [s.slot, i]));
+  // Seated but not on the active roster (left the team, or stashed): in a past
+  // week he stays; this week only if he started and his game has kicked off.
+  const stays = (r: { slot_type: string; player_id: string | null }) => {
+    const p = r.player_id ? anyone.get(r.player_id) : null;
+    if (!p) return false;
+    return isPast || keepsSeat(r.slot_type, p.gameStatus === "in" || p.gameStatus === "post");
+  };
 
   const filled = (slotRows ?? [])
     .map((r) => ({
       slotId: r.id,
       slot: r.slot_type,
       index: r.slot_index,
-      player: r.player_id ? byId.get(r.player_id) ?? null : null,
+      player: r.player_id ? byId.get(r.player_id) ?? (stays(r) ? anyone.get(r.player_id) ?? null : null) : null,
     }))
     .sort((a, b) => (order.get(a.slot) ?? 99) - (order.get(b.slot) ?? 99) || a.index - b.index);
 
-  // Self-heal the week's lineup: drop slots holding players who left (trades, drops)
-  // and seat new arrivals on open bench spots so they never vanish from the roster.
-  {
-    const stale = (slotRows ?? []).filter((r) => r.player_id && !byId.has(r.player_id));
+  // Self-heal this week's lineup: free spots held by players who left before
+  // playing, and seat new arrivals on open bench spots so they never vanish.
+  if (!isPast) {
+    const stale = (slotRows ?? []).filter((r) => r.player_id && !byId.has(r.player_id) && !stays(r));
     if (stale.length) {
       await Promise.all(stale.map((r) => db.from("lineup_slots").update({ player_id: null }).eq("id", r.id)));
     }
@@ -457,11 +580,13 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     const waiting = roster.filter((p) => !seated.has(p.id)).sort((a, b) => a.rank - b.rank);
     // Bench first, then any legal open starting spot (an even trade can free a
     // starter spot while the bench stays full — the arrival still needs a seat).
+    // A player whose game already kicked off only ever lands on the bench, so
+    // points he scored for his old team can't count again here.
     const open = filled.filter((s) => !s.player && s.slot !== "IR");
     const pairs: { player: (typeof waiting)[number]; slot: (typeof open)[number] }[] = [];
     for (const player of waiting) {
       let idx = open.findIndex((s) => s.slot === "BN");
-      if (idx < 0) idx = open.findIndex((s) => slotAccepts(s.slot, player.position));
+      if (idx < 0 && player.gameStatus === "pre") idx = open.findIndex((s) => slotAccepts(s.slot, player.position));
       if (idx < 0) continue;
       pairs.push({ player, slot: open.splice(idx, 1)[0]! });
     }
@@ -473,7 +598,7 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
 
   // Auto-fill empty starting spots with the best-projected benched player who
   // fits (fixed positions first, flex gets the best leftover). Never swaps anyone.
-  if (status === "open" && filled.some((s) => s.slot !== "BN" && s.slot !== "IR" && !s.player)) {
+  if (!isPast && status === "open" && filled.some((s) => s.slot !== "BN" && s.slot !== "IR" && !s.player)) {
     const { fillEmptyStarters } = await import("./lineup-fill");
     const info = new Map(
       roster.map((p) => [
@@ -516,7 +641,7 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     lineupId,
     status,
     slots: filled,
-    unassigned: roster.filter((p) => !assigned.has(p.id)).sort((a, b) => a.rank - b.rank),
+    unassigned: isPast ? [] : roster.filter((p) => !assigned.has(p.id)).sort((a, b) => a.rank - b.rank),
     projected: round(starters.reduce((t, s) => t + (s.player?.projected ?? 0), 0)),
     liveProjected: round(starters.reduce((t, s) => t + (s.player?.liveProjected ?? 0), 0)),
     actual: round(starters.reduce((t, s) => t + (s.player?.points ?? 0), 0)),
@@ -549,8 +674,11 @@ export async function seatNewPlayers(
   opts?: { startersFirst?: boolean },
 ) {
   const db = await admin();
-  const { week: current } = await currentWeek();
+  const { week: current, season } = await currentWeek();
   const wk = week ?? current;
+  // Finished weeks are a record and are never re-seated.
+  if (wk < current) return;
+  const taxi = await taxiPlayerIds(leagueId).catch(() => new Set<string>());
 
   for (const teamId of [...new Set(teamIds)].filter(Boolean)) {
     try {
@@ -559,15 +687,20 @@ export async function seatNewPlayers(
         db.from("roster_spots").select("player_id").eq("league_id", leagueId).eq("team_id", teamId),
         db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId),
       ]);
-      // Anyone seated here who is no longer on this roster (traded away, dropped) frees the spot.
-      const onRoster = new Set((spots ?? []).map((s) => s.player_id as string));
+      // Anyone seated here who is no longer on this active roster (traded away,
+      // dropped, stashed) frees the spot — unless he already played as a starter.
+      const onRoster = new Set((spots ?? []).map((s) => s.player_id as string).filter((id) => !taxi.has(id)));
       const departed = (slotRows ?? []).filter((s) => s.player_id && !onRoster.has(s.player_id));
+      const seatedIds = (slotRows ?? []).map((s) => s.player_id).filter(Boolean) as string[];
+      const waitingIds = [...onRoster].filter((id) => id && !seatedIds.includes(id));
+      const started = departed.length || waitingIds.length ? await startedPlayers([...departed.map((d) => d.player_id as string), ...waitingIds], season, wk) : new Set<string>();
       for (const row of departed) {
+        if (keepsSeat(row.slot_type, started.has(row.player_id as string))) continue;
         await db.from("lineup_slots").update({ player_id: null }).eq("id", row.id);
         row.player_id = null;
       }
       const seated = new Set((slotRows ?? []).map((s) => s.player_id).filter(Boolean) as string[]);
-      const waiting = (spots ?? []).map((s) => s.player_id as string).filter((id) => id && !seated.has(id));
+      const waiting = [...onRoster].filter((id) => id && !seated.has(id));
       if (waiting.length === 0) continue;
 
       const { data: players } = await db.from("nfl_players").select("id, position").in("id", waiting);
@@ -577,7 +710,8 @@ export async function seatNewPlayers(
       for (const playerId of waiting) {
         const pos = positionOf.get(playerId) ?? "";
         const bench = open.findIndex((s) => s.slot_type === "BN");
-        const starter = open.findIndex((s) => s.slot_type !== "BN" && slotAccepts(s.slot_type, pos));
+        // A player whose game already kicked off can only land on the bench.
+        const starter = started.has(playerId) ? -1 : open.findIndex((s) => s.slot_type !== "BN" && slotAccepts(s.slot_type, pos));
         // After a draft, fill the starting spots first; otherwise arrivals land on the bench.
         const legal = opts?.startersFirst ? (starter >= 0 ? starter : bench) : bench >= 0 ? bench : starter;
         if (legal < 0) continue;
@@ -617,7 +751,9 @@ export async function saveLineup(
     currentWeek(),
   ]);
   const slotType = new Map((slotRows ?? []).map((r) => [r.id, r.slot_type]));
-  const position = new Map((spots ?? []).map((r) => [r.player_id, r.nfl_players?.position ?? ""]));
+  const taxi = await taxiPlayerIds(leagueId).catch(() => new Set<string>());
+  const seatedNow = new Map((slotRows ?? []).map((r) => [r.id, r.player_id]));
+  const position = new Map((spots ?? []).filter((r) => !taxi.has(r.player_id)).map((r) => [r.player_id, r.nfl_players?.position ?? ""]));
   const playerInfo = new Map((spots ?? []).map((r) => [r.player_id, r.nfl_players]));
   const games = await gameStateByTeam(season, week).catch(() => new Map());
 
@@ -626,7 +762,10 @@ export async function saveLineup(
     const slot = slotType.get(a.slotId);
     if (!slot) throw new Error("That roster spot no longer exists.");
     if (!a.playerId) continue;
+    // A spot left exactly as it was (e.g. a traded player who already played) is not re-checked.
+    if (seatedNow.get(a.slotId) === a.playerId && !position.has(a.playerId)) { seen.add(a.playerId); continue; }
     const pos = position.get(a.playerId);
+    if (!pos && taxi.has(a.playerId)) throw new Error("He's on your taxi squad — promote him before putting him in your lineup.");
     if (!pos) throw new Error("You can only start players on your roster.");
     if (!slotAccepts(slot, pos)) throw new Error(`A ${pos} cannot start at ${slot}.`);
     const info = playerInfo.get(a.playerId);
@@ -818,7 +957,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     await Promise.all(missing.map((id) => ensureLineup(leagueId, id, week).catch(() => null)));
   }
 
-  const rosterMap = await rosterWithPoints(leagueId, teamIds, season, week);
+  const rosterMap = await rosterWithPoints(leagueId, teamIds, season, week, { seated: true });
   const { data: lineups } = missing.length
     ? await db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week)
     : { data: existingLineups };
@@ -1015,7 +1154,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
   const missing = ids.filter((id) => !have.has(id));
   if (missing.length) await Promise.all(missing.map((id) => ensureLineup(leagueId, id, week).catch(() => null)));
 
-  const rosterMap = await rosterWithPoints(leagueId, ids, season, week);
+  const rosterMap = await rosterWithPoints(leagueId, ids, season, week, { seated: true });
   const { data: lineups } = missing.length
     ? await db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week).in("team_id", ids)
     : { data: existing };

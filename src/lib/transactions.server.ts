@@ -180,13 +180,15 @@ export async function addDropPlayer(opts: {
         throw new Error("His game has already started — he can't be added until next week.");
       }
     }
+    if (!opts.byCommish) await (await import("./dynasty.server")).assertNotLockedRookie(opts.leagueId, opts.addPlayerId);
     const limit = await rosterLimit(opts.leagueId);
-    const { count } = await db
-      .from("roster_spots")
-      .select("id", { count: "exact", head: true })
-      .eq("league_id", opts.leagueId)
-      .eq("team_id", opts.teamId);
-    if ((count ?? 0) - (dropRow ? 1 : 0) >= limit) throw new Error("Roster is full — drop someone first.");
+    const [{ data: mine }, taxi] = await Promise.all([
+      db.from("roster_spots").select("player_id").eq("league_id", opts.leagueId).eq("team_id", opts.teamId),
+      (await import("./lineup.server")).taxiPlayerIds(opts.leagueId).catch(() => new Set<string>()),
+    ]);
+    // Taxi-squad players don't use a roster spot.
+    const active = (mine ?? []).filter((r) => !taxi.has(r.player_id) && r.player_id !== opts.dropPlayerId).length;
+    if (active >= limit) throw new Error("Roster is full — drop someone first.");
   }
 
   if (opts.dropPlayerId && dropRow) {
@@ -215,11 +217,9 @@ export async function addDropPlayer(opts: {
   }
 
   if (opts.dropPlayerId && dropRow) {
-    await db
-      .from("lineup_slots")
-      .update({ player_id: null })
-      .eq("league_id", opts.leagueId)
-      .eq("player_id", opts.dropPlayerId);
+    // Past weeks keep him (box scores); this week he stays only if he already played as a starter.
+    await (await import("./lineup.server")).releaseFromLineups(opts.leagueId, [opts.dropPlayerId]);
+    await (await import("./dynasty.server")).clearTaxi(opts.leagueId, [opts.dropPlayerId]);
     const w = await import("./waivers.server");
     await w.placeOnWaivers(opts.leagueId, opts.dropPlayerId).catch(() => null);
   }
@@ -268,11 +268,8 @@ export async function forceMovePlayer(opts: {
 
   if (existing) {
     await db.from("roster_spots").update({ team_id: opts.toTeamId, acquisition: "commissioner" }).eq("id", existing.id);
-    await db
-      .from("lineup_slots")
-      .update({ player_id: null })
-      .eq("league_id", opts.leagueId)
-      .eq("player_id", opts.playerId);
+    await (await import("./lineup.server")).releaseFromLineups(opts.leagueId, [opts.playerId]);
+    await (await import("./dynasty.server")).clearTaxi(opts.leagueId, [opts.playerId]);
   } else {
     await db.from("roster_spots").insert({
       league_id: opts.leagueId,
@@ -666,6 +663,9 @@ async function executeTrade(
       teamBId: teamB,
       sendA: playerItems.filter((i) => i.from_team_id === teamA).map((i) => i.player_id),
       sendB: playerItems.filter((i) => i.from_team_id === teamB).map((i) => i.player_id),
+      // Picks are part of the price: without them a star-for-picks deal graded as a giveaway.
+      picksA: pickItems.filter((i) => i.from_team_id === teamA).map((i) => i.pick_id),
+      picksB: pickItems.filter((i) => i.from_team_id === teamB).map((i) => i.pick_id),
     });
   }
 
@@ -675,7 +675,12 @@ async function executeTrade(
     } else {
       await db.from("roster_spots").update({ team_id: item.to_team_id, acquisition: "trade" }).eq("league_id", leagueId).eq("player_id", item.player_id);
     }
-    if (sport === "nfl") await db.from("lineup_slots").update({ player_id: null }).eq("league_id", leagueId).eq("player_id", item.player_id);
+  }
+  if (sport === "nfl" && playerItems.length) {
+    // Past weeks keep their lineups; this week a traded player who already played as a starter still counts for the team he played for.
+    const moved = playerItems.map((i) => i.player_id).filter((id): id is string => Boolean(id));
+    await (await import("./lineup.server")).releaseFromLineups(leagueId, moved);
+    await (await import("./dynasty.server")).clearTaxi(leagueId, moved);
   }
 
   // Seat the arriving players on each team's bench so they show up right away.

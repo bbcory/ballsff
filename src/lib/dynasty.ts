@@ -22,7 +22,7 @@ export type RookieOrderRule = "reverse" | "lottery" | "toilet_bowl" | "manual";
 export const ORDER_RULE_LABELS: Record<RookieOrderRule, string> = {
   reverse: "Reverse standings",
   lottery: "Lottery for non-playoff teams",
-  toilet_bowl: "Consolation bracket result",
+  toilet_bowl: "Consolation: most points in the playoff weeks picks first",
   manual: "Commissioner sets it",
 };
 
@@ -45,21 +45,82 @@ export const STAGE_ORDER: OffseasonStage[] = [
 
 export const STAGE_LABELS: Record<OffseasonStage, string> = {
   in_season: "Season running",
-  rollover: "Rosters carried over",
-  cut_resign: "Cut & re-sign window",
+  rollover: "Offseason open",
+  cut_resign: "Trades & roster moves",
   order_set: "Rookie draft order set",
   rookie_draft: "Rookie draft",
-  preseason: "Preseason — free agency open",
+  preseason: "Preseason",
 };
 
 export const STAGE_HINTS: Record<OffseasonStage, string> = {
-  in_season: "Nothing to do yet. The offseason opens once the final week is scored.",
-  rollover: "Rosters carried over and contracts ticked down. Review your keeps.",
-  cut_resign: "Get under the roster limit. Released players hit free agency.",
-  order_set: "Order is locked in and picks are bound to their owners.",
+  in_season: "Nothing to do yet. The offseason opens once the championship is decided.",
+  rollover: "Last season is saved in History. Rosters carried over, scores and schedule are cleared, and a new year of picks is on the board.",
+  cut_resign: "Trade players and picks, and drop anyone you're done with. Rookies can't be added until the rookie draft is over.",
+  order_set: "The rookie draft order is locked in. Traded picks follow their owners.",
   rookie_draft: "The rookie draft is open in the draft room.",
-  preseason: "Waivers and free agency are open again. Start the new season when ready.",
+  preseason: "The rookie draft is done and free agency is open. Get down to the roster limit — the commissioner starts the season when everyone is set.",
 };
+
+/** What pressing Next does from each stage, shown to the commissioner before it runs. */
+export const STAGE_NEXT: Record<OffseasonStage, { label: string; confirm: string; final?: boolean }> = {
+  in_season: { label: "Start the offseason", confirm: "This closes the season: results, box scores, the draft and trades are saved to History, then scores, lineups and the schedule are cleared and the league moves to the next year. It can't be undone.", final: true },
+  rollover: { label: "Open trades & roster moves", confirm: "Opens the trade and roster-move window before the rookie draft." },
+  cut_resign: { label: "Set the rookie draft order", confirm: "Works out the rookie draft order from last season's results and locks every pick to its slot." },
+  order_set: { label: "Open the rookie draft", confirm: "Starts the rookie draft now. The first team goes on the clock right away." },
+  rookie_draft: { label: "Finish the rookie draft", confirm: "Moves to preseason. Only do this when the rookie draft is over." },
+  preseason: { label: "Start the season", confirm: "Makes the new schedule and opens the season. Every team must be at or under the roster limit.", final: true },
+};
+
+/**
+ * The rookie class the league drafts next. While a season runs (and in the
+ * preseason after the rookie draft) the class of the league's own year is
+ * already on rosters — through the startup draft or that year's rookie draft —
+ * so the next one is a year out. During the offseason the league year has
+ * already moved on, and its own class is the one about to be drafted.
+ */
+export function nextDraftClass(seasonYear: number, stage: OffseasonStage) {
+  return stage === "in_season" || stage === "preseason" ? seasonYear + 1 : seasonYear;
+}
+
+/** Seasons whose rookie picks exist and can be traded right now. */
+export function openPickSeasons(seasonYear: number, stage: OffseasonStage, pickYears: number) {
+  const first = nextDraftClass(seasonYear, stage);
+  return Array.from({ length: Math.max(1, pickYears) }, (_, i) => first + i);
+}
+
+/**
+ * Rookie draft order before any lottery, first pick first. Teams that missed
+ * the playoffs go worst record first (or, under the consolation rule, most
+ * points in the playoff weeks first); playoff teams follow, worst regular
+ * season first, with the runner-up second to last and the champion last.
+ */
+export function rookieOrderBasis(opts: {
+  /** Regular-season standings, best team first. */
+  standings: string[];
+  playoffTeamIds: string[];
+  championId?: string | null;
+  runnerUpId?: string | null;
+  /** Points each non-playoff team scored during the playoff weeks (consolation rule). */
+  consolation?: Record<string, number> | null;
+}) {
+  const worstFirst = [...opts.standings].reverse();
+  const inPlayoffs = new Set(opts.playoffTeamIds);
+  let missed = worstFirst.filter((id) => !inPlayoffs.has(id));
+  if (opts.consolation) {
+    const c = opts.consolation;
+    const rank = new Map(missed.map((id, i) => [id, i]));
+    missed = [...missed].sort((a, b) => (c[b] ?? 0) - (c[a] ?? 0) || rank.get(a)! - rank.get(b)!);
+  }
+  const last = [opts.runnerUpId, opts.championId].filter((id): id is string => Boolean(id) && inPlayoffs.has(id as string));
+  const made = worstFirst.filter((id) => inPlayoffs.has(id) && !last.includes(id));
+  return [...missed, ...made, ...last];
+}
+
+/** Lottery odds weights for the teams that missed the playoffs (worst team first gets the most). */
+export function lotteryWeights(missed: string[], topWeight: number) {
+  const n = missed.length;
+  return missed.map((teamId, i) => ({ teamId, weight: n <= 1 ? 1 : 1 + (n - 1 - i) * ((topWeight - 1) / (n - 1)) }));
+}
 
 export interface DynastyRules {
   /** Rounds in the yearly rookie draft. */

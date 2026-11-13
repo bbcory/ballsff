@@ -105,3 +105,13 @@ export function bestLineup(
   }
   return out;
 }
+
+/**
+ * A player who left a team (dropped, traded, stashed) keeps his spot in that
+ * week's lineup only when he was starting and his game had kicked off — the
+ * points he scored for the team stay with it. Bench and IR spots, and starters
+ * who hadn't played yet, are freed.
+ */
+export function keepsSeat(slotType: string, gameStarted: boolean) {
+  return gameStarted && slotType !== "BN" && slotType !== "IR";
+}

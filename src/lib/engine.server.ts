@@ -4,6 +4,7 @@ import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat }
  * Sleeper supplies players/stats only; it never owns league state.
  */
 import { clampDynasty, isDynastyFormat } from "./dynasty";
+import { draftCaps, forcedPick, pickDeadline, requiredPositions, softCaps } from "./draft-rules";
 import { collegeSlots, normalizeCollegeRules } from "./college-fantasy";
 import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
 import {
@@ -753,7 +754,7 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
       seconds_per_pick: secondsPerPick,
       current_overall_pick: 1,
       current_team_id: list[0]!.id,
-      pick_expires_at: new Date(Date.now() + secondsPerPick * 1000).toISOString(),
+      pick_expires_at: new Date(pickDeadline(Date.now(), secondsPerPick)).toISOString(),
       started_at: new Date().toISOString(),
     })
     .select("*")
@@ -802,9 +803,21 @@ async function rosterCounts(leagueId: string, teamId: string) {
 }
 
 /** Which position (if any) a team must take right now to finish a legal roster. */
-export function forcedPosition(counts: Record<string, number>, picksLeftForTeam: number) {
-  const missing = REQUIRED_POSITIONS.filter((p) => (counts[p] ?? 0) === 0);
-  return missing.length >= picksLeftForTeam && missing.length > 0 ? missing[0]! : null;
+export function forcedPosition(counts: Record<string, number>, picksLeftForTeam: number, required: readonly string[] = REQUIRED_POSITIONS) {
+  return forcedPick(counts, picksLeftForTeam, [...required]);
+}
+
+/**
+ * Position caps and required positions for this league's draft (draft-rules.ts):
+ * deep dynasty startups get bigger caps, rookie drafts have none, and a kicker
+ * or defense is only required when the league starts one.
+ */
+export async function draftRulesFor(leagueId: string, draft: { rounds?: number | null; kind?: string | null }) {
+  const settings = await getLeagueSettings(leagueId).catch(() => null);
+  const slots = settings?.slots ?? [];
+  const caps = slots.length ? draftCaps({ rounds: draft.rounds ?? 15, slots, kind: draft.kind ?? null }) : draft.kind === "rookie" ? draftCaps({ rounds: 1, slots: [], kind: "rookie" }) : { ...POSITION_CAPS };
+  const required = slots.length ? requiredPositions(slots, draft.kind ?? null) : draft.kind === "rookie" ? [] : [...REQUIRED_POSITIONS];
+  return { caps, soft: softCaps(caps), required };
 }
 
 export async function makePick(opts: {
@@ -840,8 +853,9 @@ export async function makePick(opts: {
   if (!player) throw new Error("Unknown player.");
 
   const counts = await rosterCounts(opts.leagueId, slot.team_id);
-  const cap = POSITION_CAPS[player.position] ?? 99;
-  if ((counts[player.position] ?? 0) >= cap) throw new Error(`Roster limit reached at ${player.position}.`);
+  const rules = await draftRulesFor(opts.leagueId, draft);
+  const cap = rules.caps[player.position] ?? 99;
+  if ((counts[player.position] ?? 0) >= cap && !opts.byCommissioner) throw new Error(`Roster limit reached at ${player.position}.`);
 
   const { count: teamPicksLeft } = await db
     .from("draft_picks_v2")
@@ -849,7 +863,7 @@ export async function makePick(opts: {
     .eq("draft_id", draft.id)
     .eq("team_id", slot.team_id)
     .is("player_id", null);
-  const forced = draft.kind === "rookie" ? null : forcedPosition(counts, teamPicksLeft ?? 0);
+  const forced = forcedPosition(counts, teamPicksLeft ?? 0, rules.required);
   if (forced && player.position !== forced && !opts.byCommissioner) {
     throw new Error(`You still need a ${forced === "DEF" ? "defense" : "kicker"} — take one now.`);
   }
@@ -920,27 +934,33 @@ export async function advanceDraft(leagueId: string) {
       .from("drafts")
       .update({ status: "complete", completed_at: new Date().toISOString(), pick_expires_at: null })
       .eq("id", draft.id);
-    await db.from("leagues").update({ status: "in_season" }).eq("id", leagueId);
-    // Draft is done — lay out the regular-season schedule if there isn't one yet.
-    const { count: existing } = await db
-      .from("schedule_matchups")
-      .select("id", { count: "exact", head: true })
-      .eq("league_id", leagueId);
-    if (!existing) {
-      const { generateSchedule } = await import("./lineup.server");
-      await generateSchedule(leagueId).catch(() => null);
-    }
-    // Seat every drafted player so teams open with a full lineup, not an empty one.
-    {
+    if (draft.kind === "rookie") {
+      // A rookie draft ends in the preseason: the schedule and lineups wait
+      // until the commissioner starts the season (roster limits are checked then).
+      await db.from("leagues").update({ status: "complete" }).eq("id", leagueId);
+      const { setSeasonStage } = await import("./dynasty.server");
+      await setSeasonStage(leagueId, "preseason").catch(() => null);
+    } else {
+      await db.from("leagues").update({ status: "in_season" }).eq("id", leagueId);
+      // Draft is done — lay out the regular-season schedule if there isn't one yet.
+      const { count: existing } = await db
+        .from("schedule_matchups")
+        .select("id", { count: "exact", head: true })
+        .eq("league_id", leagueId);
+      if (!existing) {
+        const { generateSchedule } = await import("./lineup.server");
+        await generateSchedule(leagueId).catch(() => null);
+      }
+      // Seat every drafted player so teams open with a full lineup, not an empty one.
       const { data: teams } = await db.from("teams_v2").select("id").eq("league_id", leagueId);
       const { fillStartersAfterDraft } = await import("./lineup.server");
       const ids = (teams ?? []).map((t) => t.id as string);
       await fillStartersAfterDraft(leagueId, ids).catch(() => null);
-
-    }
-    if (draft.kind === "rookie") {
-      const { setSeasonStage } = await import("./dynasty.server");
-      await setSeasonStage(leagueId, "preseason").catch(() => null);
+      // Dynasty startup: every team's future rookie picks exist from day one.
+      if (isDynastyFormat((await getLeagueSettings(leagueId).catch(() => null))?.format)) {
+        const { ensurePickAssets } = await import("./dynasty.server");
+        await ensurePickAssets(leagueId).catch(() => null);
+      }
     }
     const n = await import("./notify.server");
     await n.notifyDraftState({ leagueId, state: "complete" }).catch(() => null);
@@ -954,7 +974,7 @@ export async function advanceDraft(leagueId: string) {
     .update({
       current_overall_pick: next.overall_pick,
       current_team_id: next.team_id,
-      pick_expires_at: new Date(Date.now() + draft.seconds_per_pick * 1000).toISOString(),
+      pick_expires_at: new Date(pickDeadline(Date.now(), draft.seconds_per_pick)).toISOString(),
       updated_at: new Date().toISOString(),
     })
     .eq("id", draft.id);
@@ -1016,8 +1036,9 @@ export async function autopickFor(leagueId: string, teamId: string) {
   const board = await getAvailableBoard(leagueId, 250);
   const counts = await rosterCounts(leagueId, teamId);
 
-  const { data: draft } = await db.from("drafts").select("id, type").eq("league_id", leagueId).maybeSingle();
+  const { data: draft } = await db.from("drafts").select("id, type, rounds, kind").eq("league_id", leagueId).maybeSingle();
   if (draft?.type === "auction") throw new Error("Auction drafts don't use autopick — the server nominates for idle teams.");
+  const rules = await draftRulesFor(leagueId, draft ?? {});
   const { count: picksLeft } = await db
     .from("draft_picks_v2")
     .select("id", { count: "exact", head: true })
@@ -1025,14 +1046,14 @@ export async function autopickFor(leagueId: string, teamId: string) {
     .eq("team_id", teamId)
     .is("player_id", null);
 
-  const forced = forcedPosition(counts, picksLeft ?? 0);
+  const forced = forcedPosition(counts, picksLeft ?? 0, rules.required);
   const { data: queued } = await db
     .from("draft_queues")
     .select("player_id, rank")
     .eq("team_id", teamId)
     .order("rank");
 
-  const legal = (pos: string) => (counts[pos] ?? 0) < (POSITION_CAPS[pos] ?? 99) && (!forced || pos === forced);
+  const legal = (pos: string) => (counts[pos] ?? 0) < (rules.caps[pos] ?? 99) && (!forced || pos === forced);
   const byId = new Map(board.map((p) => [p.id, p]));
 
   for (const q of queued ?? []) {
@@ -1042,15 +1063,14 @@ export async function autopickFor(leagueId: string, teamId: string) {
 
   // Late rounds: stop stockpiling one position.
   const pick =
-    board.find((p) => legal(p.position) && (counts[p.position] ?? 0) < softCap(p.position)) ??
-    board.find((p) => legal(p.position));
+    board.find((p) => legal(p.position) && (counts[p.position] ?? 0) < (rules.soft[p.position] ?? 99)) ??
+    board.find((p) => legal(p.position)) ??
+    // Never stall the clock: with nothing legal left, take the best player on the board.
+    board[0];
   if (!pick) throw new Error("No legal player left to autopick.");
   return makePick({ leagueId, teamId, playerId: pick.id, isAutopick: true });
 }
 
-function softCap(pos: string) {
-  return { QB: 2, TE: 2, K: 1, DEF: 1, RB: 6, WR: 6 }[pos] ?? 99;
-}
 
 /**
  * If the clock expired, autopick for whoever is up. Called by every open draft
@@ -1135,7 +1155,8 @@ export async function simulateRestOfDraft(leagueId: string) {
   const db = await admin();
   const { data: draft } = await db.from("drafts").select("*").eq("league_id", leagueId).maybeSingle();
   if (!draft || (draft.status !== "live" && draft.status !== "paused")) throw new Error("No draft is running.");
-  const board = await getAvailableBoard(leagueId, 600);
+  const board = await getAvailableBoard(leagueId, 900);
+  const rules = await draftRulesFor(leagueId, draft);
   const { data: open } = await db
     .from("draft_picks_v2")
     .select("id, team_id, round, pick_in_round")
@@ -1158,10 +1179,10 @@ export async function simulateRestOfDraft(leagueId: string) {
   const spotRows: { league_id: string; team_id: string; player_id: string; acquisition: string }[] = [];
   for (const s of slots) {
     const c = counts.get(s.team_id) ?? counts.set(s.team_id, {}).get(s.team_id)!;
-    const forced = draft.kind === "rookie" ? null : forcedPosition(c, left.get(s.team_id) ?? 0);
-    const legal = (pos: string) => (c[pos] ?? 0) < (POSITION_CAPS[pos] ?? 99) && (!forced || pos === forced);
+    const forced = forcedPosition(c, left.get(s.team_id) ?? 0, rules.required);
+    const legal = (pos: string) => (c[pos] ?? 0) < (rules.caps[pos] ?? 99) && (!forced || pos === forced);
     const p =
-      board.find((x) => !used.has(x.id) && legal(x.position) && (c[x.position] ?? 0) < softCap(x.position)) ??
+      board.find((x) => !used.has(x.id) && legal(x.position) && (c[x.position] ?? 0) < (rules.soft[x.position] ?? 99)) ??
       board.find((x) => !used.has(x.id) && legal(x.position));
     left.set(s.team_id, (left.get(s.team_id) ?? 1) - 1);
     if (!p) continue;

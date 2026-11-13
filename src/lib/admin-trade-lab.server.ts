@@ -488,12 +488,14 @@ export async function buildLabBoard(forLeagueId?: string): Promise<LabBoard> {
   const nameOf = new Map(teams.map((t) => [t.id, t.name]));
   const { pickValue: futurePickValue } = await import("./dynasty");
   const teamCount = teams.length || settings.teamCount;
+  // The nearest rookie draft on the board is "this year's"; later ones are discounted from it.
+  const nextClass = Math.min(...((picksRes.data ?? []) as any[]).map((pk) => Number(pk.season)), 9999);
   for (const pk of (picksRes.data ?? []) as any[]) {
     const seed = seedOf.get(pk.original_team_id ?? pk.current_team_id) ?? Math.ceil(teamCount / 2);
     // Slot known: use it. Otherwise the original owner's standing guesses it
     // (best record picks last). Future seasons are discounted.
     const slotPct = pk.slot ? (pk.slot - 1) / Math.max(1, teamCount - 1) : teams.length ? 1 - (seed - 1) / Math.max(1, teamCount - 1) : null;
-    const v = toTradePoints(futurePickValue(pk.round, slotPct, Math.max(0, Number(pk.season) - ctx.season)), 10000);
+    const v = toTradePoints(futurePickValue(pk.round, slotPct, Math.max(0, Number(pk.season) - nextClass)), 10000);
     const band = confidenceBand(v, 0.3);
     assets.push({
       id: `pick:${pk.id}`, kind: "pick", teamId: pk.current_team_id, name: `${pk.season} Round ${pk.round}`,

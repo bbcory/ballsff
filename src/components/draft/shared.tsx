@@ -95,6 +95,9 @@ export function pickInRound(
 
 export function formatClock(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds));
+  // Slow drafts: hours, then minutes, so the number still fits the clock ring.
+  if (s >= 3600) return `${Math.floor(s / 3600)}h`;
+  if (s >= 600) return `${Math.floor(s / 60)}m`;
   const m = Math.floor(s / 60);
   const rest = s % 60;
   return m > 0 ? `${m}:${String(rest).padStart(2, "0")}` : String(rest);

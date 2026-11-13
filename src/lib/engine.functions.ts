@@ -212,7 +212,11 @@ export const saveDraftQueue = createServerFn({ method: "POST" })
 
 export const startLeagueDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; rounds: number; secondsPerPick: number }) => d)
+  .inputValidator((d: { leagueId: string; rounds: number; secondsPerPick: number }) => ({
+    leagueId: String(d.leagueId).slice(0, 40),
+    rounds: Math.min(40, Math.max(1, Math.round(Number(d.rounds) || 15))),
+    secondsPerPick: Math.min(86_400, Math.max(10, Math.round(Number(d.secondsPerPick) || 90))),
+  }))
   .handler(async ({ data, context }) => {
     const role = await assertMember(data.leagueId, context.userId);
     if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
@@ -282,12 +286,13 @@ export const setDraftStatus = createServerFn({ method: "POST" })
     if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: draft } = await supabaseAdmin.from("drafts").select("seconds_per_pick").eq("league_id", data.leagueId).maybeSingle();
+    const { pickDeadline } = await import("./draft-rules");
     await supabaseAdmin
       .from("drafts")
       .update({
         status: data.status,
         pick_expires_at:
-          data.status === "live" ? new Date(Date.now() + (draft?.seconds_per_pick ?? 90) * 1000).toISOString() : null,
+          data.status === "live" ? new Date(pickDeadline(Date.now(), draft?.seconds_per_pick ?? 90)).toISOString() : null,
       })
       .eq("league_id", data.leagueId);
     if (data.status === "live") {

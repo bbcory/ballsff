@@ -213,6 +213,9 @@ export async function publishTradeNews(opts: {
   teamBId: string;
   sendA: string[];
   sendB: string[];
+  /** Dynasty rookie picks each side sends, so a star-for-picks deal is graded on both halves. */
+  picksA?: string[];
+  picksB?: string[];
   /** Back-filled trade: no league news post, dated when it happened. */
   quiet?: boolean;
   at?: string;
@@ -224,6 +227,8 @@ export async function publishTradeNews(opts: {
       teamBId: opts.teamBId,
       sendA: opts.sendA,
       sendB: opts.sendB,
+      ...(opts.picksA?.length ? { picksA: opts.picksA } : {}),
+      ...(opts.picksB?.length ? { picksB: opts.picksB } : {}),
     });
     const story = buildStory(grade);
     const db = await admin();

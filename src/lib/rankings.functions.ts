@@ -482,12 +482,37 @@ export const getRankAssist = createServerFn({ method: "POST" }).handler(async ()
   return buildRankAssist((await db()) as never);
 });
 
-/** Dynasty rankings (football or basketball) — readable by any signed-in league member. */
+/**
+ * Dynasty rankings — readable by any signed-in league member. With a football
+ * dynasty league's id the board uses that league's scoring, lineup and size,
+ * so it matches the league's draft room exactly.
+ */
 export const getDynastyRankings = createServerFn({ method: "POST" })
-  .inputValidator((d: { sport: "nfl" | "nba" | "nhl" | "mlb"; superflex?: boolean }) => ({ sport: (["nba", "nhl", "mlb"].includes(d.sport) ? d.sport : "nfl") as "nfl" | "nba" | "nhl" | "mlb", superflex: !!d.superflex }))
+  .inputValidator((d: { sport: "nfl" | "nba" | "nhl" | "mlb"; superflex?: boolean; leagueId?: string | null }) => ({ sport: (["nba", "nhl", "mlb"].includes(d.sport) ? d.sport : "nfl") as "nfl" | "nba" | "nhl" | "mlb", superflex: !!d.superflex, leagueId: d.leagueId ? String(d.leagueId).slice(0, 40) : null }))
   .handler(async ({ data }) => {
     await requireMember();
     const { nflDynastyBoard, nbaDynastyBoard, dailyDynastyBoard } = await import("./dynasty-rank.server");
-    const rows = data.sport === "nba" ? await nbaDynastyBoard() : data.sport === "nhl" || data.sport === "mlb" ? await dailyDynastyBoard(data.sport) : await nflDynastyBoard({ superflex: data.superflex });
-    return { sport: data.sport, rows: rows.slice(0, 300) };
+    if (data.sport !== "nfl") {
+      const rows = data.sport === "nba" ? await nbaDynastyBoard() : await dailyDynastyBoard(data.sport);
+      return { sport: data.sport, rows: rows.slice(0, 300), league: false };
+    }
+    let settings: Awaited<ReturnType<typeof getLeagueSettings>> | null = null;
+    if (data.leagueId) {
+      const conn = await db();
+      const { data: lg } = await conn.from("leagues").select("sport, league_format").eq("id", data.leagueId).maybeSingle();
+      if (lg && (lg.sport ?? "nfl") === "nfl" && lg.league_format === "dynasty") settings = await getLeagueSettings(data.leagueId).catch(() => null);
+    }
+    const superflex = settings ? settings.slots.some((s) => (s.slot === "SUPERFLEX" && s.count > 0) || (s.slot === "QB" && s.count > 1)) : data.superflex;
+    const rows = await nflDynastyBoard(settings ? { superflex, settings } : { superflex });
+    return { sport: data.sport, rows: rows.slice(0, 300), league: !!settings, superflex };
+  });
+
+/** Site admin only: move one player up or down the football dynasty board (−40%..+40%, 0 clears it). */
+export const setDynastyAdjust = createServerFn({ method: "POST" })
+  .inputValidator((d: { playerId: string; pct: number }) => ({ playerId: String(d.playerId).slice(0, 64), pct: Math.max(-40, Math.min(40, Math.round(Number(d.pct) || 0))) }))
+  .handler(async ({ data }) => {
+    await requireSiteAdmin();
+    const { saveDynastyAdjustment } = await import("./dynasty-rank.server");
+    await saveDynastyAdjustment(data.playerId, data.pct);
+    return { ok: true };
   });

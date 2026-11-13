@@ -14,7 +14,7 @@ function clock(seconds: number) {
 const ORDER: Record<string, string> = {
   reverse: "Worst record picks first, best record last.",
   lottery: "Non-playoff teams draw for the top picks; the worst team has the best odds.",
-  toilet_bowl: "The consolation bracket winner gets the top pick, so losing teams keep competing.",
+  toilet_bowl: "Among teams that miss the playoffs, whoever scores the most during the playoff weeks picks first, so losing teams keep competing.",
   manual: "The commissioner sets the order.",
 };
 
@@ -35,7 +35,7 @@ export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecon
       lead: "Year one opens with a full draft of every player — veterans and rookies.",
       points: [
         "The draft board ranks players by long-term value, not just this season.",
-        "It's a normal snake draft with your league's full roster size.",
+        "It's a normal snake draft with your league's full roster size. Slow clocks (an hour or more) pause overnight.",
         "After it's done, every new season starts with a rookie draft instead.",
       ],
     },
@@ -63,7 +63,7 @@ export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecon
           lead: `Stash up to ${r.taxiSize} young players without using a bench spot.`,
           points: [
             `Only ${yearsWord} can go on the taxi squad.`,
-            "Taxi players don't score. Promote one to use him in your lineup.",
+            "Taxi players don't score and can't be in your lineup. Promote one to use him — you need an open roster spot.",
             r.taxiLocksInSeason ? "Taxi squads lock once the season starts — set yours before Week 1." : "You can stash or promote anytime.",
           ],
         }
@@ -76,9 +76,9 @@ export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecon
       title: "The offseason",
       lead: "When the season ends, the league moves through a few steps before next year.",
       points: [
-        "Season ends: the champion is crowned and the rookie order is set.",
-        "Rollover: everyone ages a year and a new year of picks appears.",
-        "Trading opens, then the rookie draft, then cut down to roster size before Week 1.",
+        "Season ends: the champion is crowned and the season is saved to History.",
+        "Offseason opens: rosters carry over, scores and schedule clear, and a new year of picks appears.",
+        "Trades stay open, then the rookie draft, then cut down to roster size before the commissioner starts the season.",
       ],
     },
   ];

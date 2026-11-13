@@ -7,6 +7,8 @@
  */
 export const RECENT_HIGHLIGHTS: string[] = [
   "Card trading: swap Set Cards and Moments with anyone in the new Trades tab — offers and counters, a trade block, a wishlist with matches, and an open trade board. Duplicates are now kept as spares to trade or recycle | /cards?view=trades",
+  "Dynasty leagues got a full tune-up: rankings now weigh games missed over the last three seasons and scoring above a waiver-level starter (tap a player for the reasons), startup drafts can run on slow clocks that pause overnight, taxi squads no longer use a roster spot, and the offseason runs step by step — last season saved to History, rookie order, rookie draft, new schedule | /dynasty",
+  "Lineups keep their history: a player you trade or drop after he played still counts for that week, and past weeks' box scores no longer change when rosters do | /scores",
   "My Team before your draft: change your team name, logo and slogan, see your draft slot and every pick you have, and line up your draft queue (drag to reorder, add top players) without opening the draft room | /roster",
   "Trade grades are fairer: if you flip a player you just got, that first trade now counts what you got for him, grades use your league's own scoring and waiver level, and a player you cut stops counting toward the rest of the season. Trade HQ → History is also simpler to read | /trades?tab=history",
   "Power rankings, rebuilt: teams are ranked on how good they really are from here (scoring, form and the lineup you actually start), the record with luck taken out, and the schedule behind and ahead. Each team shows its expected score, luck, schedule so far and rest-of-season schedule, and the write-ups explain the spot without blaming injuries to bench players | /rankings",

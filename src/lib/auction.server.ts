@@ -49,9 +49,11 @@ async function positionProblem(leagueId: string, teamId: string, open: number, p
     const pos = s.nfl_players?.position ?? "";
     counts[pos] = (counts[pos] ?? 0) + 1;
   }
-  const { POSITION_CAPS, forcedPosition } = await import("./engine.server");
-  if ((counts[player.position] ?? 0) >= (POSITION_CAPS[player.position] ?? 99)) return `Roster limit reached at ${player.position}.`;
-  const forced = forcedPosition(counts, open);
+  const { draftRulesFor, forcedPosition } = await import("./engine.server");
+  const { data: draft } = await conn.from("drafts").select("rounds, kind").eq("league_id", leagueId).maybeSingle();
+  const rules = await draftRulesFor(leagueId, (draft ?? {}) as { rounds?: number; kind?: string });
+  if ((counts[player.position] ?? 0) >= (rules.caps[player.position] ?? 99)) return `Roster limit reached at ${player.position}.`;
+  const forced = forcedPosition(counts, open, rules.required);
   if (forced && player.position !== forced) return `You still need a ${forced === "DEF" ? "defense" : "kicker"} — that has to come first.`;
   return null;
 }
