@@ -762,19 +762,26 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
   if (!draft) throw new Error("Could not start the draft.");
 
   const bySlot = new Map(list.map((t) => [t.draft_slot as number, t.id]));
+  // Startup picks traded before the draft (dynasty): "round:originalTeamId" → new owner.
+  const owners = await (await import("./startup-picks.server")).startupOwners(leagueId).catch(() => ({}) as Record<string, string>);
+  const teamIds = new Set(list.map((t) => t.id));
   const rows = [];
   for (let overall = 1; overall <= rounds * list.length; overall++) {
     const { round, inRound, slot } = snakeSlot(overall, list.length);
+    const original = bySlot.get(slot)!;
+    const owner = owners[`${round}:${original}`];
     rows.push({
       draft_id: draft.id,
       league_id: leagueId,
       round,
       pick_in_round: inRound,
       overall_pick: overall,
-      team_id: bySlot.get(slot)!,
+      team_id: owner && teamIds.has(owner) ? owner : original,
     });
   }
   for (let i = 0; i < rows.length; i += 500) await db.from("draft_picks_v2").insert(rows.slice(i, i + 500));
+  // The first pick may have been traded.
+  if (rows[0] && rows[0].team_id !== list[0]!.id) await db.from("drafts").update({ current_team_id: rows[0].team_id }).eq("id", draft.id);
 
   await db.from("leagues").update({ status: "drafting" }).eq("id", leagueId);
 

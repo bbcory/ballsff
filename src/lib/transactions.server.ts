@@ -306,7 +306,12 @@ export interface TradeSide {
 }
 
 /** Every pick in a dynasty trade must still belong to the team sending it. */
-async function assertOwnsPicks(leagueId: string, teamId: string, pickIds: string[]) {
+async function assertOwnsPicks(leagueId: string, teamId: string, allPickIds: string[]) {
+  if (allPickIds.length === 0) return;
+  const { isStartupPick } = await import("./startup-picks");
+  const startup = allPickIds.filter(isStartupPick);
+  if (startup.length) await (await import("./startup-picks.server")).assertOwnsStartupPicks(leagueId, teamId, startup);
+  const pickIds = allPickIds.filter((id) => !isStartupPick(id));
   if (pickIds.length === 0) return;
   const db = await admin();
   if (isDailySport(await leagueSport(leagueId))) {
@@ -323,6 +328,15 @@ async function assertOwnsPicks(leagueId: string, teamId: string, pickIds: string
     .is("used_player_id", null)
     .in("id", pickIds);
   if ((data ?? []).length !== pickIds.length) throw new Error("One of those picks is no longer available to trade.");
+}
+
+/** A two-team offer as a list of moves, for the startup balance rule. */
+function sideMoves(from: TradeSide, to: TradeSide) {
+  const one = (a: TradeSide, b: TradeSide) => [
+    ...a.playerIds.map((id) => ({ kind: "player" as const, id, from: a.teamId, to: b.teamId })),
+    ...(a.pickIds ?? []).map((id) => ({ kind: "pick" as const, id, from: a.teamId, to: b.teamId })),
+  ];
+  return [...one(from, to), ...one(to, from)];
 }
 
 function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: TradeSide, sport: "nfl" | DailySport) {
@@ -345,7 +359,8 @@ function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: T
       pick_key: pickId,
       asset_sport: sport,
       player_id: null as string | null,
-      pick_id: sport === "nfl" ? pickId : null,
+      // Startup picks aren't rows in dynasty_pick_assets; they live in pick_key only.
+      pick_id: sport === "nfl" && !pickId.startsWith("su:") ? pickId : null,
       from_team_id: a.teamId,
       to_team_id: b.teamId,
     })),
@@ -358,10 +373,22 @@ export async function tradeWindow(leagueId: string) {
   const settings = await getLeagueSettings(leagueId);
   const { week } = await currentWeek();
   const deadline = Math.floor(settings.trades.deadline_week ?? 0);
+  // The deadline only applies while a season is being played: before and
+  // during a startup draft, and through a dynasty offseason, trades stay open.
+  let offseason = false;
+  if (deadline > 0 && week > deadline && settings.format === "dynasty") {
+    const [{ startupWindow }, { getSeasonStage }] = await Promise.all([import("./startup-picks.server"), import("./dynasty.server")]);
+    offseason = (await startupWindow(leagueId)).open || (await getSeasonStage(leagueId).catch(() => "in_season")) !== "in_season";
+    if (!offseason) {
+      const db = await admin();
+      const { data: lg } = await db.from("leagues").select("status").eq("id", leagueId).maybeSingle();
+      offseason = lg?.status === "complete";
+    }
+  }
   return {
     week,
     deadlineWeek: deadline > 0 ? deadline : null,
-    open: deadline <= 0 || week <= deadline,
+    open: deadline <= 0 || week <= deadline || offseason,
     review: settings.trades.review,
     reviewHours: settings.trades.review_hours,
     votesToVeto: settings.trades.votes_to_veto,
@@ -414,6 +441,7 @@ export async function proposeTrade(opts: {
   await assertOwnsAll(opts.leagueId, opts.to.teamId, opts.to.playerIds);
   await assertOwnsPicks(opts.leagueId, opts.from.teamId, opts.from.pickIds ?? []);
   await assertOwnsPicks(opts.leagueId, opts.to.teamId, opts.to.pickIds ?? []);
+  await (await import("./startup-picks.server")).assertStartupBalance(opts.leagueId, sideMoves(opts.from, opts.to));
   const sport = await leagueSport(opts.leagueId);
 
   const { data: trade, error } = await db
@@ -493,6 +521,7 @@ export async function proposeMultiTrade(opts: {
     await assertOwnsAll(opts.leagueId, t, players);
     await assertOwnsPicks(opts.leagueId, t, picks);
   }
+  await (await import("./startup-picks.server")).assertStartupBalance(opts.leagueId, opts.items.map((i) => ({ kind: i.kind, id: i.id, from: i.from, to: i.to })));
   const sport = await leagueSport(opts.leagueId);
   const db = await admin();
   const { data: trade, error } = await db
@@ -516,7 +545,7 @@ export async function proposeMultiTrade(opts: {
       pick_key: i.kind === "pick" ? i.id : null,
       asset_sport: sport,
       player_id: i.kind === "player" && sport === "nfl" ? i.id : null,
-      pick_id: i.kind === "pick" && sport === "nfl" ? i.id : null,
+      pick_id: i.kind === "pick" && sport === "nfl" && !i.id.startsWith("su:") ? i.id : null,
       from_team_id: i.from,
       to_team_id: i.to,
     })),
@@ -552,6 +581,7 @@ export async function commishExecuteTrade(opts: {
   await assertOwnsAll(opts.leagueId, opts.to.teamId, opts.to.playerIds);
   await assertOwnsPicks(opts.leagueId, opts.from.teamId, opts.from.pickIds ?? []);
   await assertOwnsPicks(opts.leagueId, opts.to.teamId, opts.to.pickIds ?? []);
+  await (await import("./startup-picks.server")).assertStartupBalance(opts.leagueId, sideMoves(opts.from, opts.to));
   const sport = await leagueSport(opts.leagueId);
 
   const { data: trade, error } = await db
@@ -651,6 +681,16 @@ async function executeTrade(
     return { ok: false, reason };
   }
 
+  try {
+    await (await import("./startup-picks.server")).assertStartupBalance(leagueId, [
+      ...playerItems.map((i) => ({ kind: "player" as const, id: i.player_id, from: i.from_team_id, to: i.to_team_id })),
+      ...pickItems.map((i) => ({ kind: "pick" as const, id: i.pick_id, from: i.from_team_id, to: i.to_team_id })),
+    ]);
+  } catch (e) {
+    await db.from("league_trades").update({ status: "cancelled", resolved_at: new Date().toISOString(), resolved_by: userId }).eq("id", tradeId);
+    return { ok: false, reason: e instanceof Error ? e.message : "That trade can't go through." };
+  }
+
   /* Grade the deal while the pre-trade rosters are still intact. */
   const sides = [...new Set((items ?? []).map((i) => i.from_team_id))];
   if (sides.length > 0) {
@@ -691,6 +731,10 @@ async function executeTrade(
 
   // Dynasty picks change hands, keeping a trail of who owned them before.
   for (const item of pickItems) {
+    if (String(item.pick_id).startsWith("su:")) {
+      await (await import("./startup-picks.server")).transferStartupPick(leagueId, item.pick_id, item.from_team_id, item.to_team_id);
+      continue;
+    }
     if (isDailySport(sport)) {
       await db.from("hoops_draft_picks").update({ owner_team: item.to_team_id }).eq("league_id", leagueId).eq("id", item.pick_id);
       continue;
@@ -1002,10 +1046,18 @@ export async function listTrades(leagueId: string) {
     return id ? [id] : [];
   });
   const playerMap = await playersByIds(itemPlayerIds, sport);
-  const itemPickIds = (items ?? []).flatMap((item) => {
+  const allPickIds = (items ?? []).flatMap((item) => {
     const id = item.pick_key ?? item.pick_id;
     return id ? [id] : [];
   });
+  const itemPickIds = allPickIds.filter((id) => !id.startsWith("su:"));
+  // Startup picks: "Startup 1.04" while the board exists, else "Startup Rd 1".
+  const startupNames = new Map<string, string>();
+  if (allPickIds.some((id) => id.startsWith("su:"))) {
+    const sp = await import("./startup-picks");
+    const live = new Map((await (await import("./startup-picks.server")).listStartupPicks(leagueId).catch(() => [])).map((p) => [p.id, p.label]));
+    for (const id of allPickIds) if (sp.isStartupPick(id)) startupNames.set(id, live.get(id) ?? `Startup Rd ${sp.parseStartupPick(id)?.round ?? "?"}`);
+  }
   const pickMap = new Map<string, { season: number; round: number; slot?: number | null }>();
   if (itemPickIds.length) {
     const { data: pickRows } = isDailySport(sport)
@@ -1046,10 +1098,12 @@ export async function listTrades(leagueId: string) {
             pickId,
             fromTeamId: i.from_team_id,
             toTeamId: i.to_team_id,
-            name: pick
-              ? `${pick.season} ${pick.round}${pick.slot ? `.${String(pick.slot).padStart(2, "0")}` : ordinalRound(pick.round)}`
-              : (player?.name ?? "Player"),
-            position: pick ? "PICK" : (player?.position ?? ""),
+            name: pickId && startupNames.has(pickId)
+              ? startupNames.get(pickId)!
+              : pick
+                ? `${pick.season} ${pick.round}${pick.slot ? `.${String(pick.slot).padStart(2, "0")}` : ordinalRound(pick.round)}`
+                : (player?.name ?? "Player"),
+            position: pick || (pickId && startupNames.has(pickId)) ? "PICK" : (player?.position ?? ""),
             nflTeam: pick ? "" : (player?.nflTeam ?? ""),
           };
         }),

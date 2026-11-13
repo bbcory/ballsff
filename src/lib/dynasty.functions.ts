@@ -46,6 +46,15 @@ export const getRookieBoard = createServerFn({ method: "GET" })
     return getRookieClass(data.season);
   });
 
+export const getRookieScouting = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; season: number }) => ({ leagueId: String(d.leagueId).slice(0, 40), season: Math.min(2100, Math.max(2000, Math.round(Number(d.season)) || new Date().getFullYear())) }))
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const { rookieScouting } = await import("./dynasty.server");
+    return rookieScouting(data.leagueId, data.season);
+  });
+
 export const syncRookieClass = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; season?: number }) => d)

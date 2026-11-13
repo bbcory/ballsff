@@ -27,7 +27,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
 
   const mine = hub.players.filter((p) => p.teamId === myTeamId);
   const maxValue = Math.max(1, ...hub.players.map((player) => player.value));
-  const myPicks = hub.picks.filter((p) => p.teamId === myTeamId);
+  const myPicks = hub.picks.filter((p) => p.teamId === myTeamId && !p.pickId.startsWith("su:"));
   const myWants = hub.wants.find((w) => w.teamId === myTeamId);
 
   const [positions, setPositions] = useState<string[]>(myWants?.positions ?? []);

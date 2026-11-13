@@ -64,6 +64,8 @@ export interface DraftRoomState {
   /** Dynasty league past its startup draft — new drafts are rookie drafts. */
   rookieMode: boolean;
   now: string;
+  /** Dynasty startup picks and their owners before the board exists (traded picks included). */
+  startupPicks?: { id: string; round: number; inRound: number; overall: number; originalTeamId: string; currentTeamId: string; used: boolean; label: string }[];
   /** Which sport's engine runs this room. Screens are identical; only rules differ. */
   sport?: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf";
   /** Auction drafts: budgets, the player on the block and the high bid. */
@@ -150,6 +152,8 @@ export const getDraftRoom = createServerFn({ method: "POST" })
         normalizeFormat(null, leagueRow.data?.league_format ?? null) === "dynasty" &&
         !!d &&
         (String(d["status"]) === "complete" || d["kind"] === "rookie"),
+      // Before the board exists: startup picks with their owners after any trades (dynasty).
+      startupPicks: d ? [] : await (await import("./startup-picks.server")).listStartupPicks(data.leagueId).catch(() => []),
       now: new Date().toISOString(),
       auction: d && String(d["type"]) === "auction" ? await (await import("./auction.server")).auctionView(data.leagueId) : null,
     };

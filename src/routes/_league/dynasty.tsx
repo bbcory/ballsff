@@ -9,7 +9,7 @@ import { DynastyGuideButton } from "@/components/league/dynasty-guide";
 import { ExpansionPanel } from "@/components/league/expansion-panel";
 import { Button } from "@/components/ui/button";
 import { useActiveLeague } from "@/lib/active-league";
-import { dynastyOverviewQuery, rookieBoardQuery } from "@/lib/dynasty-queries";
+import { dynastyOverviewQuery, rookieScoutingQuery } from "@/lib/dynasty-queries";
 import { leagueBundleQuery } from "@/lib/engine-queries";
 import {
   advanceDynastyStage,
@@ -21,6 +21,7 @@ import {
   toggleTaxiSpot,
 } from "@/lib/dynasty.functions";
 import { askConfirm } from "@/components/confirm-host";
+import { inviteLink } from "@/lib/app-links";
 import {
   STAGE_HINTS,
   STAGE_LABELS,
@@ -181,7 +182,7 @@ function DynastyPage() {
               <Button size="sm" variant="outline" onClick={() => run(() => buildPickAssets({ data: { leagueId } }), "Pick board topped up")}>
                 <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Top up picks
               </Button>
-              <Button size="sm" variant="outline" onClick={() => run(() => syncRookieClass({ data: { leagueId, season: nextClass } }), "Rookie class refreshed")}>
+              <Button size="sm" variant="outline" onClick={() => run(() => syncRookieClass({ data: { leagueId, season: nextClass } }).then((r) => { if (!r.saved) throw new Error(`The ${nextClass} rookie class isn't in the player feed yet — it shows up after the NFL draft.`); }), "Rookie class refreshed")}>
                 Refresh rookies
               </Button>
               <Button size="sm" variant="outline" onClick={() => run(() => syncDynastyValues({ data: { leagueId } }), "Values refreshed")}>
@@ -203,6 +204,10 @@ function DynastyPage() {
           start={data.picks.filter((p) => p.season === nextClass && p.round === 1 && p.slot).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((p) => p.originalTeamId)}
           onSave={(order) => run(() => runRookieOrder({ data: { leagueId, manualOrder: order } }), "Rookie order saved")}
         />
+      )}
+
+      {data.profiles.some((t) => t.open) && (
+        <OpenTeams profiles={data.profiles} picks={data.picks} nextClass={nextClass} pickYears={data.rules.pickYears} inviteCode={data.inviteCode ?? null} leagueName={data.leagueName ?? ""} />
       )}
 
       {/* My picks */}
@@ -242,7 +247,7 @@ function DynastyPage() {
 
       {tab === "Teams" && <TeamsTab profiles={data.profiles} myTeamId={data.myTeamId} />}
       {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={nextClass} />}
-      {tab === "Rookies" && <RookiesTab season={nextClass} />}
+      {tab === "Rookies" && <RookiesTab leagueId={leagueId} season={nextClass} teamName={teamName} myTeamId={data.myTeamId} />}
       {tab === "Expansion" && <ExpansionPanel leagueId={leagueId} isCommish={isCommish} />}
       {tab === "My squad" && (
         <MySquadTab
@@ -254,6 +259,54 @@ function DynastyPage() {
           onDone={invalidate}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * Teams without a manager: a summary someone could take over, and a ready
+ * recruiting post with the league's invite link (they claim the team after joining).
+ */
+function OpenTeams({ profiles, picks, nextClass, pickYears, inviteCode, leagueName }: {
+  profiles: { teamId: string; name: string; totalValue: number; avgAge: number | null; window: string; open?: boolean }[];
+  picks: { currentTeamId: string; round: number; season: number; used: boolean }[];
+  nextClass: number;
+  pickYears: number;
+  inviteCode: string | null;
+  leagueName: string;
+}) {
+  const ranked = [...profiles].sort((a, b) => b.totalValue - a.totalValue);
+  const open = ranked.filter((t) => t.open);
+  const post = (t: (typeof open)[number]) => {
+    const firsts = picks.filter((p) => p.currentTeamId === t.teamId && !p.used && p.round === 1).length;
+    const lines = [
+      `Open team in ${leagueName || "our dynasty league"} (dynasty, runs on BB Sports): ${t.name}.`,
+      `Team value #${ranked.indexOf(t) + 1} of ${ranked.length} · ${firsts} first-round pick${firsts === 1 ? "" : "s"} in the next ${pickYears} drafts (from ${nextClass}) · ${WINDOW_LABELS[t.window as Window]}${t.avgAge ? ` · average age ${t.avgAge}` : ""}.`,
+      inviteCode ? `Join and claim the team: ${inviteLink(inviteCode)}` : "",
+    ];
+    return lines.filter(Boolean).join("\n");
+  };
+  const copy = async (t: (typeof open)[number]) => {
+    try {
+      await navigator.clipboard.writeText(post(t));
+      toast.success("Recruiting post copied");
+    } catch {
+      toast.error("Couldn't copy — long-press to select it instead.");
+    }
+  };
+  return (
+    <div className="panel space-y-2 p-4">
+      <p className="text-[10px] font-bold uppercase text-muted-foreground">Teams looking for a manager</p>
+      {open.map((t) => (
+        <div key={t.teamId} className="rounded-lg border border-border p-2.5 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-semibold">{t.name}</span>
+            <span className={`text-[11px] font-bold uppercase ${WINDOW_TONES[t.window as Window]}`}>{WINDOW_LABELS[t.window as Window]}</span>
+          </div>
+          <p className="mt-1 whitespace-pre-line text-[11px] text-muted-foreground">{post(t)}</p>
+          <Button size="sm" variant="outline" className="mt-2 h-7 text-[11px]" onClick={() => void copy(t)}>Copy recruiting post</Button>
+        </div>
+      ))}
     </div>
   );
 }
@@ -294,10 +347,12 @@ function TeamsTab({
   profiles,
   myTeamId,
 }: {
-  profiles: { teamId: string; name: string; abbr: string; playerValue: number; pickValue: number; totalValue: number; avgAge: number | null; window: string; windowScore: number; firsts: number; pickCount: number }[];
+  profiles: { teamId: string; name: string; abbr: string; playerValue: number; pickValue: number; totalValue: number; avgAge: number | null; window: string; windowScore: number; firsts: number; pickCount: number; advice?: string; sell?: { id: string; name: string; position: string; age: number | null }[]; buy?: { id: string; name: string; position: string; age: number | null; teamId: string }[] }[];
   myTeamId: string | null;
 }) {
   const top = Math.max(1, ...profiles.map((p) => p.totalValue));
+  const abbrOf = (id: string) => profiles.find((p) => p.teamId === id)?.abbr ?? "";
+  const who = (p: { name: string; position: string; age: number | null }) => `${p.name} (${p.position}${p.age ? `, ${p.age}` : ""})`;
   return (
     <div className="panel divide-y divide-border overflow-hidden">
       {profiles.map((t, i) => (
@@ -318,6 +373,17 @@ function TeamsTab({
             <span>{t.pickCount} picks · {t.firsts} firsts</span>
             {t.avgAge !== null && <span>Avg age {t.avgAge}</span>}
           </div>
+          {t.teamId === myTeamId && t.advice && (
+            <div className="mt-2 rounded-lg border border-border bg-surface-2/50 p-2 text-[11px]">
+              <p className="font-semibold">{t.advice}</p>
+              {(t.sell ?? []).length > 0 && <p className="mt-1 text-muted-foreground">Sell candidates: {t.sell!.map(who).join(", ")}</p>}
+              {(t.buy ?? []).length > 0 && <p className="mt-1 text-muted-foreground">Targets on rebuilding teams: {t.buy!.map((p) => `${who(p)} · ${abbrOf(p.teamId)}`).join(", ")}</p>}
+              {!(t.sell ?? []).length && !(t.buy ?? []).length && <p className="mt-1 text-muted-foreground">No obvious moves right now.</p>}
+            </div>
+          )}
+          {t.teamId !== myTeamId && (t.sell ?? []).length > 0 && (
+            <p className="mt-1 text-[11px] text-muted-foreground">Likely selling: {t.sell!.map((p) => p.name).join(", ")}</p>
+          )}
         </div>
       ))}
       {profiles.length === 0 && <p className="p-5 text-center text-sm text-muted-foreground">No teams yet.</p>}
@@ -331,7 +397,7 @@ function PicksTab({
   teamAbbr,
   season,
 }: {
-  picks: { id: string; season: number; round: number; slot: number | null; currentTeamId: string; originalTeamId: string; used: boolean; traded: boolean; value: number }[];
+  picks: { id: string; season: number; round: number; slot: number | null; currentTeamId: string; originalTeamId: string; used: boolean; traded: boolean; value: number; projectedSlot?: number | null }[];
   teamName: (id: string | null) => string;
   teamAbbr: (id: string | null) => string;
   season: number;
@@ -358,7 +424,7 @@ function PicksTab({
       <div className="panel divide-y divide-border overflow-hidden">
         {rows.map((p) => (
           <div key={p.id} className="flex items-center gap-2 px-3 py-2 text-xs">
-            <span className="num w-20 font-semibold">{pickLabel(p)}</span>
+            <span className="num w-20 font-semibold">{pickLabel(p)}{!p.slot && p.projectedSlot ? <span className="block text-[10px] font-normal text-muted-foreground">proj. {p.round}.{String(p.projectedSlot).padStart(2, "0")}</span> : null}</span>
             <span className="min-w-0 flex-1 truncate">{teamName(p.currentTeamId)}</span>
             {p.traded && <span className="text-muted-foreground">from {teamAbbr(p.originalTeamId)}</span>}
             <span className="num w-14 text-right text-muted-foreground">{p.value.toLocaleString()}</span>
@@ -370,25 +436,48 @@ function PicksTab({
   );
 }
 
-function RookiesTab({ season }: { season: number }) {
-  const board = useQuery(rookieBoardQuery(season));
-  const rows = board.data ?? [];
+function RookiesTab({ leagueId, season, teamName, myTeamId }: { leagueId: string; season: number; teamName: (id: string | null) => string; myTeamId: string | null }) {
+  const board = useQuery(rookieScoutingQuery(leagueId, season));
+  const [pos, setPos] = useState("ALL");
+  const [open, setOpen] = useState(false);
+  const all = board.data ?? [];
+  const rows = all.filter((r) => (pos === "ALL" || r.position === pos) && (open ? !r.ownerTeamId : true));
+  const top = Math.max(1, ...all.map((r) => r.market ?? 0));
   return (
-    <div className="panel divide-y divide-border overflow-hidden">
-      {rows.map((r) => (
-        <div key={r.player_id} className="flex items-center gap-2 px-3 py-2 text-xs">
-          <span className="num w-6 text-muted-foreground">{r.class_rank}</span>
-          <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
-          <span className="w-9 font-bold text-primary">{r.position}</span>
-          <span className="w-10 text-muted-foreground">{r.nfl_team}</span>
-          <span className="w-16 text-right text-[10px] uppercase text-muted-foreground">{r.tier}</span>
-        </div>
-      ))}
-      {rows.length === 0 && (
-        <p className="p-5 text-center text-sm text-muted-foreground">
-          The {season} rookie class isn't in the player pool yet. It fills in after the NFL draft in late April.
-        </p>
-      )}
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {["ALL", "QB", "RB", "WR", "TE"].map((p) => (
+          <button key={p} onClick={() => setPos(p)} className={`min-h-8 rounded-lg border px-2.5 text-xs font-semibold ${pos === p ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>{p}</button>
+        ))}
+        <button onClick={() => setOpen(!open)} className={`min-h-8 rounded-lg border px-2.5 text-xs font-semibold ${open ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>Available only</button>
+      </div>
+      <p className="px-1 text-[11px] text-muted-foreground">{season} class, ranked by the dynasty trade market. The bar is market value; "proj" is projected points per game this season.</p>
+      <div className="panel divide-y divide-border overflow-hidden">
+        {rows.map((r) => (
+          <div key={r.playerId} className="flex items-center gap-2 px-3 py-2 text-xs">
+            <span className="num w-6 text-muted-foreground">{r.classRank}</span>
+            <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-surface-2">{r.headshot && <img src={r.headshot} alt="" loading="lazy" className="h-full w-full object-cover" />}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{r.name}{r.injury ? <span className="ml-1 text-destructive">{r.injury}</span> : null}</span>
+              <span className="block truncate text-[10px] text-muted-foreground">
+                {r.posRank} · {r.nflTeam}{r.age ? ` · age ${r.age}` : ""}{r.ppg ? ` · proj ${r.ppg}` : ""} · {r.tier}
+              </span>
+              {r.market !== null && (
+                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-primary" style={{ width: `${(r.market / top) * 100}%` }} /></span>
+              )}
+            </span>
+            <span className={`w-20 truncate text-right text-[10px] ${r.ownerTeamId ? (r.ownerTeamId === myTeamId ? "font-bold text-primary" : "text-muted-foreground") : "font-semibold text-success"}`}>
+              {r.ownerTeamId ? (r.ownerTeamId === myTeamId ? "Yours" : teamName(r.ownerTeamId)) : "Available"}
+            </span>
+          </div>
+        ))}
+        {all.length === 0 && !board.isLoading && (
+          <p className="p-5 text-center text-sm text-muted-foreground">
+            The {season} rookie class isn't in the player pool yet. It fills in after the NFL draft in late April.
+          </p>
+        )}
+        {board.isLoading && <p className="p-5 text-center text-sm text-muted-foreground">Loading the class…</p>}
+      </div>
     </div>
   );
 }

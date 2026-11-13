@@ -357,7 +357,8 @@ async function tradeFlows(tradeId: string) {
   const gets = new Map<string, string[]>();
   for (const i of items ?? []) {
     const pid = (i.player_key ?? i.player_id) as string | null;
-    const label = pid ? (names.get(pid) ?? "a player") : "a draft pick";
+    const pk = (i.pick_key ?? i.pick_id) as string | null;
+    const label = pid ? (names.get(pid) ?? "a player") : pk?.startsWith("su:") ? `a round ${pk.split(":")[1]} startup pick` : "a draft pick";
     sends.set(i.from_team_id, [...(sends.get(i.from_team_id) ?? []), label]);
     gets.set(i.to_team_id, [...(gets.get(i.to_team_id) ?? []), label]);
   }

@@ -151,7 +151,18 @@ async function computeNflGrade(data: GradeInput): Promise<TradeGrade> {
     };
   };
 
-  const pickValueOf = (id: string) => assetOf.get(`pick:${id}`)?.value ?? 0;
+  // Startup picks are worth the player the board expects to still be there at that pick.
+  const startupValue = new Map<string, number>();
+  const allPicks = [...(data.picksA ?? []), ...(data.picksB ?? [])];
+  if (allPicks.some((id) => id.startsWith("su:"))) {
+    const sp = await import("./startup-picks");
+    const list = await (await import("./startup-picks.server")).listStartupPicks(data.leagueId).catch(() => []);
+    const open = list.filter((p) => !p.used).map((p) => p.overall);
+    const firstOpen = open.length ? Math.min(...open) : 1;
+    const available = board.assets.filter((a) => a.kind !== "pick" && !teamOf.has(a.id)).map((a) => boardValue(a, playoffWeighted)).sort((x, y) => y - x);
+    for (const p of list) startupValue.set(p.id, round1(sp.expectedPickValue(p.overall, firstOpen, available)));
+  }
+  const pickValueOf = (id: string) => startupValue.get(id) ?? assetOf.get(`pick:${id}`)?.value ?? 0;
 
   const sideFor = (teamId: string, ids: string[], picks: string[]): TradeSideTotals & { values: number[] } => {
     const players = ids.map(describe).filter((p): p is TradePlayerValue => Boolean(p));

@@ -136,6 +136,8 @@ export interface DynastyRules {
   /** Max NFL experience (in years) a player can have to sit on the taxi squad. */
   taxiMaxYears: number;
   taxiLocksInSeason: boolean;
+  /** Last week players can be stashed on the taxi squad (0 = no deadline). Promoting is always allowed. */
+  taxiDeadlineWeek: number;
   contractsEnabled: boolean;
   capTotal: number;
   maxContractYears: number;
@@ -157,6 +159,7 @@ export const DEFAULT_DYNASTY: DynastyRules = {
   taxiSize: 4,
   taxiMaxYears: 1,
   taxiLocksInSeason: false,
+  taxiDeadlineWeek: 0,
   contractsEnabled: false,
   capTotal: 200,
   maxContractYears: 4,
@@ -186,6 +189,7 @@ export function clampDynasty(rules: DynastyRules): DynastyRules {
     pickYears: int(rules.pickYears, 1, 4, 3),
     taxiSize: int(rules.taxiSize, 0, 10, 4),
     taxiMaxYears: int(rules.taxiMaxYears, 1, 3, 1),
+    taxiDeadlineWeek: Math.min(18, Math.max(0, Math.floor(Number(rules.taxiDeadlineWeek)) || 0)),
     capTotal: int(rules.capTotal, 0, 10000, 200),
     maxContractYears: int(rules.maxContractYears, 1, 10, 4),
     deadCapPct: int(rules.deadCapPct, 0, 100, 50),
@@ -218,6 +222,19 @@ export function pickValue(round: number, slotPct: number | null, seasonsOut: num
   // A pick two years out is worth less than the same pick this spring.
   const discount = Math.pow(0.86, Math.max(0, seasonsOut));
   return Math.round(withinRound * discount);
+}
+
+/**
+ * Where an unslotted pick in the next rookie draft is likely to land, 0 (first
+ * pick) to 1 (last), from the original team's place in the standings (worst
+ * first). Early in a season it stays near the middle; it leans fully on the
+ * standings once the regular season is over.
+ */
+export function projectedSlotPct(worstFirstIndex: number, teamCount: number, gamesPlayed: number, regularWeeks: number) {
+  if (teamCount < 2 || worstFirstIndex < 0) return null;
+  const raw = worstFirstIndex / (teamCount - 1);
+  const sure = Math.min(1, Math.max(0, gamesPlayed / Math.max(1, regularWeeks)));
+  return Math.round((0.5 + (raw - 0.5) * sure) * 1000) / 1000;
 }
 
 /** How confident we are in a future pick's slot — used to draw the range bar. */
@@ -271,4 +288,54 @@ export function ageFactor(position: string, age: number | null) {
   if (age <= peak) return 1;
   const past = (age - peak) / Math.max(1, cliff - peak);
   return Math.max(0.15, 1 - past * 0.8);
+}
+
+/* ---------------- Buy / sell plan ---------------- */
+
+/** Age a player's dynasty value starts to slide, by position. */
+export const SELL_AGE: Record<string, number> = { QB: 32, RB: 26, WR: 28, TE: 29 };
+
+export function pastPrime(position: string, age: number | null | undefined) {
+  const limit = SELL_AGE[position];
+  return Boolean(limit && age && age >= limit);
+}
+
+export interface PlanPlayer { id: string; name: string; position: string; age: number | null; value: number }
+export interface PlanMove extends PlanPlayer { teamId: string }
+export interface TeamPlan { advice: string; sell: PlanMove[]; buy: PlanMove[] }
+
+/**
+ * Simple, concrete buy/sell plan from each team's window. Rebuilding teams
+ * should sell their most valuable players who are past their prime for youth
+ * and picks; contenders should buy exactly those players, since rebuilding
+ * teams are the likeliest sellers. Only players worth a starter's value
+ * (minValue) are named.
+ */
+export function windowPlans(teams: { teamId: string; window: Window; players: PlanPlayer[] }[], minValue = 2500): Map<string, TeamPlan> {
+  const sellersOf = (t: { teamId: string; players: PlanPlayer[] }) =>
+    t.players.filter((p) => p.value >= minValue && pastPrime(p.position, p.age)).sort((a, b) => b.value - a.value).map((p) => ({ ...p, teamId: t.teamId }));
+  const market = teams.filter((t) => t.window === "rebuild" || t.window === "retool").flatMap(sellersOf).sort((a, b) => b.value - a.value);
+  const out = new Map<string, TeamPlan>();
+  for (const t of teams) {
+    if (t.window === "rebuild" || t.window === "retool") {
+      const sell = sellersOf(t).slice(0, 3);
+      out.set(t.teamId, {
+        advice: t.window === "rebuild"
+          ? "Rebuilding: turn older starters into young players and picks before their value drops."
+          : "Retooling: keep your young core, and move older starters for younger players or picks at fair prices.",
+        sell,
+        buy: [],
+      });
+    } else {
+      const buy = market.filter((p) => p.teamId !== t.teamId).slice(0, 3);
+      out.set(t.teamId, {
+        advice: t.window === "contend"
+          ? "Win now: use picks and young bench players to add proven starters from rebuilding teams."
+          : "Competing: add a starter where you're thin, but don't give up your best young players.",
+        sell: [],
+        buy,
+      });
+    }
+  }
+  return out;
 }

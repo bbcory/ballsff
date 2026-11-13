@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Dynasty: trade startup draft picks before and during the draft (every team gets back as many players and picks as it sends, so nobody drafts too many), a rookie scouting board, projected slots on rookie picks, buy/sell advice for your team's window, a taxi stash deadline and recruiting posts for open teams | /dynasty",
   "Card trading: swap Set Cards and Moments with anyone in the new Trades tab — offers and counters, a trade block, a wishlist with matches, and an open trade board. Duplicates are now kept as spares to trade or recycle | /cards?view=trades",
   "Dynasty leagues got a full tune-up: rankings now weigh games missed over the last three seasons and scoring above a waiver-level starter (tap a player for the reasons), startup drafts can run on slow clocks that pause overnight, taxi squads no longer use a roster spot, and the offseason runs step by step — last season saved to History, rookie order, rookie draft, new schedule | /dynasty",
   "Lineups keep their history: a player you trade or drop after he played still counts for that week, and past weeks' box scores no longer change when rosters do | /scores",

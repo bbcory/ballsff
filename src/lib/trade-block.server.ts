@@ -159,7 +159,16 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
       note: s?.note ?? "",
     };
   });
-  picks.sort((a, b) => a.season - b.season || a.round - b.round);
+  // Startup draft picks (dynasty, before/while the startup runs) come first.
+  if (!isDailySport(league.sport)) {
+    const startup = await (await import("./startup-picks.server")).listStartupPicks(leagueId).catch(() => []);
+    const names = new Map(teams.map((t) => [t.id, t.abbr || t.name]));
+    for (const p of startup) {
+      if (p.used) continue;
+      picks.push({ pickId: p.id, teamId: p.currentTeamId, season: 0, round: p.round, label: `${p.label}${p.currentTeamId !== p.originalTeamId ? ` (via ${names.get(p.originalTeamId) ?? "trade"})` : ""}`, status: null, note: "" });
+    }
+  }
+  picks.sort((a, b) => a.season - b.season || a.round - b.round || a.label.localeCompare(b.label));
 
   const wants: HubWant[] = (wantsRes.data ?? []).map((w) => ({
     teamId: w.team_id,

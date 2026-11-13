@@ -707,6 +707,11 @@ function RosterSelector({
                 </Button>
               ))}
           </div>
+          {hub.picks.some((pick) => pick.teamId === teamId && pick.pickId.startsWith("su:")) && (
+            <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+              Until the startup draft is done, each team has to get back as many players and startup picks as it sends, so nobody drafts too many. Rookie picks don't count.
+            </p>
+          )}
         </div>
       )}
     </section>

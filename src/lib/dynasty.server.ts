@@ -14,11 +14,16 @@ import {
   openPickSeasons,
   pickRange,
   pickValue,
+  projectedSlotPct,
   rookieOrderBasis,
   teamWindow,
+  windowPlans,
   type DynastyRules,
   type LeagueFormat,
   type OffseasonStage,
+  type PlanMove,
+  type PlanPlayer,
+  type Window,
 } from "./dynasty";
 
 async function admin() {
@@ -119,12 +124,38 @@ export interface PickAsset {
   value: number;
   low: number;
   high: number;
+  /** Next rookie draft, slot not set yet: likely slot from the original team's standing. */
+  projectedSlot?: number | null;
+}
+
+/**
+ * Likely slot (0–1) for each team's pick in the next rookie draft: last
+ * season's saved finish in the offseason, today's standings while a season runs.
+ */
+async function projectedSlots(leagueId: string, stage: OffseasonStage): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (stage === "preseason" || stage === "rookie_draft") return out;
+  if (stage !== "in_season") {
+    const basis = (await seasonMeta(leagueId)).basis ?? [];
+    basis.forEach((id, i) => out.set(id, basis.length > 1 ? i / (basis.length - 1) : 0.5));
+    return out;
+  }
+  const { getStandings, leagueWeeks } = await import("./lineup.server");
+  const [{ standings }, weeks] = await Promise.all([getStandings(leagueId), leagueWeeks(leagueId)]);
+  const list = standings as { id: string; wins: number; losses: number; ties: number }[];
+  const played = Math.max(0, ...list.map((t) => t.wins + t.losses + t.ties));
+  if (!played) return out;
+  const worstFirst = [...list].reverse();
+  worstFirst.forEach((t, i) => { const pct = projectedSlotPct(i, worstFirst.length, played, weeks); if (pct !== null) out.set(t.id, pct); });
+  return out;
 }
 
 export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
   const db = await admin();
   const { season } = await leagueMeta(leagueId);
-  const nextClass = nextDraftClass(season, await getSeasonStage(leagueId));
+  const stage = await getSeasonStage(leagueId);
+  const nextClass = nextDraftClass(season, stage);
+  const projected = await projectedSlots(leagueId, stage).catch(() => new Map<string, number>());
   const { data } = await db
     .from("dynasty_pick_assets")
     .select("id, season, round, slot, overall_pick, original_team_id, current_team_id, used_player_id, voided")
@@ -138,9 +169,12 @@ export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
   const teamCount = Math.max(1, (teams ?? []).length);
 
   return (data ?? []).map((p) => {
+    const guess = !p.slot && p.season === nextClass ? projected.get(p.original_team_id) ?? null : null;
     const slotPct = p.slot ? (p.slot - 1) / Math.max(1, teamCount - 1) : null;
     const out = Math.max(0, p.season - nextClass);
     const range = pickRange(p.round, slotPct, out);
+    // A projected slot moves the middle of the range, never its ends.
+    const mid = guess !== null ? pickValue(p.round, guess, out) : range.mid;
     return {
       id: p.id,
       season: p.season,
@@ -151,9 +185,10 @@ export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
       currentTeamId: p.current_team_id,
       used: Boolean(p.used_player_id),
       traded: p.original_team_id !== p.current_team_id,
-      value: range.mid,
+      value: mid,
       low: range.low,
       high: range.high,
+      projectedSlot: guess !== null ? Math.round(guess * (teamCount - 1)) + 1 : null,
     };
   });
 }
@@ -529,6 +564,12 @@ export async function assertNotLockedRookie(leagueId: string, playerId: string) 
 export async function refreshRookieClass(season?: number) {
   const db = await admin();
   const year = season ?? new Date().getFullYear();
+  // "First-year player" in the feed means this NFL season's rookies. Asking for
+  // a later class before the feed has moved to that season would relabel this
+  // year's rookies as next year's, so nothing is saved until it has.
+  const { currentWeek } = await import("./lineup.server");
+  const feedSeason = (await currentWeek().catch(() => null))?.season ?? year;
+  if (feedSeason < year) return { saved: 0, season: year };
   const [{ data: players }, market] = await Promise.all([
     db
       .from("nfl_players")
@@ -560,6 +601,62 @@ export async function refreshRookieClass(season?: number) {
     await db.from("rookie_class").upsert(rows.slice(i, i + 200), { onConflict: "season,player_id" });
   }
   return { saved: rows.length, season: year };
+}
+
+export interface ScoutRow {
+  playerId: string;
+  name: string;
+  position: string;
+  nflTeam: string;
+  age: number | null;
+  headshot: string | null;
+  injury: string;
+  classRank: number;
+  /** "RB2" — rank within his position in this class. */
+  posRank: string;
+  tier: string;
+  /** Dynasty trade-market value (superflex value in superflex leagues). */
+  market: number | null;
+  /** Projected fantasy points per game this season (feed), 0 when none. */
+  ppg: number;
+  /** Team that has him in this league, null when available. */
+  ownerTeamId: string | null;
+}
+
+/**
+ * Rookie scouting board for a league: the class with market value, age,
+ * landing spot, rank within his position and who already has him.
+ */
+export async function rookieScouting(leagueId: string, season: number): Promise<ScoutRow[]> {
+  const db = await admin();
+  const [rows, { data: roster }, market, superflex] = await Promise.all([
+    getRookieClass(season),
+    db.from("roster_spots").select("player_id, team_id").eq("league_id", leagueId),
+    dynastyValueMap().catch(() => new Map<string, { value: number; sf: number }>()),
+    usesSuperflex(leagueId).catch(() => false),
+  ]);
+  const ids = rows.map((r) => r.player_id);
+  const extra = new Map<string, { age: number | null; headshot_url: string | null; injury_status: string | null; proj_ppr: number | null }>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db.from("nfl_players").select("id, age, headshot_url, injury_status, proj_ppr").in("id", ids.slice(i, i + 200));
+    for (const p of data ?? []) extra.set(p.id, p);
+  }
+  const owner = new Map((roster ?? []).map((r) => [r.player_id, r.team_id]));
+  const seen = new Map<string, number>();
+  return rows.map((r, i) => {
+    const pos = r.position ?? "";
+    seen.set(pos, (seen.get(pos) ?? 0) + 1);
+    const m = market.get(r.player_id);
+    const x = extra.get(r.player_id);
+    return {
+      playerId: r.player_id, name: r.name ?? "Rookie", position: pos, nflTeam: r.nfl_team ?? "FA",
+      age: x?.age ?? null, headshot: x?.headshot_url ?? null, injury: x?.injury_status ?? "",
+      classRank: r.class_rank ?? i + 1, posRank: `${pos}${seen.get(pos)}`, tier: r.tier ?? "",
+      market: m ? Math.round(superflex ? m.sf : m.value) : null,
+      ppg: Math.round((Number(x?.proj_ppr ?? 0) / 17) * 10) / 10,
+      ownerTeamId: owner.get(r.player_id) ?? null,
+    };
+  });
 }
 
 export async function getRookieClass(season: number) {
@@ -664,6 +761,12 @@ export interface TeamAssets {
   windowScore: number;
   pickCount: number;
   firsts: number;
+  /** Buy / sell plan for the team's window (windowPlans). */
+  advice: string;
+  sell: PlanMove[];
+  buy: PlanMove[];
+  /** No manager: up for adoption. */
+  open: boolean;
 }
 
 /**
@@ -676,13 +779,14 @@ export async function teamAssetProfiles(leagueId: string): Promise<TeamAssets[]>
   const superflex = await usesSuperflex(leagueId);
 
   const [{ data: teams }, { data: roster }, picks, values] = await Promise.all([
-    db.from("teams_v2").select("id, name, abbr, logo_url").eq("league_id", leagueId).order("draft_slot"),
+    db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("league_id", leagueId).order("draft_slot"),
     db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId),
     listPickAssets(leagueId),
     dynastyValueMap(),
   ]);
 
   const out: TeamAssets[] = [];
+  const planPlayers = new Map<string, PlanPlayer[]>();
   for (const team of teams ?? []) {
     const mine = (roster ?? []).filter((r) => r.team_id === team.id);
     let playerValue = 0;
@@ -716,7 +820,15 @@ export async function teamAssetProfiles(leagueId: string): Promise<TeamAssets[]>
       windowScore: 0,
       pickCount: myPicks.length,
       firsts: myPicks.filter((p) => p.round === 1).length,
+      advice: "",
+      sell: [],
+      buy: [],
+      open: !team.owner_user_id,
     });
+    planPlayers.set(team.id, mine.flatMap((spot) => {
+      const v = values.get(spot.player_id);
+      return v ? [{ id: spot.player_id, name: v.name ?? "Player", position: v.position ?? "", age: v.age, value: superflex ? v.sf : v.value }] : [];
+    }));
   }
 
   // Scale each input against the league before reading a window.
@@ -729,6 +841,11 @@ export async function teamAssetProfiles(leagueId: string): Promise<TeamAssets[]>
     const read = teamWindow(strength, youth, capital);
     t.window = read.window;
     t.windowScore = read.score;
+  }
+  const plans = windowPlans(out.map((t) => ({ teamId: t.teamId, window: t.window as Window, players: planPlayers.get(t.teamId) ?? [] })));
+  for (const t of out) {
+    const plan = plans.get(t.teamId);
+    if (plan) Object.assign(t, plan);
   }
   void rules;
   return out.sort((a, b) => b.totalValue - a.totalValue);
@@ -804,6 +921,13 @@ export async function setTaxi(leagueId: string, teamId: string, playerId: string
   }
   if (taxi.some((t) => t.player_id === playerId)) return { on: true };
   if (taxi.length >= rules.taxiSize) throw new Error(`Your taxi squad is full (${rules.taxiSize}).`);
+  if (rules.taxiDeadlineWeek > 0 && (await getSeasonStage(leagueId)) === "in_season") {
+    const { data: lg } = await db.from("leagues").select("status").eq("id", leagueId).maybeSingle();
+    const { week: nowWeek } = await lineup.currentWeek();
+    if (lg?.status === "in_season" && nowWeek > rules.taxiDeadlineWeek) {
+      throw new Error(`The taxi squad deadline was Week ${rules.taxiDeadlineWeek}. You can still promote players, but new ones can't be stashed until the offseason.`);
+    }
+  }
 
   const { data: player } = await db.from("nfl_players").select("years_exp").eq("id", playerId).maybeSingle();
   if ((player?.years_exp ?? 99) >= rules.taxiMaxYears + 1) {
@@ -946,7 +1070,7 @@ export async function dynastyOverview(leagueId: string, userId: string) {
     rules.contractsEnabled ? listContracts(leagueId) : Promise.resolve([]),
   ]);
 
-  const { data: lg } = await db.from("leagues").select("is_test_league").eq("id", leagueId).maybeSingle();
+  const { data: lg } = await db.from("leagues").select("is_test_league, invite_code, name").eq("id", leagueId).maybeSingle();
   return {
     enabled: true as const,
     format,
@@ -955,6 +1079,8 @@ export async function dynastyOverview(leagueId: string, userId: string) {
     /** The rookie class drafted next — the first year of picks on the board. */
     nextClass: nextDraftClass(season, stage),
     isTest: Boolean(lg?.is_test_league),
+    inviteCode: (lg?.invite_code as string | null) ?? null,
+    leagueName: (lg?.name as string | null) ?? "",
     stage,
     myTeamId: myTeam?.id ?? null,
     picks,

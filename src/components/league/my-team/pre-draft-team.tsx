@@ -69,6 +69,9 @@ export function PreDraftTeam() {
   const myPicks: PickSlot[] = useMemo(() => {
     const rows = (room.data?.picks ?? []).filter((p) => p.teamId === myTeamId);
     if (rows.length) return rows.map((p) => ({ round: p.round, pickInRound: p.pickInRound, overall: p.overall, playerName: p.playerName, position: p.position }));
+    // Dynasty startup picks traded before the draft.
+    const startup = (room.data?.startupPicks ?? []).filter((p) => p.currentTeamId === myTeamId);
+    if (startup.length) return startup.map((p) => ({ round: p.round, pickInRound: p.inRound, overall: p.overall, playerName: null, position: null }));
     if (!slot || !teamCount || auction) return [];
     return picksFromSlot(slot, teamCount, rounds, type !== "linear");
   }, [room.data, myTeamId, slot, teamCount, rounds, type, auction]);

@@ -309,6 +309,12 @@ export function LeagueSettingsForm({
                   <option value={3}>First 3 seasons</option>
                 </select>
               </Row>
+              <Row label="Taxi stash deadline">
+                <select className={selectClass} value={value.dynasty.taxiDeadlineWeek ?? 0} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiDeadlineWeek: Number(e.target.value) } })}>
+                  <option value={0}>None</option>
+                  {Array.from({ length: 17 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>After Week {w}</option>)}
+                </select>
+              </Row>
               <Row label="Lock taxi during season">
                 <Switch checked={value.dynasty.taxiLocksInSeason} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, taxiLocksInSeason: on } })} />
               </Row>

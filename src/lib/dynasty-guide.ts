@@ -18,7 +18,7 @@ const ORDER: Record<string, string> = {
   manual: "The commissioner sets the order.",
 };
 
-export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecondsPerPick" | "orderRule" | "pickYears" | "taxiEnabled" | "taxiSize" | "taxiMaxYears" | "taxiLocksInSeason">): GuidePage[] {
+export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecondsPerPick" | "orderRule" | "pickYears" | "taxiEnabled" | "taxiSize" | "taxiMaxYears" | "taxiLocksInSeason"> & { taxiDeadlineWeek?: number }): GuidePage[] {
   const yearsWord = r.taxiMaxYears <= 1 ? "rookies" : `players in their first ${r.taxiMaxYears} seasons`;
   return [
     {
@@ -35,6 +35,7 @@ export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecon
       lead: "Year one opens with a full draft of every player — veterans and rookies.",
       points: [
         "The draft board ranks players by long-term value, not just this season.",
+        "Startup picks can be traded before and during the draft, but every team has to get back as many players and startup picks as it sends.",
         "It's a normal snake draft with your league's full roster size. Slow clocks (an hour or more) pause overnight.",
         "After it's done, every new season starts with a rookie draft instead.",
       ],
@@ -64,7 +65,11 @@ export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecon
           points: [
             `Only ${yearsWord} can go on the taxi squad.`,
             "Taxi players don't score and can't be in your lineup. Promote one to use him — you need an open roster spot.",
-            r.taxiLocksInSeason ? "Taxi squads lock once the season starts — set yours before Week 1." : "You can stash or promote anytime.",
+            r.taxiLocksInSeason
+              ? "Taxi squads lock once the season starts — set yours before Week 1."
+              : r.taxiDeadlineWeek
+                ? `You can stash players through Week ${r.taxiDeadlineWeek}; promoting is allowed anytime.`
+                : "You can stash or promote anytime.",
           ],
         }
       : {
