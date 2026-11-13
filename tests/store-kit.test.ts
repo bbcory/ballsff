@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STORE_LIMITS, STORE_LISTING, STORE_PANELS, STORE_SIZES, fitCover, listingOverruns, panelLayout, storeFileName, wrapLines } from "../src/lib/store-kit";
+import { CREATIVE_COPY, HEADER_PANEL_ID, SEARCH_PANEL_IDS, STORE_CREATIVE, STORE_LIMITS, STORE_LISTING, STORE_PANELS, STORE_SIZES, creativeFileName, fitCover, listingOverruns, panelLayout, searchPhones, storeFileName, wrapLines } from "../src/lib/store-kit";
 
 describe("store kit layout", () => {
   it("keeps the phone frame inside every App Store size", () => {
@@ -34,13 +34,43 @@ describe("store kit layout", () => {
   });
 
   it("names files in upload order", () => {
-    expect(storeFileName(STORE_PANELS[0], STORE_SIZES[0], 0)).toBe("bb-sports-iphone69-01-baller.png");
+    expect(storeFileName(STORE_PANELS[0], STORE_SIZES[0], 0)).toBe("bb-sports-iphone69-01-fantasy.png");
+    expect(creativeFileName(STORE_CREATIVE[0])).toBe("bb-sports-search-3840x2560.jpg");
+  });
+
+  it("has the iPad 13-inch size with no phone bezel", () => {
+    const ipad = STORE_SIZES.find((s) => s.id === "ipad13")!;
+    expect([ipad.w, ipad.h]).toEqual([2064, 2752]);
+    const L = panelLayout(ipad);
+    expect(L.frame.border).toBeLessThan(10);
+    expect(L.frame.y + L.frame.h).toBeGreaterThan(ipad.h);
+  });
+
+  it("keeps the creative assets' key art inside Apple's safe areas", () => {
+    for (const c of STORE_CREATIVE) {
+      expect(c.safe.x + c.safe.w).toBeLessThanOrEqual(c.w);
+      expect(c.safe.y + c.safe.h).toBeLessThanOrEqual(c.h);
+      // Safe areas are centered on the canvas.
+      expect(Math.abs(c.safe.x * 2 + c.safe.w - c.w)).toBeLessThanOrEqual(2);
+      expect(Math.abs(c.safe.y * 2 + c.safe.h - c.h)).toBeLessThanOrEqual(2);
+    }
+    const search = STORE_CREATIVE.find((c) => c.id === "search")!;
+    expect(search.w / search.h).toBeCloseTo(1.5, 5);
+    for (const p of searchPhones(search)) {
+      expect(p.x).toBeGreaterThanOrEqual(search.safe.x + search.safe.w * 0.4);
+      expect(p.x + p.w).toBeLessThanOrEqual(search.safe.x + search.safe.w + 1);
+      expect(p.y).toBeGreaterThanOrEqual(search.safe.y);
+      expect(p.y + p.h).toBeLessThanOrEqual(search.safe.y + search.safe.h);
+    }
+    // The two assets say different things.
+    expect(CREATIVE_COPY.search.lines.join(" ")).not.toBe(CREATIVE_COPY.header.lines.join(" "));
+    for (const id of [...SEARCH_PANEL_IDS, HEADER_PANEL_ID]) expect(STORE_PANELS.some((p) => p.id === id)).toBe(true);
   });
 });
 
 describe("store listing", () => {
-  it("leads with the Big Baller and keeps ids unique", () => {
-    expect(STORE_PANELS[0].id).toBe("baller");
+  it("leads with fantasy, live scores and packs, and keeps ids unique", () => {
+    expect(STORE_PANELS.slice(0, 3).map((p) => p.id)).toEqual(["fantasy", "live", "packs"]);
     expect(new Set(STORE_PANELS.map((p) => p.id)).size).toBe(STORE_PANELS.length);
     expect(STORE_PANELS.length).toBeLessThanOrEqual(10);
   });
@@ -55,7 +85,7 @@ describe("store listing", () => {
 
   it("keywords are comma-separated with no spaces or name words", () => {
     expect(STORE_LISTING.keywords).not.toMatch(/, | ,/);
-    for (const w of ["sports", "fantasy"]) expect(STORE_LISTING.keywords.split(",")).not.toContain(w);
+    for (const w of ["sports", "fantasy", "live", "scores", "cards"]) expect(STORE_LISTING.keywords.split(",")).not.toContain(w);
   });
 
   it("never uses betting language", () => {

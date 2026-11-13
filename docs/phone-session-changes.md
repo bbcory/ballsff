@@ -1269,3 +1269,10 @@ Seen in the recording: ~2 s sitting on "Getting your cards…" after every rip; 
 - `live-pack.tsx`: `PackGloss` (CSS light over the pack canvas, clipped to the pack: holographic band + hot spot sliding against tilt, far-side falloff, crimp ridges that flash, creases, rim light, a glint sweep every ~5 s; one rAF writes --tx/--ty) and `PackStage` (set-color glow behind, floor shadow that breathes with the float). LivePack now wraps canvas + gloss in one tilting div. SealedPack puts a gloss inside each torn half and the stage behind.
 - Reveal: every flip arcs up and turns (cardFlipArc), lands with a settle bounce (cardSettle) and an edge flash; each new card deals in from the stack; Base cards get a white sweep. Multiplier: energy ring in its finish colors spins around it, caption counts ×1.00 → strength.
 - `styles.css`: packGlint, packShadow, cardFlipArc, cardSettle, cardDeal, ringSpin, edgeFlash, multCount.
+
+## 2026-11-13 — App Store Kit refresh (phone session)
+
+- `store-kit.ts`: sizes now 6.9", 6.3", 6.5" and iPad 13" (2064 × 2752, `device: "tablet"`, bezel-free layout); 9 panels led by fantasy / live / packs (Big Baller removed while he's switched off); new listing text; `STORE_CREATIVE` (search 3840 × 2560, header 3840 × 1646 with Apple's safe areas), `CREATIVE_COPY`, `searchPhones`, `creativeFileName`.
+- `store-kit-canvas.ts`: `renderCreative` (search = three words + three phones inside the safe area; header = one idea over one dimmed screen; JPEG, no alpha).
+- `/admin/store`: creative asset cards with a safe-area overlay, the preview-video shot list, iPad size.
+- `tests/store-kit.test.ts`, `docs/app-store-listing.md` updated.
