@@ -3,6 +3,8 @@
  * every minute) and pays BB Points for correct calls and streaks. Free to
  * play: nothing is staked, nothing is deducted. Fails soft before 0199.
  */
+import { picksPackDue } from "./pack-rewards";
+import { easternDay } from "./points";
 import { currentStreak, PICK_POINTS, settlePick, streakBonusAt, type OpenPick, type PickKind, type PickStatus } from "./live-picks";
 
 type Db = any;
@@ -83,6 +85,8 @@ export async function settleLivePicks(now: Date = new Date()) {
         // The everyday earning cap can trim a payout; the row shows what was actually paid.
         if (got !== points) await db.from("live_picks").update({ points: got }).eq("id", p.id);
         streak += 1;
+        // Every 5 in a row also earns a free pack (one a day).
+        if (picksPackDue(streak)) await import("./pack-rewards.server").then((r) => r.grantPackReward(db, userId, "livePicks", easternDay())).catch(() => null);
         const bonus = streakBonusAt(streak);
         if (bonus) {
           const got = await awardOnce(db, userId, bonus, `Live Picks: ${streak} in a row`, "live_pick_streak", p.id);

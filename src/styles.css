@@ -2608,3 +2608,50 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .oa-safe .oa-player-stats > div:nth-child(n+4) { display: none; }
 .oa-safe .oa-player-line { display: none; }
 .oa-safe .oa-ss-photo { max-height: 300px; }
+
+/* Pack opening v3: screen shake and shockwave on big reveals, the slow-roll edge, dealt-in summary. */
+@keyframes screenShake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-7px, 4px); }
+  30% { transform: translate(6px, -5px); }
+  45% { transform: translate(-5px, -3px); }
+  60% { transform: translate(4px, 3px); }
+  80% { transform: translate(-2px, 1px); }
+}
+
+@keyframes shockRing {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.2); border-width: 10px; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(3.4); border-width: 1px; }
+}
+
+@keyframes peelEdge {
+  0%, 100% { opacity: 0.85; filter: brightness(1); }
+  50% { opacity: 1; filter: brightness(1.6); }
+}
+
+@keyframes dealIn {
+  0% { opacity: 0; transform: translateY(40px) rotate(-8deg) scale(0.7); }
+  70% { opacity: 1; transform: translateY(-4px) rotate(1deg) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+}
+
+@keyframes riseIn {
+  0% { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes labelSlam {
+  0% { opacity: 0; transform: scale(2.4); letter-spacing: 0.6em; }
+  55% { opacity: 1; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); letter-spacing: 0.18em; }
+}
+
+@keyframes heroGlow {
+  0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.12); }
+}
+
+@keyframes sheenDrift {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}

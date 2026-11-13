@@ -130,7 +130,11 @@ export async function settleRun(
     // Every daily in this sport today → sweep bonus.
     const { data: today } = await db.from("games_runs").select("game").eq("user_id", userId).eq("sport", run.sport).eq("mode", "daily").eq("status", "done").eq("day", run.day);
     const doneGames = new Set(((today ?? []) as Array<{ game: string }>).map((r) => r.game));
-    if (DAILY_GAMES.every((g) => doneGames.has(g))) add("Every daily today", await pay(db, userId, GAMES_EARN.sweep, "games_sweep", GAMES_REF.sweep, `${run.day}:${run.sport}`));
+    if (DAILY_GAMES.every((g) => doneGames.has(g))) {
+      add("Every daily today", await pay(db, userId, GAMES_EARN.sweep, "games_sweep", GAMES_REF.sweep, `${run.day}:${run.sport}`));
+      // Sweeping the dailies also earns a free pack (one a day).
+      await import("./pack-rewards.server").then((r) => r.grantPackReward(db, userId, "gamesSweep", run.day)).catch(() => null);
+    }
     // Top 10 today when it lands.
     const { count } = await db
       .from("games_runs")

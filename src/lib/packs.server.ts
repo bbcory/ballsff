@@ -1356,7 +1356,8 @@ export async function openPack(
   const opened: OpenedCard[] = r.cards.flatMap((c) => {
     const p = prints.get(c.print_id);
     if (!p) return [];
-    const view = toSetCard(p, { id: c.print_id, serial: c.serial ?? null, acquired_at: new Date().toISOString(), source: "pack" }, setMap);
+    // The owned copy's own id (returned since 0231) so a fresh pull can go straight into a trade.
+    const view = toSetCard(p, { id: c.card_id ?? c.print_id, serial: c.serial ?? null, acquired_at: new Date().toISOString(), source: "pack" }, setMap);
     return [{ ...view, duplicate: Boolean(c.duplicate), setPointsEarned: Number(c.set_points ?? 0), downgraded: normalizeFinish(String(c.rolled ?? c.finish)) !== c.finish }];
   });
   const multiplier: OpenedMultiplier | null = r.multiplier_id ? { id: r.multiplier_id, sport, stat: mult.stat, finish: mult.finish, strength: mult.strength } : null;

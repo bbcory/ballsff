@@ -1660,6 +1660,13 @@
       "when": 1794553109378,
       "tag": "0235_apply_pending_0233_0234",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1794562225374,
+      "tag": "0236_pack_rewards",
+      "breakpoints": true
     }
   ]
 }
