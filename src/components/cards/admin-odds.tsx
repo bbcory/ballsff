@@ -12,10 +12,11 @@ import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { getOddsBoosts, removeOddsBoost, saveOddsBoost, searchCardUsers } from "@/lib/packs.functions";
+import { PACK_TYPES, PACK_TYPE_LABEL, type PackType } from "@/lib/pack-types";
 import { FINISHES, FINISH_LABEL, FINISH_ODDS, FLOOR_STEPS, INSERT_STEPS, LUCK_STEPS, PACK_SET_CARDS, boostedOdds, finishRank, type Finish } from "@/lib/packs";
 
 type Person = { userId: string; username: string; displayName: string };
-type Draft = { luck: number; floor: Finish | null; inserts: number; freePerDay: number | null; length: string; note: string };
+type Draft = { luck: number; floor: Finish | null; inserts: number; freePerDay: number | null; length: string; note: string; packTypes?: PackType[] };
 
 const LENGTHS: Array<{ key: string; label: string; packs: number | null; days: number | null }> = [
   { key: "p3", label: "Next 3 packs", packs: 3, days: null },
@@ -88,7 +89,7 @@ export function AdminOddsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const save = useMutation({
     mutationFn: () => {
       const len = LENGTHS.find((l) => l.key === d.length) ?? LENGTHS[1]!;
-      return saveOddsBoost({ data: { userId: who!.userId, luck: d.luck, floor: d.floor as never, inserts: d.inserts, freePerDay: d.freePerDay, packsLeft: len.packs, days: len.days, note: d.note } });
+      return saveOddsBoost({ data: { userId: who!.userId, luck: d.luck, floor: d.floor as never, inserts: d.inserts, freePerDay: d.freePerDay, packsLeft: len.packs, days: len.days, note: d.note, packTypes: d.packTypes ?? [] } });
     },
     onSuccess: () => { toast.success(`Boost saved for ${who?.username ? `@${who.username}` : "them"}`); void qc.invalidateQueries({ queryKey: ["cards"] }); },
     onError: (e: Error) => toast.error(e.message),
@@ -104,7 +105,7 @@ export function AdminOddsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const pick = (p: Person) => {
     setWho(p); setTerm("");
     const b = boosts.find((x) => x.userId === p.userId && x.active);
-    setD(b ? { luck: b.luck, floor: b.floor, inserts: b.inserts, freePerDay: b.freePerDay, length: b.packsLeft != null ? (LENGTHS.find((l) => l.packs === b.packsLeft)?.key ?? "p10") : b.expiresAt ? "d7" : "on", note: b.note } : NORMAL);
+    setD(b ? { luck: b.luck, floor: b.floor, inserts: b.inserts, freePerDay: b.freePerDay, length: b.packsLeft != null ? (LENGTHS.find((l) => l.packs === b.packsLeft)?.key ?? "p10") : b.expiresAt ? "d7" : "on", note: b.note, packTypes: b.packTypes ?? [] } : NORMAL);
   };
   const preview = useMemo(() => (["holo", "ice", "goldfoil", "molten", "super", "black"] as Finish[]).map((f) => ({ f, now: packChance(d, f), normal: normalChance(f) })), [d]);
   const name = (p: Person) => (p.username ? `@${p.username}` : p.displayName || "Someone");
@@ -169,6 +170,24 @@ export function AdminOddsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
             <div className="space-y-1.5">
               <h3 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Free packs a day</h3>
               <Chips value={d.freePerDay} options={FREE_STEPS} label={(v) => (v == null ? "Normal" : v >= 999 ? "Unlimited" : String(v))} onChange={(freePerDay) => setD({ ...d, freePerDay })} />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Works on</h3>
+              <div className="flex flex-wrap gap-1.5">
+                {PACK_TYPES.map((t) => {
+                  const list = d.packTypes ?? [];
+                  const on = list.length === 0 || list.includes(t);
+                  return (
+                    <button key={t} type="button" onClick={() => {
+                      const cur = list.length === 0 ? [...PACK_TYPES] : list;
+                      const next = on ? cur.filter((x) => x !== t) : [...cur, t];
+                      if (!next.length) return;
+                      setD({ ...d, packTypes: next.length === PACK_TYPES.length ? [] : next });
+                    }} className={`h-8 rounded-full px-3 text-[12px] font-bold ${on ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>{PACK_TYPE_LABEL[t]} packs</button>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] text-muted-foreground">A Team or Player pack's own luck stacks with this. Packs a boost doesn't cover don't use up its pack count.</p>
             </div>
             <div className="space-y-1.5">
               <h3 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">How long</h3>
