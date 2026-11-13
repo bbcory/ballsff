@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Coins, Gem, Layers, Move3d, Package, Sparkles, Trophy, Users, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Coins, Gem, Layers, Move3d, Package, Sparkles, Trophy, Users, Volume2, VolumeX } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { PageTransition } from "@/components/page-transition";
@@ -21,6 +21,9 @@ import { getHidePulls, setHidePulls } from "@/lib/packs.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EyeOff } from "lucide-react";
 import { requestGyro, useCardPrefs, useGyro } from "./card-motion";
+import { tradeBadgeQuery } from "@/lib/card-trades-queries";
+import { TradeBuilderHost } from "./trades/trade-builder";
+import { TradeDetailHost } from "./trades/trade-detail";
 
 /** Sound and motion for the live cards, plus the one tap iOS needs before cards follow the phone. */
 function CardControls() {
@@ -44,7 +47,7 @@ function CardControls() {
   );
 }
 
-export const CARD_VIEWS = ["packs", "players", "locker", "binder", "rankings", "drops"] as const;
+export const CARD_VIEWS = ["packs", "players", "locker", "binder", "trades", "rankings", "drops"] as const;
 export type CardView = (typeof CARD_VIEWS)[number];
 
 const TABS: Record<CardView, { label: string; icon: typeof Layers }> = {
@@ -52,6 +55,7 @@ const TABS: Record<CardView, { label: string; icon: typeof Layers }> = {
   players: { label: "Players", icon: Users },
   locker: { label: "Locker", icon: Layers },
   binder: { label: "Binder", icon: BookOpen },
+  trades: { label: "Trades", icon: ArrowLeftRight },
   rankings: { label: "Rankings", icon: Trophy },
   drops: { label: "Moments", icon: Gem },
 };
@@ -63,6 +67,8 @@ export function CardsShell({ view, title, children, tabs = true }: { view: CardV
   const badge = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });
   const locker = useQuery({ ...myLockerQuery(), enabled: Boolean(user) });
   const points = useQuery({ ...myPointsQuery(), enabled: Boolean(user) });
+  const trades = useQuery({ ...tradeBadgeQuery(), enabled: Boolean(user) });
+  const incoming = trades.data?.incoming ?? 0;
   const set = badge.data?.set ?? null;
   const color = set?.color ?? FALLBACK_COLOR;
   const cards = locker.data?.cards ?? [];
@@ -126,6 +132,7 @@ export function CardsShell({ view, title, children, tabs = true }: { view: CardV
                     <t.icon className="h-4 w-4" />
                     {t.label}
                     {v === "packs" && badge.data?.ready && !on && <span aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 animate-pulse rounded-full" style={{ background: color }} />}
+                    {v === "trades" && incoming > 0 && <span className={`ml-0.5 min-w-5 rounded-full px-1.5 text-[10px] leading-5 ${on ? "bg-background text-foreground" : "bg-primary text-primary-foreground"}`}>{incoming}</span>}
                   </Link>
                 );
               })}
@@ -133,6 +140,8 @@ export function CardsShell({ view, title, children, tabs = true }: { view: CardV
           </>
         )}
         <PageTransition>{children}</PageTransition>
+        {user && <TradeBuilderHost />}
+        {user && <TradeDetailHost />}
       </main>
     </div>
   );

@@ -141,7 +141,7 @@ function Steps({
               <p className="mt-0.5 text-[13px]">Pick any NFL or NBA player. Every Set Card you pull of him levels it up. After that they're {CARD_PRICE.nfl} (NFL) or {CARD_PRICE.nba} (NBA) BB Points.</p>
             </div>
           )}
-          <p className="flex items-start gap-1.5 text-[11px]"><Zap className="mt-0.5 h-3.5 w-3.5 shrink-0" /> BB Points are earned in the app, can't be bought and have no cash value. Cards can't be traded.</p>
+          <p className="flex items-start gap-1.5 text-[11px]"><Zap className="mt-0.5 h-3.5 w-3.5 shrink-0" /> BB Points are earned in the app, can't be bought and have no cash value. Cards can be traded with other collectors — never for money or BB Points.</p>
         </div>
       ),
     },

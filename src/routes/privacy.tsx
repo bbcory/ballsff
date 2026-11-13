@@ -66,7 +66,12 @@ function PrivacyPage() {
         <li>
           <strong>Player Cards and BB Points</strong> — the cards and packs you own and open, your
           Set Points, Multipliers, BB Points balance and history, level, challenges and the items
-          you unlock. Free picks you make in Live Picks are stored with their result.
+          you unlock. Free picks you make in Live Picks are stored with their result. Card trades
+          you send or receive (the cards, the note you add and the outcome), your trade block,
+          wishlist and trade board listings, and each card's trade history. The person you trade
+          with sees the offer and note; your trade block and listings are visible to other
+          signed-in people, and finished trades between two public binders can appear in the
+          app's recent-trades list.
         </li>
         <li>
           <strong>Games</strong> — the runs you finish (the choices you made, the result and the

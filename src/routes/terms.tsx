@@ -79,7 +79,20 @@ function TermsPage() {
       <ul>
         <li>
           Cards are digital collectibles inside {APP_NAME}. They have no cash value and cannot be
-          bought with money, sold, traded or cashed out.
+          bought with money, sold or cashed out.
+        </li>
+        <li>
+          You can trade Set Cards (including Moments) with other people in the app, card for card.
+          Trades can never include money, BB Points or anything outside the app, and offering or
+          asking for any of those for cards is not allowed. A trade is final once accepted, but we
+          may reverse trades that were made by mistake, through a bug, or to abuse the app (for
+          example, moving cards between accounts one person controls), and we may limit or pause
+          trading. Player Cards and Multiplier Cards can't be traded.
+        </li>
+        <li>
+          A Moment locked onto a Player Card stays on it for good: it can't be traded or recycled
+          after that. Duplicate cards are kept as spares; recycling a spare turns it into Set Points
+          and can't be undone.
         </li>
         <li>
           What's in a pack is random. The chance of every finish and Multiplier is shown in the app
