@@ -78,7 +78,7 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             <li>Cards come from <strong className="text-foreground">every game this season</strong> — opening night counts as much as last night. Bigger games show up more often within a finish. The same player never appears twice in one pack.</li>
             <li>NFL packs come two ways: <strong className="text-foreground">Offense</strong> (QBs, running backs, receivers and tight ends, kickers) and <strong className="text-foreground">Defense</strong> (every defensive player, 75 BB Points cheaper). Offensive linemen aren't in packs. Each pack's Multiplier matches its side.</li>
             <li><strong className="text-foreground">Guarantees:</strong> Holo or better after {FOIL_PITY} packs in a row without one; Gold Foil or better on the {GOLD_PITY}th pack without one.</li>
-            <li>Duplicates turn into Set Points ({FINISHES.map((f) => `${FINISH_LABEL[f]} ${DUPE_POINTS[f]}`).join(", ")}). {CRAFT_COST} Set Points makes a Base card of any game this season you're missing in the live set.</li>
+            <li>Duplicates are kept as spares: trade them in the Trades tab, or recycle a spare into Set Points ({FINISHES.map((f) => `${FINISH_LABEL[f]} ${DUPE_POINTS[f]}`).join(", ")}). {CRAFT_COST} Set Points makes a Base card of any game this season you're missing in the live set.</li>
           </ul>
           <table className="w-full text-left text-[13px]">
             <thead className="text-[11px] uppercase tracking-wide"><tr><th className="py-1">Multiplier</th><th className="py-1 text-right">Chance</th><th className="py-1 text-right">Strength</th></tr></thead>
@@ -93,7 +93,7 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             </tbody>
           </table>
           <p>Each stat is equally likely. NBA: {multiplierStatsFor("nba").map((s) => s.label).join(", ")}. NFL Offense: {multiplierStatsFor("nfl_off").map((s) => s.label).join(", ")}. NFL Defense: {multiplierStatsFor("nfl_def").map((s) => s.label).join(", ")}. A Multiplier counts for one game: the next game that starts after you place it.</p>
-          <p>A free pack every day, plus more with BB Points up to the daily limit shown on the Packs page. BB Points are earned in the app, can't be bought and have no cash value. Cards can't be traded.</p>
+          <p>A free pack every day, plus more with BB Points up to the daily limit shown on the Packs page. BB Points are earned in the app, can't be bought and have no cash value. Cards can be traded with other collectors, never for money or BB Points.</p>
         </div>
       </SheetContent>
     </Sheet>

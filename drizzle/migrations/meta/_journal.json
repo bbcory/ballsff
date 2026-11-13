@@ -1625,6 +1625,13 @@
       "when": 1794461806452,
       "tag": "0230_chat_photo_upload_own_folder",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1794546132373,
+      "tag": "0231_card_trading",
+      "breakpoints": true
     }
   ]
 }

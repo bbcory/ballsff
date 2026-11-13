@@ -46,6 +46,7 @@ import {
 } from "./packs";
 import { CARD_SPORTS, isPrimetime, type CardSport } from "./cards";
 import type { VaultFloor } from "./points";
+import { distinctForCollection } from "./card-trade";
 import {
   ALERT_FINISHES,
   CITY_MIN,
@@ -106,6 +107,18 @@ export async function expansionReady(db: any): Promise<boolean> {
   READY = { ok: !error, at: Date.now() };
   return READY.ok;
 }
+let TRADING: { ok: boolean; at: number } | null = null;
+/**
+ * Is the card-trading migration (0231: spare copies, Moment locks, trade block) applied?
+ * Until it is, binders read the older columns and Moments count as owned (no locking yet).
+ */
+export async function tradingReady(db: any): Promise<boolean> {
+  if (TRADING && Date.now() - TRADING.at < (TRADING.ok ? 3_600_000 : 60_000)) return TRADING.ok;
+  const { error } = await db.from("user_set_cards").select("locked_at, on_block, trades").limit(1);
+  TRADING = { ok: !error, at: Date.now() };
+  return TRADING.ok;
+}
+
 /** The pre-0186 equivalent of a new finish. */
 const LEGACY_FINISH: Partial<Record<Finish, Finish>> = { glass: "ice", nebula: "ice", molten: "goldfoil", black: "super" };
 
@@ -602,6 +615,16 @@ export interface SetCardView {
   headline: string;
   bigValue: string;
   bigLabel: string;
+  /** Moment locked onto his Player Card for good (counts for XP; can't be traded or recycled). */
+  locked: boolean;
+  /** On your trade block. */
+  onBlock: boolean;
+  /** Times this copy has been traded. */
+  trades: number;
+  /** Who first pulled, crafted or claimed this copy. */
+  originUserId: string | null;
+  /** How many copies of this exact card the owner has (filled in by loadSetCards). */
+  copies: number;
 }
 
 const PRINT_COLUMNS =
@@ -619,7 +642,11 @@ export async function printsByIds(db: any, ids: string[]): Promise<any[]> {
   return out;
 }
 
-export function toSetCard(print: any, owned: { id: string; serial: number | null; acquired_at: string; source: string } | null, sets: Map<string, CardSetInfo>): SetCardView {
+export function toSetCard(
+  print: any,
+  owned: { id: string; serial: number | null; acquired_at: string; source: string; locked_at?: string | null; on_block?: boolean | null; trades?: number | null; origin_user_id?: string | null } | null,
+  sets: Map<string, CardSetInfo>,
+): SetCardView {
   const set = sets.get(print.set_id);
   const sport = print.sport as CardSport;
   const statLine = (print.stat_line ?? {}) as Record<string, number>;
@@ -662,12 +689,23 @@ export function toSetCard(print: any, owned: { id: string; serial: number | null
     headline: String(print.headline ?? ""),
     bigValue: String(print.big_value ?? ""),
     bigLabel: String(print.big_label ?? ""),
+    locked: Boolean(owned?.locked_at),
+    onBlock: Boolean(owned?.on_block),
+    trades: Number(owned?.trades ?? 0),
+    originUserId: owned?.origin_user_id ? String(owned.origin_user_id) : null,
+    copies: 1,
   };
 }
 
 /** Every Set Card one person owns, newest first. */
 export async function loadSetCards(db: any, userId: string, sets?: CardSetInfo[]): Promise<SetCardView[]> {
-  const { data: owned } = await db.from("user_set_cards").select("id, print_id, serial, source, acquired_at").eq("user_id", userId).order("acquired_at", { ascending: false }).limit(3000);
+  const trading = await tradingReady(db);
+  const { data: owned } = await db
+    .from("user_set_cards")
+    .select(trading ? "id, print_id, serial, source, acquired_at, locked_at, on_block, trades, origin_user_id" : "id, print_id, serial, source, acquired_at")
+    .eq("user_id", userId)
+    .order("acquired_at", { ascending: false })
+    .limit(5000);
   const rows = (owned ?? []) as any[];
   if (!rows.length) return [];
   const prints = new Map<string, any>();
@@ -697,16 +735,21 @@ export async function loadSetCards(db: any, userId: string, sets?: CardSetInfo[]
     }
   }
   const setMap = new Map((sets ?? (await loadSets(db, true))).map((s) => [s.id, s]));
+  const copies = new Map<string, number>();
+  for (const o of rows) copies.set(o.print_id, (copies.get(o.print_id) ?? 0) + 1);
   return rows.flatMap((o) => {
     const p = prints.get(o.print_id);
-    return p ? [toSetCard(p, o, setMap)] : [];
+    return p ? [{ ...toSetCard(p, o, setMap), copies: copies.get(o.print_id) ?? 1 }] : [];
   });
 }
 
 /** Collection XP per "sport:athlete" from a list of Set Cards. */
 export function collectionByAthlete(cards: SetCardView[]): Map<string, CollectionXp> {
   const by = new Map<string, SetCardView[]>();
-  for (const c of cards) {
+  // Each card counts once (spares don't stack) and a Moment only once it's locked in.
+  // Before 0231 nothing carries a lock, so Moments keep counting as owned.
+  const lockingLive = TRADING?.ok === true;
+  for (const c of distinctForCollection(cards, lockingLive)) {
     const k = `${c.sport}:${c.athleteId}`;
     (by.get(k) ?? by.set(k, []).get(k)!).push(c);
     // A Duo counts for both teammates.
@@ -726,8 +769,16 @@ export async function collectionXpFor(db: any, sport: CardSport, pairs: Array<{ 
   const users = [...new Set(pairs.map((p) => p.user_id))];
   const athletes = new Set(pairs.map((p) => p.athlete_id));
   for (const part of chunks(users, 100)) {
-    const { data: owned } = await db.from("user_set_cards").select("user_id, print_id").in("user_id", part).limit(20000);
-    const rows = (owned ?? []) as any[];
+    const trading = await tradingReady(db);
+    const { data: owned } = await db.from("user_set_cards").select(trading ? "user_id, print_id, locked_at" : "user_id, print_id").in("user_id", part).limit(50000);
+    // Each card counts once per person (spares don't stack); a Moment only once it's locked in.
+    const seen = new Map<string, any>();
+    for (const r of (owned ?? []) as any[]) {
+      const k = `${r.user_id}:${r.print_id}`;
+      const prev = seen.get(k);
+      if (!prev || (!prev.locked_at && r.locked_at)) seen.set(k, r);
+    }
+    const rows = [...seen.values()];
     const prints = new Map<string, any>();
     for (const ids of chunks([...new Set(rows.map((r) => r.print_id))], 200)) {
       const ready = await expansionReady(db);
@@ -738,8 +789,9 @@ export async function collectionXpFor(db: any, sport: CardSport, pairs: Array<{ 
     for (const r of rows) {
       const p = prints.get(r.print_id);
       if (!p) continue;
-      const stamps = stampsFor(sport, p.stat_line ?? {}, { playoff: p.playoff, primetime: p.primetime }).length;
       const finish = normalizeFinish(String(p.finish));
+      if (trading && finish === "moment" && !r.locked_at) continue;
+      const stamps = stampsFor(sport, p.stat_line ?? {}, { playoff: p.playoff, primetime: p.primetime }).length;
       const key = `${r.user_id}:${p.athlete_id}`;
       (per.get(key) ?? per.set(key, []).get(key)!).push({ setId: p.set_id, finish, bbScore: Number(p.bb_score), stamps });
       if (p.card_type === "duo" && p.partner_id) {
@@ -917,7 +969,13 @@ export async function topPulls(db: any, limit = 10): Promise<{ day: string; pull
     .or(`finish.in.(${[...TOP_PULL_FINISHES].join(",")}),card_type.neq.base`, { referencedTable: "set_prints" })
     .order("acquired_at", { ascending: false })
     .limit(400);
-  const rows = ((data ?? []) as any[]);
+  // A traded copy gets a new acquired_at; it isn't a pull.
+  const traded = new Set<string>();
+  if ((data ?? []).length && (await tradingReady(db))) {
+    const { data: t } = await db.from("user_set_cards").select("id").in("id", ((data ?? []) as any[]).map((r) => r.id)).gt("trades", 0);
+    for (const r of (t ?? []) as any[]) traded.add(r.id);
+  }
+  const rows = ((data ?? []) as any[]).filter((r) => !traded.has(r.id));
   if (!rows.length) return { day, pulls: [] };
   const users = [...new Set(rows.map((r) => r.user_id))];
   const [{ data: hidden }, { data: profiles }, prints, sets] = await Promise.all([
@@ -1169,7 +1227,14 @@ export async function addClaimedMomentCard(userId: string, momentId: string, cop
   }, { onConflict: "set_id,sport,external_game_id,athlete_id,finish", ignoreDuplicates: true });
   const { data: print } = await db.from("set_prints").select("id").eq("set_id", set.id).eq("sport", sport).eq("external_game_id", m.external_game_id).eq("athlete_id", m.athlete_id).eq("finish", "moment").maybeSingle();
   if (!print) return;
-  await db.from("user_set_cards").upsert({ user_id: userId, print_id: print.id, serial: copyNo, source: "claim" }, { onConflict: "user_id,print_id", ignoreDuplicates: true });
+  // One claimed copy per Moment (the claim itself is unique per person); spares can sit beside it.
+  const { data: have } = await db.from("user_set_cards").select("id").eq("user_id", userId).eq("print_id", print.id).eq("source", "claim").eq("serial", copyNo).limit(1);
+  if ((have ?? []).length) return;
+  const row: Record<string, unknown> = { user_id: userId, print_id: print.id, serial: copyNo, source: "claim" };
+  if (await tradingReady(db)) row["origin_user_id"] = userId;
+  const { error } = await db.from("user_set_cards").insert(row);
+  // Before 0231 the one-copy rule still exists: a copy already owned is fine.
+  if (error && !/duplicate key/i.test(String(error.message))) throw error;
 }
 
 /* ------------------------------------------------------- Multiplier Cards */
@@ -1307,7 +1372,14 @@ export async function binderRankings(db: any, force = false): Promise<BinderRank
     for (const p of (data ?? []) as any[]) prints.set(p.id, p);
   }
   const byUser = new Map<string, Array<{ finish: Finish; cardType: CardType; serial: number | null; bbScore: number; athleteId: string; sport: string; name: string }>>();
+  // One copy per card counts (spares don't raise Binder Value): keep the lowest serial.
+  const best = new Map<string, { user_id: string; print_id: string; serial: number | null }>();
   for (const o of owned) {
+    const k = `${o.user_id}:${o.print_id}`;
+    const prev = best.get(k);
+    if (!prev || (o.serial ?? 1e9) < (prev.serial ?? 1e9)) best.set(k, o);
+  }
+  for (const o of best.values()) {
     const p = prints.get(o.print_id);
     if (!p) continue;
     const list = byUser.get(o.user_id) ?? [];

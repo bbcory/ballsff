@@ -2279,7 +2279,7 @@ export async function explainerImage(): Promise<Blob | null> {
   g.fillStyle = muted;
   g.font = `500 24px ${BODY_FONT}`;
   g.fillText("BB Points are earned in the app, can't be bought and have no cash value.", W / 2, y + 215);
-  g.fillText("Cards can't be traded. Odds are published.", W / 2, y + 250);
+  g.fillText("No cash value. Odds are published.", W / 2, y + 250);
   y += 380;
   g.fillStyle = gold;
   g.font = `80px ${DISPLAY_FONT}`;

@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpCircle, X } from "lucide-react";
 
-import { FINISH_LABEL, PACK_KIND_LABEL, finishRank, multiplierStat, type CardSetInfo, type Finish, type PackKind } from "@/lib/packs";
+import { DUPE_POINTS, FINISH_LABEL, PACK_KIND_LABEL, finishRank, multiplierStat, type CardSetInfo, type Finish, type PackKind } from "@/lib/packs";
 import { TIER_LABEL } from "@/lib/cards";
 import { FOILS } from "@/lib/card-materials";
 import { haptic } from "@/lib/haptics";
@@ -276,7 +276,7 @@ function captionFor(item: Item, result: PackResult) {
   const c = item.card;
   const gain = result.gains[c.athleteId];
   const lines: string[] = [];
-  if (c.duplicate) lines.push(`Duplicate · +${c.setPointsEarned} Set Points`);
+  if (c.duplicate) lines.push(c.setPointsEarned > 0 ? `Duplicate · +${c.setPointsEarned} Set Points` : c.finish === "moment" ? "Spare copy · trade it" : `Spare copy · trade it or recycle for ${DUPE_POINTS[c.finish] ?? 0} Set Points`);
   else if (gain) lines.push(`Your ${c.name} card: ${Math.floor(gain.xpBefore).toLocaleString()} → ${Math.floor(gain.xpAfter).toLocaleString()} XP`);
   else lines.push(`+${Math.round(c.xp)} XP when you own his Player Card`);
   if (c.downgraded) lines.push("Every copy of the higher finish was gone, so it dropped one finish.");
@@ -520,7 +520,7 @@ export function PackOpening({
                 <div key={i}>
                   {it.kind === "card" ? <SetCardArt spec={specFromSetCard(it.card)} width={96} interactive={false} /> : <MultiplierArt spec={specFromMultiplier(it.m, set)} width={96} interactive={false} />}
                   <p className="mt-1 truncate text-center text-[10px] font-semibold uppercase">{it.kind === "card" ? it.card.name : "Multiplier"}</p>
-                  <p className="truncate text-center text-[9px] uppercase text-white/50">{it.kind === "card" ? (it.card.duplicate ? "Duplicate" : FINISH_LABEL[it.card.finish]) : FINISH_LABEL[it.m.finish]}</p>
+                  <p className="truncate text-center text-[9px] uppercase text-white/50">{it.kind === "card" ? (it.card.duplicate ? `Spare · ${FINISH_LABEL[it.card.finish]}` : FINISH_LABEL[it.card.finish]) : FINISH_LABEL[it.m.finish]}</p>
                   {it.kind === "card" && (
                     <div className="mt-1 flex justify-center">
                       <ShareButton

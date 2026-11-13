@@ -4,7 +4,7 @@
  *
  * Randomness exists only in packs. The odds below are the exact table the app
  * shows before opening and the table the server rolls from (with a crypto RNG
- * passed in as `rng`). BB Points can't be bought; cards can't be traded.
+ * passed in as `rng`). BB Points can't be bought; cards trade only card-for-card (card-trade.ts).
  */
 import { SPORT_XP_SCALE, tierFor, tierIndex, type CardSport, type CardTier } from "./cards";
 
