@@ -9,6 +9,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CARD_SPORTS, tierFor, type CardTier } from "./cards";
 import { PACK_KINDS, SET_DESIGNS, collectionXp, packSport, tierChange, type CardSetInfo, type PackKind } from "./packs";
 import { VAULT_FLOORS } from "./points";
+import { PACK_TYPES } from "./pack-types";
 import { explained, friendly } from "./cards.functions";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -140,10 +141,50 @@ async function openAndScore(context: any, kind: PackKind, open: () => Promise<Aw
 
 export const openPackFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { kind: string; free: boolean }) => ({ kind: z.enum(PACK_KINDS).parse(d.kind), free: Boolean(d.free) }))
+  .inputValidator((d: { kind: string; free: boolean; type?: string; target?: string | null }) => ({
+    kind: z.enum(PACK_KINDS).parse(d.kind),
+    free: Boolean(d.free),
+    type: z.enum(PACK_TYPES).default("regular").parse(d.type ?? "regular"),
+    target: z.string().trim().max(40).nullable().optional().parse(d.target ?? null) ?? null,
+  }))
   .handler(async ({ data, context }) => {
     const packs = await import("./packs.server");
-    return openAndScore(context, data.kind, () => packs.openPack(context.userId, data.kind, data.free));
+    return openAndScore(context, data.kind, () => packs.openPack(context.userId, data.kind, data.free, { type: data.type, target: data.target }));
+  });
+
+/** Teams that have a Team pack this season (by pack kind). */
+export const getPackTeams = createServerFn({ method: "GET" })
+  .inputValidator((d: { kind: string }) => ({ kind: z.enum(PACK_KINDS).parse(d.kind) }))
+  .handler(async ({ data }) => {
+    const packs = await import("./packs.server");
+    return packs.packTeams(await admin(), data.kind);
+  });
+
+/** One player's Player pack: games, best games, whether it can open. */
+export const getPlayerPackInfo = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { kind: string; athleteId: string }) => ({ kind: z.enum(PACK_KINDS).parse(d.kind), athleteId: athleteSchema.parse(String(d.athleteId)) }))
+  .handler(async ({ data, context }) => {
+    const packs = await import("./packs.server");
+    return packs.playerPackInfo(await admin(), context.userId, data.kind, data.athleteId);
+  });
+
+/** Site admin only: every pack setting (types, limits, prices, luck, guarantees). */
+export const getPackSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const packs = await import("./packs.server");
+    return packs.packSettings(await admin());
+  });
+
+export const savePackSettingsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: Record<string, unknown>) => z.record(z.string(), z.unknown()).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const packs = await import("./packs.server");
+    return packs.savePackSettings(await admin(), data);
   });
 
 /** Opens one of your Vault packs (BB Level rewards): free, with a guaranteed best card. */
@@ -360,7 +401,7 @@ export const searchCardUsers = createServerFn({ method: "GET" })
 /** Site admin only: set (or replace) one person's boost. */
 export const saveOddsBoost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { userId: string; luck: number; floor: string | null; inserts: number; freePerDay: number | null; packsLeft: number | null; days: number | null; note: string }) =>
+  .inputValidator((d: { userId: string; luck: number; floor: string | null; inserts: number; freePerDay: number | null; packsLeft: number | null; days: number | null; note: string; packTypes?: string[] }) =>
     z.object({
       userId: z.string().uuid(),
       luck: z.number().min(1).max(100),
@@ -370,13 +411,14 @@ export const saveOddsBoost = createServerFn({ method: "POST" })
       packsLeft: z.number().int().min(1).max(10000).nullable(),
       days: z.number().int().min(1).max(365).nullable(),
       note: z.string().max(120),
+      packTypes: z.array(z.enum(PACK_TYPES)).max(3).default([]),
     }).parse(d))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
     const packs = await import("./packs.server");
     const expiresAt = data.days ? new Date(Date.now() + data.days * 86_400_000).toISOString() : null;
     try {
-      await packs.saveBoost(await admin(), context.userId, { userId: data.userId, luck: data.luck, floor: data.floor, inserts: data.inserts, freePerDay: data.freePerDay, packsLeft: data.packsLeft, expiresAt, note: data.note });
+      await packs.saveBoost(await admin(), context.userId, { userId: data.userId, luck: data.luck, floor: data.floor, inserts: data.inserts, freePerDay: data.freePerDay, packsLeft: data.packsLeft, expiresAt, note: data.note, packTypes: data.packTypes });
     } catch (e: any) {
       throw new Error(String(e?.message) === "BOOSTS_NOT_READY" ? "Ask Lovable to apply pending database migrations first." : "Couldn't save that boost.");
     }

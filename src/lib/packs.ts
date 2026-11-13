@@ -117,7 +117,7 @@ export function positionInPack(kind: PackKind, position: string): boolean {
   return kind === "nfl_off" ? OFFENSE.has(p) : DEFENSE.has(p);
 }
 export const FREE_PACKS_PER_DAY = 1;
-export const BOUGHT_PACKS_PER_DAY = 3;
+export const BOUGHT_PACKS_PER_DAY = 5;
 
 /** Bad-luck protection: Holo+ after 2 packs without one; Gold Foil+ on the 20th pack without one. */
 export const FOIL_PITY = 2;
@@ -256,16 +256,24 @@ export interface RolledCard<T extends PoolGame> {
  * empty (or every candidate is excluded); the same player never appears twice
  * in one pack. `exclude` lets the server drop sold-out Gold/Moment prints.
  */
-export function pickPackCards<T extends PoolGame>(rng: Rng, finishes: Finish[], pools: Pools<T>, exclude: (finish: Finish, g: T) => boolean = () => false): Array<RolledCard<T>> {
+export function pickPackCards<T extends PoolGame>(
+  rng: Rng,
+  finishes: Finish[],
+  pools: Pools<T>,
+  exclude: (finish: Finish, g: T) => boolean = () => false,
+  /** "athlete": one card per player (Regular, Team packs). "game": one card per game (Player packs). */
+  uniqueBy: "athlete" | "game" = "athlete",
+): Array<RolledCard<T>> {
   const used = new Set<string>();
+  const key = (g: T) => (uniqueBy === "game" ? `${g.gameId}:${g.athleteId}` : g.athleteId);
   const out: Array<RolledCard<T>> = [];
   for (const rolled of finishes) {
     let f: Finish | null = rolled;
     while (f) {
       const finish: Finish = f;
-      const pool = pools[finish].filter((g) => !used.has(g.athleteId) && !exclude(finish, g));
+      const pool = pools[finish].filter((g) => !used.has(key(g)) && !exclude(finish, g));
       const g = pickFrom(rng, pool, finish);
-      if (g) { out.push({ finish, game: g }); used.add(g.athleteId); break; }
+      if (g) { out.push({ finish, game: g }); used.add(key(g)); break; }
       f = finishBelow(finish);
     }
   }
