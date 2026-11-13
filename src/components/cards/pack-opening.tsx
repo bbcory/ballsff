@@ -277,6 +277,7 @@ function captionFor(item: Item, result: PackResult) {
   const gain = result.gains[c.athleteId];
   const lines: string[] = [];
   if (c.duplicate) lines.push(c.setPointsEarned > 0 ? `Duplicate · +${c.setPointsEarned} Set Points` : c.finish === "moment" ? "Spare copy · trade it" : `Spare copy · trade it or recycle for ${DUPE_POINTS[c.finish] ?? 0} Set Points`);
+  else if (c.finish === "moment") lines.push("Moment · lock it onto his Player Card from your Binder to add its XP");
   else if (gain) lines.push(`Your ${c.name} card: ${Math.floor(gain.xpBefore).toLocaleString()} → ${Math.floor(gain.xpAfter).toLocaleString()} XP`);
   else lines.push(`+${Math.round(c.xp)} XP when you own his Player Card`);
   if (c.downgraded) lines.push("Every copy of the higher finish was gone, so it dropped one finish.");

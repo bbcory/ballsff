@@ -63,7 +63,7 @@ export function TradeCenter() {
     <div className="space-y-4">
       <Hero d={d} />
       {!d.settings.enabled && <p className="rounded-xl bg-destructive/10 p-3 text-center text-[13px] text-destructive">Trading is paused right now. Your offers are saved.</p>}
-      <nav className="sticky top-[calc(var(--safe-top,0px)+3.5rem)] z-20 -mx-3 grid grid-cols-4 gap-1 bg-background/90 px-3 py-1.5 backdrop-blur">
+      <nav className="grid grid-cols-4 gap-1">
         {tabs.map((t) => (
           <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`relative flex h-11 flex-col items-center justify-center rounded-xl text-[10px] font-bold uppercase tracking-wide ${tab === t.id ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
             <t.icon className="h-4 w-4" />
