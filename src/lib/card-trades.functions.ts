@@ -60,6 +60,13 @@ export const searchTradePartners = createServerFn({ method: "GET" })
   .inputValidator((d: { q: string }) => z.object({ q: z.string().trim().min(1).max(40) }).parse(d))
   .handler(async ({ data, context }) => (await server()).searchPartners(await admin(), context.userId, data.q));
 
+/** Who has these freshly pulled cards on their wishlist. */
+export const getCardWanters = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { cards: Array<{ printId: string; sport: string; athleteId: string }> }) =>
+    z.object({ cards: z.array(z.object({ printId: uuid, sport, athleteId: athlete })).max(8) }).parse(d))
+  .handler(async ({ data, context }) => (await server()).wantersFor(await admin(), context.userId, data.cards));
+
 export const sendCardTrade = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { toUser: string; give: string[]; get: string[]; note?: string; parentId?: string | null; listingId?: string | null }) =>

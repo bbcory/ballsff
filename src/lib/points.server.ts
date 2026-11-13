@@ -117,6 +117,10 @@ async function dailyCheckin(db: any, userId: string, p: Progress, today: string,
   if (paid) events.push({ kind: "streak", amount: paid, label: `Day ${next} check-in` });
   // A friend's invite pays both people after the new person's third check-in.
   await import("./growth.server").then((g) => g.maybeRewardReferral(userId)).catch(() => null);
+  // Every 7th day of the streak also pays a pack with a guaranteed Holo or better.
+  if ((await import("./pack-rewards")).streakPackDue(next)) {
+    await import("./pack-rewards.server").then((r) => r.grantPackReward(db, userId, "streak7", today)).catch(() => false);
+  }
   const bonus = streakBonus(next);
   if (bonus) {
     const b = await awardOnce(db, userId, bonus, "streak_bonus", "points_streak", `${next}:${today}`, false);

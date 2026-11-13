@@ -1,9 +1,11 @@
 /**
- * The pack opening: a foil pack in the set's design that tilts and floats;
- * swipe down the middle to rip it. Cards come out face down one at a time,
- * lowest rarity first and the Multiplier last, and each reveal scales with its
- * finish — a quick flip for Standard up to a full-screen takeover for a Moment
- * (the pack even shakes before it tears). Skip jumps to the summary.
+ * The pack opening: a foil pack in the set's design that tilts and floats. Pull
+ * anywhere to rip it: the tear follows your finger with a jagged edge, foil shards
+ * fly off, light spills out and the cards rise as the wrapper opens. Cards come out
+ * one at a time, the Multiplier first and the best card last. Each reveal scales
+ * with its finish, and the last card (Holo or better) is a slow roll: it comes out
+ * of its sleeve in stops before it lands. The summary shows the best card as the
+ * hero and what the pack did for you. Skip jumps to the summary.
  */
 import { ShareButton } from "@/components/chat/share-sheet";
 import { setCardShare } from "./card-share";
@@ -12,12 +14,18 @@ import { useAuth } from "@/lib/auth";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpCircle, X } from "lucide-react";
+import { ArrowLeftRight, ArrowUpCircle, ChevronRight, Layers, Lock, UserPlus, X } from "lucide-react";
 
 import { DUPE_POINTS, FINISH_LABEL, PACK_KIND_LABEL, finishRank, multiplierStat, type CardSetInfo, type Finish, type PackKind } from "@/lib/packs";
-import { TIER_LABEL } from "@/lib/cards";
+import { CARD_TIERS, TIER_LABEL, TIER_XP, tierFor, tierIndex } from "@/lib/cards";
+import { cardPoints } from "@/lib/binder-value";
+import { collectionMap, distinctForValue } from "@/lib/card-trade";
+import { getCardWanters } from "@/lib/card-trades.functions";
+import { binderQuery } from "@/lib/packs-queries";
+import { openTradeBuilder } from "./trades/trade-ui";
 import { FOILS } from "@/lib/card-materials";
 import { haptic } from "@/lib/haptics";
+import { boom, charge, chime, clink, rip, tick } from "@/lib/card-sound";
 import type { openPackFn } from "@/lib/packs.functions";
 import { CardBackCanvas, MultiplierArt, SetCardArt, packSpec, specFromMultiplier, specFromSetCard } from "./set-card-art";
 import { PACK_CLIP, usePackFrames } from "./live-pack";
@@ -97,6 +105,57 @@ function Burst({ colors, count, power = 1 }: { colors: string[]; count: number; 
 
 /* -------------------------------------------------------------- the pack */
 
+/** Foil shards thrown off the tear. One small canvas, drawn only while shards are alive. */
+type ShardApi = { emit: (x: number, y: number, n: number, power?: number) => void };
+function useShards(colors: string[], on: boolean) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const parts = useRef<Array<{ x: number; y: number; vx: number; vy: number; s: number; rot: number; vr: number; life: number; c: string }>>([]);
+  const raf = useRef(0);
+  const palette = useRef(colors);
+  palette.current = colors;
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  const api = useRef<ShardApi>({
+    emit: (x, y, n, power = 1) => {
+      const c = ref.current;
+      if (!c || !on) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = c.clientWidth, h = c.clientHeight;
+      if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+      for (let i = 0; i < n && parts.current.length < 220; i += 1) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const a = (Math.random() * 0.9 + 0.15) * side;
+        const v = (2 + Math.random() * 5.5) * power;
+        parts.current.push({ x, y, vx: Math.sin(a) * v * 1.4, vy: -Math.random() * 3.5 * power - 0.5, s: 2.5 + Math.random() * 5, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.5, life: 1, c: palette.current[Math.floor(Math.random() * palette.current.length)] ?? "#fff" });
+      }
+      if (raf.current) return;
+      const g = c.getContext("2d");
+      if (!g) return;
+      const tick = () => {
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, w, h);
+        parts.current = parts.current.filter((p) => p.life > 0);
+        for (const p of parts.current) {
+          p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.vx *= 0.985; p.rot += p.vr; p.life -= 0.02;
+          g.save();
+          g.globalAlpha = Math.max(0, Math.min(1, p.life * 1.4));
+          g.translate(p.x, p.y); g.rotate(p.rot);
+          g.fillStyle = p.c;
+          g.beginPath(); g.moveTo(-p.s, p.s * 0.6); g.lineTo(p.s, p.s * 0.3); g.lineTo(0, -p.s); g.closePath(); g.fill();
+          // A bright edge so each shard reads as foil catching the light.
+          g.globalAlpha *= 0.7; g.strokeStyle = "#ffffff"; g.lineWidth = 0.6; g.stroke();
+          g.restore();
+        }
+        if (parts.current.length) raf.current = requestAnimationFrame(tick);
+        else { raf.current = 0; g.clearRect(0, 0, w, h); }
+      };
+      raf.current = requestAnimationFrame(tick);
+    },
+  });
+  return [ref, api.current] as const;
+}
+
+const TEAR_STEPS = 22;
+
 function SealedPack({
   set,
   sport,
@@ -126,11 +185,13 @@ function SealedPack({
   const start = useRef<number | null>(null);
   const lastBuzz = useRef(0);
   const moment = bestFinish === "moment";
+  const hit = bestFinish ? weight(bestFinish) : 0;
   const glow = bestFinish ? FINISH_COLORS[bestFinish][1] ?? "#ffffff" : "#ffffff";
 
   // The tear never waits on the server: once the pull counts, the line runs to the bottom
   // in one smooth motion. If the cards aren't here yet the open pack glows until they are.
   const [ripped, setRipped] = useState(false);
+  const [torn, setTorn] = useState(false);
   const rippedRef = useRef(false);
   const tornRef = useRef(false);
   const doneRef = useRef(false);
@@ -139,18 +200,39 @@ function SealedPack({
   const anim = useRef(0);
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
 
+  // The tear line wanders with your finger: one sideways offset per step down the pack,
+  // plus a fixed zigzag so the edge looks torn, not cut.
+  const wander = useRef<number[]>(Array.from({ length: TEAR_STEPS + 1 }, () => 0));
+  const reached = useRef(0);
+  const jag = useMemo(() => Array.from({ length: TEAR_STEPS + 1 }, (_, i) => (i === 0 ? 0 : (i % 2 ? 1 : -1) * (3.5 + Math.random() * 6))), []);
+  const [shardRef, shards] = useShards([set.color, "#ffffff", "#dfe6ee", glow], !reduced);
+  const tipAt = (p: number) => {
+    const f = Math.max(0, Math.min(1, p)) * TEAR_STEPS;
+    const i = Math.min(TEAR_STEPS - 1, Math.floor(f));
+    const k = f - i;
+    const xa = wander.current[i]! + jag[i]!, xb = wander.current[i + 1]! + jag[i + 1]!;
+    return { x: width / 2 + xa + (xb - xa) * k, y: Math.max(0, Math.min(1, p)) * height };
+  };
+  /** Fill the wander for every step the tear has newly passed. */
+  const extendTo = (p: number, dx: number) => {
+    const upto = Math.min(TEAR_STEPS, Math.ceil(p * TEAR_STEPS));
+    for (let i = reached.current + 1; i <= upto; i += 1) wander.current[i] = wander.current[i - 1]! * 0.55 + dx * 0.45;
+    reached.current = Math.max(reached.current, upto);
+  };
+  const lastDx = useRef(0);
+
   const finish = () => {
     if (doneRef.current) return;
     doneRef.current = true;
     setDone(true);
     setProgress(1);
-    haptic(moment || (bestFinish && weight(bestFinish) >= 2) ? "success" : "medium");
-    setTimeout(onOpened, reduced ? 150 : 650);
+    haptic(moment || hit >= 2 ? "success" : "medium");
+    shards.emit(width * 0.9, height * 0.55, 46, 1.5);
+    if (hit >= 2) boom();
+    setTimeout(onOpened, reduced ? 150 : 760);
   };
 
-  // Any touch counts: a swipe in any direction, a short drag, or a tap. Once the pull
-  // has started it stays armed, so letting go while the server is still sending the
-  // cards opens the pack the moment they arrive (no snapping back).
+  // Any touch counts: a swipe in any direction, a short drag, or a tap.
   const startX = useRef(0);
   const startAt = useRef(0);
   const armed = useRef(false);
@@ -166,17 +248,24 @@ function SealedPack({
     armed.current = true;
     setRipped(true);
     setDragging(false);
+    rip();
+    haptic("medium");
+    // The rest of the line drifts back toward the middle.
+    for (let i = reached.current + 1; i <= TEAR_STEPS; i += 1) wander.current[i] = wander.current[i - 1]! * 0.82;
+    reached.current = TEAR_STEPS;
     const from = progressRef.current;
     const t0 = performance.now();
-    const dur = reduced ? 0 : 200 + (1 - from) * 160;
+    const dur = reduced ? 0 : 220 + (1 - from) * 200;
+    let last = from;
     const step = (now: number) => {
       const k = dur ? Math.min(1, (now - t0) / dur) : 1;
       const eased = 1 - (1 - k) ** 3;
       const p = from + (1 - from) * eased;
       progressRef.current = p;
       setProgress(p);
+      if (p - last > 0.04) { const tip = tipAt(p); shards.emit(tip.x + width * 0.4, tip.y + height * 0.2, 5); last = p; }
       if (k < 1) anim.current = requestAnimationFrame(step);
-      else { tornRef.current = true; if (readyRef.current) finish(); }
+      else { tornRef.current = true; setTorn(true); if (readyRef.current) finish(); }
     };
     anim.current = requestAnimationFrame(step);
   };
@@ -197,11 +286,15 @@ function SealedPack({
     if (!dragging || start.current == null || done || rippedRef.current) return;
     const dist = Math.max(Math.abs(e.clientY - start.current), Math.abs(e.clientX - startX.current));
     // The tear follows the pull; past halfway it lets go and runs to the bottom by itself.
-    const p = Math.max(progressRef.current, Math.max(0, Math.min(1, dist / (height * 0.3))));
+    const prev = progressRef.current;
+    const p = Math.max(prev, Math.max(0, Math.min(1, dist / (height * 0.3))));
+    lastDx.current = Math.max(-width * 0.13, Math.min(width * 0.13, e.clientX - startX.current));
+    extendTo(p, lastDx.current);
     progressRef.current = p;
     setProgress(p);
     if (p > 0.08) armed.current = true;
-    if (p - lastBuzz.current > 0.1) { lastBuzz.current = p; haptic("light"); }
+    if (p - prev > 0.012) { const tip = tipAt(p); shards.emit(tip.x + width * 0.4, tip.y + height * 0.2, Math.ceil((p - prev) * 60)); }
+    if (p - lastBuzz.current > 0.08) { lastBuzz.current = p; haptic("light"); tick(0.12); }
     if (p >= 0.5) completeTear();
   };
   const end = (e?: PointerEvent<HTMLDivElement>) => {
@@ -210,7 +303,7 @@ function SealedPack({
     start.current = null;
     if (done || rippedRef.current) return;
     if (tapped) armed.current = true; // a tap rips it too
-    if (!armed.current) { progressRef.current = 0; setProgress(0); lastBuzz.current = 0; return; }
+    if (!armed.current) { progressRef.current = 0; reached.current = 0; setProgress(0); lastBuzz.current = 0; return; }
     completeTear();
   };
 
@@ -219,40 +312,45 @@ function SealedPack({
     if (ready && tornRef.current) finish();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The tear: a jagged line from the top down to the finger.
-  const tearPath = useMemo(() => {
-    const pts: string[] = [];
-    const steps = 18;
-    for (let i = 0; i <= steps; i += 1) {
-      const y = (i / steps) * progress * height;
-      const x = width / 2 + (i % 2 ? 7 : -7) * (i === 0 ? 0 : 1);
-      pts.push(`${x},${y}`);
-    }
-    return pts.join(" ");
-  }, [progress, width, height]);
+  // The torn edge down to the tip, then straight to the bottom (both halves share it,
+  // so there is no gap below the tip until they part).
+  const edge = useMemo(() => {
+    const pts: Array<[number, number]> = [[width / 2, 0]];
+    const full = Math.floor(progress * TEAR_STEPS);
+    for (let i = 1; i <= full; i += 1) pts.push([width / 2 + wander.current[i]! + jag[i]!, (i / TEAR_STEPS) * height]);
+    const tip = tipAt(progress);
+    if (progress > 0 && progress < 1) pts.push([tip.x, tip.y]);
+    return { pts, tipX: progress > 0 ? tip.x : width / 2, tipY: tip.y };
+  }, [progress, width, height]); // eslint-disable-line react-hooks/exhaustive-deps
+  const poly = (side: -1 | 1) => {
+    const outer = side < 0 ? 0 : width;
+    const path = edge.pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ");
+    return `polygon(${outer}px 0px, ${path}, ${edge.tipX.toFixed(1)}px ${height}px, ${outer}px ${height}px)`;
+  };
+  const line = edge.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
   const halfStyle = (side: -1 | 1): CSSProperties => {
+    // Pulling opens a V from the top; once torn the halves swing wider to show the cards.
     const open = done ? 1 : progress;
+    const wide = torn && !done ? 1 : 0;
     return {
       position: "absolute",
-      top: 0,
-      bottom: 0,
-      width: "50%",
-      [side < 0 ? "left" : "right"]: 0,
-      overflow: "hidden",
-      transformOrigin: side < 0 ? "100% 100%" : "0% 100%",
+      inset: 0,
+      clipPath: poly(side),
+      WebkitClipPath: poly(side),
+      transformOrigin: "50% 100%",
       transform: done
-        ? `translateX(${side * 140}%) translateY(30%) rotate(${side * 28}deg) rotateY(${side * 50}deg)`
-        : `rotate(${side * open * 7}deg) translateX(${side * open * 8}px)`,
+        ? `translateX(${side * 120}%) translateY(26%) rotate(${side * 34}deg) rotateY(${side * 55}deg)`
+        : `rotate(${side * (open * 6 + wide * 7)}deg) translateX(${side * (open * 6 + wide * 10)}px)`,
       opacity: done ? 0 : 1,
-      transition: done ? "transform 700ms cubic-bezier(.3,.7,.2,1), opacity 700ms ease" : dragging || ripped ? "none" : "transform 300ms ease",
+      transition: done ? "transform 760ms cubic-bezier(.3,.7,.2,1), opacity 760ms ease" : torn ? "transform 420ms cubic-bezier(.2,1.3,.4,1)" : dragging || ripped ? "none" : "transform 300ms ease",
     };
   };
 
   return (
     <div className="flex flex-col items-center">
       <div
-        className={`relative ${!reduced && !dragging && !done ? "animate-[packFloat_3.4s_ease-in-out_infinite]" : ""} ${shaking ? "animate-[packShake_950ms_ease-in-out]" : ""}`}
+        className={`relative ${!reduced && !dragging && !ripped && !done ? "animate-[packFloat_3.4s_ease-in-out_infinite]" : ""} ${shaking ? "animate-[packShake_950ms_ease-in-out]" : ""}`}
         style={{ width, height, perspective: 1200, touchAction: "none" }}
         onPointerDown={begin}
         onPointerMove={move}
@@ -260,38 +358,61 @@ function SealedPack({
         onPointerCancel={() => end()}
         onPointerLeave={() => { if (!dragging) { setTilt({ rx: 0, ry: 0 }); tiltRef.current = null; } }}
       >
+        {/* A big card inside throws light out the back once the pack is open. */}
+        {ripped && hit >= 2 && !reduced && (
+          <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[230%] w-[230%] animate-[beamSpin_7s_linear_infinite]"
+            style={{ background: `repeating-conic-gradient(from 0deg, ${glow}55 0deg 6deg, transparent 6deg 20deg)`, maskImage: "radial-gradient(circle, black 18%, transparent 60%)", WebkitMaskImage: "radial-gradient(circle, black 18%, transparent 60%)" }} />
+        )}
         <div
           className="relative h-full w-full"
           style={{
             transformStyle: "preserve-3d",
             transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
             transition: "transform 120ms linear",
-            filter: `drop-shadow(0 30px 40px rgba(0,0,0,0.6))${shaking ? ` drop-shadow(0 0 40px ${glow})` : ""}`,
+            filter: `drop-shadow(0 30px 40px rgba(0,0,0,0.6))${shaking || (ripped && hit >= 2) ? ` drop-shadow(0 0 40px ${glow})` : ""}`,
           }}
         >
-          {/* Light leaking out of the tear. */}
+          {/* Light spilling out of the tear, following its line. */}
+          {progress > 0 && (
+            <svg className={`pointer-events-none absolute inset-0 ${torn && !done && !reduced ? "animate-pulse" : ""}`} width={width} height={height} aria-hidden style={{ overflow: "visible", filter: "blur(9px)", opacity: Math.min(1, 0.35 + progress) }}>
+              <polyline points={line} fill="none" stroke={glow} strokeWidth={26 + progress * 26} strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
+          {/* The cards inside: they rise out as the wrapper opens. */}
           <div
             aria-hidden
-            className={`absolute inset-y-0 left-1/2 w-24 -translate-x-1/2 ${ripped && !done && !reduced ? "animate-pulse" : ""}`}
-            style={{ background: `radial-gradient(ellipse at 50% ${Math.max(10, progress * 100)}%, ${glow}cc, transparent 70%)`, opacity: Math.min(1, progress * 1.6), filter: "blur(6px)" }}
-          />
-          {/* The wrapper, torn down the middle: each half shows its side of the same live frame. */}
-          <div style={halfStyle(-1)}><canvas ref={leftRef} aria-hidden className="absolute left-0 top-0 block" style={{ width, height, clipPath: PACK_CLIP }} /></div>
-          <div style={halfStyle(1)}><canvas ref={rightRef} aria-hidden className="absolute right-0 top-0 block" style={{ width, height, clipPath: PACK_CLIP }} /></div>
-          {progress > 0 && !done && (
-            <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden>
-              <polyline points={tearPath} fill="none" stroke="#ffffff" strokeWidth={3} strokeLinejoin="bevel" style={{ filter: `drop-shadow(0 0 6px ${glow})` }} />
+            className="absolute left-1/2 top-[9%] w-[74%] overflow-hidden rounded-[5.6%]"
+            style={{
+              transform: `translateX(-50%) translateY(${done ? -34 : torn ? -17 : ripped ? -6 : 4}%) scale(${done ? 1.12 : 1})`,
+              opacity: done ? 0 : ripped ? 1 : 0,
+              transition: done ? "transform 700ms cubic-bezier(.2,.8,.2,1), opacity 500ms ease 250ms" : "transform 520ms cubic-bezier(.2,1.2,.4,1), opacity 200ms ease",
+              boxShadow: `0 0 34px ${glow}aa`,
+              aspectRatio: "1000 / 1400",
+            }}
+          >
+            <CardBackCanvas set={set} width={Math.round(width * 0.74)} />
+          </div>
+          {/* The wrapper, torn along the line: each half shows its side of the same live frame. */}
+          <div style={halfStyle(-1)}><canvas ref={leftRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /></div>
+          <div style={halfStyle(1)}><canvas ref={rightRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /></div>
+          {/* The torn edge itself: a white-hot line with a spark at the tip. */}
+          {progress > 0 && !torn && !done && (
+            <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden style={{ overflow: "visible" }}>
+              <polyline points={line} fill="none" stroke="#ffffff" strokeWidth={2.5} strokeLinejoin="bevel" style={{ filter: `drop-shadow(0 0 5px ${glow})` }} />
+              <circle cx={edge.tipX} cy={edge.tipY} r={5 + progress * 3} fill="#ffffff" style={{ filter: `drop-shadow(0 0 10px ${glow}) drop-shadow(0 0 18px ${glow})` }} />
             </svg>
           )}
         </div>
+        {/* Foil shards. The canvas is larger than the pack so they can fly past its edges. */}
+        <canvas ref={shardRef} aria-hidden className="pointer-events-none absolute" style={{ left: "-40%", top: "-20%", width: "180%", height: "140%" }} />
         {done && !reduced && <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 animate-[burstFlash_700ms_ease-out_forwards] rounded-full" style={{ background: `radial-gradient(circle, ${glow}, transparent 70%)` }} />}
       </div>
-      <p className="mt-6 text-center text-sm font-semibold text-white/80">
-        {done ? "" : shaking ? "Something big is in here…" : ripped ? (ready ? "" : "Getting your cards…") : "Swipe or tap the pack to rip it"}
+      <p className="mt-6 min-h-5 text-center text-sm font-semibold text-white/80">
+        {done ? "" : shaking ? "Something big is in here…" : ripped ? (ready ? "" : "Getting your cards…") : progress > 0.05 ? "Keep pulling…" : "Swipe or tap the pack to rip it"}
       </p>
-      {!done && (
+      {!done && !ripped && (
         <button type="button" onClick={completeTear} className="mt-2 text-[12px] font-semibold uppercase tracking-widest text-white/50 underline-offset-4 hover:underline">
-          {ready ? "Open it" : "Getting your cards…"}
+          Open it
         </button>
       )}
     </div>
@@ -316,12 +437,48 @@ function captionFor(item: Item, result: PackResult) {
   return { title: c.name, sub: lines.join(" · ") };
 }
 
-function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: CardSetInfo; width: number; onDone: () => void; revealed: boolean }) {
+/** How long the slow roll holds at each stop, by how big the card is. */
+const ROLL_HOLD = [0, 420, 620, 820];
+/** Where the sleeve stops on its way down: the top edge, then about half the card. */
+const ROLL_STOPS = [0.14, 0.52, 1];
+
+function RevealCard({ item, set, width, onDone, revealed, finale = false }: { item: Item; set: CardSetInfo; width: number; onDone: () => void; revealed: boolean; finale?: boolean }) {
   const reduced = useReducedMotion();
   const finish: Finish | "multiplier" = item.kind === "multiplier" ? "multiplier" : item.card.finish;
-  const [stage, setStage] = useState<"back" | "charge" | "flip" | "face">(revealed ? "face" : "back");
+  const [stage, setStage] = useState<"back" | "charge" | "flip" | "roll" | "face">(revealed ? "face" : "back");
   const kind = item.kind === "card" ? revealKindFor(item.card.finish, item.card.cardType) : null;
   const big = weight(finish) >= 2 || kind != null;
+  // The slow roll: the pack's last card, when it's Holo or better, comes out of its sleeve
+  // from the top in stops instead of flipping. A Moment keeps its own spin.
+  const roll = finale && !reduced && item.kind === "card" && finish !== "moment" && (weight(finish) >= 1 || kind != null);
+  const [peel, setPeel] = useState(revealed ? 1 : 0);
+  const [stop, setStop] = useState(0);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => { timers.current.forEach(clearTimeout); }, []);
+  const colors = item.kind === "card" ? (kind ? PRELUDE_COLORS[kind] : FINISH_COLORS[item.card.finish]) : ["#ffffff"];
+  const later = (fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)); };
+  const land = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setPeel(1);
+    setStop(ROLL_STOPS.length);
+    later(() => {
+      setStage("face");
+      haptic("success");
+      if (weight(finish) >= 2) { boom(); setTimeout(() => haptic("success"), 200); } else clink();
+      onDone();
+    }, 300);
+  };
+  const startRoll = () => {
+    setStage("roll");
+    const hold = ROLL_HOLD[Math.min(3, Math.max(1, weight(finish)))]!;
+    let at = 60;
+    ROLL_STOPS.forEach((to, i) => {
+      if (i === ROLL_STOPS.length - 1) { later(land, at); return; }
+      later(() => { setPeel(to); setStop(i + 1); haptic("light"); tick(0.18 + i * 0.08); }, at);
+      at += 380 + hold;
+    });
+  };
 
   const reveal = () => {
     if (stage !== "back") return;
@@ -330,26 +487,36 @@ function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: C
       setStage("charge");
       haptic(finish === "moment" || finish === "black" || finish === "molten" ? "warning" : "medium");
       if (finish === "black") { setTimeout(() => haptic("light"), 375); setTimeout(() => haptic("light"), 825); }
-      setTimeout(() => setStage("flip"), kind ? PRELUDE_MS[kind] : finish === "moment" ? 1300 : 750);
+      charge();
+      later(() => (roll ? startRoll() : setStage("flip")), kind ? PRELUDE_MS[kind] : finish === "moment" ? 1300 : 750);
+    } else if (roll) {
+      haptic("light");
+      startRoll();
     } else {
       setStage("flip");
+      tick(0.2);
       if (weight(finish) === 1) haptic("light");
     }
   };
+  // Tapping during the slow roll skips to the card.
+  const tap = () => { if (stage === "roll") land(); else reveal(); };
 
   useEffect(() => {
     if (stage !== "flip") return;
     const ms = finish === "moment" ? 1500 : weight(finish) >= 2 ? 750 : weight(finish) === 1 ? 520 : 420;
     const t = setTimeout(() => {
       setStage("face");
-      if (finish === "moment") { haptic("success"); setTimeout(() => haptic("success"), 220); }
-      else if (weight(finish) >= 2) haptic("success");
+      if (finish === "moment") { haptic("success"); setTimeout(() => haptic("success"), 220); chime(); }
+      else if (weight(finish) >= 2) { haptic("success"); boom(); }
+      else if (weight(finish) === 1) clink();
       onDone();
     }, ms);
     return () => clearTimeout(t);
   }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const flipped = stage === "flip" || stage === "face";
+  const flipped = !roll && (stage === "flip" || stage === "face");
+  const rolling = roll && (stage === "roll" || stage === "face");
+  const edgeGradient = `linear-gradient(90deg, transparent, ${colors.join(", ")}, transparent)`;
   const anim =
     stage === "flip" && finish === "moment" ? "animate-[momentSpin_1500ms_cubic-bezier(.2,.7,.2,1)_forwards]" : "";
   const transform = finish === "moment" && stage === "flip" ? undefined : `rotateY(${flipped ? 180 : 0}deg) scale(${stage === "charge" ? 1.08 : 1}) translateY(${stage === "charge" ? -14 : 0}px)`;
@@ -371,26 +538,37 @@ function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: C
       >
       <button
         type="button"
-        onClick={reveal}
+        onClick={(e) => { if (stage === "roll") e.stopPropagation(); tap(); }}
         className={`relative block h-full w-full ${anim}`}
         style={{
-          transformStyle: "preserve-3d",
-          ...(transform ? { transform } : {}),
+          transformStyle: roll ? "flat" : "preserve-3d",
+          ...(transform ? { transform: roll && stage === "roll" ? "scale(1.05) translateY(-8px)" : transform } : {}),
           transition: `transform ${stage === "charge" ? 500 : duration}ms cubic-bezier(.3,.8,.2,1)`,
         }}
         aria-label={stage === "back" ? "Reveal card" : "Card"}
       >
-        <div className="absolute inset-0" style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}>
+        {/* The sleeve (card back). In a slow roll it slides down off the card instead of flipping. */}
+        <div
+          className="absolute inset-0"
+          style={roll
+            ? { zIndex: 2, clipPath: `inset(${peel * 100}% 0 0 0)`, WebkitClipPath: `inset(${peel * 100}% 0 0 0)`, transition: `clip-path ${peel >= 1 ? 280 : 380}ms cubic-bezier(.3,.8,.2,1), -webkit-clip-path ${peel >= 1 ? 280 : 380}ms cubic-bezier(.3,.8,.2,1)`, opacity: stage === "face" ? 0 : 1 }
+            : { backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
+        >
           <CardBackCanvas set={set} width={width} />
           {stage === "charge" && <div aria-hidden className="absolute inset-0 animate-pulse rounded-[5.6%]" style={{ boxShadow: `inset 0 0 60px ${finish === "moment" ? "#f5cd57" : "#ffd766"}` }} />}
         </div>
-        <div className="absolute inset-0" style={{ transform: "rotateY(180deg)", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}>
+        {/* The sleeve's glowing lip, in the card's own colors: the first hint of what it is. */}
+        {roll && stage === "roll" && (
+          <div aria-hidden className="pointer-events-none absolute inset-x-[-4%] z-[3] h-[5px] -translate-y-1/2 animate-[peelEdge_520ms_ease-in-out_infinite] rounded-full"
+            style={{ top: `${peel * 100}%`, background: edgeGradient, boxShadow: `0 0 18px 4px ${colors[1] ?? colors[0]}, 0 0 46px 10px ${colors[0]}88`, transition: `top ${peel >= 1 ? 280 : 380}ms cubic-bezier(.3,.8,.2,1)` }} />
+        )}
+        <div className="absolute inset-0" style={roll ? { zIndex: 1, visibility: rolling ? "visible" : "hidden" } : { transform: "rotateY(180deg)", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}>
           {item.kind === "card" ? (
             <SetCardArt spec={specFromSetCard(item.card)} width={width} interactive={stage === "face"} />
           ) : (
             <MultiplierArt spec={specFromMultiplier(item.m, set)} width={width} interactive={stage === "face"} />
           )}
-          {stage === "face" && weight(finish) === 1 && !reduced && (
+          {stage === "face" && (weight(finish) === 1 || roll) && !reduced && (
             <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[5.6%]">
               <div className="absolute inset-y-0 -left-1/2 w-1/2 animate-[foilSweep_900ms_ease-out_forwards]" style={{ background: "linear-gradient(100deg, transparent, rgba(255,154,213,0.5), rgba(154,215,255,0.55), rgba(182,255,207,0.5), transparent)", mixBlendMode: "screen" }} />
             </div>
@@ -398,6 +576,11 @@ function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: C
         </div>
       </button>
       </div>
+      {roll && stage === "roll" && (
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-7 flex justify-center gap-1.5">
+          {ROLL_STOPS.map((_, i) => <span key={i} className="h-1.5 w-6 rounded-full transition-colors duration-300" style={{ background: i < stop ? (colors[1] ?? "#fff") : "rgba(255,255,255,0.18)" }} />)}
+        </div>
+      )}
       {stage === "face" && item.kind === "card" && item.card.serial && item.card.printRun && weight(finish) >= 2 && !reduced && (
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[38%] text-center font-display text-5xl uppercase tracking-wide text-[#ffe9a8] animate-[stampSlam_700ms_cubic-bezier(.2,1.4,.4,1)_both]" style={{ textShadow: "0 4px 24px rgba(0,0,0,0.8), 0 0 30px rgba(245,205,87,0.7)" }}>
           {item.card.finish === "black" ? "1 of 1" : `#${item.card.serial} of ${item.card.printRun}`}
@@ -410,6 +593,153 @@ function RevealCard({ item, set, width, onDone, revealed }: { item: Item; set: C
       )}
     </div>
     </>
+  );
+}
+
+/* ------------------------------------------------------------ XP and summary */
+
+function useCountUp(from: number, to: number, ms = 900, run = true) {
+  const [v, setV] = useState(run ? from : to);
+  useEffect(() => {
+    if (!run) { setV(to); return; }
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms);
+      setV(from + (to - from) * (1 - (1 - k) ** 3));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [from, to, ms, run]);
+  return v;
+}
+
+/** A Player Card's XP filling toward its next tier. */
+function XpGain({ before, after, compact = false }: { before: number; after: number; compact?: boolean }) {
+  const reduced = useReducedMotion();
+  const tier = tierFor(after);
+  const nextTier = CARD_TIERS[tierIndex(tier) + 1] ?? null;
+  const floor = TIER_XP[tier];
+  const ceil = nextTier ? TIER_XP[nextTier] : Math.max(after, floor + 1);
+  const pct = (x: number) => Math.max(0, Math.min(100, ((x - floor) / (ceil - floor)) * 100));
+  const [w, setW] = useState(reduced ? pct(after) : pct(before));
+  useEffect(() => { const t = setTimeout(() => setW(pct(after)), 80); return () => clearTimeout(t); }, [after]); // eslint-disable-line react-hooks/exhaustive-deps
+  const n = useCountUp(before, after, 900, !reduced);
+  return (
+    <div className={compact ? "" : "mx-auto mt-2 w-full max-w-[260px]"}>
+      <div className="flex items-baseline justify-between text-[10px] font-bold uppercase tracking-wide text-white/60">
+        <span>{TIER_LABEL[tier]}</span>
+        <span className="tabular-nums text-white">+{Math.round(after - before).toLocaleString()} XP · {Math.floor(n).toLocaleString()}</span>
+        <span>{nextTier ? TIER_LABEL[nextTier] : "Max"}</span>
+      </div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/15">
+        <div className="h-full rounded-full bg-gradient-to-r from-primary/70 to-primary" style={{ width: `${w}%`, transition: "width 900ms cubic-bezier(.2,.8,.2,1)", boxShadow: "0 0 10px var(--primary)" }} />
+      </div>
+      {nextTier && !compact && <p className="mt-1 text-[10px] text-white/50">{Math.max(0, Math.ceil(ceil - after)).toLocaleString()} XP to {TIER_LABEL[nextTier]}</p>}
+    </div>
+  );
+}
+
+/** What the pack did for you: XP on cards you own, players worth getting, spares, people who want a card. */
+function PackImpact({ result, onClose }: { result: PackResult; onClose: () => void }) {
+  const binder = useQuery({ ...binderQuery(), refetchOnMount: "always" as const });
+  const cards = result.cards;
+  const wanters = useQuery({
+    queryKey: ["cards", "wanters", result.packId],
+    queryFn: () => getCardWanters({ data: { cards: cards.map((c) => ({ printId: c.printId, sport: c.sport, athleteId: c.athleteId })) } }),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const held = useMemo(() => {
+    const owned = binder.data?.cards ?? [];
+    const xp = collectionMap(owned);
+    const count = new Map<string, number>();
+    for (const c of distinctForValue(owned)) count.set(`${c.sport}:${c.athleteId}`, (count.get(`${c.sport}:${c.athleteId}`) ?? 0) + 1);
+    return { xp, count };
+  }, [binder.data]);
+
+  const players = useMemo(() => {
+    const seen = new Set<string>();
+    return cards.filter((c) => { const k = `${c.sport}:${c.athleteId}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  }, [cards]);
+  const fresh = cards.filter((c) => !c.duplicate);
+  const spares = cards.filter((c) => c.duplicate);
+  const moments = fresh.filter((c) => c.finish === "moment");
+  const xpTotal = Object.values(result.gains).reduce((a, g) => a + Math.max(0, g.xpAfter - g.xpBefore), 0);
+  const value = Math.round(fresh.reduce((a, c) => a + cardPoints(c), 0));
+  const spareSp = spares.reduce((a, c) => a + (DUPE_POINTS[c.finish] ?? 0), 0);
+  const wanted = cards.flatMap((c) => (wanters.data?.[c.printId] ?? []).slice(0, 1).map((u) => ({ c, u })));
+
+  const row = "flex items-center gap-2.5 rounded-xl bg-white/[0.07] px-3 py-2.5 text-left animate-[riseIn_420ms_ease-out_both]";
+  let i = 0;
+  const delay = () => ({ animationDelay: `${500 + (i++) * 110}ms` });
+
+  return (
+    <div className="mt-4 space-y-2">
+      <div className="grid grid-cols-3 gap-1.5 text-center">
+        {[[`+${Math.round(xpTotal).toLocaleString()}`, "Card XP"], [`+${value.toLocaleString()}`, "Binder Value"], [`${fresh.length} new${spares.length ? ` · ${spares.length} spare${spares.length === 1 ? "" : "s"}` : ""}`, "Cards"]].map(([v, l]) => (
+          <div key={l} className="rounded-xl bg-white/[0.07] px-1 py-2 animate-[riseIn_420ms_ease-out_both]" style={{ animationDelay: "380ms" }}>
+            <p className="font-display text-xl leading-none">{v}</p>
+            <p className="mt-1 text-[9px] font-semibold uppercase tracking-widest text-white/50">{l}</p>
+          </div>
+        ))}
+      </div>
+
+      {players.map((c) => {
+        const k = `${c.sport}:${c.athleteId}`;
+        const gain = result.gains[c.athleteId];
+        const up = result.levelUps.find((l) => l.athleteId === c.athleteId);
+        if (gain && gain.xpAfter > gain.xpBefore) {
+          return (
+            <div key={k} className={row} style={delay()}>
+              <ArrowUpCircle className={`h-5 w-5 shrink-0 ${up ? "text-primary" : "text-white/50"}`} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-semibold">{c.name}{up ? <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary-foreground">{TIER_LABEL[up.to]}</span> : null}</p>
+                <XpGain before={gain.xpBefore} after={gain.xpAfter} compact />
+              </div>
+            </div>
+          );
+        }
+        if (gain || c.finish === "moment") return null;
+        const n = held.count.get(k) ?? 1;
+        const waiting = Math.round(held.xp.get(k) ?? c.xp);
+        return (
+          <Link key={k} to="/cards" search={{ view: "binder", u: undefined }} onClick={onClose} className={row} style={delay()}>
+            <UserPlus className="h-5 w-5 shrink-0 text-white/50" />
+            <span className="min-w-0 flex-1 text-[12px]">
+              <b className="block truncate text-[13px]">{c.name}</b>
+              <span className="text-white/60">You hold {n} of his card{n === 1 ? "" : "s"} · {waiting.toLocaleString()} XP waiting. His Player Card would start at {TIER_LABEL[tierFor(waiting)]}.</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-white/40" />
+          </Link>
+        );
+      })}
+
+      {moments.length > 0 && (
+        <Link to="/cards" search={{ view: "binder", u: undefined }} onClick={onClose} className={row} style={delay()}>
+          <Lock className="h-5 w-5 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 text-[12px]"><b className="block text-[13px]">Moment pulled</b><span className="text-white/60">Lock it onto his Player Card in your Binder to add its XP, or keep it tradeable.</span></span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-white/40" />
+        </Link>
+      )}
+
+      {wanted.map(({ c, u }) => (
+        <button key={`${c.id}:${u.userId}`} type="button" className={`${row} w-full`} style={delay()} onClick={() => { onClose(); setTimeout(() => openTradeBuilder({ partner: u, give: [c.id] }), 80); }}>
+          <ArrowLeftRight className="h-5 w-5 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 text-[12px]"><b className="block truncate text-[13px]">{u.username ? `@${u.username}` : u.name} wants your {c.name}</b><span className="text-white/60">It's on their wishlist. Tap to start a trade.</span></span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-white/40" />
+        </button>
+      ))}
+
+      {spares.length > 0 && (
+        <Link to="/cards" search={{ view: "trades", u: undefined }} onClick={onClose} className={row} style={delay()}>
+          <Layers className="h-5 w-5 shrink-0 text-white/50" />
+          <span className="min-w-0 flex-1 text-[12px]"><b className="block text-[13px]">{spares.length} spare{spares.length === 1 ? "" : "s"}</b><span className="text-white/60">Trade {spares.length === 1 ? "it" : "them"}, or recycle for {spareSp.toLocaleString()} Set Points.</span></span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-white/40" />
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -438,12 +768,16 @@ export function PackOpening({
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState<boolean[]>([]);
   const [burst, setBurst] = useState<{ key: number; finish: Finish; colors: string[] } | null>(null);
+  const [shock, setShock] = useState<{ key: number; color: string; big: boolean } | null>(null);
+  const reducedMotion = useReducedMotion();
+  const rootRef = useRef<HTMLDivElement>(null);
   const width = Math.min(300, Math.round((typeof window === "undefined" ? 360 : window.innerWidth) * 0.72));
 
   const items: Item[] = useMemo(() => {
     if (!result) return [];
     const cards = [...result.cards].sort((a, b) => finishRank(a.finish) - finishRank(b.finish));
-    return [...cards.map((card) => ({ kind: "card" as const, card })), ...(result.multiplier ? [{ kind: "multiplier" as const, m: result.multiplier }] : [])];
+    // The Multiplier comes first so the pack ends on its best card.
+    return [...(result.multiplier ? [{ kind: "multiplier" as const, m: result.multiplier }] : []), ...cards.map((card) => ({ kind: "card" as const, card }))];
   }, [result]);
   const best = result ? (result.cards.reduce<Finish>((b, c) => (finishRank(c.finish) > finishRank(b) ? c.finish : b), "base")) : null;
 
@@ -479,19 +813,46 @@ export function PackOpening({
     setShown((s) => { const n = [...s]; n[index] = true; return n; });
     if (current?.kind === "card" && (current.card.finish !== "base" || (current.card.cardType && current.card.cardType !== "base"))) {
       const k = revealKindFor(current.card.finish, current.card.cardType);
-      setBurst({ key: Date.now(), finish: current.card.finish, colors: k ? PRELUDE_COLORS[k] : FINISH_COLORS[current.card.finish] });
+      const colors = k ? PRELUDE_COLORS[k] : FINISH_COLORS[current.card.finish];
+      setBurst({ key: Date.now(), finish: current.card.finish, colors });
+      // Holo and up land with a ring of light; Gold Foil and up shake the screen.
+      if (weight(current.card.finish) >= 1 || k) setShock({ key: Date.now(), color: colors[1] ?? colors[0] ?? "#fff", big: weight(current.card.finish) >= 2 });
+      if (weight(current.card.finish) >= 2 && !reducedMotion) {
+        try {
+          rootRef.current?.animate(
+            [{ transform: "translate(0,0)" }, { transform: "translate(-7px,4px)" }, { transform: "translate(6px,-5px)" }, { transform: "translate(-5px,-3px)" }, { transform: "translate(4px,3px)" }, { transform: "translate(0,0)" }],
+            { duration: 420, easing: "ease-out" },
+          );
+        } catch { /* older WebViews: no shake */ }
+      }
     }
   };
   const next = () => {
     if (!shown[index]) return;
     if (index + 1 >= items.length) setPhase("summary");
-    else { setIndex(index + 1); setBurst(null); }
+    else { setIndex(index + 1); setBurst(null); setShock(null); }
   };
+  // The room takes on the color of the card that's showing.
+  const accent = phase === "reveal" && current?.kind === "card" && shown[index] && current.card.finish !== "base"
+    ? FINISH_COLORS[current.card.finish][1] ?? set.color
+    : phase === "summary" && best && best !== "base" ? FINISH_COLORS[best][1] ?? set.color : set.color;
+  const isLast = index === items.length - 1;
 
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex flex-col overflow-hidden text-white" role="dialog" aria-modal="true" aria-label={`${set.name} pack`}>
-      <div aria-hidden className="absolute inset-0 transition-colors duration-700" style={{ background: takeover ? "#000" : `radial-gradient(circle at 50% 40%, ${set.color}55, #05060a 70%)` }} />
+    <div ref={rootRef} className="fixed inset-0 z-[120] flex flex-col overflow-hidden text-white" role="dialog" aria-modal="true" aria-label={`${set.name} pack`}>
+      <div aria-hidden className="absolute inset-0 bg-[#05060a]" />
+      {/* Two stacked glows cross-fade so the room's color changes smoothly with each card. */}
+      <div aria-hidden className="absolute inset-0 transition-opacity duration-700" style={{ background: `radial-gradient(circle at 50% 40%, ${set.color}55, transparent 70%)`, opacity: takeover || accent !== set.color ? 0 : 1 }} />
+      <div aria-hidden className="absolute inset-0 transition-opacity duration-700" style={{ background: `radial-gradient(circle at 50% 42%, ${accent}66, transparent 72%)`, opacity: !takeover && accent !== set.color ? 1 : 0 }} />
+      {/* A slow sheen turning behind everything keeps the screen alive between taps. */}
+      {!reducedMotion && !takeover && (
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-[42%] h-[160vmax] w-[160vmax] animate-[sheenDrift_38s_linear_infinite] opacity-[0.07]"
+          style={{ background: `conic-gradient(from 0deg, transparent 0deg, ${accent} 40deg, transparent 90deg, transparent 180deg, #ffffff 215deg, transparent 260deg)` }} />
+      )}
+      {shock && !reducedMotion && (
+        <div key={shock.key} aria-hidden className="pointer-events-none absolute left-1/2 top-[42%] z-[3] h-64 w-64 animate-[shockRing_700ms_ease-out_forwards] rounded-full border-solid" style={{ borderColor: shock.color, boxShadow: `0 0 40px ${shock.color}, inset 0 0 40px ${shock.color}` }} />
+      )}
       <div aria-hidden className="absolute inset-0 bg-black transition-opacity duration-500" style={{ opacity: dim ? 0.55 : 0 }} />
       {burst && <Burst key={burst.key} colors={burst.colors} count={burst.finish === "moment" || burst.finish === "black" ? 280 : weight(burst.finish) >= 2 ? 150 : 90} power={weight(burst.finish) >= 3 ? 1.5 : 1} />}
 
@@ -519,18 +880,25 @@ export function PackOpening({
                   <CardBackCanvas set={set} width={width} />
                 </div>
               ))}
-              <RevealCard key={index} item={current} set={set} width={width} revealed={Boolean(shown[index])} onDone={onRevealed} />
+              <RevealCard key={index} item={current} set={set} width={width} revealed={Boolean(shown[index])} onDone={onRevealed} finale={isLast} />
             </div>
             <div className="mt-5 min-h-[88px] w-full max-w-sm text-center">
               {caption ? (
                 <>
                   <p className="font-display text-3xl uppercase leading-none">{caption.title}</p>
                   {current.kind === "card" && (
-                    <p className="mt-1 text-[12px] font-bold uppercase tracking-widest" style={{ color: FINISH_COLORS[current.card.finish][1] }}>
-                      {FINISH_LABEL[current.card.finish]}{current.card.serial && current.card.printRun ? ` · #${current.card.serial} of ${current.card.printRun}` : ""}
-                    </p>
+                    weight(current.card.finish) >= 1 ? (
+                      <p className="mt-1.5 animate-[labelSlam_520ms_cubic-bezier(.2,1.2,.4,1)_both] bg-clip-text font-display text-2xl uppercase leading-none text-transparent"
+                        style={{ backgroundImage: `linear-gradient(90deg, ${FINISH_COLORS[current.card.finish].join(", ")})`, WebkitBackgroundClip: "text", letterSpacing: "0.18em", filter: `drop-shadow(0 0 12px ${FINISH_COLORS[current.card.finish][1]}88)` }}>
+                        {FINISH_LABEL[current.card.finish]}{current.card.finish === "black" ? "" : current.card.serial && current.card.printRun ? ` #${current.card.serial}/${current.card.printRun}` : ""}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[12px] font-bold uppercase tracking-widest" style={{ color: FINISH_COLORS[current.card.finish][1] }}>{FINISH_LABEL[current.card.finish]}</p>
+                    )
                   )}
-                  <p className="mt-1.5 text-[12px] text-white/70">{caption.sub}</p>
+                  {current.kind === "card" && !current.card.duplicate && current.card.finish !== "moment" && result?.gains[current.card.athleteId] && result.gains[current.card.athleteId]!.xpAfter > result.gains[current.card.athleteId]!.xpBefore
+                    ? <XpGain key={index} before={result.gains[current.card.athleteId]!.xpBefore} after={result.gains[current.card.athleteId]!.xpAfter} />
+                    : <p className="mt-1.5 text-[12px] text-white/70">{caption.sub}</p>}
                   {levelUp && (
                     <p className="mx-auto mt-2 inline-flex animate-[levelUpPop_600ms_cubic-bezier(.2,1.4,.4,1)_both] items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-[12px] font-bold uppercase tracking-wide text-primary-foreground">
                       <ArrowUpCircle className="h-4 w-4" /> Level up · {TIER_LABEL[levelUp.to]}
@@ -539,52 +907,65 @@ export function PackOpening({
                   <p className="mt-3 text-[11px] uppercase tracking-widest text-white/40">{index + 1 >= items.length ? "Tap for your pack" : "Tap for the next card"}</p>
                 </>
               ) : (
-                <p className="text-[12px] uppercase tracking-widest text-white/50">Tap the card</p>
+                <p className="text-[12px] uppercase tracking-widest text-white/50">{isLast && items.length > 1 ? "Last card · tap it" : "Tap the card"}</p>
               )}
             </div>
           </div>
         )}
 
-        {phase === "summary" && result && (
-          <div className="w-full max-w-md">
-            <p className="text-center font-display text-3xl uppercase">Your pack</p>
-            <div className="mt-3 grid grid-cols-4 gap-2">
-              {items.map((it, i) => (
-                <div key={i}>
-                  {it.kind === "card" ? <SetCardArt spec={specFromSetCard(it.card)} width={96} interactive={false} /> : <MultiplierArt spec={specFromMultiplier(it.m, set)} width={96} interactive={false} />}
+        {phase === "summary" && result && (() => {
+          const cardItems = items.filter((it): it is Extract<Item, { kind: "card" }> => it.kind === "card");
+          const hero = [...cardItems].sort((x, y) => finishRank(y.card.finish) - finishRank(x.card.finish) || y.card.bbScore - x.card.bbScore)[0] ?? null;
+          const rest = items.filter((it) => it !== hero);
+          const heroColor = hero ? FINISH_COLORS[hero.card.finish][1] ?? "#fff" : "#fff";
+          const share = (c: Opened) => (
+            <ShareButton
+              size="sm"
+              label="Send"
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-white/10 px-2.5 text-[10px] font-semibold uppercase tracking-wide text-white active:bg-white/20"
+              share={() => setCardShare(specFromSetCard(c), packUser?.id ?? null)}
+              image={() => setCardImage(specFromSetCard(c))}
+              filename={`${c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-pull.png`}
+            />
+          );
+          return (
+          <div className="max-h-full w-full max-w-md overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <p className="text-center text-[10px] font-bold uppercase tracking-[0.3em] text-white/50">Your pack</p>
+            {hero && (
+              <div className="relative mx-auto mt-2 flex flex-col items-center">
+                <div aria-hidden className="pointer-events-none absolute left-1/2 top-[44%] h-56 w-56 animate-[heroGlow_3.2s_ease-in-out_infinite] rounded-full blur-2xl" style={{ background: `radial-gradient(circle, ${heroColor}aa, transparent 70%)` }} />
+                <div className="relative animate-[dealIn_560ms_cubic-bezier(.2,1.1,.4,1)_both]" style={{ width: 168 }}>
+                  <SetCardArt spec={specFromSetCard(hero.card)} width={168} interactive />
+                </div>
+                <p className="relative mt-2 font-display text-2xl uppercase leading-none">{hero.card.name}</p>
+                <p className="relative mt-1 text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: heroColor }}>
+                  {hero.card.duplicate ? "Spare · " : ""}{FINISH_LABEL[hero.card.finish]}{hero.card.finish !== "black" && hero.card.serial && hero.card.printRun ? ` · #${hero.card.serial}/${hero.card.printRun}` : ""} · BB {hero.card.bbScore.toFixed(1)}
+                </p>
+                <div className="relative mt-1.5">{share(hero.card)}</div>
+              </div>
+            )}
+            <div className="mt-3 flex justify-center gap-2.5">
+              {rest.map((it, i) => (
+                <div key={i} className="w-[84px] animate-[dealIn_520ms_cubic-bezier(.2,1.1,.4,1)_both]" style={{ animationDelay: `${140 + i * 110}ms` }}>
+                  {it.kind === "card" ? <SetCardArt spec={specFromSetCard(it.card)} width={84} interactive={false} /> : <MultiplierArt spec={specFromMultiplier(it.m, set)} width={84} interactive={false} />}
                   <p className="mt-1 truncate text-center text-[10px] font-semibold uppercase">{it.kind === "card" ? it.card.name : "Multiplier"}</p>
-                  <p className="truncate text-center text-[9px] uppercase text-white/50">{it.kind === "card" ? (it.card.duplicate ? `Spare · ${FINISH_LABEL[it.card.finish]}` : FINISH_LABEL[it.card.finish]) : FINISH_LABEL[it.m.finish]}</p>
-                  {it.kind === "card" && (
-                    <div className="mt-1 flex justify-center">
-                      <ShareButton
-                        size="sm"
-                        label="Send"
-                        className="inline-flex h-7 items-center gap-1 rounded-full bg-white/10 px-2.5 text-[10px] font-semibold uppercase tracking-wide text-white active:bg-white/20"
-                        share={() => setCardShare(specFromSetCard(it.card), packUser?.id ?? null)}
-                        image={() => setCardImage(specFromSetCard(it.card))}
-                        filename={`${it.card.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-pull.png`}
-                      />
-                    </div>
-                  )}
+                  <p className="truncate text-center text-[9px] uppercase text-white/50">{it.kind === "card" ? (it.card.duplicate ? `Spare · ${FINISH_LABEL[it.card.finish]}` : FINISH_LABEL[it.card.finish]) : `${FINISH_LABEL[it.m.finish]} ×${it.m.strength}`}</p>
+                  {it.kind === "card" && <div className="mt-1 flex justify-center">{share(it.card)}</div>}
                 </div>
               ))}
             </div>
-            {result.levelUps.length > 0 && (
-              <div className="mt-3 space-y-1 rounded-xl bg-white/10 p-3 text-[12px]">
-                {result.levelUps.map((l) => {
-                  const name = result.cards.find((c) => c.athleteId === l.athleteId)?.name ?? "Your player";
-                  return <p key={l.athleteId} className="flex items-center gap-1.5 font-semibold"><ArrowUpCircle className="h-4 w-4 text-primary" /> {name} reached {TIER_LABEL[l.to]}</p>;
-                })}
-              </div>
-            )}
+            <PackImpact result={result} onClose={onClose} />
             <p className="mt-3 text-center text-[11px] text-white/50">{result.setPoints.toLocaleString()} Set Points · {result.balance.toLocaleString()} BB Points</p>
-            <div className="mt-4 grid gap-2">
-              {onAgain && <Button type="button" className="h-11" onClick={onAgain}>{againLabel ?? "Open another"}</Button>}
-              <Button asChild variant="secondary" className="h-11"><Link to="/cards" search={{ view: "binder", u: undefined }} onClick={onClose}>Go to my binder</Link></Button>
-              <Button type="button" variant="ghost" className="h-11 text-white" onClick={onClose}>Done</Button>
+            <div className="mt-3 grid gap-2">
+              {onAgain && <Button type="button" className="h-12 text-base font-bold" onClick={onAgain}>{againLabel ?? "Open another"}</Button>}
+              <div className="grid grid-cols-2 gap-2">
+                <Button asChild variant="secondary" className="h-11"><Link to="/cards" search={{ view: "binder", u: undefined }} onClick={onClose}>My binder</Link></Button>
+                <Button type="button" variant="ghost" className="h-11 text-white" onClick={onClose}>Done</Button>
+              </div>
             </div>
           </div>
-        )}
+          );
+        })()}
       </div>
     </div>,
     document.body,

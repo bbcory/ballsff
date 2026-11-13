@@ -1248,3 +1248,10 @@ Decisions (Cory): Regular 5 bought a day (+ free), Team 3 a day per sport (NFL O
 ## 2026-11-13 (early morning) — Pack rip no longer hangs (phone session)
 
 - `pack-opening.tsx` SealedPack: the tear used to stop at 85% while the server was still sending cards, and jumped when it finished. Now the pull follows the finger, and past halfway (or on release/tap/"Open it") `completeTear` runs the line to the bottom in one eased motion regardless of the server. If the cards aren't back yet the opened pack pulses with "Getting your cards…" and flies apart the moment they arrive.
+
+## 2026-11-13 (morning) — Pack opening v3 + packs as rewards (phone session)
+
+- `pack-opening.tsx`: SealedPack rewritten (finger-following jagged tear via clip-path polygons, foil shard canvas `useShards`, light along the tear, cards rising out of the wrapper, light rays for Gold Foil+ packs, tear/tick/boom sounds when card sound is on). Reveal order is Multiplier first then cards worst → best; last card Holo+ gets the slow roll (ROLL_STOPS/ROLL_HOLD); shock ring + screen shake + room color follows the card; finish name slams in; XP bar (`XpGain`) fills toward the next tier. Summary: hero card, dealt-in rest, `PackImpact` rows.
+- `card-sound.ts` rip(); `styles.css` new keyframes (screenShake, shockRing, peelEdge, dealIn, riseIn, labelSlam, heroGlow, sheenDrift).
+- `card-trades.server/functions`: wantersFor / getCardWanters. `packs.server.ts` opened cards use card_id.
+- Reward packs: migration `0236_pack_rewards.sql` (+ journal/snapshot), `pack-rewards.ts` (+ test), `pack-rewards.server.ts`; hooks in points.server (streak), points.functions (fantasy win), live-picks.server, games.server; "Earn free packs" card on the Packs page; terms line; What's New.

@@ -85,3 +85,17 @@ export function chime() {
 export function buzz(pattern: number | number[]) {
   try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern); } catch { /* not allowed */ }
 }
+
+/** A wrapper tearing: a short noise sweep that brightens as it rips. */
+export function rip(length = 0.34) {
+  const a = ac(); if (!a) return;
+  const t = a.currentTime;
+  const n = a.createBufferSource(), b = a.createBuffer(1, Math.floor(a.sampleRate * length), a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i += 1) d[i] = (Math.random() * 2 - 1) * (0.55 + 0.45 * Math.sin(i / 37));
+  n.buffer = b;
+  const f = a.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 0.9;
+  f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(5200, t + length);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  n.connect(f).connect(g).connect(a.destination); n.start(t);
+}

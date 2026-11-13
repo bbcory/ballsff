@@ -48,6 +48,7 @@ import { AUTO_OPEN_KEY } from "./cards-intro";
 import { PlayerPacks, TeamPacks, type TargetOpen } from "./targeted-packs";
 import { PackSettingsSheet } from "./pack-settings-admin";
 import { PACK_TYPES, PACK_TYPE_LABEL, type PackType } from "@/lib/pack-types";
+import { PACK_REWARD_LIST } from "@/lib/pack-rewards";
 
 function pct(n: number) {
   const v = n * 100;
@@ -117,6 +118,38 @@ function SetBanner({ set, day }: { set: CardSetInfo; day: string }) {
 }
 
 /** Site admin only: three switches. On = the normal daily limit; off = unlimited. */
+/** Ways to earn free packs around the app. */
+function EarnPacks({ bonus }: { bonus: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/15 via-surface-2/60 to-surface-2/60">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 p-3 text-left">
+        <span className="rounded-xl bg-primary/20 p-2"><Gift className="h-5 w-5 text-primary" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold">Earn free packs</span>
+          <span className="block text-[11px] text-muted-foreground">{bonus > 0 ? `${bonus} earned pack${bonus === 1 ? "" : "s"} waiting — open ${bonus === 1 ? "it" : "them"} with the free pack button.` : "Streaks, matchup wins, Live Picks and Games all pay packs."}</span>
+        </span>
+        <span className="text-[11px] font-semibold text-primary">{open ? "Hide" : "How"}</span>
+      </button>
+      {open && (
+        <ul className="divide-y divide-border/60 border-t border-border/60 px-3">
+          {PACK_REWARD_LIST.map((r) => (
+            <li key={r.key}>
+              <Link to={r.to as never} className="flex items-center gap-3 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-semibold">{r.title}</span>
+                  <span className="block text-[11px] text-muted-foreground">{r.how}</span>
+                </span>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase ${r.kind === "vault" ? "bg-primary text-primary-foreground" : "bg-background/70"}`}>{r.kind === "vault" && r.floor ? `${FINISH_LABEL[r.floor]}+ pack` : "Free pack"}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function AdminPackLimits() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["cards", "pack-limits"], queryFn: () => getPackLimits(), staleTime: 30_000 });
@@ -273,6 +306,7 @@ export function PacksStore() {
           })}
         </div>
       )}
+      {user && <EarnPacks bonus={data.limits.bonus ?? 0} />}
       {set && packType !== "regular" && data.types[packType].enabled && (
         packType === "team"
           ? <TeamPacks set={set} info={data.types.team} balance={data.balance} onOpen={(t) => void openPack(false, t.kind, set, t)} />

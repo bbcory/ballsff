@@ -16,6 +16,7 @@ import {
   copiesByPrint,
   tradeBlockReason,
   tradeErrorText,
+  wantMatches,
   type TradeSettings,
   type TradeStatus,
   type Want,
@@ -611,6 +612,26 @@ export async function tradeCenter(db: any, userId: string) {
     spares,
     spareValue,
   };
+}
+
+/** People whose wishlist has these cards (an exact card, or any card of the player). Up to 2 per card. */
+export async function wantersFor(db: any, userId: string, cards: Array<{ printId: string; sport: string; athleteId: string }>) {
+  const out: Record<string, Person[]> = {};
+  if (!cards.length || !(await tradingReady(db))) return out;
+  const rows: any[] = [];
+  for (const sport of [...new Set(cards.map((c) => c.sport))]) {
+    const ath = [...new Set(cards.filter((c) => c.sport === sport).map((c) => c.athleteId))];
+    const { data } = await db.from("card_wishlist").select("user_id, sport, athlete_id, print_id").eq("sport", sport).in("athlete_id", ath).neq("user_id", userId).limit(200);
+    rows.push(...((data ?? []) as any[]));
+  }
+  if (!rows.length) return out;
+  const who = await people(db, rows.map((r) => r.user_id));
+  for (const c of cards) {
+    const hits = rows.filter((r) => wantMatches({ sport: r.sport, athleteId: String(r.athlete_id), printId: r.print_id ?? null }, c));
+    const ids = [...new Set(hits.sort((a, b) => Number(Boolean(b.print_id)) - Number(Boolean(a.print_id))).map((r) => r.user_id as string))].slice(0, 2);
+    if (ids.length) out[c.printId] = ids.map((id) => who.get(id) ?? nobody(id));
+  }
+  return out;
 }
 
 /** Pending offers waiting for you (for the tab badge). */

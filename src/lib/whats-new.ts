@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Pack opening rebuilt: the tear follows your finger with foil shards flying, cards rise out of the wrapper, and your best card comes last in a slow roll. The summary shows what the pack did for your Player Cards. Plus free packs for 7-day streaks, matchup wins, Live Picks runs and sweeping the daily Games | /cards?view=packs",
   "Team and Player packs: open a pack of just one team (3 a day per sport) or just one player (2 a day), and Regular packs go to 5 a day. Your Binder can now be searched, sorted, and viewed by player to see whose Player Card is worth getting | /cards?view=packs",
   "Dynasty: trade startup draft picks before and during the draft (every team gets back as many players and picks as it sends, so nobody drafts too many), a rookie scouting board, projected slots on rookie picks, buy/sell advice for your team's window, a taxi stash deadline and recruiting posts for open teams | /dynasty",
   "Card trading: swap Set Cards and Moments with anyone in the new Trades tab — offers and counters, a trade block, a wishlist with matches, and an open trade board. Duplicates are now kept as spares to trade or recycle | /cards?view=trades",

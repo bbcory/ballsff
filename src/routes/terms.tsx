@@ -96,7 +96,9 @@ function TermsPage() {
         </li>
         <li>
           What's in a pack is random. The chance of every finish and Multiplier is shown in the app
-          before you open a pack, and packs are rolled on our server by those numbers. Team and
+          before you open a pack, and packs are rolled on our server by those numbers. Free packs
+          can also be earned in the app (for example a check-in streak, a fantasy matchup win, Live
+          Picks or Games); they are never sold. Team and
           Player packs only draw from that team's or player's games this season and can have their
           own price, daily limit and odds, which are shown on the pack before you open it.
         </li>

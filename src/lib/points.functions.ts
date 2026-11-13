@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isDailySport } from "./fantasy-sports";
-import { EARN, FANTASY_MAX_LEAGUES, FANTASY_MIN_MEMBERS, levelFor, levelProgressPoints, liveStreak, easternDay, periodStarts } from "./points";
+import { EARN, FANTASY_MAX_LEAGUES, FANTASY_MIN_MEMBERS, levelFor, levelProgressPoints, liveStreak, easternDay, easternWeekStart, periodStarts } from "./points";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -190,6 +190,11 @@ export const claimFantasyRewards = createServerFn({ method: "POST" })
         if (mine.playoff) push("Playoff win", await award(db, context.userId, EARN.fantasyPlayoffWin, "fantasy_playoff_win", "fantasy_win", ref, false));
         else push("Matchup win", await award(db, context.userId, EARN.fantasyWin, "fantasy_win", "fantasy_win", ref));
         if (mine.title) push("League champion", await award(db, context.userId, EARN.fantasyTitle, "fantasy_title", "fantasy_title", ref, false));
+        // A pack for the win: one a week for regular wins; playoff wins and titles pay better packs.
+        const packs = await import("./pack-rewards.server");
+        if (mine.title) await packs.grantPackReward(db, context.userId, "fantasyTitle", ref);
+        else if (mine.playoff) await packs.grantPackReward(db, context.userId, "fantasyPlayoffWin", ref);
+        else await packs.grantPackReward(db, context.userId, "fantasyWin", easternWeekStart());
       }
       const top = Math.max(...results.map((r) => r.pts));
       if (mine.pts > 0 && mine.pts === top) push("Top score of the week", await award(db, context.userId, EARN.fantasyTop, "fantasy_top", "fantasy_top", ref));
