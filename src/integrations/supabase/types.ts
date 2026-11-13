@@ -7638,6 +7638,33 @@ export type Database = {
           },
         ]
       }
+      pack_reward_log: {
+        Row: {
+          created_at: string
+          floor: string | null
+          kind: string
+          ref: string
+          source: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          floor?: string | null
+          kind: string
+          ref: string
+          source: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          floor?: string | null
+          kind?: string
+          ref?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pff_season_cache: {
         Row: {
           data: Json
@@ -12763,6 +12790,16 @@ export type Database = {
       pack_craft: {
         Args: { _card: Json; _cost: number; _set: string; _uid: string }
         Returns: Json
+      }
+      pack_reward_grant: {
+        Args: {
+          _floor: string
+          _kind: string
+          _ref: string
+          _source: string
+          _uid: string
+        }
+        Returns: boolean
       }
       points_add_set_points: {
         Args: { _n: number; _uid: string }
