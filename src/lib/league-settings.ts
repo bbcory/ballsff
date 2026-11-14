@@ -247,6 +247,30 @@ export interface ScheduleRules {
   rivalry: RivalryWeekSettings;
   /** Best ball: nobody sets lineups; each week's highest scorers start automatically. */
   best_ball?: boolean;
+  /**
+   * First NFL week of this league's regular season (default 1). A league that
+   * finishes its startup draft mid-season starts that week, so the weeks before
+   * it never count as games (they'd show up as 0-0 ties).
+   */
+  first_week?: number;
+}
+
+/** The regular-season weeks a league plays: first_week through regular_season_weeks. */
+export function regularWeeks(schedule: Pick<ScheduleRules, "regular_season_weeks" | "first_week">) {
+  const last = schedule.regular_season_weeks;
+  const first = Math.min(last, Math.max(1, Math.floor(schedule.first_week ?? 1) || 1));
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}
+
+/**
+ * First week for a league whose startup draft just finished: the current fantasy
+ * week when the season is already under way, otherwise week 1. Null when the
+ * regular season is already over (leave the schedule alone).
+ */
+export function firstWeekAfterStartup(currentWeek: number, regularSeasonWeeks: number): number | null {
+  if (currentWeek <= 1) return 1;
+  if (currentWeek > regularSeasonWeeks) return null;
+  return currentWeek;
 }
 
 export const DEFAULT_SCHEDULE: ScheduleRules = {

@@ -166,6 +166,7 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
   s.waivers.faab_budget = Math.min(1000, Math.max(0, Math.floor(s.waivers.faab_budget) || 0));
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
   s.schedule.regular_season_weeks = Math.min(17, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 14));
+  if (s.schedule.first_week != null) s.schedule.first_week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(Number(s.schedule.first_week)) || 1));
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
   s.schedule.rivalry.week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(s.schedule.rivalry.week) || 1));
   s.schedule.rivalry.name = s.schedule.rivalry.name.trim().slice(0, 32) || "Rivalry Week";
@@ -1013,6 +1014,19 @@ export async function advanceDraft(leagueId: string) {
       await setSeasonStage(leagueId, "preseason").catch(() => null);
     } else {
       await db.from("leagues").update({ status: "in_season" }).eq("id", leagueId);
+      // Mid-season startup: the season starts this week. Weeks before it never count
+      // (they'd be 0-0 ties for everyone), so drop any matchups already made for them.
+      try {
+        const lineupMod = await import("./lineup.server");
+        const { firstWeekAfterStartup } = await import("./league-settings");
+        const now = await lineupMod.currentWeek();
+        const st = await getLeagueSettings(leagueId);
+        const first = firstWeekAfterStartup(now.week, st.schedule.regular_season_weeks);
+        if (first != null && first > 1) {
+          await db.from("league_settings").update({ schedule_json: { ...st.schedule, first_week: first } as never }).eq("league_id", leagueId);
+          await db.from("schedule_matchups").delete().eq("league_id", leagueId).lt("week", first).not("is_playoff", "is", true);
+        }
+      } catch { /* never block the draft finishing */ }
       // Draft is done — lay out the regular-season schedule if there isn't one yet.
       const { count: existing } = await db
         .from("schedule_matchups")

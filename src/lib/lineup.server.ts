@@ -820,21 +820,26 @@ export async function generateSchedule(leagueId: string) {
     await db.from("schedule_matchups").delete().eq("league_id", leagueId);
     return { weeks: 0, games: 0 };
   }
-  const weeks = await leagueWeeks(leagueId);
+  const lastWeek = await leagueWeeks(leagueId);
+  // A league that started mid-season plays from its first week only.
+  const { data: schedRow } = await db.from("league_settings").select("schedule_json").eq("league_id", leagueId).maybeSingle();
+  const { regularWeeks } = await import("./league-settings");
+  const playWeeks = regularWeeks({ regular_season_weeks: lastWeek, first_week: (schedRow?.schedule_json as { first_week?: number } | null)?.first_week });
+  const offset = playWeeks[0]! - 1;
   const { data: teams } = await db.from("teams_v2").select("id, draft_slot").eq("league_id", leagueId).order("draft_slot");
   const list = (teams ?? []).map((t) => t.id);
   if (list.length < 2) throw new Error("Add teams before making a schedule.");
 
-  const rows = buildSchedule(list, weeks).map((g) => ({
+  const rows = buildSchedule(list, playWeeks.length).map((g) => ({
     league_id: leagueId,
-    week: g.week,
+    week: g.week + offset,
     home_team_id: g.home,
     away_team_id: g.away,
   }));
 
   await db.from("schedule_matchups").delete().eq("league_id", leagueId);
   for (let i = 0; i < rows.length; i += 400) await db.from("schedule_matchups").insert(rows.slice(i, i + 400));
-  return { weeks, games: rows.length };
+  return { weeks: playWeeks.length, games: rows.length };
 }
 
 type Pairing = { a: string; b: string };
@@ -1486,6 +1491,15 @@ export async function fillStartersAfterDraft(leagueId: string, teamIds: string[]
   const { week: current, season } = await currentWeek();
   const wk = week ?? current;
   await seatNewPlayers(leagueId, teamIds, wk, { startersFirst: true });
+  // When each player was drafted (this league's draft), to compare with his kickoff.
+  const pickedAt = new Map<string, string>();
+  {
+    const { data: draft } = await db.from("drafts").select("id").eq("league_id", leagueId).maybeSingle();
+    if (draft?.id) {
+      const { data: picks } = await db.from("draft_picks_v2").select("player_id, picked_at").eq("draft_id", draft.id).not("player_id", "is", null);
+      for (const p of picks ?? []) if (p.player_id && p.picked_at) pickedAt.set(p.player_id as string, p.picked_at as string);
+    }
+  }
   for (const teamId of [...new Set(teamIds)].filter(Boolean)) {
     try {
       const { lineupId, slots } = await ensureLineup(leagueId, teamId, wk);
@@ -1495,12 +1509,21 @@ export async function fillStartersAfterDraft(leagueId: string, teamIds: string[]
       ]);
       const roster = rosterMap.get(teamId) ?? [];
       const byId = new Map(roster.map((p) => [p.id, p]));
+      // A player counts this week only if he was on the team before his game kicked
+      // off: someone drafted Sunday morning plays; a Thursday-night player (or anyone
+      // taken after his game started) stays on the bench and his points don't count.
+      const joinedBeforeKickoff = (p: (typeof roster)[number]) => {
+        if (p.gameStatus === "pre") return true;
+        if (p.gameStatus === "bye") return false;
+        const at = pickedAt.get(p.id);
+        return !!(at && p.kickoff && Date.parse(at) < Date.parse(p.kickoff));
+      };
       const players = new Map(
         roster.map((p) => [p.id, {
           id: p.id,
           projected: p.projected || Math.max(0, 500 - p.rank) / 100,
-          available: !/^(out|ir)/i.test(p.injury ?? "") && p.gameStatus !== "bye",
-          locked: false,
+          available: !/^(out|ir)/i.test(p.injury ?? "") && joinedBeforeKickoff(p),
+          locked: !joinedBeforeKickoff(p),
         }]),
       );
       const before = (rows ?? []).map((r) => ({ id: r.id as string, slot: r.slot_type as string, playerId: (r.player_id as string) ?? null }));

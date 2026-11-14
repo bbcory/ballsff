@@ -539,6 +539,13 @@ export function LeagueSettingsForm({
             onChange={(e) => set({ schedule: { ...value.schedule, regular_season_weeks: num(e.target.value) } })}
           />
         </Row>
+        {sport === "nfl" && (
+          <Row label="First week" hint="Week 1 for a normal season. A league that drafts mid-season starts the week its startup draft finishes; earlier weeks never count.">
+            <select className={selectClass} value={value.schedule.first_week ?? 1} onChange={(e) => set({ schedule: { ...value.schedule, first_week: Number(e.target.value) } })}>
+              {Array.from({ length: value.schedule.regular_season_weeks }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Week {w}</option>)}
+            </select>
+          </Row>
+        )}
         <Row label="Playoff teams" hint="Everyone else plays for draft position.">
           <NumberField min={2} max={value.teamCount} value={value.schedule.playoff_teams}
             onChange={(e) => set({ schedule: { ...value.schedule, playoff_teams: num(e.target.value) } })}

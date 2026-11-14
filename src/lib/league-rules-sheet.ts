@@ -183,7 +183,7 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
     title: "Season & playoffs",
     columns: 1,
     rows: [
-      { label: "Regular season", value: `Weeks 1–${s.schedule.regular_season_weeks}` },
+      { label: "Regular season", value: `Weeks ${Math.min(s.schedule.regular_season_weeks, Math.max(1, s.schedule.first_week ?? 1))}–${s.schedule.regular_season_weeks}`, ...((s.schedule.first_week ?? 1) > 1 ? { note: "Started mid-season: earlier weeks don't count" } : {}) },
       { label: "Playoffs", value: `${s.schedule.playoff_teams} teams · ${weeks(s.schedule.playoff_weeks)}` },
       ...(byes > 0 && s.schedule.playoff_teams > 1 ? [{ label: "First-round byes", value: `Top ${byes} seed${byes === 1 ? "" : "s"}` }] : []),
       { label: "Tiebreaker", value: s.schedule.tiebreaker === "points_for" ? "Points scored" : s.schedule.tiebreaker === "head_to_head" ? "Head-to-head" : "Points against" },
