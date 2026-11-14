@@ -30,7 +30,7 @@ export function ClockRing({
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center ${urgent ? "animate-pulse" : ""}`}
+      className={`relative inline-flex shrink-0 items-center justify-center ${urgent ? "bb-pulse" : ""}`}
       aria-label={`${formatClock(left)} left on the clock`}
     >
       <svg width={size} height={size} className="-rotate-90">

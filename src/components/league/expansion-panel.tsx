@@ -42,7 +42,7 @@ export function ExpansionLiveBanner({ leagueId }: { leagueId: string | null }) {
       className="block overflow-hidden rounded-2xl border border-dynasty/50 bg-gradient-to-br from-dynasty/25 via-dynasty/10 to-transparent p-3"
     >
       <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-dynasty">
-        {live ? <Radio className="size-3.5 animate-pulse" /> : <Crown className="size-3.5" />}
+        {live ? <Radio className="size-3.5 bb-pulse" /> : <Crown className="size-3.5" />}
         {live ? "Expansion Draft · Live" : "Expansion · Protection window"}
       </div>
       <div className="mt-1 text-base font-bold">
@@ -293,7 +293,7 @@ function DraftStage({ leagueId, isCommish, state, teamName }: { leagueId: string
     <div className="space-y-3">
       <div className="overflow-hidden rounded-2xl border border-dynasty/50 bg-gradient-to-br from-dynasty/25 via-dynasty/10 to-transparent p-4">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-dynasty">
-          <Radio className="size-3.5 animate-pulse" /> Live · Pick {exp.currentPick + 1} of {exp.totalPicks}
+          <Radio className="size-3.5 bb-pulse" /> Live · Pick {exp.currentPick + 1} of {exp.totalPicks}
         </div>
         <div className="mt-1 text-lg font-extrabold">{exp.onClock ? teamName(exp.onClock) : "—"} {myTurn ? "(you)" : ""}</div>
         <div className="text-xs text-muted-foreground">is on the clock{!canPick ? " · you're watching live" : ""}</div>

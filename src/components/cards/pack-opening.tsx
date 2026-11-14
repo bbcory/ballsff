@@ -408,7 +408,7 @@ function SealedPack({
           )}
           {/* Once it's open: a fan of light out of the top of the pack, breathing while the cards arrive. */}
           {torn && !done && !reduced && (
-            <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-34%] h-[80%] w-[150%] -translate-x-1/2 animate-pulse"
+            <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-34%] h-[80%] w-[150%] -translate-x-1/2 bb-pulse"
               style={{ background: `conic-gradient(from -32deg at 50% 100%, transparent 0deg, ${glow}55 16deg, #ffffff99 32deg, ${glow}55 48deg, transparent 64deg, transparent 360deg)`, maskImage: "linear-gradient(to top, black 8%, transparent 90%)", WebkitMaskImage: "linear-gradient(to top, black 8%, transparent 90%)", filter: "blur(4px)" }} />
           )}
           {/* The cards inside: they rise out as the wrapper opens. */}
@@ -610,7 +610,7 @@ function RevealCard({ item, set, width, onDone, revealed, finale = false }: { it
           {/* The back is repainted when a build-up starts (a full-screen layer can make the phone drop it), over a plain backing so it is never an empty slab. */}
           <div className="absolute inset-0 rounded-[5.6%]" style={{ background: `radial-gradient(circle at 50% 45%, ${set.color}88, #0b0b0f 72%)`, border: "2px solid rgba(255,255,255,0.35)" }} />
           <div className="absolute inset-0"><CardBackCanvas key={stage === "charge" ? "charge" : "rest"} set={set} width={width} /></div>
-          {stage === "charge" && <div aria-hidden className="absolute inset-0 animate-pulse rounded-[5.6%]" style={{ boxShadow: `inset 0 0 60px ${finish === "moment" ? "#f5cd57" : "#ffd766"}` }} />}
+          {stage === "charge" && <div aria-hidden className="absolute inset-0 bb-pulse rounded-[5.6%]" style={{ boxShadow: `inset 0 0 60px ${finish === "moment" ? "#f5cd57" : "#ffd766"}` }} />}
         </div>
         {/* The sleeve's glowing lip, in the card's own colors: the first hint of what it is. */}
         {roll && stage === "roll" && (

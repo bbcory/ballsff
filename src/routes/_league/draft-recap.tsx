@@ -172,7 +172,7 @@ function DraftRecapPage() {
             return (
               <li key={p.playerId} id={`pick-${p.playerId}`}>
                 {newRound && <p className="bg-muted/50 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Round {p.round}</p>}
-                <div className={`flex items-center gap-2 px-3 py-2 transition-colors ${lit ? "animate-pulse bg-dynasty/20 ring-2 ring-inset ring-dynasty" : ""}`}>
+                <div className={`flex items-center gap-2 px-3 py-2 transition-colors ${lit ? "bb-pulse bg-dynasty/20 ring-2 ring-inset ring-dynasty" : ""}`}>
                   <span className="num w-10 shrink-0 text-xs text-muted-foreground">{p.round}.{p.pickInRound}</span>
                   {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-7 w-7 rounded-full bg-muted object-cover" /> : <span className="h-7 w-7 rounded-full bg-muted" />}
                   <span className="min-w-0 flex-1">

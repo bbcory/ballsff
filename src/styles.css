@@ -1548,6 +1548,13 @@ html[data-design="premium"] :is(h2, h3, summary).uppercase:is([class*="tracking-
 .bb-nav-progress { background: transparent; }
 .bb-nav-progress-fill { width: 60%; background: linear-gradient(90deg, transparent, var(--primary), var(--metal-light, #f2dda0), var(--primary), transparent); box-shadow: 0 0 12px color-mix(in oklab, var(--primary) 60%, transparent); animation: bbNavProgress 1.1s cubic-bezier(.4,0,.2,1) infinite; }
 
+/* Attention pulse (on-the-clock edge, "You're up", urgent clocks). Not a loading
+   placeholder, so premium mode never turns it into the shimmer block below —
+   use this instead of animate-pulse for anything that isn't a skeleton. */
+@keyframes bbAttention { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.bb-pulse { animation: bbAttention 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bb-pulse { animation: none; } }
+
 /* Premium: every pulsing placeholder in the app becomes a metal shimmer. */
 @keyframes bbShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 html[data-design="premium"] .animate-pulse {

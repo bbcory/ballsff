@@ -239,7 +239,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   return (
     <div className="relative flex h-[100dvh] flex-col bg-background">
       {/* my-turn pulse */}
-      {myTurn && <div className="pointer-events-none fixed inset-0 z-40 animate-pulse ring-2 ring-inset ring-primary/60" />}
+      {myTurn && <div className="pointer-events-none fixed inset-0 z-40 bb-pulse ring-2 ring-inset ring-primary/60" />}
 
       {/* header */}
       <header className="shrink-0 border-b border-border pt-[var(--safe-top)]">
@@ -288,7 +288,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             <p className="min-w-0 flex-1 truncate text-xs font-semibold">
               {onClockTeam.name}
               {auction && <span className="ml-1 font-normal text-muted-foreground">{auction.player ? "nominated" : "is nominating"}</span>}
-              {myTurn && <span className="ml-2 animate-pulse font-bold uppercase text-primary">You're up</span>}
+              {myTurn && <span className="ml-2 bb-pulse font-bold uppercase text-primary">You're up</span>}
             </p>
             {isSiteAdmin && (
               <button

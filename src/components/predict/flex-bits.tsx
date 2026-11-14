@@ -41,7 +41,7 @@ const FRAME_RING: Record<string, string> = {
   frame_lv_silver: "ring-2 ring-slate-200 shadow-[0_0_10px_rgba(226,232,240,0.55)]",
   frame_lv_gold: "ring-[3px] ring-amber-300 shadow-[0_0_12px_rgba(252,211,77,0.65)]",
   frame_lv_platinum: "ring-[3px] ring-sky-100 shadow-[0_0_14px_rgba(186,230,253,0.7),0_0_24px_rgba(148,163,184,0.45)]",
-  frame_lv_diamond: "ring-[3px] ring-cyan-200 shadow-[0_0_16px_rgba(165,243,252,0.8),0_0_30px_rgba(129,140,248,0.5)] animate-pulse",
+  frame_lv_diamond: "ring-[3px] ring-cyan-200 shadow-[0_0_16px_rgba(165,243,252,0.8),0_0_30px_rgba(129,140,248,0.5)] bb-pulse",
   frame_lv_hof: "ring-[3px] ring-amber-300 shadow-[0_0_14px_rgba(252,211,77,0.9),0_0_32px_rgba(245,158,11,0.55)] outline outline-1 outline-offset-2 outline-amber-200/70",
 };
 

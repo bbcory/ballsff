@@ -207,7 +207,7 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {myTurn && !session.auto && <div className="pointer-events-none absolute inset-0 z-10 animate-pulse ring-2 ring-inset ring-primary/60" />}
+      {myTurn && !session.auto && <div className="pointer-events-none absolute inset-0 z-10 bb-pulse ring-2 ring-inset ring-primary/60" />}
 
       <header className="shrink-0 border-b border-border pt-[var(--safe-top)]">
         <div className="flex items-center gap-2 px-2 py-2">
@@ -238,7 +238,7 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
             <p className="min-w-0 flex-1 truncate text-xs font-semibold">
               {onClockTeam.name}
               {myTurn ? (
-                <span className="ml-2 animate-pulse font-bold uppercase text-primary">{session.auto ? "Auto-drafting" : "You're up"}</span>
+                <span className="ml-2 bb-pulse font-bold uppercase text-primary">{session.auto ? "Auto-drafting" : "You're up"}</span>
               ) : (
                 <span className="ml-1.5 font-normal text-muted-foreground">· {session.mode === "dynasty" ? STRATEGY_LABELS[onClockTeam.strategy] : "picking"}</span>
               )}
