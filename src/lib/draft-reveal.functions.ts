@@ -30,11 +30,22 @@ export const getLatestReveal = createServerFn({ method: "POST" })
       .limit(1)
       .maybeSingle();
     if (!row) return null;
+    const entries = (row.entries ?? []) as unknown as RevealEntry[];
+    // Who runs each team now, so the reveal shows the manager with the team.
+    try {
+      const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+      const { data: teams } = await db.from("teams_v2").select("id, owner_user_id").in("id", entries.map((e) => e.teamId));
+      const ownerOf = new Map((teams ?? []).map((t) => [t.id as string, t.owner_user_id as string | null]));
+      const ids = [...new Set([...ownerOf.values()].filter(Boolean) as string[])];
+      const { data: profs } = ids.length ? await db.from("profiles").select("user_id, display_name, username").in("user_id", ids) : { data: [] as { user_id: string; display_name: string | null; username: string | null }[] };
+      const nameOf = new Map((profs ?? []).map((p) => [p.user_id, p.display_name || p.username || null]));
+      for (const e of entries) { const o = ownerOf.get(e.teamId); e.ownerName = o ? nameOf.get(o) ?? null : null; }
+    } catch { /* names are a nice-to-have */ }
     return {
       id: row.id,
       kind: row.kind as "draft" | "rookie",
       method: row.method as RevealMethod,
-      entries: (row.entries ?? []) as unknown as RevealEntry[],
+      entries,
       createdAt: row.created_at,
     };
   });

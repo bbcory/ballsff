@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { YouTag } from "@/components/league/you-tag";
 import { ReplayRevealButton } from "@/components/draft/order-reveal";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, leagueSettingsQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, leagueSettingsQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import {
   Select,
   SelectContent,
@@ -36,6 +36,8 @@ function DraftOrderPage() {
   const { activeLeagueId: leagueId } = useActiveLeague();
   const bundle = useQuery(leagueBundleQuery(leagueId));
   const settings = useQuery(leagueSettingsQuery(leagueId));
+  const owners = useQuery(teamOwnersQuery(leagueId));
+  const ownerName = new Map((owners.data?.teams ?? []).map((t) => [t.id, t.ownerName]));
   const [roundFilter, setRoundFilter] = useState("all");
 
   const myTeamId = bundle.data?.myTeamId ?? null;
@@ -117,9 +119,12 @@ function DraftOrderPage() {
                         <span className="num w-14 shrink-0 text-xs text-muted-foreground">
                           {round}.{String(index + 1).padStart(2, "0")}
                         </span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                          {team.name}
-                          {mine && <YouTag />}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">
+                            {team.name}
+                            {mine && <YouTag />}
+                          </span>
+                          <span className="block truncate text-[11px] text-muted-foreground">{ownerName.get(team.id) ?? "Open team"}</span>
                         </span>
                         <span className="num shrink-0 text-xs text-muted-foreground">#{overall}</span>
                       </li>

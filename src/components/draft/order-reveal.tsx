@@ -171,6 +171,7 @@ function Envelope({ entry, open }: { entry: RevealEntry; open: boolean }) {
         >
           <TeamLogo name={entry.teamName} path={entry.logoUrl} size={64} />
           <p className="mt-3 line-clamp-2 font-display text-xl font-black uppercase leading-tight">{entry.teamName}</p>
+          <p className="mt-0.5 truncate text-sm font-semibold text-muted-foreground">{entry.ownerName ?? "Open team"}</p>
           {entry.oddsTop > 0 && <p className="mt-1 text-[11px] text-muted-foreground">{entry.oddsTop}% odds at #1</p>}
           {move !== 0 && (
             <p className={`mt-1 text-xs font-bold ${move > 0 ? "text-primary" : "text-destructive"}`}>
@@ -209,7 +210,10 @@ function Board({ entries, onClose }: { entries: RevealEntry[]; onClose: () => vo
             <li key={e.teamId} className="reveal-slide-in flex items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 py-2" style={{ animationDelay: `${i * 60}ms` }}>
               <span className={`num w-8 text-lg font-black ${e.pick === 1 ? "text-dynasty" : ""}`}>{e.pick}</span>
               <TeamLogo name={e.teamName} path={e.logoUrl} size={30} />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{e.teamName}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{e.teamName}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">{e.ownerName ?? "Open team"}</span>
+              </span>
               {move !== 0 && <span className={`text-xs font-bold ${move > 0 ? "text-primary" : "text-destructive"}`}>{move > 0 ? `▲${move}` : `▼${-move}`}</span>}
             </li>
           );

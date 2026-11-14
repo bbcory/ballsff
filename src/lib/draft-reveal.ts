@@ -9,6 +9,8 @@ export type RevealEntry = {
   oddsTop: number;
   /** Slot the team would have had without the draw (null for equal draws). */
   projected: number | null;
+  /** The manager's name, filled in when the reveal is read (current owner). */
+  ownerName?: string | null;
 };
 
 export type RevealMethod = "equal" | "weighted" | "reverse" | "manual";

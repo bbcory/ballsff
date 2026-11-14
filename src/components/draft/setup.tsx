@@ -10,7 +10,7 @@ import { runDraftOrderLottery } from "@/lib/draft-reveal.functions";
 import { ReplayRevealButton } from "@/components/draft/order-reveal";
 
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueSettingsQuery } from "@/lib/engine-queries";
+import { leagueSettingsQuery, teamOwnersQuery } from "@/lib/engine-queries";
 
 import type { DraftRoomTeam } from "@/lib/draft-room.functions";
 
@@ -69,6 +69,8 @@ export function DraftSetup({
   useEffect(() => setOrder(initial), [teams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byId = new Map(teams.map((t) => [t.id, t]));
+  const owners = useQuery(teamOwnersQuery(activeLeagueId ?? null));
+  const ownerName = new Map((owners.data?.teams ?? []).map((t) => [t.id, t.ownerName]));
   const move = (index: number, dir: -1 | 1) => {
     const next = [...order];
     const target = index + dir;
@@ -206,7 +208,10 @@ export function DraftSetup({
                 }`}
               >
                 <span className="num w-5 text-center text-sm font-bold text-muted-foreground">{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{team.name}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{team.name}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{ownerName.get(id) ?? "Open team"}</span>
+                </span>
                 {id === myTeamId && (
                   <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">You</span>
                 )}
