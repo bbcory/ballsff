@@ -30,7 +30,7 @@ import { collegeSlots, COLLEGE_SLOTS, COLLEGE_TEAM_POINTS, normalizeCollegeRules
 /** A settings group: gold icon chip, title, one-line explainer. `id` is the jump-bar target. */
 function Section({ title, hint, children, id, icon }: { title: string; hint?: string; children: React.ReactNode; id?: string; icon?: string }) {
   return (
-    <section id={id ? `settings-${id}` : undefined} className="scroll-mt-28 overflow-hidden rounded-2xl border border-border bg-card">
+    <section id={id ? `settings-${id}` : undefined} className="min-w-0 scroll-mt-4 overflow-hidden rounded-2xl border border-border bg-card">
       <div className="flex items-start gap-3 border-b border-border bg-gradient-to-r from-dynasty/10 to-transparent px-4 py-3">
         {icon && <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-dynasty/40 bg-dynasty/10 text-base">{icon}</span>}
         <div className="min-w-0">
@@ -45,12 +45,12 @@ function Section({ title, hint, children, id, icon }: { title: string; hint?: st
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-1.5">
-      <span className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-1.5">
+      <span className="min-w-0 flex-1 basis-40">
         <span className="block text-sm text-foreground">{label}</span>
         {hint && <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>}
       </span>
-      <span className="shrink-0">{children}</span>
+      <span className="max-w-full shrink-0">{children}</span>
     </div>
   );
 }
@@ -58,9 +58,9 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 /** Two-to-four way toggle that's easy to hit on a phone. */
 function Segmented<T extends string>({ value, options, onChange, disabled }: { value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
   return (
-    <span className="flex overflow-hidden rounded-xl border border-border">
+    <span className="flex max-w-full overflow-hidden rounded-xl border border-border">
       {options.map(([v, label]) => (
-        <button key={v} type="button" disabled={disabled} onClick={() => onChange(v)} className={`h-9 px-3 text-xs font-bold uppercase tracking-wide ${value === v ? "bg-dynasty/15 text-dynasty" : "bg-surface-2 text-muted-foreground"} disabled:opacity-50`}>
+        <button key={v} type="button" disabled={disabled} onClick={() => onChange(v)} className={`h-9 min-w-9 px-2.5 text-xs font-bold uppercase tracking-wide ${value === v ? "bg-dynasty/15 text-dynasty" : "bg-surface-2 text-muted-foreground"} disabled:opacity-50`}>
           {label}
         </button>
       ))}
@@ -71,9 +71,9 @@ function Segmented<T extends string>({ value, options, onChange, disabled }: { v
 /** Sticky chips that jump to each group. */
 function JumpBar({ items }: { items: [string, string][] }) {
   return (
-    <nav aria-label="Settings sections" className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-background/95 px-1 py-2 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav aria-label="Settings sections" className="flex flex-wrap gap-1.5 py-1">
       {items.map(([id, label]) => (
-        <button key={id} type="button" onClick={() => document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="h-8 shrink-0 rounded-full border border-dynasty/40 bg-surface-2 px-3 text-xs font-semibold text-foreground active:bg-dynasty/15">
+        <button key={id} type="button" onClick={() => document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="h-8 rounded-full border border-dynasty/40 bg-surface-2 px-3 text-xs font-semibold text-foreground active:bg-dynasty/15">
           {label}
         </button>
       ))}
@@ -234,7 +234,7 @@ export function LeagueSettingsForm({
   };
 
   return (
-    <fieldset disabled={disabled} className="space-y-4">
+    <fieldset disabled={disabled} className="min-w-0 space-y-4">
       <JumpBar items={[
         ["league", "League"],
         ["roster", "Roster"],

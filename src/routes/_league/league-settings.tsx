@@ -9,6 +9,7 @@ import { askConfirm } from "@/components/confirm-host";
 import { saveLeagueSettings } from "@/lib/engine.functions";
 import { useActiveLeague } from "@/lib/active-league";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
+import { LeagueRulesButton } from "@/components/league/rules-sheet";
 import { DEFAULT_SETTINGS, isSuperflexSlots, type LeagueSettings } from "@/lib/league-settings";
 import { PageHeader } from "@/components/league/page-header";
 import { HoopsLimitsCard } from "@/components/league/hoops-planner";
@@ -72,7 +73,7 @@ function LeagueSettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-4">
+    <div className="mx-auto max-w-lg space-y-4 overflow-x-clip">
       <PageHeader
         title="League settings"
         description={isCommish ? "Season, roster, scoring, waivers and trades." : "Your commissioner sets these league rules."}
@@ -82,6 +83,10 @@ function LeagueSettingsPage() {
         <p className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
           <Lock className="h-3.5 w-3.5" /> View only — commissioners can edit.
         </p>
+      )}
+
+      {activeId && data?.settings && (activeLeague?.sport ?? "nfl") === "nfl" && (
+        <LeagueRulesButton leagueId={activeId} leagueName={activeLeague?.name ?? "League"} season={activeLeague?.season ?? null} settings={data.settings} />
       )}
 
       <LeagueSettingsForm

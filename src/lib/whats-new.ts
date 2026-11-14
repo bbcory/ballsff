@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "League rules image: League settings now makes phone-sized pictures of your whole setup (league type, roster, scoring, draft, dynasty and taxi rules, playoffs, waivers, trades and every team's manager) to send to your league in one tap | /league-settings",
   "Dynasty mock draft: mock a startup off the live dynasty rankings with your league's scoring, lineup and size (or set your own, 1QB or superflex). AI managers draft to win now, balanced or young, and every team gets a grade at the end | /dynasty-mock",
   "League settings redone: grouped Roster, Scoring, Draft, Dynasty & taxi, Season and Waivers sections with a jump bar, a tap-to-pick draft clock (30s up to 8h, or your own), draft rounds that follow your roster size, and new dynasty rookie draft orders: reverse max potential points, reverse total points with a full lineup rule, or a toilet bowl winner taking the 1.01 | /league-settings",
   "Trade draft picks in any league before (and during) its first draft: tap Trade draft picks on My Team or the Draft screen, pick a team and swap any picks 1 for 1, 2 for 2 and so on, rounds don't have to match. Works for redraft, keeper and dynasty, football and basketball, hockey and baseball | /my-team",
