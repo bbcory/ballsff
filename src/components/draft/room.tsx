@@ -81,15 +81,17 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   // live draft as soon as the commissioner (or the auto-start) starts it.
   const roomSettings = useQuery({ ...leagueSettingsQuery(leagueId), staleTime: 60_000 });
   const scheduledMs = roomSettings.data?.settings.draft.scheduled_at ? Date.parse(roomSettings.data.settings.draft.scheduled_at) : NaN;
-  const { data } = useQuery<DraftRoomState>({
+  const { data, error: roomError, refetch: refetchRoom, isFetching: roomFetching } = useQuery<DraftRoomState>({
     queryKey: ["draft-room", leagueId],
+    retry: 1,
     queryFn: () => roomFn({ data: { leagueId } }),
     // Auctions move on short bid clocks, so they refresh faster.
     refetchInterval: (q) => {
       const st = q.state.data?.draft?.status;
       if (st === "live") return q.state.data?.draft?.type === "auction" ? 2000 : 5000;
       const near = Number.isFinite(scheduledMs) && Date.now() >= scheduledMs - 5 * 60_000 && Date.now() <= scheduledMs + 60 * 60_000;
-      return near && st !== "complete" ? 4000 : 20000;
+      if (!q.state.data) return 6000; // still loading or failed: keep trying
+      return near && st !== "complete" ? 5000 : 20000;
     },
   });
 
@@ -267,8 +269,17 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
 
   if (!data) {
     return (
-      <div className="flex h-[100dvh] items-center justify-center bg-background">
-        <span className="font-display text-sm uppercase tracking-widest text-muted-foreground">Loading draft…</span>
+      <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 bg-background px-8 text-center">
+        <span className="font-display text-sm uppercase tracking-widest text-muted-foreground">{roomError ? "The draft room didn't load" : "Loading draft…"}</span>
+        {roomError && (
+          <>
+            <p className="max-w-xs text-xs text-muted-foreground">{String((roomError as Error).message ?? roomError).slice(0, 200)}</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => void refetchRoom()} disabled={roomFetching} className="h-11 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-60">{roomFetching ? "Trying…" : "Try again"}</button>
+              <Link to="/" className="flex h-11 items-center rounded-xl border border-border bg-surface-2 px-5 text-sm font-semibold">Home</Link>
+            </div>
+          </>
+        )}
       </div>
     );
   }

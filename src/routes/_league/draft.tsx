@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { DraftRoom } from "@/components/draft/room";
@@ -32,11 +32,13 @@ function DraftPage() {
   useEffect(() => {
     if (league && member && league !== activeLeagueId) switchLeague(league);
   }, [league, member, activeLeagueId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const target = league && member ? league : league && loading ? null : activeLeagueId;
+  // The link's league wins; the server checks you're in it. Never wait on the league list.
+  const target = league ?? activeLeagueId ?? (!loading ? leagues[0]?.id ?? null : null);
   if (!target) {
     return (
-      <div className="flex h-[100dvh] items-center justify-center bg-background">
-        <span className="font-display text-sm uppercase tracking-widest text-muted-foreground">Loading draft…</span>
+      <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 bg-background px-8 text-center">
+        <span className="font-display text-sm uppercase tracking-widest text-muted-foreground">{loading ? "Loading draft…" : "No league to draft in"}</span>
+        {!loading && <Link to="/" className="flex h-11 items-center rounded-xl border border-border bg-surface-2 px-5 text-sm font-semibold">Home</Link>}
       </div>
     );
   }

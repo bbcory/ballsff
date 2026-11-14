@@ -94,7 +94,9 @@ export const getDraftRoom = createServerFn({ method: "POST" })
 
     const [state, board, teamsRow, leagueRow] = await Promise.all([
       getDraftState(data.leagueId),
-      getEnrichedBoard(data.leagueId, 400),
+      // Everything but the draft itself is optional: one bad piece must never leave the
+      // whole room stuck on "Loading draft…".
+      getEnrichedBoard(data.leagueId, 400).catch((e) => { console.error("draft-room board", e); return [] as Awaited<ReturnType<typeof getEnrichedBoard>>; }),
       conn
         .from("teams_v2")
         .select("id, name, abbr, draft_slot, owner_user_id, logo_url")
@@ -104,7 +106,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
     ]);
     const { normalizeFormat, isDynastyFormat } = await import("./dynasty");
 
-    const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(context.userId, data.leagueId));
+    const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(context.userId, data.leagueId).catch((e) => { console.error("draft-room teams", e); return [] as string[]; }));
     const teams: DraftRoomTeam[] = (teamsRow.data ?? []).map((t) => ({
       id: t.id,
       name: t.name,
@@ -117,8 +119,8 @@ export const getDraftRoom = createServerFn({ method: "POST" })
 
     const myTeam = teams.find((t) => t.isMine) ?? null;
     const [queue, grades] = await Promise.all([
-      myTeam ? getDraftQueue(data.leagueId, myTeam.id) : Promise.resolve([] as string[]),
-      buildDraftRecap(data.leagueId, context.userId, { live: true }),
+      myTeam ? getDraftQueue(data.leagueId, myTeam.id).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+      buildDraftRecap(data.leagueId, context.userId, { live: true }).catch((e) => { console.error("draft-room recap", e); return { teams: [] as RecapTeam[] }; }),
     ]);
 
     const d = state.draft as Record<string, unknown> | null;
@@ -166,7 +168,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       // Before the board exists: startup picks with their owners after any trades (dynasty).
       startupPicks: d ? [] : await (await import("./startup-picks.server")).listStartupPicks(data.leagueId).catch(() => []),
       now: new Date().toISOString(),
-      auction: d && String(d["type"]) === "auction" ? await (await import("./auction.server")).auctionView(data.leagueId) : null,
+      auction: d && String(d["type"]) === "auction" ? await (await import("./auction.server")).auctionView(data.leagueId).catch(() => null) : null,
       // The league's real starting lineup (superflex included) for the Team tab and the board label.
       slots: await footballLineupSlots(data.leagueId).catch(() => undefined),
     };
