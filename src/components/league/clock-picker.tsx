@@ -1,7 +1,8 @@
 /**
  * Pick clock chooser built for phones: tap a preset, or Custom for any time.
- * The custom box can be cleared while typing; it's only checked when you leave
- * it (or tap Set), so you can type "5" without it snapping back to "90".
+ * The custom box updates the clock on every valid keystroke (so Save always gets it),
+ * can be cleared while typing, and is tidied/limited when you leave it — typing "5"
+ * never snaps back to "90".
  */
 import { useEffect, useState } from "react";
 
@@ -42,17 +43,39 @@ export function ClockPicker({
   const [custom, setCustom] = useState(!isPreset);
   const [{ amount, unit }, setText] = useState(() => splitUnit(value));
   const [error, setError] = useState<string | null>(null);
+  const [typing, setTyping] = useState(false);
   useEffect(() => {
     if (!presets.includes(value)) setCustom(true);
   }, [value, presets]);
+  // The saved clock can arrive after this mounts (settings load) or change from outside:
+  // show it in the box unless someone is typing there. Without this the box kept showing
+  // the old number, and leaving it put that old number back.
+  useEffect(() => {
+    if (typing) return;
+    setText((t) => (Math.round(Number(t.amount) * UNIT_SECONDS[t.unit]) === value ? t : splitUnit(value)));
+  }, [value, typing]);
+
+  const secondsOf = (a: string, u: Unit) => {
+    const n = Number(a);
+    return a.trim() === "" || !Number.isFinite(n) || n <= 0 ? null : Math.round(n * UNIT_SECONDS[u]);
+  };
+
+  // Every valid keystroke updates the clock right away, so Save / Start never sees the old
+  // value (tapping Save straight from the box used to save before the box was read).
+  function live(nextAmount: string, nextUnit: Unit) {
+    setText({ amount: nextAmount, unit: nextUnit });
+    setError(null);
+    const secs = secondsOf(nextAmount, nextUnit);
+    if (secs != null) onChange(Math.min(max, Math.max(min, secs)));
+  }
 
   function commit(nextAmount = amount, nextUnit = unit) {
-    const n = Number(nextAmount);
-    if (nextAmount.trim() === "" || !Number.isFinite(n) || n <= 0) {
+    const secs = secondsOf(nextAmount, nextUnit);
+    if (secs == null) {
       setError("Enter a time.");
+      setText(splitUnit(value));
       return;
     }
-    const secs = Math.round(n * UNIT_SECONDS[nextUnit]);
     const clamped = Math.min(max, Math.max(min, secs));
     setError(clamped !== secs ? `Clock must be between ${clockText(min)} and ${clockText(max)}. Set to ${clockText(clamped)}.` : null);
     onChange(clamped);
@@ -70,7 +93,7 @@ export function ClockPicker({
             {clockText(s)}
           </button>
         ))}
-        <button type="button" disabled={disabled} className={chip(custom)} onClick={() => setCustom(true)}>
+        <button type="button" disabled={disabled} className={chip(custom)} onClick={() => { setCustom(true); setText(splitUnit(value)); }}>
           {custom && !isPreset ? clockText(value) : "Custom"}
         </button>
       </div>
@@ -81,8 +104,9 @@ export function ClockPicker({
             aria-label="Custom pick clock"
             disabled={disabled}
             value={amount}
-            onChange={(e) => { setText({ amount: e.target.value, unit }); setError(null); }}
-            onBlur={() => commit()}
+            onFocus={() => setTyping(true)}
+            onChange={(e) => live(e.target.value, unit)}
+            onBlur={() => { setTyping(false); commit(); }}
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
             className="num h-10 w-24 rounded-xl border border-border bg-surface-2 px-3 text-center text-sm"
           />
@@ -92,7 +116,8 @@ export function ClockPicker({
                 key={u}
                 type="button"
                 disabled={disabled}
-                onClick={() => { setText({ amount, unit: u }); commit(amount, u); }}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => commit(amount, u)}
                 className={`h-10 w-12 text-sm font-semibold ${unit === u ? "bg-dynasty/15 text-dynasty" : "bg-surface-2 text-muted-foreground"}`}
               >
                 {u === "s" ? "sec" : u === "m" ? "min" : "hr"}

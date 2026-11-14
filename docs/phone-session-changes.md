@@ -1407,3 +1407,6 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - The draft starts each pick with that round's clock, including after a pause. The room's clock ring uses it, and the header shows "30s from Rd 11" until then. The draft setup screen and League rules sheet show the plan.
 - Startup/redraft drafts only (football and basketball). Rookie drafts and auctions keep one clock. No database change needed.
 
+## Custom pick clock fix (Nov 14, 2026)
+- The Custom clock box only saved when you tapped out of it, so tapping Save or Start straight from the box kept the old time, and the box could show an old number after settings loaded (and put it back when you left the box). Now every number you type updates the clock right away, the box always shows the saved time, and switching sec/min/hr doesn't close the keyboard. Same box everywhere: League settings (pick clock, later-rounds clock, rookie clock), draft setup, draft hub, mock setup.
+
