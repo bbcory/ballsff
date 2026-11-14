@@ -9,6 +9,8 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, ListOrdered, MoreHorizontal, RotateCcw, Trash2, Trophy, Zap } from "lucide-react";
 import { toast } from "sonner";
+import type { TouchEvent as ReactTouchEvent } from "react";
+import { isTabSwipe, touchBlocked, type SwipeStart } from "@/lib/tab-swipe";
 
 import { askConfirm } from "@/components/confirm-host";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -112,7 +114,8 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
   const [confirming, setConfirming] = useState<DraftBoardPlayer | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const swipe = useRef<{ x: number; tab: Tab } | null>(null);
+  const swipe = useRef<(SwipeStart & { tab: Tab }) | null>(null);
+  const panelsRef = useRef<HTMLDivElement | null>(null);
   const wasMyTurn = useRef(false);
 
   const teams: DraftRoomTeam[] = useMemo(
@@ -177,15 +180,21 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
     toast.success(`${p.name} drafted`);
   }, [setSession]);
 
-  const onSwipeStart = (x: number) => (swipe.current = { x, tab });
-  const onSwipeEnd = (x: number) => {
+  // Only a deliberate, flat, quick sideways flick changes tabs; scrolling never does.
+  const onSwipeStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) { swipe.current = null; return; }
+    const t = e.touches[0]!;
+    swipe.current = { x: t.clientX, y: t.clientY, t: Date.now(), blocked: touchBlocked(e.target, panelsRef.current), tab };
+  };
+  const onSwipeEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
     const start = swipe.current;
     swipe.current = null;
     if (!start) return;
-    const dx = x - start.x;
-    if (Math.abs(dx) < 60) return;
+    const t = e.changedTouches[0]!;
+    const dir = isTabSwipe(start, { x: t.clientX, y: t.clientY, t: Date.now() }, window.innerWidth);
+    if (!dir) return;
     const order: Tab[] = done ? ["grid", "team", "results"] : ["grid", "players", "team"];
-    const next = order[order.indexOf(start.tab) + (dx < 0 ? 1 : -1)];
+    const next = order[order.indexOf(start.tab) + dir];
     if (next) setTab(next);
   };
 
@@ -269,7 +278,9 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
         ))}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col" onTouchStart={(e) => onSwipeStart(e.touches[0]!.clientX)} onTouchEnd={(e) => onSwipeEnd(e.changedTouches[0]!.clientX)}>
+      <div className="flex min-h-0 flex-1 flex-col" ref={panelsRef}
+        onTouchStart={onSwipeStart}
+        onTouchMove={(e) => { const st = swipe.current; const t = e.touches[0]; if (st && t && Math.abs(t.clientY - st.y) > 45) swipe.current = null; }} onTouchEnd={onSwipeEnd}>
         {tab === "grid" ? (
           <div className="min-h-0 flex-1 overflow-y-auto py-2">
             <DraftGrid teams={teams} rounds={session.rounds} type="snake" picks={rows} currentOverall={done ? null : clock.overall} myTeamId={myTeamId} onCellTap={() => !done && setTab("players")} />

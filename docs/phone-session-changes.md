@@ -1363,3 +1363,8 @@ Seen in the recording: ~2 s sitting on "Getting your cards…" after every rip; 
 
 - Cause (from Cory's screen recording): the "you're on the clock" edge is a full-screen div with `animate-pulse`. Premium mode restyles every `.animate-pulse` into a loading shimmer with an opaque `surface-2` background and a gold sheen, so on your pick that div became a solid shimmering panel over the whole room (gold edge + moving sheen, nothing else). The real draft room (`room.tsx`) had the same overlay.
 - Fix: new `.bb-pulse` utility in styles.css (opacity-only `bbAttention` keyframes, off with reduced motion, not touched by premium). Swapped in for every non-placeholder pulse in the draft screens — on-the-clock edge and "You're up" (draft room + mock room), urgent ClockRing, the lit row on Draft Recap, the live Radio icons in the expansion draft panel — plus the same bug outside drafts: the pack-opening glow and charge ring (covered the card in premium) and the diamond profile frame.
+
+## 2026-11-14 — Draft/mock room: tab swipes much less sensitive (phone session)
+
+- Before: any 60 px sideways movement switched tabs, even during a mostly vertical scroll, so scrolling Players kept flipping to Board.
+- Now (`lib/tab-swipe.ts`, 3 tests; used by `room.tsx` and `mock-room.tsx`): a swipe must be quick (≤650 ms), long (≥110 px or ~a third of the screen), and flat (≤45 px vertical, at least 3× more sideways than up/down). Scrolling more than 45 px up/down cancels it on the spot. Swipes starting at the screen edges (iOS back gesture), inside the sideways-scrolling board grid or chip rows, or on the search box never switch tabs. Tapping the tabs works as before.

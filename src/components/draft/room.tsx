@@ -24,6 +24,8 @@ import { startRookieDraftFn } from "@/lib/dynasty.functions";
 import { hoopsDraftActionFn } from "@/lib/hoops.functions";
 import type { DraftBoardPlayer } from "@/lib/draft-board.server";
 import { toast } from "sonner";
+import type { TouchEvent as ReactTouchEvent } from "react";
+import { isTabSwipe, touchBlocked, type SwipeStart } from "@/lib/tab-swipe";
 
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -101,7 +103,8 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const [queueOpen, setQueueOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
-  const swipe = useRef<{ x: number; tab: Tab } | null>(null);
+  const swipe = useRef<(SwipeStart & { tab: Tab }) | null>(null);
+  const panelsRef = useRef<HTMLDivElement | null>(null);
   const wasMyTurn = useRef(false);
 
   const draft = data?.draft ?? null;
@@ -212,16 +215,21 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     }
   };
 
-  const onSwipeStart = (x: number) => (swipe.current = { x, tab });
-  const onSwipeEnd = (x: number) => {
+  // Only a deliberate, flat, quick sideways flick changes tabs; scrolling never does.
+  const onSwipeStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) { swipe.current = null; return; }
+    const t = e.touches[0]!;
+    swipe.current = { x: t.clientX, y: t.clientY, t: Date.now(), blocked: touchBlocked(e.target, panelsRef.current), tab };
+  };
+  const onSwipeEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
     const start = swipe.current;
     swipe.current = null;
     if (!start) return;
-    const dx = x - start.x;
-    if (Math.abs(dx) < 60) return;
+    const t = e.changedTouches[0]!;
+    const dir = isTabSwipe(start, { x: t.clientX, y: t.clientY, t: Date.now() }, window.innerWidth);
+    if (!dir) return;
     const order: Tab[] = draft ? ["grid", "players", "team"] : ["players", "team"];
-    const i = order.indexOf(start.tab);
-    const next = order[dx < 0 ? i + 1 : i - 1];
+    const next = order[order.indexOf(start.tab) + dir];
     if (next) setTab(next);
   };
 
@@ -375,8 +383,10 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
       {/* panels (swipeable) */}
       <div
         className="flex min-h-0 flex-1 flex-col"
-        onTouchStart={(e) => onSwipeStart(e.touches[0]!.clientX)}
-        onTouchEnd={(e) => onSwipeEnd(e.changedTouches[0]!.clientX)}
+        ref={panelsRef}
+        onTouchStart={onSwipeStart}
+        onTouchMove={(e) => { const st = swipe.current; const t = e.touches[0]; if (st && t && Math.abs(t.clientY - st.y) > 45) swipe.current = null; }}
+        onTouchEnd={onSwipeEnd}
       >
         {!draft ? (
           <DraftSetup
