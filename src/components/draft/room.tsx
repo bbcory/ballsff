@@ -39,6 +39,7 @@ import { DraftSetup, type DraftStartOptions } from "./setup";
 import { AuctionBlock } from "./auction-block";
 import { NOMINATION_SECONDS } from "@/lib/auction";
 import { InjuryTag, PlayerHead, PosChip, TierChip } from "./shared";
+import { ExportBoardButton } from "./export-board";
 
 type Tab = "grid" | "players" | "team";
 
@@ -273,6 +274,17 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
           </div>
           {draft && !complete && (
             <ClockRing expiresAt={draft.pickExpiresAt} secondsPerPick={auction ? (auction.player ? auction.bidSeconds : NOMINATION_SECONDS) : draft.secondsPerPick} paused={!live} />
+          )}
+          {(data.sport ?? "nfl") === "nfl" && !auction && (
+            <ExportBoardButton
+              leagueId={leagueId}
+              leagueName={data.leagueName}
+              boardLabel={boardNote(data.board, data.slots) ?? "Draft board"}
+              teamCount={data.teams.length}
+              rounds={draft?.rounds || Math.max(0, ...(data.startupPicks ?? []).map((p) => p.round))}
+              picks={data.picks}
+              teams={data.teams}
+            />
           )}
           <button
             type="button"

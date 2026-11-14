@@ -1369,3 +1369,9 @@ Seen in the recording: ~2 s sitting on "Getting your cards…" after every rip; 
 - Before: any 60 px sideways movement switched tabs, even during a mostly vertical scroll, so scrolling Players kept flipping to Board.
 - Now (`lib/tab-swipe.ts`, 3 tests; used by `room.tsx` and `mock-room.tsx`): a swipe must be quick (≤650 ms), long (≥110 px or ~a third of the screen), and flat (≤45 px vertical, at least 3× more sideways than up/down). Scrolling more than 45 px up/down cancels it on the spot. Swipes starting at the screen edges (iOS back gesture), inside the sideways-scrolling board grid or chip rows, or on the search box never switch tabs. Tapping the tabs works as before.
 - Also: the Players list in the draft room and mock room now stays mounted when you switch to Board or Team (hidden, not rebuilt), so coming back keeps your scroll spot, search and position filter instead of jumping to the top.
+
+## 2026-11-14 — Draft board export (phone session)
+
+- New download button in the draft room header (football, snake drafts) opens "Export draft board": pick Top 100/200/300/400 (defaults to cover every pick in the draft), then Share CSV file (share sheet; falls back to a download), Copy as text (numbered list for pasting into a chat; clipboard with a hidden-textarea fallback for web views) or Download.
+- Board = `getEnrichedBoard(leagueId, limit, true)` — the same league-scored order the draft room, autopick and mocks use (draft-ranking.server.ts), rostered players included. Server fn `exportDraftBoard` (src/lib/board-export.functions.ts) checks league membership and refuses daily-sport leagues. CSV/text building is pure in src/lib/board-export.ts (tested in board-export.test.ts): rank, player, pos, pos rank, NFL team, age, bye, tier, dynasty value (dynasty boards only), proj pts/game, injury, drafted by (from the room's picks).
+- What's New line added.
