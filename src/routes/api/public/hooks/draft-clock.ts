@@ -18,6 +18,11 @@ export const Route = createFileRoute("/api/public/hooks/draft-clock")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const results: { leagueId: string; ok: boolean; error?: string }[] = [];
 
+          // Scheduled drafts: reminders and automatic starts (before clocks, so a draft
+          // that starts this minute is live for the clock sweep below).
+          const { sweepDraftSchedules } = await import("@/lib/draft-schedule.server");
+          const schedules = await sweepDraftSchedules().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+
           for (const leagueId of await expiredDraftLeagues()) {
             try {
               await sweepExpiredPick(leagueId);
@@ -50,7 +55,7 @@ export const Route = createFileRoute("/api/public/hooks/draft-clock")({
 
           const failed = results.filter((r) => !r.ok);
           if (failed.length) console.error("draft-clock failures", failed);
-          return { swept: results.length, failed: failed.length };
+          return { swept: results.length, failed: failed.length, schedules };
         });
         return new Response(
           JSON.stringify({ ok: true, ...(outcome.skipped ? { skipped: "already running" } : outcome.result) }),

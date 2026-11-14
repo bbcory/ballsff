@@ -32,7 +32,7 @@ export function BracketPrompt() {
   const [seen, setSeen] = useState<Record<string, string>>({});
   useEffect(() => { try { setSeen(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, string>); } catch { /* storage off */ } }, []);
   const today = new Date().toISOString().slice(0, 10);
-  const quiet = /^\/(brackets|login|live-draft|draft|awards-night|wrapped|onboarding)/.test(path);
+  const quiet = /^\/(brackets|login|live-draft|draft|mock-room|awards-night|wrapped|onboarding)/.test(path);
   const ev = (q.data ?? []).find((e) => e.promo && e.status === "open" && !e.mine?.complete && (!e.lockAt || Date.parse(e.lockAt) > Date.now()) && seen[e.slug] !== today);
   if (!ev || quiet) return null;
   const close = () => {

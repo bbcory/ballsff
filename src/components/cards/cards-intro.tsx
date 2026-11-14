@@ -23,7 +23,7 @@ const OPEN_EVENT = "bb:cards-intro";
 /** Packs tab opens today's free pack right away when this is set. */
 export const AUTO_OPEN_KEY = "bb-open-free-pack";
 /** Never interrupt drafts, live games, sign-in or admin screens. */
-const QUIET = [/^\/draft/, /^\/live\/[^/]+$/, /^\/login/, /^\/admin/, /^\/start/, /^\/unlock/, /^\/live-draft/];
+const QUIET = [/^\/draft/, /^\/live\/[^/]+$/, /^\/login/, /^\/admin/, /^\/start/, /^\/unlock/, /^\/live-draft/, /^\/mock-room/];
 
 /** Open the walkthrough from anywhere (Locker, Shop). */
 export function openCardsIntro() {

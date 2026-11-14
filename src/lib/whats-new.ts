@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Draft time: commissioners set the draft date and time on the Draft screen. Everyone gets a notification right away, reminders 24 hours, 1 hour and 10 minutes before, and a pop-up in the app with a countdown. Football drafts can start automatically at that time | /",
   "Export your draft board: tap the download button at the top of the draft room to share your league's full board as a spreadsheet (CSV) or copy it as a numbered list. Same order the draft room and autopick use, with position ranks, ages, dynasty values and who's been drafted | /draft",
   "Mock drafts now run in the real draft room: the same board grid, player cards, queue, Team tab and pick clock as draft day, full screen. Every mock saves on your phone, so leaving the app or swiping back never loses it; reopen it from Mock drafts and keep going. Redraft and dynasty, your league or a custom setup | /mock-draft",
   "League rules image: League settings now makes phone-sized pictures of your whole setup (league type, roster, scoring, draft, dynasty and taxi rules, playoffs, waivers, trades and every team's manager) to send to your league in one tap | /league-settings",

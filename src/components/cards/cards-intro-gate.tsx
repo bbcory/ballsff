@@ -14,7 +14,7 @@ const CardsIntroDialog = lazy(() => import("./cards-intro").then((m) => ({ defau
 
 export const CARDS_INTRO_LOCAL_KEY = "bb-cards-intro-seen-v3";
 export const CARDS_INTRO_OPEN_EVENT = "bb:cards-intro";
-const QUIET = [/^\/draft/, /^\/live\/[^/]+$/, /^\/login/, /^\/admin/, /^\/start/, /^\/unlock/, /^\/live-draft/];
+const QUIET = [/^\/draft/, /^\/live\/[^/]+$/, /^\/login/, /^\/admin/, /^\/start/, /^\/unlock/, /^\/live-draft/, /^\/mock-room/];
 
 export function CardsIntroGate() {
   const { user } = useAuth();

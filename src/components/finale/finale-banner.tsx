@@ -54,7 +54,7 @@ export function SeasonFinalePrompt() {
   useEffect(() => {
     try { setDismissed(JSON.parse(localStorage.getItem(DISMISS_KEY) ?? "[]") as string[]); } catch { /* storage off */ }
   }, []);
-  const quiet = /^\/(awards-night|wrapped|login|live-draft|draft)/.test(path);
+  const quiet = /^\/(awards-night|wrapped|login|live-draft|draft|mock-room)/.test(path);
   const f = (q.data ?? []).find((x) => !x.awardsSeen && Date.now() - Date.parse(x.finalizedAt) < 21 * DAY && !dismissed.includes(`${x.leagueId}:${x.season}`));
   if (!f || quiet) return null;
   const close = () => {

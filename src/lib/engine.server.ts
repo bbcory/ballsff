@@ -15,6 +15,7 @@ import {
   settingsToRow,
   type LeagueSettings,
 } from "./league-settings";
+import { cleanDraftTime } from "./draft-schedule";
 
 export const DEFAULT_ROUNDS = 15;
 export const DEFAULT_SECONDS_PER_PICK = 90;
@@ -163,6 +164,8 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
   // Enough rounds to fill every starter and bench spot (IR and taxi don't count).
   s.draft.rounds = Math.min(40, Math.max(minDraftRounds(s.slots), Math.floor(s.draft.rounds) || 15));
   s.draft.seconds_per_pick = Math.min(86_400, Math.max(10, Math.floor(s.draft.seconds_per_pick) || 90));
+  s.draft.scheduled_at = cleanDraftTime(s.draft.scheduled_at);
+  s.draft.auto_start = Boolean(s.draft.auto_start && s.draft.scheduled_at);
   s.waivers.faab_budget = Math.min(1000, Math.max(0, Math.floor(s.waivers.faab_budget) || 0));
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
   s.schedule.regular_season_weeks = Math.min(17, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 14));
@@ -216,6 +219,8 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
   if (!s.categories.length) s.categories = def.defaultCategories;
   s.draft.rounds = Math.min(40, Math.max(minDraftRounds(s.slots), Math.floor(s.draft.rounds) || 12));
   s.draft.seconds_per_pick = Math.min(86_400, Math.max(10, Math.floor(s.draft.seconds_per_pick) || 90));
+  s.draft.scheduled_at = cleanDraftTime(s.draft.scheduled_at);
+  s.draft.auto_start = false;
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
   s.schedule.regular_season_weeks = Math.min(24, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 19));
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
@@ -256,9 +261,17 @@ export async function saveLeagueSettings(leagueId: string, input: LeagueSettings
   const { data: league } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
   const sport = (league?.sport ?? "nfl") as FantasySport;
   const safe = sanitizeSettingsForSport(input, sport);
+  const before = await getLeagueSettings(leagueId).catch(() => null);
   await db
     .from("league_settings")
     .upsert({ league_id: leagueId, ...settingsToRow(safe), updated_at: new Date().toISOString() }, { onConflict: "league_id" });
+
+  // A new or moved draft time goes out to everyone right away.
+  const prevAt = before?.draft.scheduled_at ?? null;
+  if ((safe.draft.scheduled_at ?? null) !== prevAt) {
+    const n = await import("./notify.server");
+    await n.notifyDraftScheduled({ leagueId, at: safe.draft.scheduled_at ?? null, previous: prevAt, autoStart: safe.draft.auto_start }).catch(() => null);
+  }
 
   // Keep the league row's format in step, and open dynasty's pick assets.
   await db.from("leagues").update({ league_format: safe.format }).eq("id", leagueId);

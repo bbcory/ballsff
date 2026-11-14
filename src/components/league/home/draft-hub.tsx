@@ -12,6 +12,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { draftStateQuery, leagueBundleQuery, leagueSettingsQuery, myDraftQueueQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { minDraftRounds } from "@/lib/league-settings";
 import { ClockPicker, RoundsStepper } from "@/components/league/clock-picker";
+import { DraftTimeCard } from "@/components/draft/draft-time-card";
 import { claimTeam, saveDraftQueue, startLeagueDraft } from "@/lib/engine.functions";
 
 const POS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
@@ -125,6 +126,15 @@ export function DraftHub() {
   return (
     <>
       <LeagueStartGuide teams={teams} isCommish={!!isCommish} myTeamId={myTeamId} draftLive={!!live} queueSize={queued.length} />
+      {!live && draft?.status !== "complete" && activeLeagueId && leagueSettings.data && (
+        <DraftTimeCard
+          leagueId={activeLeagueId}
+          isCommish={!!isCommish}
+          scheduledAt={leagueSettings.data.settings.draft.scheduled_at ?? null}
+          autoStart={Boolean(leagueSettings.data.settings.draft.auto_start)}
+          football={(activeLeague?.sport ?? "nfl") === "nfl"}
+        />
+      )}
       <SectionCard title={live ? "Draft is running" : "Draft setup"} eyebrow={activeLeague?.name ?? "League"} icon={ListOrdered}>
         {error && <p className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 

@@ -225,6 +225,27 @@ export const startLeagueDraft = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Commissioner: set, move or clear the draft time. Everyone is notified and reminded. */
+export const setDraftTime = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; at: string | null; autoStart?: boolean }) => ({
+    leagueId: String(d.leagueId).slice(0, 40),
+    at: d.at ? String(d.at).slice(0, 40) : null,
+    autoStart: Boolean(d.autoStart),
+  }))
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    const { cleanDraftTime } = await import("./draft-schedule");
+    const at = cleanDraftTime(data.at);
+    if (data.at && !at) throw new Error("Pick a time in the next year.");
+    if (at && Date.parse(at) < Date.now() - 60_000) throw new Error("That time has already passed.");
+    const e = await engine();
+    const current = await e.getLeagueSettings(data.leagueId);
+    const { settings } = await e.saveLeagueSettings(data.leagueId, { ...current, draft: { ...current.draft, scheduled_at: at, auto_start: data.autoStart && !!at } });
+    return { at: settings.draft.scheduled_at, autoStart: Boolean(settings.draft.auto_start) };
+  });
+
 /** Commissioner: start an auction draft (NFL leagues). */
 export const startAuctionDraftFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

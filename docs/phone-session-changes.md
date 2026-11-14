@@ -1382,3 +1382,13 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - Thursday players / kickoff rule: `fillStartersAfterDraft` (the automatic lineup fill when a draft ends) used to treat every player as available, so a Thursday-night player could be dropped into a starting spot with his points already in. Now a player only starts if he was drafted before his game kicked off (`draft_picks_v2.picked_at` vs the game's kickoff) or his game hasn't started; everyone else is locked on the bench for that week. Players drafted Sunday morning still start even if the draft runs past 1 PM. Manual moves after kickoff were already blocked.
 - Settings → Season: new First week row (football). Rules image shows "Weeks 11–14" with a note. Rookie draft order already counts only weeks from the startup draft's week.
 - Tests: `tests/first-week.test.ts` (3).
+
+## 2026-11-14 — Scheduled draft time: notifications, reminders, auto-start, in-app pop-up (phone session)
+
+- Commissioner sets the draft date/time (their time zone) on the Draft screen (new Draft time card: set / change / remove, "Start automatically" switch for football) or in Settings → Draft. Members see the time and a live countdown on the Draft screen.
+- Saving a new, moved or removed time notifies every member immediately (push + Activity, `draft_reminders` category), times written in ET. Reminders 24 h, 1 h and 10 min before from the every-minute draft-clock job (`draft-schedule.server.ts`). Optional automatic start at the time with the saved rounds/clock (claimed once, so overlapping runs can't double-start); if it fails, commissioners get a notification with the reason.
+- In-app pop-up (league shell): "Draft day is set" with time, countdown, Mock draft / Set my queue — once per time per device, and again if the time moves; "Draft starting soon" in the last 15 minutes and "Your draft is live" with Open draft room. Stays out of the draft room, mock room, login and start screens.
+- Fixed: every draft notification (on the clock, up next, draft live, new reminders) opened /live-draft — the multiplayer mock lobby — instead of the league draft room (/draft).
+- Fixed: the Cards intro, season finale banner and brackets promo could pop up over the mock room (added /mock-room to their quiet lists).
+- League rules image shows the start time while the draft hasn't started.
+- Pure rules in `draft-schedule.ts`, 5 tests.

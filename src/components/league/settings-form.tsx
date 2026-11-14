@@ -12,6 +12,7 @@ import {
 import { isDynastyFormat } from "@/lib/dynasty";
 import { ROOKIE_ORDER_OPTIONS } from "@/lib/rookie-order";
 import { ClockPicker, RoundsStepper } from "@/components/league/clock-picker";
+import { fromLocalInput, toLocalInput } from "@/lib/draft-schedule";
 import { chopPlan, type KnockoutRules } from "@/lib/knockout";
 
 function knockoutPlanLine(teams: number, r: KnockoutRules) {
@@ -427,6 +428,29 @@ export function LeagueSettingsForm({
             <p className="text-[11px] text-muted-foreground">Time each team gets to make a pick before autopick takes over.</p>
           </div>
           <ClockPicker value={value.draft.seconds_per_pick} onChange={(seconds_per_pick) => set({ draft: { ...value.draft, seconds_per_pick } })} disabled={disabled} />
+        </div>
+        <div className="space-y-2 py-1">
+          <div>
+            <p className="text-sm text-foreground">Draft date & time</p>
+            <p className="text-[11px] text-muted-foreground">Saving a new time notifies everyone right away, with reminders 24 hours, 1 hour and 10 minutes before. Your time zone.</p>
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="datetime-local"
+              aria-label="Draft date and time"
+              value={toLocalInput(value.draft.scheduled_at ?? null)}
+              onChange={(e) => set({ draft: { ...value.draft, scheduled_at: fromLocalInput(e.target.value), auto_start: e.target.value ? value.draft.auto_start : false } })}
+              className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 text-sm"
+            />
+            {value.draft.scheduled_at && (
+              <button type="button" onClick={() => set({ draft: { ...value.draft, scheduled_at: null, auto_start: false } })} className="h-11 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold text-muted-foreground">Clear</button>
+            )}
+          </div>
+          {sport === "nfl" && value.draft.scheduled_at && (
+            <Row label="Start automatically" hint="At that time, with these draft settings. Empty teams autopick; if it can't start you get a notification.">
+              <Switch aria-label="Start the draft automatically" checked={Boolean(value.draft.auto_start)} onCheckedChange={(on) => set({ draft: { ...value.draft, auto_start: on } })} />
+            </Row>
+          )}
         </div>
       </Section>
 

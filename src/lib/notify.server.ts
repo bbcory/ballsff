@@ -570,7 +570,7 @@ export async function notifyDraftTurn(opts: {
     body: opts.onTheClock
       ? detail || "Make your pick now."
       : queued || "Get your queue set before it's your turn.",
-    path: "/live-draft",
+    path: "/draft",
   });
 }
 
@@ -592,8 +592,52 @@ export async function notifyDraftState(opts: {
       opts.state === "live"
         ? "Jump in now — picks are running on the clock."
         : "Your full roster and draft grade are ready to look at.",
-    path: opts.state === "live" ? "/live-draft" : "/draft-recap",
+    path: opts.state === "live" ? "/draft" : "/draft-recap",
   });
+}
+
+/** The commissioner set, moved or cleared the draft time. Once per time. */
+export async function notifyDraftScheduled(opts: { leagueId: string; at: string | null; previous: string | null; autoStart?: boolean }) {
+  if (!(await once(`draft-sched:${opts.leagueId}:${opts.at ?? "cleared"}:${opts.previous ?? "none"}`))) return;
+  const [ids, league] = await Promise.all([leagueMemberIds(opts.leagueId), leagueName(opts.leagueId)]);
+  if (!ids.length) return;
+  const { draftTimeLabel } = await import("./draft-schedule");
+  if (!opts.at) {
+    await notify(ids, "draft_reminders", { title: `${league}: draft time removed`, body: "The commissioner will set a new time.", path: "/draft" });
+    return;
+  }
+  const when = `${draftTimeLabel(opts.at, "America/New_York")} ET`;
+  await notify(ids, "draft_reminders", {
+    title: opts.previous ? `${league} draft moved to ${when}` : `${league} draft: ${when}`,
+    body: `${opts.autoStart ? "It starts automatically then." : "Be there when the commissioner starts it."} Set your queue and run a mock before then.`,
+    path: "/draft",
+  });
+}
+
+/** 24 h / 1 h / 10 min before a scheduled draft. Once per reminder per time. */
+export async function notifyDraftReminder(opts: { leagueId: string; at: string; kind: "day" | "hour" | "soon" }) {
+  if (!(await once(`draft-remind:${opts.leagueId}:${opts.at}:${opts.kind}`))) return;
+  const [ids, league] = await Promise.all([leagueMemberIds(opts.leagueId), leagueName(opts.leagueId)]);
+  if (!ids.length) return;
+  const { draftTimeLabel } = await import("./draft-schedule");
+  const when = `${draftTimeLabel(opts.at, "America/New_York")} ET`;
+  const copy = {
+    day: { title: `${league} draft is tomorrow`, body: `${when}. Set your queue so autopick drafts your way if you're late.` },
+    hour: { title: `${league} draft starts in 1 hour`, body: "Finish your queue and get somewhere you can stay for a while." },
+    soon: { title: `${league} draft starts in 10 minutes`, body: "Open the draft room now." },
+  }[opts.kind];
+  await notify(ids, "draft_reminders", { ...copy, path: "/draft" });
+}
+
+/** A scheduled draft couldn't start by itself: tell the commissioners why. */
+export async function notifyDraftAutoStartFailed(opts: { leagueId: string; at: string; reason: string }) {
+  if (!(await once(`draft-autostart-fail:${opts.leagueId}:${opts.at}`))) return;
+  const db = await admin();
+  const { data } = await db.from("league_members").select("user_id, role").eq("league_id", opts.leagueId).in("role", ["commissioner", "co_commissioner"]);
+  const ids = (data ?? []).map((m) => m.user_id as string).filter(Boolean);
+  if (!ids.length) return;
+  const league = await leagueName(opts.leagueId);
+  await notify(ids, "draft_reminders", { title: `${league}: the draft didn't start by itself`, body: `${opts.reason} Start it from the Draft screen.`, path: "/draft" });
 }
 
 /** A draft order lottery was drawn: everyone but whoever ran it, opening the app plays the reveal. */

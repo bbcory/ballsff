@@ -193,7 +193,10 @@ export interface DraftRules {
   rounds: number;
   seconds_per_pick: number;
   order: "manual" | "random";
+  /** When the draft is set to start (ISO). Everyone is told and reminded. */
   scheduled_at: string | null;
+  /** Start the draft by itself at scheduled_at (football). */
+  auto_start?: boolean;
 }
 
 export const DEFAULT_DRAFT: DraftRules = {

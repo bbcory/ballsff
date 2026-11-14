@@ -58,6 +58,7 @@ import { DynastyGuideAuto } from "@/components/league/dynasty-guide";
 import { KnockoutGuideAuto } from "@/components/league/knockout-guide";
 import { Axe, Skull } from "lucide-react";
 import { DraftRevealAuto } from "@/components/draft/order-reveal";
+import { DraftTimePopup } from "@/components/draft/draft-time-popup";
 import { PublicWelcome } from "@/components/public-welcome";
 import { safeReturnPath } from "@/lib/growth";
 import { PageTransition } from "@/components/page-transition";
@@ -471,6 +472,7 @@ function LeagueLayout() {
       <DynastyGuideAuto />
       <KnockoutGuideAuto />
       <DraftRevealAuto />
+      <DraftTimePopup />
 
 
       <LeagueMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} onSignOut={() => void signOut()} />

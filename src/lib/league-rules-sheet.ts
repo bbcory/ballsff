@@ -6,6 +6,7 @@
  * touches the DOM, so the same content can be checked in tests.
  */
 import { FORMAT_LABELS, ORDER_RULE_LABELS, type LeagueFormat, type RookieOrderRule } from "./dynasty";
+import { draftTimeLabel } from "./draft-schedule";
 import { isSuperflexSlots, minDraftRounds, type LeagueSettings, type ScoringRules, type SlotDef } from "./league-settings";
 
 export interface RulesRow {
@@ -286,6 +287,7 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
       { label: "Pick clock", value: clock(s.draft.seconds_per_pick) },
       { label: "Order", value: s.draft.order === "random" ? "Random draw" : "Set by the commissioner" },
       { label: "Status", value: draftStatus },
+      ...(s.draft.scheduled_at && !["live", "paused", "complete"].includes(String(dr?.status ?? "")) ? [{ label: "Starts", value: `${draftTimeLabel(s.draft.scheduled_at, "America/New_York")} ET`, ...(s.draft.auto_start ? { note: "Starts automatically" } : {}) }] : []),
     ],
   });
 
