@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { haptic } from "@/lib/haptics";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, FastForward, ListOrdered, Pause, Play, X, Zap } from "lucide-react";
+import { ChevronLeft, FastForward, ListOrdered, Pause, Play, RotateCcw, Zap } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { adminFinishDraft } from "@/lib/engine.functions";
 
@@ -165,6 +165,13 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   );
   // In an auction "my turn" means it's my nomination and nobody is on the block.
   const myTurn = !!live && !!data?.myTeamId && draft?.currentTeamId === data.myTeamId && (!auction || !auction.player);
+  // How many picks until mine (snake/linear only).
+  const myNextIn = useMemo(() => {
+    if (!data?.myTeamId || !draft || auction || draft.status === "complete") return null;
+    const cur = draft.currentOverallPick ?? 1;
+    const next = data.picks.find((p) => p.teamId === data.myTeamId && !p.playerId && p.overall > cur);
+    return next ? next.overall - cur : null;
+  }, [data, draft, auction]);
   const boardById = useMemo(
     () => new Map((data?.board ?? []).map((p) => [p.id, p])),
     [data],
@@ -206,15 +213,17 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
 
   const cancelDraft = async () => {
     const ok = await askConfirm({
-      title: "Cancel this draft?",
-      description: "Every pick so far is erased and drafted players come off rosters. The league goes back to before the draft. Your settings and draft time stay, and you can start a new draft any time.",
-      confirmLabel: "Cancel draft",
+      title: complete ? "Reset this finished draft?" : "Reset the draft?",
+      description: complete
+        ? "Every pick is erased and every drafted player comes off every roster. The league goes back to before the draft so you can draft again. Settings and the schedule stay."
+        : "Every pick so far is erased and drafted players come off rosters. The league goes back to the draft setup. Your settings and draft time stay, and you can start again any time.",
+      confirmLabel: "Reset draft",
       destructive: true,
     });
     if (!ok) return;
     try {
       await cancelFn({ data: { leagueId } });
-      toast.success("Draft cancelled. Start a new one when you're ready.");
+      toast.success("Draft reset. Start it again when you're ready.");
       invalidate();
       void queryClient.invalidateQueries({ queryKey: ["my-league-drafts"] });
     } catch (e) {
@@ -304,7 +313,8 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const doPick = async (player: DraftBoardPlayer) => {
     if (auction) return nominatePlayer(player);
     if (!data?.myTeamId) return;
-    const teamId = myTurn || !data.isCommish ? data.myTeamId : draft!.currentTeamId!;
+    if (!myTurn) { toast.error("It's not your pick."); return; }
+    const teamId = data.myTeamId;
     setBusy(true);
     try {
       await makePickFn({ data: { leagueId, teamId, playerId: player.id } });
@@ -427,19 +437,28 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
         {draft && !complete && !onClockTeam && data.isCommish && !nba && !rookie && (
           <div className="flex items-center gap-2 border-t border-border px-3 py-1.5">
             <p className="min-w-0 flex-1 text-xs text-muted-foreground">This draft isn't moving.</p>
-            <button type="button" onClick={() => void cancelDraft()} className="rounded-lg border border-destructive/40 bg-surface-2 px-2.5 py-1.5 text-[11px] font-bold uppercase text-destructive">Cancel draft</button>
+            <button type="button" onClick={() => void cancelDraft()} className="rounded-lg border border-destructive/40 bg-surface-2 px-2.5 py-1.5 text-[11px] font-bold uppercase text-destructive">Reset draft</button>
           </div>
         )}
 
         {/* on the clock */}
         {draft && !complete && onClockTeam && (
-          <div className={`flex items-center gap-2 border-t border-border px-3 py-1.5 ${myTurn ? "bg-primary/10" : ""}`}>
-            <TeamLogo name={onClockTeam.name} path={onClockTeam.logoUrl} size={22} />
-            <p className="min-w-0 flex-1 truncate text-xs font-semibold">
-              {onClockTeam.name}
-              {auction && <span className="ml-1 font-normal text-muted-foreground">{auction.player ? "nominated" : "is nominating"}</span>}
-              {myTurn && <span className="ml-2 bb-pulse font-bold uppercase text-primary">You're up</span>}
-            </p>
+          <div className={`flex items-center gap-2 border-t px-3 ${myTurn ? "border-primary bg-primary py-2.5 text-primary-foreground" : "border-border py-1.5"}`}>
+            <TeamLogo name={onClockTeam.name} path={onClockTeam.logoUrl} size={myTurn ? 28 : 22} />
+            {myTurn ? (
+              <p className="min-w-0 flex-1">
+                <span className="block font-display text-xl font-black uppercase leading-none tracking-wide">Your pick</span>
+                <span className="block text-[11px] font-semibold opacity-80">{paused ? "Draft paused" : auction ? (auction.player ? "Bidding is open" : "Put a player up for bid") : "Choose a player on the Players tab"}</span>
+              </p>
+            ) : (
+              <p className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold">
+                  <span className="text-muted-foreground">On the clock: </span>{onClockTeam.name}
+                  {auction && <span className="ml-1 font-normal text-muted-foreground">{auction.player ? "nominated" : "is nominating"}</span>}
+                </span>
+                {myNextIn != null && <span className="block text-[11px] font-bold text-primary">{myNextIn === 1 ? "You're up next" : `You pick in ${myNextIn} picks`}</span>}
+              </p>
+            )}
             {isSiteAdmin && (
               <button
                 type="button"
@@ -473,21 +492,22 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
                 {!nba && !rookie && (
                   <button
                     type="button"
-                    aria-label="Cancel draft"
+                    aria-label="Reset draft"
                     onClick={() => void cancelDraft()}
-                    className="rounded-lg border border-destructive/40 bg-surface-2 p-1.5 text-destructive"
+                    className="flex items-center gap-1 rounded-lg border border-destructive/40 bg-surface-2 px-2 py-1.5 text-[10px] font-bold uppercase text-destructive"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <RotateCcw className="h-3.5 w-3.5" /> Reset
                   </button>
                 )}
                 {!auction && (
                 <button
                   type="button"
                   aria-label="Force autopick"
-                  onClick={() =>
+                  onClick={async () => {
+                    if (!(await askConfirm({ title: `Autopick for ${onClockTeam.name}?`, description: "Makes this team's pick now from their queue, or the best player left.", confirmLabel: "Autopick now" }))) return;
                     void autopickFn({ data: { leagueId, teamId: onClockTeam.id } })
-                      .then(invalidate).catch((e) => toast.error(String(e.message ?? e)))
-                  }
+                      .then(invalidate).catch((e) => toast.error(String(e.message ?? e)));
+                  }}
                   className="rounded-lg border border-border bg-surface-2 p-1.5 text-muted-foreground"
                 >
                   <Zap className="h-3.5 w-3.5" />
@@ -501,6 +521,11 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
         {complete && (
           <div className="flex items-center gap-2 border-t border-border px-3 py-2">
             <p className="min-w-0 flex-1 text-xs font-semibold text-muted-foreground">Draft complete</p>
+            {data.isCommish && !nba && !rookie && (
+              <button type="button" onClick={() => void cancelDraft()} className="flex h-8 items-center gap-1 rounded-lg border border-destructive/40 bg-surface-2 px-2.5 text-[11px] font-bold uppercase text-destructive">
+                <RotateCcw className="h-3.5 w-3.5" /> Reset
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void navigate({ to: "/draft-recap" })}
@@ -653,11 +678,11 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             )}
             <button
               type="button"
-              disabled={busy || (auction ? !myTurn : !myTurn && !(data.isCommish && !!draft?.currentTeamId))}
+              disabled={busy || !myTurn}
               onClick={() => void doPick(confirming)}
               className="h-12 w-full rounded-xl bg-primary text-sm font-bold uppercase tracking-widest text-primary-foreground disabled:opacity-40"
             >
-              {busy ? (auction ? "Nominating…" : "Drafting…") : auction ? `Nominate for $${Number(openingBid) || 1}` : `Draft ${confirming.name.split(" ").pop()}`}
+              {busy ? (auction ? "Nominating…" : "Drafting…") : !myTurn ? "Not your pick" : auction ? `Nominate for $${Number(openingBid) || 1}` : `Draft ${confirming.name.split(" ").pop()}`}
             </button>
           </DialogContent>
         )}

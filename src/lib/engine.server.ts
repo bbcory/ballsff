@@ -885,9 +885,8 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
 export async function cancelDraft(leagueId: string) {
   const db = await admin();
   const { data: draft } = await db.from("drafts").select("id, status, kind").eq("league_id", leagueId).maybeSingle();
-  if (!draft) throw new Error("There's no draft to cancel.");
-  if (draft.status === "complete") throw new Error("This draft already finished, so it can't be cancelled.");
-  if (draft.kind === "rookie") throw new Error("Rookie drafts can't be cancelled here.");
+  if (!draft) throw new Error("There's no draft to reset.");
+  if (draft.kind === "rookie") throw new Error("Rookie drafts can't be reset here.");
   await db.from("roster_spots").delete().eq("league_id", leagueId).eq("acquisition", "draft");
   await db.from("drafts").delete().eq("id", draft.id as string);
   await db.from("leagues").update({ status: "setup" }).eq("id", leagueId);

@@ -1431,3 +1431,8 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - Bookmark (add to queue) shows right away with a "Added to your queue" note. Before, it waited for the slow full reload, so it looked like nothing happened. If saving fails it's undone and you see why.
 - The setup screen shows "Starts automatically · in 12m" when auto-start is on, or that the draft time passed.
 
+## Draft night fixes, round 4 (Nov 14, 2026)
+- Nobody can draft for another team anymore, commissioners included. The server refuses it ("You can only draft for your own team"), and the Draft button says "Not your pick" when it isn't. Commissioners can still force an autopick for the team on the clock (lightning button, now with a confirm).
+- Your turn is obvious: a full-width gold "YOUR PICK" bar. When it isn't your turn: "On the clock: <team>" and "You pick in N picks" / "You're up next".
+- The Reset button (labeled, red) is in the draft room for commissioners: during a draft, if it's stuck, and after it's finished. It erases the picks, takes drafted players off rosters and goes back to the draft setup. Not for rookie drafts or basketball.
+

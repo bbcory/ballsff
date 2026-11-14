@@ -350,11 +350,12 @@ export const makeDraftPick = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id, league_id").eq("id", data.teamId).maybeSingle();
     if (!team || team.league_id !== data.leagueId) throw new Error("That team is not in this league.");
-    const isCommish = role === "commissioner" || role === "co_commissioner";
+    void role;
+    // Nobody drafts for another team, commissioners included (they can force an autopick).
     const manages = await (await import("./team-access.server")).managesTeam(data.teamId, context.userId, team.owner_user_id);
-    if (!manages && !isCommish) throw new Error("That is not your team.");
+    if (!manages) throw new Error("You can only draft for your own team.");
     const e = await engine();
-    await e.makePick({ leagueId: data.leagueId, teamId: data.teamId, playerId: data.playerId, byCommissioner: !manages });
+    await e.makePick({ leagueId: data.leagueId, teamId: data.teamId, playerId: data.playerId, byCommissioner: false });
     return { ok: true };
   });
 
