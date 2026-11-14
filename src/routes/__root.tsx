@@ -32,6 +32,7 @@ import { NavProgress, SplashHandoff } from "@/components/loading";
 import { PageTransition } from "@/components/page-transition";
 import { WarmScreens } from "@/components/warm-screens";
 import { ShareHost } from "@/components/chat/share-sheet";
+import { AdminFindHost } from "@/components/admin/admin-find";
 import { CelebrationHost } from "@/components/celebration";
 import { ConfirmHost } from "@/components/confirm-host";
 import { InviteRefCapture, TimeZoneSync } from "@/components/time-zone-sync";
@@ -149,6 +150,7 @@ function RootComponent() {
         <SplashHandoff />
         <CelebrationHost />
         <ShareHost />
+        <AdminFindHost />
         <ConfirmHost />
         <TimeZoneSync />
         <InviteRefCapture />

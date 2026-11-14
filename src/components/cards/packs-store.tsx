@@ -2,7 +2,7 @@ import { resetCountdown } from "@/lib/points";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Coins, Gem, Gift, Info, Settings2, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
+import { CalendarClock, Coins, Gem, Gift, Info, PackageOpen, Settings2, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
 import { packStoreQuery, liveSetQuery } from "@/lib/packs-queries";
-import { getPackLimits, myVaultPacks, openPackFn, openVaultPackFn, setPackLimits } from "@/lib/packs.functions";
+import { getPackLimits, markPackRevealed, myGiftPacks, myUnfinishedPacks, myVaultPacks, openGiftPackFn, openPackFn, openVaultPackFn, setPackLimits } from "@/lib/packs.functions";
 import { VAULT_FLOORS, type VaultFloor } from "@/lib/points";
 import { VaultPackChip } from "@/components/points/level-ladder";
 import {
@@ -34,7 +34,7 @@ import {
   pityStatus,
   type CardSetInfo,
 } from "@/lib/packs";
-import { PACK_KINDS, PACK_KIND_LABEL, type PackKind } from "@/lib/packs";
+import { PACK_KINDS, PACK_KIND_LABEL, giftPackName, giftPackPromise, type GiftPack, type PackKind } from "@/lib/packs";
 import { haptic } from "@/lib/haptics";
 import { PackArt, packSpec } from "./set-card-art";
 import { PackOpening, type PackResult } from "./pack-opening";
@@ -47,6 +47,8 @@ import { LoadingLine } from "@/components/loading";
 import { AUTO_OPEN_KEY } from "./cards-intro";
 import { PlayerPacks, TeamPacks, type TargetOpen } from "./targeted-packs";
 import { PackSettingsSheet } from "./pack-settings-admin";
+import { GiftPacksSheet } from "./gift-packs-admin";
+import { useAdminIntent } from "@/lib/admin-intent";
 import { PACK_TYPES, PACK_TYPE_LABEL, type PackType } from "@/lib/pack-types";
 import { PACK_REWARD_LIST } from "@/lib/pack-rewards";
 
@@ -162,6 +164,11 @@ function AdminPackLimits() {
   const lim = q.data;
   const [boosts, setBoosts] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [gifts, setGifts] = useState(false);
+  // Admin search can open these sheets directly.
+  useAdminIntent("pack-settings", () => setSettings(true));
+  useAdminIntent("pack-boosts", () => setBoosts(true));
+  useAdminIntent("pack-gifts", () => setGifts(true));
   if (!lim) return null;
   const rows = [
     { key: "boughtOn" as const, label: "Purchase limit", hint: lim.boughtOn ? `${BOUGHT_PACKS_PER_DAY} a day` : "Unlimited" },
@@ -179,13 +186,17 @@ function AdminPackLimits() {
           <Switch checked={lim[r.key]} disabled={save.isPending} onCheckedChange={(on) => save.mutate({ ...lim, [r.key]: on })} aria-label={r.label} />
         </label>
       ))}
-      <button type="button" onClick={() => setSettings(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-primary px-2.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground" aria-label="Pack settings">
+      <button type="button" onClick={() => setSettings(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-primary px-2 text-[10px] font-bold uppercase tracking-wide text-primary-foreground" aria-label="Pack settings">
         <Settings2 className="h-4 w-4" /> Settings
       </button>
-      <button type="button" onClick={() => setBoosts(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2.5 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Pack boosts">
+      <button type="button" onClick={() => setBoosts(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Pack boosts">
         <Wand2 className="h-4 w-4" /> Boosts
       </button>
+      <button type="button" onClick={() => setGifts(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Gift packs">
+        <Gift className="h-4 w-4" /> Gift
+      </button>
       <AdminOddsSheet open={boosts} onOpenChange={setBoosts} />
+      <GiftPacksSheet open={gifts} onOpenChange={setGifts} />
       <PackSettingsSheet open={settings} onOpenChange={setSettings} onBoosts={() => { setSettings(false); setBoosts(true); }} />
     </section>
   );
@@ -200,8 +211,56 @@ export function PacksStore() {
   const [sport, setSport] = useState<PackKind>("nba");
   const [packType, setPackType] = useState<PackType>("regular");
   const [odds, setOdds] = useState(false);
-  const [opening, setOpening] = useState<{ set: CardSetInfo; sport: PackKind; free: boolean; vault?: boolean; target?: TargetOpen; result: PackResult | null; failed: boolean } | null>(null);
+  const [opening, setOpening] = useState<{ set: CardSetInfo; sport: PackKind; free: boolean; vault?: boolean; gift?: boolean; resumed?: boolean; target?: TargetOpen; result: PackResult | null; failed: boolean; finished?: boolean } | null>(null);
   const vault = useQuery({ queryKey: ["points", "vault"], queryFn: () => myVaultPacks(), enabled: Boolean(user), staleTime: 30_000 });
+  // Packs closed before every card was seen: reopen with the same cards.
+  const unfinished = useQuery({ queryKey: ["cards", "unfinished"], queryFn: () => myUnfinishedPacks(), enabled: Boolean(user), staleTime: 15_000 });
+  const gifts = useQuery({ queryKey: ["cards", "gifts"], queryFn: () => myGiftPacks(), enabled: Boolean(user), staleTime: 30_000 });
+  const finishedRef = useRef(false);
+
+  /** Every card seen: mark the pack done so it isn't offered again. */
+  function finishOpening(packId: string | undefined) {
+    finishedRef.current = true;
+    setOpening((o) => (o ? { ...o, finished: true } : o));
+    if (!packId) return;
+    void markPackRevealed({ data: { packId } })
+      .catch(() => markPackRevealed({ data: { packId } }).catch(() => null))
+      .finally(() => { void qc.invalidateQueries({ queryKey: ["cards", "unfinished"] }); });
+  }
+
+  /** X before the end: nothing is lost. The cards are already yours; the pack waits to be finished. */
+  function closeOpening() {
+    const o = opening;
+    setOpening(null);
+    if (!o || finishedRef.current || o.failed) return;
+    toast.success("Pack saved. Finish opening it from Packs. Same cards, nothing rerolls.");
+    // The server may still be saving it: check again in a moment.
+    void qc.invalidateQueries({ queryKey: ["cards", "unfinished"] });
+    setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cards", "unfinished"] }); }, 2500);
+  }
+
+  function resumePack(r: { packId: string; result: PackResult }) {
+    finishedRef.current = false;
+    haptic("medium");
+    setOpening({ set: r.result.set, sport: r.result.kind, free: true, resumed: true, result: r.result, failed: false });
+  }
+
+  async function openGift(g: GiftPack, set: CardSetInfo | null | undefined, pick: PackKind) {
+    if (!set) return;
+    finishedRef.current = false;
+    haptic("success");
+    setOpening({ set, sport: g.kind ?? pick, free: true, gift: true, result: null, failed: false });
+    try {
+      const result = await openGiftPackFn({ data: { giftId: g.id, kind: g.kind ? null : pick } });
+      setOpening((o) => (o ? { ...o, result } : o));
+    } catch (e) {
+      toast.error((e as Error).message);
+      setOpening((o) => (o ? { ...o, failed: true } : o));
+    } finally {
+      void qc.invalidateQueries({ queryKey: ["cards"] });
+      void qc.invalidateQueries({ queryKey: ["points"] });
+    }
+  }
   const [confirmNode, confirm] = useConfirm();
   const autoTried = useRef(false);
 
@@ -234,6 +293,7 @@ export function PacksStore() {
       if (!ok) return;
     }
     haptic("medium");
+    finishedRef.current = false;
     setOpening({ set, sport, free, ...(target ? { target } : {}), result: null, failed: false });
     try {
       const result = await openPackFn({ data: { kind: sport, free, type: target?.type ?? "regular", target: target?.target ?? null } });
@@ -250,6 +310,7 @@ export function PacksStore() {
   async function openVault(floor: VaultFloor, sport: PackKind, set: CardSetInfo | null | undefined) {
     if (!set) return;
     haptic("success");
+    finishedRef.current = false;
     setOpening({ set, sport, free: true, vault: true, result: null, failed: false });
     try {
       const result = await openVaultPackFn({ data: { kind: sport, floor } });
@@ -305,6 +366,41 @@ export function PacksStore() {
             );
           })}
         </div>
+      )}
+      {(unfinished.data?.packs ?? []).length > 0 && (
+        <section className="rounded-2xl border border-primary/50 bg-primary/10 p-3" aria-label="Packs to finish">
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-primary"><PackageOpen className="h-3.5 w-3.5" /> Finish opening</p>
+          <ul className="mt-2 space-y-1.5">
+            {unfinished.data!.packs.map((r) => (
+              <li key={r.packId} className="flex items-center justify-between gap-2 rounded-xl bg-background/50 px-2.5 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-semibold">{r.result.set.name} · {PACK_KIND_LABEL[r.result.kind]}{r.result.type && r.result.type !== "regular" ? ` · ${PACK_TYPE_LABEL[r.result.type as PackType]}` : ""}</span>
+                  <span className="block text-[11px] text-muted-foreground">Closed early {new Date(r.openedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Same cards when you reopen it.</span>
+                </span>
+                <Button type="button" size="sm" className="h-8 shrink-0" onClick={() => resumePack(r)}>Open</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {set && (gifts.data?.gifts ?? []).length > 0 && (
+        <section className="rounded-2xl border border-warning/50 bg-[radial-gradient(120%_90%_at_0%_0%,color-mix(in_oklab,var(--warning)_18%,transparent),transparent_60%)] bg-surface-1 p-3" aria-label="Gift packs">
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-warning"><Gift className="h-3.5 w-3.5" /> Gift packs from BB Sports</p>
+          <ul className="mt-2 space-y-1.5">
+            {gifts.data!.gifts.map((g) => (
+              <li key={g.id} className="flex items-center justify-between gap-2 rounded-xl bg-background/50 px-2.5 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-semibold">{giftPackName(g)}{g.kind ? ` · ${PACK_KIND_LABEL[g.kind]}` : ""}</span>
+                  <span className="block text-[11px] text-muted-foreground">{giftPackPromise(g)}{g.note ? ` "${g.note}"` : ""}</span>
+                </span>
+                <Button type="button" size="sm" className="h-8 shrink-0" disabled={!g.kind && !data.available[sport]} onClick={() => void openGift(g, set, sport)}>
+                  Open{g.kind ? "" : ` · ${PACK_KIND_LABEL[sport]}`}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {gifts.data!.gifts.some((g) => !g.kind) && <p className="mt-1.5 text-[10px] text-muted-foreground">Free and never uses a daily pack. Packs without a sport open in the one picked below (NBA, Offense or Defense).</p>}
+        </section>
       )}
       {user && <EarnPacks bonus={data.limits.bonus ?? 0} />}
       {set && packType !== "regular" && data.types[packType].enabled && (
@@ -422,8 +518,10 @@ export function PacksStore() {
           sport={opening.sport}
           result={opening.result}
           failed={opening.failed}
-          onClose={() => setOpening(null)}
-          {...(!opening.result || opening.vault
+          resumed={Boolean(opening.resumed)}
+          onFinished={() => finishOpening(opening.result?.packId)}
+          onClose={closeOpening}
+          {...(!opening.result || opening.vault || opening.gift || opening.resumed
             ? {}
             : opening.target
               ? (() => {

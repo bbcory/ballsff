@@ -4,6 +4,7 @@ import { Activity, Award, BarChart3, Bell, FlaskConical, History, Layers, Layout
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import { useAuth } from "@/lib/auth";
+import { AdminSearch } from "./admin-search";
 
 export const ADMIN_GROUPS = [
   { label: "Content", items: [
@@ -41,6 +42,7 @@ export function AdminTabs() {
   const group = ADMIN_GROUPS[open] ?? ADMIN_GROUPS[0];
   return (
     <nav aria-label="Site admin" className="space-y-2">
+      <AdminSearch />
       <div className="grid grid-cols-4 gap-1 rounded-lg bg-surface-2 p-1">
         {ADMIN_GROUPS.map((g, i) => (
           <button key={g.label} type="button" onClick={() => setOpen(i)} aria-pressed={open === i}
@@ -84,6 +86,7 @@ export function AdminQuickMenu({ className, open: openProp, onOpenChange, hideTr
       )}
       <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl pb-[calc(var(--safe-bottom,0px)+1rem)]">
         <SheetHeader><SheetTitle>Site admin</SheetTitle></SheetHeader>
+        <AdminSearch className="mt-3" onPicked={() => setOpen(false)} />
         <div className="mt-3 space-y-4">
           {ADMIN_GROUPS.map((g) => (
             <section key={g.label}>

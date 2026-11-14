@@ -214,6 +214,62 @@ export function rollPackFinishes(rng: Rng, pity: PityState, boost?: OddsBoost | 
   return out;
 }
 
+/* ------------------------------------------------------------- gift packs */
+
+/** Finishes a site-admin gift pack can guarantee (best card, or every card). */
+export const GIFT_FLOORS = ["holo", "refractor", "ice", "glass", "nebula", "goldfoil", "molten", "super", "moment", "black"] as const satisfies readonly Finish[];
+export type GiftFloor = (typeof GIFT_FLOORS)[number];
+
+export function isGiftFloor(f: string | null | undefined): f is GiftFloor {
+  return (GIFT_FLOORS as readonly string[]).includes(String(f));
+}
+
+/** A site-admin gift pack (pack_gifts, 0238). kind null = the person picks the sport when opening (Regular only). */
+export interface GiftPack {
+  id: string;
+  userId: string;
+  kind: PackKind | null;
+  type: "regular" | "team" | "player";
+  /** Team code or athlete id for Team / Player gifts. */
+  target: string;
+  targetLabel: string;
+  floor: GiftFloor | null;
+  allFloor: boolean;
+  note: string;
+  createdAt: string;
+  openedAt: string | null;
+  packId: string | null;
+}
+
+/** "Every card" gifts: any card that rolled below the floor is raised to it. */
+export function raiseAll(finishes: Finish[], floor: Finish): Finish[] {
+  return finishes.map((f) => (finishRank(f) < finishRank(floor) ? floor : f));
+}
+
+/** The higher of two floors (either may be missing). */
+export function higherFloor(a: Finish | null | undefined, b: Finish | null | undefined): Finish | null {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return finishRank(a) >= finishRank(b) ? a : b;
+}
+
+/** A gift pack's name, e.g. "Black 1/1 pack", "All-Molten pack", "Lakers Team pack". */
+export function giftPackName(g: { floor: Finish | null; allFloor: boolean; type: "regular" | "team" | "player"; targetLabel?: string | null }): string {
+  const what = g.type === "team" ? `${g.targetLabel || "Team"} Team pack` : g.type === "player" ? `${g.targetLabel || "Player"} pack` : "pack";
+  if (!g.floor) return g.type === "regular" ? "Gift pack" : what;
+  const fin = FINISH_LABEL[g.floor];
+  if (g.type === "regular") return g.allFloor ? `All-${fin} pack` : `${fin} pack`;
+  return `${what} · ${g.allFloor ? `all ${fin}` : `${fin}+`}`;
+}
+
+/** What a gift pack promises, in one line. */
+export function giftPackPromise(g: { floor: Finish | null; allFloor: boolean }): string {
+  if (!g.floor) return "Normal odds, free.";
+  const fin = FINISH_LABEL[g.floor];
+  if (g.floor === "black") return g.allFloor ? "Every card a Black 1/1 (or the rarest left)." : "A Black 1/1 guaranteed (or the rarest left).";
+  return g.allFloor ? `Every card ${fin} or better.` : `Best card ${fin} or better.`;
+}
+
 export interface PoolGame {
   athleteId: string;
   gameId: string;

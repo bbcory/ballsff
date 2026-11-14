@@ -28,6 +28,9 @@ import {
   isHeld,
   isQueued,
   buildPools,
+  raiseAll,
+  higherFloor,
+  type GiftPack,
   collectionXp,
   multiplierBonus,
   nextSet,
@@ -141,6 +144,15 @@ export async function packTypesReady(db: any): Promise<boolean> {
   const { error } = await db.from("pack_opens").select("pack_type, target").limit(1);
   PACK_TYPES_READY = { ok: !error, at: Date.now() };
   return PACK_TYPES_READY.ok;
+}
+
+let RESUME_READY: { ok: boolean; at: number } | null = null;
+/** Is migration 0238 applied (pack_opens.reveal / revealed_at / gift_id, pack_gifts, pack_commit_gift)? */
+export async function resumeReady(db: any): Promise<boolean> {
+  if (RESUME_READY && Date.now() - RESUME_READY.at < (RESUME_READY.ok ? 3_600_000 : 60_000)) return RESUME_READY.ok;
+  const { error } = await db.from("pack_opens").select("reveal, revealed_at, gift_id").limit(1);
+  RESUME_READY = { ok: !error, at: Date.now() };
+  return RESUME_READY.ok;
 }
 
 /** The pre-0186 equivalent of a new finish. */
@@ -476,8 +488,11 @@ async function limitsWithout(db: any, userId: string, s: PackSettings): Promise<
 
 /** Today's opens for one person, with their type (older rows are Regular). */
 async function opensToday(db: any, userId: string, day: string): Promise<OpenCount[]> {
-  const typed = await packTypesReady(db);
-  const { data } = await db.from("pack_opens").select(typed ? "free, sport, pack_type" : "free, sport").eq("user_id", userId).eq("day", day);
+  const [typed, gifts] = await Promise.all([packTypesReady(db), resumeReady(db)]);
+  let q = db.from("pack_opens").select(typed ? "free, sport, pack_type" : "free, sport").eq("user_id", userId).eq("day", day);
+  // Gift packs never count toward a daily limit.
+  if (gifts) q = q.is("gift_id", null);
+  const { data } = await q;
   return ((data ?? []) as any[]).map((o) => ({ free: Boolean(o.free), sport: String(o.sport), type: (typed && o.pack_type ? o.pack_type : "regular") as PackType }));
 }
 
@@ -1230,11 +1245,12 @@ export async function openPack(
   userId: string,
   kind: PackKind,
   free: boolean,
-  opts: { floor?: Finish; vault?: boolean; type?: PackType; target?: string | null; /** Work that must finish before the pack is committed (the "before" XP read). */ hold?: Promise<unknown> | undefined } = {},
+  opts: { floor?: Finish; vault?: boolean; type?: PackType; target?: string | null; /** Work that must finish before the pack is committed (the "before" XP read). */ hold?: Promise<unknown> | undefined; /** A site-admin gift pack: free, any type, its own floor, no daily limits. */ gift?: GiftPack | undefined } = {},
 ) {
   const sport = packSport(kind);
-  const type: PackType = opts.type ?? "regular";
-  const target = type === "regular" ? null : (opts.target ?? "").trim();
+  const gift = opts.gift ?? null;
+  const type: PackType = gift ? gift.type : (opts.type ?? "regular");
+  const target = type === "regular" ? null : ((gift ? gift.target : opts.target) ?? "").trim();
   const db = await admin();
   // Everything that doesn't depend on anything else is read at once (speed: the rip waits on this).
   const [day, sets, typed, settings, ready] = await Promise.all([today(), loadSets(db), packTypesReady(db), packSettings(db), expansionReady(db)]);
@@ -1242,10 +1258,12 @@ export async function openPack(
   if (!set) throw new Error("NO_ACTIVE_SET");
   if (!validTarget(type, target)) throw new Error("BAD_PACK_TARGET");
   // Free packs, Vault packs and BB Level bonus packs are Regular only.
-  if (type !== "regular" && (free || opts.vault)) throw new Error("BAD_PACK_TYPE");
+  if (type !== "regular" && (free || opts.vault) && !gift) throw new Error("BAD_PACK_TYPE");
   if (type !== "regular" && !typed) throw new Error("PACK_TYPES_NOT_READY");
+  if (gift && !(await resumeReady(db))) throw new Error("GIFTS_NOT_READY");
   const cfg = settings[type];
-  if (!cfg.enabled) throw new Error("PACK_TYPE_OFF");
+  // A gift opens even when that pack type is switched off for everyone.
+  if (!cfg.enabled && !gift) throw new Error("PACK_TYPE_OFF");
   const rng = cryptoRng();
 
   const [{ data: s }, pools, gone, lim, boost] = await Promise.all([
@@ -1256,7 +1274,7 @@ export async function openPack(
     activeBoost(db, userId).catch(() => null),
   ]);
   if (type === "player") {
-    if (settings.player.requireCard && !lim.adminUnlimited) {
+    if (settings.player.requireCard && !lim.adminUnlimited && !gift) {
       const { data: owns } = await db.from("user_cards").select("id").eq("user_id", userId).eq("sport", sport).eq("athlete_id", target).limit(1);
       if (!(owns ?? []).length) throw new Error("NEED_PLAYER_CARD_FOR_PACK");
     }
@@ -1265,20 +1283,23 @@ export async function openPack(
     throw new Error("NOT_ENOUGH_GAMES");
   }
   if (!pools.base.length) throw new Error("NO_GAMES");
-  if (!cfg.moments) pools.moment = [];
-  if (!cfg.black) pools.black = [];
+  // The type's Moment / Black 1/1 switches don't apply to a gift (a "1/1 pack" must be able to hit).
+  if (!cfg.moments && !gift) pools.moment = [];
+  if (!cfg.black && !gift) pools.black = [];
 
-  // A boost counts only for the pack types it covers.
-  const covered = boost && boostCovers(boost.packTypes, type) ? boost : null;
-  // A Vault floor raises the best card; with an admin boost, the higher floor wins.
-  const floor: Finish | null = opts.floor && (!covered?.floor || FINISHES.indexOf(opts.floor) > FINISHES.indexOf(covered.floor)) ? opts.floor : covered?.floor ?? null;
-  const luck = combinedLuck(cfg.luck, covered?.luck ?? 1);
+  // A boost counts only for the pack types it covers. Gifts are set up by hand, so no boost.
+  const covered = !gift && boost && boostCovers(boost.packTypes, type) ? boost : null;
+  // A Vault or gift floor raises the best card; with an admin boost, the higher floor wins.
+  const floor: Finish | null = higherFloor(higherFloor(opts.floor ?? null, covered?.floor ?? null), gift?.floor ?? null);
+  const luck = gift ? 1 : combinedLuck(cfg.luck, covered?.luck ?? 1);
   const odds = luck > 1 || floor ? { luck, floor, inserts: covered?.inserts ?? 1 } : null;
-  // Packs that don't count toward the guarantees can't trigger them either.
-  const pity = cfg.pity ? { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) } : { sinceFoil: 0, sinceGold: 0 };
+  // Packs that don't count toward the guarantees can't trigger them either (gifts never do).
+  const pity = cfg.pity && !gift ? { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) } : { sinceFoil: 0, sinceGold: 0 };
   let finishes = rollPackFinishes(rng, pity, odds);
+  // "Every card" gifts: anything that rolled under the floor is raised to it.
+  if (gift?.floor && gift.allFloor) finishes = raiseAll(finishes, gift.floor);
   if (!ready) finishes = finishes.map((f) => LEGACY_FINISH[f] ?? f);
-  if (!cfg.black) finishes = finishes.map((f) => (f === "black" ? "super" : f));
+  if (!cfg.black && !gift) finishes = finishes.map((f) => (f === "black" ? "super" : f));
   const picked = pickPackCards(rng, finishes, pools, (f, g) => gone.has(`${f}:${g.gameId}:${g.athleteId}`), type === "player" ? "game" : "athlete");
   const mult = rollMultiplier(rng, kind);
 
@@ -1286,7 +1307,8 @@ export async function openPack(
   const extras: Array<InsertFacts | undefined> = picked.map(() => undefined);
   const keep = (g: PoolRow) => inTarget(type, target, g);
   const taken = type === "player" ? [] : picked.map((p) => p.game.athleteId);
-  const insert = ready && cfg.inserts && picked.length ? await rollInsertCard(db, kind, day, pools.base, taken, rng, covered?.inserts ?? 1, keep).catch(() => null) : null;
+  // An "every card" gift skips the insert roll: an insert can step a card down a finish.
+  const insert = ready && cfg.inserts && picked.length && !(gift?.allFloor) ? await rollInsertCard(db, kind, day, pools.base, taken, rng, covered?.inserts ?? 1, keep).catch(() => null) : null;
   if (insert) {
     let slot = 0;
     picked.forEach((p, i) => { if (FINISHES.indexOf(p.finish) < FINISHES.indexOf(picked[slot]!.finish)) slot = i; });
@@ -1326,7 +1348,21 @@ export async function openPack(
     _dupe: DUPE_POINTS,
   };
   if (opts.hold) await opts.hold.catch(() => null);
-  const { data: res, error } = typed
+  const { data: res, error } = gift
+    ? await db.rpc("pack_commit_gift", {
+        _uid: userId,
+        _gift: gift.id,
+        _sport: sport,
+        _set: set.id,
+        _day: day,
+        _cards: cards,
+        _mult: commonArgs._mult,
+        _runs: commonArgs._runs,
+        _dupe: commonArgs._dupe,
+        _type: type,
+        _target: target ?? "",
+      })
+    : typed
     ? await db.rpc("pack_commit2", {
         ...commonArgs,
         _type: type,
@@ -1339,8 +1375,10 @@ export async function openPack(
   if (error) throw error;
   if (covered) await useBoost(db, covered).catch(() => undefined);
   // A free pack past today's daily allowance used one saved bonus pack.
-  if (free && !opts.vault && (lim.bonus ?? 0) > 0) {
-    const { count } = await db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("day", day).eq("free", true);
+  if (free && !opts.vault && !gift && (lim.bonus ?? 0) > 0) {
+    let fq = db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("day", day).eq("free", true);
+    if (await resumeReady(db)) fq = fq.is("gift_id", null);
+    const { count } = await fq;
     if (Number(count ?? 0) > lim.free - (lim.bonus ?? 0)) {
       const { useBonusPack } = await import("./points.server");
       await useBonusPack(db, userId);

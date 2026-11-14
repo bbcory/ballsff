@@ -12,12 +12,14 @@ import { Button } from "@/components/ui/button";
 import { LoadingLine } from "@/components/loading";
 import { askConfirm } from "@/components/confirm-host";
 import { tradeAdminQuery } from "@/lib/card-trades-queries";
+import { useAdminIntent } from "@/lib/admin-intent";
 import { reverseCardTrade, saveTradeSettings } from "@/lib/card-trades.functions";
 import { TRADE_STATUS_LABEL, type TradeSettings } from "@/lib/card-trade";
 import { handleOf, openTrade } from "./trade-ui";
 
 export function TradeAdminButton({ className = "" }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  useAdminIntent("trade-controls", () => setOpen(true));
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`flex h-8 items-center gap-1 rounded-full border border-primary/50 bg-surface-2/80 px-3 text-[11px] font-bold uppercase tracking-wide text-primary ${className}`}>

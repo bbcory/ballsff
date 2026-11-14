@@ -834,6 +834,8 @@ export function PackOpening({
   onClose,
   onAgain,
   againLabel,
+  onFinished,
+  resumed = false,
 }: {
   set: CardSetInfo;
   /** Pack kind: nba, nfl_off or nfl_def. */
@@ -843,6 +845,10 @@ export function PackOpening({
   onClose: () => void;
   onAgain?: (() => void) | undefined;
   againLabel?: string | undefined;
+  /** Called once when every card has been seen (the summary is up, or Skip was tapped). */
+  onFinished?: (() => void) | undefined;
+  /** Reopening a pack that was closed early: same cards, labelled as such. */
+  resumed?: boolean;
 }) {
   const [phase, setPhase] = useState<"pack" | "reveal" | "summary">("pack");
   const { user: packUser } = useAuth();
@@ -867,6 +873,14 @@ export function PackOpening({
   useEffect(() => {
     if (failed) onClose();
   }, [failed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Every card seen: the pack is done and won't be offered as "finish opening" again.
+  const finishedSent = useRef(false);
+  useEffect(() => {
+    if (phase !== "summary" || finishedSent.current || !result) return;
+    finishedSent.current = true;
+    onFinished?.();
+  }, [phase, result]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once the summary is up, each Player Card that tiered up plays its reveal.
   const locker = useQuery({ ...myLockerQuery(), enabled: phase === "summary" && (result?.levelUps.length ?? 0) > 0 });
@@ -942,7 +956,7 @@ export function PackOpening({
       <div className="relative z-[4] flex items-center justify-between px-4 pt-[max(1rem,var(--safe-top))]">
         <div>
           <p className="font-display text-2xl uppercase leading-none">{set.name}</p>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60">{PACK_KIND_LABEL[sport]} pack · Set {String(set.number).padStart(2, "0")}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60">{resumed ? "Finishing · " : ""}{PACK_KIND_LABEL[sport]} pack · Set {String(set.number).padStart(2, "0")}</p>
         </div>
         <div className="flex items-center gap-2">
           {phase === "reveal" && <button type="button" onClick={() => { setShown(items.map(() => true)); setPhase("summary"); }} className="h-9 rounded-full bg-white/10 px-4 text-[12px] font-semibold uppercase tracking-wide">Skip</button>}

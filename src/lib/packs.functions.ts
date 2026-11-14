@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CARD_SPORTS, tierFor, type CardTier } from "./cards";
-import { PACK_KINDS, SET_DESIGNS, collectionXp, packSport, tierChange, type CardSetInfo, type PackKind } from "./packs";
+import { GIFT_FLOORS, PACK_KINDS, SET_DESIGNS, collectionXp, packSport, tierChange, type CardSetInfo, type PackKind } from "./packs";
 import { VAULT_FLOORS } from "./points";
 import { PACK_TYPES } from "./pack-types";
 import { explained, friendly } from "./cards.functions";
@@ -47,7 +47,9 @@ export const getPackBadge = createServerFn({ method: "GET" })
       const sets = await packs.loadSets(db);
       const set = activeSet(sets, day);
       if (!set) return { ready: false as const, set: null };
-      const { count } = await db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("day", day).eq("free", true);
+      let fq = db.from("pack_opens").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("day", day).eq("free", true);
+      if (await packs.resumeReady(db)) fq = fq.is("gift_id", null);
+      const { count } = await fq;
       return { ready: (count ?? 0) < FREE_PACKS_PER_DAY, today: day, set: { name: set.name, number: set.number, color: set.color, design: set.design, tagline: set.tagline, startsOn: set.startsOn } };
     } catch {
       return { ready: false as const, set: null };
@@ -138,7 +140,11 @@ async function openAndScore(context: any, kind: PackKind, open: (hold: Promise<u
       const change = tierChange(b.xp, a.xp);
       if (change) levelUps.push({ athleteId: id, cardId: a.cardId, ...change, xpBefore: b.xp, xpAfter: a.xp });
     }
-    return { ...res, levelUps, gains };
+    const full = { ...res, levelUps, gains };
+    // Saved so a pack closed mid-reveal reopens with exactly these cards (never rerolled).
+    const gifts = await import("./pack-gifts.server");
+    await gifts.saveReveal(db, context.userId, res.packId, full).catch((err) => console.error("[packs] save reveal", err));
+    return full;
   } catch (e: any) {
     if (String(e?.message ?? "").includes("NO_VAULT_PACK")) throw new Error("You don't have that Vault pack.");
     throw await explained(context, e, "Couldn't open this pack. Try again.");
@@ -453,4 +459,113 @@ export const getUserBinder = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const packs = await import("./packs.server");
     return packs.userBinder(await admin(), data.userId);
+  });
+
+/* ------------------------------------------------- finish opening later */
+
+/** Packs you closed before seeing every card, with their saved results (same cards on replay). */
+export const myUnfinishedPacks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const gifts = await import("./pack-gifts.server");
+    const packs = (await gifts.unrevealedPacks(await admin(), context.userId)) as Array<{ packId: string; openedAt: string; result: Awaited<ReturnType<typeof openPackFn>> }>;
+    return { packs };
+  });
+
+/** The opening reached its summary (or was skipped): the pack won't be offered again. */
+export const markPackRevealed = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { packId: string }) => z.object({ packId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const gifts = await import("./pack-gifts.server");
+    await gifts.markRevealed(await admin(), context.userId, data.packId);
+    return { ok: true };
+  });
+
+/* --------------------------------------------------------------- gift packs */
+
+/** Your gift packs waiting to be opened. */
+export const myGiftPacks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const gifts = await import("./pack-gifts.server");
+    return { gifts: await gifts.myGifts(await admin(), context.userId) };
+  });
+
+/** Opens one of your gift packs. `kind` is used only when the gift lets you pick the sport. */
+export const openGiftPackFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { giftId: string; kind: string | null }) => z.object({ giftId: z.string().uuid(), kind: z.enum(PACK_KINDS).nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const gifts = await import("./pack-gifts.server");
+    const db = await admin();
+    // The gift decides the sport when it has one; work out the XP read for that sport.
+    const { data: row } = await db.from("pack_gifts").select("kind").eq("id", data.giftId).eq("user_id", context.userId).maybeSingle();
+    const kind = ((PACK_KINDS as readonly string[]).includes(String(row?.kind)) ? row!.kind : data.kind ?? "nba") as PackKind;
+    return openAndScore(context, kind, (hold) => gifts.openGiftPack(context.userId, data.giftId, data.kind, hold));
+  });
+
+/** Site admin only: recent gifts (opened or not). */
+export const adminRecentGifts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const gifts = await import("./pack-gifts.server");
+    return gifts.recentGifts(await admin());
+  });
+
+/** Site admin only: give packs to one or more people. */
+export const adminGiftPacks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userIds: string[]; count: number; kind: string | null; type: string; target: string; floor: string | null; allFloor: boolean; note: string }) =>
+    z.object({
+      userIds: z.array(z.string().uuid()).min(1).max(50),
+      count: z.number().int().min(1).max(25),
+      kind: z.enum(PACK_KINDS).nullable(),
+      type: z.enum(PACK_TYPES),
+      target: z.string().trim().max(40),
+      floor: z.enum(GIFT_FLOORS).nullable(),
+      allFloor: z.boolean(),
+      note: z.string().trim().max(120),
+    }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const gifts = await import("./pack-gifts.server");
+    const packs = await import("./packs.server");
+    const db = await admin();
+    let kind = data.kind;
+    let target = data.type === "regular" ? "" : data.target;
+    let targetLabel = "";
+    if (data.type === "team") {
+      if (!kind) throw new Error("Pick NBA, NFL Offense or NFL Defense for a Team pack.");
+      target = target.toUpperCase();
+      if (!/^[A-Z0-9]{2,5}$/.test(target)) throw new Error("Pick a team.");
+      targetLabel = target;
+    } else if (data.type === "player") {
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(target)) throw new Error("Pick a player.");
+      // His pack's sport side comes from his position (NFL: Offense or Defense).
+      const probe: PackKind = kind === "nba" ? "nba" : "nfl_off";
+      const info = await packs.playerPackInfo(db, null, probe, target);
+      if (!info.eligible) throw new Error(`${info.name || "That player"} needs ${info.minGames} card-worthy games this season for a pack (has ${info.games}).`);
+      kind = info.kind;
+      targetLabel = info.name;
+    }
+    try {
+      return await gifts.createGifts(db, context.userId, { userIds: [...new Set<string>(data.userIds)], count: data.count, kind, type: data.type, target, targetLabel, floor: data.floor, allFloor: data.allFloor, note: data.note });
+    } catch (e: any) {
+      const m = String(e?.message ?? "");
+      throw new Error(m === "GIFTS_NOT_READY" ? "Ask Lovable to apply pending database migrations first." : m === "GIFT_NEEDS_TARGET" ? "Pick the team or player for this pack." : "Couldn't send those packs.");
+    }
+  });
+
+/** Site admin only: take back a gift that hasn't been opened. */
+export const adminRevokeGift = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { giftId: string }) => z.object({ giftId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const gifts = await import("./pack-gifts.server");
+    const removed = await gifts.revokeGift(await admin(), data.giftId);
+    if (!removed) throw new Error("That pack was already opened.");
+    return { ok: true };
   });

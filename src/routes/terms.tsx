@@ -100,7 +100,14 @@ function TermsPage() {
           can also be earned in the app (for example a check-in streak, a fantasy matchup win, Live
           Picks or Games); they are never sold. Team and
           Player packs only draw from that team's or player's games this season and can have their
-          own price, daily limit and odds, which are shown on the pack before you open it.
+          own price, daily limit and odds, which are shown on the pack before you open it. BB Sports
+          may also give packs as gifts, which can promise a finish (for example a guaranteed best
+          card); a gift is free and is never sold.
+        </li>
+        <li>
+          A pack's cards are decided the moment you open it. Closing the opening early doesn't
+          change or lose them: they're already in your binder, and you can finish opening the pack
+          later with the same cards.
         </li>
         <li>
           Card XP and tiers come from real games, and sets rotate on a schedule. We may change card

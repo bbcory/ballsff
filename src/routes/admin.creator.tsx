@@ -1,3 +1,4 @@
+import { useAdminIntent } from "@/lib/admin-intent";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CreatorWorkspace, type StudioTab } from "@/components/creator/workspace";
 import { BrandLogo } from "@/components/brand-logo";
@@ -34,6 +35,7 @@ function CreatorRoute() {
   if (!access.data) return <main className="mx-auto max-w-md p-6"><h1 className="text-3xl">Creator Studio</h1><p className="mt-3 text-muted-foreground">This workspace is private to the creator team. Ask a site administrator for access.</p><Button asChild className="mt-5"><Link to="/login">Sign in</Link></Button></main>;
   return <Studio />;
 }
+const STUDIO_TABS: StudioTab[] = ["calendar", "home", "rankings", "review", "queue", "content", "intel", "history", "library"];
 function Studio() {
   const [tab,setTab] = useState<StudioTab>("home");
   // Push links open straight on the calendar: ?tab=calendar, plus &post=<id> (one post) or &review=1 (the approval queue), or &session=1 (the posting session card).
@@ -55,6 +57,8 @@ function Studio() {
   function sendDraft(config: GraphicConfig) { setContentPlayer(undefined); setRequest(undefined); setDraft(config); setTab("content"); }
   // Moving tabs by hand drops a finished "Make a post" request so it doesn't run again.
   const go = (t: StudioTab) => { setRequest(undefined); setTab(t); };
+  // Admin search: open a Studio tab.
+  useAdminIntent("creator-tab:", (t) => { if (STUDIO_TABS.includes(t as StudioTab)) go(t as StudioTab); });
   function sendRequest(text: string) { setContentPlayer(undefined); setDraft(undefined); setRequest(text); setTab("content"); }
   return <CreatorWorkspace tab={tab} onTab={go}>{tab === "calendar" ? <Suspense fallback={<LoadingLine>Opening the calendar…</LoadingLine>}><ContentCalendar openPost={deepLink?.post} startReview={deepLink?.review} startSession={deepLink?.session} /></Suspense> : tab === "home" ? <Suspense fallback={<LoadingLine>Opening your desk…</LoadingLine>}><CenterOverview onTab={go} onQuick={(template) => sendDraft(starterConfig(template))} onMake={sendRequest}/></Suspense> : tab === "rankings" || tab === "review" ? <Suspense fallback={<LoadingLine>Opening rankings…</LoadingLine>}><RankingsDesk review={tab==='review'}/></Suspense> : tab === "content" || tab === "library" ? <Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening content studio…</LoadingLine>}><ContentStudio key={`${tab}:${contentPlayer?.id ?? ""}:${draft?.ids.join(",") ?? ""}:${draft?.template ?? ""}:${request ?? ""}`} initial={contentPlayer} initialDraft={draft} initialRequest={tab === "content" ? request : undefined} onResearch={() => setTab("intel")} onLibrary={() => setTab("library")} library={tab === "library"} onReviews={() => { if(isSiteAdmin)setTab("history"); }} /></Suspense> : tab === "intel" ? <Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening intel research…</LoadingLine>}><IntelDatabase onContent={sendToContent} onDraft={sendDraft} /></Suspense> : isSiteAdmin ? tab === "queue" ? <Suspense fallback={<LoadingLine className="py-8 text-muted-foreground">Opening the live desk…</LoadingLine>}><StreamConsole /></Suspense> : <><Button className="mb-4" variant="outline" onClick={() => setTab("queue")}>Back to the live desk</Button><StreamDesk history onContent={sendToContent} /></> : null}</CreatorWorkspace>;
 }

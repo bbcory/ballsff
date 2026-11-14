@@ -35,6 +35,7 @@ import { adminOverviewQuery } from "@/lib/admin-insights.functions";
 import { LoadingLine } from "@/components/loading";
 import { supabase } from "@/integrations/supabase/client";
 import { listSupportRequests } from "@/lib/feedback.functions";
+import { useAdminIntent } from "@/lib/admin-intent";
 
 function OverviewPanel() {
   const { data, isLoading } = useQuery(adminOverviewQuery);
@@ -117,6 +118,12 @@ function AdminPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [openSection, setOpenSection] = useState<string | null>("leagues");
   const toggle = (id: string) => setOpenSection((cur) => (cur === id ? null : id));
+  // Admin search: open the section a result lives in (the highlighter then finds the setting).
+  useAdminIntent("admin-section:", (id) => {
+    if (!ADMIN_SECTIONS.some((s) => s.id === id)) return;
+    setOpenSection(id);
+    requestAnimationFrame(() => document.getElementById(`admin-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  });
   const { data, error } = useQuery({ ...adminLeaguesQuery, enabled: ready && isSiteAdmin });
 
   if (!ready) return null;
