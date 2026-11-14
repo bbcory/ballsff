@@ -271,11 +271,8 @@ export const setDraftOrderFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await assertMember(data.leagueId, context.userId);
     if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    for (const [i, teamId] of data.teamIds.entries()) {
-      await supabaseAdmin.from("teams_v2").update({ draft_slot: i + 1 }).eq("id", teamId);
-    }
-    return { ok: true };
+    const e = await engine();
+    return e.writeDraftOrder(data.leagueId, data.teamIds);
   });
 
 export const setDraftStatus = createServerFn({ method: "POST" })

@@ -66,9 +66,8 @@ export const runDraftOrderLottery = createServerFn({ method: "POST" })
     const { drawOrder, topOdds } = await import("./draft-reveal");
     const odds = topOdds(list.map(() => 1));
     const drawn = drawOrder(list.map((t) => ({ ...t, weight: 1 })));
-    for (const [i, t] of drawn.entries()) {
-      await db.from("teams_v2").update({ draft_slot: i + 1 }).eq("id", t.id);
-    }
+    const { writeDraftOrder } = await import("./engine.server");
+    await writeDraftOrder(data.leagueId, drawn.map((t) => t.id));
     const entries: RevealEntry[] = drawn.map((t, i) => ({
       pick: i + 1,
       teamId: t.id,
@@ -104,3 +103,21 @@ export async function saveReveal(leagueId: string, userId: string, kind: "draft"
     /* pushes are best-effort */
   }
 }
+
+/** Commissioner: set the draft order to the latest drawn lottery (for a draw whose order didn't save). */
+export const applyLatestReveal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    const r = await role(data.leagueId, context.userId);
+    if (r !== "commissioner" && r !== "co_commissioner") throw new Error("Commissioner only.");
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: draft } = await db.from("drafts").select("status").eq("league_id", data.leagueId).maybeSingle();
+    if (draft && (draft.status === "live" || draft.status === "paused")) throw new Error("The draft has already started.");
+    const { data: row } = await db.from("draft_order_reveals").select("entries").eq("league_id", data.leagueId).eq("kind", "draft").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const entries = ((row?.entries ?? []) as unknown as RevealEntry[]).slice().sort((a, b) => a.pick - b.pick);
+    if (!entries.length) throw new Error("No lottery has been drawn yet.");
+    const { writeDraftOrder } = await import("./engine.server");
+    await writeDraftOrder(data.leagueId, entries.map((e) => e.teamId));
+    return { ok: true };
+  });

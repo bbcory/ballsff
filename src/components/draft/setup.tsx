@@ -6,8 +6,8 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { runDraftOrderLottery } from "@/lib/draft-reveal.functions";
-import { ReplayRevealButton } from "@/components/draft/order-reveal";
+import { applyLatestReveal, runDraftOrderLottery } from "@/lib/draft-reveal.functions";
+import { ReplayRevealButton, useLatestReveal } from "@/components/draft/order-reveal";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueSettingsQuery, teamOwnersQuery } from "@/lib/engine-queries";
@@ -191,7 +191,7 @@ export function DraftSetup({
         </Link>
       )}
 
-      {!isDynasty && isCommish && <LotteryCard teamCount={teams.length} />}
+      {!isDynasty && isCommish && <LotteryCard teamCount={teams.length} currentOrder={initial} />}
       {!isDynasty && !isCommish && <div className="mt-3"><ReplayRevealButton /></div>}
 
       <section className="mt-3">
@@ -255,9 +255,13 @@ export function DraftSetup({
   );
 }
 
-function LotteryCard({ teamCount }: { teamCount: number }) {
+function LotteryCard({ teamCount, currentOrder }: { teamCount: number; currentOrder: string[] }) {
   const { activeLeagueId } = useActiveLeague();
   const run = useServerFn(runDraftOrderLottery);
+  const apply = useServerFn(applyLatestReveal);
+  const latest = useLatestReveal();
+  const drawn = latest.data?.kind === "draft" ? [...latest.data.entries].sort((a, b) => a.pick - b.pick).map((e) => e.teamId) : null;
+  const mismatch = Boolean(drawn && drawn.length === currentOrder.length && drawn.some((id, i) => id !== currentOrder[i]));
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   return (
@@ -287,6 +291,25 @@ function LotteryCard({ teamCount }: { teamCount: number }) {
         </button>
         <ReplayRevealButton />
       </div>
+      {mismatch && (
+        <div className="mt-2 flex items-center gap-2 rounded-lg border border-warning/50 bg-warning/5 p-2">
+          <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">The draft order below doesn't match the last lottery.</p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void apply({ data: { leagueId: activeLeagueId! } })
+                .then(() => { toast.success("Draft order set to the lottery result."); void qc.invalidateQueries(); })
+                .catch((e: Error) => toast.error(e.message))
+                .finally(() => setBusy(false));
+            }}
+            className="h-9 shrink-0 rounded-lg bg-dynasty px-3 text-[11px] font-bold uppercase tracking-widest text-background disabled:opacity-50"
+          >
+            Use lottery order
+          </button>
+        </div>
+      )}
     </div>
   );
 }

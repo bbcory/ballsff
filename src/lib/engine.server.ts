@@ -556,6 +556,27 @@ export async function addMemberToTeam(leagueId: string, userId: string, teamId: 
   return { ok: true, leagueName: league.name, teamName: target.name, teamId: target.id, already: false };
 }
 
+/**
+ * Write a league's draft order. teams_v2 has a unique (league_id, draft_slot)
+ * index, so writing slots one by one collided with the team already holding
+ * that slot and silently left the old order in place. Clear the league's slots
+ * first, then write the new ones, and fail loudly if anything is refused.
+ */
+export async function writeDraftOrder(leagueId: string, teamIds: string[]) {
+  const db = await admin();
+  const { data: teams } = await db.from("teams_v2").select("id").eq("league_id", leagueId);
+  const inLeague = new Set((teams ?? []).map((t) => t.id as string));
+  const order = teamIds.filter((id, i) => inLeague.has(id) && teamIds.indexOf(id) === i);
+  if (order.length !== inLeague.size) throw new Error("The order has to list every team in the league once.");
+  const { error: clearErr } = await db.from("teams_v2").update({ draft_slot: null }).eq("league_id", leagueId);
+  if (clearErr) throw new Error(`Couldn't save the order: ${clearErr.message}`);
+  for (const [i, id] of order.entries()) {
+    const { error } = await db.from("teams_v2").update({ draft_slot: i + 1 }).eq("id", id).eq("league_id", leagueId);
+    if (error) throw new Error(`Couldn't save the order: ${error.message}`);
+  }
+  return { ok: true };
+}
+
 /** Commissioner/site-admin: attach, swap or clear a team's owner. */
 export async function setTeamOwner(leagueId: string, teamId: string, userId: string | null) {
   const db = await admin();
