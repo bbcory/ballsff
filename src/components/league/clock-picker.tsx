@@ -80,6 +80,8 @@ export function ClockPicker({
     setError(clamped !== secs ? `Clock must be between ${clockText(min)} and ${clockText(max)}. Set to ${clockText(clamped)}.` : null);
     onChange(clamped);
     setText(splitUnit(clamped));
+    // Typed a time that has its own button (e.g. 30 sec): light that button up instead.
+    if (presets.includes(clamped) && clamped === secs) setCustom(false);
   }
 
   const chip = (on: boolean) =>
