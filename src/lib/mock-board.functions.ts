@@ -1,0 +1,110 @@
+import { createServerFn } from "@tanstack/react-start";
+
+import type { DraftBoardPlayer } from "./draft-board.server";
+import type { SlotDef } from "./league-settings";
+
+export type MockMode = "dynasty" | "redraft";
+
+export interface MockLeagueInfo {
+  id: string;
+  name: string;
+  format: string;
+  teamCount: number;
+  slots: SlotDef[];
+  rounds: number;
+  minRounds: number;
+  secondsPerPick: number;
+  teams: { id: string; name: string; logoUrl: string | null }[];
+  myTeamId: string | null;
+}
+
+export interface MockBoardResult {
+  board: DraftBoardPlayer[];
+  mode: MockMode;
+  superflex: boolean;
+  /** True when this is literally the league's draft-room board. */
+  sameAsDraftRoom: boolean;
+  valuesUpdatedAt: string | null;
+  league: MockLeagueInfo | null;
+}
+
+const OK_SLOTS = new Set(["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "WRRB", "WRTE", "K", "DEF", "BN", "IR"]);
+
+/**
+ * Board for a solo or dynasty mock. With a football league you belong to, it is
+ * the same board your draft room shows (same ranks, projections, tiers) when the
+ * mock's type matches the league; mocking the other type uses the league's
+ * scoring and lineup with that type's rankings. Without a league it uses the
+ * custom setup sent in. Dynasty trade values are refreshed first if stale.
+ */
+export const getMockRoomBoard = createServerFn({ method: "POST" })
+  .inputValidator((d: { leagueId?: string | null; mode: MockMode; teamCount?: number; slots?: SlotDef[]; scoring?: "ppr" | "half_ppr" | "standard"; tePremium?: number }) => ({
+    leagueId: d?.leagueId ? String(d.leagueId).slice(0, 40) : null,
+    mode: (d?.mode === "dynasty" ? "dynasty" : "redraft") as MockMode,
+    teamCount: Math.min(16, Math.max(4, Math.round(Number(d?.teamCount) || 12))),
+    slots: (Array.isArray(d?.slots) ? d.slots : [])
+      .filter((s) => s && OK_SLOTS.has(String(s.slot)))
+      .map((s) => ({ slot: String(s.slot), count: Math.min(12, Math.max(0, Math.round(Number(s.count) || 0))) }))
+      .slice(0, 14),
+    scoring: (["ppr", "half_ppr", "standard"].includes(String(d?.scoring)) ? d.scoring : "ppr") as "ppr" | "half_ppr" | "standard",
+    tePremium: Math.min(2, Math.max(0, Number(d?.tePremium) || 0)),
+  }))
+  .handler(async ({ data }): Promise<MockBoardResult> => {
+    const { currentUserId, db } = await import("./session.server");
+    const userId = await currentUserId();
+    const conn = await db();
+    const ls = await import("./league-settings");
+    const { getCustomMockBoard, getEnrichedBoard } = await import("./draft-board.server");
+
+    let valuesUpdatedAt: string | null = null;
+    if (data.mode === "dynasty") {
+      const { freshDynastyValues } = await import("./dynasty-rank.server");
+      valuesUpdatedAt = await freshDynastyValues().catch(() => null);
+    }
+
+    if (data.leagueId) {
+      const [{ data: member }, { data: lg }] = await Promise.all([
+        conn.from("league_members").select("league_id").eq("league_id", data.leagueId).eq("user_id", userId).maybeSingle(),
+        conn.from("leagues").select("id, name, sport, league_format").eq("id", data.leagueId).maybeSingle(),
+      ]);
+      if (member && lg && (lg.sport ?? "nfl") === "nfl") {
+        const { getLeagueSettings } = await import("./engine.server");
+        const settings = await getLeagueSettings(data.leagueId);
+        const leagueIsDynasty = settings.format === "dynasty";
+        const same = leagueIsDynasty === (data.mode === "dynasty");
+        const board = same ? await getEnrichedBoard(data.leagueId, 600, true) : await getCustomMockBoard(settings, data.mode);
+        const { data: teams } = await conn.from("teams_v2").select("id, name, draft_slot, owner_user_id, logo_url").eq("league_id", data.leagueId).order("draft_slot");
+        const list = (teams ?? []) as { id: string; name: string | null; owner_user_id: string | null; logo_url: string | null }[];
+        return {
+          board,
+          mode: data.mode,
+          superflex: ls.isSuperflexSlots(settings.slots),
+          sameAsDraftRoom: same,
+          valuesUpdatedAt,
+          league: {
+            id: lg.id,
+            name: lg.name ?? "Your league",
+            format: settings.format,
+            teamCount: settings.teamCount,
+            slots: settings.slots,
+            rounds: Math.max(ls.minDraftRounds(settings.slots), settings.draft.rounds),
+            minRounds: ls.minDraftRounds(settings.slots),
+            secondsPerPick: settings.draft.seconds_per_pick,
+            teams: list.map((t, i) => ({ id: t.id, name: t.name?.trim() || `Team ${i + 1}`, logoUrl: t.logo_url ?? null })),
+            myTeamId: list.find((t) => t.owner_user_id === userId)?.id ?? null,
+          },
+        };
+      }
+    }
+
+    const slots = data.slots.length ? data.slots : ls.DEFAULT_SETTINGS.slots;
+    const settings = {
+      ...ls.DEFAULT_SETTINGS,
+      format: data.mode === "dynasty" ? ("dynasty" as const) : ("redraft" as const),
+      teamCount: data.teamCount,
+      slots,
+      scoring: { ...ls.presetScoring(data.scoring), rec_te_bonus: data.tePremium, ...(data.tePremium ? { preset: "custom" as const } : {}) },
+    };
+    const board = await getCustomMockBoard(settings, data.mode);
+    return { board, mode: data.mode, superflex: ls.isSuperflexSlots(slots), sameAsDraftRoom: false, valuesUpdatedAt, league: null };
+  });

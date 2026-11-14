@@ -162,7 +162,7 @@ function LeagueGate({ children }: { children: ReactNode }) {
   // Screens that work without a league: a mock draft, chat with friends, your day, badges and settings.
   const allowed =
     pathname === "/leagues" || pathname === "/join" || pathname === "/profile" || pathname.startsWith("/live") ||
-    pathname === "/mock-draft" || pathname === "/chat" || (pathname.startsWith("/chat/") && !pathname.startsWith("/chat/league/")) ||
+    pathname === "/mock-draft" || pathname === "/dynasty-mock" || pathname === "/mock-room" || pathname === "/chat" || (pathname.startsWith("/chat/") && !pathname.startsWith("/chat/league/")) ||
     pathname === "/friends" || pathname === "/today" || pathname === "/badges" || pathname.startsWith("/settings") || pathname.startsWith("/people/");
 
   useEffect(() => {
@@ -345,7 +345,7 @@ function LeagueLayout() {
   // pinned a default. Deep links into other screens are never hijacked. The
   // chooser check happens before paint so "/" never flashes behind the redirect.
   // The draft room is a full-screen surface: no app header, no bottom nav.
-  const isDraftRoom = pathname === "/draft";
+  const isDraftRoom = pathname === "/draft" || pathname === "/mock-room";
   // Opening a conversation hides the app's bars so the chat gets the whole screen.
   const isChatRoom = pathname.startsWith("/chat/");
   // Chats and People aren't tied to one league or sport, so no sport chips or league picker there.

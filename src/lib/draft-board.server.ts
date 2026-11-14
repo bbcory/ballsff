@@ -220,3 +220,75 @@ export async function getEnrichedBoard(leagueId: string, limit = 400, includeRos
     };
   });
 }
+
+/**
+ * Board for a mock draft that isn't tied to a league's saved settings (or that
+ * mocks the other format): ranked exactly like rankedNflDraftPool — dynasty
+ * through nflDynastyBoard, redraft by value over a replacement starter — then
+ * dressed with the same projection, tier, bye and form fields as the real room.
+ */
+export async function getCustomMockBoard(settings: LeagueSettings, mode: "dynasty" | "redraft", limit = 600): Promise<DraftBoardPlayer[]> {
+  const state = await currentWeek();
+  return cached(`mock-board:${mode}:${state.season}:${state.week}:${JSON.stringify([settings.scoring, settings.slots, settings.teamCount])}`, 5 * 60_000, async () => {
+    const conn = await db();
+    const allowed = ["QB", "RB", "WR", "TE", ...(settings.slots.some((s) => s.slot === "K" && s.count > 0) ? ["K"] : []), ...(settings.slots.some((s) => s.slot === "DEF" && s.count > 0) ? ["DEF"] : [])];
+    const { data: rows } = await conn
+      .from("nfl_players")
+      .select("id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank, age, years_exp")
+      .eq("is_fantasy", true).eq("is_active", true).in("position", allowed)
+      .order("proj_ppr", { ascending: false, nullsFirst: false })
+      .limit(1500);
+    const players = (rows ?? []) as { id: string; full_name: string; position: string | null; nfl_team: string | null; injury_status: string | null; headshot_url: string | null; ppr_rank: number | null; age: number | null; years_exp: number | null }[];
+    const throughWeek = Math.max(settings.schedule.regular_season_weeks, ...settings.schedule.playoff_weeks);
+    const values = await loadPlayerValues(settings, { throughWeek });
+    const weeksLeft = values.context.weeksLeft || 1;
+    const byId = new Map(players.map((p) => [p.id, p]));
+
+    let ordered: { id: string; dynastyValue: number | null; ageMult: number | null }[];
+    if (mode === "dynasty") {
+      const { nflDynastyBoard } = await import("./dynasty-rank.server");
+      const board = await nflDynastyBoard({ settings, values });
+      ordered = board.filter((r) => byId.has(r.id)).map((r) => ({ id: r.id, dynastyValue: r.score, ageMult: r.ageMult }));
+    } else {
+      const { rankDraftPool } = await import("./draft-ranking");
+      const pool = players.map((p) => ({ id: p.id, position: normalizeGroup(p.position ?? ""), rank: p.ppr_rank ?? 9999 }));
+      ordered = rankDraftPool(pool, values.ros, values.pool, settings).map((p) => ({ id: p.id, dynastyValue: null, ageMult: null }));
+    }
+    ordered = ordered.slice(0, limit);
+    const ids = ordered.map((o) => o.id);
+    const [bye, form] = await Promise.all([
+      byeWeeks(state.season),
+      recentForm(state.season, state.week, ids, settings, new Map(ids.map((id) => [id, normalizeGroup(byId.get(id)?.position ?? "")]))),
+    ]);
+    return ordered.map((o, i) => {
+      const p = byId.get(o.id)!;
+      const pos = normalizeGroup(p.position ?? "");
+      const ros = values.ros.get(p.id) ?? 0;
+      const replacement = values.pool[pos]?.[draftReplacementIndex(settings, pos)] ?? 0;
+      const rank = i + 1;
+      const tier = rank <= settings.teamCount ? 1 : rank <= settings.teamCount * 3 ? 2 : rank <= settings.teamCount * 7 ? 3 : 4;
+      const team = (p.nfl_team ?? "").toUpperCase();
+      return {
+        id: p.id,
+        name: p.full_name,
+        position: pos,
+        nflTeam: team,
+        injury: p.injury_status ?? "",
+        headshot: p.headshot_url ?? null,
+        rank,
+        adp: null,
+        proj: Math.round((ros / weeksLeft) * 10) / 10,
+        vor: Math.round(Math.max(0, ros - replacement) * 10) / 10,
+        tier,
+        tierLabel: TIER_LABELS[tier - 1] ?? "Depth",
+        bye: bye.get(team) ?? null,
+        form: form.get(p.id) ?? [],
+        rookieLabel: null,
+        age: p.age ?? null,
+        dynastyValue: o.dynastyValue,
+        ageMult: o.ageMult,
+        basis: mode,
+      };
+    });
+  });
+}
