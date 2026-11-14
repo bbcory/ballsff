@@ -39,6 +39,7 @@ import { InviteRefCapture, TimeZoneSync } from "@/components/time-zone-sync";
 import { SeasonFinalePrompt } from "@/components/finale/finale-banner";
 import { BracketPrompt } from "@/components/brackets/brackets-promo";
 import { ActiveLeagueProvider } from "@/lib/active-league";
+import { DraftJoinWatcher } from "@/components/draft/draft-join-watcher";
 import { DesktopRail, RAIL_PAD, useRailShown } from "@/components/desktop-rail";
 
 function NotFoundComponent() {
@@ -144,6 +145,7 @@ function RootComponent() {
         <ActivityTracker />
         <LaunchReset />
         <StaleAppReload />
+        <DraftJoinWatcher />
         <AppWorker />
         <NavProgress />
         <WarmScreens />

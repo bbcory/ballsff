@@ -570,7 +570,7 @@ export async function notifyDraftTurn(opts: {
     body: opts.onTheClock
       ? detail || "Make your pick now."
       : queued || "Get your queue set before it's your turn.",
-    path: "/draft",
+    path: `/draft?league=${opts.leagueId}`,
   });
 }
 
@@ -592,7 +592,7 @@ export async function notifyDraftState(opts: {
       opts.state === "live"
         ? "Jump in now — picks are running on the clock."
         : "Your full roster and draft grade are ready to look at.",
-    path: opts.state === "live" ? "/draft" : "/draft-recap",
+    path: opts.state === "live" ? `/draft?league=${opts.leagueId}` : "/draft-recap",
   });
 }
 
@@ -603,14 +603,14 @@ export async function notifyDraftScheduled(opts: { leagueId: string; at: string 
   if (!ids.length) return;
   const { draftTimeLabel } = await import("./draft-schedule");
   if (!opts.at) {
-    await notify(ids, "draft_reminders", { title: `${league}: draft time removed`, body: "The commissioner will set a new time.", path: "/draft" });
+    await notify(ids, "draft_reminders", { title: `${league}: draft time removed`, body: "The commissioner will set a new time.", path: `/draft?league=${opts.leagueId}` });
     return;
   }
   const when = `${draftTimeLabel(opts.at, "America/New_York")} ET`;
   await notify(ids, "draft_reminders", {
     title: opts.previous ? `${league} draft moved to ${when}` : `${league} draft: ${when}`,
     body: `${opts.autoStart ? "It starts automatically then." : "Be there when the commissioner starts it."} Set your queue and run a mock before then.`,
-    path: "/draft",
+    path: `/draft?league=${opts.leagueId}`,
   });
 }
 
@@ -626,7 +626,7 @@ export async function notifyDraftReminder(opts: { leagueId: string; at: string; 
     hour: { title: `${league} draft starts in 1 hour`, body: "Finish your queue and get somewhere you can stay for a while." },
     soon: { title: `${league} draft starts in 10 minutes`, body: "Open the draft room now." },
   }[opts.kind];
-  await notify(ids, "draft_reminders", { ...copy, path: "/draft" });
+  await notify(ids, "draft_reminders", { ...copy, path: `/draft?league=${opts.leagueId}` });
 }
 
 /** A scheduled draft couldn't start by itself: tell the commissioners why. */
@@ -637,7 +637,7 @@ export async function notifyDraftAutoStartFailed(opts: { leagueId: string; at: s
   const ids = (data ?? []).map((m) => m.user_id as string).filter(Boolean);
   if (!ids.length) return;
   const league = await leagueName(opts.leagueId);
-  await notify(ids, "draft_reminders", { title: `${league}: the draft didn't start by itself`, body: `${opts.reason} Start it from the Draft screen.`, path: "/draft" });
+  await notify(ids, "draft_reminders", { title: `${league}: the draft didn't start by itself`, body: `${opts.reason} Start it from the Draft screen.`, path: `/draft?league=${opts.leagueId}` });
 }
 
 /** A draft order lottery was drawn: everyone but whoever ran it, opening the app plays the reveal. */

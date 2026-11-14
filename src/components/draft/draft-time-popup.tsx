@@ -50,7 +50,7 @@ export function DraftTimePopup() {
 
   if (!open || open !== key || !phase) return null;
   const close = () => { markSeen(open); setOpen(null); };
-  const go = (to: "/draft" | "/dynasty-mock" | "/mock-draft" | "/") => { markSeen(open); setOpen(null); void navigate({ to }); };
+  const go = (to: "/draft" | "/dynasty-mock" | "/mock-draft" | "/") => { markSeen(open); setOpen(null); if (to === "/draft" && activeLeagueId) void navigate({ to: "/draft", search: { league: activeLeagueId } }); else void navigate({ to }); };
   const league = activeLeague?.name ?? "Your league";
   const left = at != null ? at - now : 0;
 

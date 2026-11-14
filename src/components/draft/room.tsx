@@ -3,6 +3,7 @@ import { clockLabel } from "@/lib/draft-rules";
 import { askConfirm } from "@/components/confirm-host";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { leagueSettingsQuery } from "@/lib/engine-queries";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, FastForward, ListOrdered, Pause, Play, Zap } from "lucide-react";
@@ -74,11 +75,20 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const { isSiteAdmin } = useAuth();
   const [finishing, setFinishing] = useState(false);
 
+  // Around the draft time the waiting room checks every few seconds, so it flips to the
+  // live draft as soon as the commissioner (or the auto-start) starts it.
+  const roomSettings = useQuery({ ...leagueSettingsQuery(leagueId), staleTime: 60_000 });
+  const scheduledMs = roomSettings.data?.settings.draft.scheduled_at ? Date.parse(roomSettings.data.settings.draft.scheduled_at) : NaN;
   const { data } = useQuery<DraftRoomState>({
     queryKey: ["draft-room", leagueId],
     queryFn: () => roomFn({ data: { leagueId } }),
     // Auctions move on short bid clocks, so they refresh faster.
-    refetchInterval: (q) => (q.state.data?.draft?.status === "live" ? (q.state.data?.draft?.type === "auction" ? 2000 : 5000) : 20000),
+    refetchInterval: (q) => {
+      const st = q.state.data?.draft?.status;
+      if (st === "live") return q.state.data?.draft?.type === "auction" ? 2000 : 5000;
+      const near = Number.isFinite(scheduledMs) && Date.now() >= scheduledMs - 5 * 60_000 && Date.now() <= scheduledMs + 60 * 60_000;
+      return near && st !== "complete" ? 4000 : 20000;
+    },
   });
 
   // Same room for every sport — basketball just routes actions to its own engine.

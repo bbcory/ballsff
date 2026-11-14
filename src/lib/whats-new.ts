@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Draft time now brings everyone to the right room: when your league's draft time comes or the draft starts, the app takes you straight into that league's draft room from any screen, and draft alerts always open the right league",
   "Two-speed draft clock: commissioners can give the early rounds more time and speed up the later ones, like 45 seconds for rounds 1–10 and 30 seconds after. League settings → Draft",
   "Hobby boxes: buy 10 or 20 packs at once for less BB per pack, with one guaranteed big hit inside. Tear the wrap, open the lid and pull packs out one at a time. Packs also look and rip better: shinier film, real crinkles, a silver torn edge | /cards",
   "Draft time: commissioners set the draft date and time on the Draft screen. Everyone gets a notification right away, reminders 24 hours, 1 hour and 10 minutes before, and a pop-up in the app with a countdown. Football drafts can start automatically at that time | /",

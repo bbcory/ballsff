@@ -104,7 +104,7 @@ export function ActivitySection() {
         <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto border-t border-border">
           {list.map((r) => (
             <li key={r.id}>
-              <Link to={r.path ?? "/"} onClick={() => { if (!r.read_at) void markOne(r.id); }} className="flex gap-3 px-4 py-3">
+              <Link to={(r.path ?? "/").split("?")[0] || "/"} search={((r.path ?? "").includes("?") ? Object.fromEntries(new URLSearchParams((r.path ?? "").split("?")[1] ?? "")) : {}) as never} onClick={() => { if (!r.read_at) void markOne(r.id); }} className="flex gap-3 px-4 py-3">
                 <span className={`mt-1.5 size-2 shrink-0 rounded-full ${r.read_at ? "bg-transparent" : "bg-primary"}`} />
                 <div className="min-w-0 flex-1">
                   <p className={`truncate text-sm ${r.read_at ? "text-muted-foreground" : "font-semibold"}`}>{r.title}</p>

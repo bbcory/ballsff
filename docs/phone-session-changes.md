@@ -1410,3 +1410,8 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 ## Custom pick clock fix (Nov 14, 2026)
 - The Custom clock box only saved when you tapped out of it, so tapping Save or Start straight from the box kept the old time, and the box could show an old number after settings loaded (and put it back when you left the box). Now every number you type updates the clock right away, the box always shows the saved time, and switching sec/min/hr doesn't close the keyboard. Same box everywhere: League settings (pick clock, later-rounds clock, rookie clock), draft setup, draft hub, mock setup.
 
+## Draft night fix: everyone lands in the right draft room (Nov 14, 2026)
+- Problem: draft alerts and the in-app draft pop-up opened "/draft", which shows the league you last looked at. Anyone whose app was on another league landed in that league's draft room, and anyone sitting in a mock never saw the pop-up (it hid on the mock screens). The waiting room also only checked for a start every 20 seconds.
+- Now: every draft alert opens that league's room (/draft?league=…), and opening it switches you to that league. When a league's draft time comes, or its draft goes live, the app shows "It's draft time — <league>" for 2 seconds and takes you into that league's room from any screen (mocks, Cards, Scores, other leagues). Once per draft time and once more when it actually starts. If you leave a live draft, a "Draft is live — Join" bar stays at the top.
+- The waiting room checks every 4 seconds around the draft time, so it switches to the live draft right after it starts.
+
