@@ -289,16 +289,20 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
           <TeamTab slots={slots} teams={teams} picks={rows} grades={grades} myTeamId={myTeamId} />
         ) : tab === "results" ? (
           <Results session={session} onAgain={restart} setupPath={setupPath} />
-        ) : (
-          <PlayerList
-            note={`${session.mode === "dynasty" ? "Dynasty" : "Redraft"} board · ${session.superflex ? "superflex" : "1QB"}${session.sameAsDraftRoom ? " · same as your draft room" : ""}`}
-            board={board}
-            positions={positions}
-            queue={session.queue}
-            onQueueToggle={(pid) => setSession((s) => toggleQueue(s, pid, nowIso()))}
-            myTurn={myTurn && !session.auto}
-            onDraft={(p) => setConfirming(p)}
-          />
+        ) : null}
+        {/* Players stays mounted so its scroll spot, search and filter survive a trip to Board or Team. */}
+        {!done && (
+          <div className={tab === "players" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+            <PlayerList
+              note={`${session.mode === "dynasty" ? "Dynasty" : "Redraft"} board · ${session.superflex ? "superflex" : "1QB"}${session.sameAsDraftRoom ? " · same as your draft room" : ""}`}
+              board={board}
+              positions={positions}
+              queue={session.queue}
+              onQueueToggle={(pid) => setSession((s) => toggleQueue(s, pid, nowIso()))}
+              myTurn={myTurn && !session.auto}
+              onDraft={(p) => setConfirming(p)}
+            />
+          </div>
         )}
       </div>
 

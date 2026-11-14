@@ -434,16 +434,20 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
           </div>
         ) : tab === "team" ? (
           <TeamTab slots={data.slots} teams={data.teams} picks={data.picks} grades={data.grades} myTeamId={data.myTeamId} />
-        ) : (
-          <PlayerList
-            note={(data.sport ?? "nfl") === "nfl" ? boardNote(data.board, data.slots) : undefined}
-            board={data.board}
-            positions={data.positions}
-            queue={queue}
-            onQueueToggle={toggleQueue}
-            myTurn={myTurn}
-            onDraft={(p) => setConfirming(p)}
-          />
+        ) : null}
+        {/* Players stays mounted so its scroll spot, search and filter survive a trip to Board or Team. */}
+        {draft && (
+          <div className={tab === "players" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+            <PlayerList
+              note={(data.sport ?? "nfl") === "nfl" ? boardNote(data.board, data.slots) : undefined}
+              board={data.board}
+              positions={data.positions}
+              queue={queue}
+              onQueueToggle={toggleQueue}
+              myTurn={myTurn}
+              onDraft={(p) => setConfirming(p)}
+            />
+          </div>
         )}
       </div>
 
