@@ -17,6 +17,8 @@ import { leagueSettingsQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import type { DraftRoomTeam } from "@/lib/draft-room.functions";
 
 import { SLOW_CLOCK_SECONDS, clockLabel, clockPlanLabel, lateClockOf } from "@/lib/draft-rules";
+import { countdownText, draftTimeLabel } from "@/lib/draft-schedule";
+import { useNow } from "@/components/draft/draft-time-card";
 import { minDraftRounds, rosterSize } from "@/lib/league-settings";
 
 const BID_SECONDS_CHOICES = [10, 15, 20, 30, 45, 60];
@@ -94,6 +96,8 @@ export function DraftSetup({
               ? "Set the order, pick the rounds and clock, then start the draft."
               : "The commissioner sets the order and starts the draft."}
         </p>
+
+        {!isDynasty && st?.draft.scheduled_at && <DraftStartBanner at={st.draft.scheduled_at} auto={Boolean(st.draft.auto_start)} isCommish={isCommish} plan={`${Math.max(minRounds, st.draft.rounds)} rounds · ${clockPlanLabel(st.draft.seconds_per_pick, Math.max(minRounds, st.draft.rounds), st.draft.late_clock)}`} />}
 
         {isCommish && allowAuction && !isDynasty && (
           <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-surface-2 p-1">
@@ -323,3 +327,38 @@ function LotteryCard({ teamCount, currentOrder }: { teamCount: number; currentOr
     </div>
   );
 }
+
+/**
+ * When the draft starts, on the setup screen: a countdown when it starts by itself, or a
+ * clear note once the time has passed (the auto-start only fires within 30 minutes).
+ */
+function DraftStartBanner({ at, auto, isCommish, plan }: { at: string; auto: boolean; isCommish: boolean; plan: string }) {
+  const atMs = Date.parse(at);
+  const now = useNow(Number.isFinite(atMs) ? atMs : null);
+  if (!Number.isFinite(atMs)) return null;
+  const left = atMs - now;
+  const when = draftTimeLabel(at);
+  const missed = left < -30 * 60_000;
+  return (
+    <div className={`mt-3 rounded-xl border px-3 py-2.5 ${missed ? "border-warning/50 bg-warning/10" : "border-primary/40 bg-primary/10"}`}>
+      {missed ? (
+        <>
+          <p className="text-sm font-bold text-warning">The draft time ({when}) has passed</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{isCommish ? "Set a new time in League settings → Draft to start it automatically, or press Start below to start now." : "Waiting for the commissioner to start it or set a new time."}</p>
+        </>
+      ) : left > 0 ? (
+        <>
+          <p className="text-sm font-bold">{auto ? "Starts automatically" : "Draft time"} · {when}</p>
+          <p className="num mt-0.5 text-[12px] font-semibold text-primary">in {countdownText(left)}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{auto ? `Everyone in the app is brought here when it starts. It uses League settings: ${plan}.${isCommish ? " The choices below are only for starting it yourself now." : ""}` : isCommish ? "You start it when everyone's here. Turn on Start automatically in League settings → Draft to have it start on time by itself." : "The commissioner starts it."}</p>
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-bold">{auto ? "Starting now…" : "It's draft time"}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{auto ? "The draft is starting. This screen switches to the draft in a few seconds." : isCommish ? "Press Start below when everyone's here." : "Waiting for the commissioner to start it."}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
