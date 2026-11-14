@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { applyLatestReveal, runDraftOrderLottery } from "@/lib/draft-reveal.functions";
 import { ReplayRevealButton, useLatestReveal } from "@/components/draft/order-reveal";
+import { PickSwapButton } from "@/components/draft/pick-swap";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueSettingsQuery, teamOwnersQuery } from "@/lib/engine-queries";
@@ -193,6 +194,8 @@ export function DraftSetup({
 
       {!isDynasty && isCommish && <LotteryCard teamCount={teams.length} currentOrder={initial} />}
       {!isDynasty && !isCommish && <div className="mt-3"><ReplayRevealButton /></div>}
+
+      {!isDynasty && <PickSwapButton className="mt-3 w-full" />}
 
       <section className="mt-3">
         <h3 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Draft order</h3>

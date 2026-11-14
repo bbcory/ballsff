@@ -20,6 +20,8 @@ import { TeamLogo } from "@/components/league/identity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { QueueList } from "@/components/draft/queue-panel";
 import { PlayerHead, PosChip } from "@/components/draft/shared";
+import { PickSwapButton } from "@/components/draft/pick-swap";
+import { pickSwapQuery } from "@/lib/startup-picks.functions";
 
 type PickSlot = { round: number; pickInRound: number; overall: number; playerName: string | null; position: string | null };
 
@@ -66,15 +68,19 @@ export function PreDraftTeam() {
   const auction = type === "auction";
 
   // Real pick rows once the draft exists (they carry trades of picks); otherwise worked out from your slot.
+  const swap = useQuery(pickSwapQuery(leagueId ?? null));
   const myPicks: PickSlot[] = useMemo(() => {
     const rows = (room.data?.picks ?? []).filter((p) => p.teamId === myTeamId);
     if (rows.length) return rows.map((p) => ({ round: p.round, pickInRound: p.pickInRound, overall: p.overall, playerName: p.playerName, position: p.position }));
+    // Startup picks with trades applied, every sport.
+    const traded = (swap.data?.picks ?? []).filter((p) => p.currentTeamId === myTeamId);
+    if (traded.length) return traded.map((p) => ({ round: p.round, pickInRound: p.inRound, overall: p.overall, playerName: null, position: null }));
     // Dynasty startup picks traded before the draft.
     const startup = (room.data?.startupPicks ?? []).filter((p) => p.currentTeamId === myTeamId);
     if (startup.length) return startup.map((p) => ({ round: p.round, pickInRound: p.inRound, overall: p.overall, playerName: null, position: null }));
     if (!slot || !teamCount || auction) return [];
     return picksFromSlot(slot, teamCount, rounds, type !== "linear");
-  }, [room.data, myTeamId, slot, teamCount, rounds, type, auction]);
+  }, [room.data, swap.data, myTeamId, slot, teamCount, rounds, type, auction]);
 
   const boardById = useMemo(() => new Map((room.data?.board ?? []).map((p) => [p.id, p])), [room.data]);
   const taken = useMemo(() => new Set((room.data?.picks ?? []).map((p) => p.playerId).filter(Boolean) as string[]), [room.data]);
@@ -161,6 +167,7 @@ export function PreDraftTeam() {
       </div>
 
       {/* ---- Your picks ---- */}
+      <PickSwapButton className="w-full" />
       {myPicks.length > 0 && (
         <section className="rounded-2xl border border-border bg-card p-3">
           <div className="mb-2 flex items-baseline justify-between">

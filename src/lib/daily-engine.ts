@@ -54,6 +54,18 @@ export function teamForPick(order: string[], overall: number) {
   return order[round % 2 === 0 ? i : n - 1 - i]!;
 }
 
+/**
+ * Who makes a pick once startup picks may have been traded: the snake team for
+ * that pick, unless "round:originalTeamId" in `owners` says the pick moved
+ * (startup_pick_owners). Round is 1-based; `overall` is 0-based like teamForPick.
+ */
+export function pickOwnerFor(order: string[], overall: number, owners?: Record<string, string> | null) {
+  const team = teamForPick(order, overall);
+  if (!owners || !order.length) return team;
+  const round = Math.floor(overall / order.length) + 1;
+  return owners[`${round}:${team}`] ?? team;
+}
+
 export function weekOf(start: string | null, day: string) {
   if (!start) return 1;
   const ms = Date.parse(day) - Date.parse(start);

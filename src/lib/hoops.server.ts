@@ -25,7 +25,7 @@ import { easternDayKey, shiftDate } from "./sports-config";
 import { AVG_GAMES_PER_WEEK, HOOPS_WIN, availabilityOf, bestLineup, cappedGames, countsAsStart, startsOverCap, positionLabel, positionRanks, projectLine, rosterStrength, seasonFactor, strengthScores, todayFactor, type Availability } from "./hoops-model";
 import { collegeTeamAssetId, currentSeason, espnBase, headshotFor, mapPositions as feedPositions, parseSummary, probablesFrom, rosterAthletes, seasonAverages, seasonStartFloor } from "./daily-feeds.server";
 import { dvpGroup } from "./lab-daily";
-import { autoLineup, dayAdjusted, expandSlots, lineupLockMode, playValue, rosterCap, scaleLine, teamForPick, weekDays, weekOf, type HoopsPlayer, type Lineup } from "./daily-engine";
+import { autoLineup, dayAdjusted, expandSlots, lineupLockMode, pickOwnerFor, playValue, rosterCap, scaleLine, teamForPick, weekDays, weekOf, type HoopsPlayer, type Lineup } from "./daily-engine";
 // Re-exported so existing importers of hoops.server keep working.
 export { dayAdjusted, playValue, type HoopsPlayer };
 import { categoryOdds, matchupWinChance } from "./category-odds";
@@ -906,10 +906,17 @@ export async function sweepHoopsDraftClock(leagueId: string) {
   await advanceDraft(b);
 }
 
+/** Traded startup picks (startup_pick_owners), only for the startup draft; rookie drafts use their own pick table. */
+async function startupOwnersFor(leagueId: string, s: { draft_kind?: string | null }) {
+  if (s.draft_kind === "rookie") return null;
+  return (await import("./startup-picks.server")).startupOwners(leagueId).catch(() => null);
+}
+
 async function advanceDraft(b: Bundle, pool?: HoopsPlayer[]) {
   const { conn, state, league, teams } = b;
   if (state.status !== "drafting") return state;
   let s = state;
+  const owners = await startupOwnersFor(league.id, state);
   const total = s.draft_order.length * s.rounds;
   // Autopick any expired clocks (lazy, whenever someone looks at the room).
   let ordered: HoopsPlayer[] | null = null;
@@ -917,7 +924,7 @@ async function advanceDraft(b: Bundle, pool?: HoopsPlayer[]) {
     pool = pool ?? (await loadPool(conn, b.weights, b.sport));
     ordered = ordered ?? (await draftPool({ ...b, state: s }, pool));
     const taken = new Set(((await conn.from("fantasy_rosters").select("player_id").eq("league_id", league.id)).data ?? []).map((r: any) => r.player_id));
-    const onClock = teamForPick(s.draft_order, s.current_pick);
+    const onClock = pickOwnerFor(s.draft_order, s.current_pick, owners);
     const q: string[] = ((s.queues ?? {}) as Record<string, string[]>)[onClock] ?? [];
     const okIds = new Set(ordered.map((p) => p.id));
     // College: never autopick a second Team Offense onto one roster.
@@ -1022,7 +1029,7 @@ export async function makeHoopsPick(leagueId: string, userId: string, playerId: 
   const s = await advanceDraft(b);
   if (s.status !== "drafting") throw new Error("The draft isn't running.");
   if (s.paused) throw new Error("The draft is paused.");
-  const onClock = teamForPick(s.draft_order, s.current_pick);
+  const onClock = pickOwnerFor(s.draft_order, s.current_pick, await startupOwnersFor(leagueId, s));
   const mine = Boolean(onClock) && (await (await import("./team-access.server")).managesTeam(onClock!, userId, b.teams.find((t) => t.id === onClock)?.owner_user_id));
   if (!mine && !(await isCommish(leagueId, userId))) throw new Error("You're not on the clock.");
   const { data: taken } = await b.conn.from("fantasy_rosters").select("id").eq("league_id", leagueId).eq("player_id", playerId).maybeSingle();
@@ -1762,7 +1769,7 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
     order: state.draft_order as string[],
     rounds: state.rounds as number,
     currentPick: state.current_pick as number,
-    onClock: state.status === "drafting" && state.draft_order.length ? teamForPick(state.draft_order, state.current_pick) : null,
+    onClock: state.status === "drafting" && state.draft_order.length ? pickOwnerFor(state.draft_order, state.current_pick, await startupOwnersFor(leagueId, state)) : null,
     expiresAt: state.pick_expires_at as string | null,
     seconds: state.seconds_per_pick as number,
     picks: (picks ?? []).map((p: any) => ({ ...p, player: poolMap.get(p.player_id) ?? null })),
@@ -2266,7 +2273,7 @@ export async function getHoopsDraftRoom(leagueId: string, userId: string) {
           rounds: s.rounds,
           secondsPerPick: s.seconds_per_pick,
           currentOverallPick: drafting ? s.current_pick + 1 : null,
-          currentTeamId: drafting && s.current_pick < total ? teamForPick(s.draft_order, s.current_pick) : null,
+          currentTeamId: drafting && s.current_pick < total ? pickOwnerFor(s.draft_order, s.current_pick, await startupOwnersFor(leagueId, s)) : null,
           pickExpiresAt: s.pick_expires_at,
           startedAt: null,
           completedAt: null,
@@ -2339,8 +2346,9 @@ export async function simulateRestOfHoopsDraft(leagueId: string) {
   let made = 0;
   const teamOffense = new Set<string>();
   if (b.sport === "ncaaf") for (const [team, ids] of await rosters(b.conn, leagueId)) if (ids.some((id) => id.startsWith("T"))) teamOffense.add(team);
+  const owners = await startupOwnersFor(leagueId, s);
   while (s.current_pick < total) {
-    const onClock = teamForPick(s.draft_order, s.current_pick);
+    const onClock = pickOwnerFor(s.draft_order, s.current_pick, owners);
     const best = ordered.find((p) => !taken.has(p.id) && !(b.sport === "ncaaf" && p.id.startsWith("T") && teamOffense.has(onClock)))?.id;
     if (best?.startsWith("T") && b.sport === "ncaaf") teamOffense.add(onClock);
     if (!best) break;

@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Trade draft picks in any league before (and during) its first draft: tap Trade draft picks on My Team or the Draft screen, pick a team and swap any picks 1 for 1, 2 for 2 and so on, rounds don't have to match. Works for redraft, keeper and dynasty, football and basketball, hockey and baseball | /my-team",
   "Close a pack mid-opening and nothing is lost: it waits on the Packs page under Finish opening with the exact same cards, so you can reopen it any time (great for screen recording the whole rip). Gift packs from BB Sports now show up on the Packs page too | /cards?view=packs",
   "Pack opening rebuilt: the tear follows your finger with foil shards flying, cards rise out of the wrapper, and your best card comes last in a slow roll. The summary shows what the pack did for your Player Cards. Plus free packs for 7-day streaks, matchup wins, Live Picks runs and sweeping the daily Games | /cards?view=packs",
   "Team and Player packs: open a pack of just one team (3 a day per sport) or just one player (2 a day), and Regular packs go to 5 a day. Your Binder can now be searched, sorted, and viewed by player to see whose Player Card is worth getting | /cards?view=packs",

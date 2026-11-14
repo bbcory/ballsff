@@ -3,8 +3,10 @@
  * startup_pick_owners (round + original team → current team; migration 0233)
  * and applied when startDraft lays out the board; during the draft the
  * board's own rows (draft_picks_v2.team_id) are moved too, and the table keeps
- * the trade so a restarted draft still has it. Only dynasty
- * football leagues whose startup draft hasn't finished have startup picks.
+ * the trade so a restarted draft still has it. Every league has startup
+ * picks until its first (startup) draft is finished — redraft, keeper or
+ * dynasty, football or the daily sports (whose draft reads the owners live via
+ * hoops.server pickOwnerFor). Auction drafts have no picks to trade.
  */
 import { isStartupPick, parseStartupPick, snakeOverall, startupPickKey, startupPickLabel, type TradeMove, startupBalanceProblem } from "./startup-picks";
 
@@ -24,15 +26,24 @@ export interface StartupPick {
   label: string;
 }
 
+type FootballDraft = { id: string; kind: string; status: string; type: string; rounds: number; current_overall_pick: number };
+type DailyDraft = { status: string; draft_kind: string | null; draft_order: string[]; rounds: number; current_pick: number };
+
 /** Is the league before or inside its startup draft (picks tradable, balance rule on)? */
-export async function startupWindow(leagueId: string) {
+export async function startupWindow(leagueId: string): Promise<{ open: boolean; draft: FootballDraft | null; daily: DailyDraft | null }> {
   const db = await admin();
-  const [{ data: league }, { data: draft }] = await Promise.all([
-    db.from("leagues").select("league_format, sport").eq("id", leagueId).maybeSingle(),
-    db.from("drafts").select("id, kind, status, type, rounds, current_overall_pick").eq("league_id", leagueId).maybeSingle(),
-  ]);
-  const open = league?.league_format === "dynasty" && (league.sport ?? "nfl") === "nfl" && (!draft || (draft.kind !== "rookie" && draft.status !== "complete"));
-  return { open: Boolean(open), draft: draft as { id: string; kind: string; status: string; type: string; rounds: number; current_overall_pick: number } | null };
+  const { data: league } = await db.from("leagues").select("league_format, sport").eq("id", leagueId).maybeSingle();
+  if (!league) return { open: false, draft: null, daily: null };
+  const { isDailySport } = await import("./fantasy-sports");
+  if (isDailySport(league.sport)) {
+    const { data: hl } = await db.from("hoops_leagues").select("status, draft_kind, draft_order, rounds, current_pick").eq("league_id", leagueId).maybeSingle();
+    const st = hl as DailyDraft | null;
+    const open = !st || st.status === "predraft" || (st.status === "drafting" && st.draft_kind !== "rookie");
+    return { open, draft: null, daily: st };
+  }
+  const { data: draft } = await db.from("drafts").select("id, kind, status, type, rounds, current_overall_pick").eq("league_id", leagueId).maybeSingle();
+  const open = !draft || (draft.kind !== "rookie" && draft.status !== "complete");
+  return { open: Boolean(open), draft: draft as FootballDraft | null, daily: null };
 }
 
 async function pickOwners(leagueId: string): Promise<Record<string, string>> {
@@ -49,6 +60,17 @@ export async function listStartupPicks(leagueId: string): Promise<StartupPick[]>
   const w = await startupWindow(leagueId);
   if (!w.open || w.draft?.type === "auction") return [];
   const db = await admin();
+  // Daily sports while drafting: the order is fixed in hoops_leagues; owners are read live.
+  if (w.daily?.status === "drafting" && w.daily.draft_order?.length) {
+    const order = w.daily.draft_order, n = order.length, owners = await pickOwners(leagueId);
+    const out: StartupPick[] = [];
+    for (let i = 0; i < n * (w.daily.rounds || 1); i++) {
+      const round = Math.floor(i / n) + 1, inRound = (i % n) + 1;
+      const original = order[round % 2 === 1 ? inRound - 1 : n - inRound]!;
+      out.push({ id: startupPickKey(round, original), round, inRound, overall: i + 1, originalTeamId: original, currentTeamId: owners[`${round}:${original}`] ?? original, used: i < w.daily.current_pick, label: startupPickLabel(round, inRound) });
+    }
+    return out;
+  }
   if (w.draft) {
     const { data: rows } = await db.from("draft_picks_v2").select("round, pick_in_round, overall_pick, team_id, player_id").eq("draft_id", w.draft.id).order("overall_pick");
     const { data: teams } = await db.from("teams_v2").select("id, draft_slot").eq("league_id", leagueId);

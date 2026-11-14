@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoLineup, dayAdjusted, lineupLockMode, playValue, rosterCap, teamForPick, weekDays, weekOf, type HoopsPlayer } from "../src/lib/daily-engine";
+import { autoLineup, dayAdjusted, lineupLockMode, pickOwnerFor, playValue, rosterCap, teamForPick, weekDays, weekOf, type HoopsPlayer } from "../src/lib/daily-engine";
 
 const player = (o: Partial<HoopsPlayer>): HoopsPlayer => ({ id: "p", name: "P", team: "BOS", positions: ["C"], headshot: null, injury: null, avg: {}, proj: 10, value: 10, gp: 50, age: null, experience: null, rank: 1, ...o });
 
@@ -50,5 +50,15 @@ describe("daily engine lineups and values", () => {
     expect(playValue("nba", { proj: 30, gp: 1, positions: ["C"] })).toBe(30);
     expect(playValue("mlb", { proj: 15, gp: 30, positions: ["SP"] })).toBeLessThan(15 * 0.2);
     expect(playValue("mlb", { proj: 3, gp: 140, positions: ["OF"] })).toBeGreaterThan(2.5);
+  });
+});
+
+describe("pickOwnerFor (traded startup picks)", () => {
+  it("hands a traded pick to its new owner and leaves the rest alone", () => {
+    const order = ["a", "b", "c"];
+    // b's round-2 pick (overall index 4) went to c; a's round-1 pick went to b.
+    const owners = { "2:b": "c", "1:a": "b" };
+    expect([0, 1, 2, 3, 4, 5].map((n) => pickOwnerFor(order, n, owners))).toEqual(["b", "b", "c", "c", "c", "a"]);
+    expect(pickOwnerFor(order, 4, null)).toBe("b");
   });
 });

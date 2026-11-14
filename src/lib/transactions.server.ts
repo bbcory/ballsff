@@ -376,10 +376,11 @@ export async function tradeWindow(leagueId: string) {
   // The deadline only applies while a season is being played: before and
   // during a startup draft, and through a dynasty offseason, trades stay open.
   let offseason = false;
-  if (deadline > 0 && week > deadline && settings.format === "dynasty") {
+  if (deadline > 0 && week > deadline) {
     const [{ startupWindow }, { getSeasonStage }] = await Promise.all([import("./startup-picks.server"), import("./dynasty.server")]);
-    offseason = (await startupWindow(leagueId)).open || (await getSeasonStage(leagueId).catch(() => "in_season")) !== "in_season";
-    if (!offseason) {
+    // Any league before or during its first draft (pick swaps), and dynasty offseasons.
+    offseason = (await startupWindow(leagueId)).open || (settings.format === "dynasty" && (await getSeasonStage(leagueId).catch(() => "in_season")) !== "in_season");
+    if (!offseason && settings.format === "dynasty") {
       const db = await admin();
       const { data: lg } = await db.from("leagues").select("status").eq("id", leagueId).maybeSingle();
       offseason = lg?.status === "complete";

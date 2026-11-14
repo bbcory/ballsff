@@ -159,8 +159,8 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
       note: s?.note ?? "",
     };
   });
-  // Startup draft picks (dynasty, before/while the startup runs) come first.
-  if (!isDailySport(league.sport)) {
+  // Startup draft picks (any league, before/while its first draft runs) come first.
+  {
     const startup = await (await import("./startup-picks.server")).listStartupPicks(leagueId).catch(() => []);
     const names = new Map(teams.map((t) => [t.id, t.abbr || t.name]));
     for (const p of startup) {
