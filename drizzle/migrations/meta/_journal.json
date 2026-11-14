@@ -1681,6 +1681,13 @@
       "when": 1794563592832,
       "tag": "0238_pack_resume_and_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1794628264004,
+      "tag": "0239_apply_pending_0238",
+      "breakpoints": true
     }
   ]
 }

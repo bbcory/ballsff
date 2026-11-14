@@ -7588,15 +7588,66 @@ export type Database = {
         }
         Relationships: []
       }
+      pack_gifts: {
+        Row: {
+          all_floor: boolean
+          created_at: string
+          created_by: string | null
+          floor: string | null
+          id: string
+          kind: string | null
+          note: string
+          opened_at: string | null
+          pack_id: string | null
+          pack_type: string
+          target: string
+          target_label: string
+          user_id: string
+        }
+        Insert: {
+          all_floor?: boolean
+          created_at?: string
+          created_by?: string | null
+          floor?: string | null
+          id?: string
+          kind?: string | null
+          note?: string
+          opened_at?: string | null
+          pack_id?: string | null
+          pack_type?: string
+          target?: string
+          target_label?: string
+          user_id: string
+        }
+        Update: {
+          all_floor?: boolean
+          created_at?: string
+          created_by?: string | null
+          floor?: string | null
+          id?: string
+          kind?: string | null
+          note?: string
+          opened_at?: string | null
+          pack_id?: string | null
+          pack_type?: string
+          target?: string
+          target_label?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pack_opens: {
         Row: {
           created_at: string
           day: string
           free: boolean
+          gift_id: string | null
           id: string
           pack_type: string
           price: number
           results: Json
+          reveal: Json | null
+          revealed_at: string | null
           set_id: string
           sport: string
           target: string
@@ -7606,10 +7657,13 @@ export type Database = {
           created_at?: string
           day: string
           free?: boolean
+          gift_id?: string | null
           id?: string
           pack_type?: string
           price?: number
           results?: Json
+          reveal?: Json | null
+          revealed_at?: string | null
           set_id: string
           sport: string
           target?: string
@@ -7619,10 +7673,13 @@ export type Database = {
           created_at?: string
           day?: string
           free?: boolean
+          gift_id?: string | null
           id?: string
           pack_type?: string
           price?: number
           results?: Json
+          reveal?: Json | null
+          revealed_at?: string | null
           set_id?: string
           sport?: string
           target?: string
@@ -12761,6 +12818,22 @@ export type Database = {
           _runs: Json
           _set: string
           _sport: string
+          _uid: string
+        }
+        Returns: Json
+      }
+      pack_commit_gift: {
+        Args: {
+          _cards: Json
+          _day: string
+          _dupe: Json
+          _gift: string
+          _mult: Json
+          _runs: Json
+          _set: string
+          _sport: string
+          _target: string
+          _type: string
           _uid: string
         }
         Returns: Json
