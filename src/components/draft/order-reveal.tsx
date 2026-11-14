@@ -148,7 +148,7 @@ export function RevealShow({ reveal, onClose, leagueName = null }: { reveal: Dra
       {phase === "board" ? (
         <Board entries={reveal.entries} onClose={onClose} />
       ) : (
-        <div className="relative flex flex-1 flex-col items-center justify-center px-6">
+        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6">
           {phase === "intro" && (
             <div className="reveal-pop text-center">
               <Crown className="mx-auto h-12 w-12 text-dynasty" />
@@ -168,11 +168,12 @@ export function RevealShow({ reveal, onClose, leagueName = null }: { reveal: Dra
           )}
 
           {shown.length > 0 && (
-            <ul className="absolute inset-x-4 bottom-[max(env(safe-area-inset-bottom),16px)] max-h-40 space-y-1 overflow-hidden">
-              {shown.slice(0, 4).map((e) => (
+            <ul className="mt-5 w-full max-w-[340px] space-y-1 pb-[max(env(safe-area-inset-bottom),16px)]">
+              {shown.slice(0, 3).map((e) => (
                 <li key={e.teamId} className="flex items-center gap-2 rounded-lg border border-border bg-surface-2/70 px-3 py-1.5 text-xs">
                   <span className="num w-7 font-bold text-dynasty">#{e.pick}</span>
                   <span className="min-w-0 flex-1 truncate font-semibold">{e.teamName}</span>
+                  <span className="max-w-[40%] truncate text-muted-foreground">{e.ownerName ?? "Open team"}</span>
                 </li>
               ))}
             </ul>
@@ -186,40 +187,47 @@ export function RevealShow({ reveal, onClose, leagueName = null }: { reveal: Dra
 function Envelope({ entry, open }: { entry: RevealEntry; open: boolean }) {
   const move = slotMove(entry);
   return (
-    <div key={entry.teamId} className="reveal-slide-in w-full max-w-xs text-center">
-      <p className="mb-3 font-display text-4xl font-black text-dynasty">#{entry.pick}</p>
-      <div className="relative h-56 [perspective:900px]">
-        {/* card rising from the envelope */}
-        <div
-          className={`absolute inset-x-4 top-4 z-10 flex flex-col items-center rounded-2xl border border-dynasty/60 bg-surface-2 px-4 py-5 shadow-xl transition-all duration-700 ${
-            open ? "-translate-y-14 opacity-100" : "translate-y-8 opacity-0"
-          }`}
-        >
-          <TeamLogo name={entry.teamName} path={entry.logoUrl} size={64} />
-          <p className="mt-3 line-clamp-2 font-display text-xl font-black uppercase leading-tight">{entry.teamName}</p>
-          <p className="mt-0.5 truncate text-sm font-semibold text-muted-foreground">{entry.ownerName ?? "Open team"}</p>
-          {entry.oddsTop > 0 && <p className="mt-1 text-[11px] text-muted-foreground">{entry.oddsTop}% odds at #1</p>}
-          {move !== 0 && (
-            <p className={`mt-1 text-xs font-bold ${move > 0 ? "text-primary" : "text-destructive"}`}>
-              {move > 0 ? `▲ Jumped ${move}` : `▼ Slid ${-move}`}
-            </p>
-          )}
-        </div>
-        {/* envelope body */}
-        <div className="absolute inset-x-0 bottom-0 z-20 h-32 rounded-b-2xl rounded-t-md border border-dynasty/50 bg-surface shadow-2xl">
-          <div className="absolute inset-0 flex items-end justify-center pb-3">
-            <Crown className="h-6 w-6 text-dynasty" />
+    <div key={entry.teamId} className="reveal-slide-in relative w-full max-w-[340px]" style={{ minHeight: 300 }}>
+      {/* Sealed envelope: sinks away as the card comes out, so nothing covers the card. */}
+      <div
+        className={`absolute inset-x-2 top-12 transition-all duration-500 ${open ? "translate-y-10 scale-95 opacity-0" : "opacity-100"}`}
+        aria-hidden={open}
+      >
+        <div className="relative h-52 overflow-hidden rounded-2xl border border-dynasty/60 bg-surface-2 shadow-2xl">
+          <div className="absolute inset-x-0 top-0 h-28 border-b border-dynasty/40 bg-surface" style={{ clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
+          <div className="absolute left-1/2 top-[5.25rem] flex h-16 w-16 -translate-x-1/2 items-center justify-center rounded-full border-2 border-dynasty bg-background shadow-lg">
+            <Crown className="h-7 w-7 text-dynasty" />
           </div>
-        </div>
-        {/* flap */}
-        <div
-          className="absolute inset-x-0 bottom-[7.5rem] z-30 h-16 origin-bottom transition-transform duration-500"
-          style={{ transform: open ? "rotateX(180deg)" : "rotateX(0deg)", transformStyle: "preserve-3d" }}
-        >
-          <div className="h-full w-full border border-dynasty/50 bg-surface" style={{ clipPath: "polygon(0 100%, 50% 0, 100% 100%)" }} />
+          <p className="absolute inset-x-0 bottom-4 text-center font-display text-3xl font-black text-dynasty">Pick #{entry.pick}</p>
         </div>
       </div>
-      {entry.pick === 1 && open && <p className="reveal-pop mt-4 font-display text-lg font-black uppercase tracking-widest text-dynasty">👑 On the clock first</p>}
+      {/* The card: fully on top once opened. */}
+      <div
+        className={`relative z-10 transition-all duration-700 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-16 opacity-0"}`}
+      >
+        <div className="rounded-[22px] p-[2px] shadow-2xl" style={{ background: "linear-gradient(145deg, color-mix(in oklab, var(--color-dynasty) 95%, white), color-mix(in oklab, var(--color-dynasty) 35%, transparent) 45%, var(--color-dynasty))" }}>
+          <div className="relative overflow-hidden rounded-[20px] bg-surface px-5 pb-5 pt-4 text-center">
+            <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at top, color-mix(in oklab, var(--color-dynasty) 22%, transparent), transparent 70%)" }} />
+            <div className="relative flex items-center justify-between">
+              <span className="rounded-full border border-dynasty/60 bg-dynasty/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-dynasty">{entry.pick === 1 ? "First overall" : "Pick"}</span>
+              <span className="num font-display text-4xl font-black leading-none text-dynasty">#{entry.pick}</span>
+            </div>
+            <div className="relative mx-auto mt-3 w-fit rounded-full p-1 ring-2 ring-dynasty/50">
+              <TeamLogo name={entry.teamName} path={entry.logoUrl} size={84} />
+            </div>
+            <p className="relative mt-3 line-clamp-2 font-display text-2xl font-black uppercase leading-tight tracking-wide">{entry.teamName}</p>
+            <div className="relative mx-auto mt-3 h-px w-24 bg-gradient-to-r from-transparent via-dynasty/70 to-transparent" />
+            <p className="relative mt-3 text-[10px] font-bold uppercase tracking-[0.25em] text-muted-foreground">Manager</p>
+            <p className="relative mt-0.5 break-words text-lg font-bold leading-snug">{entry.ownerName ?? "Open team"}</p>
+            {(entry.oddsTop > 0 || move !== 0) && (
+              <div className="relative mt-3 flex flex-wrap justify-center gap-1.5">
+                {entry.oddsTop > 0 && <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">{entry.oddsTop}% odds at #1</span>}
+                {move !== 0 && <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${move > 0 ? "bg-primary/15 text-primary" : "bg-destructive/15 text-destructive"}`}>{move > 0 ? `▲ Jumped ${move}` : `▼ Slid ${-move}`}</span>}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
