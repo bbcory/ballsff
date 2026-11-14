@@ -1276,3 +1276,9 @@ Seen in the recording: ~2 s sitting on "Getting your cards…" after every rip; 
 - `store-kit-canvas.ts`: `renderCreative` (search = three words + three phones inside the safe area; header = one idea over one dimmed screen; JPEG, no alpha).
 - `/admin/store`: creative asset cards with a safe-area overlay, the preview-video shot list, iPad size.
 - `tests/store-kit.test.ts`, `docs/app-store-listing.md` updated.
+
+## 2026-11-13 (evening) — Quieter mint and serial on the cards (phone session)
+
+- `card-print.ts` `drawPlayerOverlay`: mint number in the top-right is a smaller hallmark (`Nº 27`, no zero padding, 18px, softer white; Mint 1 keeps the soft gold tint and a smaller "1" seal); owner line smaller/softer. MINT removed from the bottom stat row (it was shown twice), so the row is BEST · XP · SET CARDS, centered.
+- `card-print.ts` `drawSetPrint` and `card-print-types.ts` `topPlate`: Set Card serial (e.g. `012 / 50`) is 14px and softer; serial 1 keeps the gold tint.
+- Pack odds checked the same evening: no change to odds or pack code since the expansion; the dry streak was luck (he pulled one right after).

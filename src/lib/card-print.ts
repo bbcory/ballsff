@@ -113,17 +113,17 @@ export function teamStripes(spec: Pick<CardArtSpec, "teamColor">): [string, stri
 export function drawPlayerOverlay(g: Ctx, spec: CardArtSpec) {
   const m = MATERIALS[spec.tier];
   const mint1 = spec.mint === 1;
-  const hm = mint1 ? "#ffe9b0" : "#ffffff";
   g.save();
   octo(g, 0, 0, W, H, PLAYER_CUT); g.clip();
   let gr = g.createLinearGradient(0, 900, 0, H); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.5, "rgba(0,0,0,0.5)"); gr.addColorStop(1, "rgba(0,0,0,0.7)"); g.fillStyle = gr; g.fillRect(0, 900, W, 500);
   gr = g.createLinearGradient(0, 0, 0, 260); gr.addColorStop(0, "rgba(0,0,0,0.4)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, 260);
   eng(g, "BB SPORTS", 110, 148, `600 20px ${BODY_FONT}`, "#fff", "left", "0.3em");
   eng(g, m.hallmark, 110, 178, `500 14px ${BODY_FONT}`, "rgba(255,255,255,0.8)", "left", "0.25em");
-  eng(g, `Nº ${String(spec.mint).padStart(4, "0")}`, W - 110, 148, `600 22px ${BODY_FONT}`, hm, "right", "0.12em");
+  // The mint number is a quiet hallmark: small, engraved, never louder than the name.
+  eng(g, `Nº ${spec.mint.toLocaleString("en-US")}`, W - 110, 148, `500 18px ${BODY_FONT}`, mint1 ? "rgba(255,233,176,0.9)" : "rgba(255,255,255,0.82)", "right", "0.22em");
   const ownerLine = spec.owner ? spec.owner.toUpperCase() : "FIRST OWNER";
-  eng(g, mint1 ? `${ownerLine} · MINT 1` : ownerLine, W - 110, 178, `500 14px ${BODY_FONT}`, mint1 ? "rgba(255,233,176,0.9)" : "rgba(255,255,255,0.8)", "right", "0.25em");
-  if (mint1) { g.save(); g.translate(W - 126, 230); g.strokeStyle = "rgba(255,233,176,0.9)"; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 14, 0, 7); g.stroke(); g.fillStyle = "rgba(255,233,176,0.95)"; g.font = `700 14px ${BODY_FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("1", 0, 1); g.restore(); }
+  eng(g, mint1 ? `${ownerLine} · MINT 1` : ownerLine, W - 110, 174, `500 13px ${BODY_FONT}`, mint1 ? "rgba(255,233,176,0.7)" : "rgba(255,255,255,0.6)", "right", "0.25em");
+  if (mint1) { g.save(); g.translate(W - 120, 208); g.strokeStyle = "rgba(255,233,176,0.6)"; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.stroke(); g.fillStyle = "rgba(255,233,176,0.7)"; g.font = `600 11px ${BODY_FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("1", 0, 1); g.restore(); }
   const { first, last } = splitName(spec.name);
   if (first) eng(g, first, W / 2, 1010, `500 28px ${BODY_FONT}`, "rgba(255,255,255,0.85)", "center", "0.4em");
   g.save();
@@ -135,8 +135,9 @@ export function drawPlayerOverlay(g: Ctx, spec: CardArtSpec) {
   g.fillStyle = "rgba(255,255,255,0.5)"; g.fillRect(W / 2 - 150, 1128, 300, 1);
   const num = (spec.jersey ?? "").replace(/[^0-9]/g, "");
   eng(g, [spec.position.toUpperCase(), spec.team.toUpperCase(), num ? `Nº ${num}` : spec.season].filter(Boolean).join("   ·   "), W / 2, 1168, `500 20px ${BODY_FONT}`, "rgba(255,255,255,0.75)", "center", "0.2em");
-  const stats: Array<[string, string]> = [["MINT", spec.mint.toLocaleString()], ["BEST", spec.bestScore ? spec.bestScore.toFixed(1) : "—"], ["XP", Math.floor(spec.xp).toLocaleString()], [spec.setCards != null ? "SET CARDS" : "GAMES", spec.setCards != null ? String(spec.setCards) : String(spec.games)]];
-  stats.forEach(([k2, v], i) => { const x = 170 + i * 220; eng(g, k2, x, 1225, `500 13px ${BODY_FONT}`, "rgba(255,255,255,0.55)", "center", "0.25em"); eng(g, v, x, 1262, `600 30px ${BODY_FONT}`, "#fff", "center", "0.02em"); });
+  // Mint lives in the top corner only, so the stat row is the card's numbers.
+  const stats: Array<[string, string]> = [["BEST", spec.bestScore ? spec.bestScore.toFixed(1) : "—"], ["XP", Math.floor(spec.xp).toLocaleString()], [spec.setCards != null ? "SET CARDS" : "GAMES", spec.setCards != null ? String(spec.setCards) : String(spec.games)]];
+  stats.forEach(([k2, v], i) => { const x = W / 2 + (i - (stats.length - 1) / 2) * 250; eng(g, k2, x, 1225, `500 13px ${BODY_FONT}`, "rgba(255,255,255,0.55)", "center", "0.25em"); eng(g, v, x, 1262, `600 30px ${BODY_FONT}`, "#fff", "center", "0.02em"); });
   eng(g, TIER_LABEL[spec.tier].toUpperCase(), W / 2, 1328, `600 14px ${BODY_FONT}`, "rgba(255,255,255,0.6)", "center", "0.45em");
   g.restore();
   octo(g, 0, 0, W, H, PLAYER_CUT); g.lineWidth = 10; g.strokeStyle = `rgba(255,255,255,${m.kind === "opal" ? 0.35 : 0.6})`; g.stroke();
@@ -325,7 +326,7 @@ export function drawSetPrint(g: Ctx, spec: SetCardArtSpec) {
   eng(g, `${spec.setName.toUpperCase()} · SET ${String(spec.setNumber).padStart(2, "0")}`, 70, 100, `500 14px ${BODY_FONT}`, "rgba(246,239,224,0.7)", "left", "0.3em");
   eng(g, FOILS[spec.finish].name.toUpperCase(), W - 70, 70, `700 22px ${BODY_FONT}`, accent, "right", "0.32em");
   const serial = spec.serial != null && spec.printRun != null ? `${String(spec.serial).padStart(3, "0")} / ${spec.printRun}` : spec.printRun != null ? `1 OF ${spec.printRun}` : "OPEN PRINT";
-  eng(g, serial, W - 70, 100, `500 15px ${BODY_FONT}`, spec.serial === 1 ? "#ffe9b0" : "rgba(246,239,224,0.8)", "right", "0.2em");
+  eng(g, serial, W - 70, 100, `500 14px ${BODY_FONT}`, spec.serial === 1 ? "rgba(255,233,176,0.85)" : "rgba(246,239,224,0.65)", "right", "0.24em");
   // the game it's from: a plaque under the top plate
   gamePlaque(g, spec, accent);
   // bottom plate

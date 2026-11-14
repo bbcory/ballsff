@@ -64,7 +64,7 @@ function statRow(g: Ctx, pairs: Array<[string, string]>, y: number, color: strin
 function topPlate(g: Ctx, left: string, sub: string, right: string, rsub: string, accent: string) {
   g.fillStyle = "rgba(8,10,18,.55)"; g.fillRect(0, 0, W, 150);
   txt(g, left, 70, 70, `700 22px ${B}`, "#f6efe0", "left", "0.32em"); txt(g, sub, 70, 100, `500 14px ${B}`, "rgba(246,239,224,.7)", "left", "0.3em");
-  txt(g, right, W - 70, 70, `700 22px ${B}`, accent, "right", "0.32em"); txt(g, rsub, W - 70, 100, `500 15px ${B}`, "rgba(246,239,224,.85)", "right", "0.2em");
+  txt(g, right, W - 70, 70, `700 22px ${B}`, accent, "right", "0.32em"); txt(g, rsub, W - 70, 100, `500 14px ${B}`, "rgba(246,239,224,.65)", "right", "0.24em");
 }
 function topMask(g: Ctx, left: string, right: string) { g.font = `700 22px ${B}`; ls(g, "0.32em"); g.fillStyle = "#fff"; g.textAlign = "left"; g.fillText(left, 70, 70); g.textAlign = "right"; g.fillText(right, W - 70, 70); }
 
