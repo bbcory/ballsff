@@ -8,7 +8,7 @@ import type { MockSession } from "./mock-session";
 import { isComplete } from "./mock-session";
 
 const KEY = "bb-mocks-v1";
-const MAX_SAVED = 6;
+const MAX_SAVED = 4;
 
 function readAll(): MockSession[] {
   if (typeof window === "undefined") return [];

@@ -1352,3 +1352,9 @@ Seen in the recording: ~2 s sitting on "Getting your cards…" after every rip; 
 - Saving: `mock-store.ts` writes the whole session (board snapshot included) to localStorage after every pick/queue change; up to 6 kept, finished ones trimmed first. Swiping back or closing the app keeps it; opening it again (or returning to the app) restarts your clock so you're never auto-picked for being away. Clock expiry / Auto use your queue first.
 - Engine: pure `mock-session.ts` (7 tests: AI to my pick, queue on expiry, full 12×19 draft with snake order and real-room pick rows, JSON round-trip, clock restart, duplicate pick ignored, league team names/lineup labels).
 - Board: `getMockRoomBoard` — your league + matching type = literally the draft room board (`getEnrichedBoard`); other type or Custom = `getCustomMockBoard`, ranked the same way as the real board with the same card fields. Dynasty refreshes stale trade values first.
+
+## 2026-11-14 — Fix: mock room opened to a blank screen (phone session)
+
+- Cause: starting a mock from the setup page while scrolled down left the league shell's `<main>` at that scroll position; in full-screen draft mode `<main>` is `overflow-hidden`, so the room sat above the visible area and only the fixed gold "you're up" outline showed. The real draft room had the same bug when opened from a scrolled screen.
+- Fixes: `_league/route.tsx` resets `<main>` scrollTop to 0 whenever a draft surface (/draft, /mock-room) opens; the mock room now renders through a portal on its own fixed full-screen layer (z-45, dialogs/drawers/confirm stay above at z-50), so nothing on the page beneath can hide it; the my-turn outline is drawn inside that layer.
+- Also: coming back to the app after 15+ minutes no longer sends you to the start screen from a mock (LaunchReset skip list), saved mocks drop the recent-form arrays from their board snapshot and keep the newest 4, since the screen cache shares the same phone storage.

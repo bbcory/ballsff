@@ -102,7 +102,8 @@ export function newMockSession(input: NewMockInput): MockSession {
   });
   // Keep the snapshot small enough for device storage: everything the draft can reach plus a cushion.
   const allowed = draftablePositions(input.slots);
-  const board = input.board.filter((p) => allowed.has(p.position)).slice(0, input.teamCount * input.rounds + 160);
+  // Recent-form arrays are dropped: they're the bulkiest field and the cards work without them.
+  const board = input.board.filter((p) => allowed.has(p.position)).slice(0, input.teamCount * input.rounds + 160).map((p) => ({ ...p, form: [] }));
   const first = snakeSlot(1, input.teamCount) === input.mySlot;
   return {
     v: 1,

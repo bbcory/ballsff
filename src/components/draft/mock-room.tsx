@@ -4,7 +4,8 @@
  * driven by a device-saved session (lib/mock-session.ts + mock-store.ts), so
  * leaving the app or swiping back never loses the mock: it reopens where it was.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, ListOrdered, MoreHorizontal, RotateCcw, Trash2, Trophy, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -45,6 +46,18 @@ import { InjuryTag, PlayerHead, PosChip, TierChip } from "./shared";
 
 type Tab = "grid" | "players" | "team" | "results";
 
+/**
+ * The mock room draws on its own full-screen layer on top of the app, so the
+ * page underneath (its scroll position, transitions, bars) can never hide it.
+ * Dialogs and drawers (z-50) still open above it.
+ */
+function Surface({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setHost(document.body), []);
+  const layer = <div className="fixed inset-0 z-[45] flex flex-col bg-background">{children}</div>;
+  return host ? createPortal(layer, host) : layer;
+}
+
 const nowIso = () => new Date().toISOString();
 
 export function MockRoom({ id }: { id: string }) {
@@ -74,18 +87,20 @@ export function MockRoom({ id }: { id: string }) {
   const setupPath = session?.mode === "dynasty" ? "/dynasty-mock" : "/mock-draft";
 
   if (session === undefined) {
-    return <div className="flex h-[100dvh] items-center justify-center bg-background"><span className="font-display text-sm uppercase tracking-widest text-muted-foreground">Loading mock…</span></div>;
+    return <Surface><div className="flex flex-1 items-center justify-center"><span className="font-display text-sm uppercase tracking-widest text-muted-foreground">Loading mock…</span></div></Surface>;
   }
   if (session === null) {
     return (
-      <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 bg-background px-6 text-center">
+      <Surface>
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
         <p className="font-display text-2xl uppercase">Mock not found</p>
         <p className="text-sm text-muted-foreground">Mocks are saved on the device you started them on.</p>
         <button type="button" onClick={() => void navigate({ to: "/mock-draft" })} className="h-11 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground">Mock drafts</button>
       </div>
+      </Surface>
     );
   }
-  return <Room session={session} setSession={setSession as (fn: (s: MockSession) => MockSession) => void} setupPath={setupPath} />;
+  return <Surface><Room session={session} setSession={setSession as (fn: (s: MockSession) => MockSession) => void} setupPath={setupPath} /></Surface>;
 }
 
 function Room({ session, setSession, setupPath }: { session: MockSession; setSession: (fn: (s: MockSession) => MockSession) => void; setupPath: "/dynasty-mock" | "/mock-draft" }) {
@@ -191,8 +206,8 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
   const tabs: Tab[] = done ? ["grid", "team", "results"] : ["grid", "players", "team"];
 
   return (
-    <div className="relative flex h-[100dvh] flex-col bg-background">
-      {myTurn && !session.auto && <div className="pointer-events-none fixed inset-0 z-40 animate-pulse ring-2 ring-inset ring-primary/60" />}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {myTurn && !session.auto && <div className="pointer-events-none absolute inset-0 z-10 animate-pulse ring-2 ring-inset ring-primary/60" />}
 
       <header className="shrink-0 border-b border-border pt-[var(--safe-top)]">
         <div className="flex items-center gap-2 px-2 py-2">

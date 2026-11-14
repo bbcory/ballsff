@@ -346,6 +346,11 @@ function LeagueLayout() {
   // chooser check happens before paint so "/" never flashes behind the redirect.
   // The draft room is a full-screen surface: no app header, no bottom nav.
   const isDraftRoom = pathname === "/draft" || pathname === "/mock-room";
+  // The draft rooms can't scroll the shell, so a scroll position left over from the
+  // screen before (e.g. scrolled down to Start) would hold them off-screen: reset it.
+  useEffect(() => {
+    if (isDraftRoom && mainRef.current) mainRef.current.scrollTop = 0;
+  }, [isDraftRoom, pathname]);
   // Opening a conversation hides the app's bars so the chat gets the whole screen.
   const isChatRoom = pathname.startsWith("/chat/");
   // Chats and People aren't tied to one league or sport, so no sport chips or league picker there.
