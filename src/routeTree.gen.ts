@@ -44,6 +44,7 @@ import { Route as LeagueDraftRouteImport } from './routes/_league/draft'
 import { Route as LeagueDraftOrderRouteImport } from './routes/_league/draft-order'
 import { Route as LeagueDraftRecapRouteImport } from './routes/_league/draft-recap'
 import { Route as LeagueDynastyRouteImport } from './routes/_league/dynasty'
+import { Route as LeagueDynastyMockRouteImport } from './routes/_league/dynasty-mock'
 import { Route as LeagueDynastyRankingsRouteImport } from './routes/_league/dynasty-rankings'
 import { Route as LeagueFormulasRouteImport } from './routes/_league/formulas'
 import { Route as LeagueFriendsRouteImport } from './routes/_league/friends'
@@ -57,6 +58,7 @@ import { Route as LeagueLineupRouteImport } from './routes/_league/lineup'
 import { Route as LeagueLiveDraftRouteImport } from './routes/_league/live-draft'
 import { Route as LeagueMatchupsRouteImport } from './routes/_league/matchups'
 import { Route as LeagueMockDraftRouteImport } from './routes/_league/mock-draft'
+import { Route as LeagueMockRoomRouteImport } from './routes/_league/mock-room'
 import { Route as LeagueMyWeekRouteImport } from './routes/_league/my-week'
 import { Route as LeagueNbaRankBoardRouteImport } from './routes/_league/nba-rank-board'
 import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
@@ -414,6 +416,11 @@ const LeagueDynastyRoute = LeagueDynastyRouteImport.update({
   path: '/dynasty',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueDynastyMockRoute = LeagueDynastyMockRouteImport.update({
+  id: '/dynasty-mock',
+  path: '/dynasty-mock',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueDynastyRankingsRoute = LeagueDynastyRankingsRouteImport.update({
   id: '/dynasty-rankings',
   path: '/dynasty-rankings',
@@ -477,6 +484,11 @@ const LeagueMatchupsRoute = LeagueMatchupsRouteImport.update({
 const LeagueMockDraftRoute = LeagueMockDraftRouteImport.update({
   id: '/mock-draft',
   path: '/mock-draft',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueMockRoomRoute = LeagueMockRoomRouteImport.update({
+  id: '/mock-room',
+  path: '/mock-room',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueMyWeekRoute = LeagueMyWeekRouteImport.update({
@@ -1473,6 +1485,7 @@ export interface FileRoutesByFullPath {
   '/draft-order': typeof LeagueDraftOrderRoute
   '/draft-recap': typeof LeagueDraftRecapRoute
   '/dynasty': typeof LeagueDynastyRoute
+  '/dynasty-mock': typeof LeagueDynastyMockRoute
   '/dynasty-rankings': typeof LeagueDynastyRankingsRoute
   '/formulas': typeof LeagueFormulasRoute
   '/friends': typeof LeagueFriendsRoute
@@ -1486,6 +1499,7 @@ export interface FileRoutesByFullPath {
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
+  '/mock-room': typeof LeagueMockRoomRoute
   '/my-week': typeof LeagueMyWeekRoute
   '/nba-rank-board': typeof LeagueNbaRankBoardRoute
   '/players': typeof LeaguePlayersRouteWithChildren
@@ -1700,6 +1714,7 @@ export interface FileRoutesByTo {
   '/draft-order': typeof LeagueDraftOrderRoute
   '/draft-recap': typeof LeagueDraftRecapRoute
   '/dynasty': typeof LeagueDynastyRoute
+  '/dynasty-mock': typeof LeagueDynastyMockRoute
   '/dynasty-rankings': typeof LeagueDynastyRankingsRoute
   '/formulas': typeof LeagueFormulasRoute
   '/friends': typeof LeagueFriendsRoute
@@ -1713,6 +1728,7 @@ export interface FileRoutesByTo {
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
+  '/mock-room': typeof LeagueMockRoomRoute
   '/my-week': typeof LeagueMyWeekRoute
   '/nba-rank-board': typeof LeagueNbaRankBoardRoute
   '/players': typeof LeaguePlayersRouteWithChildren
@@ -1931,6 +1947,7 @@ export interface FileRoutesById {
   '/_league/draft-order': typeof LeagueDraftOrderRoute
   '/_league/draft-recap': typeof LeagueDraftRecapRoute
   '/_league/dynasty': typeof LeagueDynastyRoute
+  '/_league/dynasty-mock': typeof LeagueDynastyMockRoute
   '/_league/dynasty-rankings': typeof LeagueDynastyRankingsRoute
   '/_league/formulas': typeof LeagueFormulasRoute
   '/_league/friends': typeof LeagueFriendsRoute
@@ -1944,6 +1961,7 @@ export interface FileRoutesById {
   '/_league/live-draft': typeof LeagueLiveDraftRoute
   '/_league/matchups': typeof LeagueMatchupsRoute
   '/_league/mock-draft': typeof LeagueMockDraftRoute
+  '/_league/mock-room': typeof LeagueMockRoomRoute
   '/_league/my-week': typeof LeagueMyWeekRoute
   '/_league/nba-rank-board': typeof LeagueNbaRankBoardRoute
   '/_league/players': typeof LeaguePlayersRouteWithChildren
@@ -2165,6 +2183,7 @@ export interface FileRouteTypes {
     | '/draft-order'
     | '/draft-recap'
     | '/dynasty'
+    | '/dynasty-mock'
     | '/dynasty-rankings'
     | '/formulas'
     | '/friends'
@@ -2178,6 +2197,7 @@ export interface FileRouteTypes {
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
+    | '/mock-room'
     | '/my-week'
     | '/nba-rank-board'
     | '/players'
@@ -2392,6 +2412,7 @@ export interface FileRouteTypes {
     | '/draft-order'
     | '/draft-recap'
     | '/dynasty'
+    | '/dynasty-mock'
     | '/dynasty-rankings'
     | '/formulas'
     | '/friends'
@@ -2405,6 +2426,7 @@ export interface FileRouteTypes {
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
+    | '/mock-room'
     | '/my-week'
     | '/nba-rank-board'
     | '/players'
@@ -2622,6 +2644,7 @@ export interface FileRouteTypes {
     | '/_league/draft-order'
     | '/_league/draft-recap'
     | '/_league/dynasty'
+    | '/_league/dynasty-mock'
     | '/_league/dynasty-rankings'
     | '/_league/formulas'
     | '/_league/friends'
@@ -2635,6 +2658,7 @@ export interface FileRouteTypes {
     | '/_league/live-draft'
     | '/_league/matchups'
     | '/_league/mock-draft'
+    | '/_league/mock-room'
     | '/_league/my-week'
     | '/_league/nba-rank-board'
     | '/_league/players'
@@ -3168,6 +3192,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueDynastyRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/dynasty-mock': {
+      id: '/_league/dynasty-mock'
+      path: '/dynasty-mock'
+      fullPath: '/dynasty-mock'
+      preLoaderRoute: typeof LeagueDynastyMockRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/dynasty-rankings': {
       id: '/_league/dynasty-rankings'
       path: '/dynasty-rankings'
@@ -3257,6 +3288,13 @@ declare module '@tanstack/react-router' {
       path: '/mock-draft'
       fullPath: '/mock-draft'
       preLoaderRoute: typeof LeagueMockDraftRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/mock-room': {
+      id: '/_league/mock-room'
+      path: '/mock-room'
+      fullPath: '/mock-room'
+      preLoaderRoute: typeof LeagueMockRoomRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/my-week': {
@@ -4573,6 +4611,7 @@ interface LeagueRouteRouteChildren {
   LeagueDraftOrderRoute: typeof LeagueDraftOrderRoute
   LeagueDraftRecapRoute: typeof LeagueDraftRecapRoute
   LeagueDynastyRoute: typeof LeagueDynastyRoute
+  LeagueDynastyMockRoute: typeof LeagueDynastyMockRoute
   LeagueDynastyRankingsRoute: typeof LeagueDynastyRankingsRoute
   LeagueFormulasRoute: typeof LeagueFormulasRoute
   LeagueFriendsRoute: typeof LeagueFriendsRoute
@@ -4586,6 +4625,7 @@ interface LeagueRouteRouteChildren {
   LeagueLiveDraftRoute: typeof LeagueLiveDraftRoute
   LeagueMatchupsRoute: typeof LeagueMatchupsRoute
   LeagueMockDraftRoute: typeof LeagueMockDraftRoute
+  LeagueMockRoomRoute: typeof LeagueMockRoomRoute
   LeagueMyWeekRoute: typeof LeagueMyWeekRoute
   LeagueNbaRankBoardRoute: typeof LeagueNbaRankBoardRoute
   LeaguePlayersRoute: typeof LeaguePlayersRouteWithChildren
@@ -4660,6 +4700,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueDraftOrderRoute: LeagueDraftOrderRoute,
   LeagueDraftRecapRoute: LeagueDraftRecapRoute,
   LeagueDynastyRoute: LeagueDynastyRoute,
+  LeagueDynastyMockRoute: LeagueDynastyMockRoute,
   LeagueDynastyRankingsRoute: LeagueDynastyRankingsRoute,
   LeagueFormulasRoute: LeagueFormulasRoute,
   LeagueFriendsRoute: LeagueFriendsRoute,
@@ -4673,6 +4714,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueLiveDraftRoute: LeagueLiveDraftRoute,
   LeagueMatchupsRoute: LeagueMatchupsRoute,
   LeagueMockDraftRoute: LeagueMockDraftRoute,
+  LeagueMockRoomRoute: LeagueMockRoomRoute,
   LeagueMyWeekRoute: LeagueMyWeekRoute,
   LeagueNbaRankBoardRoute: LeagueNbaRankBoardRoute,
   LeaguePlayersRoute: LeaguePlayersRouteWithChildren,
