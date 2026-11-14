@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { leagueSettingsQuery } from "@/lib/engine-queries";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, FastForward, ListOrdered, Pause, Play, Zap } from "lucide-react";
+import { ChevronLeft, FastForward, ListOrdered, Pause, Play, X, Zap } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { adminFinishDraft } from "@/lib/engine.functions";
 
@@ -19,6 +19,7 @@ import {
   saveDraftQueue,
   setDraftOrderFn,
   setDraftStatus,
+  cancelLeagueDraft,
   startLeagueDraft,
   tickDraftClock,
 } from "@/lib/engine.functions";
@@ -66,6 +67,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const setOrderFn = useServerFn(setDraftOrderFn);
   const startFnNfl = useServerFn(startLeagueDraft);
   const setStatusFnNfl = useServerFn(setDraftStatus);
+  const cancelFn = useServerFn(cancelLeagueDraft);
   const startRookieFnNfl = useServerFn(startRookieDraftFn);
   const hoopsFn = useServerFn(hoopsDraftActionFn);
   const finishFn = useServerFn(adminFinishDraft);
@@ -142,6 +144,24 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] });
   }, [queryClient, leagueId]);
+
+  const cancelDraft = async () => {
+    const ok = await askConfirm({
+      title: "Cancel this draft?",
+      description: "Every pick so far is erased and drafted players come off rosters. The league goes back to before the draft. Your settings and draft time stay, and you can start a new draft any time.",
+      confirmLabel: "Cancel draft",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await cancelFn({ data: { leagueId } });
+      toast.success("Draft cancelled. Start a new one when you're ready.");
+      invalidate();
+      void queryClient.invalidateQueries({ queryKey: ["my-league-drafts"] });
+    } catch (e) {
+      toast.error(String((e as Error).message ?? e));
+    }
+  };
 
   // Keep the clock honest: the server autopicks whoever ran out of time.
   useEffect(() => {
@@ -315,6 +335,14 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
           </button>
         </div>
 
+        {/* Draft exists but nobody is on the clock (stuck): the commissioner can still call it off. */}
+        {draft && !complete && !onClockTeam && data.isCommish && !nba && !rookie && (
+          <div className="flex items-center gap-2 border-t border-border px-3 py-1.5">
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">This draft isn't moving.</p>
+            <button type="button" onClick={() => void cancelDraft()} className="rounded-lg border border-destructive/40 bg-surface-2 px-2.5 py-1.5 text-[11px] font-bold uppercase text-destructive">Cancel draft</button>
+          </div>
+        )}
+
         {/* on the clock */}
         {draft && !complete && onClockTeam && (
           <div className={`flex items-center gap-2 border-t border-border px-3 py-1.5 ${myTurn ? "bg-primary/10" : ""}`}>
@@ -354,6 +382,16 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
                 >
                   {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
                 </button>
+                {!nba && !rookie && (
+                  <button
+                    type="button"
+                    aria-label="Cancel draft"
+                    onClick={() => void cancelDraft()}
+                    className="rounded-lg border border-destructive/40 bg-surface-2 p-1.5 text-destructive"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 {!auction && (
                 <button
                   type="button"

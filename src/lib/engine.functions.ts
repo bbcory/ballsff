@@ -225,6 +225,19 @@ export const startLeagueDraft = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Commissioner: cancel an unfinished startup/redraft draft (back to pre-draft). */
+export const cancelLeagueDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    const { data: lg } = await context.supabase.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+    if (isDailySport(lg?.sport)) throw new Error("Cancelling a basketball draft isn't available yet.");
+    const e = await engine();
+    return e.cancelDraft(data.leagueId);
+  });
+
 /** Commissioner: set, move or clear the draft time. Everyone is notified and reminded. */
 export const setDraftTime = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

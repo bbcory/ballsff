@@ -555,8 +555,10 @@ export async function notifyDraftTurn(opts: {
   overallPick: number;
   secondsPerPick?: number;
   topQueuedName?: string | null;
+  /** Keys the once-check to this draft, so a cancelled and restarted draft alerts again. */
+  draftId?: string | undefined;
 }) {
-  if (!(await once(`draft-turn:${opts.leagueId}:${opts.overallPick}:${opts.onTheClock ? "now" : "next"}`))) {
+  if (!(await once(`draft-turn:${opts.leagueId}:${opts.draftId ? `${opts.draftId}:` : ""}${opts.overallPick}:${opts.onTheClock ? "now" : "next"}`))) {
     return;
   }
   const owner = await teamOwner(opts.teamId);
@@ -579,8 +581,15 @@ export async function notifyDraftState(opts: {
   leagueId: string;
   state: "live" | "complete";
   totalPicks?: number;
+  /** Keys the once-check to this draft; looked up when not given (a restart alerts again). */
+  draftId?: string | undefined;
 }) {
-  if (!(await once(`draft-state:${opts.leagueId}:${opts.state}`))) return;
+  let draftId = opts.draftId;
+  if (!draftId) {
+    const { data } = await (await admin()).from("drafts").select("id").eq("league_id", opts.leagueId).maybeSingle();
+    draftId = (data?.id as string | undefined) ?? undefined;
+  }
+  if (!(await once(`draft-state:${opts.leagueId}:${draftId ? `${draftId}:` : ""}${opts.state}`))) return;
   const [ids, league] = await Promise.all([
     leagueMemberIds(opts.leagueId),
     leagueName(opts.leagueId),

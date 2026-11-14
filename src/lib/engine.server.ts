@@ -869,7 +869,29 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
     const k = await (await import("./keepers.server")).applyKeepersToDraft(leagueId, draft.id, rounds).catch((e) => { console.error("keepers", e); return { applied: 0 }; });
     if (k.applied > 0) await advanceDraft(leagueId);
   }
+  // Tell the league it's live and ping whoever is up first (a manual start used to send neither).
+  const n = await import("./notify.server");
+  await n.notifyDraftState({ leagueId, state: "live", draftId: draft.id as string }).catch(() => null);
+  await announceDraftClock(leagueId, draft.id as string, secondsPerPick).catch(() => null);
   return draft;
+}
+
+/**
+ * Commissioner: call off a startup/redraft draft that hasn't finished. Removes the draft,
+ * its picks and every drafted player from rosters, and puts the league back to pre-draft
+ * (settings, draft time, traded startup picks and keepers' settings stay). Start a fresh
+ * draft whenever you're ready.
+ */
+export async function cancelDraft(leagueId: string) {
+  const db = await admin();
+  const { data: draft } = await db.from("drafts").select("id, status, kind").eq("league_id", leagueId).maybeSingle();
+  if (!draft) throw new Error("There's no draft to cancel.");
+  if (draft.status === "complete") throw new Error("This draft already finished, so it can't be cancelled.");
+  if (draft.kind === "rookie") throw new Error("Rookie drafts can't be cancelled here.");
+  await db.from("roster_spots").delete().eq("league_id", leagueId).eq("acquisition", "draft");
+  await db.from("drafts").delete().eq("id", draft.id as string);
+  await db.from("leagues").update({ status: "setup" }).eq("id", leagueId);
+  return { ok: true };
 }
 
 async function rosterCounts(leagueId: string, teamId: string) {
@@ -1128,6 +1150,7 @@ async function announceDraftClock(leagueId: string, draftId: string, secondsPerP
         overallPick: slot.overall_pick as number,
         secondsPerPick,
         topQueuedName,
+        draftId,
       })
       .catch(() => null);
   }

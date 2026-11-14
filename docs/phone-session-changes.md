@@ -1415,3 +1415,8 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - Now: every draft alert opens that league's room (/draft?league=…), and opening it switches you to that league. When a league's draft time comes, or its draft goes live, the app shows "It's draft time — <league>" for 2 seconds and takes you into that league's room from any screen (mocks, Cards, Scores, other leagues). Once per draft time and once more when it actually starts. If you leave a live draft, a "Draft is live — Join" bar stays at the top.
 - The waiting room checks every 4 seconds around the draft time, so it switches to the live draft right after it starts.
 
+## Cancel a draft + start alerts (Nov 14, 2026)
+- Commissioners can cancel an unfinished startup/redraft draft from the draft room (red X next to pause, or "Cancel draft" if the draft is stuck with nobody on the clock). It erases the picks, takes drafted players off rosters and puts the league back to before the draft. Settings, draft time and traded startup picks stay. Not for rookie drafts or basketball yet.
+- Starting a draft by hand now sends "<league> draft is live" to everyone and "You're on the clock" to the first team. Before, only a resumed or auto-started draft sent those.
+- Draft alerts are now tied to the specific draft, so a cancelled and restarted draft sends them all again.
+
