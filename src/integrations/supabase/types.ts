@@ -7588,9 +7588,49 @@ export type Database = {
         }
         Relationships: []
       }
+      pack_boxes: {
+        Row: {
+          created_at: string
+          day: string
+          hit: string
+          id: string
+          kind: string
+          price: number
+          set_id: string | null
+          size: number
+          unsealed_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day?: string
+          hit: string
+          id?: string
+          kind: string
+          price: number
+          set_id?: string | null
+          size: number
+          unsealed_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          hit?: string
+          id?: string
+          kind?: string
+          price?: number
+          set_id?: string | null
+          size?: number
+          unsealed_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       pack_gifts: {
         Row: {
           all_floor: boolean
+          box_id: string | null
           created_at: string
           created_by: string | null
           floor: string | null
@@ -7606,6 +7646,7 @@ export type Database = {
         }
         Insert: {
           all_floor?: boolean
+          box_id?: string | null
           created_at?: string
           created_by?: string | null
           floor?: string | null
@@ -7621,6 +7662,7 @@ export type Database = {
         }
         Update: {
           all_floor?: boolean
+          box_id?: string | null
           created_at?: string
           created_by?: string | null
           floor?: string | null
@@ -7634,7 +7676,15 @@ export type Database = {
           target_label?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "pack_gifts_box_id_fkey"
+            columns: ["box_id"]
+            isOneToOne: false
+            referencedRelation: "pack_boxes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       pack_opens: {
         Row: {
@@ -12803,6 +12853,20 @@ export type Database = {
       }
       multiplier_remove: {
         Args: { _mult: string; _uid: string }
+        Returns: Json
+      }
+      pack_box_buy: {
+        Args: {
+          _day: string
+          _hit: string
+          _hit_index: number
+          _kind: string
+          _per_day: number
+          _price: number
+          _set: string
+          _size: number
+          _uid: string
+        }
         Returns: Json
       }
       pack_commit: {
