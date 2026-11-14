@@ -4,13 +4,15 @@ import { askConfirm } from "@/components/confirm-host";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { leagueSettingsQuery } from "@/lib/engine-queries";
+import { supabase } from "@/integrations/supabase/client";
+import { haptic } from "@/lib/haptics";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, FastForward, ListOrdered, Pause, Play, X, Zap } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { adminFinishDraft } from "@/lib/engine.functions";
 
-import { getDraftRoom, type DraftRoomState } from "@/lib/draft-room.functions";
+import { getDraftRoom, getDraftRoomBoard, getDraftRoomGrades, type DraftRoomState } from "@/lib/draft-room.functions";
 import {
   auctionActionFn,
   autopickNow,
@@ -60,6 +62,8 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const roomFn = useServerFn(getDraftRoom);
+  const boardFn = useServerFn(getDraftRoomBoard);
+  const gradesFn = useServerFn(getDraftRoomGrades);
   const makePickFnNfl = useServerFn(makeDraftPick);
   const autopickFnNfl = useServerFn(autopickNow);
   const tickFnNfl = useServerFn(tickDraftClock);
@@ -81,10 +85,12 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   // live draft as soon as the commissioner (or the auto-start) starts it.
   const roomSettings = useQuery({ ...leagueSettingsQuery(leagueId), staleTime: 60_000 });
   const scheduledMs = roomSettings.data?.settings.draft.scheduled_at ? Date.parse(roomSettings.data.settings.draft.scheduled_at) : NaN;
-  const { data, error: roomError, refetch: refetchRoom, isFetching: roomFetching } = useQuery<DraftRoomState>({
+  // Fast part (draft, picks, clock, teams, queue) refreshes often and live; the heavy
+  // player list comes from its own query and drafted players are hidden from it at once.
+  const { data: liveData, error: roomError, refetch: refetchRoom, isFetching: roomFetching } = useQuery<DraftRoomState>({
     queryKey: ["draft-room", leagueId],
     retry: 1,
-    queryFn: () => roomFn({ data: { leagueId } }),
+    queryFn: () => roomFn({ data: { leagueId, board: false, grades: false } }),
     // Auctions move on short bid clocks, so they refresh faster.
     refetchInterval: (q) => {
       const st = q.state.data?.draft?.status;
@@ -94,6 +100,21 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
       return near && st !== "complete" ? 5000 : 20000;
     },
   });
+  const footballRoom = Boolean(liveData) && (liveData?.sport ?? "nfl") === "nfl";
+  const boardQ = useQuery({
+    queryKey: ["draft-room-board", leagueId],
+    queryFn: () => boardFn({ data: { leagueId } }),
+    enabled: footballRoom,
+    staleTime: 60_000,
+    refetchInterval: liveData?.draft?.status === "live" ? 90_000 : false,
+    retry: 2,
+  });
+  const data = useMemo<DraftRoomState | undefined>(() => {
+    if (!liveData) return undefined;
+    if (!footballRoom) return liveData;
+    const taken = new Set(liveData.picks.map((p) => p.playerId).filter((x): x is string => Boolean(x)));
+    return { ...liveData, board: (boardQ.data?.board ?? []).filter((p) => !taken.has(p.id)) };
+  }, [liveData, footballRoom, boardQ.data]);
 
   // Same room for every sport — basketball just routes actions to its own engine.
   const nba = data?.sport === "nba" || data?.sport === "nhl" || data?.sport === "mlb";
@@ -115,6 +136,13 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     nba ? hoopsFn({ data: { leagueId, action: { kind: "rookie" } } }) : startRookieFnNfl(a);
 
   const [tab, setTab] = useState<Tab>("players");
+  const gradesQ = useQuery({
+    queryKey: ["draft-room-grades", leagueId, liveData?.picks.filter((p) => p.playerId).length ?? 0],
+    queryFn: () => gradesFn({ data: { leagueId } }),
+    enabled: footballRoom && tab === "team",
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
+  });
   const [confirming, setConfirming] = useState<DraftBoardPlayer | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -146,6 +174,35 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] });
   }, [queryClient, leagueId]);
+
+  // Live: any pick, clock change, start or pause in this league refreshes everyone's room
+  // right away (not on the next 5-second check).
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const bump = () => {
+      if (timer) return;
+      timer = setTimeout(() => { timer = null; void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] }); }, 250);
+    };
+    const channel = supabase
+      .channel(`draft-room-${leagueId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "drafts", filter: `league_id=eq.${leagueId}` }, bump)
+      .on("postgres_changes", { event: "*", schema: "public", table: "draft_picks_v2", filter: `league_id=eq.${leagueId}` }, bump)
+      .subscribe();
+    return () => { if (timer) clearTimeout(timer); void supabase.removeChannel(channel); };
+  }, [leagueId, queryClient]);
+
+  // Coming back to the app: refresh at once so you never see old picks.
+  useEffect(() => {
+    const onShow = () => { if (document.visibilityState === "visible") void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] }); };
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", onShow);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("focus", onShow);
+      window.removeEventListener("pageshow", onShow);
+    };
+  }, [leagueId, queryClient]);
 
   const cancelDraft = async () => {
     const ok = await askConfirm({
@@ -201,8 +258,20 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
       toast.error("Claim a team before building a queue.");
       return;
     }
-    const next = queue.includes(playerId) ? queue.filter((id) => id !== playerId) : [...queue, playerId];
-    void saveQueueFn({ data: { leagueId, playerIds: next } }).then(invalidate).catch((e) => toast.error(String(e.message ?? e)));
+    // Show it at once (the room refresh is slow), then save; put it back if saving fails.
+    const key = ["draft-room", leagueId];
+    const current = queryClient.getQueryData<DraftRoomState>(key)?.queue ?? queue;
+    const adding = !current.includes(playerId);
+    const next = adding ? [...current, playerId] : current.filter((id) => id !== playerId);
+    void queryClient.cancelQueries({ queryKey: key });
+    queryClient.setQueryData<DraftRoomState>(key, (d) => (d ? { ...d, queue: next } : d));
+    haptic("light");
+    void saveQueueFn({ data: { leagueId, playerIds: next } })
+      .then(() => { if (adding) toast.success("Added to your queue", { duration: 1200 }); })
+      .catch((e) => {
+        queryClient.setQueryData<DraftRoomState>(key, (d) => (d ? { ...d, queue: current } : d));
+        toast.error(String(e.message ?? e));
+      });
   };
 
   const bid = async (amount: number) => {
@@ -345,6 +414,14 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             )}
           </button>
         </div>
+
+        {/* The last refresh failed: say so instead of quietly showing old picks. */}
+        {roomError && (
+          <button type="button" onClick={() => void refetchRoom()} className="flex w-full items-center gap-2 border-t border-warning/40 bg-warning/10 px-3 py-1.5 text-left text-[11px] font-semibold text-warning">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-warning bb-pulse" />
+            <span className="min-w-0 flex-1 truncate">Can't reach the draft right now. Picks may be out of date. {roomFetching ? "Retrying…" : "Tap to retry."}</span>
+          </button>
+        )}
 
         {/* Draft exists but nobody is on the clock (stuck): the commissioner can still call it off. */}
         {draft && !complete && !onClockTeam && data.isCommish && !nba && !rookie && (
@@ -508,7 +585,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             />
           </div>
         ) : tab === "team" ? (
-          <TeamTab slots={data.slots} teams={data.teams} picks={data.picks} grades={data.grades} myTeamId={data.myTeamId} />
+          <TeamTab slots={data.slots} teams={data.teams} picks={data.picks} grades={gradesQ.data?.grades ?? data.grades} myTeamId={data.myTeamId} />
         ) : null}
         {/* Players stays mounted so its scroll spot, search and filter survive a trip to Board or Team. */}
         {draft && (

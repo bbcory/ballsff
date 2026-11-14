@@ -81,7 +81,9 @@ export interface DraftRoomState {
 
 export const getDraftRoom = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string }) => d)
+  // board/grades default on; the live room asks for them separately (they're the heavy
+  // parts) so the every-few-seconds refresh stays fast.
+  .inputValidator((d: { leagueId: string; board?: boolean; grades?: boolean }) => ({ leagueId: String(d.leagueId).slice(0, 40), board: d.board !== false, grades: d.grades !== false }))
   .handler(async ({ data, context }): Promise<DraftRoomState> => {
     const { data: lg } = await (await admin()).from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
     if (isDailySport(lg?.sport)) {
@@ -96,7 +98,9 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       getDraftState(data.leagueId),
       // Everything but the draft itself is optional: one bad piece must never leave the
       // whole room stuck on "Loading draft…".
-      getEnrichedBoard(data.leagueId, 400).catch((e) => { console.error("draft-room board", e); return [] as Awaited<ReturnType<typeof getEnrichedBoard>>; }),
+      data.board
+        ? getEnrichedBoard(data.leagueId, 400).catch((e) => { console.error("draft-room board", e); return [] as Awaited<ReturnType<typeof getEnrichedBoard>>; })
+        : Promise.resolve([] as Awaited<ReturnType<typeof getEnrichedBoard>>),
       conn
         .from("teams_v2")
         .select("id, name, abbr, draft_slot, owner_user_id, logo_url")
@@ -120,7 +124,9 @@ export const getDraftRoom = createServerFn({ method: "POST" })
     const myTeam = teams.find((t) => t.isMine) ?? null;
     const [queue, grades] = await Promise.all([
       myTeam ? getDraftQueue(data.leagueId, myTeam.id).catch(() => [] as string[]) : Promise.resolve([] as string[]),
-      buildDraftRecap(data.leagueId, context.userId, { live: true }).catch((e) => { console.error("draft-room recap", e); return { teams: [] as RecapTeam[] }; }),
+      data.grades
+        ? buildDraftRecap(data.leagueId, context.userId, { live: true }).catch((e) => { console.error("draft-room recap", e); return { teams: [] as RecapTeam[] }; })
+        : Promise.resolve({ teams: [] as RecapTeam[] }),
     ]);
 
     const d = state.draft as Record<string, unknown> | null;
@@ -199,3 +205,23 @@ export const getMockBoard = createServerFn({ method: "GET" })
     const { getEnrichedCustomBoard } = await import("./draft-board.server");
     return getEnrichedCustomBoard(leagueId);
   });
+
+/** The draft room's player list (heavy: values, form, byes). Fetched now and then, not every refresh. */
+export const getDraftRoomBoard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return { board: await getEnrichedBoard(data.leagueId, 400) };
+  });
+
+/** Team grades for the Team tab (heavy), only while that tab is open. */
+export const getDraftRoomGrades = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const r = await buildDraftRecap(data.leagueId, context.userId, { live: true }).catch(() => ({ teams: [] as RecapTeam[] }));
+    return { grades: r.teams };
+  });
+
