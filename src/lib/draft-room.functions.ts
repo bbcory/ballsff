@@ -71,7 +71,7 @@ export interface DraftRoomState {
   /** Auction drafts: budgets, the player on the block and the high bid. */
   auction?: import("./auction.server").AuctionView | null;
   /** Starting lineup slots for the Team tab (defaults to football's). */
-  slots?: { label: string; accepts: string[] }[];
+  slots?: { label: string; accepts: string[] }[] | undefined;
   /** Position filters for the Players tab (defaults to football's). */
   positions?: string[];
 }

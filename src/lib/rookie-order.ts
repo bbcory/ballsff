@@ -127,7 +127,7 @@ export function toiletBowlFinish(opts: { fieldBestFirst: string[]; weeks: number
 export interface PlayoffGame { week: number; home: { id: string; points: number }; away: { id: string; points: number }; final: boolean }
 
 /** Playoff teams by finish, first pick first: earliest exits first, then the runner-up, the champion last. */
-export function playoffFinishOrder(opts: { playoffIdsBestFirst: string[]; games: PlayoffGame[]; championId?: string | null; runnerUpId?: string | null }) {
+export function playoffFinishOrder(opts: { playoffIdsBestFirst: string[]; games: PlayoffGame[]; championId?: string | null | undefined; runnerUpId?: string | null | undefined }) {
   const lostAt = new Map<string, number>();
   for (const g of opts.games) {
     if (!g.final) continue;

@@ -63,7 +63,7 @@ export { isSuperflexSlots as isSuperflex } from "./league-settings";
 export function positionTargets(slots: SlotDef[], rounds: number) {
   const sf = count(slots, "SUPERFLEX") + count(slots, "OP");
   const flex = count(slots, "FLEX") + count(slots, "WRRB") + count(slots, "RBWR");
-  const starters: Record<string, number> = {
+  const s = {
     QB: count(slots, "QB") + sf,
     RB: count(slots, "RB") + flex / 2,
     WR: count(slots, "WR") + flex / 2,
@@ -71,19 +71,20 @@ export function positionTargets(slots: SlotDef[], rounds: number) {
     K: count(slots, "K"),
     DEF: count(slots, "DEF"),
   };
-  const kdef = starters.K + starters.DEF;
-  const qbCap = Math.max(1, starters.QB) + 1;
-  const teCap = Math.max(1, starters.TE) + 1;
+  const kdef = s.K + s.DEF;
+  const qbCap = Math.max(1, s.QB) + 1;
+  const teCap = Math.max(1, s.TE) + 1;
   const rest = Math.max(4, rounds - qbCap - teCap - kdef);
-  const rbShare = starters.RB / Math.max(1, starters.RB + starters.WR);
+  const rbShare = s.RB / Math.max(1, s.RB + s.WR);
   const cap: Record<string, number> = {
     QB: qbCap,
     TE: teCap,
-    RB: Math.max(Math.ceil(starters.RB) + 1, Math.round(rest * rbShare)),
-    WR: Math.max(Math.ceil(starters.WR) + 1, Math.round(rest * (1 - rbShare))),
-    K: starters.K,
-    DEF: starters.DEF,
+    RB: Math.max(Math.ceil(s.RB) + 1, Math.round(rest * rbShare)),
+    WR: Math.max(Math.ceil(s.WR) + 1, Math.round(rest * (1 - rbShare))),
+    K: s.K,
+    DEF: s.DEF,
   };
+  const starters: typeof s & Record<string, number> = s;
   return { starters, cap };
 }
 

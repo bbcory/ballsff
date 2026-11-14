@@ -13,7 +13,7 @@ export interface RulesRow {
   label: string;
   value: string;
   /** Optional small line under the label. */
-  note?: string;
+  note?: string | undefined;
 }
 
 export type RulesSection =

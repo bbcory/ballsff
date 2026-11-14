@@ -196,7 +196,7 @@ export interface DraftRules {
   /** When the draft is set to start (ISO). Everyone is told and reminded. */
   scheduled_at: string | null;
   /** Start the draft by itself at scheduled_at (football). */
-  auto_start?: boolean;
+  auto_start?: boolean | undefined;
 }
 
 export const DEFAULT_DRAFT: DraftRules = {
@@ -255,7 +255,7 @@ export interface ScheduleRules {
    * finishes its startup draft mid-season starts that week, so the weeks before
    * it never count as games (they'd show up as 0-0 ties).
    */
-  first_week?: number;
+  first_week?: number | undefined;
 }
 
 /** The regular-season weeks a league plays: first_week through regular_season_weeks. */

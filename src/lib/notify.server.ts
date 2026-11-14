@@ -597,7 +597,7 @@ export async function notifyDraftState(opts: {
 }
 
 /** The commissioner set, moved or cleared the draft time. Once per time. */
-export async function notifyDraftScheduled(opts: { leagueId: string; at: string | null; previous: string | null; autoStart?: boolean }) {
+export async function notifyDraftScheduled(opts: { leagueId: string; at: string | null; previous: string | null; autoStart?: boolean | undefined }) {
   if (!(await once(`draft-sched:${opts.leagueId}:${opts.at ?? "cleared"}:${opts.previous ?? "none"}`))) return;
   const [ids, league] = await Promise.all([leagueMemberIds(opts.leagueId), leagueName(opts.leagueId)]);
   if (!ids.length) return;

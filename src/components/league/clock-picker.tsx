@@ -36,7 +36,7 @@ export function ClockPicker({
   presets?: number[];
   min?: number;
   max?: number;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
 }) {
   const isPreset = presets.includes(value);
   const [custom, setCustom] = useState(!isPreset);

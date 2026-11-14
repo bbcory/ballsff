@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { MockRoom } from "@/components/draft/mock-room";
 
 export const Route = createFileRoute("/_league/mock-room")({
-  validateSearch: (search: Record<string, unknown>) => ({ id: typeof search.id === "string" ? search.id.slice(0, 64) : "" }),
+  validateSearch: (search: Record<string, unknown>) => ({ id: typeof search["id"] === "string" ? search["id"].slice(0, 64) : "" }),
   head: () => ({
     meta: [
       { title: "Mock Draft Room — BB Sports" },

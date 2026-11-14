@@ -133,7 +133,7 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
         superflex: q.data.superflex,
         sameAsDraftRoom: q.data.sameAsDraftRoom,
         board: q.data.board,
-        leagueTeams: league && league.teams.length === teamCount ? league.teams : undefined,
+        ...(league && league.teams.length === teamCount ? { leagueTeams: league.teams } : {}),
         now: new Date().toISOString(),
       });
       saveMock(session);
