@@ -99,6 +99,23 @@ export async function gamesHistory(season: number): Promise<Record<string, Seaso
   });
 }
 
+/**
+ * Make sure the trade-market half is current: if the newest FantasyCalc value is
+ * older than `maxAgeMs` (the nightly refresh missed), pull it now and drop the
+ * board cache. Returns when the values were last updated (ISO) or null.
+ */
+export async function freshDynastyValues(maxAgeMs = 24 * 3600_000): Promise<string | null> {
+  const conn = await db();
+  const { data } = await conn.from("dynasty_values").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  const at = data?.updated_at ? String(data.updated_at) : null;
+  if (at && Date.now() - Date.parse(at) < maxAgeMs) return at;
+  const { refreshDynastyValues } = await import("./dynasty.server");
+  const res = await refreshDynastyValues().catch(() => ({ saved: 0 }));
+  if (!res.saved) return at;
+  cache.clear();
+  return new Date().toISOString();
+}
+
 export async function nflDynastyBoard(opts: { superflex?: boolean; settings?: LeagueSettings; values?: PlayerValueInputs } = {}): Promise<DynastyRankRow[]> {
   const key = `nfl:${opts.superflex ? "sf" : "1qb"}:${opts.settings ? JSON.stringify([opts.settings.scoring, opts.settings.slots, opts.settings.teamCount, opts.values?.context]) : "default"}`;
   const hit = cache.get(key);
@@ -179,6 +196,7 @@ export async function nflDynastyBoard(opts: { superflex?: boolean; settings?: Le
         team: (r.p.nfl_team ?? "").toUpperCase() || null,
         headshot: r.p.headshot_url ?? null,
         redraftRank: redraftRank.get(r.p.id) ?? 999,
+        rookie: Number(r.p.years_exp ?? 1) === 0,
         dynastyRank: i + 1,
         score: Math.round(r.score * 1000) / 10,
         market: r.market,

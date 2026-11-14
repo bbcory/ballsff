@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -76,7 +76,7 @@ function sortKey(p: { rank: number; position: string }) {
 
 function MockDraftPage() {
   const league = useLeague();
-  const { activeLeagueId } = useActiveLeague();
+  const { activeLeagueId, activeLeague } = useActiveLeague();
   const { espnTeamId, team: myTeam } = useMyLeagueTeam();
   const queryClient = useQueryClient();
 
@@ -306,6 +306,14 @@ function MockDraftPage() {
         title="Mock Draft"
         description="Pick a slot and mock 16 rounds against AI managers that draft off the league board and fill real roster needs. Every run is different."
       />
+
+      <Link to="/dynasty-mock" className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-dynasty/40 bg-dynasty/10 px-3 py-2.5">
+        <span className="min-w-0">
+          <span className="block text-sm font-bold">{activeLeague?.isDynasty ? "Dynasty league? Mock your startup here" : "Dynasty mock draft"}</span>
+          <span className="block text-[11px] text-muted-foreground">Uses the live dynasty rankings: age, trade market and your league's scoring.</span>
+        </span>
+        <span className="shrink-0 text-xs font-black uppercase text-dynasty">Open</span>
+      </Link>
 
       {!started ? (
         <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">

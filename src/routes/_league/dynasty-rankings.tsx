@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -72,6 +72,15 @@ function DynastyRankingsPage() {
             : sport === "nba" ? "Our model: projected fantasy value carried over five seasons on the NBA age curve." : "Our model: current production weighted toward younger players who have more prime years left."
         }
       />
+      {sport === "nfl" && (
+        <Link to="/dynasty-mock" className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-dynasty/40 bg-dynasty/10 px-3 py-2.5">
+          <span className="min-w-0">
+            <span className="block text-sm font-bold">Mock draft with these rankings</span>
+            <span className="block text-[11px] text-muted-foreground">Startup mock against AI managers, graded at the end.</span>
+          </span>
+          <span className="shrink-0 text-xs font-black uppercase text-dynasty">Start</span>
+        </Link>
+      )}
       <div className="mb-2 flex gap-1 overflow-x-auto no-scrollbar">
         <button className={chip(sport === "nfl")} onClick={() => { setSport("nfl"); setPos("ALL"); }}>Football</button>
         <button className={chip(sport === "nba")} onClick={() => { setSport("nba"); setPos("ALL"); }}>Basketball</button>

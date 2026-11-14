@@ -46,6 +46,12 @@ export function OffseasonCard() {
             <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Dynasty off-season</span><span className="text-[11px] text-muted-foreground">Rookie picks, team windows and the rookie draft</span></span>
           </Link>
         )}
+        {activeLeague?.isDynasty && (
+          <Link to="/dynasty-mock" className={row}>
+            <Swords className="h-4 w-4 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Dynasty mock draft</span><span className="text-[11px] text-muted-foreground">Mock a startup off the live dynasty rankings</span></span>
+          </Link>
+        )}
         {isMockSeason(now) && (
           <Link to="/mock-draft" className={row}>
             <Swords className="h-4 w-4 shrink-0 text-primary" />

@@ -107,6 +107,7 @@ const SECTIONS: NavSection[] = [
       { to: "/dynasty", label: "Dynasty HQ", icon: Crown, hint: "Rookie picks, team windows, offseason" },
       { to: "/dynasty-rankings", label: "Dynasty Ranks", icon: TrendingUp, hint: "Long-term value, football and basketball" },
       { to: "/mock-draft", label: "Solo Mock", icon: Swords, hint: "Draft against the AI" },
+      { to: "/dynasty-mock", label: "Dynasty Mock", icon: Crown, hint: "Startup mock off the live dynasty rankings" },
       { to: "/live-draft", label: "Live Mock", icon: Radio, hint: "Mock with the group" },
     ],
   },

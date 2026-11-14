@@ -182,5 +182,7 @@ export interface DynastyRankRow {
   modelRank?: number;
   /** Site-admin adjustment in percent (0 = none). */
   adjust?: number;
+  /** Football only: first-year player. */
+  rookie?: boolean;
   notes?: string[];
 }
