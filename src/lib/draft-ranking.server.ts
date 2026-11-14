@@ -1,6 +1,7 @@
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues } from "./player-value.server";
 import { rankDraftPool } from "./draft-ranking";
+import { isSuperflexSlots } from "./league-settings";
 import { durableLab } from "./lab-cache.server";
 import type { DynastyRankRow } from "./dynasty-rank";
 
@@ -33,7 +34,7 @@ export async function rankedNflDraftPool(leagueId: string): Promise<RankedDraftP
     let dynasty = new Map<string, DynastyRankRow>();
     if (settings.format === "dynasty") {
       const { nflDynastyBoard } = await import("./dynasty-rank.server");
-      const superflex = settings.slots.some((s) => (s.slot === "SUPERFLEX" || s.slot === "QB") && s.count > (s.slot === "QB" ? 1 : 0));
+      const superflex = isSuperflexSlots(settings.slots);
       dynasty = new Map((await nflDynastyBoard({ superflex, settings, values })).map((p) => [p.id, p]));
     }
     const mapped: RankedDraftPlayer[] = players.map((p) => {

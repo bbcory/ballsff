@@ -116,7 +116,10 @@ export async function freshDynastyValues(maxAgeMs = 24 * 3600_000): Promise<stri
   return new Date().toISOString();
 }
 
-export async function nflDynastyBoard(opts: { superflex?: boolean; settings?: LeagueSettings; values?: PlayerValueInputs } = {}): Promise<DynastyRankRow[]> {
+export async function nflDynastyBoard(input: { superflex?: boolean; settings?: LeagueSettings; values?: PlayerValueInputs } = {}): Promise<DynastyRankRow[]> {
+  // With a league, its lineup decides 1QB vs superflex values, so no caller can mismatch them.
+  const { isSuperflexSlots } = await import("./league-settings");
+  const opts = input.settings ? { ...input, superflex: isSuperflexSlots(input.settings.slots) } : input;
   const key = `nfl:${opts.superflex ? "sf" : "1qb"}:${opts.settings ? JSON.stringify([opts.settings.scoring, opts.settings.slots, opts.settings.teamCount, opts.values?.context]) : "default"}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.rows;

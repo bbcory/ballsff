@@ -5,7 +5,8 @@ export function draftReplacementIndex(settings: LeagueSettings, position: string
   let starters = 0;
   for (const { slot, count } of settings.slots) {
     if (slot === position) starters += count;
-    if (slot === "SUPERFLEX" && ["QB", "RB", "WR", "TE"].includes(position)) starters += position === "QB" ? count : count / 3;
+    // Nearly every team starts a QB in a superflex spot; the rest goes to RB/WR/TE.
+    if ((slot === "SUPERFLEX" || slot === "OP") && ["QB", "RB", "WR", "TE"].includes(position)) starters += position === "QB" ? count * 0.9 : (count * 0.1) / 3;
     if (slot === "FLEX" && ["RB", "WR", "TE"].includes(position)) starters += count / 3;
     if (slot === "WRRB" && ["RB", "WR"].includes(position)) starters += count / 2;
   }

@@ -395,6 +395,14 @@ export function starterCount(slots: SlotDef[]) {
   return slots.filter((s) => s.slot !== "BN" && s.slot !== "IR").reduce((n, s) => n + s.count, 0);
 }
 
+/**
+ * True when a lineup can start two quarterbacks: a SUPERFLEX (or OP) spot, or two
+ * QB spots (2QB). The one check every board, value and AI uses.
+ */
+export function isSuperflexSlots(slots: SlotDef[]) {
+  return slots.some((s) => s.count > 0 && (s.slot === "SUPERFLEX" || s.slot === "OP" || (s.slot === "QB" && s.count > 1)));
+}
+
 export function rosterSize(slots: SlotDef[]) {
   return slots.filter((s) => s.slot !== "IR").reduce((n, s) => n + s.count, 0);
 }

@@ -16,7 +16,9 @@ export function PlayerList({
   onQueueToggle,
   myTurn,
   onDraft,
+  note,
 }: {
+  note?: string | undefined;
   board: DraftBoardPlayer[];
   positions?: string[] | undefined;
   queue: string[];
@@ -42,6 +44,7 @@ export function PlayerList({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 space-y-2 px-3 pt-2.5">
+        {note && <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-dynasty">{note}</p>}
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}

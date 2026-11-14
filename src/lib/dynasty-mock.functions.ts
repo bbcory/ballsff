@@ -74,9 +74,8 @@ export const getDynastyMockBoard = createServerFn({ method: "POST" })
         }
       }
     }
-    const superflex = settings
-      ? settings.slots.some((s) => (s.slot === "SUPERFLEX" && s.count > 0) || (s.slot === "QB" && s.count > 1))
-      : data.superflex;
+    const { isSuperflexSlots } = await import("./league-settings");
+    const superflex = settings ? isSuperflexSlots(settings.slots) : data.superflex;
     const rows = await nflDynastyBoard(settings ? { superflex, settings } : { superflex });
     const players: DynastyMockPlayer[] = rows.slice(0, 600).map((r) => ({
       id: r.id,

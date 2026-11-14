@@ -156,8 +156,27 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       startupPicks: d ? [] : await (await import("./startup-picks.server")).listStartupPicks(data.leagueId).catch(() => []),
       now: new Date().toISOString(),
       auction: d && String(d["type"]) === "auction" ? await (await import("./auction.server")).auctionView(data.leagueId) : null,
+      // The league's real starting lineup (superflex included) for the Team tab and the board label.
+      slots: await footballLineupSlots(data.leagueId).catch(() => undefined),
     };
   });
+
+const SLOT_ACCEPTS: Record<string, string[]> = {
+  FLEX: ["RB", "WR", "TE"], WRRB: ["RB", "WR"], RBWR: ["RB", "WR"], WRTE: ["WR", "TE"],
+  SUPERFLEX: ["QB", "RB", "WR", "TE"], OP: ["QB", "RB", "WR", "TE"],
+};
+const SLOT_SHORT: Record<string, string> = { SUPERFLEX: "SF", OP: "SF", DEF: "D/ST", WRRB: "W/R", RBWR: "W/R", WRTE: "W/T" };
+
+async function footballLineupSlots(leagueId: string) {
+  const { getLeagueSettings } = await import("./engine.server");
+  const settings = await getLeagueSettings(leagueId);
+  const out: { label: string; accepts: string[] }[] = [];
+  for (const s of settings.slots) {
+    if (["BN", "IR", "IL", "TAXI"].includes(s.slot)) continue;
+    for (let i = 0; i < s.count; i++) out.push({ label: SLOT_SHORT[s.slot] ?? s.slot, accepts: SLOT_ACCEPTS[s.slot] ?? [s.slot] });
+  }
+  return out.length ? out : undefined;
+}
 
 /** Same full current-value/dynasty board as live drafts, including rostered players. */
 export const getMockBoard = createServerFn({ method: "GET" })

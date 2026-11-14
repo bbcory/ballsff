@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { draftReplacementIndex, rankDraftPool } from "../src/lib/draft-ranking";
-import { DEFAULT_SETTINGS, normalizeSettings, settingsToRow } from "../src/lib/league-settings";
+import { DEFAULT_SETTINGS, isSuperflexSlots, normalizeSettings, settingsToRow } from "../src/lib/league-settings";
 import { dynastyAgeMultiplier } from "../src/lib/dynasty-rank";
 import { sanitizeSettings } from "../src/lib/engine.server";
 
@@ -45,7 +45,28 @@ describe("current draft board", () => {
     expect(draftReplacementIndex(DEFAULT_SETTINGS, "WR")).toBe(23);
   });
   it("superflex increases QB demand instead of using the single-QB baseline", () => {
-    expect(draftReplacementIndex({ ...DEFAULT_SETTINGS, slots: [...DEFAULT_SETTINGS.slots, { slot: "SUPERFLEX", count: 1 }] }, "QB")).toBe(19);
+    // 10 teams × (1 QB + 0.9 of the superflex spot) = 19 QBs started → replacement is the 19th (index 18)
+    expect(draftReplacementIndex({ ...DEFAULT_SETTINGS, slots: [...DEFAULT_SETTINGS.slots, { slot: "SUPERFLEX", count: 1 }] }, "QB")).toBe(18);
+  });
+  it("a superflex spot isn't also counted as a full flex spot", () => {
+    const sf = { ...DEFAULT_SETTINGS, slots: [...DEFAULT_SETTINGS.slots, { slot: "SUPERFLEX", count: 1 }] };
+    expect(draftReplacementIndex(sf, "WR")).toBe(draftReplacementIndex(DEFAULT_SETTINGS, "WR"));
+  });
+  it("superflex, OP and 2QB lineups all count as two-QB leagues", () => {
+    expect(isSuperflexSlots([{ slot: "QB", count: 1 }, { slot: "SUPERFLEX", count: 1 }])).toBe(true);
+    expect(isSuperflexSlots([{ slot: "QB", count: 2 }])).toBe(true);
+    expect(isSuperflexSlots([{ slot: "QB", count: 1 }, { slot: "OP", count: 1 }])).toBe(true);
+    expect(isSuperflexSlots([{ slot: "QB", count: 1 }, { slot: "SUPERFLEX", count: 0 }, { slot: "FLEX", count: 2 }])).toBe(false);
+  });
+  it("superflex pushes a starting QB above a similar WR on the redraft board, 1QB doesn't", () => {
+    const players = [{ id: "qb", position: "QB", rank: 2 }, { id: "wr", position: "WR", rank: 1 }];
+    const ros = new Map([["qb", 200], ["wr", 150]]);
+    const qbs = Array.from({ length: 30 }, (_, i) => 260 - i * 6); // QB1 260 … QB30 86
+    const wrs = Array.from({ length: 40 }, (_, i) => 220 - i * 3);
+    const pool = { QB: qbs, WR: wrs };
+    const sf = { ...DEFAULT_SETTINGS, slots: [...DEFAULT_SETTINGS.slots, { slot: "SUPERFLEX", count: 1 }] };
+    expect(rankDraftPool(players, ros, pool, DEFAULT_SETTINGS)[0]!.id).toBe("wr");
+    expect(rankDraftPool(players, ros, pool, sf)[0]!.id).toBe("qb");
   });
   it("age matters more in dynasty: young RB has a longer value horizon than an older RB", () => {
     expect(dynastyAgeMultiplier("RB", 22)).toBeGreaterThan(dynastyAgeMultiplier("RB", 32));

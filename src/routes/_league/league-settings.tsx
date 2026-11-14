@@ -4,11 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Lock } from "lucide-react";
 
-import { leagueSettingsQuery } from "@/lib/engine-queries";
+import { draftStateQuery, leagueSettingsQuery } from "@/lib/engine-queries";
+import { askConfirm } from "@/components/confirm-host";
 import { saveLeagueSettings } from "@/lib/engine.functions";
 import { useActiveLeague } from "@/lib/active-league";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
-import { DEFAULT_SETTINGS, type LeagueSettings } from "@/lib/league-settings";
+import { DEFAULT_SETTINGS, isSuperflexSlots, type LeagueSettings } from "@/lib/league-settings";
 import { PageHeader } from "@/components/league/page-header";
 import { HoopsLimitsCard } from "@/components/league/hoops-planner";
 import { isDailySport } from "@/lib/fantasy-sports";
@@ -33,6 +34,7 @@ function LeagueSettingsPage() {
   const queryClient = useQueryClient();
   const { data } = useQuery(leagueSettingsQuery(activeId));
   const save = useServerFn(saveLeagueSettings);
+  const draftInfo = useQuery(draftStateQuery(activeId));
 
   const [draft, setDraft] = useState<LeagueSettings>(DEFAULT_SETTINGS);
   const [status, setStatus] = useState("");
@@ -44,6 +46,19 @@ function LeagueSettingsPage() {
 
   async function submit() {
     if (!activeId) return;
+    // Switching superflex on/off re-sorts the draft board. Before the draft that's
+    // exactly right; during a draft it changes the order for every pick that's left.
+    const before = data?.settings ? isSuperflexSlots(data.settings.slots) : null;
+    const after = isSuperflexSlots(draft.slots);
+    const draftStatus = draftInfo.data?.draft ? String((draftInfo.data.draft as { status?: string }).status ?? "") : "";
+    if ((activeLeague?.sport ?? "nfl") === "nfl" && before != null && before !== after && (draftStatus === "live" || draftStatus === "paused")) {
+      const ok = await askConfirm({
+        title: after ? "Switch to superflex mid-draft?" : "Turn off superflex mid-draft?",
+        description: `Your draft is in progress. The board and autopick will re-rank every player still available for ${after ? "superflex (QBs move way up)" : "1QB (QBs move down)"}. Picks already made stay.`,
+        confirmLabel: "Save anyway",
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     setStatus("");
     try {

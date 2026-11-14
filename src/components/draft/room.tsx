@@ -40,6 +40,16 @@ import { InjuryTag, PlayerHead, PosChip, TierChip } from "./shared";
 
 type Tab = "grid" | "players" | "team";
 
+/** What the board is ranked for, so nobody wonders whether it knows the league is superflex. */
+function boardNote(board: DraftBoardPlayer[], slots: { label: string; accepts: string[] }[] | undefined) {
+  if (!board.length) return undefined;
+  // Two spots that can hold a QB (a superflex spot or a second QB spot) = superflex.
+  const qbSpots = (slots ?? []).filter((s) => s.accepts.includes("QB")).length;
+  const qb = qbSpots >= 2 ? "superflex" : "1QB";
+  if (board.some((p) => p.rookieLabel)) return `Rookie board · ${qb}`;
+  return board.some((p) => p.basis === "dynasty") ? `Dynasty board · ${qb} values` : `Redraft board · ${qb} · your scoring`;
+}
+
 export function DraftRoom({ leagueId }: { leagueId: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -416,6 +426,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
           <TeamTab slots={data.slots} teams={data.teams} picks={data.picks} grades={data.grades} myTeamId={data.myTeamId} />
         ) : (
           <PlayerList
+            note={(data.sport ?? "nfl") === "nfl" ? boardNote(data.board, data.slots) : undefined}
             board={data.board}
             positions={data.positions}
             queue={queue}

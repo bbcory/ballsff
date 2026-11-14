@@ -54,16 +54,14 @@ export function slotPicks(slot: number, teamCount: number, rounds: number) {
 
 const count = (slots: SlotDef[], slot: string) => slots.filter((s) => s.slot === slot).reduce((n, s) => n + s.count, 0);
 
-export function isSuperflex(slots: SlotDef[]) {
-  return count(slots, "SUPERFLEX") > 0 || count(slots, "QB") > 1;
-}
+export { isSuperflexSlots as isSuperflex } from "./league-settings";
 
 /**
  * Starters and a sensible roster cap per position for the AI.
  * Flex spots are shared by RB/WR (TE rarely); superflex adds a QB starter.
  */
 export function positionTargets(slots: SlotDef[], rounds: number) {
-  const sf = count(slots, "SUPERFLEX");
+  const sf = count(slots, "SUPERFLEX") + count(slots, "OP");
   const flex = count(slots, "FLEX") + count(slots, "WRRB") + count(slots, "RBWR");
   const starters: Record<string, number> = {
     QB: count(slots, "QB") + sf,
@@ -172,6 +170,7 @@ const FLEX_OK: Record<string, string[]> = {
   RBWR: ["RB", "WR"],
   WRTE: ["WR", "TE"],
   SUPERFLEX: ["QB", "RB", "WR", "TE"],
+  OP: ["QB", "RB", "WR", "TE"],
 };
 
 /** Best starting lineup by dynasty score: straight slots first, then flex, then superflex. */
@@ -179,13 +178,13 @@ export function bestLineup(picks: DynastyMockPlayer[], slots: SlotDef[]) {
   const pool = [...picks].sort((a, b) => b.score - a.score);
   const used = new Set<string>();
   const rows: { slot: string; player: DynastyMockPlayer | null }[] = [];
-  const order = [...slots.filter((s) => !FLEX_OK[s.slot] && !["BN", "IR", "IL", "TAXI"].includes(s.slot)), ...slots.filter((s) => FLEX_OK[s.slot] && s.slot !== "SUPERFLEX"), ...slots.filter((s) => s.slot === "SUPERFLEX")];
+  const order = [...slots.filter((s) => !FLEX_OK[s.slot] && !["BN", "IR", "IL", "TAXI"].includes(s.slot)), ...slots.filter((s) => FLEX_OK[s.slot] && s.slot !== "SUPERFLEX" && s.slot !== "OP"), ...slots.filter((s) => s.slot === "SUPERFLEX" || s.slot === "OP")];
   for (const s of order) {
     const ok = FLEX_OK[s.slot] ?? [s.slot];
     for (let i = 0; i < s.count; i++) {
       const p = pool.find((x) => !used.has(x.id) && ok.includes(x.position)) ?? null;
       if (p) used.add(p.id);
-      rows.push({ slot: s.slot === "SUPERFLEX" ? "SF" : s.slot, player: p });
+      rows.push({ slot: s.slot === "SUPERFLEX" || s.slot === "OP" ? "SF" : s.slot, player: p });
     }
   }
   return { rows, bench: pool.filter((p) => !used.has(p.id)) };

@@ -502,7 +502,8 @@ export const getDynastyRankings = createServerFn({ method: "POST" })
       const { data: lg } = await conn.from("leagues").select("sport, league_format").eq("id", data.leagueId).maybeSingle();
       if (lg && (lg.sport ?? "nfl") === "nfl" && lg.league_format === "dynasty") settings = await getLeagueSettings(data.leagueId).catch(() => null);
     }
-    const superflex = settings ? settings.slots.some((s) => (s.slot === "SUPERFLEX" && s.count > 0) || (s.slot === "QB" && s.count > 1)) : data.superflex;
+    const { isSuperflexSlots } = await import("./league-settings");
+    const superflex = settings ? isSuperflexSlots(settings.slots) : data.superflex;
     const rows = await nflDynastyBoard(settings ? { superflex, settings } : { superflex });
     return { sport: data.sport, rows: rows.slice(0, 300), league: !!settings, superflex };
   });

@@ -3,7 +3,7 @@
  * simulator (pure, tested): how many of a position a team may draft, which
  * positions a team must leave with, and when a pick clock runs out.
  */
-import type { SlotDef } from "./league-settings";
+import { isSuperflexSlots, type SlotDef } from "./league-settings";
 
 const BASE_CAPS: Record<string, number> = { QB: 4, RB: 8, WR: 8, TE: 3, K: 2, DEF: 2 };
 
@@ -23,7 +23,7 @@ export function draftCaps(opts: { rounds: number; slots: SlotDef[]; kind?: strin
   if (opts.kind === "rookie") return { QB: 99, RB: 99, WR: 99, TE: 99, K: 99, DEF: 99 };
   const rounds = Math.max(1, Math.floor(opts.rounds) || 1);
   if (rounds <= 18) return { ...BASE_CAPS };
-  const superflex = slotCount(opts.slots, "SUPERFLEX") > 0 || slotCount(opts.slots, "QB") > 1;
+  const superflex = isSuperflexSlots(opts.slots);
   return {
     QB: Math.max(BASE_CAPS["QB"]!, Math.ceil(rounds * (superflex ? 0.24 : 0.17))),
     RB: Math.max(BASE_CAPS["RB"]!, Math.ceil(rounds * 0.45)),

@@ -872,7 +872,8 @@ async function usesSuperflex(leagueId: string) {
   const db = await admin();
   const { data } = await db.from("league_settings").select("roster_slots_json").eq("league_id", leagueId).maybeSingle();
   const slots = Array.isArray(data?.roster_slots_json) ? (data!.roster_slots_json as { slot: string; count: number }[]) : [];
-  return slots.some((s) => s.slot === "SUPERFLEX" && s.count > 0);
+  const { isSuperflexSlots } = await import("./league-settings");
+  return isSuperflexSlots(slots);
 }
 
 /* ---------------- Taxi squad & contracts ---------------- */

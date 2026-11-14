@@ -1329,3 +1329,11 @@ Seen in the recording: ~2 s sitting on "Getting your cards…" after every rip; 
 - Board = live football dynasty rankings (`nflDynastyBoard`): pick one of your football leagues to use its scoring, lineup, team count and draft rounds (your seat defaults to your team's draft slot), or Custom (8–14 teams, 1QB/superflex, bench size). `freshDynastyValues` refreshes FantasyCalc trade values if the nightly pull is over a day old; the setup shows when they were updated. Rows now carry `rookie` (years_exp 0).
 - Pure `dynasty-mock.ts` (6 tests): snake order, lineup-based needs (superflex counts as a QB spot), AI styles win now / balanced / youth, K/DEF only late and only if started, best lineup, relative grades (A+ to D).
 - Draft room: on-the-clock bar, board with search/position/Rookies filters, My team lineup, pick log with Value/Reach tags, Auto toggle, speed Normal/Fast/Instant. Results: your grade and place, lineup, every team graded with its style. Runs in the browser; nothing stored.
+
+## 2026-11-14 — Superflex-aware draft boards (phone session)
+
+- One check: `isSuperflexSlots` (league-settings.ts) — SUPERFLEX/OP spot or 2+ QB spots. Replaced six separate checks (draft-rules caps, draft-ranking.server, rankings.functions, dynasty-mock, dynasty.server `usesSuperflex` which missed 2QB leagues).
+- `nflDynastyBoard` now derives superflex from the league's lineup whenever settings are passed. Fixes the keeper planner, which asked for the board without the flag and got 1QB trade values in superflex leagues.
+- Redraft superflex math: `draftReplacementIndex` counted a superflex spot as a full QB AND a third of a flex for each of RB/WR/TE (two starters for one spot). Now 0.9 QB + 0.1 split across RB/WR/TE. Tests updated/added (QB vs WR ordering flips between 1QB and superflex).
+- Board refresh: the draft board is cached under the full settings, so switching superflex on/off re-ranks it on the next load (no manual refresh). League settings now asks for confirmation before flipping superflex while a draft is live or paused.
+- Draft room (football): gets the league's real starting lineup (SF spots included) for the Team tab instead of the fixed 1QB lineup, and the Players list shows what the board is built for: "Redraft board · superflex · your scoring", "Dynasty board · superflex values" or "Rookie board · …".
