@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, LogIn, Users, Shield, Settings2, Copy, Pencil, UserMinus } from "lucide-react";
+import { Plus, LogIn, Users, Shield, Settings2, Copy, Pencil, UserMinus, UserPlus } from "lucide-react";
 import { ConfirmButton } from "@/components/league/confirm-button";
 import { myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
-import { allowRemovedMember, assignTeamOwner, claimTeam, createLeague, deleteLeague, joinLeague, listRemovedMembers, removeLeagueMember, resetInviteCode, transferCommissioner } from "@/lib/engine.functions";
+import { addBackRemovedMember, allowRemovedMember, assignTeamOwner, claimTeam, createLeague, deleteLeague, joinLeague, listRemovedMembers, removeLeagueMember, resetInviteCode, transferCommissioner } from "@/lib/engine.functions";
 import { useAuth } from "@/lib/auth";
 import { DEFAULT_SETTINGS, settingsForSport, scoringLabel, starterCount, withKnockoutDefaults, type LeagueSettings } from "@/lib/league-settings";
 import { FORMAT_LABELS } from "@/lib/dynasty";
@@ -355,6 +355,7 @@ function TeamsPanel() {
         <h2 className="text-sm font-bold uppercase tracking-wide">Teams in {activeLeague?.name ?? "this league"}</h2>
       </div>
       {err && <p className="text-sm text-destructive">{err}</p>}
+      {isCommish && <NeedsTeam teams={teams} members={members} busy={busyTeam} onAssign={(teamId, userId) => void run(teamId, () => assign({ data: { leagueId: activeLeagueId, teamId, userId } }))} />}
       <div className="divide-y divide-border">
         {teams.map((t) => (
           <div key={t.id} className="flex items-center gap-2 py-2.5">
@@ -405,7 +406,7 @@ function TeamsPanel() {
           </div>
         ))}
       </div>
-      {isCommish && <InviteAccessTools leagueId={activeLeagueId} inviteCode={activeLeague?.inviteCode} />}
+      {isCommish && <InviteAccessTools leagueId={activeLeagueId} inviteCode={activeLeague?.inviteCode} openTeams={teams.filter((t) => !t.ownerId).map((t) => ({ id: t.id, name: t.name }))} />}
       {isCommish && activeLeagueId && <OpenListingToggle leagueId={activeLeagueId} />}
       {editTeam && activeLeagueId && (
         <TeamEditDialog
@@ -436,7 +437,7 @@ function TeamsPanel() {
                   {removable && (
                     <ConfirmButton
                       title={`Remove ${m.name}?`}
-                      description={`They'll leave the league${team ? ` and ${team.name} becomes an open team (roster stays)` : ""}. They can rejoin with the invite code.`}
+                      description={`They'll leave the league${team ? ` and ${team.name} becomes an open team (roster stays)` : ""}. To bring them back, tap Add back under Removed and pick a team.`}
                       confirmLabel="Remove"
                       className="h-9 px-2 text-destructive"
                       disabled={busyTeam === m.userId}
@@ -603,10 +604,21 @@ function DangerZone() {
 }
 
 /** Commissioner: change the invite code, and let removed members back in. */
-function InviteAccessTools({ leagueId, inviteCode }: { leagueId: string; inviteCode?: string | undefined }) {
+function InviteAccessTools({ leagueId, inviteCode, openTeams }: { leagueId: string; inviteCode?: string | undefined; openTeams: { id: string; name: string }[] }) {
   const qc = useQueryClient();
   const loadRemoved = useServerFn(listRemovedMembers);
   const allow = useServerFn(allowRemovedMember);
+  const addBack = useServerFn(addBackRemovedMember);
+  const [pickFor, setPickFor] = useState<Record<string, string>>({});
+  async function bringBack(userId: string, name: string) {
+    setBusy(true);
+    try {
+      const res = await addBack({ data: { leagueId, userId, teamId: pickFor[userId] || openTeams[0]?.id || null } });
+      toast.success(res.teamName ? `${name} is back on ${res.teamName}.` : `${name} is back in the league. No open team, so give them one from the list.`);
+      await qc.invalidateQueries({ queryKey: ["engine"] });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't add them back."); }
+    finally { setBusy(false); }
+  }
   const reset = useServerFn(resetInviteCode);
   const removed = useQuery({ queryKey: ["engine", "removed-members", leagueId], queryFn: () => loadRemoved({ data: { leagueId } }) });
   const [busy, setBusy] = useState(false);
@@ -643,9 +655,21 @@ function InviteAccessTools({ leagueId, inviteCode }: { leagueId: string; inviteC
         <div>
           <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Removed — can't rejoin with the code</p>
           {removed.data!.removed.map((r) => (
-            <div key={r.userId} className="flex items-center justify-between gap-2 py-1 text-sm">
-              <span className="truncate">{r.name}</span>
-              <Button size="sm" variant="ghost" onClick={() => void allow({ data: { leagueId, userId: r.userId } }).then(() => { toast.success(`${r.name} can rejoin with the code.`); return removed.refetch(); })}>Let back in</Button>
+            <div key={r.userId} className="space-y-1.5 py-1.5 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-semibold">{r.name}</span>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void allow({ data: { leagueId, userId: r.userId } }).then(() => { toast.success(`${r.name} can rejoin with the code.`); return removed.refetch(); })}>Let rejoin</Button>
+              </div>
+              <div className="flex items-center gap-2">
+                {openTeams.length > 1 && (
+                  <select aria-label={`Team for ${r.name}`} value={pickFor[r.userId] ?? openTeams[0]!.id} onChange={(e) => setPickFor((p) => ({ ...p, [r.userId]: e.target.value }))} className="h-9 min-w-0 flex-1 rounded-md bg-surface-2 px-2 text-xs">
+                    {openTeams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                )}
+                <Button size="sm" className="h-9 flex-1" disabled={busy} onClick={() => void bringBack(r.userId, r.name)}>
+                  <UserPlus className="h-4 w-4" />{openTeams.length === 1 ? `Add back on ${openTeams[0]!.name}` : openTeams.length ? "Add back on team" : "Add back"}
+                </Button>
+              </div>
             </div>
           ))}
         </div>
@@ -688,5 +712,40 @@ function OpenListingToggle({ leagueId }: { leagueId: string }) {
       <Input value={note ?? row.data.note} onChange={(e) => setNote(e.target.value.slice(0, 140))} placeholder="Short note (draft night, vibe, rules)" className="h-9" />
       <Button size="sm" variant={row.data.open ? "outline" : "default"} disabled={busy} onClick={() => void save(!row.data!.open)}>{row.data.open ? "Make private" : "List it"}</Button>
     </section>
+  );
+}
+
+/** Commissioner: members who are in the league but hold no team, with a one-tap fix. */
+function NeedsTeam({ teams, members, busy, onAssign }: { teams: { id: string; name: string; ownerId: string | null }[]; members: { userId: string; name: string }[]; busy: string | null; onAssign: (teamId: string, userId: string) => void }) {
+  const open = teams.filter((t) => !t.ownerId);
+  const homeless = members.filter((m) => !teams.some((t) => t.ownerId === m.userId));
+  const [pick, setPick] = useState<Record<string, string>>({});
+  if (!homeless.length) return null;
+  return (
+    <div className="space-y-2 rounded-xl border border-warning/50 bg-warning/5 p-3">
+      <p className="text-[11px] font-bold uppercase tracking-wide text-warning">{homeless.length === 1 ? "1 member has no team" : `${homeless.length} members have no team`}</p>
+      {homeless.map((m) => {
+        const teamId = pick[m.userId] ?? open[0]?.id ?? "";
+        return (
+          <div key={m.userId} className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{m.name}</span>
+            {open.length === 0 ? (
+              <span className="text-[11px] text-muted-foreground">No open teams. Clear one below or raise the league size.</span>
+            ) : (
+              <>
+                {open.length > 1 && (
+                  <select aria-label={`Team for ${m.name}`} value={teamId} onChange={(e) => setPick((p) => ({ ...p, [m.userId]: e.target.value }))} className="h-9 max-w-[45%] rounded-md bg-surface-2 px-2 text-xs">
+                    {open.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                )}
+                <Button size="sm" className="h-9" disabled={busy === teamId} onClick={() => onAssign(teamId, m.userId)}>
+                  {open.length === 1 ? `Put on ${open[0]!.name}` : "Put on team"}
+                </Button>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }

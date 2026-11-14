@@ -1299,3 +1299,8 @@ Seen in the recording: ~2 s sitting on "Getting your cards…" after every rip; 
 - Admin search: `admin-search.ts` (fuzzy: typos, synonyms, prefixes), `admin-search-index.ts` (~80 entries), `components/admin/admin-search.tsx` at the top of every admin page and in the shield menu; `admin-intent.ts` + `AdminFindHost` (in `__root`) open the right section/sheet/tab and outline the setting. Intent handlers added in `admin.tsx` (sections), `packs-store.tsx` (pack-settings / pack-boosts / pack-gifts), `trade-admin.tsx` (trade-controls), `admin.creator.tsx` (creator-tab:*).
 - Terms: gift packs and "closing early never changes a pack" lines. What's New highlight added.
 - Tests: `tests/admin-search.test.ts`, `tests/pack-gifts.test.ts` (run here with a vitest stand-in since packages can't be installed in this session; CI runs the real suite + typecheck).
+
+## 2026-11-13 — Commish member tools (phone session)
+
+- `engine.server.ts` `addMemberToTeam(leagueId, userId, teamId?)`: clears a removal, makes the membership active and visible (hidden=false), then assigns the picked team or the first open team (setTeamOwner). Used by site-admin Add to league (`adminAddUserToLeague` now places them on a team; toast names it) and new commish `addBackRemovedMember` (only people this league removed).
+- `leagues.tsx` Teams panel: `NeedsTeam` callout lists members with no team with a one-tap Put on team; Removed list gets Add back (team picker) next to Let rejoin; remove confirm text fixed (removed people can't rejoin with the code).

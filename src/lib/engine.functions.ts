@@ -479,6 +479,24 @@ export const listRemovedMembers = createServerFn({ method: "POST" })
     return { removed: rows.map((r) => ({ userId: r.user_id as string, name: name.get(r.user_id as string) ?? "Member", removedAt: r.removed_at as string })) };
   });
 
+/**
+ * Commissioner: bring back someone they removed, straight onto a team (the one
+ * picked, or the first open team). Only people this league removed, so a
+ * commissioner can't pull strangers into a league.
+ */
+export const addBackRemovedMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; userId: string; teamId?: string | null }) => ({ leagueId: String(d.leagueId).slice(0, 40), userId: String(d.userId).slice(0, 40), teamId: d.teamId ? String(d.teamId).slice(0, 40) : null }))
+  .handler(async ({ data, context }) => {
+    await assertCommish(data.leagueId, context.userId, context.supabase);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const { data: was } = await db.from("league_removed_members").select("user_id").eq("league_id", data.leagueId).eq("user_id", data.userId).maybeSingle();
+    if (!was) throw new Error("Only people removed from this league can be added back here. Share the invite code instead.");
+    const e = await engine();
+    return e.addMemberToTeam(data.leagueId, data.userId, data.teamId);
+  });
+
 /** Let a removed person rejoin with the invite code. */
 export const allowRemovedMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

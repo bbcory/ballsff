@@ -238,18 +238,9 @@ export async function adminSitePulse() {
   };
 }
 
-export async function adminAddUserToLeague(userId: string, leagueId: string) {
-  const supabase = await db();
-  const { data: league, error: leagueError } = await supabase
-    .from("leagues")
-    .select("id")
-    .eq("id", leagueId)
-    .maybeSingle();
-  if (leagueError || !league) throw new Error("That league was not found.");
-  const { error } = await supabase.from("league_members").upsert(
-    { league_id: league.id, user_id: userId, role: "member", status: "active" },
-    { onConflict: "league_id,user_id" },
-  );
-  if (error) throw new Error(error.message);
-  return { ok: true, leagueId: league.id };
+/** Site admin: add someone to a league and put them straight on an open team (or the one picked). */
+export async function adminAddUserToLeague(userId: string, leagueId: string, teamId: string | null = null) {
+  const { addMemberToTeam } = await import("./engine.server");
+  const res = await addMemberToTeam(leagueId, userId, teamId);
+  return { ...res, leagueId };
 }

@@ -36,11 +36,11 @@ export const getAdminSitePulse = createServerFn({ method: "GET" })
 
 export const addUserToLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string; leagueId: string }) => ({ userId: String(input.userId).slice(0, 40), leagueId: String(input.leagueId).slice(0, 40) }))
+  .inputValidator((input: { userId: string; leagueId: string; teamId?: string | null }) => ({ userId: String(input.userId).slice(0, 40), leagueId: String(input.leagueId).slice(0, 40), teamId: input.teamId ? String(input.teamId).slice(0, 40) : null }))
   .handler(async ({ data, context }) => {
     await assertOwner(context.userId, context.supabase as never);
     const { adminAddUserToLeague } = await import("./admin-activity.server");
-    return adminAddUserToLeague(data.userId, data.leagueId);
+    return adminAddUserToLeague(data.userId, data.leagueId, data.teamId);
   });
 
 export const adminUsersQuery = (search: string, sort: string) =>

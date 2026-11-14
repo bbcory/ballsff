@@ -523,6 +523,39 @@ export async function listTeamOwners(leagueId: string) {
   };
 }
 
+/**
+ * Put someone in a league and on a team in one step (site admin "Add to
+ * league", commissioner "Add back"). Clears an earlier removal, makes the
+ * membership active and visible, then gives them the team asked for, or the
+ * first open team by draft slot. Someone who already owns a team keeps it.
+ */
+export async function addMemberToTeam(leagueId: string, userId: string, teamId: string | null = null) {
+  const db = await admin();
+  const anyDb = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+  const { data: league } = await db.from("leagues").select("id, name").eq("id", leagueId).maybeSingle();
+  if (!league) throw new Error("That league was not found.");
+  await anyDb.from("league_removed_members").delete().eq("league_id", leagueId).eq("user_id", userId);
+  const { data: existing } = await db.from("league_members").select("id, role, status").eq("league_id", leagueId).eq("user_id", userId).maybeSingle();
+  if (existing) {
+    const { error } = await anyDb.from("league_members").update({ status: "active", hidden: false }).eq("id", existing.id);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await db.from("league_members").insert({ league_id: leagueId, user_id: userId, role: "member", status: "active" });
+    if (error) throw new Error(error.message);
+  }
+  const { data: teams } = await db.from("teams_v2").select("id, name, owner_user_id, draft_slot").eq("league_id", leagueId).order("draft_slot");
+  const list = (teams ?? []) as Array<{ id: string; name: string; owner_user_id: string | null; draft_slot: number | null }>;
+  const owned = list.find((t) => t.owner_user_id === userId);
+  if (owned && (!teamId || teamId === owned.id)) return { ok: true, leagueName: league.name, teamName: owned.name, teamId: owned.id, already: true };
+  const target = teamId ? list.find((t) => t.id === teamId) : list.find((t) => !t.owner_user_id);
+  if (teamId && !target) throw new Error("That team is not in this league.");
+  if (target?.owner_user_id && target.owner_user_id !== userId) throw new Error(`${target.name} already has an owner. Pick an open team.`);
+  if (!target) return { ok: true, leagueName: league.name, teamName: null, teamId: null, already: false };
+  await setTeamOwner(leagueId, target.id, userId);
+  await db.from("user_preferences").upsert({ user_id: userId, last_active_league_id: leagueId, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  return { ok: true, leagueName: league.name, teamName: target.name, teamId: target.id, already: false };
+}
+
 /** Commissioner/site-admin: attach, swap or clear a team's owner. */
 export async function setTeamOwner(leagueId: string, teamId: string, userId: string | null) {
   const db = await admin();

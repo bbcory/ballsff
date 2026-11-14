@@ -94,7 +94,7 @@ function PeoplePage() {
         </p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           Search below and tap <span className="font-semibold text-foreground">Add to league</span> on their row. They
-          will be in the league the next time they open the app and can pick their team then. They need an account
+          go straight onto the first open team (you can move them in League settings), and they'll see it next time they open the app. They need an account
           first — if they haven't signed up yet, share the invite code from the Site admin league card instead.
         </p>
       </div>
@@ -217,9 +217,10 @@ function PeoplePage() {
                 onClick={async () => {
                   setAdding(u.userId);
                   try {
-                    await addToLeague({ data: { userId: u.userId, leagueId: activeLeagueId } });
-                    toast.success(`${u.displayName} added to ${activeLeague?.name ?? "the league"}`);
+                    const res = await addToLeague({ data: { userId: u.userId, leagueId: activeLeagueId } });
+                    toast.success(res.teamName ? `${u.displayName} added to ${activeLeague?.name ?? "the league"} on ${res.teamName}` : `${u.displayName} added to ${activeLeague?.name ?? "the league"}. No open team left, so give them one in League settings.`);
                     await queryClient.invalidateQueries({ queryKey: ["admin", "people"] });
+                    await queryClient.invalidateQueries({ queryKey: ["engine"] });
                   } catch (err) {
                     toast.error(err instanceof Error ? err.message : "Could not add them.");
                   } finally {
