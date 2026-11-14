@@ -74,3 +74,14 @@ export function popupPhase(at: number | null, now: number, draftStatus: string |
   if (left > 15 * 60_000) return "scheduled";
   return null;
 }
+
+/** A draft row counts as this draft time's draft when it's running, or finished after starting near that time. */
+export function draftBegunFor(dr: { status?: string | null; kind?: string | null; started_at?: string | null } | undefined | null, at: string): boolean {
+  if (!dr || dr.kind === "rookie") return false;
+  if (dr.status === "live" || dr.status === "paused") return true;
+  if (dr.status === "complete") {
+    const started = dr.started_at ? Date.parse(dr.started_at) : NaN;
+    return Number.isFinite(started) && started >= Date.parse(at) - 24 * 3600_000;
+  }
+  return false;
+}

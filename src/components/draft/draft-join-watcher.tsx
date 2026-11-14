@@ -13,8 +13,8 @@ import { Radio } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
-import { getMyLeagueDrafts } from "@/lib/draft-join.functions";
-import { joinTarget, liveElsewhere, pollMs, type JoinTarget } from "@/lib/draft-join";
+import { getMyLeagueDrafts, nudgeScheduledDraftFn } from "@/lib/draft-join.functions";
+import { joinReason, joinTarget, liveElsewhere, pollMs, type JoinTarget } from "@/lib/draft-join";
 import { haptic } from "@/lib/haptics";
 
 const NEVER = /^\/(login|onboarding|reset-password|privacy|terms|support)/;
@@ -48,6 +48,21 @@ export function DraftJoinWatcher() {
     const t = setInterval(() => setNow(Date.now()), 2_000);
     return () => clearInterval(t);
   }, []);
+
+  // Backup for the server's minute job: when a draft time has come and the draft hasn't
+  // started, ask the server to start it (it only does if "Start automatically" is on).
+  const nudged = useRef<Record<string, number>>({});
+  useEffect(() => {
+    if (!user) return;
+    for (const l of leagues) {
+      if (l.status || joinReason(l, now) !== "time") continue;
+      if (now - (nudged.current[l.leagueId] ?? 0) < 15_000) continue;
+      nudged.current[l.leagueId] = now;
+      void nudgeScheduledDraftFn({ data: { leagueId: l.leagueId } })
+        .then((r) => { if (r.started) void q.refetch(); })
+        .catch(() => null);
+    }
+  }, [user, leagues, now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const inRoomFor = pathname === "/draft" ? searchLeague ?? activeLeagueId : null;
   const blocked = !user || NEVER.test(pathname);

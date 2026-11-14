@@ -1420,3 +1420,7 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - Starting a draft by hand now sends "<league> draft is live" to everyone and "You're on the clock" to the first team. Before, only a resumed or auto-started draft sent those.
 - Draft alerts are now tied to the specific draft, so a cancelled and restarted draft sends them all again.
 
+## Draft night fixes, round 2 (Nov 14, 2026)
+- "Loading draft…" forever: the draft room waited for everything at once (player board, team grades, queue, your teams). If any one piece failed, the whole room never loaded. Now only the draft itself is required. If the room still can't load, it says so, shows the reason, and has Try again and Home buttons instead of spinning. Links open the right league straight away instead of waiting for your league list.
+- Auto-start didn't start: the automatic start was skipped whenever the league had an older finished draft (a test draft, for example). That old draft also blocked the reminders. Now only a draft that's running, or that finished after starting near the new time, counts. Also, every member's app now asks the server to start the draft when the time comes (it only does if "Start automatically" is on, and only once), so it doesn't depend on the server's once-a-minute job alone.
+
