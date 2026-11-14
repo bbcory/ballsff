@@ -100,3 +100,45 @@ export function clockLabel(seconds: number) {
   if (seconds < 3600) return seconds % 60 === 0 && seconds >= 120 ? `${seconds / 60} min` : `${seconds}s`;
   return `${seconds / 3600} hour${seconds === 3600 ? "" : "s"}`;
 }
+
+/* ---------- Two-speed pick clock ---------- */
+
+export interface LateClock {
+  /** First round that uses the later clock (2 or more). */
+  from_round: number;
+  /** Seconds a pick from that round on. */
+  seconds: number;
+}
+
+/** The later-rounds clock from saved draft settings, or null when it's off or broken. */
+export function lateClockOf(v: unknown): LateClock | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const from = Math.round(Number(o["from_round"]));
+  const seconds = Math.round(Number(o["seconds"]));
+  if (!Number.isFinite(from) || from < 2 || from > 60) return null;
+  if (!Number.isFinite(seconds) || seconds < 10 || seconds > 86_400) return null;
+  return { from_round: from, seconds };
+}
+
+/** Which round an overall pick (1-based) falls in. */
+export function roundForPick(overall: number, teams: number): number {
+  return Math.max(1, Math.ceil(Math.max(1, overall) / Math.max(1, teams)));
+}
+
+/** Seconds on the clock for a pick in `round`: the later clock once its round comes, else the normal one. */
+export function clockForRound(base: number, round: number, late: unknown): number {
+  const l = lateClockOf(late);
+  return l && round >= l.from_round ? l.seconds : base;
+}
+
+/** "Rounds 1–10: 44s · Rounds 11–17: 30s", or just the one clock. */
+export function clockPlanLabel(base: number, rounds: number, late: unknown): string {
+  const l = lateClockOf(late);
+  if (!l || l.from_round > rounds) return clockLabel(base);
+  const first = l.from_round - 1;
+  const firstPart = first === 1 ? `Round 1: ${clockLabel(base)}` : `Rounds 1–${first}: ${clockLabel(base)}`;
+  const lastPart = l.from_round === rounds ? `Round ${rounds}: ${clockLabel(l.seconds)}` : `Rounds ${l.from_round}–${rounds}: ${clockLabel(l.seconds)}`;
+  return `${firstPart} · ${lastPart}`;
+}
+

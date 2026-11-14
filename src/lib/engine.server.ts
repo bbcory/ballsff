@@ -4,7 +4,7 @@ import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat }
  * Sleeper supplies players/stats only; it never owns league state.
  */
 import { clampDynasty, isDynastyFormat } from "./dynasty";
-import { draftCaps, forcedPick, pickDeadline, requiredPositions, softCaps } from "./draft-rules";
+import { clockForRound, draftCaps, forcedPick, pickDeadline, requiredPositions, softCaps } from "./draft-rules";
 import { collegeSlots, normalizeCollegeRules } from "./college-fantasy";
 import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
 import {
@@ -1007,7 +1007,7 @@ export async function advanceDraft(leagueId: string) {
 
   const { data: next } = await db
     .from("draft_picks_v2")
-    .select("overall_pick, team_id")
+    .select("overall_pick, team_id, round")
     .eq("draft_id", draft.id)
     .is("player_id", null)
     .order("overall_pick")
@@ -1067,17 +1067,22 @@ export async function advanceDraft(leagueId: string) {
   }
 
 
+  // Leagues can run a different clock in the later rounds (startup/redraft drafts only;
+  // rookie drafts keep their own single clock).
+  const late = draft.kind === "rookie" ? null : (await getLeagueSettings(leagueId).catch(() => null))?.draft.late_clock;
+  const seconds = clockForRound(draft.seconds_per_pick, Number(next.round ?? 1), late);
+
   await db
     .from("drafts")
     .update({
       current_overall_pick: next.overall_pick,
       current_team_id: next.team_id,
-      pick_expires_at: new Date(pickDeadline(Date.now(), draft.seconds_per_pick)).toISOString(),
+      pick_expires_at: new Date(pickDeadline(Date.now(), seconds)).toISOString(),
       updated_at: new Date().toISOString(),
     })
     .eq("id", draft.id);
 
-  await announceDraftClock(leagueId, draft.id, draft.seconds_per_pick).catch(() => null);
+  await announceDraftClock(leagueId, draft.id, seconds).catch(() => null);
 
   return next;
 }

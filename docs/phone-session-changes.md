@@ -1402,3 +1402,8 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - Pack look: pillow shading, crinkled film that catches light, side folds, pinch wrinkles at the seals. Opening: the film stretches as you pull, a silver foil lining shows along the torn edge, the halves drop away with weight.
 - Migration 0240 (pack_boxes table, pack_box_buy function, pack_gifts.box_id). Terms updated (box section), terms date Nov 14.
 
+## Two-speed draft clock (Nov 14, 2026)
+- League settings → Draft: "Different clock for later rounds" switch. When on, pick the round it switches at and the later clock (e.g. 44s for rounds 1–10, 30s from round 11). Shows the plan as a line ("Rounds 1–10: 44s · Rounds 11–17: 30s").
+- The draft starts each pick with that round's clock, including after a pause. The room's clock ring uses it, and the header shows "30s from Rd 11" until then. The draft setup screen and League rules sheet show the plan.
+- Startup/redraft drafts only (football and basketball). Rookie drafts and auctions keep one clock. No database change needed.
+

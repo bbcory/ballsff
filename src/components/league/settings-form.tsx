@@ -13,6 +13,7 @@ import { isDynastyFormat } from "@/lib/dynasty";
 import { ROOKIE_ORDER_OPTIONS } from "@/lib/rookie-order";
 import { ClockPicker, RoundsStepper } from "@/components/league/clock-picker";
 import { fromLocalInput, toLocalInput } from "@/lib/draft-schedule";
+import { clockPlanLabel, lateClockOf } from "@/lib/draft-rules";
 import { chopPlan, type KnockoutRules } from "@/lib/knockout";
 
 function knockoutPlanLine(teams: number, r: KnockoutRules) {
@@ -429,6 +430,37 @@ export function LeagueSettingsForm({
           </div>
           <ClockPicker value={value.draft.seconds_per_pick} onChange={(seconds_per_pick) => set({ draft: { ...value.draft, seconds_per_pick } })} disabled={disabled} />
         </div>
+        {!college && (() => {
+          const rounds = Math.max(minRounds, value.draft.rounds);
+          const late = lateClockOf(value.draft.late_clock);
+          const base = value.draft.seconds_per_pick;
+          return (
+            <div className="space-y-2 pt-1">
+              <Row label="Different clock for later rounds" hint="Give the early rounds more time and speed up the rest, e.g. 45 seconds for rounds 1–10, then 30 seconds.">
+                <Switch
+                  aria-label="Different clock for later rounds"
+                  disabled={disabled}
+                  checked={Boolean(late)}
+                  onCheckedChange={(on) => set({ draft: { ...value.draft, late_clock: on ? { from_round: Math.min(rounds, Math.max(2, Math.round(rounds * 0.6) + 1)), seconds: Math.max(10, Math.min(base, Math.round((base * 2) / 3))) } : null } })}
+                />
+              </Row>
+              {late && (
+                <>
+                  <Row label="Switches at round" hint={`Rounds 1–${late.from_round - 1} use the clock above. Round ${late.from_round} on uses this one.`}>
+                    <RoundsStepper min={2} max={Math.max(2, rounds)} value={Math.min(late.from_round, Math.max(2, rounds))} onChange={(from_round) => set({ draft: { ...value.draft, late_clock: { ...late, from_round } } })} disabled={disabled} />
+                  </Row>
+                  <div className="space-y-2">
+                    <p className="text-sm text-foreground">Later-rounds clock</p>
+                    <ClockPicker value={late.seconds} onChange={(seconds) => set({ draft: { ...value.draft, late_clock: { ...late, seconds } } })} disabled={disabled} />
+                  </div>
+                  <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12px] font-semibold text-foreground">{clockPlanLabel(base, rounds, late)}</p>
+                  {late.from_round > rounds && <p className="text-[11px] text-warning">Your draft only has {rounds} rounds, so the later clock never kicks in.</p>}
+                  {isDynastyFormat(value.format) && <p className="text-[11px] text-muted-foreground">For the startup draft. Rookie drafts keep their own clock.</p>}
+                </>
+              )}
+            </div>
+          );
+        })()}
         <div className="space-y-2 py-1">
           <div>
             <p className="text-sm text-foreground">Draft date & time</p>

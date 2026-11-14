@@ -942,6 +942,19 @@ async function advanceDraft(b: Bundle, pool?: HoopsPlayer[]) {
   return s;
 }
 
+/**
+ * Seconds for the startup pick at 0-based index `pick` — the league's later-rounds clock
+ * once its round comes (rookie drafts keep one clock). Basketball clocks stay 30s–5 min.
+ */
+async function hoopsPickSeconds(leagueId: string, s: any, pick: number): Promise<number> {
+  const base = Number(s.seconds_per_pick ?? 90);
+  if (s.draft_kind === "rookie") return base;
+  const { clockForRound, roundForPick } = await import("./draft-rules");
+  const settings = await (await import("./engine.server")).getLeagueSettings(leagueId).catch(() => null);
+  const teams = Math.max(1, (s.draft_order ?? []).length);
+  return Math.min(300, Math.max(30, clockForRound(base, roundForPick(pick + 1, teams), settings?.draft.late_clock)));
+}
+
 async function recordPick(b: Bundle, teamId: string, playerId: string, auto: boolean, s: any) {
   const { conn, league } = b;
   // Rookie drafts keep appending to the same pick log, after the startup picks.
@@ -955,7 +968,7 @@ async function recordPick(b: Bundle, teamId: string, playerId: string, auto: boo
   }
   const next = {
     current_pick: s.current_pick + 1,
-    pick_expires_at: new Date(Date.now() + s.seconds_per_pick * 1000).toISOString(),
+    pick_expires_at: new Date(Date.now() + (await hoopsPickSeconds(league.id, s, s.current_pick + 1)) * 1000).toISOString(),
     updated_at: new Date().toISOString(),
   };
   await conn.from("hoops_leagues").update(next).eq("league_id", league.id);
@@ -2271,7 +2284,12 @@ export async function getHoopsDraftRoom(leagueId: string, userId: string) {
           type: "snake",
           kind: s.draft_kind ?? null,
           rounds: s.rounds,
-          secondsPerPick: s.seconds_per_pick,
+          secondsPerPick: drafting ? await hoopsPickSeconds(leagueId, s, s.current_pick) : s.seconds_per_pick,
+          lateClock: s.draft_kind === "rookie" ? null : await (async () => {
+            const { lateClockOf } = await import("./draft-rules");
+            const l = lateClockOf((await (await import("./engine.server")).getLeagueSettings(leagueId).catch(() => null))?.draft.late_clock);
+            return l ? { fromRound: l.from_round, seconds: Math.min(300, Math.max(30, l.seconds)) } : null;
+          })(),
           currentOverallPick: drafting ? s.current_pick + 1 : null,
           currentTeamId: drafting && s.current_pick < total ? pickOwnerFor(s.draft_order, s.current_pick, await startupOwnersFor(leagueId, s)) : null,
           pickExpiresAt: s.pick_expires_at,
@@ -2324,7 +2342,7 @@ export async function hoopsDraftAction(leagueId: string, userId: string, a: Hoop
     const paused = a.status === "paused";
     await b.conn.from("hoops_leagues").update({
       paused,
-      pick_expires_at: paused ? null : new Date(Date.now() + b.state.seconds_per_pick * 1000).toISOString(),
+      pick_expires_at: paused ? null : new Date(Date.now() + (await hoopsPickSeconds(leagueId, b.state, b.state.current_pick)) * 1000).toISOString(),
     }).eq("league_id", leagueId);
     return { ok: true };
   }

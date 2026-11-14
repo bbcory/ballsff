@@ -16,7 +16,7 @@ import { leagueSettingsQuery, teamOwnersQuery } from "@/lib/engine-queries";
 
 import type { DraftRoomTeam } from "@/lib/draft-room.functions";
 
-import { SLOW_CLOCK_SECONDS, clockLabel } from "@/lib/draft-rules";
+import { SLOW_CLOCK_SECONDS, clockLabel, clockPlanLabel, lateClockOf } from "@/lib/draft-rules";
 import { minDraftRounds, rosterSize } from "@/lib/league-settings";
 
 const BID_SECONDS_CHOICES = [10, 15, 20, 30, 45, 60];
@@ -153,6 +153,11 @@ export function DraftSetup({
                 </select>
               ) : (
                 <ClockPicker value={seconds} onChange={setSeconds} />
+              )}
+              {!auction && !isDynasty && lateClockOf(st?.draft.late_clock) && (
+                <p className="text-[11px] text-muted-foreground">
+                  <span className="font-semibold text-foreground">{clockPlanLabel(seconds, Math.max(minRounds, rounds), st?.draft.late_clock)}</span>. The later-rounds clock is set in League settings → Draft.
+                </p>
               )}
             </div>
             {auction && (

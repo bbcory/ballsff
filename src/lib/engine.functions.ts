@@ -303,14 +303,23 @@ export const setDraftStatus = createServerFn({ method: "POST" })
     const role = await assertMember(data.leagueId, context.userId);
     if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: draft } = await supabaseAdmin.from("drafts").select("seconds_per_pick").eq("league_id", data.leagueId).maybeSingle();
-    const { pickDeadline } = await import("./draft-rules");
+    const { data: draft } = await supabaseAdmin.from("drafts").select("id, kind, seconds_per_pick, current_overall_pick").eq("league_id", data.leagueId).maybeSingle();
+    const { clockForRound, pickDeadline } = await import("./draft-rules");
+    // Resuming restarts the clock at the current round's length (later rounds can be faster).
+    let seconds = draft?.seconds_per_pick ?? 90;
+    if (draft && data.status === "live" && draft.kind !== "rookie") {
+      const [{ data: pick }, settings] = await Promise.all([
+        supabaseAdmin.from("draft_picks_v2").select("round").eq("draft_id", draft.id).eq("overall_pick", draft.current_overall_pick ?? 1).maybeSingle(),
+        (await import("./engine.server")).getLeagueSettings(data.leagueId).catch(() => null),
+      ]);
+      seconds = clockForRound(seconds, Number(pick?.round ?? 1), settings?.draft.late_clock);
+    }
     await supabaseAdmin
       .from("drafts")
       .update({
         status: data.status,
         pick_expires_at:
-          data.status === "live" ? new Date(pickDeadline(Date.now(), draft?.seconds_per_pick ?? 90)).toISOString() : null,
+          data.status === "live" ? new Date(pickDeadline(Date.now(), seconds)).toISOString() : null,
       })
       .eq("league_id", data.leagueId);
     if (data.status === "live") {

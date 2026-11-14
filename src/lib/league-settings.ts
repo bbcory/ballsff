@@ -197,6 +197,12 @@ export interface DraftRules {
   scheduled_at: string | null;
   /** Start the draft by itself at scheduled_at (football). */
   auto_start?: boolean | undefined;
+  /**
+   * A second pick clock for the later rounds: from `from_round` on, each pick gets
+   * `seconds` instead of seconds_per_pick (e.g. 44s for rounds 1–10, 30s from 11).
+   * null/missing = one clock all draft. Read through draft-rules lateClockOf/clockForRound.
+   */
+  late_clock?: { from_round: number; seconds: number } | null | undefined;
 }
 
 export const DEFAULT_DRAFT: DraftRules = {

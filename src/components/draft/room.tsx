@@ -1,4 +1,5 @@
 /** The full-screen draft room: grid, players, team tabs, clock, queue, picks. */
+import { clockLabel } from "@/lib/draft-rules";
 import { askConfirm } from "@/components/confirm-host";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -267,6 +268,9 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             {draft && (
               <p className="num text-sm font-bold leading-tight">
                 {auction ? <>Auction · Player {auction.lotNo}</> : <>Round {round} · Pick {pickNo}</>}
+                {!auction && !complete && draft.lateClock && round < draft.lateClock.fromRound && (
+                  <span className="ml-2 text-[10px] font-semibold text-muted-foreground">{clockLabel(draft.lateClock.seconds)} from Rd {draft.lateClock.fromRound}</span>
+                )}
                 {paused && <span className="ml-2 text-warning">PAUSED</span>}
               </p>
             )}

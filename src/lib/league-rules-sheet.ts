@@ -7,6 +7,7 @@
  */
 import { FORMAT_LABELS, ORDER_RULE_LABELS, type LeagueFormat, type RookieOrderRule } from "./dynasty";
 import { draftTimeLabel } from "./draft-schedule";
+import { lateClockOf } from "./draft-rules";
 import { isSuperflexSlots, minDraftRounds, type LeagueSettings, type ScoringRules, type SlotDef } from "./league-settings";
 
 export interface RulesRow {
@@ -284,7 +285,14 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
     rows: [
       { label: "Type", value: s.draft.type === "linear" ? "Linear (same order every round)" : "Snake" },
       { label: "Rounds", value: String(Math.max(minDraftRounds(s.slots), s.draft.rounds)), note: "One for every starter and bench spot" },
-      { label: "Pick clock", value: clock(s.draft.seconds_per_pick) },
+      (() => {
+        const rounds = Math.max(minDraftRounds(s.slots), s.draft.rounds);
+        const late = lateClockOf(s.draft.late_clock);
+        if (!late || late.from_round > rounds) return { label: "Pick clock", value: clock(s.draft.seconds_per_pick) };
+        const first = late.from_round - 1;
+        const last = late.from_round === rounds ? `Round ${rounds}` : `Rounds ${late.from_round}–${rounds}`;
+        return { label: "Pick clock", value: `${first === 1 ? "Round 1" : `Rounds 1–${first}`}: ${clock(s.draft.seconds_per_pick)} · ${last}: ${clock(late.seconds)}` };
+      })(),
       { label: "Order", value: s.draft.order === "random" ? "Random draw" : "Set by the commissioner" },
       { label: "Status", value: draftStatus },
       ...(s.draft.scheduled_at && !["live", "paused", "complete"].includes(String(dr?.status ?? "")) ? [{ label: "Starts", value: `${draftTimeLabel(s.draft.scheduled_at, "America/New_York")} ET`, ...(s.draft.auto_start ? { note: "Starts automatically" } : {}) }] : []),

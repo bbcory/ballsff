@@ -108,7 +108,7 @@ export function ClockPicker({
 }
 
 /** Round count with − / + and free typing (checked on leave), never below `min`. */
-export function RoundsStepper({ value, onChange, min, max = 40, disabled }: { value: number; onChange: (n: number) => void; min: number; max?: number; disabled?: boolean }) {
+export function RoundsStepper({ value, onChange, min, max = 40, disabled }: { value: number; onChange: (n: number) => void; min: number; max?: number; disabled?: boolean | undefined }) {
   const [text, setText] = useState(String(value));
   const [focused, setFocused] = useState(false);
   useEffect(() => { if (!focused) setText(String(value)); }, [value, focused]);

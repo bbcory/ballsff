@@ -44,7 +44,10 @@ export interface DraftRoomState {
     type: string;
     kind: string | null;
     rounds: number;
+    /** Seconds for the pick on the clock now (the later-rounds clock once it kicks in). */
     secondsPerPick: number;
+    /** The league's later-rounds clock, if it runs one (startup/redraft drafts). */
+    lateClock: { fromRound: number; seconds: number } | null;
     currentOverallPick: number | null;
     currentTeamId: string | null;
     pickExpiresAt: string | null;
@@ -119,6 +122,13 @@ export const getDraftRoom = createServerFn({ method: "POST" })
     ]);
 
     const d = state.draft as Record<string, unknown> | null;
+    // Two-speed clock: the ring and labels use the current round's length.
+    const { clockForRound, lateClockOf } = await import("./draft-rules");
+    const late = d && d["kind"] !== "rookie" && String(d["type"] ?? "snake") !== "auction"
+      ? lateClockOf((await (await import("./engine.server")).getLeagueSettings(data.leagueId).catch(() => null))?.draft.late_clock)
+      : null;
+    const curOverall = d ? Number(d["current_overall_pick"] ?? 1) : 1;
+    const curRound = state.picks.find((p) => p.overall === curOverall)?.round ?? 1;
     return {
       draft: d
         ? {
@@ -127,7 +137,8 @@ export const getDraftRoom = createServerFn({ method: "POST" })
             type: String(d["type"] ?? "snake"),
             kind: (d["kind"] as string | null) ?? null,
             rounds: Number(d["rounds"] ?? 0),
-            secondsPerPick: Number(d["seconds_per_pick"] ?? 90),
+            secondsPerPick: clockForRound(Number(d["seconds_per_pick"] ?? 90), curRound, late),
+            lateClock: late ? { fromRound: late.from_round, seconds: late.seconds } : null,
             currentOverallPick: (d["current_overall_pick"] as number | null) ?? null,
             currentTeamId: (d["current_team_id"] as string | null) ?? null,
             pickExpiresAt: (d["pick_expires_at"] as string | null) ?? null,
