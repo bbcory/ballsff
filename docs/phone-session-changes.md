@@ -1392,3 +1392,4 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - Fixed: the Cards intro, season finale banner and brackets promo could pop up over the mock room (added /mock-room to their quiet lists).
 - League rules image shows the start time while the draft hasn't started.
 - Pure rules in `draft-schedule.ts`, 5 tests.
+- Dynasty guide (Rules / Dynasty HQ / first visit): rookie-order page now covers max potential points, total points (full lineup rule) and the toilet-bowl winner taking the 1.01, plus playoff teams after non-playoff teams (champion last) and mid-season startups counting from the startup week. Test: tests/dynasty-guide.test.ts.

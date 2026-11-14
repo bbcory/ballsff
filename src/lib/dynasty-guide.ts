@@ -12,9 +12,11 @@ function clock(seconds: number) {
 }
 
 const ORDER: Record<string, string> = {
-  reverse: "Worst record picks first, best record last.",
-  lottery: "Non-playoff teams draw for the top picks; the worst team has the best odds.",
-  toilet_bowl: "Among teams that miss the playoffs, whoever scores the most during the playoff weeks picks first, so losing teams keep competing.",
+  max_pf: "Teams that miss the playoffs pick by max potential points (the best lineup they could have set each week), lowest first. Benching players can't tank it.",
+  points: "Teams that miss the playoffs pick by total points, lowest first. A week with an empty or benched-out starter counts as your best possible score, so tanking doesn't work.",
+  toilet_bowl: "Teams that miss the playoffs play their own bracket during the playoffs, and the winner gets the 1.01.",
+  reverse: "Teams that miss the playoffs pick by record, worst first.",
+  lottery: "Teams that miss the playoffs draw for the top picks; the worst team has the best odds.",
   manual: "The commissioner sets the order.",
 };
 
@@ -45,6 +47,7 @@ export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecon
       lead: `Each offseason you draft the new rookie class — ${r.rookieRounds} rounds.`,
       points: [
         ORDER[r.orderRule] ?? ORDER["reverse"]!,
+        ...(r.orderRule === "manual" ? [] : ["Playoff teams always pick after everyone who missed, by how far they went. The champion picks last.", "If your startup draft was mid-season, only weeks from the startup on count toward the order."]),
         "The order is the same every round (not snake), so early picks stay valuable.",
         `Each pick has a ${clock(r.rookieSecondsPerPick)} clock.`,
       ],
