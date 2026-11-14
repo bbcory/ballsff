@@ -17,12 +17,14 @@ export const FORMAT_LABELS: Record<LeagueFormat, string> = {
   knockout: "Knockout",
 };
 
-export type RookieOrderRule = "reverse" | "lottery" | "toilet_bowl" | "manual";
+export type RookieOrderRule = "max_pf" | "points" | "reverse" | "lottery" | "toilet_bowl" | "manual";
 
 export const ORDER_RULE_LABELS: Record<RookieOrderRule, string> = {
+  max_pf: "Reverse max potential points",
+  points: "Reverse total points (full lineup rule)",
   reverse: "Reverse standings",
   lottery: "Lottery for non-playoff teams",
-  toilet_bowl: "Consolation: most points in the playoff weeks picks first",
+  toilet_bowl: "Toilet bowl: the consolation bracket winner gets the 1.01",
   manual: "Commissioner sets it",
 };
 

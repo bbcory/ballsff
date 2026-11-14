@@ -239,8 +239,12 @@ function shuffleWeighted(entries: { teamId: string; weight: number }[]) {
 export interface SeasonMeta {
   /** Last season's final order for the draft, first pick first (before any lottery). */
   basis?: string[];
-  /** Same, under the consolation rule. */
+  /** Same, under the consolation rule (older seasons: most playoff-week points). */
   consolationBasis?: string[];
+  /** rookie-order.ts orders saved at rollover, first pick first. */
+  maxPfBasis?: string[];
+  pointsBasis?: string[];
+  toiletBasis?: string[];
   /** Teams that made last season's playoffs. */
   playoffIds?: string[];
   /** When the league rolled into this season (ISO) — trades before it belong to the season before. */
@@ -279,14 +283,27 @@ export async function setRookieOrder(leagueId: string, opts?: { manualOrder?: st
 
   // Offseason: last season's saved finish. Mid-season (a commissioner peeking
   // ahead): today's standings, worst record first.
-  let base = rules.orderRule === "toilet_bowl" && meta.consolationBasis?.length ? meta.consolationBasis : meta.basis;
+  const pick = (m: { maxPfBasis?: string[]; pointsBasis?: string[]; toiletBasis?: string[]; consolationBasis?: string[]; basis?: string[] }) =>
+    rules.orderRule === "max_pf" ? m.maxPfBasis
+      : rules.orderRule === "points" ? m.pointsBasis
+        : rules.orderRule === "toilet_bowl" ? (m.toiletBasis?.length ? m.toiletBasis : m.consolationBasis)
+          : m.basis;
+  let base = pick(meta)?.length ? pick(meta) : meta.basis;
   let playoffIds = meta.playoffIds ?? [];
   if (!base?.length) {
-    const { getStandings } = await import("./lineup.server");
-    const { standings } = await getStandings(leagueId);
-    const ids = standings.map((t) => t.id);
-    playoffIds = ids.slice(0, playoffTeams);
-    base = rookieOrderBasis({ standings: ids, playoffTeamIds: playoffIds });
+    // Mid-season look ahead: today's numbers under the league's rule.
+    const live = await (await import("./rookie-order.server")).computeRookieBases(leagueId).catch(() => null);
+    if (live) {
+      playoffIds = live.playoffIds;
+      base = pick({ maxPfBasis: live.maxPfBasis, pointsBasis: live.pointsBasis, toiletBasis: live.toiletBasis, basis: live.standingsBasis });
+    }
+    if (!base?.length) {
+      const { getStandings } = await import("./lineup.server");
+      const { standings } = await getStandings(leagueId);
+      const ids = standings.map((t) => t.id);
+      playoffIds = ids.slice(0, playoffTeams);
+      base = rookieOrderBasis({ standings: ids, playoffTeamIds: playoffIds });
+    }
   }
   const { data: teamRows } = await db.from("teams_v2").select("id").eq("league_id", leagueId);
   const teamIds = new Set((teamRows ?? []).map((t) => t.id));

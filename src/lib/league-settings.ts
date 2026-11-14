@@ -317,7 +317,9 @@ export function normalizeSettings(row: {
   const scoring = { ...DEFAULT_SCORING, ...(typeof row?.scoring_json === "object" ? row!.scoring_json : {}) } as ScoringRules;
   return {
     college: normalizeCollegeRules(row?.college_json),
-    format: normalizeFormat(row?.dynasty_json, row?.league_format ?? null),
+    // The league row's format is what every dynasty/keeper feature checks, so it wins over
+    // an older copy inside dynasty_json (which hid the Dynasty settings for some dynasty leagues).
+    format: normalizeFormat(row?.league_format ? { format: row.league_format } : row?.dynasty_json, null),
     dynasty: normalizeDynasty(row?.dynasty_json),
     knockout: normalizeKnockout((row?.dynasty_json as { knockout?: unknown } | null | undefined)?.knockout),
     teamCount: row?.team_count ?? 10,
@@ -395,6 +397,11 @@ export function starterCount(slots: SlotDef[]) {
 
 export function rosterSize(slots: SlotDef[]) {
   return slots.filter((s) => s.slot !== "IR").reduce((n, s) => n + s.count, 0);
+}
+
+/** Fewest startup draft rounds that fill a roster: starters + bench (IR and taxi spots don't count). */
+export function minDraftRounds(slots: SlotDef[]) {
+  return Math.max(1, slots.filter((s) => s.slot !== "IR" && s.slot !== "IL" && s.slot !== "TAXI").reduce((n, s) => n + s.count, 0));
 }
 
 export function scoringLabel(s: ScoringRules) {

@@ -10,6 +10,7 @@ import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server"
 import {
   DEFAULT_SLOTS,
   SLOT_ORDER,
+  minDraftRounds,
   normalizeSettings,
   settingsToRow,
   type LeagueSettings,
@@ -159,8 +160,9 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
     .map((x) => ({ slot: x.slot, count: Math.min(12, Math.max(0, Math.floor(x.count) || 0)) }))
     .filter((x) => x.count > 0);
   if (!s.slots.length) s.slots = DEFAULT_SLOTS;
-  s.draft.rounds = Math.min(30, Math.max(1, Math.floor(s.draft.rounds) || 15));
-  s.draft.seconds_per_pick = Math.min(600, Math.max(15, Math.floor(s.draft.seconds_per_pick) || 90));
+  // Enough rounds to fill every starter and bench spot (IR and taxi don't count).
+  s.draft.rounds = Math.min(40, Math.max(minDraftRounds(s.slots), Math.floor(s.draft.rounds) || 15));
+  s.draft.seconds_per_pick = Math.min(86_400, Math.max(10, Math.floor(s.draft.seconds_per_pick) || 90));
   s.waivers.faab_budget = Math.min(1000, Math.max(0, Math.floor(s.waivers.faab_budget) || 0));
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
   s.schedule.regular_season_weeks = Math.min(17, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 14));
@@ -211,8 +213,8 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
   }
   s.categories = s.categories.filter((key) => def.categories.some((category) => category.key === key));
   if (!s.categories.length) s.categories = def.defaultCategories;
-  s.draft.rounds = Math.min(30, Math.max(1, Math.floor(s.draft.rounds) || 12));
-  s.draft.seconds_per_pick = Math.min(600, Math.max(15, Math.floor(s.draft.seconds_per_pick) || 90));
+  s.draft.rounds = Math.min(40, Math.max(minDraftRounds(s.slots), Math.floor(s.draft.rounds) || 12));
+  s.draft.seconds_per_pick = Math.min(86_400, Math.max(10, Math.floor(s.draft.seconds_per_pick) || 90));
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
   s.schedule.regular_season_weeks = Math.min(24, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 19));
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
@@ -794,6 +796,14 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
   const { data: teams } = await db.from("teams_v2").select("id, draft_slot").eq("league_id", leagueId).order("draft_slot");
   const list = (teams ?? []).filter((t) => t.draft_slot !== null);
   if (list.length < 2) throw new Error("The league needs teams with draft slots before drafting.");
+  // A draft has to fill every starter and bench spot (IR and taxi don't count).
+  {
+    const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+    if ((lg?.sport ?? "nfl") === "nfl") {
+      const need = minDraftRounds((await getLeagueSettings(leagueId)).slots);
+      if (rounds < need) throw new Error(`Your roster has ${need} spots (starters + bench), so the draft needs at least ${need} rounds. IR and taxi spots don't count.`);
+    }
+  }
 
   await db.from("drafts").delete().eq("league_id", leagueId);
   await db.from("roster_spots").delete().eq("league_id", leagueId).eq("acquisition", "draft");
@@ -1286,7 +1296,7 @@ export async function createQuickTestLeague(
     const { quickDraftHoops } = await import("./hoops.server");
     await quickDraftHoops(leagueId, userId);
   } else {
-    await startDraft(leagueId, settings.draft.rounds ?? 15, 90);
+    await startDraft(leagueId, Math.max(minDraftRounds(settings.slots), settings.draft.rounds ?? 15), 90);
     await simulateRestOfDraft(leagueId);
   }
   return { leagueId };

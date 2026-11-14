@@ -9,16 +9,16 @@ import { toast } from "sonner";
 import { applyLatestReveal, runDraftOrderLottery } from "@/lib/draft-reveal.functions";
 import { ReplayRevealButton, useLatestReveal } from "@/components/draft/order-reveal";
 import { PickSwapButton } from "@/components/draft/pick-swap";
+import { ClockPicker, RoundsStepper } from "@/components/league/clock-picker";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueSettingsQuery, teamOwnersQuery } from "@/lib/engine-queries";
 
 import type { DraftRoomTeam } from "@/lib/draft-room.functions";
 
-import { FAST_CLOCKS, SLOW_CLOCKS, SLOW_CLOCK_SECONDS, clockLabel } from "@/lib/draft-rules";
-import { rosterSize } from "@/lib/league-settings";
+import { SLOW_CLOCK_SECONDS, clockLabel } from "@/lib/draft-rules";
+import { minDraftRounds, rosterSize } from "@/lib/league-settings";
 
-const SECONDS_CHOICES = [...FAST_CLOCKS, ...SLOW_CLOCKS];
 const BID_SECONDS_CHOICES = [10, 15, 20, 30, 45, 60];
 
 export type DraftStartOptions = { auction: { budget: number } | null };
@@ -59,13 +59,15 @@ export function DraftSetup({
   const dynastyStartup = st?.format === "dynasty" && !isDynasty;
   const spots = st ? rosterSize(st.slots) : 0;
   const taxi = st?.format === "dynasty" && st.dynasty.taxiEnabled ? st.dynasty.taxiSize : 0;
+  // A startup draft must fill every starter and bench spot (IR and taxi don't count).
+  const minRounds = st && !isDynasty ? minDraftRounds(st.slots) : 1;
   // Start from the league's saved draft rules instead of fixed numbers.
   useEffect(() => {
     const d = settingsData?.settings?.draft;
     if (!d) return;
-    setRounds(d.rounds);
+    setRounds(Math.max(isDynasty ? 1 : minDraftRounds(settingsData.settings.slots), d.rounds));
     setSeconds(d.seconds_per_pick);
-  }, [settingsData]);
+  }, [settingsData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => setOrder(initial), [teams]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -127,32 +129,32 @@ export function DraftSetup({
           </p>
         )}
         {isCommish && (
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Rounds</span>
-              <input
-                type="number"
-                min={1}
-                max={40}
-                value={rounds}
-                onChange={(e) => setRounds(Math.max(1, Math.min(40, Number(e.target.value) || 15)))}
-                className="num h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{auction ? "Bid clock" : "Seconds / pick"}</span>
-              <select
-                value={seconds}
-                onChange={(e) => setSeconds(Number(e.target.value))}
-                className="num h-10 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm"
-              >
-                {(auction ? BID_SECONDS_CHOICES : SECONDS_CHOICES).map((s) => (
-                  <option key={s} value={s}>
-                    {clockLabel(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="mt-3 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Rounds</span>
+                {minRounds > 1 && <span className="block text-[11px] text-muted-foreground">At least {minRounds}: one per starter and bench spot.</span>}
+              </span>
+              <RoundsStepper min={minRounds} value={Math.max(minRounds, rounds)} onChange={setRounds} />
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{auction ? "Bid clock" : "Pick clock"}</span>
+              {auction ? (
+                <select
+                  value={seconds}
+                  onChange={(e) => setSeconds(Number(e.target.value))}
+                  className="num h-10 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm"
+                >
+                  {BID_SECONDS_CHOICES.map((s) => (
+                    <option key={s} value={s}>
+                      {clockLabel(s)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <ClockPicker value={seconds} onChange={setSeconds} />
+              )}
+            </div>
             {auction && (
               <label className="col-span-2 block">
                 <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Budget per team ($)</span>
@@ -248,7 +250,7 @@ export function DraftSetup({
         <button
           type="button"
           disabled={starting || order.length < 2}
-          onClick={() => onStart(rounds, seconds, { auction: auction ? { budget } : null })}
+          onClick={() => onStart(Math.max(minRounds, rounds), seconds, { auction: auction ? { budget } : null })}
           className="mt-4 h-12 w-full rounded-xl bg-primary text-sm font-bold uppercase tracking-widest text-primary-foreground disabled:opacity-50"
         >
           {starting ? "Starting…" : auction ? "Start auction" : "Start draft"}

@@ -9,7 +9,9 @@ import { LeagueStartGuide } from "@/components/league/home/league-start-guide";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useActiveLeague } from "@/lib/active-league";
-import { draftStateQuery, leagueBundleQuery, myDraftQueueQuery, teamOwnersQuery } from "@/lib/engine-queries";
+import { draftStateQuery, leagueBundleQuery, leagueSettingsQuery, myDraftQueueQuery, teamOwnersQuery } from "@/lib/engine-queries";
+import { minDraftRounds } from "@/lib/league-settings";
+import { ClockPicker, RoundsStepper } from "@/components/league/clock-picker";
 import { claimTeam, saveDraftQueue, startLeagueDraft } from "@/lib/engine.functions";
 
 const POS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
@@ -44,6 +46,15 @@ export function DraftHub() {
   const [error, setError] = useState<string | null>(null);
   const [rounds, setRounds] = useState(15);
   const [seconds, setSeconds] = useState(90);
+  // Start from the league's saved draft settings; rounds never below starters + bench.
+  const leagueSettings = useQuery(leagueSettingsQuery(activeLeagueId));
+  const minRounds = leagueSettings.data ? minDraftRounds(leagueSettings.data.settings.slots) : 1;
+  useEffect(() => {
+    const d = leagueSettings.data?.settings.draft;
+    if (!d) return;
+    setRounds(Math.max(minDraftRounds(leagueSettings.data!.settings.slots), d.rounds));
+    setSeconds(d.seconds_per_pick);
+  }, [leagueSettings.data]);
   const [pos, setPos] = useState("ALL");
   const [q, setQ] = useState("");
   const [copied, setCopied] = useState(false);
@@ -56,7 +67,7 @@ export function DraftHub() {
   const invalidate = () => void qc.invalidateQueries({ queryKey: ["engine"] });
 
   const start = useMutation({
-    mutationFn: () => startLeagueDraft({ data: { leagueId: activeLeagueId!, rounds, secondsPerPick: seconds } }),
+    mutationFn: () => startLeagueDraft({ data: { leagueId: activeLeagueId!, rounds: Math.max(minRounds, rounds), secondsPerPick: seconds } }),
     onSuccess: () => { setError(null); invalidate(); },
     onError: (e: Error) => setError(e.message),
   });
@@ -191,15 +202,18 @@ export function DraftHub() {
               </ul>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <label className="text-xs text-muted-foreground">
-                Rounds
-                <Input type="number" min={4} max={25} value={rounds} onChange={(e) => setRounds(Number(e.target.value) || 15)} className="mt-1 h-11 bg-surface-2" />
-              </label>
-              <label className="text-xs text-muted-foreground">
-                Seconds per pick
-                <Input type="number" min={15} max={300} value={seconds} onChange={(e) => setSeconds(Number(e.target.value) || 90)} className="mt-1 h-11 bg-surface-2" />
-              </label>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block text-sm">Rounds</span>
+                  <span className="block text-[11px] text-muted-foreground">At least {minRounds}: one per starter and bench spot.</span>
+                </span>
+                <RoundsStepper min={minRounds} value={Math.max(minRounds, rounds)} onChange={setRounds} />
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-sm">Pick clock</span>
+                <ClockPicker value={seconds} onChange={setSeconds} />
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-2">

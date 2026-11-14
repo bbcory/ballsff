@@ -2,6 +2,7 @@ import {
   SLOT_LABELS,
   SLOT_ORDER,
   presetScoring,
+  minDraftRounds,
   rosterSize,
   starterCount,
   type LeagueSettings,
@@ -9,6 +10,8 @@ import {
   EXTRA_SCORING_FIELDS,
 } from "@/lib/league-settings";
 import { isDynastyFormat } from "@/lib/dynasty";
+import { ROOKIE_ORDER_OPTIONS } from "@/lib/rookie-order";
+import { ClockPicker, RoundsStepper } from "@/components/league/clock-picker";
 import { chopPlan, type KnockoutRules } from "@/lib/knockout";
 
 function knockoutPlanLine(teams: number, r: KnockoutRules) {
@@ -24,24 +27,57 @@ import { FANTASY_SPORTS, isDailySport, sportNoun, startWord, type FantasySport, 
 import { Switch } from "@/components/ui/switch";
 import { collegeSlots, COLLEGE_SLOTS, COLLEGE_TEAM_POINTS, normalizeCollegeRules } from "@/lib/college-fantasy";
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+/** A settings group: gold icon chip, title, one-line explainer. `id` is the jump-bar target. */
+function Section({ title, hint, children, id, icon }: { title: string; hint?: string; children: React.ReactNode; id?: string; icon?: string }) {
   return (
-    <div className="panel space-y-3 p-4">
-      <div>
-        <h2 className="text-sm font-bold uppercase tracking-wide">{title}</h2>
-        {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+    <section id={id ? `settings-${id}` : undefined} className="scroll-mt-28 overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="flex items-start gap-3 border-b border-border bg-gradient-to-r from-dynasty/10 to-transparent px-4 py-3">
+        {icon && <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-dynasty/40 bg-dynasty/10 text-base">{icon}</span>}
+        <div className="min-w-0">
+          <h2 className="font-display text-base font-black uppercase tracking-wide">{title}</h2>
+          {hint && <p className="text-[11px] leading-snug text-muted-foreground">{hint}</p>}
+        </div>
       </div>
-      {children}
+      <div className="space-y-2 px-4 py-3">{children}</div>
+    </section>
+  );
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-1.5">
+      <span className="min-w-0">
+        <span className="block text-sm text-foreground">{label}</span>
+        {hint && <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>}
+      </span>
+      <span className="shrink-0">{children}</span>
     </div>
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+/** Two-to-four way toggle that's easy to hit on a phone. */
+function Segmented<T extends string>({ value, options, onChange, disabled }: { value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-1">
-      <span className="text-sm text-foreground">{label}</span>
-      <span className="shrink-0">{children}</span>
-    </div>
+    <span className="flex overflow-hidden rounded-xl border border-border">
+      {options.map(([v, label]) => (
+        <button key={v} type="button" disabled={disabled} onClick={() => onChange(v)} className={`h-9 px-3 text-xs font-bold uppercase tracking-wide ${value === v ? "bg-dynasty/15 text-dynasty" : "bg-surface-2 text-muted-foreground"} disabled:opacity-50`}>
+          {label}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** Sticky chips that jump to each group. */
+function JumpBar({ items }: { items: [string, string][] }) {
+  return (
+    <nav aria-label="Settings sections" className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-background/95 px-1 py-2 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {items.map(([id, label]) => (
+        <button key={id} type="button" onClick={() => document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="h-8 shrink-0 rounded-full border border-dynasty/40 bg-surface-2 px-3 text-xs font-semibold text-foreground active:bg-dynasty/15">
+          {label}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -123,13 +159,18 @@ export function LeagueSettingsForm({
   const num = (n: string) => Number(n) || 0;
 
   const slotCount = (slot: string) => value.slots.find((s) => s.slot === slot)?.count ?? 0;
+  const minRounds = minDraftRounds(value.slots);
   const setSlot = (slot: string, count: number) => {
     const rest = value.slots.filter((s) => s.slot !== slot);
     const next = count > 0 ? [...rest, { slot, count }] : rest;
     next.sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
     if (sport === "ncaaf") {
       try { set({ slots: collegeSlots(next), college: { ...normalizeCollegeRules(value.college), draftConfirmed: false } }); } catch { return; }
-    } else set({ slots: next });
+    } else {
+      // The startup draft has to fill the roster: raise the rounds with it.
+      const need = minDraftRounds(next);
+      set({ slots: next, draft: { ...value.draft, rounds: Math.max(need, value.draft.rounds) } });
+    }
   };
 
   const scoringFields: { key: keyof ScoringRules; label: string; step?: number }[] = [
@@ -194,6 +235,17 @@ export function LeagueSettingsForm({
 
   return (
     <fieldset disabled={disabled} className="space-y-4">
+      <JumpBar items={[
+        ["league", "League"],
+        ["roster", "Roster"],
+        ["scoring", "Scoring"],
+        ["draft", "Draft"],
+        ...(isDynastyFormat(value.format) ? [["dynasty", "Dynasty & taxi"] as [string, string]] : []),
+        ["season", "Season & playoffs"],
+        ["waivers", "Waivers"],
+        ["trades", "Trades"],
+      ]} />
+
       {college && <Section title="College rules">
         <Row label="Eligible schools">
           <select className={selectClass} value={normalizeCollegeRules(value.college).pool} onChange={(e) => set({ college: { ...normalizeCollegeRules(value.college), pool: e.target.value === "power_four" ? "power_four" : "fbs", draftConfirmed: false } })}>
@@ -205,37 +257,177 @@ export function LeagueSettingsForm({
         <Row label="Pool, roster and scoring confirmed"><Switch aria-label="Confirm college pool, roster and scoring" checked={normalizeCollegeRules(value.college).draftConfirmed} onCheckedChange={(draftConfirmed) => set({ college: { ...normalizeCollegeRules(value.college), draftConfirmed } })} /></Row>
         <p className="text-xs text-muted-foreground">Required before the draft can start. Changing any college rule clears it.</p>
       </Section>}
-      <Section title="League & draft" hint="League size adds or removes open teams. Claimed teams are never removed.">
+
+      <Section id="league" icon="🏟️" title="League" hint="League size adds or removes open teams. Claimed teams are never removed.">
+        <Row label="League type" hint={value.format === "dynasty" ? "Rosters carry over every season, with rookie drafts and a taxi squad." : value.format === "keeper" ? "Each team keeps a few players into next season." : value.format === "knockout" ? "The lowest score each week is knocked out." : "Fresh draft every season."}>
+          <span className="rounded-full border border-dynasty/50 bg-dynasty/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-dynasty">{value.format === "dynasty" ? "Dynasty" : value.format === "keeper" ? "Keeper" : value.format === "knockout" ? "Knockout" : "Redraft"}</span>
+        </Row>
         <Row label="Teams">
-          <span className="flex items-center gap-1">
-            {(
-              <select
-                className={selectClass}
-                value={value.teamCount}
-                onChange={(e) => {
-                  const teamCount = Number(e.target.value);
-                  set({ teamCount, schedule: { ...value.schedule, playoff_teams: Math.min(value.schedule.playoff_teams, teamCount) } });
-                }}
-              >
-                {(value.format === "knockout" ? [8, 10, 12, 13, 14, 15, 16, 17, 18] : [4, 6, 8, 10, 12, 14, 16]).map((n) => <option key={n} value={n}>{n} teams</option>)}
-              </select>
-            )}
-          </span>
-        </Row>
-        <Row label="Draft type">
-          <select className={selectClass} value={value.draft.type} disabled={college} onChange={(e) => set({ draft: { ...value.draft, type: e.target.value === "linear" ? "linear" : "snake" } })}>
-            <option value="snake">Snake</option>
-            <option value="linear">Linear</option>
+          <select
+            className={selectClass}
+            value={value.teamCount}
+            onChange={(e) => {
+              const teamCount = Number(e.target.value);
+              set({ teamCount, schedule: { ...value.schedule, playoff_teams: Math.min(value.schedule.playoff_teams, teamCount) } });
+            }}
+          >
+            {(value.format === "knockout" ? [8, 10, 12, 13, 14, 15, 16, 17, 18] : [4, 6, 8, 10, 12, 14, 16]).map((n) => <option key={n} value={n}>{n} teams</option>)}
           </select>
         </Row>
-        {!college && <Row label="Draft rounds">
-          <NumberField min={1} max={30} value={value.draft.rounds} onChange={(e) => set({ draft: { ...value.draft, rounds: Math.max(1, num(e.target.value)) } })} />
-        </Row>}
-        <Row label="Seconds per pick">
-          <select className={selectClass} value={value.draft.seconds_per_pick} onChange={(e) => set({ draft: { ...value.draft, seconds_per_pick: Number(e.target.value) } })}>
-            {[30, 45, 60, 90, 120, 180, 300].map((n) => <option key={n} value={n}>{n < 120 ? `${n}s` : `${n / 60} min`}</option>)}
+      </Section>
+
+      <Section
+        id="roster"
+        icon="👥"
+        title="Roster"
+        hint="Starting lineup, bench and IR. Every team's draft fills the starters and bench."
+      >
+        <div className="flex flex-wrap gap-1.5 pb-1">
+          {[
+            [`${starterCount(value.slots)}`, "starters"],
+            [`${slotCount("BN")}`, "bench"],
+            [`${slotCount("IR")}`, "IR"],
+            ...(isDynastyFormat(value.format) && value.dynasty.taxiEnabled ? [[`${value.dynasty.taxiSize}`, "taxi"]] : []),
+          ].map(([n, label]) => (
+            <span key={label} className="rounded-full border border-border bg-surface-2 px-2.5 py-1 text-[11px] text-muted-foreground"><b className="num text-foreground">{n}</b> {label}</span>
+          ))}
+          <span className="rounded-full border border-dynasty/40 bg-dynasty/10 px-2.5 py-1 text-[11px] text-dynasty"><b className="num">{rosterSize(value.slots)}</b> roster spots</span>
+        </div>
+        {slotOrder.map((slot) => (
+          <Row key={slot} label={basketball ? (slot === "BN" ? "Bench" : slot === "IR" ? "Injured reserve" : slot) : (SLOT_LABELS[slot] ?? slot)}>
+            <NumberField
+              min={0} value={slotCount(slot)}
+              onChange={(e) => setSlot(slot, Math.max(0, num(e.target.value)))}
+            />
+          </Row>
+        ))}
+      </Section>
+
+      {college ? <Section id="scoring" icon="🎯" title="College scoring">
+        {Object.keys(def.defaultPoints).map((key) => <Row key={key} label={def.statLabels[key] ?? key}>
+          <NumberField step="0.01" value={Number((value.scoring as unknown as Record<string, number>)[key] ?? def.defaultPoints[key])} onChange={(e) => set({ scoring: { ...value.scoring, [key]: num(e.target.value), preset: "custom" }, college: { ...normalizeCollegeRules(value.college), draftConfirmed: false } })} />
+        </Row>)}
+        {slotCount("TEAM_OFFENSE") > 0 && <div className="space-y-2 border-t border-border pt-3"><h3 className="text-sm font-semibold">Team Offense</h3>{Object.keys(COLLEGE_TEAM_POINTS).map((key) => <Row key={key} label={({ team_rush_yd: "Team rush yards", team_rec_yd: "Team receiving yards", team_pass_yd: "Team passing yards", offensive_td: "Offensive touchdowns", field_goal: "Field goals", win: "Win", turnover: "Turnovers" } as Record<string, string>)[key] ?? key}><NumberField step="0.01" value={normalizeCollegeRules(value.college).teamScoring?.[key] ?? COLLEGE_TEAM_POINTS[key] ?? 0} onChange={(e) => set({ college: { ...normalizeCollegeRules(value.college), draftConfirmed: false, teamScoring: { ...normalizeCollegeRules(value.college).teamScoring, [key]: num(e.target.value) } } })} /></Row>)}</div>}
+      </Section> : basketball ? (
+        <Section id="scoring" icon="🎯" title={scoringFormat === "categories" || scoringFormat === "roto" ? "Categories" : "Scoring"} hint={scoringFormat === "roto" ? "Choose the categories teams are ranked in all season (roto)." : scoringFormat === "categories" ? "Choose the categories counted in each weekly matchup." : `Set the points awarded for each ${sportNoun(sport)} stat.`}>
+          {scoringFormat === "categories" || scoringFormat === "roto" ? (
+            <div className="grid grid-cols-3 gap-2">
+              {def.categories.map((category) => {
+                const on = value.categories.includes(category.key);
+                return (
+                  <button key={category.key} type="button" onClick={() => set({ categories: on ? value.categories.filter((key) => key !== category.key) : [...value.categories, category.key] })} className={`h-9 rounded-md border text-xs font-semibold ${on ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`}>
+                    {category.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            Object.keys(def.defaultPoints).map((key) => (
+              <Row key={key} label={pointLabel(key)}>
+                <NumberField step="0.1" value={Number((value.scoring as unknown as Record<string, number>)[key] ?? 0)} onChange={(e) => setScoring({ [key]: num(e.target.value) } as Partial<ScoringRules>)} />
+              </Row>
+            ))
+          )}
+        </Section>
+      ) : <>
+      <Section id="scoring" icon="🎯" title="Scoring" hint="Pick a preset, or change any value to make it custom.">
+        <div className="flex gap-2">
+          {(["standard", "half_ppr", "ppr"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => set({ scoring: presetScoring(p) })}
+              className={`h-9 flex-1 rounded-md border text-xs font-semibold uppercase ${
+                value.scoring.preset === p
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border bg-surface-2 text-muted-foreground"
+              }`}
+            >
+              {p === "half_ppr" ? "Half PPR" : p === "ppr" ? "Full PPR" : "Standard"}
+            </button>
+          ))}
+        </div>
+        <Row label="Points per reception">
+          <select
+            className={selectClass}
+            value={value.scoring.rec}
+            onChange={(e) => setScoring({ rec: num(e.target.value) })}
+          >
+            {REC_OPTIONS.map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
           </select>
         </Row>
+        <Row label="TE points per reception">
+          <select
+            className={selectClass}
+            value={value.scoring.rec + value.scoring.rec_te_bonus}
+            onChange={(e) => setScoring({ rec_te_bonus: num(e.target.value) - value.scoring.rec })}
+          >
+            {REC_OPTIONS.map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </Row>
+        {scoringFields.map((f) => (
+          <Row key={f.key} label={f.label}>
+            <NumberField
+              step={f.step ?? 1}
+              value={value.scoring[f.key] as number}
+              onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
+            />
+          </Row>
+        ))}
+      </Section>
+
+      {slotCount("K") > 0 && <Section title="Kicking">
+        {kickerFields.map((f) => (
+          <Row key={f.key} label={f.label}>
+            <NumberField value={value.scoring[f.key] as number}
+              onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
+            />
+          </Row>
+        ))}
+      </Section>}
+
+      {slotCount("DEF") > 0 && <Section title="Defense / special teams">
+        {defFields.map((f) => (
+          <Row key={f.key} label={f.label}>
+            <NumberField value={Number(value.scoring[f.key] ?? 0)}
+              onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
+            />
+          </Row>
+        ))}
+      </Section>}
+
+      <Section title="Bonuses & extras" hint="Optional. Leave at 0 to skip. Yardage bonuses are paid once per game when a player reaches the mark.">
+        {EXTRA_SCORING_FIELDS.map((f) => (
+          <Row key={f.key} label={`${f.label} (${f.hint})`}>
+            <NumberField value={Number(value.scoring[f.key] ?? 0)} {...(f.hint === "per yard" ? { step: 0.01 } : {})}
+              onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
+            />
+          </Row>
+        ))}
+      </Section>
+      </>}
+
+      <Section id="draft" icon="📋" title="Draft" hint={isDynastyFormat(value.format) ? "Your startup draft. Rookie drafts are set under Dynasty & taxi." : "How your league drafts."}>
+        <Row label="Draft type" hint={value.draft.type === "linear" ? "Same order every round." : "Order flips each round, so the last pick in round 1 picks first in round 2."}>
+          <Segmented value={value.draft.type} disabled={college} options={[["snake", "Snake"], ["linear", "Linear"]]} onChange={(v) => set({ draft: { ...value.draft, type: v === "linear" ? "linear" : "snake" } })} />
+        </Row>
+        {!college && <>
+          <Row label="Rounds" hint={`At least ${minRounds}: one for every starter and bench spot. IR and taxi spots don't count.`}>
+            <RoundsStepper min={minRounds} value={Math.max(minRounds, value.draft.rounds)} onChange={(rounds) => set({ draft: { ...value.draft, rounds } })} />
+          </Row>
+          {value.draft.rounds < minRounds && <p className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-[11px] text-warning">{value.draft.rounds} rounds can't fill a {minRounds}-spot roster. Saving sets it to {minRounds}.</p>}
+        </>}
+        <div className="space-y-2 pt-1">
+          <div>
+            <p className="text-sm text-foreground">Pick clock</p>
+            <p className="text-[11px] text-muted-foreground">Time each team gets to make a pick before autopick takes over.</p>
+          </div>
+          <ClockPicker value={value.draft.seconds_per_pick} onChange={(seconds_per_pick) => set({ draft: { ...value.draft, seconds_per_pick } })} disabled={disabled} />
+        </div>
       </Section>
 
       {value.format === "knockout" && (
@@ -262,68 +454,83 @@ export function LeagueSettingsForm({
       )}
 
       {isDynastyFormat(value.format) && (
-        <Section title="👑 Dynasty" hint="Rookie drafts, tradable future picks and the taxi squad. Rookie drafts start after your startup draft is done.">
-          <Row label="Rookie draft rounds">
-            <select className={selectClass} value={value.dynasty.rookieRounds} onChange={(e) => set({ dynasty: { ...value.dynasty, rookieRounds: Number(e.target.value) } })}>
-              {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} rounds</option>)}
-            </select>
+        <Section id="dynasty" icon="👑" title="Dynasty & taxi" hint="Rookie drafts, tradable future picks and the taxi squad. Rookie drafts start after your startup draft is done.">
+          <p className="pt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-dynasty">Rookie draft</p>
+          <Row label="Rounds per year" hint="Every team gets one pick per round, and those picks can be traded.">
+            <Segmented value={String(value.dynasty.rookieRounds)} options={[["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"]]} onChange={(v) => set({ dynasty: { ...value.dynasty, rookieRounds: Number(v) } })} />
           </Row>
-          <Row label="Rookie pick clock">
-            <select className={selectClass} value={value.dynasty.rookieSecondsPerPick} onChange={(e) => set({ dynasty: { ...value.dynasty, rookieSecondsPerPick: Number(e.target.value) } })}>
-              {[[60, "1 min"], [90, "90s"], [120, "2 min"], [3600, "1 hour"], [14400, "4 hours"], [28800, "8 hours"], [86400, "24 hours"]].map(([s, l]) => <option key={s} value={s}>{l}</option>)}
-            </select>
-          </Row>
-          {value.dynasty.rookieSecondsPerPick >= 3600 && (
-            <p className="text-[11px] text-muted-foreground">Clocks of an hour or more only run 8 AM – 11 PM Eastern, so nobody is auto-picked overnight.</p>
-          )}
-          <Row label="Rookie draft order">
-            <select className={selectClass} value={value.dynasty.orderRule} onChange={(e) => set({ dynasty: { ...value.dynasty, orderRule: e.target.value as never } })}>
-              <option value="reverse">Reverse standings</option>
-              <option value="lottery">Lottery (non-playoff)</option>
-              <option value="toilet_bowl">Consolation (most playoff-week points)</option>
-              <option value="manual">Commissioner sets</option>
-            </select>
-          </Row>
+          <div className="space-y-2 py-1">
+            <div>
+              <p className="text-sm text-foreground">Rookie pick clock</p>
+              <p className="text-[11px] text-muted-foreground">Time each team gets per rookie pick.</p>
+            </div>
+            <ClockPicker value={value.dynasty.rookieSecondsPerPick} presets={[60, 120, 300, 3600, 14400, 28800, 86400]} onChange={(rookieSecondsPerPick) => set({ dynasty: { ...value.dynasty, rookieSecondsPerPick } })} disabled={disabled} />
+          </div>
+          <div className="space-y-2 py-1">
+            <div>
+              <p className="text-sm text-foreground">Rookie draft order</p>
+              <p className="text-[11px] text-muted-foreground">How teams that miss the playoffs are ordered. Playoff teams always pick after them by playoff finish, and the champion picks last. If your startup draft was mid-season, only points after it count.</p>
+            </div>
+            <div className="space-y-1.5">
+              {ROOKIE_ORDER_OPTIONS.map((o) => {
+                const on = (value.dynasty.orderRule as string) === o.value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => set({ dynasty: { ...value.dynasty, orderRule: o.value } })}
+                    className={`flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition-colors ${on ? "border-dynasty bg-dynasty/10" : "border-border bg-surface-2/60"}`}
+                  >
+                    <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${on ? "border-dynasty" : "border-border"}`}>{on && <span className="h-2 w-2 rounded-full bg-dynasty" />}</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">{o.label}</span>
+                      <span className="block text-[11px] leading-snug text-muted-foreground">{o.hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           {value.dynasty.orderRule === "lottery" && (
-            <Row label="Lottery odds for worst team">
+            <Row label="Lottery odds for worst team" hint="1 = everyone has the same odds.">
               <NumberField min={1} max={10} value={value.dynasty.lotteryWeight} onChange={(e) => set({ dynasty: { ...value.dynasty, lotteryWeight: num(e.target.value) || 1 } })} />
             </Row>
           )}
-          <Row label="Tradable future seasons">
-            <select className={selectClass} value={value.dynasty.pickYears} onChange={(e) => set({ dynasty: { ...value.dynasty, pickYears: Number(e.target.value) } })}>
-              {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} {n === 1 ? "year" : "years"}</option>)}
-            </select>
+          <Row label="Tradable future seasons" hint="How many years of rookie picks exist to trade.">
+            <Segmented value={String(value.dynasty.pickYears)} options={[["1", "1 yr"], ["2", "2 yrs"], ["3", "3 yrs"], ["4", "4 yrs"]]} onChange={(v) => set({ dynasty: { ...value.dynasty, pickYears: Number(v) } })} />
           </Row>
-          <Row label="Taxi squad">
-            <Switch checked={value.dynasty.taxiEnabled} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, taxiEnabled: on } })} />
+
+          <div className="mt-2 border-t border-border pt-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-dynasty">Taxi squad</p>
+          </div>
+          <Row label="Taxi squad" hint="Stash young players without using a roster spot.">
+            <Switch aria-label="Taxi squad" checked={value.dynasty.taxiEnabled} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, taxiEnabled: on } })} />
           </Row>
           {value.dynasty.taxiEnabled && (
             <>
-              <Row label="Taxi spots">
+              <Row label="Taxi spots" hint="On top of your roster: they don't count as starters, bench or IR.">
                 <NumberField min={1} max={10} value={value.dynasty.taxiSize} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiSize: num(e.target.value) || 1 } })} />
               </Row>
-              <Row label="Taxi eligibility">
-                <select className={selectClass} value={value.dynasty.taxiMaxYears} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiMaxYears: Number(e.target.value) } })}>
-                  <option value={1}>Rookies only</option>
-                  <option value={2}>First 2 seasons</option>
-                  <option value={3}>First 3 seasons</option>
-                </select>
+              <Row label="Who can go on taxi">
+                <Segmented value={String(Math.min(2, value.dynasty.taxiMaxYears))} options={[["1", "Rookies"], ["2", "1st & 2nd yr"]]} onChange={(v) => set({ dynasty: { ...value.dynasty, taxiMaxYears: Number(v) } })} />
               </Row>
-              <Row label="Taxi stash deadline">
+              <Row label="Stash deadline" hint="Last week a player can be moved onto taxi. Moving him up is always allowed.">
                 <select className={selectClass} value={value.dynasty.taxiDeadlineWeek ?? 0} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiDeadlineWeek: Number(e.target.value) } })}>
                   <option value={0}>None</option>
                   {Array.from({ length: 17 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>After Week {w}</option>)}
                 </select>
               </Row>
-              <Row label="Lock taxi during season">
-                <Switch checked={value.dynasty.taxiLocksInSeason} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, taxiLocksInSeason: on } })} />
+              <Row label="Lock taxi during season" hint="No moves on or off taxi until the season ends.">
+                <Switch aria-label="Lock taxi during season" checked={value.dynasty.taxiLocksInSeason} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, taxiLocksInSeason: on } })} />
               </Row>
+              <p className="rounded-lg bg-surface-2/70 px-3 py-2 text-[11px] text-muted-foreground">Taxi players can't be started. Move one up to your active roster first.</p>
             </>
           )}
         </Section>
       )}
 
-      <Section title="Season">
+      <Section id="season" icon="🏆" title="Season & playoffs" hint="Regular season length, playoff field and tiebreakers.">
         <Row label={basketball ? "Best ball (best scorers start each day)" : "Best ball (lineups set automatically)"}>
           <Switch aria-label="Best ball" checked={Boolean(value.schedule.best_ball)} onCheckedChange={(on) => set({ schedule: { ...value.schedule, best_ball: on } })} />
         </Row>
@@ -332,7 +539,7 @@ export function LeagueSettingsForm({
             onChange={(e) => set({ schedule: { ...value.schedule, regular_season_weeks: num(e.target.value) } })}
           />
         </Row>
-        <Row label="Playoff teams">
+        <Row label="Playoff teams" hint="Everyone else plays for draft position.">
           <NumberField min={2} max={value.teamCount} value={value.schedule.playoff_teams}
             onChange={(e) => set({ schedule: { ...value.schedule, playoff_teams: num(e.target.value) } })}
           />
@@ -387,129 +594,7 @@ export function LeagueSettingsForm({
         </div>
       </Section>
 
-      <Section
-        title="Roster"
-        hint={`${starterCount(value.slots)} starters · ${rosterSize(value.slots)} total spots`}
-      >
-        {slotOrder.map((slot) => (
-          <Row key={slot} label={basketball ? (slot === "BN" ? "Bench" : slot === "IR" ? "Injured reserve" : slot) : (SLOT_LABELS[slot] ?? slot)}>
-            <NumberField
-              min={0} value={slotCount(slot)}
-              onChange={(e) => setSlot(slot, Math.max(0, num(e.target.value)))}
-            />
-          </Row>
-        ))}
-      </Section>
-
-      {college ? <Section title="College scoring">
-        {Object.keys(def.defaultPoints).map((key) => <Row key={key} label={def.statLabels[key] ?? key}>
-          <NumberField step="0.01" value={Number((value.scoring as unknown as Record<string, number>)[key] ?? def.defaultPoints[key])} onChange={(e) => set({ scoring: { ...value.scoring, [key]: num(e.target.value), preset: "custom" }, college: { ...normalizeCollegeRules(value.college), draftConfirmed: false } })} />
-        </Row>)}
-        {slotCount("TEAM_OFFENSE") > 0 && <div className="space-y-2 border-t border-border pt-3"><h3 className="text-sm font-semibold">Team Offense</h3>{Object.keys(COLLEGE_TEAM_POINTS).map((key) => <Row key={key} label={({ team_rush_yd: "Team rush yards", team_rec_yd: "Team receiving yards", team_pass_yd: "Team passing yards", offensive_td: "Offensive touchdowns", field_goal: "Field goals", win: "Win", turnover: "Turnovers" } as Record<string, string>)[key] ?? key}><NumberField step="0.01" value={normalizeCollegeRules(value.college).teamScoring?.[key] ?? COLLEGE_TEAM_POINTS[key] ?? 0} onChange={(e) => set({ college: { ...normalizeCollegeRules(value.college), draftConfirmed: false, teamScoring: { ...normalizeCollegeRules(value.college).teamScoring, [key]: num(e.target.value) } } })} /></Row>)}</div>}
-      </Section> : basketball ? (
-        <Section title={scoringFormat === "categories" || scoringFormat === "roto" ? "Categories" : "Scoring"} hint={scoringFormat === "roto" ? "Choose the categories teams are ranked in all season (roto)." : scoringFormat === "categories" ? "Choose the categories counted in each weekly matchup." : `Set the points awarded for each ${sportNoun(sport)} stat.`}>
-          {scoringFormat === "categories" || scoringFormat === "roto" ? (
-            <div className="grid grid-cols-3 gap-2">
-              {def.categories.map((category) => {
-                const on = value.categories.includes(category.key);
-                return (
-                  <button key={category.key} type="button" onClick={() => set({ categories: on ? value.categories.filter((key) => key !== category.key) : [...value.categories, category.key] })} className={`h-9 rounded-md border text-xs font-semibold ${on ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`}>
-                    {category.label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            Object.keys(def.defaultPoints).map((key) => (
-              <Row key={key} label={pointLabel(key)}>
-                <NumberField step="0.1" value={Number((value.scoring as unknown as Record<string, number>)[key] ?? 0)} onChange={(e) => setScoring({ [key]: num(e.target.value) } as Partial<ScoringRules>)} />
-              </Row>
-            ))
-          )}
-        </Section>
-      ) : <>
-      <Section title="Scoring" hint="Pick a preset, or change any value to make it custom.">
-        <div className="flex gap-2">
-          {(["standard", "half_ppr", "ppr"] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => set({ scoring: presetScoring(p) })}
-              className={`h-9 flex-1 rounded-md border text-xs font-semibold uppercase ${
-                value.scoring.preset === p
-                  ? "border-primary bg-primary/15 text-primary"
-                  : "border-border bg-surface-2 text-muted-foreground"
-              }`}
-            >
-              {p === "half_ppr" ? "Half PPR" : p === "ppr" ? "Full PPR" : "Standard"}
-            </button>
-          ))}
-        </div>
-        <Row label="Points per reception">
-          <select
-            className={selectClass}
-            value={value.scoring.rec}
-            onChange={(e) => setScoring({ rec: num(e.target.value) })}
-          >
-            {REC_OPTIONS.map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </Row>
-        <Row label="TE points per reception">
-          <select
-            className={selectClass}
-            value={value.scoring.rec + value.scoring.rec_te_bonus}
-            onChange={(e) => setScoring({ rec_te_bonus: num(e.target.value) - value.scoring.rec })}
-          >
-            {REC_OPTIONS.map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </Row>
-        {scoringFields.map((f) => (
-          <Row key={f.key} label={f.label}>
-            <NumberField
-              step={f.step ?? 1}
-              value={value.scoring[f.key] as number}
-              onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
-            />
-          </Row>
-        ))}
-      </Section>
-
-      <Section title="Kicking">
-        {kickerFields.map((f) => (
-          <Row key={f.key} label={f.label}>
-            <NumberField value={value.scoring[f.key] as number}
-              onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
-            />
-          </Row>
-        ))}
-      </Section>
-
-      <Section title="Defense / special teams">
-        {defFields.map((f) => (
-          <Row key={f.key} label={f.label}>
-            <NumberField value={Number(value.scoring[f.key] ?? 0)}
-              onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
-            />
-          </Row>
-        ))}
-      </Section>
-
-      <Section title="Bonuses & extras" hint="Optional. Leave at 0 to skip. Yardage bonuses are paid once per game when a player reaches the mark.">
-        {EXTRA_SCORING_FIELDS.map((f) => (
-          <Row key={f.key} label={`${f.label} (${f.hint})`}>
-            <NumberField value={Number(value.scoring[f.key] ?? 0)} {...(f.hint === "per yard" ? { step: 0.01 } : {})}
-              onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
-            />
-          </Row>
-        ))}
-      </Section>
-      </>}
-
-      <Section title="Waivers & free agents">
+      <Section id="waivers" icon="🔁" title="Waivers & free agents" hint="How dropped and unowned players are claimed.">
         <Row label="Waiver type">
           <select
             className={selectClass}
@@ -560,7 +645,7 @@ export function LeagueSettingsForm({
         </Row>
       </Section>
 
-      <Section title="Trades">
+      <Section id="trades" icon="🤝" title="Trades" hint="Review, vetoes and the deadline.">
         <Row label="Review">
           <select
             className={selectClass}
@@ -592,6 +677,7 @@ export function LeagueSettingsForm({
           />
         </Row>
       </Section>
+
     </fieldset>
   );
 }

@@ -219,6 +219,9 @@ export async function startOffseason(leagueId: string, opts?: { force?: boolean 
   const basisIn = { standings: ids, playoffTeamIds: playoffIds, championId: final?.champion_team_id ?? null, runnerUpId: final?.runner_up_team_id ?? null };
   const basis = rookieOrderBasis(basisIn);
   const consolationBasis = rookieOrderBasis({ ...basisIn, consolation });
+  // Every rookie-order rule's order (max potential points, total points with the full-lineup rule,
+  // toilet bowl), from weeks after the startup draft; saved now because the scores are cleared below.
+  const bases = await (await import("./rookie-order.server")).computeRookieBases(leagueId, { championId: final?.champion_team_id ?? null, runnerUpId: final?.runner_up_team_id ?? null }).catch(() => null);
 
   // Save, then clear. A failed save throws before anything is removed.
   const prior = await d.seasonMeta(leagueId, season);
@@ -236,7 +239,7 @@ export async function startOffseason(leagueId: string, opts?: { force?: boolean 
   const rolledAt = new Date().toISOString();
   await db.from("leagues").update({ season_year: season + 1, status: "complete" }).eq("id", leagueId);
   await db.from("dynasty_seasons").upsert(
-    { league_id: leagueId, season: season + 1, stage: "rollover", lottery_json: { basis, consolationBasis, playoffIds, rolledAt }, order_json: null, updated_at: rolledAt },
+    { league_id: leagueId, season: season + 1, stage: "rollover", lottery_json: { basis: bases?.standingsBasis ?? basis, consolationBasis, maxPfBasis: bases?.maxPfBasis ?? null, pointsBasis: bases?.pointsBasis ?? null, toiletBasis: bases?.toiletBasis ?? null, playoffIds, rolledAt }, order_json: null, updated_at: rolledAt },
     { onConflict: "league_id,season" },
   );
 
