@@ -1,6 +1,6 @@
 /** NBA-style envelope reveal of a drawn draft order. Plays live once per manager, replayable anytime. */
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Crown, Play, X } from "lucide-react";
 
@@ -37,21 +37,47 @@ export function useLatestReveal() {
   });
 }
 
-/** Mounted in the league layout: premieres a fresh reveal once. */
+/**
+ * Mounted in the league layout: the first time each manager opens the app
+ * after a lottery, it plays the reveal once, for every league they're in (not
+ * just the one that's open), checking again every minute while the app is open.
+ */
 export function DraftRevealAuto() {
-  const { data } = useLatestReveal();
-  const [open, setOpen] = useState<DraftReveal | null>(null);
+  const { leagues, activeLeagueId } = useActiveLeague();
+  const fn = useServerFn(getLatestReveal);
+  const ids = useMemo(() => {
+    const all = leagues.map((l) => l.id);
+    return activeLeagueId ? [activeLeagueId, ...all.filter((id) => id !== activeLeagueId)] : all;
+  }, [leagues, activeLeagueId]);
+  const results = useQueries({
+    queries: ids.slice(0, 12).map((id) => ({
+      queryKey: ["draft-reveal", id],
+      queryFn: () => fn({ data: { leagueId: id } }),
+      refetchInterval: 60_000,
+    })),
+  });
+  const [open, setOpen] = useState<{ reveal: DraftReveal; leagueName: string | null } | null>(null);
+  const stamp = results.map((r) => r.data?.id ?? "").join(",");
   useEffect(() => {
-    if (!data) return;
-    const fresh = Date.now() - new Date(data.createdAt).getTime() < 14 * 86400_000;
-    if (fresh && !seenIds().includes(data.id)) setOpen(data);
-  }, [data]);
+    if (open) return;
+    for (const [i, r] of results.entries()) {
+      const data = r.data;
+      if (!data) continue;
+      const fresh = Date.now() - new Date(data.createdAt).getTime() < 14 * 86400_000;
+      if (fresh && !seenIds().includes(data.id)) {
+        const id = ids[i];
+        setOpen({ reveal: data, leagueName: leagues.length > 1 ? leagues.find((l) => l.id === id)?.name ?? null : null });
+        return;
+      }
+    }
+  }, [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null;
   return (
     <RevealShow
-      reveal={open}
+      reveal={open.reveal}
+      leagueName={open.leagueName}
       onClose={() => {
-        markSeen(open.id);
+        markSeen(open.reveal.id);
         setOpen(null);
       }}
     />
@@ -78,7 +104,7 @@ export function ReplayRevealButton({ className = "" }: { className?: string }) {
 
 type Phase = "intro" | "suspense" | "envelope" | "open" | "board";
 
-export function RevealShow({ reveal, onClose }: { reveal: DraftReveal; onClose: () => void }) {
+export function RevealShow({ reveal, onClose, leagueName = null }: { reveal: DraftReveal; onClose: () => void; leagueName?: string | null }) {
   const seq = useMemo(() => revealSequence(reveal.entries), [reveal]);
   const [idx, setIdx] = useState(0);
   const [phase, setPhase] = useState<Phase>("intro");
@@ -111,7 +137,7 @@ export function RevealShow({ reveal, onClose }: { reveal: DraftReveal; onClose: 
       <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at top, color-mix(in oklab, var(--color-dynasty) 24%, transparent), transparent 62%)" }} />
       <header className="relative flex items-center justify-between px-4 pb-2 pt-[max(env(safe-area-inset-top),12px)]">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-dynasty">Live · {REVEAL_METHOD_LABELS[reveal.method]}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-dynasty">{leagueName ? `${leagueName} · ` : "Live · "}{REVEAL_METHOD_LABELS[reveal.method]}</p>
           <h1 className="font-display text-lg font-black uppercase tracking-wider">{title}</h1>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="rounded-full border border-border bg-surface-2 p-2">

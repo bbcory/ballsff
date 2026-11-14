@@ -596,6 +596,17 @@ export async function notifyDraftState(opts: {
   });
 }
 
+/** A draft order lottery was drawn: everyone but whoever ran it, opening the app plays the reveal. */
+export async function notifyDraftOrderDrawn(opts: { leagueId: string; actorId: string; kind: "draft" | "rookie" }) {
+  const [ids, league] = await Promise.all([leagueMemberIds(opts.leagueId, opts.actorId), leagueName(opts.leagueId)]);
+  if (!ids.length) return;
+  await notify(ids, "draft_reminders", {
+    title: `${league}: the ${opts.kind === "rookie" ? "rookie draft" : "draft"} order is set`,
+    body: "Open the app to watch the live lottery reveal and see where you pick.",
+    path: "/draft-order",
+  });
+}
+
 /* ---------- Watchlist ---------- */
 
 /**

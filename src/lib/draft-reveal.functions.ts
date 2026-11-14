@@ -96,4 +96,11 @@ export async function saveReveal(leagueId: string, userId: string, kind: "draft"
   } catch {
     /* chat is best-effort */
   }
+  // Everyone in the league gets a push; opening the app plays the reveal.
+  try {
+    const n = await import("./notify.server");
+    await n.notifyDraftOrderDrawn({ leagueId, actorId: userId, kind });
+  } catch {
+    /* pushes are best-effort */
+  }
 }
