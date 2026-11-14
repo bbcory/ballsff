@@ -1688,6 +1688,13 @@
       "when": 1794628264004,
       "tag": "0239_apply_pending_0238",
       "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1794628864004,
+      "tag": "0240_pack_boxes",
+      "breakpoints": true
     }
   ]
 }

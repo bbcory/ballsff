@@ -13,7 +13,8 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { LoadingLine } from "@/components/loading";
 import { getPackSettings, savePackSettingsFn } from "@/lib/packs.functions";
-import { LUCK_STEPS, PACK_KIND_LABEL, PACK_KINDS, type PackKind } from "@/lib/packs";
+import { FINISH_LABEL, GIFT_FLOORS, LUCK_STEPS, PACK_KIND_LABEL, PACK_KINDS, type GiftFloor, type PackKind } from "@/lib/packs";
+import { BOX_SIZES, boxSavings, type BoxSize, type BoxSizeSettings } from "@/lib/pack-boxes";
 import { PACK_TYPES, PACK_TYPE_LABEL, type PackSettings, type PackType, type TypeSettings } from "@/lib/pack-types";
 
 export function PackSettingsSheet({ open, onOpenChange, onBoosts }: { open: boolean; onOpenChange: (o: boolean) => void; onBoosts: () => void }) {
@@ -170,6 +171,38 @@ function Body({ onBoosts }: { onBoosts: () => void }) {
         <Row title="Limits for me" hint={s.adminOn ? "Your account has the same limits as everyone" : "Your account is unlimited (every type)"}>
           <Switch checked={s.adminOn} onCheckedChange={(v) => set({ ...s, adminOn: v })} />
         </Row>
+      </section>
+
+      <section className="divide-y divide-border rounded-2xl border border-border bg-surface-2/50 px-3">
+        <p className="pt-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Boxes</p>
+        <Row title="Pack boxes" hint={s.boxes.enabled ? "10 and 20 Regular packs at a discount. Box packs skip the daily pack limit and the guarantees." : "Hidden and can't be bought"}>
+          <Switch checked={s.boxes.enabled} onCheckedChange={(v) => set({ ...s, boxes: { ...s.boxes, enabled: v } })} />
+        </Row>
+        <Row title="Boxes a day" hint="Per person, any size (your account skips this when Limits for me is off)">
+          <NumberBox value={s.boxes.perDay} min={0} max={50} onSave={(n) => set({ ...s, boxes: { ...s.boxes, perDay: n } })} />
+        </Row>
+        {BOX_SIZES.map((size: BoxSize) => {
+          const b = s.boxes.sizes[size];
+          const setB = (patch: Partial<BoxSizeSettings>) => set({ ...s, boxes: { ...s.boxes, sizes: { ...s.boxes.sizes, [size]: { ...b, ...patch } } } });
+          return (
+            <div key={size} className="py-2">
+              <Row title={`${size}-pack box`} hint={b.enabled ? `One pack in every box is ${FINISH_LABEL[b.hit]} or better` : "Off"}>
+                <Switch checked={b.enabled} onCheckedChange={(v) => setB({ enabled: v })} />
+              </Row>
+              {PACK_KINDS.map((k: PackKind) => (
+                <Row key={k} title={PACK_KIND_LABEL[k]} hint={`${boxSavings(b.prices[k], size, s.regular.prices[k])}% off ${size} packs`}>
+                  <NumberBox value={b.prices[k]} min={1} max={1000000} onSave={(n) => setB({ prices: { ...b.prices, [k]: n } })} />
+                </Row>
+              ))}
+              <p className="pt-1 text-[11px] font-semibold text-muted-foreground">Guaranteed hit</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {GIFT_FLOORS.filter((f) => f !== "moment" && f !== "black").map((f: GiftFloor) => (
+                  <button key={f} type="button" onClick={() => setB({ hit: f })} className={`h-8 rounded-full px-3 text-[12px] font-bold ${b.hit === f ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"}`}>{FINISH_LABEL[f]}+</button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </section>
 
       <Button type="button" variant="outline" className="h-11 w-full" onClick={onBoosts}>

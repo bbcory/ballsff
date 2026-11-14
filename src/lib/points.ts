@@ -422,6 +422,7 @@ const LABELS: Record<string, string> = {
   card_buy: "Player Card",
   moment_claim: "Moment claimed",
   pack_open: "Pack",
+  pack_box: "Pack box",
 };
 
 /** Friendly wording for a ledger reason; unknown codes are tidied, never hidden. */
@@ -439,7 +440,7 @@ export function pointsReasonLabel(reason: string): string {
 export function pointsReasonGroup(reason: string): "fantasy" | "daily" | "cards" | "live" | "other" {
   if (reason.startsWith("fantasy_") || reason.startsWith("Superlative")) return "fantasy";
   if (["daily_streak", "streak_bonus", "challenge", "challenge_sweep", "weekly_bonus", "scores_checkin", "level_reward", "relaunch_gift"].includes(reason)) return "daily";
-  if (["card_buy", "moment_claim", "pack_open", "card_payback"].includes(reason)) return "cards";
+  if (["card_buy", "moment_claim", "pack_open", "pack_box", "card_payback"].includes(reason)) return "cards";
   if (reason === "live_watch" || reason.startsWith("Live Pick")) return "live";
   return "other";
 }

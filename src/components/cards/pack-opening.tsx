@@ -11,7 +11,7 @@ import { ShareButton } from "@/components/chat/share-sheet";
 import { setCardShare } from "./card-share";
 import { setCardImage } from "@/lib/card-art";
 import { useAuth } from "@/lib/auth";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, ArrowUpCircle, ChevronRight, Layers, Lock, UserPlus, X } from "lucide-react";
@@ -166,6 +166,31 @@ function useShards(colors: string[], on: boolean) {
 }
 
 const TEAR_STEPS = 22;
+
+/**
+ * The torn edge of the wrapper: the foil lining shows through as a silver strip, with a
+ * frayed white fringe. Drawn inside each half (the half's clip keeps just its side), so
+ * the lining moves with the half as it peels away.
+ */
+function TornLining({ line, width, height, progress }: { line: string; width: number; height: number; progress: number }) {
+  const id = useId().replace(/:/g, "");
+  return (
+    <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden style={{ overflow: "visible" }}>
+      <defs>
+        <linearGradient id={`lin${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f6f8fb" />
+          <stop offset=".22" stopColor="#9aa3b1" />
+          <stop offset=".45" stopColor="#ffffff" />
+          <stop offset=".7" stopColor="#7f8896" />
+          <stop offset="1" stopColor="#e9edf2" />
+        </linearGradient>
+      </defs>
+      <polyline points={line} fill="none" stroke="rgba(0,0,0,.35)" strokeWidth={9 + progress * 4} strokeLinejoin="bevel" style={{ mixBlendMode: "multiply", filter: "blur(3px)" }} opacity={0.5} />
+      <polyline points={line} fill="none" stroke={`url(#lin${id})`} strokeWidth={5 + progress * 4} strokeLinejoin="bevel" strokeLinecap="round" />
+      <polyline points={line} fill="none" stroke="rgba(255,255,255,.9)" strokeWidth={1.4} strokeDasharray="2 3 1 4" strokeLinejoin="bevel" />
+    </svg>
+  );
+}
 
 function SealedPack({
   set,
@@ -360,11 +385,12 @@ function SealedPack({
       clipPath: poly(side),
       WebkitClipPath: poly(side),
       transformOrigin: "50% 100%",
+      // Done: each half kicks out, then drops with weight, tumbling a little as it falls.
       transform: done
-        ? `translateX(${side * 135}%) translateY(40%) rotate(${side * 40}deg)`
+        ? `translateX(${side * 78}%) translateY(150%) rotate(${side * 62}deg) rotateY(${side * 25}deg)`
         : `rotate(${side * (open * 5 + wide * 8)}deg)`,
       opacity: done ? 0 : 1,
-      transition: done ? "transform 520ms cubic-bezier(.4,.1,.7,.4), opacity 420ms ease 100ms" : torn ? "transform 420ms cubic-bezier(.2,1.3,.4,1)" : dragging || ripped ? "none" : "transform 300ms ease",
+      transition: done ? "transform 820ms cubic-bezier(.5,-0.25,.85,.45), opacity 380ms ease 420ms" : torn ? "transform 420ms cubic-bezier(.2,1.3,.4,1)" : dragging || ripped ? "none" : "transform 300ms ease",
     };
   };
 
@@ -389,8 +415,10 @@ function SealedPack({
           className="relative h-full w-full"
           style={{
             transformStyle: "preserve-3d",
-            transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-            transition: "transform 120ms linear",
+            // The film stretches a touch as you pull, then snaps back once it gives.
+            transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${ripped || done ? 1 : 1 - progress * 0.012}, ${ripped || done ? 1 : 1 + progress * 0.03})`,
+            transformOrigin: "50% 100%",
+            transition: ripped ? "transform 260ms cubic-bezier(.2,1.6,.4,1)" : "transform 120ms linear",
             filter: `drop-shadow(0 30px 40px rgba(0,0,0,0.6))${shaking || (ripped && hit >= 2) ? ` drop-shadow(0 0 40px ${glow})` : ""}`,
           }}
         >
@@ -429,8 +457,8 @@ function SealedPack({
             <CardBackCanvas set={set} width={stackW} />
           </div>
           {/* The wrapper, torn along the line: each half shows its side of the same live frame. */}
-          <div style={halfStyle(-1)}><canvas ref={leftRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /><PackGloss tilt={tiltRef} live={!reduced && !done} /></div>
-          <div style={halfStyle(1)}><canvas ref={rightRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /><PackGloss tilt={tiltRef} live={!reduced && !done} /></div>
+          <div style={halfStyle(-1)}><canvas ref={leftRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /><PackGloss tilt={tiltRef} live={!reduced && !done} />{progress > 0 && <TornLining line={line} width={width} height={height} progress={progress} />}</div>
+          <div style={halfStyle(1)}><canvas ref={rightRef} aria-hidden className="absolute inset-0 block" style={{ width, height, clipPath: PACK_CLIP }} /><PackGloss tilt={tiltRef} live={!reduced && !done} />{progress > 0 && <TornLining line={line} width={width} height={height} progress={progress} />}</div>
           {/* The torn edge itself: a white-hot line with a spark at the tip. */}
           {progress > 0 && !torn && !done && (
             <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden style={{ overflow: "visible" }}>

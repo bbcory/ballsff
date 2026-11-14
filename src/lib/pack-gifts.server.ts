@@ -49,7 +49,12 @@ function toGift(r: any): GiftPack {
 /** Someone's gift packs that haven't been opened yet, oldest first. */
 export async function myGifts(db: any, userId: string): Promise<GiftPack[]> {
   if (!(await resumeReady(db))) return [];
-  const { data, error } = await db.from("pack_gifts").select("*").eq("user_id", userId).is("opened_at", null).order("created_at", { ascending: true }).limit(100);
+  // Box packs live in their box, not in the gift list (box_id exists once 0240 is applied).
+  const { boxesReady } = await import("./pack-boxes.server");
+  const boxed = await boxesReady(db).catch(() => false);
+  let q = db.from("pack_gifts").select("*").eq("user_id", userId).is("opened_at", null);
+  if (boxed) q = q.is("box_id", null);
+  const { data, error } = await q.order("created_at", { ascending: true }).limit(100);
   if (error) return [];
   return ((data ?? []) as any[]).map(toGift);
 }

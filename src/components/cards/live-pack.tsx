@@ -70,6 +70,50 @@ export function usePackFrames(spec: PackArtSpec, cssW: number, cssH: number, tar
   return gl;
 }
 
+/** Crinkled film: soft facets and fine creases, drawn once and shared by every pack. */
+let crinkleUrl: string | null = null;
+function crinkle(): string | null {
+  if (crinkleUrl || typeof document === "undefined") return crinkleUrl;
+  try {
+    const w = 256, h = 410;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    if (!g) return null;
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    g.fillStyle = "rgb(128,128,128)";
+    g.fillRect(0, 0, w, h);
+    // Facets: big soft planes of light and shade where the film folds.
+    for (let i = 0; i < 46; i += 1) {
+      const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * 60;
+      g.fillStyle = rnd() > 0.5 ? `rgba(255,255,255,${0.05 + rnd() * 0.08})` : `rgba(0,0,0,${0.05 + rnd() * 0.08})`;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + (rnd() - 0.5) * r * 2, y + (rnd() - 0.5) * r * 2);
+      g.lineTo(x + (rnd() - 0.5) * r * 2, y + (rnd() - 0.5) * r * 2);
+      g.closePath();
+      g.fill();
+    }
+    // Creases: thin bright lines with a dark twin beside them.
+    for (let i = 0; i < 70; i += 1) {
+      let x = rnd() * w, y = rnd() * h;
+      const a = rnd() * Math.PI * 2, len = 8 + rnd() * 40;
+      const nx = x + Math.cos(a) * len, ny = y + Math.sin(a) * len;
+      g.lineWidth = 0.6 + rnd() * 0.8;
+      g.strokeStyle = `rgba(255,255,255,${0.18 + rnd() * 0.3})`;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+      x += 1; y += 1;
+      g.strokeStyle = `rgba(0,0,0,${0.12 + rnd() * 0.2})`;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(nx + 1, ny + 1); g.stroke();
+    }
+    crinkleUrl = c.toDataURL("image/png");
+  } catch {
+    crinkleUrl = null;
+  }
+  return crinkleUrl;
+}
+
 /**
  * The plastic over the pack, as light: a holographic band and a hot spot that slide
  * against the tilt, crimped seals whose ridges catch the light, a rim light on the
@@ -120,6 +164,37 @@ export function PackGloss({ tilt, live, className = "", style }: { tilt: RefObje
         background: "linear-gradient(calc(90deg + var(--tx) * 40deg), rgba(0,0,0,.28), transparent 22%, transparent 78%, rgba(0,0,0,.3))",
         mixBlendMode: "multiply",
       }} />
+      {/* Pillow: the pack bulges in the middle and pinches flat at the seals and edges. */}
+      <div className="absolute inset-0" style={{
+        background: "radial-gradient(ellipse 78% 50% at calc(50% - var(--tx) * 6%) calc(50% + var(--ty) * 5%), transparent 52%, rgba(0,0,0,.34) 100%)",
+        mixBlendMode: "multiply",
+      }} />
+      <div className="absolute inset-0" style={{
+        background: "linear-gradient(180deg, rgba(0,0,0,.3) 0%, transparent 13%, rgba(255,255,255,.08) 20%, transparent 32%, transparent 70%, rgba(255,255,255,.06) 80%, transparent 87%, rgba(0,0,0,.34) 100%)",
+        mixBlendMode: "multiply",
+      }} />
+      {/* Crinkled film: creases that light up and go dark as the pack turns. */}
+      {crinkle() && <div className="absolute inset-0" style={{
+        backgroundImage: `url(${crinkle()})`,
+        backgroundSize: "100% 100%",
+        mixBlendMode: "overlay",
+        opacity: "calc(.75 + var(--tx) * .2)" as unknown as number,
+        transform: "translate(calc(var(--tx) * 1.5px), calc(var(--ty) * -1.5px))",
+      }} />}
+      {/* Side folds: the film wraps round each long edge, a thin fold that catches light. */}
+      <div className="absolute inset-y-[7%] left-[2.5%] w-[3%]" style={{ background: "linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5) 50%, rgba(0,0,0,.25))", opacity: "calc(.35 + var(--tx) * -.45)" as unknown as number }} />
+      <div className="absolute inset-y-[7%] right-[2.5%] w-[3%]" style={{ background: "linear-gradient(90deg, rgba(0,0,0,.25), rgba(255,255,255,.5) 50%, rgba(255,255,255,0))", opacity: "calc(.35 + var(--tx) * .45)" as unknown as number }} />
+      {/* Pinch wrinkles fanning in from each seal. */}
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 160" preserveAspectRatio="none" style={{ mixBlendMode: "soft-light", opacity: 0.9 }}>
+        {[12, 24, 37, 50, 63, 76, 88].map((x, i) => (
+          <g key={x}>
+            <path d={`M${x} 11 Q${x + (i % 2 ? 2 : -2)} 16 ${x + (i % 2 ? 1 : -1)} ${19 + (i % 3) * 2}`} stroke="rgba(255,255,255,.7)" strokeWidth=".45" fill="none" />
+            <path d={`M${x + 0.6} 11 Q${x + 0.6 + (i % 2 ? 2 : -2)} 16 ${x + 0.6 + (i % 2 ? 1 : -1)} ${19 + (i % 3) * 2}`} stroke="rgba(0,0,0,.55)" strokeWidth=".4" fill="none" />
+            <path d={`M${x} 149 Q${x + (i % 2 ? -2 : 2)} 144 ${x + (i % 2 ? -1 : 1)} ${141 - (i % 3) * 2}`} stroke="rgba(255,255,255,.6)" strokeWidth=".45" fill="none" />
+            <path d={`M${x + 0.6} 149 Q${x + 0.6 + (i % 2 ? -2 : 2)} 144 ${x + 0.6 + (i % 2 ? -1 : 1)} ${141 - (i % 3) * 2}`} stroke="rgba(0,0,0,.5)" strokeWidth=".4" fill="none" />
+          </g>
+        ))}
+      </svg>
       {/* Crimped seals: ridges that flash as the top or bottom faces the light. */}
       <div className="absolute inset-x-0 top-0 h-[7%]" style={{ background: ridges, opacity: "calc(.45 + var(--ty) * .55)" as unknown as number }} />
       <div className="absolute inset-x-0 bottom-0 h-[7%]" style={{ background: ridges, opacity: "calc(.45 - var(--ty) * .55)" as unknown as number }} />

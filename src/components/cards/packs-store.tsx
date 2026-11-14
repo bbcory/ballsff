@@ -38,6 +38,7 @@ import { PACK_KINDS, PACK_KIND_LABEL, giftPackName, giftPackPromise, type GiftPa
 import { haptic } from "@/lib/haptics";
 import { PackArt, packSpec } from "./set-card-art";
 import { PackOpening, type PackResult } from "./pack-opening";
+import { BoxShelf } from "./box-shelf";
 import { openRarityGuide } from "./rarity-guide";
 import { AdminOddsSheet } from "./admin-odds";
 import { CARD_TYPE_LABEL, CITY_MIN, DUO_MIN, INSERT_ODDS, INSERT_ORDER } from "@/lib/card-types";
@@ -477,6 +478,8 @@ export function PacksStore() {
               </section>
             );
           })()}
+
+          <BoxShelf set={set} kind={sport} balance={data.balance} available={data.available[sport]} />
 
           <div className="grid grid-cols-2 gap-2 text-[12px]">
             <div className="rounded-xl bg-surface-2 p-2.5">

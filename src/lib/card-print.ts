@@ -502,3 +502,189 @@ export function packClipPath(teeth = 22, depth = 1.1): string {
   for (let i = teeth; i >= 0; i -= 1) pts.push(`${((i / teeth) * 100).toFixed(2)}% ${i % 2 ? 100 - depth : 100}%`);
   return `polygon(${pts.join(",")})`;
 }
+
+/* ------------------------------------------------------------------- pack box */
+
+/** Box faces, in print pixels: front/back are W×H, sides D×H, lid and inside W×D. */
+export const BOX_W = 1000, BOX_H = 640, BOX_D = 700;
+export type BoxFace = "front" | "back" | "side" | "lid" | "inside";
+
+export interface BoxArtSpec extends PackArtSpec {
+  /** Packs in the box. */
+  size: number;
+  /** "Glass or better" — the guaranteed hit, printed on the seal. */
+  hitLabel: string;
+}
+
+/** A barcode-looking block from a seed (decoration only). */
+function barcode(g: Ctx, x: number, y: number, w: number, h: number, seed: number) {
+  let s = seed || 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  g.save(); g.fillStyle = "#f4f1e8"; rr(g, x - 14, y - 12, w + 28, h + 46, 8); g.fill();
+  g.fillStyle = "#111";
+  let cx = x;
+  while (cx < x + w) { const bw = 2 + Math.floor(rnd() * 4) * 2; if (rnd() > 0.35) g.fillRect(cx, y, bw, h); cx += bw + 2; }
+  g.font = `600 18px ${BODY_FONT}`; g.textAlign = "center"; (g as unknown as { letterSpacing: string }).letterSpacing = "0.3em";
+  g.fillText(String(Math.floor(seed * 7919) % 1000000000).padStart(9, "0"), x + w / 2, y + h + 26);
+  g.restore();
+}
+
+/** The set's sky and skyline, cropped to any face (the same scene as the pack). */
+function boxScene(g: Ctx, spec: PackArtSpec, w: number, h: number, horizonAt: number, dim = 0) {
+  const sky = SKY[spec.design];
+  const accent = sky.accent;
+  const horizon = h * horizonAt;
+  let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, sky.sky[0]); gr.addColorStop(horizonAt * 0.55, sky.sky[1]); gr.addColorStop(horizonAt * 0.95, sky.sky[2]); gr.addColorStop(Math.min(0.99, horizonAt + 0.04), sky.sky[3]); gr.addColorStop(1, "#07080d"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const dx = w * (sky.disc ? sky.discX : 0.5);
+  gr = g.createRadialGradient(dx, horizon, 0, dx, horizon, w * 0.6); gr.addColorStop(0, a(sky.disc ?? accent, 0.85)); gr.addColorStop(0.3, a(sky.disc ?? accent, 0.25)); gr.addColorStop(1, a(sky.disc ?? accent, 0)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  if (sky.rays) { g.save(); g.translate(dx, horizon); g.globalAlpha = 0.12; for (let i = 0; i < 22; i += 1) { g.rotate(Math.PI / 22); g.fillStyle = sky.disc ?? accent; g.beginPath(); g.moveTo(0, 0); g.lineTo(-18, -h * 1.6); g.lineTo(18, -h * 1.6); g.closePath(); g.fill(); } g.restore(); }
+  const pick = spec.sport === "nfl" ? ["kansas_city", "seattle", "philadelphia"] : ["oklahoma_city", "new_york", "chicago"];
+  pick.forEach((k, i) => drawSkyline(g, CITIES[k]!, (i - 1) * w * 0.62 - w * 0.06, horizon, w * 1.12, 0.6 * (w / 1000), sky.silhouette, { color: sky.windows, density: sky.windowDensity }));
+  gr = g.createLinearGradient(0, horizon, 0, h); gr.addColorStop(0, sky.floor); gr.addColorStop(1, "rgba(0,0,0,0.6)"); g.fillStyle = gr; g.fillRect(0, horizon, w, h - horizon);
+  if (dim) { g.fillStyle = `rgba(4,5,9,${dim})`; g.fillRect(0, 0, w, h); }
+  return accent;
+}
+
+/** Gold foil lettering with a dark drop and a bright rim. */
+function foilText(g: Ctx, text: string, x: number, y: number, size: number, align: CanvasTextAlign = "center", spacing = "0.08em") {
+  g.save(); g.textAlign = align; g.textBaseline = "middle"; g.font = `${size}px ${DISPLAY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = spacing;
+  g.shadowColor = "rgba(0,0,0,0.75)"; g.shadowBlur = size * 0.12; g.shadowOffsetY = size * 0.05; g.fillStyle = "#2b1d08"; g.fillText(text, x, y + 2); g.shadowBlur = 0; g.shadowOffsetY = 0;
+  const gr = g.createLinearGradient(0, y - size / 2, 0, y + size / 2); gr.addColorStop(0, "#fff7dc"); gr.addColorStop(0.45, GOLD); gr.addColorStop(0.55, "#fff3cf"); gr.addColorStop(1, GOLD_DEEP); g.fillStyle = gr; g.fillText(text, x, y);
+  g.lineWidth = Math.max(1, size / 110); g.strokeStyle = "rgba(255,250,230,0.8)"; g.strokeText(text, x, y - 1);
+  g.restore();
+}
+
+/** Metallic trim bars with fine ridges (the pack's crimp, as box edging). */
+function trim(g: Ctx, x: number, y: number, w: number, h: number, accent: string, vertical = false) {
+  const gr = vertical ? g.createLinearGradient(x, 0, x + w, 0) : g.createLinearGradient(0, y, 0, y + h);
+  gr.addColorStop(0, "#8f99a8"); gr.addColorStop(0.5, "#f1f4f8"); gr.addColorStop(1, "#727c8c"); g.fillStyle = gr; g.fillRect(x, y, w, h);
+  g.fillStyle = "rgba(0,0,0,0.16)";
+  if (vertical) for (let xx = x + 3; xx < x + w; xx += 7) g.fillRect(xx, y, 2, h);
+  else for (let yy = y + 3; yy < y + h; yy += 7) g.fillRect(x, yy, w, 2);
+  g.fillStyle = a(accent, 0.9);
+  if (vertical) g.fillRect(x + w - 5, y, 5, h); else g.fillRect(x, y + h - 5, w, 5);
+}
+
+/** Corner ornaments: thin gold angles with a dot, like a frame on a premium box. */
+function corners(g: Ctx, x: number, y: number, w: number, h: number, len: number) {
+  g.save(); g.strokeStyle = GOLD; g.lineWidth = 4; g.fillStyle = GOLD;
+  for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]] as const) {
+    g.beginPath(); g.moveTo(cx, cy + sy * len); g.lineTo(cx, cy); g.lineTo(cx + sx * len, cy); g.stroke();
+    g.beginPath(); g.arc(cx + sx * 16, cy + sy * 16, 5, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+
+/** The round "box hit" seal: holographic disc with the guarantee. */
+function hitSeal(g: Ctx, cx: number, cy: number, r: number, label: string, accent: string) {
+  g.save();
+  const ring = g.createConicGradient ? g.createConicGradient(0, cx, cy) : null;
+  if (ring) { ["#ff9ad5", "#9ad7ff", "#b6ffcf", "#fff2a6", "#c9a6ff", "#ff9ad5"].forEach((c, i) => ring.addColorStop(i / 5, c)); g.fillStyle = ring; } else g.fillStyle = GOLD;
+  g.beginPath();
+  for (let i = 0; i < 48; i += 1) { const ang = (i / 48) * Math.PI * 2; const rr2 = i % 2 ? r : r * 0.93; g.lineTo(cx + Math.cos(ang) * rr2, cy + Math.sin(ang) * rr2); }
+  g.closePath(); g.fill();
+  g.fillStyle = "#0b0c12"; g.beginPath(); g.arc(cx, cy, r * 0.8, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = GOLD; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r * 0.74, 0, Math.PI * 2); g.stroke();
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = `700 ${Math.round(r * 0.17)}px ${BODY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.2em"; g.fillStyle = a(accent, 1); g.fillText("BOX HIT", cx, cy - r * 0.36);
+  foilText(g, "1", cx, cy - r * 0.02, Math.round(r * 0.62), "center", "0");
+  const words = label.toUpperCase().replace(" OR BETTER", "+");
+  const s = fit(g, words, (z) => `700 ${z}px ${BODY_FONT}`, Math.round(r * 0.2), r * 1.25, 10);
+  g.font = `700 ${s}px ${BODY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.12em"; g.fillStyle = IVORY; g.fillText(words, cx, cy + r * 0.42);
+  g.restore();
+}
+
+export function drawBoxFace(g: Ctx, spec: BoxArtSpec, face: BoxFace) {
+  const kind = (spec.kind ? PACK_KIND_LABEL[spec.kind] : spec.sport.toUpperCase()).toUpperCase();
+  const name = spec.setName.toUpperCase();
+  const setNo = `SET ${String(spec.setNumber).padStart(2, "0")}`;
+  g.save();
+  if (face === "front" || face === "back") {
+    const w = BOX_W, h = BOX_H;
+    const accent = boxScene(g, spec, w, h, face === "front" ? 0.7 : 0.82, face === "back" ? 0.45 : 0);
+    trim(g, 0, 0, w, 34, accent); trim(g, 0, h - 30, w, 30, accent);
+    g.strokeStyle = a(accent, 0.5); g.lineWidth = 3; rr(g, 26, 56, w - 52, h - 112, 18); g.stroke();
+    corners(g, 26, 56, w - 52, h - 112, 60);
+    if (face === "front") {
+      eng(g, "BB SPORTS  ·  HOBBY BOX", w / 2, 108, `700 26px ${BODY_FONT}`, IVORY, "center", "0.45em");
+      const nsz = fit(g, name, (z) => `${z}px ${DISPLAY_FONT}`, 190, w - 340, 70);
+      foilText(g, name, w / 2 - 70, 250, nsz);
+      eng(g, `${setNo}   ·   ${kind}`, w / 2 - 70, 345, `600 26px ${BODY_FONT}`, IVORY, "center", "0.35em");
+      // the count plate
+      g.fillStyle = "rgba(6,7,12,0.78)"; rr(g, 70, h - 210, 470, 120, 16); g.fill(); g.strokeStyle = a(accent, 0.8); g.lineWidth = 2; rr(g, 70, h - 210, 470, 120, 16); g.stroke();
+      foilText(g, String(spec.size), 140, h - 150, 96, "center", "0");
+      eng(g, "PACKS", 222, h - 150, `${44}px ${DISPLAY_FONT}`, IVORY, "left", "0.2em");
+      eng(g, "3 SET CARDS + 1 MULTIPLIER EACH", 222, h - 112, `600 15px ${BODY_FONT}`, a(accent, 1), "left", "0.14em");
+      hitSeal(g, w - 170, h - 210, 120, spec.hitLabel, accent);
+      // a tagline ribbon
+      if (spec.tagline) { const t = spec.tagline.toUpperCase(); const ts = fit(g, t, (z) => `500 ${z}px ${BODY_FONT}`, 20, w - 520, 12); eng(g, t, w / 2 - 70, 388, `500 ${ts}px ${BODY_FONT}`, "rgba(246,239,224,0.7)", "center", "0.25em"); }
+    } else {
+      eng(g, "ODDS PER CARD", 70, 120, `700 26px ${BODY_FONT}`, a(accent, 1), "left", "0.4em");
+      const rows: Array<[string, number]> = [["Holo", FINISH_ODDS.holo], ["Refractor", FINISH_ODDS.refractor], ["Ice", FINISH_ODDS.ice], ["Glass", FINISH_ODDS.glass], ["Nebula", FINISH_ODDS.nebula], ["Gold Foil", FINISH_ODDS.goldfoil], ["Molten", FINISH_ODDS.molten], ["Superfractor", FINISH_ODDS.super]];
+      rows.forEach(([label, p], i) => {
+        const y = 175 + i * 44;
+        eng(g, label.toUpperCase(), 70, y, `600 22px ${BODY_FONT}`, IVORY, "left", "0.16em");
+        eng(g, `${(p * 100).toFixed(p < 0.01 ? 2 : 1)}%`, 470, y, `700 22px ${BODY_FONT}`, "rgba(246,239,224,0.85)", "right", "0.08em");
+      });
+      eng(g, `EVERY BOX: 1 PACK WITH ${spec.hitLabel.toUpperCase()}`, 70, h - 66, `700 22px ${BODY_FONT}`, GOLD, "left", "0.2em");
+      barcode(g, w - 330, 160, 250, 110, spec.setNumber * 97 + spec.size);
+      eng(g, "BOX PACKS DON'T USE YOUR DAILY PACKS", w - 205, 340, `600 15px ${BODY_FONT}`, "rgba(246,239,224,0.6)", "center", "0.18em");
+    }
+  } else if (face === "side") {
+    const w = BOX_D, h = BOX_H;
+    const accent = boxScene(g, spec, w, h, 0.78, 0.35);
+    trim(g, 0, 0, w, 34, accent); trim(g, 0, h - 30, w, 30, accent);
+    trim(g, 0, 34, 26, h - 64, accent, true);
+    const ksz = fit(g, kind, (z) => `${z}px ${DISPLAY_FONT}`, 150, w - 120, 60);
+    g.save(); g.textAlign = "center"; g.font = `${ksz}px ${DISPLAY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.1em"; g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = 18; g.fillStyle = IVORY; g.fillText(kind, w / 2 + 12, 250); g.restore();
+    g.fillStyle = a(accent, 0.8); g.fillRect(w / 2 - 150, 280, 300, 3);
+    foilText(g, name, w / 2 + 12, 360, fit(g, name, (z) => `${z}px ${DISPLAY_FONT}`, 96, w - 140, 40));
+    eng(g, `${spec.size} PACKS   ·   ${setNo}`, w / 2 + 12, 452, `700 24px ${BODY_FONT}`, a(accent, 1), "center", "0.3em");
+    eng(g, `BOX No. ${String((spec.setNumber * 4099 + spec.size * 131) % 100000).padStart(5, "0")}`, w / 2 + 12, h - 70, `600 18px ${BODY_FONT}`, "rgba(246,239,224,0.6)", "center", "0.35em");
+  } else if (face === "lid") {
+    const w = BOX_W, h = BOX_D;
+    const accent = boxScene(g, spec, w, h, 0.62, 0.55);
+    // embossed crest
+    g.save(); g.translate(w / 2, h * 0.42);
+    g.fillStyle = "rgba(0,0,0,0.35)"; octo(g, -170, -170 + 6, 340, 340, 70); g.fill();
+    const cg = g.createLinearGradient(0, -170, 0, 170); cg.addColorStop(0, "#2a2418"); cg.addColorStop(1, "#0d0c0a"); g.fillStyle = cg; octo(g, -170, -170, 340, 340, 70); g.fill();
+    g.strokeStyle = GOLD; g.lineWidth = 6; octo(g, -170, -170, 340, 340, 70); g.stroke();
+    g.strokeStyle = a(accent, 0.7); g.lineWidth = 2; octo(g, -148, -148, 296, 296, 60); g.stroke();
+    foilText(g, "BB", 0, -10, 190, "center", "0.02em");
+    eng(g, setNo, 0, 112, `700 26px ${BODY_FONT}`, IVORY, "center", "0.4em");
+    g.restore();
+    foilText(g, name, w / 2, h * 0.82, fit(g, name, (z) => `${z}px ${DISPLAY_FONT}`, 110, w - 200, 50));
+    // tear strip with perforations and a pull tab
+    const ty = h * 0.12;
+    trim(g, 0, ty, w, 42, accent);
+    g.fillStyle = "rgba(0,0,0,0.45)"; for (let x = 10; x < w; x += 22) { g.fillRect(x, ty - 4, 10, 3); g.fillRect(x, ty + 43, 10, 3); }
+    eng(g, "PULL TO OPEN  ›  PULL TO OPEN  ›  PULL TO OPEN", w / 2, ty + 29, `700 18px ${BODY_FONT}`, "#1a1d26", "center", "0.35em");
+    // factory seal sticker
+    g.save(); g.translate(w - 150, h * 0.3); g.rotate(0.12);
+    const sg = g.createLinearGradient(-90, 0, 90, 0); ["#ff9ad5", "#9ad7ff", "#b6ffcf", "#fff2a6", "#c9a6ff"].forEach((c, i) => sg.addColorStop(i / 4, c)); g.fillStyle = sg; rr(g, -95, -38, 190, 76, 12); g.fill();
+    g.fillStyle = "rgba(8,9,14,0.75)"; rr(g, -88, -31, 176, 62, 9); g.fill();
+    g.textAlign = "center"; g.font = `700 16px ${BODY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.25em"; g.fillStyle = IVORY; g.fillText("FACTORY", 0, -4); g.fillText("SEALED", 0, 18);
+    g.restore();
+    corners(g, 24, 24, w - 48, h - 48, 54);
+  } else {
+    // inside: rows of pack tops standing in the box
+    const w = BOX_W, h = BOX_D;
+    g.fillStyle = "#07080c"; g.fillRect(0, 0, w, h);
+    const sky = SKY[spec.design];
+    const cols = spec.size >= 20 ? 10 : 5, rowsN = spec.size >= 20 ? 2 : 2;
+    const perRow = Math.ceil(spec.size / rowsN);
+    for (let r = 0; r < rowsN; r += 1) {
+      const y0 = 60 + r * (h - 120) / rowsN;
+      const rowH = (h - 120) / rowsN - 30;
+      for (let i = 0; i < perRow && r * perRow + i < spec.size; i += 1) {
+        const pw = (w - 80) / Math.max(cols, perRow);
+        const x0 = 40 + i * pw;
+        const gr = g.createLinearGradient(x0, 0, x0 + pw, 0); gr.addColorStop(0, "#5c6574"); gr.addColorStop(0.5, "#e8edf3"); gr.addColorStop(1, "#5c6574"); g.fillStyle = gr; g.fillRect(x0 + 3, y0, pw - 6, rowH);
+        g.fillStyle = "rgba(0,0,0,0.2)"; for (let yy = y0 + 4; yy < y0 + rowH; yy += 8) g.fillRect(x0 + 3, yy, pw - 6, 2);
+        g.fillStyle = a(sky.accent, 0.95); g.fillRect(x0 + 3, y0 + rowH - 10, pw - 6, 10);
+        g.fillStyle = a(spec.setColor, 0.9); g.fillRect(x0 + 3, y0 + rowH - 22, pw - 6, 12);
+      }
+    }
+    const vg = g.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w * 0.7); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.7)"); g.fillStyle = vg; g.fillRect(0, 0, w, h);
+  }
+  g.restore();
+}

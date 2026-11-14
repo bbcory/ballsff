@@ -102,7 +102,11 @@ function TermsPage() {
           Player packs only draw from that team's or player's games this season and can have their
           own price, daily limit and odds, which are shown on the pack before you open it. BB Sports
           may also give packs as gifts, which can promise a finish (for example a guaranteed best
-          card); a gift is free and is never sold.
+          card); a gift is free and is never sold. Packs can also be bought in a box (for example
+          10 or 20 packs) for BB Points at a lower price per pack. A box promises one pack with at
+          least the finish shown on the box; every other pack in it uses the normal odds. Box packs
+          don't use your daily pack limit and don't count toward the pack guarantees. A box's packs
+          are yours when you buy it and stay in the box until you open them.
         </li>
         <li>
           A pack's cards are decided the moment you open it. Closing the opening early doesn't

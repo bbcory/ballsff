@@ -569,3 +569,45 @@ export const adminRevokeGift = createServerFn({ method: "POST" })
     if (!removed) throw new Error("That pack was already opened.");
     return { ok: true };
   });
+
+/* ------------------------------------------------------------------ boxes */
+
+/** Box shelf: sizes, prices, the guaranteed hit, boxes left today, and your boxes with packs in them. */
+export const getBoxes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const packs = await import("./packs.server");
+    const boxes = await import("./pack-boxes.server");
+    const { boxesLeft } = await import("./pack-boxes");
+    const db = await admin();
+    const [settings, day, ready] = await Promise.all([packs.packSettings(db), packs.today(), boxes.boxesReady(db)]);
+    const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const mine = await boxes.myBoxes(context.userId, day);
+    const unlimited = Boolean(isAdmin) && !settings.adminOn;
+    return {
+      ready,
+      settings: settings.boxes,
+      packPrices: settings.regular.prices,
+      left: ready ? boxesLeft(settings.boxes, mine.boughtToday, unlimited) : 0,
+      unlimited,
+      boxes: mine.boxes,
+    };
+  });
+
+export const buyBoxFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { kind: string; size: number }) => ({ kind: z.enum(PACK_KINDS).parse(d.kind), size: z.union([z.literal(10), z.literal(20)]).parse(Number(d.size)) }))
+  .handler(async ({ data, context }) => {
+    const boxes = await import("./pack-boxes.server");
+    const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    return boxes.buyBox(context.userId, data.kind, data.size, Boolean(isAdmin));
+  });
+
+export const unsealBoxFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { boxId: string }) => z.object({ boxId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const boxes = await import("./pack-boxes.server");
+    await boxes.unsealBox(context.userId, data.boxId);
+    return { ok: true };
+  });

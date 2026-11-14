@@ -1393,3 +1393,12 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - League rules image shows the start time while the draft hasn't started.
 - Pure rules in `draft-schedule.ts`, 5 tests.
 - Dynasty guide (Rules / Dynasty HQ / first visit): rookie-order page now covers max potential points, total points (full lineup rule) and the toilet-bowl winner taking the 1.01, plus playoff teams after non-playoff teams (champion last) and mid-season startups counting from the startup week. Test: tests/dynasty-guide.test.ts.
+
+## Hobby boxes + pack visual upgrade (Nov 14, 2026)
+- New: buy a 10-pack or 20-pack box for BB Points at a discount (defaults: 10 for 1,000 / 20 for 1,800 NBA and Offense; Defense 700 / 1,250), each with one guaranteed hit (10-box Glass+, 20-box Gold Foil+). Admin sets prices, hit, sizes on/off and boxes a day in Pack settings → Boxes.
+- Box packs don't use daily pack limits and don't count toward guarantees. Half-opened boxes wait under "Your boxes".
+- Box art: full printed hobby box (front, back with odds and barcode, sides, lid with tear strip and factory-sealed sticker, packs inside), shown in real 3D.
+- Box opening: swipe to tear the cellophane (shards fly), tap or swipe up to open the lid (light pours out, gold dust), packs rise out and fan into a shelf, open them one by one with the normal pack rip, box summary of best pulls at the end.
+- Pack look: pillow shading, crinkled film that catches light, side folds, pinch wrinkles at the seals. Opening: the film stretches as you pull, a silver foil lining shows along the torn edge, the halves drop away with weight.
+- Migration 0240 (pack_boxes table, pack_box_buy function, pack_gifts.box_id). Terms updated (box section), terms date Nov 14.
+

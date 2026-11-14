@@ -8,6 +8,7 @@
  * it in on one player). Free packs, BB Level bonus packs and Vault packs are Regular only.
  */
 import type { PackKind } from "./packs";
+import { DEFAULT_BOX_SETTINGS, normalizeBoxSettings, type BoxSettings } from "./pack-boxes";
 import type { CardSport } from "./cards";
 
 export const PACK_TYPES = ["regular", "team", "player"] as const;
@@ -58,6 +59,8 @@ export interface PackSettings {
   /** One cap on bought packs a day across every type. */
   totalOn: boolean;
   totalPerDay: number;
+  /** Pack boxes (10 / 20 packs at a discount). */
+  boxes: BoxSettings;
 }
 
 const REGULAR_PRICES: Record<PackKind, number> = { nba: 250, nfl_off: 250, nfl_def: 175 };
@@ -74,6 +77,7 @@ export const DEFAULT_PACK_SETTINGS: PackSettings = {
   adminOn: true,
   totalOn: false,
   totalPerDay: 10,
+  boxes: DEFAULT_BOX_SETTINGS,
 };
 
 const int = (v: unknown, lo: number, hi: number, d: number) => {
@@ -125,6 +129,7 @@ export function normalizePackSettings(raw: unknown, legacy?: unknown): PackSetti
     adminOn: bool(v["adminOn"], hasNew ? d.adminOn : typeof old["adminOn"] === "boolean" ? (old["adminOn"] as boolean) : !old["adminUnlimited"]),
     totalOn: bool(v["totalOn"], d.totalOn),
     totalPerDay: int(v["totalPerDay"], 1, 200, d.totalPerDay),
+    boxes: normalizeBoxSettings(v["boxes"]),
   };
 }
 
