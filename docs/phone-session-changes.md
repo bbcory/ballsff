@@ -1441,3 +1441,7 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - Who's in the room: a row of every team under the clock bar, green dot = that manager has the draft open, faded = not, and a gold ring on the team picking. "In room 7/12". The on-the-clock line shows the owner's name and whether they're in.
 - People sitting in the draft room on an old version now get the new version when they come back to the app (the draft room used to be skipped). Mocks still never reload.
 
+## Faster, smarter autopick (Nov 14, 2026)
+- Faster: the clock used to sit at 0 for up to 15 seconds (the room only checked every 15 s, the server every minute). Now every open room asks for the autopick the moment the clock hits 0, and again every 2 seconds until it lands. Only one autopick is ever made.
+- Smarter: still your queue first. Otherwise the best player available, with a small nudge toward starting spots you haven't filled (about 1.5 spots on the board per open starter, never a big reach). Superflex counts as a QB spot. Kickers and defenses wait for the last 2 picks, and a position you've already stocked drops back. Rookie drafts stay pure best-available.
+

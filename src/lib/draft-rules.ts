@@ -142,3 +142,45 @@ export function clockPlanLabel(base: number, rounds: number, late: unknown): str
   return `${firstPart} · ${lastPart}`;
 }
 
+/* ---------- Autopick: best player available, nudged by need ---------- */
+
+/** Starting spots per position from the lineup (superflex counts as a QB spot). */
+export function starterNeeds(slots: SlotDef[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of slots) {
+    const key = s.slot === "SUPERFLEX" || s.slot === "SF" || s.slot === "OP" ? "QB" : s.slot;
+    if (["QB", "RB", "WR", "TE", "K", "DEF"].includes(key)) out[key] = (out[key] ?? 0) + s.count;
+  }
+  return out;
+}
+
+/**
+ * Which player autopick takes from a board already in best-first order: the best legal
+ * player, unless a slightly lower one fills a starting spot you still need. The nudge is
+ * small (about 1.5 board spots per open starter, at most 3), so it never reaches for a
+ * much worse player. Kickers and defenses wait for the last rounds; a position you've
+ * already stocked (past the soft cap) drops back.
+ */
+export function autopickChoice<T extends { id: string; position: string }>(
+  board: T[],
+  o: { counts: Record<string, number>; starters: Record<string, number>; picksLeft: number; legal: (pos: string) => boolean; soft: Record<string, number>; window?: number },
+): T | null {
+  const window = o.window ?? 14;
+  let best: { p: T; score: number; i: number } | null = null;
+  let seen = 0;
+  for (let i = 0; i < board.length && seen < window; i++) {
+    const p = board[i]!;
+    if (!o.legal(p.position)) continue;
+    seen++;
+    const have = o.counts[p.position] ?? 0;
+    const need = (o.starters[p.position] ?? 0) - have;
+    let score = seen - 1;
+    if (p.position === "K" || p.position === "DEF") score += o.picksLeft > 2 ? 100 : 0;
+    if (need > 0) score -= 1.5 * Math.min(need, 2);
+    if (have >= (o.soft[p.position] ?? 99)) score += 8;
+    else if (have >= (o.starters[p.position] ?? 0) + 2) score += 2;
+    if (!best || score < best.score || (score === best.score && i < best.i)) best = { p, score, i };
+  }
+  return best?.p ?? board.find((p) => o.legal(p.position)) ?? board[0] ?? null;
+}
+

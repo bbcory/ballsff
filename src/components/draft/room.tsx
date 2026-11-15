@@ -257,6 +257,22 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     return () => clearInterval(t);
   }, [live, leagueId, nba, invalidate, !!auction]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The moment the clock runs out, ask for the autopick (then every 2 s until it lands),
+  // instead of waiting for the 15-second check or the server's minute job.
+  const expiresAt = draft?.pickExpiresAt ?? null;
+  useEffect(() => {
+    if (!live || auction || !expiresAt) return;
+    const due = Date.parse(expiresAt);
+    if (!Number.isFinite(due)) return;
+    let repeat: ReturnType<typeof setInterval> | null = null;
+    const fire = () => void tickFn({ data: { leagueId } }).then(invalidate).catch(() => null);
+    const first = setTimeout(() => {
+      fire();
+      repeat = setInterval(fire, 2000);
+    }, Math.max(0, due - Date.now()) + 300);
+    return () => { clearTimeout(first); if (repeat) clearInterval(repeat); };
+  }, [live, auction, expiresAt, leagueId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Draft just finished while watching: head to my team, where the grade pops up.
   const sawOpenDraft = useRef(false);
   useEffect(() => {

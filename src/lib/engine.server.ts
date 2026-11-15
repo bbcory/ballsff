@@ -4,7 +4,7 @@ import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat }
  * Sleeper supplies players/stats only; it never owns league state.
  */
 import { clampDynasty, isDynastyFormat } from "./dynasty";
-import { clockForRound, draftCaps, forcedPick, pickDeadline, requiredPositions, softCaps } from "./draft-rules";
+import { autopickChoice, clockForRound, draftCaps, forcedPick, pickDeadline, requiredPositions, softCaps, starterNeeds } from "./draft-rules";
 import { collegeSlots, normalizeCollegeRules } from "./college-fantasy";
 import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
 import {
@@ -1186,12 +1186,10 @@ export async function autopickFor(leagueId: string, teamId: string) {
     if (p && legal(p.position)) return makePick({ leagueId, teamId, playerId: p.id, isAutopick: true });
   }
 
-  // Late rounds: stop stockpiling one position.
-  const pick =
-    board.find((p) => legal(p.position) && (counts[p.position] ?? 0) < (rules.soft[p.position] ?? 99)) ??
-    board.find((p) => legal(p.position)) ??
-    // Never stall the clock: with nothing legal left, take the best player on the board.
-    board[0];
+  // Best player available, nudged a little toward open starting spots (never a big reach);
+  // kickers/defenses wait for the end; a stocked position drops back. Rookie drafts: pure BPA.
+  const slots = draft?.kind === "rookie" ? [] : (await getLeagueSettings(leagueId).catch(() => null))?.slots ?? [];
+  const pick = autopickChoice(board, { counts, starters: starterNeeds(slots), picksLeft: picksLeft ?? 0, legal, soft: rules.soft });
   if (!pick) throw new Error("No legal player left to autopick.");
   return makePick({ leagueId, teamId, playerId: pick.id, isAutopick: true });
 }
