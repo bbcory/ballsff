@@ -1462,3 +1462,6 @@ What made the draft get stuck, slow, or show different things on different scree
 - Regular packs only. Gift boxes don't use daily limits, never count toward the daily box limit or the guarantees, and still show in Your boxes even if buying boxes is switched off.
 - Migration 0243 (gift box columns on pack_boxes, luck on pack_gifts). Terms updated (gift boxes can have better odds), date Nov 15.
 
+## Gift box "juiced" switch (Nov 15, 2026)
+- The Gift box screen has a "Show that it's juiced" switch (on by default). On: the box gets a neon JUICED starburst sticker (front and lid, with "3× ODDS"), the back lists the boosted odds, and the pop-up, box opening and Your boxes show a glowing JUICED tag. Off: the box looks like a normal box and the better odds still apply as a surprise. Migration 0244 (pack_boxes.juiced).
+

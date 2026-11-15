@@ -34,7 +34,7 @@ export interface BoxView {
   packs: string[];
   opened: number;
   /** Gift boxes: who sent it, their note, and the odds boost (1 = normal). */
-  gift: { from: string; note: string; luck: number } | null;
+  gift: { from: string; note: string; luck: number; juiced: boolean } | null;
 }
 
 /** Your boxes that still have packs in them (newest first), plus boxes bought today. */
@@ -62,7 +62,7 @@ export async function myBoxes(userId: string, day?: string): Promise<{ boxes: Bo
         unsealed: Boolean(b.unsealed_at),
         packs: packs.filter((g) => !g.opened_at).map((g) => String(g.id)),
         opened: packs.filter((g) => g.opened_at).length,
-        gift: b.gift_from ? { from: String(b.gift_from_name || "BB Sports"), note: String(b.note ?? ""), luck: Number(b.luck ?? 1) || 1 } : null,
+        gift: b.gift_from ? { from: String(b.gift_from_name || "BB Sports"), note: String(b.note ?? ""), luck: Number(b.luck ?? 1) || 1, juiced: Boolean(b.juiced) } : null,
       };
     })
     .filter((b) => b.packs.length > 0);
@@ -122,6 +122,8 @@ export interface GiftBoxInput {
   hit: GiftFloor | null;
   note: string;
   includeMe: boolean;
+  /** Show that it's juiced (sticker + boost named); off keeps the boost a surprise. */
+  juiced: boolean;
 }
 
 /** Everyone in a league (user ids and names), for the gift screen. */
@@ -164,6 +166,7 @@ export async function sendLeagueGiftBoxes(adminId: string, input: GiftBoxInput):
     const { data: box, error } = await c.from("pack_boxes").insert({
       user_id: r.userId, kind: null, size, price: 0, hit: input.hit, set_id: live.id, day,
       luck, note, gift_from: adminId, gift_from_name: fromName, league_id: input.leagueId,
+      ...(input.juiced ? { juiced: true } : {}),
     }).select("id").single();
     if (error || !box) throw new Error(`Couldn't send to ${r.name}: ${error?.message ?? "unknown error"}. ${sent} sent before that.`);
     const rows = Array.from({ length: size }, (_, i) => ({
@@ -180,7 +183,7 @@ export async function sendLeagueGiftBoxes(adminId: string, input: GiftBoxInput):
   const n = await import("./notify.server");
   await n.notify(to.map((r) => r.userId), "cards", {
     title: `${fromName} sent you a gift box`,
-    body: `${size} packs${luck > 1 ? ` with ${luck}× better odds` : ""}${note ? `: ${note.slice(0, 90)}` : ""}. Open it in the app.`,
+    body: `${size} packs${input.juiced ? (luck > 1 ? `, juiced with ${luck}× better odds` : ", juiced") : ""}${note ? `: ${note.slice(0, 90)}` : ""}. Open it in the app.`,
     path: "/cards?view=packs",
   }).catch(() => null);
   return { sent, names: to.map((r) => r.name) };
@@ -206,11 +209,11 @@ export async function markGiftBoxSeen(userId: string, boxId: string) {
 export async function recentGiftBoxes(limit = 200) {
   const c = await db();
   if (!(await boxesReady(c))) return [];
-  const { data } = await c.from("pack_boxes").select("id, user_id, league_id, size, luck, hit, note, created_at, unsealed_at").not("gift_from", "is", null).order("created_at", { ascending: false }).limit(limit);
-  const groups = new Map<string, { leagueId: string | null; at: string; size: number; luck: number; hit: string | null; note: string; boxes: number; opened: number }>();
+  const { data } = await c.from("pack_boxes").select("*").not("gift_from", "is", null).order("created_at", { ascending: false }).limit(limit);
+  const groups = new Map<string, { leagueId: string | null; at: string; size: number; luck: number; hit: string | null; note: string; juiced: boolean; boxes: number; opened: number }>();
   for (const b of (data ?? []) as any[]) {
     const key = `${b.league_id ?? ""}:${String(b.created_at).slice(0, 16)}`;
-    const g = groups.get(key) ?? { leagueId: b.league_id ?? null, at: String(b.created_at), size: Number(b.size), luck: Number(b.luck), hit: b.hit ?? null, note: String(b.note ?? ""), boxes: 0, opened: 0 };
+    const g = groups.get(key) ?? { leagueId: b.league_id ?? null, at: String(b.created_at), size: Number(b.size), luck: Number(b.luck), hit: b.hit ?? null, note: String(b.note ?? ""), juiced: Boolean(b.juiced), boxes: 0, opened: 0 };
     g.boxes++;
     if (b.unsealed_at) g.opened++;
     groups.set(key, g);

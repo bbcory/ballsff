@@ -1723,6 +1723,13 @@
       "when": 1794710536017,
       "tag": "0244_0243_gift_boxes",
       "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1794710596017,
+      "tag": "0245_gift_box_juiced",
+      "breakpoints": true
     }
   ]
 }

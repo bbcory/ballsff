@@ -13,7 +13,7 @@
 import { heroText, type CardArtSpec, type PackArtSpec, type SetCardArtSpec } from "./card-art";
 import { FOILS, MATERIALS, SKY, type SkyPreset } from "./card-materials";
 import { TIER_LABEL, type CardSport } from "./cards";
-import { FINISH_ODDS, PACK_KIND_LABEL, STAMPS, type StampKey } from "./packs";
+import { FINISH_ODDS, PACK_KIND_LABEL, STAMPS, boostedOdds, type StampKey } from "./packs";
 import { CITIES, drawSkyline, skylineFor } from "./skylines";
 import { typeArt } from "./card-print-types";
 
@@ -516,6 +516,51 @@ export interface BoxArtSpec extends PackArtSpec {
   hitLabel: string;
   /** Replaces the sport line, e.g. "GIFT BOX" for a gift whose sport is picked when opened. */
   kindLabel?: string | undefined;
+  /** Juiced gift box: a neon JUICED sticker, and the back's odds table shows the boosted odds. */
+  juiced?: boolean | undefined;
+  /** Odds boost (1 = normal), shown on the sticker and used for the back's odds when juiced. */
+  luck?: number | undefined;
+}
+
+/** The JUICED sticker: a tilted neon starburst with the boost under the word. */
+function juicedSticker(g: Ctx, cx: number, cy: number, r: number, luck: number | undefined, tilt = -0.24) {
+  g.save();
+  g.translate(cx, cy); g.rotate(tilt);
+  // starburst
+  const spikes = 18;
+  g.beginPath();
+  for (let i = 0; i < spikes * 2; i++) {
+    const ang = (i / (spikes * 2)) * Math.PI * 2;
+    const rad = i % 2 === 0 ? r : r * 0.8;
+    g.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.72);
+  }
+  g.closePath();
+  g.shadowColor = "rgba(255,60,170,0.9)"; g.shadowBlur = 40;
+  const gr = g.createLinearGradient(-r, -r, r, r);
+  gr.addColorStop(0, "#ff3ea5"); gr.addColorStop(0.5, "#ff7a1a"); gr.addColorStop(1, "#ffd23f");
+  g.fillStyle = gr; g.fill();
+  g.shadowBlur = 0;
+  g.lineWidth = 6; g.strokeStyle = "#fff6e8"; g.stroke();
+  g.lineWidth = 2; g.strokeStyle = "rgba(60,0,30,0.6)"; g.stroke();
+  // gloss
+  g.save(); g.clip();
+  const gl = g.createLinearGradient(0, -r, 0, 0); gl.addColorStop(0, "rgba(255,255,255,0.55)"); gl.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gl; g.fillRect(-r, -r, r * 2, r * 0.9);
+  g.restore();
+  // words
+  g.textAlign = "center"; g.textBaseline = "middle";
+  const size = Math.round(r * 0.5);
+  g.font = `${size}px ${DISPLAY_FONT}`;
+  (g as unknown as { letterSpacing: string }).letterSpacing = "0.06em";
+  g.lineWidth = Math.max(4, size * 0.14); g.strokeStyle = "#3a0420"; g.strokeText("JUICED", 0, luck && luck > 1 ? -size * 0.22 : 0);
+  g.fillStyle = "#fffdf6"; g.fillText("JUICED", 0, luck && luck > 1 ? -size * 0.22 : 0);
+  if (luck && luck > 1) {
+    const s2 = Math.round(r * 0.22);
+    g.font = `700 ${s2}px ${BODY_FONT}`;
+    (g as unknown as { letterSpacing: string }).letterSpacing = "0.18em";
+    g.fillStyle = "#3a0420"; g.fillText(`${luck}× ODDS`, 0, size * 0.46);
+  }
+  g.restore();
 }
 
 /** A barcode-looking block from a seed (decoration only). */
@@ -617,11 +662,13 @@ export function drawBoxFace(g: Ctx, spec: BoxArtSpec, face: BoxFace) {
       eng(g, "PACKS", 222, h - 150, `${44}px ${DISPLAY_FONT}`, IVORY, "left", "0.2em");
       eng(g, "3 SET CARDS + 1 MULTIPLIER EACH", 222, h - 112, `600 15px ${BODY_FONT}`, a(accent, 1), "left", "0.14em");
       hitSeal(g, w - 170, h - 210, 120, spec.hitLabel, accent);
+      if (spec.juiced) juicedSticker(g, w - 118, 262, 100, spec.luck);
       // a tagline ribbon
       if (spec.tagline) { const t = spec.tagline.toUpperCase(); const ts = fit(g, t, (z) => `500 ${z}px ${BODY_FONT}`, 20, w - 520, 12); eng(g, t, w / 2 - 70, 388, `500 ${ts}px ${BODY_FONT}`, "rgba(246,239,224,0.7)", "center", "0.25em"); }
     } else {
-      eng(g, "ODDS PER CARD", 70, 120, `700 26px ${BODY_FONT}`, a(accent, 1), "left", "0.4em");
-      const rows: Array<[string, number]> = [["Holo", FINISH_ODDS.holo], ["Refractor", FINISH_ODDS.refractor], ["Ice", FINISH_ODDS.ice], ["Glass", FINISH_ODDS.glass], ["Nebula", FINISH_ODDS.nebula], ["Gold Foil", FINISH_ODDS.goldfoil], ["Molten", FINISH_ODDS.molten], ["Superfractor", FINISH_ODDS.super]];
+      eng(g, spec.juiced && (spec.luck ?? 1) > 1 ? `JUICED ODDS PER CARD (${spec.luck}×)` : "ODDS PER CARD", 70, 120, `700 26px ${BODY_FONT}`, a(accent, 1), "left", "0.4em");
+      const O = spec.juiced && (spec.luck ?? 1) > 1 ? boostedOdds(spec.luck ?? 1) : FINISH_ODDS;
+      const rows: Array<[string, number]> = [["Holo", O.holo], ["Refractor", O.refractor], ["Ice", O.ice], ["Glass", O.glass], ["Nebula", O.nebula], ["Gold Foil", O.goldfoil], ["Molten", O.molten], ["Superfractor", O.super]];
       rows.forEach(([label, p], i) => {
         const y = 175 + i * 44;
         eng(g, label.toUpperCase(), 70, y, `600 22px ${BODY_FONT}`, IVORY, "left", "0.16em");
@@ -660,6 +707,7 @@ export function drawBoxFace(g: Ctx, spec: BoxArtSpec, face: BoxFace) {
     trim(g, 0, ty, w, 42, accent);
     g.fillStyle = "rgba(0,0,0,0.45)"; for (let x = 10; x < w; x += 22) { g.fillRect(x, ty - 4, 10, 3); g.fillRect(x, ty + 43, 10, 3); }
     eng(g, "PULL TO OPEN  ›  PULL TO OPEN  ›  PULL TO OPEN", w / 2, ty + 29, `700 18px ${BODY_FONT}`, "#1a1d26", "center", "0.35em");
+    if (spec.juiced) juicedSticker(g, 165, h * 0.34, 105, spec.luck, -0.2);
     // factory seal sticker
     g.save(); g.translate(w - 150, h * 0.3); g.rotate(0.12);
     const sg = g.createLinearGradient(-90, 0, 90, 0); ["#ff9ad5", "#9ad7ff", "#b6ffcf", "#fff2a6", "#c9a6ff"].forEach((c, i) => sg.addColorStop(i / 4, c)); g.fillStyle = sg; rr(g, -95, -38, 190, 76, 12); g.fill();

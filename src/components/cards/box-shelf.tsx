@@ -14,7 +14,7 @@ import { BOX_SIZES, boxSavings, hitLabel, perPack, type BoxSize } from "@/lib/pa
 import { PACK_KIND_LABEL, type CardSetInfo, type PackKind } from "@/lib/packs";
 import { buyBoxFn, getBoxes } from "@/lib/packs.functions";
 import { Box3D } from "./live-box";
-import { BoxOpening, boxSpec, type OpenBox } from "./box-opening";
+import { BoxOpening, JuicedBadge, boxSpec, type OpenBox } from "./box-opening";
 import { useConfirm } from "./confirm-sheet";
 
 export function BoxShelf({ set, kind, balance, available }: { set: CardSetInfo; kind: PackKind; balance: number; available: boolean }) {
@@ -67,7 +67,7 @@ export function BoxShelf({ set, kind, balance, available }: { set: CardSetInfo; 
           {mine.map((b) => (
             <li key={b.id} className="flex items-center justify-between gap-2 rounded-xl bg-background/50 px-2.5 py-2">
               <span className="min-w-0">
-                <span className="block truncate text-[13px] font-semibold">{b.gift ? `Gift box from ${b.gift.from}` : `Your ${b.size}-pack box`} · {b.kind ? PACK_KIND_LABEL[b.kind] : "pick a sport"}</span>
+                <span className="flex items-center gap-1.5 truncate text-[13px] font-semibold">{b.gift ? `Gift box from ${b.gift.from}` : `Your ${b.size}-pack box`} · {b.kind ? PACK_KIND_LABEL[b.kind] : "pick a sport"}{b.gift?.juiced && <JuicedBadge luck={b.gift.luck} />}</span>
                 <span className="block text-[11px] text-muted-foreground">{b.packs.length} of {b.size} packs left · {b.unsealed ? "opened" : "still sealed"}</span>
               </span>
               <Button type="button" size="sm" className="h-8 shrink-0" onClick={() => { haptic("light"); setOpen(b); }}>{b.unsealed ? "Keep going" : "Open"}</Button>

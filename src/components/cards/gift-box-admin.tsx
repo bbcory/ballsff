@@ -20,7 +20,7 @@ import { FINISH_LABEL, type CardSetInfo, type GiftFloor } from "@/lib/packs";
 import { giftOddsRows, hitLabel, oneIn } from "@/lib/pack-boxes";
 import { giftBoxSetupFn, sendGiftBoxesFn } from "@/lib/packs.functions";
 import { Box3D } from "./live-box";
-import { boxSpec } from "./box-opening";
+import { JuicedBadge, boxSpec } from "./box-opening";
 
 const SIZES = [5, 10, 20];
 const HITS: (GiftFloor | null)[] = [null, "holo", "refractor", "ice", "glass", "nebula", "goldfoil", "molten", "super", "black"];
@@ -36,6 +36,7 @@ export function GiftBoxSheet({ open, onOpenChange, set }: { open: boolean; onOpe
   const [hit, setHit] = useState<GiftFloor | null>("goldfoil");
   const [note, setNote] = useState("");
   const [includeMe, setIncludeMe] = useState(false);
+  const [juiced, setJuiced] = useState(true);
 
   const setup = useQuery({
     queryKey: ["gift-box-setup", leagueId],
@@ -48,7 +49,7 @@ export function GiftBoxSheet({ open, onOpenChange, set }: { open: boolean; onOpe
   const leagueName = leagues.find((l) => l.id === leagueId)?.name ?? "League";
 
   const send = useMutation({
-    mutationFn: () => sendGiftBoxesFn({ data: { leagueId: leagueId!, size, luck, hit, note, includeMe } }),
+    mutationFn: () => sendGiftBoxesFn({ data: { leagueId: leagueId!, size, luck, hit, note, includeMe, juiced } }),
     onSuccess: (r) => {
       toast.success(`Sent ${r.sent} gift box${r.sent === 1 ? "" : "es"}. Everyone gets a pop-up.`);
       void qc.invalidateQueries({ queryKey: ["gift-box-setup"] });
@@ -63,7 +64,7 @@ export function GiftBoxSheet({ open, onOpenChange, set }: { open: boolean; onOpe
     if (!leagueId || !recipients.length) return;
     const ok = await askConfirm({
       title: `Send ${recipients.length} gift box${recipients.length === 1 ? "" : "es"}?`,
-      description: `${leagueName}: each person gets a ${size}-pack box with ${luck}× better odds${hit ? ` and 1 ${hitLabel(hit)}` : ""}${note.trim() ? `, with your note` : ""}. It's free for them and can't be undone once opened.`,
+      description: `${leagueName}: each person gets a ${size}-pack box with ${luck}× better odds${hit ? ` and 1 ${hitLabel(hit)}` : ""}${note.trim() ? `, with your note` : ""}. ${juiced ? "It shows as JUICED." : "The boost is kept a surprise."} It's free for them and can't be undone once opened.`,
       confirmLabel: "Send boxes",
     });
     if (ok) send.mutate();
@@ -102,7 +103,7 @@ export function GiftBoxSheet({ open, onOpenChange, set }: { open: boolean; onOpe
           {/* the box */}
           {set && (
             <div className="flex h-[130px] items-center justify-center rounded-xl bg-[radial-gradient(circle_at_50%_45%,color-mix(in_oklab,var(--primary)_18%,transparent),transparent_70%)]" style={{ perspective: 1100, "--tx": 0.3, "--ty": 0.15 } as CSSProperties}>
-              <Box3D spec={boxSpec(set, null, size, hit, luck)} width={150} rx={-16} ry={-28} wrap={1} />
+              <Box3D spec={boxSpec(set, null, size, hit, luck, juiced)} width={150} rx={-16} ry={-28} wrap={1} />
             </div>
           )}
 
@@ -149,6 +150,16 @@ export function GiftBoxSheet({ open, onOpenChange, set }: { open: boolean; onOpe
             {hit && <p className="text-[11px] text-muted-foreground">One random pack's best card is {hitLabel(hit)}.</p>}
           </section>
 
+          <section className="space-y-1.5 rounded-xl border border-border p-3">
+            <label className="flex items-center justify-between gap-3">
+              <span className="min-w-0">
+                <span className="flex items-center gap-2 text-sm font-semibold">Show that it's juiced {juiced && <JuicedBadge luck={luck} />}</span>
+                <span className="mt-0.5 block text-[11px] text-muted-foreground">{juiced ? "The box gets a neon JUICED sticker, the back lists the boosted odds, and the pop-up says how much better." : "The box looks like a normal box. The better odds still apply, as a surprise."}</span>
+              </span>
+              <Switch checked={juiced} onCheckedChange={setJuiced} aria-label="Show that it's juiced" />
+            </label>
+          </section>
+
           <section className="space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Your note</p>
             <Textarea value={note} maxLength={240} onChange={(e) => setNote(e.target.value)} placeholder="Good luck in the draft, boys." className="min-h-[80px]" />
@@ -166,7 +177,7 @@ export function GiftBoxSheet({ open, onOpenChange, set }: { open: boolean; onOpe
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Sent lately</p>
               {(setup.data?.recent ?? []).map((g) => (
                 <div key={`${g.leagueId}-${g.at}`} className="rounded-lg bg-surface-2 px-3 py-2 text-xs">
-                  <p className="font-semibold">{leagues.find((l) => l.id === g.leagueId)?.name ?? "League"} · {g.boxes} box{g.boxes === 1 ? "" : "es"} · {g.size} packs · {g.luck}×{g.hit ? ` · 1 ${FINISH_LABEL[g.hit as GiftFloor] ?? g.hit}` : ""}</p>
+                  <p className="font-semibold">{leagues.find((l) => l.id === g.leagueId)?.name ?? "League"} · {g.boxes} box{g.boxes === 1 ? "" : "es"} · {g.size} packs · {g.luck}×{g.juiced ? " juiced" : " (hidden)"}{g.hit ? ` · 1 ${FINISH_LABEL[g.hit as GiftFloor] ?? g.hit}` : ""}</p>
                   <p className="text-[11px] text-muted-foreground">{new Date(g.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {g.opened} opened{g.note ? ` · “${g.note.slice(0, 50)}”` : ""}</p>
                 </div>
               ))}

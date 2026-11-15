@@ -16,7 +16,7 @@ import { chime } from "@/lib/card-sound";
 import { hitLabel } from "@/lib/pack-boxes";
 import { giftBoxPopupFn, markGiftBoxSeenFn } from "@/lib/packs.functions";
 import { Box3D } from "./live-box";
-import { BoxOpening, boxPromise, boxSpec, type OpenBox } from "./box-opening";
+import { BoxOpening, JuicedBadge, boxSpec, type OpenBox } from "./box-opening";
 
 const QUIET = /^\/(draft|mock-room|dynasty-mock|mock-draft|login|onboarding|reset-password|start)/;
 
@@ -61,7 +61,8 @@ export function GiftBoxPopup() {
     setDismissed(box.id);
     void markGiftBoxSeenFn({ data: { boxId: box.id } }).catch(() => null);
   };
-  const luck = box.gift?.luck ?? 1;
+  const juiced = Boolean(box.gift?.juiced);
+  const luck = juiced ? box.gift?.luck ?? 1 : 1;
   const from = box.gift?.from ?? "BB Sports";
 
   return createPortal(
@@ -71,9 +72,10 @@ export function GiftBoxPopup() {
         <div className="relative px-5 pb-5 pt-6">
           <p className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-primary"><Gift className="h-3.5 w-3.5" /> Gift</p>
           <p className="mt-1 font-display text-3xl uppercase leading-none">You've received a gift from {from}</p>
+          {juiced && <div className="mt-2"><JuicedBadge luck={luck} large /></div>}
           <div className="mx-auto mt-4 flex h-[150px] items-center justify-center" style={{ perspective: 1200, "--tx": 0.3, "--ty": 0.15 } as CSSProperties}>
             <div className="animate-[packFloat_3.6s_ease-in-out_infinite]">
-              <Box3D spec={boxSpec(set, box.kind, box.size, box.hit, luck)} width={170} rx={-16} ry={-28} wrap={box.unsealed ? 0 : 1} />
+              <Box3D spec={boxSpec(set, box.kind, box.size, box.hit, luck, juiced)} width={170} rx={-16} ry={-28} wrap={box.unsealed ? 0 : 1} />
             </div>
           </div>
           {box.gift?.note && (
@@ -81,9 +83,9 @@ export function GiftBoxPopup() {
           )}
           <div className="mt-3 flex flex-wrap justify-center gap-1.5 text-[11px] font-semibold">
             <span className="rounded-full border border-border px-2.5 py-1">{box.size} pack{box.size === 1 ? "" : "s"}</span>
-            {luck > 1 && <span className="rounded-full border border-primary/50 px-2.5 py-1 text-primary">{luck}× better odds</span>}
+            {juiced && luck > 1 && <span className="rounded-full border border-primary/50 px-2.5 py-1 text-primary">{luck}× better odds</span>}
             {box.hit && <span className="rounded-full border border-primary/50 px-2.5 py-1 text-primary">1 {hitLabel(box.hit)}</span>}
-            {!box.hit && luck <= 1 && <span className="rounded-full border border-border px-2.5 py-1">{boxPromise(null, luck)}</span>}
+            {!box.hit && !juiced && <span className="rounded-full border border-border px-2.5 py-1">Regular packs</span>}
             <span className="rounded-full border border-border px-2.5 py-1">Pick NBA or NFL</span>
           </div>
           <button

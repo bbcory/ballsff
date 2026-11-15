@@ -35,7 +35,7 @@ export interface OpenBox {
   hit: GiftFloor | null;
   unsealed: boolean;
   packs: string[];
-  gift?: { from: string; note: string; luck: number } | null;
+  gift?: { from: string; note: string; luck: number; juiced?: boolean } | null;
 }
 
 const KIND_CHOICES: { kind: PackKind; label: string; sub: string }[] = [
@@ -52,9 +52,10 @@ export function boxPromise(hit: GiftFloor | null, luck = 1): string {
 
 const FINISH_GLOW: Partial<Record<Finish, string>> = { holo: "#b9e6ff", refractor: "#c9a6ff", ice: "#9ee8ff", glass: "#d8f3ff", nebula: "#b28bff", goldfoil: "#ffd766", molten: "#ff8a3d", super: "#ff6ad5", moment: "#f5cd57", black: "#ffffff" };
 
-export function boxSpec(set: CardSetInfo, kind: PackKind | null, size: number, hit: GiftFloor | null, luck = 1): BoxArtSpec {
-  // A gift box with no sport yet prints "GIFT BOX" where the sport goes.
-  return { ...packSpec(set, kind ?? "nfl_off"), ...(kind ? {} : { kind: undefined, kindLabel: "Gift box" }), size, hitLabel: boxPromise(hit, luck) };
+export function boxSpec(set: CardSetInfo, kind: PackKind | null, size: number, hit: GiftFloor | null, luck = 1, juiced = false): BoxArtSpec {
+  // A gift box with no sport yet prints "GIFT BOX" where the sport goes. Only a juiced box
+  // shows its boost (sticker, boosted odds on the back); otherwise it looks like any box.
+  return { ...packSpec(set, kind ?? "nfl_off"), ...(kind ? {} : { kind: undefined, kindLabel: "Gift box" }), size, hitLabel: boxPromise(hit, juiced ? luck : 1), ...(juiced ? { juiced: true, luck } : {}) };
 }
 
 /* ---------- particles: cellophane shards, gold dust ---------- */
@@ -118,8 +119,10 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
   const reduced = useReducedMotion();
   // Gift boxes come without a sport: you pick it first, and every pack opens in it.
   const [kind, setKind] = useState<PackKind | null>(box.kind);
-  const luck = box.gift?.luck ?? 1;
-  const spec = useMemo(() => boxSpec(set, kind, box.size, box.hit, luck), [set, kind, box.size, box.hit, luck]);
+  // The boost always applies; it's only named on screen when the sender chose "juiced".
+  const juiced = Boolean(box.gift?.juiced);
+  const luck = juiced ? box.gift?.luck ?? 1 : 1;
+  const spec = useMemo(() => boxSpec(set, kind, box.size, box.hit, luck, juiced), [set, kind, box.size, box.hit, luck, juiced]);
   const vw = typeof window === "undefined" ? 380 : window.innerWidth;
   const boxW = Math.min(300, Math.round(vw * 0.68));
   const [phase, setPhase] = useState<Phase>(!box.kind ? "choose" : box.unsealed ? "lid" : "sealed");
@@ -268,7 +271,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
 
       <div className="relative z-[4] flex items-center justify-between px-4 pt-[max(1rem,var(--safe-top))]">
         <div>
-          <p className="font-display text-2xl uppercase leading-none">{set.name}</p>
+          <p className="flex items-center gap-2 font-display text-2xl uppercase leading-none">{set.name}{juiced && <JuicedBadge luck={luck} />}</p>
           <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60">{box.size}-pack {box.gift ? "gift box" : "box"} · {kind ? PACK_KIND_LABEL[kind] : `from ${box.gift?.from ?? "BB Sports"}`}{phase === "shelf" || phase === "done" ? ` · ${left.length} left` : ""}</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
@@ -292,7 +295,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
                 onClick={() => { haptic("medium"); tick(0.1); setKind(c.kind); setPhase("sealed"); }}
                 className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.06] p-2.5 text-left transition-transform active:scale-[0.98]"
               >
-                <PackThumb spec={boxSpec(set, c.kind, box.size, box.hit, luck)} width={44} />
+                <PackThumb spec={boxSpec(set, c.kind, box.size, box.hit, luck, juiced)} width={44} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-xl uppercase leading-none">{c.label}</span>
                   <span className="block text-[11px] text-white/55">{c.sub}</span>
@@ -438,3 +441,16 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
     document.body,
   );
 }
+
+/** The neon JUICED tag for a juiced gift box (matches the sticker on the box). */
+export function JuicedBadge({ luck, large = false }: { luck: number; large?: boolean }) {
+  return (
+    <span
+      className={`inline-flex -rotate-6 items-center gap-1 rounded-md border-2 border-white/90 font-display uppercase leading-none tracking-wide text-white bb-pulse ${large ? "px-2.5 py-1 text-lg" : "px-1.5 py-0.5 text-[11px]"}`}
+      style={{ background: "linear-gradient(120deg, #ff3ea5, #ff7a1a 55%, #ffd23f)", boxShadow: "0 0 18px rgba(255,60,170,0.65)" }}
+    >
+      Juiced{luck > 1 ? <span className={large ? "text-sm" : "text-[9px]"}>{luck}×</span> : null}
+    </span>
+  );
+}
+

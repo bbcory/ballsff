@@ -631,13 +631,14 @@ export const giftBoxSetupFn = createServerFn({ method: "POST" })
 /** Site admin: send the same gift box to everyone in a league. */
 export const sendGiftBoxesFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; size: number; luck: number; hit: string | null; note: string; includeMe: boolean }) => z.object({
+  .inputValidator((d: { leagueId: string; size: number; luck: number; hit: string | null; note: string; includeMe: boolean; juiced: boolean }) => z.object({
     leagueId: z.string().uuid(),
     size: z.number().int().min(1).max(30),
     luck: z.number().min(1).max(10),
     hit: z.enum(GIFT_FLOORS).nullable(),
     note: z.string().max(240),
     includeMe: z.boolean(),
+    juiced: z.boolean(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
