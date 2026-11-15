@@ -108,8 +108,9 @@ function TermsPage() {
           don't use your daily pack limit and don't count toward the pack guarantees. A box's packs
           are yours when you buy it and stay in the box until you open them. BB Sports may also
           give a gift box, for example to everyone in a league. A gift box is free, can have better
-          odds than normal packs (shown on the gift) and its own guaranteed pack, and you pick its
-          sport when you open it.
+          odds than normal packs and its own guaranteed pack, and you pick its sport when you open
+          it. The gift usually shows its better odds; sometimes they're kept as a surprise, but a
+          gift box's odds are never worse than a normal pack's.
         </li>
         <li>
           A pack's cards are decided the moment you open it. Closing the opening early doesn't
