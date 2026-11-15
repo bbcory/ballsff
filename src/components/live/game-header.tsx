@@ -598,12 +598,13 @@ function PremiumHeader({
       {live && football && (down || ballPct != null) ? (
         <div className="mt-2">
           <div className="mb-1 flex items-center justify-between gap-2 text-[12px]">
-            <span className={cn("font-bold", football.isRedZone ? "text-destructive" : "text-primary")}>
-              {down}{football.isRedZone ? " · Red zone" : ""}
+            <span className={cn("flex min-w-0 items-center gap-1.5 font-bold", football.isRedZone ? "text-destructive" : "text-primary")}>
+              {football.isRedZone ? <span className="shrink-0 rounded bg-destructive px-1.5 text-[9px] font-extrabold uppercase leading-4 tracking-wider text-destructive-foreground">Red zone</span> : null}
+              <span className="truncate">{down}</span>
             </span>
             {driveLine ? <span className="min-w-0 truncate text-muted-foreground">{driveLine}</span> : null}
           </div>
-          <PremiumField ballPct={ballPct} firstDownPct={football.firstDownPct} away={game.away} home={game.home} redZone={football.isRedZone} />
+          <PremiumField ballPct={ballPct} firstDownPct={football.firstDownPct} away={game.away} home={game.home} redZone={football.isRedZone} attacking={football.attacking ?? null} spot={football.ballSpot} yardsToGoal={football.yardsToGoal ?? null} />
           {football.winPct != null ? <PremiumWinBar className="mt-2" homePct={football.winPct} away={game.away} home={game.home} /> : null}
         </div>
       ) : !pre && !football ? (

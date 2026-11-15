@@ -6,6 +6,7 @@
  * union so the screen has a single entry point, and any failure returns null so
  * the game page simply falls back to its existing layout.
  */
+import { fieldPosition } from "./football-field";
 import { soccerLineups, type SoccerRoster } from "./soccer-events";
 
 import { sportConfig, type SportKey } from "./sports-config";
@@ -285,6 +286,7 @@ async function footballSituation(sport: SportKey, externalId: string): Promise<F
       awayTimeouts?: number;
       lastPlay?: { text?: string; start?: { yardLine?: number } };
       yardLine?: number;
+      yardsToEndzone?: number;
       distance?: number;
       down?: number;
     };
@@ -316,10 +318,21 @@ async function footballSituation(sport: SportKey, externalId: string): Promise<F
   const away = comps.find((c) => c.homeAway === "away");
   const possCode = drive?.team?.abbreviation ?? "";
 
-  const yardLine = s?.yardLine;
-  const ballPct = yardLine != null ? Math.max(0, Math.min(100, yardLine)) : null;
-  const firstDownPct =
-    yardLine != null && s?.distance != null ? Math.max(0, Math.min(100, yardLine + s.distance)) : null;
+  // From the printed spot ("DAL 16"), not ESPN's raw number, which isn't always measured
+  // from the same end. Also gives direction, yards to the end zone and red zone.
+  const field = fieldPosition({
+    spot: s?.possessionText ?? "",
+    possession: possCode || null,
+    homeCode: home?.team?.abbreviation ?? "",
+    awayCode: away?.team?.abbreviation ?? "",
+    distance: s?.distance ?? null,
+    downText: s?.downDistanceText ?? s?.shortDownDistanceText ?? "",
+    yardsToEndzone: s?.yardsToEndzone ?? null,
+    yardLine: s?.yardLine ?? null,
+    espnRedZone: s?.isRedZone ?? null,
+  });
+  const ballPct = field.ballPct;
+  const firstDownPct = field.firstDownPct;
 
   const leaders: PlayerChip[] = (json.leaders ?? [])
     .filter((t) => !possCode || t.team?.abbreviation === possCode)
@@ -344,9 +357,11 @@ async function footballSituation(sport: SportKey, externalId: string): Promise<F
     possession: possCode || (s?.possession ?? ""),
     downDistance: s?.downDistanceText ?? s?.shortDownDistanceText ?? "",
     ballSpot: s?.possessionText ?? "",
-    isRedZone: Boolean(s?.isRedZone),
+    isRedZone: field.redZone || Boolean(s?.isRedZone),
     ballPct,
     firstDownPct,
+    attacking: field.attacking,
+    yardsToGoal: field.yardsToGoal,
     driveSummary: [
       drive?.plays ? `${drive.plays.length} plays` : "",
       drive?.yards != null ? `${drive.yards} yds` : "",

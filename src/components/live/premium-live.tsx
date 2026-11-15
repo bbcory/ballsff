@@ -48,8 +48,12 @@ export function TeamTile({ team, size = 48 }: { team: { logo: string; code: stri
 }
 
 /**
- * Full field: team-color end zones, yard stripes, line of scrimmage and
- * first-down line. ballPct runs 0 (away end zone) to 100 (home end zone).
+ * Full field: team-color end zones, yard numbers (10 … 50 … 10), the ball with an arrow
+ * toward the end zone the offense is attacking, a spot tag ("DAL 16") above it, and the
+ * yellow line to gain. In the red zone the field gets a red edge, the last 20 yards before
+ * that end zone turn red, and the ball and spot tag go red (the "Red zone" label sits in
+ * the line above the field, where it can't cover the spot tag). ballPct runs 0 (away end zone) to
+ * 100 (home end zone).
  */
 export function PremiumField({
   ballPct,
@@ -57,6 +61,9 @@ export function PremiumField({
   away,
   home,
   redZone = false,
+  attacking = null,
+  spot = "",
+  yardsToGoal = null,
   className,
 }: {
   ballPct: number | null;
@@ -64,39 +71,89 @@ export function PremiumField({
   away: Pick<ScoreBoxTeam, "code" | "color">;
   home: Pick<ScoreBoxTeam, "code" | "color">;
   redZone?: boolean;
+  /** Which end zone the offense is driving at. */
+  attacking?: "home" | "away" | null | undefined;
+  /** "DAL 16" — shown in a tag above the ball. */
+  spot?: string | undefined;
+  yardsToGoal?: number | null | undefined;
   className?: string;
 }) {
   const ball = pct(ballPct);
   if (ball === null) return null;
   const first = pct(firstDownPct ?? null);
   const x = (p: number) => 9 + (p / 100) * 82;
+  // Red zone side: the end zone being attacked (or, if unknown, the nearer one).
+  const rzRight = attacking ? attacking === "home" : ball > 50;
+  const tagLeft = Math.max(16, Math.min(84, x(ball)));
+  const goal = yardsToGoal ?? null;
   return (
     <div
-      className={cn("relative h-14 overflow-hidden rounded-xl border border-border/70", className)}
-      aria-label={`Ball at ${Math.round(ball)} percent of the field`}
+      className={cn(
+        "relative h-[68px] overflow-hidden rounded-xl border transition-[border-color,box-shadow] duration-500",
+        redZone ? "border-destructive/80 shadow-[0_0_0_1px_color-mix(in_oklab,var(--destructive)_45%,transparent),0_0_22px_-6px_color-mix(in_oklab,var(--destructive)_70%,transparent)]" : "border-border/70",
+        className,
+      )}
+      aria-label={`Ball at ${spot || `${Math.round(ball)} percent of the field`}${redZone ? ", red zone" : ""}`}
       style={{
         background:
           "repeating-linear-gradient(90deg, color-mix(in oklab, var(--success) 16%, var(--background)) 0 8.2%, color-mix(in oklab, var(--success) 10%, var(--background)) 8.2% 16.4%)",
       }}
     >
+      {/* end zones */}
       <span className="absolute inset-y-0 left-0 flex w-[9%] items-center justify-center" style={{ background: teamColor(away.color) }}>
         <span className="-rotate-90 text-[9px] font-extrabold tracking-widest text-foreground/90">{away.code}</span>
       </span>
       <span className="absolute inset-y-0 right-0 flex w-[9%] items-center justify-center" style={{ background: teamColor(home.color) }}>
         <span className="rotate-90 text-[9px] font-extrabold tracking-widest text-foreground/90">{home.code}</span>
       </span>
+
+      {/* red zone: the 20 yards before the attacked end zone */}
+      {redZone ? (
+        <span
+          className="absolute inset-y-0 bb-pulse"
+          style={{
+            ...(rzRight ? { left: `${x(80)}%`, right: "9%" } : { left: "9%", width: `${0.2 * 82}%` }),
+            background: `linear-gradient(${rzRight ? "90deg" : "270deg"}, color-mix(in oklab, var(--destructive) 10%, transparent), color-mix(in oklab, var(--destructive) 34%, transparent))`,
+          }}
+        />
+      ) : null}
+
+      {/* yard lines + numbers */}
       {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((t) => (
-        <span key={t} className="absolute inset-y-0 w-px bg-foreground/10" style={{ left: `${x(t)}%` }} />
+        <span key={t} className={cn("absolute inset-y-0 w-px", t === 50 ? "bg-foreground/25" : "bg-foreground/10")} style={{ left: `${x(t)}%` }} />
       ))}
-      {redZone ? <span className="absolute inset-y-0 bg-destructive/15" style={ball > 50 ? { left: `${x(80)}%`, right: "9%" } : { left: "9%", width: `${0.2 * 82}%` }} /> : null}
-      {first !== null ? <span className={cn("absolute inset-y-1 w-[3px] rounded-full bg-warning", MOVE)} style={{ left: `${x(first)}%` }} /> : null}
-      <span className={cn("absolute inset-y-0 w-[2px] bg-primary", MOVE)} style={{ left: `${x(ball)}%` }} />
-      <span className={cn("absolute top-1/2 -translate-x-1/2 -translate-y-1/2", MOVE)} style={{ left: `${x(ball)}%` }} aria-hidden>
-        <svg width="26" height="17" viewBox="0 0 26 17">
-          <ellipse cx="13" cy="8.5" rx="12" ry="7.5" className="fill-primary" stroke="black" strokeOpacity=".5" />
+      {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((t) => (
+        <span key={`n${t}`} className="absolute bottom-0.5 -translate-x-1/2 font-display text-[9px] leading-none tabular-nums text-foreground/40" style={{ left: `${x(t)}%` }}>
+          {t <= 50 ? t : 100 - t}
+        </span>
+      ))}
+
+      {/* line to gain */}
+      {first !== null ? <span className={cn("absolute inset-y-1.5 w-[3px] rounded-full bg-warning shadow-[0_0_6px_var(--warning)]", MOVE)} style={{ left: `${x(first)}%` }} /> : null}
+
+      {/* line of scrimmage + ball */}
+      <span className={cn("absolute inset-y-0 w-[2px] bg-primary/90", MOVE)} style={{ left: `${x(ball)}%` }} />
+      <span className={cn("absolute top-[54%] flex -translate-x-1/2 -translate-y-1/2 items-center", MOVE, attacking === "away" && "flex-row-reverse")} style={{ left: `${x(ball)}%` }} aria-hidden>
+        <svg width="26" height="17" viewBox="0 0 26 17" className="drop-shadow">
+          <ellipse cx="13" cy="8.5" rx="12" ry="7.5" className={redZone ? "fill-destructive" : "fill-primary"} stroke="black" strokeOpacity=".5" />
           <path d="M8 8.5h10M10 6.5v4M13 6.5v4M16 6.5v4" className="stroke-primary-foreground" strokeWidth="1.3" strokeLinecap="round" />
         </svg>
+        {attacking ? (
+          <svg width="12" height="12" viewBox="0 0 12 12" className={cn("-mx-0.5", attacking === "away" && "rotate-180")}>
+            <path d="M3 2l4 4-4 4M7 2l4 4-4 4" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={redZone ? "stroke-destructive" : "stroke-primary"} />
+          </svg>
+        ) : null}
       </span>
+
+      {/* spot tag above the ball */}
+      {spot ? (
+        <span
+          className={cn("absolute top-1 -translate-x-1/2 whitespace-nowrap rounded-md border px-1.5 text-[10px] font-bold leading-4 tabular-nums backdrop-blur", MOVE, redZone ? "border-destructive/60 bg-background/85 text-destructive" : "border-border/70 bg-background/85 text-foreground")}
+          style={{ left: `${tagLeft}%` }}
+        >
+          {spot}{goal != null && goal <= 30 && goal > 0 ? <span className="ml-1 font-semibold text-muted-foreground">· {goal} to go</span> : null}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -194,6 +251,9 @@ export function FeaturedGame({ game, date, competition = "" }: { game: ScoreBoxG
           away={game.away}
           home={game.home}
           redZone={football.isRedZone}
+          attacking={football.attacking ?? null}
+          spot={football.ballSpot}
+          yardsToGoal={football.yardsToGoal ?? null}
         />
       ) : null}
       {down || detail ? (

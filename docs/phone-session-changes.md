@@ -1490,3 +1490,9 @@ What made the draft get stuck, slow, or show different things on different scree
 - Season stats are labeled: a gold "2026 SEASON" tag above the four big numbers, and the table has a "2026" row plus a "Career" row when available. Before, ESPN's header said "Career stats" over this season's numbers.
 - Logic in lib/recent-games.ts (tested); season label from currentSeasonLabel in sports-players.server.ts.
 
+## Live football field: clearer position + red zone (Nov 15, 2026)
+- Bug fixed: the ball could be drawn at the wrong end. "SF ball at DAL 16" showed next to the 49ers' end zone because ESPN's raw field number isn't always measured from the same end. The ball is now placed from the printed spot ("DAL 16"), with fallbacks. The line to gain also goes the right way when the home team has the ball (it always went right before), and red zone is worked out from yards to the end zone (ESPN's own flag was often missing, like in your screenshot).
+- The field now has yard numbers (10 20 30 40 50 40 30 20 10) and a stronger midfield line, a tag above the ball with the spot ("DAL 16 · 16 to go" inside the 30), and a double arrow on the ball pointing at the end zone the offense is attacking.
+- Red zone: a red "Red zone" tag before the down and distance, a red glowing edge around the field, the last 20 yards before that end zone softly pulsing red, and the ball and spot tag turn red.
+- Logic in lib/football-field.ts (tested).
+

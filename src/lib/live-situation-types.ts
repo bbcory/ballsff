@@ -44,6 +44,10 @@ export interface FootballSituation {
   /** 0-100 from the away end zone to the home end zone. */
   ballPct: number | null;
   firstDownPct: number | null;
+  /** Which end zone the offense is driving at (null when unknown). */
+  attacking?: "home" | "away" | null;
+  /** Yards to the end zone the offense is attacking. */
+  yardsToGoal?: number | null;
   driveSummary: string;
   driveStart: string;
   timeouts: { home: number | null; away: number | null };
