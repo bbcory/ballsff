@@ -21,6 +21,7 @@ import { CareerMoments } from "@/components/live/career-moments";
 import { PlayerJumps } from "@/components/live/player-jumps";
 import { InjuryDetail } from "@/components/status/injury-detail";
 import { GameTrend } from "@/components/charts/game-trend";
+import { PlayerRecentGames } from "@/components/live/player-recent-games";
 import { UsageTrend } from "@/components/charts/usage-trend";
 import { PlayerCardPanel } from "@/components/cards/player-card-panel";
 import { LoadingLine } from "@/components/loading";
@@ -232,6 +233,12 @@ function PlayerProfilePage() {
               )}
 
               {page?.season && page.season.values.some(Boolean) && (
+                <p className="mt-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+                  <span className="rounded-md bg-primary px-1.5 py-0.5 text-primary-foreground">{page.season.seasonLabel || "This"} season</span>
+                  <span className="h-px flex-1 bg-border" />
+                </p>
+              )}
+              {page?.season && page.season.values.some(Boolean) && (
                 <div className="mt-2 grid grid-cols-4 gap-1.5">
                   {page.season.labels.slice(0, 4).map((l, i) => (
                     <div key={`${l}-${i}`} className="rounded-xl border border-border bg-surface-2/60 px-1 py-2 text-center">
@@ -250,7 +257,7 @@ function PlayerProfilePage() {
                     className="flex items-center justify-between px-3 py-2"
                   >
                     <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      {page.season.title}
+                      {page.season.career ? "Season & career" : page.season.title}
                     </h3>
                     <span className="text-[10px] font-semibold uppercase tracking-wide text-primary">
                       League ranks ›
@@ -260,6 +267,7 @@ function PlayerProfilePage() {
                     <table className="w-full min-w-max text-[12px] tabular-nums">
                       <thead>
                         <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          <th className="sticky left-0 bg-surface-2 px-2.5 py-1.5 text-left font-semibold"> </th>
                           {page.season.labels.map((l, i) => (
                             <th key={`${l}-${i}`} className="px-2.5 py-1.5 text-right font-semibold">
                               {l}
@@ -269,12 +277,21 @@ function PlayerProfilePage() {
                       </thead>
                       <tbody>
                         <tr className="border-t border-border/60">
+                          <td className="sticky left-0 whitespace-nowrap bg-surface-2 px-2.5 py-1.5 text-left text-[10px] font-bold uppercase text-primary">{page.season.seasonLabel || "Season"}</td>
                           {page.season.values.map((v, i) => (
                             <td key={i} className="px-2.5 py-1.5 text-right">
                               {v || "–"}
                             </td>
                           ))}
                         </tr>
+                        {page.season.career && (
+                          <tr className="border-t border-border/60 text-muted-foreground">
+                            <td className="sticky left-0 bg-surface-2 px-2.5 py-1.5 text-left text-[10px] font-bold uppercase">Career</td>
+                            {page.season.labels.map((_, i) => (
+                              <td key={i} className="px-2.5 py-1.5 text-right">{page.season?.career?.[i] || "–"}</td>
+                            ))}
+                          </tr>
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -305,6 +322,17 @@ function PlayerProfilePage() {
                   )}
                 </section>
               )}
+
+              <PlayerRecentGames
+                sport={sport}
+                playerId={profile.id || playerId}
+                position={profile.position}
+                name={profile.name}
+                headshot={profile.headshot}
+                teamCode={profile.team?.code ?? ""}
+                teamLogo={profile.team?.logo ?? ""}
+                seasonLabel={page?.season?.seasonLabel || ""}
+              />
             </>
           )}
 

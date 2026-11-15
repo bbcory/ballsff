@@ -37,7 +37,15 @@ export type PlayerProfile = {
   team: { id: string; code: string; name: string; logo: string; color: string } | null;
 };
 
-export type PlayerStatLine = { labels: string[]; values: string[]; title: string };
+export type PlayerStatLine = {
+  labels: string[];
+  values: string[];
+  title: string;
+  /** "2026" / "2026-27": which season these numbers are for. */
+  seasonLabel: string;
+  /** Career totals on the same columns, when ESPN sends them. */
+  career: string[] | null;
+};
 export type PlayerCareerRow = { season: string; team: string; values: string[] };
 export type PlayerCareer = { title: string; labels: string[]; rows: PlayerCareerRow[] };
 
@@ -195,13 +203,20 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
     espnJsonAny<CareerFeed>(athleteUrls(sport, playerId, "/stats")).catch(() => null),
   ]);
 
-  const split = overview?.statistics?.splits?.[0];
+  // ESPN sends this season's line and a career line; pick each by name instead of trusting
+  // the order (the header used to read "Career stats" over this season's numbers).
+  const splits = overview?.statistics?.splits ?? [];
+  const careerSplit = splits.find((s) => /career/i.test(s.displayName ?? ""));
+  const split = splits.find((s) => s !== careerSplit && s.stats) ?? splits[0];
+  const seasonLabel = currentSeasonLabel(sport);
   const season: PlayerStatLine | null =
     split?.stats && (overview?.statistics?.labels ?? []).length > 0
       ? {
-          title: overview?.statistics?.displayName ?? "This season",
+          title: `${seasonLabel} season`,
           labels: overview?.statistics?.labels ?? [],
           values: split.stats,
+          seasonLabel,
+          career: careerSplit?.stats && careerSplit !== split ? careerSplit.stats : null,
         }
       : null;
 
@@ -284,3 +299,15 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
     career,
   };
 }
+
+/** The season in progress, as fans say it: football and baseball by year, winter sports "2026-27". */
+export function currentSeasonLabel(sport: string, now = new Date()): string {
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth() + 1;
+  if (sport === "nfl" || sport === "ncaaf") return String(m <= 2 ? y - 1 : y);
+  if (sport === "mlb" || sport === "wnba" || sport === "ncaabsb") return String(y);
+  // Basketball, hockey, soccer: the season starts in late summer / fall.
+  const start = m >= 8 ? y : y - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+}
+
