@@ -40,6 +40,7 @@ import { SeasonFinalePrompt } from "@/components/finale/finale-banner";
 import { BracketPrompt } from "@/components/brackets/brackets-promo";
 import { ActiveLeagueProvider } from "@/lib/active-league";
 import { DraftJoinWatcher } from "@/components/draft/draft-join-watcher";
+import { GiftBoxPopup } from "@/components/cards/gift-box-popup";
 import { DesktopRail, RAIL_PAD, useRailShown } from "@/components/desktop-rail";
 
 function NotFoundComponent() {
@@ -146,6 +147,7 @@ function RootComponent() {
         <LaunchReset />
         <StaleAppReload />
         <DraftJoinWatcher />
+        <GiftBoxPopup />
         <AppWorker />
         <NavProgress />
         <WarmScreens />

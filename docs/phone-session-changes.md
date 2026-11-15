@@ -1456,3 +1456,9 @@ What made the draft get stuck, slow, or show different things on different scree
 7. My Team and the draft room shared one cache, so opening one could wipe the other's data (the queue showed "Drafted" with no name). They're separate now.
 8. When time ran out, the clock showed a fresh countdown while the autopick was being made. It now shows AUTO. The countdown also corrects for phones whose clock is a few seconds off.
 
+## Gift boxes for a league (Nov 15, 2026)
+- Cards → Packs → admin row → **Gift box**: pick a league, the box size (1–30 packs), an odds boost (1×–10×: every finish above Base that many times likelier on every card) with a live table of the odds per card and the chance the box has each finish, an optional guaranteed hit (one random pack's best card at least that finish), and a note. Optionally include yourself. Send gives everyone in the league the same box.
+- Each person gets a push alert and, next time they're in the app (not in a draft room), a pop-up: "You've received a gift from Cory", the 3D box, your note, what's inside, then **Open now** or **Later**. Open now: pick NBA, NFL Offense or NFL Defense (all packs open in that sport), then the normal box opening. Later leaves it under Packs → Your boxes ("Gift box from Cory").
+- Regular packs only. Gift boxes don't use daily limits, never count toward the daily box limit or the guarantees, and still show in Your boxes even if buying boxes is switched off.
+- Migration 0243 (gift box columns on pack_boxes, luck on pack_gifts). Terms updated (gift boxes can have better odds), date Nov 15.
+

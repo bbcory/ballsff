@@ -514,6 +514,8 @@ export interface BoxArtSpec extends PackArtSpec {
   size: number;
   /** "Glass or better" — the guaranteed hit, printed on the seal. */
   hitLabel: string;
+  /** Replaces the sport line, e.g. "GIFT BOX" for a gift whose sport is picked when opened. */
+  kindLabel?: string | undefined;
 }
 
 /** A barcode-looking block from a seed (decoration only). */
@@ -594,7 +596,7 @@ function hitSeal(g: Ctx, cx: number, cy: number, r: number, label: string, accen
 }
 
 export function drawBoxFace(g: Ctx, spec: BoxArtSpec, face: BoxFace) {
-  const kind = (spec.kind ? PACK_KIND_LABEL[spec.kind] : spec.sport.toUpperCase()).toUpperCase();
+  const kind = (spec.kindLabel ?? (spec.kind ? PACK_KIND_LABEL[spec.kind] : spec.sport.toUpperCase())).toUpperCase();
   const name = spec.setName.toUpperCase();
   const setNo = `SET ${String(spec.setNumber).padStart(2, "0")}`;
   g.save();

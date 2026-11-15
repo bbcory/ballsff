@@ -1291,7 +1291,8 @@ export async function openPack(
   const covered = !gift && boost && boostCovers(boost.packTypes, type) ? boost : null;
   // A Vault or gift floor raises the best card; with an admin boost, the higher floor wins.
   const floor: Finish | null = higherFloor(higherFloor(opts.floor ?? null, covered?.floor ?? null), gift?.floor ?? null);
-  const luck = gift ? 1 : combinedLuck(cfg.luck, covered?.luck ?? 1);
+  // A gift box can carry juiced odds of its own; other gifts open at normal odds.
+  const luck = gift ? Math.min(10, Math.max(1, gift.luck ?? 1)) : combinedLuck(cfg.luck, covered?.luck ?? 1);
   const odds = luck > 1 || floor ? { luck, floor, inserts: covered?.inserts ?? 1 } : null;
   // Packs that don't count toward the guarantees can't trigger them either (gifts never do).
   const pity = cfg.pity && !gift ? { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) } : { sinceFoil: 0, sinceGold: 0 };

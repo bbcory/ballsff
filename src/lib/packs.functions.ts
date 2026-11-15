@@ -605,9 +605,70 @@ export const buyBoxFn = createServerFn({ method: "POST" })
 
 export const unsealBoxFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((d: { boxId: string; kind?: string | null }) => z.object({ boxId: z.string().uuid(), kind: z.enum(PACK_KINDS).nullable().optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const boxes = await import("./pack-boxes.server");
+    await boxes.unsealBox(context.userId, data.boxId, data.kind ?? null);
+    return { ok: true };
+  });
+
+/* ---------------------------------------------------------- gift boxes */
+
+async function requireAdmin(context: { supabase: unknown; userId: string }) {
+  const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (!isAdmin) throw new Error("Site admin only.");
+}
+
+/** Site admin: who's in a league, plus recent gift box sends. */
+export const giftBoxSetupFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string | null }) => z.object({ leagueId: z.string().uuid().nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const boxes = await import("./pack-boxes.server");
+    const [members, recent] = await Promise.all([
+      data.leagueId ? boxes.leagueRecipients(data.leagueId) : Promise.resolve([]),
+      boxes.recentGiftBoxes(),
+    ]);
+    return { ready: await boxes.boxesReady(), members, recent };
+  });
+
+/** Site admin: send the same gift box to everyone in a league. */
+export const sendGiftBoxesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; size: number; luck: number; hit: string | null; note: string; includeMe: boolean }) => z.object({
+    leagueId: z.string().uuid(),
+    size: z.number().int().min(1).max(30),
+    luck: z.number().min(1).max(10),
+    hit: z.enum(GIFT_FLOORS).nullable(),
+    note: z.string().max(240),
+    includeMe: z.boolean(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const boxes = await import("./pack-boxes.server");
+    return boxes.sendLeagueGiftBoxes(context.userId, data);
+  });
+
+/** Your newest unseen gift box (for the "you've received a gift" pop-up), with the live set. */
+export const giftBoxPopupFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const boxes = await import("./pack-boxes.server");
+    const box = await boxes.unseenGiftBox(context.userId).catch(() => null);
+    if (!box) return { box: null, set: null };
+    const packs = await import("./packs.server");
+    const db = await admin();
+    const [day, sets] = await Promise.all([packs.today(), packs.loadSets(db)]);
+    const { activeSet } = await import("./packs");
+    return { box, set: activeSet(sets, day) ?? null };
+  });
+
+export const markGiftBoxSeenFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { boxId: string }) => z.object({ boxId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const boxes = await import("./pack-boxes.server");
-    await boxes.unsealBox(context.userId, data.boxId);
+    await boxes.markGiftBoxSeen(context.userId, data.boxId);
     return { ok: true };
   });

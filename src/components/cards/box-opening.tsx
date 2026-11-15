@@ -29,17 +29,32 @@ import { useReducedMotion } from "./card-art-view";
 
 export interface OpenBox {
   id: string;
-  kind: PackKind;
+  /** null = a gift box: the person picks the sport before opening. */
+  kind: PackKind | null;
   size: number;
-  hit: GiftFloor;
+  hit: GiftFloor | null;
   unsealed: boolean;
   packs: string[];
+  gift?: { from: string; note: string; luck: number } | null;
+}
+
+const KIND_CHOICES: { kind: PackKind; label: string; sub: string }[] = [
+  { kind: "nba", label: "NBA", sub: "Basketball" },
+  { kind: "nfl_off", label: "NFL Offense", sub: "QB · RB · WR · TE" },
+  { kind: "nfl_def", label: "NFL Defense", sub: "Defenders" },
+];
+
+/** What the box promises, in words: "Glass or better", or the odds boost when there's no set hit. */
+export function boxPromise(hit: GiftFloor | null, luck = 1): string {
+  if (hit) return hitLabel(hit);
+  return luck > 1 ? `${luck}× better odds` : "Normal odds";
 }
 
 const FINISH_GLOW: Partial<Record<Finish, string>> = { holo: "#b9e6ff", refractor: "#c9a6ff", ice: "#9ee8ff", glass: "#d8f3ff", nebula: "#b28bff", goldfoil: "#ffd766", molten: "#ff8a3d", super: "#ff6ad5", moment: "#f5cd57", black: "#ffffff" };
 
-export function boxSpec(set: CardSetInfo, kind: PackKind, size: number, hit: GiftFloor): BoxArtSpec {
-  return { ...packSpec(set, kind), size, hitLabel: hitLabel(hit) };
+export function boxSpec(set: CardSetInfo, kind: PackKind | null, size: number, hit: GiftFloor | null, luck = 1): BoxArtSpec {
+  // A gift box with no sport yet prints "GIFT BOX" where the sport goes.
+  return { ...packSpec(set, kind ?? "nfl_off"), ...(kind ? {} : { kind: undefined, kindLabel: "Gift box" }), size, hitLabel: boxPromise(hit, luck) };
 }
 
 /* ---------- particles: cellophane shards, gold dust ---------- */
@@ -96,15 +111,18 @@ function useSparks(on: boolean) {
 
 /* ---------- the opening ---------- */
 
-type Phase = "sealed" | "lid" | "opening" | "shelf" | "pack" | "done";
+type Phase = "choose" | "sealed" | "lid" | "opening" | "shelf" | "pack" | "done";
 
 export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetInfo; onClose: () => void }) {
   const qc = useQueryClient();
   const reduced = useReducedMotion();
-  const spec = useMemo(() => boxSpec(set, box.kind, box.size, box.hit), [set, box.kind, box.size, box.hit]);
+  // Gift boxes come without a sport: you pick it first, and every pack opens in it.
+  const [kind, setKind] = useState<PackKind | null>(box.kind);
+  const luck = box.gift?.luck ?? 1;
+  const spec = useMemo(() => boxSpec(set, kind, box.size, box.hit, luck), [set, kind, box.size, box.hit, luck]);
   const vw = typeof window === "undefined" ? 380 : window.innerWidth;
   const boxW = Math.min(300, Math.round(vw * 0.68));
-  const [phase, setPhase] = useState<Phase>(box.unsealed ? "lid" : "sealed");
+  const [phase, setPhase] = useState<Phase>(!box.kind ? "choose" : box.unsealed ? "lid" : "sealed");
   const [wrap, setWrap] = useState(box.unsealed ? 0 : 1);
   const [lid, setLid] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
@@ -156,7 +174,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
     for (let i = 0; i < 6; i += 1) setTimeout(() => emit(c.x - c.w / 2 + (c.w * i) / 5, c.y, 9, { shard: true, colors: ["rgba(255,255,255,.75)", "rgba(220,235,255,.6)", "rgba(255,240,210,.6)"], power: 1.2 }), i * 35);
     setWrap(0);
     setPhase("lid");
-    void unsealBoxFn({ data: { boxId: box.id } }).catch(() => null);
+    void unsealBoxFn({ data: { boxId: box.id, kind } }).catch(() => null);
     setTimeout(() => setTear(null), 500);
   };
 
@@ -203,7 +221,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
     setOpening({ giftId, result: null, failed: false, finished: false });
     setPhase("pack");
     try {
-      const result = await openGiftPackFn({ data: { giftId, kind: null } });
+      const result = await openGiftPackFn({ data: { giftId, kind } });
       setOpening((o) => (o && o.giftId === giftId ? { ...o, result } : o));
       setResults((r) => [...r, result]);
     } catch (e) {
@@ -233,7 +251,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
     return [...cards].sort((a, b) => finishRank(b.finish) - finishRank(a.finish) || b.bbScore - a.bbScore);
   }, [results]);
   const bestFinish = best[0]?.finish ?? null;
-  const hitFound = bestFinish != null && finishRank(bestFinish) >= finishRank(box.hit);
+  const hitFound = box.hit != null && bestFinish != null && finishRank(bestFinish) >= finishRank(box.hit);
   const glow = bestFinish && FINISH_GLOW[bestFinish] ? FINISH_GLOW[bestFinish]! : set.color;
   const opened = box.size - left.length;
 
@@ -251,12 +269,43 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
       <div className="relative z-[4] flex items-center justify-between px-4 pt-[max(1rem,var(--safe-top))]">
         <div>
           <p className="font-display text-2xl uppercase leading-none">{set.name}</p>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60">{box.size}-pack box · {PACK_KIND_LABEL[box.kind]}{phase === "shelf" || phase === "done" ? ` · ${left.length} left` : ""}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60">{box.size}-pack {box.gift ? "gift box" : "box"} · {kind ? PACK_KIND_LABEL[kind] : `from ${box.gift?.from ?? "BB Sports"}`}{phase === "shelf" || phase === "done" ? ` · ${left.length} left` : ""}</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
       </div>
 
-      {phase !== "done" && (
+      {phase === "choose" && (
+        <div className="relative z-[4] flex flex-1 flex-col items-center justify-center px-5 text-center">
+          {box.gift && (
+            <>
+              <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-white/55">A gift from {box.gift.from}</p>
+              {box.gift.note && <p className="mt-2 max-w-xs text-sm italic text-white/85">“{box.gift.note}”</p>}
+            </>
+          )}
+          <p className="mt-5 font-display text-3xl uppercase leading-none">Pick your sport</p>
+          <p className="mt-1 text-[12px] text-white/60">All {box.size} packs open in the sport you pick. You can't change it after.</p>
+          <div className="mt-5 grid w-full max-w-sm gap-2.5">
+            {KIND_CHOICES.map((c) => (
+              <button
+                key={c.kind}
+                type="button"
+                onClick={() => { haptic("medium"); tick(0.1); setKind(c.kind); setPhase("sealed"); }}
+                className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.06] p-2.5 text-left transition-transform active:scale-[0.98]"
+              >
+                <PackThumb spec={packSpec(set, c.kind)} width={44} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-xl uppercase leading-none">{c.label}</span>
+                  <span className="block text-[11px] text-white/55">{c.sub}</span>
+                </span>
+                <span className="rounded-lg bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide">Pick</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-4 text-[11px] text-white/45">{box.size} packs · {boxPromise(box.hit, luck)}{box.hit && luck > 1 ? ` · ${luck}× better odds` : ""}</p>
+        </div>
+      )}
+
+      {phase !== "done" && phase !== "choose" && (
         <div className="relative z-[4] flex flex-1 flex-col items-center justify-center px-4">
           {/* shelf of packs above the open box */}
           {(phase === "shelf" || phase === "pack") && (
@@ -327,12 +376,12 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
             {phase === "lid" && (
               <>
                 <p className="text-sm font-semibold text-white/85">Tap the box or swipe up to open the lid</p>
-                <p className="mt-1 text-[11px] uppercase tracking-widest text-white/50">One pack inside is {hitLabel(box.hit)}</p>
+                <p className="mt-1 text-[11px] uppercase tracking-widest text-white/50">{box.hit ? `One pack inside is ${hitLabel(box.hit)}` : boxPromise(null, luck)}{box.hit && luck > 1 ? ` · ${luck}× better odds` : ""}</p>
               </>
             )}
             {phase === "shelf" && (
               <>
-                <p className="text-[11px] uppercase tracking-widest text-white/60">{hitFound ? `Box hit pulled · ${FINISH_LABEL[bestFinish!]}` : `${hitLabel(box.hit)} is in one of these`}</p>
+                <p className="text-[11px] uppercase tracking-widest text-white/60">{hitFound ? `Box hit pulled · ${FINISH_LABEL[bestFinish!]}` : box.hit ? `${hitLabel(box.hit)} is in one of these` : boxPromise(null, luck)}</p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <Button type="button" className="h-12 text-base font-bold" disabled={!left.length} onClick={() => left[0] && void openPack(left[0])}>Open next pack</Button>
                   <Button type="button" variant="secondary" className="h-12" onClick={onClose}>Save the rest</Button>
@@ -377,7 +426,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
       {opening && (
         <PackOpening
           set={set}
-          sport={box.kind}
+          sport={kind ?? "nfl_off"}
           result={opening.result}
           failed={opening.failed}
           onClose={closePack}

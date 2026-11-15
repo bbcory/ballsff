@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxesLeft, boxSavings, DEFAULT_BOX_SETTINGS, hitIndex, hitLabel, normalizeBoxSettings, perPack } from "../src/lib/pack-boxes";
+import { boxesLeft, boxSavings, DEFAULT_BOX_SETTINGS, giftOddsRows, hitIndex, hitLabel, normalizeBoxSettings, oneIn, perPack } from "../src/lib/pack-boxes";
 
 describe("pack boxes", () => {
   it("normalizes settings and keeps defaults for junk", () => {
@@ -27,5 +27,20 @@ describe("pack boxes", () => {
     expect(boxesLeft({ ...DEFAULT_BOX_SETTINGS, enabled: false }, 0)).toBe(0);
     expect(boxesLeft(DEFAULT_BOX_SETTINGS, 5, true)).toBe(99);
     expect(hitLabel("goldfoil")).toBe("Gold Foil or better");
+  });
+});
+
+describe("gift box odds preview", () => {
+  it("boosts rare finishes and works out the chance per box", () => {
+    const normal = giftOddsRows(1, 10).find((r) => r.finish === "goldfoil")!;
+    const juiced = giftOddsRows(3, 10).find((r) => r.finish === "goldfoil")!;
+    expect(juiced.perCard).toBeCloseTo(normal.perCard * 3, 6);
+    expect(juiced.inBox).toBeGreaterThan(normal.inBox);
+    expect(normal.inBox).toBeCloseTo(1 - Math.pow(1 - 0.009, 30), 6);
+  });
+  it("reads as 1 in N", () => {
+    expect(oneIn(0.02)).toBe("1 in 50");
+    expect(oneIn(0.25)).toBe("1 in 4");
+    expect(oneIn(0.4)).toBe("1 in 2.5");
   });
 });

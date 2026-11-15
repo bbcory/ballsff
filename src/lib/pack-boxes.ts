@@ -8,7 +8,7 @@
  * no boosts, and it never moves the Holo+ / Gold Foil+ guarantees. One pack in
  * every box is the "box hit": its best card is at least the box's hit finish.
  */
-import { FINISH_LABEL, isGiftFloor, PACK_KINDS, type GiftFloor, type PackKind } from "./packs";
+import { FINISH_LABEL, FINISH_ODDS, PACK_SET_CARDS, boostedOdds, isGiftFloor, PACK_KINDS, type Finish, type GiftFloor, type PackKind } from "./packs";
 
 export const BOX_SIZES = [10, 20] as const;
 export type BoxSize = (typeof BOX_SIZES)[number];
@@ -90,3 +90,27 @@ export function boxesLeft(s: BoxSettings, boughtToday: number, unlimited = false
 export function hitLabel(hit: GiftFloor) {
   return `${FINISH_LABEL[hit]} or better`;
 }
+
+/**
+ * Odds preview for a gift box: for each rarer finish, the chance per card at this odds
+ * boost, and the chance the whole box (size × 3 cards) has at least one. Normal odds alongside.
+ */
+export function giftOddsRows(luck: number, size: number): Array<{ finish: Finish; perCard: number; normalPerCard: number; inBox: number }> {
+  const odds = boostedOdds(luck);
+  const cards = Math.max(1, Math.round(size)) * PACK_SET_CARDS;
+  return (["holo", "refractor", "ice", "glass", "nebula", "goldfoil", "molten", "super", "black"] as Finish[]).map((finish) => ({
+    finish,
+    perCard: odds[finish],
+    normalPerCard: FINISH_ODDS[finish],
+    inBox: 1 - Math.pow(1 - odds[finish], cards),
+  }));
+}
+
+/** "1 in 25" style, or "Every card" at certainty. */
+export function oneIn(p: number): string {
+  if (p >= 0.995) return "Almost every card";
+  if (p <= 0) return "Never";
+  const n = 1 / p;
+  return `1 in ${n < 10 ? n.toFixed(1).replace(/\.0$/, "") : Math.round(n).toLocaleString()}`;
+}
+

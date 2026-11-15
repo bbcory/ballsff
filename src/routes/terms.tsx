@@ -106,7 +106,10 @@ function TermsPage() {
           10 or 20 packs) for BB Points at a lower price per pack. A box promises one pack with at
           least the finish shown on the box; every other pack in it uses the normal odds. Box packs
           don't use your daily pack limit and don't count toward the pack guarantees. A box's packs
-          are yours when you buy it and stay in the box until you open them.
+          are yours when you buy it and stay in the box until you open them. BB Sports may also
+          give a gift box, for example to everyone in a league. A gift box is free, can have better
+          odds than normal packs (shown on the gift) and its own guaranteed pack, and you pick its
+          sport when you open it.
         </li>
         <li>
           A pack's cards are decided the moment you open it. Closing the opening early doesn't

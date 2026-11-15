@@ -2,7 +2,7 @@ import { resetCountdown } from "@/lib/points";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Coins, Gem, Gift, Info, PackageOpen, Settings2, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
+import { Box as BoxIcon, CalendarClock, Coins, Gem, Gift, Info, PackageOpen, Settings2, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,7 @@ import { AUTO_OPEN_KEY } from "./cards-intro";
 import { PlayerPacks, TeamPacks, type TargetOpen } from "./targeted-packs";
 import { PackSettingsSheet } from "./pack-settings-admin";
 import { GiftPacksSheet } from "./gift-packs-admin";
+import { GiftBoxSheet } from "./gift-box-admin";
 import { useAdminIntent } from "@/lib/admin-intent";
 import { PACK_TYPES, PACK_TYPE_LABEL, type PackType } from "@/lib/pack-types";
 import { PACK_REWARD_LIST } from "@/lib/pack-rewards";
@@ -153,7 +154,7 @@ function EarnPacks({ bonus }: { bonus: number }) {
   );
 }
 
-function AdminPackLimits() {
+function AdminPackLimits({ set }: { set: CardSetInfo | null }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["cards", "pack-limits"], queryFn: () => getPackLimits(), staleTime: 30_000 });
   const save = useMutation({
@@ -166,6 +167,7 @@ function AdminPackLimits() {
   const [boosts, setBoosts] = useState(false);
   const [settings, setSettings] = useState(false);
   const [gifts, setGifts] = useState(false);
+  const [giftBox, setGiftBox] = useState(false);
   // Admin search can open these sheets directly.
   useAdminIntent("pack-settings", () => setSettings(true));
   useAdminIntent("pack-boosts", () => setBoosts(true));
@@ -196,6 +198,10 @@ function AdminPackLimits() {
       <button type="button" onClick={() => setGifts(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Gift packs">
         <Gift className="h-4 w-4" /> Gift
       </button>
+      <button type="button" onClick={() => setGiftBox(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Gift a box to a league">
+        <BoxIcon className="h-4 w-4" /> Gift box
+      </button>
+      <GiftBoxSheet open={giftBox} onOpenChange={setGiftBox} set={set} />
       <AdminOddsSheet open={boosts} onOpenChange={setBoosts} />
       <GiftPacksSheet open={gifts} onOpenChange={setGifts} />
       <PackSettingsSheet open={settings} onOpenChange={setSettings} onBoosts={() => { setSettings(false); setBoosts(true); }} />
@@ -353,7 +359,7 @@ export function PacksStore() {
 
   return (
     <div className="space-y-4">
-      {isSiteAdmin && <AdminPackLimits />}
+      {isSiteAdmin && <AdminPackLimits set={set ?? null} />}
       {set && typeTabs.length > 1 && (
         <div className="grid gap-1 rounded-2xl border border-border bg-surface-2/70 p-1" style={{ gridTemplateColumns: `repeat(${typeTabs.length}, minmax(0, 1fr))` }}>
           {typeTabs.map((t) => {

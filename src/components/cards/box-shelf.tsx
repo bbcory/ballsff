@@ -24,8 +24,9 @@ export function BoxShelf({ set, kind, balance, available }: { set: CardSetInfo; 
   const [busy, setBusy] = useState<BoxSize | null>(null);
   const [open, setOpen] = useState<OpenBox | null>(null);
   const d = q.data;
-  if (!d || !d.ready || !d.settings.enabled) return null;
-  const sizes = BOX_SIZES.filter((s) => d.settings.sizes[s]?.enabled);
+  if (!d || !d.ready) return null;
+  // Gift boxes show even when buying boxes is switched off.
+  const sizes = d.settings.enabled ? BOX_SIZES.filter((s) => d.settings.sizes[s]?.enabled) : [];
   const mine = d.boxes;
   if (!sizes.length && !mine.length) return null;
 
@@ -57,8 +58,8 @@ export function BoxShelf({ set, kind, balance, available }: { set: CardSetInfo; 
   return (
     <section className="overflow-hidden rounded-2xl border border-primary/40 bg-[radial-gradient(120%_90%_at_50%_0%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent_65%)] bg-surface-1 p-3" aria-label="Pack boxes">
       <div className="flex items-baseline justify-between">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-primary"><BoxIcon className="h-3.5 w-3.5" /> Hobby boxes</p>
-        <p className="text-[11px] text-muted-foreground">{d.unlimited ? "No limit" : `${d.left} left today`}</p>
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-primary"><BoxIcon className="h-3.5 w-3.5" /> {sizes.length ? "Hobby boxes" : "Your boxes"}</p>
+        {sizes.length > 0 && <p className="text-[11px] text-muted-foreground">{d.unlimited ? "No limit" : `${d.left} left today`}</p>}
       </div>
 
       {mine.length > 0 && (
@@ -66,7 +67,7 @@ export function BoxShelf({ set, kind, balance, available }: { set: CardSetInfo; 
           {mine.map((b) => (
             <li key={b.id} className="flex items-center justify-between gap-2 rounded-xl bg-background/50 px-2.5 py-2">
               <span className="min-w-0">
-                <span className="block truncate text-[13px] font-semibold">Your {b.size}-pack box · {PACK_KIND_LABEL[b.kind]}</span>
+                <span className="block truncate text-[13px] font-semibold">{b.gift ? `Gift box from ${b.gift.from}` : `Your ${b.size}-pack box`} · {b.kind ? PACK_KIND_LABEL[b.kind] : "pick a sport"}</span>
                 <span className="block text-[11px] text-muted-foreground">{b.packs.length} of {b.size} packs left · {b.unsealed ? "opened" : "still sealed"}</span>
               </span>
               <Button type="button" size="sm" className="h-8 shrink-0" onClick={() => { haptic("light"); setOpen(b); }}>{b.unsealed ? "Keep going" : "Open"}</Button>

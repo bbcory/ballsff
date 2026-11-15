@@ -41,6 +41,7 @@ function toGift(r: any): GiftPack {
     createdAt: String(r.created_at ?? ""),
     openedAt: r.opened_at ? String(r.opened_at) : null,
     packId: r.pack_id ? String(r.pack_id) : null,
+    luck: Math.min(10, Math.max(1, Number(r.luck ?? 1) || 1)),
   };
 }
 

@@ -239,6 +239,8 @@ export interface GiftPack {
   createdAt: string;
   openedAt: string | null;
   packId: string | null;
+  /** Juiced odds: every finish above Base is this many times likelier (1 = normal). Gift boxes set it. */
+  luck?: number;
 }
 
 /** "Every card" gifts: any card that rolled below the floor is raised to it. */
