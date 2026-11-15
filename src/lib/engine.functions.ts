@@ -165,11 +165,12 @@ export const refreshPlayerFeed = createServerFn({ method: "POST" })
 
 export const draftState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string }) => d)
+  // board: false for screens that only need the draft's status and picks (the board is heavy).
+  .inputValidator((d: { leagueId: string; board?: boolean }) => ({ leagueId: String(d.leagueId).slice(0, 40), board: d.board !== false }))
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const e = await engine();
-    const [state, board] = await Promise.all([e.getDraftState(data.leagueId), e.getAvailableBoard(data.leagueId, 300)]);
+    const [state, board] = await Promise.all([e.getDraftState(data.leagueId), data.board ? e.getAvailableBoard(data.leagueId, 300) : Promise.resolve([] as Awaited<ReturnType<typeof e.getAvailableBoard>>)]);
     return { ...state, board, now: new Date().toISOString() };
   });
 

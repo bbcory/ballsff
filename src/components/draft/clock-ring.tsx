@@ -6,18 +6,34 @@ export function ClockRing({
   expiresAt,
   secondsPerPick,
   paused,
+  autopicking,
+  skewMs,
 }: {
   expiresAt: string | null;
   secondsPerPick: number;
   paused?: boolean;
+  /** Time ran out and the autopick is being made: show AUTO, not a new countdown. */
+  autopicking?: boolean | undefined;
+  /** Server time minus this phone's time, so a phone whose clock is off still counts down right. */
+  skewMs?: number | undefined;
 }) {
-  const [left, setLeft] = useState(() => remaining(expiresAt));
+  const skew = skewMs ?? 0;
+  const [left, setLeft] = useState(() => remaining(expiresAt, skew));
 
   useEffect(() => {
     if (paused || !expiresAt) return;
-    const t = setInterval(() => setLeft(remaining(expiresAt)), 1000);
+    setLeft(remaining(expiresAt, skew)); // a new clock shows at once, not a second later
+    const t = setInterval(() => setLeft(remaining(expiresAt, skew)), 250);
     return () => clearInterval(t);
-  }, [expiresAt, paused]);
+  }, [expiresAt, paused, skew]);
+
+  if (autopicking && !paused) {
+    return (
+      <span className="relative inline-flex h-[34px] min-w-[34px] shrink-0 items-center justify-center rounded-full border-2 border-destructive px-1 bb-pulse" aria-label="Time's up, autopicking">
+        <span className="text-[8px] font-black uppercase text-destructive">Auto</span>
+      </span>
+    );
+  }
 
   if (paused || !expiresAt) return null;
 
@@ -55,7 +71,7 @@ export function ClockRing({
   );
 }
 
-function remaining(expiresAt: string | null): number {
+function remaining(expiresAt: string | null, skewMs = 0): number {
   if (!expiresAt) return 0;
-  return Math.max(0, (new Date(expiresAt).getTime() - Date.now()) / 1000);
+  return Math.max(0, (new Date(expiresAt).getTime() - (Date.now() + skewMs)) / 1000);
 }

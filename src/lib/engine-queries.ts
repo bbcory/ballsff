@@ -96,15 +96,21 @@ export const playerPoolQuery = (leagueId: string | null, position: string, searc
     staleTime: 60_000,
   });
 
-export const draftStateQuery = (leagueId: string | null) =>
+/**
+ * The league draft's status and picks. withBoard adds the available-player board (heavy):
+ * only the home draft card needs it, and it refreshes slower. Everything else (the pop-up
+ * mounted on every screen, rules, settings) asks without it — every phone in the league
+ * pulling the board every 3 seconds slowed the whole draft down.
+ */
+export const draftStateQuery = (leagueId: string | null, opts: { withBoard?: boolean } = {}) =>
   queryOptions({
-    queryKey: ["engine", "draft", leagueId],
-    queryFn: () => draftState({ data: { leagueId: leagueId! } }),
+    queryKey: ["engine", "draft", leagueId, opts.withBoard ? "board" : "lite"],
+    queryFn: () => draftState({ data: { leagueId: leagueId!, board: Boolean(opts.withBoard) } }),
     enabled: Boolean(leagueId),
     // Fast only while the draft is actually running; otherwise check in once a minute.
     refetchInterval: (q) => {
       const status = (q.state.data as { draft?: { status?: string } | null } | undefined)?.draft?.status;
-      return status === "live" ? 3_000 : 60_000;
+      return status === "live" ? (opts.withBoard ? 10_000 : 4_000) : 60_000;
     },
     staleTime: 0,
   });

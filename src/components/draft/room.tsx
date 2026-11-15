@@ -90,7 +90,11 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const { data: liveData, error: roomError, refetch: refetchRoom, isFetching: roomFetching } = useQuery<DraftRoomState>({
     queryKey: ["draft-room", leagueId],
     retry: 1,
-    queryFn: () => roomFn({ data: { leagueId, board: false, grades: false } }),
+    // A refresh that hangs must fail (and be retried), never block every later one.
+    queryFn: () => Promise.race([
+      roomFn({ data: { leagueId, board: false, grades: false } }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The draft took too long to answer. Retrying…")), 10_000)),
+    ]),
     // Auctions move on short bid clocks, so they refresh faster.
     refetchInterval: (q) => {
       const st = q.state.data?.draft?.status;
@@ -197,29 +201,73 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   );
   const queue = data?.queue ?? [];
 
+  // Refresh without cancelling a refresh already on its way. Cancelling made every new
+  // trigger (each pick, each clock check, from every phone) throw away the one in flight,
+  // so during a busy stretch the room never finished a refresh and showed old picks.
   const invalidate = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] });
+    void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] }, { cancelRefetch: false });
   }, [queryClient, leagueId]);
 
   // Live: any pick, clock change, start or pause in this league refreshes everyone's room
   // right away (not on the next 5-second check).
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
+    const key = ["draft-room", leagueId];
     const bump = () => {
       if (timer) return;
-      timer = setTimeout(() => { timer = null; void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] }); }, 250);
+      timer = setTimeout(() => { timer = null; void queryClient.invalidateQueries({ queryKey: key }, { cancelRefetch: false }); }, 400);
+    };
+    // Put the change on screen straight from the live message (no waiting on a refresh),
+    // then refresh in the background to fill in anything else.
+    const onDraft = (msg: { new?: Record<string, unknown> }) => {
+      const row = msg.new;
+      if (row && row["league_id"] === leagueId) {
+        queryClient.setQueryData<DraftRoomState>(key, (d) => (d && d.draft ? {
+          ...d,
+          draft: {
+            ...d.draft,
+            status: typeof row["status"] === "string" ? (row["status"] as string) : d.draft.status,
+            currentOverallPick: (row["current_overall_pick"] as number | null | undefined) ?? d.draft.currentOverallPick,
+            currentTeamId: (row["current_team_id"] as string | null | undefined) ?? d.draft.currentTeamId,
+            pickExpiresAt: "pick_expires_at" in row ? ((row["pick_expires_at"] as string | null) ?? null) : d.draft.pickExpiresAt,
+          },
+        } : d));
+      }
+      bump();
+    };
+    const onPick = (msg: { new?: Record<string, unknown> }) => {
+      const row = msg.new;
+      const pid = row ? (row["player_id"] as string | null | undefined) : undefined;
+      if (row && typeof row["id"] === "string") {
+        const board = queryClient.getQueryData<{ board: DraftBoardPlayer[] }>(["draft-room-board", leagueId])?.board ?? [];
+        const p = pid ? board.find((b) => b.id === pid) : undefined;
+        queryClient.setQueryData<DraftRoomState>(key, (d) => (d ? {
+          ...d,
+          picks: d.picks.map((x) => (x.id === row["id"] ? {
+            ...x,
+            playerId: pid ?? null,
+            playerName: pid ? p?.name ?? x.playerName : null,
+            position: pid ? p?.position ?? x.position : null,
+            nflTeam: pid ? p?.nflTeam ?? x.nflTeam : null,
+            headshot: pid ? p?.headshot ?? x.headshot : null,
+            isAutopick: Boolean(row["is_autopick"]),
+            pickedAt: (row["picked_at"] as string | null | undefined) ?? x.pickedAt,
+          } : x)),
+        } : d));
+      }
+      bump();
     };
     const channel = supabase
       .channel(`draft-room-${leagueId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "drafts", filter: `league_id=eq.${leagueId}` }, bump)
-      .on("postgres_changes", { event: "*", schema: "public", table: "draft_picks_v2", filter: `league_id=eq.${leagueId}` }, bump)
+      .on("postgres_changes", { event: "*", schema: "public", table: "drafts", filter: `league_id=eq.${leagueId}` }, onDraft)
+      .on("postgres_changes", { event: "*", schema: "public", table: "draft_picks_v2", filter: `league_id=eq.${leagueId}` }, onPick)
       .subscribe();
     return () => { if (timer) clearTimeout(timer); void supabase.removeChannel(channel); };
   }, [leagueId, queryClient]);
 
   // Coming back to the app: refresh at once so you never see old picks.
   useEffect(() => {
-    const onShow = () => { if (document.visibilityState === "visible") void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] }); };
+    const onShow = () => { if (document.visibilityState === "visible") void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] }, { cancelRefetch: false }); };
     document.addEventListener("visibilitychange", onShow);
     window.addEventListener("focus", onShow);
     window.addEventListener("pageshow", onShow);
@@ -257,6 +305,20 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     return () => clearInterval(t);
   }, [live, leagueId, nba, invalidate, !!auction]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Once a pick's clock has run out, keep showing "Auto" for that pick (the server holds
+  // the clock for a few seconds while it makes the autopick; that isn't new time).
+  const [expiredFor, setExpiredFor] = useState<number | null>(null);
+  // Phone clocks can be seconds off: measure against the server's time on each refresh.
+  const serverNow = data?.now ?? null;
+  const skewMs = useMemo(() => (serverNow ? Date.parse(serverNow) - Date.now() : 0), [serverNow]);
+  useEffect(() => {
+    const exp = draft?.pickExpiresAt ? Date.parse(draft.pickExpiresAt) : NaN;
+    const pickNum = draft?.currentOverallPick ?? null;
+    if (!live || pickNum == null || !Number.isFinite(exp) || expiredFor === pickNum) return;
+    const t = setTimeout(() => setExpiredFor(pickNum), Math.max(0, exp - (Date.now() + skewMs)));
+    return () => clearTimeout(t);
+  }, [live, draft?.pickExpiresAt, draft?.currentOverallPick, expiredFor, skewMs]);
+
   // The moment the clock runs out, ask for the autopick (then every 2 s until it lands),
   // instead of waiting for the 15-second check or the server's minute job.
   const expiresAt = draft?.pickExpiresAt ?? null;
@@ -269,7 +331,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     const first = setTimeout(() => {
       fire();
       repeat = setInterval(fire, 2000);
-    }, Math.max(0, due - Date.now()) + 300);
+    }, Math.max(0, due - (Date.now() + skewMs)) + 300);
     return () => { clearTimeout(first); if (repeat) clearInterval(repeat); };
   }, [live, auction, expiresAt, leagueId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -432,7 +494,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             {!draft && <p className="text-sm font-bold leading-tight">Pre-draft</p>}
           </div>
           {draft && !complete && (
-            <ClockRing expiresAt={draft.pickExpiresAt} secondsPerPick={auction ? (auction.player ? auction.bidSeconds : NOMINATION_SECONDS) : draft.secondsPerPick} paused={!live} />
+            <ClockRing expiresAt={draft.pickExpiresAt} secondsPerPick={auction ? (auction.player ? auction.bidSeconds : NOMINATION_SECONDS) : draft.secondsPerPick} paused={!live} autopicking={!auction && expiredFor === draft.currentOverallPick} skewMs={skewMs} />
           )}
           {(data.sport ?? "nfl") === "nfl" && !auction && (
             <ExportBoardButton

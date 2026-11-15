@@ -1445,3 +1445,14 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - Faster: the clock used to sit at 0 for up to 15 seconds (the room only checked every 15 s, the server every minute). Now every open room asks for the autopick the moment the clock hits 0, and again every 2 seconds until it lands. Only one autopick is ever made.
 - Smarter: still your queue first. Otherwise the best player available, with a small nudge toward starting spots you haven't filled (about 1.5 spots on the board per open starter, never a big reach). Superflex counts as a QB spot. Kickers and defenses wait for the last 2 picks, and a position you've already stocked drops back. Rookie drafts stay pure best-available.
 
+## Draft deep audit (Nov 14, 2026, after the draft was moved to next week)
+What made the draft get stuck, slow, or show different things on different screens, and what changed:
+1. Room never finished refreshing (the big one). Every trigger (a pick, the clock check, a live message, coming back to the app, from every phone) cancelled the refresh already on its way and started over. In a busy stretch the room never finished one, so it showed old picks while the home card (a different refresh) was right. Now a refresh in progress is never cancelled, a refresh that hangs gives up after 10 seconds and retries, and picks and clock changes go on screen straight from the live message without waiting for any refresh.
+2. Autopick could jam the draft for good. To claim an expired clock, the server cleared it. If that autopick then died halfway, the draft was left live with no clock, so nothing could ever autopick again (stuck at 0). Now the claim is a 20-second hold. If the autopick dies, the hold runs out and the next check picks. Drafts already stuck like that are picked up again automatically.
+3. Every pick waited on notifications. After saving a pick, the server sent the "on the clock" / "up next" alerts (including the push service) before answering, so "Drafting…" hung. Alerts now go out after the answer.
+4. Each pick made about ten database trips one after another before saving. Those checks now run at the same time.
+5. Every phone in the app (not just the draft room) re-downloaded the full player board every 3 seconds through the draft pop-up. That's now a light status check. Only the home draft card loads the board, every 10 seconds.
+6. The ranked player list was rebuilt or re-read from the database for every autopick. It's now kept in server memory too.
+7. My Team and the draft room shared one cache, so opening one could wipe the other's data (the queue showed "Drafted" with no name). They're separate now.
+8. When time ran out, the clock showed a fresh countdown while the autopick was being made. It now shows AUTO. The countdown also corrects for phones whose clock is a few seconds off.
+

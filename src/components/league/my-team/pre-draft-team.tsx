@@ -44,7 +44,7 @@ export function PreDraftTeam() {
   const saveQueueNfl = useServerFn(saveDraftQueue);
   const hoopsFn = useServerFn(hoopsDraftActionFn);
   const room = useQuery<DraftRoomState>({
-    queryKey: ["draft-room", leagueId],
+    queryKey: ["draft-room-full", leagueId],
     queryFn: () => roomFn({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 15_000,
@@ -93,13 +93,13 @@ export function PreDraftTeam() {
   const daily = room.data?.sport === "nba" || room.data?.sport === "nhl" || room.data?.sport === "mlb";
   const saveQueue = async (ids: string[]) => {
     if (!leagueId) return;
-    qc.setQueryData<DraftRoomState>(["draft-room", leagueId], (d) => (d ? { ...d, queue: ids } : d));
+    qc.setQueryData<DraftRoomState>(["draft-room-full", leagueId], (d) => (d ? { ...d, queue: ids } : d));
     try {
       if (daily) await hoopsFn({ data: { leagueId, action: { kind: "queue", playerIds: ids } } });
       else await saveQueueNfl({ data: { leagueId, playerIds: ids } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save your queue.");
-      void qc.invalidateQueries({ queryKey: ["draft-room", leagueId] });
+      void qc.invalidateQueries({ queryKey: ["draft-room-full", leagueId] });
     }
   };
 

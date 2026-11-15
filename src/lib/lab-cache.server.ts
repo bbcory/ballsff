@@ -5,6 +5,13 @@
  * while a rebuild runs in the background.
  */
 const inflight = new Map<string, Promise<unknown>>();
+/** Copy kept in this server instance too, so repeat reads (every pick in a draft) skip the database. */
+const memory = new Map<string, { value: unknown; builtAt: number }>();
+const MEMORY_MAX = 60;
+function remember(key: string, value: unknown, builtAt: number) {
+  if (memory.size >= MEMORY_MAX) { const first = memory.keys().next().value; if (first !== undefined) memory.delete(first); }
+  memory.set(key, { value, builtAt });
+}
 
 async function db() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -30,6 +37,7 @@ async function durable<T>(key: string, freshMs: number, staleMs: number, build: 
     if (cur) return cur;
     const p = build()
       .then(async (v) => {
+        remember(key, v, Date.now());
         const conn = await db();
         await conn.from("lab_cache").upsert({ key, payload: v, built_at: new Date().toISOString() }, { onConflict: "key" }).then(() => null, () => null);
         return v;
@@ -38,6 +46,8 @@ async function durable<T>(key: string, freshMs: number, staleMs: number, build: 
     inflight.set(key, p);
     return p;
   };
+  const mem = memory.get(key);
+  if (mem && Date.now() - mem.builtAt < freshMs) return mem.value as T;
   try {
     const conn = await db();
     const { data } = await conn.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
@@ -48,6 +58,7 @@ async function durable<T>(key: string, freshMs: number, staleMs: number, build: 
     const srcAt = src?.updated_at ? new Date(src.updated_at).getTime() : 0;
     if (data?.payload && new Date(data.built_at).getTime() >= srcAt) {
       const age = Date.now() - new Date(data.built_at).getTime();
+      remember(key, data.payload, new Date(data.built_at).getTime());
       if (age < freshMs) return data.payload as T;
       if (age < staleMs) {
         void run().catch(() => null);

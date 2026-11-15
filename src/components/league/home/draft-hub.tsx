@@ -39,7 +39,7 @@ function usePersonalOrder(key: string) {
 export function DraftHub() {
   const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
-  const state = useQuery(draftStateQuery(activeLeagueId));
+  const state = useQuery(draftStateQuery(activeLeagueId, { withBoard: true }));
   const queue = useQuery(myDraftQueueQuery(activeLeagueId));
   // Commissioners see who manages each team (username) so they know who still needs to join.
   const owners = useQuery({ ...teamOwnersQuery(activeLeagueId), enabled: Boolean(activeLeagueId && isCommish) });
