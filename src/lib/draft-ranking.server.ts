@@ -17,8 +17,13 @@ export async function rankedNflDraftPool(leagueId: string): Promise<RankedDraftP
   const settings = await getLeagueSettings(leagueId);
   const { currentWeek } = await import("./lineup.server");
   const state = await currentWeek();
-  const key = `draft-board-v4:${leagueId}:${state.season}:${state.week}:${JSON.stringify(settings)}`;
-  return durableLab(key, 60_000, 60_000, async () => {
+  // Keyed on what changes rankings only (not the draft time/clock), and kept fresh for
+  // 30 min / served stale up to a day while it rebuilds: building it is heavy (every
+  // player's values + dynasty board) and a live draft must never wait on it.
+  const { draft: _draft, ...rankingSettings } = settings;
+  void _draft;
+  const key = `draft-board-v5:${leagueId}:${state.season}:${state.week}:${JSON.stringify(rankingSettings)}`;
+  return durableLab(key, 30 * 60_000, 24 * 3600_000, async () => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const players = [];
     for (let page = 0; page < 5; page++) {

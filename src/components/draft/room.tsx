@@ -3,7 +3,7 @@ import { clockLabel } from "@/lib/draft-rules";
 import { askConfirm } from "@/components/confirm-host";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { leagueSettingsQuery } from "@/lib/engine-queries";
+import { leagueSettingsQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { supabase } from "@/integrations/supabase/client";
 import { haptic } from "@/lib/haptics";
 import { useServerFn } from "@tanstack/react-start";
@@ -78,7 +78,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const startAuctionFn = useServerFn(startAuctionDraftFn);
   const auctionFn = useServerFn(auctionActionFn);
   const [openingBid, setOpeningBid] = useState("1");
-  const { isSiteAdmin } = useAuth();
+  const { isSiteAdmin, user } = useAuth();
   const [finishing, setFinishing] = useState(false);
 
   // Around the draft time the waiting room checks every few seconds, so it flips to the
@@ -172,6 +172,25 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     const next = data.picks.find((p) => p.teamId === data.myTeamId && !p.playerId && p.overall > cur);
     return next ? next.overall - cur : null;
   }, [data, draft, auction]);
+
+  // Who's in the room right now (live presence, one entry per team), and owner names.
+  const owners = useQuery(teamOwnersQuery(leagueId));
+  const ownerOf = useMemo(() => new Map((owners.data?.teams ?? []).map((t: { id: string; ownerName?: string | null }) => [t.id, t.ownerName ?? null])), [owners.data]);
+  const [onlineTeams, setOnlineTeams] = useState<Set<string>>(() => new Set());
+  const myTeamForPresence = data?.myTeamId ?? null;
+  useEffect(() => {
+    if (!user) return;
+    const ch = supabase.channel(`draft-presence-${leagueId}`, { config: { presence: { key: user.id } } });
+    ch.on("presence", { event: "sync" }, () => {
+      const st = ch.presenceState<{ teamId: string | null }>();
+      const ids = new Set<string>();
+      for (const k of Object.keys(st)) for (const m of st[k] ?? []) if (m.teamId) ids.add(m.teamId);
+      setOnlineTeams(ids);
+    }).subscribe((status) => {
+      if (status === "SUBSCRIBED") void ch.track({ teamId: myTeamForPresence });
+    });
+    return () => { void supabase.removeChannel(ch); };
+  }, [leagueId, user, myTeamForPresence]);
   const boardById = useMemo(
     () => new Map((data?.board ?? []).map((p) => [p.id, p])),
     [data],
@@ -425,6 +444,23 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
           </button>
         </div>
 
+        {/* Who's here: every team, green when its manager has the room open; the team picking is ringed. */}
+        {draft && !complete && data.teams.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto border-t border-border px-3 py-1.5" data-no-tab-swipe>
+            <span className="num shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">In room {data.teams.filter((t) => onlineTeams.has(t.id)).length}/{data.teams.length}</span>
+            {[...data.teams].sort((a, b) => (a.draftSlot ?? 99) - (b.draftSlot ?? 99)).map((t) => {
+              const on = onlineTeams.has(t.id);
+              const picking = t.id === draft.currentTeamId;
+              return (
+                <span key={t.id} title={`${t.name}${ownerOf.get(t.id) ? ` (${ownerOf.get(t.id)})` : ""}${on ? " · in the room" : ""}`} className={`relative shrink-0 rounded-full ${picking ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""} ${on ? "" : "opacity-40"}`}>
+                  <TeamLogo name={t.name} path={t.logoUrl} size={24} />
+                  <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background ${on ? "bg-success" : "bg-muted-foreground"}`} />
+                </span>
+              );
+            })}
+          </div>
+        )}
+
         {/* The last refresh failed: say so instead of quietly showing old picks. */}
         {roomError && (
           <button type="button" onClick={() => void refetchRoom()} className="flex w-full items-center gap-2 border-t border-warning/40 bg-warning/10 px-3 py-1.5 text-left text-[11px] font-semibold text-warning">
@@ -454,6 +490,8 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
               <p className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-semibold">
                   <span className="text-muted-foreground">On the clock: </span>{onClockTeam.name}
+                  {ownerOf.get(onClockTeam.id) && <span className="text-muted-foreground"> ({ownerOf.get(onClockTeam.id)})</span>}
+                  <span className={`ml-1.5 inline-block h-2 w-2 rounded-full align-middle ${onlineTeams.has(onClockTeam.id) ? "bg-success" : "bg-muted-foreground/40"}`} aria-label={onlineTeams.has(onClockTeam.id) ? "in the room" : "not in the room"} />
                   {auction && <span className="ml-1 font-normal text-muted-foreground">{auction.player ? "nominated" : "is nominating"}</span>}
                 </span>
                 {myNextIn != null && <span className="block text-[11px] font-bold text-primary">{myNextIn === 1 ? "You're up next" : `You pick in ${myNextIn} picks`}</span>}

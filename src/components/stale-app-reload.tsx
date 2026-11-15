@@ -36,7 +36,9 @@ export function StaleAppReload() {
       const away = hiddenAt ? Date.now() - hiddenAt : 0;
       hiddenAt = 0;
       if (busy || away < AWAY_BEFORE_CHECK_MS || Date.now() - last < CHECK_EVERY_MS) return;
-      if (/\/draft|\/mock/.test(location.pathname) || busyOnScreen()) return;
+      // The league draft room keeps everything on the server, so it may reload to a new
+      // version (people stuck on an old build mid-draft saw a different room). Mocks don't.
+      if (/\/mock|\/dynasty-mock/.test(location.pathname) || busyOnScreen()) return;
       busy = true;
       last = Date.now();
       try {

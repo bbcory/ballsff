@@ -292,3 +292,60 @@ export async function getCustomMockBoard(settings: LeagueSettings, mode: "dynast
     });
   });
 }
+
+/**
+ * The live draft room's player list. The heavy part (every player's values, form, byes)
+ * is built once and cached for the whole draft (15 min fresh, served stale while it
+ * rebuilds); each request only drops players already on rosters. If building fails, a
+ * plain ranked list from the database is returned instead of nothing.
+ */
+export async function getRoomBoard(leagueId: string, limit = 400): Promise<DraftBoardPlayer[]> {
+  const conn = await db();
+  const { data: dr } = await conn.from("drafts").select("kind").eq("league_id", leagueId).maybeSingle();
+  if (dr?.kind === "rookie") return getEnrichedBoard(leagueId, limit);
+  const [settings, state] = await Promise.all([getLeagueSettings(leagueId), currentWeek()]);
+  const { draft: _d, ...rankingSettings } = settings;
+  void _d;
+  const key = `room-board-v1:${leagueId}:${state.season}:${state.week}:${JSON.stringify(rankingSettings)}`;
+  let all: DraftBoardPlayer[] = [];
+  try {
+    const { durableLab } = await import("./lab-cache.server");
+    all = await durableLab(key, 15 * 60_000, 24 * 3600_000, () => getEnrichedBoard(leagueId, 700, true));
+  } catch (e) {
+    console.error("room board build", e);
+  }
+  if (!all.length) all = await basicBoard(700);
+  const { data: taken } = await conn.from("roster_spots").select("player_id").eq("league_id", leagueId);
+  const gone = new Set((taken ?? []).map((r) => r.player_id as string));
+  return all.filter((p) => !gone.has(p.id)).slice(0, limit);
+}
+
+/** Last resort: active fantasy players by rank, straight from the database. */
+async function basicBoard(limit: number): Promise<DraftBoardPlayer[]> {
+  const conn = await db();
+  const { data } = await conn
+    .from("nfl_players")
+    .select("id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank, age")
+    .eq("is_fantasy", true).eq("is_active", true).in("position", ["QB", "RB", "WR", "TE", "K", "DEF"])
+    .order("ppr_rank", { ascending: true, nullsFirst: false })
+    .limit(limit);
+  return (data ?? []).map((p, i) => ({
+    id: p.id as string,
+    name: (p.full_name as string) ?? "",
+    position: normalizeGroup((p.position as string) ?? ""),
+    nflTeam: ((p.nfl_team as string | null) ?? "").toUpperCase(),
+    injury: (p.injury_status as string | null) ?? "",
+    headshot: (p.headshot_url as string | null) ?? null,
+    rank: (p.ppr_rank as number | null) ?? i + 1,
+    adp: null,
+    proj: 0,
+    vor: 0,
+    tier: 4,
+    tierLabel: "Depth",
+    bye: null,
+    form: [],
+    rookieLabel: null,
+    age: (p.age as number | null) ?? null,
+  }));
+}
+

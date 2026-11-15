@@ -1436,3 +1436,8 @@ For Cory's dynasty startup drafting Sunday of Week 11 (Thursday game already pla
 - Your turn is obvious: a full-width gold "YOUR PICK" bar. When it isn't your turn: "On the clock: <team>" and "You pick in N picks" / "You're up next".
 - The Reset button (labeled, red) is in the draft room for commissioners: during a draft, if it's stuck, and after it's finished. It erases the picks, takes drafted players off rosters and goes back to the draft setup. Not for rookie drafts or basketball.
 
+## Draft night fixes, round 5 (Nov 14, 2026)
+- Empty player list ("No players match") and slow picks: building the player list (every player's values and dynasty ranks) was redone about every minute and was too slow for the server during the draft. Autopick uses the same list. Now it's built once and kept for the whole draft (the ranking cache no longer resets when the draft time or clock changes), each request just drops rostered players, and if building ever fails a plain ranked list from the database shows instead of nothing.
+- Who's in the room: a row of every team under the clock bar, green dot = that manager has the draft open, faded = not, and a gold ring on the team picking. "In room 7/12". The on-the-clock line shows the owner's name and whether they're in.
+- People sitting in the draft room on an old version now get the new version when they come back to the app (the draft room used to be skipped). Mocks still never reload.
+

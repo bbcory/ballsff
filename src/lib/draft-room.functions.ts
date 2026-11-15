@@ -212,7 +212,8 @@ export const getDraftRoomBoard = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40) }))
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
-    return { board: await getEnrichedBoard(data.leagueId, 400) };
+    const { getRoomBoard } = await import("./draft-board.server");
+    return { board: await getRoomBoard(data.leagueId, 400) };
   });
 
 /** Team grades for the Team tab (heavy), only while that tab is open. */
