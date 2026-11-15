@@ -2708,3 +2708,43 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
   60% { opacity: 1; transform: scale(1.12); filter: blur(0); }
   100% { opacity: 1; transform: scale(1); }
 }
+
+/* In-app notification banner (components/notifications/notification-banner.tsx). */
+@keyframes bbNotifIn {
+  from { transform: translateY(-120%) scale(0.96); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes bbNotifTimer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [style*="bbNotifIn"] { animation: none !important; }
+}
+
+/* Small pop-up messages (sonner), restyled to match the notification banner. */
+[data-sonner-toast][data-styled="true"] {
+  border-radius: 18px !important;
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent) !important;
+  background: color-mix(in oklab, var(--surface) 94%, transparent) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.75) !important;
+  padding: 12px 14px !important;
+  gap: 10px !important;
+  font-size: 13.5px !important;
+}
+[data-sonner-toast] [data-title] { font-weight: 600; color: var(--foreground); }
+[data-sonner-toast] [data-description] { color: var(--muted-foreground) !important; }
+[data-sonner-toast] [data-icon] {
+  width: 28px !important; height: 28px !important; margin: 0 !important;
+  display: grid; place-items: center; border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) 15%, transparent);
+  color: var(--primary);
+}
+[data-sonner-toast] [data-icon] svg { width: 15px; height: 15px; }
+[data-sonner-toast][data-type="success"] [data-icon] { background: color-mix(in oklab, var(--success) 16%, transparent); color: var(--success); }
+[data-sonner-toast][data-type="error"] [data-icon] { background: color-mix(in oklab, var(--destructive) 16%, transparent); color: var(--destructive); }
+[data-sonner-toast][data-type="warning"] [data-icon] { background: color-mix(in oklab, var(--warning) 16%, transparent); color: var(--warning); }
+[data-sonner-toast][data-type="success"] { box-shadow: inset 0 1px 0 color-mix(in oklab, var(--success) 45%, transparent), 0 16px 40px -14px rgba(0,0,0,0.75) !important; }
+[data-sonner-toast][data-type="error"] { box-shadow: inset 0 1px 0 color-mix(in oklab, var(--destructive) 50%, transparent), 0 16px 40px -14px rgba(0,0,0,0.75) !important; }

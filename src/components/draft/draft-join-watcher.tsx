@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Radio } from "lucide-react";
+import { NotifIcon } from "@/components/notifications/notif-icon";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
@@ -119,18 +120,23 @@ export function DraftJoinWatcher() {
   const live = liveElsewhere(leagues, now, inRoomFor);
   const first = live[0];
   if (!first) return null;
+  // Same look as the in-app notification banner, pinned while the draft you left is live.
   return (
-    <button
-      type="button"
-      onClick={() => void navigate({ to: "/draft", search: { league: first.leagueId } })}
-      className="fixed inset-x-3 top-[max(0.5rem,var(--safe-top))] z-[95] flex items-center gap-2 rounded-2xl border border-primary/50 bg-surface-1/95 px-3 py-2.5 text-left shadow-lg backdrop-blur"
-    >
-      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-destructive bb-pulse" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-bold">{first.name} draft is live</span>
-        <span className="block text-[11px] text-muted-foreground">Tap to go back to the draft room</span>
-      </span>
-      <span className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">Join</span>
-    </button>
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[95] flex justify-center px-3 pt-[calc(var(--safe-top,0px)+8px)]">
+      <button
+        type="button"
+        onClick={() => void navigate({ to: "/draft", search: { league: first.leagueId } })}
+        className="pointer-events-auto relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-[22px] border border-border/80 bg-surface/95 px-3.5 py-3 text-left shadow-[0_18px_50px_-12px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+      >
+        <span aria-hidden className="absolute inset-x-6 top-0 h-px bg-destructive opacity-70" />
+        <NotifIcon icon="list" tone="live" size={40} pulse />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-destructive">Draft · live</span>
+          <span className="block truncate text-[15px] font-semibold text-foreground">{first.name}</span>
+          <span className="block text-[12px] text-muted-foreground">Your draft is running. Tap to go back in.</span>
+        </span>
+        <span className="shrink-0 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground">Join</span>
+      </button>
+    </div>
   );
 }

@@ -1474,3 +1474,10 @@ What made the draft get stuck, slow, or show different things on different scree
 ## Gift box "juiced" switch (Nov 15, 2026)
 - The Gift box screen has a "Show that it's juiced" switch (on by default). On: the box gets a neon JUICED starburst sticker (front and lid, with "3× ODDS"), the back lists the boosted odds, and the pop-up, box opening and Your boxes show a glowing JUICED tag. Off: the box looks like a normal box and the better odds still apply as a surprise. Migration 0245 (pack_boxes.juiced).
 
+## Notifications redesign (Nov 15, 2026)
+- New: when a notification comes in while you're in the app, a banner slides down from the top. It shows a colored category icon, the label (Trade, Draft, Matchup, Gift, Chat, News…), the title and a two-line body, with a thin timer line. Tap to open it (marks it read), swipe up or tap ✕ to dismiss, or it goes away after 6 seconds. Several at once show "+2 more" and play one after another. It's skipped if you're already on the screen it points to. Before, nothing showed in the app except the badge number.
+- Activity list (inbox): each row has the same category icon and colored label with the time ("Trade · 4m"). Unread rows are tinted with a dot on the icon, and read rows fade back.
+- Small pop-up messages ("Added to your queue", errors): rounder, frosted, with a tinted round icon (green check, red !, gold info) to match.
+- "Draft is live" bar: same banner style, with a red live dot and a Join button.
+- Shared styling in lib/notification-style.ts (tested) and components/notifications/notif-icon.tsx.
+

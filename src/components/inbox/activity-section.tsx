@@ -6,6 +6,8 @@ import { Bell } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { LoadingLine } from "@/components/loading";
+import { NotifIcon, TONE_CLASS } from "@/components/notifications/notif-icon";
+import { notifStyle, shortAgo, splitPath } from "@/lib/notification-style";
 
 export type ActivityRow = {
   id: string;
@@ -33,14 +35,6 @@ export function useActivity() {
       return (data ?? []) as ActivityRow[];
     },
   });
-}
-
-function ago(iso: string) {
-  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 1) return "now";
-  if (m < 60) return `${m}m`;
-  const h = Math.round(m / 60);
-  return h < 24 ? `${h}h` : `${Math.round(h / 24)}d`;
 }
 
 type ActivityFilter = "all" | "league" | "trades" | "chat" | "games" | "news" | "cards";
@@ -104,14 +98,23 @@ export function ActivitySection() {
         <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto border-t border-border">
           {list.map((r) => (
             <li key={r.id}>
-              <Link to={(r.path ?? "/").split("?")[0] || "/"} search={((r.path ?? "").includes("?") ? Object.fromEntries(new URLSearchParams((r.path ?? "").split("?")[1] ?? "")) : {}) as never} onClick={() => { if (!r.read_at) void markOne(r.id); }} className="flex gap-3 px-4 py-3">
-                <span className={`mt-1.5 size-2 shrink-0 rounded-full ${r.read_at ? "bg-transparent" : "bg-primary"}`} />
-                <div className="min-w-0 flex-1">
-                  <p className={`truncate text-sm ${r.read_at ? "text-muted-foreground" : "font-semibold"}`}>{r.title}</p>
-                  <p className="line-clamp-2 text-xs text-muted-foreground">{r.body}</p>
-                </div>
-                <span className="shrink-0 text-[10px] text-muted-foreground">{ago(r.created_at)}</span>
-              </Link>
+              {(() => {
+                const st = notifStyle(r.category, r.title);
+                const { to, search } = splitPath(r.path);
+                return (
+                  <Link to={to} search={search as never} onClick={() => { if (!r.read_at) void markOne(r.id); }} className={`flex gap-3 px-4 py-3 transition-colors ${r.read_at ? "" : "bg-primary/[0.04]"}`}>
+                    <span className={r.read_at ? "opacity-60" : ""}><NotifIcon icon={st.icon} tone={st.tone} size={34} pulse={!r.read_at} /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em]">
+                        <span className={r.read_at ? "text-muted-foreground" : TONE_CLASS[st.tone].text}>{st.label}</span>
+                        <span className="text-muted-foreground">· {shortAgo(r.created_at)}</span>
+                      </p>
+                      <p className={`truncate text-sm ${r.read_at ? "text-muted-foreground" : "font-semibold text-foreground"}`}>{r.title}</p>
+                      {r.body && <p className="line-clamp-2 text-xs text-muted-foreground">{r.body}</p>}
+                    </div>
+                  </Link>
+                );
+              })()}
             </li>
           ))}
           {filteredTotal > shown && (
