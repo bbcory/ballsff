@@ -614,11 +614,6 @@ export const unsealBoxFn = createServerFn({ method: "POST" })
 
 /* ---------------------------------------------------------- gift boxes */
 
-async function requireAdmin(context: { supabase: unknown; userId: string }) {
-  const { data: isAdmin } = await (context.supabase as any).rpc("has_role", { _user_id: context.userId, _role: "admin" });
-  if (!isAdmin) throw new Error("Site admin only.");
-}
-
 /** Site admin: who's in a league, plus recent gift box sends. */
 export const giftBoxSetupFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

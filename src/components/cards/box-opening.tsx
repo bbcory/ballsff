@@ -292,7 +292,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
                 onClick={() => { haptic("medium"); tick(0.1); setKind(c.kind); setPhase("sealed"); }}
                 className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.06] p-2.5 text-left transition-transform active:scale-[0.98]"
               >
-                <PackThumb spec={packSpec(set, c.kind)} width={44} />
+                <PackThumb spec={boxSpec(set, c.kind, box.size, box.hit, luck)} width={44} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-xl uppercase leading-none">{c.label}</span>
                   <span className="block text-[11px] text-white/55">{c.sub}</span>
