@@ -7,6 +7,7 @@
  * the body adds the one detail that makes someone act. No raw IDs, no essays.
  */
 import { sendPushToUsers, type PushMessage } from "./push.server";
+import { notifStyle } from "./notification-style";
 import { BURST_WINDOW_MS, QUIET_HOURS_BYPASS, URGENT_CATEGORIES, allowPush, deliveryFor, digestMessage, groupByUser, inQuietWindow, localHour } from "./notify-burst";
 
 export type NotifyCategory =
@@ -149,7 +150,7 @@ export async function notify(
   if (feed.length === 0) return { sent: 0 };
   const pushTo = await underBurstCap(push, category);
   // Send first, so a push that didn't go out isn't counted against the anti-spam cap.
-  const result = pushTo.length > 0 ? await sendPushToUsers(pushTo, { ...deliveryFor(category, message.path), ...message }) : { sent: 0 };
+  const result = pushTo.length > 0 ? await sendPushToUsers(pushTo, { ...deliveryFor(category, message.path), subtitle: notifStyle(category, message.title).label, ...message }) : { sent: 0 };
   const delivered = result.sent > 0 ? new Set(pushTo) : new Set<string>();
   await saveFeed(feed.map((user_id) => ({ user_id, category, title: message.title, body: message.body, ...(message.path ? { path: message.path } : {}), pushed: delivered.has(user_id) })));
   return result;
@@ -180,7 +181,7 @@ export async function notifyDigest(
   for (const user of pushTo) {
     const msg = digestMessage(grouped.get(user) ?? [], label);
     if (!msg) continue;
-    const res = await sendPushToUsers([user], { ...deliveryFor(category, msg.path), ...msg });
+    const res = await sendPushToUsers([user], { ...deliveryFor(category, msg.path), subtitle: notifStyle(category, msg.title).label, ...msg });
     sent += res.sent;
   }
   return { sent };

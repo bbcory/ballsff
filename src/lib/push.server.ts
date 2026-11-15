@@ -21,7 +21,13 @@ export interface PushMessage {
   collapseKey?: string;
   /** iOS: show through Focus modes. */
   timeSensitive?: boolean;
+  /** Small line under the title on iOS ("Trade", "Draft", "Gift"), matching the in-app banner label. */
+  subtitle?: string;
 }
+
+/** Android: the new BB logo as the notification's large icon, and the gold accent. iOS always uses the installed app's icon. */
+const ANDROID_LARGE_ICON = "https://bbsports.app/brand/icon-192.png";
+const ANDROID_ACCENT = "FFF5B301";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -66,6 +72,9 @@ async function sendOneSignal(
     include_subscription_ids: subscriptionIds,
     headings: { en: message.title },
     contents: { en: message.body },
+    ...(message.subtitle ? { subtitle: { en: message.subtitle } } : {}),
+    large_icon: ANDROID_LARGE_ICON,
+    android_accent_color: ANDROID_ACCENT,
     ...(message.path
       ? { data: { path: message.path }, app_url: `bbsports:/${message.path}` }
       : {}),

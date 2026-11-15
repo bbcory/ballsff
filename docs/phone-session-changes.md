@@ -1481,3 +1481,7 @@ What made the draft get stuck, slow, or show different things on different scree
 - "Draft is live" bar: same banner style, with a red live dot and a Join button.
 - Shared styling in lib/notification-style.ts (tested) and components/notifications/notif-icon.tsx.
 
+## Push notifications look (Nov 15, 2026)
+- The old logo on phone notifications comes from the app icon in the installed app build (iOS always uses the app icon; nothing in a push can change it). Fix: upload the new icon (public/brand/icon-1024.png) in Median App Studio → App icon, plus the Android notification icon under Native Plugins → OneSignal, rebuild, and ship the update. Some iPhones keep the old icon on notifications until they restart (known iOS cache issue).
+- Code: every push now carries a small subtitle line on iPhone matching the in-app label (Trade, Draft, Matchup, Gift…). On Android it shows the new BB logo as the large icon with the gold accent color.
+
