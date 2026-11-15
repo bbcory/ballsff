@@ -1189,7 +1189,7 @@ export async function autopickFor(leagueId: string, teamId: string) {
   // Best player available, nudged a little toward open starting spots (never a big reach);
   // kickers/defenses wait for the end; a stocked position drops back. Rookie drafts: pure BPA.
   const slots = draft?.kind === "rookie" ? [] : (await getLeagueSettings(leagueId).catch(() => null))?.slots ?? [];
-  const pick = autopickChoice(board, { counts, starters: starterNeeds(slots), picksLeft: picksLeft ?? 0, legal, soft: rules.soft });
+  const pick = autopickChoice(board as { id: string; position: string }[], { counts, starters: starterNeeds(slots), picksLeft: picksLeft ?? 0, legal, soft: rules.soft });
   if (!pick) throw new Error("No legal player left to autopick.");
   return makePick({ leagueId, teamId, playerId: pick.id, isAutopick: true });
 }
