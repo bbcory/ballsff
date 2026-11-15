@@ -7592,10 +7592,16 @@ export type Database = {
         Row: {
           created_at: string
           day: string
-          hit: string
+          gift_from: string | null
+          gift_from_name: string
+          hit: string | null
           id: string
-          kind: string
+          kind: string | null
+          league_id: string | null
+          luck: number
+          note: string
           price: number
+          seen_at: string | null
           set_id: string | null
           size: number
           unsealed_at: string | null
@@ -7604,10 +7610,16 @@ export type Database = {
         Insert: {
           created_at?: string
           day?: string
-          hit: string
+          gift_from?: string | null
+          gift_from_name?: string
+          hit?: string | null
           id?: string
-          kind: string
+          kind?: string | null
+          league_id?: string | null
+          luck?: number
+          note?: string
           price: number
+          seen_at?: string | null
           set_id?: string | null
           size: number
           unsealed_at?: string | null
@@ -7616,10 +7628,16 @@ export type Database = {
         Update: {
           created_at?: string
           day?: string
-          hit?: string
+          gift_from?: string | null
+          gift_from_name?: string
+          hit?: string | null
           id?: string
-          kind?: string
+          kind?: string | null
+          league_id?: string | null
+          luck?: number
+          note?: string
           price?: number
+          seen_at?: string | null
           set_id?: string | null
           size?: number
           unsealed_at?: string | null
@@ -7636,6 +7654,7 @@ export type Database = {
           floor: string | null
           id: string
           kind: string | null
+          luck: number
           note: string
           opened_at: string | null
           pack_id: string | null
@@ -7652,6 +7671,7 @@ export type Database = {
           floor?: string | null
           id?: string
           kind?: string | null
+          luck?: number
           note?: string
           opened_at?: string | null
           pack_id?: string | null
@@ -7668,6 +7688,7 @@ export type Database = {
           floor?: string | null
           id?: string
           kind?: string | null
+          luck?: number
           note?: string
           opened_at?: string | null
           pack_id?: string | null
