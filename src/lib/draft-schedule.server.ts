@@ -51,25 +51,34 @@ export async function sweepDraftSchedules(now = Date.now()) {
       continue;
     }
     if (sport !== "nfl" || !d.draft.auto_start) continue;
-    if (await startScheduledDraft(d.leagueId, at)) started++;
+    if ((await startScheduledDraft(d.leagueId, at)).started) started++;
   }
   return { checked: rows?.length ?? 0, sent, started };
 }
 
 
 /** Start a scheduled draft once (claimed per draft time). Returns whether this call started it. */
-async function startScheduledDraft(leagueId: string, at: string): Promise<boolean> {
+async function startScheduledDraft(leagueId: string, at: string): Promise<{ started: boolean; error?: string }> {
   const n = await import("./notify.server");
+  const claim = `draft-autostart:${leagueId}:${at}`;
   // Claim the start so the job and members' apps can't both start it.
-  if (!(await n.once(`draft-autostart:${leagueId}:${at}`))) return false;
+  if (!(await n.once(claim))) return { started: false };
   try {
     const { getLeagueSettings, startDraft } = await import("./engine.server");
+    const { minDraftRounds } = await import("./league-settings");
     const st = await getLeagueSettings(leagueId);
-    await startDraft(leagueId, st.draft.rounds, st.draft.seconds_per_pick);
-    return true;
+    // Same rounds the setup screen shows: never fewer than starters + bench (an older saved
+    // round count below that made the start fail every time).
+    const rounds = Math.max(minDraftRounds(st.slots), st.draft.rounds);
+    await startDraft(leagueId, rounds, st.draft.seconds_per_pick);
+    return { started: true };
   } catch (e) {
-    await n.notifyDraftAutoStartFailed({ leagueId, at, reason: e instanceof Error ? e.message : "Something went wrong." }).catch(() => null);
-    return false;
+    const reason = e instanceof Error ? e.message : "Something went wrong.";
+    console.error("draft auto-start", leagueId, reason);
+    // Let the next check try again instead of giving up for good.
+    await supabaseAdmin.from("notification_log").delete().eq("dedupe_key", claim).then(() => null, () => null);
+    await n.notifyDraftAutoStartFailed({ leagueId, at, reason }).catch(() => null);
+    return { started: false, error: reason };
   }
 }
 
@@ -78,7 +87,7 @@ async function startScheduledDraft(leagueId: string, at: string): Promise<boolea
  * Starts the draft if it's set to start automatically, the time has come (within 30 min)
  * and it hasn't started. Safe to call often — the start is claimed once per draft time.
  */
-export async function nudgeScheduledDraft(leagueId: string, now = Date.now()): Promise<{ started: boolean }> {
+export async function nudgeScheduledDraft(leagueId: string, now = Date.now()): Promise<{ started: boolean; error?: string }> {
   const db = supabaseAdmin;
   const [{ data: row }, { data: lg }, { data: dr }] = await Promise.all([
     db.from("league_settings").select("draft_json").eq("league_id", leagueId).maybeSingle(),
@@ -90,5 +99,5 @@ export async function nudgeScheduledDraft(leagueId: string, now = Date.now()): P
   if (!at || !draft.auto_start || (lg?.sport ?? "nfl") !== "nfl") return { started: false };
   if (reminderDue(Date.parse(at), now) !== "start") return { started: false };
   if (draftBegunFor(dr as { status?: string | null; kind?: string | null; started_at?: string | null } | null, at)) return { started: false };
-  return { started: await startScheduledDraft(leagueId, at) };
+  return startScheduledDraft(leagueId, at);
 }

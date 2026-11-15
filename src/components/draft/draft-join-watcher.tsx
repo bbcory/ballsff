@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Radio } from "lucide-react";
+import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
@@ -52,6 +53,7 @@ export function DraftJoinWatcher() {
   // Backup for the server's minute job: when a draft time has come and the draft hasn't
   // started, ask the server to start it (it only does if "Start automatically" is on).
   const nudged = useRef<Record<string, number>>({});
+  const errShown = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!user) return;
     for (const l of leagues) {
@@ -59,7 +61,13 @@ export function DraftJoinWatcher() {
       if (now - (nudged.current[l.leagueId] ?? 0) < 15_000) continue;
       nudged.current[l.leagueId] = now;
       void nudgeScheduledDraftFn({ data: { leagueId: l.leagueId } })
-        .then((r) => { if (r.started) void q.refetch(); })
+        .then((r) => {
+          if (r.started) void q.refetch();
+          else if (r.error && !errShown.current.has(`${l.leagueId}:${r.error}`)) {
+            errShown.current.add(`${l.leagueId}:${r.error}`);
+            toast.error(`${l.name}: the draft couldn't start by itself. ${r.error}`, { duration: 12_000 });
+          }
+        })
         .catch(() => null);
     }
   }, [user, leagues, now]); // eslint-disable-line react-hooks/exhaustive-deps
