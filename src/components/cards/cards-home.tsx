@@ -17,6 +17,7 @@ import { tradeBadgeQuery } from "@/lib/card-trades-queries";
 import { packBadgeQuery } from "@/lib/packs-queries";
 import { PlayerCardArt, specFromCard } from "./card-art-view";
 import { PackArt } from "./set-card-art";
+import { LaunchClaimBanner } from "@/components/launch/launch-popup";
 
 export function CardsHome() {
   const { user } = useAuth();
@@ -48,6 +49,7 @@ export function CardsHome() {
 
   return (
     <div className="space-y-3">
+      <LaunchClaimBanner />
       {/* Today's pack, on the table. */}
       <section className="relative overflow-hidden rounded-2xl border border-border bg-surface-1">
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(70% 80% at 50% 0%, color-mix(in oklab, ${color} 26%, transparent), transparent 70%)` }} />

@@ -57,7 +57,7 @@ describe("admin search index", () => {
   const ROUTES = new Set(["/admin", "/admin/health", "/admin/engagement", "/admin/baller", "/admin/people", "/admin/feedback", "/admin/honors", "/admin/notifications",
     "/admin/leagues", "/admin/league-history", "/admin/cards", "/admin/creator", "/admin/trade-lab", "/admin/rank-gaps", "/admin/whats-new", "/admin/brackets", "/admin/store",
     "/cards", "/rank-board", "/nba-rank-board", "/dynasty-rankings", "/archive", "/formulas", "/bb-score", "/projection-accuracy"]);
-  const OPENS = /^(admin-section:(leagues|sync|projections|rankings|app)|pack-settings|pack-boosts|pack-gifts|trade-controls|creator-tab:(calendar|home|rankings|review|queue|content|intel|history|library))$/;
+  const OPENS = /^(admin-section:(leagues|sync|projections|rankings|app)|pack-settings|pack-boosts|pack-gifts|launch-popup|trade-controls|creator-tab:(calendar|home|rankings|review|queue|content|intel|history|library))$/;
   it("has unique ids", () => {
     expect(new Set(ADMIN_SEARCH_INDEX.map((e) => e.id)).size).toBe(ADMIN_SEARCH_INDEX.length);
   });

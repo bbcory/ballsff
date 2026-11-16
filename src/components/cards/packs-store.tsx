@@ -39,6 +39,8 @@ import { haptic } from "@/lib/haptics";
 import { PackArt, packSpec } from "./set-card-art";
 import { PackOpening, type PackResult } from "./pack-opening";
 import { LookLabEntry } from "./look-lab";
+import { LaunchAdminEntry } from "@/components/launch/launch-admin";
+import { LaunchClaimBanner } from "@/components/launch/launch-popup";
 import { BoxShelf } from "./box-shelf";
 import { openRarityGuide } from "./rarity-guide";
 import { AdminOddsSheet } from "./admin-odds";
@@ -361,7 +363,13 @@ export function PacksStore() {
   return (
     <div className="space-y-4">
       {isSiteAdmin && <AdminPackLimits set={set ?? null} />}
-      {isSiteAdmin && <LookLabEntry set={set ?? null} />}
+      {isSiteAdmin && (
+        <div className="grid grid-cols-2 gap-1.5">
+          <LookLabEntry set={set ?? null} />
+          <LaunchAdminEntry />
+        </div>
+      )}
+      <LaunchClaimBanner />
       {set && typeTabs.length > 1 && (
         <div className="grid gap-1 rounded-2xl border border-border bg-surface-2/70 p-1" style={{ gridTemplateColumns: `repeat(${typeTabs.length}, minmax(0, 1fr))` }}>
           {typeTabs.map((t) => {
