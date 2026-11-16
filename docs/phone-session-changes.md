@@ -1540,3 +1540,9 @@ What made the draft get stuck, slow, or show different things on different scree
 - Seals keep their printed detail under the stamped metal (they were blank discs in rounds 1 and 2).
 - The lab has a Sample switch (Chase, Allen, SGA) to judge finishes in orange, blue and light blue team colors.
 - Decided for the build: opening backdrop is the break table in a card shop; the whole Cards section gets reworked in the same build.
+
+## Look Lab: test opening at the Break Table (Nov 16, 2026)
+- Look Lab has a "Test the opening" button. It runs the new opening with a made-up pack: no pack is spent, nothing is rolled on the server, nothing is added to a collection. A "Best card" row forces the top card (Etch, Stained Glass, Nebula, Gold, Molten, Apex, Black 1/1) or uses the real odds.
+- The sequence: the pack drops onto a mat under a lamp in a blurred card shop; pull across the top to rip it (it finishes itself past about 40%, springs back before that); the cards slide out as a face-down stack tipped back so the edges show (white core, black core, gold edge) with a line telling you what the edges mean; tap to turn the top card; numbered cards lift face down first while the lamp dims, turn in stops, then a stamp presses the serial plate onto the card; Apex and Black 1/1 take the room fully dark and spin; each card slides to the edge of the mat; the pull ends with the best card up top and the rest fanned below.
+- Code: components/cards/break-table.ts is a plain class (no React) so every beat can be stepped and screenshotted offline; components/cards/opening-lab.tsx mounts it. The pack itself is still the live wrapper art. Boxes, the store shelf and the Cards section are not rebuilt yet.
+- Checked offline: every beat rendered through the real card code (drop, tear, stack, Base/Prism/Gold/Black reveals, stamp, spread). Not checked: feel, timing, sound and haptics on a phone.
