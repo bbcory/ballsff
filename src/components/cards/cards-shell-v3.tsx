@@ -74,14 +74,14 @@ export function CardsShellV3({ view, title, children, tabs = true }: { view: Car
       preloadRoom();
       if (view === "home") return; // Cards Home builds the full room itself
       void Promise.all([import("./room/room-cache"), import("./room/pack-opening-3d")]).then(([cache, p]) => {
-        cache.prewarmRoom(`basic:${user.id}:${set.id}`, p.basicRoomData(set, profile?.display_name || profile?.username || "You", favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team)));
+        cache.prewarmRoom(`basic:${user.id}:${set.design}:${set.number}`, p.basicRoomData(set, profile?.display_name || profile?.username || "You", favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team)));
       }).catch(() => null);
     };
     const w = window as Window & { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) { const id = w.requestIdleCallback(run, { timeout: 2500 }); return () => w.cancelIdleCallback?.(id); }
     const id = window.setTimeout(run, 900);
     return () => window.clearTimeout(id);
-  }, [user?.id, set?.id, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, set?.design, set?.number, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cards opens on Home in the preview, unless the link asked for a screen.
   useEffect(() => {

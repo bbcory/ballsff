@@ -48,7 +48,7 @@ export default function BoxStage3D({ set, spec, count, unsealed, dim, apiRef, on
     let box: RoomBox | null = null;
     // When a pack opening hands the room back, take the camera and lights back too.
     const back = (h: RoomHub) => { h.setOpening(true, true); box?.resume(); };
-    const hub: RoomHub = acquireRoom(`${user?.id ?? "anon"}:${set.id}`, basicRoomData(set, name, teams), root, { onStation: () => undefined, onReady: () => back(hub) }, true);
+    const hub: RoomHub = acquireRoom(`${user?.id ?? "anon"}:${set.design}:${set.number}`, basicRoomData(set, name, teams), root, { onStation: () => undefined, onReady: () => back(hub) }, true);
     hub.setOpening(true, true);
     box = new RoomBox(hub.openingHost(), {
       spec, count, unsealed,

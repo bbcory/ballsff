@@ -25,7 +25,7 @@ import type { RoomData, RoomHub } from "./room-hub";
 import { RoomOpening } from "./room-opening";
 
 /** A room with only what an opening needs: your set, your name, your teams. */
-export function basicRoomData(set: CardSetInfo, name: string, teams: RoomData["teams"]): RoomData {
+export function basicRoomData(set: Pick<CardSetInfo, "design" | "name" | "number" | "color">, name: string, teams: RoomData["teams"]): RoomData {
   const idx = Math.max(0, LAB_SETS.findIndex((x) => x.design === set.design));
   return {
     set: { design: set.design, name: set.name, number: set.number, color: set.color },
@@ -96,7 +96,7 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
     if (!root) return;
     const name = profile?.display_name || profile?.username || "You";
     const teams = favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team);
-    const h = acquireRoom(`${user?.id ?? "anon"}:${set.id}`, basicRoomData(set, name, teams), root, { onStation: () => undefined, reduced }, true);
+    const h = acquireRoom(`${user?.id ?? "anon"}:${set.design}:${set.number}`, basicRoomData(set, name, teams), root, { onStation: () => undefined, reduced }, true);
     h.setOpening(true, true);
     setHub(h);
     return () => { h.setOpening(false, true); releaseRoom(h, root); };

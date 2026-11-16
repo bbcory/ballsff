@@ -10,7 +10,10 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CARD_H, CARD_W, paintCard, paintSetCard, type CardArtSpec, type SetCardArtSpec } from "@/lib/card-art";
-import { drawExpansion, drawFoil, drawGem, expansionMode, glSupported, livePixels, STILL_TILT } from "@/lib/card-gl";
+import { drawExpansion, drawExpansionLab, drawFoil, drawFoilLab, drawGem, expansionMode, glSupported, livePixels, STILL_TILT, type LabFinish } from "@/lib/card-gl";
+import { drawSetPrint3, SET_PATTERN, setMasks3 } from "@/lib/card-print3";
+import { ART3, FROM_LIVE3, STOCK3 } from "@/lib/finish3";
+import { useCards3 } from "./use-cards3";
 import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
 import { FLASH_SPOTS, FOILS, IDLE_SWEEP_EVERY, LEVEL_UP, levelUpFrame, MATERIALS, type Material } from "@/lib/card-materials";
 import { drawPlayerOverlay, drawSetBack, PLAYER_CUT, playerMask, setMasks, teamStripes, drawSetPrint } from "@/lib/card-print";
@@ -98,6 +101,9 @@ function LiveCardInner(props: LiveCardProps & Common) {
   const [gl] = useState(() => glSupported());
   const visible = useVisible(wrapRef);
   const live = gl && interactive && !reduced && prefs.motion && visible;
+  // Cards 3.0: Set Cards print and shine with the 3.0 look (inserts keep their own art).
+  const cards3 = useCards3();
+  const v3 = cards3 && props.kind === "set" && (!props.spec.cardType || props.spec.cardType === "base");
   useGyro(live);
   const specKey = JSON.stringify(props.kind === "player" ? props.spec : [props.spec, props.owner]);
   const flipped = props.kind === "set" ? !!props.flipped : false;
@@ -132,8 +138,9 @@ function LiveCardInner(props: LiveCardProps & Common) {
     if (props.kind === "player") return { mask: `pm:${props.spec.jersey}:${props.spec.name}` };
     const s = props.spec;
     const res = width < 200 ? ":s" : "";
-    return { print: `sp:${specKey}${res}`, masks: `sm:${s.jersey}:${s.name}:${s.finish}:${s.stamps.join(",")}:${s.cardType ?? "base"}:${s.bigValue ?? ""}:${s.partnerJersey ?? ""}:${s.headline ?? ""}${res}` };
-  }, [specKey, width < 200]); // eslint-disable-line react-hooks/exhaustive-deps
+    const p3 = v3 ? "3" : "";
+    return { print: `sp${p3}:${specKey}${res}`, masks: `sm${p3}:${s.jersey}:${s.name}:${s.finish}:${s.stamps.join(",")}:${s.cardType ?? "base"}:${s.bigValue ?? ""}:${s.partnerJersey ?? ""}:${s.headline ?? ""}${res}` };
+  }, [specKey, width < 200, v3]); // eslint-disable-line react-hooks/exhaustive-deps
   const small = width < 200;
 
   // The render loop (or the one still render).
@@ -170,7 +177,7 @@ function LiveCardInner(props: LiveCardProps & Common) {
     // Thumbnails get half-resolution textures: a quarter of the memory, no visible difference at that size.
     const printTex = (spec: SetCardArtSpec) => {
       const full = document.createElement("canvas"); full.width = CARD_W; full.height = CARD_H;
-      drawSetPrint(full.getContext("2d")!, spec);
+      (v3 && spec.finish !== "black" ? drawSetPrint3 : drawSetPrint)(full.getContext("2d")!, spec);
       if (!small) return full;
       const half = document.createElement("canvas"); half.width = CARD_W / 2; half.height = CARD_H / 2;
       half.getContext("2d")!.drawImage(full, 0, 0, CARD_W / 2, CARD_H / 2);
@@ -178,7 +185,7 @@ function LiveCardInner(props: LiveCardProps & Common) {
       return half;
     };
     const maskTex = (spec: SetCardArtSpec) => {
-      const m = setMasks(spec);
+      const m = v3 && spec.finish !== "black" ? setMasks3(spec) : setMasks(spec);
       if (!small) return m;
       const w = m.width / 2, h = m.height / 2, out = new Uint8Array(w * h * 4);
       for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
@@ -188,6 +195,15 @@ function LiveCardInner(props: LiveCardProps & Common) {
       return { width: w, height: h, data: out };
     };
     const drawSet = (spec: SetCardArtSpec, time: number) => {
+      if (v3) {
+        const f3 = FROM_LIVE3[spec.finish];
+        const team = /^#?[0-9a-f]{6}$/i.test(spec.teamColor ?? "") ? (spec.teamColor!.startsWith("#") ? spec.teamColor! : `#${spec.teamColor}`) : "#2f6fd6";
+        if (ART3.has(f3)) {
+          const x3 = expansionMode(spec.finish, "base");
+          if (x3) { drawExpansionLab(target, pw, ph, { ...x3, tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep, team, team2: shiftHue(team, 35, -0.08), bulbs: BULBS_UV }, keys.print!, () => printTex(spec), keys.masks!, () => maskTex(spec)); return; }
+        }
+        if (drawFoilLab(target, pw, ph, { finish: f3 as LabFinish, tilt: [state.tilt.x, state.tilt.y], time, team, pattern: SET_PATTERN[spec.design] }, keys.print!, () => printTex(spec), keys.masks!, () => maskTex(spec))) return;
+      }
       const x = expansionMode(spec.finish, spec.cardType);
       if (x) {
         const team = /^#?[0-9a-f]{6}$/i.test(spec.teamColor ?? "") ? (spec.teamColor!.startsWith("#") ? spec.teamColor! : `#${spec.teamColor}`) : "#2f6fd6";
@@ -249,6 +265,9 @@ function LiveCardInner(props: LiveCardProps & Common) {
         }
       } else if (el) {
         el.style.transform = `rotateY(${state.tilt.x * 20 + (flipped ? 180 : 0)}deg) rotateX(${-state.tilt.y * 16}deg)`;
+        // the clear coat catches the light as the card turns
+        el.style.setProperty("--ga", `${(100 + state.tilt.x * 55 - state.tilt.y * 25).toFixed(1)}deg`);
+        el.style.setProperty("--gp", `${(50 + state.tilt.x * 38).toFixed(1)}%`);
       }
 
       // Flash moments and idle sweeps.
@@ -294,7 +313,7 @@ function LiveCardInner(props: LiveCardProps & Common) {
       stage?.removeEventListener("pointerup", up);
       stage?.removeEventListener("pointercancel", up);
     };
-  }, [specKey, width, live, gl, flipped, props.kind === "player" ? props.levelUp?.token : 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [specKey, width, live, gl, flipped, v3, props.kind === "player" ? props.levelUp?.token : 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Give the canvas memory back as soon as the card leaves (iOS holds it until the canvas is shrunk).
   useEffect(() => {
@@ -306,6 +325,12 @@ function LiveCardInner(props: LiveCardProps & Common) {
   const glow = isPlayer ? MATERIALS[props.spec.tier].glow : FOILS[props.spec.finish].glow;
   const label = props.ariaLabel ?? (isPlayer ? `${props.spec.name} ${TIER_LABEL[props.spec.tier]} card` : `${props.spec.name} ${FOILS[props.spec.finish].name} ${props.spec.setName} card`);
   const radius = isPlayer ? 0 : width * 0.056;
+  // The card's edge shows its stock (white, black or gold) like a real card; Player Cards keep their dark body.
+  const stock = isPlayer ? null : STOCK3[props.spec.finish];
+  const edge = stock === "white" ? ["#ece7d9", "#cfc8b6"] : stock === "gold" ? ["#e9c86a", "#a67c1f"] : ["#1b1c22", "#2c2d35"];
+  const shadow = width >= 140
+    ? `drop-shadow(0 ${(width * 0.018).toFixed(1)}px ${(width * 0.022).toFixed(1)}px rgba(0,0,0,0.55)) drop-shadow(0 ${(width * 0.07).toFixed(1)}px ${(width * 0.11).toFixed(1)}px rgba(0,0,0,0.45))`
+    : `drop-shadow(0 ${(width * 0.03).toFixed(1)}px ${(width * 0.05).toFixed(1)}px rgba(0,0,0,0.55))`;
 
   return (
     <div className={`w-full ${reveal && !reduced ? "animate-[cardReveal_900ms_cubic-bezier(.2,.8,.2,1)_both]" : ""} ${className}`} style={{ maxWidth: width, ...style }}>
@@ -314,14 +339,17 @@ function LiveCardInner(props: LiveCardProps & Common) {
           <div aria-hidden className="pointer-events-none absolute inset-[-14%] -z-10 rounded-full opacity-40 blur-3xl transition-colors duration-700" style={{ background: glow }} />
         )}
         {/* The shadow and perspective live on this box: a filter on the 3D layer itself would flatten it and show the back through the front. */}
-        <div className="absolute inset-0" style={{ perspective: 1400, filter: `drop-shadow(0 ${width * 0.08}px ${width * 0.12}px rgba(0,0,0,0.6))` }}>
+        <div className="absolute inset-0" style={{ perspective: 1400, filter: shadow }}>
         <div ref={tiltRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d", willChange: live ? "transform" : undefined, transform: flipped ? "rotateY(180deg)" : undefined, transition: live ? undefined : "transform 400ms ease" }}>
           {/* Thin body behind the face, so the card has an edge when tilted. */}
-          {gl && live && [9, 6, 3].map((z) => (
-            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: "#15171f", borderRadius: radius, clipPath: isPlayer ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
+          {gl && live && (isPlayer ? [9, 6, 3] : [7.5, 6, 4.5, 3, 1.5]).map((z, i) => (
+            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: isPlayer ? "#15171f" : edge[i % 2], borderRadius: radius, clipPath: isPlayer ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
           ))}
           <canvas ref={glRef} className="absolute inset-0 block h-full w-full" role="img" aria-label={label} style={{ borderRadius: radius, clipPath: isPlayer && gl ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
           {isPlayer && gl && <canvas ref={uiRef} aria-hidden className="pointer-events-none absolute inset-0 block h-full w-full" style={{ clipPath: CLIP_OCTO, backfaceVisibility: "hidden" }} />}
+          {!isPlayer && gl && live && !flipped && (
+            <div aria-hidden className="pointer-events-none absolute inset-0" style={{ borderRadius: radius, backfaceVisibility: "hidden", mixBlendMode: "screen", background: "linear-gradient(var(--ga, 110deg), rgba(255,255,255,0) calc(var(--gp, 50%) - 18%), rgba(255,255,255,0.16) var(--gp, 50%), rgba(255,255,255,0) calc(var(--gp, 50%) + 18%))" }} />
+          )}
           {!isPlayer && gl && <canvas ref={backRef} aria-hidden className="absolute inset-0 block h-full w-full" style={{ borderRadius: radius, transform: "rotateY(180deg) translateZ(1px)", backfaceVisibility: "hidden" }} />}
           {children}
         </div>

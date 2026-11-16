@@ -150,7 +150,7 @@ export function CardsHome() {
           <button type="button" onClick={() => pickMode("list")} className="h-8 shrink-0 rounded-full border border-border bg-surface-2/80 px-3 text-[11px] font-bold uppercase tracking-wide">List view</button>
         </div>
         <RoomFrame>
-          {roomData ? <CardRoomLazy data={roomData} action={action} reduced={reduced} roomKey={`${user.id}:${badge.data?.set?.id ?? ""}`} onFail={() => pickMode("list")} /> : <div className="absolute inset-0 flex items-center justify-center"><span className="bb-pulse text-[12px] font-bold uppercase tracking-[0.25em] text-white/60">Walking in…</span></div>}
+          {roomData ? <CardRoomLazy data={roomData} action={action} reduced={reduced} roomKey={`${user.id}:${badge.data?.set?.design ?? ""}:${badge.data?.set?.number ?? 0}`} onFail={() => pickMode("list")} /> : <div className="absolute inset-0 flex items-center justify-center"><span className="bb-pulse text-[12px] font-bold uppercase tracking-[0.25em] text-white/60">Walking in…</span></div>}
         </RoomFrame>
       </div>
     );
