@@ -21,7 +21,7 @@ export interface RoomAction {
   /** Open a test pack or box right here on the table (Cards 3.0 test opening). */
   opens?: { label: string; kind: "pack" | "box" } | undefined;
   /** A second screen from the same spot (the desk: binder, then trades). */
-  extra?: { label: string; onClick: () => void } | undefined;
+  extra?: Array<{ label: string; onClick: () => void }> | undefined;
 }
 
 const HINT_KEY = "bb-room-hint";
@@ -67,8 +67,8 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    hubRef.current?.update({ packReady: data.packReady, trades: data.trades, liveDrops: data.liveDrops, rankings: data.rankings, me: data.me });
-  }, [data.packReady, data.trades, data.liveDrops, JSON.stringify(data.rankings), JSON.stringify(data.me)]); // eslint-disable-line react-hooks/exhaustive-deps
+    hubRef.current?.update({ packReady: data.packReady, trades: data.trades, liveDrops: data.liveDrops, rankings: data.rankings, me: data.me, laptop: data.laptop });
+  }, [data.packReady, data.trades, data.liveDrops, JSON.stringify(data.rankings), JSON.stringify(data.me), JSON.stringify(data.laptop)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dismissHint = () => { setHint(false); try { localStorage.setItem(HINT_KEY, "1"); } catch { /* ok */ } };
   const act = station ? action(station) : null;
@@ -99,10 +99,14 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
           <button type="button" onClick={act.onPrimary} className={`mt-2 flex h-11 w-full items-center justify-center gap-1 rounded-full text-[13px] font-bold uppercase tracking-wide ${act.opens ? "bg-white/10 text-white" : "bg-primary text-primary-foreground"}`}>
             {act.primary} <ChevronRight className="h-4 w-4" />
           </button>
-          {act.extra && (
-            <button type="button" onClick={act.extra.onClick} className="mt-2 flex h-11 w-full items-center justify-center gap-1 rounded-full bg-white/10 text-[13px] font-bold uppercase tracking-wide text-white">
-              {act.extra.label} <ChevronRight className="h-4 w-4" />
-            </button>
+          {act.extra && act.extra.length > 0 && (
+            <div className="mt-2 flex gap-2">
+              {act.extra.map((x) => (
+                <button key={x.label} type="button" onClick={x.onClick} className="flex h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-full bg-white/10 px-2 text-[12px] font-bold uppercase tracking-wide text-white">
+                  <span className="truncate">{x.label}</span> <ChevronRight className="h-4 w-4 shrink-0" />
+                </button>
+              ))}
+            </div>
           )}
         </div>
       )}

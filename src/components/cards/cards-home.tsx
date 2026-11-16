@@ -21,6 +21,10 @@ import { PackArt } from "./set-card-art";
 import { LaunchClaimBanner } from "@/components/launch/launch-popup";
 import { binderRankingsQuery } from "./binder-rankings";
 import { favoriteIdentities } from "@/lib/team-identity";
+import { useActiveLeague } from "@/lib/active-league";
+import { startLanesQuery } from "@/lib/start-home.functions";
+import { laneIsLive, sortLanes } from "@/lib/start-home";
+import type { LaptopInfo } from "./room/room-textures";
 import { myPointsQuery } from "@/components/points-pill";
 import { openCardsIntro } from "./cards-intro";
 import { LAB_SETS, labSpec } from "./look-extras";
@@ -30,7 +34,7 @@ import type { RoomAction } from "./room/room-view";
 
 const ROOM_KEY = "bb-cards-room";
 type CardView = "packs" | "locker" | "drops" | "rankings" | "binder" | "trades";
-const STATION_VIEW: Record<Exclude<Station, "board" | "teams">, CardView> = { table: "packs", case: "locker", shelf: "packs", moments: "drops", tv: "rankings", binder: "binder" };
+const STATION_VIEW: Record<Exclude<Station, "laptop" | "teams">, CardView> = { table: "packs", case: "locker", shelf: "packs", moments: "drops", tv: "rankings", binder: "binder" };
 
 /** The room fills the screen from where it starts down to the tab bar. */
 function RoomFrame({ children }: { children: ReactNode }) {
@@ -56,6 +60,7 @@ export function CardsHome() {
   const points = useQuery({ ...myPointsQuery(), enabled: on });
   const navigate = useNavigate();
   const reduced = useReducedMotion();
+  const { switchLeague } = useActiveLeague();
   // Card Room (preview): the home is a 3D room unless this device chose the list or can't draw it.
   const [mode, setMode] = useState<"room" | "list" | null>(null);
   useEffect(() => {
@@ -65,6 +70,15 @@ export function CardsHome() {
   }, []);
   const pickMode = (m: "room" | "list") => { setMode(m); try { localStorage.setItem(ROOM_KEY, m); } catch { /* ok */ } };
   const ready0 = Boolean(badge.data) && Boolean(locker.data) && Boolean(drops.data);
+  // The laptop on the desk: your closest fantasy matchup, or live scores when you're in no league.
+  const lanes = useQuery(startLanesQuery(on && mode === "room"));
+  const topLane = useMemo(() => sortLanes(lanes.data?.lanes ?? [])[0] ?? null, [lanes.data]);
+  const laptop = useMemo<LaptopInfo>(() => {
+    const l = topLane;
+    if (l) return { kind: "team", league: l.leagueName, week: l.week, mine: { name: l.mine.name, score: l.mine.actual }, them: { name: l.them.name, score: l.them.actual }, chance: l.chance, live: laneIsLive(l), top: l.top ? `${l.top.name} ${l.top.points.toFixed(1)}` : null };
+    const games = [...(lanes.data?.live ?? []), ...(lanes.data?.upNext ?? [])].slice(0, 4);
+    return { kind: "scores", games: games.map((g) => ({ away: g.away, home: g.home, awayScore: g.awayScore, homeScore: g.homeScore, detail: g.detail || g.status })) };
+  }, [topLane, lanes.data]);
   const roomData = useMemo<RoomData | null>(() => {
     const set = badge.data?.set;
     if (!set || !ready0) return null;
@@ -94,8 +108,9 @@ export function CardsHome() {
       },
       teams: favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team),
       binder: { specs: Array.from({ length: 9 }, (_, i) => ({ ...labSpec(idx, i, "base"), setName: set.name, setNumber: set.number, setColor: set.color, design: set.design })), owned: [true, true, false, true, true, true, false, true, true] },
+      laptop,
     };
-  }, [ready0, points.data, ranks.data, profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready0, points.data, ranks.data, profile, laptop]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!user) {
     return (
@@ -114,7 +129,9 @@ export function CardsHome() {
     const free = Boolean(badge.data?.ready);
     const go = (v: CardView) => void navigate({ to: "/cards", search: { view: v, u: undefined } });
     const action = (s: Station): RoomAction => {
-      if (s === "board") return { sub: "What's waiting for you today.", primary: "How cards work", onPrimary: openCardsIntro };
+      const openTeam = () => { if (topLane) { switchLeague(topLane.leagueId); void navigate({ to: "/matchups" }); } else void navigate({ to: "/live", search: { sport: "nfl", tab: "scores", date: undefined } }); };
+      const teamLabel = topLane ? "Open my matchup" : "Live scores";
+      if (s === "laptop") return { sub: topLane ? `${topLane.leagueName} · Week ${topLane.week}: ${topLane.mine.actual.toFixed(1)} – ${topLane.them.actual.toFixed(1)}` : "No fantasy team yet, so it's on live scores.", primary: teamLabel, onPrimary: openTeam, extra: [{ label: "How cards work", onClick: openCardsIntro }] };
       if (s === "teams") return { sub: profile?.favorite_teams && Object.keys(profile.favorite_teams).length ? "Your teams decorate the room: posters, pennants, jerseys." : "Pick your favorite teams and the room puts them on the walls.", primary: "Pick your teams", onPrimary: () => void navigate({ to: "/profile-sports" }) };
       const v = STATION_VIEW[s];
       switch (s) {
@@ -123,7 +140,7 @@ export function CardsHome() {
         case "shelf": return { sub: "Packs and boxes from the store.", primary: "Shop packs & boxes", onPrimary: () => go(v), opens: { label: "Test a 3.0 box here", kind: "box" } };
         case "moments": return { sub: live0 ? `${live0} Moment${live0 === 1 ? " is" : "s are"} open to claim.` : "The latest Moment drops, framed.", primary: live0 ? "Claim the live Moment" : "See Moment drops", onPrimary: () => go(v) };
         case "tv": return { sub: "The best binders in the app, live.", primary: "Full rankings", onPrimary: () => go(v) };
-        case "binder": return { sub: incoming0 ? `Your binder, and ${incoming0} trade offer${incoming0 === 1 ? "" : "s"} in the mailbox.` : "Your binder and your trades.", primary: "Open your binder", onPrimary: () => go(v), extra: { label: incoming0 ? `Trades · ${incoming0} waiting` : "Trades", onClick: () => go("trades") } };
+        case "binder": return { sub: incoming0 ? `Your binder, and ${incoming0} trade offer${incoming0 === 1 ? "" : "s"} in the mailbox.` : "Your binder and your trades.", primary: "Open your binder", onPrimary: () => go(v), extra: [{ label: incoming0 ? `Trades · ${incoming0} waiting` : "Trades", onClick: () => go("trades") }, { label: topLane ? "My fantasy team" : "Live scores", onClick: openTeam }] };
       }
     };
     return (

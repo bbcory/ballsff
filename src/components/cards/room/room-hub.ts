@@ -37,8 +37,10 @@ import type { CardArtSpec, MomentArtSpec, PackArtSpec, SetCardArtSpec } from "@/
 import type { TeamIdentity } from "@/lib/team-identity";
 import * as T from "./room-textures";
 
-export type Station = "table" | "case" | "shelf" | "moments" | "tv" | "binder" | "board" | "teams";
-export const STATIONS: Station[] = ["table", "case", "shelf", "moments", "tv", "binder", "board", "teams"];
+export type Station = "table" | "case" | "shelf" | "moments" | "tv" | "binder" | "laptop" | "teams";
+export const STATIONS: Station[] = ["table", "case", "shelf", "moments", "tv", "binder", "laptop", "teams"];
+/** Stations with no label in the overview (you tap the thing itself). */
+const QUIET: Station[] = ["laptop", "teams"];
 
 export interface RoomData {
   /** The live set (pack art, mat stitching, rug). */
@@ -60,6 +62,8 @@ export interface RoomData {
   me: { name: string; level: number; points: number; streak: number; rank: number | null; binderValue: number | null; cards: number };
   /** Your favorite teams (decor). Empty → BB Sports colors and "pick your team" posters. */
   teams: TeamIdentity[];
+  /** The laptop on the desk: your fantasy matchup, or live scores. */
+  laptop: T.LaptopInfo;
 }
 
 export interface RoomOptions {
@@ -70,35 +74,30 @@ export interface RoomOptions {
 
 interface View { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
 
-/** The room's footprint: back wall, side walls, the open front edge. */
-const WALL_Z = -2.4, SIDE_X = 1.75, FRONT_Z = 1.15, WALL_H = 2.5;
-/** The walls, floor and ceiling run on behind where you stand, so the edges of the screen are always room. */
-const SHELL_Z = FRONT_Z + 4.2;
-/**
- * What the overview must keep in frame: the neon and the tops of the back-wall frames, the pack
- * shelf (left wall), the desk (right wall), and the front of the table.
- */
-const FIT_POINTS = [
-  new THREE.Vector3(0, 2.36, WALL_Z), new THREE.Vector3(-1.55, 1.95, WALL_Z), new THREE.Vector3(1.55, 1.95, WALL_Z),
-  new THREE.Vector3(-SIDE_X + 0.42, 1.85, -1.2), new THREE.Vector3(-SIDE_X + 0.42, 0.45, -1.2),
-  new THREE.Vector3(SIDE_X - 0.62, 0.8, -1.25), new THREE.Vector3(SIDE_X - 0.62, 0.8, -0.65),
-  new THREE.Vector3(-0.8, 0.7, 0.32), new THREE.Vector3(0.8, 0.7, 0.32),
-];
-/** Camera height in the overview: high up at the back of the room, just under the ceiling, looking in. */
-const EYE_Y = 2.3;
+/** The room's footprint: back wall, side walls, ceiling height. The walls run on behind you to SHELL_Z. */
+const WALL_Z = -2.4, SIDE_X = 2.4, WALL_H = 3.0, SHELL_Z = 4.4;
+/** The break table, close in front of you, and where you sit at it. */
+const TABLE_Z = 1.5;
+const SEAT = new THREE.Vector3(0, 1.42, 2.95);
+/** The two corner pieces, angled to face you: the pack shelf (back left) and the desk (back right). */
+const SHELF_C = new THREE.Vector3(-1.78, 0, -1.78), DESK_C = new THREE.Vector3(1.75, 0, -1.75);
+/** From the chair, these must be on screen left to right: the shelf, the Moments, the TV, the desk. */
+const FIT_X = [new THREE.Vector3(-1.62, 1.0, -1.62), new THREE.Vector3(1.5, 0.85, -1.5), new THREE.Vector3(-1.45, 1.9, WALL_Z), new THREE.Vector3(1.68, 1.9, WALL_Z)];
+/** …and the rafter banners must clear the top. */
+const TOP_Y = WALL_H - 0.04;
 const VIEWS: Record<Station, View> = {
-  table: { pos: new THREE.Vector3(0, 2.05, 1.35), look: new THREE.Vector3(0, 0.78, -0.2), fov: 50 },
-  case: { pos: new THREE.Vector3(0, 1.6, -0.35), look: new THREE.Vector3(0, 1.35, -2.3), fov: 50 },
-  moments: { pos: new THREE.Vector3(-1.1, 1.65, -0.3), look: new THREE.Vector3(-1.3, 1.5, WALL_Z), fov: 50 },
-  tv: { pos: new THREE.Vector3(1.1, 1.65, -0.35), look: new THREE.Vector3(1.3, 1.55, WALL_Z), fov: 50 },
-  shelf: { pos: new THREE.Vector3(0.75, 1.45, -1.2), look: new THREE.Vector3(-SIDE_X, 1.0, -1.2), fov: 54 },
-  binder: { pos: new THREE.Vector3(0.55, 1.7, -0.25), look: new THREE.Vector3(1.45, 0.82, -1.0), fov: 52 },
-  board: { pos: new THREE.Vector3(0.0, 1.45, 0.4), look: new THREE.Vector3(SIDE_X, 1.4, 0.4), fov: 50 },
-  teams: { pos: new THREE.Vector3(-0.9, 1.8, -1.2), look: new THREE.Vector3(SIDE_X, 1.85, -1.2), fov: 54 },
+  table: { pos: new THREE.Vector3(0, 1.9, 3.0), look: new THREE.Vector3(0, 0.45, -0.4), fov: 52 },
+  case: { pos: new THREE.Vector3(0, 1.45, -0.5), look: new THREE.Vector3(0, 1.4, WALL_Z), fov: 50 },
+  moments: { pos: new THREE.Vector3(-1.15, 1.62, -0.6), look: new THREE.Vector3(-1.25, 1.62, WALL_Z), fov: 50 },
+  tv: { pos: new THREE.Vector3(1.3, 1.72, -0.6), look: new THREE.Vector3(1.32, 1.7, WALL_Z), fov: 50 },
+  shelf: { pos: new THREE.Vector3(-0.45, 1.35, -0.45), look: new THREE.Vector3(-1.78, 1.0, -1.78), fov: 56 },
+  binder: { pos: new THREE.Vector3(0.62, 1.78, -0.62), look: new THREE.Vector3(1.75, 0.85, -1.75), fov: 52 },
+  laptop: { pos: new THREE.Vector3(1.38, 1.3, -1.1), look: new THREE.Vector3(1.92, 0.95, -1.64), fov: 44 },
+  teams: { pos: new THREE.Vector3(1.4, 1.95, -0.9), look: new THREE.Vector3(1.95, 2.0, WALL_Z), fov: 50 },
 };
-/** Where the camera sits while a pack is opened on the table: right over the mat. */
-const OPENING_VIEW: View = { pos: new THREE.Vector3(0, 1.75, 1.55), look: new THREE.Vector3(0, 0.95, -1.4), fov: 52 };
-export const STATION_LABEL: Record<Station, string> = { table: "Break table", case: "Trophy case", shelf: "Pack shelf", moments: "Moment wall", tv: "Rankings", binder: "Desk", board: "Today", teams: "Your teams" };
+/** Where the camera sits while a pack is opened on the table: leaning in over the mat. */
+const OPENING_VIEW: View = { pos: new THREE.Vector3(0, 1.85, 3.05), look: new THREE.Vector3(0, 0.26, -0.2), fov: 52 };
+export const STATION_LABEL: Record<Station, string> = { table: "Break table", case: "Trophy case", shelf: "Pack shelf", moments: "Moment wall", tv: "Rankings", binder: "Desk", laptop: "Your team", teams: "Your teams" };
 
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 
@@ -146,7 +145,9 @@ export class RoomHub {
   private flag: THREE.Object3D | null = null;
   private packGlow: THREE.Mesh | null = null;
   private tvMat: THREE.MeshBasicMaterial | null = null;
-  private boardTex: THREE.CanvasTexture | null = null;
+  private laptopTex: THREE.CanvasTexture | null = null;
+  /** The bobblehead on the desk nods when you come over. */
+  private bob = { v: 0.4, head: null as THREE.Object3D | null };
   private scoreTex: THREE.CanvasTexture | null = null;
   private maxAniso = 4;
   private dirty = true;
@@ -284,34 +285,21 @@ export class RoomHub {
     const brass = this.std({ color: 0xd9b45a, metalness: 1, roughness: 0.28 });
     const black = this.std({ color: 0x0c0c0e, roughness: 0.35, metalness: 0.2 });
 
-    // The room: a plank floor, a rug, three walls (plaster over walnut wainscot) that run on behind you,
-    // and a dark beamed ceiling, so you stand inside it and every edge of the screen is room.
+    // The room: plank floor, a rug under the table, three walls (plaster over walnut wainscot) that run
+    // on behind you, and a dark beamed ceiling. You sit at the break table looking in.
     const depth = SHELL_Z - WALL_Z, cz = (SHELL_Z + WALL_Z) / 2;
-    this.mesh(new THREE.BoxGeometry(SIDE_X * 2 + 0.24, 0.18, depth + 0.2), walnutMat, 0, -0.09, cz + 0.05, S, "receive");
-    this.mesh(new THREE.BoxGeometry(SIDE_X * 2 + 0.28, 0.03, depth + 0.24), brass, 0, -0.165, cz + 0.05, S, "none");
-    const floor = this.mesh(new THREE.PlaneGeometry(SIDE_X * 2, depth), this.std({ map: this.tex(T.planks, 1024, 1024, [1.8, 1.4 * depth / 3.55]), roughness: 0.6 }), 0, 0.001, cz, S, "receive");
+    const floor = this.mesh(new THREE.PlaneGeometry(SIDE_X * 2, depth), this.std({ map: this.tex(T.planks, 1024, 1024, [2.4, 2.4 * depth / 4.8]), roughness: 0.6 }), 0, 0.001, cz, S, "receive");
     floor.rotation.x = -Math.PI / 2;
-    const rug = this.mesh(new THREE.PlaneGeometry(2.3, 1.6), this.std({ map: this.tex(T.rug(d.set.color), 512, 384), roughness: 0.95 }), 0, 0.004, -0.2, S, "receive");
+    const rug = this.mesh(new THREE.PlaneGeometry(3.0, 2.1), this.std({ map: this.tex(T.rug(d.set.color), 512, 384), roughness: 0.95 }), 0, 0.004, TABLE_Z - 0.1, S, "receive");
     rug.rotation.x = -Math.PI / 2;
-    const plasterMat = this.std({ map: this.tex(T.plaster, 512, 512, [2.2, 1.1]), roughness: 0.92 });
-    const wainMat = this.std({ map: this.tex(T.wainscot, 1024, 256, [1.5, 1]), roughness: 0.55 });
-    const shellMat = this.std({ color: 0x17171b, roughness: 0.9 });
+    const plasterMat = this.std({ map: this.tex(T.plaster, 512, 512, [3, 1.4]), roughness: 0.92 });
+    const wainMat = this.std({ map: this.tex(T.wainscot, 1024, 256, [2, 1]), roughness: 0.55 });
     const ceilMat = this.std({ color: 0x2a221d, roughness: 0.95 });
     const ceil = this.mesh(new THREE.PlaneGeometry(SIDE_X * 2, depth), ceilMat, 0, WALL_H, cz, S, "none"); ceil.rotation.x = Math.PI / 2;
-    for (let z = WALL_Z + 0.9; z < SHELL_Z; z += 1.1) this.mesh(new THREE.BoxGeometry(SIDE_X * 2, 0.1, 0.14), darkWood, 0, WALL_H - 0.05, z, S, "none");
+    for (let z = WALL_Z + 0.9; z < SHELL_Z; z += 1.1) this.mesh(new THREE.BoxGeometry(SIDE_X * 2, 0.12, 0.16), darkWood, 0, WALL_H - 0.06, z, S, "none");
     // the light over the table: a brass-ringed can set into the ceiling
-    const ring = this.mesh(new THREE.TorusGeometry(0.1, 0.012, 8, 32), brass, 0, WALL_H - 0.004, -0.18, S, "none"); ring.rotation.x = Math.PI / 2;
-    const bulb = this.mesh(new THREE.CircleGeometry(0.09, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.85), toneMapped: false }), 0, WALL_H - 0.006, -0.18, S, "none"); bulb.rotation.x = Math.PI / 2; bulb.userData["own"] = true;
-    const capMat = this.std({ color: 0x3b2a1c, roughness: 0.6 });
-    const T_W = 0.12;
-    // back wall
-    this.mesh(new THREE.BoxGeometry(SIDE_X * 2 + T_W * 2, WALL_H, T_W), shellMat, 0, WALL_H / 2, WALL_Z - T_W / 2, S, "receive");
-    this.mesh(new THREE.BoxGeometry(SIDE_X * 2 + T_W * 2, 0.02, T_W + 0.02), capMat, 0, WALL_H + 0.01, WALL_Z - T_W / 2, S, "none");
-    // side walls
-    for (const sx of [-1, 1]) {
-      this.mesh(new THREE.BoxGeometry(T_W, WALL_H, depth), shellMat, sx * (SIDE_X + T_W / 2), WALL_H / 2, cz, S, "receive");
-      this.mesh(new THREE.BoxGeometry(T_W + 0.02, 0.02, depth), capMat, sx * (SIDE_X + T_W / 2), WALL_H + 0.01, cz, S, "none");
-    }
+    const ring = this.mesh(new THREE.TorusGeometry(0.1, 0.012, 8, 32), brass, 0, WALL_H - 0.004, TABLE_Z, S, "none"); ring.rotation.x = Math.PI / 2;
+    const bulb = this.mesh(new THREE.CircleGeometry(0.09, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.85), toneMapped: false }), 0, WALL_H - 0.006, TABLE_Z, S, "none"); bulb.rotation.x = Math.PI / 2; bulb.userData["own"] = true;
     const faces: Array<[number, number, number, number]> = [[0, WALL_Z, 0, SIDE_X * 2], [-SIDE_X, cz, Math.PI / 2, depth], [SIDE_X, cz, -Math.PI / 2, depth]];
     for (const [x, z, ry, len] of faces) {
       const n = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(0.001);
@@ -322,26 +310,27 @@ export class RoomHub {
       const crown = this.mesh(new THREE.BoxGeometry(len, 0.07, 0.05), darkWood, x + n.x * 25, WALL_H - 0.035, z + n.z * 25, S, "none"); crown.rotation.y = ry;
     }
 
-    // Light: a dim fill, the pendant over the table, washes down each wall.
+    // Light: a dim fill, the can light over the table, washes on the back wall and the two corners.
     const hemi = new THREE.HemisphereLight(0x8090b0, 0x2a1a10, 0.55); S.add(hemi);
-    const lamp = new THREE.SpotLight(0xffd2a0, 20, 7, 0.5, 0.6, 2);
-    lamp.position.set(0, WALL_H - 0.02, -0.18); lamp.target.position.set(0, 0.78, -0.18); lamp.angle = 0.36; lamp.penumbra = 0.55;
-    lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.0004; lamp.shadow.radius = 4; lamp.shadow.camera.near = 0.3; lamp.shadow.camera.far = 4;
+    const lamp = new THREE.SpotLight(0xffd2a0, 30, 7, 0.4, 0.55, 2);
+    lamp.position.set(0, WALL_H - 0.02, TABLE_Z); lamp.target.position.set(0, 0.78, TABLE_Z);
+    lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.0004; lamp.shadow.radius = 4; lamp.shadow.camera.near = 0.5; lamp.shadow.camera.far = 4;
     S.add(lamp, lamp.target);
     const wash = (x: number, z: number, tx: number, ty: number, tz: number, power: number, angle = 0.7, color = 0xffe2bc) => {
-      const s = new THREE.SpotLight(color, power, 5, angle, 0.85, 2);
-      s.position.set(x, 2.55, z); s.target.position.set(tx, ty, tz);
+      const s = new THREE.SpotLight(color, power, 6, angle, 0.85, 2);
+      s.position.set(x, WALL_H - 0.1, z); s.target.position.set(tx, ty, tz);
       S.add(s, s.target);
     };
-    wash(-1.2, -1.5, -1.3, 1.4, WALL_Z, 7, 0.55);
-    wash(1.2, -1.5, 1.3, 1.4, WALL_Z, 4, 0.55);
-    wash(0, -1.4, 0, 1.7, WALL_Z, 4, 0.7);
-    wash(-0.9, -1.2, -SIDE_X, 1.2, -1.2, 9, 0.7);
-    wash(0.9, -0.9, SIDE_X, 1.4, -0.8, 11, 0.85);
-    wash(0.8, 0.5, SIDE_X, 1.3, 0.45, 6, 0.6);
+    wash(-1.2, -1.3, -1.25, 1.6, WALL_Z, 8, 0.5);
+    wash(1.5, -1.3, 1.7, 1.7, WALL_Z, 7, 0.6);
+    wash(0, -1.2, 0, 1.7, WALL_Z, 6, 0.6);
+    wash(0, -0.3, 0, 2.65, WALL_Z, 7, 0.95);
+    wash(-0.7, -0.7, SHELF_C.x, 1.1, SHELF_C.z, 12, 0.6);
+    wash(0.7, -0.7, DESK_C.x, 0.9, DESK_C.z, 10, 0.6);
+    wash(0, 0.6, 0, 0.4, -0.6, 5, 1.0);
     // the mood light: off normally; while a pack is opened it pours the finish's color onto the mat
     const mood = new THREE.SpotLight(0xffffff, 0, 6, 0.42, 0.7, 2);
-    mood.position.set(0, 2.9, 0.3); mood.target.position.set(0, 0.78, -0.2);
+    mood.position.set(0, WALL_H - 0.1, TABLE_Z + 0.5); mood.target.position.set(0, 0.78, TABLE_Z);
     S.add(mood, mood.target);
     this.moodLight = mood;
 
@@ -351,16 +340,16 @@ export class RoomHub {
     this.buildTV(black, darkWood);
     this.buildShelf(walnutMat);
     this.buildDesk(walnutMat, brass, black);
-    this.buildRightWall(black);
+    this.buildPosters();
     this.buildDecor(brass, black);
   }
 
   private buildTable(wood: THREE.Material, brass: THREE.Material) {
     const d = this.data;
-    const g = new THREE.Group(); g.position.set(0, 0, -0.2); this.scene.add(g);
-    this.mesh(new RoundedBoxGeometry(1.6, 0.07, 0.96, 4, 0.025), wood, 0, 0.745, 0, g);
-    this.mesh(new THREE.BoxGeometry(1.42, 0.1, 0.8), wood, 0, 0.66, 0, g);
-    for (const [x, z] of [[-0.69, -0.38], [0.69, -0.38], [-0.69, 0.38], [0.69, 0.38]] as const) this.mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.62, 16), wood, x, 0.31, z, g);
+    const g = new THREE.Group(); g.position.set(0, 0, TABLE_Z); this.scene.add(g);
+    this.mesh(new RoundedBoxGeometry(2.0, 0.07, 1.0, 4, 0.025), wood, 0, 0.745, 0, g);
+    this.mesh(new THREE.BoxGeometry(1.84, 0.1, 0.86), wood, 0, 0.66, 0, g);
+    for (const [x, z] of [[-0.9, -0.42], [0.9, -0.42], [-0.9, 0.42], [0.9, 0.42]] as const) this.mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.62, 16), wood, x, 0.31, z, g);
     const mat = this.mesh(new THREE.PlaneGeometry(1.14, 0.72), this.std({ map: this.tex(T.feltMat(d.set.color), 1024, 640), roughness: 0.95 }), 0, 0.782, 0.02, g, "receive");
     mat.rotation.x = -Math.PI / 2;
     // today's pack on the mat, glowing while the free pack is ready
@@ -372,25 +361,67 @@ export class RoomHub {
     glow.rotation.x = -Math.PI / 2; glow.rotation.z = 0.35; glow.position.set(0.04, 0.784, 0.06); g.add(glow); this.matProps.push(glow);
     this.packGlow = glow; glow.userData["own"] = true;
     this.animated.push((t) => { if (this.packGlow) (this.packGlow.material as THREE.MeshBasicMaterial).opacity = this.data.packReady ? 0.16 + 0.1 * Math.sin(t * 2.4) : 0; });
-    // a sealed box, a stack of top loaders, a few cards fanned out and a penny-sleeve pack
-    const box = this.boxMesh(spec, 0.24, 0.155, 0.17);
-    box.position.set(-0.52, 0.78 + 0.0775, -0.26); box.rotation.y = 0.25; g.add(box);
-    this.pick(box, "table");
-    const clear = new THREE.MeshPhysicalMaterial({ color: 0xdfefff, roughness: 0.05, transparent: true, opacity: 0.35 });
-    for (let k = 0; k < 6; k += 1) { const tl = this.mesh(new THREE.BoxGeometry(0.075, 0.003, 0.1), clear, 0.55 + k * 0.002, 0.786 + k * 0.004, -0.26 + k * 0.003, g); tl.rotation.y = -0.2 + k * 0.05; }
+    // a few cards fanned on the mat
     const fan = d.binder.specs.slice(0, 3);
+    const backMat = this.std({ color: 0x1b1d26, roughness: 0.6 });
+    const cardFace = (cs: SetCardArtSpec) => this.std({ map: this.tex(T.binderCard(cs), 200, 280), roughness: 0.45 });
     fan.forEach((cs, i) => {
-      const face = this.std({ map: this.tex(T.binderCard(cs), 200, 280), roughness: 0.45 });
-      const back = this.std({ color: 0x1b1d26, roughness: 0.6 });
-      const c = this.mesh(new THREE.BoxGeometry(0.063, 0.0012, 0.088), [back, back, face, back, back, back], -0.38 + i * 0.03, 0.784 + i * 0.0013, 0.2 + i * 0.006, g, "receive");
+      const face = cardFace(cs);
+      const c = this.mesh(new THREE.BoxGeometry(0.063, 0.0012, 0.088), [backMat, backMat, face, backMat, backMat, backMat], -0.38 + i * 0.03, 0.784 + i * 0.0013, 0.2 + i * 0.006, g, "receive");
       c.rotation.y = -0.5 + i * 0.25; this.matProps.push(c);
     });
-    this.contact(0, 0.0, -0.2, 2.1, 1.4, 0, 0.6);
-    // a stool tucked under the far side
-    this.mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 24), this.std({ map: this.tex(T.leather, 128, 128), roughness: 0.7 }), 0.35, 0.62, -0.85, this.scene);
-    this.mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.6, 12), this.std({ color: 0x1a1a1a, metalness: 0.7, roughness: 0.35 }), 0.35, 0.3, -0.85, this.scene);
-    this.mesh(new THREE.TorusGeometry(0.13, 0.008, 6, 24), this.std({ color: 0x1a1a1a, metalness: 0.7, roughness: 0.35 }), 0.35, 0.25, -0.85, this.scene).rotation.x = Math.PI / 2;
-    this.anchors.table = new THREE.Vector3(0, 0.82, 0.32);
+    const clear = new THREE.MeshPhysicalMaterial({ color: 0xdfefff, roughness: 0.05, transparent: true, opacity: 0.35 });
+
+    // left of the mat: a sealed box, a sorting tray full of cards, a bowl of chips
+    const box = this.boxMesh(spec, 0.24, 0.155, 0.17);
+    box.position.set(-0.56, 0.78 + 0.0775, -0.4); box.rotation.y = 0.35; g.add(box);
+    this.pick(box, "table");
+    const tray = new THREE.Group(); tray.position.set(-0.68, 0.78, 0.0); tray.rotation.y = 0.1; g.add(tray);
+    const cardboard = this.std({ color: 0xd8cdb5, roughness: 0.9 });
+    this.mesh(new THREE.BoxGeometry(0.13, 0.005, 0.34), cardboard, 0, 0.0025, 0, tray);
+    for (const x of [-0.065, 0.065]) this.mesh(new THREE.BoxGeometry(0.004, 0.07, 0.34), cardboard, x, 0.035, 0, tray);
+    for (const z of [-0.17, 0.17]) this.mesh(new THREE.BoxGeometry(0.13, 0.07, 0.004), cardboard, 0, 0.035, z, tray);
+    const tops = [d.set.color, "#2b6fd6", "#d23b3b", "#e3b341", "#f2f2f2", "#3aa65a"];
+    for (let k = 0; k < 26; k += 1) {
+      const z = -0.155 + k * 0.012;
+      const top = this.std({ color: tops[k % tops.length]!, roughness: 0.5 });
+      const cd = this.mesh(new THREE.BoxGeometry(0.115, 0.082, 0.0015), [backMat, backMat, top, backMat, backMat, backMat], 0, 0.046 + (k % 3) * 0.002, z, tray, "none");
+      cd.rotation.x = -0.08;
+    }
+    for (const z of [-0.06, 0.07]) this.mesh(new THREE.BoxGeometry(0.12, 0.095, 0.003), this.std({ color: d.set.color, roughness: 0.6 }), 0, 0.05, z, tray, "none");
+    const bowl = new THREE.Group(); bowl.position.set(-0.5, 0.78, 0.38); g.add(bowl);
+    const bowlPts: THREE.Vector2[] = []; for (let k = 0; k <= 10; k += 1) { const a = (k / 10) * (Math.PI / 2); bowlPts.push(new THREE.Vector2(0.03 + Math.sin(a) * 0.08, 0.055 - Math.cos(a) * 0.055)); }
+    this.mesh(new THREE.LatheGeometry(bowlPts, 32), this.std({ color: 0x1d1d22, roughness: 0.35, side: THREE.DoubleSide }), 0, 0, 0, bowl);
+    const chip = this.std({ color: 0xe0a83c, roughness: 0.55 });
+    for (let k = 0; k < 16; k += 1) { const a = k * 2.39, r = 0.02 + (k % 4) * 0.014; const c = this.mesh(new THREE.SphereGeometry(0.022, 10, 6), chip, Math.cos(a) * r, 0.05 + (k % 3) * 0.008, Math.sin(a) * r, bowl, "none"); c.scale.set(1, 0.18, 0.8); c.rotation.set(k * 0.7, k, k * 0.3); }
+
+    // right of the mat: top loaders, a graded slab on a stand, a one-touch, a can on a coaster, a controller
+    for (let k = 0; k < 6; k += 1) { const tl = this.mesh(new THREE.BoxGeometry(0.075, 0.003, 0.1), clear, 0.42 + k * 0.002, 0.786 + k * 0.004, -0.42 + k * 0.003, g); tl.rotation.y = -0.2 + k * 0.05; }
+    const sleeves = this.mesh(new THREE.BoxGeometry(0.07, 0.03, 0.095), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.2, transparent: true, opacity: 0.55 }), 0.3, 0.795, -0.43, g); sleeves.rotation.y = 0.4;
+    const top0 = d.binder.specs[0], top1 = d.binder.specs[1] ?? top0;
+    if (top0) {
+      const slab = new THREE.Group(); slab.position.set(0.62, 0.78, -0.3); slab.rotation.y = -0.35; g.add(slab);
+      this.mesh(new THREE.BoxGeometry(0.06, 0.012, 0.03), this.std({ color: 0x111114, roughness: 0.4 }), 0, 0.006, 0, slab);
+      const sb = new THREE.Group(); sb.position.set(0, 0.012, 0); sb.rotation.x = -0.18; slab.add(sb);
+      this.mesh(new THREE.BoxGeometry(0.082, 0.135, 0.009), clear, 0, 0.0675, 0, sb, "cast");
+      this.mesh(new THREE.PlaneGeometry(0.063, 0.088), cardFace(top0), 0, 0.055, 0.0046, sb, "none");
+      this.mesh(new THREE.PlaneGeometry(0.072, 0.026), this.std({ map: this.tex(T.slabLabel(top0.name.split(" ").slice(-1)[0] ?? top0.name, "10"), 256, 92), roughness: 0.5 }), 0, 0.117, 0.0046, sb, "none");
+    }
+    if (top1) {
+      const ot = this.mesh(new THREE.BoxGeometry(0.085, 0.012, 0.115), [clear, clear, cardFace(top1), clear, clear, clear], 0.68, 0.787, 0.02, g);
+      ot.rotation.y = 0.35;
+    }
+    this.mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.006, 24), this.std({ color: 0x2a1c12, roughness: 0.8 }), 0.66, 0.783, 0.24, g);
+    this.mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 24), this.std({ color: d.teams[0]?.primary ?? d.set.color, metalness: 0.75, roughness: 0.28 }), 0.66, 0.846, 0.24, g);
+    this.mesh(new THREE.CylinderGeometry(0.028, 0.033, 0.008, 24), this.std({ color: 0xc8ccd2, metalness: 1, roughness: 0.3 }), 0.66, 0.91, 0.24, g, "none");
+    const pad = new THREE.Group(); pad.position.set(0.36, 0.79, 0.4); pad.rotation.y = -0.4; g.add(pad);
+    const padMat = this.std({ color: 0x15161a, roughness: 0.45 });
+    this.mesh(new RoundedBoxGeometry(0.15, 0.03, 0.07, 3, 0.012), padMat, 0, 0.012, 0, pad);
+    for (const x of [-0.06, 0.06]) this.mesh(new THREE.SphereGeometry(0.03, 12, 10), padMat, x, 0.008, 0.03, pad).scale.set(1, 0.6, 1.3);
+    for (const [x, z, c] of [[0.035, 0.012, 0x3aa65a], [0.05, 0, 0xd23b3b], [0.02, 0, 0x2b6fd6], [0.035, -0.012, 0xe3b341]] as const) this.mesh(new THREE.SphereGeometry(0.006, 8, 6), this.std({ color: c, roughness: 0.3 }), x, 0.03, z, pad, "none");
+    void brass;
+    this.contact(0, 0.0, TABLE_Z, 2.5, 1.5, 0, 0.6);
+    this.anchors.table = new THREE.Vector3(0, 0.82, TABLE_Z - 0.2);
   }
 
   private buildCase(wood: THREE.Material, brass: THREE.Material) {
@@ -478,7 +509,7 @@ export class RoomHub {
 
   private buildMoments(brass: THREE.Material) {
     const d = this.data;
-    const g = this.onWall("back", -1.3, 0);
+    const g = this.onWall("back", -1.25, 0);
     const frames: Array<[number, number, number]> = [[0, 1.42, 0.46], [-0.13, 1.92, 0.22], [0.13, 1.92, 0.22]];
     frames.forEach(([x, y, fw], i) => {
       const m = d.moments[i] ?? null;
@@ -489,83 +520,111 @@ export class RoomHub {
     // a small sign over the wall
     this.mesh(new THREE.PlaneGeometry(0.46, 0.08), this.std({ map: this.tex(T.sign("MOMENTS", "#e3b341"), 512, 90), roughness: 0.5 }), 0, 2.22, 0.01, g, "none");
     this.pick(g, "moments");
-    this.anchors.moments = new THREE.Vector3(-1.3, 1.08, WALL_Z + 0.1);
+    this.anchors.moments = new THREE.Vector3(-1.25, 1.12, WALL_Z + 0.1);
   }
 
   private buildTV(black: THREE.Material, wood: THREE.Material) {
     const d = this.data;
-    const g = this.onWall("back", 1.3, 0);
-    this.mesh(new RoundedBoxGeometry(0.74, 0.44, 0.045, 3, 0.01), black, 0, 1.5, 0.06, g);
+    // wall-mounted over the desk corner, the scoreboard above it
+    const g = this.onWall("back", 1.32, 0);
+    this.mesh(new RoundedBoxGeometry(0.74, 0.44, 0.045, 3, 0.01), black, 0, 1.6, 0.06, g);
+    this.mesh(new THREE.BoxGeometry(0.2, 0.12, 0.04), black, 0, 1.6, 0.02, g, "none");
     const scr = new THREE.MeshBasicMaterial({ map: this.tex(T.tvScreen(d.rankings, d.set.color, "TOP BINDERS", d.me.name), 1024, 576), toneMapped: false, color: new THREE.Color(0.85, 0.85, 0.85) });
     this.tvMat = scr;
-    this.mesh(new THREE.PlaneGeometry(0.7, 0.394), scr, 0, 1.5, 0.084, g, "none");
-    const tvLight = new THREE.PointLight(0x7aa0ff, 0.7, 2.2, 2); tvLight.position.set(0, 1.48, 0.5); g.add(tvLight); tvLight.userData["own"] = true;
+    this.mesh(new THREE.PlaneGeometry(0.7, 0.394), scr, 0, 1.6, 0.084, g, "none");
+    const tvLight = new THREE.PointLight(0x7aa0ff, 0.7, 2.2, 2); tvLight.position.set(0, 1.58, 0.5); g.add(tvLight); tvLight.userData["own"] = true;
     this.animated.push((t) => { tvLight.intensity = (0.6 + 0.15 * Math.sin(t * 3.1) + 0.05 * Math.sin(t * 11)) * this.glowK; });
-    // the scoreboard over it: your level, points and rank
     this.scoreTex = this.tex(T.scoreboard(this.scoreCells(), d.set.color), 768, 192);
-    this.mesh(new RoundedBoxGeometry(0.66, 0.17, 0.05, 2, 0.01), black, 0, 1.97, 0.04, g);
-    this.mesh(new THREE.PlaneGeometry(0.63, 0.15), new THREE.MeshBasicMaterial({ map: this.scoreTex, toneMapped: false }), 0, 1.97, 0.066, g, "none");
-    // console, game box, controller, two speakers
-    this.mesh(new RoundedBoxGeometry(0.8, 0.46, 0.4, 3, 0.015), wood, 0, 0.23, 0.2, g);
-    this.mesh(new THREE.BoxGeometry(0.26, 0.05, 0.2), black, -0.2, 0.485, 0.2, g);
-    const pad = this.mesh(new RoundedBoxGeometry(0.14, 0.03, 0.08, 2, 0.012), black, 0.18, 0.475, 0.27, g); pad.rotation.y = 0.3;
-    for (const x of [-0.3, 0.3]) { this.mesh(new RoundedBoxGeometry(0.1, 0.18, 0.1, 2, 0.01), black, x + (x < 0 ? -0.0 : 0), 0.55, 0.15, g); this.mesh(new THREE.CircleGeometry(0.03, 20), this.std({ color: 0x2a2a30, roughness: 0.8 }), x, 0.57, 0.201, g, "none"); }
+    this.mesh(new RoundedBoxGeometry(0.66, 0.17, 0.05, 2, 0.01), black, 0, 2.06, 0.04, g);
+    this.mesh(new THREE.PlaneGeometry(0.63, 0.15), new THREE.MeshBasicMaterial({ map: this.scoreTex, toneMapped: false }), 0, 2.06, 0.066, g, "none");
+    // a little soundbar under it
+    this.mesh(new RoundedBoxGeometry(0.6, 0.05, 0.07, 2, 0.015), black, 0, 1.33, 0.06, g);
+    void wood;
     this.pick(g, "tv");
-    this.contact(1.3, 0, WALL_Z + 0.22, 1.1, 0.6);
-    this.anchors.tv = new THREE.Vector3(1.3, 1.18, WALL_Z + 0.12);
+    this.anchors.tv = new THREE.Vector3(1.32, 1.22, WALL_Z + 0.12);
   }
 
   private scoreCells() { const m = this.data.me; return [{ label: "LEVEL", value: String(m.level) }, { label: "POINTS", value: m.points >= 100000 ? `${Math.round(m.points / 1000)}K` : m.points.toLocaleString() }, { label: "RANK", value: m.rank ? `#${m.rank}` : "--" }]; }
 
+  /** A group standing in a back corner, angled 45° to face into the room (local +z = out into the room). */
+  private corner(c: THREE.Vector3, side: -1 | 1): THREE.Group {
+    const g = new THREE.Group(); g.position.copy(c); g.rotation.y = side < 0 ? Math.PI / 4 : -Math.PI / 4;
+    this.scene.add(g);
+    return g;
+  }
+
   private buildShelf(wood: THREE.Material) {
     const d = this.data;
-    const g = this.onWall("left", -1.2, 0, 0.18);
-    const W = 1.3, Hh = 1.9, D = 0.34;
+    const g = this.corner(SHELF_C, -1);
+    const W = 1.1, Hh = 1.9, D = 0.34;
     for (const x of [-W / 2, W / 2]) this.mesh(new THREE.BoxGeometry(0.04, Hh, D), wood, x, Hh / 2, 0, g);
     this.mesh(new THREE.BoxGeometry(W, Hh, 0.02), this.std({ color: 0x1b1612, roughness: 0.9 }), 0, Hh / 2, -D / 2, g);
     const levels = [0.08, 0.53, 0.98, 1.43, 1.88];
     for (const y of levels) this.mesh(new THREE.BoxGeometry(W, 0.03, D), wood, 0, y, 0, g);
     const sets = [d.set, ...d.shelf.filter((s) => s.design !== d.set.design)].slice(0, 6);
     sets.forEach((s, i) => {
-      const box = this.boxMesh(this.packSpec(s), 0.4, 0.26, 0.29);
-      box.position.set(i % 2 ? 0.3 : -0.3, levels[Math.floor(i / 2)]! + 0.015 + 0.135, 0.01);
+      const box = this.boxMesh(this.packSpec(s), 0.38, 0.25, 0.28);
+      box.position.set(i % 2 ? 0.26 : -0.26, levels[Math.floor(i / 2)]! + 0.015 + 0.13, 0.01);
       box.rotation.y = i % 2 ? -0.05 : 0.06;
       g.add(box);
     });
-    sets.forEach((s, i) => {
+    sets.slice(0, 5).forEach((s, i) => {
       const p = this.packMesh(this.packSpec(s), 0.15);
-      p.position.set(-0.52 + i * 0.208, levels[3]! + 0.015 + 0.12, 0.02); p.rotation.set(-0.08, (i - 2.5) * 0.04, i % 2 ? 0.03 : -0.03);
+      p.position.set(-0.4 + i * 0.2, levels[3]! + 0.015 + 0.12, 0.02); p.rotation.set(-0.08, (i - 2) * 0.04, i % 2 ? 0.03 : -0.03);
       g.add(p);
     });
-    this.mesh(new THREE.PlaneGeometry(0.9, 0.2), this.std({ map: this.tex(T.sign("PACKS & BOXES", d.set.color), 512, 112), roughness: 0.5 }), 0, levels[4]! + 0.14, 0.0, g, "none");
+    this.mesh(new THREE.PlaneGeometry(0.58, 0.14), this.std({ map: this.tex(T.sign("PACKS & BOXES", d.set.color), 512, 124), roughness: 0.5 }), -0.08, levels[4]! + 0.1, 0.0, g, "none");
+    // on top: a helmet in your team's colors and a foam finger
+    const team = d.teams[0] ?? null;
+    const hel = new THREE.Group(); hel.position.set(0.38, levels[4]! + 0.015, 0.02); hel.rotation.y = -0.5; g.add(hel);
+    this.mesh(new THREE.SphereGeometry(0.11, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), this.std({ color: team?.primary ?? d.set.color, metalness: 0.35, roughness: 0.22 }), 0, 0.06, 0, hel);
+    this.mesh(new THREE.BoxGeometry(0.02, 0.11, 0.2), this.std({ color: team?.secondary ?? "#ffffff", roughness: 0.4 }), 0, 0.12, 0, hel, "none");
+    for (const y of [0.03, 0.065]) { const fm = this.mesh(new THREE.TorusGeometry(0.085, 0.006, 6, 20, Math.PI * 0.9), this.std({ color: 0xd0d3d8, metalness: 0.8, roughness: 0.3 }), 0, y, 0.0, hel, "none"); fm.rotation.set(Math.PI / 2, 0, Math.PI * 0.05); }
+    const finger = new THREE.Group(); finger.position.set(-0.42, levels[4]! + 0.015, 0.03); finger.rotation.z = 0.12; g.add(finger);
+    const foam = this.std({ color: team?.primary ?? d.set.color, roughness: 0.95 });
+    this.mesh(new RoundedBoxGeometry(0.13, 0.13, 0.05, 3, 0.02), foam, 0, 0.065, 0, finger);
+    this.mesh(new RoundedBoxGeometry(0.045, 0.16, 0.04, 3, 0.018), foam, -0.035, 0.2, 0, finger);
     this.pick(g, "shelf");
-    this.contact(-SIDE_X + 0.2, 0, -1.2, 0.6, 1.5);
-    this.anchors.shelf = new THREE.Vector3(-SIDE_X + 0.45, 1.1, -1.2);
+    this.contact(SHELF_C.x + 0.12, 0, SHELF_C.z + 0.12, 1.3, 0.6, -Math.PI / 4);
+    this.anchors.shelf = new THREE.Vector3(SHELF_C.x + 0.25, 1.05, SHELF_C.z + 0.25);
   }
 
   private buildDesk(wood: THREE.Material, brass: THREE.Material, black: THREE.Material) {
     const d = this.data;
-    const g = this.onWall("right", -1.2, 0, 0.31);
-    this.mesh(new RoundedBoxGeometry(1.3, 0.05, 0.62, 3, 0.012), wood, 0, 0.765, 0, g);
-    for (const x of [-0.58, 0.58]) this.mesh(new THREE.BoxGeometry(0.06, 0.74, 0.56), wood, x, 0.37, 0, g);
-    this.mesh(new THREE.BoxGeometry(1.1, 0.12, 0.02), wood, 0, 0.68, -0.27, g);
-    // the binder, open
+    const g = this.corner(DESK_C, 1);
+    const Y = 0.79;
+    this.mesh(new RoundedBoxGeometry(1.2, 0.05, 0.62, 3, 0.012), wood, 0, 0.765, 0, g);
+    for (const x of [-0.56, 0.56]) this.mesh(new THREE.BoxGeometry(0.06, 0.74, 0.56), wood, x, 0.37, 0, g);
+    this.mesh(new THREE.BoxGeometry(1.0, 0.12, 0.02), wood, 0, 0.68, -0.27, g);
+    const desk = new THREE.Group(); g.add(desk);
+    // the binder, open, on the left
     const cover = this.std({ map: this.tex(T.leather, 256, 256), roughness: 0.7 });
-    const bg = new THREE.Group(); bg.position.set(-0.05, 0.79, 0.06); bg.rotation.y = 0.1; g.add(bg);
+    const bg = new THREE.Group(); bg.position.set(-0.24, Y, 0.1); bg.rotation.y = 0.12; bg.scale.setScalar(0.82); desk.add(bg);
     this.mesh(new RoundedBoxGeometry(0.31, 0.02, 0.4, 2, 0.008), cover, -0.165, 0, 0, bg);
     this.mesh(new RoundedBoxGeometry(0.31, 0.02, 0.4, 2, 0.008), cover, 0.165, 0, 0, bg);
     const page = this.std({ map: this.tex(T.binderPage(d.binder.specs, d.binder.owned), 560, 720), roughness: 0.35, metalness: 0.05 });
     for (const x of [-0.165, 0.165]) { const p = this.mesh(new THREE.PlaneGeometry(0.28, 0.37), page, x, 0.0115, 0, bg, "receive"); p.rotation.x = -Math.PI / 2; }
     for (const z of [-0.12, 0, 0.12]) { const ring = this.mesh(new THREE.TorusGeometry(0.018, 0.003, 8, 20, Math.PI), this.std({ color: 0xd8dde4, metalness: 1, roughness: 0.2 }), 0, 0.012, z, bg, "none"); ring.rotation.y = Math.PI / 2; }
     this.pick(bg, "binder");
-    // desk lamp
-    const lg = new THREE.Group(); lg.position.set(-0.52, 0.79, -0.18); g.add(lg);
+    // desk lamp, back left
+    const lg = new THREE.Group(); lg.position.set(-0.5, Y, -0.2); desk.add(lg);
     this.mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.02, 24), brass, 0, 0.01, 0, lg);
     const arm = this.mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.38, 8), brass, 0, 0.2, 0, lg); arm.rotation.z = -0.25;
     const head = this.mesh(new THREE.ConeGeometry(0.07, 0.11, 24, 1, true), this.std({ color: 0x15301f, metalness: 0.5, roughness: 0.4, side: THREE.DoubleSide }), 0.08, 0.38, 0.04, lg, "none"); head.rotation.z = 0.9;
-    const dl = new THREE.SpotLight(0xffd6a0, 1.1, 1.6, 0.8, 0.6, 2); dl.position.set(0.1, 0.36, 0.04); dl.target.position.set(0.45, 0, 0.22); lg.add(dl, dl.target);
-    // the trades mailbox on the desk end; the flag is up when a trade is waiting
-    const mb = new THREE.Group(); mb.position.set(0.5, 0.79, -0.05); g.add(mb);
+    const dl = new THREE.SpotLight(0xffd6a0, 1.4, 1.6, 0.8, 0.6, 2); dl.position.set(0.1, 0.36, 0.04); dl.target.position.set(0.4, 0, 0.25); lg.add(dl, dl.target);
+    // the laptop, centre back: BB Sports open on your fantasy team (or live scores)
+    const lap = new THREE.Group(); lap.position.set(0.17, Y, -0.08); lap.rotation.y = -0.08; desk.add(lap);
+    const alu = this.std({ color: 0x9da3ab, metalness: 0.85, roughness: 0.35 });
+    this.mesh(new RoundedBoxGeometry(0.34, 0.014, 0.23, 2, 0.005), alu, 0, 0.007, 0, lap);
+    this.mesh(new THREE.PlaneGeometry(0.3, 0.12), this.std({ color: 0x1a1b1f, roughness: 0.7 }), 0, 0.0145, -0.02, lap, "none").rotation.x = -Math.PI / 2;
+    const lid = new THREE.Group(); lid.position.set(0, 0.014, -0.112); lid.rotation.x = -0.32; lap.add(lid);
+    this.mesh(new RoundedBoxGeometry(0.34, 0.22, 0.008, 2, 0.004), alu, 0, 0.11, -0.004, lid);
+    this.laptopTex = this.tex(T.laptopScreen(d.laptop, d.set.color), 640, 400);
+    this.mesh(new THREE.PlaneGeometry(0.31, 0.194), new THREE.MeshBasicMaterial({ map: this.laptopTex, toneMapped: false }), 0, 0.112, 0.0005, lid, "none");
+    const glowL = new THREE.PointLight(0x9ab4ff, 0.25, 0.8, 2); glowL.position.set(0, 0.12, 0.15); lid.add(glowL);
+    this.pick(lap, "laptop");
+    // the trades mailbox, back right; the flag is up when a trade is waiting
+    const mb = new THREE.Group(); mb.position.set(0.48, Y, -0.16); mb.rotation.y = -0.2; mb.scale.setScalar(0.85); desk.add(mb);
     const body = this.std({ color: 0x23324f, metalness: 0.6, roughness: 0.35 });
     this.mesh(new THREE.BoxGeometry(0.24, 0.13, 0.16), body, 0, 0.065, 0, mb);
     const top = this.mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 24, 1, false, 0, Math.PI), body, 0, 0.13, 0, mb); top.rotation.z = Math.PI / 2; top.rotation.y = Math.PI / 2;
@@ -576,112 +635,140 @@ export class RoomHub {
     this.flag = flag;
     this.setFlag(d.trades > 0);
     this.pick(mb, "binder");
-    // a stack of team bags and a coffee mug
-    for (let k = 0; k < 3; k += 1) { const p = this.mesh(new THREE.BoxGeometry(0.1, 0.006, 0.16), this.std({ color: (d.teams[k % Math.max(1, d.teams.length)]?.primary ?? ["#d04a1c", "#1f3f8f", "#2b2b30"][k]!), roughness: 0.4, metalness: 0.3 }), 0.25, 0.794 + k * 0.007, -0.16, g); p.rotation.y = 0.1 * k; }
-    this.mesh(new THREE.CylinderGeometry(0.035, 0.032, 0.09, 20), this.std({ color: 0xf2efe6, roughness: 0.4 }), -0.3, 0.835, -0.14, g);
+    // front right: the bobblehead, a championship ring in its box, a glass on a coaster
+    const team = d.teams[0] ?? null;
+    const bob = new THREE.Group(); bob.position.set(0.47, Y, 0.17); bob.rotation.y = -0.35; desk.add(bob);
+    this.mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.022, 24), black, 0, 0.011, 0, bob);
+    const jersey = this.std({ color: team?.primary ?? d.set.color, roughness: 0.5 });
+    this.mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.07, 16), jersey, 0, 0.057, 0, bob);
+    for (const x of [-0.03, 0.03]) { const a = this.mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 8), jersey, x, 0.07, 0, bob); a.rotation.z = x < 0 ? 0.5 : -0.5; }
+    const headG = new THREE.Group(); headG.position.set(0, 0.095, 0); bob.add(headG);
+    this.mesh(new THREE.SphereGeometry(0.036, 20, 16), this.std({ color: 0xc98f62, roughness: 0.6 }), 0, 0.035, 0.002, headG);
+    this.mesh(new THREE.SphereGeometry(0.041, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), this.std({ color: team?.primary ?? d.set.color, metalness: 0.3, roughness: 0.25 }), 0, 0.04, -0.004, headG);
+    const fm = this.mesh(new THREE.TorusGeometry(0.03, 0.003, 6, 16, Math.PI), this.std({ color: team?.secondary ?? "#d0d3d8", roughness: 0.4 }), 0, 0.022, 0.025, headG, "none"); fm.rotation.set(Math.PI / 2 + 0.3, 0, 0);
+    for (const x of [-0.012, 0.012]) this.mesh(new THREE.SphereGeometry(0.004, 8, 6), black, x, 0.04, 0.034, headG, "none");
+    this.bob.head = headG;
+    this.animated.push((t) => {
+      const h = this.bob.head; if (!h) return;
+      this.bob.v *= 0.985;
+      const amp = 0.04 + this.bob.v * 0.35;
+      h.rotation.z = Math.sin(t * 7.5) * amp; h.rotation.x = Math.sin(t * 6.1 + 1) * amp * 0.6;
+    });
+    this.pick(bob, "binder");
+    const rb = new THREE.Group(); rb.position.set(0.25, Y, 0.2); rb.rotation.y = -0.5; desk.add(rb);
+    const boxMat = this.std({ color: 0x101012, roughness: 0.3 });
+    this.mesh(new RoundedBoxGeometry(0.075, 0.04, 0.075, 2, 0.008), boxMat, 0, 0.02, 0, rb);
+    this.mesh(new THREE.PlaneGeometry(0.064, 0.064), this.std({ color: 0x0f1a3a, roughness: 0.95 }), 0, 0.0405, 0, rb, "none").rotation.x = -Math.PI / 2;
+    const lidB = new THREE.Group(); lidB.position.set(0, 0.04, -0.0375); lidB.rotation.x = -1.95; rb.add(lidB);
+    this.mesh(new RoundedBoxGeometry(0.075, 0.015, 0.075, 2, 0.006), boxMat, 0, -0.0075, 0.0375, lidB);
+    const gold = this.std({ color: 0xe0b04a, metalness: 1, roughness: 0.22 });
+    const ringG = new THREE.Group(); ringG.position.set(0, 0.06, 0.006); rb.add(ringG);
+    this.mesh(new THREE.TorusGeometry(0.017, 0.0055, 10, 28), gold, 0, 0, 0, ringG, "none");
+    this.mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.012, 20), gold, 0, 0.02, 0, ringG, "none");
+    const stone = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.1, roughness: 0.05, emissive: 0x333333 });
+    for (let k = 0; k < 7; k += 1) { const a = (k / 7) * Math.PI * 2; this.mesh(new THREE.SphereGeometry(0.0028, 8, 6), stone, Math.cos(a) * 0.008, 0.027, Math.sin(a) * 0.008, ringG, "none"); }
+    this.mesh(new THREE.SphereGeometry(0.004, 10, 8), this.std({ color: team?.primary ?? d.set.color, metalness: 0.4, roughness: 0.1 }), 0, 0.028, 0, ringG, "none");
+    const gl = new THREE.Group(); gl.position.set(-0.02, Y, 0.22); desk.add(gl);
+    this.mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.005, 24), this.std({ map: this.tex(T.leather, 64, 64), color: 0x5a3a22, roughness: 0.8 }), 0, 0.0025, 0, gl);
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, transparent: true, opacity: 0.22, side: THREE.DoubleSide });
+    this.mesh(new THREE.CylinderGeometry(0.036, 0.033, 0.085, 24, 1, true), glass, 0, 0.048, 0, gl, "none").renderOrder = 2;
+    this.mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.008, 24), glass, 0, 0.009, 0, gl, "none");
+    this.mesh(new THREE.CylinderGeometry(0.032, 0.031, 0.034, 24), new THREE.MeshPhysicalMaterial({ color: 0xb8661c, roughness: 0.1, transparent: true, opacity: 0.8 }), 0, 0.03, 0, gl, "none");
+    for (const [x, z, r] of [[-0.01, 0.006, 0.4], [0.012, -0.008, 1.1]] as const) { const c = this.mesh(new THREE.BoxGeometry(0.022, 0.022, 0.022), new THREE.MeshPhysicalMaterial({ color: 0xf2f8ff, roughness: 0.15, transparent: true, opacity: 0.55 }), x, 0.048, z, gl, "none"); c.rotation.set(r, r * 0.7, 0.2); }
+    // a notepad and pen by the lamp
+    const pad = this.mesh(new THREE.PlaneGeometry(0.1, 0.14), this.std({ color: 0xf1e7b8, roughness: 0.9 }), -0.5, Y + 0.002, 0.16, desk, "receive"); pad.rotation.set(-Math.PI / 2, 0, 0.2);
+    const pen = this.mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.13, 8), black, -0.42, Y + 0.006, 0.17, desk, "none"); pen.rotation.set(Math.PI / 2, 0, 0.5);
     // chair
-    const chair = new THREE.Group(); chair.position.set(0.0, 0, 0.58); g.add(chair);
+    const chair = new THREE.Group(); chair.position.set(0.0, 0, 0.62); g.add(chair);
     this.mesh(new RoundedBoxGeometry(0.46, 0.08, 0.44, 2, 0.03), cover, 0, 0.48, 0, chair);
     this.mesh(new RoundedBoxGeometry(0.46, 0.52, 0.07, 2, 0.03), cover, 0, 0.77, 0.21, chair);
     this.mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 12), black, 0, 0.23, 0, chair);
     this.mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 5), black, 0, 0.03, 0, chair);
-    this.contact(SIDE_X - 0.31, 0, -1.2, 0.9, 1.5);
-    this.anchors.binder = new THREE.Vector3(SIDE_X - 0.35, 0.86, -1.1);
+    this.contact(DESK_C.x - 0.1, 0, DESK_C.z + 0.1, 1.4, 1.0, Math.PI / 4);
+    this.anchors.binder = new THREE.Vector3(DESK_C.x - 0.3, 0.95, DESK_C.z + 0.3);
   }
 
-  /** Right wall: your team posters over the desk, the Today board, the mini fridge. */
-  private buildRightWall(black: THREE.Material) {
+  /** Your team posters on the back wall over the desk corner. */
+  private buildPosters() {
     const d = this.data;
-    const posters = this.onWall("right", -1.2, 1.88, 0.005);
-    [-0.4, 0.4].forEach((x, i) => {
-      const team = d.teams[i] ?? null;
+    const posters = this.onWall("back", 2.06, 2.08, 0.005);
+    [-0.17, 0.17].forEach((x, i) => {
+      const team = d.teams[i] ?? d.teams[0] ?? null;
       const t = this.tex(T.teamPoster(team, d.me.name), 400, 576);
-      const p = this.mesh(new THREE.PlaneGeometry(0.46, 0.66), this.std({ map: t, roughness: 0.75 }), x, 0, 0.004, posters, "receive");
+      const p = this.mesh(new THREE.PlaneGeometry(0.3, 0.43), this.std({ map: t, roughness: 0.75 }), x, 0, 0.004, posters, "receive");
       p.rotation.z = i ? 0.02 : -0.015;
-      // tape corners
-      for (const [cx, cy] of [[-0.21, 0.31], [0.21, 0.31]] as const) { const tp = this.mesh(new THREE.PlaneGeometry(0.06, 0.02), this.std({ color: 0xe8e0c8, roughness: 0.8, transparent: true, opacity: 0.85 }), x + cx, cy, 0.006, posters, "none"); tp.rotation.z = cx < 0 ? 0.6 : -0.6; }
+      for (const [cx, cy] of [[-0.135, 0.2], [0.135, 0.2]] as const) { const tp = this.mesh(new THREE.PlaneGeometry(0.05, 0.016), this.std({ color: 0xe8e0c8, roughness: 0.8, transparent: true, opacity: 0.85 }), x + cx, cy, 0.006, posters, "none"); tp.rotation.z = cx < 0 ? 0.6 : -0.6; }
     });
     this.pick(posters, "teams");
-    this.anchors.teams = new THREE.Vector3(SIDE_X - 0.05, 2.28, -1.2);
-    // Today board
-    const bg = this.onWall("right", 0.45, 1.45, 0.005);
-    this.boardTex = this.tex(T.letterboard("Today", this.boardLines()), 512, 640);
-    this.framed(bg, 0, 0, 0.52, 0.65, this.boardTex, 0x2a1d12, 0.03);
-    this.pick(bg, "board");
-    this.anchors.board = new THREE.Vector3(SIDE_X - 0.05, 1.08, 0.45);
-    // mini fridge in the near corner, team magnets on the door
-    const fr = this.onWall("right", 0.85, 0, 0.27);
-    const shell = this.std({ color: 0x202227, metalness: 0.5, roughness: 0.4 });
-    this.mesh(new RoundedBoxGeometry(0.5, 0.82, 0.5, 3, 0.03), shell, 0, 0.41, 0, fr);
-    this.mesh(new THREE.PlaneGeometry(0.46, 0.76), this.std({ map: this.tex(T.fridgeDoor(d.teams), 300, 500), metalness: 0.3, roughness: 0.45 }), 0, 0.42, 0.252, fr, "none");
-    // two cans on top
-    for (const x of [-0.08, 0.06]) this.mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 20), this.std({ color: x < 0 ? 0xc8202a : d.set.color, metalness: 0.7, roughness: 0.3 }), x, 0.88, 0.02, fr);
-    this.contact(SIDE_X - 0.27, 0, 0.85, 0.7, 0.7);
-    void black;
+    this.anchors.teams = new THREE.Vector3(2.06, 2.3, WALL_Z + 0.05);
   }
 
-  /** The fun stuff: pennants, string lights, a ball bin, a floor lamp, a plant. */
+  /** The fun stuff: rafter banners, pennants, string lights, a ball bin, a plant. */
   private buildDecor(brass: THREE.Material, black: THREE.Material) {
     const d = this.data;
-    // pennants over the shelf on the left wall, one per favorite team (BB Sports when none)
-    const pg = this.onWall("left", -1.2, 2.24, 0.01);
-    const teams = d.teams.length ? d.teams.slice(0, 4) : [null, null];
-    const n = teams.length;
-    teams.forEach((team, i) => {
+    // rafter banners along the top of the back wall, arena style
+    const teams = d.teams.slice(0, 2);
+    const t0 = teams[0] ?? null, t1 = teams[1] ?? null;
+    const num = String((d.me.name.length * 7 + 3) % 99 || 1);
+    const banners: Array<[string, string, string, string, string]> = [
+      [t0 ? t0.nick : "BB SPORTS", t0 ? t0.city : "Card Room", "Forever", t0?.primary ?? d.set.color, t0?.secondary ?? "#ffffff"],
+      [`Level ${d.me.level}`, "BB Points", `${d.me.points.toLocaleString()} pts`, "#1b1d26", d.set.color],
+      [`Set ${String(d.set.number).padStart(2, "0")}`, "Collector", d.set.name, d.set.color, "#ffffff"],
+      [num, d.me.name, "Retired", "#0f0f12", "#e3b341"],
+      [d.me.rank ? `#${d.me.rank}` : "Binder", "Top binders", d.me.rank ? "This season" : "Get ranked", "#14304f", "#e3b341"],
+      [t1 ? t1.nick : t0 ? t0.nick : "Champions", t1 ? t1.city : t0 ? t0.city : "League", t1 ? "Forever" : "Back to back", t1?.primary ?? t0?.secondary ?? "#7a1d1d", t1?.secondary ?? "#ffffff"],
+    ];
+    const railY = WALL_H - 0.07;
+    this.mesh(new THREE.CylinderGeometry(0.012, 0.012, SIDE_X * 2 - 0.3, 10), brass, 0, railY, WALL_Z + 0.16, this.scene, "none").rotation.z = Math.PI / 2;
+    banners.forEach(([big, top, sub, color, accent], i) => {
+      const x = -1.95 + i * 0.78;
+      const bn = this.mesh(new THREE.PlaneGeometry(0.46, 0.5), this.std({ map: this.tex(T.banner(big, top, sub, color, accent), 300, 326), transparent: true, alphaTest: 0.5, roughness: 0.85, side: THREE.DoubleSide }), x, railY - 0.27, WALL_Z + 0.17, this.scene, "cast");
+      bn.rotation.y = (i % 2 ? 0.04 : -0.04);
+      this.animated.push((t) => { bn.rotation.y = (i % 2 ? 0.04 : -0.04) + Math.sin(t * 0.7 + i) * 0.02; });
+    });
+    // pennants on the back wall over the shelf corner
+    const pg = this.onWall("back", -1.95, 2.3, 0.01);
+    const pts = d.teams.length ? d.teams.slice(0, 2) : [null];
+    pts.forEach((team, i) => {
       const geo = new THREE.BufferGeometry();
-      const L = 0.62, Hh = 0.24;
+      const L = 0.5, Hh = 0.19;
       geo.setAttribute("position", new THREE.Float32BufferAttribute([0, Hh / 2, 0, 0, -Hh / 2, 0, L, 0, 0], 3));
       geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0.5], 2));
       geo.computeVertexNormals();
-      const m = this.mesh(geo, this.std({ map: this.tex(T.pennant(team), 512, 200), roughness: 0.9, side: THREE.DoubleSide }), n === 1 ? -0.3 : -0.68 + i * (1.0 / (n - 1)), -(i % 2) * 0.05, 0.01, pg, "none");
-      m.rotation.z = -0.12 - (i % 2) * 0.05;
+      const m = this.mesh(geo, this.std({ map: this.tex(T.pennant(team), 512, 200), roughness: 0.9, side: THREE.DoubleSide }), -0.3 + i * 0.05, -i * 0.2, 0.01, pg, "none");
+      m.rotation.z = -0.1 - i * 0.05;
     });
     this.pick(pg, "teams");
-    // string lights along the top of the back wall
+    // string lights across the back wall, under the banners
     const bulbs = new THREE.Group(); this.scene.add(bulbs);
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 40; i += 1) { const u = i / 40; const x = -1.65 + u * 3.3; const sag = Math.sin(u * Math.PI * 3) ** 2 * 0.09; pts.push(new THREE.Vector3(x, WALL_H - 0.12 - sag, WALL_Z + 0.06)); }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    this.mesh(new THREE.TubeGeometry(curve, 120, 0.003, 4, false), this.std({ color: 0x111111 }), 0, 0, 0, bulbs, "none");
+    const sp: THREE.Vector3[] = [];
+    for (let i = 0; i <= 48; i += 1) { const u = i / 48; const x = -SIDE_X + 0.15 + u * (SIDE_X * 2 - 0.3); const sag = Math.sin(u * Math.PI * 4) ** 2 * 0.05; sp.push(new THREE.Vector3(x, 2.47 - sag, WALL_Z + 0.07)); }
+    const curve = new THREE.CatmullRomCurve3(sp);
+    this.mesh(new THREE.TubeGeometry(curve, 160, 0.003, 4, false), this.std({ color: 0x111111 }), 0, 0, 0, bulbs, "none");
     const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.6, 0.9), toneMapped: false });
-    for (let i = 1; i < 40; i += 2) { const p = curve.getPoint(i / 40); this.mesh(new THREE.SphereGeometry(0.014, 10, 8), bulbMat, p.x, p.y - 0.02, p.z + 0.005, bulbs, "none"); }
-    // a ball bin on the left by the shelf
-    const bin = new THREE.Group(); bin.position.set(-1.35, 0, 0.55); this.scene.add(bin);
-    this.mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.42, 24, 1, true), this.std({ color: 0x2b2b30, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide, wireframe: false }), 0, 0.21, 0, bin);
+    for (let i = 1; i < 48; i += 2) { const p = curve.getPoint(i / 48); this.mesh(new THREE.SphereGeometry(0.014, 10, 8), bulbMat, p.x, p.y - 0.02, p.z + 0.005, bulbs, "none"); }
+    // a ball bin under the right jersey
+    const bin = new THREE.Group(); bin.position.set(0.8, 0, -2.08); this.scene.add(bin);
+    this.mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.4, 24, 1, true), this.std({ color: 0x2b2b30, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }), 0, 0.2, 0, bin);
     const bTex = this.tex(T.basketball, 256, 128), fTex = this.tex(T.football, 256, 128);
-    [[-0.08, 0.42, 0.04, "b"], [0.09, 0.44, -0.02, "f"], [0.0, 0.5, 0.08, "b"], [-0.05, 0.47, -0.1, "f"]].forEach(([x, y, z, k]) => {
-      const ball = this.mesh(new THREE.SphereGeometry(k === "b" ? 0.11 : 0.085, 24, 18), this.std({ map: k === "b" ? bTex : fTex, roughness: 0.7 }), x as number, y as number, z as number, bin);
+    [[-0.07, 0.4, 0.04, "b"], [0.08, 0.42, -0.02, "f"], [0.0, 0.48, 0.07, "b"], [-0.05, 0.45, -0.09, "f"]].forEach(([x, y, z, k]) => {
+      const ball = this.mesh(new THREE.SphereGeometry(k === "b" ? 0.1 : 0.08, 24, 18), this.std({ map: k === "b" ? bTex : fTex, roughness: 0.7 }), x as number, y as number, z as number, bin);
       if (k === "f") ball.scale.set(1.7, 1, 1);
-      ball.rotation.set(Math.random(), Math.random(), Math.random());
+      ball.rotation.set(0.4 + (x as number) * 9, 1.1 + (z as number) * 7, 0.3);
     });
-    this.contact(-1.35, 0, 0.55, 0.6, 0.6);
-    // floor lamp in the front-left corner
-    const fl = new THREE.Group(); fl.position.set(-1.5, 0, 0.98); this.scene.add(fl);
-    this.mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.03, 24), black, 0, 0.015, 0, fl);
-    this.mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.5, 10), brass, 0, 0.76, 0, fl);
-    this.mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.26, 24, 1, true), this.std({ color: 0xe8dcc0, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x6a4a20, emissiveIntensity: 0.6 }), 0, 1.58, 0, fl, "none");
-    const flp = new THREE.PointLight(0xffd2a0, 1.6, 3, 2); flp.position.set(0, 1.55, 0); fl.add(flp);
-    this.contact(-1.5, 0, 0.98, 0.5, 0.5);
-    // a plant in the back-left corner
-    const pl = new THREE.Group(); pl.position.set(-1.52, 0, -2.15); this.scene.add(pl);
+    this.contact(0.8, 0, -2.08, 0.55, 0.55);
+    // a plant under the left jersey
+    const pl = new THREE.Group(); pl.position.set(-0.78, 0, -2.12); this.scene.add(pl);
     this.mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.32, 20), this.std({ color: 0xd9cfbd, roughness: 0.8 }), 0, 0.16, 0, pl);
     const leaf = this.std({ color: 0x2e5a34, roughness: 0.6, side: THREE.DoubleSide });
     for (let k = 0; k < 9; k += 1) { const a = (k / 9) * Math.PI * 2; const lf = this.mesh(new THREE.SphereGeometry(0.16, 10, 8), leaf, Math.cos(a) * 0.1, 0.55 + (k % 3) * 0.12, Math.sin(a) * 0.1, pl); lf.scale.set(0.35, 1, 0.12); lf.rotation.set(Math.cos(a) * 0.5, -a, Math.sin(a) * 0.5); }
-    this.contact(-1.52, 0, -2.15, 0.5, 0.5);
+    this.contact(-0.78, 0, -2.12, 0.5, 0.5);
+    void black;
   }
 
   private setFlag(up: boolean) { if (this.flag) this.flag.rotation.x = up ? 0 : -Math.PI / 2; }
 
-  private boardLines(): string[] {
-    const d = this.data;
-    return [
-      d.packReady ? "Free pack: ready" : "Free pack: opened",
-      d.liveDrops ? `Moment drop: live (${d.liveDrops})` : "Moment drop: soon",
-      d.trades ? `Trades: ${d.trades} waiting` : "Trades: none waiting",
-      d.me.streak ? `Streak: ${d.me.streak} days` : "Streak: start today",
-      d.me.rank ? `Binder rank: #${d.me.rank}` : "Binder rank: unranked",
-    ];
-  }
+
 
 /* ------------------------------------------------------------- labels */
 
@@ -718,6 +805,7 @@ export class RoomHub {
       dot.style.background = hot ? d.set.color : "rgba(255,255,255,0.5)";
       dot.className = hot ? "bb-pulse" : "";
       b.style.borderColor = hot ? d.set.color : "rgba(255,255,255,0.25)";
+      b.dataset["quiet"] = QUIET.includes(s) && !hot ? "1" : "";
     }
     this.setFlag(d.trades > 0);
   }
@@ -731,7 +819,7 @@ export class RoomHub {
       const b = this.labels[s];
       const a = this.anchors[s];
       if (!b || !a) continue;
-      if (!home) { b.style.display = "none"; continue; }
+      if (!home || b.dataset["quiet"]) { b.style.display = "none"; continue; }
       v.copy(a).project(this.camera);
       if (v.z >= 1 || Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.95) { b.style.display = "none"; continue; }
       b.style.display = "flex";
@@ -757,25 +845,21 @@ export class RoomHub {
    * lens) until it all fits, so it works on any phone shape.
    */
   private homeView(): View {
+    // Sitting in the chair at the break table: wide enough to take in the shelf corner, the Moments,
+    // the TV and the desk corner; tilted so the rafter banners just clear the top and the table
+    // fills the bottom of the screen in front of you.
     const aspect = this.w / this.h;
-    const cam = new THREE.PerspectiveCamera(58, aspect, 0.05, 40);
-    const look = new THREE.Vector3();
-    // aim so the things that must show are centered top to bottom, then step back until they all fit
-    const aim = (z: number) => {
-      let lo = Infinity, hi = -Infinity;
-      for (const p of FIT_POINTS) { const a = Math.atan2(p.y - EYE_Y, z - p.z); lo = Math.min(lo, a); hi = Math.max(hi, a); }
-      const pitch = (lo + hi) / 2;
-      look.set(0, EYE_Y + Math.tan(pitch) * (z - WALL_Z), WALL_Z);
-    };
-    const fits = () => FIT_POINTS.every((c) => { const p = c.clone().project(cam); return Math.abs(p.x) <= 0.95 && Math.abs(p.y) <= 0.9 && p.z < 1; });
-    let z = 1.6, fov = 58;
-    for (let k = 0; k < 80; k += 1) {
-      aim(z); cam.fov = fov; cam.position.set(0, EYE_Y, z); cam.lookAt(look); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-      if (fits()) break;
-      if (z < SHELL_Z - 0.5) z += 0.08; else fov += 1;
-    }
-    return { pos: new THREE.Vector3(0, EYE_Y, z), look: look.clone(), fov };
+    let tanH = 0;
+    for (const p of FIT_X) tanH = Math.max(tanH, Math.abs(p.x - SEAT.x) / (SEAT.z - p.z));
+    tanH /= 0.93;
+    const tanV = Math.min(Math.tan((80 * Math.PI) / 360), Math.max(Math.tan((52 * Math.PI) / 360), tanH / aspect));
+    const fov = (Math.atan(tanV) * 360) / Math.PI;
+    const top = Math.atan2(TOP_Y - SEAT.y, SEAT.z - WALL_Z);
+    const pitch = top - Math.atan(0.93 * tanV);
+    const look = new THREE.Vector3(0, SEAT.y + Math.tan(pitch) * (SEAT.z - WALL_Z), WALL_Z);
+    return { pos: SEAT.clone(), look, fov };
   }
+
 
   private applyView(v: View) {
     this.viewNow = { pos: v.pos.clone(), look: v.look.clone(), fov: v.fov };
@@ -792,6 +876,7 @@ export class RoomHub {
     if (s === this.station && !this.glide) { if (s) this.opts.onStation(s); return; }
     this.station = s;
     this.opts.onStation(null);
+    if (s === "binder" || s === "laptop") this.bob.v = 1;
     this.moveTo(s ? VIEWS[s] : this.homeView(), () => { if (s) this.opts.onStation(s); });
   }
 
@@ -832,7 +917,7 @@ export class RoomHub {
     Object.assign(this.data, data);
     const redraw = (t: THREE.Texture | null | undefined, paint: T.Paint) => { if (!t) return; const c = t.image as HTMLCanvasElement; const g = c.getContext("2d"); if (g) { g.clearRect(0, 0, c.width, c.height); paint(g, c.width, c.height); t.needsUpdate = true; } };
     if (data.rankings) redraw(this.tvMat?.map, T.tvScreen(this.data.rankings, this.data.set.color, "TOP BINDERS", this.data.me.name));
-    redraw(this.boardTex, T.letterboard("Today", this.boardLines()));
+    if (data.laptop) redraw(this.laptopTex, T.laptopScreen(this.data.laptop, this.data.set.color));
     if (data.me) redraw(this.scoreTex, T.scoreboard(this.scoreCells(), this.data.set.color));
     this.refreshLabels();
     this.dirty = true;

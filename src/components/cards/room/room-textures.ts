@@ -424,3 +424,98 @@ export function plaque(title: string, sub: string): Paint {
     spaced(g, "0.14em"); fitFont(g, sub.toUpperCase(), (z) => `800 ${z}px 'Barlow','Inter',sans-serif`, h * 0.17, w * 0.86); g.fillText(sub.toUpperCase(), w / 2, h * 0.74);
   };
 }
+
+/* ------------------------------------------------------------ laptop */
+
+/** What the laptop on the desk shows: your fantasy matchup, or live scores when you have no league. */
+export type LaptopInfo =
+  | { kind: "team"; league: string; week: number; mine: { name: string; score: number }; them: { name: string; score: number }; chance: number; live: boolean; top: string | null }
+  | { kind: "scores"; games: Array<{ away: string; home: string; awayScore: number; homeScore: number; detail: string }> };
+
+export function laptopScreen(info: LaptopInfo, color: string): Paint {
+  return (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#10131c"); bg.addColorStop(1, "#07080d"); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    // the app's top bar
+    g.fillStyle = "#05060a"; g.fillRect(0, 0, w, h * 0.13);
+    g.fillStyle = color; g.font = `${Math.round(h * 0.085)}px 'Bebas Neue','Impact',sans-serif`; g.textBaseline = "middle"; g.textAlign = "left";
+    g.fillText("BB SPORTS", w * 0.04, h * 0.068);
+    g.fillStyle = "rgba(255,255,255,0.6)"; g.font = `700 ${Math.round(h * 0.04)}px 'Barlow','Inter',sans-serif`; g.textAlign = "right";
+    g.fillText(info.kind === "team" ? "FANTASY" : "LIVE SCORES", w * 0.96, h * 0.068);
+    g.textAlign = "left";
+    if (info.kind === "team") {
+      g.fillStyle = "rgba(255,255,255,0.55)"; g.font = `800 ${Math.round(h * 0.042)}px 'Barlow','Inter',sans-serif`;
+      g.fillText(`${info.league.toUpperCase().slice(0, 28)} · WEEK ${info.week}${info.live ? "  ·  LIVE" : ""}`, w * 0.05, h * 0.21);
+      const row = (y: number, name: string, score: number, me: boolean) => {
+        g.fillStyle = me ? `${color}33` : "rgba(255,255,255,0.05)"; g.fillRect(w * 0.04, y - h * 0.085, w * 0.92, h * 0.17);
+        g.fillStyle = me ? color : "rgba(255,255,255,0.35)"; g.fillRect(w * 0.04, y - h * 0.085, w * 0.012, h * 0.17);
+        g.fillStyle = "#ffffff"; g.font = `700 ${Math.round(h * 0.06)}px 'Barlow','Inter',sans-serif`; g.fillText(name.slice(0, 20), w * 0.08, y);
+        g.textAlign = "right"; g.font = `${Math.round(h * 0.12)}px 'Bebas Neue','Impact',sans-serif`; g.fillText(score.toFixed(1), w * 0.93, y + h * 0.005); g.textAlign = "left";
+      };
+      row(h * 0.35, info.mine.name, info.mine.score, true);
+      row(h * 0.55, info.them.name, info.them.score, false);
+      // win chance bar
+      const c = Math.max(0, Math.min(100, info.chance));
+      g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(w * 0.05, h * 0.72, w * 0.9, h * 0.035);
+      g.fillStyle = color; g.fillRect(w * 0.05, h * 0.72, w * 0.9 * (c / 100), h * 0.035);
+      g.fillStyle = "#ffffff"; g.font = `800 ${Math.round(h * 0.045)}px 'Barlow','Inter',sans-serif`;
+      g.fillText(`${Math.round(c)}% TO WIN`, w * 0.05, h * 0.82);
+      if (info.top) { g.textAlign = "right"; g.fillStyle = "rgba(255,255,255,0.65)"; g.fillText(info.top.slice(0, 26), w * 0.95, h * 0.82); g.textAlign = "left"; }
+    } else {
+      const list = info.games.slice(0, 4);
+      if (!list.length) {
+        g.fillStyle = "rgba(255,255,255,0.7)"; g.textAlign = "center"; g.font = `700 ${Math.round(h * 0.06)}px 'Barlow','Inter',sans-serif`;
+        g.fillText("No games on right now", w / 2, h * 0.5); g.textAlign = "left";
+      }
+      list.forEach((gm, i) => {
+        const y = h * (0.25 + i * 0.185);
+        g.fillStyle = i % 2 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.08)"; g.fillRect(w * 0.04, y - h * 0.07, w * 0.92, h * 0.165);
+        g.fillStyle = "#ffffff"; g.font = `700 ${Math.round(h * 0.05)}px 'Barlow','Inter',sans-serif`;
+        g.fillText(gm.away.slice(0, 14), w * 0.07, y - h * 0.015); g.fillText(gm.home.slice(0, 14), w * 0.07, y + h * 0.055);
+        g.textAlign = "right"; g.font = `${Math.round(h * 0.07)}px 'Bebas Neue','Impact',sans-serif`;
+        g.fillText(String(gm.awayScore), w * 0.7, y - h * 0.012); g.fillText(String(gm.homeScore), w * 0.7, y + h * 0.058);
+        g.fillStyle = color; g.font = `800 ${Math.round(h * 0.036)}px 'Barlow','Inter',sans-serif`; g.fillText(gm.detail.toUpperCase().slice(0, 12), w * 0.94, y + h * 0.02);
+        g.textAlign = "left";
+      });
+    }
+  };
+}
+
+/* ----------------------------------------------------------- banners */
+
+/** A rafter banner, arena style: swallow-tailed, a big line and a small one. */
+export function banner(big: string, top: string, sub: string, color: string, accent: string): Paint {
+  return (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w, h); g.lineTo(w / 2, h * 0.86); g.lineTo(0, h); g.closePath();
+    const fill = g.createLinearGradient(0, 0, 0, h); fill.addColorStop(0, color); fill.addColorStop(1, shade(color, -0.25)); g.fillStyle = fill; g.fill();
+    g.save(); g.clip();
+    g.strokeStyle = accent; g.lineWidth = w * 0.035; g.strokeRect(w * 0.06, w * 0.06, w * 0.88, h * 0.82);
+    g.restore();
+    g.fillStyle = "#ffffff"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `800 ${Math.round(w * 0.075)}px 'Barlow','Inter',sans-serif`; spaced(g, "0.2em"); g.fillText(top.toUpperCase().slice(0, 18), w / 2, h * 0.15);
+    spaced(g, "0.01em");
+    fitFont(g, big.toUpperCase(), (s) => `${s}px 'Bebas Neue','Impact',sans-serif`, w * 0.42, w * 0.8);
+    g.fillText(big.toUpperCase(), w / 2, h * 0.43);
+    g.fillStyle = accent === "#000000" ? "#ffffff" : accent; g.font = `800 ${Math.round(w * 0.07)}px 'Barlow','Inter',sans-serif`; spaced(g, "0.16em");
+    g.fillText(sub.toUpperCase().slice(0, 18), w / 2, h * 0.68);
+    spaced(g, "0em");
+  };
+}
+
+/** A graded card in its slab: a red-and-white label over the card. */
+export function slabLabel(name: string, grade: string): Paint {
+  return (g, w, h) => {
+    g.fillStyle = "#f4f2ec"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#c8102e"; g.fillRect(0, 0, w, h * 0.12); g.fillRect(0, h * 0.88, w, h * 0.12);
+    g.fillStyle = "#111"; g.textBaseline = "middle"; g.textAlign = "left"; g.font = `800 ${Math.round(h * 0.26)}px 'Barlow','Inter',sans-serif`;
+    g.fillText(name.toUpperCase().slice(0, 16), w * 0.05, h * 0.5);
+    g.textAlign = "right"; g.font = `${Math.round(h * 0.5)}px 'Bebas Neue','Impact',sans-serif`; g.fillText(grade, w * 0.95, h * 0.52);
+  };
+}
+
+function shade(hex: string, k: number): string {
+  const n = parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16);
+  const f = (c: number) => Math.max(0, Math.min(255, Math.round(c + (k < 0 ? c * k : (255 - c) * k))));
+  const r = f((n >> 16) & 255), gg = f((n >> 8) & 255), b = f(n & 255);
+  return `#${((r << 16) | (gg << 8) | b).toString(16).padStart(6, "0")}`;
+}
