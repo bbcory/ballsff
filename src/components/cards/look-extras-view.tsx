@@ -6,7 +6,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { MomentArtSpec } from "@/lib/card-art";
-import { binderSlots, BinderView, buildMomentsWall, paintShelf, type BinderSlot, type ShelfHit } from "./look-extras";
+import { binderSlots, BinderView, buildMomentsWall, LAB_SETS, labSpec, paintShelf, type BinderSlot, type ShelfHit } from "./look-extras";
+import { CardRoomLazy } from "./room/room-lazy";
+import { STATION_LABEL, type RoomData } from "./room/room-hub";
 
 /** The store wall: tap a hanging pack to open one, or a box on the shelf to break it. */
 export function ShelfMount({ onPick }: { onPick: (set: number, kind: "pack" | "box") => void }) {
@@ -76,6 +78,27 @@ export function MomentsMount() {
           <span className="text-[12px] text-white/70">{zoom.spec.name} · {zoom.spec.milestone} · {zoom.spec.copyNo}/{zoom.spec.copies}</span>
         </button>
       )}
+    </div>
+  );
+}
+
+/** The Card Room with made-up data, for the Look Lab (the real one is Cards Home in the 3.0 preview). */
+export function RoomMount({ set }: { set: number }) {
+  const [note, setNote] = useState("");
+  const s = LAB_SETS[set] ?? LAB_SETS[0]!;
+  const card = (name: string, team: string, color: string, jersey: string, tier: "gold" | "silver" | "platinum") => ({ sport: "nfl" as const, name, position: "WR", team, jersey, tier, progress: 0.4, xp: 1200, mint: 12, minted: 300, season: "2026", games: 9, bestScore: 94, moments: [] as never[], teamColor: color });
+  const moment = (name: string, headline: string, rarity: "historic" | "signature" | "highlight") => ({ sport: "nfl" as const, name, position: "WR", team: "CIN", opponent: "BAL", gameDate: "2026-11-08", finalScore: "W 34-27", rarity, bbScore: 96.4, milestone: "Career high", headline, statLine: { rec: 11, rec_yd: 161, rec_td: 2 }, copyNo: 1, copies: 5 });
+  const [data] = useState<RoomData>(() => ({
+    set: s, shelf: LAB_SETS.map((x) => ({ ...x })), packReady: true, trades: 2, liveDrops: 1,
+    showcase: [card("Ja'Marr Chase", "CIN", "#fb4f14", "1", "platinum"), card("Josh Allen", "BUF", "#00338d", "17", "gold"), card("Saquon Barkley", "PHI", "#004c54", "26", "silver")],
+    moments: [{ spec: moment("Ja'Marr Chase", "The 70-yard walk-off", "historic"), live: true }, { spec: moment("Josh Allen", "Hurdle at the goal line", "signature"), live: false }, { spec: moment("Saquon Barkley", "The reverse hurdle", "highlight"), live: false }],
+    rankings: [{ rank: 1, name: "Cory", value: 18450 }, { rank: 2, name: "Jake", value: 12030 }, { rank: 3, name: "Marcus", value: 9940 }, { rank: 4, name: "Tyler", value: 7710 }, { rank: 5, name: "Devin", value: 5120 }],
+    binder: { specs: Array.from({ length: 9 }, (_, i) => labSpec(set, i, "base")), owned: [true, true, false, true, true, true, false, true, true] },
+  }));
+  return (
+    <div className="relative h-full w-full overflow-hidden rounded-none">
+      <CardRoomLazy key={set} data={data} onFail={() => setNote("This device couldn't draw the room.")} action={(st) => ({ sub: "Made-up data in the lab. In Cards Home this opens the real screen.", primary: `Open ${STATION_LABEL[st]}`, onPrimary: () => setNote(`In Cards this opens ${STATION_LABEL[st]}.`) })} />
+      {note && <button type="button" onClick={() => setNote("")} className="absolute inset-x-6 top-3 rounded-full bg-black/70 px-3 py-2 text-center text-[12px] font-semibold text-white">{note}</button>}
     </div>
   );
 }

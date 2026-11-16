@@ -68,7 +68,8 @@ export function testPack(set: CardSetInfo | null, best: Best): TableCard[] {
   const first = cards[0];
   if (!first) return cards;
   // The Multiplier comes out first, as in a real pack. It borrows the first card's details for its back.
-  const multiplier: TableCard = { spec: first.spec, finish: "base", label: "Multiplier · Receiving Yards ×1.25", paint: (g) => drawMultiplierCard(g, { sport: "nfl", stat: "rec_yd", finish: "base", strength: 1.25, setColor, design }) };
+  const multiplier: TableCard = { spec: first.spec, finish: "base", label: "Multiplier · Receiving Yards ×1.25", paint: (g) => drawMultiplierCard(g, { sport: "nfl", stat: "rec_yd", finish: "base", strength: 1.25, setColor, design }),
+    back: { big: "×1.25", title: "Multiplier", sub: "Receiving yards · next game", lines: ["Put it on one of your Player Cards. In his next game, his receiving yards earn 1.25 times the Card XP.", "One game, then it's used. It doesn't change fantasy scoring."] } };
   return [multiplier, ...cards];
 }
 

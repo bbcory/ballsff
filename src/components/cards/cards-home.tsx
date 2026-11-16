@@ -4,7 +4,9 @@
  * need you (trade offers, your rank). Reads the same queries the other Cards
  * screens use; it adds no data of its own.
  */
-import { Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, ChevronRight, Gem, Trophy } from "lucide-react";
 
@@ -15,9 +17,18 @@ import { tierIndex } from "@/lib/cards";
 import { dropsQuery, myLockerQuery } from "@/lib/cards-queries";
 import { tradeBadgeQuery } from "@/lib/card-trades-queries";
 import { packBadgeQuery } from "@/lib/packs-queries";
-import { PlayerCardArt, specFromCard } from "./card-art-view";
+import { PlayerCardArt, specFromCard, specFromMoment, useReducedMotion } from "./card-art-view";
 import { PackArt } from "./set-card-art";
 import { LaunchClaimBanner } from "@/components/launch/launch-popup";
+import { binderRankingsQuery } from "./binder-rankings";
+import { LAB_SETS, labSpec } from "./look-extras";
+import { CardRoomLazy, roomSupported } from "./room/room-lazy";
+import type { RoomData, Station } from "./room/room-hub";
+import type { RoomAction } from "./room/room-view";
+
+const ROOM_KEY = "bb-cards-room";
+type CardView = "packs" | "locker" | "drops" | "rankings" | "binder" | "trades";
+const STATION_VIEW: Record<Station, CardView> = { table: "packs", case: "locker", shelf: "packs", moments: "drops", tv: "rankings", binder: "binder", mail: "trades" };
 
 export function CardsHome() {
   const { user } = useAuth();
@@ -26,6 +37,38 @@ export function CardsHome() {
   const locker = useQuery({ ...myLockerQuery(), enabled: on });
   const trades = useQuery({ ...tradeBadgeQuery(), enabled: on });
   const drops = useQuery(dropsQuery());
+  const ranks = useQuery({ ...binderRankingsQuery(), enabled: on });
+  const navigate = useNavigate();
+  const reduced = useReducedMotion();
+  // Card Room (preview): the home is a 3D room unless this device chose the list or can't draw it.
+  const [mode, setMode] = useState<"room" | "list" | null>(null);
+  useEffect(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(ROOM_KEY); } catch { saved = null; }
+    setMode(saved === "list" || !roomSupported() ? "list" : "room");
+  }, []);
+  const pickMode = (m: "room" | "list") => { setMode(m); try { localStorage.setItem(ROOM_KEY, m); } catch { /* ok */ } };
+  const ready0 = Boolean(badge.data) && Boolean(locker.data) && Boolean(drops.data);
+  const roomData = useMemo<RoomData | null>(() => {
+    const set = badge.data?.set;
+    if (!set || !ready0) return null;
+    const cards = locker.data?.cards ?? [];
+    const pinned = (locker.data?.settings.showcase ?? []).map((id) => cards.find((c) => c.id === id)).filter((c): c is (typeof cards)[number] => Boolean(c));
+    const best = (pinned.length ? pinned : [...cards].sort((a, b) => tierIndex(b.tier) - tierIndex(a.tier) || b.xp - a.xp)).slice(0, 3);
+    const live = drops.data?.live ?? [], past = drops.data?.past ?? [];
+    const idx = Math.max(0, LAB_SETS.findIndex((x) => x.design === set.design));
+    return {
+      set: { design: set.design, name: set.name, number: set.number, color: set.color },
+      shelf: LAB_SETS.map((x) => ({ ...x })),
+      packReady: Boolean(badge.data?.ready),
+      trades: trades.data?.incoming ?? 0,
+      liveDrops: live.length,
+      showcase: best.map((c) => specFromCard(c)),
+      moments: [...live.map((d) => ({ spec: specFromMoment(d, null), live: true })), ...past.map((d) => ({ spec: specFromMoment(d, null), live: false }))].slice(0, 3),
+      rankings: (ranks.data?.ranks ?? []).slice(0, 5).map((r) => ({ rank: r.rank, name: r.displayName || r.username, value: r.value })),
+      binder: { specs: Array.from({ length: 9 }, (_, i) => ({ ...labSpec(idx, i, "base"), setName: set.name, setNumber: set.number, setColor: set.color, design: set.design })), owned: [true, true, false, true, true, true, false, true, true] },
+    };
+  }, [ready0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!user) {
     return (
@@ -34,6 +77,37 @@ export function CardsHome() {
         <p className="mt-1 text-sm text-muted-foreground">A free pack every day. Cards level up from real games.</p>
         <Button asChild className="mt-3"><Link to="/login">Sign in</Link></Button>
       </div>
+    );
+  }
+
+  if (mode === null) return <div className="min-h-[60vh]" />;
+  if (mode === "room") {
+    const incoming0 = trades.data?.incoming ?? 0;
+    const live0 = drops.data?.live.length ?? 0;
+    const free = Boolean(badge.data?.ready);
+    const go = (v: CardView) => void navigate({ to: "/cards", search: { view: v, u: undefined } });
+    const action = (s: Station): RoomAction => {
+      const v = STATION_VIEW[s];
+      switch (s) {
+        case "table": return { sub: free ? "Today's free pack is on the table." : "Today's free pack is opened. More in the store.", primary: free ? "Rip today's pack" : "Go to packs", onPrimary: () => go(v) };
+        case "case": return { sub: "Your best Player Cards, on display.", primary: "Open your collection", onPrimary: () => go(v) };
+        case "shelf": return { sub: "Packs and boxes from the store.", primary: "Shop packs & boxes", onPrimary: () => go(v) };
+        case "moments": return { sub: live0 ? `${live0} Moment${live0 === 1 ? " is" : "s are"} open to claim.` : "The latest Moment drops, framed.", primary: live0 ? "Claim the live Moment" : "See Moment drops", onPrimary: () => go(v) };
+        case "tv": return { sub: "The best binders in the app, live.", primary: "Full rankings", onPrimary: () => go(v) };
+        case "binder": return { sub: "Your Set Cards, nine to a page.", primary: "Open your binder", onPrimary: () => go(v) };
+        case "mail": return { sub: incoming0 ? `${incoming0} trade offer${incoming0 === 1 ? "" : "s"} waiting.` : "No offers waiting.", primary: incoming0 ? "See offers" : "Open trades", onPrimary: () => go(v) };
+      }
+    };
+    // Portaled to the body: the Cards frame animates its content with transforms, which would pin a fixed layer to it.
+    return typeof document === "undefined" ? null : createPortal(
+      <div className="fixed inset-0 z-20 bg-[#07080c]">
+        {roomData ? <CardRoomLazy data={roomData} action={action} reduced={reduced} onFail={() => pickMode("list")} /> : <div className="absolute inset-0 flex items-center justify-center"><span className="bb-pulse text-[12px] font-bold uppercase tracking-[0.25em] text-white/60">Walking in…</span></div>}
+        <div className="absolute inset-x-3 flex items-start justify-between gap-2" style={{ top: "calc(max(0.75rem, var(--safe-top)) + 3.75rem)" }}>
+          <div className="min-w-0 flex-1"><LaunchClaimBanner /></div>
+          <button type="button" onClick={() => pickMode("list")} className="h-8 shrink-0 rounded-full border border-white/20 bg-black/50 px-3 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur">List view</button>
+        </div>
+      </div>,
+      document.body,
     );
   }
 
@@ -49,6 +123,12 @@ export function CardsHome() {
 
   return (
     <div className="space-y-3">
+      {mode === "list" && roomSupported() && (
+        <button type="button" onClick={() => pickMode("room")} className="flex w-full items-center justify-between rounded-2xl border border-primary/40 bg-primary/10 px-3 py-2.5 text-left">
+          <span><span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Preview</span><span className="block font-display text-xl uppercase leading-none">Walk into the Card Room</span></span>
+          <ChevronRight className="h-4 w-4 text-primary" />
+        </button>
+      )}
       <LaunchClaimBanner />
       {/* Today's pack, on the table. */}
       <section className="relative overflow-hidden rounded-2xl border border-border bg-surface-1">

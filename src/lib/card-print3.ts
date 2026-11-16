@@ -1124,3 +1124,44 @@ export function drawBoxFace3(g: Ctx, spec: BoxArtSpec3, face: BoxFace3) {
   g.fillStyle = set; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
   g.restore();
 }
+
+/** The back of a card that isn't a player's game (the Multiplier): the set's back with its own header and a how-it-works block. */
+export interface PlainBack { big: string; title: string; sub: string; lines: string[] }
+export function drawPlainBack3(g: Ctx, spec: SetCardArtSpec, info: PlainBack) {
+  const S = backStyle(spec);
+  const L = LAYOUTS[spec.design];
+  g.save(); rr(g, 0, 0, W, H, 40); g.clip();
+  g.fillStyle = S.stock; g.fillRect(0, 0, W, H);
+  g.save(); L.frame(g); g.clip();
+  g.fillStyle = S.panel; g.fillRect(0, 0, W, H);
+  if (spec.design === "circuit") { g.strokeStyle = a(S.accent, 0.08); for (let x = 30; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } }
+  if (spec.design === "monolith") { const m = noiseCache.get("marble"); if (m) { g.globalAlpha = 0.55; g.drawImage(m, 0, 0, W, H); g.globalAlpha = 1; } }
+  g.fillStyle = S.head; g.fillRect(0, 0, W, 300);
+  if (spec.design === "pinstripe") { g.fillStyle = "rgba(255,255,255,0.07)"; for (let x = 40; x < W; x += 16) g.fillRect(x, 0, 2, 300); }
+  const onHead = spec.design === "monolith" ? "#2c2822" : spec.design === "wave" ? "#efe6d2" : "#ffffff";
+  g.save(); g.font = `${fit(g, info.big, (s) => `${s}px ${DISPLAY}`, 190, 300, 80)}px ${DISPLAY}`; g.fillStyle = onHead; g.textBaseline = "alphabetic"; g.fillText(info.big, 90, 200); const bw = g.measureText(info.big).width; g.restore();
+  const hx = Math.min(460, 90 + bw + 44);
+  txt(g, `${spec.setName.toUpperCase()} · SET ${String(spec.setNumber).padStart(2, "0")}`, hx, 104, `700 22px ${S.font}`, a(onHead, 0.75), "left", "0.3em", "middle");
+  g.save(); g.font = `${fit(g, info.title.toUpperCase(), (s) => `${s}px ${DISPLAY}`, 84, W - hx - 80, 36)}px ${DISPLAY}`; g.fillStyle = onHead; g.textBaseline = "middle"; g.fillText(info.title.toUpperCase(), hx, 170); g.restore();
+  txt(g, info.sub.toUpperCase(), hx, 236, `700 22px ${S.font}`, a(onHead, 0.8), "left", "0.22em", "middle");
+  g.fillStyle = S.accent; g.fillRect(0, 300, W, 8);
+  txt(g, "HOW IT WORKS", 90, 380, `800 22px ${S.font}`, S.accent, "left", "0.32em", "middle");
+  g.save(); g.font = `500 30px ${S.font}`; g.fillStyle = S.ink; g.textBaseline = "top";
+  let y = 420;
+  for (const para of info.lines) {
+    let line = "";
+    for (const w of para.split(" ")) { const t = line ? `${line} ${w}` : w; if (g.measureText(t).width > W - 180) { g.fillText(line, 90, y); y += 42; line = w; } else line = t; }
+    if (line) { g.fillText(line, 90, y); y += 42; }
+    y += 22;
+  }
+  g.restore();
+  g.fillStyle = S.rule; g.fillRect(90, 1060, W - 180, 2);
+  txt(g, spec.setName.toUpperCase(), 90, 1130, `64px ${DISPLAY}`, S.accent, "left", "0.1em");
+  txt(g, `SET ${String(spec.setNumber).padStart(2, "0")}   ·   ${info.title.toUpperCase()}`, 92, 1170, `700 20px ${S.font}`, S.dim, "left", "0.24em", "middle");
+  hologram(g, W - 160, 1140, 56);
+  txt(g, "BB SPORTS · DIGITAL TRADING CARD · NO CASH VALUE", 90, 1232, `600 15px ${S.font}`, S.dim, "left", "0.2em", "middle");
+  g.restore();
+  g.lineWidth = 5; g.strokeStyle = S.accent; L.frame(g); g.stroke();
+  grain(g, 0.16, seedOf(spec) + 2, spec.design === "halo" || spec.design === "circuit");
+  g.restore();
+}

@@ -24,7 +24,7 @@ import { CARD_H, CARD_W, type PackArtSpec, type SetCardArtSpec } from "@/lib/car
 import { drawExpansionLab, drawFoil, drawFoilLab, drawPackLab, expansionMode, type LabFinish } from "@/lib/card-gl";
 import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
 import { drawSetPrint } from "@/lib/card-print";
-import { drawPackPrint3, drawSetBack3, drawSetPrint3, packMasks3, PACK3_H, PACK3_W, SET_PATTERN, setMasks3 } from "@/lib/card-print3";
+import { drawPackPrint3, drawPlainBack3, drawSetBack3, type PlainBack, drawSetPrint3, packMasks3, PACK3_H, PACK3_W, SET_PATTERN, setMasks3 } from "@/lib/card-print3";
 import { setMasks } from "@/lib/card-print";
 import { cardFlip, cardsSlide, cardTap, crinkle, glints, heartbeat, packLand, riser, settle, stampPress, sting, tearBit, tearDone } from "@/lib/card-sound3";
 import { haptic } from "@/lib/haptics";
@@ -39,6 +39,8 @@ export interface TableCard {
   label: string;
   /** A card painted in 2D at CARD_W×CARD_H instead of drawn by the GPU look (the Multiplier). It gets a clear acrylic body. */
   paint?: ((g: CanvasRenderingContext2D) => void) | undefined;
+  /** Its own back (the Multiplier), instead of the player's game back. */
+  back?: PlainBack | undefined;
 }
 export type TableStage = "drop" | "pack" | "stack" | "reveal" | "spread";
 export interface TableOptions {
@@ -330,7 +332,7 @@ export class BreakTable {
       const bd = Math.min(1.5, window.devicePixelRatio || 1);
       back.width = Math.round(cw * bd); back.height = Math.round(ch * bd);
       const bg2 = back.getContext("2d");
-      if (bg2) { bg2.setTransform(back.width / CARD_W, 0, 0, back.height / CARD_H, 0, 0); drawSetBack3(bg2, card.spec); }
+      if (bg2) { bg2.setTransform(back.width / CARD_W, 0, 0, back.height / CARD_H, 0, 0); if (card.back) drawPlainBack3(bg2, card.spec, card.back); else drawSetBack3(bg2, card.spec); }
       if (i === 0) { try { backUrl = back.toDataURL("image/jpeg", 0.8); } catch { backUrl = ""; } }
       const backShade = el("div", "position:absolute;inset:0;pointer-events:none;opacity:0", backWrap);
       const faceWrap = el("div", `position:absolute;inset:0;border-radius:${radius}px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden`, box);

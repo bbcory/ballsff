@@ -14,7 +14,7 @@ import { drawExpansionLab, drawFoilLab, expansionMode, livePixels, LAB_FINISHES,
 import { BULBS_UV, shiftHue, typeArt, withFinishNames } from "@/lib/card-print-types";
 import { CARD_TYPE_LABEL, CARD_TYPE_BLURB, type InsertType } from "@/lib/card-types";
 import { buildCase, CASE_LABEL, dieCut, LAB_SETS, type CaseKind } from "./look-extras";
-import { BinderMount, MomentsMount, ShelfMount } from "./look-extras-view";
+import { BinderMount, MomentsMount, RoomMount, ShelfMount } from "./look-extras-view";
 import { drawSetPrint, setMasks } from "@/lib/card-print";
 import { drawSetPrint3, LOOK_NAME, setMasks3, SET_PATTERN } from "@/lib/card-print3";
 import { PRINT_RUN, type CardSetInfo, type Finish } from "@/lib/packs";
@@ -220,9 +220,9 @@ export function LabCard({ spec, finish, width, live, onFail, holder = "none", cl
   );
 }
 
-type Tab = "cards" | "cases" | "inserts" | "binder" | "shelf" | "moments";
+type Tab = "cards" | "room" | "cases" | "inserts" | "binder" | "shelf" | "moments";
 const TABS: Array<{ key: Tab; label: string }> = [
-  { key: "cards", label: "Cards" }, { key: "cases", label: "Cases" }, { key: "inserts", label: "Inserts" },
+  { key: "cards", label: "Cards" }, { key: "room", label: "Room" }, { key: "cases", label: "Cases" }, { key: "inserts", label: "Inserts" },
   { key: "binder", label: "Binder" }, { key: "shelf", label: "Shelf" }, { key: "moments", label: "Moments" },
 ];
 const CASES: CaseKind[] = ["none", "toploader", "onetouch", "slab"];
@@ -276,7 +276,7 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
       {list.map((f) => (<button key={f} type="button" onClick={() => setFinish(f)} aria-pressed={finish === f} className={chip(finish === f)}>{LABEL[f].name}</button>))}
     </div>
   );
-  const fullScene = tab === "binder" || tab === "shelf" || tab === "moments";
+  const fullScene = tab === "binder" || tab === "shelf" || tab === "moments" || tab === "room";
   return createPortal(
     <div className="fixed inset-0 z-[115] flex flex-col overflow-y-auto text-white" role="dialog" aria-modal="true" aria-label="Look Lab" style={{ WebkitUserSelect: "none", userSelect: "none", WebkitTouchCallout: "none" }}>
       <div aria-hidden className="fixed inset-0 bg-[#07080c]" />
@@ -379,6 +379,12 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
             </div>
             {finishRow(INSERT_FINISHES)}
           </>
+        )}
+
+        {tab === "room" && (
+          <div className="relative -mx-4 mt-2 min-h-[620px] flex-1">
+            <RoomMount set={setIdx} />
+          </div>
         )}
 
         {tab === "binder" && (

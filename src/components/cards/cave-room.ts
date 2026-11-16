@@ -313,7 +313,7 @@ function hexRgb(c: string): [number, number, number] {
 }
 
 /** The two framed jerseys (left: a basketball tank, right: a football jersey), side by side. */
-function jerseyAtlas(): HTMLCanvasElement {
+export function jerseyAtlas(): HTMLCanvasElement {
   const c = document.createElement("canvas"); c.width = 512; c.height = 336;
   const g = c.getContext("2d")!;
   const one = (x0: number, kind: "tank" | "tee", body: string, trim: string, ink: string, name: string, num: string) => {
@@ -360,7 +360,7 @@ function jerseyAtlas(): HTMLCanvasElement {
 }
 
 /** The neon sign in red (the tubes) and the mat logo in green, one texture. */
-function neonTexture(): HTMLCanvasElement {
+export function neonTexture(): HTMLCanvasElement {
   const c = document.createElement("canvas"); c.width = 512; c.height = 128;
   const g = c.getContext("2d")!;
   g.fillStyle = "#000"; g.fillRect(0, 0, 512, 128);
