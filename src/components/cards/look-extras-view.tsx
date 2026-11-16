@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import type { MomentArtSpec } from "@/lib/card-art";
 import { binderSlots, BinderView, buildMomentsWall, LAB_SETS, labSpec, paintShelf, type BinderSlot, type ShelfHit } from "./look-extras";
 import { CardRoomLazy } from "./room/room-lazy";
+import { useAuth } from "@/lib/auth";
+import { favoriteIdentities } from "@/lib/team-identity";
 import { STATION_LABEL, type RoomData } from "./room/room-hub";
 
 /** The store wall: tap a hanging pack to open one, or a box on the shelf to break it. */
@@ -84,6 +86,7 @@ export function MomentsMount() {
 
 /** The Card Room with made-up data, for the Look Lab (the real one is Cards Home in the 3.0 preview). */
 export function RoomMount({ set }: { set: number }) {
+  const { profile } = useAuth();
   const [note, setNote] = useState("");
   const s = LAB_SETS[set] ?? LAB_SETS[0]!;
   const card = (name: string, team: string, color: string, jersey: string, tier: "gold" | "silver" | "platinum") => ({ sport: "nfl" as const, name, position: "WR", team, jersey, tier, progress: 0.4, xp: 1200, mint: 12, minted: 300, season: "2026", games: 9, bestScore: 94, moments: [] as never[], teamColor: color });
@@ -93,6 +96,8 @@ export function RoomMount({ set }: { set: number }) {
     showcase: [card("Ja'Marr Chase", "CIN", "#fb4f14", "1", "platinum"), card("Josh Allen", "BUF", "#00338d", "17", "gold"), card("Saquon Barkley", "PHI", "#004c54", "26", "silver")],
     moments: [{ spec: moment("Ja'Marr Chase", "The 70-yard walk-off", "historic"), live: true }, { spec: moment("Josh Allen", "Hurdle at the goal line", "signature"), live: false }, { spec: moment("Saquon Barkley", "The reverse hurdle", "highlight"), live: false }],
     rankings: [{ rank: 1, name: "Cory", value: 18450 }, { rank: 2, name: "Jake", value: 12030 }, { rank: 3, name: "Marcus", value: 9940 }, { rank: 4, name: "Tyler", value: 7710 }, { rank: 5, name: "Devin", value: 5120 }],
+    me: { name: profile?.display_name || profile?.username || "You", level: 12, points: 4520, streak: 6, rank: 1, binderValue: 18450, cards: 214 },
+    teams: favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team).length ? favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team) : favoriteIdentities({ nba: "Thunder" }, "Bengals"),
     binder: { specs: Array.from({ length: 9 }, (_, i) => labSpec(set, i, "base")), owned: [true, true, false, true, true, true, false, true, true] },
   }));
   return (

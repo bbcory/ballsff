@@ -21,6 +21,9 @@ import { PlayerCardArt, specFromCard, specFromMoment, useReducedMotion } from ".
 import { PackArt } from "./set-card-art";
 import { LaunchClaimBanner } from "@/components/launch/launch-popup";
 import { binderRankingsQuery } from "./binder-rankings";
+import { favoriteIdentities } from "@/lib/team-identity";
+import { myPointsQuery } from "@/components/points-pill";
+import { openCardsIntro } from "./cards-intro";
 import { LAB_SETS, labSpec } from "./look-extras";
 import { CardRoomLazy, roomSupported } from "./room/room-lazy";
 import type { RoomData, Station } from "./room/room-hub";
@@ -28,16 +31,17 @@ import type { RoomAction } from "./room/room-view";
 
 const ROOM_KEY = "bb-cards-room";
 type CardView = "packs" | "locker" | "drops" | "rankings" | "binder" | "trades";
-const STATION_VIEW: Record<Station, CardView> = { table: "packs", case: "locker", shelf: "packs", moments: "drops", tv: "rankings", binder: "binder", mail: "trades" };
+const STATION_VIEW: Record<Exclude<Station, "board" | "teams">, CardView> = { table: "packs", case: "locker", shelf: "packs", moments: "drops", tv: "rankings", binder: "binder", mail: "trades" };
 
 export function CardsHome() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const on = Boolean(user);
   const badge = useQuery({ ...packBadgeQuery(), enabled: on });
   const locker = useQuery({ ...myLockerQuery(), enabled: on });
   const trades = useQuery({ ...tradeBadgeQuery(), enabled: on });
   const drops = useQuery(dropsQuery());
   const ranks = useQuery({ ...binderRankingsQuery(), enabled: on });
+  const points = useQuery({ ...myPointsQuery(), enabled: on });
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   // Card Room (preview): the home is a 3D room unless this device chose the list or can't draw it.
@@ -57,6 +61,7 @@ export function CardsHome() {
     const best = (pinned.length ? pinned : [...cards].sort((a, b) => tierIndex(b.tier) - tierIndex(a.tier) || b.xp - a.xp)).slice(0, 3);
     const live = drops.data?.live ?? [], past = drops.data?.past ?? [];
     const idx = Math.max(0, LAB_SETS.findIndex((x) => x.design === set.design));
+    const myRank = (ranks.data?.ranks ?? []).find((r) => r.userId === user?.id) ?? null;
     return {
       set: { design: set.design, name: set.name, number: set.number, color: set.color },
       shelf: LAB_SETS.map((x) => ({ ...x })),
@@ -66,9 +71,19 @@ export function CardsHome() {
       showcase: best.map((c) => specFromCard(c)),
       moments: [...live.map((d) => ({ spec: specFromMoment(d, null), live: true })), ...past.map((d) => ({ spec: specFromMoment(d, null), live: false }))].slice(0, 3),
       rankings: (ranks.data?.ranks ?? []).slice(0, 5).map((r) => ({ rank: r.rank, name: r.displayName || r.username, value: r.value })),
+      me: {
+        name: profile?.display_name || profile?.username || "You",
+        level: points.data?.level.level ?? 1,
+        points: points.data?.balance ?? 0,
+        streak: points.data?.streak ?? 0,
+        rank: myRank?.rank ?? null,
+        binderValue: myRank?.value ?? null,
+        cards: cards.length,
+      },
+      teams: favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team),
       binder: { specs: Array.from({ length: 9 }, (_, i) => ({ ...labSpec(idx, i, "base"), setName: set.name, setNumber: set.number, setColor: set.color, design: set.design })), owned: [true, true, false, true, true, true, false, true, true] },
     };
-  }, [ready0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready0, points.data, ranks.data, profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!user) {
     return (
@@ -87,6 +102,8 @@ export function CardsHome() {
     const free = Boolean(badge.data?.ready);
     const go = (v: CardView) => void navigate({ to: "/cards", search: { view: v, u: undefined } });
     const action = (s: Station): RoomAction => {
+      if (s === "board") return { sub: "What's waiting for you today.", primary: "How cards work", onPrimary: openCardsIntro };
+      if (s === "teams") return { sub: profile?.favorite_teams && Object.keys(profile.favorite_teams).length ? "Your teams decorate the room: posters, pennants, jerseys." : "Pick your favorite teams and the room puts them on the walls.", primary: "Pick your teams", onPrimary: () => void navigate({ to: "/profile-sports" }) };
       const v = STATION_VIEW[s];
       switch (s) {
         case "table": return { sub: free ? "Today's free pack is on the table." : "Today's free pack is opened. More in the store.", primary: free ? "Rip today's pack" : "Go to packs", onPrimary: () => go(v) };

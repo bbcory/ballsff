@@ -47,8 +47,8 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    hubRef.current?.update({ packReady: data.packReady, trades: data.trades, liveDrops: data.liveDrops, rankings: data.rankings });
-  }, [data.packReady, data.trades, data.liveDrops, JSON.stringify(data.rankings)]); // eslint-disable-line react-hooks/exhaustive-deps
+    hubRef.current?.update({ packReady: data.packReady, trades: data.trades, liveDrops: data.liveDrops, rankings: data.rankings, me: data.me });
+  }, [data.packReady, data.trades, data.liveDrops, JSON.stringify(data.rankings), JSON.stringify(data.me)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dismissHint = () => { setHint(false); try { localStorage.setItem(HINT_KEY, "1"); } catch { /* ok */ } };
   const act = station ? action(station) : null;
