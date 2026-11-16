@@ -414,7 +414,7 @@ export class BreakTable {
       return `polygon(${pc(x0)} 0,${pc(x1)} 0,${s.map(([x, y]) => `${pc(x)} ${pc(y)}`).join(",")})`;
     };
     this.flapA.style.clipPath = flap(a, b);
-    const rest: Array<[number, number]> = this.tear.dir > 0 ? [b, 1] : [0, a];
+    const rest: [number, number] = this.tear.dir > 0 ? [b, 1] : [0, a];
     this.flapB.style.clipPath = flap(rest[0], rest[1]);
     // the torn edge: white film fibers along the tear, on the body side
     const g = this.lining.getContext("2d");

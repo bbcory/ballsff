@@ -825,7 +825,7 @@ const BACK_STATS: Record<"nfl" | "nba", Array<[string, string]>> = {
 /** A small BB Sports hologram sticker (printed rainbow foil look). */
 function hologram(g: Ctx, x: number, y: number, r: number) {
   g.save(); g.translate(x, y);
-  const gr = g.createConicGradient ? g.createConicGradient(0.6, 0, 0) : null;
+  const gr = typeof g.createConicGradient === "function" ? g.createConicGradient(0.6, 0, 0) : null;
   if (gr) { ["#ff9ad5", "#9ad7ff", "#b6ffcf", "#fff2a6", "#c9a6ff", "#ff9ad5"].forEach((c, i) => gr.addColorStop(i / 5, c)); g.fillStyle = gr; }
   else g.fillStyle = "#c9d6e6";
   g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
@@ -1077,7 +1077,7 @@ export function drawBoxFace3(g: Ctx, spec: BoxArtSpec3, face: BoxFace3) {
   let gr = g.createLinearGradient(0, 0, 0, h); T.base.forEach((c, i) => gr.addColorStop(i / Math.max(1, T.base.length - 1), c)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   // borrow the pack art, scaled into the face
   const art = canvas(PACK3_W, PACK3_H); const ag = art.getContext("2d")!;
-  ag.fillStyle = gr; T.art(ag, spec);
+  T.art(ag, spec);
   if (face === "front" || face === "lid") {
     g.save(); g.globalAlpha = face === "lid" ? 0.35 : 0.95; g.drawImage(art, 0, PACK3_H * 0.25, PACK3_W, PACK3_H * 0.55, face === "lid" ? 0 : w * 0.38, face === "lid" ? h * 0.05 : 0, face === "lid" ? w : w * 0.62, face === "lid" ? h * 0.9 : h); g.restore();
     // left panel
