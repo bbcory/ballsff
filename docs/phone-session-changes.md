@@ -1531,3 +1531,12 @@ What made the draft get stuck, slow, or show different things on different scree
 - The light band is now always somewhere on the card (it was easy to miss before, which is why Chrome and Prism matched).
 - Stained Glass, Nebula, Molten and Black 1/1 are in the lab. Their scenes are the live ones (XFOIL_LAB is built from the live shader text); the test adds the stamped metal frame and name, the travelling light, the cut edge and removes the haze. drawExpansionLab draws them.
 - Still test-only. No member screen uses any of it.
+
+## Look Lab round 3: Etch, the art finishes, Black 1/1 rebuilt (Nov 16, 2026)
+- Cory's read of round 2: Gold and Etch looked the same; Nebula, Molten and Stained Glass didn't look improved; he wants Black 1/1 rebuilt as the most desirable card in the app.
+- Etch is now black chrome cut with fine lines: near black until the light finds them, team color one way, steel the other. It no longer reads as gold on an orange team.
+- Stained Glass throws its colors onto the stone below the window (beams swing with tilt) with dust in the light. Nebula has aurora ribbons, a shooting star every 5 s and a glowing number. Molten has heat rolling out through the cracks, embers over the whole card and a hot iron frame. These are added in XFOIL_LAB over the live scenes.
+- Black 1/1 is rebuilt from scratch as uFin 6 in FOIL_LAB (not the live mode 11): black lacquer with gold dust at three depths, the skyline in gold leaf with its reflection, gold-filled fractures, a jewel-cut number, a border of set diamonds, a slow light sweep, and a gilded edge in the lab card body.
+- Seals keep their printed detail under the stamped metal (they were blank discs in rounds 1 and 2).
+- The lab has a Sample switch (Chase, Allen, SGA) to judge finishes in orange, blue and light blue team colors.
+- Decided for the build: opening backdrop is the break table in a card shop; the whole Cards section gets reworked in the same build.

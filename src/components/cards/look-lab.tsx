@@ -18,11 +18,11 @@ import { gyroOn, gyroTilt, requestGyro, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
 import { LiveCard } from "./live-card";
 
-/** The four art finishes keep their scene and get the test finishing on top. */
-const ART_FINISHES = ["glass", "nebula", "molten", "black"] as const;
+/** Three art finishes keep their scene and get new effects on top. Black 1/1 is rebuilt from scratch in the foil test shader. */
+const ART_FINISHES = ["glass", "nebula", "molten"] as const;
 type ArtFinish = (typeof ART_FINISHES)[number];
 type LookFinish = LabFinish | ArtFinish;
-const LOOK_FINISHES: readonly LookFinish[] = [...LAB_FINISHES, ...ART_FINISHES];
+const LOOK_FINISHES: readonly LookFinish[] = ["base", "chrome", "prism", "etch", "glass", "nebula", "gold", "molten", "apex", "black"];
 const isArt = (f: LookFinish): f is ArtFinish => (ART_FINISHES as readonly string[]).includes(f);
 
 /** The finish each test look would replace. */
@@ -31,41 +31,50 @@ const LABEL: Record<LookFinish, { name: string; was: string; note: string }> = {
   base: { name: "Base", was: "Base", note: "Matte paper. Gloss only on the number, frame and seals." },
   chrome: { name: "Chrome", was: "Holo", note: "A mirror under the ink: cold steel, a hard horizon line and a wide band of light. No color." },
   prism: { name: "Prism", was: "Refractor", note: "Chrome cut into small facets. Each one throws its own slice of the rainbow." },
-  etch: { name: "Etch", was: "Cracked Ice", note: "Ridged foil. Tilt one way for team color, the other way for silver." },
+  etch: { name: "Etch", was: "Cracked Ice", note: "Black chrome cut with fine lines. Dark until the light finds them, then team color one way and steel the other." },
   gold: { name: "Gold", was: "Gold Foil", note: "The whole print re-struck in gold, with fine engraving and black lacquer." },
   apex: { name: "Apex", was: "Superfractor", note: "A gold spiral cut from the number outward, with color in the light." },
-  glass: { name: "Stained Glass", was: "Stained Glass", note: "Same window. Light moves through the glass, gold stamped frame and name." },
-  nebula: { name: "Nebula", was: "Nebula", note: "Same scene, no haze. Silver stamped frame and name." },
-  molten: { name: "Molten", was: "Molten", note: "Same scene. The hot cracks breathe, gold stamped frame and name." },
-  black: { name: "Black 1/1", was: "Black 1/1", note: "Same card, deeper black, gold stamped frame and the thickest edge." },
+  glass: { name: "Stained Glass", was: "Stained Glass", note: "The window throws its colors onto the stone below and the beams swing as you tilt. Dust in the light." },
+  nebula: { name: "Nebula", was: "Nebula", note: "Aurora ribbons drift through it, a shooting star crosses every few seconds, the number glows." },
+  molten: { name: "Molten", was: "Molten", note: "Heat rolls out from the number through the cracks, embers rise, the iron frame runs hot." },
+  black: { name: "Black 1/1", was: "Black 1/1", note: "Rebuilt. Black lacquer you can see into, the city in gold leaf, a jewel-cut number, gold-filled fractures, a border of set diamonds and a gilded edge." },
 };
 type Core = "white" | "black" | "gold";
-const CORE: Record<LookFinish, Core> = { base: "white", chrome: "white", prism: "white", etch: "black", gold: "gold", apex: "gold", glass: "black", nebula: "black", molten: "black", black: "black" };
+const CORE: Record<LookFinish, Core> = { base: "white", chrome: "white", prism: "white", etch: "black", gold: "gold", apex: "gold", glass: "black", nebula: "black", molten: "black", black: "gold" };
 const CORE_COLORS: Record<Core, [string, string]> = { white: ["#f4f1e8", "#d6d1c3"], black: ["#141418", "#2c2c33"], gold: ["#f1d27a", "#a67c1f"] };
 
-function sampleSpec(set: CardSetInfo | null, finish: LookFinish): SetCardArtSpec {
+/** Three sample players, so a finish can be judged in more than one team color. */
+const SAMPLES = [
+  { key: "chase", label: "Chase", sport: "nfl", name: "Ja'Marr Chase", position: "WR", team: "CIN", opponent: "BAL", jersey: "1", teamColor: "#fb4f14", finalScore: "W 34-27", statLine: { rec: 11, rec_yd: 161, rec_td: 2 }, stamp: "rec150" },
+  { key: "allen", label: "Allen", sport: "nfl", name: "Josh Allen", position: "QB", team: "BUF", opponent: "MIA", jersey: "17", teamColor: "#00338d", finalScore: "W 31-20", statLine: { pass_yd: 312, pass_td: 3, rush_yd: 54 }, stamp: "td3" },
+  { key: "sga", label: "SGA", sport: "nba", name: "Shai Gilgeous-Alexander", position: "G", team: "OKC", opponent: "DEN", jersey: "2", teamColor: "#007ac1", finalScore: "W 121-112", statLine: { pts: 41, reb: 6, ast: 9 }, stamp: "pts40" },
+] as const;
+type SampleKey = (typeof SAMPLES)[number]["key"];
+
+function sampleSpec(set: CardSetInfo | null, finish: LookFinish, who: SampleKey): SetCardArtSpec {
   const now = NOW[finish];
   const run = PRINT_RUN[now] ?? null;
+  const p = SAMPLES.find((x) => x.key === who) ?? SAMPLES[0];
   return {
     design: set?.design ?? "pinstripe",
     setName: set?.name ?? "Genesis",
     setNumber: set?.number ?? 1,
     setColor: set?.color ?? "#ff7a1a",
-    sport: "nfl",
-    name: "Ja'Marr Chase",
-    position: "WR",
-    team: "CIN",
-    opponent: "BAL",
-    jersey: "1",
-    teamColor: "#fb4f14",
+    sport: p.sport,
+    name: p.name,
+    position: p.position,
+    team: p.team,
+    opponent: p.opponent,
+    jersey: p.jersey,
+    teamColor: p.teamColor,
     gameDate: "2026-11-08",
-    finalScore: "W 34-27",
-    statLine: { rec: 11, rec_yd: 161, rec_td: 2 },
+    finalScore: p.finalScore,
+    statLine: { ...p.statLine },
     bbScore: 94.2,
     finish: now,
     serial: run ? 17 : null,
     printRun: run,
-    stamps: ["rec150"],
+    stamps: [p.stamp],
     cardType: "base",
   };
 }
@@ -171,6 +180,8 @@ function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; 
   }, []);
 
   const [c0, c1] = CORE_COLORS[core];
+  // Black 1/1: a black body with gilded sheets at the face and the back.
+  const sheet = (z: number) => (z === layers ? "#0c0c10" : finish === "black" ? (z <= 2 || z >= layers - 2 ? (z % 2 ? c0 : c1) : z % 2 ? "#141418" : "#2c2c33") : z % 2 ? c0 : c1);
   return (
     <div ref={stageRef} data-no-pull className="relative select-none" style={{ width, aspectRatio: "1000 / 1400", touchAction: live ? "none" : undefined }}>
       {/* The shadow sits on the table and slides the other way as the card tilts. */}
@@ -179,7 +190,7 @@ function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; 
         <div ref={tiltRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d", willChange: live ? "transform" : undefined }}>
           {/* The card's body: thin sheets behind the face, so a tilt shows a real edge and its core. */}
           {Array.from({ length: layers }, (_, i) => layers - i).map((z) => (
-            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: z === layers ? "#0c0c10" : z % 2 ? c0 : c1, borderRadius: radius }} />
+            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: sheet(z), borderRadius: radius }} />
           ))}
           <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" role="img" aria-label={`${spec.name} ${LABEL[finish].name} test card`} style={{ borderRadius: radius }} />
         </div>
@@ -195,7 +206,8 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
   const [width, setWidth] = useState(300);
   const reduced = useReducedMotion();
   const gyro = useGyro(!reduced);
-  const spec = sampleSpec(set, finish);
+  const [who, setWho] = useState<SampleKey>("chase");
+  const spec = sampleSpec(set, finish, who);
   const info = LABEL[finish];
 
   useEffect(() => {
@@ -230,11 +242,11 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
 
         <div className="flex flex-1 items-center justify-center py-5">
           {view === "lab" && !failed ? (
-            <LabCard key={finish} spec={spec} finish={finish} width={width} live={!reduced} onFail={() => setFailed(true)} />
+            <LabCard key={`${finish}-${who}`} spec={spec} finish={finish} width={width} live={!reduced} onFail={() => setFailed(true)} />
           ) : view === "lab" ? (
             <p className="max-w-[260px] text-center text-sm text-white/70">This device couldn't draw the test look. The live cards are not affected.</p>
           ) : (
-            <LiveCard key={`now-${finish}`} kind="set" spec={spec} width={width} />
+            <LiveCard key={`now-${finish}-${who}`} kind="set" spec={spec} width={width} />
           )}
         </div>
 
@@ -251,13 +263,20 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
           ))}
         </div>
 
+        <div className="mt-2 flex items-center gap-1.5">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-white/40">Sample</span>
+          {SAMPLES.map((p) => (
+            <button key={p.key} type="button" onClick={() => setWho(p.key)} aria-pressed={who === p.key} className={`h-8 rounded-full px-3 text-[11px] font-bold uppercase tracking-wide ${who === p.key ? "bg-primary text-primary-foreground" : "bg-white/10 text-white/70"}`}>{p.label}</button>
+          ))}
+        </div>
+
         {gyro === "needs-tap" && (
           <button type="button" onClick={() => void requestGyro()} className="mt-3 h-10 rounded-full border border-primary/60 text-[12px] font-bold uppercase tracking-wide text-primary">Tilt with my phone</button>
         )}
 
         <div className="mt-4 space-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] leading-relaxed text-white/65">
           <p><span className="font-semibold text-white">Drag the card or tilt your phone.</span> Switch between 3.0 test and Live now to compare the same card.</p>
-          <p><span className="font-semibold text-white">What changed:</span> the haze is gone so the print stays sharp, foil only lights up where the light crosses it, the number, frame and seals are stamped metal, and the card has a real edge (white, black or gold core).</p>
+          <p><span className="font-semibold text-white">What changed:</span> the haze is gone so the print stays sharp, a band of light travels across the card, the number, frame and seals are stamped metal, and the card has a real edge (white, black or gold core). Each finish has its own note above.</p>
           <p><span className="font-semibold text-white">Not in this test yet:</span> inserts, the set redesigns, cases, packs, boxes and the opening. The finish name printed on the card is still the old one.</p>
         </div>
       </div>

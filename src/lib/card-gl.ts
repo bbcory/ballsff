@@ -1002,7 +1002,8 @@ export function livePixels(cssWidth: number): [number, number] {
  * loses nothing: drawFoilLab returns false and the caller shows the current card.
  *   uFin 0 Base (paper + spot gloss) · 1 Chrome (mirror stock) · 2 Prism
  *   (chrome + light-band rainbow) · 3 Etch (team-color foil, cut pinstripes) ·
- *   4 Gold (brushed gold stock) · 5 Apex (gold spiral cut from the number).
+ *   4 Gold (the print re-struck in gold) · 5 Apex (gold spiral cut from the number) ·
+ *   6 Black 1/1 (lacquer, gold leaf, a jewel-cut number and a diamond border).
  */
 const FOIL_LAB = `${COMMON}
 uniform int uFin; uniform vec3 uTeam;
@@ -1062,17 +1063,15 @@ void main(){
   metal*=0.86+0.14*seam;
   col=mix(col*0.9,metal,stockShow*0.95);
  } else if(uFin==3){
-  // Etch: ridged foil. One side of every ridge is team color, the other silver, so the card flips between them as it tilts.
-  float n=24.0; float s=fract(tc.x*n); float side=step(0.5,s);
-  float sh=band(pc+vec2(mix(-0.26,0.26,side),0.0));
-  float ridge=smoothstep(0.0,0.06,s)*smoothstep(0.5,0.44,s)+smoothstep(0.5,0.56,s)*smoothstep(1.0,0.94,s);
-  vec3 face=mix(uTeam*1.55+0.06,silver,side);
-  vec3 lb=soft(env(Rn))*0.6+vec3(sh);
-  vec3 metal=face*(lb*0.80+0.07)*(0.42+pl*1.25)+print*0.30;
-  metal*=0.55+0.45*ridge;
-  float hx=dot(pc,vec2(1.2,0.6))-(uTilt.x*1.3);
-  metal=mix(metal,metal*0.6+hsv(fract(hx),0.7,1.0)*0.5*sh,side*0.35*smoothstep(0.4,1.3,sh));
-  col=mix(col*0.9,metal,stockShow*0.92);
+  // Etch: black chrome cut into ridges. One side of every ridge is team-color foil, the other a dark mirror,
+  // so the card is near black until the light finds the ridges, then it flips between team color and steel.
+  float n=30.0; float s=fract(tc.x*n); float line=smoothstep(0.0,0.04,s)*smoothstep(0.30,0.24,s);
+  float shT=band(pc+vec2(-0.30,0.0)); float shM=band(pc+vec2(0.26,0.0));
+  vec3 teamFoil=(normalize(uTeam+0.02)*1.9)*(shT*1.5+0.30);
+  vec3 darkMirror=vec3(0.012,0.013,0.017)+silver*(shM*0.34+soft(env(Rn))*0.07)*(0.25+pl*0.7)*smoothstep(0.30,0.36,s)*smoothstep(1.0,0.94,s);
+  vec3 metal=mix(darkMirror,teamFoil,line)+print*0.05;
+  col=mix(col*0.45,metal,stockShow*0.97);
+  col=mix(col,col*0.3,ink*(1.0-raised)*0.5);
  } else {
   // Gold and Apex: the whole print re-struck in gold, from deep bronze shadows to pale gold lights.
   vec2 cq=pc-vec2(0.0,0.14); float r=length(cq), ang=atan(cq.y,cq.x);
@@ -1095,14 +1094,79 @@ void main(){
   col=mix(col,vec3(0.012,0.010,0.008),ink*(1.0-raised)*0.6);
   stampCol=vec3(1.0,0.80,0.36);
  }
- if(uFin>0){
+ if(uFin==6){
+  // BLACK 1/1. Piano-black lacquer you can see into, gold leaf for everything printed, a number cut like a
+  // jewel, gold-filled fractures behind it and a border of set diamonds that fire as the card moves.
+  vec3 leaf=vec3(1.0,0.77,0.30);
+  float sh=band(pc);
+  vec3 er=soft(env(Rn));
+  // lacquer: deep black, a soft mirror of the room and the travelling light
+  vec3 lac=vec3(0.0030,0.0030,0.0040)+er*0.030+vec3(1.0,0.96,0.9)*sh*0.022;
+  // gold dust hanging at three depths inside the lacquer
+  float inArt=smoothstep(0.105,0.125,tc.y)*(1.0-smoothstep(0.70,0.76,tc.y));
+  for(int k=0;k<3;k++){float fk=float(k);vec2 dp=tc*vec2(70.0,98.0)*(1.0+fk*0.55)+uTilt*vec2(1.0,-1.0)*(0.9+fk*1.6)+fk*13.7;vec2 di=floor(dp);vec2 df=fract(dp)-0.5-(hash2(di)-0.5)*0.6;float on=step(0.90-fk*0.02,hash1(di+2.3));float pt=smoothstep(0.16,0.0,length(df))*on;lac+=leaf*pt*(0.10+0.55*sh+0.25*hash1(di+7.0))*(1.0-fk*0.25)*(0.35+0.65*inArt);}
+  // kintsugi: fractures filled with gold, running out from behind the number
+  vec2 kq=(pc-vec2(0.0,0.14))*2.3; kq+=(vec2(fbm(kq*1.7),fbm(kq*1.7+5.3))-0.5)*0.9;
+  vec4 kv=vor(kq,11.0); float kd=kv.y-kv.x; float keep=step(0.42,hash1(kv.zw+1.7));
+  float vein=(1.0-smoothstep(0.0,0.020,kd))*inArt*keep;
+  float veinCore=(1.0-smoothstep(0.0,0.007,kd))*inArt*keep;
+  // the city in gold leaf, and its reflection in the lacquer
+  float hz=0.664; float sky=smoothstep(0.50,0.53,tc.y)*(1.0-smoothstep(hz-0.004,hz,tc.y));
+  float city=(1.0-smoothstep(0.012,0.05,pl))*sky*(1.0-M.r);
+  vec2 mt=vec2(tc.x,2.0*hz-tc.y); float mpl=lum(pow(texture(uPrint,mt).rgb,vec3(2.2)));
+  float refl=(1.0-smoothstep(0.012,0.05,mpl))*smoothstep(hz,hz+0.004,tc.y)*(1.0-smoothstep(hz,hz+0.09,tc.y))*step(0.50,mt.y);
+  // everything printed in the plates (labels, the game line, the stat line) becomes gold leaf
+  float plate=1.0-inArt; float text=smoothstep(0.07,0.32,pl)*plate;
+  // crinkled leaf: tiny facets, each catching the light on its own
+  vec4 lv=vor(tc*vec2(120.0,168.0),3.0); vec2 lh=hash2(lv.zw)-0.5;
+  vec3 Nl=normalize(N+vec3(lh*0.34,0.0)); vec3 el=soft(env(reflect(-V,Nl)));
+  float lsh=band(pc+lh*0.10);
+  vec3 leafLit=leaf*(el*0.9+0.16+lsh*0.75)*(0.85+0.3*hash1(lv.zw));
+  col=lac;
+  col=mix(col,leafLit*0.85,vein*0.55); col=mix(col,leafLit*1.25,veinCore);
+  col=mix(col,leafLit,city);
+  col=mix(col,leafLit*0.30,refl*0.8);
+  col=mix(col,leafLit,text);
+  // frame, name and seals: heavy polished gold
+  vec3 polish=leaf*(er*1.0+0.12+sh*0.55);
+  col=mix(col,polish,M.a); col=mix(col,polish*(0.30+1.25*smoothstep(0.02,0.5,pl)),M.b);
+  // the number: a gold body with a jewel-cut face. Triangular facets, each with its own flash and fire.
+  vec2 fg=tc*vec2(17.0,23.8); vec2 fi=floor(fg); vec2 ff=fract(fg); float tri=step(ff.x+ff.y,1.0);
+  vec2 fid=fi+vec2(tri*0.37,tri*0.11); vec2 fn2=hash2(fid+3.1)-0.5;
+  vec3 Nj=normalize(N*vec3(1.6,1.6,1.0)+vec3(fn2*0.85,0.0)); vec3 Rj=reflect(-V,Nj); vec3 ej=soft(env(Rj));
+  float jsh=band(pc+fn2*0.34);
+  float flash=pow(clamp(jsh/1.5,0.0,1.0),3.0);
+  vec3 jewel=leaf*(ej*1.1+0.10)+vec3(1.0,0.97,0.9)*flash*1.5+hsv(fract(hash1(fid)+uTilt.x*0.9+uTilt.y*0.6),0.75,1.0)*flash*0.55;
+  float bevel=clamp((M.g-M.r)*2.2,0.0,1.0);
+  col=mix(col,jewel,M.r);
+  col=mix(col,polish*1.25,bevel*(1.0-M.r)*0.9);
+  col+=leaf*clamp(M.g-M.r,0.0,1.0)*0.10*(0.5+sh);
+  // the border: a row of set diamonds inside the frame
+  float bx=min(uv.x,1.0-uv.x), by=min(uv.y,1.0-uv.y)*asp.y; float bdst=min(bx,by);
+  float inBand=smoothstep(0.0300,0.0315,bdst)*(1.0-smoothstep(0.0455,0.0470,bdst));
+  vec2 dg=(vec2(uv.x,uv.y*asp.y)-0.0305)/0.0160; vec2 dI=floor(dg); vec2 dF=fract(dg)-0.5; float dr=length(dF);
+  float stone=smoothstep(0.47,0.42,dr)*inBand;
+  float da=atan(dF.y,dF.x); float fk2=floor(da/0.7854+0.5); float fa=fk2*0.7854+hash1(dI)*6.28;
+  vec3 Nd=normalize(vec3(cos(fa)*0.55,sin(fa)*0.55,1.0)); if(dr<0.17)Nd=normalize(vec3(hash2(dI)-0.5,6.0));
+  float dsh=band(pc+Nd.xy*0.42+(hash2(dI+9.0)-0.5)*0.22);
+  float fire=pow(clamp(dsh/1.5,0.0,1.0),2.2);
+  vec3 dcol=vec3(0.05,0.055,0.065)+soft(env(reflect(-V,Nd)))*0.55+vec3(1.0)*fire*2.4+hsv(fract(hash1(dI+fk2)+uTilt.x*1.7+uTilt.y*1.1),0.8,1.0)*fire*0.9;
+  float claw=smoothstep(0.50,0.47,dr)*(1.0-smoothstep(0.47,0.42,dr))*inBand;
+  col=mix(col,polish*0.8,inBand*0.9*(1.0-stone));
+  col=mix(col,dcol,stone); col=mix(col,polish,claw*0.7);
+  // one slow sweep of light across the stones and the number, every few seconds
+  float sw=fract(uTime/5.5); float swd=dot(pc,vec2(0.87,0.49))-(sw*2.4-1.2); float sweep=exp(-swd*swd/0.004)*step(sw,0.9);
+  col+=vec3(1.0,0.97,0.9)*sweep*(stone*1.6+M.r*0.55+max(M.a,M.b)*0.5+veinCore*0.6);
+ }
+ if(uFin>0&&uFin<6){
   // Raised foil: number, frame, name and seals are stamped in polished metal.
   vec3 stamp=stampCol*(soft(env(Rn))*0.95+0.10+band(pc)*0.30);
-  col=mix(col,mix(col,stamp,0.92),max(M.r,M.b));
+  col=mix(col,mix(col,stamp,0.92),M.r);
+  col=mix(col,stamp*(0.30+1.25*smoothstep(0.02,0.5,pl)),M.b*(1.0-M.r));
   col=mix(col,mix(col,stamp,0.85),M.a*(1.0-M.r));
  }
  // A clear coat over everything: one sharp reflection, and the card's cut edge catching light.
- col+=soft(env(Rn))*F*(uFin==0?0.4:0.55);
+ col+=soft(env(Rn))*F*(uFin==0?0.4:(uFin==6?0.16:0.55));
  float d=max(abs(uv.x-0.5),abs(uv.y-0.5)); float rimIn=smoothstep(0.485,0.5,d);
  vec2 en=normalize(uv-0.5+1e-4); float lit=clamp(dot(en,normalize(vec2(-0.45-uTilt.x*0.6,0.65+uTilt.y*0.6)))*0.5+0.5,0.0,1.0);
  col=mix(col,col*0.55+vec3(1.0)*lit*0.5,rimIn*0.6);
@@ -1124,14 +1188,44 @@ const X_LAB_GLOSS = `{
   float bd=dot(pc,vec2(0.87,0.49))-(uTilt.x*0.62-uTilt.y*0.38);
   float sh=exp(-bd*bd/0.024)*1.0+exp(-(bd+0.52)*(bd+0.52)/0.005)*0.5;
   vec3 Vl=normalize(vec3(uTilt.x*0.62-pc.x*0.42,uTilt.y*0.62-pc.y*0.42,1.0)); vec3 ce=env(reflect(-Vl,N)); ce=ce/(1.0+ce*0.55);
-  float l0=lum(col); if(uMode!=10){col=mix(vec3(l0),col,1.0+0.10*art);} col*=1.0+0.06*art;
-  if(uMode==10){col*=1.0+art*(sh*0.45-0.16);}
-  else if(uMode==8){vec2 sg=floor(tc*vec2(150.0,210.0));float sp=step(0.994,hash1(sg))*sh;col+=mix(vec3(1.0),hsv(hash1(sg+3.0),0.6,1.0),0.5)*sp*art*0.9;}
-  else if(uMode==9){float hot=smoothstep(0.35,1.0,col.r-col.b*0.6);col+=vec3(1.0,0.45,0.08)*hot*art*(0.22+0.14*sin(t*1.7+pc.y*6.0));}
-  else if(uMode==11){vec2 sg=floor(tc*vec2(170.0,238.0));float sp=step(0.993,hash1(sg))*sh;col+=vec3(1.0,0.86,0.5)*sp*0.7;}
-  vec3 stampCol=uMode==8?vec3(0.93,0.95,0.98):vec3(1.0,0.80,0.38);
-  vec3 stamp=stampCol*(ce*0.95+0.10+sh*0.35);
-  col=mix(col,stamp,max(M.a,M.b)*0.85);
+  float halo=clamp(M.g-M.r,0.0,1.0);
+  vec3 stampCol=vec3(1.0,0.80,0.38); vec3 stampGlow=vec3(0.0);
+  if(uMode==10){
+   // STAINED GLASS: the window throws its colors onto the stone below, and the beams swing as the card tilts.
+   vec2 wc=vec2(0.5,0.40); vec2 dv=tc-wc; float ang=atan(dv.x+uTilt.x*0.10,dv.y);
+   float beam=pow(0.5+0.5*sin(ang*24.0+sin(ang*7.0)*2.2),2.0);
+   vec3 hc=hsv(fract(ang*1.7+0.06),0.88,1.0);
+   float fall=smoothstep(0.69,0.74,tc.y)*exp(-max(tc.y-0.72,0.0)*5.5)*smoothstep(0.62,0.05,abs(dv.x+uTilt.x*0.10));
+   col+=hc*beam*fall*(0.55+0.55*sh);
+   // light inside the glass itself, a hard glare line across the panes, dust in the beams
+   col*=1.0+art*(sh*0.55-0.12);
+   col+=vec3(1.0,0.97,0.9)*exp(-bd*bd/0.0009)*art*0.16;
+   vec2 mg=vec2(tc.x*34.0+uTilt.x*1.5,tc.y*46.0-t*0.12); vec2 mi=floor(mg); float mote=smoothstep(0.10,0.0,length(fract(mg)-0.5-(hash2(mi)-0.5)*0.7))*step(0.86,hash1(mi));
+   col+=vec3(1.0,0.92,0.7)*mote*(0.25+0.6*sh)*smoothstep(0.30,0.60,tc.y)*(1.0-smoothstep(0.86,0.95,tc.y));
+  } else if(uMode==8){
+   // NEBULA: aurora ribbons drift through it, a shooting star crosses every few seconds, the number glows.
+   float rib=0.0; for(int k=0;k<3;k++){float fk=float(k);float y0=0.24+fk*0.17+sin(tc.x*3.2+t*0.28+fk*2.1)*0.05+uTilt.y*0.035*(fk+1.0);rib+=exp(-pow((tc.y-y0)*20.0,2.0))*(0.45+0.55*sin(tc.x*8.0+t*0.7+fk*1.9+uTilt.x*2.0));}
+   col+=mix(vec3(0.15,1.0,0.65),vec3(0.65,0.30,1.0),clamp(tc.x+0.2*sin(t*0.2),0.0,1.0))*max(rib,0.0)*art*0.34;
+   float ph=fract(t/5.0+0.15); vec2 dir=normalize(vec2(1.0,0.34)); vec2 head=vec2(-0.1+ph*2.2,0.16+ph*0.75); vec2 rel=tc-head; float al=dot(rel,dir), pe=dot(rel,vec2(-dir.y,dir.x));
+   float streak=smoothstep(-0.30,0.0,al)*step(al,0.0)*exp(-pe*pe*30000.0)*step(ph,0.62);
+   col+=(vec3(0.8,0.9,1.0)*streak*1.8+vec3(1.0)*exp(-dot(rel,rel)*9000.0)*step(ph,0.62)*1.5)*art;
+   col+=vec3(0.62,0.50,1.0)*halo*(0.75+0.35*sin(t*1.4));
+   float l0=lum(col); col=mix(vec3(l0),col,1.0+0.18*art);
+   stampCol=vec3(0.93,0.95,0.98);
+  } else if(uMode==9){
+   // MOLTEN: heat rolls out from the number through the cracks, embers rise over the whole card,
+   // the lava lights the name from below and the frame runs hot.
+   float hot=smoothstep(0.30,0.95,col.r-col.b*0.6); float dist=length(pc-vec2(0.0,0.14)); float wave=0.5+0.5*sin(dist*20.0-t*2.8);
+   col+=vec3(1.0,0.50,0.10)*hot*art*(0.18+0.75*wave*wave);
+   for(int k=0;k<2;k++){float fk=float(k);vec2 eg=vec2(tc.x*(20.0+fk*12.0)+sin(t*0.7+tc.y*5.0+fk)*0.35,tc.y*(26.0+fk*14.0)+t*(0.9+fk*0.5));vec2 ei=floor(eg);float eh=hash1(ei+fk*7.0);float em=smoothstep(0.13-fk*0.03,0.0,length(fract(eg)-0.5-(hash2(ei)-0.5)*0.6))*step(0.80,eh)*(0.5+0.5*sin(t*7.0+eh*40.0));col+=vec3(1.0,0.48,0.10)*em*1.5;}
+   float under=smoothstep(0.72,0.76,tc.y)*exp(-max(tc.y-0.74,0.0)*13.0);
+   col+=vec3(1.0,0.38,0.06)*under*(0.13+0.05*sin(t*2.1+tc.x*9.0));
+   col+=vec3(1.0,0.55,0.12)*halo*(0.8+0.3*sin(t*2.3));
+   float heat=0.5+0.5*sin(t*1.3+tc.y*7.0+tc.x*3.0);
+   stampCol=vec3(0.34,0.30,0.27); stampGlow=vec3(1.0,0.33,0.05)*(0.20+0.55*heat*heat);
+  }
+  vec3 stamp=stampCol*(ce*0.95+0.10+sh*0.35)+stampGlow;
+  col=mix(col,stamp,M.a*0.88); col=mix(col,stamp*(0.30+1.25*smoothstep(0.02,0.5,lum(texture(uPrint,tc).rgb))),M.b*0.9);
   col+=ce*F*0.5+vec3(1.0)*sh*0.03;
  }`;
 const X_LAB_RIM = "float dE=max(abs(uv.x-0.5),abs(uv.y-0.5));float rimIn=smoothstep(0.485,0.5,dE);vec2 en=normalize(uv-0.5+1e-4);float lit=clamp(dot(en,normalize(vec2(-0.45-uTilt.x*0.6,0.65+uTilt.y*0.6)))*0.5+0.5,0.0,1.0);col=mix(col,col*0.55+vec3(1.0)*lit*0.5,rimIn*0.6);";
@@ -1159,7 +1253,7 @@ function labProgram(s: Shared, art = false): Program | null {
 }
 
 /** Look Lab finishes, in the order of uFin. */
-export const LAB_FINISHES = ["base", "chrome", "prism", "etch", "gold", "apex"] as const;
+export const LAB_FINISHES = ["base", "chrome", "prism", "etch", "gold", "apex", "black"] as const;
 export type LabFinish = (typeof LAB_FINISHES)[number];
 
 export interface LabFrame {
