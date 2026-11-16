@@ -1584,3 +1584,11 @@ Everything here is still Look Lab only (site admin). Members see no change.
 - First draft limits: the binder page on the desk and the other sets on the shelf use sample cards and the lab's set names (the real binder and set list aren't read yet). The room rebuilds each time you come back to Home.
 - Fixed: the test pack's Multiplier showed the first player's card back. It now has its own back (×1.25, what it does).
 - Checked offline: every station view, the walk between them and the home view facing each wall. Not checked: speed and feel on a phone.
+
+## Card Room round 2: a front-facing set, your teams on the walls, more to look at (Nov 16, 2026)
+- The room is now a set you look into from the doorway (no more full 360 turn): swipe a little left and right to see the side walls. Nothing sits behind you any more, so the mailbox and the rest are always in view.
+- Personal: the two framed jerseys, the pennants over the shelf, the posters over the desk and the fridge magnets use your favorite teams' colors (from Sports preferences), and the jerseys carry your name. Favorite teams are typed freely there, so lib/team-identity.ts (tested) matches codes, nicknames and city names for NFL and NBA ("CIN", "Bengals", "Cincinnati Bengals"). No team set → BB Sports colors, and the posters read "Your team goes here — tap to pick", which opens Sports preferences.
+- More info in the room: a letter board ("Today": free pack, Moment drop, trades waiting, streak, binder rank), an LED scoreboard over the TV (level, points, binder rank), your row highlighted on the TV rankings, and a brass plaque on the trophy case ("Cory's collection · binder value · cards").
+- More decoration: string lights along the back wall, a MOMENTS sign, pennants, a ball bin with footballs and basketballs, a floor lamp, a plant, a stool at the table, cards fanned out and top loaders on the mat, the mailbox moved onto the desk with its flag, a coffee mug and team bags on the desk, console speakers, a mini fridge with stickers and two cans, crown molding.
+- New stations: Today board (opens How cards work) and Your teams (opens Sports preferences).
+- Checked offline: home view at both ends of the turn, every station, with and without favorite teams. Not checked: speed on a phone.
