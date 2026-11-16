@@ -1555,3 +1555,11 @@ What made the draft get stuck, slow, or show different things on different scree
 - Members see no change: CardsShell falls through to the current frame unless isSiteAdmin and the device switch are both on. The switch lives in localStorage (lib/cards3.ts); no data or settings table.
 - Checked offline: the pack look, every box beat (sealed, slice, lid, tray, a part-empty tray, a pack lifting) and the opening with a Multiplier. Not checked: the new Cards section screens (no way to run the app here; tests and type check pass), and feel on a phone.
 - Still to do from the plan: store shelf, the binder as 9-pocket pages, Moments wall, cases/slabs, inserts, the set redesigns, and moving any of this from preview to members.
+
+## Launch pop-up + free launch box (Nov 16, 2026)
+- New: a launch pop-up system. Cards 3.0 is the first launch. Site admin controls in Cards → Packs → "Launch" (next to Look Lab): box size (default 5, 0 = no box), Preview, Live for everyone, and a count of boxes claimed. Admin search finds it ("launch", "announcement", "free box").
+- The pop-up: full screen, four showcase screens (a live Black 1/1 in the new look, three new finishes, the new foil pack, the five Cards tabs) then the gift screen with "Claim my free box". After claiming: "Open it now" runs the box opening right there (pick NBA or NFL first). Shows the first time each person opens Cards while live; "Close/Not now" hides it on that device. A claim banner stays in Packs (and Cards Home in the 3.0 preview) until claimed.
+- The box: a pack_boxes row tagged launch = 'cards3', price 0, from "BB Sports", no sport until opened, regular odds, no guaranteed hit. Migration 0246 adds pack_boxes.launch with a unique (user_id, launch) index, so nobody can claim twice even with two taps.
+- Also fixed in 0246: buying a box counted every box made that day (gift boxes included) toward the daily box limit. pack_box_buy now counts only bought boxes (price > 0), matching what the store screen already showed.
+- It's off by default. It advertises the Cards 3.0 look, which members don't have yet; turn it on together with the 3.0 release.
+- Checked offline: the showcase art at phone size. Not checked: the pop-up screens themselves in the app (no packages here; tests and type check run in CI).

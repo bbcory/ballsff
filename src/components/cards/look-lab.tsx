@@ -24,7 +24,7 @@ import { cards3PreviewOn, setCards3Preview } from "@/lib/cards3";
 /** Three art finishes keep their scene and get new effects on top. Black 1/1 is rebuilt from scratch in the foil test shader. */
 const ART_FINISHES = ["glass", "nebula", "molten"] as const;
 type ArtFinish = (typeof ART_FINISHES)[number];
-type LookFinish = LabFinish | ArtFinish;
+export type LookFinish = LabFinish | ArtFinish;
 const LOOK_FINISHES: readonly LookFinish[] = ["base", "chrome", "prism", "etch", "glass", "nebula", "gold", "molten", "apex", "black"];
 const isArt = (f: LookFinish): f is ArtFinish => (ART_FINISHES as readonly string[]).includes(f);
 
@@ -52,9 +52,9 @@ const SAMPLES = [
   { key: "allen", label: "Allen", sport: "nfl", name: "Josh Allen", position: "QB", team: "BUF", opponent: "MIA", jersey: "17", teamColor: "#00338d", finalScore: "W 31-20", statLine: { pass_yd: 312, pass_td: 3, rush_yd: 54 }, stamp: "td3" },
   { key: "sga", label: "SGA", sport: "nba", name: "Shai Gilgeous-Alexander", position: "G", team: "OKC", opponent: "DEN", jersey: "2", teamColor: "#007ac1", finalScore: "W 121-112", statLine: { pts: 41, reb: 6, ast: 9 }, stamp: "pts40" },
 ] as const;
-type SampleKey = (typeof SAMPLES)[number]["key"];
+export type SampleKey = (typeof SAMPLES)[number]["key"];
 
-function sampleSpec(set: CardSetInfo | null, finish: LookFinish, who: SampleKey): SetCardArtSpec {
+export function sampleSpec(set: CardSetInfo | null, finish: LookFinish, who: SampleKey): SetCardArtSpec {
   const now = NOW[finish];
   const run = PRINT_RUN[now] ?? null;
   const p = SAMPLES.find((x) => x.key === who) ?? SAMPLES[0];
@@ -83,7 +83,7 @@ function sampleSpec(set: CardSetInfo | null, finish: LookFinish, who: SampleKey)
 }
 
 /** The sample card with the test look: drag it, tilt the phone, or let it sway. */
-function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; finish: LookFinish; width: number; live: boolean; onFail: () => void }) {
+export function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; finish: LookFinish; width: number; live: boolean; onFail: () => void }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
@@ -310,7 +310,7 @@ export function LookLabEntry({ set }: { set: CardSetInfo | null }) {
       <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-left" aria-label="Open Look Lab">
         <span className="min-w-0">
           <span className="block text-[11px] font-bold uppercase tracking-wide text-primary">Look Lab</span>
-          <span className="block truncate text-[11px] text-muted-foreground">Cards 3.0 test look. Only you can see this.</span>
+          <span className="block truncate text-[11px] text-muted-foreground">Cards 3.0 test. Only you.</span>
         </span>
         <Sparkles className="h-4 w-4 shrink-0 text-primary" />
       </button>

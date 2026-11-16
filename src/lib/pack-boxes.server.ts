@@ -43,8 +43,8 @@ export async function myBoxes(userId: string, day?: string): Promise<{ boxes: Bo
   if (!(await boxesReady(c))) return { boxes: [], boughtToday: 0 };
   const { data: rows } = await c.from("pack_boxes").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(40);
   const list = (rows ?? []) as any[];
-  // Gift boxes never count toward the daily box limit.
-  const boughtToday = day ? list.filter((b) => String(b.day) === day && !b.gift_from).length : 0;
+  // Only bought boxes count toward the daily box limit (gift and launch boxes are free; same rule as pack_box_buy, 0246).
+  const boughtToday = day ? list.filter((b) => String(b.day) === day && !b.gift_from && !b.launch && Number(b.price) > 0).length : 0;
   if (!list.length) return { boxes: [], boughtToday };
   const { data: gifts } = await c.from("pack_gifts").select("id, box_id, opened_at, created_at").in("box_id", list.map((b) => b.id)).order("created_at", { ascending: true });
   const byBox = new Map<string, any[]>();
@@ -62,7 +62,7 @@ export async function myBoxes(userId: string, day?: string): Promise<{ boxes: Bo
         unsealed: Boolean(b.unsealed_at),
         packs: packs.filter((g) => !g.opened_at).map((g) => String(g.id)),
         opened: packs.filter((g) => g.opened_at).length,
-        gift: b.gift_from ? { from: String(b.gift_from_name || "BB Sports"), note: String(b.note ?? ""), luck: Number(b.luck ?? 1) || 1, juiced: Boolean(b.juiced) } : null,
+        gift: b.gift_from || b.launch ? { from: String(b.gift_from_name || "BB Sports"), note: String(b.note ?? ""), luck: Number(b.luck ?? 1) || 1, juiced: Boolean(b.juiced) } : null,
       };
     })
     .filter((b) => b.packs.length > 0);

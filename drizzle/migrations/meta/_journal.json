@@ -1730,6 +1730,13 @@
       "when": 1794710596017,
       "tag": "0245_gift_box_juiced",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1794822000000,
+      "tag": "0246_launch_boxes",
+      "breakpoints": true
     }
   ]
 }
