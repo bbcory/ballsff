@@ -62,6 +62,17 @@ export function SwipeBackNavigator() {
         'input, textarea, select, [contenteditable="true"], [data-no-swipe-back]',
       );
 
+    // The blocking move listener is only attached while a touch starts at the screen
+    // edge. Listening (non-passively) to every finger move on every screen made the
+    // browser wait on us before scrolling anything, which felt sticky.
+    const moveOpts = { capture: true, passive: false } as const;
+    let listening = false;
+    const listen = (on: boolean) => {
+      if (on === listening) return;
+      listening = on;
+      if (on) document.addEventListener("touchmove", onTouchMove, moveOpts);
+      else document.removeEventListener("touchmove", onTouchMove, moveOpts);
+    };
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
       const t = e.touches[0]!;
@@ -73,6 +84,7 @@ export function SwipeBackNavigator() {
       st.fired = false;
       st.startX = t.clientX;
       st.startY = t.clientY;
+      listen(st.tracking);
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -86,6 +98,7 @@ export function SwipeBackNavigator() {
         // Vertical scroll or leftward movement: hand the gesture back.
         if (Math.abs(dy) > Math.abs(dx) * DOMINANCE || dx < 0) {
           st.tracking = false;
+          listen(false);
           return;
         }
         st.claimed = true;
@@ -115,17 +128,16 @@ export function SwipeBackNavigator() {
       st.tracking = false;
       st.claimed = false;
       reset();
+      listen(false);
     };
 
     const opts = { capture: true, passive: true } as const;
-    const moveOpts = { capture: true, passive: false } as const;
     document.addEventListener("touchstart", onTouchStart, opts);
-    document.addEventListener("touchmove", onTouchMove, moveOpts);
     document.addEventListener("touchend", onTouchEnd, opts);
     document.addEventListener("touchcancel", onTouchEnd, opts);
     return () => {
       document.removeEventListener("touchstart", onTouchStart, opts);
-      document.removeEventListener("touchmove", onTouchMove, moveOpts);
+      listen(false);
       document.removeEventListener("touchend", onTouchEnd, opts);
       document.removeEventListener("touchcancel", onTouchEnd, opts);
     };

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Crown, Medal, Swords, Trophy } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
@@ -204,16 +204,100 @@ export function DraftsTab() {
   const q = useLore();
   const withDrafts = (q.data?.seasons ?? []).filter((s) => s.draft.picks.length);
   const [yr, setYr] = useState<number | null>(null);
+  const [view, setView] = useState<"teams" | "board">("teams");
   const s = withDrafts.find((x) => x.season === yr) ?? withDrafts[0];
+  // A draft can exist before any game is played (a new league's startup draft), so this
+  // tab doesn't wait for finished games like the rest of History.
+  if (q.isLoading) return <p className="panel p-6 text-center text-sm text-muted-foreground">Digging through the archives…</p>;
+  if (q.error) return <p className="panel p-6 text-center text-sm text-destructive">{q.error instanceof Error ? q.error.message : "Couldn't load history"}</p>;
+  return !s ? <p className="panel p-6 text-center text-sm text-muted-foreground">No draft boards saved yet. A draft shows up here once it's finished.</p> : (
+    <>
+      <YearChips years={withDrafts.map((x) => x.season)} value={s.season} onChange={setYr} />
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1" role="tablist" aria-label="Draft view">
+        {([["teams", "Rosters by team"], ["board", "Full board"]] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`h-9 rounded-lg text-xs font-semibold ${view === k ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}>{label}</button>
+        ))}
+      </div>
+      {view === "teams" ? <DraftByTeam draft={s.draft} name={q.name} season={s.season} /> : <DraftBoard draft={s.draft} name={q.name} />}
+    </>
+  );
+}
+
+type DraftPick = Lore["seasons"][number]["draft"]["picks"][number];
+const POS_ORDER = ["QB", "RB", "WR", "TE", "K", "PK", "DST", "D/ST", "DEF", "DL", "LB", "DB"];
+
+/**
+ * Each team's original drafted roster for a season: every pick in order with round and
+ * pick number, position counts, the team's best value pick and points from its picks
+ * (when the season has been played). Pick a team from the chips.
+ */
+export function DraftByTeam({ draft, name, season }: { draft: Lore["seasons"][number]["draft"]; name: (id: string) => string; season: number }) {
+  const byTeam = useMemo(() => {
+    const m = new Map<string, DraftPick[]>();
+    for (const p of draft.picks) m.set(p.team, [...(m.get(p.team) ?? []), p]);
+    // Teams in the order of their first pick (draft order).
+    return [...m.entries()].sort((a, b) => (a[1][0]?.overall ?? 0) - (b[1][0]?.overall ?? 0));
+  }, [draft.picks]);
+  const [team, setTeam] = useState<string | null>(null);
+  const current = byTeam.find(([t]) => t === team) ?? byTeam[0];
+  const chipRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    chipRow.current?.querySelector<HTMLElement>("[data-active='true']")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [current?.[0]]);
+  if (!current) return null;
+  const [teamId, picks] = current;
+  const teamsCount = byTeam.length;
+  const hasPts = draft.picks.some((p) => p.pts > 0);
+  const counts = new Map<string, number>();
+  for (const p of picks) counts.set(p.pos || "?", (counts.get(p.pos || "?") ?? 0) + 1);
+  const posRank = (pos: string) => { const i = POS_ORDER.indexOf(pos); return i < 0 ? 99 : i; };
+  const posList = [...counts.entries()].sort((a, b) => posRank(a[0]) - posRank(b[0]));
+  const total = picks.reduce((n, p) => n + p.pts, 0);
+  const steal = hasPts ? [...picks].filter((p) => !p.skip).sort((a, b) => b.value - a.value)[0] : undefined;
+  const bust = hasPts ? [...picks].filter((p) => !p.skip && p.round <= 3).sort((a, b) => a.value - b.value)[0] : undefined;
+  const slot = picks[0] ? ((picks[0].overall - 1) % Math.max(1, teamsCount)) + 1 : null;
+
   return (
-    <LoreState q={q}>
-      {!s ? <p className="panel p-6 text-center text-sm text-muted-foreground">No draft boards saved yet.</p> : (
-        <>
-          <YearChips years={withDrafts.map((x) => x.season)} value={s.season} onChange={setYr} />
-          <DraftBoard draft={s.draft} name={q.name} />
-        </>
-      )}
-    </LoreState>
+    <>
+      <div ref={chipRow} className="-mx-1 no-scrollbar mb-3 flex snap-x gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1">
+        {byTeam.map(([t, ps]) => (
+          <button key={t} type="button" data-active={t === teamId} onClick={() => setTeam(t)} className={`shrink-0 snap-start rounded-full border px-3 py-1.5 text-xs font-semibold ${t === teamId ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>
+            <span className="mr-1 font-mono text-[10px] opacity-70">{((ps[0]?.overall ?? 1) - 1) % Math.max(1, teamsCount) + 1}</span>{name(t)}
+          </button>
+        ))}
+      </div>
+
+      <section className="panel mb-3 p-4">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{season} draft · {slot ? `pick ${slot}` : ""} · {picks.length} players</p>
+        <h3 className="mt-0.5 font-display text-2xl uppercase leading-none">{name(teamId)}</h3>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {posList.map(([pos, n]) => <span key={pos} className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-semibold"><span className="text-muted-foreground">{pos}</span> {n}</span>)}
+        </div>
+        {hasPts && (
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-surface-2 py-2"><p className="font-display text-lg leading-none">{total.toFixed(0)}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Started pts</p></div>
+            <div className="rounded-lg bg-surface-2 px-1 py-2"><p className="truncate text-[12px] font-semibold leading-tight text-success">{steal?.name ?? "—"}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Best pick</p></div>
+            <div className="rounded-lg bg-surface-2 px-1 py-2"><p className="truncate text-[12px] font-semibold leading-tight text-destructive">{bust && bust.value < 0 ? bust.name : "—"}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Biggest miss</p></div>
+          </div>
+        )}
+      </section>
+
+      <section className="panel overflow-hidden p-0">
+        {picks.map((p) => (
+          <div key={p.overall} className="flex items-center gap-3 border-b border-border/50 px-4 py-2.5 last:border-0">
+            <span className="w-14 shrink-0">
+              <span className="block font-display text-base leading-none">R{p.round}</span>
+              <span className="block font-mono text-[10px] text-muted-foreground">#{p.overall}</span>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{p.name}</span>
+              <span className="block text-[11px] text-muted-foreground">{p.pos || "—"}{hasPts && !p.skip && p.value >= 12 ? <b className="ml-1.5 text-success">Steal</b> : hasPts && !p.skip && p.round <= 3 && p.value <= -12 ? <b className="ml-1.5 text-destructive">Bust</b> : null}</span>
+            </span>
+            {hasPts && <span className="shrink-0 text-right font-mono text-xs tabular-nums">{p.pts > 0 ? p.pts.toFixed(0) : "–"}<span className="block text-[9px] text-muted-foreground">pts</span></span>}
+          </div>
+        ))}
+      </section>
+    </>
   );
 }
 
@@ -462,7 +546,7 @@ export function SuperlativeGrid({ list, name }: { list: Lore["allTime"]; name: (
 export function YearChips<T extends number | "all">({ years, value, onChange, allowAll }: { years: number[]; value: T; onChange: (v: any) => void; allowAll?: boolean }) {
   const opts: (number | "all")[] = allowAll ? ["all", ...years] : years;
   return (
-    <div className="-mx-1 no-scrollbar mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+    <div className="-mx-1 no-scrollbar mb-4 flex gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch]">
       {opts.map((y) => (
         <button key={y} onClick={() => onChange(y)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${value === y ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>
           {y === "all" ? "All-Time" : y}

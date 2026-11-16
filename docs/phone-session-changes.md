@@ -1502,3 +1502,8 @@ What made the draft get stuck, slow, or show different things on different scree
 - Football cards used to show only the names with no numbers. The separate "Today" box on the right is gone when the line sits under the name.
 - Logic: realLine / realify in lib/live-stat-lines.ts (tested). The old "5 REC · 61 YDS" style stays for the places that still use it.
 
+
+## History: drafted rosters by team + smoother chip rows (Nov 15, 2026)
+- League History → Drafts opens on "Rosters by team". Pick the season, then a team from the chips (in draft order, with each team's draft slot). The team card shows its draft slot, number of players, a count by position, and, once the season has been played, started points from its picks, its best pick and its biggest miss. Below that is every pick in order: round, overall pick number, player, position, Steal or Bust tags, and points. "Full board" still shows the old steals, busts and full board.
+- The Drafts tab no longer waits for finished games, so a startup draft shows up before week 1.
+- Sticky sideways sliding fixed app-wide: pull-to-refresh took sideways swipes that drifted down a little as a pull and blocked the row. It now decides once per touch, only treats a clear downward drag as a pull, and ignores touches that start inside a sideways-scrolling row (or anything marked data-no-pull). The edge back-swipe used to listen to every finger move on every screen in a blocking way. It now listens only when a touch starts at the left edge. The History tab chips and year chips also got overscroll containment.

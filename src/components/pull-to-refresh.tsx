@@ -40,15 +40,36 @@ export function PullToRefresh({
     if (!host) return;
     const scrollTop = () => (scrollRef?.current ? scrollRef.current.scrollTop : window.scrollY);
     let pulling = 0;
+    let startX = 0;
+    // Decided once per touch: a pull only when the finger clearly moves down first. A
+    // sideways swipe (chip rows, carousels) that drifts down a little used to be taken
+    // as a pull and stop the row from sliding.
+    let decided: "pull" | "other" | null = null;
+    const inSideScroller = (target: EventTarget | null) => {
+      let el = target instanceof Element ? target : null;
+      while (el && el !== host) {
+        if (el.hasAttribute("data-no-pull")) return true;
+        const style = getComputedStyle(el);
+        if (/(auto|scroll)/.test(style.overflowX) && el.scrollWidth > el.clientWidth + 2) return true;
+        el = el.parentElement;
+      }
+      return false;
+    };
     const onStart = (e: TouchEvent) => {
-      if (busy || scrollTop() > 0) { start.current = null; return; }
+      if (busy || scrollTop() > 0 || inSideScroller(e.target)) { start.current = null; return; }
       const t = e.touches[0]; if (!t) return;
-      start.current = t.clientY; armed.current = false; pulling = 0;
+      start.current = t.clientY; startX = t.clientX; decided = null; armed.current = false; pulling = 0;
     };
     const onMove = (e: TouchEvent) => {
       if (start.current === null || busy) return;
       const t = e.touches[0]; if (!t) return;
       const dy = t.clientY - start.current;
+      const dx = t.clientX - startX;
+      if (decided === null) {
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        decided = dy > 0 && dy > Math.abs(dx) * 1.4 ? "pull" : "other";
+      }
+      if (decided !== "pull") { start.current = null; return; }
       if (dy <= 0 || scrollTop() > 0) { if (pulling) { pulling = 0; setPull(0); } return; }
       // Resist the pull so it feels elastic.
       pulling = Math.min(MAX, dy * 0.55);

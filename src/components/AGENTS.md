@@ -11,3 +11,7 @@
 - Gift boxes UI: cards/gift-box-admin.tsx (admin sheet, Packs admin row "Gift box"), cards/gift-box-popup.tsx (mounted in __root; once per box via seen_at; hidden on draft/mock/sign-in screens; Open now runs BoxOpening in place). BoxOpening starts at a "Pick your sport" step when box.kind is null; boxSpec(set, null, …) prints "GIFT BOX" via BoxArtSpec.kindLabel.
 - Notifications UI: category → label/icon/tone lives in pure lib/notification-style.ts (tested); NotifIcon/TONE_CLASS in components/notifications/notif-icon.tsx. notifications/notification-banner.tsx (mounted in __root) slides in new user_notifications INSERTs via realtime (skips when already on the path; tap opens + marks read; swipe up dismisses; 6 s timer; queue of 5). Sonner toasts are restyled in styles.css ([data-sonner-toast]); the draft-join "live" bar uses the same shell. Use splitPath for any notification path with a query string.
 
+
+## Touch gestures (pull-to-refresh, swipe-back)
+- Never attach a non-passive document-wide `touchmove` listener permanently: it makes every scroll on every screen wait on JS and feel sticky. Attach it only while your gesture is live (see `swipe-back.tsx`).
+- Pull-to-refresh decides once per touch and skips touches that start inside a sideways-scrolling element; mark custom horizontal gesture areas with `data-no-pull`.
