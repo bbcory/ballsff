@@ -18,7 +18,7 @@ export type FxKind = "chrome" | "prism" | "etch" | "glass" | "nebula" | "molten"
 export const FX_SEC: Record<FxKind, number> = { chrome: 0.7, prism: 1.0, etch: 1.3, glass: 1.5, nebula: 1.6, molten: 1.7, gold: 1.5, apex: 2.3, black: 2.6 };
 /** The color the light under the card bleeds out in. */
 export const FX_COLOR: Record<FxKind, string> = { chrome: "#e8f0ff", prism: "#c9b6ff", etch: "#ffffff", glass: "#ffb347", nebula: "#b18cff", molten: "#ff5a0a", gold: "#ffd766", apex: "#fff0b0", black: "#e7c778" };
-const BURST: Record<FxKind, string[]> = {
+export const BURST: Record<FxKind, string[]> = {
   chrome: ["#ffffff", "#cfd8e2", "#9fb2c8"], prism: ["#ff5e8a", "#ffd25e", "#5effa1", "#5ec8ff", "#b45eff"], etch: ["#ffffff", "#d9d9e0"],
   glass: ["#ffb347", "#ff4d6d", "#3f7bff", "#2fe07a", "#fff3c4"], nebula: ["#b18cff", "#ff4fd8", "#5ee7ff", "#ffffff"], molten: ["#ff6a1a", "#ffb000", "#ff2d00", "#fff1b0"],
   gold: ["#ffe9a0", "#e7c778", "#b8913a", "#fff6dc"], apex: ["#ff5e8a", "#ffd25e", "#5effa1", "#5ec8ff", "#b45eff", "#ffffff", "#ffe9a0"], black: ["#e7c778", "#fff1c4", "#b8913a", "#ffffff"],

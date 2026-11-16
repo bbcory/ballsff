@@ -5,11 +5,14 @@
  * (room-lazy.tsx) so three.js only downloads when the room is shown.
  */
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, X } from "lucide-react";
 
 import type { CardSetInfo } from "@/lib/packs";
 import { BoxLab } from "../box-lab";
-import { OpeningLab } from "../opening-lab";
+import { BEST, NAME, testPack, type Best } from "../opening-lab";
+import { gyroOn, gyroTilt, requestGyro, useGyro } from "../card-motion";
+import type { TableStage } from "../break-table";
+import { RoomOpening } from "./room-opening";
 import { RoomHub, STATION_LABEL, type RoomData, type Station } from "./room-hub";
 
 export interface RoomAction {
@@ -33,6 +36,7 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
   const [hint, setHint] = useState(false);
   const [opening, setOpening] = useState<"pack" | "box" | null>(null);
   const [overlay, setOverlay] = useState(false);
+  const [ready, setReady] = useState(false);
   const set: CardSetInfo = { id: `room-${data.set.design}`, number: data.set.number, name: data.set.name, design: data.set.design, color: data.set.color, tagline: "", startsOn: "", endsOn: "", approved: true, legacy: false };
   const startOpening = (kind: "pack" | "box") => {
     setStation(null);
@@ -53,6 +57,7 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
       hub = new RoomHub(root, { ...data }, {
         reduced,
         onStation: (s) => setStation(s),
+        onReady: () => setReady(true),
       });
     } catch {
       onFail?.();
@@ -76,12 +81,17 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
   return (
     <div className="absolute inset-0 select-none" data-no-pull data-no-tab-swipe style={{ WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={() => { if (hint) dismissHint(); }}>
       <div ref={ref} className="absolute inset-0" />
-      {hint && !station && !opening && (
+      {!ready && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="bb-pulse text-[12px] font-bold uppercase tracking-[0.3em] text-white/50">Card Room</span>
+        </div>
+      )}
+      {hint && ready && !station && !opening && (
         <div className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center">
           <span className="rounded-full bg-black/65 px-4 py-2 text-[12px] font-bold uppercase tracking-wide text-white backdrop-blur">Tap anything in the room</span>
         </div>
       )}
-      {opening && overlay && (opening === "pack" ? <OpeningLab set={set} inRoom={{ onMood, onHit }} onClose={endOpening} /> : <BoxLab set={set} inRoom={{ onMood, onHit }} onClose={endOpening} />)}
+      {opening && overlay && hubRef.current && (opening === "pack" ? <RoomPack hub={hubRef.current} set={set} reduced={reduced} onClose={endOpening} /> : <BoxLab set={set} inRoom={{ onMood, onHit }} onClose={endOpening} />)}
       {station && act && !opening && (
         <div className="absolute inset-x-3 bottom-3 rounded-2xl border border-white/15 bg-black/75 p-3 text-white shadow-2xl backdrop-blur-md">
           <div className="flex items-center gap-2">
@@ -108,6 +118,57 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
               ))}
             </div>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A test pack opened in 3D on the room's table (room-opening.ts), with its few controls over it. */
+function RoomPack({ hub, set, reduced, onClose }: { hub: RoomHub; set: CardSetInfo; reduced: boolean; onClose: () => void }) {
+  const ref = useRef<RoomOpening | null>(null);
+  const [best, setBest] = useState<Best>("random");
+  const [run, setRun] = useState(0);
+  const [stage, setStage] = useState<TableStage>("drop");
+  const [cap, setCap] = useState<{ title: string; sub: string }>({ title: "", sub: "" });
+  const gyro = useGyro(true);
+  useEffect(() => {
+    const pack = { design: set.design, setName: set.name, setNumber: set.number, setColor: set.color, tagline: "", sport: "nfl" as const, kind: "nfl_off" as const };
+    const o = new RoomOpening(hub.openingHost(), { pack, cards: testPack(set, best), setColor: set.color, reduced, tilt: () => (gyroOn() ? gyroTilt() : null), onStage: setStage, onCaption: (title, sub) => setCap({ title, sub }) });
+    ref.current = o;
+    return () => { ref.current = null; o.destroy(); };
+  }, [run, best]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chip = "pointer-events-auto h-7 shrink-0 rounded-full px-3 text-[11px] font-bold uppercase tracking-wide";
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10 text-white">
+      <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/70 to-transparent px-3 pb-6 pt-2">
+        <div className="flex items-center gap-1.5">
+          <div className="-ml-3 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pl-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {BEST.map((b) => (
+              <button key={b} type="button" onClick={() => { setBest(b); setRun((n) => n + 1); }} aria-pressed={best === b} className={`${chip} ${best === b ? "bg-white text-black" : "bg-white/10 text-white/70"}`}>{b === "random" ? "Real odds" : NAME[b]}</button>
+            ))}
+            {gyro === "needs-tap" && <button type="button" onClick={() => void requestGyro()} className={`${chip} border border-primary/60 text-primary`}>Tilt</button>}
+          </div>
+          {stage !== "spread" && <button type="button" onClick={() => ref.current?.skip()} className={`${chip} bg-white/15`}>Skip</button>}
+          <button type="button" onClick={onClose} aria-label="Close" className="pointer-events-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15"><X className="h-4 w-4" /></button>
+        </div>
+      </div>
+      {(cap.title || cap.sub) && stage !== "spread" && (
+        <div className="absolute inset-x-5 bottom-5 flex flex-col items-center gap-1 text-center">
+          {cap.title && <p className="font-display text-[30px] uppercase leading-none tracking-wide [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">{cap.title}</p>}
+          {cap.sub && <p className="max-w-[300px] text-[12px] font-semibold leading-snug text-white/80 [text-shadow:0_1px_8px_rgba(0,0,0,0.95)]">{cap.sub}</p>}
+        </div>
+      )}
+      {stage === "spread" && (
+        <div className="absolute inset-x-0 bottom-0 px-4 pb-4">
+          <div className="mb-3 text-center">
+            <p className="font-display text-[28px] uppercase leading-none [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">{cap.title}</p>
+            {cap.sub && <p className="mt-1 text-[12px] font-semibold text-white/80">{cap.sub}</p>}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setRun((n) => n + 1)} className="pointer-events-auto h-11 flex-1 rounded-full bg-primary text-[13px] font-bold uppercase tracking-wide text-primary-foreground">Open another</button>
+            <button type="button" onClick={onClose} className="pointer-events-auto h-11 flex-1 rounded-full bg-white/10 text-[13px] font-bold uppercase tracking-wide">Done</button>
+          </div>
         </div>
       )}
     </div>

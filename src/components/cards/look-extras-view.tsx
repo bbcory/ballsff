@@ -85,9 +85,12 @@ export function MomentsMount() {
 }
 
 /** The Card Room with made-up data, for the Look Lab (the real one is Cards Home in the 3.0 preview). */
+const LAB_SUB: Record<string, string> = { table: "Today's free pack is on the table.", case: "Your best Player Cards, on display.", shelf: "Packs and boxes from the store.", moments: "The latest Moment drops, framed.", tv: "The best binders in the app, live.", binder: "Your binder and your trades.", laptop: "Your closest fantasy matchup.", teams: "Your teams decorate the room." };
+
 export function RoomMount({ set }: { set: number }) {
   const { profile } = useAuth();
   const [note, setNote] = useState("");
+  useEffect(() => { if (!note) return; const id = window.setTimeout(() => setNote(""), 2200); return () => window.clearTimeout(id); }, [note]);
   const s = LAB_SETS[set] ?? LAB_SETS[0]!;
   const card = (name: string, team: string, color: string, jersey: string, tier: "gold" | "silver" | "platinum") => ({ sport: "nfl" as const, name, position: "WR", team, jersey, tier, progress: 0.4, xp: 1200, mint: 12, minted: 300, season: "2026", games: 9, bestScore: 94, moments: [] as never[], teamColor: color });
   const moment = (name: string, headline: string, rarity: "historic" | "signature" | "highlight") => ({ sport: "nfl" as const, name, position: "WR", team: "CIN", opponent: "BAL", gameDate: "2026-11-08", finalScore: "W 34-27", rarity, bbScore: 96.4, milestone: "Career high", headline, statLine: { rec: 11, rec_yd: 161, rec_td: 2 }, copyNo: 1, copies: 5 });
@@ -103,7 +106,7 @@ export function RoomMount({ set }: { set: number }) {
   }));
   return (
     <div className="relative h-full w-full overflow-hidden rounded-none">
-      <CardRoomLazy key={set} data={data} onFail={() => setNote("This device couldn't draw the room.")} action={(st) => ({ sub: st === "table" ? "Open a test pack right here on the table." : st === "shelf" ? "Break a test box right here on the table." : "Made-up data in the lab. In Cards Home this opens the real screen.", primary: `Open ${STATION_LABEL[st]}`, onPrimary: () => setNote(`In Cards this opens ${STATION_LABEL[st]}.`), ...(st === "table" ? { opens: { label: "Open a test pack", kind: "pack" as const } } : st === "shelf" ? { opens: { label: "Break a test box", kind: "box" as const } } : st === "binder" ? { primary: "Open binder", extra: [{ label: "Trades · 2 waiting", onClick: () => setNote("In Cards this opens Trades.") }, { label: "My fantasy team", onClick: () => setNote("In Cards this opens your matchup.") }] } : st === "laptop" ? { sub: "Your closest fantasy matchup (live scores when you're in no league).", primary: "Open my matchup" } : {}) })} />
+      <CardRoomLazy key={set} data={data} onFail={() => setNote("This device couldn't draw the room.")} action={(st) => ({ sub: LAB_SUB[st] ?? "", primary: `Open ${STATION_LABEL[st]}`, onPrimary: () => setNote(`In Cards this opens ${STATION_LABEL[st]}.`), ...(st === "table" ? { opens: { label: "Open a test pack", kind: "pack" as const } } : st === "shelf" ? { opens: { label: "Break a test box", kind: "box" as const } } : st === "binder" ? { primary: "Open binder", extra: [{ label: "Trades · 2 waiting", onClick: () => setNote("In Cards this opens Trades.") }, { label: "My fantasy team", onClick: () => setNote("In Cards this opens your matchup.") }] } : st === "laptop" ? { sub: "Your closest fantasy matchup (live scores when you're in no league).", primary: "Open my matchup" } : {}) })} />
       {note && <button type="button" onClick={() => setNote("")} className="absolute inset-x-6 top-3 rounded-full bg-black/70 px-3 py-2 text-center text-[12px] font-semibold text-white">{note}</button>}
     </div>
   );

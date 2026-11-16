@@ -68,6 +68,52 @@ export const GLOW: Record<TableFinish, string> = { base: "#ffffff", chrome: "#df
 const FX: Partial<Record<TableFinish, FxKind>> = { chrome: "chrome", prism: "prism", etch: "etch", glass: "glass", nebula: "nebula", molten: "molten", gold: "gold", apex: "apex", black: "black" };
 const ART = new Set<TableFinish>(["glass", "nebula", "molten"]);
 
+/**
+ * Draw a card's face into a canvas at pw×ph: the GPU look for its finish at this tilt (−1…1) and time,
+ * or its 2D paint (the Multiplier, drawn once). Shared by the Break Table and the Card Room opening.
+ */
+export function paintTableFace(face: HTMLCanvasElement, card: TableCard, pw: number, ph: number, tx: number, ty: number, time: number) {
+  if (card.paint) {
+    if (face.width === pw && face.height === ph) return;
+    face.width = pw; face.height = ph;
+    const g2 = face.getContext("2d");
+    if (g2) { g2.setTransform(pw / CARD_W, 0, 0, ph / CARD_H, 0, 0); card.paint(g2); }
+    return;
+  }
+  const spec = card.spec;
+  const tc = spec.teamColor ?? "";
+  const team = /^#[0-9a-f]{6}$/i.test(tc) ? tc : "#2f6fd6";
+  const f = card.finish;
+  const old = f === "black";
+  const key = `bt3:${old ? "o" : "n"}:${spec.name}:${spec.jersey}:${spec.finish}:${spec.design}:${spec.serial ?? ""}`;
+  const print = () => { const k = document.createElement("canvas"); k.width = CARD_W; k.height = CARD_H; const g = k.getContext("2d"); if (g) (old ? drawSetPrint : drawSetPrint3)(g, spec); return k; };
+  const masks = () => (old ? setMasks(spec) : setMasks3(spec));
+  if (ART.has(f)) {
+    const x = expansionMode(spec.finish, "base");
+    if (x) drawExpansionLab(face, pw, ph, { ...x, tilt: [tx, ty], time, sweep: -1, team, team2: shiftHue(team, 35, -0.08), bulbs: BULBS_UV }, `${key}:p`, print, `${key}:m`, masks);
+    return;
+  }
+  drawFoilLab(face, pw, ph, { finish: f as LabFinish, tilt: [tx, ty], time, team, pattern: SET_PATTERN[spec.design] }, `${key}:p`, print, `${key}:m`, masks);
+}
+
+/** A card's back (its player's game back, or its own plain back) into a canvas at pw×ph. */
+export function paintTableBack(back: HTMLCanvasElement, card: TableCard, pw: number, ph: number) {
+  back.width = pw; back.height = ph;
+  const g = back.getContext("2d");
+  if (!g) return;
+  g.setTransform(pw / CARD_W, 0, 0, ph / CARD_H, 0, 0);
+  if (card.back) drawPlainBack3(g, card.spec, card.back); else drawSetBack3(g, card.spec);
+}
+
+export const FX_OF = FX;
+
+/** The pack's foil face (GPU look, 2D fallback) into a canvas at pw×ph. False when nothing could be drawn yet. */
+export function paintPackFace(out: HTMLCanvasElement, spec: PackArtSpec, pw: number, ph: number, tx: number, ty: number, time: number): boolean {
+  const key = `bt3:pack:${spec.design}:${spec.setName}:${spec.kind ?? spec.sport}`;
+  const print = () => { const k = document.createElement("canvas"); k.width = PACK3_W; k.height = PACK3_H; const g = k.getContext("2d"); if (g) drawPackPrint3(g, spec); return k; };
+  return Boolean(drawPackLab(out, pw, ph, { tilt: [tx, ty], time }, `${key}:p`, print, `${key}:m`, () => packMasks3(spec)) || drawFoil(out, pw, ph, { finish: 7, tilt: [tx, ty], time, sweep: -1 }, `${key}:p`, print, `${key}:m`, () => packMasks3(spec)));
+}
+
 interface Pose { x: number; y: number; z: number; rx: number; ry: number; rz: number; s: number; o: number }
 interface Tween { o: Record<string, number>; k: string; from: number; to: number; t0: number; d: number; ease: (u: number) => number; done?: (() => void) | undefined }
 interface CardObj { el: HTMLDivElement; face: HTMLCanvasElement; faceShade: HTMLDivElement; backShade: HTMLDivElement; pose: Pose; card: TableCard; layers: number; landed: boolean; flipping: boolean; plate: HTMLDivElement | null }
@@ -367,28 +413,9 @@ export class BreakTable {
   private renderFace(c: CardObj, tx: number, ty: number, time: number) {
     const d = Math.min(1.5, window.devicePixelRatio || 1, 760 / Math.max(1, this.cw));
     const pw = Math.round(this.cw * d), ph = Math.round(pw * 1.4);
-    if (c.card.paint) {
-      if (c.face.width === pw && c.face.height === ph) return;
-      c.face.width = pw; c.face.height = ph;
-      const g2 = c.face.getContext("2d");
-      if (g2) { g2.setTransform(pw / CARD_W, 0, 0, ph / CARD_H, 0, 0); c.card.paint(g2); }
-      return;
-    }
-    const spec = c.card.spec;
-    const tc = spec.teamColor ?? "";
-    const team = /^#[0-9a-f]{6}$/i.test(tc) ? tc : "#2f6fd6";
-    const f = c.card.finish;
-    const old = f === "black";
-    const key = `bt3:${old ? "o" : "n"}:${spec.name}:${spec.jersey}:${spec.finish}:${spec.design}:${spec.serial ?? ""}`;
-    const print = () => { const k = document.createElement("canvas"); k.width = CARD_W; k.height = CARD_H; const g = k.getContext("2d"); if (g) (old ? drawSetPrint : drawSetPrint3)(g, spec); return k; };
-    const masks = () => (old ? setMasks(spec) : setMasks3(spec));
-    if (ART.has(f)) {
-      const x = expansionMode(spec.finish, "base");
-      if (x) drawExpansionLab(c.face, pw, ph, { ...x, tilt: [tx, ty], time, sweep: -1, team, team2: shiftHue(team, 35, -0.08), bulbs: BULBS_UV }, `${key}:p`, print, `${key}:m`, masks);
-      return;
-    }
-    drawFoilLab(c.face, pw, ph, { finish: f as LabFinish, tilt: [tx, ty], time, team, pattern: SET_PATTERN[spec.design] }, `${key}:p`, print, `${key}:m`, masks);
+    paintTableFace(c.face, c.card, pw, ph, tx, ty, time);
   }
+
 
   private renderPack(tx: number, ty: number, time: number) {
     const spec = this.opts.pack;

@@ -36,6 +36,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { CardArtSpec, MomentArtSpec, PackArtSpec, SetCardArtSpec } from "@/lib/card-art";
 import type { TeamIdentity } from "@/lib/team-identity";
 import * as T from "./room-textures";
+import { OPEN_FOV, OPEN_LOOK, OPEN_POS, type OpeningHost } from "./room-opening";
 
 export type Station = "table" | "case" | "shelf" | "moments" | "tv" | "binder" | "laptop" | "teams";
 export const STATIONS: Station[] = ["table", "case", "shelf", "moments", "tv", "binder", "laptop", "teams"];
@@ -95,8 +96,8 @@ const VIEWS: Record<Station, View> = {
   laptop: { pos: new THREE.Vector3(1.38, 1.3, -1.1), look: new THREE.Vector3(1.92, 0.95, -1.64), fov: 44 },
   teams: { pos: new THREE.Vector3(1.4, 1.95, -0.9), look: new THREE.Vector3(1.95, 2.0, WALL_Z), fov: 50 },
 };
-/** Where the camera sits while a pack is opened on the table: leaning in over the mat. */
-const OPENING_VIEW: View = { pos: new THREE.Vector3(0, 1.85, 3.05), look: new THREE.Vector3(0, 0.26, -0.2), fov: 52 };
+/** Where the camera sits while a pack is opened on the table: leaning in over the mat (room-opening.ts owns it). */
+const OPENING_VIEW: View = { pos: OPEN_POS.clone(), look: OPEN_LOOK.clone(), fov: OPEN_FOV };
 export const STATION_LABEL: Record<Station, string> = { table: "Break table", case: "Trophy case", shelf: "Pack shelf", moments: "Moment wall", tv: "Rankings", binder: "Desk", laptop: "Your team", teams: "Your teams" };
 
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
@@ -134,6 +135,8 @@ export class RoomHub {
   private moodLight: THREE.SpotLight | null = null;
   /** Things on the mat that make way when a pack is opened there. */
   private matProps: THREE.Object3D[] = [];
+  /** The 3D opening's per-frame step, while one runs. */
+  private hookFn: ((dt: number) => void) | null = null;
   private glide: { from: View; to: View; t0: number; d: number; arc: number; done?: (() => void) | undefined } | null = null;
   private viewNow: View = { pos: new THREE.Vector3(0, 3, 6), look: new THREE.Vector3(), fov: 45 };
   private pickables: THREE.Object3D[] = [];
@@ -151,6 +154,8 @@ export class RoomHub {
   private scoreTex: THREE.CanvasTexture | null = null;
   private maxAniso = 4;
   private dirty = true;
+  /** The room fades in on its first drawn frame instead of popping in half-built. */
+  private shown = false;
   private contactTex: THREE.CanvasTexture | null = null;
   private contactWhite: THREE.CanvasTexture | null = null;
 
@@ -166,7 +171,7 @@ export class RoomHub {
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none";
+    renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity 600ms ease";
     root.appendChild(renderer.domElement);
     this.maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.camera = new THREE.PerspectiveCamera(62, this.w / this.h, 0.05, 30);
@@ -782,6 +787,7 @@ export class RoomHub {
       const text = document.createElement("span"); text.textContent = STATION_LABEL[s];
       b.append(dot, text);
       b.addEventListener("click", (e) => { e.stopPropagation(); this.go(s); });
+      b.style.opacity = "0";
       b.addEventListener("pointerdown", (e) => e.stopPropagation());
       this.root.appendChild(b);
       this.labels[s] = b;
@@ -823,6 +829,7 @@ export class RoomHub {
       v.copy(a).project(this.camera);
       if (v.z >= 1 || Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.95) { b.style.display = "none"; continue; }
       b.style.display = "flex";
+      if (this.shown && b.style.opacity === "0") requestAnimationFrame(() => { b.style.opacity = "1"; });
       const w = b.offsetWidth || 90;
       let x = ((v.x + 1) / 2) * this.w, y = ((1 - v.y) / 2) * this.h;
       x = Math.max(w / 2 + 6, Math.min(this.w - w / 2 - 6, x));
@@ -898,11 +905,27 @@ export class RoomHub {
     if (on === this.opening) return;
     this.opening = on;
     this.station = on ? "table" : null;
+    if (!on) this.hookFn = null;
     for (const o of this.matProps) o.visible = !on;
     this.mood.goal = on ? 0.8 : 0;
     this.mood.goalColor.set(0xffffff);
     this.moveTo(on ? OPENING_VIEW : this.homeView());
     this.dirty = true;
+  }
+
+  /** What the 3D pack opening (room-opening.ts) needs from the room: its scene, camera, lights and clock. */
+  openingHost(): OpeningHost {
+    return {
+      scene: this.scene,
+      camera: this.camera,
+      dom: this.renderer.domElement,
+      env: this.scene.environment,
+      size: () => ({ w: this.w, h: this.h }),
+      setCam: (pos, look, fov) => { this.glide = null; this.applyView({ pos, look, fov }); },
+      setMood: (dim, color) => this.setMood(dim, color),
+      pulse: (color, strength) => this.pulse(color, strength),
+      hook: (fn) => { this.hookFn = fn; this.dirty = true; },
+    };
   }
 
   /** How dark the room is (0 normal … 1 black except the mat) and the color the mat light takes. Driven by the opening. */
@@ -932,7 +955,7 @@ export class RoomHub {
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
     this.clock += dt;
     const moodMoving = Math.abs(this.mood.goal - this.mood.dim) > 0.002 || this.flash.v > 0.01;
-    const moving = !!this.glide || moodMoving;
+    const moving = !!this.glide || moodMoving || !!this.hookFn;
     // idle: 30 fps is plenty for the neon and the TV
     if (!moving && !this.dirty && now - this.lastDraw < 33) return;
     this.lastDraw = now;
@@ -949,11 +972,13 @@ export class RoomHub {
       this.applyView({ pos, look, fov: g.from.fov + (g.to.fov - g.from.fov) * e });
       if (u >= 1) { this.glide = null; g.done?.(); }
     }
+    if (this.hookFn) this.hookFn(dt);
     this.applyMood(dt);
     for (const a of this.animated) a(t);
     this.composer.render(dt);
     this.placeLabels();
     this.dirty = false;
+    if (!this.shown) { this.shown = true; this.renderer.domElement.style.opacity = "1"; this.opts.onReady?.(); }
   }
 
   /**
@@ -1089,8 +1114,20 @@ export class RoomHub {
   /* -------------------------------------------------------------- tests */
 
   /** Render one frame now at a given view (headless checks). */
+  /** Draw one frame as things stand (after a debug opening has moved the camera and mood). */
+  debugRender() {
+    cancelAnimationFrame(this.raf); this.dead = true;
+    this.renderer.domElement.style.transition = "none"; this.renderer.domElement.style.opacity = "1";
+    this.mood.dim = this.mood.goal; this.mood.color.copy(this.mood.goalColor);
+    this.applyMood(0);
+    for (const a of this.animated) a(this.clock + 1.3);
+    this.composer.render(0.016);
+  }
+
   debugView(s: Station | null, opening = false, dim = 0, color?: string, hit = 0) {
     cancelAnimationFrame(this.raf); this.dead = true;
+    this.renderer.domElement.style.transition = "none"; this.renderer.domElement.style.opacity = "1"; this.shown = true;
+    for (const b of Object.values(this.labels)) if (b) { b.style.transition = "none"; b.style.opacity = "1"; }
     this.station = s; this.glide = null; this.opening = opening;
     for (const o of this.matProps) o.visible = !opening;
     this.applyView(opening ? OPENING_VIEW : s ? VIEWS[s] : this.homeView());
