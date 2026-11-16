@@ -6,7 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
-  "League History → Drafts now shows each team's original drafted roster: pick a season, pick a team, and see every pick in order with round and pick number | /history?tab=drafts",
+  "League History → Drafts now shows each team's original drafted roster, this season included. Tap any player for his points per game with that team and since he was traded, every trade or drop along the way, and where he finished | /history?tab=drafts",
   "Gift boxes: you might get a box from the admin with juiced odds and a note. Pick NBA or NFL and open it right from the pop-up | /cards",
   "Draft time now brings everyone to the right room: when your league's draft time comes or the draft starts, the app takes you straight into that league's draft room from any screen, and draft alerts always open the right league",
   "Two-speed draft clock: commissioners can give the early rounds more time and speed up the later ones, like 45 seconds for rounds 1–10 and 30 seconds after. League settings → Draft",

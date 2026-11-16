@@ -18,7 +18,7 @@ export const getLore = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(context.supabase, data.leagueId, context.userId);
     const { durableLab } = await import("./lab-cache.server");
-    return durableLab(`lore:v11:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
+    return durableLab(`lore:v12:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
       const L = await import("./league-lore");
       const raw = await (await import("./league-lore.server")).gather(data.leagueId);
       const seasons = L.seasonsOf(raw.games);
@@ -32,16 +32,23 @@ export const getLore = createServerFn({ method: "POST" })
         const tot = (team: string) => Math.round(mine.filter((x) => x.to === team).reduce((s, x) => s + x.value, 0) * 10) / 10;
         return { value: { a: tot(t.teamA), b: tot(t.teamB) }, direct: L.tradeValue(t, tradeRows), flips: mine.filter((x) => x.flip).length };
       };
+      const { draftJourneys } = await import("./draft-journey");
+      const journeys = new Map(draftJourneys(raw.picks, raw.rows, raw.trades, raw.draftWeekly).map((j) => [j.key, j]));
+      const withJourney = (d: ReturnType<typeof L.draftGrades>) => ({ ...d, picks: d.picks.map((p) => ({ ...p, journey: journeys.get(`${p.season}:${p.overall}`) ?? null })) });
+      // A draft can finish before any game is final (startup draft): include its season.
+      const draftOnly = [...new Set(raw.picks.map((p) => p.season))].filter((s) => !seasons.includes(s));
       const per = seasons.map((s) => ({
         season: s,
         standings: L.standings(raw.games, s),
         trophies: L.seasonTrophies(raw.games, s),
         noTrade: raw.trades.some((t) => t.season === s) && raw.boxSeasons.includes(s) ? L.noTradeRecords(raw.games, raw.rows, raw.trades, s) : [],
-        draft: L.draftGrades(raw.picks, raw.rows, s),
+        draft: withJourney(L.draftGrades(raw.picks, raw.rows, s)),
         superlatives: L.superlatives(raw.games, raw.rows, raw.trades, raw.picks, s),
         weeks: L.recordBook(raw.games.filter((g) => g.season === s), 1),
       }));
       return {
+        sport: raw.sport,
+        draftOnly: draftOnly.map((s) => ({ season: s, draft: withJourney(L.draftGrades(raw.picks, raw.rows, s)) })),
         teams: raw.teams,
         games: raw.games,
         seasons: per,

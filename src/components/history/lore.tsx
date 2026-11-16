@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Crown, Medal, Swords, Trophy } from "lucide-react";
+import { ChevronDown, Crown, Medal, Swords, Trophy } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { loreQuery, type Lore } from "@/lib/league-lore.functions";
-import { headToHead, winPct } from "@/lib/league-lore";
+import { DRAFT_SKIP, headToHead, winPct } from "@/lib/league-lore";
 
 export function useLore() {
   const { activeLeagueId } = useActiveLeague();
@@ -202,7 +202,7 @@ export function HeadToHead({ initialA }: { initialA?: string }) {
 // ---------- Drafts ----------
 export function DraftsTab() {
   const q = useLore();
-  const withDrafts = (q.data?.seasons ?? []).filter((s) => s.draft.picks.length);
+  const withDrafts = [...(q.data?.draftOnly ?? []), ...(q.data?.seasons ?? [])].filter((s) => s.draft.picks.length).sort((a, b) => b.season - a.season);
   const [yr, setYr] = useState<number | null>(null);
   const [view, setView] = useState<"teams" | "board">("teams");
   const s = withDrafts.find((x) => x.season === yr) ?? withDrafts[0];
@@ -218,7 +218,7 @@ export function DraftsTab() {
           <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`h-9 rounded-lg text-xs font-semibold ${view === k ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}>{label}</button>
         ))}
       </div>
-      {view === "teams" ? <DraftByTeam draft={s.draft} name={q.name} season={s.season} /> : <DraftBoard draft={s.draft} name={q.name} />}
+      {view === "teams" ? <DraftByTeam key={s.season} draft={s.draft} name={q.name} season={s.season} sport={q.data?.sport ?? "nfl"} /> : <DraftBoard draft={s.draft} name={q.name} />}
     </>
   );
 }
@@ -231,7 +231,7 @@ const POS_ORDER = ["QB", "RB", "WR", "TE", "K", "PK", "DST", "D/ST", "DEF", "DL"
  * pick number, position counts, the team's best value pick and points from its picks
  * (when the season has been played). Pick a team from the chips.
  */
-export function DraftByTeam({ draft, name, season }: { draft: Lore["seasons"][number]["draft"]; name: (id: string) => string; season: number }) {
+export function DraftByTeam({ draft, name, season, sport }: { draft: Lore["seasons"][number]["draft"]; name: (id: string) => string; season: number; sport: string }) {
   const byTeam = useMemo(() => {
     const m = new Map<string, DraftPick[]>();
     for (const p of draft.picks) m.set(p.team, [...(m.get(p.team) ?? []), p]);
@@ -256,6 +256,10 @@ export function DraftByTeam({ draft, name, season }: { draft: Lore["seasons"][nu
   const steal = hasPts ? [...picks].filter((p) => !p.skip).sort((a, b) => b.value - a.value)[0] : undefined;
   const bust = hasPts ? [...picks].filter((p) => !p.skip && p.round <= 3).sort((a, b) => a.value - b.value)[0] : undefined;
   const slot = picks[0] ? ((picks[0].overall - 1) % Math.max(1, teamsCount)) + 1 : null;
+  // The app's own season has weekly points but no lineups, so "started" points stay 0 there.
+  const hasGames = picks.some((p) => (p.journey?.season.games ?? 0) > 0);
+  const withPts = picks.reduce((n, p) => n + (p.journey?.withTeam.pts ?? 0), 0);
+  const stillHere = picks.filter((p) => p.journey ? p.journey.endTeam === teamId : true).length;
 
   return (
     <>
@@ -273,31 +277,144 @@ export function DraftByTeam({ draft, name, season }: { draft: Lore["seasons"][nu
         <div className="mt-3 flex flex-wrap gap-1.5">
           {posList.map(([pos, n]) => <span key={pos} className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-semibold"><span className="text-muted-foreground">{pos}</span> {n}</span>)}
         </div>
-        {hasPts && (
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg bg-surface-2 py-2"><p className="font-display text-lg leading-none">{total.toFixed(0)}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Started pts</p></div>
+        {(hasPts || hasGames) && (
+          <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+            <div className="rounded-lg bg-surface-2 py-2"><p className="font-display text-lg leading-none">{(hasPts ? total : withPts).toFixed(0)}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{hasPts ? "Started pts" : "Pts for team"}</p></div>
+            <div className="rounded-lg bg-surface-2 py-2"><p className="font-display text-lg leading-none">{stillHere}/{picks.length}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Kept</p></div>
             <div className="rounded-lg bg-surface-2 px-1 py-2"><p className="truncate text-[12px] font-semibold leading-tight text-success">{steal?.name ?? "—"}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Best pick</p></div>
             <div className="rounded-lg bg-surface-2 px-1 py-2"><p className="truncate text-[12px] font-semibold leading-tight text-destructive">{bust && bust.value < 0 ? bust.name : "—"}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Biggest miss</p></div>
           </div>
         )}
       </section>
 
-      <section className="panel overflow-hidden p-0">
-        {picks.map((p) => (
-          <div key={p.overall} className="flex items-center gap-3 border-b border-border/50 px-4 py-2.5 last:border-0">
-            <span className="w-14 shrink-0">
-              <span className="block font-display text-base leading-none">R{p.round}</span>
-              <span className="block font-mono text-[10px] text-muted-foreground">#{p.overall}</span>
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{p.name}</span>
-              <span className="block text-[11px] text-muted-foreground">{p.pos || "—"}{hasPts && !p.skip && p.value >= 12 ? <b className="ml-1.5 text-success">Steal</b> : hasPts && !p.skip && p.round <= 3 && p.value <= -12 ? <b className="ml-1.5 text-destructive">Bust</b> : null}</span>
-            </span>
-            {hasPts && <span className="shrink-0 text-right font-mono text-xs tabular-nums">{p.pts > 0 ? p.pts.toFixed(0) : "–"}<span className="block text-[9px] text-muted-foreground">pts</span></span>}
-          </div>
-        ))}
-      </section>
+      <p className="mb-2 px-1 text-[11px] text-muted-foreground">Tap a player for points per game, trades and where he ended up.</p>
+      <div className="space-y-2">
+        {picks.map((p) => <DraftPickCard key={p.overall} p={p} teamId={teamId} name={name} sport={sport} hasPts={hasPts} />)}
+      </div>
     </>
+  );
+}
+
+const POS_TONE: Record<string, string> = {
+  QB: "bg-chart-1/15 text-chart-1 ring-chart-1/50", RB: "bg-chart-2/15 text-chart-2 ring-chart-2/50",
+  WR: "bg-chart-3/15 text-chart-3 ring-chart-3/50", TE: "bg-chart-4/15 text-chart-4 ring-chart-4/50",
+};
+const posTone = (pos: string) => POS_TONE[pos.toUpperCase()] ?? "bg-chart-5/15 text-chart-5 ring-chart-5/50";
+
+function PickPhoto({ id, name, pos, sport }: { id: string; name: string; pos: string; sport: string }) {
+  const numeric = /^\d+$/.test(id);
+  const league = sport === "nba" ? "nba" : sport === "nfl" || !sport ? "nfl" : null;
+  const sources = numeric && league && !DRAFT_SKIP.has(pos.toUpperCase()) ? [`https://a.espncdn.com/i/headshots/${league}/players/full/${id}.png`] : [];
+  const [failed, setFailed] = useState(false);
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  return (
+    <span className={`relative inline-flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 ring-2 ${posTone(pos)}`}>
+      {sources[0] && !failed
+        ? <img src={sources[0]} alt="" loading="lazy" className="h-full w-full scale-110 object-cover object-top" onError={() => setFailed(true)} />
+        : <span className="font-display text-base">{initials}</span>}
+    </span>
+  );
+}
+
+function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string | undefined; tone?: string | undefined }) {
+  return (
+    <div className="rounded-xl bg-surface-2 px-2.5 py-2">
+      <p className="truncate text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className={`mt-0.5 font-display text-xl leading-none tabular-nums ${tone ?? ""}`}>{value}</p>
+      {sub && <p className="mt-1 truncate text-[10px] text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+
+/** One drafted player: a roomy row that opens into his season story. */
+function DraftPickCard({ p, teamId, name, sport, hasPts }: { p: DraftPick; teamId: string; name: (id: string) => string; sport: string; hasPts: boolean }) {
+  const [open, setOpen] = useState(false);
+  const j = p.journey;
+  const pos = (p.pos || "—").toUpperCase();
+  const firstLeave = j?.path.find((s) => s.from === teamId);
+  const status = !j ? null
+    : firstLeave?.kind === "trade" ? { text: `Traded → ${name(firstLeave.to ?? "")}`, tone: "bg-warning/15 text-warning" }
+    : firstLeave ? { text: "Dropped", tone: "bg-destructive/15 text-destructive" }
+    : j.endTeam === teamId ? { text: j.keptSeasons ? `Kept +${j.keptSeasons} yr` : "Kept", tone: "bg-success/15 text-success" }
+    : null;
+  const tag = hasPts && !p.skip && p.value >= 12 ? { t: "Steal", c: "text-success" } : hasPts && !p.skip && p.round <= 3 && p.value <= -12 ? { t: "Bust", c: "text-destructive" } : null;
+  const headline = j?.withTeam.ppg ?? j?.season.ppg ?? null;
+  const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toFixed(1));
+  const finishDiff = j?.finish != null ? j.posRank - j.finish : null;
+  const afterLabel = j?.after?.kind === "trade" ? "Since traded" : "After leaving";
+
+  return (
+    <div className={`panel overflow-hidden p-0 transition-shadow ${open ? "ring-1 ring-primary/40" : ""}`}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 px-3 py-3 text-left active:bg-surface-2/60">
+        <span className="flex w-11 shrink-0 flex-col items-center rounded-lg border border-border bg-surface-2 py-1.5">
+          <span className="font-display text-base leading-none">R{p.round}</span>
+          <span className="mt-0.5 font-mono text-[10px] text-muted-foreground">#{p.overall}</span>
+        </span>
+        <PickPhoto id={p.player} name={p.name} pos={pos} sport={sport} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold leading-tight">{p.name}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span className={`rounded px-1.5 py-px text-[10px] font-bold ring-1 ${posTone(pos)}`}>{pos}{j ? j.posRank : ""}</span>
+            {status && <span className={`max-w-[11rem] truncate rounded px-1.5 py-px text-[10px] font-semibold ${status.tone}`}>{status.text}</span>}
+            {tag && <b className={`text-[10px] uppercase ${tag.c}`}>{tag.t}</b>}
+          </span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block font-display text-xl leading-none tabular-nums">{fmt(headline)}</span>
+          <span className="block text-[9px] font-bold uppercase tracking-wide text-muted-foreground">ppg</span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <div className="border-t border-border/60 bg-surface/40 px-3 pb-3 pt-3">
+          {!j || (!j.season.games && !j.path.length) ? (
+            <p className="text-xs text-muted-foreground">No game data for this player yet. Points per game show up once weeks are played.</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <Stat label={`With ${name(teamId)}`} value={fmt(j.withTeam.ppg)} sub={`${j.withTeam.games} games · ${j.withTeam.pts.toFixed(0)} pts`} />
+                {j.after
+                  ? <Stat label={afterLabel} value={fmt(j.after.ppg)} sub={`${j.after.games} games${j.withTeam.ppg != null && j.after.ppg != null ? ` · ${j.after.ppg >= j.withTeam.ppg ? "+" : ""}${(j.after.ppg - j.withTeam.ppg).toFixed(1)}` : ""}`} tone={j.withTeam.ppg != null && j.after.ppg != null ? (j.after.ppg > j.withTeam.ppg ? "text-success" : "text-destructive") : undefined} />
+                  : <Stat label="Whole season" value={fmt(j.season.ppg)} sub={`${j.season.games} games · ${j.season.pts.toFixed(0)} pts`} />}
+                <Stat label="Finish" value={j.finish ? `${pos}${j.finish}` : "—"} sub={`Drafted ${pos}${j.posRank}${finishDiff ? ` · ${finishDiff > 0 ? "+" : ""}${finishDiff}` : ""}`} tone={finishDiff ? (finishDiff > 0 ? "text-success" : "text-destructive") : undefined} />
+                <Stat label="Best week" value={j.best ? j.best.pts.toFixed(1) : "—"} sub={j.best ? `Week ${j.best.week}` : undefined} />
+              </div>
+              {(j.after || j.withTeam.started > 0) && (
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  {j.after ? `Whole season: ${fmt(j.season.ppg)} ppg over ${j.season.games} games. ` : ""}
+                  {j.withTeam.started > 0 ? `Started ${j.withTeam.started} of ${j.withTeam.games} games for ${name(teamId)}.` : ""}
+                </p>
+              )}
+
+              <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Path</p>
+              <ol className="relative ml-1.5 space-y-2.5 border-l border-border pl-4">
+                <PathDot tone="bg-primary" title={`Drafted by ${name(teamId)}`} sub={`Round ${p.round}, pick ${p.overall}`} />
+                {j.path.map((s, i) => (
+                  <PathDot key={i}
+                    tone={s.kind === "trade" ? "bg-warning" : s.kind === "dropped" ? "bg-destructive" : "bg-chart-3"}
+                    title={s.kind === "trade" ? `Traded to ${name(s.to ?? "")}` : s.kind === "dropped" ? `Dropped by ${name(s.from ?? "")}` : `Picked up by ${name(s.to ?? "")}`}
+                    sub={`${s.season !== p.season ? `${s.season} · ` : ""}Week ${s.week}${s.kind === "trade" && s.got?.length ? ` · ${name(s.from ?? "")} got ${s.got.join(", ")}` : ""}`} />
+                ))}
+                <PathDot tone={j.endTeam ? "bg-success" : "bg-muted-foreground"}
+                  title={j.endTeam ? `${j.endTeam === teamId ? "Stayed with" : "Ended the season with"} ${name(j.endTeam)}` : "Ended the season unrostered"}
+                  sub={j.keptSeasons ? `${name(teamId)} had him ${j.keptSeasons} more season${j.keptSeasons === 1 ? "" : "s"}` : undefined} />
+              </ol>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PathDot({ tone, title, sub }: { tone: string; title: string; sub?: string | undefined }) {
+  return (
+    <li className="relative">
+      <span className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full ring-2 ring-background ${tone}`} />
+      <p className="text-[13px] font-semibold leading-tight">{title}</p>
+      {sub && <p className="text-[11px] leading-snug text-muted-foreground">{sub}</p>}
+    </li>
   );
 }
 

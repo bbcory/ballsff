@@ -20,6 +20,9 @@ export interface Raw {
   teams: { id: string; name: string; current: boolean; aliases: string[] }[]; games: LoreGame[]; rows: LoreRosterRow[]; trades: LoreTrade[]; picks: LorePick[]; boxSeasons: number[];
   /** Current-season weekly points for traded players (tradeHoldRows) — trade grading only, never lineup awards. */
   tradeRows: LoreRosterRow[];
+  sport: string;
+  /** The app's own season (no roster rows): weekly league points for drafted players, for History → Drafts. */
+  draftWeekly?: { season: number; lastWeek: number; pts: Map<string, Record<number, number>> } | undefined;
 }
 
 export async function gather(leagueId: string): Promise<Raw> {
@@ -106,6 +109,8 @@ export async function gather(leagueId: string): Promise<Raw> {
     if (A && B) trades.push({ id: t.id, season: t.season, week: t.week, teamA: A, teamB: B, aGets: t.a_gets, bGets: t.b_gets });
   }
   // Native drafts + trades for the current BB season.
+  const draftUuid = new Map<string, string>(); // lore id → nfl_players.id
+  let draftWeekly: Raw["draftWeekly"];
   if (native.length) {
     const [{ data: drafts }, { data: lt }] = await Promise.all([
       a.from("drafts").select("id, season, kind, status").eq("league_id", leagueId).eq("status", "complete"),
@@ -118,8 +123,13 @@ export async function gather(leagueId: string): Promise<Raw> {
     const { data: ds } = await a.from("dynasty_seasons").select("lottery_json").eq("league_id", leagueId).eq("season", yr).maybeSingle();
     const rolledAt = (ds?.lottery_json as { rolledAt?: string } | null)?.rolledAt ?? null;
     if (d) {
-      const { data: dp } = await a.from("draft_picks_v2").select("overall_pick, round, team_id, player_id, nfl_players(full_name, position)").eq("draft_id", d.id).order("overall_pick");
-      for (const p of dp ?? []) if (p.player_id) picks.push({ season: yr, overall: p.overall_pick, round: p.round, team: p.team_id, player: p.player_id, name: p.nfl_players?.full_name ?? "Player", pos: p.nfl_players?.position ?? "" });
+      const { data: dp } = await a.from("draft_picks_v2").select("overall_pick, round, team_id, player_id, nfl_players(full_name, position, espn_id)").eq("draft_id", d.id).order("overall_pick");
+      // ESPN ids when we have them, so picks line up with trades and imported rosters.
+      for (const p of dp ?? []) if (p.player_id) {
+        const loreId = p.nfl_players?.espn_id ? String(p.nfl_players.espn_id) : p.player_id;
+        draftUuid.set(loreId, p.player_id);
+        picks.push({ season: yr, overall: p.overall_pick, round: p.round, team: p.team_id, player: loreId, name: p.nfl_players?.full_name ?? "Player", pos: p.nfl_players?.position ?? "" });
+      }
     }
     const { sameTrade } = await import("./espn-trade-audit");
     // Weekly league-scored points for every player in this season's app trades.
@@ -152,6 +162,58 @@ export async function gather(leagueId: string): Promise<Raw> {
       trades.push({ id: t.id, season: yr, week: t.effective_week ?? 0, teamA: t.from_team_id, teamB: t.to_team_id, aGets: items.filter((i: any) => i.to_team_id === t.from_team_id).map(it), bGets: items.filter((i: any) => i.to_team_id === t.to_team_id).map(it), ...(t.resolved_at ? { at: t.resolved_at } : {}) });
     }
   }
+  // This season's draft when it wasn't held in the app (a league linked to ESPN drafts there):
+  // the saved ESPN draft results first, then ESPN itself.
+  if (!picks.some((p) => p.season === yr) && (!(league as any)?.sport || (league as any).sport === "nfl")) {
+    try {
+      const { data: ldr } = await a.from("league_draft_results").select("overall_pick, round, team_id, player_id, nfl_players(full_name, position, espn_id)").eq("league_id", leagueId).eq("season", yr).order("overall_pick");
+      for (const p of ldr ?? []) if (p.player_id && p.team_id) {
+        const loreId = p.nfl_players?.espn_id ? String(p.nfl_players.espn_id) : p.player_id;
+        draftUuid.set(loreId, p.player_id);
+        picks.push({ season: yr, overall: p.overall_pick, round: p.round, team: p.team_id, player: loreId, name: p.nfl_players?.full_name ?? "Player", pos: p.nfl_players?.position ?? "" });
+      }
+      if (!picks.some((p) => p.season === yr)) {
+        const { historySource, historyJson } = await import("./espn-history.server");
+        const source = await historySource(a, leagueId);
+        const { data: cred } = await a.from("league_espn_credentials").select("swid, espn_s2").eq("league_id", leagueId).maybeSingle();
+        const espn = await historyJson(source, yr, "view=mDraftDetail&view=mTeam", cred ? `SWID=${cred.swid}; espn_s2=${cred.espn_s2}` : null);
+        const raw = ((espn.draftDetail?.picks ?? []) as any[]).filter((p) => p.playerId);
+        if (raw.length) {
+          const { mapEspnTeams } = await import("./espn-import.server");
+          const linked = await mapEspnTeams(leagueId).then((m: any) => m.map as Map<number, string>).catch(() => new Map<number, string>());
+          const teamOf = (id: number) => fr.get(`${yr}:${id}`) ?? linked.get(id) ?? null;
+          const ids = [...new Set(raw.map((p) => String(p.playerId)))];
+          const { data: np } = await a.from("nfl_players").select("id, full_name, position, espn_id").in("espn_id", ids);
+          const byEspn = new Map((np ?? []).map((x: any) => [String(x.espn_id), x]));
+          for (const p of raw) {
+            const team = teamOf(Number(p.teamId));
+            if (!team) continue;
+            const id = String(p.playerId), n = byEspn.get(id) as any;
+            if (n?.id) draftUuid.set(id, n.id);
+            picks.push({ season: yr, overall: Number(p.overallPickNumber), round: Number(p.roundId), team, player: id, name: n?.full_name ?? pname.get(id)?.name ?? `Player ${id}`, pos: n?.position ?? pname.get(id)?.pos ?? "" });
+          }
+        }
+      }
+    } catch { /* no ESPN link or ESPN down: the season just has no board yet */ }
+  }
+  // Weekly league points for this season's drafted players (no imported box scores for it).
+  if (draftUuid.size && !boxSeasons.includes(yr) && (!(league as any)?.sport || (league as any).sport === "nfl")) {
+    try {
+      const [{ loadFacts, scoringCols, leagueRules }, { currentWeek }] = await Promise.all([import("./trade-history.server"), import("./lineup.server")]);
+      const [{ week }, cols, rules] = await Promise.all([currentWeek(), scoringCols(leagueId), leagueRules(leagueId)]);
+      const done = week - 1;
+      const facts = await loadFacts([...new Set(draftUuid.values())], yr, cols, rules);
+      const pts = new Map<string, Record<number, number>>();
+      for (const [loreId, uuid] of draftUuid) {
+        const f = facts.get(uuid);
+        if (!f) continue;
+        const wk: Record<number, number> = {};
+        for (const [w, v] of Object.entries(f.pts)) if (Number(w) <= done) wk[Number(w)] = v;
+        pts.set(loreId, wk);
+      }
+      draftWeekly = { season: yr, lastWeek: done, pts };
+    } catch { /* boards still list; numbers stay empty */ }
+  }
   const out = new Map<string, Raw["teams"][number]>();
   for (const t of teams ?? []) out.set(t.id, { id: t.id, name: t.name, current: true, aliases: [...(aliases.get(t.id) ?? [])] });
   for (const f of hf ?? []) {
@@ -161,5 +223,5 @@ export async function gather(leagueId: string): Promise<Raw> {
   }
   const { tradeHoldRows } = await import("./league-lore");
   const tradeRows = native.length && holdPts.size && !boxSeasons.includes(yr) ? tradeHoldRows(trades, yr, holdPts, lastFinal) : [];
-  return { teams: [...out.values()], games, rows, trades, picks, boxSeasons, tradeRows };
+  return { teams: [...out.values()], games, rows, trades, picks, boxSeasons, tradeRows, sport: String((league as any)?.sport ?? "nfl"), draftWeekly };
 }

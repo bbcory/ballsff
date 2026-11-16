@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { draftJourneys } from "../src/lib/draft-journey";
+
+const pick = (overall: number, team: string, player: string, pos = "RB") => ({ season: 2024, overall, round: 1, team, player, name: player, pos });
+const row = (week: number, team: string, player: string, pts: number, slot = "RB") => ({ season: 2024, week, team, player, name: player, pos: "RB", slot, pts });
+
+describe("draftJourneys", () => {
+  it("splits points per game before and after a trade and shows the trade", () => {
+    const rows = [1, 2, 3, 4].map((w) => row(w, "A", "p1", 10)).concat([5, 6, 7, 8].map((w) => row(w, "B", "p1", 20)));
+    const trades = [{ id: "t", season: 2024, week: 5, teamA: "A", teamB: "B", aGets: [{ id: "x", name: "X", pos: "WR" }], bGets: [{ id: "p1", name: "p1", pos: "RB" }] }];
+    const [j] = draftJourneys([pick(1, "A", "p1")], rows, trades);
+    expect(j!.withTeam.ppg).toBe(10);
+    expect(j!.after).toMatchObject({ kind: "trade", ppg: 20, games: 4 });
+    expect(j!.path).toEqual([{ season: 2024, week: 5, kind: "trade", from: "A", to: "B", got: ["X"] }]);
+    expect(j!.endTeam).toBe("B");
+    expect(j!.season.ppg).toBe(15);
+  });
+
+  it("flags a drop when he disappears before the season ends", () => {
+    const rows = [row(1, "A", "p1", 5), row(2, "A", "p1", 3), ...[1, 2, 3, 4, 5, 6].map((w) => row(w, "C", "other", 9))];
+    const [j] = draftJourneys([pick(1, "A", "p1")], rows, []);
+    expect(j!.path.at(-1)).toMatchObject({ kind: "dropped", week: 3, from: "A" });
+    expect(j!.endTeam).toBeNull();
+  });
+
+  it("uses weekly points plus trades for a season with no roster rows", () => {
+    const trades = [{ id: "t", season: 2024, week: 3, teamA: "A", teamB: "B", aGets: [], bGets: [{ id: "p1", name: "p1", pos: "RB" }] }];
+    const [j] = draftJourneys([pick(1, "A", "p1"), pick(2, "B", "p2")], [], trades, { season: 2024, lastWeek: 4, pts: new Map([["p1", { 1: 10, 2: 12, 3: 30, 4: 0 }], ["p2", { 1: 60 }]]) });
+    expect(j!.withTeam).toMatchObject({ games: 2, ppg: 11 });
+    expect(j!.after).toMatchObject({ kind: "trade", games: 1, ppg: 30 });
+    expect(j!.finish).toBe(2);
+    expect(j!.posRank).toBe(1);
+  });
+});
