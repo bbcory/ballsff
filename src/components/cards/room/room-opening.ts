@@ -143,7 +143,7 @@ class Sparks {
       const p = this.pull[i];
       if (p) {
         // motes drift in towards the card
-        this.vel[i * 3] += (p.x - this.pos[i * 3]!) * 6 * dt; this.vel[i * 3 + 1] += (p.y - this.pos[i * 3 + 1]!) * 6 * dt; this.vel[i * 3 + 2] += (p.z - this.pos[i * 3 + 2]!) * 6 * dt;
+        this.vel[i * 3]! += (p.x - this.pos[i * 3]!) * 6 * dt; this.vel[i * 3 + 1]! += (p.y - this.pos[i * 3 + 1]!) * 6 * dt; this.vel[i * 3 + 2]! += (p.z - this.pos[i * 3 + 2]!) * 6 * dt;
       }
       const drag = Math.pow(0.35, dt);
       this.vel[i * 3]! *= drag; this.vel[i * 3 + 1]! = this.vel[i * 3 + 1]! * drag - this.grav[i]! * dt; this.vel[i * 3 + 2]! *= drag;
