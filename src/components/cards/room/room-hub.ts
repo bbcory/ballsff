@@ -189,36 +189,6 @@ export class RoomHub {
   }
   /** Tag an object as part of a station so a tap on it walks there. */
   private pick(o: THREE.Object3D, s: Station) { o.traverse((c) => { c.userData["station"] = s; }); this.pickables.push(o); }
-  /** A soft dark patch under an object, for contact shadow. */
-  private contact(x: number, y: number, z: number, w: number, d: number, rotY = 0, strength = 0.55) {
-    const t = this.contactTex ?? (this.contactTex = this.tex((g, cw, ch) => { const gr = g.createRadialGradient(cw / 2, ch / 2, 0, cw / 2, ch / 2, cw / 2); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, cw, ch); }, 64, 64));
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: strength, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; m.rotation.z = rotY; m.position.set(x, y + 0.002, z);
-    this.scene.add(m);
-  }
-  private contactTex: THREE.CanvasTexture | null = null;
-
-  /* ------------------------------------------------------------ helpers */
-
-  private tex(paint: T.Paint, w: number, h: number, repeat?: [number, number]): THREE.CanvasTexture {
-    const t = new THREE.CanvasTexture(T.canvasOf(w, h, paint));
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = this.maxAniso;
-    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
-    this.textures.push(t);
-    return t;
-  }
-  private std(p: THREE.MeshStandardMaterialParameters) { return new THREE.MeshStandardMaterial(p); }
-  private mesh(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], x: number, y: number, z: number, parent: THREE.Object3D = this.scene, shadow: "cast" | "receive" | "both" | "none" = "both") {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.castShadow = shadow === "cast" || shadow === "both";
-    m.receiveShadow = shadow === "receive" || shadow === "both";
-    parent.add(m);
-    return m;
-  }
-  /** Tag an object as part of a station so a tap on it walks there. */
-  private pick(o: THREE.Object3D, s: Station) { o.traverse((c) => { c.userData["station"] = s; }); this.pickables.push(o); }
   private radial(white: boolean) {
     const paint: T.Paint = (g, cw, ch) => { const gr = g.createRadialGradient(cw / 2, ch / 2, 0, cw / 2, ch / 2, cw / 2); gr.addColorStop(0, white ? "rgba(255,255,255,1)" : "rgba(0,0,0,1)"); gr.addColorStop(1, white ? "rgba(255,255,255,0)" : "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, cw, ch); };
     if (white) return this.contactWhite ?? (this.contactWhite = this.tex(paint, 64, 64));
