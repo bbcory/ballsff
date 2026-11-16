@@ -73,7 +73,10 @@ export function testPack(set: CardSetInfo | null, best: Best): TableCard[] {
   return [multiplier, ...cards];
 }
 
-export function OpeningLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => void }) {
+/** In the Card Room: draw inline over the room (no portal, no backdrop) and dim the room with onMood. */
+export interface InRoom { onMood: (dim: number, color: string) => void }
+
+export function OpeningLab({ set, onClose, inRoom }: { set: CardSetInfo | null; onClose: () => void; inRoom?: InRoom | undefined }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<BreakTable | null>(null);
   const [best, setBest] = useState<Best>("random");
@@ -87,7 +90,7 @@ export function OpeningLab({ set, onClose }: { set: CardSetInfo | null; onClose:
     if (!root) return;
     const pack: PackArtSpec = { design: set?.design ?? "pinstripe", setName: set?.name ?? "Genesis", setNumber: set?.number ?? 1, setColor: set?.color ?? "#ff7a1a", tagline: set?.tagline ?? "", sport: "nfl", kind: "nfl_off" };
     setStage("drop");
-    const table = new BreakTable(root, { pack, cards: testPack(set, best), setColor: set?.color ?? "#ff7a1a", tilt: () => (gyroOn() ? gyroTilt() : null), onStage: setStage });
+    const table = new BreakTable(root, { pack, cards: testPack(set, best), setColor: set?.color ?? "#ff7a1a", tilt: () => (gyroOn() ? gyroTilt() : null), onStage: setStage, backdrop: inRoom ? "none" : "room", onMood: inRoom?.onMood });
     tableRef.current = table;
     if (reduced) table.skip();
     return () => { tableRef.current = null; table.destroy(); };
@@ -95,9 +98,9 @@ export function OpeningLab({ set, onClose }: { set: CardSetInfo | null; onClose:
 
   if (typeof document === "undefined") return null;
   const chip = "pointer-events-auto h-8 shrink-0 rounded-full px-3 text-[11px] font-bold uppercase tracking-wide";
-  return createPortal(
-    <div className="fixed inset-0 z-[116] overflow-hidden text-white" role="dialog" aria-modal="true" aria-label="Test opening" data-no-pull data-no-tab-swipe>
-      <div ref={rootRef} className="absolute inset-0 bg-[#07080c]" />
+  const body = (
+    <div className={`${inRoom ? "absolute" : "fixed"} inset-0 z-[116] overflow-hidden text-white`} role="dialog" aria-modal="true" aria-label="Test opening" data-no-pull data-no-tab-swipe>
+      <div ref={rootRef} className={`absolute inset-0 ${inRoom ? "" : "bg-[#07080c]"}`} />
       <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-[max(0.75rem,var(--safe-top))]">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Look Lab · test opening</p>
@@ -120,7 +123,7 @@ export function OpeningLab({ set, onClose }: { set: CardSetInfo | null; onClose:
           <button type="button" onClick={onClose} className="pointer-events-auto h-11 flex-1 rounded-full bg-white/10 text-[13px] font-bold uppercase tracking-wide">Done</button>
         </div>
       )}
-    </div>,
-    document.body,
+    </div>
   );
+  return inRoom ? body : createPortal(body, document.body);
 }

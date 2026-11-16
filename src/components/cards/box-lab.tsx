@@ -15,11 +15,11 @@ import { BoxTable } from "./box-table";
 import { BreakTable, type TableCard, type TableStage } from "./break-table";
 import { gyroOn, gyroTilt, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
-import { testPack } from "./opening-lab";
+import { testPack, type InRoom } from "./opening-lab";
 
 const SIZE = 10;
 
-export function BoxLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => void }) {
+export function BoxLab({ set, onClose, inRoom }: { set: CardSetInfo | null; onClose: () => void; inRoom?: InRoom | undefined }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<BreakTable | null>(null);
   const cardsRef = useRef<TableCard[]>([]);
@@ -43,13 +43,14 @@ export function BoxLab({ set, onClose }: { set: CardSetInfo | null; onClose: () 
     const tilt = () => (gyroOn() ? gyroTilt() : null);
     if (mode === "box") {
       const box: BoxArtSpec = { ...pack, size: SIZE, hitLabel: "Stained Glass or better" };
-      const scene = new BoxTable(root, { box, pack, packs, open: opened, setColor: color, tilt, onPick: (i) => { setOpened(true); setSlot(i); setMode("pack"); } });
+      inRoom?.onMood(0.5, color);
+      const scene = new BoxTable(root, { box, pack, packs, open: opened, setColor: color, tilt, onPick: (i) => { setOpened(true); setSlot(i); setMode("pack"); }, backdrop: inRoom ? "none" : "room" });
       return () => scene.destroy();
     }
     const cards = testPack(set, slot === hit ? "glass" : "random");
     cardsRef.current = cards;
     setStage("drop");
-    const table = new BreakTable(root, { pack, cards, setColor: color, tilt, onStage: setStage });
+    const table = new BreakTable(root, { pack, cards, setColor: color, tilt, onStage: setStage, backdrop: inRoom ? "none" : "room", onMood: inRoom?.onMood });
     tableRef.current = table;
     if (reduced) table.skip();
     return () => { tableRef.current = null; table.destroy(); };
@@ -66,9 +67,9 @@ export function BoxLab({ set, onClose }: { set: CardSetInfo | null; onClose: () 
   if (typeof document === "undefined") return null;
   const chip = "pointer-events-auto h-8 shrink-0 rounded-full px-3 text-[11px] font-bold uppercase tracking-wide";
   const hits = pulls.filter((l) => l !== "Base" && l !== "Chrome" && l !== "Prism");
-  return createPortal(
-    <div className="fixed inset-0 z-[116] overflow-hidden text-white" role="dialog" aria-modal="true" aria-label="Test box" data-no-pull data-no-tab-swipe>
-      <div ref={rootRef} className="absolute inset-0 bg-[#07080c]" />
+  const body = (
+    <div className={`${inRoom ? "absolute" : "fixed"} inset-0 z-[116] overflow-hidden text-white`} role="dialog" aria-modal="true" aria-label="Test box" data-no-pull data-no-tab-swipe>
+      <div ref={rootRef} className={`absolute inset-0 ${inRoom ? "" : "bg-[#07080c]"}`} />
       <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-[max(0.75rem,var(--safe-top))]">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Look Lab · test box</p>
@@ -94,7 +95,7 @@ export function BoxLab({ set, onClose }: { set: CardSetInfo | null; onClose: () 
           <button type="button" onClick={onClose} className="pointer-events-auto h-11 flex-1 rounded-full bg-white/10 text-[13px] font-bold uppercase tracking-wide">Done</button>
         </div>
       )}
-    </div>,
-    document.body,
+    </div>
   );
+  return inRoom ? body : createPortal(body, document.body);
 }

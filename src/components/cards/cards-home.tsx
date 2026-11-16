@@ -4,8 +4,7 @@
  * need you (trade offers, your rank). Reads the same queries the other Cards
  * screens use; it adds no data of its own.
  */
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, ChevronRight, Gem, Trophy } from "lucide-react";
@@ -32,6 +31,19 @@ import type { RoomAction } from "./room/room-view";
 const ROOM_KEY = "bb-cards-room";
 type CardView = "packs" | "locker" | "drops" | "rankings" | "binder" | "trades";
 const STATION_VIEW: Record<Exclude<Station, "board" | "teams">, CardView> = { table: "packs", case: "locker", shelf: "packs", moments: "drops", tv: "rankings", binder: "binder", mail: "trades" };
+
+/** The room fills the screen from where it starts down to the tab bar. */
+function RoomFrame({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState(520);
+  useEffect(() => {
+    const fit = () => { const el = ref.current; if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY; const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-bottom")) || 0; setH(Math.max(420, Math.round(window.innerHeight - top - 60 - safe - 6))); };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+  return <div ref={ref} className="relative overflow-hidden bg-[#07080c]" style={{ height: h }} data-no-pull data-no-tab-swipe>{children}</div>;
+}
 
 export function CardsHome() {
   const { user, profile } = useAuth();
@@ -106,25 +118,25 @@ export function CardsHome() {
       if (s === "teams") return { sub: profile?.favorite_teams && Object.keys(profile.favorite_teams).length ? "Your teams decorate the room: posters, pennants, jerseys." : "Pick your favorite teams and the room puts them on the walls.", primary: "Pick your teams", onPrimary: () => void navigate({ to: "/profile-sports" }) };
       const v = STATION_VIEW[s];
       switch (s) {
-        case "table": return { sub: free ? "Today's free pack is on the table." : "Today's free pack is opened. More in the store.", primary: free ? "Rip today's pack" : "Go to packs", onPrimary: () => go(v) };
+        case "table": return { sub: free ? "Today's free pack is on the table." : "Today's free pack is opened. More in the store.", primary: free ? "Rip today's pack" : "Go to packs", onPrimary: () => go(v), opens: { label: "Test the 3.0 opening here", kind: "pack" } };
         case "case": return { sub: "Your best Player Cards, on display.", primary: "Open your collection", onPrimary: () => go(v) };
-        case "shelf": return { sub: "Packs and boxes from the store.", primary: "Shop packs & boxes", onPrimary: () => go(v) };
+        case "shelf": return { sub: "Packs and boxes from the store.", primary: "Shop packs & boxes", onPrimary: () => go(v), opens: { label: "Test a 3.0 box here", kind: "box" } };
         case "moments": return { sub: live0 ? `${live0} Moment${live0 === 1 ? " is" : "s are"} open to claim.` : "The latest Moment drops, framed.", primary: live0 ? "Claim the live Moment" : "See Moment drops", onPrimary: () => go(v) };
         case "tv": return { sub: "The best binders in the app, live.", primary: "Full rankings", onPrimary: () => go(v) };
         case "binder": return { sub: "Your Set Cards, nine to a page.", primary: "Open your binder", onPrimary: () => go(v) };
         case "mail": return { sub: incoming0 ? `${incoming0} trade offer${incoming0 === 1 ? "" : "s"} waiting.` : "No offers waiting.", primary: incoming0 ? "See offers" : "Open trades", onPrimary: () => go(v) };
       }
     };
-    // Portaled to the body: the Cards frame animates its content with transforms, which would pin a fixed layer to it.
-    return typeof document === "undefined" ? null : createPortal(
-      <div className="fixed inset-0 z-20 bg-[#07080c]">
-        {roomData ? <CardRoomLazy data={roomData} action={action} reduced={reduced} onFail={() => pickMode("list")} /> : <div className="absolute inset-0 flex items-center justify-center"><span className="bb-pulse text-[12px] font-bold uppercase tracking-[0.25em] text-white/60">Walking in…</span></div>}
-        <div className="absolute inset-x-3 flex items-start justify-between gap-2" style={{ top: "calc(max(0.75rem, var(--safe-top)) + 3.75rem)" }}>
+    return (
+      <div className="-mx-3 [html[data-design=premium]_&]:-mx-4">
+        <div className="mb-2 flex items-start justify-between gap-2 px-3">
           <div className="min-w-0 flex-1"><LaunchClaimBanner /></div>
-          <button type="button" onClick={() => pickMode("list")} className="h-8 shrink-0 rounded-full border border-white/20 bg-black/50 px-3 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur">List view</button>
+          <button type="button" onClick={() => pickMode("list")} className="h-8 shrink-0 rounded-full border border-border bg-surface-2/80 px-3 text-[11px] font-bold uppercase tracking-wide">List view</button>
         </div>
-      </div>,
-      document.body,
+        <RoomFrame>
+          {roomData ? <CardRoomLazy data={roomData} action={action} reduced={reduced} onFail={() => pickMode("list")} /> : <div className="absolute inset-0 flex items-center justify-center"><span className="bb-pulse text-[12px] font-bold uppercase tracking-[0.25em] text-white/60">Walking in…</span></div>}
+        </RoomFrame>
+      </div>
     );
   }
 

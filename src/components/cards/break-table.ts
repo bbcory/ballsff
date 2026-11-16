@@ -51,6 +51,10 @@ export interface TableOptions {
   /** Phone tilt (−1…1) when the gyro is on, else null. */
   tilt?: () => { x: number; y: number } | null;
   onStage?: (stage: TableStage) => void;
+  /** "none": draw no room of its own — it runs over the Card Room, which dims through onMood. */
+  backdrop?: "room" | "none" | undefined;
+  /** How dark the room should be (0…1) and the color the light on the mat takes, as the opening plays. */
+  onMood?: ((dim: number, color: string) => void) | undefined;
 }
 
 type Core = "white" | "black" | "gold";
@@ -249,6 +253,8 @@ export class BreakTable {
   // pointer
   private drag: { id: number; x0: number; y0: number; x: number; y: number; moved: boolean; onPack: boolean } | null = null;
   private busy = false;
+  private lastMood = -1;
+  private lastMoodColor = "";
 
   constructor(root: HTMLElement, opts: TableOptions) {
     this.root = root;
@@ -276,11 +282,12 @@ export class BreakTable {
 
   private build() {
     const { root, w, h } = this;
-    this.bg = el("canvas", "position:absolute;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);display:block;pointer-events:none", root);
-    paintBreakRoom(this.bg, w + 24, h + 24, this.opts.setColor);
+    const own = this.opts.backdrop !== "none";
+    this.bg = el("canvas", `position:absolute;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);display:${own ? "block" : "none"};pointer-events:none`, root);
+    if (own) paintBreakRoom(this.bg, w + 24, h + 24, this.opts.setColor);
     // The lamp's pool on the mat, and the dark that closes in for a big card.
-    this.lampEl = el("div", "position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(60% 34% at 50% 70%,rgba(255,214,160,0.16),transparent 70%)", root);
-    this.darkEl = el("div", "position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(48% 36% at 50% 42%,rgba(0,0,0,0.2) 0,rgba(0,0,0,0.75) 60%,rgba(0,0,0,0.97) 100%)", root);
+    this.lampEl = el("div", `position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(60% 34% at 50% 70%,rgba(255,214,160,${own ? 0.16 : 0.08}),transparent 70%)`, root);
+    this.darkEl = el("div", `position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(48% 36% at 50% 42%,rgba(0,0,0,0) 0,rgba(0,0,0,${own ? 0.75 : 0.45}) 60%,rgba(0,0,0,${own ? 0.97 : 0.8}) 100%)`, root);
     const back = el("canvas", "position:absolute;inset:0;width:100%;height:100%;pointer-events:none", root);
     this.glowEl = el("div", `position:absolute;left:50%;top:42%;width:${this.cw * 2.2}px;height:${this.cw * 2.2}px;margin:${-this.cw * 1.1}px;border-radius:50%;pointer-events:none;opacity:0;filter:blur(${Math.round(this.cw * 0.18)}px)`, root);
     this.stageEl = el("div", `position:absolute;inset:0;perspective:${Math.round(Math.max(900, h * 1.25))}px;perspective-origin:50% 42%;transform-style:preserve-3d`, root);
@@ -540,7 +547,14 @@ export class BreakTable {
       this.stampEl.style.opacity = String(clamp(this.stampPose.o, 0, 1));
     }
     this.fx.draw(t);
-    this.darkEl.style.opacity = String(clamp(Math.max(this.dark.v, this.fx.dim), 0, 1));
+    const dim = clamp(Math.max(this.dark.v, this.fx.dim), 0, 1);
+    this.darkEl.style.opacity = String(dim);
+    // Over the Card Room: the room's own lights follow, tinted by the card on its way.
+    if (this.opts.onMood) {
+      const room = 0.5 + dim * 0.5;
+      const color = this.focus && !this.focus.card.paint && (this.fx.progress(t) >= 0 || this.focus.landed) ? GLOW[this.focus.card.finish] : this.opts.setColor;
+      if (Math.abs(room - this.lastMood) > 0.01 || color !== this.lastMoodColor) { this.lastMood = room; this.lastMoodColor = color; this.opts.onMood(room, color); }
+    }
   }
 
   private nextHint() { return this.next >= this.cards.length - 1 ? "Tap to lay out your pull" : "Tap for the next card"; }

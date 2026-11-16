@@ -1,7 +1,8 @@
 /**
- * The Card Room (Cards 3.0 preview): the Cards home as a real 3D room. It's a
- * set, not a full room — you look into it from the doorway, swipe a little
- * left and right to see the side walls, and every inch in view is dressed:
+ * The Card Room (Cards 3.0 preview): the Cards home as a real 3D room, shown
+ * like a dollhouse with the ceiling off — the whole room fits on the screen at
+ * once, nothing to turn or swipe. Tap anything and the camera moves in on that
+ * corner and its panel opens; back pulls out again. Every inch is dressed:
  *
  *   Break table   (front)        today's pack on the felt mat under the lamp → Packs
  *   Trophy case   (back, middle) your best Player Cards on stands, your binder value → Collection
@@ -69,22 +70,27 @@ export interface RoomOptions {
 
 interface View { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
 
-/** You stand in the doorway and look in; you can turn a little either way. */
-const HOME_POS = new THREE.Vector3(0, 1.6, 2.45);
-const YAW_MIN = -0.62, YAW_MAX = 0.62;
-const WALL_Z = -2.6, SIDE_X = 2.5;
+/** The room's footprint: back wall, side walls, the open front edge. */
+const WALL_Z = -2.4, SIDE_X = 1.75, FRONT_Z = 1.15, WALL_H = 2.5;
+/** What the overview must keep in frame: the whole back wall, the table and the front of the floor (the side walls may crop at the front). */
+const FIT_POINTS = [
+  new THREE.Vector3(-SIDE_X - 0.08, 0, WALL_Z), new THREE.Vector3(SIDE_X + 0.08, 0, WALL_Z), new THREE.Vector3(-SIDE_X - 0.08, WALL_H + 0.05, WALL_Z), new THREE.Vector3(SIDE_X + 0.08, WALL_H + 0.05, WALL_Z),
+  new THREE.Vector3(-0.95, 0.78, 0.38), new THREE.Vector3(0.95, 0.78, 0.38), new THREE.Vector3(0, 0, FRONT_Z),
+];
 const VIEWS: Record<Station, View> = {
-  table: { pos: new THREE.Vector3(0.05, 1.45, 1.3), look: new THREE.Vector3(0.0, 0.8, 0.08), fov: 52 },
-  case: { pos: new THREE.Vector3(0, 1.48, -0.55), look: new THREE.Vector3(0, 1.36, -2.45), fov: 52 },
-  moments: { pos: new THREE.Vector3(-1.55, 1.55, -0.3), look: new THREE.Vector3(-1.62, 1.5, WALL_Z), fov: 54 },
-  tv: { pos: new THREE.Vector3(1.6, 1.55, -0.45), look: new THREE.Vector3(1.62, 1.55, WALL_Z), fov: 54 },
-  shelf: { pos: new THREE.Vector3(0.0, 1.35, -1.25), look: new THREE.Vector3(-SIDE_X, 1.1, -1.25), fov: 56 },
-  binder: { pos: new THREE.Vector3(1.55, 1.65, -0.65), look: new THREE.Vector3(2.2, 0.8, -1.25), fov: 52 },
-  mail: { pos: new THREE.Vector3(1.4, 1.35, -0.4), look: new THREE.Vector3(2.25, 0.95, -0.72), fov: 48 },
-  board: { pos: new THREE.Vector3(0.6, 1.5, 0.35), look: new THREE.Vector3(SIDE_X, 1.45, 0.35), fov: 50 },
-  teams: { pos: new THREE.Vector3(-0.4, 1.75, -1.25), look: new THREE.Vector3(SIDE_X, 1.85, -1.25), fov: 54 },
+  table: { pos: new THREE.Vector3(0, 2.05, 1.35), look: new THREE.Vector3(0, 0.78, -0.2), fov: 50 },
+  case: { pos: new THREE.Vector3(0, 1.6, -0.35), look: new THREE.Vector3(0, 1.35, -2.3), fov: 50 },
+  moments: { pos: new THREE.Vector3(-1.1, 1.65, -0.3), look: new THREE.Vector3(-1.3, 1.5, WALL_Z), fov: 50 },
+  tv: { pos: new THREE.Vector3(1.1, 1.65, -0.35), look: new THREE.Vector3(1.3, 1.55, WALL_Z), fov: 50 },
+  shelf: { pos: new THREE.Vector3(0.75, 1.45, -1.2), look: new THREE.Vector3(-SIDE_X, 1.0, -1.2), fov: 54 },
+  binder: { pos: new THREE.Vector3(0.75, 1.75, -0.6), look: new THREE.Vector3(1.42, 0.78, -1.2), fov: 50 },
+  mail: { pos: new THREE.Vector3(0.65, 1.35, -0.25), look: new THREE.Vector3(1.45, 0.9, -0.62), fov: 46 },
+  board: { pos: new THREE.Vector3(0.0, 1.45, 0.4), look: new THREE.Vector3(SIDE_X, 1.4, 0.4), fov: 50 },
+  teams: { pos: new THREE.Vector3(-0.9, 1.8, -1.2), look: new THREE.Vector3(SIDE_X, 1.85, -1.2), fov: 54 },
 };
-export const STATION_LABEL: Record<Station, string> = { table: "Today's pack", case: "Trophy case", shelf: "Pack shelf", moments: "Moment wall", tv: "Rankings", binder: "Binder", mail: "Trades", board: "Today", teams: "Your teams" };
+/** Where the camera sits while a pack is opened on the table: right over the mat. */
+const OPENING_VIEW: View = { pos: new THREE.Vector3(0, 2.25, 0.85), look: new THREE.Vector3(0, 0.78, -0.35), fov: 54 };
+export const STATION_LABEL: Record<Station, string> = { table: "Break table", case: "Trophy case", shelf: "Pack shelf", moments: "Moment wall", tv: "Rankings", binder: "Binder", mail: "Trades", board: "Today", teams: "Your teams" };
 
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 
@@ -103,18 +109,23 @@ export class RoomHub {
   private last = 0;
   private lastDraw = 0;
   private clock = 0;
-  private yaw = 0;
-  private pitch = -0.1;
-  private yawVel = 0;
   private station: Station | null = null;
+  /** A pack or box is being opened on the table: the room dims and the overlay owns the screen. */
+  private opening = false;
+  private lights: Array<{ light: THREE.Light; base: number }> = [];
+  private emissive: Array<{ mat: THREE.MeshBasicMaterial; base: THREE.Color }> = [];
+  private mood = { dim: 0, goal: 0, color: new THREE.Color(1, 1, 1), goalColor: new THREE.Color(1, 1, 1) };
+  private moodLight: THREE.SpotLight | null = null;
+  /** Things on the mat that make way when a pack is opened there. */
+  private matProps: THREE.Object3D[] = [];
   private glide: { from: View; to: View; t0: number; d: number; arc: number; done?: () => void } | null = null;
-  private viewNow: View = { pos: HOME_POS.clone(), look: new THREE.Vector3(), fov: 62 };
+  private viewNow: View = { pos: new THREE.Vector3(0, 3, 6), look: new THREE.Vector3(), fov: 45 };
   private pickables: THREE.Object3D[] = [];
   private anchors: Partial<Record<Station, THREE.Vector3>> = {};
   private labels: Partial<Record<Station, HTMLButtonElement>> = {};
   private textures: THREE.Texture[] = [];
   private animated: Array<(t: number) => void> = [];
-  private drag: { id: number; x0: number; y0: number; x: number; y: number; yaw0: number; pitch0: number; moved: boolean; t: number } | null = null;
+  private drag: { id: number; x0: number; y0: number; moved: boolean } | null = null;
   private flag: THREE.Object3D | null = null;
   private packGlow: THREE.Mesh | null = null;
   private tvMat: THREE.MeshBasicMaterial | null = null;
@@ -153,7 +164,7 @@ export class RoomHub {
     this.composer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
     this.composer.setSize(this.w, this.h);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(this.w / 2, this.h / 2), 0.32, 0.45, 0.93));
+    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(this.w / 2, this.h / 2), 0.26, 0.4, 0.96));
     this.composer.addPass(new OutputPass());
 
     this.build();
@@ -188,7 +199,18 @@ export class RoomHub {
     return m;
   }
   /** Tag an object as part of a station so a tap on it walks there. */
-  private pick(o: THREE.Object3D, s: Station) { o.traverse((c) => { c.userData["station"] = s; }); this.pickables.push(o); }
+  private pick(o: THREE.Object3D, s: Station) {
+    o.traverse((c) => { c.userData["station"] = s; });
+    this.pickables.push(o);
+    // a slightly bigger invisible box around it, so a tap near the thing still counts
+    o.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(o);
+    if (box.isEmpty()) return;
+    const size = box.getSize(new THREE.Vector3()).addScalar(0.08), c = box.getCenter(new THREE.Vector3());
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(Math.max(size.x, 0.12), Math.max(size.y, 0.12), Math.max(size.z, 0.12)), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+    hb.position.copy(c); hb.userData["station"] = s;
+    this.scene.add(hb); this.pickables.push(hb);
+  }
   private radial(white: boolean) {
     const paint: T.Paint = (g, cw, ch) => { const gr = g.createRadialGradient(cw / 2, ch / 2, 0, cw / 2, ch / 2, cw / 2); gr.addColorStop(0, white ? "rgba(255,255,255,1)" : "rgba(0,0,0,1)"); gr.addColorStop(1, white ? "rgba(255,255,255,0)" : "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, cw, ch); };
     if (white) return this.contactWhite ?? (this.contactWhite = this.tex(paint, 64, 64));
@@ -245,45 +267,60 @@ export class RoomHub {
     const brass = this.std({ color: 0xd9b45a, metalness: 1, roughness: 0.28 });
     const black = this.std({ color: 0x0c0c0e, roughness: 0.35, metalness: 0.2 });
 
-    // The set: plank floor, a rug, plaster over walnut wainscot on three walls, a dark ceiling.
-    const floor = this.mesh(new THREE.PlaneGeometry(5.2, 5.8), this.std({ map: this.tex(T.planks, 1024, 1024, [2, 2.2]), roughness: 0.6 }), 0, 0, 0.3, S, "receive");
+    // The room on its base: a plank floor on a walnut plinth, a rug, three walls (plaster over walnut
+    // wainscot) with their cut tops showing, and no ceiling, so the camera can look in from above.
+    const depth = FRONT_Z - WALL_Z, cz = (FRONT_Z + WALL_Z) / 2;
+    this.mesh(new THREE.BoxGeometry(SIDE_X * 2 + 0.24, 0.18, depth + 0.2), walnutMat, 0, -0.09, cz + 0.05, S, "receive");
+    this.mesh(new THREE.BoxGeometry(SIDE_X * 2 + 0.28, 0.03, depth + 0.24), brass, 0, -0.165, cz + 0.05, S, "none");
+    const floor = this.mesh(new THREE.PlaneGeometry(SIDE_X * 2, depth), this.std({ map: this.tex(T.planks, 1024, 1024, [1.8, 1.4]), roughness: 0.6 }), 0, 0.001, cz, S, "receive");
     floor.rotation.x = -Math.PI / 2;
-    const rug = this.mesh(new THREE.PlaneGeometry(2.6, 1.9), this.std({ map: this.tex(T.rug(d.set.color), 512, 384), roughness: 0.95 }), 0, 0.004, 0.1, S, "receive");
+    const rug = this.mesh(new THREE.PlaneGeometry(2.3, 1.6), this.std({ map: this.tex(T.rug(d.set.color), 512, 384), roughness: 0.95 }), 0, 0.004, -0.2, S, "receive");
     rug.rotation.x = -Math.PI / 2;
-    const plasterMat = this.std({ map: this.tex(T.plaster, 512, 512, [2.5, 1.2]), roughness: 0.92 });
-    const wainMat = this.std({ map: this.tex(T.wainscot, 1024, 256, [1.6, 1]), roughness: 0.55 });
-    const walls: Array<[number, number, number, number]> = [[0, WALL_Z, 0, SIDE_X * 2], [-SIDE_X, -0.6, Math.PI / 2, 4.0], [SIDE_X, -0.6, -Math.PI / 2, 4.0]];
-    for (const [x, z, ry, len] of walls) {
+    const plasterMat = this.std({ map: this.tex(T.plaster, 512, 512, [2.2, 1.1]), roughness: 0.92 });
+    const wainMat = this.std({ map: this.tex(T.wainscot, 1024, 256, [1.5, 1]), roughness: 0.55 });
+    const shellMat = this.std({ color: 0x17171b, roughness: 0.9 });
+    const capMat = this.std({ color: 0x3b2a1c, roughness: 0.6 });
+    const T_W = 0.12;
+    // back wall
+    this.mesh(new THREE.BoxGeometry(SIDE_X * 2 + T_W * 2, WALL_H, T_W), shellMat, 0, WALL_H / 2, WALL_Z - T_W / 2, S, "receive");
+    this.mesh(new THREE.BoxGeometry(SIDE_X * 2 + T_W * 2, 0.02, T_W + 0.02), capMat, 0, WALL_H + 0.01, WALL_Z - T_W / 2, S, "none");
+    // side walls
+    for (const sx of [-1, 1]) {
+      this.mesh(new THREE.BoxGeometry(T_W, WALL_H, depth), shellMat, sx * (SIDE_X + T_W / 2), WALL_H / 2, cz, S, "receive");
+      this.mesh(new THREE.BoxGeometry(T_W + 0.02, 0.02, depth), capMat, sx * (SIDE_X + T_W / 2), WALL_H + 0.01, cz, S, "none");
+    }
+    const faces: Array<[number, number, number, number]> = [[0, WALL_Z, 0, SIDE_X * 2], [-SIDE_X, cz, Math.PI / 2, depth], [SIDE_X, cz, -Math.PI / 2, depth]];
+    for (const [x, z, ry, len] of faces) {
       const n = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(0.001);
-      const up = this.mesh(new THREE.PlaneGeometry(len, 1.8), plasterMat, x, 1.9, z, S, "receive"); up.rotation.y = ry;
-      const lo = this.mesh(new THREE.PlaneGeometry(len, 1.0), wainMat, x + n.x, 0.5, z + n.z, S, "receive"); lo.rotation.y = ry;
+      const up = this.mesh(new THREE.PlaneGeometry(len, WALL_H - 1.0), plasterMat, x + n.x, 1.0 + (WALL_H - 1.0) / 2, z + n.z, S, "receive"); up.rotation.y = ry;
+      const lo = this.mesh(new THREE.PlaneGeometry(len, 1.0), wainMat, x + n.x * 2, 0.5, z + n.z * 2, S, "receive"); lo.rotation.y = ry;
       const rail = this.mesh(new THREE.BoxGeometry(len, 0.05, 0.04), walnutMat, x + n.x * 20, 1.0, z + n.z * 20, S, "receive"); rail.rotation.y = ry;
       const base = this.mesh(new THREE.BoxGeometry(len, 0.12, 0.03), darkWood, x + n.x * 15, 0.06, z + n.z * 15, S, "receive"); base.rotation.y = ry;
-      const crown = this.mesh(new THREE.BoxGeometry(len, 0.08, 0.06), darkWood, x + n.x * 30, 2.76, z + n.z * 30, S, "none"); crown.rotation.y = ry;
-    }
-    const ceil = this.mesh(new THREE.PlaneGeometry(5.2, 5.8), this.std({ color: 0x0b0b0d, roughness: 1 }), 0, 2.8, 0.3, S, "none");
-    ceil.rotation.x = Math.PI / 2;
-    for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 0.4], [1.6, 0.4]] as const) {
-      const disc = this.mesh(new THREE.CircleGeometry(0.06, 24), new THREE.MeshBasicMaterial({ color: 0xffe6c0 }), x, 2.795, z, S, "none");
-      disc.rotation.x = Math.PI / 2;
+      const crown = this.mesh(new THREE.BoxGeometry(len, 0.07, 0.05), darkWood, x + n.x * 25, WALL_H - 0.035, z + n.z * 25, S, "none"); crown.rotation.y = ry;
     }
 
     // Light: a dim fill, the pendant over the table, washes down each wall.
-    S.add(new THREE.HemisphereLight(0x8090b0, 0x2a1a10, 0.5));
-    const lamp = new THREE.SpotLight(0xffd2a0, 15, 6, 0.62, 0.55, 2);
-    lamp.position.set(0, 2.1, 0.12); lamp.target.position.set(0, 0.78, 0.12);
+    const hemi = new THREE.HemisphereLight(0x8090b0, 0x2a1a10, 0.55); S.add(hemi);
+    const lamp = new THREE.SpotLight(0xffd2a0, 20, 7, 0.5, 0.6, 2);
+    lamp.position.set(0, 3.0, -0.15); lamp.target.position.set(0, 0.78, -0.15);
     lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.0004; lamp.shadow.radius = 4; lamp.shadow.camera.near = 0.3; lamp.shadow.camera.far = 4;
     S.add(lamp, lamp.target);
     const wash = (x: number, z: number, tx: number, ty: number, tz: number, power: number, angle = 0.7, color = 0xffe2bc) => {
       const s = new THREE.SpotLight(color, power, 5, angle, 0.85, 2);
-      s.position.set(x, 2.74, z); s.target.position.set(tx, ty, tz);
+      s.position.set(x, 2.55, z); s.target.position.set(tx, ty, tz);
       S.add(s, s.target);
     };
-    wash(-1.6, -1.7, -1.7, 1.4, WALL_Z, 9, 0.6);
-    wash(0, -1.6, 0, 1.7, WALL_Z, 7, 0.75);
-    wash(-1.5, -1.25, -SIDE_X, 1.2, -1.25, 11, 0.7);
-    wash(1.5, -1.0, SIDE_X, 1.4, -0.9, 14, 0.85);
-    wash(1.4, 0.4, SIDE_X, 1.3, 0.4, 7, 0.6);
+    wash(-1.2, -1.5, -1.3, 1.4, WALL_Z, 7, 0.55);
+    wash(1.2, -1.5, 1.3, 1.4, WALL_Z, 4, 0.55);
+    wash(0, -1.4, 0, 1.7, WALL_Z, 4, 0.7);
+    wash(-0.9, -1.2, -SIDE_X, 1.2, -1.2, 9, 0.7);
+    wash(0.9, -0.9, SIDE_X, 1.4, -0.8, 11, 0.85);
+    wash(0.8, 0.5, SIDE_X, 1.3, 0.45, 6, 0.6);
+    // the mood light: off normally; while a pack is opened it pours the finish's color onto the mat
+    const mood = new THREE.SpotLight(0xffffff, 0, 6, 0.42, 0.7, 2);
+    mood.position.set(0, 2.9, 0.3); mood.target.position.set(0, 0.78, -0.2);
+    S.add(mood, mood.target);
+    this.moodLight = mood;
 
     this.buildTable(walnutMat, brass);
     this.buildCase(walnutMat, brass);
@@ -297,71 +334,75 @@ export class RoomHub {
 
   private buildTable(wood: THREE.Material, brass: THREE.Material) {
     const d = this.data;
-    const g = new THREE.Group(); g.position.set(0, 0, 0.12); this.scene.add(g);
-    this.mesh(new RoundedBoxGeometry(1.7, 0.07, 1.0, 4, 0.025), wood, 0, 0.745, 0, g);
-    this.mesh(new THREE.BoxGeometry(1.52, 0.1, 0.84), wood, 0, 0.66, 0, g);
-    for (const [x, z] of [[-0.74, -0.4], [0.74, -0.4], [-0.74, 0.4], [0.74, 0.4]] as const) this.mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.62, 16), wood, x, 0.31, z, g);
-    const mat = this.mesh(new THREE.PlaneGeometry(1.2, 0.75), this.std({ map: this.tex(T.feltMat(d.set.color), 1024, 640), roughness: 0.95 }), 0, 0.782, 0.02, g, "receive");
+    const g = new THREE.Group(); g.position.set(0, 0, -0.2); this.scene.add(g);
+    this.mesh(new RoundedBoxGeometry(1.6, 0.07, 0.96, 4, 0.025), wood, 0, 0.745, 0, g);
+    this.mesh(new THREE.BoxGeometry(1.42, 0.1, 0.8), wood, 0, 0.66, 0, g);
+    for (const [x, z] of [[-0.69, -0.38], [0.69, -0.38], [-0.69, 0.38], [0.69, 0.38]] as const) this.mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.62, 16), wood, x, 0.31, z, g);
+    const mat = this.mesh(new THREE.PlaneGeometry(1.14, 0.72), this.std({ map: this.tex(T.feltMat(d.set.color), 1024, 640), roughness: 0.95 }), 0, 0.782, 0.02, g, "receive");
     mat.rotation.x = -Math.PI / 2;
     // today's pack on the mat, glowing while the free pack is ready
     const spec = this.packSpec(d.set);
     const pack = this.packMesh(spec, 0.13, 500);
-    pack.position.set(0.04, 0.789, 0.06); pack.rotation.set(-Math.PI / 2, 0, 0.35); g.add(pack);
+    pack.position.set(0.04, 0.789, 0.06); pack.rotation.set(-Math.PI / 2, 0, 0.35); g.add(pack); this.matProps.push(pack);
     this.pick(pack, "table");
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.5), new THREE.MeshBasicMaterial({ map: this.radial(true), color: new THREE.Color(d.set.color), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-    glow.rotation.x = -Math.PI / 2; glow.rotation.z = 0.35; glow.position.set(0.04, 0.784, 0.06); g.add(glow);
+    glow.rotation.x = -Math.PI / 2; glow.rotation.z = 0.35; glow.position.set(0.04, 0.784, 0.06); g.add(glow); this.matProps.push(glow);
     this.packGlow = glow;
     this.animated.push((t) => { if (this.packGlow) (this.packGlow.material as THREE.MeshBasicMaterial).opacity = this.data.packReady ? 0.16 + 0.1 * Math.sin(t * 2.4) : 0; });
     // a sealed box, a stack of top loaders, a few cards fanned out and a penny-sleeve pack
     const box = this.boxMesh(spec, 0.24, 0.155, 0.17);
-    box.position.set(-0.55, 0.78 + 0.0775, -0.28); box.rotation.y = 0.25; g.add(box);
+    box.position.set(-0.52, 0.78 + 0.0775, -0.26); box.rotation.y = 0.25; g.add(box);
     this.pick(box, "table");
     const clear = new THREE.MeshPhysicalMaterial({ color: 0xdfefff, roughness: 0.05, transparent: true, opacity: 0.35 });
-    for (let k = 0; k < 6; k += 1) { const tl = this.mesh(new THREE.BoxGeometry(0.075, 0.003, 0.1), clear, 0.58 + k * 0.002, 0.786 + k * 0.004, -0.26 + k * 0.003, g); tl.rotation.y = -0.2 + k * 0.05; }
+    for (let k = 0; k < 6; k += 1) { const tl = this.mesh(new THREE.BoxGeometry(0.075, 0.003, 0.1), clear, 0.55 + k * 0.002, 0.786 + k * 0.004, -0.26 + k * 0.003, g); tl.rotation.y = -0.2 + k * 0.05; }
     const fan = d.binder.specs.slice(0, 3);
     fan.forEach((cs, i) => {
       const face = this.std({ map: this.tex(T.binderCard(cs), 200, 280), roughness: 0.45 });
       const back = this.std({ color: 0x1b1d26, roughness: 0.6 });
       const c = this.mesh(new THREE.BoxGeometry(0.063, 0.0012, 0.088), [back, back, face, back, back, back], -0.38 + i * 0.03, 0.784 + i * 0.0013, 0.2 + i * 0.006, g, "receive");
-      c.rotation.y = -0.5 + i * 0.25;
+      c.rotation.y = -0.5 + i * 0.25; this.matProps.push(c);
     });
-    this.contact(0, 0.0, 0.12, 2.1, 1.4, 0, 0.6);
+    this.contact(0, 0.0, -0.2, 2.1, 1.4, 0, 0.6);
     // a stool tucked under the far side
-    this.mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 24), this.std({ map: this.tex(T.leather, 128, 128), roughness: 0.7 }), 0.45, 0.62, -0.62, this.scene);
-    this.mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.6, 12), this.std({ color: 0x1a1a1a, metalness: 0.7, roughness: 0.35 }), 0.45, 0.3, -0.62, this.scene);
-    this.mesh(new THREE.TorusGeometry(0.13, 0.008, 6, 24), this.std({ color: 0x1a1a1a, metalness: 0.7, roughness: 0.35 }), 0.45, 0.25, -0.62, this.scene).rotation.x = Math.PI / 2;
-    // the pendant: cord, shade, bulb
-    this.mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.62, 6), this.std({ color: 0x111111 }), 0, 2.5, 0.12, this.scene, "none");
-    const shadePts = [new THREE.Vector2(0.03, 0.18), new THREE.Vector2(0.06, 0.16), new THREE.Vector2(0.12, 0.06), new THREE.Vector2(0.24, -0.04), new THREE.Vector2(0.25, -0.05)];
-    this.mesh(new THREE.LatheGeometry(shadePts, 48), this.std({ color: 0x1b2b22, metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide }), 0, 2.06, 0.12, this.scene, "none");
-    this.mesh(new THREE.TorusGeometry(0.245, 0.006, 8, 48), brass, 0, 2.01, 0.12, this.scene, "none").rotation.x = Math.PI / 2;
-    this.mesh(new THREE.SphereGeometry(0.05, 20, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.82, 0.68) }), 0, 2.07, 0.12, this.scene, "none");
-    this.anchors.table = new THREE.Vector3(0.04, 0.9, 0.18);
+    this.mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 24), this.std({ map: this.tex(T.leather, 128, 128), roughness: 0.7 }), 0.35, 0.62, -0.85, this.scene);
+    this.mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.6, 12), this.std({ color: 0x1a1a1a, metalness: 0.7, roughness: 0.35 }), 0.35, 0.3, -0.85, this.scene);
+    this.mesh(new THREE.TorusGeometry(0.13, 0.008, 6, 24), this.std({ color: 0x1a1a1a, metalness: 0.7, roughness: 0.35 }), 0.35, 0.25, -0.85, this.scene).rotation.x = Math.PI / 2;
+    this.anchors.table = new THREE.Vector3(0, 0.82, 0.32);
   }
 
   private buildCase(wood: THREE.Material, brass: THREE.Material) {
     const d = this.data;
     const g = new THREE.Group(); g.position.set(0, 0, WALL_Z + 0.2); this.scene.add(g);
-    const W = 1.0, Hh = 1.25, D = 0.38, y0 = 0.82;
+    const W = 0.92, Hh = 1.2, D = 0.36, y0 = 0.8;
     this.mesh(new RoundedBoxGeometry(W + 0.06, 0.82, D + 0.04, 3, 0.012), wood, 0, 0.41, 0, g);
     const parts: Array<[number, number, number, number, number, number]> = [[-W / 2, y0 + Hh / 2, 0, 0.04, Hh, D], [W / 2, y0 + Hh / 2, 0, 0.04, Hh, D], [0, y0 + Hh + 0.03, 0, W + 0.06, 0.06, D + 0.02], [0, y0 + Hh / 2, -D / 2 + 0.01, W, Hh, 0.02]];
     for (const [x, y, z, bw, bh, bd] of parts) this.mesh(new THREE.BoxGeometry(bw, bh, bd), wood, x, y, z, g);
-    this.mesh(new THREE.PlaneGeometry(W - 0.04, Hh), this.std({ color: 0x14111a, roughness: 1 }), 0, y0 + Hh / 2, -D / 2 + 0.022, g, "receive");
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.09, envMapIntensity: 1.2 });
+    // deep green velvet behind, so gold reads warm instead of glaring
+    this.mesh(new THREE.PlaneGeometry(W - 0.04, Hh), this.std({ map: this.tex(T.leather, 128, 128), color: 0x2f5a44, roughness: 1 }), 0, y0 + Hh / 2, -D / 2 + 0.022, g, "receive");
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.05, envMapIntensity: 0.6 });
     const shelves = [y0 + 0.02, y0 + 0.43, y0 + 0.84];
     for (const y of shelves) this.mesh(new THREE.BoxGeometry(W - 0.04, 0.012, D - 0.04), glass, 0, y, 0, g, "receive");
-    for (const y of [y0 + 0.41, y0 + 0.82, y0 + Hh - 0.01]) this.mesh(new THREE.BoxGeometry(W - 0.08, 0.006, 0.01), new THREE.MeshBasicMaterial({ color: 0xfff0d0 }), 0, y, D / 2 - 0.05, g, "none");
-    const led = new THREE.PointLight(0xffe2b4, 0.9, 1.6, 2); led.position.set(0, y0 + 0.75, 0.1); g.add(led);
+    // soft warm strips tucked behind the front rail of each shelf
+    const ledMat = this.std({ color: 0x221a10, emissive: 0xffcf8a, emissiveIntensity: 0.55 });
+    for (const y of [y0 + 0.41, y0 + 0.82, y0 + Hh - 0.01]) this.mesh(new THREE.BoxGeometry(W - 0.08, 0.008, 0.012), ledMat, 0, y - 0.006, D / 2 - 0.035, g, "none");
+    const led = new THREE.PointLight(0xffd9a8, 0.42, 1.3, 2); led.position.set(0, y0 + 0.7, 0.06); g.add(led);
     this.mesh(new THREE.PlaneGeometry(W - 0.02, Hh), glass, 0, y0 + Hh / 2, D / 2, g, "none").renderOrder = 2;
-    const gold = this.std({ color: 0xe0a940, metalness: 1, roughness: 0.3 });
-    const silver = this.std({ color: 0xc8ccd4, metalness: 1, roughness: 0.28 });
+    // two glass doors: walnut stiles, a meeting rail, brass pulls; a crown on top; drawer lines on the base
+    for (const x of [-W / 2 + 0.015, 0, W / 2 - 0.015]) this.mesh(new THREE.BoxGeometry(0.03, Hh, 0.02), wood, x, y0 + Hh / 2, D / 2 + 0.01, g);
+    for (const y of [y0 + 0.015, y0 + Hh - 0.015]) this.mesh(new THREE.BoxGeometry(W, 0.03, 0.02), wood, 0, y, D / 2 + 0.01, g);
+    for (const x of [-0.04, 0.04]) this.mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 8), brass, x, y0 + Hh / 2, D / 2 + 0.03, g, "none");
+    this.mesh(new RoundedBoxGeometry(W + 0.12, 0.07, D + 0.1, 2, 0.015), wood, 0, y0 + Hh + 0.08, 0.02, g);
+    for (const y of [0.3, 0.58]) this.mesh(new THREE.BoxGeometry(W - 0.06, 0.006, 0.006), this.std({ color: 0x120c07 }), 0, y, D / 2 + 0.022, g, "none");
+    for (const x of [-0.22, 0.22]) this.mesh(new THREE.BoxGeometry(0.08, 0.012, 0.012), brass, x, 0.44, D / 2 + 0.03, g, "none");
+    const gold = this.std({ color: 0xc9963a, metalness: 1, roughness: 0.38 });
+    const silver = this.std({ color: 0xb9bdc6, metalness: 1, roughness: 0.36 });
     this.trophy(g, gold, -0.25, shelves[0]! + 0.006, 0.05, 0.9);
     const bb = this.mesh(new THREE.SphereGeometry(0.075, 32, 24), this.std({ map: this.tex(T.basketball, 512, 256), roughness: 0.75 }), 0.02, shelves[0]! + 0.09, 0.02, g); bb.rotation.set(0.3, 0.6, 0.1);
     this.mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.02, 24), this.std({ color: 0x0a0a0a, roughness: 0.3 }), 0.02, shelves[0]! + 0.016, 0.02, g);
     const fb = this.mesh(new THREE.SphereGeometry(0.06, 32, 24), this.std({ map: this.tex(T.football, 512, 256), roughness: 0.55 }), 0.28, shelves[0]! + 0.075, 0.02, g); fb.scale.set(1.8, 1, 1); fb.rotation.set(0, -0.5, 0.25);
     const cards = d.showcase.slice(0, 3);
     for (let i = 0; i < 3; i += 1) {
-      const x = (i - 1) * 0.29;
+      const x = (i - 1) * 0.27;
       const spec = cards[i];
       const face = this.std({ map: spec ? this.tex(T.playerCard(spec), 400, 560) : this.tex(T.emptyStand, 400, 560), roughness: 0.3, metalness: spec ? 0.15 : 0 });
       const edge = this.std({ color: 0xe9e6dd, roughness: 0.6 });
@@ -369,22 +410,22 @@ export class RoomHub {
       card.rotation.x = -0.12;
       this.mesh(new THREE.BoxGeometry(0.18, 0.012, 0.06), new THREE.MeshPhysicalMaterial({ color: 0xdfefff, transparent: true, opacity: 0.35, roughness: 0.05 }), x, shelves[1]! + 0.012, 0.035, g, "none");
     }
-    this.trophy(g, gold, 0, shelves[2]! + 0.006, 0, 1.5);
-    this.trophy(g, silver, -0.3, shelves[2]! + 0.006, 0.02, 0.8);
-    this.trophy(g, silver, 0.3, shelves[2]! + 0.006, 0.02, 0.8);
+    this.trophy(g, gold, 0, shelves[2]! + 0.006, 0, 1.3);
+    this.trophy(g, silver, -0.28, shelves[2]! + 0.006, 0.02, 0.75);
+    this.trophy(g, silver, 0.28, shelves[2]! + 0.006, 0.02, 0.75);
     // the brass plaque on the cabinet: whose collection, and what it's worth
     const plaque = this.tex(T.plaque(`${d.me.name}'s collection`, d.me.binderValue != null ? `Binder value ${d.me.binderValue.toLocaleString()} · ${d.me.cards.toLocaleString()} cards` : `${d.me.cards.toLocaleString()} cards`), 512, 128);
-    this.mesh(new THREE.PlaneGeometry(0.62, 0.155), this.std({ map: plaque, metalness: 0.85, roughness: 0.32 }), 0, 0.58, D / 2 + 0.021, g, "none");
+    this.mesh(new THREE.PlaneGeometry(0.56, 0.14), this.std({ map: plaque, metalness: 0.6, roughness: 0.4 }), 0, 0.68, D / 2 + 0.021, g, "none");
     this.pick(g, "case");
     // neon above, and a framed jersey either side in your teams' colors, with your name
-    const neon = this.mesh(new THREE.PlaneGeometry(1.0, 0.25), new THREE.MeshBasicMaterial({ map: this.tex(T.sign("BB SPORTS", "#ff3b6b", true), 1024, 256), transparent: true, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) }), 0, 2.33, WALL_Z + 0.03, this.scene, "none");
+    const neon = this.mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: this.tex(T.sign("BB SPORTS", "#ff3b6b", true), 1024, 256), transparent: true, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) }), 0, 2.24, WALL_Z + 0.03, this.scene, "none");
     this.animated.push((t) => { const flick = Math.sin(t * 31) > 0.985 ? 0.6 : 1; (neon.material as THREE.MeshBasicMaterial).color.setScalar(1.5 * flick); });
     const pink = new THREE.PointLight(0xff3b6b, 1.0, 2.0, 2); pink.position.set(0, 2.3, WALL_Z + 0.25); this.scene.add(pink);
     const num = String((d.me.name.length * 7 + 3) % 99 || 1);
     for (const side of [-1, 1] as const) {
       const team = d.teams[side < 0 ? 0 : 1] ?? d.teams[0] ?? null;
-      const fg = this.onWall("back", side * 0.86, 1.62);
-      this.framed(fg, 0, 0, 0.42, 0.56, this.tex(T.teamJersey(team, d.me.name, num), 256, 340), 0x050505, 0.05);
+      const fg = this.onWall("back", side * 0.72, 1.6);
+      this.framed(fg, 0, 0, 0.38, 0.5, this.tex(T.teamJersey(team, d.me.name, num), 256, 340), 0x050505, 0.05);
       this.mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 12), brass, 0, 0.36, 0.1, fg, "none").rotation.z = Math.PI / 2;
       this.mesh(new THREE.BoxGeometry(0.01, 0.01, 0.08), brass, 0, 0.36, 0.05, fg, "none");
       const glowSpot = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.5), new THREE.MeshBasicMaterial({ map: this.radial(true), color: 0xffd8a8, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -392,7 +433,7 @@ export class RoomHub {
       this.pick(fg, "teams");
     }
     this.contact(0, 0, WALL_Z + 0.2, 1.4, 0.7);
-    this.anchors.case = new THREE.Vector3(0, 1.5, WALL_Z + 0.3);
+    this.anchors.case = new THREE.Vector3(0, 0.55, WALL_Z + 0.42);
   }
 
   private trophy(parent: THREE.Object3D, mat: THREE.Material, x: number, y: number, z: number, s: number) {
@@ -405,8 +446,8 @@ export class RoomHub {
 
   private buildMoments(brass: THREE.Material) {
     const d = this.data;
-    const g = this.onWall("back", -1.72, 0);
-    const frames: Array<[number, number, number]> = [[0, 1.45, 0.62], [-0.36, 2.08, 0.34], [0.36, 2.08, 0.34]];
+    const g = this.onWall("back", -1.3, 0);
+    const frames: Array<[number, number, number]> = [[0, 1.42, 0.46], [-0.13, 1.92, 0.22], [0.13, 1.92, 0.22]];
     frames.forEach(([x, y, fw], i) => {
       const m = d.moments[i] ?? null;
       const fh = fw * 0.8;
@@ -414,68 +455,68 @@ export class RoomHub {
       this.mesh(new THREE.BoxGeometry(fw * 0.42, 0.028, 0.006), brass, x, y - fh / 2 - 0.06, 0.003, g, "none");
     });
     // a small sign over the wall
-    this.mesh(new THREE.PlaneGeometry(0.62, 0.11), this.std({ map: this.tex(T.sign("MOMENTS", "#e3b341"), 512, 90), roughness: 0.5 }), 0, 2.4, 0.01, g, "none");
+    this.mesh(new THREE.PlaneGeometry(0.46, 0.08), this.std({ map: this.tex(T.sign("MOMENTS", "#e3b341"), 512, 90), roughness: 0.5 }), 0, 2.22, 0.01, g, "none");
     this.pick(g, "moments");
-    this.anchors.moments = new THREE.Vector3(-1.72, 1.6, WALL_Z + 0.1);
+    this.anchors.moments = new THREE.Vector3(-1.3, 1.08, WALL_Z + 0.1);
   }
 
   private buildTV(black: THREE.Material, wood: THREE.Material) {
     const d = this.data;
-    const g = this.onWall("back", 1.72, 0);
-    this.mesh(new RoundedBoxGeometry(1.08, 0.64, 0.05, 3, 0.01), black, 0, 1.48, 0.06, g);
+    const g = this.onWall("back", 1.3, 0);
+    this.mesh(new RoundedBoxGeometry(0.74, 0.44, 0.045, 3, 0.01), black, 0, 1.5, 0.06, g);
     const scr = new THREE.MeshBasicMaterial({ map: this.tex(T.tvScreen(d.rankings, d.set.color, "TOP BINDERS", d.me.name), 1024, 576), toneMapped: false, color: new THREE.Color(0.85, 0.85, 0.85) });
     this.tvMat = scr;
-    this.mesh(new THREE.PlaneGeometry(1.03, 0.58), scr, 0, 1.48, 0.086, g, "none");
+    this.mesh(new THREE.PlaneGeometry(0.7, 0.394), scr, 0, 1.5, 0.084, g, "none");
     const tvLight = new THREE.PointLight(0x7aa0ff, 0.7, 2.2, 2); tvLight.position.set(0, 1.48, 0.5); g.add(tvLight);
     this.animated.push((t) => { tvLight.intensity = 0.6 + 0.15 * Math.sin(t * 3.1) + 0.05 * Math.sin(t * 11); });
     // the scoreboard over it: your level, points and rank
     this.scoreTex = this.tex(T.scoreboard(this.scoreCells(), d.set.color), 768, 192);
-    this.mesh(new RoundedBoxGeometry(1.0, 0.25, 0.06, 2, 0.01), black, 0, 2.12, 0.04, g);
-    this.mesh(new THREE.PlaneGeometry(0.96, 0.22), new THREE.MeshBasicMaterial({ map: this.scoreTex, toneMapped: false }), 0, 2.12, 0.071, g, "none");
+    this.mesh(new RoundedBoxGeometry(0.66, 0.17, 0.05, 2, 0.01), black, 0, 1.97, 0.04, g);
+    this.mesh(new THREE.PlaneGeometry(0.63, 0.15), new THREE.MeshBasicMaterial({ map: this.scoreTex, toneMapped: false }), 0, 1.97, 0.066, g, "none");
     // console, game box, controller, two speakers
-    this.mesh(new RoundedBoxGeometry(1.2, 0.48, 0.42, 3, 0.015), wood, 0, 0.24, 0.21, g);
-    this.mesh(new THREE.BoxGeometry(0.3, 0.06, 0.22), black, -0.3, 0.51, 0.21, g);
-    const pad = this.mesh(new RoundedBoxGeometry(0.15, 0.03, 0.09, 2, 0.012), black, 0.25, 0.495, 0.28, g); pad.rotation.y = 0.3;
-    for (const x of [-0.5, 0.5]) { this.mesh(new RoundedBoxGeometry(0.13, 0.24, 0.13, 2, 0.01), black, x, 0.6, 0.18, g); this.mesh(new THREE.CircleGeometry(0.035, 20), this.std({ color: 0x2a2a30, roughness: 0.8 }), x, 0.62, 0.246, g, "none"); }
+    this.mesh(new RoundedBoxGeometry(0.8, 0.46, 0.4, 3, 0.015), wood, 0, 0.23, 0.2, g);
+    this.mesh(new THREE.BoxGeometry(0.26, 0.05, 0.2), black, -0.2, 0.485, 0.2, g);
+    const pad = this.mesh(new RoundedBoxGeometry(0.14, 0.03, 0.08, 2, 0.012), black, 0.18, 0.475, 0.27, g); pad.rotation.y = 0.3;
+    for (const x of [-0.3, 0.3]) { this.mesh(new RoundedBoxGeometry(0.1, 0.18, 0.1, 2, 0.01), black, x + (x < 0 ? -0.0 : 0), 0.55, 0.15, g); this.mesh(new THREE.CircleGeometry(0.03, 20), this.std({ color: 0x2a2a30, roughness: 0.8 }), x, 0.57, 0.201, g, "none"); }
     this.pick(g, "tv");
-    this.contact(1.72, 0, WALL_Z + 0.22, 1.5, 0.6);
-    this.anchors.tv = new THREE.Vector3(1.72, 1.55, WALL_Z + 0.1);
+    this.contact(1.3, 0, WALL_Z + 0.22, 1.1, 0.6);
+    this.anchors.tv = new THREE.Vector3(1.3, 1.18, WALL_Z + 0.12);
   }
 
   private scoreCells() { const m = this.data.me; return [{ label: "LEVEL", value: String(m.level) }, { label: "POINTS", value: m.points >= 100000 ? `${Math.round(m.points / 1000)}K` : m.points.toLocaleString() }, { label: "RANK", value: m.rank ? `#${m.rank}` : "--" }]; }
 
   private buildShelf(wood: THREE.Material) {
     const d = this.data;
-    const g = this.onWall("left", -1.25, 0, 0.18);
-    const W = 1.4, Hh = 2.0, D = 0.34;
+    const g = this.onWall("left", -1.2, 0, 0.18);
+    const W = 1.3, Hh = 1.9, D = 0.34;
     for (const x of [-W / 2, W / 2]) this.mesh(new THREE.BoxGeometry(0.04, Hh, D), wood, x, Hh / 2, 0, g);
     this.mesh(new THREE.BoxGeometry(W, Hh, 0.02), this.std({ color: 0x1b1612, roughness: 0.9 }), 0, Hh / 2, -D / 2, g);
-    const levels = [0.08, 0.55, 1.02, 1.49, 1.96];
+    const levels = [0.08, 0.53, 0.98, 1.43, 1.88];
     for (const y of levels) this.mesh(new THREE.BoxGeometry(W, 0.03, D), wood, 0, y, 0, g);
     const sets = [d.set, ...d.shelf.filter((s) => s.design !== d.set.design)].slice(0, 6);
     sets.forEach((s, i) => {
-      const box = this.boxMesh(this.packSpec(s), 0.42, 0.27, 0.3);
-      box.position.set(i % 2 ? 0.32 : -0.32, levels[Math.floor(i / 2)]! + 0.015 + 0.135, 0.01);
+      const box = this.boxMesh(this.packSpec(s), 0.4, 0.26, 0.29);
+      box.position.set(i % 2 ? 0.3 : -0.3, levels[Math.floor(i / 2)]! + 0.015 + 0.135, 0.01);
       box.rotation.y = i % 2 ? -0.05 : 0.06;
       g.add(box);
     });
     sets.forEach((s, i) => {
       const p = this.packMesh(this.packSpec(s), 0.15);
-      p.position.set(-0.55 + i * 0.22, levels[3]! + 0.015 + 0.12, 0.02); p.rotation.set(-0.08, (i - 2.5) * 0.04, i % 2 ? 0.03 : -0.03);
+      p.position.set(-0.52 + i * 0.208, levels[3]! + 0.015 + 0.12, 0.02); p.rotation.set(-0.08, (i - 2.5) * 0.04, i % 2 ? 0.03 : -0.03);
       g.add(p);
     });
     this.mesh(new THREE.PlaneGeometry(0.9, 0.2), this.std({ map: this.tex(T.sign("PACKS & BOXES", d.set.color), 512, 112), roughness: 0.5 }), 0, levels[4]! + 0.14, 0.0, g, "none");
     this.pick(g, "shelf");
-    this.contact(-SIDE_X + 0.2, 0, -1.25, 0.6, 1.6);
-    this.anchors.shelf = new THREE.Vector3(-SIDE_X + 0.2, 1.3, -1.25);
+    this.contact(-SIDE_X + 0.2, 0, -1.2, 0.6, 1.5);
+    this.anchors.shelf = new THREE.Vector3(-SIDE_X + 0.25, 1.25, -1.2);
   }
 
   private buildDesk(wood: THREE.Material, brass: THREE.Material, black: THREE.Material) {
     const d = this.data;
-    const g = this.onWall("right", -1.25, 0, 0.31);
-    this.mesh(new RoundedBoxGeometry(1.4, 0.05, 0.62, 3, 0.012), wood, 0, 0.765, 0, g);
-    for (const x of [-0.62, 0.62]) this.mesh(new THREE.BoxGeometry(0.06, 0.74, 0.56), wood, x, 0.37, 0, g);
-    this.mesh(new THREE.BoxGeometry(1.2, 0.12, 0.02), wood, 0, 0.68, -0.27, g);
+    const g = this.onWall("right", -1.2, 0, 0.31);
+    this.mesh(new RoundedBoxGeometry(1.3, 0.05, 0.62, 3, 0.012), wood, 0, 0.765, 0, g);
+    for (const x of [-0.58, 0.58]) this.mesh(new THREE.BoxGeometry(0.06, 0.74, 0.56), wood, x, 0.37, 0, g);
+    this.mesh(new THREE.BoxGeometry(1.1, 0.12, 0.02), wood, 0, 0.68, -0.27, g);
     // the binder, open
     const cover = this.std({ map: this.tex(T.leather, 256, 256), roughness: 0.7 });
     const bg = new THREE.Group(); bg.position.set(-0.05, 0.79, 0.06); bg.rotation.y = 0.1; g.add(bg);
@@ -512,15 +553,15 @@ export class RoomHub {
     this.mesh(new RoundedBoxGeometry(0.46, 0.52, 0.07, 2, 0.03), cover, 0, 0.77, 0.21, chair);
     this.mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 12), black, 0, 0.23, 0, chair);
     this.mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 5), black, 0, 0.03, 0, chair);
-    this.contact(SIDE_X - 0.31, 0, -1.25, 0.9, 1.6);
-    this.anchors.binder = new THREE.Vector3(SIDE_X - 0.4, 0.86, -1.45);
-    this.anchors.mail = new THREE.Vector3(SIDE_X - 0.3, 1.22, -0.72);
+    this.contact(SIDE_X - 0.31, 0, -1.2, 0.9, 1.5);
+    this.anchors.binder = new THREE.Vector3(SIDE_X - 0.4, 0.86, -1.4);
+    this.anchors.mail = new THREE.Vector3(SIDE_X - 0.3, 1.2, -0.67);
   }
 
   /** Right wall: your team posters over the desk, the Today board, the mini fridge. */
   private buildRightWall(black: THREE.Material) {
     const d = this.data;
-    const posters = this.onWall("right", -1.25, 1.95, 0.005);
+    const posters = this.onWall("right", -1.2, 1.88, 0.005);
     [-0.4, 0.4].forEach((x, i) => {
       const team = d.teams[i] ?? null;
       const t = this.tex(T.teamPoster(team, d.me.name), 400, 576);
@@ -530,21 +571,21 @@ export class RoomHub {
       for (const [cx, cy] of [[-0.21, 0.31], [0.21, 0.31]] as const) { const tp = this.mesh(new THREE.PlaneGeometry(0.06, 0.02), this.std({ color: 0xe8e0c8, roughness: 0.8, transparent: true, opacity: 0.85 }), x + cx, cy, 0.006, posters, "none"); tp.rotation.z = cx < 0 ? 0.6 : -0.6; }
     });
     this.pick(posters, "teams");
-    this.anchors.teams = new THREE.Vector3(SIDE_X - 0.05, 2.0, -1.25);
+    this.anchors.teams = new THREE.Vector3(SIDE_X - 0.05, 2.28, -1.2);
     // Today board
-    const bg = this.onWall("right", 0.35, 1.45, 0.005);
+    const bg = this.onWall("right", 0.45, 1.45, 0.005);
     this.boardTex = this.tex(T.letterboard("Today", this.boardLines()), 512, 640);
     this.framed(bg, 0, 0, 0.52, 0.65, this.boardTex, 0x2a1d12, 0.03);
     this.pick(bg, "board");
-    this.anchors.board = new THREE.Vector3(SIDE_X - 0.05, 1.5, 0.35);
+    this.anchors.board = new THREE.Vector3(SIDE_X - 0.05, 1.08, 0.45);
     // mini fridge in the near corner, team magnets on the door
-    const fr = this.onWall("right", 1.05, 0, 0.27);
+    const fr = this.onWall("right", 0.85, 0, 0.27);
     const shell = this.std({ color: 0x202227, metalness: 0.5, roughness: 0.4 });
     this.mesh(new RoundedBoxGeometry(0.5, 0.82, 0.5, 3, 0.03), shell, 0, 0.41, 0, fr);
     this.mesh(new THREE.PlaneGeometry(0.46, 0.76), this.std({ map: this.tex(T.fridgeDoor(d.teams), 300, 500), metalness: 0.3, roughness: 0.45 }), 0, 0.42, 0.252, fr, "none");
     // two cans on top
     for (const x of [-0.08, 0.06]) this.mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 20), this.std({ color: x < 0 ? 0xc8202a : d.set.color, metalness: 0.7, roughness: 0.3 }), x, 0.88, 0.02, fr);
-    this.contact(SIDE_X - 0.27, 0, 1.05, 0.7, 0.7);
+    this.contact(SIDE_X - 0.27, 0, 0.85, 0.7, 0.7);
     void black;
   }
 
@@ -552,7 +593,7 @@ export class RoomHub {
   private buildDecor(brass: THREE.Material, black: THREE.Material) {
     const d = this.data;
     // pennants over the shelf on the left wall, one per favorite team (BB Sports when none)
-    const pg = this.onWall("left", -1.25, 2.38, 0.01);
+    const pg = this.onWall("left", -1.2, 2.24, 0.01);
     const teams = d.teams.length ? d.teams.slice(0, 4) : [null, null];
     const n = teams.length;
     teams.forEach((team, i) => {
@@ -568,13 +609,13 @@ export class RoomHub {
     // string lights along the top of the back wall
     const bulbs = new THREE.Group(); this.scene.add(bulbs);
     const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 40; i += 1) { const u = i / 40; const x = -2.4 + u * 4.8; const sag = Math.sin(u * Math.PI * 4) ** 2 * 0.12; pts.push(new THREE.Vector3(x, 2.62 - sag, WALL_Z + 0.06)); }
+    for (let i = 0; i <= 40; i += 1) { const u = i / 40; const x = -1.65 + u * 3.3; const sag = Math.sin(u * Math.PI * 3) ** 2 * 0.09; pts.push(new THREE.Vector3(x, WALL_H - 0.12 - sag, WALL_Z + 0.06)); }
     const curve = new THREE.CatmullRomCurve3(pts);
     this.mesh(new THREE.TubeGeometry(curve, 120, 0.003, 4, false), this.std({ color: 0x111111 }), 0, 0, 0, bulbs, "none");
     const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.6, 0.9), toneMapped: false });
     for (let i = 1; i < 40; i += 2) { const p = curve.getPoint(i / 40); this.mesh(new THREE.SphereGeometry(0.014, 10, 8), bulbMat, p.x, p.y - 0.02, p.z + 0.005, bulbs, "none"); }
     // a ball bin on the left by the shelf
-    const bin = new THREE.Group(); bin.position.set(-1.95, 0, -0.1); this.scene.add(bin);
+    const bin = new THREE.Group(); bin.position.set(-1.35, 0, 0.55); this.scene.add(bin);
     this.mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.42, 24, 1, true), this.std({ color: 0x2b2b30, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide, wireframe: false }), 0, 0.21, 0, bin);
     const bTex = this.tex(T.basketball, 256, 128), fTex = this.tex(T.football, 256, 128);
     [[-0.08, 0.42, 0.04, "b"], [0.09, 0.44, -0.02, "f"], [0.0, 0.5, 0.08, "b"], [-0.05, 0.47, -0.1, "f"]].forEach(([x, y, z, k]) => {
@@ -582,20 +623,20 @@ export class RoomHub {
       if (k === "f") ball.scale.set(1.7, 1, 1);
       ball.rotation.set(Math.random(), Math.random(), Math.random());
     });
-    this.contact(-1.95, 0, -0.1, 0.6, 0.6);
+    this.contact(-1.35, 0, 0.55, 0.6, 0.6);
     // floor lamp in the front-left corner
-    const fl = new THREE.Group(); fl.position.set(-2.1, 0, 0.9); this.scene.add(fl);
+    const fl = new THREE.Group(); fl.position.set(-1.5, 0, 0.98); this.scene.add(fl);
     this.mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.03, 24), black, 0, 0.015, 0, fl);
     this.mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.5, 10), brass, 0, 0.76, 0, fl);
     this.mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.26, 24, 1, true), this.std({ color: 0xe8dcc0, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x6a4a20, emissiveIntensity: 0.6 }), 0, 1.58, 0, fl, "none");
     const flp = new THREE.PointLight(0xffd2a0, 1.6, 3, 2); flp.position.set(0, 1.55, 0); fl.add(flp);
-    this.contact(-2.1, 0, 0.9, 0.5, 0.5);
+    this.contact(-1.5, 0, 0.98, 0.5, 0.5);
     // a plant in the back-left corner
-    const pl = new THREE.Group(); pl.position.set(-2.2, 0, -2.25); this.scene.add(pl);
+    const pl = new THREE.Group(); pl.position.set(-1.52, 0, -2.15); this.scene.add(pl);
     this.mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.32, 20), this.std({ color: 0xd9cfbd, roughness: 0.8 }), 0, 0.16, 0, pl);
     const leaf = this.std({ color: 0x2e5a34, roughness: 0.6, side: THREE.DoubleSide });
     for (let k = 0; k < 9; k += 1) { const a = (k / 9) * Math.PI * 2; const lf = this.mesh(new THREE.SphereGeometry(0.16, 10, 8), leaf, Math.cos(a) * 0.1, 0.55 + (k % 3) * 0.12, Math.sin(a) * 0.1, pl); lf.scale.set(0.35, 1, 0.12); lf.rotation.set(Math.cos(a) * 0.5, -a, Math.sin(a) * 0.5); }
-    this.contact(-2.2, 0, -2.25, 0.5, 0.5);
+    this.contact(-1.52, 0, -2.15, 0.5, 0.5);
   }
 
   private setFlag(up: boolean) { if (this.flag) this.flag.rotation.x = up ? 0 : -Math.PI / 2; }
@@ -618,11 +659,12 @@ export class RoomHub {
       const b = document.createElement("button");
       b.type = "button";
       b.setAttribute("aria-label", `Go to ${STATION_LABEL[s]}`);
-      b.style.cssText = "position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:none;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(10,10,14,0.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font:800 11px/1 var(--font-sans,system-ui);letter-spacing:0.08em;text-transform:uppercase;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.45);-webkit-tap-highlight-color:transparent";
+      b.style.cssText = "position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:none;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,0.25);background:rgba(10,10,14,0.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font:800 10.5px/1 var(--font-sans,system-ui);letter-spacing:0.07em;text-transform:uppercase;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.5);-webkit-tap-highlight-color:transparent;transition:opacity 180ms";
       const dot = document.createElement("span"); dot.style.cssText = "width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,0.5)";
       const text = document.createElement("span"); text.textContent = STATION_LABEL[s];
       b.append(dot, text);
       b.addEventListener("click", (e) => { e.stopPropagation(); this.go(s); });
+      b.addEventListener("pointerdown", (e) => e.stopPropagation());
       this.root.appendChild(b);
       this.labels[s] = b;
     }
@@ -634,7 +676,7 @@ export class RoomHub {
     const flagOn: Partial<Record<Station, string>> = {};
     if (d.packReady) flagOn.table = "Free pack ready";
     if (d.trades > 0) flagOn.mail = `${d.trades} trade${d.trades === 1 ? "" : "s"}`;
-    if (d.liveDrops > 0) flagOn.moments = `Moment drop live`;
+    if (d.liveDrops > 0) flagOn.moments = "Moment live";
     if (!d.teams.length) flagOn.teams = "Pick your teams";
     for (const s of STATIONS) {
       const b = this.labels[s];
@@ -644,65 +686,108 @@ export class RoomHub {
       text.textContent = hot ?? STATION_LABEL[s];
       dot.style.background = hot ? d.set.color : "rgba(255,255,255,0.5)";
       dot.className = hot ? "bb-pulse" : "";
-      b.style.borderColor = hot ? d.set.color : "rgba(255,255,255,0.22)";
+      b.style.borderColor = hot ? d.set.color : "rgba(255,255,255,0.25)";
     }
     this.setFlag(d.trades > 0);
   }
 
+  /** Labels sit on their objects in the overview; ones that would overlap are nudged apart. */
   private placeLabels() {
-    const home = this.station === null && !this.glide;
+    const home = this.station === null && !this.glide && !this.opening;
     const v = new THREE.Vector3();
+    const placed: Array<{ x: number; y: number; w: number }> = [];
     for (const s of STATIONS) {
       const b = this.labels[s];
       const a = this.anchors[s];
       if (!b || !a) continue;
       if (!home) { b.style.display = "none"; continue; }
       v.copy(a).project(this.camera);
-      const visible = v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.88;
-      if (!visible) { b.style.display = "none"; continue; }
+      if (v.z >= 1 || Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.95) { b.style.display = "none"; continue; }
       b.style.display = "flex";
-      b.style.left = `${((v.x + 1) / 2) * this.w}px`;
-      b.style.top = `${((1 - v.y) / 2) * this.h}px`;
+      const w = b.offsetWidth || 90;
+      let x = ((v.x + 1) / 2) * this.w, y = ((1 - v.y) / 2) * this.h;
+      x = Math.max(w / 2 + 6, Math.min(this.w - w / 2 - 6, x));
+      for (let k = 0; k < 6; k += 1) {
+        const hit = placed.find((p) => Math.abs(p.y - y) < 30 && Math.abs(p.x - x) < (p.w + w) / 2 + 4);
+        if (!hit) break;
+        y = hit.y + (y >= hit.y ? 32 : -32);
+      }
+      placed.push({ x, y, w });
+      b.style.left = `${x}px`;
+      b.style.top = `${y}px`;
     }
   }
 
   /* -------------------------------------------------------------- views */
 
+  /** The overview: looking down into the room from above the open front, the whole room in frame. */
   private homeView(): View {
-    const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
-    return { pos: HOME_POS.clone(), look: HOME_POS.clone().add(dir), fov: this.homeFov() };
+    const fov = 50;
+    const aspect = this.w / this.h;
+    const look = new THREE.Vector3(0, 1.0, (WALL_Z + FRONT_Z) / 2 - 0.15);
+    const dir = new THREE.Vector3(0, Math.sin(0.5), Math.cos(0.5)).normalize();
+    // back the camera off until every corner of the room is on screen
+    const cam = new THREE.PerspectiveCamera(fov, aspect, 0.05, 40);
+    const corners = FIT_POINTS;
+    let dist = 3;
+    for (let k = 0; k < 40; k += 1) {
+      cam.position.copy(look).addScaledVector(dir, dist); cam.lookAt(look); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+      const fits = corners.every((c) => { const p = c.clone().project(cam); return Math.abs(p.x) <= 0.96 && Math.abs(p.y) <= 0.9 && p.z < 1; });
+      if (fits) break;
+      dist += 0.2;
+    }
+    return { pos: look.clone().addScaledVector(dir, dist), look, fov };
   }
-  /** Narrow phones get a wider lens so the room still reads. */
-  private homeFov() { const a = this.w / this.h; return a < 0.6 ? 70 : a < 0.9 ? 62 : 52; }
 
   private applyView(v: View) {
     this.viewNow = { pos: v.pos.clone(), look: v.look.clone(), fov: v.fov };
     this.camera.position.copy(v.pos);
-    this.camera.fov = v.fov * (this.w / this.h < 0.6 && this.station ? 1.12 : 1);
+    // narrow phones get a wider lens on a station so the thing you walked to still fits
+    this.camera.fov = v.fov * (this.station && this.w / this.h < 0.7 ? 1.12 : 1);
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(v.look);
   }
 
-  /** Walk to a station (or back to the middle with null). */
+  /** Move in on a station (or back out to the whole room with null). */
   go(s: Station | null) {
-    if (this.dead) return;
+    if (this.dead || this.opening) return;
     if (s === this.station && !this.glide) { if (s) this.opts.onStation(s); return; }
-    const from: View = { pos: this.viewNow.pos.clone(), look: this.viewNow.look.clone(), fov: this.viewNow.fov };
-    if (s === null) {
-      // come back facing the station you were at
-      const at = this.station ? this.anchors[this.station] : null;
-      if (at) { const dx = at.x - HOME_POS.x, dz = at.z - HOME_POS.z; this.yaw = Math.max(YAW_MIN, Math.min(YAW_MAX, Math.atan2(dx, -dz))); }
-    }
-    const to = s ? VIEWS[s] : this.homeView();
     this.station = s;
     this.opts.onStation(null);
-    if (this.opts.reduced) { this.applyView(to); this.dirty = true; if (s) this.opts.onStation(s); return; }
-    const dist = from.pos.distanceTo(to.pos);
-    this.glide = { from, to: { pos: to.pos.clone(), look: to.look.clone(), fov: to.fov }, t0: this.clock, d: Math.min(1.25, 0.6 + dist * 0.18), arc: Math.min(0.12, dist * 0.04), done: () => { if (s) this.opts.onStation(s); } };
-    this.dirty = true;
+    this.moveTo(s ? VIEWS[s] : this.homeView(), () => { if (s) this.opts.onStation(s); });
   }
 
   back() { this.go(null); }
+
+  private moveTo(to: View, done?: () => void) {
+    const from: View = { pos: this.viewNow.pos.clone(), look: this.viewNow.look.clone(), fov: this.viewNow.fov };
+    if (this.opts.reduced) { this.applyView(to); this.dirty = true; done?.(); return; }
+    const dist = from.pos.distanceTo(to.pos);
+    this.glide = { from, to: { pos: to.pos.clone(), look: to.look.clone(), fov: to.fov }, t0: this.clock, d: Math.min(1.0, 0.55 + dist * 0.1), arc: 0, done };
+    this.dirty = true;
+  }
+
+  /**
+   * A pack or box is about to be opened on the table: the camera comes down over the mat and the
+   * room's lights go down, leaving the lamp on the mat. `on: false` brings everything back.
+   */
+  setOpening(on: boolean) {
+    if (on === this.opening) return;
+    this.opening = on;
+    this.station = on ? "table" : null;
+    for (const o of this.matProps) o.visible = !on;
+    this.mood.goal = on ? 0.55 : 0;
+    this.mood.goalColor.set(0xffffff);
+    this.moveTo(on ? OPENING_VIEW : this.homeView());
+    this.dirty = true;
+  }
+
+  /** How dark the room is (0 normal … 1 black except the mat) and the color the mat light takes. Driven by the opening. */
+  setMood(dim: number, color?: string) {
+    this.mood.goal = Math.max(0, Math.min(1, dim));
+    if (color) this.mood.goalColor.set(color);
+    this.dirty = true;
+  }
 
   /** New data (badges, rankings) without rebuilding the room. */
   update(data: Partial<RoomData>) {
@@ -723,7 +808,8 @@ export class RoomHub {
     if (document.hidden) return;
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
     this.clock += dt;
-    const moving = !!this.glide || !!this.drag || Math.abs(this.yawVel) > 0.0005;
+    const moodMoving = Math.abs(this.mood.goal - this.mood.dim) > 0.002;
+    const moving = !!this.glide || moodMoving;
     // idle: 30 fps is plenty for the neon and the TV
     if (!moving && !this.dirty && now - this.lastDraw < 33) return;
     this.lastDraw = now;
@@ -735,51 +821,57 @@ export class RoomHub {
     if (this.glide) {
       const g = this.glide;
       const u = Math.min(1, (t - g.t0) / g.d), e = ease(u);
-      const pos = g.from.pos.clone().lerp(g.to.pos, e); pos.y += Math.sin(Math.PI * e) * g.arc;
+      const pos = g.from.pos.clone().lerp(g.to.pos, e);
       const look = g.from.look.clone().lerp(g.to.look, e);
       this.applyView({ pos, look, fov: g.from.fov + (g.to.fov - g.from.fov) * e });
       if (u >= 1) { this.glide = null; g.done?.(); }
-    } else if (this.station === null) {
-      if (!this.drag && Math.abs(this.yawVel) > 0.0005) { this.yaw = Math.max(YAW_MIN, Math.min(YAW_MAX, this.yaw + this.yawVel)); this.yawVel *= Math.pow(0.0015, dt); }
-      this.applyView(this.homeView());
     }
+    this.applyMood(dt);
     for (const a of this.animated) a(t);
     this.composer.render(dt);
     this.placeLabels();
     this.dirty = false;
   }
 
+  /** Lights follow the mood: everything but the mat lamp fades, and the mood light takes the finish's color. */
+  private applyMood(dt: number) {
+    const m = this.mood;
+    const k = 1 - Math.pow(0.002, dt);
+    m.dim += (m.goal - m.dim) * k;
+    m.color.lerp(m.goalColor, k);
+    if (!this.lights.length) this.scene.traverse((o) => { const l = o as THREE.Light; if (l.isLight && l !== this.moodLight) this.lights.push({ light: l, base: l.intensity }); });
+    for (const { light, base } of this.lights) {
+      const isLamp = (light as THREE.SpotLight).isSpotLight && light.castShadow;
+      light.intensity = base * (isLamp ? 1 - m.dim * 0.35 : 1 - m.dim * 0.92);
+    }
+    if (this.moodLight) { this.moodLight.intensity = 26 * Math.max(0, m.dim - 0.4) * 1.6; this.moodLight.color.copy(m.color); }
+    this.renderer.toneMappingExposure = 1.05 - m.dim * 0.25;
+  }
+
   /* ------------------------------------------------------------ pointer */
 
   private onDown = (e: PointerEvent) => {
+    if (this.opening) return;
     try { this.renderer.domElement.setPointerCapture(e.pointerId); } catch { /* ok */ }
-    this.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, yaw0: this.yaw, pitch0: this.pitch, moved: false, t: performance.now() };
-    this.yawVel = 0;
+    this.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false };
   };
   private onMove = (e: PointerEvent) => {
     const d = this.drag;
     if (!d || d.id !== e.pointerId) return;
-    const px = d.x; d.x = e.clientX; d.y = e.clientY;
-    if (Math.hypot(d.x - d.x0, d.y - d.y0) > 8) d.moved = true;
-    if (this.station === null && !this.glide && d.moved) {
-      const k = (this.camera.fov * Math.PI) / 180 / this.h * 1.1;
-      this.yaw = Math.max(YAW_MIN, Math.min(YAW_MAX, d.yaw0 - (d.x - d.x0) * k));
-      this.pitch = Math.max(-0.42, Math.min(0.18, d.pitch0 + (d.y - d.y0) * k * 0.6));
-      this.yawVel = -(d.x - px) * k * 0.5;
-      this.dirty = true;
-    }
+    if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 10) d.moved = true;
   };
   private onUp = (e: PointerEvent) => {
     const d = this.drag;
     if (!d || d.id !== e.pointerId) return;
     this.drag = null;
     if (d.moved) {
-      // a flick away from a station view takes you back to the middle
-      if (this.station && Math.abs(d.x - d.x0) > 60 && !this.glide) this.go(null);
+      // swipe down or sideways while zoomed in: back out to the room
+      if (this.station && !this.glide) this.go(null);
       return;
     }
     const s = this.hit(e.clientX, e.clientY);
     if (s) this.go(s);
+    else if (this.station) this.go(null);
   };
 
   private hit(cx: number, cy: number): Station | null {
@@ -799,7 +891,7 @@ export class RoomHub {
     this.w = Math.max(280, r.width); this.h = Math.max(380, r.height);
     this.renderer.setSize(this.w, this.h); this.composer.setSize(this.w, this.h);
     this.camera.aspect = this.w / this.h;
-    if (this.station === null) this.applyView(this.homeView()); else this.applyView(VIEWS[this.station]);
+    if (this.opening) this.applyView(OPENING_VIEW); else if (this.station === null) this.applyView(this.homeView()); else this.applyView(VIEWS[this.station]);
     this.dirty = true;
   }
 
@@ -828,22 +920,14 @@ export class RoomHub {
   /* -------------------------------------------------------------- tests */
 
   /** Render one frame now at a given view (headless checks). */
-  debugView(s: Station | null, yaw = 0) {
+  debugView(s: Station | null, opening = false, dim = 0, color?: string) {
     cancelAnimationFrame(this.raf); this.dead = true;
-    this.yaw = yaw; this.station = s; this.glide = null;
-    this.applyView(s ? VIEWS[s] : this.homeView());
+    this.station = s; this.glide = null; this.opening = opening;
+    this.applyView(opening ? OPENING_VIEW : s ? VIEWS[s] : this.homeView());
+    this.mood.goal = this.mood.dim = dim; if (color) { this.mood.goalColor.set(color); this.mood.color.set(color); }
     for (const a of this.animated) a(1.3);
+    this.applyMood(0);
     this.composer.render(0.016);
     this.placeLabels();
-  }
-  /** Render partway along a glide from the middle to a station. */
-  debugGlide(s: Station, u: number, yaw = 0) {
-    cancelAnimationFrame(this.raf); this.dead = true;
-    this.yaw = yaw; this.station = null;
-    const from = this.homeView(), to = VIEWS[s];
-    const e = ease(u);
-    const pos = from.pos.clone().lerp(to.pos, e); pos.y += Math.sin(Math.PI * e) * 0.1;
-    this.applyView({ pos, look: from.look.clone().lerp(to.look, e), fov: from.fov + (to.fov - from.fov) * e });
-    this.composer.render(0.016);
   }
 }

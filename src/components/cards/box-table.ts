@@ -31,6 +31,8 @@ export interface BoxOptions {
   onStage?: (stage: BoxStage) => void;
   /** A pack was lifted out: open it. */
   onPick: (slot: number) => void;
+  /** "none": no room of its own (runs over the Card Room). */
+  backdrop?: "room" | "none" | undefined;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -109,8 +111,8 @@ export class BoxTable {
 
   private build() {
     const { root, w, h, bw, bh, bd } = this;
-    const bg = el("canvas", "position:absolute;inset:0;width:100%;height:100%;display:block", root);
-    paintBreakRoom(bg, w, h, this.opts.setColor);
+    const bg = el("canvas", `position:absolute;inset:0;width:100%;height:100%;display:${this.opts.backdrop === "none" ? "none" : "block"}`, root);
+    if (this.opts.backdrop !== "none") paintBreakRoom(bg, w, h, this.opts.setColor);
     el("div", "position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(60% 34% at 50% 68%,rgba(255,214,160,0.16),transparent 70%)", root);
     const stage = el("div", `position:absolute;inset:0;perspective:${Math.round(Math.max(900, h * 1.3))}px;perspective-origin:50% 34%;transform-style:preserve-3d`, root);
     this.shadow = el("div", `position:absolute;left:0;top:0;width:${bw * 1.25}px;height:${bd * 0.62}px;margin:${-bd * 0.31}px ${-bw * 0.625}px;border-radius:50%;background:rgba(0,0,0,0.78);filter:blur(18px);pointer-events:none`, stage);
