@@ -118,7 +118,7 @@ export class RoomHub {
   private moodLight: THREE.SpotLight | null = null;
   /** Things on the mat that make way when a pack is opened there. */
   private matProps: THREE.Object3D[] = [];
-  private glide: { from: View; to: View; t0: number; d: number; arc: number; done?: () => void } | null = null;
+  private glide: { from: View; to: View; t0: number; d: number; arc: number; done?: (() => void) | undefined } | null = null;
   private viewNow: View = { pos: new THREE.Vector3(0, 3, 6), look: new THREE.Vector3(), fov: 45 };
   private pickables: THREE.Object3D[] = [];
   private anchors: Partial<Record<Station, THREE.Vector3>> = {};
