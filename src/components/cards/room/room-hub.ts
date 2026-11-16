@@ -90,7 +90,7 @@ const VIEWS: Record<Station, View> = {
   case: { pos: new THREE.Vector3(0, 1.45, -0.5), look: new THREE.Vector3(0, 1.4, WALL_Z), fov: 50 },
   moments: { pos: new THREE.Vector3(-1.15, 1.62, -0.6), look: new THREE.Vector3(-1.25, 1.62, WALL_Z), fov: 50 },
   tv: { pos: new THREE.Vector3(1.3, 1.72, -0.6), look: new THREE.Vector3(1.32, 1.7, WALL_Z), fov: 50 },
-  shelf: { pos: new THREE.Vector3(-0.45, 1.35, -0.45), look: new THREE.Vector3(-1.78, 1.0, -1.78), fov: 56 },
+  shelf: { pos: new THREE.Vector3(-0.2, 1.5, -0.2), look: new THREE.Vector3(-1.78, 1.12, -1.78), fov: 58 },
   binder: { pos: new THREE.Vector3(0.62, 1.78, -0.62), look: new THREE.Vector3(1.75, 0.85, -1.75), fov: 52 },
   laptop: { pos: new THREE.Vector3(1.38, 1.3, -1.1), look: new THREE.Vector3(1.92, 0.95, -1.64), fov: 44 },
   teams: { pos: new THREE.Vector3(1.4, 1.95, -0.9), look: new THREE.Vector3(1.95, 2.0, WALL_Z), fov: 50 },
