@@ -343,13 +343,21 @@ function shiftHue(hex: string, deg: number, light: number): string {
 }
 function dateDots(date: string) { const d = date.slice(0, 10).split("-"); return d.length === 3 ? `${d[1]} · ${d[2]} · ${d[0]!.slice(2)}` : date; }
 
+let NAMES: Partial<Record<string, string>> | null = null;
+/** Run `fn` with other finish names printed on inserts (the Look Lab prints the 3.0 names). Live cards are never affected. */
+export function withFinishNames<T>(names: Partial<Record<string, string>>, fn: () => T): T {
+  const prev = NAMES; NAMES = names;
+  try { return fn(); } finally { NAMES = prev; }
+}
+
 /** Map a Set Card spec onto the type painters' fields. */
 export function typeSpec(spec: SetCardArtSpec): TypeSpec {
   const team = /^#?[0-9a-f]{6}$/i.test(spec.teamColor ?? "") ? (spec.teamColor!.startsWith("#") ? spec.teamColor! : `#${spec.teamColor}`) : "#2f6fd6";
   const gp = gameParts(spec.finalScore, spec.opponent);
   const score = [gp.result === "W" ? "WIN" : gp.result === "L" ? "LOSS" : gp.result === "T" ? "TIE" : "", gp.score, gp.where].filter(Boolean).join(" ");
   const pairs = (st: Record<string, number>) => statPairs(spec.sport, st, 3).map((p) => [p.value, p.label] as [string, string]);
-  const serial = spec.serial && spec.printRun ? `${FINISH_LABEL[spec.finish].toUpperCase()} · ${spec.serial}/${spec.printRun}` : FINISH_LABEL[spec.finish].toUpperCase();
+  const label = (NAMES?.[spec.finish] ?? FINISH_LABEL[spec.finish]).toUpperCase();
+  const serial = spec.serial && spec.printRun ? `${label} · ${spec.serial}/${spec.printRun}` : label;
   return {
     name: spec.name, team: spec.team, sport: spec.sport, jersey: spec.jersey || "0", teamColor: team, teamColor2: shiftHue(team, 35, -0.08),
     opponent: spec.opponent, date: dateDots(spec.gameDate), score, stats: pairs(spec.statLine), position: spec.position, serial,
@@ -363,7 +371,7 @@ const CACHE = new Map<string, { print: HTMLCanvasElement; masks: Tex }>();
 export function typeArt(spec: SetCardArtSpec): { print: HTMLCanvasElement; masks: Tex } | null {
   const t = spec.cardType ?? "base";
   if (t === "base") return null;
-  const key = JSON.stringify([t, spec.name, spec.team, spec.jersey, spec.gameDate, spec.finalScore, spec.statLine, spec.finish, spec.serial, spec.partnerName, spec.partnerJersey, spec.headline, spec.bigValue, spec.bigLabel, spec.teamColor]);
+  const key = JSON.stringify([NAMES ? 1 : 0, t, spec.name, spec.team, spec.jersey, spec.gameDate, spec.finalScore, spec.statLine, spec.finish, spec.serial, spec.partnerName, spec.partnerJersey, spec.headline, spec.bigValue, spec.bigLabel, spec.teamColor]);
   const hit = CACHE.get(key);
   if (hit) return hit;
   const ts = typeSpec(spec);

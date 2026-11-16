@@ -99,3 +99,6 @@ export function rip(length = 0.34) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + length);
   n.connect(f).connect(g).connect(a.destination); n.start(t);
 }
+
+/** The shared audio context when sound is on (for card-sound3.ts), else null. */
+export function cardAudio(): AudioContext | null { return ac(); }

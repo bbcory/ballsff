@@ -1006,7 +1006,7 @@ export function livePixels(cssWidth: number): [number, number] {
  *   6 Black 1/1 (lacquer, gold leaf, a jewel-cut number and a diamond border).
  */
 const FOIL_LAB = `${COMMON}
-uniform int uFin; uniform vec3 uTeam;
+uniform int uFin; uniform int uPat; uniform vec3 uTeam;
 uniform sampler2D uPrint; uniform sampler2D uMasks; // masks: R number, G number soft, B seals, A frame + name
 float hm(vec2 tc){vec4 m=texture(uMasks,tc);return m.g*1.0+m.a*0.35+m.b*0.5;}
 // The band of light that slides across the card with the tilt, plus two thinner ones either side.
@@ -1050,28 +1050,63 @@ void main(){
   metal+=silver*smoothstep(0.02,0.0,abs(pc.y-uTilt.y*0.45+0.06))*0.10*depth;
   col=mix(col*0.9,metal,stockShow*0.95);
  } else if(uFin==2){
-  // Prism: chrome cut into small facets. Each facet throws its own slice of the rainbow inside the light.
-  vec2 g=tc*vec2(30.0,42.0); vec2 q=vec2(g.x+g.y,g.x-g.y)*0.5; vec2 id=floor(q); vec2 fq=fract(q)-0.5;
-  vec2 fh=hash2(id)-0.5; float seam=smoothstep(0.5,0.44,max(abs(fq.x),abs(fq.y)));
-  float sh=band(pc+fh*0.16);
-  vec3 lb=soft(env(Rn))+vec3(sh);
-  float hx=dot(pc,vec2(1.9,1.05))-(uTilt.x*1.5-uTilt.y*0.9)+hash1(id)*0.35;
-  vec3 rb=hsv(fract(hx),0.82,1.0);
-  vec3 metal=silver*tintInk*(lb*0.5*depth+0.03)+print*0.5;
-  float inLight=smoothstep(0.25,1.2,sh);
-  metal=mix(metal,metal*0.45+rb*(0.35+pl*0.9)*(0.55+sh*0.55),0.22+0.70*inLight);
-  metal*=0.86+0.14*seam;
+  // Prism: a refractor. Chrome cut with microscopic circular grooves around the number, like the back of a disc:
+  // the light breaks into two rainbow arms that sweep around the card as it tilts, and a soft spectrum rides
+  // the band of light. No facets, no squares.
+  vec2 C=vec2(0.0,0.14)+uTilt*vec2(0.10,-0.06); vec2 dv=pc-C; float r=length(dv); float ang=atan(dv.y,dv.x);
+  float la=atan(-uTilt.y+0.35,uTilt.x+0.2)+1.2;
+  float arm=pow(abs(cos(ang-la)),26.0)*0.9+pow(abs(cos(ang-la)),5.0)*0.25;
+  float grooves=0.5+0.5*sin(r*uRes.x*1.15);
+  float sh=band(pc);
+  vec3 lb=soft(env(Rn))+vec3(sh*0.8);
+  vec3 steel=mix(tintInk,vec3(1.0),0.4)*silver;
+  vec3 metal=steel*(lb*0.55*depth+0.035)+print*0.48;
+  float hue=fract(r*2.6-dot(uTilt,vec2(0.55,0.35))+ang*0.02);
+  vec3 spec=hsv(hue,0.78,1.0);
+  float lit=arm*(0.55+0.45*grooves)*smoothstep(0.02,0.12,r)*(0.45+0.85*depth);
+  metal=mix(metal,metal*0.6+spec*(0.75+sh*0.6),clamp(lit,0.0,1.0)*0.85);
+  vec3 wash=hsv(fract(dot(pc,vec2(0.9,0.5))*0.8-(uTilt.x*0.9-uTilt.y*0.5)),0.55,1.0);
+  metal+=wash*smoothstep(0.35,1.4,sh)*0.30*depth;
+  metal+=spec*pow(arm,3.0)*grooves*0.25;
   col=mix(col*0.9,metal,stockShow*0.95);
+  stampCol=mix(silver,hsv(fract(ang*0.16+uTilt.x*0.8),0.35,1.0),0.35);
  } else if(uFin==3){
-  // Etch: black chrome cut into ridges. One side of every ridge is team-color foil, the other a dark mirror,
-  // so the card is near black until the light finds the ridges, then it flips between team color and steel.
-  float n=30.0; float s=fract(tc.x*n); float line=smoothstep(0.0,0.04,s)*smoothstep(0.30,0.24,s);
-  float shT=band(pc+vec2(-0.30,0.0)); float shM=band(pc+vec2(0.26,0.0));
-  vec3 teamFoil=(normalize(uTeam+0.02)*1.9)*(shT*1.5+0.30);
-  vec3 darkMirror=vec3(0.012,0.013,0.017)+silver*(shM*0.34+soft(env(Rn))*0.07)*(0.25+pl*0.7)*smoothstep(0.30,0.36,s)*smoothstep(1.0,0.94,s);
-  vec3 metal=mix(darkMirror,teamFoil,line)+print*0.05;
-  col=mix(col*0.45,metal,stockShow*0.97);
-  col=mix(col,col*0.3,ink*(1.0-raised)*0.5);
+  // Etch: black chrome engraved by machine. Every set cuts its own pattern (pinstripes, deco rings, circuit
+  // traces, contour lines, a guilloche rose, waves). Each groove is a real V: the wall that faces the light is
+  // team-color foil, the far wall a dark mirror, the flat a black lacquer. Lines are antialiased at any size.
+  float dens=clamp(uRes.x/1000.0,0.4,1.0);
+  vec2 ep=vec2(tc.x,tc.y*1.4)*dens; vec2 cq=(pc-vec2(0.0,0.14))*dens;
+  float f=0.0;
+  if(uPat==0){ f=ep.x*72.0; }
+  else if(uPat==1){ f=length(cq)*90.0; }
+  else if(uPat==2){ vec2 gq=ep*24.0; float jog=step(0.5,hash1(floor(gq.yx*vec2(1.0,0.25))));
+   f=mix(gq.x,gq.y,jog)+ (gq.x+gq.y)*0.0; }
+  else if(uPat==3){ f=fbm(ep*2.2+1.3)*26.0+fbm(ep*6.0)*2.0; }
+  else if(uPat==4){ float a2=atan(cq.y,cq.x); f=(length(cq)+0.018*sin(a2*18.0)+0.010*sin(a2*7.0+length(cq)*30.0))*70.0; }
+  else { f=(ep.y+0.012*sin(ep.x*26.0+ep.y*6.0)+0.006*sin(ep.x*61.0))*64.0; }
+  float fw=max(fwidth(f),1e-4);
+  float dl=fract(f)-0.5;
+  float gw=0.17;
+  float inG=smoothstep(gw+fw,gw-fw,abs(dl));
+  vec2 gd=vec2(dFdx(f),dFdy(f)); vec2 gn=gd/max(length(gd),1e-5);
+  float side=sign(dl);
+  vec3 Ng=normalize(vec3(gn*side*0.75*inG,1.0)+N*0.0);
+  vec3 Rg=reflect(-V,Ng);
+  float lightSide=clamp(dot(gn*side,normalize(vec2(-uTilt.x-0.35,uTilt.y+0.5)))*0.5+0.5,0.0,1.0);
+  float sh=band(pc+gn*side*0.18*inG);
+  vec3 teamC=normalize(uTeam+0.03)*1.8;
+  float glint=pow(clamp(sh/1.5,0.0,1.0),2.0);
+  vec3 foil=teamC*(0.22+sh*1.1+lum(soft(env(Rg)))*0.5)*(0.30+0.70*lightSide)+vec3(1.0)*glint*0.35*lightSide;
+  vec3 mirror=vec3(0.015,0.016,0.02)+silver*(soft(env(Rg))*0.16+sh*0.22)*(1.0-lightSide);
+  vec3 groove=mix(mirror,foil,smoothstep(0.35,0.75,lightSide));
+  float bevel=smoothstep(gw-fw*2.0,gw,abs(dl))*inG;
+  groove+=mix(silver,teamC,0.5)*bevel*(0.04+sh*0.22);
+  vec3 lacq=vec3(0.010,0.010,0.013)+soft(env(Rn))*0.05+silver*sh*0.05;
+  vec3 metal=mix(lacq,groove,inG);
+  metal+=print*0.06;
+  col=mix(col*0.5,metal,stockShow*0.97);
+  col=mix(col,col*0.35,ink*(1.0-raised)*0.5);
+  stampCol=mix(silver,teamC*0.8+0.2,0.25);
  } else {
   // Gold and Apex: the whole print re-struck in gold, from deep bronze shadows to pale gold lights.
   vec2 cq=pc-vec2(0.0,0.14); float r=length(cq), ang=atan(cq.y,cq.x);
@@ -1080,15 +1115,35 @@ void main(){
    float br=hash1(vec2(floor(tc.x*uRes.x*0.9),7.0))-0.5; off.x=br*0.05;
    float gu=sin(r*210.0+sin(ang*14.0)*3.2); cut=0.93+0.07*gu;
   } else {
-   float ph=ang*22.0-r*48.0; float gv=sin(ph); vec2 gr=normalize(vec2(-sin(ang)*22.0/max(r,0.03)-cos(ang)*48.0,cos(ang)*22.0/max(r,0.03)-sin(ang)*48.0));
-   off=gr*gv*0.20; cut=0.80+0.20*gv; sat=1.0;
+   // a logarithmic spiral turning slowly out of the number
+   float rot=uTime*0.22+uTilt.x*0.6;
+   float ph=(ang+rot)*9.0-log(max(r,0.004))*13.0; float gv=sin(ph);
+   off=vec2(cos(ang+1.5708),sin(ang+1.5708))*gv*0.16; cut=0.78+0.22*gv; sat=1.0;
   }
   float sh=band(pc+off);
   vec3 lb=soft(env(Rn))+vec3(sh);
   vec3 metal=goldRamp(pl)*(0.62+lb*0.80)*cut;
   vec2 sg=floor(tc*vec2(210.0,294.0)); float fleck=step(0.972,hash1(sg))*smoothstep(0.3,1.2,sh);
   metal+=vec3(1.0,0.92,0.66)*fleck*0.9;
-  if(sat>0.0){float hx=dot(pc,vec2(1.3,0.7))-(uTilt.x*1.3-uTilt.y*0.8)+ang*0.08;metal=mix(metal,metal*0.55+hsv(fract(hx),0.65,1.0)*0.55*(0.5+sh*0.5),0.5*smoothstep(0.3,1.2,sh));}
+  if(sat>0.0){
+   // APEX. The spiral grooves split the light into color that turns with the card, god rays pour out from
+   // behind the number, starlight twinkles in the gold, and a shockwave of light rolls out every few seconds.
+   float rot=uTime*0.22+uTilt.x*0.6;
+   float ph2=(ang+rot)*9.0-log(max(r,0.004))*13.0;
+   float groove=pow(0.5+0.5*cos(ph2),6.0);
+   vec3 spec=hsv(fract(ang*0.318+rot*0.5-uTilt.y*0.6+r*0.8),0.85,1.0);
+   float face=0.12+0.88*smoothstep(0.2,1.3,sh);
+   metal=mix(metal,metal*0.55+spec*(0.8+0.6*sh),groove*face*0.7);
+   float rays=pow(0.5+0.5*sin(ang*28.0+uTime*0.35+sin(ang*5.0-uTime*0.2)*1.5),10.0)*exp(-r*2.2);
+   metal+=vec3(1.0,0.9,0.65)*rays*0.55*(0.6+0.4*sin(uTime*0.9));
+   vec2 sg2=tc*vec2(46.0,64.4); vec2 si=floor(sg2); vec2 sf=fract(sg2)-0.5-(hash2(si)-0.5)*0.6;
+   float tw=0.5+0.5*sin(uTime*(2.0+hash1(si)*3.0)+hash1(si+3.0)*20.0);
+   float star=step(0.86,hash1(si+5.1))*(smoothstep(0.08,0.0,length(sf))+ (smoothstep(0.012,0.0,abs(sf.x))+smoothstep(0.012,0.0,abs(sf.y)))*smoothstep(0.3,0.0,length(sf))*0.6);
+   metal+=mix(vec3(1.0,0.95,0.85),spec,0.35)*star*tw*tw*1.3;
+   float wv=fract(uTime/4.5); float ring=exp(-pow((r-wv*1.3)*16.0,2.0))*(1.0-wv);
+   metal+=spec*ring*0.9;
+   stampCol=mix(vec3(1.0,0.82,0.40),spec,0.35);
+  }
   col=mix(col*0.5,metal,stockShow);
   // What was black ink becomes black lacquer.
   col=mix(col,vec3(0.012,0.010,0.008),ink*(1.0-raised)*0.6);
@@ -1181,6 +1236,7 @@ void main(){
  if(uFin>0&&uFin<6){
   // Raised foil: number, frame, name and seals are stamped in polished metal.
   vec3 stamp=stampCol*(soft(env(Rn))*0.95+0.10+band(pc)*0.30);
+  if(uFin==5){ float e2=clamp((M.g-M.r)*2.0,0.0,1.0); vec2 cq2=pc-vec2(0.0,0.14); col+=hsv(fract(atan(cq2.y,cq2.x)*0.159+uTime*0.15+uTilt.x),0.9,1.0)*e2*(0.7+0.5*sin(uTime*1.7)); }
   col=mix(col,mix(col,stamp,0.92),M.r);
   col=mix(col,stamp*(0.30+1.25*smoothstep(0.02,0.5,pl)),M.b*(1.0-M.r));
   col=mix(col,mix(col,stamp,0.85),M.a*(1.0-M.r));
@@ -1251,7 +1307,7 @@ const X_LAB_GLOSS = `{
 const X_LAB_RIM = "float dE=max(abs(uv.x-0.5),abs(uv.y-0.5));float rimIn=smoothstep(0.485,0.5,dE);vec2 en=normalize(uv-0.5+1e-4);float lit=clamp(dot(en,normalize(vec2(-0.45-uTilt.x*0.6,0.65+uTilt.y*0.6)))*0.5+0.5,0.0,1.0);col=mix(col,col*0.55+vec3(1.0)*lit*0.5,rimIn*0.6);";
 const XFOIL_LAB = XFOIL.replace(X_GLOSS, X_LAB_GLOSS).replace(X_RIM, X_LAB_RIM);
 
-const LAB_UNIFORMS = ["uRes", "uTilt", "uTime", "uSweep", "uFin", "uTeam", "uPrint", "uMasks"];
+const LAB_UNIFORMS = ["uRes", "uTilt", "uTime", "uSweep", "uFin", "uPat", "uTeam", "uPrint", "uMasks"];
 let labFor: { shared: Shared; prog: Program | null } | undefined;
 let labXFor: { shared: Shared; prog: Program | null } | undefined;
 
@@ -1282,6 +1338,8 @@ export interface LabFrame {
   time: number;
   /** Team color, "#RRGGBB". */
   team: string;
+  /** Etch pattern for the set (card-print3 SET_PATTERN). */
+  pattern?: number | undefined;
 }
 
 /** Draw a Set Card face with the Cards 3.0 test look. False when this device can't run it. */
@@ -1302,6 +1360,7 @@ export function drawFoilLab(target: HTMLCanvasElement, w: number, h: number, fra
   gl.uniform1f(p.u("uTime"), frame.time);
   gl.uniform1f(p.u("uSweep"), -1);
   gl.uniform1i(p.u("uFin"), LAB_FINISHES.indexOf(frame.finish));
+  gl.uniform1i(p.u("uPat"), frame.pattern ?? 0);
   gl.uniform3fv(p.u("uTeam"), hex3(frame.team));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   blit(s, target, w, h);
@@ -1358,6 +1417,7 @@ export function drawPackLab(target: HTMLCanvasElement, w: number, h: number, fra
   gl.uniform1f(p.u("uTime"), frame.time);
   gl.uniform1f(p.u("uSweep"), -1);
   gl.uniform1i(p.u("uFin"), 7);
+  gl.uniform1i(p.u("uPat"), 0);
   gl.uniform3fv(p.u("uTeam"), [1, 1, 1]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   blit(s, target, w, h);

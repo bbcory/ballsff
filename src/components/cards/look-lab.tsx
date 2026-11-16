@@ -11,8 +11,12 @@ import { Sparkles, X } from "lucide-react";
 
 import { CARD_H, CARD_W, type SetCardArtSpec } from "@/lib/card-art";
 import { drawExpansionLab, drawFoilLab, expansionMode, livePixels, LAB_FINISHES, type LabFinish } from "@/lib/card-gl";
-import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
+import { BULBS_UV, shiftHue, typeArt, withFinishNames } from "@/lib/card-print-types";
+import { CARD_TYPE_LABEL, CARD_TYPE_BLURB, type InsertType } from "@/lib/card-types";
+import { buildCase, CASE_LABEL, dieCut, LAB_SETS, type CaseKind } from "./look-extras";
+import { BinderMount, MomentsMount, ShelfMount } from "./look-extras-view";
 import { drawSetPrint, setMasks } from "@/lib/card-print";
+import { drawSetPrint3, LOOK_NAME, setMasks3, SET_PATTERN } from "@/lib/card-print3";
 import { PRINT_RUN, type CardSetInfo, type Finish } from "@/lib/packs";
 import { gyroOn, gyroTilt, requestGyro, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
@@ -33,10 +37,10 @@ const NOW: Record<LookFinish, Finish> = { base: "base", chrome: "holo", prism: "
 const LABEL: Record<LookFinish, { name: string; was: string; note: string }> = {
   base: { name: "Base", was: "Base", note: "Matte paper. Gloss only on the number, frame and seals." },
   chrome: { name: "Chrome", was: "Holo", note: "A mirror under the ink: cold steel, a hard horizon line and a wide band of light. No color." },
-  prism: { name: "Prism", was: "Refractor", note: "Chrome cut into small facets. Each one throws its own slice of the rainbow." },
-  etch: { name: "Etch", was: "Cracked Ice", note: "Black chrome cut with fine lines. Dark until the light finds them, then team color one way and steel the other." },
+  prism: { name: "Prism", was: "Refractor", note: "A refractor: microscopic circular grooves around the number throw two rainbow arms that sweep round the card as it tilts." },
+  etch: { name: "Etch", was: "Cracked Ice", note: "Black chrome engraved by machine, a different pattern for every set. Each groove is a real V: team-color foil on the lit wall, a dark mirror on the other." },
   gold: { name: "Gold", was: "Gold Foil", note: "The whole print re-struck in gold, with fine engraving and black lacquer." },
-  apex: { name: "Apex", was: "Superfractor", note: "A gold spiral cut from the number outward, with color in the light." },
+  apex: { name: "Apex", was: "Superfractor", note: "A turning gold spiral that splits the light into color, god rays from behind the number, starlight in the gold and a ring of light that rolls out every few seconds." },
   glass: { name: "Stained Glass", was: "Stained Glass", note: "The window throws its colors onto the stone below and the beams swing as you tilt. Dust in the light." },
   nebula: { name: "Nebula", was: "Nebula", note: "Aurora ribbons drift through it, a shooting star crosses every few seconds, the number glows." },
   molten: { name: "Molten", was: "Molten", note: "Heat rolls out from the number through the cracks, embers rise, the iron frame runs hot." },
@@ -83,7 +87,7 @@ export function sampleSpec(set: CardSetInfo | null, finish: LookFinish, who: Sam
 }
 
 /** The sample card with the test look: drag it, tilt the phone, or let it sway. */
-export function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; finish: LookFinish; width: number; live: boolean; onFail: () => void }) {
+export function LabCard({ spec, finish, width, live, onFail, holder = "none", clip }: { spec: SetCardArtSpec; finish: LookFinish; width: number; live: boolean; onFail: () => void; holder?: CaseKind; clip?: string | undefined }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
@@ -99,26 +103,32 @@ export function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardAr
     const [pw, ph] = livePixels(width);
     const tc = spec.teamColor ?? "";
     const team = /^#[0-9a-f]{6}$/i.test(tc) ? tc : "#2f6fd6";
-    const printKey = `lab:p:${specKey}`;
-    const maskKey = `lab:m:${specKey}`;
+    // Black 1/1's shader is built around the original layout; every other finish prints in its set's 3.0 design.
+    // Inserts print their own art (card-print-types) and draw with the insert's scene.
+    const insert = spec.cardType && spec.cardType !== "base" ? withFinishNames(LOOK_NAME, () => typeArt(spec)) : null;
+    const old = finish === "black" && !insert;
+    const printKey = `lab3:p:${old ? "o" : "n"}:${specKey}`;
+    const maskKey = `lab3:m:${old ? "o" : "n"}:${specKey}`;
     const print = () => {
       const c = document.createElement("canvas");
       c.width = CARD_W; c.height = CARD_H;
       const g = c.getContext("2d");
-      if (g) drawSetPrint(g, spec);
+      if (insert) return insert.print;
+      if (g) (old ? drawSetPrint : drawSetPrint3)(g, spec);
       return c;
     };
+    const masks = () => (insert ? insert.masks : old ? setMasks(spec) : setMasks3(spec));
     const tilt = { x: 0.22, y: -0.12 };
     const vel = { x: 0, y: 0 };
     const goal = { x: 0.22, y: -0.12 };
-    const art = isArt(finish) ? expansionMode(spec.finish, "base") : null;
+    const art = insert ? expansionMode(spec.finish, spec.cardType) : isArt(finish) ? expansionMode(spec.finish, "base") : null;
     const team2 = shiftHue(team, 35, -0.08);
     const draw = (time: number) => {
-      if (isArt(finish)) {
+      if (insert || isArt(finish)) {
         if (!art) return false;
-        return drawExpansionLab(target, pw, ph, { ...art, tilt: [tilt.x, tilt.y], time, sweep: -1, team, team2, bulbs: BULBS_UV }, printKey, print, maskKey, () => setMasks(spec));
+        return drawExpansionLab(target, pw, ph, { ...art, tilt: [tilt.x, tilt.y], time, sweep: -1, team, team2, bulbs: BULBS_UV }, printKey, print, maskKey, masks);
       }
-      return drawFoilLab(target, pw, ph, { finish, tilt: [tilt.x, tilt.y], time, team }, printKey, print, maskKey, () => setMasks(spec));
+      return drawFoilLab(target, pw, ph, { finish, tilt: [tilt.x, tilt.y], time, team, pattern: SET_PATTERN[spec.design] }, printKey, print, maskKey, masks);
     };
     const place = () => {
       const el = tiltRef.current;
@@ -176,6 +186,14 @@ export function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardAr
     };
   }, [specKey, finish, width, live]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The holder (top loader, one-touch, slab) is built into the tilting element, around the card's body.
+  useEffect(() => {
+    const host = tiltRef.current;
+    if (!host || holder === "none") return;
+    const els = buildCase(host, holder, width, spec, layers);
+    return () => els.forEach((x) => x.remove());
+  }, [holder, width, specKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Give the canvas memory back when the card leaves (iOS holds it until the canvas is shrunk).
   useEffect(() => {
     const c = canvasRef.current;
@@ -188,37 +206,60 @@ export function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardAr
   return (
     <div ref={stageRef} data-no-pull className="relative select-none" style={{ width, aspectRatio: "1000 / 1400", touchAction: live ? "none" : undefined }}>
       {/* The shadow sits on the table and slides the other way as the card tilts. */}
-      <div ref={shadowRef} aria-hidden className="pointer-events-none absolute inset-[4%] bg-black/70 blur-xl" style={{ borderRadius: radius }} />
+      <div ref={shadowRef} aria-hidden className="pointer-events-none absolute inset-[4%] bg-black/70 blur-xl" style={{ borderRadius: radius, ...(holder === "slab" ? { top: "-14%" } : {}) }} />
       <div className="absolute inset-0" style={{ perspective: 1200 }}>
         <div ref={tiltRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d", willChange: live ? "transform" : undefined }}>
           {/* The card's body: thin sheets behind the face, so a tilt shows a real edge and its core. */}
           {Array.from({ length: layers }, (_, i) => layers - i).map((z) => (
-            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: sheet(z), borderRadius: radius }} />
+            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: sheet(z), borderRadius: radius, clipPath: clip }} />
           ))}
-          <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" role="img" aria-label={`${spec.name} ${LABEL[finish].name} test card`} style={{ borderRadius: radius }} />
+          <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" role="img" aria-label={`${spec.name} ${LABEL[finish].name} test card`} style={{ borderRadius: radius, clipPath: clip }} />
         </div>
       </div>
     </div>
   );
 }
 
+type Tab = "cards" | "cases" | "inserts" | "binder" | "shelf" | "moments";
+const TABS: Array<{ key: Tab; label: string }> = [
+  { key: "cards", label: "Cards" }, { key: "cases", label: "Cases" }, { key: "inserts", label: "Inserts" },
+  { key: "binder", label: "Binder" }, { key: "shelf", label: "Shelf" }, { key: "moments", label: "Moments" },
+];
+const CASES: CaseKind[] = ["none", "toploader", "onetouch", "slab"];
+const INSERTS: InsertType[] = ["city", "boom", "milestone", "rookie", "duo", "holiday"];
+const INSERT_FINISHES: LookFinish[] = ["base", "chrome", "prism", "etch", "gold"];
+
+/** A lab set as the opening and box tests take it. */
+function labSet(i: number, live: CardSetInfo | null): CardSetInfo {
+  const s = LAB_SETS[i] ?? LAB_SETS[0]!;
+  return { id: `lab-${s.design}`, number: s.number, name: s.name, design: s.design, color: s.color, tagline: live?.tagline ?? "", startsOn: "", endsOn: "", approved: true, legacy: false };
+}
+
 function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>("cards");
+  const [setIdx, setSetIdx] = useState(() => Math.max(0, LAB_SETS.findIndex((x) => x.design === set?.design)));
+  const labS = labSet(setIdx, set);
   const [finish, setFinish] = useState<LookFinish>("chrome");
   const [view, setView] = useState<"lab" | "now">("lab");
   const [failed, setFailed] = useState(false);
-  const [opening, setOpening] = useState(false);
-  const [boxing, setBoxing] = useState(false);
+  const [opening, setOpening] = useState<CardSetInfo | null>(null);
+  const [boxing, setBoxing] = useState<CardSetInfo | null>(null);
   const [section, setSection] = useState(false);
+  const [holder, setHolder] = useState<CaseKind>("slab");
+  const [insert, setInsert] = useState<InsertType>("boom");
+  const [zoom, setZoom] = useState<{ spec: SetCardArtSpec; finish: LookFinish } | null>(null);
   useEffect(() => { setSection(cards3PreviewOn()); }, []);
   const [width, setWidth] = useState(300);
   const reduced = useReducedMotion();
   const gyro = useGyro(!reduced);
   const [who, setWho] = useState<SampleKey>("chase");
-  const spec = sampleSpec(set, finish, who);
+  const spec = sampleSpec(labS, finish, who);
   const info = LABEL[finish];
+  const insertFinish: LookFinish = INSERT_FINISHES.includes(finish) ? finish : "base";
+  const insertSpec: SetCardArtSpec = { ...sampleSpec(labS, insertFinish, who), cardType: insert };
 
   useEffect(() => {
-    const fit = () => setWidth(Math.max(220, Math.min(340, window.innerWidth - 88, Math.round((window.innerHeight - 330) / 1.4))));
+    const fit = () => setWidth(Math.max(200, Math.min(330, window.innerWidth - 96, Math.round((window.innerHeight - 380) / 1.4))));
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
@@ -228,74 +269,146 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
   const seg = (v: "lab" | "now", label: string) => (
     <button type="button" onClick={() => setView(v)} aria-pressed={view === v} className={`h-9 flex-1 rounded-full text-[12px] font-bold uppercase tracking-wide ${view === v ? "bg-primary text-primary-foreground" : "text-white/60"}`}>{label}</button>
   );
+  const chip = (on: boolean) => `h-9 shrink-0 rounded-full px-3.5 text-[12px] font-bold uppercase tracking-wide ${on ? "bg-white text-black" : "bg-white/10 text-white/70"}`;
+  const row = "-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+  const finishRow = (list: readonly LookFinish[]) => (
+    <div className={row}>
+      {list.map((f) => (<button key={f} type="button" onClick={() => setFinish(f)} aria-pressed={finish === f} className={chip(finish === f)}>{LABEL[f].name}</button>))}
+    </div>
+  );
+  const fullScene = tab === "binder" || tab === "shelf" || tab === "moments";
   return createPortal(
-    <div className="fixed inset-0 z-[115] flex flex-col overflow-y-auto text-white" role="dialog" aria-modal="true" aria-label="Look Lab">
+    <div className="fixed inset-0 z-[115] flex flex-col overflow-y-auto text-white" role="dialog" aria-modal="true" aria-label="Look Lab" style={{ WebkitUserSelect: "none", userSelect: "none", WebkitTouchCallout: "none" }}>
       <div aria-hidden className="fixed inset-0 bg-[#07080c]" />
       <div aria-hidden className="pointer-events-none fixed inset-0" style={{ background: "radial-gradient(70% 45% at 50% 30%, rgba(255,226,170,0.10), transparent 70%)" }} />
-      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-[max(1.5rem,var(--safe-bottom))] pt-[max(1rem,var(--safe-top))]">
+      <div className={`relative mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-[max(1rem,var(--safe-top))] ${fullScene ? "" : "pb-[max(1.5rem,var(--safe-bottom))]"}`}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Site Admin only</p>
             <p className="font-display text-3xl uppercase leading-none">Look Lab</p>
-            <p className="mt-1 text-[12px] text-white/60">A test of the Cards 3.0 look on a sample card. Nothing here is live.</p>
+            <p className="mt-1 text-[12px] text-white/60">Cards 3.0 on made-up cards. Nothing here is live.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close Look Lab" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
         </div>
 
-        <div className="mt-3 flex gap-1 rounded-full bg-white/10 p-1">
-          {seg("lab", "3.0 test")}
-          {seg("now", "Live now")}
+        <div className={row}>
+          {TABS.map((t) => (<button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={tab === t.key} className={`h-9 shrink-0 rounded-full px-3.5 text-[12px] font-bold uppercase tracking-wide ${tab === t.key ? "bg-primary text-primary-foreground" : "bg-white/10 text-white/70"}`}>{t.label}</button>))}
         </div>
-
-        <div className="flex flex-1 items-center justify-center py-5">
-          {opening || boxing ? null : view === "lab" && !failed ? (
-            <LabCard key={`${finish}-${who}`} spec={spec} finish={finish} width={width} live={!reduced} onFail={() => setFailed(true)} />
-          ) : view === "lab" ? (
-            <p className="max-w-[260px] text-center text-sm text-white/70">This device couldn't draw the test look. The live cards are not affected.</p>
-          ) : (
-            <LiveCard key={`now-${finish}-${who}`} kind="set" spec={spec} width={width} />
-          )}
-        </div>
-
-        <div className="text-center">
-          <p className="font-display text-2xl uppercase leading-none">{view === "lab" ? info.name : info.was}</p>
-          <p className="mt-1 text-[12px] text-white/60">{view === "lab" ? info.note : `What ${info.was} looks like in the app today.`}</p>
-        </div>
-
-        <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {LOOK_FINISHES.map((f) => (
-            <button key={f} type="button" onClick={() => setFinish(f)} aria-pressed={finish === f} className={`h-9 shrink-0 rounded-full px-3.5 text-[12px] font-bold uppercase tracking-wide ${finish === f ? "bg-white text-black" : "bg-white/10 text-white/70"}`}>
-              {LABEL[f].name}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-2 flex items-center gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-white/40">Sample</span>
-          {SAMPLES.map((p) => (
-            <button key={p.key} type="button" onClick={() => setWho(p.key)} aria-pressed={who === p.key} className={`h-8 rounded-full px-3 text-[11px] font-bold uppercase tracking-wide ${who === p.key ? "bg-primary text-primary-foreground" : "bg-white/10 text-white/70"}`}>{p.label}</button>
-          ))}
-        </div>
-
-        {gyro === "needs-tap" && (
-          <button type="button" onClick={() => void requestGyro()} className="mt-3 h-10 rounded-full border border-primary/60 text-[12px] font-bold uppercase tracking-wide text-primary">Tilt with my phone</button>
+        {tab !== "shelf" && tab !== "moments" && (
+          <div className={row}>
+            <span className="flex shrink-0 items-center text-[10px] font-bold uppercase tracking-widest text-white/40">Set</span>
+            {LAB_SETS.map((x, i) => (
+              <button key={x.design} type="button" onClick={() => setSetIdx(i)} aria-pressed={setIdx === i} className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold uppercase tracking-wide ${setIdx === i ? "bg-white text-black" : "bg-white/10 text-white/70"}`}>
+                <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: x.color }} />{x.name}
+              </button>
+            ))}
+          </div>
         )}
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => setOpening(true)} className="h-11 rounded-full bg-primary text-[13px] font-bold uppercase tracking-wide text-primary-foreground">Test a pack</button>
-          <button type="button" onClick={() => setBoxing(true)} className="h-11 rounded-full bg-primary text-[13px] font-bold uppercase tracking-wide text-primary-foreground">Test a box</button>
-        </div>
-        {opening && <OpeningLab set={set} onClose={() => setOpening(false)} />}
-        {boxing && <BoxLab set={set} onClose={() => setBoxing(false)} />}
-        <button type="button" onClick={() => { const next = !section; setCards3Preview(next); setSection(next); }} aria-pressed={section} className={`mt-2 flex h-11 items-center justify-between rounded-full px-4 text-[12px] font-bold uppercase tracking-wide ${section ? "bg-white text-black" : "bg-white/10 text-white/80"}`}>
-          <span>New Cards section (only you)</span><span>{section ? "On" : "Off"}</span>
-        </button>
+        {tab === "cards" && (
+          <>
+            <div className="mt-2 flex gap-1 rounded-full bg-white/10 p-1">
+              {seg("lab", "3.0 test")}
+              {seg("now", "Live now")}
+            </div>
+            <div className="flex flex-1 items-center justify-center py-5">
+              {opening || boxing ? null : view === "lab" && !failed ? (
+                <LabCard key={`${finish}-${who}-${setIdx}`} spec={spec} finish={finish} width={width} live={!reduced} onFail={() => setFailed(true)} />
+              ) : view === "lab" ? (
+                <p className="max-w-[260px] text-center text-sm text-white/70">This device couldn't draw the test look. The live cards are not affected.</p>
+              ) : (
+                <LiveCard key={`now-${finish}-${who}`} kind="set" spec={{ ...spec, design: set?.design ?? spec.design }} width={width} />
+              )}
+            </div>
+            <div className="text-center">
+              <p className="font-display text-2xl uppercase leading-none">{view === "lab" ? `${labS.name} · ${info.name}` : info.was}</p>
+              <p className="mt-1 text-[12px] text-white/60">{view === "lab" ? info.note : `What ${info.was} looks like in the app today.`}</p>
+            </div>
+            {finishRow(LOOK_FINISHES)}
+            <div className="mt-2 flex items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-white/40">Sample</span>
+              {SAMPLES.map((p) => (
+                <button key={p.key} type="button" onClick={() => setWho(p.key)} aria-pressed={who === p.key} className={`h-8 rounded-full px-3 text-[11px] font-bold uppercase tracking-wide ${who === p.key ? "bg-primary text-primary-foreground" : "bg-white/10 text-white/70"}`}>{p.label}</button>
+              ))}
+            </div>
+            {gyro === "needs-tap" && (
+              <button type="button" onClick={() => void requestGyro()} className="mt-3 h-10 rounded-full border border-primary/60 text-[12px] font-bold uppercase tracking-wide text-primary">Tilt with my phone</button>
+            )}
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setOpening(labS)} className="h-11 rounded-full bg-primary text-[13px] font-bold uppercase tracking-wide text-primary-foreground">Open a {labS.name} pack</button>
+              <button type="button" onClick={() => setBoxing(labS)} className="h-11 rounded-full bg-primary text-[13px] font-bold uppercase tracking-wide text-primary-foreground">Break a box</button>
+            </div>
+            <button type="button" onClick={() => { const next = !section; setCards3Preview(next); setSection(next); }} aria-pressed={section} className={`mt-2 flex h-11 items-center justify-between rounded-full px-4 text-[12px] font-bold uppercase tracking-wide ${section ? "bg-white text-black" : "bg-white/10 text-white/80"}`}>
+              <span>New Cards section (only you)</span><span>{section ? "On" : "Off"}</span>
+            </button>
+            <div className="mt-4 space-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] leading-relaxed text-white/65">
+              <p><span className="font-semibold text-white">Drag the card or tilt your phone.</span> Switch sets above: every set is its own design now (frame, number, type, skyline, back, pack and box), and every card prints its 3.0 finish name.</p>
+              <p><span className="font-semibold text-white">The opening</span> runs in the Break Room. Tear the pack with your finger, read the edges, and watch for the tell before a big card. Turn Sound on in Cards settings to hear it.</p>
+              <p>The other tabs: Cases (top loader, one-touch, slab), Inserts (die-cut), Binder, the store Shelf and the Moments wall. Nothing is spent or added anywhere.</p>
+            </div>
+          </>
+        )}
 
-        <div className="mt-4 space-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] leading-relaxed text-white/65">
-          <p><span className="font-semibold text-white">Drag the card or tilt your phone.</span> Switch between 3.0 test and Live now to compare the same card.</p>
-          <p><span className="font-semibold text-white">What changed:</span> the haze is gone so the print stays sharp, a band of light travels across the card, the number, frame and seals are stamped metal, and the card has a real edge (white, black or gold core). Each finish has its own note above.</p>
-          <p><span className="font-semibold text-white">Not in this test yet:</span> inserts, the set redesigns and cases. The pack and box tests use made-up packs: nothing is spent or added. The New Cards section switch changes the Cards screens for you on this device only; close the lab to see it. The finish name printed on the card is still the old one.</p>
-        </div>
+        {tab === "cases" && (
+          <>
+            <div className="flex flex-1 items-center justify-center py-8">
+              {!failed && <LabCard key={`case-${holder}-${finish}-${who}-${setIdx}`} spec={spec} finish={finish} width={Math.round(width * 0.82)} live={!reduced} holder={holder} onFail={() => setFailed(true)} />}
+            </div>
+            <div className="text-center">
+              <p className="font-display text-2xl uppercase leading-none">{CASE_LABEL[holder]}</p>
+              <p className="mt-1 text-[12px] text-white/60">{holder === "slab" ? "Sealed with a grade label: set, player, finish and serial." : holder === "onetouch" ? "Thick acrylic, a black gasket and a magnetic seam." : holder === "toploader" ? "Rigid and clear, open at the top." : "No holder."}</p>
+            </div>
+            <div className={row}>
+              {CASES.map((k) => (<button key={k} type="button" onClick={() => setHolder(k)} aria-pressed={holder === k} className={chip(holder === k)}>{CASE_LABEL[k]}</button>))}
+            </div>
+            {finishRow(LOOK_FINISHES)}
+          </>
+        )}
+
+        {tab === "inserts" && (
+          <>
+            <div className="flex flex-1 items-center justify-center py-6">
+              {!failed && <LabCard key={`ins-${insert}-${insertFinish}-${who}-${setIdx}`} spec={insertSpec} finish={insertFinish} width={width} live={!reduced} clip={dieCut(insert)} onFail={() => setFailed(true)} />}
+            </div>
+            <div className="text-center">
+              <p className="font-display text-2xl uppercase leading-none">{CARD_TYPE_LABEL[insert]} · die-cut</p>
+              <p className="mt-1 text-[12px] text-white/60">{CARD_TYPE_BLURB[insert]}</p>
+            </div>
+            <div className={row}>
+              {INSERTS.map((k) => (<button key={k} type="button" onClick={() => setInsert(k)} aria-pressed={insert === k} className={chip(insert === k)}>{CARD_TYPE_LABEL[k]}</button>))}
+            </div>
+            {finishRow(INSERT_FINISHES)}
+          </>
+        )}
+
+        {tab === "binder" && (
+          <div className="relative -mx-4 mt-2 min-h-[560px] flex-1">
+            <BinderMount set={setIdx} color={labS.color} onOpen={(slot) => setZoom({ spec: slot.spec, finish: slot.finish })} />
+          </div>
+        )}
+
+        {tab === "shelf" && (
+          <div className="relative -mx-4 mt-2 min-h-[560px] flex-1">
+            <ShelfMount onPick={(i, kind) => { const x = labSet(i, set); setSetIdx(i); if (kind === "pack") setOpening(x); else setBoxing(x); }} />
+            <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[11px] font-semibold uppercase tracking-wide text-white/60">Tap a pack to open it · tap a box to break it</p>
+          </div>
+        )}
+
+        {tab === "moments" && (
+          <div className="relative -mx-4 mt-2 min-h-[600px] flex-1">
+            <MomentsMount />
+          </div>
+        )}
+
+        {opening && <OpeningLab set={opening} onClose={() => setOpening(null)} />}
+        {boxing && <BoxLab set={boxing} onClose={() => setBoxing(null)} />}
+        {zoom && (
+          <div className="fixed inset-0 z-[117] flex flex-col items-center justify-center gap-4 bg-black/85 px-4" role="dialog" aria-modal="true" aria-label="Card">
+            <LabCard key={`zoom-${zoom.spec.name}-${zoom.finish}`} spec={zoom.spec} finish={zoom.finish} width={width} live={!reduced} holder="toploader" onFail={() => setZoom(null)} />
+            <p className="font-display text-2xl uppercase leading-none">{zoom.spec.name} · {LABEL[zoom.finish].name}</p>
+            <button type="button" onClick={() => setZoom(null)} className="h-11 w-40 rounded-full bg-white/10 text-[13px] font-bold uppercase tracking-wide">Back to binder</button>
+          </div>
+        )}
       </div>
     </div>,
     document.body,
