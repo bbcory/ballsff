@@ -1,0 +1,264 @@
+/**
+ * Look Lab — Site Admin only. A test bench for the Cards 3.0 look: one sample
+ * Set Card drawn two ways, the look that's live today and the layered test look
+ * (card-gl.ts drawFoilLab), so the two can be judged on a real phone before
+ * anything changes for members. Nothing here reads or writes data, and no
+ * member screen draws with the test look.
+ */
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Sparkles, X } from "lucide-react";
+
+import { CARD_H, CARD_W, type SetCardArtSpec } from "@/lib/card-art";
+import { drawFoilLab, livePixels, LAB_FINISHES, type LabFinish } from "@/lib/card-gl";
+import { drawSetPrint, setMasks } from "@/lib/card-print";
+import { PRINT_RUN, type CardSetInfo, type Finish } from "@/lib/packs";
+import { gyroOn, gyroTilt, requestGyro, useGyro } from "./card-motion";
+import { useReducedMotion } from "./card-art-view";
+import { LiveCard } from "./live-card";
+
+/** The finish each test look would replace. */
+const NOW: Record<LabFinish, Finish> = { base: "base", chrome: "holo", prism: "refractor", etch: "ice", gold: "goldfoil", apex: "super" };
+const LABEL: Record<LabFinish, { name: string; was: string; note: string }> = {
+  base: { name: "Base", was: "Base", note: "Matte paper. Gloss only on the number, frame and seals." },
+  chrome: { name: "Chrome", was: "Holo", note: "Mirror stock under the ink. No rainbow, a light slides across." },
+  prism: { name: "Prism", was: "Refractor", note: "Chrome, with color only inside the band of light." },
+  etch: { name: "Etch", was: "Cracked Ice", note: "Team-color foil with cut pinstripes that light up in turn." },
+  gold: { name: "Gold", was: "Gold Foil", note: "Brushed gold stock, polished gold number and frame." },
+  apex: { name: "Apex", was: "Superfractor", note: "A gold spiral cut from the number outward." },
+};
+type Core = "white" | "black" | "gold";
+const CORE: Record<LabFinish, Core> = { base: "white", chrome: "white", prism: "white", etch: "black", gold: "gold", apex: "gold" };
+const CORE_COLORS: Record<Core, [string, string]> = { white: ["#f4f1e8", "#d6d1c3"], black: ["#141418", "#2c2c33"], gold: ["#f1d27a", "#a67c1f"] };
+
+function sampleSpec(set: CardSetInfo | null, finish: LabFinish): SetCardArtSpec {
+  const now = NOW[finish];
+  const run = PRINT_RUN[now] ?? null;
+  return {
+    design: set?.design ?? "pinstripe",
+    setName: set?.name ?? "Genesis",
+    setNumber: set?.number ?? 1,
+    setColor: set?.color ?? "#ff7a1a",
+    sport: "nfl",
+    name: "Ja'Marr Chase",
+    position: "WR",
+    team: "CIN",
+    opponent: "BAL",
+    jersey: "1",
+    teamColor: "#fb4f14",
+    gameDate: "2026-11-08",
+    finalScore: "W 34-27",
+    statLine: { rec: 11, rec_yd: 161, rec_td: 2 },
+    bbScore: 94.2,
+    finish: now,
+    serial: run ? 17 : null,
+    printRun: run,
+    stamps: ["rec150"],
+    cardType: "base",
+  };
+}
+
+/** The sample card with the test look: drag it, tilt the phone, or let it sway. */
+function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; finish: LabFinish; width: number; live: boolean; onFail: () => void }) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const tiltRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const specKey = JSON.stringify(spec);
+  const radius = width * 0.056;
+  const core = CORE[finish];
+  const layers = core === "white" ? 5 : 9;
+
+  useEffect(() => {
+    const target = canvasRef.current;
+    if (!target) return;
+    const [pw, ph] = livePixels(width);
+    const tc = spec.teamColor ?? "";
+    const team = /^#[0-9a-f]{6}$/i.test(tc) ? tc : "#2f6fd6";
+    const printKey = `lab:p:${specKey}`;
+    const maskKey = `lab:m:${specKey}`;
+    const print = () => {
+      const c = document.createElement("canvas");
+      c.width = CARD_W; c.height = CARD_H;
+      const g = c.getContext("2d");
+      if (g) drawSetPrint(g, spec);
+      return c;
+    };
+    const tilt = { x: 0.22, y: -0.12 };
+    const vel = { x: 0, y: 0 };
+    const goal = { x: 0.22, y: -0.12 };
+    const draw = (time: number) => drawFoilLab(target, pw, ph, { finish, tilt: [tilt.x, tilt.y], time, team }, printKey, print, maskKey, () => setMasks(spec));
+    const place = () => {
+      const el = tiltRef.current;
+      if (el) el.style.transform = `rotateY(${tilt.x * 22}deg) rotateX(${-tilt.y * 18}deg)`;
+      const sh = shadowRef.current;
+      if (sh) sh.style.transform = `translate(${-tilt.x * width * 0.07}px, ${width * 0.08 + tilt.y * width * 0.05}px) scale(${0.96 - Math.abs(tilt.x) * 0.03})`;
+    };
+    if (!draw(0)) { onFail(); return; }
+    place();
+    if (!live) return;
+
+    let dragging = false;
+    let stopped = false;
+    let raf = 0;
+    const t0 = performance.now();
+    let last = t0;
+    const frame = (now: number) => {
+      if (stopped) return;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const time = (now - t0) / 1000;
+      if (!dragging) {
+        if (gyroOn()) { const g = gyroTilt(); goal.x = g.x; goal.y = g.y; }
+        else { goal.x = Math.sin(time * 0.5) * 0.55; goal.y = Math.cos(time * 0.37) * 0.36; }
+      }
+      const k = dragging ? 60 : 22, c = 2 * Math.sqrt(k);
+      vel.x += (k * (goal.x - tilt.x) - c * vel.x) * dt;
+      vel.y += (k * (goal.y - tilt.y) - c * vel.y) * dt;
+      tilt.x += vel.x * dt; tilt.y += vel.y * dt;
+      if (!document.hidden) { draw(time); place(); }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+
+    const stage = stageRef.current;
+    let sx = 0, sy = 0, bx = 0, by = 0;
+    const down = (e: PointerEvent) => { dragging = true; sx = e.clientX; sy = e.clientY; bx = tilt.x; by = tilt.y; try { stage?.setPointerCapture(e.pointerId); } catch { /* ok */ } };
+    const move = (e: PointerEvent) => {
+      if (!dragging || !stage) return;
+      const r = stage.getBoundingClientRect();
+      goal.x = Math.max(-1, Math.min(1, bx + ((e.clientX - sx) / r.width) * 2.2));
+      goal.y = Math.max(-1, Math.min(1, by - ((e.clientY - sy) / r.height) * 2.2));
+    };
+    const up = () => { dragging = false; };
+    stage?.addEventListener("pointerdown", down);
+    stage?.addEventListener("pointermove", move);
+    stage?.addEventListener("pointerup", up);
+    stage?.addEventListener("pointercancel", up);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      stage?.removeEventListener("pointerdown", down);
+      stage?.removeEventListener("pointermove", move);
+      stage?.removeEventListener("pointerup", up);
+      stage?.removeEventListener("pointercancel", up);
+    };
+  }, [specKey, finish, width, live]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Give the canvas memory back when the card leaves (iOS holds it until the canvas is shrunk).
+  useEffect(() => {
+    const c = canvasRef.current;
+    return () => { if (c) { c.width = 1; c.height = 1; } };
+  }, []);
+
+  const [c0, c1] = CORE_COLORS[core];
+  return (
+    <div ref={stageRef} data-no-pull className="relative select-none" style={{ width, aspectRatio: "1000 / 1400", touchAction: live ? "none" : undefined }}>
+      {/* The shadow sits on the table and slides the other way as the card tilts. */}
+      <div ref={shadowRef} aria-hidden className="pointer-events-none absolute inset-[4%] bg-black/70 blur-xl" style={{ borderRadius: radius }} />
+      <div className="absolute inset-0" style={{ perspective: 1200 }}>
+        <div ref={tiltRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d", willChange: live ? "transform" : undefined }}>
+          {/* The card's body: thin sheets behind the face, so a tilt shows a real edge and its core. */}
+          {Array.from({ length: layers }, (_, i) => layers - i).map((z) => (
+            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: z === layers ? "#0c0c10" : z % 2 ? c0 : c1, borderRadius: radius }} />
+          ))}
+          <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" role="img" aria-label={`${spec.name} ${LABEL[finish].name} test card`} style={{ borderRadius: radius }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => void }) {
+  const [finish, setFinish] = useState<LabFinish>("chrome");
+  const [view, setView] = useState<"lab" | "now">("lab");
+  const [failed, setFailed] = useState(false);
+  const [width, setWidth] = useState(300);
+  const reduced = useReducedMotion();
+  const gyro = useGyro(!reduced);
+  const spec = sampleSpec(set, finish);
+  const info = LABEL[finish];
+
+  useEffect(() => {
+    const fit = () => setWidth(Math.max(220, Math.min(340, window.innerWidth - 88, Math.round((window.innerHeight - 330) / 1.4))));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+
+  if (typeof document === "undefined") return null;
+  const seg = (v: "lab" | "now", label: string) => (
+    <button type="button" onClick={() => setView(v)} aria-pressed={view === v} className={`h-9 flex-1 rounded-full text-[12px] font-bold uppercase tracking-wide ${view === v ? "bg-primary text-primary-foreground" : "text-white/60"}`}>{label}</button>
+  );
+  return createPortal(
+    <div className="fixed inset-0 z-[115] flex flex-col overflow-y-auto text-white" role="dialog" aria-modal="true" aria-label="Look Lab">
+      <div aria-hidden className="fixed inset-0 bg-[#07080c]" />
+      <div aria-hidden className="pointer-events-none fixed inset-0" style={{ background: "radial-gradient(70% 45% at 50% 30%, rgba(255,226,170,0.10), transparent 70%)" }} />
+      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-[max(1.5rem,var(--safe-bottom))] pt-[max(1rem,var(--safe-top))]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Site Admin only</p>
+            <p className="font-display text-3xl uppercase leading-none">Look Lab</p>
+            <p className="mt-1 text-[12px] text-white/60">A test of the Cards 3.0 look on a sample card. Nothing here is live.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close Look Lab" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
+        </div>
+
+        <div className="mt-3 flex gap-1 rounded-full bg-white/10 p-1">
+          {seg("lab", "3.0 test")}
+          {seg("now", "Live now")}
+        </div>
+
+        <div className="flex flex-1 items-center justify-center py-5">
+          {view === "lab" && !failed ? (
+            <LabCard key={finish} spec={spec} finish={finish} width={width} live={!reduced} onFail={() => setFailed(true)} />
+          ) : view === "lab" ? (
+            <p className="max-w-[260px] text-center text-sm text-white/70">This device couldn't draw the test look. The live cards are not affected.</p>
+          ) : (
+            <LiveCard key={`now-${finish}`} kind="set" spec={spec} width={width} />
+          )}
+        </div>
+
+        <div className="text-center">
+          <p className="font-display text-2xl uppercase leading-none">{view === "lab" ? info.name : info.was}</p>
+          <p className="mt-1 text-[12px] text-white/60">{view === "lab" ? info.note : `What ${info.was} looks like in the app today.`}</p>
+        </div>
+
+        <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {LAB_FINISHES.map((f) => (
+            <button key={f} type="button" onClick={() => setFinish(f)} aria-pressed={finish === f} className={`h-9 shrink-0 rounded-full px-3.5 text-[12px] font-bold uppercase tracking-wide ${finish === f ? "bg-white text-black" : "bg-white/10 text-white/70"}`}>
+              {LABEL[f].name}
+            </button>
+          ))}
+        </div>
+
+        {gyro === "needs-tap" && (
+          <button type="button" onClick={() => void requestGyro()} className="mt-3 h-10 rounded-full border border-primary/60 text-[12px] font-bold uppercase tracking-wide text-primary">Tilt with my phone</button>
+        )}
+
+        <div className="mt-4 space-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] leading-relaxed text-white/65">
+          <p><span className="font-semibold text-white">Drag the card or tilt your phone.</span> Switch between 3.0 test and Live now to compare the same card.</p>
+          <p><span className="font-semibold text-white">What changed:</span> the haze is gone so the print stays sharp, foil only lights up where the light crosses it, the number, frame and seals are stamped metal, and the card has a real edge (white, black or gold core).</p>
+          <p><span className="font-semibold text-white">Not in this test yet:</span> Stained Glass, Nebula, Molten, Black 1/1, inserts, the set redesigns, cases and pack opening. The finish name printed on the card is still the old one.</p>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** The Look Lab button shown to the site admin in the Packs tab. */
+export function LookLabEntry({ set }: { set: CardSetInfo | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-left" aria-label="Open Look Lab">
+        <span className="min-w-0">
+          <span className="block text-[11px] font-bold uppercase tracking-wide text-primary">Look Lab</span>
+          <span className="block truncate text-[11px] text-muted-foreground">Cards 3.0 test look. Only you can see this.</span>
+        </span>
+        <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+      </button>
+      {open && <LookLab set={set} onClose={() => setOpen(false)} />}
+    </>
+  );
+}

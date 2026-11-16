@@ -38,6 +38,7 @@ import { PACK_KINDS, PACK_KIND_LABEL, giftPackName, giftPackPromise, type GiftPa
 import { haptic } from "@/lib/haptics";
 import { PackArt, packSpec } from "./set-card-art";
 import { PackOpening, type PackResult } from "./pack-opening";
+import { LookLabEntry } from "./look-lab";
 import { BoxShelf } from "./box-shelf";
 import { openRarityGuide } from "./rarity-guide";
 import { AdminOddsSheet } from "./admin-odds";
@@ -360,6 +361,7 @@ export function PacksStore() {
   return (
     <div className="space-y-4">
       {isSiteAdmin && <AdminPackLimits set={set ?? null} />}
+      {isSiteAdmin && <LookLabEntry set={set ?? null} />}
       {set && typeTabs.length > 1 && (
         <div className="grid gap-1 rounded-2xl border border-border bg-surface-2/70 p-1" style={{ gridTemplateColumns: `repeat(${typeTabs.length}, minmax(0, 1fr))` }}>
           {typeTabs.map((t) => {

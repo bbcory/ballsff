@@ -990,3 +990,139 @@ export function livePixels(cssWidth: number): [number, number] {
   const w = Math.round(cssWidth * d);
   return [w, Math.round(w * 1.4)];
 }
+
+/* ------------------------------------------------------------- Look Lab */
+
+/**
+ * Cards 3.0 look test (Site Admin → Look Lab only). A second foil program for
+ * Set Cards that treats the card as layers: stock, ink, foil, raised parts and
+ * gloss. The print stays crisp, reflections travel across the card with the
+ * tilt, and color only shows inside the band of light. Compiled on first use
+ * and kept apart from the three live programs, so a device that can't build it
+ * loses nothing: drawFoilLab returns false and the caller shows the current card.
+ *   uFin 0 Base (paper + spot gloss) · 1 Chrome (mirror stock) · 2 Prism
+ *   (chrome + light-band rainbow) · 3 Etch (team-color foil, cut pinstripes) ·
+ *   4 Gold (brushed gold stock) · 5 Apex (gold spiral cut from the number).
+ */
+const FOIL_LAB = `${COMMON}
+uniform int uFin; uniform vec3 uTeam;
+uniform sampler2D uPrint; uniform sampler2D uMasks; // masks: R number, G number soft, B seals, A frame + name
+float hm(vec2 tc){vec4 m=texture(uMasks,tc);return m.g*1.0+m.a*0.35+m.b*0.5;}
+vec3 lightBand(vec3 R,float rough){vec3 e=env(R);e=e/(1.0+e*0.55);float l=lum(e);return mix(e,vec3(l),rough*0.5)*(1.0-rough*0.4);}
+void main(){
+ vec2 uv=gl_FragCoord.xy/uRes; vec2 asp=vec2(1.0,uRes.y/uRes.x); vec2 tc=vec2(uv.x,1.0-uv.y);
+ vec2 pc=(uv-0.5)*vec2(1.0,asp.y);
+ // The eye sees each part of the card from a slightly different angle, so a light slides across it.
+ vec3 V=normalize(vec3(uTilt.x*0.62-pc.x*0.42,uTilt.y*0.62-pc.y*0.42,1.0));
+ vec3 print=pow(texture(uPrint,tc).rgb,vec3(2.2)); vec4 M=texture(uMasks,tc);
+ vec2 e=vec2(1.6/uRes.x,1.6/uRes.y);
+ float gx=hm(tc+vec2(e.x,0.))-hm(tc-vec2(e.x,0.)), gy=hm(tc+vec2(0.,e.y))-hm(tc-vec2(0.,e.y));
+ vec3 N=normalize(vec3(-gx*7.0,gy*7.0,1.0));
+ float pl=lum(print);
+ // Colored inks are see-through over the stock; only near-black print (the skyline, the floor) hides it.
+ float ink=1.0-smoothstep(0.003,0.045,pl);
+ float raised=max(max(M.r,M.b),M.a);
+ float stockShow=(1.0-ink)*(1.0-raised);
+ vec3 pert=vec3(0.0); float groove=0.0; vec3 T=normalize(vec3(0.8,0.6,0.0));
+ if(uFin==3){float ln=abs(fract(tc.x*64.0)-0.5);groove=1.0-smoothstep(0.10,0.22,ln);pert.x=(groove-0.5)*0.34;T=vec3(1.0,0.0,0.0);}
+ else if(uFin==4){float br=hash1(vec2(floor(tc.x*uRes.x*0.9),7.0))-0.5;pert.x=br*0.16;}
+ else if(uFin==5){vec2 cq=pc-vec2(0.0,0.14);float ang=atan(cq.y,cq.x),r=length(cq);float ph=ang*22.0-r*48.0;vec2 gr=normalize(vec2(-sin(ang)*22.0/max(r,0.03)-cos(ang)*48.0,cos(ang)*22.0/max(r,0.03)-sin(ang)*48.0));groove=sin(ph);pert.xy=gr*groove*0.13;T=vec3(gr,0.0);}
+ vec3 Ns=normalize(N+pert*stockShow);
+ vec3 R=reflect(-V,Ns); vec3 Rn=reflect(-V,N);
+ float cNV=max(dot(N,V),0.0); float F=0.04+0.96*pow(1.0-cNV,5.0);
+ vec3 key=normalize(vec3(-0.45,0.65,0.6));
+ float dif=0.80+0.20*max(dot(N,key),0.0)/0.6;
+ vec3 col=print*dif;
+ vec3 silver=vec3(0.93,0.95,0.98), gold=vec3(1.0,0.80,0.40);
+ if(uFin==0){
+  // Paper: matte print, fine tooth, gloss only on the raised parts.
+  float tooth=(vnoise(tc*uRes*0.8)-0.5)*0.035; col*=1.0+tooth;
+  vec3 pg=env(Rn);pg=pg/(1.0+pg*0.5);col+=pg*raised*0.07;
+ } else {
+  vec3 stockCol=(uFin==4||uFin==5)?gold:(uFin==3?mix(silver,uTeam*1.5+0.08,0.72):silver);
+  float rough=uFin==4?0.5:(uFin==3?0.2:0.08);
+  vec3 lb=lightBand(R,rough);
+  // Ink over metal: the stock's reflection shows through the print, colored by it.
+  vec3 tintInk=print/max(pl,0.02); tintInk=mix(vec3(1.0),min(tintInk,vec3(2.6)),0.85);
+  float depth=0.30+0.70*smoothstep(0.0,0.5,pl);
+  vec3 metal=stockCol*tintInk*(lb*0.55*depth+0.03)+print*0.62;
+  if(uFin>=4) metal=stockCol*(lb*(0.34+pl*0.8)+0.05+pl*0.55)+print*gold*0.22;
+  col=mix(col*0.92,metal,stockShow*(uFin==3?0.9:0.94));
+  if(uFin==3){col*=1.0-groove*0.18*stockShow;}
+  if(uFin==2||uFin==5||uFin==3){
+   float b=max(max(lb.r,lb.g),lb.b); float gate=smoothstep(uFin==3?0.9:0.55,uFin==3?2.2:1.6,b);
+   float hx=dot(R,T)*(uFin==5?1.3:2.4)+dot(pc,vec2(0.9,0.5))*(uFin==5?0.6:1.4);
+   vec3 rb=hsv(fract(hx),uFin==2?0.85:0.6,1.0);
+   float amt=gate*stockShow*(uFin==2?0.9:(uFin==5?0.55:0.4));
+   col=mix(col,col*0.4+rb*b*(0.30+pl*0.8),amt);
+  }
+  // Raised foil: number, frame, name and seals are stamped in polished metal.
+  vec3 stampCol=(uFin==4||uFin==5)?gold:silver;
+  vec3 se=env(Rn);se=se/(1.0+se*0.3);vec3 stamp=stampCol*(se*0.95+0.10);
+  col=mix(col,mix(col,stamp,0.92),max(M.r,M.b));
+  col=mix(col,mix(col,stamp,0.85),M.a*(1.0-M.r));
+ }
+ // A clear coat over everything: one sharp reflection, and the card's cut edge catching light.
+ vec3 coat=env(Rn);coat=coat/(1.0+coat*0.5);col+=coat*F*(uFin==0?0.4:0.55);
+ float d=max(abs(uv.x-0.5),abs(uv.y-0.5)); float rimIn=smoothstep(0.485,0.5,d);
+ vec2 en=normalize(uv-0.5+1e-4); float lit=clamp(dot(en,normalize(vec2(-0.45-uTilt.x*0.6,0.65+uTilt.y*0.6)))*0.5+0.5,0.0,1.0);
+ col=mix(col,col*0.55+vec3(1.0)*lit*0.5,rimIn*0.6);
+ col+=(hash1(floor(uv*uRes*0.5))-0.5)*0.006;
+ col=aces(col*1.08); col=pow(col,vec3(1.0/2.2));
+ O=vec4(col,1.0);
+}`;
+
+const LAB_UNIFORMS = ["uRes", "uTilt", "uTime", "uSweep", "uFin", "uTeam", "uPrint", "uMasks"];
+let labFor: { shared: Shared; prog: Program | null } | undefined;
+
+function labProgram(s: Shared): Program | null {
+  if (labFor && labFor.shared === s) return labFor.prog;
+  let prog: Program | null = null;
+  try {
+    prog = program(s.gl, FOIL_LAB, LAB_UNIFORMS);
+    s.gl.useProgram(prog.prog);
+    const loc = s.gl.getAttribLocation(prog.prog, "a");
+    s.gl.enableVertexAttribArray(loc);
+    s.gl.vertexAttribPointer(loc, 2, s.gl.FLOAT, false, 0, 0);
+  } catch {
+    prog = null;
+  }
+  labFor = { shared: s, prog };
+  return prog;
+}
+
+/** Look Lab finishes, in the order of uFin. */
+export const LAB_FINISHES = ["base", "chrome", "prism", "etch", "gold", "apex"] as const;
+export type LabFinish = (typeof LAB_FINISHES)[number];
+
+export interface LabFrame {
+  finish: LabFinish;
+  tilt: [number, number];
+  time: number;
+  /** Team color, "#RRGGBB". */
+  team: string;
+}
+
+/** Draw a Set Card face with the Cards 3.0 test look. False when this device can't run it. */
+export function drawFoilLab(target: HTMLCanvasElement, w: number, h: number, frame: LabFrame, printKey: string, print: () => TextureSource, masksKey: string, masks: () => TextureSource): boolean {
+  const s = get();
+  if (!s || lost) return false;
+  const p = labProgram(s);
+  if (!p) return false;
+  const { gl } = s;
+  size(s, w, h);
+  gl.useProgram(p.prog);
+  const tp = texture(s, printKey, print);
+  const tm = texture(s, masksKey, masks);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tp); gl.uniform1i(p.u("uPrint"), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tm); gl.uniform1i(p.u("uMasks"), 1);
+  gl.uniform2f(p.u("uRes"), w, h);
+  gl.uniform2f(p.u("uTilt"), frame.tilt[0], frame.tilt[1]);
+  gl.uniform1f(p.u("uTime"), frame.time);
+  gl.uniform1f(p.u("uSweep"), -1);
+  gl.uniform1i(p.u("uFin"), LAB_FINISHES.indexOf(frame.finish));
+  gl.uniform3fv(p.u("uTeam"), hex3(frame.team));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  blit(s, target, w, h);
+  return true;
+}
