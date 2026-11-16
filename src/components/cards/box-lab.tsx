@@ -43,14 +43,14 @@ export function BoxLab({ set, onClose, inRoom }: { set: CardSetInfo | null; onCl
     const tilt = () => (gyroOn() ? gyroTilt() : null);
     if (mode === "box") {
       const box: BoxArtSpec = { ...pack, size: SIZE, hitLabel: "Stained Glass or better" };
-      inRoom?.onMood(0.5, color);
+      inRoom?.onMood(0.72, color);
       const scene = new BoxTable(root, { box, pack, packs, open: opened, setColor: color, tilt, onPick: (i) => { setOpened(true); setSlot(i); setMode("pack"); }, backdrop: inRoom ? "none" : "room" });
       return () => scene.destroy();
     }
     const cards = testPack(set, slot === hit ? "glass" : "random");
     cardsRef.current = cards;
     setStage("drop");
-    const table = new BreakTable(root, { pack, cards, setColor: color, tilt, onStage: setStage, backdrop: inRoom ? "none" : "room", onMood: inRoom?.onMood });
+    const table = new BreakTable(root, { pack, cards, setColor: color, tilt, onStage: setStage, backdrop: inRoom ? "none" : "room", onMood: inRoom?.onMood, onHit: inRoom?.onHit });
     tableRef.current = table;
     if (reduced) table.skip();
     return () => { tableRef.current = null; table.destroy(); };
@@ -70,15 +70,15 @@ export function BoxLab({ set, onClose, inRoom }: { set: CardSetInfo | null; onCl
   const body = (
     <div className={`${inRoom ? "absolute" : "fixed"} inset-0 z-[116] overflow-hidden text-white`} role="dialog" aria-modal="true" aria-label="Test box" data-no-pull data-no-tab-swipe>
       <div ref={rootRef} className={`absolute inset-0 ${inRoom ? "" : "bg-[#07080c]"}`} />
-      <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-[max(0.75rem,var(--safe-top))]">
+      <div className={`pointer-events-none absolute inset-x-0 top-0 px-3 ${inRoom ? "bg-gradient-to-b from-black/85 via-black/50 to-transparent pb-6 pt-2" : "pt-[max(0.75rem,var(--safe-top))]"}`}>
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Look Lab · test box</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-primary">{inRoom ? "Test box" : "Look Lab · test box"}</p>
           <div className="flex items-center gap-1.5">
             {mode === "pack" && stage !== "spread" && <button type="button" onClick={() => tableRef.current?.skip()} className={`${chip} bg-white/10`}>Skip</button>}
             <button type="button" onClick={onClose} aria-label="Close test box" className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
           </div>
         </div>
-        <div className="mt-2 flex items-center gap-2 rounded-2xl bg-black/45 px-3 py-2 text-[11px] font-semibold">
+        <div className={`flex items-center gap-2 rounded-2xl bg-black/45 px-3 text-[11px] font-semibold ${inRoom ? "mt-1.5 py-1.5" : "mt-2 py-2"}`}>
           <span className="font-display text-xl leading-none">{mode === "pack" ? left - 1 : left}</span>
           <span className="uppercase tracking-wide text-white/60">packs left</span>
           <span className="ml-auto truncate text-right text-white/80">{hits.length ? `Hits: ${hits.join(" · ")}` : "No hits yet"}</span>

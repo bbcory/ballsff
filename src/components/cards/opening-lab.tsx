@@ -74,7 +74,7 @@ export function testPack(set: CardSetInfo | null, best: Best): TableCard[] {
 }
 
 /** In the Card Room: draw inline over the room (no portal, no backdrop) and dim the room with onMood. */
-export interface InRoom { onMood: (dim: number, color: string) => void }
+export interface InRoom { onMood: (dim: number, color: string) => void; onHit?: ((color: string, strength: number) => void) | undefined }
 
 export function OpeningLab({ set, onClose, inRoom }: { set: CardSetInfo | null; onClose: () => void; inRoom?: InRoom | undefined }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -90,7 +90,7 @@ export function OpeningLab({ set, onClose, inRoom }: { set: CardSetInfo | null; 
     if (!root) return;
     const pack: PackArtSpec = { design: set?.design ?? "pinstripe", setName: set?.name ?? "Genesis", setNumber: set?.number ?? 1, setColor: set?.color ?? "#ff7a1a", tagline: set?.tagline ?? "", sport: "nfl", kind: "nfl_off" };
     setStage("drop");
-    const table = new BreakTable(root, { pack, cards: testPack(set, best), setColor: set?.color ?? "#ff7a1a", tilt: () => (gyroOn() ? gyroTilt() : null), onStage: setStage, backdrop: inRoom ? "none" : "room", onMood: inRoom?.onMood });
+    const table = new BreakTable(root, { pack, cards: testPack(set, best), setColor: set?.color ?? "#ff7a1a", tilt: () => (gyroOn() ? gyroTilt() : null), onStage: setStage, backdrop: inRoom ? "none" : "room", onMood: inRoom?.onMood, onHit: inRoom?.onHit });
     tableRef.current = table;
     if (reduced) table.skip();
     return () => { tableRef.current = null; table.destroy(); };
@@ -101,6 +101,20 @@ export function OpeningLab({ set, onClose, inRoom }: { set: CardSetInfo | null; 
   const body = (
     <div className={`${inRoom ? "absolute" : "fixed"} inset-0 z-[116] overflow-hidden text-white`} role="dialog" aria-modal="true" aria-label="Test opening" data-no-pull data-no-tab-swipe>
       <div ref={rootRef} className={`absolute inset-0 ${inRoom ? "" : "bg-[#07080c]"}`} />
+      {inRoom ? (
+        <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/85 via-black/50 to-transparent px-3 pb-6 pt-2">
+          <div className="flex items-center gap-1.5">
+            <div className="-ml-3 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pl-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {BEST.map((b) => (
+                <button key={b} type="button" onClick={() => { setBest(b); setRun((n) => n + 1); }} aria-pressed={best === b} className={`${chip} h-7 ${best === b ? "bg-white text-black" : "bg-white/10 text-white/70"}`}>{b === "random" ? "Real odds" : NAME[b]}</button>
+              ))}
+              {gyro === "needs-tap" && <button type="button" onClick={() => void requestGyro()} className={`${chip} h-7 border border-primary/60 text-primary`}>Tilt</button>}
+            </div>
+            {stage !== "spread" && <button type="button" onClick={() => tableRef.current?.skip()} className={`${chip} h-7 bg-white/15`}>Skip</button>}
+            <button type="button" onClick={onClose} aria-label="Close test opening" className="pointer-events-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15"><X className="h-4 w-4" /></button>
+          </div>
+        </div>
+      ) : (
       <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-[max(0.75rem,var(--safe-top))]">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Look Lab · test opening</p>
@@ -117,6 +131,7 @@ export function OpeningLab({ set, onClose, inRoom }: { set: CardSetInfo | null; 
         </div>
         {gyro === "needs-tap" && <button type="button" onClick={() => void requestGyro()} className={`${chip} mt-1 border border-primary/60 text-primary`}>Tilt with my phone</button>}
       </div>
+      )}
       {stage === "spread" && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex gap-2 px-4 pb-[max(1rem,var(--safe-bottom))]">
           <button type="button" onClick={() => setRun((n) => n + 1)} className="pointer-events-auto h-11 flex-1 rounded-full bg-primary text-[13px] font-bold uppercase tracking-wide text-primary-foreground">Open another</button>

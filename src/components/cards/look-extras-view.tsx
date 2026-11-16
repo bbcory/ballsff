@@ -102,7 +102,7 @@ export function RoomMount({ set }: { set: number }) {
   }));
   return (
     <div className="relative h-full w-full overflow-hidden rounded-none">
-      <CardRoomLazy key={set} data={data} onFail={() => setNote("This device couldn't draw the room.")} action={(st) => ({ sub: st === "table" ? "Open a test pack right here on the table." : st === "shelf" ? "Break a test box right here on the table." : "Made-up data in the lab. In Cards Home this opens the real screen.", primary: `Open ${STATION_LABEL[st]}`, onPrimary: () => setNote(`In Cards this opens ${STATION_LABEL[st]}.`), ...(st === "table" ? { opens: { label: "Open a test pack", kind: "pack" as const } } : st === "shelf" ? { opens: { label: "Break a test box", kind: "box" as const } } : {}) })} />
+      <CardRoomLazy key={set} data={data} onFail={() => setNote("This device couldn't draw the room.")} action={(st) => ({ sub: st === "table" ? "Open a test pack right here on the table." : st === "shelf" ? "Break a test box right here on the table." : "Made-up data in the lab. In Cards Home this opens the real screen.", primary: `Open ${STATION_LABEL[st]}`, onPrimary: () => setNote(`In Cards this opens ${STATION_LABEL[st]}.`), ...(st === "table" ? { opens: { label: "Open a test pack", kind: "pack" as const } } : st === "shelf" ? { opens: { label: "Break a test box", kind: "box" as const } } : st === "binder" ? { primary: "Open binder", extra: { label: "Trades · 2 waiting", onClick: () => setNote("In Cards this opens Trades.") } } : {}) })} />
       {note && <button type="button" onClick={() => setNote("")} className="absolute inset-x-6 top-3 rounded-full bg-black/70 px-3 py-2 text-center text-[12px] font-semibold text-white">{note}</button>}
     </div>
   );

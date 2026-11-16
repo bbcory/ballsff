@@ -20,6 +20,8 @@ export interface RoomAction {
   onPrimary: () => void;
   /** Open a test pack or box right here on the table (Cards 3.0 test opening). */
   opens?: { label: string; kind: "pack" | "box" } | undefined;
+  /** A second screen from the same spot (the desk: binder, then trades). */
+  extra?: { label: string; onClick: () => void } | undefined;
 }
 
 const HINT_KEY = "bb-room-hint";
@@ -37,10 +39,11 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
     setOpening(kind);
     hubRef.current?.setOpening(true);
     // let the camera settle over the mat and the lights go down before the pack lands
-    window.setTimeout(() => setOverlay(true), reduced ? 0 : 750);
+    window.setTimeout(() => setOverlay(true), reduced ? 0 : 1300);
   };
   const endOpening = () => { setOverlay(false); setOpening(null); hubRef.current?.setOpening(false); };
   const onMood = (dim: number, color: string) => hubRef.current?.setMood(dim, color);
+  const onHit = (color: string, strength: number) => hubRef.current?.pulse(color, strength);
 
   useEffect(() => {
     const root = ref.current;
@@ -78,7 +81,7 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
           <span className="rounded-full bg-black/65 px-4 py-2 text-[12px] font-bold uppercase tracking-wide text-white backdrop-blur">Tap anything in the room</span>
         </div>
       )}
-      {opening && overlay && (opening === "pack" ? <OpeningLab set={set} inRoom={{ onMood }} onClose={endOpening} /> : <BoxLab set={set} inRoom={{ onMood }} onClose={endOpening} />)}
+      {opening && overlay && (opening === "pack" ? <OpeningLab set={set} inRoom={{ onMood, onHit }} onClose={endOpening} /> : <BoxLab set={set} inRoom={{ onMood, onHit }} onClose={endOpening} />)}
       {station && act && !opening && (
         <div className="absolute inset-x-3 bottom-3 rounded-2xl border border-white/15 bg-black/75 p-3 text-white shadow-2xl backdrop-blur-md">
           <div className="flex items-center gap-2">
@@ -96,6 +99,11 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
           <button type="button" onClick={act.onPrimary} className={`mt-2 flex h-11 w-full items-center justify-center gap-1 rounded-full text-[13px] font-bold uppercase tracking-wide ${act.opens ? "bg-white/10 text-white" : "bg-primary text-primary-foreground"}`}>
             {act.primary} <ChevronRight className="h-4 w-4" />
           </button>
+          {act.extra && (
+            <button type="button" onClick={act.extra.onClick} className="mt-2 flex h-11 w-full items-center justify-center gap-1 rounded-full bg-white/10 text-[13px] font-bold uppercase tracking-wide text-white">
+              {act.extra.label} <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
         </div>
       )}
     </div>

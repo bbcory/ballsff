@@ -55,6 +55,8 @@ export interface TableOptions {
   backdrop?: "room" | "none" | undefined;
   /** How dark the room should be (0…1) and the color the light on the mat takes, as the opening plays. */
   onMood?: ((dim: number, color: string) => void) | undefined;
+  /** Over the Card Room: a good card landed (strength 1–3) — the room flashes its color. */
+  onHit?: ((color: string, strength: number) => void) | undefined;
 }
 
 type Core = "white" | "black" | "gold";
@@ -551,7 +553,8 @@ export class BreakTable {
     this.darkEl.style.opacity = String(dim);
     // Over the Card Room: the room's own lights follow, tinted by the card on its way.
     if (this.opts.onMood) {
-      const room = 0.5 + dim * 0.5;
+      // the room stays dark (lamp only) the whole time; a tell takes it the rest of the way
+      const room = 0.8 + dim * 0.2;
       const color = this.focus && !this.focus.card.paint && (this.fx.progress(t) >= 0 || this.focus.landed) ? GLOW[this.focus.card.finish] : this.opts.setColor;
       if (Math.abs(room - this.lastMood) > 0.01 || color !== this.lastMoodColor) { this.lastMood = room; this.lastMoodColor = color; this.opts.onMood(room, color); }
     }
@@ -687,6 +690,7 @@ export class BreakTable {
     c.pose.ry = 0;
     this.fx.stop();
     if (wgt >= 1) sting(Math.min(3, wgt) as 1 | 2 | 3);
+    if (wgt >= 1 && !c.card.paint) this.opts.onHit?.(GLOW[c.card.finish], Math.min(3, wgt));
     else cardTap(0.6);
     haptic(wgt >= 2 ? "success" : wgt ? "medium" : "light");
     if (wgt >= 2) this.after(0.18, () => haptic("success"));

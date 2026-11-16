@@ -30,7 +30,7 @@ import type { RoomAction } from "./room/room-view";
 
 const ROOM_KEY = "bb-cards-room";
 type CardView = "packs" | "locker" | "drops" | "rankings" | "binder" | "trades";
-const STATION_VIEW: Record<Exclude<Station, "board" | "teams">, CardView> = { table: "packs", case: "locker", shelf: "packs", moments: "drops", tv: "rankings", binder: "binder", mail: "trades" };
+const STATION_VIEW: Record<Exclude<Station, "board" | "teams">, CardView> = { table: "packs", case: "locker", shelf: "packs", moments: "drops", tv: "rankings", binder: "binder" };
 
 /** The room fills the screen from where it starts down to the tab bar. */
 function RoomFrame({ children }: { children: ReactNode }) {
@@ -123,8 +123,7 @@ export function CardsHome() {
         case "shelf": return { sub: "Packs and boxes from the store.", primary: "Shop packs & boxes", onPrimary: () => go(v), opens: { label: "Test a 3.0 box here", kind: "box" } };
         case "moments": return { sub: live0 ? `${live0} Moment${live0 === 1 ? " is" : "s are"} open to claim.` : "The latest Moment drops, framed.", primary: live0 ? "Claim the live Moment" : "See Moment drops", onPrimary: () => go(v) };
         case "tv": return { sub: "The best binders in the app, live.", primary: "Full rankings", onPrimary: () => go(v) };
-        case "binder": return { sub: "Your Set Cards, nine to a page.", primary: "Open your binder", onPrimary: () => go(v) };
-        case "mail": return { sub: incoming0 ? `${incoming0} trade offer${incoming0 === 1 ? "" : "s"} waiting.` : "No offers waiting.", primary: incoming0 ? "See offers" : "Open trades", onPrimary: () => go(v) };
+        case "binder": return { sub: incoming0 ? `Your binder, and ${incoming0} trade offer${incoming0 === 1 ? "" : "s"} in the mailbox.` : "Your binder and your trades.", primary: "Open your binder", onPrimary: () => go(v), extra: { label: incoming0 ? `Trades · ${incoming0} waiting` : "Trades", onClick: () => go("trades") } };
       }
     };
     return (
