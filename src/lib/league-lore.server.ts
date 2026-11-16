@@ -22,7 +22,7 @@ export interface Raw {
   tradeRows: LoreRosterRow[];
   sport: string;
   /** The app's own season (no roster rows): weekly league points for drafted players, for History → Drafts. */
-  draftWeekly?: { season: number; lastWeek: number; pts: Map<string, Record<number, number>> } | undefined;
+  draftWeekly?: import("./draft-journey").WeeklySeason | undefined;
 }
 
 export async function gather(leagueId: string): Promise<Raw> {
@@ -212,6 +212,42 @@ export async function gather(leagueId: string): Promise<Raw> {
         pts.set(loreId, wk);
       }
       draftWeekly = { season: yr, lastWeek: done, pts };
+      // Who has each drafted player today, and the week he got there.
+      const uuidToLore = new Map([...draftUuid].map(([l, u]) => [u, l]));
+      const { data: spots } = await a.from("roster_spots").select("team_id, player_id, acquisition, acquired_at").eq("league_id", leagueId).in("player_id", [...draftUuid.values()]);
+      const { weekForDate } = await import("./season-week");
+      const now = new Map<string, string>(), since = new Map<string, number>();
+      for (const s of spots ?? []) {
+        const l = uuidToLore.get(s.player_id);
+        if (!l) continue;
+        now.set(l, s.team_id);
+        if (s.acquisition !== "draft" && s.acquired_at) since.set(l, Math.min(done + 1, weekForDate(yr, new Date(s.acquired_at))));
+      }
+      draftWeekly.now = now; draftWeekly.since = since;
+      // ESPN-linked league: ESPN's own weekly rosters say exactly who had whom each week.
+      try {
+        const { historySource, historyJson } = await import("./espn-history.server");
+        const source = await historySource(a, leagueId);
+        const { data: cred } = await a.from("league_espn_credentials").select("swid, espn_s2").eq("league_id", leagueId).maybeSingle();
+        const cookie = cred ? `SWID=${cred.swid}; espn_s2=${cred.espn_s2}` : null;
+        const { mapEspnTeams } = await import("./espn-import.server");
+        const linked = await mapEspnTeams(leagueId).then((m: any) => m.map as Map<number, string>).catch(() => new Map<number, string>());
+        const teamOf = (id: number) => fr.get(`${yr}:${id}`) ?? linked.get(id) ?? null;
+        const weeks = Array.from({ length: done }, (_, i) => i + 1);
+        const owners = new Map<string, Record<number, string | null>>();
+        for (const l of draftUuid.keys()) owners.set(l, {});
+        for (let i = 0; i < weeks.length; i += 6) {
+          const got = await Promise.all(weeks.slice(i, i + 6).map((w) => historyJson(source, yr, `view=mRoster&scoringPeriodId=${w}`, cookie).then((d) => ({ w, d }))));
+          for (const { w, d } of got) {
+            const held = new Map<string, string | null>();
+            for (const t of (d.teams ?? []) as any[]) for (const e of t.roster?.entries ?? []) held.set(String(e.playerId), teamOf(Number(t.id)));
+            // An empty week or a team we can't place would read as drops: leave that week out.
+            if (!held.size) continue;
+            for (const [l, rec] of owners) { const t = held.get(l); if (t !== null) rec[w] = t ?? null; }
+          }
+        }
+        draftWeekly.owners = owners;
+      } catch { /* not linked to ESPN: trades plus today's roster */ }
     } catch { /* boards still list; numbers stay empty */ }
   }
   const out = new Map<string, Raw["teams"][number]>();

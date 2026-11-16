@@ -14,6 +14,23 @@ export interface JourneyStep {
   to: string | null;
   /** For a trade: what the old team got back. */
   got?: string[] | undefined;
+  /** The week isn't known (a move seen only in today's roster). */
+  approx?: boolean | undefined;
+}
+
+/** The app's own season, which has no imported weekly rosters. */
+export interface WeeklySeason {
+  season: number;
+  /** Last finished week. */
+  lastWeek: number;
+  /** League points by player by week. */
+  pts: Map<string, Record<number, number>>;
+  /** Who had each player each week (from ESPN's weekly rosters); null = unrostered. */
+  owners?: Map<string, Record<number, string | null>> | undefined;
+  /** Who has each drafted player right now; a player missing here is unrostered. */
+  now?: Map<string, string> | undefined;
+  /** The week the current owner picked him up, when known. */
+  since?: Map<string, number> | undefined;
 }
 
 export interface PpgLine { games: number; pts: number; ppg: number | null }
@@ -31,8 +48,10 @@ export interface DraftJourney {
   after: (PpgLine & { kind: "trade" | "moved" | "dropped" }) | null;
   best: { week: number; pts: number } | null;
   path: JourneyStep[];
-  /** Who had him at the end of the draft season; null = no one (free agent). */
+  /** Who had him at the end of the draft season (or right now, for the current season); null = no one. */
   endTeam: string | null;
+  /** The draft season is still being played. */
+  current: boolean;
   keptSeasons: number;
 }
 
@@ -53,7 +72,7 @@ export function draftJourneys(
   rows: LoreRosterRow[],
   trades: LoreTrade[],
   /** Seasons with no roster rows (the app's own current season): weekly points by player. */
-  weekly?: { season: number; lastWeek: number; pts: Map<string, Record<number, number>> },
+  weekly?: WeeklySeason,
 ): DraftJourney[] {
   const rowsBy = new Map<string, LoreRosterRow[]>();
   const maxWeek = new Map<number, number>();
@@ -87,16 +106,25 @@ export function draftJourneys(
     }
     const out = [...per.values()];
     const w = weekly?.pts.get(player);
-    if (weekly && w && draftSeason <= weekly.season) {
-      // Owner each week from the draft team plus trades (no roster rows for this season).
+    if (weekly && (w || weekly.owners?.has(player)) && draftSeason <= weekly.season) {
+      // Owner each week: ESPN's weekly rosters when we have them, otherwise the draft team
+      // plus trades, corrected by today's roster (a pickup from the week it happened).
       const moves = tradesOf(player).filter((t) => t.season === weekly.season);
       const startOwner = draftSeason === weekly.season ? draftTeam : null;
+      const seen = weekly.owners?.get(player);
+      const nowTeam = weekly.now ? weekly.now.get(player) ?? null : undefined;
+      let afterTrades = startOwner;
+      for (const m of moves) afterTrades = m.to;
+      const since = weekly.since?.get(player);
       for (let wk = 1; wk <= weekly.lastWeek; wk++) {
-        const v = w[wk];
-        if (typeof v !== "number") continue;
-        let owner = startOwner;
-        for (const m of moves) if (m.week <= wk) owner = m.to;
-        out.push({ season: weekly.season, week: wk, period: 0, team: owner, pts: v, started: false });
+        let owner: string | null;
+        if (seen && wk in seen) owner = seen[wk] ?? null;
+        else {
+          owner = startOwner;
+          for (const m of moves) if (m.week <= wk) owner = m.to;
+          if (nowTeam !== undefined && nowTeam !== afterTrades && nowTeam && since && wk >= since) owner = nowTeam;
+        }
+        out.push({ season: weekly.season, week: wk, period: 0, team: owner, pts: w?.[wk] ?? 0, started: false });
       }
     }
     out.sort(order);
@@ -148,7 +176,13 @@ export function draftJourneys(
       const used = new Set<number>();
       let prev: Unit | null = null;
       let cur: string | null = p.team;
+      const isWeekly = !!weekly && weekly.season === season && weekly.pts.has(p.player);
       for (const u of all) {
+        // Weekly seasons list unrostered weeks too (team null): that's a drop.
+        if (isWeekly && u.season === season && u.team === null && cur !== null) {
+          path.push({ season: u.season, week: u.week, kind: "dropped", from: cur, to: null });
+          cur = null; prev = u; continue;
+        }
         if (u.team !== cur && u.team) {
           const ti = trs.findIndex((t, i) => !used.has(i) && t.season === u.season && t.to === u.team && Math.abs(t.week - u.week) <= 1);
           if (ti >= 0) { used.add(ti); const t = trs[ti]!; path.push({ season: t.season, week: t.week, kind: "trade", from: t.from, to: t.to, got: t.got }); }
@@ -161,16 +195,29 @@ export function draftJourneys(
         prev = u;
       }
       trs.forEach((t, i) => { if (!used.has(i)) { path.push({ season: t.season, week: t.week, kind: "trade", from: t.from, to: t.to, got: t.got }); } });
-      // Dropped and not picked back up before the season ended.
-      const last = inSeason.filter((u) => u.team).at(-1);
-      const seasonEnd = maxWeek.get(season) ?? 0;
-      const lastTeamInSeason = [...path].filter((s) => s.season === season).sort(order).at(-1)?.to ?? p.team;
-      let endTeam: string | null = last ? last.team : lastTeamInSeason;
-      if (last && seasonEnd - last.week >= 2 && !path.some((s) => s.season === season && s.week > last.week)) {
-        path.push({ season, week: last.week + 1, kind: "dropped", from: last.team, to: null });
-        endTeam = null;
-      }
       path.sort(order);
+      const current = !!weekly && weekly.season === season;
+      if (!isWeekly) {
+        // Imported seasons: rows exist only while rostered, so vanishing early means dropped.
+        const last = inSeason.filter((u) => u.team).at(-1);
+        const seasonEnd = maxWeek.get(season) ?? 0;
+        if (last && seasonEnd - last.week >= 2 && !path.some((s) => s.season === season && s.week > last.week)) {
+          path.push({ season, week: last.week + 1, kind: "dropped", from: last.team, to: null });
+        }
+      }
+      // Who has him at the end: walk the path through the draft season.
+      let endTeam: string | null = p.team;
+      for (const s of path) if (s.season === season) endTeam = s.to;
+      if (current && weekly?.now) {
+        // Today's roster is the truth for the season in progress.
+        const nowTeam = weekly.now.get(p.player) ?? null;
+        if (nowTeam !== endTeam) {
+          const wk = weekly.lastWeek + 1;
+          if (nowTeam === null) path.push({ season, week: wk, kind: "dropped", from: endTeam, to: null, approx: true });
+          else path.push({ season, week: weekly.since?.get(p.player) ?? wk, kind: "moved", from: endTeam, to: nowTeam, approx: !weekly.since?.has(p.player) });
+          endTeam = nowTeam;
+        }
+      }
 
       const leave = path.find((s) => s.from === p.team || (s.kind === "dropped" && s.from === p.team));
       const withUnits = leave ? all.filter((u) => order(u, leave) < 0 && u.team === p.team) : all.filter((u) => u.season === season && u.team === p.team);
@@ -188,6 +235,7 @@ export function draftJourneys(
         best: bestU && bestU.pts > 0 ? { week: bestU.week, pts: r1(bestU.pts) } : null,
         path,
         endTeam,
+        current,
         keptSeasons: later.size,
       });
     }

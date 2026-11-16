@@ -394,10 +394,12 @@ function DraftPickCard({ p, teamId, name, sport, hasPts }: { p: DraftPick; teamI
                   <PathDot key={i}
                     tone={s.kind === "trade" ? "bg-warning" : s.kind === "dropped" ? "bg-destructive" : "bg-chart-3"}
                     title={s.kind === "trade" ? `Traded to ${name(s.to ?? "")}` : s.kind === "dropped" ? `Dropped by ${name(s.from ?? "")}` : `Picked up by ${name(s.to ?? "")}`}
-                    sub={`${s.season !== p.season ? `${s.season} · ` : ""}Week ${s.week}${s.kind === "trade" && s.got?.length ? ` · ${name(s.from ?? "")} got ${s.got.join(", ")}` : ""}`} />
+                    sub={[s.season !== p.season ? String(s.season) : "", s.approx ? (s.kind === "dropped" ? "Now a free agent" : "") : `Week ${s.week}`, s.kind === "trade" && s.got?.length ? `${name(s.from ?? "")} got ${s.got.join(", ")}` : ""].filter(Boolean).join(" · ") || undefined} />
                 ))}
                 <PathDot tone={j.endTeam ? "bg-success" : "bg-muted-foreground"}
-                  title={j.endTeam ? `${j.endTeam === teamId ? "Stayed with" : "Ended the season with"} ${name(j.endTeam)}` : "Ended the season unrostered"}
+                  title={j.current
+                    ? (j.endTeam ? `${j.endTeam === teamId ? "Still on" : "Now on"} ${name(j.endTeam)}` : "Now a free agent")
+                    : (j.endTeam ? `${j.endTeam === teamId ? "Stayed with" : "Ended the season with"} ${name(j.endTeam)}` : "Ended the season unrostered")}
                   sub={j.keptSeasons ? `${name(teamId)} had him ${j.keptSeasons} more season${j.keptSeasons === 1 ? "" : "s"}` : undefined} />
               </ol>
             </>

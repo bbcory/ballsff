@@ -32,3 +32,30 @@ describe("draftJourneys", () => {
     expect(j!.posRank).toBe(1);
   });
 });
+
+describe("draftJourneys current season", () => {
+  const trades = [{ id: "t", season: 2024, week: 9, teamA: "B", teamB: "A", aGets: [{ id: "p1", name: "p1", pos: "WR" }], bGets: [] }];
+  it("ends a traded player on his new team even when the trade is newer than the last finished week", () => {
+    const [j] = draftJourneys([pick(1, "A", "p1")], [], trades, { season: 2024, lastWeek: 8, pts: new Map([["p1", { 1: 10, 8: 12 }]]), now: new Map([["p1", "B"]]) });
+    expect(j!.endTeam).toBe("B");
+    expect(j!.current).toBe(true);
+    expect(j!.path.filter((s) => s.kind === "dropped")).toHaveLength(0);
+  });
+  it("doesn't call an injured player dropped, and uses today's roster for real drops", () => {
+    const pts = new Map([["inj", { 1: 20, 2: 18 }], ["cut", { 1: 4, 2: 5, 3: 6 }]]);
+    const now = new Map([["inj", "A"]]);
+    const [inj, cut] = draftJourneys([pick(1, "A", "inj"), pick(2, "A", "cut")], [], [], { season: 2024, lastWeek: 8, pts, now });
+    expect(inj!.endTeam).toBe("A");
+    expect(inj!.path).toHaveLength(0);
+    expect(cut!.endTeam).toBeNull();
+    expect(cut!.path.at(-1)).toMatchObject({ kind: "dropped", approx: true });
+  });
+  it("reads ESPN weekly owners: drop week and pickup", () => {
+    const owners = new Map([["p1", { 1: "A", 2: "A", 3: null, 4: "C" } as Record<number, string | null>]]);
+    const [j] = draftJourneys([pick(1, "A", "p1")], [], [], { season: 2024, lastWeek: 4, pts: new Map([["p1", { 1: 9, 2: 9, 3: 2, 4: 15 }]]), owners, now: new Map([["p1", "C"]]) });
+    expect(j!.path).toEqual([{ season: 2024, week: 3, kind: "dropped", from: "A", to: null }, { season: 2024, week: 4, kind: "moved", from: null, to: "C" }]);
+    expect(j!.withTeam).toMatchObject({ games: 2, ppg: 9 });
+    expect(j!.after).toMatchObject({ kind: "dropped" });
+    expect(j!.endTeam).toBe("C");
+  });
+});
