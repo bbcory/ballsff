@@ -646,6 +646,9 @@ export const PlayRow = memo(function PlayRow({
   statLine: statLineProp,
   tagged,
   athletes = [],
+  leadLine = "",
+  athleteLines = [],
+  assistLine = "",
   chips = [],
   live = false,
   mine = false,
@@ -667,6 +670,12 @@ export const PlayRow = memo(function PlayRow({
   /** Objective situation/style tags and a short player context line. */
   tagged?: PlayContext | undefined;
   athletes?: PlayAthlete[];
+  /** Fan-style game line under the lead player's name ("61 yd, 5 rec", "23 pts, 8/15 fg"). */
+  leadLine?: string;
+  /** Same, one per entry in athletes (football: receiver, passer, tackler…). */
+  athleteLines?: string[];
+  /** Basketball: the assisting player's line. */
+  assistLine?: string;
   chips?: FeedChip[];
   live?: boolean;
   /** The play's player is on one of your fantasy teams. */
@@ -809,15 +818,21 @@ export const PlayRow = memo(function PlayRow({
           </div>
           {football && athletes.length > 0 && !special ? (
             <div className="mt-1 space-y-0.5">
-              {athletes.map(athlete => {
-                const line = statFor?.({ ...play, athleteId: athlete.id, athleteName: athlete.name, athleteRole: athlete.role, team: athlete.team }) ?? "";
-                return <p key={`${athlete.id}-${athlete.role}`} className="break-words text-[12px] leading-4 text-muted-foreground"><span className="font-semibold text-foreground">{shortName(athlete.name)}</span>{athlete.role === "passer" || athlete.role === "tackler" ? <span className="text-[9px]"> · {athlete.role === "passer" ? "Pass" : "Tackle"}</span> : null}{line ? <span className="tabular-nums"> · {line}</span> : null}</p>;
+              {athletes.map((athlete, i) => {
+                const line = athleteLines[i] || (statFor?.({ ...play, athleteId: athlete.id, athleteName: athlete.name, athleteRole: athlete.role, team: athlete.team }) ?? "");
+                // The player the play is about leads in full size; the passer / tackler sit below, quieter.
+                return (
+                  <p key={`${athlete.id}-${athlete.role}`} className={`break-words leading-tight ${i === 0 ? `${latest ? "text-[15px]" : "text-[14px]"} text-foreground` : "text-[12.5px] text-muted-foreground"}`}>
+                    <span className={i === 0 ? "font-semibold" : "font-medium text-foreground/80"}>{shortName(athlete.name)}</span>
+                    {line ? <span className={`tabular-nums ${i === 0 ? "text-muted-foreground" : ""}`}> · {line}</span> : null}
+                  </p>
+                );
               })}
             </div>
           ) : (
             <>
-              <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground"><span className="font-semibold text-foreground">{special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team || "—")}</span>{hoopsStat ? <span className="tabular-nums"> · {hoopsStat}</span> : null}</p>
-              {play.assistName ? <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground"><span className="text-[9px]">Ast </span>{shortName(play.assistName)}{assistStat ? <span className="tabular-nums"> · {assistStat}</span> : null}</p> : null}
+              <p className={`mt-0.5 break-words leading-tight text-foreground ${latest ? "text-[15px]" : "text-[14px]"}`}><span className="font-semibold">{special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team || "—")}</span>{(leadLine || hoopsStat) ? <span className="tabular-nums text-muted-foreground"> · {leadLine || hoopsStat}</span> : null}</p>
+              {play.assistName ? <p className="mt-0.5 break-words text-[12.5px] leading-tight text-muted-foreground"><span className="text-[10px] uppercase">Ast </span><span className="font-medium text-foreground/80">{shortName(play.assistName)}</span>{(assistLine || assistStat) ? <span className="tabular-nums"> · {assistLine || assistStat}</span> : null}</p> : null}
               {tdPair ? <p className="text-[11px] text-muted-foreground">{tdPair.receiver} / {tdPair.passer}</p> : null}
             </>
           )}
@@ -915,7 +930,7 @@ export const PlayRow = memo(function PlayRow({
             </div>
           )}
         </div>
-        {statLine && !(football && athletes.length > 0 && !special) ? (
+        {statLine && !leadLine && !(football && athletes.length > 0 && !special) ? (
           <div className={`col-start-2 ${hoops ? "hidden" : "flex"} min-w-0 flex-col border-t border-border/50 pt-1.5 sm:col-start-auto sm:row-start-auto sm:shrink-0 sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:pt-0 ${latest ? "sm:pl-2.5" : "sm:pl-2"}`}>
             <span className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">Today</span>
             <div className={`mt-0.5 flex min-w-0 flex-wrap gap-x-2 gap-y-0.5 sm:block sm:space-y-0.5 sm:text-right ${latest ? "text-[11px]" : "text-[9px]"}`}>

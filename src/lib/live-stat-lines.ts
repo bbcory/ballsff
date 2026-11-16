@@ -15,7 +15,7 @@ export type StatTable = {
   rows: Array<{ athleteId?: string; name: string; values: string[] }>;
 };
 
-type StatEntry = { line: string; priority: number; columns?: string[]; values?: string[]; sport?: SportKey };
+type StatEntry = { line: string; priority: number; columns?: string[]; values?: string[]; sport?: SportKey; real?: string };
 
 const num = (value: string | undefined): number => {
   const n = Number((value ?? "").replace(/[^\d.-]/g, ""));
@@ -110,6 +110,64 @@ function formatLine(sport: SportKey, tableTitle: string, columns: string[], valu
 }
 
 /**
+ * The compact line shown under a player's name on a play card, the way fans read it:
+ * the number that matters first, lower-case units, commas, zeros left out —
+ * "61 yd, 5 rec", "209 yd, 16/30, 2 td", "2 tkl", "2-4, hr, 3 rbi", "23 pts, 8 reb, 6 ast".
+ * Which numbers depends on the table (passing, rushing, receiving, defense, kicking,
+ * punting, returns, batting, pitching, skaters, goalies…).
+ */
+export function realLine(sport: SportKey, tableTitle: string, columns: string[], values: string[]): string {
+  const v = (...labels: string[]) => {
+    const i = findIndex(columns, labels);
+    return i >= 0 ? (values[i] ?? "").trim() : "";
+  };
+  const n = (...labels: string[]) => num(v(...labels));
+  const list = (items: Array<string | false | null | undefined>, max = 4) => items.filter(Boolean).slice(0, max).join(", ");
+  const cnt = (x: number, unit: string, plural = unit) => (x ? `${Number.isInteger(x) ? x : x.toFixed(1)} ${x === 1 ? unit : plural}` : "");
+  const title = tableTitle.toLowerCase();
+
+  if (isBaseball(sport)) {
+    if (/pitch/.test(title)) return list([v("IP") ? `${v("IP")} ip` : "", cnt(n("K", "SO"), "k"), `${n("ER")} er`, n("BB") ? `${n("BB")} bb` : ""], 3);
+    const hab = v("H-AB") || (v("H") && v("AB") ? `${v("H")}-${v("AB")}` : "");
+    const hr = n("HR");
+    return list([hab, hr ? (hr === 1 ? "hr" : `${hr} hr`) : "", cnt(n("RBI"), "rbi"), cnt(n("R"), "r"), n("SB") ? `${n("SB")} sb` : ""], 4);
+  }
+  if (sport === "nfl" || sport === "ncaaf") {
+    if (v("C/ATT")) return list([`${n("YDS")} yd`, v("C/ATT"), cnt(n("TD"), "td"), cnt(n("INT"), "int")]);
+    if (/rush/.test(title) || (v("CAR") && !v("REC"))) return list([`${n("YDS")} yd`, cnt(n("CAR"), "car"), cnt(n("TD"), "td")]);
+    if (/receiv/.test(title) || v("REC")) return list([`${n("YDS")} yd`, cnt(n("REC"), "rec"), cnt(n("TD"), "td")]);
+    if (/defens|tackl/.test(title) || v("TOT")) return list([cnt(n("TOT", "SOLO"), "tkl"), cnt(n("SACKS", "SACK"), "sack", "sacks"), cnt(n("INT"), "int"), cnt(n("PD"), "pd"), cnt(n("TFL"), "tfl")], 3) || "0 tkl";
+    if (/kick/.test(title) && !/return/.test(title)) return list([v("FG") ? `${v("FG")} fg` : "", v("XP") ? `${v("XP")} xp` : "", cnt(n("PTS"), "pt", "pts")]);
+    if (/punt/.test(title) && !/return/.test(title)) return list([cnt(n("NO"), "punt", "punts"), v("AVG") ? `${v("AVG")} avg` : ""]);
+    if (/return/.test(title)) return list([cnt(n("NO"), "ret"), `${n("YDS")} yd`, cnt(n("TD"), "td")]);
+    if (/fumbl/.test(title)) return list([cnt(n("FUM"), "fum"), cnt(n("LOST"), "lost")]);
+    return "";
+  }
+  if (isHoops(sport)) {
+    const fg = v("FG");
+    return list([`${n("PTS")} pts`, cnt(n("REB"), "reb"), cnt(n("AST"), "ast"), fg && !n("REB") && !n("AST") ? `${fg} fg` : ""]);
+  }
+  if (sport === "nhl") {
+    if (/goalie|goaltend/.test(title) || v("SV") || v("SA")) {
+      const sv = n("SV"), sa = n("SA");
+      const ga = v("GA") ? n("GA") : Math.max(0, sa - sv);
+      return list([`${sv} sv`, `${ga} ga`]);
+    }
+    return list([cnt(n("G"), "g"), cnt(n("A"), "a"), cnt(n("SOG", "S"), "sog"), !n("G") && !n("A") && n("HT") ? `${n("HT")} hits` : ""]) || "0 pts";
+  }
+  if (sport === "soccer") {
+    if (/goalkeep|goalie/.test(title) || v("SV")) return list([cnt(n("SV"), "save", "saves"), `${n("GA")} ga`]);
+    return list([cnt(n("G"), "goal", "goals"), cnt(n("A"), "ast"), cnt(n("SH"), "shot", "shots"), cnt(n("ST", "SOT"), "on target")]);
+  }
+  return values.slice(0, 3).filter(Boolean).join(", ");
+}
+
+/** Old-style "23 PTS · 8/15 FG" → "23 pts, 8/15 fg" (per-play basketball lines). */
+export function realify(line: string): string {
+  return line.split(/\s*·\s*/).filter(Boolean).map((s) => s.replace(/\b([A-Z][A-Z0-9%]*)\b/g, (m) => m.toLowerCase())).join(", ");
+}
+
+/**
  * A box row during a live game can still be that player's *season* line —
  * ESPN keeps season stats in the box until the player first appears in the
  * game. Games cap out well below these totals, so totals beyond them are
@@ -173,7 +231,7 @@ export function buildStatLineIndex(
       if (skipStatus && looksLikeSeasonLine(sport, table.title, table.columns, row.values)) continue;
       const name = lastName(row.name);
       if (!name) continue;
-      const entry: StatEntry = { line, priority, columns: table.columns, values: row.values, sport };
+      const entry: StatEntry = { line, priority, columns: table.columns, values: row.values, sport, real: realLine(sport, table.title, table.columns, row.values) };
       const cat = tableCategory(title);
       if (row.athleteId) {
         put(`id:${row.athleteId}`, entry);
@@ -277,29 +335,40 @@ export function hoopsPlayStat(columns: string[], values: string[], play: { text?
 export function playStatLine(
   index: Map<string, StatEntry>,
   play: { team?: string; athleteId?: string; athleteName?: string; athleteRole?: string; text?: string; playType?: string },
+  style: "classic" | "real" = "classic",
 ): string {
-  if (!play.athleteName) return "";
+  const out = playStatEntryLine(index, play);
+  if (style === "classic") return out.line;
+  return out.entry?.real ?? (out.line ? realify(out.line) : "");
+}
+
+function playStatEntryLine(
+  index: Map<string, StatEntry>,
+  play: { team?: string; athleteId?: string; athleteName?: string; athleteRole?: string; text?: string; playType?: string },
+): { line: string; entry?: StatEntry | undefined } {
+  const pick = (e: StatEntry | undefined): { line: string; entry?: StatEntry | undefined } => ({ line: e?.line ?? "", entry: e });
+  if (!play.athleteName) return { line: "" };
   const name = lastName(play.athleteName);
-  if (!name) return "";
+  if (!name) return { line: "" };
   const teamKey = play.team ? `${play.team}|` : "";
   const cat = playCategory(play, name);
   const idHit = play.athleteId ? (cat ? index.get(`id:${play.athleteId}|cat:${cat}`) : undefined) ?? index.get(`id:${play.athleteId}`) : undefined;
-  if (idHit) return idHit.sport && isHoops(idHit.sport) && idHit.columns && idHit.values ? hoopsPlayStat(idHit.columns, idHit.values, play) : idHit.line;
-  if (play.athleteId) return "";
+  if (idHit) return idHit.sport && isHoops(idHit.sport) && idHit.columns && idHit.values ? { line: hoopsPlayStat(idHit.columns, idHit.values, play) } : pick(idHit);
+  if (play.athleteId) return { line: "" };
   if (cat) {
     const hit = (teamKey && index.get(`${teamKey}${name}|cat:${cat}`)) || index.get(`${name}|cat:${cat}`);
-    if (hit) return hit.line;
+    if (hit) return pick(hit);
   }
   const hoopsHit = (teamKey && index.get(`${teamKey}${name}`)) || index.get(name);
   if (hoopsHit?.sport && isHoops(hoopsHit.sport)) {
     const hit = hoopsHit;
-    return hit?.columns && hit.values ? hoopsPlayStat(hit.columns, hit.values, play) : "";
+    return { line: hit?.columns && hit.values ? hoopsPlayStat(hit.columns, hit.values, play) : "" };
   }
   const isPitcher = /pitch/i.test(play.athleteRole ?? "");
   if (teamKey) {
-    if (isPitcher && index.has(`${teamKey}${name}|pitch`)) return index.get(`${teamKey}${name}|pitch`)?.line ?? "";
-    if (index.has(`${teamKey}${name}`)) return index.get(`${teamKey}${name}`)?.line ?? "";
-    if (!isPitcher && index.has(`${teamKey}${name}|bat`)) return index.get(`${teamKey}${name}|bat`)?.line ?? "";
+    if (isPitcher && index.has(`${teamKey}${name}|pitch`)) return pick(index.get(`${teamKey}${name}|pitch`));
+    if (index.has(`${teamKey}${name}`)) return pick(index.get(`${teamKey}${name}`));
+    if (!isPitcher && index.has(`${teamKey}${name}|bat`)) return pick(index.get(`${teamKey}${name}|bat`));
   }
-  return index.get(name)?.line ?? "";
+  return pick(index.get(name));
 }

@@ -1496,3 +1496,9 @@ What made the draft get stuck, slow, or show different things on different scree
 - Red zone: a red "Red zone" tag before the down and distance, a red glowing edge around the field, the last 20 yards before that end zone softly pulsing red, and the ball and spot tag turn red.
 - Logic in lib/football-field.ts (tested).
 
+## Play cards: each player's game line, Real style (Nov 15, 2026)
+- Every play card now shows the game line of each player in the play, right under their name, the way fans read it: "C. Lamb · 61 yd, 5 rec", then "D. Prescott · 209 yd, 16/30" and "M. Mustapha · 2 tkl" on quieter lines below. The player the play is about leads in bigger type.
+- By table: passing yd, comp/att, td, int; rushing yd, car, td; receiving yd, rec, td; defense tkl, sacks, int, pd, tfl; kicking fg, xp, pts; punting punts, avg; returns ret, yd, td. Basketball shows what the play touched (a shot: "23 pts, 8/15 fg"; a rebound: "4 reb"), plus the assister's line. MLB hitters "2-4, hr, 3 rbi", pitchers "6.0 ip, 8 k, 1 er". NHL skaters "1 g, 1 a, 4 sog", goalies "28 sv, 2 ga". Soccer goals/assists/shots, keepers saves/goals against. Zeros are left out.
+- Football cards used to show only the names with no numbers. The separate "Today" box on the right is gone when the line sits under the name.
+- Logic: realLine / realify in lib/live-stat-lines.ts (tested). The old "5 REC · 61 YDS" style stays for the places that still use it.
+

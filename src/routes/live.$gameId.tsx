@@ -108,7 +108,7 @@ export const Route = createFileRoute("/live/$gameId")({
 });
 
 
-const EMPTY_EXTRAS = { athletes: [] as PlayAthlete[], chips: [] as FeedChip[], tagged: undefined as PlayContext | undefined, milestones: [] as PlayMilestone[], statLine: "" };
+const EMPTY_EXTRAS = { athletes: [] as PlayAthlete[], chips: [] as FeedChip[], tagged: undefined as PlayContext | undefined, milestones: [] as PlayMilestone[], statLine: "", leadLine: "", athleteLines: [] as string[], assistLine: "" };
 
 /** "End of 1st", "End of Q3"-style label for the period that just finished. */
 function periodEndLabel(sport: SportKey, period: number, periodLabel: string) {
@@ -383,7 +383,7 @@ function GameCenterPage() {
   // object until its content really changes, so memoized rows don't redraw
   // when a different play arrives (the athlete match is regex-heavy, so it is
   // cached per play and box-score version).
-  type RowExtras = { athletes: PlayAthlete[]; chips: FeedChip[]; tagged: PlayContext | undefined; milestones: PlayMilestone[]; statLine: string };
+  type RowExtras = { athletes: PlayAthlete[]; chips: FeedChip[]; tagged: PlayContext | undefined; milestones: PlayMilestone[]; statLine: string; leadLine: string; athleteLines: string[]; assistLine: string };
   const extrasCache = useRef(new Map<number, { key: string; value: RowExtras }>());
   const athleteCache = useRef(new WeakMap<object, { tables: unknown; athletes: PlayAthlete[] }>());
   useEffect(() => { extrasCache.current = new Map(); }, [gameId]);
@@ -400,6 +400,11 @@ function GameCenterPage() {
         tagged: play.groupedSequences.map((s) => playTags.get(s)).find(Boolean),
         milestones: play.groupedSequences.flatMap((sequence) => momentsBySequence.get(sequence) ?? []),
         statLine: playStatLine(statIndex, play),
+        // Fan-style lines under each name ("61 yd, 5 rec"): the lead player, everyone in a
+        // football play (receiver, passer, tackler…), and a basketball assist.
+        leadLine: playStatLine(statIndex, play, "real"),
+        athleteLines: athletes.map((a) => playStatLine(statIndex, { ...play, athleteId: a.id, athleteName: a.name, athleteRole: a.role, team: a.team }, "real")),
+        assistLine: play.assistName ? playStatLine(statIndex, { ...play, athleteId: "", athleteName: play.assistName, athleteRole: "", text: `${play.assistName} assists`, playType: "Assist" }, "real") : "",
       };
       const key = JSON.stringify(fresh);
       const prev = extrasCache.current.get(play.sequence);
@@ -847,6 +852,9 @@ function GameCenterPage() {
                            athletes={extras.athletes}
                            chips={extras.chips}
                            statLine={extras.statLine}
+                           leadLine={extras.leadLine}
+                           athleteLines={extras.athleteLines}
+                           assistLine={extras.assistLine}
                            tagged={extras.tagged}
                            gameId={gameId}
                            competition={activeCompetition}
