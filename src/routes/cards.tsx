@@ -25,6 +25,7 @@ import { PacksStore } from "@/components/cards/packs-store";
 import { Binder } from "@/components/cards/binder";
 import { BinderRankings } from "@/components/cards/binder-rankings";
 import { TradeCenter } from "@/components/cards/trades/trade-center";
+import { CardsHome } from "@/components/cards/cards-home";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VIEWS = CARD_VIEWS;
@@ -70,7 +71,7 @@ function CardsPage() {
           <OtherSwitch userId={u!} view={view === "binder" ? "binder" : "locker"} />
           {view === "binder" ? <Binder userId={u!} /> : <PublicLocker userId={u!} />}
         </>
-      ) : view === "drops" ? <Drops /> : view === "packs" ? <PacksStore /> : view === "binder" ? <Binder /> : view === "trades" ? <TradeCenter /> : view === "rankings" ? <BinderRankings /> : view === "players" ? <PlayersView /> : <MyLocker />}
+      ) : view === "home" ? <CardsHome /> : view === "drops" ? <Drops /> : view === "packs" ? <PacksStore /> : view === "binder" ? <Binder /> : view === "trades" ? <TradeCenter /> : view === "rankings" ? <BinderRankings /> : view === "players" ? <PlayersView /> : <MyLocker />}
     </CardsShell>
   );
 }

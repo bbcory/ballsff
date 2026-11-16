@@ -14,7 +14,7 @@
  * a real pack, reads or writes data, or is reachable by members.
  */
 import { CARD_H, CARD_W, drawCardBack, type PackArtSpec, type SetCardArtSpec } from "@/lib/card-art";
-import { drawExpansionLab, drawFoil, drawFoilLab, expansionMode, type LabFinish } from "@/lib/card-gl";
+import { drawExpansionLab, drawFoil, drawFoilLab, drawPackLab, expansionMode, type LabFinish } from "@/lib/card-gl";
 import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
 import { drawPackPrint, drawSetPrint, packMasks, setMasks, PACK_PH, PACK_PW } from "@/lib/card-print";
 import { boom, chime, clink, rip, tick } from "@/lib/card-sound";
@@ -26,6 +26,8 @@ export interface TableCard {
   finish: TableFinish;
   /** Finish name shown when the card lands. */
   label: string;
+  /** A card painted in 2D at CARD_W×CARD_H instead of drawn by the GPU look (the Multiplier). It gets a clear acrylic body. */
+  paint?: ((g: CanvasRenderingContext2D) => void) | undefined;
 }
 export type TableStage = "drop" | "pack" | "stack" | "reveal" | "spread";
 export interface TableOptions {
@@ -58,7 +60,7 @@ const easeIn = (u: number) => u * u * u;
 const easeInOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 const bounce = (u: number) => { const n = 7.5625, d = 2.75; if (u < 1 / d) return n * u * u; if (u < 2 / d) { const v = u - 1.5 / d; return n * v * v + 0.75; } if (u < 2.5 / d) { const v = u - 2.25 / d; return n * v * v + 0.9375; } const v = u - 2.625 / d; return n * v * v + 0.984375; };
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   e.style.cssText = css;
   if (parent) parent.appendChild(e);
@@ -74,6 +76,63 @@ function tearLine(seed: number): Array<[number, number]> {
   for (let i = 0; i <= n; i += 1) pts.push([i / n, 0.085 + (i % 2 ? 0.022 : -0.012) + (rnd() - 0.5) * 0.014]);
   return pts;
 }
+
+/** The room, painted once: blurred shelves, the table edge, the mat. Shared by the pack and the box scenes. */
+export function paintRoom(c: HTMLCanvasElement, w: number, h: number, setColor: string) {
+  const d = Math.min(2, window.devicePixelRatio || 1);
+  c.width = Math.round(w * d); c.height = Math.round(h * d);
+  const g = c.getContext("2d");
+  if (!g) return;
+  g.setTransform(d, 0, 0, d, 0, 0);
+  // Shelves of boxes, drawn tiny and scaled up so they sit out of focus.
+  const sw = Math.max(24, Math.round(w / 16)), sh = Math.max(24, Math.round((h * 0.52) / 16));
+  const small = document.createElement("canvas"); small.width = sw; small.height = sh;
+  const sg = small.getContext("2d");
+  if (sg) {
+    sg.fillStyle = "#0d0b0f"; sg.fillRect(0, 0, sw, sh);
+    const cols = ["#ff7a1a", "#2b6bff", "#e9c869", "#b3202a", "#19a974", "#8f6cff", "#e8e8ee", "#ff4fa3", setColor];
+    let seed = 41;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const rows = 4;
+    for (let r = 0; r < rows; r += 1) {
+      const y1 = ((r + 1) / rows) * sh;
+      let x = -1;
+      while (x < sw) {
+        const bw = 1.5 + rnd() * 2.5, bh = (sh / rows) * (0.45 + rnd() * 0.4);
+        sg.globalAlpha = 0.28 + rnd() * 0.36;
+        sg.fillStyle = cols[Math.floor(rnd() * cols.length)] ?? "#888";
+        sg.fillRect(x, y1 - bh - 0.6, bw, bh);
+        x += bw + 0.3 + rnd() * 0.8;
+      }
+      sg.globalAlpha = 1; sg.fillStyle = "#3a2c20"; sg.fillRect(0, y1 - 0.6, sw, 0.6);
+    }
+  }
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.drawImage(small, 0, 0, w, h * 0.52);
+  g.fillStyle = "rgba(6,6,9,0.42)"; g.fillRect(0, 0, w, h * 0.52);
+  // Table.
+  const ty = h * 0.5;
+  const wood = g.createLinearGradient(0, ty, 0, h);
+  wood.addColorStop(0, "#2a1d14"); wood.addColorStop(1, "#0c0806");
+  g.fillStyle = wood; g.fillRect(0, ty, w, h - ty);
+  g.fillStyle = "rgba(255,220,170,0.22)"; g.fillRect(0, ty, w, 1.5);
+  // Mat.
+  const my = h * 0.535;
+  const mat = (inset: number, top: number) => { g.beginPath(); g.moveTo(w * 0.07 + inset, my + top); g.lineTo(w * 0.93 - inset, my + top); g.lineTo(w * 1.12 - inset * 1.3, h + 20); g.lineTo(-w * 0.12 + inset * 1.3, h + 20); g.closePath(); };
+  const felt = g.createRadialGradient(w / 2, my + h * 0.08, 10, w / 2, my + h * 0.12, h * 0.6);
+  felt.addColorStop(0, "#3a3d49"); felt.addColorStop(0.6, "#1b1d24"); felt.addColorStop(1, "#0e0f13");
+  mat(0, 0); g.fillStyle = felt; g.fill();
+  g.strokeStyle = "rgba(255,255,255,0.2)"; g.lineWidth = 1.2; g.stroke();
+  mat(12, 9); g.setLineDash([8, 5]); g.strokeStyle = setColor; g.globalAlpha = 0.85; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  g.fillStyle = "rgba(255,255,255,0.05)"; g.textAlign = "center";
+  g.font = `400 ${Math.round(w * 0.12)}px "Bebas Neue", system-ui, sans-serif`;
+  g.fillText("BB SPORTS", w / 2, h * 0.93);
+  // Vignette.
+  const vg = g.createRadialGradient(w / 2, h * 0.45, h * 0.25, w / 2, h * 0.45, h * 0.85);
+  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.72)");
+  g.fillStyle = vg; g.fillRect(0, 0, w, h);
+}
+
 
 export class BreakTable {
   private root: HTMLElement;
@@ -177,8 +236,8 @@ export class BreakTable {
     const cw = this.cw, ch = Math.round(cw * 1.4), radius = cw * 0.056;
     this.opts.cards.forEach((card, i) => {
       const core = CORE[card.finish];
-      const layers = card.finish === "black" ? 12 : core === "white" ? 5 : 9;
-      const [c0, c1] = CORE_COLORS[core];
+      const layers = card.paint ? 8 : card.finish === "black" ? 12 : core === "white" ? 5 : 9;
+      const [c0, c1] = card.paint ? ["rgba(200,230,255,0.62)", "rgba(130,175,225,0.45)"] : CORE_COLORS[core];
       const box = el("div", `position:absolute;left:0;top:0;width:${cw}px;height:${ch}px;margin:${-ch / 2}px ${-cw / 2}px;transform-style:preserve-3d;will-change:transform;opacity:0`, this.stageEl);
       for (let z = layers - 1; z >= 1; z -= 1) {
         const gilt = card.finish === "black" && z > 2 && z < layers - 2;
@@ -196,69 +255,21 @@ export class BreakTable {
     });
   }
 
-  /** The room, painted once: blurred shelves, the table edge, the mat. */
-  private paintRoom() {
-    const { w, h } = this;
-    const d = Math.min(2, window.devicePixelRatio || 1);
-    const c = this.bg;
-    c.width = Math.round(w * d); c.height = Math.round(h * d);
-    const g = c.getContext("2d");
-    if (!g) return;
-    g.setTransform(d, 0, 0, d, 0, 0);
-    // Shelves of boxes, drawn tiny and scaled up so they sit out of focus.
-    const sw = Math.max(24, Math.round(w / 16)), sh = Math.max(24, Math.round((h * 0.52) / 16));
-    const small = document.createElement("canvas"); small.width = sw; small.height = sh;
-    const sg = small.getContext("2d");
-    if (sg) {
-      sg.fillStyle = "#0d0b0f"; sg.fillRect(0, 0, sw, sh);
-      const cols = ["#ff7a1a", "#2b6bff", "#e9c869", "#b3202a", "#19a974", "#8f6cff", "#e8e8ee", "#ff4fa3", this.opts.setColor];
-      let seed = 41;
-      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-      const rows = 4;
-      for (let r = 0; r < rows; r += 1) {
-        const y1 = ((r + 1) / rows) * sh;
-        let x = -1;
-        while (x < sw) {
-          const bw = 1.5 + rnd() * 2.5, bh = (sh / rows) * (0.45 + rnd() * 0.4);
-          sg.globalAlpha = 0.28 + rnd() * 0.36;
-          sg.fillStyle = cols[Math.floor(rnd() * cols.length)] ?? "#888";
-          sg.fillRect(x, y1 - bh - 0.6, bw, bh);
-          x += bw + 0.3 + rnd() * 0.8;
-        }
-        sg.globalAlpha = 1; sg.fillStyle = "#3a2c20"; sg.fillRect(0, y1 - 0.6, sw, 0.6);
-      }
-    }
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-    g.drawImage(small, 0, 0, w, h * 0.52);
-    g.fillStyle = "rgba(6,6,9,0.42)"; g.fillRect(0, 0, w, h * 0.52);
-    // Table.
-    const ty = h * 0.5;
-    const wood = g.createLinearGradient(0, ty, 0, h);
-    wood.addColorStop(0, "#2a1d14"); wood.addColorStop(1, "#0c0806");
-    g.fillStyle = wood; g.fillRect(0, ty, w, h - ty);
-    g.fillStyle = "rgba(255,220,170,0.22)"; g.fillRect(0, ty, w, 1.5);
-    // Mat.
-    const my = h * 0.535;
-    const mat = (inset: number, top: number) => { g.beginPath(); g.moveTo(w * 0.07 + inset, my + top); g.lineTo(w * 0.93 - inset, my + top); g.lineTo(w * 1.12 - inset * 1.3, h + 20); g.lineTo(-w * 0.12 + inset * 1.3, h + 20); g.closePath(); };
-    const felt = g.createRadialGradient(w / 2, my + h * 0.08, 10, w / 2, my + h * 0.12, h * 0.6);
-    felt.addColorStop(0, "#3a3d49"); felt.addColorStop(0.6, "#1b1d24"); felt.addColorStop(1, "#0e0f13");
-    mat(0, 0); g.fillStyle = felt; g.fill();
-    g.strokeStyle = "rgba(255,255,255,0.2)"; g.lineWidth = 1.2; g.stroke();
-    mat(12, 9); g.setLineDash([8, 5]); g.strokeStyle = this.opts.setColor; g.globalAlpha = 0.85; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
-    g.fillStyle = "rgba(255,255,255,0.05)"; g.textAlign = "center";
-    g.font = `400 ${Math.round(w * 0.12)}px "Bebas Neue", system-ui, sans-serif`;
-    g.fillText("BB SPORTS", w / 2, h * 0.93);
-    // Vignette.
-    const vg = g.createRadialGradient(w / 2, h * 0.45, h * 0.25, w / 2, h * 0.45, h * 0.85);
-    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.72)");
-    g.fillStyle = vg; g.fillRect(0, 0, w, h);
-  }
+  private paintRoom() { paintRoom(this.bg, this.w, this.h, this.opts.setColor); }
 
   /* --------------------------------------------------------------- drawing */
 
   private renderFace(c: CardObj, tx: number, ty: number, time: number) {
     const d = Math.min(1.5, window.devicePixelRatio || 1, 760 / Math.max(1, this.cw));
     const pw = Math.round(this.cw * d), ph = Math.round(pw * 1.4);
+    if (c.card.paint) {
+      // Painted once; it doesn't change with the light.
+      if (c.face.width === pw && c.face.height === ph) return;
+      c.face.width = pw; c.face.height = ph;
+      const g2 = c.face.getContext("2d");
+      if (g2) { g2.setTransform(pw / CARD_W, 0, 0, ph / CARD_H, 0, 0); c.card.paint(g2); }
+      return;
+    }
     const spec = c.card.spec;
     const tc = spec.teamColor ?? "";
     const team = /^#[0-9a-f]{6}$/i.test(tc) ? tc : "#2f6fd6";
@@ -278,7 +289,7 @@ export class BreakTable {
     const spec = this.opts.pack;
     const key = `bt:pack:${spec.setName}:${spec.kind ?? spec.sport}`;
     const print = () => { const k = document.createElement("canvas"); k.width = PACK_PW; k.height = PACK_PH; const g = k.getContext("2d"); if (g) drawPackPrint(g, spec); return k; };
-    if (!drawFoil(this.packSrc, this.pw, this.ph, { finish: 7, tilt: [tx, ty], time, sweep: -1 }, `${key}:p`, print, `${key}:m`, () => packMasks(spec))) return;
+    if (!drawPackLab(this.packSrc, this.pw, this.ph, { tilt: [tx, ty], time }, `${key}:p`, print, `${key}:m`, () => packMasks(spec)) && !drawFoil(this.packSrc, this.pw, this.ph, { finish: 7, tilt: [tx, ty], time, sweep: -1 }, `${key}:p`, print, `${key}:m`, () => packMasks(spec))) return;
     for (const t of [this.packBody, this.packStrip]) {
       if (t.width !== this.pw || t.height !== this.ph) { t.width = this.pw; t.height = this.ph; }
       const g = t.getContext("2d");
@@ -422,9 +433,10 @@ export class BreakTable {
     this.after(1.25, () => {
       this.busy = false;
       this.setStage("stack");
-      const cores = this.cards.map((c) => CORE[c.card.finish]);
+      const cores = this.cards.filter((c) => !c.card.paint).map((c) => CORE[c.card.finish]);
       const hint = cores.includes("gold") ? "A gold edge. Something big is in there." : cores.includes("black") ? "A black edge. That one is numbered." : "All white edges this time.";
-      this.say("Read the edges", `${hint} Tap to turn the top card.`);
+      const clear = this.cards.some((c) => c.card.paint) ? " The clear one is your Multiplier." : "";
+      this.say("Read the edges", `${hint}${clear} Tap to turn the top card.`);
       haptic("light");
     });
   }
@@ -436,7 +448,7 @@ export class BreakTable {
     this.focus = c;
     this.setStage("reveal");
     this.say("", "");
-    const wgt = WEIGHT[c.card.finish];
+    const wgt = c.card.paint ? 0 : WEIGHT[c.card.finish];
     const cx = this.w / 2, cy = this.h * 0.41;
     this.glowEl.style.background = GLOW[c.card.finish];
     const land = () => {
@@ -445,7 +457,7 @@ export class BreakTable {
       if (wgt >= 2) { boom(); haptic("success"); this.after(0.2, () => haptic("success")); } else { clink(); haptic(wgt ? "medium" : "light"); }
       this.glowEl.style.transition = "opacity 500ms"; this.glowEl.style.opacity = wgt ? String(0.16 + wgt * 0.07) : "0";
       const spec = c.card.spec;
-      if (spec.serial && spec.printRun) this.after(0.35, () => this.stamp(c));
+      if (!c.card.paint && spec.serial && spec.printRun) this.after(0.35, () => this.stamp(c));
       else { this.say(c.card.label, this.nextHint()); this.busy = false; }
     };
     if (wgt === 0) {

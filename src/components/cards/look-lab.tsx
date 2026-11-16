@@ -18,6 +18,8 @@ import { gyroOn, gyroTilt, requestGyro, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
 import { LiveCard } from "./live-card";
 import { OpeningLab } from "./opening-lab";
+import { BoxLab } from "./box-lab";
+import { cards3PreviewOn, setCards3Preview } from "@/lib/cards3";
 
 /** Three art finishes keep their scene and get new effects on top. Black 1/1 is rebuilt from scratch in the foil test shader. */
 const ART_FINISHES = ["glass", "nebula", "molten"] as const;
@@ -205,6 +207,9 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
   const [view, setView] = useState<"lab" | "now">("lab");
   const [failed, setFailed] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [boxing, setBoxing] = useState(false);
+  const [section, setSection] = useState(false);
+  useEffect(() => { setSection(cards3PreviewOn()); }, []);
   const [width, setWidth] = useState(300);
   const reduced = useReducedMotion();
   const gyro = useGyro(!reduced);
@@ -243,7 +248,7 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
         </div>
 
         <div className="flex flex-1 items-center justify-center py-5">
-          {opening ? null : view === "lab" && !failed ? (
+          {opening || boxing ? null : view === "lab" && !failed ? (
             <LabCard key={`${finish}-${who}`} spec={spec} finish={finish} width={width} live={!reduced} onFail={() => setFailed(true)} />
           ) : view === "lab" ? (
             <p className="max-w-[260px] text-center text-sm text-white/70">This device couldn't draw the test look. The live cards are not affected.</p>
@@ -276,13 +281,20 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
           <button type="button" onClick={() => void requestGyro()} className="mt-3 h-10 rounded-full border border-primary/60 text-[12px] font-bold uppercase tracking-wide text-primary">Tilt with my phone</button>
         )}
 
-        <button type="button" onClick={() => setOpening(true)} className="mt-3 h-11 rounded-full bg-primary text-[13px] font-bold uppercase tracking-wide text-primary-foreground">Test the opening</button>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => setOpening(true)} className="h-11 rounded-full bg-primary text-[13px] font-bold uppercase tracking-wide text-primary-foreground">Test a pack</button>
+          <button type="button" onClick={() => setBoxing(true)} className="h-11 rounded-full bg-primary text-[13px] font-bold uppercase tracking-wide text-primary-foreground">Test a box</button>
+        </div>
         {opening && <OpeningLab set={set} onClose={() => setOpening(false)} />}
+        {boxing && <BoxLab set={set} onClose={() => setBoxing(false)} />}
+        <button type="button" onClick={() => { const next = !section; setCards3Preview(next); setSection(next); }} aria-pressed={section} className={`mt-2 flex h-11 items-center justify-between rounded-full px-4 text-[12px] font-bold uppercase tracking-wide ${section ? "bg-white text-black" : "bg-white/10 text-white/80"}`}>
+          <span>New Cards section (only you)</span><span>{section ? "On" : "Off"}</span>
+        </button>
 
         <div className="mt-4 space-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] leading-relaxed text-white/65">
           <p><span className="font-semibold text-white">Drag the card or tilt your phone.</span> Switch between 3.0 test and Live now to compare the same card.</p>
           <p><span className="font-semibold text-white">What changed:</span> the haze is gone so the print stays sharp, a band of light travels across the card, the number, frame and seals are stamped metal, and the card has a real edge (white, black or gold core). Each finish has its own note above.</p>
-          <p><span className="font-semibold text-white">Not in this test yet:</span> inserts, the set redesigns, cases, the pack itself, boxes and the Cards section. The opening test uses made-up packs: nothing is spent or added. The finish name printed on the card is still the old one.</p>
+          <p><span className="font-semibold text-white">Not in this test yet:</span> inserts, the set redesigns and cases. The pack and box tests use made-up packs: nothing is spent or added. The New Cards section switch changes the Cards screens for you on this device only; close the lab to see it. The finish name printed on the card is still the old one.</p>
         </div>
       </div>
     </div>,

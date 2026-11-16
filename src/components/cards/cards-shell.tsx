@@ -24,9 +24,10 @@ import { requestGyro, useCardPrefs, useGyro } from "./card-motion";
 import { tradeBadgeQuery } from "@/lib/card-trades-queries";
 import { TradeBuilderHost } from "./trades/trade-builder";
 import { TradeDetailHost } from "./trades/trade-detail";
+import { CardsShellV3, useCards3 } from "./cards-shell-v3";
 
 /** Sound and motion for the live cards, plus the one tap iOS needs before cards follow the phone. */
-function CardControls() {
+export function CardControls() {
   const [prefs, setPrefs] = useCardPrefs();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -47,7 +48,7 @@ function CardControls() {
   );
 }
 
-export const CARD_VIEWS = ["packs", "players", "locker", "binder", "trades", "rankings", "drops"] as const;
+export const CARD_VIEWS = ["packs", "players", "locker", "binder", "trades", "rankings", "drops", "home"] as const;
 export type CardView = (typeof CARD_VIEWS)[number];
 
 const TABS: Record<CardView, { label: string; icon: typeof Layers }> = {
@@ -58,11 +59,21 @@ const TABS: Record<CardView, { label: string; icon: typeof Layers }> = {
   trades: { label: "Trades", icon: ArrowLeftRight },
   rankings: { label: "Rankings", icon: Trophy },
   drops: { label: "Moments", icon: Gem },
+  home: { label: "Home", icon: Sparkles },
 };
+
+/** The current section's tab row. Home belongs to the Cards 3.0 preview only. */
+const CLASSIC_VIEWS = CARD_VIEWS.filter((v) => v !== "home");
 
 const FALLBACK_COLOR = "#ff7a1a";
 
-export function CardsShell({ view, title, children, tabs = true }: { view: CardView | null; title?: string; children: ReactNode; tabs?: boolean }) {
+/** The Cards section frame: the Cards 3.0 preview for the site admin with the preview on, else the current one. */
+export function CardsShell(props: { view: CardView | null; title?: string; children: ReactNode; tabs?: boolean }) {
+  const preview = useCards3();
+  return preview ? <CardsShellV3 {...props} /> : <CardsShellClassic {...props} />;
+}
+
+function CardsShellClassic({ view, title, children, tabs = true }: { view: CardView | null; title?: string; children: ReactNode; tabs?: boolean }) {
   const { user } = useAuth();
   const badge = useQuery({ ...packBadgeQuery(), enabled: Boolean(user) });
   const locker = useQuery({ ...myLockerQuery(), enabled: Boolean(user) });
@@ -117,7 +128,7 @@ export function CardsShell({ view, title, children, tabs = true }: { view: CardV
             <RarityGuideHost set={set} />
             <TopPullAlerts />
             <nav aria-label="Cards" className="-mx-3 mb-4 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {CARD_VIEWS.map((v) => {
+              {CLASSIC_VIEWS.map((v) => {
                 const t = TABS[v];
                 const on = view === v;
                 return (

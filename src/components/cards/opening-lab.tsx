@@ -8,19 +8,19 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-import type { PackArtSpec, SetCardArtSpec } from "@/lib/card-art";
+import { drawMultiplierCard, type PackArtSpec, type SetCardArtSpec } from "@/lib/card-art";
 import { PRINT_RUN, finishRank, rollFinish, type CardSetInfo, type Finish } from "@/lib/packs";
 import { BreakTable, type TableCard, type TableFinish, type TableStage } from "./break-table";
 import { gyroOn, gyroTilt, requestGyro, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
 
 const NOW: Record<TableFinish, Finish> = { base: "base", chrome: "holo", prism: "refractor", etch: "ice", glass: "glass", nebula: "nebula", gold: "goldfoil", molten: "molten", apex: "super", black: "black" };
-const NAME: Record<TableFinish, string> = { base: "Base", chrome: "Chrome", prism: "Prism", etch: "Etch", glass: "Stained Glass", nebula: "Nebula", gold: "Gold", molten: "Molten", apex: "Apex", black: "Black 1/1" };
+export const NAME: Record<TableFinish, string> = { base: "Base", chrome: "Chrome", prism: "Prism", etch: "Etch", glass: "Stained Glass", nebula: "Nebula", gold: "Gold", molten: "Molten", apex: "Apex", black: "Black 1/1" };
 /** A live finish → the test finish that would replace it (a pulled Moment shows as Gold here). */
 const FROM_LIVE: Record<Finish, TableFinish> = { base: "base", holo: "chrome", refractor: "prism", ice: "etch", glass: "glass", nebula: "nebula", goldfoil: "gold", molten: "molten", super: "apex", moment: "gold", black: "black" };
 
-const BEST = ["random", "etch", "glass", "nebula", "gold", "molten", "apex", "black"] as const;
-type Best = (typeof BEST)[number];
+export const BEST = ["random", "etch", "glass", "nebula", "gold", "molten", "apex", "black"] as const;
+export type Best = (typeof BEST)[number];
 
 const PLAYERS = [
   { name: "Ja'Marr Chase", position: "WR", team: "CIN", opponent: "BAL", jersey: "1", teamColor: "#fb4f14", finalScore: "W 34-27", statLine: { rec: 11, rec_yd: 161, rec_td: 2 } },
@@ -29,13 +29,15 @@ const PLAYERS = [
   { name: "Justin Jefferson", position: "WR", team: "MIN", opponent: "GB", jersey: "18", teamColor: "#4f2683", finalScore: "W 24-21", statLine: { rec: 9, rec_yd: 148, rec_td: 1 } },
 ] as const;
 
-/** A made-up pack: three cards, lowest finish first, best last. `best` forces the top card's finish. */
-function testPack(set: CardSetInfo | null, best: Best): TableCard[] {
+/** A made-up pack: the Multiplier, then three cards, lowest finish first, best last. `best` forces the top card's finish. */
+export function testPack(set: CardSetInfo | null, best: Best): TableCard[] {
   const order = [...PLAYERS].sort(() => Math.random() - 0.5).slice(0, 3);
   const finishes: TableFinish[] = order.map(() => FROM_LIVE[rollFinish(Math.random)]);
   if (best !== "random") { finishes[0] = Math.random() < 0.7 ? "base" : "chrome"; finishes[1] = Math.random() < 0.6 ? "base" : "prism"; finishes[2] = best; }
   finishes.sort((a, b) => finishRank(NOW[a]) - finishRank(NOW[b]));
-  return order.map((p, i) => {
+  const setColor = set?.color ?? "#ff7a1a";
+  const design = set?.design ?? "pinstripe";
+  const cards = order.map((p, i): TableCard => {
     const finish = finishes[i] ?? "base";
     const live = NOW[finish];
     const run = PRINT_RUN[live] ?? null;
@@ -63,6 +65,11 @@ function testPack(set: CardSetInfo | null, best: Best): TableCard[] {
     };
     return { spec, finish, label: NAME[finish] };
   });
+  const first = cards[0];
+  if (!first) return cards;
+  // The Multiplier comes out first, as in a real pack. It borrows the first card's details for its back.
+  const multiplier: TableCard = { spec: first.spec, finish: "base", label: "Multiplier · Receiving Yards ×1.25", paint: (g) => drawMultiplierCard(g, { sport: "nfl", stat: "rec_yd", finish: "base", strength: 1.25, setColor, design }) };
+  return [multiplier, ...cards];
 }
 
 export function OpeningLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => void }) {

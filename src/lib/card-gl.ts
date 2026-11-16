@@ -1158,6 +1158,26 @@ void main(){
   float sw=fract(uTime/5.5); float swd=dot(pc,vec2(0.87,0.49))-(sw*2.4-1.2); float sweep=exp(-swd*swd/0.004)*step(sw,0.9);
   col+=vec3(1.0,0.97,0.9)*sweep*(stone*1.6+M.r*0.55+max(M.a,M.b)*0.5+veinCore*0.6);
  }
+ if(uFin==7){
+  // THE PACK. A foil pouch: it bows out where the cards sit, pinches flat at the crimped seals, the film
+  // creases, and the travelling light runs over all of it. (uPrint is the wrapper art; masks: R/G the set
+  // name, A the crimps.)
+  float crimp=max(1.0-smoothstep(0.058,0.066,tc.y),smoothstep(0.946,0.954,tc.y));
+  float by=smoothstep(0.06,0.24,tc.y)*(1.0-smoothstep(0.78,0.95,tc.y));
+  vec2 crease=(vec2(fbm(tc*vec2(3.0,2.0)+2.0),fbm(tc*vec2(2.0,3.4)+7.0))-0.5)*0.42+(vec2(fbm(tc*vec2(9.0,5.0)),fbm(tc*vec2(6.0,11.0)+3.0))-0.5)*0.14;
+  float ridge=sin(uv.x*uRes.x*0.55);
+  float pinch=(smoothstep(0.06,0.24,tc.y+0.012)-smoothstep(0.06,0.24,tc.y-0.012))-(smoothstep(0.78,0.95,tc.y-0.012)-smoothstep(0.78,0.95,tc.y+0.012));
+  vec3 Np=normalize(vec3((uv.x-0.5)*1.9*by+crease.x*(1.0-crimp)+ridge*0.45*crimp+N.x*0.8,-pinch*2.2+crease.y*(1.0-crimp)+N.y*0.8,1.0));
+  vec3 ep=soft(env(reflect(-V,Np)));
+  float shp=band(pc+Np.xy*0.50);
+  vec3 film=print*(0.46+0.34*max(dot(Np,key),0.0)/0.6);
+  film+=print*(ep*0.50+shp*0.70);
+  film+=vec3(1.0)*(pow(clamp(shp/1.5,0.0,1.0),3.0)*0.20+lum(ep)*0.05);
+  vec3 seal=silver*(ep*0.75+0.18+shp*0.45)*(0.78+0.22*ridge);
+  col=mix(film,seal,crimp*0.92);
+  col*=1.0-0.45*smoothstep(0.28,0.5,abs(uv.x-0.5));
+  col*=0.90+0.10*by+0.10*crimp;
+ }
  if(uFin>0&&uFin<6){
   // Raised foil: number, frame, name and seals are stamped in polished metal.
   vec3 stamp=stampCol*(soft(env(Rn))*0.95+0.10+band(pc)*0.30);
@@ -1166,7 +1186,7 @@ void main(){
   col=mix(col,mix(col,stamp,0.85),M.a*(1.0-M.r));
  }
  // A clear coat over everything: one sharp reflection, and the card's cut edge catching light.
- col+=soft(env(Rn))*F*(uFin==0?0.4:(uFin==6?0.16:0.55));
+ col+=soft(env(Rn))*F*(uFin==0?0.4:(uFin==6?0.16:(uFin==7?0.12:0.55)));
  float d=max(abs(uv.x-0.5),abs(uv.y-0.5)); float rimIn=smoothstep(0.485,0.5,d);
  vec2 en=normalize(uv-0.5+1e-4); float lit=clamp(dot(en,normalize(vec2(-0.45-uTilt.x*0.6,0.65+uTilt.y*0.6)))*0.5+0.5,0.0,1.0);
  col=mix(col,col*0.55+vec3(1.0)*lit*0.5,rimIn*0.6);
@@ -1315,6 +1335,30 @@ export function drawExpansionLab(target: HTMLCanvasElement, w: number, h: number
   b.slice(0, 48).forEach((v, i) => arr.set(v as [number, number, number], i * 3));
   gl.uniform3fv(p.u("uBulb"), arr);
   gl.uniform1i(p.u("uBulbs"), Math.min(48, b.length));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  blit(s, target, w, h);
+  return true;
+}
+
+/** Draw the sealed pack with the test look (a pillow-shaped foil pouch). False when this device can't run it. */
+export function drawPackLab(target: HTMLCanvasElement, w: number, h: number, frame: { tilt: [number, number]; time: number }, printKey: string, print: () => TextureSource, masksKey: string, masks: () => TextureSource): boolean {
+  const s = get();
+  if (!s || lost) return false;
+  const p = labProgram(s);
+  if (!p) return false;
+  const { gl } = s;
+  size(s, w, h);
+  gl.useProgram(p.prog);
+  const tp = texture(s, printKey, print);
+  const tm = texture(s, masksKey, masks);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tp); gl.uniform1i(p.u("uPrint"), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tm); gl.uniform1i(p.u("uMasks"), 1);
+  gl.uniform2f(p.u("uRes"), w, h);
+  gl.uniform2f(p.u("uTilt"), frame.tilt[0], frame.tilt[1]);
+  gl.uniform1f(p.u("uTime"), frame.time);
+  gl.uniform1f(p.u("uSweep"), -1);
+  gl.uniform1i(p.u("uFin"), 7);
+  gl.uniform3fv(p.u("uTeam"), [1, 1, 1]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   blit(s, target, w, h);
   return true;
