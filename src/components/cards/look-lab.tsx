@@ -10,28 +10,40 @@ import { createPortal } from "react-dom";
 import { Sparkles, X } from "lucide-react";
 
 import { CARD_H, CARD_W, type SetCardArtSpec } from "@/lib/card-art";
-import { drawFoilLab, livePixels, LAB_FINISHES, type LabFinish } from "@/lib/card-gl";
+import { drawExpansionLab, drawFoilLab, expansionMode, livePixels, LAB_FINISHES, type LabFinish } from "@/lib/card-gl";
+import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
 import { drawSetPrint, setMasks } from "@/lib/card-print";
 import { PRINT_RUN, type CardSetInfo, type Finish } from "@/lib/packs";
 import { gyroOn, gyroTilt, requestGyro, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
 import { LiveCard } from "./live-card";
 
+/** The four art finishes keep their scene and get the test finishing on top. */
+const ART_FINISHES = ["glass", "nebula", "molten", "black"] as const;
+type ArtFinish = (typeof ART_FINISHES)[number];
+type LookFinish = LabFinish | ArtFinish;
+const LOOK_FINISHES: readonly LookFinish[] = [...LAB_FINISHES, ...ART_FINISHES];
+const isArt = (f: LookFinish): f is ArtFinish => (ART_FINISHES as readonly string[]).includes(f);
+
 /** The finish each test look would replace. */
-const NOW: Record<LabFinish, Finish> = { base: "base", chrome: "holo", prism: "refractor", etch: "ice", gold: "goldfoil", apex: "super" };
-const LABEL: Record<LabFinish, { name: string; was: string; note: string }> = {
+const NOW: Record<LookFinish, Finish> = { base: "base", chrome: "holo", prism: "refractor", etch: "ice", gold: "goldfoil", apex: "super", glass: "glass", nebula: "nebula", molten: "molten", black: "black" };
+const LABEL: Record<LookFinish, { name: string; was: string; note: string }> = {
   base: { name: "Base", was: "Base", note: "Matte paper. Gloss only on the number, frame and seals." },
-  chrome: { name: "Chrome", was: "Holo", note: "Mirror stock under the ink. No rainbow, a light slides across." },
-  prism: { name: "Prism", was: "Refractor", note: "Chrome, with color only inside the band of light." },
-  etch: { name: "Etch", was: "Cracked Ice", note: "Team-color foil with cut pinstripes that light up in turn." },
-  gold: { name: "Gold", was: "Gold Foil", note: "Brushed gold stock, polished gold number and frame." },
-  apex: { name: "Apex", was: "Superfractor", note: "A gold spiral cut from the number outward." },
+  chrome: { name: "Chrome", was: "Holo", note: "A mirror under the ink: cold steel, a hard horizon line and a wide band of light. No color." },
+  prism: { name: "Prism", was: "Refractor", note: "Chrome cut into small facets. Each one throws its own slice of the rainbow." },
+  etch: { name: "Etch", was: "Cracked Ice", note: "Ridged foil. Tilt one way for team color, the other way for silver." },
+  gold: { name: "Gold", was: "Gold Foil", note: "The whole print re-struck in gold, with fine engraving and black lacquer." },
+  apex: { name: "Apex", was: "Superfractor", note: "A gold spiral cut from the number outward, with color in the light." },
+  glass: { name: "Stained Glass", was: "Stained Glass", note: "Same window. Light moves through the glass, gold stamped frame and name." },
+  nebula: { name: "Nebula", was: "Nebula", note: "Same scene, no haze. Silver stamped frame and name." },
+  molten: { name: "Molten", was: "Molten", note: "Same scene. The hot cracks breathe, gold stamped frame and name." },
+  black: { name: "Black 1/1", was: "Black 1/1", note: "Same card, deeper black, gold stamped frame and the thickest edge." },
 };
 type Core = "white" | "black" | "gold";
-const CORE: Record<LabFinish, Core> = { base: "white", chrome: "white", prism: "white", etch: "black", gold: "gold", apex: "gold" };
+const CORE: Record<LookFinish, Core> = { base: "white", chrome: "white", prism: "white", etch: "black", gold: "gold", apex: "gold", glass: "black", nebula: "black", molten: "black", black: "black" };
 const CORE_COLORS: Record<Core, [string, string]> = { white: ["#f4f1e8", "#d6d1c3"], black: ["#141418", "#2c2c33"], gold: ["#f1d27a", "#a67c1f"] };
 
-function sampleSpec(set: CardSetInfo | null, finish: LabFinish): SetCardArtSpec {
+function sampleSpec(set: CardSetInfo | null, finish: LookFinish): SetCardArtSpec {
   const now = NOW[finish];
   const run = PRINT_RUN[now] ?? null;
   return {
@@ -59,7 +71,7 @@ function sampleSpec(set: CardSetInfo | null, finish: LabFinish): SetCardArtSpec 
 }
 
 /** The sample card with the test look: drag it, tilt the phone, or let it sway. */
-function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; finish: LabFinish; width: number; live: boolean; onFail: () => void }) {
+function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; finish: LookFinish; width: number; live: boolean; onFail: () => void }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
@@ -67,7 +79,7 @@ function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; 
   const specKey = JSON.stringify(spec);
   const radius = width * 0.056;
   const core = CORE[finish];
-  const layers = core === "white" ? 5 : 9;
+  const layers = finish === "black" ? 13 : core === "white" ? 5 : 9;
 
   useEffect(() => {
     const target = canvasRef.current;
@@ -87,7 +99,15 @@ function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; 
     const tilt = { x: 0.22, y: -0.12 };
     const vel = { x: 0, y: 0 };
     const goal = { x: 0.22, y: -0.12 };
-    const draw = (time: number) => drawFoilLab(target, pw, ph, { finish, tilt: [tilt.x, tilt.y], time, team }, printKey, print, maskKey, () => setMasks(spec));
+    const art = isArt(finish) ? expansionMode(spec.finish, "base") : null;
+    const team2 = shiftHue(team, 35, -0.08);
+    const draw = (time: number) => {
+      if (isArt(finish)) {
+        if (!art) return false;
+        return drawExpansionLab(target, pw, ph, { ...art, tilt: [tilt.x, tilt.y], time, sweep: -1, team, team2, bulbs: BULBS_UV }, printKey, print, maskKey, () => setMasks(spec));
+      }
+      return drawFoilLab(target, pw, ph, { finish, tilt: [tilt.x, tilt.y], time, team }, printKey, print, maskKey, () => setMasks(spec));
+    };
     const place = () => {
       const el = tiltRef.current;
       if (el) el.style.transform = `rotateY(${tilt.x * 22}deg) rotateX(${-tilt.y * 18}deg)`;
@@ -169,7 +189,7 @@ function LabCard({ spec, finish, width, live, onFail }: { spec: SetCardArtSpec; 
 }
 
 function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => void }) {
-  const [finish, setFinish] = useState<LabFinish>("chrome");
+  const [finish, setFinish] = useState<LookFinish>("chrome");
   const [view, setView] = useState<"lab" | "now">("lab");
   const [failed, setFailed] = useState(false);
   const [width, setWidth] = useState(300);
@@ -224,7 +244,7 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
         </div>
 
         <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {LAB_FINISHES.map((f) => (
+          {LOOK_FINISHES.map((f) => (
             <button key={f} type="button" onClick={() => setFinish(f)} aria-pressed={finish === f} className={`h-9 shrink-0 rounded-full px-3.5 text-[12px] font-bold uppercase tracking-wide ${finish === f ? "bg-white text-black" : "bg-white/10 text-white/70"}`}>
               {LABEL[f].name}
             </button>
@@ -238,7 +258,7 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
         <div className="mt-4 space-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] leading-relaxed text-white/65">
           <p><span className="font-semibold text-white">Drag the card or tilt your phone.</span> Switch between 3.0 test and Live now to compare the same card.</p>
           <p><span className="font-semibold text-white">What changed:</span> the haze is gone so the print stays sharp, foil only lights up where the light crosses it, the number, frame and seals are stamped metal, and the card has a real edge (white, black or gold core).</p>
-          <p><span className="font-semibold text-white">Not in this test yet:</span> Stained Glass, Nebula, Molten, Black 1/1, inserts, the set redesigns, cases and pack opening. The finish name printed on the card is still the old one.</p>
+          <p><span className="font-semibold text-white">Not in this test yet:</span> inserts, the set redesigns, cases, packs, boxes and the opening. The finish name printed on the card is still the old one.</p>
         </div>
       </div>
     </div>,

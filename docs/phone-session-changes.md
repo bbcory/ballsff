@@ -1524,3 +1524,10 @@ What made the draft get stuck, slow, or show different things on different scree
 - The test look is a fourth shader in lib/card-gl.ts (FOIL_LAB, drawFoilLab). It reuses the real print and masks. Differences from the live foil shader: no haze over the print, colored inks are see-through over a metal stock, reflections slide across the card as it tilts, rainbow only shows inside the light band, number/frame/seals are stamped metal, and the card gets a stacked edge with a white, black or gold core (components/cards/look-lab.tsx).
 - Nothing members see uses it. The program is compiled on first use, apart from the three live programs, so a phone that can't build it just shows a message in the lab. No data is read or written. No odds, names or finishes changed in the app.
 - Plan doc for the full overhaul is a Claude doc ("BB Sports Cards 3.0 — Look & Feel Overhaul Plan"); nothing else from it is built yet.
+
+## Look Lab round 2: finish rework + the four art finishes (Nov 16, 2026)
+- Cory's read of round 1: every test finish beat the live one, but Chrome and Prism looked the same and dull, Etch was dull, Gold needed to be more gold.
+- Chrome is now cold steel with a horizon line and a wide light band, no color. Prism is chrome cut into small facets that each throw a slice of rainbow. Etch is ridged foil that flips between team color and silver as you tilt. Gold re-strikes the whole print in gold (bronze shadows to pale gold), with fine engraving, flecks and black lacquer where the black ink was. Apex uses the same gold with the spiral cut and color in the light.
+- The light band is now always somewhere on the card (it was easy to miss before, which is why Chrome and Prism matched).
+- Stained Glass, Nebula, Molten and Black 1/1 are in the lab. Their scenes are the live ones (XFOIL_LAB is built from the live shader text); the test adds the stamped metal frame and name, the travelling light, the cut edge and removes the haze. drawExpansionLab draws them.
+- Still test-only. No member screen uses any of it.

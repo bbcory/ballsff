@@ -1008,7 +1008,10 @@ const FOIL_LAB = `${COMMON}
 uniform int uFin; uniform vec3 uTeam;
 uniform sampler2D uPrint; uniform sampler2D uMasks; // masks: R number, G number soft, B seals, A frame + name
 float hm(vec2 tc){vec4 m=texture(uMasks,tc);return m.g*1.0+m.a*0.35+m.b*0.5;}
-vec3 lightBand(vec3 R,float rough){vec3 e=env(R);e=e/(1.0+e*0.55);float l=lum(e);return mix(e,vec3(l),rough*0.5)*(1.0-rough*0.4);}
+// The band of light that slides across the card with the tilt, plus two thinner ones either side.
+float band(vec2 p){float d=dot(p,vec2(0.87,0.49))-(uTilt.x*0.62-uTilt.y*0.38);return exp(-d*d/0.024)*1.5+exp(-(d+0.52)*(d+0.52)/0.005)*0.75+exp(-(d-0.5)*(d-0.5)/0.003)*0.55;}
+vec3 soft(vec3 e){return e/(1.0+e*0.55);}
+vec3 goldRamp(float l){vec3 c=mix(vec3(0.07,0.035,0.008),vec3(0.62,0.37,0.07),smoothstep(0.0,0.16,l));c=mix(c,vec3(1.0,0.74,0.24),smoothstep(0.10,0.45,l));return mix(c,vec3(1.0,0.93,0.70),smoothstep(0.45,0.95,l));}
 void main(){
  vec2 uv=gl_FragCoord.xy/uRes; vec2 asp=vec2(1.0,uRes.y/uRes.x); vec2 tc=vec2(uv.x,1.0-uv.y);
  vec2 pc=(uv-0.5)*vec2(1.0,asp.y);
@@ -1023,47 +1026,83 @@ void main(){
  float ink=1.0-smoothstep(0.003,0.045,pl);
  float raised=max(max(M.r,M.b),M.a);
  float stockShow=(1.0-ink)*(1.0-raised);
- vec3 pert=vec3(0.0); float groove=0.0; vec3 T=normalize(vec3(0.8,0.6,0.0));
- if(uFin==3){float ln=abs(fract(tc.x*64.0)-0.5);groove=1.0-smoothstep(0.10,0.22,ln);pert.x=(groove-0.5)*0.34;T=vec3(1.0,0.0,0.0);}
- else if(uFin==4){float br=hash1(vec2(floor(tc.x*uRes.x*0.9),7.0))-0.5;pert.x=br*0.16;}
- else if(uFin==5){vec2 cq=pc-vec2(0.0,0.14);float ang=atan(cq.y,cq.x),r=length(cq);float ph=ang*22.0-r*48.0;vec2 gr=normalize(vec2(-sin(ang)*22.0/max(r,0.03)-cos(ang)*48.0,cos(ang)*22.0/max(r,0.03)-sin(ang)*48.0));groove=sin(ph);pert.xy=gr*groove*0.13;T=vec3(gr,0.0);}
- vec3 Ns=normalize(N+pert*stockShow);
- vec3 R=reflect(-V,Ns); vec3 Rn=reflect(-V,N);
+ vec3 Rn=reflect(-V,N);
  float cNV=max(dot(N,V),0.0); float F=0.04+0.96*pow(1.0-cNV,5.0);
  vec3 key=normalize(vec3(-0.45,0.65,0.6));
  float dif=0.80+0.20*max(dot(N,key),0.0)/0.6;
  vec3 col=print*dif;
- vec3 silver=vec3(0.93,0.95,0.98), gold=vec3(1.0,0.80,0.40);
+ vec3 silver=vec3(0.93,0.95,0.98), gold=vec3(1.0,0.78,0.34);
+ vec3 tintInk=print/max(pl,0.02); tintInk=mix(vec3(1.0),min(tintInk,vec3(2.6)),0.85);
+ float depth=0.30+0.70*smoothstep(0.0,0.5,pl);
+ vec3 stampCol=silver;
  if(uFin==0){
   // Paper: matte print, fine tooth, gloss only on the raised parts.
   float tooth=(vnoise(tc*uRes*0.8)-0.5)*0.035; col*=1.0+tooth;
-  vec3 pg=env(Rn);pg=pg/(1.0+pg*0.5);col+=pg*raised*0.07;
+  col+=soft(env(Rn))*raised*0.07;
+ } else if(uFin==1){
+  // Chrome: a mirror under the ink. Cold steel, a hard horizon line and a wide band of light, no color.
+  float sh=band(pc);
+  float hz=smoothstep(-0.035,0.035,pc.y-uTilt.y*0.45+0.06+sin(pc.x*5.0+uTilt.x*2.0)*0.02);
+  vec3 lb=soft(env(Rn))+vec3(sh*0.8);
+  vec3 steel=mix(tintInk,vec3(1.0),0.35)*silver;
+  vec3 metal=steel*(lb*0.62*depth+0.04)*mix(0.62,1.18,hz)+print*0.5;
+  metal+=silver*smoothstep(0.02,0.0,abs(pc.y-uTilt.y*0.45+0.06))*0.10*depth;
+  col=mix(col*0.9,metal,stockShow*0.95);
+ } else if(uFin==2){
+  // Prism: chrome cut into small facets. Each facet throws its own slice of the rainbow inside the light.
+  vec2 g=tc*vec2(30.0,42.0); vec2 q=vec2(g.x+g.y,g.x-g.y)*0.5; vec2 id=floor(q); vec2 fq=fract(q)-0.5;
+  vec2 fh=hash2(id)-0.5; float seam=smoothstep(0.5,0.44,max(abs(fq.x),abs(fq.y)));
+  float sh=band(pc+fh*0.16);
+  vec3 lb=soft(env(Rn))+vec3(sh);
+  float hx=dot(pc,vec2(1.9,1.05))-(uTilt.x*1.5-uTilt.y*0.9)+hash1(id)*0.35;
+  vec3 rb=hsv(fract(hx),0.82,1.0);
+  vec3 metal=silver*tintInk*(lb*0.5*depth+0.03)+print*0.5;
+  float inLight=smoothstep(0.25,1.2,sh);
+  metal=mix(metal,metal*0.45+rb*(0.35+pl*0.9)*(0.55+sh*0.55),0.22+0.70*inLight);
+  metal*=0.86+0.14*seam;
+  col=mix(col*0.9,metal,stockShow*0.95);
+ } else if(uFin==3){
+  // Etch: ridged foil. One side of every ridge is team color, the other silver, so the card flips between them as it tilts.
+  float n=24.0; float s=fract(tc.x*n); float side=step(0.5,s);
+  float sh=band(pc+vec2(mix(-0.26,0.26,side),0.0));
+  float ridge=smoothstep(0.0,0.06,s)*smoothstep(0.5,0.44,s)+smoothstep(0.5,0.56,s)*smoothstep(1.0,0.94,s);
+  vec3 face=mix(uTeam*1.55+0.06,silver,side);
+  vec3 lb=soft(env(Rn))*0.6+vec3(sh);
+  vec3 metal=face*(lb*0.80+0.07)*(0.42+pl*1.25)+print*0.30;
+  metal*=0.55+0.45*ridge;
+  float hx=dot(pc,vec2(1.2,0.6))-(uTilt.x*1.3);
+  metal=mix(metal,metal*0.6+hsv(fract(hx),0.7,1.0)*0.5*sh,side*0.35*smoothstep(0.4,1.3,sh));
+  col=mix(col*0.9,metal,stockShow*0.92);
  } else {
-  vec3 stockCol=(uFin==4||uFin==5)?gold:(uFin==3?mix(silver,uTeam*1.5+0.08,0.72):silver);
-  float rough=uFin==4?0.5:(uFin==3?0.2:0.08);
-  vec3 lb=lightBand(R,rough);
-  // Ink over metal: the stock's reflection shows through the print, colored by it.
-  vec3 tintInk=print/max(pl,0.02); tintInk=mix(vec3(1.0),min(tintInk,vec3(2.6)),0.85);
-  float depth=0.30+0.70*smoothstep(0.0,0.5,pl);
-  vec3 metal=stockCol*tintInk*(lb*0.55*depth+0.03)+print*0.62;
-  if(uFin>=4) metal=stockCol*(lb*(0.34+pl*0.8)+0.05+pl*0.55)+print*gold*0.22;
-  col=mix(col*0.92,metal,stockShow*(uFin==3?0.9:0.94));
-  if(uFin==3){col*=1.0-groove*0.18*stockShow;}
-  if(uFin==2||uFin==5||uFin==3){
-   float b=max(max(lb.r,lb.g),lb.b); float gate=smoothstep(uFin==3?0.9:0.55,uFin==3?2.2:1.6,b);
-   float hx=dot(R,T)*(uFin==5?1.3:2.4)+dot(pc,vec2(0.9,0.5))*(uFin==5?0.6:1.4);
-   vec3 rb=hsv(fract(hx),uFin==2?0.85:0.6,1.0);
-   float amt=gate*stockShow*(uFin==2?0.9:(uFin==5?0.55:0.4));
-   col=mix(col,col*0.4+rb*b*(0.30+pl*0.8),amt);
+  // Gold and Apex: the whole print re-struck in gold, from deep bronze shadows to pale gold lights.
+  vec2 cq=pc-vec2(0.0,0.14); float r=length(cq), ang=atan(cq.y,cq.x);
+  vec2 off=vec2(0.0); float cut=1.0; float sat=0.0;
+  if(uFin==4){
+   float br=hash1(vec2(floor(tc.x*uRes.x*0.9),7.0))-0.5; off.x=br*0.05;
+   float gu=sin(r*210.0+sin(ang*14.0)*3.2); cut=0.93+0.07*gu;
+  } else {
+   float ph=ang*22.0-r*48.0; float gv=sin(ph); vec2 gr=normalize(vec2(-sin(ang)*22.0/max(r,0.03)-cos(ang)*48.0,cos(ang)*22.0/max(r,0.03)-sin(ang)*48.0));
+   off=gr*gv*0.20; cut=0.80+0.20*gv; sat=1.0;
   }
+  float sh=band(pc+off);
+  vec3 lb=soft(env(Rn))+vec3(sh);
+  vec3 metal=goldRamp(pl)*(0.62+lb*0.80)*cut;
+  vec2 sg=floor(tc*vec2(210.0,294.0)); float fleck=step(0.972,hash1(sg))*smoothstep(0.3,1.2,sh);
+  metal+=vec3(1.0,0.92,0.66)*fleck*0.9;
+  if(sat>0.0){float hx=dot(pc,vec2(1.3,0.7))-(uTilt.x*1.3-uTilt.y*0.8)+ang*0.08;metal=mix(metal,metal*0.55+hsv(fract(hx),0.65,1.0)*0.55*(0.5+sh*0.5),0.5*smoothstep(0.3,1.2,sh));}
+  col=mix(col*0.5,metal,stockShow);
+  // What was black ink becomes black lacquer.
+  col=mix(col,vec3(0.012,0.010,0.008),ink*(1.0-raised)*0.6);
+  stampCol=vec3(1.0,0.80,0.36);
+ }
+ if(uFin>0){
   // Raised foil: number, frame, name and seals are stamped in polished metal.
-  vec3 stampCol=(uFin==4||uFin==5)?gold:silver;
-  vec3 se=env(Rn);se=se/(1.0+se*0.3);vec3 stamp=stampCol*(se*0.95+0.10);
+  vec3 stamp=stampCol*(soft(env(Rn))*0.95+0.10+band(pc)*0.30);
   col=mix(col,mix(col,stamp,0.92),max(M.r,M.b));
   col=mix(col,mix(col,stamp,0.85),M.a*(1.0-M.r));
  }
  // A clear coat over everything: one sharp reflection, and the card's cut edge catching light.
- vec3 coat=env(Rn);coat=coat/(1.0+coat*0.5);col+=coat*F*(uFin==0?0.4:0.55);
+ col+=soft(env(Rn))*F*(uFin==0?0.4:0.55);
  float d=max(abs(uv.x-0.5),abs(uv.y-0.5)); float rimIn=smoothstep(0.485,0.5,d);
  vec2 en=normalize(uv-0.5+1e-4); float lit=clamp(dot(en,normalize(vec2(-0.45-uTilt.x*0.6,0.65+uTilt.y*0.6)))*0.5+0.5,0.0,1.0);
  col=mix(col,col*0.55+vec3(1.0)*lit*0.5,rimIn*0.6);
@@ -1072,14 +1111,42 @@ void main(){
  O=vec4(col,1.0);
 }`;
 
+/**
+ * The four art finishes (Nebula, Molten, Stained Glass, Black 1/1) with the same
+ * finishing as the foil test look: the live scene, then a stamped metal frame,
+ * a light that travels, a cut edge and no haze. Built from the live shader's own
+ * text, so the scenes stay identical. If the live text ever changes and the two
+ * lines below are not found, this is simply the live look.
+ */
+const X_GLOSS = "col+=vec3(1.0)*gl*0.035*glossAmt/0.2+refl*F*glossAmt;";
+const X_RIM = "float rim=smoothstep(0.47,0.5,max(abs(uv.x-0.5),abs(uv.y-0.5)));col*=1.0-rim*0.35;";
+const X_LAB_GLOSS = `{
+  float bd=dot(pc,vec2(0.87,0.49))-(uTilt.x*0.62-uTilt.y*0.38);
+  float sh=exp(-bd*bd/0.024)*1.0+exp(-(bd+0.52)*(bd+0.52)/0.005)*0.5;
+  vec3 Vl=normalize(vec3(uTilt.x*0.62-pc.x*0.42,uTilt.y*0.62-pc.y*0.42,1.0)); vec3 ce=env(reflect(-Vl,N)); ce=ce/(1.0+ce*0.55);
+  float l0=lum(col); if(uMode!=10){col=mix(vec3(l0),col,1.0+0.10*art);} col*=1.0+0.06*art;
+  if(uMode==10){col*=1.0+art*(sh*0.45-0.16);}
+  else if(uMode==8){vec2 sg=floor(tc*vec2(150.0,210.0));float sp=step(0.994,hash1(sg))*sh;col+=mix(vec3(1.0),hsv(hash1(sg+3.0),0.6,1.0),0.5)*sp*art*0.9;}
+  else if(uMode==9){float hot=smoothstep(0.35,1.0,col.r-col.b*0.6);col+=vec3(1.0,0.45,0.08)*hot*art*(0.22+0.14*sin(t*1.7+pc.y*6.0));}
+  else if(uMode==11){vec2 sg=floor(tc*vec2(170.0,238.0));float sp=step(0.993,hash1(sg))*sh;col+=vec3(1.0,0.86,0.5)*sp*0.7;}
+  vec3 stampCol=uMode==8?vec3(0.93,0.95,0.98):vec3(1.0,0.80,0.38);
+  vec3 stamp=stampCol*(ce*0.95+0.10+sh*0.35);
+  col=mix(col,stamp,max(M.a,M.b)*0.85);
+  col+=ce*F*0.5+vec3(1.0)*sh*0.03;
+ }`;
+const X_LAB_RIM = "float dE=max(abs(uv.x-0.5),abs(uv.y-0.5));float rimIn=smoothstep(0.485,0.5,dE);vec2 en=normalize(uv-0.5+1e-4);float lit=clamp(dot(en,normalize(vec2(-0.45-uTilt.x*0.6,0.65+uTilt.y*0.6)))*0.5+0.5,0.0,1.0);col=mix(col,col*0.55+vec3(1.0)*lit*0.5,rimIn*0.6);";
+const XFOIL_LAB = XFOIL.replace(X_GLOSS, X_LAB_GLOSS).replace(X_RIM, X_LAB_RIM);
+
 const LAB_UNIFORMS = ["uRes", "uTilt", "uTime", "uSweep", "uFin", "uTeam", "uPrint", "uMasks"];
 let labFor: { shared: Shared; prog: Program | null } | undefined;
+let labXFor: { shared: Shared; prog: Program | null } | undefined;
 
-function labProgram(s: Shared): Program | null {
-  if (labFor && labFor.shared === s) return labFor.prog;
+function labProgram(s: Shared, art = false): Program | null {
+  const hit = art ? labXFor : labFor;
+  if (hit && hit.shared === s) return hit.prog;
   let prog: Program | null = null;
   try {
-    prog = program(s.gl, FOIL_LAB, LAB_UNIFORMS);
+    prog = art ? program(s.gl, XFOIL_LAB, X_UNIFORMS) : program(s.gl, FOIL_LAB, LAB_UNIFORMS);
     s.gl.useProgram(prog.prog);
     const loc = s.gl.getAttribLocation(prog.prog, "a");
     s.gl.enableVertexAttribArray(loc);
@@ -1087,7 +1154,7 @@ function labProgram(s: Shared): Program | null {
   } catch {
     prog = null;
   }
-  labFor = { shared: s, prog };
+  if (art) labXFor = { shared: s, prog }; else labFor = { shared: s, prog };
   return prog;
 }
 
@@ -1122,6 +1189,38 @@ export function drawFoilLab(target: HTMLCanvasElement, w: number, h: number, fra
   gl.uniform1f(p.u("uSweep"), -1);
   gl.uniform1i(p.u("uFin"), LAB_FINISHES.indexOf(frame.finish));
   gl.uniform3fv(p.u("uTeam"), hex3(frame.team));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  blit(s, target, w, h);
+  return true;
+}
+
+/** Draw one of the four art finishes (Nebula, Molten, Stained Glass, Black 1/1) with the test finishing. */
+export function drawExpansionLab(target: HTMLCanvasElement, w: number, h: number, frame: ExpansionFrame, printKey: string, print: () => TextureSource, masksKey: string, masks: () => TextureSource): boolean {
+  const s = get();
+  if (!s || lost) return false;
+  const p = labProgram(s, true);
+  if (!p) return false;
+  const { gl } = s;
+  size(s, w, h);
+  gl.useProgram(p.prog);
+  const tp = texture(s, printKey, print);
+  const tm = texture(s, masksKey, masks);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tp); gl.uniform1i(p.u("uPrint"), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tm); gl.uniform1i(p.u("uMasks"), 1);
+  gl.uniform2f(p.u("uRes"), w, h);
+  gl.uniform2f(p.u("uTilt"), frame.tilt[0], frame.tilt[1]);
+  gl.uniform1f(p.u("uTime"), frame.time);
+  gl.uniform1f(p.u("uSweep"), frame.sweep);
+  gl.uniform1i(p.u("uMode"), frame.mode);
+  gl.uniform1i(p.u("uOver"), frame.over);
+  gl.uniform1f(p.u("uIntro"), 0);
+  gl.uniform3fv(p.u("uTeam"), hex3(frame.team));
+  gl.uniform3fv(p.u("uTeam2"), hex3(frame.team2));
+  const b = frame.bulbs ?? [];
+  const arr = new Float32Array(48 * 3);
+  b.slice(0, 48).forEach((v, i) => arr.set(v as [number, number, number], i * 3));
+  gl.uniform3fv(p.u("uBulb"), arr);
+  gl.uniform1i(p.u("uBulbs"), Math.min(48, b.length));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   blit(s, target, w, h);
   return true;
