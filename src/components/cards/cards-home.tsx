@@ -26,7 +26,7 @@ import { startLanesQuery } from "@/lib/start-home.functions";
 import { laneIsLive, sortLanes } from "@/lib/start-home";
 import type { LaptopInfo } from "./room/room-textures";
 import { myPointsQuery } from "@/components/points-pill";
-import { openCardsIntro } from "./cards-intro";
+import { AUTO_OPEN_KEY, openCardsIntro } from "./cards-intro";
 import { LAB_SETS, labSpec } from "./look-extras";
 import { CardRoomLazy, roomSupported } from "./room/room-lazy";
 import type { RoomData, Station } from "./room/room-hub";
@@ -135,9 +135,9 @@ export function CardsHome() {
       if (s === "teams") return { sub: profile?.favorite_teams && Object.keys(profile.favorite_teams).length ? "Your teams decorate the room: posters, pennants, jerseys." : "Pick your favorite teams and the room puts them on the walls.", primary: "Pick your teams", onPrimary: () => void navigate({ to: "/profile-sports" }) };
       const v = STATION_VIEW[s];
       switch (s) {
-        case "table": return { sub: free ? "Today's free pack is on the table." : "Today's free pack is opened. More in the store.", primary: free ? "Rip today's pack" : "Go to packs", onPrimary: () => go(v), opens: { label: "Test the 3.0 opening here", kind: "pack" } };
+        case "table": return { sub: free ? "Today's free pack is on the table." : "Today's free pack is opened. More in the store.", primary: free ? "Rip today's pack" : "Go to packs", onPrimary: () => { if (free) { try { sessionStorage.setItem(AUTO_OPEN_KEY, "1"); } catch { /* private mode */ } } go(v); } };
         case "case": return { sub: "Your best Player Cards, on display.", primary: "Open your collection", onPrimary: () => go(v) };
-        case "shelf": return { sub: "Packs and boxes from the store.", primary: "Shop packs & boxes", onPrimary: () => go(v), opens: { label: "Test a 3.0 box here", kind: "box" } };
+        case "shelf": return { sub: "Packs and boxes from the store.", primary: "Shop packs & boxes", onPrimary: () => go(v) };
         case "moments": return { sub: live0 ? `${live0} Moment${live0 === 1 ? " is" : "s are"} open to claim.` : "The latest Moment drops, framed.", primary: live0 ? "Claim the live Moment" : "See Moment drops", onPrimary: () => go(v) };
         case "tv": return { sub: "The best binders in the app, live.", primary: "Full rankings", onPrimary: () => go(v) };
         case "binder": return { sub: incoming0 ? `Your binder, and ${incoming0} trade offer${incoming0 === 1 ? "" : "s"} in the mailbox.` : "Your binder and your trades.", primary: "Open your binder", onPrimary: () => go(v), extra: [{ label: incoming0 ? `Trades · ${incoming0} waiting` : "Trades", onClick: () => go("trades") }, { label: topLane ? "My fantasy team" : "Live scores", onClick: openTeam }] };
@@ -150,7 +150,7 @@ export function CardsHome() {
           <button type="button" onClick={() => pickMode("list")} className="h-8 shrink-0 rounded-full border border-border bg-surface-2/80 px-3 text-[11px] font-bold uppercase tracking-wide">List view</button>
         </div>
         <RoomFrame>
-          {roomData ? <CardRoomLazy data={roomData} action={action} reduced={reduced} onFail={() => pickMode("list")} /> : <div className="absolute inset-0 flex items-center justify-center"><span className="bb-pulse text-[12px] font-bold uppercase tracking-[0.25em] text-white/60">Walking in…</span></div>}
+          {roomData ? <CardRoomLazy data={roomData} action={action} reduced={reduced} roomKey={`${user.id}:${badge.data?.set?.id ?? ""}`} onFail={() => pickMode("list")} /> : <div className="absolute inset-0 flex items-center justify-center"><span className="bb-pulse text-[12px] font-bold uppercase tracking-[0.25em] text-white/60">Walking in…</span></div>}
         </RoomFrame>
       </div>
     );

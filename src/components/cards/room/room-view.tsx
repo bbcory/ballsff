@@ -14,6 +14,7 @@ import { gyroOn, gyroTilt, requestGyro, useGyro } from "../card-motion";
 import type { TableStage } from "../break-table";
 import { RoomOpening } from "./room-opening";
 import { RoomHub, STATION_LABEL, type RoomData, type Station } from "./room-hub";
+import { acquireRoom, releaseRoom } from "./room-cache";
 
 export interface RoomAction {
   /** One line about what's here right now. */
@@ -29,7 +30,7 @@ export interface RoomAction {
 
 const HINT_KEY = "bb-room-hint";
 
-export default function CardRoom({ data, action, onFail, reduced = false }: { data: RoomData; action: (s: Station) => RoomAction; onFail?: () => void; reduced?: boolean }) {
+export default function CardRoom({ data, action, onFail, reduced = false, roomKey = "room" }: { data: RoomData; action: (s: Station) => RoomAction; onFail?: () => void; reduced?: boolean; roomKey?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const hubRef = useRef<RoomHub | null>(null);
   const [station, setStation] = useState<Station | null>(null);
@@ -54,7 +55,7 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
     if (!root) return;
     let hub: RoomHub | null = null;
     try {
-      hub = new RoomHub(root, { ...data }, {
+      hub = acquireRoom(roomKey, { ...data }, root, {
         reduced,
         onStation: (s) => setStation(s),
         onReady: () => setReady(true),
@@ -67,7 +68,7 @@ export default function CardRoom({ data, action, onFail, reduced = false }: { da
     try { if (!localStorage.getItem(HINT_KEY)) setHint(true); } catch { /* ok */ }
     const fit = () => hub?.resize();
     window.addEventListener("resize", fit);
-    return () => { window.removeEventListener("resize", fit); hubRef.current = null; hub?.destroy(); };
+    return () => { window.removeEventListener("resize", fit); hubRef.current = null; if (hub) releaseRoom(hub, root); };
     // The room is built once; badges and the TV update below without a rebuild.
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

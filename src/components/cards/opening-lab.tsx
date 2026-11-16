@@ -17,7 +17,7 @@ import { useReducedMotion } from "./card-art-view";
 const NOW: Record<TableFinish, Finish> = { base: "base", chrome: "holo", prism: "refractor", etch: "ice", glass: "glass", nebula: "nebula", gold: "goldfoil", molten: "molten", apex: "super", black: "black" };
 export const NAME: Record<TableFinish, string> = { base: "Base", chrome: "Chrome", prism: "Prism", etch: "Etch", glass: "Stained Glass", nebula: "Nebula", gold: "Gold", molten: "Molten", apex: "Apex", black: "Black 1/1" };
 /** A live finish → the test finish that would replace it (a pulled Moment shows as Gold here). */
-const FROM_LIVE: Record<Finish, TableFinish> = { base: "base", holo: "chrome", refractor: "prism", ice: "etch", glass: "glass", nebula: "nebula", goldfoil: "gold", molten: "molten", super: "apex", moment: "gold", black: "black" };
+export const FROM_LIVE: Record<Finish, TableFinish> = { base: "base", holo: "chrome", refractor: "prism", ice: "etch", glass: "glass", nebula: "nebula", goldfoil: "gold", molten: "molten", super: "apex", moment: "gold", black: "black" };
 
 export const BEST = ["random", "etch", "glass", "nebula", "gold", "molten", "apex", "black"] as const;
 export type Best = (typeof BEST)[number];

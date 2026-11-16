@@ -69,8 +69,17 @@ export interface RoomData {
 
 export interface RoomOptions {
   onStation: (s: Station | null) => void;
-  onReady?: () => void;
-  reduced?: boolean;
+  onReady?: (() => void) | undefined;
+  reduced?: boolean | undefined;
+  /** Build in steps across frames so the screen never freezes (default). False builds in one go (headless renders). */
+  staged?: boolean | undefined;
+}
+
+/** A slower phone: fewer pixels, less multisampling, smaller shadows. */
+function lowEnd(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const n = navigator as Navigator & { deviceMemory?: number };
+  return (n.hardwareConcurrency ?? 8) <= 4 || (n.deviceMemory ?? 8) <= 3;
 }
 
 interface View { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
@@ -136,7 +145,7 @@ export class RoomHub {
   /** Things on the mat that make way when a pack is opened there. */
   private matProps: THREE.Object3D[] = [];
   /** The 3D opening's per-frame step, while one runs. */
-  private hookFn: ((dt: number) => void) | null = null;
+  private hooks = new Set<(dt: number) => void>();
   private glide: { from: View; to: View; t0: number; d: number; arc: number; done?: (() => void) | undefined } | null = null;
   private viewNow: View = { pos: new THREE.Vector3(0, 3, 6), look: new THREE.Vector3(), fov: 45 };
   private pickables: THREE.Object3D[] = [];
@@ -154,6 +163,9 @@ export class RoomHub {
   private scoreTex: THREE.CanvasTexture | null = null;
   private maxAniso = 4;
   private dirty = true;
+  private built = false;
+  private paused = false;
+  private whenBuilt: Array<() => void> = [];
   /** The room fades in on its first drawn frame instead of popping in half-built. */
   private shown = false;
   private contactTex: THREE.CanvasTexture | null = null;
@@ -165,7 +177,9 @@ export class RoomHub {
     this.w = Math.max(280, r.width); this.h = Math.max(380, r.height);
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     this.renderer = renderer;
-    renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
+    const low = lowEnd();
+    const pr = Math.min(low ? 1.4 : 1.75, window.devicePixelRatio || 1);
+    renderer.setPixelRatio(pr);
     renderer.setSize(this.w, this.h);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -182,24 +196,65 @@ export class RoomHub {
     pm.dispose();
     this.scene.background = new THREE.Color(0x050506);
 
-    const target = new THREE.WebGLRenderTarget(this.w, this.h, { samples: 4, type: THREE.HalfFloatType });
+    const target = new THREE.WebGLRenderTarget(this.w, this.h, { samples: low ? 2 : 4, type: THREE.HalfFloatType });
     this.composer = new EffectComposer(renderer, target);
-    this.composer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
+    this.composer.setPixelRatio(pr);
     this.composer.setSize(this.w, this.h);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(this.w / 2, this.h / 2), 0.26, 0.4, 0.96));
     this.composer.addPass(new OutputPass());
 
-    this.build();
-    this.applyView(this.homeView());
-    this.buildLabels();
-    const el = renderer.domElement;
-    el.addEventListener("pointerdown", this.onDown);
-    el.addEventListener("pointermove", this.onMove);
-    el.addEventListener("pointerup", this.onUp);
-    el.addEventListener("pointercancel", this.onUp);
-    document.addEventListener("visibilitychange", this.onVis);
-    this.raf = requestAnimationFrame(this.frame);
+    const steps = this.build();
+    const finish = () => {
+      if (this.dead) return;
+      this.built = true;
+      this.applyView(this.opening ? OPENING_VIEW : this.homeView());
+      this.buildLabels();
+      const el = renderer.domElement;
+      el.addEventListener("pointerdown", this.onDown);
+      el.addEventListener("pointermove", this.onMove);
+      el.addEventListener("pointerup", this.onUp);
+      el.addEventListener("pointercancel", this.onUp);
+      document.addEventListener("visibilitychange", this.onVis);
+      if (!this.paused) this.raf = requestAnimationFrame(this.frame);
+      for (const fn of this.whenBuilt.splice(0)) fn();
+    };
+    if (opts.staged === false) { for (const st of steps) st(); finish(); }
+    else {
+      // one piece of the room per frame, so the screen keeps moving while it's built
+      const next = (i: number) => {
+        if (this.dead) return;
+        const t0 = performance.now();
+        while (i < steps.length && performance.now() - t0 < 12) { steps[i]!(); i += 1; }
+        if (i < steps.length) requestAnimationFrame(() => next(i)); else finish();
+      };
+      requestAnimationFrame(() => next(0));
+    }
+  }
+
+  /** Run once the room is fully built (now, if it already is). */
+  onBuilt(fn: () => void) { if (this.built) fn(); else this.whenBuilt.push(fn); }
+
+  /** Move the room into another element (the room is kept between screens; see room-cache.ts). */
+  attach(root: HTMLElement, opts: RoomOptions) {
+    this.root = root; this.opts = opts;
+    root.appendChild(this.renderer.domElement);
+    for (const b of Object.values(this.labels)) if (b) root.appendChild(b);
+    this.paused = false;
+    this.opening = false; this.station = null; this.glide = null;
+    for (const o of this.matProps) o.visible = true;
+    this.mood.goal = 0;
+    this.resize();
+    if (this.built) { cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame); }
+    if (this.shown) opts.onReady?.();
+  }
+
+  /** Take the room out of the page and stop drawing (it stays built, ready to attach again). */
+  detach() {
+    this.paused = true;
+    cancelAnimationFrame(this.raf);
+    this.renderer.domElement.remove();
+    for (const b of Object.values(this.labels)) b?.remove();
   }
 
   /* ------------------------------------------------------------ helpers */
@@ -282,7 +337,7 @@ export class RoomHub {
 
   /* -------------------------------------------------------------- scene */
 
-  private build() {
+  private build(): Array<() => void> {
     const d = this.data;
     const S = this.scene;
     const walnutMat = this.std({ map: this.tex(T.walnut, 512, 512), roughness: 0.42 });
@@ -290,6 +345,7 @@ export class RoomHub {
     const brass = this.std({ color: 0xd9b45a, metalness: 1, roughness: 0.28 });
     const black = this.std({ color: 0x0c0c0e, roughness: 0.35, metalness: 0.2 });
 
+    const shell = () => {
     // The room: plank floor, a rug under the table, three walls (plaster over walnut wainscot) that run
     // on behind you, and a dark beamed ceiling. You sit at the break table looking in.
     const depth = SHELL_Z - WALL_Z, cz = (SHELL_Z + WALL_Z) / 2;
@@ -339,14 +395,18 @@ export class RoomHub {
     S.add(mood, mood.target);
     this.moodLight = mood;
 
-    this.buildTable(walnutMat, brass);
-    this.buildCase(walnutMat, brass);
-    this.buildMoments(brass);
-    this.buildTV(black, darkWood);
-    this.buildShelf(walnutMat);
-    this.buildDesk(walnutMat, brass, black);
-    this.buildPosters();
-    this.buildDecor(brass, black);
+    };
+    return [
+      shell,
+      () => this.buildTable(walnutMat, brass),
+      () => this.buildCase(walnutMat, brass),
+      () => this.buildMoments(brass),
+      () => this.buildTV(black, darkWood),
+      () => this.buildShelf(walnutMat),
+      () => this.buildDesk(walnutMat, brass, black),
+      () => this.buildPosters(),
+      () => this.buildDecor(brass, black),
+    ];
   }
 
   private buildTable(wood: THREE.Material, brass: THREE.Material) {
@@ -901,15 +961,15 @@ export class RoomHub {
    * A pack or box is about to be opened on the table: the camera comes down over the mat and the
    * room's lights go down, leaving the lamp on the mat. `on: false` brings everything back.
    */
-  setOpening(on: boolean) {
+  setOpening(on: boolean, instant = false) {
     if (on === this.opening) return;
     this.opening = on;
     this.station = on ? "table" : null;
-    if (!on) this.hookFn = null;
     for (const o of this.matProps) o.visible = !on;
     this.mood.goal = on ? 0.8 : 0;
     this.mood.goalColor.set(0xffffff);
-    this.moveTo(on ? OPENING_VIEW : this.homeView());
+    if (instant || !this.built) { this.glide = null; this.applyView(on ? OPENING_VIEW : this.homeView()); if (on) this.mood.dim = this.mood.goal; }
+    else this.moveTo(on ? OPENING_VIEW : this.homeView());
     this.dirty = true;
   }
 
@@ -924,7 +984,7 @@ export class RoomHub {
       setCam: (pos, look, fov) => { this.glide = null; this.applyView({ pos, look, fov }); },
       setMood: (dim, color) => this.setMood(dim, color),
       pulse: (color, strength) => this.pulse(color, strength),
-      hook: (fn) => { this.hookFn = fn; this.dirty = true; },
+      hook: (fn) => { this.hooks.add(fn); this.dirty = true; return () => { this.hooks.delete(fn); this.dirty = true; }; },
     };
   }
 
@@ -949,13 +1009,13 @@ export class RoomHub {
   /* -------------------------------------------------------------- clock */
 
   private frame = (now: number) => {
-    if (this.dead) return;
+    if (this.dead || this.paused) return;
     this.raf = requestAnimationFrame(this.frame);
     if (document.hidden) return;
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
     this.clock += dt;
     const moodMoving = Math.abs(this.mood.goal - this.mood.dim) > 0.002 || this.flash.v > 0.01;
-    const moving = !!this.glide || moodMoving || !!this.hookFn;
+    const moving = !!this.glide || moodMoving || this.hooks.size > 0;
     // idle: 30 fps is plenty for the neon and the TV
     if (!moving && !this.dirty && now - this.lastDraw < 33) return;
     this.lastDraw = now;
@@ -972,7 +1032,7 @@ export class RoomHub {
       this.applyView({ pos, look, fov: g.from.fov + (g.to.fov - g.from.fov) * e });
       if (u >= 1) { this.glide = null; g.done?.(); }
     }
-    if (this.hookFn) this.hookFn(dt);
+    for (const fn of this.hooks) fn(dt);
     this.applyMood(dt);
     for (const a of this.animated) a(t);
     this.composer.render(dt);

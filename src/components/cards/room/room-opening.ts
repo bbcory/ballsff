@@ -44,8 +44,8 @@ export interface OpeningHost {
   setCam(pos: THREE.Vector3, look: THREE.Vector3, fov: number): void;
   setMood(dim: number, color?: string): void;
   pulse(color: string, strength: number): void;
-  /** Called every frame (dt in seconds) while set; the hub keeps drawing while it is. */
-  hook(fn: ((dt: number) => void) | null): void;
+  /** Call fn every frame (dt in seconds) until the returned function is called; the hub keeps drawing meanwhile. */
+  hook(fn: (dt: number) => void): () => void;
 }
 
 export interface RoomOpeningOptions {
@@ -172,6 +172,7 @@ export class RoomOpening {
   private timers: Array<{ at: number; fn: () => void }> = [];
   private stage: TableStage = "drop";
   private dead = false;
+  private unhook: () => void = () => undefined;
   // the camera, relative to the opening view
   private f = new THREE.Vector3();
   private r = new THREE.Vector3();
@@ -228,7 +229,7 @@ export class RoomOpening {
     host.dom.addEventListener("pointermove", this.onMove);
     host.dom.addEventListener("pointerup", this.onUp);
     host.dom.addEventListener("pointercancel", this.onUp);
-    host.hook(this.frame);
+    this.unhook = host.hook(this.frame);
     host.setMood(0.82, opts.setColor);
     if (opts.reduced) { this.skip(); return; }
     this.dropPack();
@@ -807,7 +808,7 @@ export class RoomOpening {
   destroy() {
     if (this.dead) return;
     this.dead = true;
-    this.host.hook(null);
+    this.unhook();
     const dom = this.host.dom;
     dom.removeEventListener("pointerdown", this.onDown);
     dom.removeEventListener("pointermove", this.onMove);

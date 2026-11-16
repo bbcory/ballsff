@@ -11,7 +11,7 @@ import { ShareButton } from "@/components/chat/share-sheet";
 import { setCardShare } from "./card-share";
 import { setCardImage } from "@/lib/card-art";
 import { useAuth } from "@/lib/auth";
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, ArrowUpCircle, ChevronRight, Layers, Lock, UserPlus, X } from "lucide-react";
@@ -36,6 +36,12 @@ import { CARD_TYPE_LABEL } from "@/lib/card-types";
 import { useQuery } from "@tanstack/react-query";
 import { myLockerQuery } from "@/lib/cards-queries";
 import { Button } from "@/components/ui/button";
+import { useCards3 } from "./use-cards3";
+import { roomSupported } from "./room/room-lazy";
+import type { Opening3DApi } from "./room/pack-opening-3d";
+
+/** Cards 3.0: the pack opens in 3D on the Card Room's table (three.js loads only then). */
+const PackOpening3D = lazy(() => import("./room/pack-opening-3d"));
 
 export type PackResult = Awaited<ReturnType<typeof openPackFn>>;
 type Opened = PackResult["cards"][number];
@@ -887,6 +893,10 @@ export function PackOpening({
   const reducedMotion = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const width = Math.min(300, Math.round((typeof window === "undefined" ? 360 : window.innerWidth) * 0.72));
+  const cards3 = useCards3();
+  const [webgl] = useState(() => roomSupported());
+  const use3d = cards3 && webgl;
+  const api3d = useRef<Opening3DApi | null>(null);
 
   const items: Item[] = useMemo(() => {
     if (!result) return [];
@@ -967,6 +977,13 @@ export function PackOpening({
   return createPortal(
     <div ref={rootRef} className="fixed inset-0 z-[120] flex flex-col overflow-hidden text-white" role="dialog" aria-modal="true" aria-label={`${set.name} pack`}>
       <div aria-hidden className="absolute inset-0 bg-[#05060a]" />
+      {use3d && (
+        <Suspense fallback={null}>
+          <PackOpening3D set={set} sport={sport} result={result} summary={phase === "summary"} apiRef={api3d} reduced={reducedMotion}
+            onDone={() => { setShown(items.map(() => true)); setPhase("summary"); }} />
+        </Suspense>
+      )}
+      {!use3d && <>
       {/* Two stacked glows cross-fade so the room's color changes smoothly with each card. */}
       <div aria-hidden className="absolute inset-0 transition-opacity duration-700" style={{ background: `radial-gradient(circle at 50% 40%, ${set.color}55, transparent 70%)`, opacity: takeover || accent !== set.color ? 0 : 1 }} />
       <div aria-hidden className="absolute inset-0 transition-opacity duration-700" style={{ background: `radial-gradient(circle at 50% 42%, ${accent}66, transparent 72%)`, opacity: !takeover && accent !== set.color ? 1 : 0 }} />
@@ -980,6 +997,7 @@ export function PackOpening({
       )}
       <div aria-hidden className="absolute inset-0 bg-black transition-opacity duration-500" style={{ opacity: dim ? 0.55 : 0 }} />
       {burst && <Burst key={burst.key} colors={burst.colors} count={burst.finish === "moment" || burst.finish === "black" ? 280 : weight(burst.finish) >= 2 ? 150 : 90} power={weight(burst.finish) >= 3 ? 1.5 : 1} />}
+      </>}
 
       <div className="relative z-[4] flex items-center justify-between px-4 pt-[max(1rem,var(--safe-top))]">
         <div>
@@ -988,12 +1006,13 @@ export function PackOpening({
         </div>
         <div className="flex items-center gap-2">
           {phase === "reveal" && <button type="button" onClick={() => { setShown(items.map(() => true)); setPhase("summary"); }} className="h-9 rounded-full bg-white/10 px-4 text-[12px] font-semibold uppercase tracking-wide">Skip</button>}
+          {use3d && phase !== "summary" && result && <button type="button" onClick={() => api3d.current?.skip()} className="h-9 rounded-full bg-white/10 px-4 text-[12px] font-semibold uppercase tracking-wide backdrop-blur">Skip</button>}
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
         </div>
       </div>
 
-      <div className="relative z-[4] flex flex-1 flex-col items-center justify-center px-4">
-        {phase === "pack" && <SealedPack set={set} sport={sport} ready={Boolean(result)} bestFinish={best} onOpened={() => setPhase("reveal")} />}
+      <div className={`relative z-[4] flex flex-1 flex-col items-center justify-center px-4 ${use3d && phase !== "summary" ? "pointer-events-none" : ""}`}>
+        {phase === "pack" && !use3d && <SealedPack set={set} sport={sport} ready={Boolean(result)} bestFinish={best} onOpened={() => setPhase("reveal")} />}
 
         {phase === "reveal" && current && (
           <div className="flex w-full flex-col items-center" onClick={() => shown[index] && next()}>

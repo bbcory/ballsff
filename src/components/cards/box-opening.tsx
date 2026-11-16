@@ -8,7 +8,7 @@
  * A box's packs are pack_gifts rows, opened with openGiftPackFn (no daily limit).
  * Leaving midway keeps the rest in the box ("Your boxes" in the store).
  */
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Box as BoxIcon, X } from "lucide-react";
@@ -26,6 +26,12 @@ import { Box3D, PackThumb } from "./live-box";
 import { PackOpening, type PackResult } from "./pack-opening";
 import { SetCardArt, packSpec, specFromSetCard } from "./set-card-art";
 import { useReducedMotion } from "./card-art-view";
+import { useCards3 } from "./use-cards3";
+import { roomSupported } from "./room/room-lazy";
+import type { BoxStageApi } from "./room/box-stage-3d";
+
+/** Cards 3.0: the box sits on the Card Room's table in 3D. */
+const BoxStage3D = lazy(() => import("./room/box-stage-3d"));
 
 export interface OpenBox {
   id: string;
@@ -138,6 +144,10 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
   const lightRef = useRef<HTMLDivElement>(null);
   const [sparkRef, emit] = useSparks(!reduced);
   const drag = useRef<{ x: number; y: number; t: number } | null>(null);
+  const cards3 = useCards3();
+  const [webgl] = useState(() => roomSupported());
+  const use3d = cards3 && webgl;
+  const stage3d = useRef<BoxStageApi | null>(null);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -176,6 +186,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
     const c = center();
     for (let i = 0; i < 6; i += 1) setTimeout(() => emit(c.x - c.w / 2 + (c.w * i) / 5, c.y, 9, { shard: true, colors: ["rgba(255,255,255,.75)", "rgba(220,235,255,.6)", "rgba(255,240,210,.6)"], power: 1.2 }), i * 35);
     setWrap(0);
+    stage3d.current?.tearWrap();
     setPhase("lid");
     void unsealBoxFn({ data: { boxId: box.id, kind } }).catch(() => null);
     setTimeout(() => setTear(null), 500);
@@ -185,6 +196,12 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
   const openLid = () => {
     if (phase !== "lid") return;
     setPhase("opening");
+    if (use3d) {
+      stage3d.current?.openLid();
+      setLid(1);
+      setTimeout(() => { setPhase("shelf"); setRisen(true); }, reduced ? 50 : 2100);
+      return;
+    }
     haptic("success"); charge();
     setLid(1);
     const c = center();
@@ -221,6 +238,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
   /* 3 — open a pack */
   const openPack = async (giftId: string) => {
     haptic("medium");
+    stage3d.current?.setVisible(false);
     setOpening({ giftId, result: null, failed: false, finished: false });
     setPhase("pack");
     try {
@@ -247,6 +265,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
     if (o && o.result && !o.finished) toast.success("Pack saved. Finish opening it from Packs. Same cards.");
     void qc.invalidateQueries({ queryKey: ["cards", "unfinished"] });
     setPhase(left.length ? "shelf" : "done");
+    stage3d.current?.setVisible(true);
   };
 
   const best = useMemo(() => {
@@ -266,8 +285,16 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
   return createPortal(
     <div ref={lightRef} className="fixed inset-0 z-[115] flex flex-col overflow-hidden text-white" role="dialog" aria-modal="true" aria-label={`${set.name} box`}>
       <div aria-hidden className="absolute inset-0 bg-[#05060a]" />
-      <div aria-hidden className="absolute inset-0 transition-opacity duration-700" style={{ background: `radial-gradient(circle at 50% 42%, ${set.color}55, transparent 68%)` }} />
-      {!reduced && <div aria-hidden className="pointer-events-none absolute left-1/2 top-[40%] h-[160vmax] w-[160vmax] animate-[sheenDrift_44s_linear_infinite] opacity-[0.06]" style={{ background: `conic-gradient(from 0deg, transparent 0deg, ${set.color} 40deg, transparent 90deg, transparent 180deg, #ffffff 215deg, transparent 260deg)` }} />}
+      {use3d && kind && phase !== "choose" && (
+        <Suspense fallback={null}>
+          <BoxStage3D set={set} spec={spec} count={left.length} unsealed={box.unsealed} dim={phase === "done"} apiRef={stage3d}
+            onTapBox={() => { if (phase === "sealed") tearWrap(); else if (phase === "lid") openLid(); }}
+            onTapPack={(i) => { const id = left[i]; if (phase === "shelf" && id) void openPack(id); }}
+            onSwipe={(dx, dy) => { if (phase === "sealed" && Math.abs(dx) > 40) tearWrap(); else if (phase === "lid" && -dy > 40) openLid(); }} />
+        </Suspense>
+      )}
+      {!use3d && <div aria-hidden className="absolute inset-0 transition-opacity duration-700" style={{ background: `radial-gradient(circle at 50% 42%, ${set.color}55, transparent 68%)` }} />}
+      {!use3d && !reduced && <div aria-hidden className="pointer-events-none absolute left-1/2 top-[40%] h-[160vmax] w-[160vmax] animate-[sheenDrift_44s_linear_infinite] opacity-[0.06]" style={{ background: `conic-gradient(from 0deg, transparent 0deg, ${set.color} 40deg, transparent 90deg, transparent 180deg, #ffffff 215deg, transparent 260deg)` }} />}
 
       <div className="relative z-[4] flex items-center justify-between px-4 pt-[max(1rem,var(--safe-top))]">
         <div>
@@ -309,9 +336,9 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
       )}
 
       {phase !== "done" && phase !== "choose" && (
-        <div className="relative z-[4] flex flex-1 flex-col items-center justify-center px-4">
+        <div className={`relative z-[4] flex flex-1 flex-col items-center px-4 ${use3d ? "pointer-events-none justify-end pb-[max(1.25rem,var(--safe-bottom))]" : "justify-center"}`}>
           {/* shelf of packs above the open box */}
-          {(phase === "shelf" || phase === "pack") && (
+          {!use3d && (phase === "shelf" || phase === "pack") && (
             <div className="relative mb-6 grid justify-center gap-2" style={{ gridTemplateColumns: `repeat(${cols}, ${slotW}px)` }}>
               {left.map((id, i) => (
                 <button
@@ -332,7 +359,7 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
             </div>
           )}
 
-          <div
+          {!use3d && <div
             ref={stageRef}
             className={`relative ${phase === "sealed" || phase === "lid" ? (reduced ? "" : "animate-[packFloat_3.6s_ease-in-out_infinite]") : ""}`}
             style={{ width: boxW, height: boxW * 0.64, perspective: 1400, touchAction: "none", transform: phase === "shelf" || phase === "pack" ? "scale(.62)" : "none", transition: "transform 700ms cubic-bezier(.2,.8,.2,1)" }}
@@ -367,9 +394,9 @@ export function BoxOpening({ box, set, onClose }: { box: OpenBox; set: CardSetIn
                 <circle cx={tear.x1} cy={tear.y} r={5} fill="#fff" style={{ filter: "drop-shadow(0 0 10px #ffffff)" }} />
               </svg>
             )}
-          </div>
+          </div>}
 
-          <div className="relative mt-10 min-h-[84px] w-full max-w-sm text-center">
+          <div className={`relative min-h-[84px] w-full max-w-sm text-center ${use3d ? "[&_button]:pointer-events-auto [text-shadow:0_1px_10px_rgba(0,0,0,0.9)]" : "mt-10"}`}>
             {phase === "sealed" && (
               <>
                 <p className="text-sm font-semibold text-white/85">Swipe across the box to tear the wrap</p>

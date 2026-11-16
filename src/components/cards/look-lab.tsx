@@ -1,3 +1,5 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { cards3LiveQuery, setCards3Live } from "@/lib/cards3.functions";
 /**
  * Look Lab — Site Admin only. A test bench for the Cards 3.0 look: one sample
  * Set Card drawn two ways, the look that's live today and the layered test look
@@ -341,6 +343,7 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
             <button type="button" onClick={() => { const next = !section; setCards3Preview(next); setSection(next); }} aria-pressed={section} className={`mt-2 flex h-11 items-center justify-between rounded-full px-4 text-[12px] font-bold uppercase tracking-wide ${section ? "bg-white text-black" : "bg-white/10 text-white/80"}`}>
               <span>New Cards section (only you)</span><span>{section ? "On" : "Off"}</span>
             </button>
+            <EveryoneSwitch />
             <div className="mt-4 space-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] leading-relaxed text-white/65">
               <p><span className="font-semibold text-white">Drag the card or tilt your phone.</span> Switch sets above: every set is its own design now (frame, number, type, skyline, back, pack and box), and every card prints its 3.0 finish name.</p>
               <p><span className="font-semibold text-white">The opening</span> runs in the Break Room. Tear the pack with your finger, read the edges, and watch for the tell before a big card. Turn Sound on in Cards settings to hear it.</p>
@@ -435,5 +438,23 @@ export function LookLabEntry({ set }: { set: CardSetInfo | null }) {
       </button>
       {open && <LookLab set={set} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** Cards 3.0 for every member (site setting). Asks before switching it on. */
+function EveryoneSwitch() {
+  const qc = useQueryClient();
+  const live = useQuery(cards3LiveQuery(true));
+  const on = Boolean(live.data?.live);
+  const [busy, setBusy] = useState(false);
+  const flip = async () => {
+    if (!on && !window.confirm("Turn Cards 3.0 on for everyone? Every member gets the new Cards section, the Card Room and the 3D openings right away.")) return;
+    setBusy(true);
+    try { await setCards3Live({ data: { live: !on } }); await qc.invalidateQueries({ queryKey: ["cards3", "live"] }); } catch (e) { window.alert((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <button type="button" disabled={busy || live.isLoading} onClick={() => void flip()} aria-pressed={on} className={`mt-2 flex h-11 items-center justify-between rounded-full px-4 text-[12px] font-bold uppercase tracking-wide ${on ? "bg-primary text-primary-foreground" : "bg-white/10 text-white/80"}`}>
+      <span>Cards 3.0 for everyone</span><span>{on ? "Live" : "Off"}</span>
+    </button>
   );
 }

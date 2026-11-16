@@ -16,27 +16,19 @@ import { PageTransition } from "@/components/page-transition";
 import { myPointsQuery } from "@/components/points-pill";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
-import { cards3PreviewOn, onCards3Preview } from "@/lib/cards3";
 import { dropsQuery } from "@/lib/cards-queries";
 import { tradeBadgeQuery } from "@/lib/card-trades-queries";
 import { packBadgeQuery } from "@/lib/packs-queries";
 import { openCardsIntro } from "./cards-intro";
+import { preloadRoom, roomSupported } from "./room/room-lazy";
+import { favoriteIdentities } from "@/lib/team-identity";
 import { CardControls, type CardView } from "./cards-shell";
 import { RarityGuideHost } from "./rarity-guide";
 import { TopPullAlerts } from "./top-pulls";
 import { TradeBuilderHost } from "./trades/trade-builder";
 import { TradeDetailHost } from "./trades/trade-detail";
 
-/** True for the site admin while this device has the Cards 3.0 preview on. */
-export function useCards3(): boolean {
-  const { isSiteAdmin } = useAuth();
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    setOn(cards3PreviewOn());
-    return onCards3Preview(() => setOn(cards3PreviewOn()));
-  }, []);
-  return isSiteAdmin && on;
-}
+export { useCards3 } from "./use-cards3";
 
 type Tab = "home" | "packs" | "collection" | "moments" | "trades";
 const TAB_VIEW: Record<Tab, CardView> = { home: "home", packs: "packs", collection: "locker", moments: "drops", trades: "trades" };
@@ -60,7 +52,7 @@ function tabFor(view: CardView | null): Tab | null {
 }
 
 export function CardsShellV3({ view, title, children, tabs = true }: { view: CardView | null; title?: string; children: ReactNode; tabs?: boolean }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
   const on = Boolean(user);
   const badge = useQuery({ ...packBadgeQuery(), enabled: on });
@@ -73,6 +65,23 @@ export function CardsShellV3({ view, title, children, tabs = true }: { view: Car
   const tab = tabFor(view);
   const incoming = trades.data?.incoming ?? 0;
   const liveDrops = drops.data?.live.length ?? 0;
+
+  // Get the Card Room ready while you look around Cards, so a pack opens on the table without a wait.
+  useEffect(() => {
+    if (!user || !set || typeof window === "undefined") return;
+    const run = () => {
+      if (!roomSupported()) return;
+      preloadRoom();
+      if (view === "home") return; // Cards Home builds the full room itself
+      void Promise.all([import("./room/room-cache"), import("./room/pack-opening-3d")]).then(([cache, p]) => {
+        cache.prewarmRoom(`basic:${user.id}:${set.id}`, p.basicRoomData(set, profile?.display_name || profile?.username || "You", favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team)));
+      }).catch(() => null);
+    };
+    const w = window as Window & { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(run, { timeout: 2500 }); return () => w.cancelIdleCallback?.(id); }
+    const id = window.setTimeout(run, 900);
+    return () => window.clearTimeout(id);
+  }, [user?.id, set?.id, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cards opens on Home in the preview, unless the link asked for a screen.
   useEffect(() => {

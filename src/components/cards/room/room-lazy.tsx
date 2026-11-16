@@ -31,7 +31,10 @@ function Loading() {
   );
 }
 
-export function CardRoomLazy(props: { data: RoomData; action: (s: Station) => RoomAction; onFail: () => void; reduced?: boolean }) {
+/** Fetch the room's code ahead of time (Cards screens call this while idle). */
+export function preloadRoom() { void import("./room-view"); }
+
+export function CardRoomLazy(props: { data: RoomData; action: (s: Station) => RoomAction; onFail: () => void; reduced?: boolean; roomKey?: string }) {
   return (
     <ClientOnly fallback={<Loading />}>
       <Boundary onFail={props.onFail}>
