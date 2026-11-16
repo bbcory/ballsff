@@ -368,6 +368,7 @@ export class BreakTable {
     this.darkEl.style.opacity = String(clamp(this.dark.v, 0, 1));
   }
 
+  private nextHint() { return this.next >= this.cards.length - 1 ? "Tap to lay out your pull" : "Tap for the next card"; }
   private say(title: string, sub = "") { this.caption.textContent = title; this.sub.textContent = sub; }
   private setStage(s: TableStage) { this.stage = s; this.opts.onStage?.(s); }
 
@@ -445,7 +446,7 @@ export class BreakTable {
       this.glowEl.style.transition = "opacity 500ms"; this.glowEl.style.opacity = wgt ? String(0.16 + wgt * 0.07) : "0";
       const spec = c.card.spec;
       if (spec.serial && spec.printRun) this.after(0.35, () => this.stamp(c));
-      else { this.say(c.card.label, "Tap for the next card"); this.busy = false; }
+      else { this.say(c.card.label, this.nextHint()); this.busy = false; }
     };
     if (wgt === 0) {
       this.to(c.pose, { x: cx, y: cy, z: 70, rx: 0, rz: 0, s: 1 }, 0.5, { ease: easeInOut });
@@ -493,7 +494,7 @@ export class BreakTable {
       requestAnimationFrame(() => { plate.style.opacity = "1"; plate.style.transform = "translateZ(1.5px) scale(1)"; });
       c.pose.y += 5; this.to(c.pose, { y: c.pose.y - 5 }, 0.3, { ease: easeOut });
       this.to(this.stampPose, { y: y - 130, o: 0 }, 0.4, { delay: 0.16, ease: easeOut });
-      this.say(c.card.label, `${text} · Tap for the next card`);
+      this.say(c.card.label, `${text} · ${this.nextHint()}`);
       this.busy = false;
     } });
   }
