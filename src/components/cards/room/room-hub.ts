@@ -126,7 +126,7 @@ export class RoomHub {
   private emissives: Array<{ mat: THREE.MeshStandardMaterial; base: number }> = [];
   private lightColors = new Map<THREE.Light, THREE.Color>();
   /** A flash of color through the dark room when a good card lands. */
-  private hit = { v: 0, color: new THREE.Color(1, 1, 1) };
+  private flash = { v: 0, color: new THREE.Color(1, 1, 1) };
   /** How lit the neon sign is (it flickers out as the room goes dark). */
   private neonK = 1;
   /** How lit the screens and string lights are (they go first when the room dims). */
@@ -301,7 +301,7 @@ export class RoomHub {
     for (let z = WALL_Z + 0.9; z < SHELL_Z; z += 1.1) this.mesh(new THREE.BoxGeometry(SIDE_X * 2, 0.1, 0.14), darkWood, 0, WALL_H - 0.05, z, S, "none");
     // the light over the table: a brass-ringed can set into the ceiling
     const ring = this.mesh(new THREE.TorusGeometry(0.1, 0.012, 8, 32), brass, 0, WALL_H - 0.004, -0.18, S, "none"); ring.rotation.x = Math.PI / 2;
-    const bulb = this.mesh(new THREE.CircleGeometry(0.09, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.85), toneMapped: false }), 0, WALL_H - 0.006, -0.18, S, "none"); bulb.rotation.x = Math.PI / 2; bulb.userData.own = true;
+    const bulb = this.mesh(new THREE.CircleGeometry(0.09, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.85), toneMapped: false }), 0, WALL_H - 0.006, -0.18, S, "none"); bulb.rotation.x = Math.PI / 2; bulb.userData["own"] = true;
     const capMat = this.std({ color: 0x3b2a1c, roughness: 0.6 });
     const T_W = 0.12;
     // back wall
@@ -370,7 +370,7 @@ export class RoomHub {
     this.pick(pack, "table");
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.5), new THREE.MeshBasicMaterial({ map: this.radial(true), color: new THREE.Color(d.set.color), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
     glow.rotation.x = -Math.PI / 2; glow.rotation.z = 0.35; glow.position.set(0.04, 0.784, 0.06); g.add(glow); this.matProps.push(glow);
-    this.packGlow = glow; glow.userData.own = true;
+    this.packGlow = glow; glow.userData["own"] = true;
     this.animated.push((t) => { if (this.packGlow) (this.packGlow.material as THREE.MeshBasicMaterial).opacity = this.data.packReady ? 0.16 + 0.1 * Math.sin(t * 2.4) : 0; });
     // a sealed box, a stack of top loaders, a few cards fanned out and a penny-sleeve pack
     const box = this.boxMesh(spec, 0.24, 0.155, 0.17);
@@ -442,7 +442,7 @@ export class RoomHub {
     this.pick(g, "case");
     // neon above, and a framed jersey either side in your teams' colors, with your name
     const neon = this.mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: this.tex(T.sign("BB SPORTS", "#ff3b6b", true), 1024, 256), transparent: true, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) }), 0, 2.24, WALL_Z + 0.03, this.scene, "none");
-    neon.userData.own = true;
+    neon.userData["own"] = true;
     this.animated.push((t) => {
       const k = this.neonK;
       // a fluorescent buzz while it's going out: it stutters on and off before it dies
@@ -450,7 +450,7 @@ export class RoomHub {
       const flick = dying ? (Math.sin(t * 47) + Math.sin(t * 13.3) > 0.4 ? 1 : 0.15) : Math.sin(t * 31) > 0.985 ? 0.6 : 1;
       const c = (neon.material as THREE.MeshBasicMaterial).color;
       c.setScalar(1.5 * flick * k);
-      if (this.hit.v > 0.01) c.lerp(this.hit.color.clone().multiplyScalar(2.2), Math.min(1, this.hit.v) * 0.85);
+      if (this.flash.v > 0.01) c.lerp(this.flash.color.clone().multiplyScalar(2.2), Math.min(1, this.flash.v) * 0.85);
     });
     const pink = new THREE.PointLight(0xff3b6b, 1.0, 2.0, 2); pink.position.set(0, 2.3, WALL_Z + 0.25); this.scene.add(pink);
     const num = String((d.me.name.length * 7 + 3) % 99 || 1);
@@ -499,7 +499,7 @@ export class RoomHub {
     const scr = new THREE.MeshBasicMaterial({ map: this.tex(T.tvScreen(d.rankings, d.set.color, "TOP BINDERS", d.me.name), 1024, 576), toneMapped: false, color: new THREE.Color(0.85, 0.85, 0.85) });
     this.tvMat = scr;
     this.mesh(new THREE.PlaneGeometry(0.7, 0.394), scr, 0, 1.5, 0.084, g, "none");
-    const tvLight = new THREE.PointLight(0x7aa0ff, 0.7, 2.2, 2); tvLight.position.set(0, 1.48, 0.5); g.add(tvLight); tvLight.userData.own = true;
+    const tvLight = new THREE.PointLight(0x7aa0ff, 0.7, 2.2, 2); tvLight.position.set(0, 1.48, 0.5); g.add(tvLight); tvLight.userData["own"] = true;
     this.animated.push((t) => { tvLight.intensity = (0.6 + 0.15 * Math.sin(t * 3.1) + 0.05 * Math.sin(t * 11)) * this.glowK; });
     // the scoreboard over it: your level, points and rank
     this.scoreTex = this.tex(T.scoreboard(this.scoreCells(), d.set.color), 768, 192);
@@ -846,7 +846,7 @@ export class RoomHub {
     if (document.hidden) return;
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
     this.clock += dt;
-    const moodMoving = Math.abs(this.mood.goal - this.mood.dim) > 0.002 || this.hit.v > 0.01;
+    const moodMoving = Math.abs(this.mood.goal - this.mood.dim) > 0.002 || this.flash.v > 0.01;
     const moving = !!this.glide || moodMoving;
     // idle: 30 fps is plenty for the neon and the TV
     if (!moving && !this.dirty && now - this.lastDraw < 33) return;
@@ -883,10 +883,10 @@ export class RoomHub {
     const k = 1 - Math.pow(m.goal > m.dim ? 0.12 : 0.02, dt);
     m.dim += (m.goal - m.dim) * k;
     m.color.lerp(m.goalColor, 1 - Math.pow(0.01, dt));
-    this.hit.v *= Math.pow(0.15, dt);
-    if (this.hit.v < 0.005) this.hit.v = 0;
+    this.flash.v *= Math.pow(0.15, dt);
+    if (this.flash.v < 0.005) this.flash.v = 0;
     if (!this.lights.length) this.collectGlows();
-    const d = m.dim, h = Math.min(1, this.hit.v);
+    const d = m.dim, h = Math.min(1, this.flash.v);
     const sm = (a: number, b: number) => { const u = Math.max(0, Math.min(1, (d - a) / (b - a))); return u * u * (3 - 2 * u); };
     const strings = 1 - sm(0.05, 0.42) * 0.9;
     const walls = 1 - sm(0.22, 0.68) * 0.985;
@@ -896,14 +896,14 @@ export class RoomHub {
       const isLamp = (light as THREE.SpotLight).isSpotLight && light.castShadow;
       light.intensity = isLamp ? base * (1 - d * 0.3) : base * (walls + h * 0.9);
       const c0 = this.lightColors.get(light);
-      if (c0) light.color.copy(c0).lerp(this.hit.color, h * 0.75);
+      if (c0) light.color.copy(c0).lerp(this.flash.color, h * 0.75);
     }
-    for (const { mat, base } of this.glows) mat.color.copy(base).multiplyScalar(strings).lerp(this.hit.color.clone().multiplyScalar(1.8), h * 0.6);
+    for (const { mat, base } of this.glows) mat.color.copy(base).multiplyScalar(strings).lerp(this.flash.color.clone().multiplyScalar(1.8), h * 0.6);
     for (const { mat, base } of this.emissives) mat.emissiveIntensity = base * strings;
     this.scene.environmentIntensity = 0.18 * (0.02 + 0.98 * walls);
     if (this.moodLight) {
       this.moodLight.intensity = 150 * Math.max(0, d - 0.84) + 22 * h;
-      this.moodLight.color.copy(m.color).lerp(this.hit.color, h);
+      this.moodLight.color.copy(m.color).lerp(this.flash.color, h);
     }
     this.renderer.toneMappingExposure = 1.05 - d * 0.2 + h * 0.15;
   }
@@ -911,9 +911,9 @@ export class RoomHub {
   private collectGlows() {
     this.scene.traverse((o) => {
       const l = o as THREE.Light;
-      if (l.isLight && l !== this.moodLight && !l.userData.own) { this.lights.push({ light: l, base: l.intensity }); this.lightColors.set(l, l.color.clone()); }
+      if (l.isLight && l !== this.moodLight && !l.userData["own"]) { this.lights.push({ light: l, base: l.intensity }); this.lightColors.set(l, l.color.clone()); }
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh || mesh.userData.own) return;
+      if (!mesh.isMesh || mesh.userData["own"]) return;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const mat of mats) {
         const b = mat as THREE.MeshBasicMaterial;
@@ -927,8 +927,8 @@ export class RoomHub {
 
   /** A good card just landed: a flash of its color through the dark room (strength 1–3). */
   pulse(color: string, strength: number) {
-    this.hit.color.set(color);
-    this.hit.v = Math.min(1.2, 0.45 + strength * 0.25);
+    this.flash.color.set(color);
+    this.flash.v = Math.min(1.2, 0.45 + strength * 0.25);
     this.dirty = true;
   }
 
@@ -1009,8 +1009,8 @@ export class RoomHub {
     this.station = s; this.glide = null; this.opening = opening;
     for (const o of this.matProps) o.visible = !opening;
     this.applyView(opening ? OPENING_VIEW : s ? VIEWS[s] : this.homeView());
-    this.mood.goal = this.mood.dim = dim; if (color) { this.mood.goalColor.set(color); this.mood.color.set(color); this.hit.color.set(color); }
-    this.hit.v = hit;
+    this.mood.goal = this.mood.dim = dim; if (color) { this.mood.goalColor.set(color); this.mood.color.set(color); this.flash.color.set(color); }
+    this.flash.v = hit;
     this.applyMood(0);
     for (const a of this.animated) a(1.3);
     this.composer.render(0.016);
