@@ -34,7 +34,8 @@ export const getLore = createServerFn({ method: "POST" })
       };
       const { draftJourneys } = await import("./draft-journey");
       const journeys = new Map(draftJourneys(raw.picks, raw.rows, raw.trades, raw.draftWeekly).map((j) => [j.key, j]));
-      const withJourney = (d: ReturnType<typeof L.draftGrades>) => ({ ...d, picks: d.picks.map((p) => ({ ...p, journey: journeys.get(`${p.season}:${p.overall}`) ?? null })) });
+      const attach = <P extends { season: number; overall: number }>(list: P[]) => list.map((p) => ({ ...p, journey: journeys.get(`${p.season}:${p.overall}`) ?? null }));
+      const withJourney = (d: ReturnType<typeof L.draftGrades>) => ({ picks: attach(d.picks), steals: attach(d.steals), busts: attach(d.busts) });
       // A draft can finish before any game is final (startup draft): include its season.
       const draftOnly = [...new Set(raw.picks.map((p) => p.season))].filter((s) => !seasons.includes(s));
       const per = seasons.map((s) => ({
