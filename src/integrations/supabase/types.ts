@@ -7596,6 +7596,7 @@ export type Database = {
           gift_from_name: string
           hit: string | null
           id: string
+          juiced: boolean
           kind: string | null
           league_id: string | null
           luck: number
@@ -7614,6 +7615,7 @@ export type Database = {
           gift_from_name?: string
           hit?: string | null
           id?: string
+          juiced?: boolean
           kind?: string | null
           league_id?: string | null
           luck?: number
@@ -7632,6 +7634,7 @@ export type Database = {
           gift_from_name?: string
           hit?: string | null
           id?: string
+          juiced?: boolean
           kind?: string | null
           league_id?: string | null
           luck?: number
