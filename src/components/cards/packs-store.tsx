@@ -332,13 +332,13 @@ export function PacksStore() {
     const set = live.data?.set;
     return (
       <div className="space-y-4">
-        {set && <SetBanner set={set} day={live.data!.day} />}
-        {set && <div className="mx-auto w-48"><PackArt spec={packSpec(set, "nba")} width={192} /></div>}
-        <div className="rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-5 text-center">
-          <p className="font-display text-2xl uppercase">A free pack every day</p>
+        <LedPanel led="var(--primary)" glow className="p-5 text-center">
+          {set && <Eyebrow>{set.name}</Eyebrow>}
+          {set && <Pedestal color="var(--primary)"><PackArt spec={packSpec(set, "nba")} width={200} /></Pedestal>}
+          <p className="mt-2 font-display text-2xl uppercase">A free pack every day</p>
           <p className="mt-1 text-sm text-muted-foreground">3 Set Cards from real games and a Multiplier Card. Sign in to open yours.</p>
-          <Button asChild className="mt-3"><Link to="/login">Sign in</Link></Button>
-        </div>
+          <Button asChild className="mt-4 h-12 w-full rounded-full"><Link to="/login">Sign in</Link></Button>
+        </LedPanel>
       </div>
     );
   }
