@@ -13,6 +13,7 @@
 import { heroText, type CardArtSpec, type PackArtSpec, type SetCardArtSpec } from "./card-art";
 import { FOILS, MATERIALS, SKY, type SkyPreset } from "./card-materials";
 import { TIER_LABEL, type CardSport } from "./cards";
+import { CARD_PAY_MULT } from "./card-pay";
 import { FINISH_ODDS, PACK_KIND_LABEL, STAMPS, boostedOdds, type StampKey } from "./packs";
 import { CITIES, drawSkyline, skylineFor } from "./skylines";
 import { typeArt } from "./card-print-types";
@@ -113,36 +114,62 @@ export function teamStripes(spec: Pick<CardArtSpec, "teamColor">): [string, stri
 export function drawPlayerOverlay(g: Ctx, spec: CardArtSpec) {
   const m = MATERIALS[spec.tier];
   const mint1 = spec.mint === 1;
+  const team = /^#?[0-9a-f]{6}$/i.test(spec.teamColor ?? "") ? (spec.teamColor!.startsWith("#") ? spec.teamColor! : `#${spec.teamColor}`) : m.glow;
   g.save();
   octo(g, 0, 0, W, H, PLAYER_CUT); g.clip();
-  let gr = g.createLinearGradient(0, 900, 0, H); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.5, "rgba(0,0,0,0.5)"); gr.addColorStop(1, "rgba(0,0,0,0.7)"); g.fillStyle = gr; g.fillRect(0, 900, W, 500);
-  gr = g.createLinearGradient(0, 0, 0, 260); gr.addColorStop(0, "rgba(0,0,0,0.4)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, 260);
-  eng(g, "BB SPORTS", 110, 148, `600 20px ${BODY_FONT}`, "#fff", "left", "0.3em");
-  eng(g, m.hallmark, 110, 178, `500 14px ${BODY_FONT}`, "rgba(255,255,255,0.8)", "left", "0.25em");
-  // The mint number is a quiet hallmark: small, engraved, never louder than the name.
-  eng(g, `Nº ${spec.mint.toLocaleString("en-US")}`, W - 110, 148, `500 18px ${BODY_FONT}`, mint1 ? "rgba(255,233,176,0.9)" : "rgba(255,255,255,0.82)", "right", "0.22em");
-  const ownerLine = spec.owner ? spec.owner.toUpperCase() : "FIRST OWNER";
-  eng(g, mint1 ? `${ownerLine} · MINT 1` : ownerLine, W - 110, 174, `500 13px ${BODY_FONT}`, mint1 ? "rgba(255,233,176,0.7)" : "rgba(255,255,255,0.6)", "right", "0.25em");
-  if (mint1) { g.save(); g.translate(W - 120, 208); g.strokeStyle = "rgba(255,233,176,0.6)"; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.stroke(); g.fillStyle = "rgba(255,233,176,0.7)"; g.font = `600 11px ${BODY_FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("1", 0, 1); g.restore(); }
+  // Shade top and bottom so the type always reads over the stone.
+  let gr = g.createLinearGradient(0, 860, 0, H); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.45, "rgba(0,0,0,0.55)"); gr.addColorStop(1, "rgba(0,0,0,0.82)"); g.fillStyle = gr; g.fillRect(0, 860, W, 540);
+  gr = g.createLinearGradient(0, 0, 0, 280); gr.addColorStop(0, "rgba(0,0,0,0.55)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, 280);
+
+  // Top left: the tier plate, with what the card earns per game.
+  const tierText = `${TIER_LABEL[spec.tier].toUpperCase()}  ·  ${CARD_PAY_MULT[spec.tier]}X`;
+  g.font = `700 32px ${BODY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.16em";
+  const tw = g.measureText(tierText).width + 44;
+  rr(g, 92, 118, tw, 60, 30); g.fillStyle = "rgba(6,7,10,0.62)"; g.fill();
+  g.lineWidth = 2; g.strokeStyle = m.kind === "opal" ? "rgba(180,140,255,0.8)" : mix(m.glow, "#ffffff", 0.35); g.stroke();
+  eng(g, tierText, 92 + 22, 159, `700 32px ${BODY_FONT}`, m.kind === "opal" ? "#d9c6ff" : mix(m.light, m.glow, 0.25), "left", "0.16em");
+  eng(g, m.hallmark, 96, 212, `600 17px ${BODY_FONT}`, "rgba(255,255,255,0.7)", "left", "0.22em");
+
+  // Top right: the serial, engraved.
+  eng(g, `Nº ${spec.mint.toLocaleString("en-US")}${spec.minted > 1 ? ` / ${spec.minted.toLocaleString("en-US")}` : ""}`, W - 100, 158, `700 28px ${BODY_FONT}`, mint1 ? "#ffe9b0" : "rgba(255,255,255,0.92)", "right", "0.12em");
+  const ownerLine = spec.owner ? spec.owner.toUpperCase() : "BB SPORTS";
+  eng(g, mint1 ? `${ownerLine} · MINT 1` : ownerLine, W - 100, 198, `600 16px ${BODY_FONT}`, mint1 ? "rgba(255,233,176,0.8)" : "rgba(255,255,255,0.62)", "right", "0.22em");
+
+  // The name: first name spaced out, last name big and struck in the material.
   const { first, last } = splitName(spec.name);
-  if (first) eng(g, first, W / 2, 1010, `500 28px ${BODY_FONT}`, "rgba(255,255,255,0.85)", "center", "0.4em");
+  if (first) eng(g, first, W / 2, 990, `600 34px ${BODY_FONT}`, "rgba(255,255,255,0.92)", "center", "0.36em");
   g.save();
-  const sz = fit(g, last, (s) => `${s}px ${DISPLAY_FONT}`, 104, W - 220, 44);
-  g.textAlign = "center"; g.font = `${sz}px ${DISPLAY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.06em";
-  g.fillStyle = "rgba(0,0,0,0.8)"; g.fillText(last, W / 2 + 6, 1104);
-  gr = g.createLinearGradient(0, 1030, 0, 1100); gr.addColorStop(0, "#fff"); gr.addColorStop(0.5, m.kind === "metal" ? m.light : "#fff"); gr.addColorStop(1, m.kind === "metal" ? mix(m.mid, "#ffffff", 0.3) : m.light); g.fillStyle = gr; g.fillText(last, W / 2 + 4, 1100);
+  const sz = fit(g, last, (sz2) => `${sz2}px ${DISPLAY_FONT}`, 118, W - 200, 48);
+  g.textAlign = "center"; g.font = `${sz}px ${DISPLAY_FONT}`; (g as unknown as { letterSpacing: string }).letterSpacing = "0.05em";
+  g.fillStyle = "rgba(0,0,0,0.85)"; g.fillText(last, W / 2 + 5, 1092);
+  gr = g.createLinearGradient(0, 1000, 0, 1090);
+  if (m.kind === "metal") { gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.45, m.light); gr.addColorStop(1, mix(m.mid, "#ffffff", 0.2)); }
+  else if (m.kind === "opal") { gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.5, "#e6d8ff"); gr.addColorStop(1, "#b48cff"); }
+  else { gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.55, "#ffffff"); gr.addColorStop(1, mix(m.light, m.glow, 0.4)); }
+  g.fillStyle = gr; g.fillText(last, W / 2, 1087);
   g.restore();
-  g.fillStyle = "rgba(255,255,255,0.5)"; g.fillRect(W / 2 - 150, 1128, 300, 1);
+  // A line of team colour under the name.
+  gr = g.createLinearGradient(W / 2 - 220, 0, W / 2 + 220, 0); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.5, team); gr.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = gr; g.fillRect(W / 2 - 220, 1112, 440, 5);
   const num = (spec.jersey ?? "").replace(/[^0-9]/g, "");
-  eng(g, [spec.position.toUpperCase(), spec.team.toUpperCase(), num ? `Nº ${num}` : spec.season].filter(Boolean).join("   ·   "), W / 2, 1168, `500 20px ${BODY_FONT}`, "rgba(255,255,255,0.75)", "center", "0.2em");
-  // Mint lives in the top corner only, so the stat row is the card's numbers.
-  const stats: Array<[string, string]> = [["BEST", spec.bestScore ? spec.bestScore.toFixed(1) : "—"], ["XP", Math.floor(spec.xp).toLocaleString()], [spec.setCards != null ? "SET CARDS" : "GAMES", spec.setCards != null ? String(spec.setCards) : String(spec.games)]];
-  stats.forEach(([k2, v], i) => { const x = W / 2 + (i - (stats.length - 1) / 2) * 250; eng(g, k2, x, 1225, `500 13px ${BODY_FONT}`, "rgba(255,255,255,0.55)", "center", "0.25em"); eng(g, v, x, 1262, `600 30px ${BODY_FONT}`, "#fff", "center", "0.02em"); });
-  eng(g, TIER_LABEL[spec.tier].toUpperCase(), W / 2, 1328, `600 14px ${BODY_FONT}`, "rgba(255,255,255,0.6)", "center", "0.45em");
+  eng(g, [spec.position.toUpperCase(), spec.team.toUpperCase(), num ? `#${num}` : spec.season].filter(Boolean).join("  ·  "), W / 2, 1158, `600 26px ${BODY_FONT}`, "rgba(255,255,255,0.86)", "center", "0.18em");
+
+  // The stat plate: dark glass with three big numbers.
+  const stats: Array<[string, string]> = [["BEST GAME", spec.bestScore ? spec.bestScore.toFixed(1) : "—"], ["CARD XP", Math.floor(spec.xp).toLocaleString()], [spec.setCards != null ? "SET CARDS" : "GAMES", spec.setCards != null ? String(spec.setCards) : String(spec.games)]];
+  rr(g, 120, 1188, W - 240, 112, 22); g.fillStyle = "rgba(4,5,8,0.58)"; g.fill();
+  g.lineWidth = 1.5; g.strokeStyle = "rgba(255,255,255,0.16)"; g.stroke();
+  stats.forEach(([k2, v], i) => {
+    const x = W / 2 + (i - 1) * 255;
+    eng(g, v, x, 1252, `700 46px ${BODY_FONT}`, "#ffffff", "center", "0.01em");
+    eng(g, k2, x, 1284, `600 15px ${BODY_FONT}`, "rgba(255,255,255,0.6)", "center", "0.22em");
+    if (i > 0) { g.fillStyle = "rgba(255,255,255,0.14)"; g.fillRect(x - 128, 1210, 1.5, 68); }
+  });
+  eng(g, `BB SPORTS  ·  ${spec.season || "2026"}`, W / 2, 1338, `600 15px ${BODY_FONT}`, "rgba(255,255,255,0.5)", "center", "0.4em");
   g.restore();
-  octo(g, 0, 0, W, H, PLAYER_CUT); g.lineWidth = 10; g.strokeStyle = `rgba(255,255,255,${m.kind === "opal" ? 0.35 : 0.6})`; g.stroke();
-  octo(g, 7, 7, W - 14, H - 14, PLAYER_CUT - 4); g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.55)"; g.stroke();
-  octo(g, 14, 14, W - 28, H - 28, PLAYER_CUT - 8); g.lineWidth = 1.5; g.strokeStyle = "rgba(255,255,255,0.45)"; g.stroke();
+  // Bevelled edge: bright outer lip, dark groove, fine inner line.
+  octo(g, 0, 0, W, H, PLAYER_CUT); g.lineWidth = 12; g.strokeStyle = `rgba(255,255,255,${m.kind === "opal" ? 0.4 : 0.7})`; g.stroke();
+  octo(g, 7, 7, W - 14, H - 14, PLAYER_CUT - 4); g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,0.65)"; g.stroke();
+  octo(g, 15, 15, W - 30, H - 30, PLAYER_CUT - 8); g.lineWidth = 2; g.strokeStyle = m.kind === "metal" ? mix(m.light, "#ffffff", 0.5) : "rgba(255,255,255,0.5)"; g.stroke();
 }
 
 /* =================================================================== SET */

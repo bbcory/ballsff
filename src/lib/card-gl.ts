@@ -117,7 +117,7 @@ void main(){
   col=refl*Fm*1.25+uDark*0.12;
   col+=hsv(fract(uv.x*0.7+uv.y*0.4+uTilt.x*0.6+uTime*0.01),0.6,1.0)*uIrid*0.05*smoothstep(0.3,1.0,lum(refl));
   col+=(1.0-edge)*vec3(1.0)*0.2*(0.3+lum(refl))*(1.0+uMint);
-  vec3 gface=env(reflect(-V,Ng))*mix(F0,vec3(1.0),0.6)*1.2+uLight*0.25;
+  vec3 gface=env(reflect(-V,Ng))*mix(F0,vec3(1.0),0.35)*1.3+uLight*0.12;
   col=mix(col,gface,inGlyph);
   col+=bevel*vec3(1.0)*0.5*(0.3+lum(refl));
   col+=uGlow*M.b*0.35*(1.0-inGlyph);
@@ -166,13 +166,13 @@ void main(){
    vec3 gface=env(reflect(-V,Ng))*0.5+vec3(0.85,0.8,1.0)*0.55+hsv(fract(film+0.2),0.6,1.0)*0.35;
    col=mix(col,gface,inGlyph);
   }else{
-   vec3 tint=(uKind==2)?vec3(0.985,0.99,1.0):mix(uMid,vec3(1.0),0.3);
+   vec3 tint=(uKind==2)?vec3(0.985,0.99,1.0):mix(uMid,vec3(1.0),0.14);
    float diff=0.3+0.7*max(dot(N,normalize(vec3(-0.45,0.65,0.6))),0.0);
    float depth=0.35+0.65*smoothstep(-0.3,0.7,dot(Np,vec3(0.3,0.5,0.8)));
    vec3 body=mix(uDark,uMid,depth*diff)*((uKind==2)?0.09:0.72);
    vec3 inner=(fire*((uKind==2)?2.4:1.8)+fire2*((uKind==2)?1.3:1.0))*tint*tint;
    float sparkle=pow(max(dot(R,normalize(vec3(0.4,0.8,0.4))),0.0),600.0)+pow(max(dot(reflect(T,-Np),normalize(vec3(-0.45,0.65,0.6))),0.0),500.0);
-   col=body*(1.0-F)+inner*(1.0-F)*((uKind==2)?1.5:1.0)+refl*F*1.25+sparkle*vec3(1.0)*((uKind==2)?4.0:2.5);
+   col=body*(1.0-F)+inner*(1.0-F)*((uKind==2)?1.5:1.0)+refl*F*((uKind==2)?1.25:1.0)+sparkle*vec3(1.0)*((uKind==2)?4.0:2.5);
    if(uKind==2){
     float fl=exp(-pow((c.x*1.3+c.y*0.6+uTilt.x*0.5-uTilt.y*0.2)*6.0,2.0));
     col+=hsv(fract(c.x*1.5-c.y*0.8+uTilt.x*0.4),0.9,1.0)*fl*0.45*(1.0-F);
@@ -182,7 +182,7 @@ void main(){
    col+=hsv(irh,0.85,1.0)*uIrid*0.16*smoothstep(0.2,0.9,lum(refl))*(1.0-F);
    col+=spill;
    vec3 gref=env(reflect(-V,Ng));
-   vec3 gface=gref*0.75+vec3(1.0)*0.3+uLight*0.25+uGlow*0.25;
+   vec3 gface=(uKind==2)?gref*0.85+vec3(0.3)+uLight*0.16+uGlow*0.3:gref*mix(vec3(1.0),uLight,0.5)*0.9+uGlow*0.32+uMid*0.12;
    gface=mix(gface,gface*0.5+hsv(fract(gx*3.0+gy*2.0+uTilt.x*0.5),0.8,1.0)*0.45,(uKind==2)?0.5:0.15);
    col=mix(col,gface,inGlyph);
   }
@@ -239,6 +239,7 @@ void main(){
   float sparks=step(0.992,hash1(floor(uv*uRes*0.5)+floor(uTime*20.0)))*front*4.0; col+=vec3(1.0)*sparks;
  }
  col+=vec3(1.0)*uBurst*1.5+uGlow*uBurst*0.8;
+ if(uKind<2){float Lg=lum(col);col=max(mix(vec3(Lg),col,1.2),0.0);col=col*col*(1.0+0.15)/(col+0.15);}
  col=aces(col*1.15); col=pow(col,vec3(1.0/2.2));
  O=vec4(col,1.0);
 }`;

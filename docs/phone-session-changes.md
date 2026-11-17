@@ -1662,3 +1662,12 @@ Everything here is still Look Lab only (site admin). Members see no change.
 - Migration 0249 sets Big Balls to rec 1 / rec_te_bonus 0.25 right away.
 - Admin → Health → "Fix season scores to match ESPN": copies ESPN's scoring, compares every finished week with ESPN, re-scores the weeks that differ from the saved lineups and stats (unlocks final weeks, re-scores, locks again), checks again and lists any team still off, week by week. The nightly check runs this on its own whenever a scoring rule changes. Older seasons came from ESPN's own imported scores, so they were already right.
 - Matchup screen speed: the opponent's side used to wait for the whole-league scoreboard (every team's roster scored) before it even started loading. A tiny opponent lookup now loads both sides at once. The league scoreboard is now saved for everyone: a copy under 15 s old (live week; 5 min for other weeks) is served instantly; an older copy shows at once while a fresh one builds in the background, and the page asks again 2.5 s later.
+
+## Player Cards matter now + launch walkthrough + store packs (Nov 16, 2026, late)
+- Cory: give Player Cards a purpose (cards earn BB Points like Real, bigger rarity = higher multiplier; no fixed 5-card lineup), make them visible (own tab + Home hero), upgrade the look and sounds, launch pop-up with a click-through of the changes + a second free Player Card ending on open-your-box / pick-your-players, a quicker way out of the opening + "Open next" with the price, and the store packs/boxes looked outdated.
+- Card Pay: about BB/3 per NFL game and BB/12 per NBA game, × Bronze 1x / Silver 1.25x / Gold 1.5x / Emerald 2x / Sapphire 2.5x / Amethyst 3x / Diamond 4x / Eclipse 5x; big-game bonus added first; nothing under BB 30; 1,000 a day cap; admin can switch off/scale/cap. Paid as games are logged, alert at 7 AM ET. Perks: Emerald+ luckier Player packs (1.15x → 2x), Diamond/Eclipse ring + title.
+- Players tab (hero card, last night's earnings, tier progress, grid with multipliers and last-game pay), Home leads with your Player Cards, Binder holds Set Cards/Moments/Rankings.
+- Launch pop-up: Cards 3.0 → Your cards pay now → Bronze 1x to Eclipse 5x → Rip it on the stage → Five tabs (tap through) → gifts (box + free Player Cards). Going live unlocks the second free card for everyone, for good.
+- Opening: bigger X, fixed Done + Open next · Free / price on the summary.
+- Store pack/box art now the same 3.0 prints as the 3D opening; clear film.
+- Migration 0250_card_pay (0249 was taken by the PPR/TE premium change).

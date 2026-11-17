@@ -2224,7 +2224,7 @@ export async function explainerImage(): Promise<Blob | null> {
     label(TIER_LABEL[SAMPLE_TIERS[i]!].toUpperCase(), 70 + col * tw * 2.05 + tw, y + rowN * (CARD_H * ts * 2 + 70) + CARD_H * ts * 2 + 40, MATERIALS[SAMPLE_TIERS[i]!].glow);
   }
   y += 2 * (CARD_H * ts * 2 + 70) + 30;
-  body("Collect any NFL or NBA player — your first Player Card is free, and its mint number is yours forever. It levels up three ways: his real games, every Set Card of him you own (more cards and more sets multiply it), and Multiplier Cards. Each tier is cut from a rarer material: Bronze, Silver and Gold metal, then Emerald, Sapphire and Amethyst, then Diamond, and Eclipse at the top.");
+  body("Collect any NFL or NBA player — your first two Player Cards are free, and the mint number is yours forever. Every card earns BB Points from his real games (Bronze 1x up to Eclipse 5x). It levels up three ways: his real games, every Set Card of him you own (more cards and more sets multiply it), and Multiplier Cards. Each tier is cut from a rarer material: Bronze, Silver and Gold metal, then Emerald, Sapphire and Amethyst, then Diamond, and Eclipse at the top.");
 
   // Multipliers.
   heading("Multipliers", "BOOST HIS NEXT GAME");

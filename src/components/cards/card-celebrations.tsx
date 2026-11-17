@@ -10,6 +10,8 @@ import { momentShare, playerCardShare } from "@/components/cards/card-share";
 import { MomentArt, PlayerCardArt, specFromCard, specFromMoment } from "@/components/cards/card-art-view";
 import { cardImage, momentImage } from "@/lib/card-art";
 import { TIER_LABEL, tierIndex } from "@/lib/cards";
+import { multLabel } from "@/lib/card-pay";
+import { cardArrive } from "@/lib/card-sound3";
 import { myCardForQuery } from "@/lib/cards-queries";
 import type { DropRow, LockerCard } from "@/lib/cards.functions";
 
@@ -21,7 +23,7 @@ function cardHero(card: LockerCard, levelUpFrom?: LockerCard["tier"]) {
 
 /** The tier-up reveal: the old stone cracks, shatters and recrystallizes as the new one. */
 export function celebrateLevelUp(card: LockerCard, from: LockerCard["tier"]) {
-  celebrate({ kicker: "Level up", title: `${TIER_LABEL[card.tier]} ${card.name}`, sub: `${Math.floor(card.xp).toLocaleString()} XP · up from ${TIER_LABEL[from]}`, ...cardHero(card, from) });
+  celebrate({ kicker: "Level up", title: `${TIER_LABEL[card.tier]} ${card.name}`, sub: `Now earns ${multLabel(card.tier)} BB Points every game · up from ${TIER_LABEL[from]}`, ...cardHero(card, from) });
 }
 
 /** After a buy: waits for the card to land, then celebrates it once. */
@@ -32,7 +34,8 @@ export function useNewCardCelebration(sport: string, athleteId: string, armed: b
     const card = mine.data?.card;
     if (!armed || !card || fired.current) return;
     fired.current = true;
-    celebrate({ kicker: card.mint === 1 ? "First mint" : "New card", title: card.name, sub: `${TIER_LABEL[card.tier]} · Mint #${card.mint.toLocaleString()} · Levels up from real games`, ...cardHero(card) });
+    cardArrive();
+    celebrate({ kicker: card.mint === 1 ? "First mint" : "New card", title: card.name, sub: `${TIER_LABEL[card.tier]} · Mint #${card.mint.toLocaleString()} · Earns ${multLabel(card.tier)} BB Points every game`, ...cardHero(card) });
   }, [armed, mine.data]);
 }
 

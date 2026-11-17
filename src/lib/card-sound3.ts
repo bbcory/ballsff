@@ -181,3 +181,53 @@ export function settle() {
   [0, 0.06, 0.12].forEach((d) => grain(a, t + d, 0.03, 1500, 0.9, 0.1, "lowpass"));
   [523.25, 783.99, 1046.5].forEach((fq, i) => tone(a, t + 0.15 + i * 0.08, fq, 1.2, 0.05, "sine", undefined, 0.6));
 }
+
+/* ------------------------------------------------- Player Card sounds (3.0) */
+
+/** A facet catching the light as the card tilts: a small glass ting in the room. */
+export function facet(vol = 1) {
+  const a = cardAudio(); if (!a) return;
+  const t = a.currentTime;
+  const f = 3600 + Math.random() * 1600;
+  tone(a, t, f, 0.32, 0.035 * vol, "sine", f * 0.985, 0.6);
+  tone(a, t, f * 2.01, 0.16, 0.012 * vol, "sine", undefined, 0.6);
+  grain(a, t, 0.012, 9000, 1.5, 0.04 * vol, "highpass");
+}
+
+/** One step of the card cracking before a level-up: glass stress, rising with each step (0–4). */
+export function crackle(step: number) {
+  const a = cardAudio(); if (!a) return;
+  const t = a.currentTime;
+  const n = 4 + step * 2;
+  for (let i = 0; i < n; i += 1) grain(a, t + Math.random() * 0.09, 0.004 + Math.random() * 0.01, 3000 + step * 900 + Math.random() * 4000, 3, 0.05 + step * 0.015, "bandpass", 0.25);
+  tone(a, t, 900 + step * 260, 0.08, 0.02, "triangle", 700 + step * 200, 0.3);
+}
+
+/** The card bursting into its new material: an impact, a shower of glass and a tail in the room. */
+export function shatter() {
+  const a = cardAudio(); if (!a) return;
+  const t = a.currentTime;
+  tone(a, t, 120, 0.7, 0.45, "sine", 34);
+  grain(a, t, 0.5, 1800, 0.6, 0.3, "lowpass", 0.6);
+  for (let i = 0; i < 46; i += 1) {
+    const at = t + 0.02 + Math.pow(Math.random(), 1.6) * 0.75;
+    grain(a, at, 0.006 + Math.random() * 0.02, 2500 + Math.random() * 7000, 2 + Math.random() * 3, 0.03 + Math.random() * 0.07, "bandpass", 0.5);
+  }
+  for (let k = 0; k < 7; k += 1) tone(a, t + 0.1 + k * 0.07 + Math.random() * 0.04, 2400 + Math.random() * 3200, 0.4, 0.02, "sine", undefined, 0.7);
+}
+
+/** The new tier landing: metals ring, gems sing, Diamond and Eclipse get the full chord. Kind = MATERIAL_KIND_INDEX. */
+export function tierLand(kind: number) {
+  const a = cardAudio(); if (!a) return;
+  sting(kind >= 2 ? 3 : kind === 1 ? 2 : 1);
+  glints(kind >= 2 ? 10 : 6);
+}
+
+/** A new Player Card arriving (bought or claimed): a soft lift and a bright chord. */
+export function cardArrive() {
+  const a = cardAudio(); if (!a) return;
+  const t = a.currentTime;
+  grain(a, t, 0.25, 900, 0.8, 0.08, "lowpass", 0.4);
+  tone(a, t, 220, 0.5, 0.08, "sine", 330, 0.4);
+  setTimeout(() => sting(2), 180);
+}

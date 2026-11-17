@@ -94,7 +94,7 @@ function Steps({
         <div className="space-y-3 text-left">
           <div className="flex items-center gap-3">
             <div className="w-14 shrink-0"><PlayerCardArt spec={samplePlayer("gold", 1)} width={56} interactive={false} /></div>
-            <p><strong className="text-foreground">Player Card</strong> — yours forever with your mint number. Levels up from his real games, from Bronze all the way to Eclipse. Your first one is free.</p>
+            <p><strong className="text-foreground">Player Card</strong> — yours forever with your mint number. Earns BB Points from every game he plays, and earns more as it levels up from Bronze (1x) to Eclipse (5x). Your first two are free.</p>
           </div>
           <div className="flex items-center gap-3">
             <div className="w-14 shrink-0"><SetCardArt spec={sampleSet(s, "moment", 0)} width={56} interactive={false} /></div>
@@ -137,7 +137,7 @@ function Steps({
           </div>
           {freeCard && (
             <div className="rounded-2xl border border-primary/60 bg-primary/10 p-3">
-              <p className="flex items-center gap-1.5 font-semibold text-foreground"><Sparkles className="h-4 w-4 text-primary" /> Your first Player Card is free</p>
+              <p className="flex items-center gap-1.5 font-semibold text-foreground"><Sparkles className="h-4 w-4 text-primary" /> Your first two Player Cards are free</p>
               <p className="mt-0.5 text-[13px]">Pick any NFL or NBA player. Every Set Card you pull of him levels it up. After that they're {CARD_PRICE.nfl} (NFL) or {CARD_PRICE.nba} (NBA) BB Points.</p>
             </div>
           )}

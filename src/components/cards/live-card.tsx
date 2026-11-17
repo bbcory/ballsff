@@ -15,9 +15,10 @@ import { drawSetPrint3, SET_PATTERN, setMasks3 } from "@/lib/card-print3";
 import { ART3, FROM_LIVE3, STOCK3 } from "@/lib/finish3";
 import { useCards3 } from "./use-cards3";
 import { BULBS_UV, shiftHue } from "@/lib/card-print-types";
-import { FLASH_SPOTS, FOILS, IDLE_SWEEP_EVERY, LEVEL_UP, levelUpFrame, MATERIALS, type Material } from "@/lib/card-materials";
+import { FLASH_SPOTS, FOILS, IDLE_SWEEP_EVERY, LEVEL_UP, levelUpFrame, MATERIAL_KIND_INDEX, MATERIALS, type Material } from "@/lib/card-materials";
 import { drawPlayerOverlay, drawSetBack, PLAYER_CUT, playerMask, setMasks, teamStripes, drawSetPrint } from "@/lib/card-print";
-import { boom, buzz, charge, chime, clink, tick } from "@/lib/card-sound";
+import { buzz } from "@/lib/card-sound";
+import { crackle, facet, glints, riser, shatter, tierLand } from "@/lib/card-sound3";
 import { TIER_LABEL, type CardTier } from "@/lib/cards";
 import { cardPrefs, gyroOn, gyroTilt, useCardPrefs, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
@@ -213,7 +214,8 @@ function LiveCardInner(props: LiveCardProps & Common) {
       drawFoil(target, pw, ph, { finish: FOILS[spec.finish].index, tilt: [state.tilt.x, state.tilt.y], time, sweep: state.sweep }, keys.print!, () => printTex(spec), keys.masks!, () => maskTex(spec));
     };
 
-    if (!live || liveCount >= MAX_LIVE) {
+    // A level-up always gets its own animation, even when three other cards are already moving.
+    if (!live || (liveCount >= MAX_LIVE && !(props.kind === "player" && props.levelUp))) {
       state.tilt = { x: STILL_TILT[0], y: STILL_TILT[1] };
       if (props.kind === "player") drawPlayer(props.spec, MATERIALS[props.spec.tier], 0, null);
       else drawSet(props.spec, 0);
@@ -246,17 +248,17 @@ function LiveCardInner(props: LiveCardProps & Common) {
       if (props.kind === "player" && props.levelUp && !state.lv && lvToken.current !== props.levelUp.token) {
         lvToken.current = props.levelUp.token;
         state.lv = { t0: now, from: MATERIALS[props.levelUp.from], fired: new Set() };
-        charge(); buzz([15, 40, 15, 40, 25]);
+        riser(LEVEL_UP.crack, 0.9); buzz([15, 40, 15, 40, 25]);
       }
       if (state.lv && props.kind === "player") {
         const t = (now - state.lv.t0) / 1000;
         lvF = levelUpFrame(t);
         drawMat = lvF.nextMaterial ? mat : state.lv.from;
         const fire = (key: string, fn: () => void) => { if (!state.lv!.fired.has(key)) { state.lv!.fired.add(key); fn(); } };
-        if (t >= LEVEL_UP.charge && t < LEVEL_UP.crack) { const k2 = Math.floor(((t - LEVEL_UP.charge) / (LEVEL_UP.crack - LEVEL_UP.charge)) * 5); fire(`crack${k2}`, () => tick(0.18)); }
-        if (t >= LEVEL_UP.crack) fire("burst", () => { boom(); buzz(60); setWave((n) => n + 1); setFlashScreen((n) => n + 1); });
-        if (lvF.nextMaterial) fire("switch", () => { clink(); });
-        if (t >= LEVEL_UP.grow) fire("land", () => { chime(); state.flash = 1; state.flashUV = [0.5, 0.42]; setLvDom({ spin: 1, stamp: TIER_LABEL[props.spec.tier], glow: mat!.glow }); });
+        if (t >= LEVEL_UP.charge && t < LEVEL_UP.crack) { const k2 = Math.floor(((t - LEVEL_UP.charge) / (LEVEL_UP.crack - LEVEL_UP.charge)) * 5); fire(`crack${k2}`, () => crackle(k2)); }
+        if (t >= LEVEL_UP.crack) fire("burst", () => { shatter(); buzz(60); setWave((n) => n + 1); setFlashScreen((n) => n + 1); });
+        if (lvF.nextMaterial) fire("switch", () => { glints(4); });
+        if (t >= LEVEL_UP.grow) fire("land", () => { tierLand(MATERIAL_KIND_INDEX[mat!.kind]); buzz([20, 30, 40]); state.flash = 1; state.flashUV = [0.5, 0.42]; setLvDom({ spin: 1, stamp: TIER_LABEL[props.spec.tier], glow: mat!.glow }); });
         if (lvF.done) { state.lv = null; setLvDom(null); props.levelUp?.onDone?.(); }
         else if (el) {
           const jx = (Math.random() - 0.5) * lvF.jitter * 6, jy = (Math.random() - 0.5) * lvF.jitter * 6;
@@ -278,7 +280,7 @@ function LiveCardInner(props: LiveCardProps & Common) {
             if (state.armed[i] && speed > 0.08 && time - state.lastFlash > 0.55 && Math.random() < mat.flash) {
               state.flash = 1; state.lastFlash = time; state.armed[i] = false;
               state.flashUV = [0.5 + s[0] * 0.32 + (Math.random() - 0.5) * 0.12, 0.5 + s[1] * 0.26 + (Math.random() - 0.5) * 0.12];
-              tick();
+              facet(0.8);
             }
           } else if (d > 0.14) state.armed[i] = true;
         });
@@ -322,6 +324,8 @@ function LiveCardInner(props: LiveCardProps & Common) {
   }, []);
 
   const isPlayer = props.kind === "player";
+  /** Player Cards show their material on the edge (bronze, gold, emerald…) when tilted. */
+  const edgeMat = props.kind === "player" ? MATERIALS[props.spec.tier] : null;
   const glow = isPlayer ? MATERIALS[props.spec.tier].glow : FOILS[props.spec.finish].glow;
   const label = props.ariaLabel ?? (isPlayer ? `${props.spec.name} ${TIER_LABEL[props.spec.tier]} card` : `${props.spec.name} ${FOILS[props.spec.finish].name} ${props.spec.setName} card`);
   const radius = isPlayer ? 0 : width * 0.056;
@@ -335,15 +339,12 @@ function LiveCardInner(props: LiveCardProps & Common) {
   return (
     <div className={`w-full ${reveal && !reduced ? "animate-[cardReveal_900ms_cubic-bezier(.2,.8,.2,1)_both]" : ""} ${className}`} style={{ maxWidth: width, ...style }}>
       <div ref={wrapRef} className="relative select-none" style={{ width: "100%", aspectRatio: "1000 / 1400", touchAction: live ? "none" : undefined }}>
-        {live && (
-          <div aria-hidden className="pointer-events-none absolute inset-[-14%] -z-10 rounded-full opacity-40 blur-3xl transition-colors duration-700" style={{ background: glow }} />
-        )}
         {/* The shadow and perspective live on this box: a filter on the 3D layer itself would flatten it and show the back through the front. */}
         <div className="absolute inset-0" style={{ perspective: 1400, filter: shadow }}>
         <div ref={tiltRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d", willChange: live ? "transform" : undefined, transform: flipped ? "rotateY(180deg)" : undefined, transition: live ? undefined : "transform 400ms ease" }}>
           {/* Thin body behind the face, so the card has an edge when tilted. */}
           {gl && live && (isPlayer ? [9, 6, 3] : [7.5, 6, 4.5, 3, 1.5]).map((z, i) => (
-            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: isPlayer ? "#15171f" : edge[i % 2], borderRadius: radius, clipPath: isPlayer ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
+            <div key={z} aria-hidden className="absolute inset-0" style={{ transform: `translateZ(-${z}px)`, background: edgeMat ? (i === 1 ? edgeMat.mid : edgeMat.dark) : edge[i % 2], borderRadius: radius, clipPath: isPlayer ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
           ))}
           <canvas ref={glRef} className="absolute inset-0 block h-full w-full" role="img" aria-label={label} style={{ borderRadius: radius, clipPath: isPlayer && gl ? CLIP_OCTO : undefined, backfaceVisibility: "hidden" }} />
           {isPlayer && gl && <canvas ref={uiRef} aria-hidden className="pointer-events-none absolute inset-0 block h-full w-full" style={{ clipPath: CLIP_OCTO, backfaceVisibility: "hidden" }} />}

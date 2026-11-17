@@ -66,7 +66,7 @@ function TermsPage() {
       <h2>BB Points and the shop</h2>
       <p>
         BB Points are earned for free — through your fantasy leagues, watching live games, daily
-        challenges, Stubs, free Live Picks, awards, inviting friends, Games and levels. Games are free
+        challenges, Stubs, free Live Picks, awards, inviting friends, Games, levels and your Player Cards' games. Games are free
         to play: points are never spent to spin, re-spin or enter. They cannot be bought with money, sold,
         transferred or exchanged for money or prizes, and they have no cash value. You can spend
         them on card packs, Player Cards and cosmetic items (frames, titles, banners, chat styles
@@ -115,6 +115,19 @@ function TermsPage() {
           A pack's cards are decided the moment you open it. Closing the opening early doesn't
           change or lose them: they're already in your binder, and you can finish opening the pack
           later with the same cards.
+        </li>
+        <li>
+          Each Player Card you own earns BB Points from its player's real games ("Card Pay"): the
+          better the game, the more it pays, multiplied by the card's tier (shown in the app). Card
+          Pay has a daily limit, starts with the first game after you get the card, and is paid once
+          per card per game. A card's tier can also improve the odds in that player's own Player
+          packs and unlock profile items, as shown in the app. We may change Card Pay amounts,
+          multipliers, limits and perks going forward, or pause it, and we may take back points paid
+          by mistake or through abuse.
+        </li>
+        <li>
+          Your first Player Card is free, and from the Cards 3.0 launch everyone gets a second free
+          one. Free cards can't be exchanged for anything else.
         </li>
         <li>
           Card XP and tiers come from real games, and sets rotate on a schedule. We may change card

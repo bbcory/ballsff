@@ -6,7 +6,8 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
-  "Cards 3.0: a new Cards section with Home, Packs, Collection, Moments and Trades tabs, all-new card designs and finishes (Chrome, Prism, Etch, Gold, Apex…) with real card edges and shine, and packs and boxes that open in 3D on a dark table with LED lights. Rip the pack, read the edges, and watch the big ones light up | /cards",
+  "Player Cards now earn BB Points: every card you own earns from each of its player's real games, and its tier multiplies it, from Bronze 1x up to Eclipse 5x. Emerald and up get better odds in that player's Player packs, and Diamond and Eclipse unlock a ring and title. Player Cards have their own tab with what each card earned, the cards themselves got a sharper, richer look, and everyone gets a second free Player Card | /cards?view=locker",
+  "Cards 3.0: a new Cards section with Home, Players, Packs, Binder and Trades tabs, all-new card designs and finishes (Chrome, Prism, Etch, Gold, Apex…) with real card edges and shine, and packs and boxes that open in 3D on a dark table with LED lights. Rip the pack, read the edges, and watch the big ones light up | /cards",
   "League History → Drafts now shows each team's original drafted roster, this season included. Tap any player for his points per game with that team and since he was traded, every trade or drop along the way, and where he finished | /history?tab=drafts",
   "Gift boxes: you might get a box from the admin with juiced odds and a note. Pick NBA or NFL and open it right from the pop-up | /cards",
   "Draft time now brings everyone to the right room: when your league's draft time comes or the draft starts, the app takes you straight into that league's draft room from any screen, and draft alerts always open the right league",
