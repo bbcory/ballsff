@@ -13,7 +13,7 @@ import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, matchupOpponentQuery, scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { TeamLogo } from "@/components/league/identity";
@@ -63,10 +63,15 @@ export const Route = createFileRoute("/_league/scores/$week/$home")({
     seedQuery(qc, boardOpts.queryKey);
     seedQuery(qc, teamWeekQuery(leagueId, params.home, week).queryKey);
     void qc.prefetchQuery(teamWeekQuery(leagueId, params.home, week));
-    void qc.fetchQuery(boardOpts).then((b) => {
-      const away = b?.games.find((g) => g.home.id === params.home)?.away.id;
-      if (away) void qc.prefetchQuery(teamWeekQuery(leagueId, away, week));
+    // The opponent comes from a tiny lookup, so the other side starts loading right
+    // away instead of waiting on the whole-league scoreboard.
+    void qc.fetchQuery(matchupOpponentQuery(leagueId, params.home, week)).then((o) => {
+      if (o?.opponentId) {
+        seedQuery(qc, teamWeekQuery(leagueId, o.opponentId, week).queryKey);
+        void qc.prefetchQuery(teamWeekQuery(leagueId, o.opponentId, week));
+      }
     }).catch(() => {});
+    void qc.prefetchQuery(boardOpts);
   },
   component: MatchupDetail,
 });
@@ -93,7 +98,8 @@ function MatchupDetail() {
   }, [activeLeagueId, home, week, qc]);
   const board = useQuery(boardOpts);
   const game = board.data?.games.find((g) => g.home.id === home) ?? null;
-  const awayId = game?.away.id ?? null;
+  const opponent = useQuery(matchupOpponentQuery(activeLeagueId, home, week));
+  const awayId = game?.away.id ?? opponent.data?.opponentId ?? null;
 
   const navigate = useNavigate();
   const pager = useMemo(() => {

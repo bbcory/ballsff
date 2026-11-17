@@ -21,6 +21,11 @@ export async function runScoringCheck() {
   // Keep our scoring rules on ESPN's first, so every future score matches.
   const { syncEspnScoring } = await import("./espn-scoring.server");
   const scoringSync = await syncEspnScoring(leagueId, league).catch((e) => ({ changes: [] as string[], unsupported: [] as string[], kept: [] as string[], error: e instanceof Error ? e.message : String(e) }));
+  // A rule changed: past weeks were scored with the old rule, so fix them to ESPN's.
+  if (scoringSync.changes.length) {
+    const { rescoreSeasonAgainstEspn } = await import("./espn-rescore.server");
+    await rescoreSeasonAgainstEspn(leagueId).catch(() => null);
+  }
   const { mapEspnTeams } = await import("./espn-import.server");
   const { map } = await mapEspnTeams(leagueId, league);
   const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);

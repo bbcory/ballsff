@@ -81,3 +81,22 @@ describe("scoringFromEspn", () => {
     expect(r.rec_yd).toBe(0.1);
   });
 });
+
+describe("ESPN position scoring for receptions (PPR + 1.25 TE)", () => {
+  const base = [{ statId: 42, points: 0.1 }, { statId: 43, points: 6 }, { statId: 24, points: 0.1 }, { statId: 25, points: 6 }, { statId: 3, points: 0.04 }, { statId: 4, points: 4 }];
+  it("main value is the TE value, other positions overridden to 1", () => {
+    const { rules } = scoringFromEspn([...base, { statId: 53, points: 1.25, pointsOverrides: { "0": 1, "2": 1, "4": 1, "23": 1 } }], DEFAULT_SCORING);
+    expect(rules.rec).toBe(1);
+    expect(rules.rec_te_bonus).toBe(0.25);
+  });
+  it("the stat listed twice, the per-position entry last", () => {
+    const { rules } = scoringFromEspn([...base, { statId: 53, points: 1 }, { statId: 53, points: 0, pointsOverrides: { "6": 1.25 } }], DEFAULT_SCORING);
+    expect(rules.rec).toBe(1);
+    expect(rules.rec_te_bonus).toBe(0.25);
+  });
+  it("main 1 with a TE override", () => {
+    const { rules } = scoringFromEspn([...base, { statId: 53, points: 1, pointsOverrides: { "6": 1.25 } }], DEFAULT_SCORING);
+    expect(rules.rec).toBe(1);
+    expect(rules.rec_te_bonus).toBe(0.25);
+  });
+});
