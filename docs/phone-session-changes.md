@@ -1714,4 +1714,6 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 - Player cards: the Draft button is always in the same spot (fixed right column). K/DEF filters hidden in leagues without them.
 - Board redesigned: teams across the top with full names, rounds down the side, picks colored by position, empty picks just show their number, your column highlighted, traded picks show their owner. Empty picks no longer show a blank photo, a dash and "?".
 - Header: "30s from Rd 9" became its own line ("Clock drops to 30s in Rd 9").
+- Draft board no longer rubber-bands when dragged past its edges (overscroll-none).
+- Reopening the app on your pick: the room used to wait on the refresh the phone froze when the app went to the background (~10 s of old board). Now it drops that refresh, loads fresh at once, reconnects live updates, and shows "Catching up on picks…" meanwhile.
 

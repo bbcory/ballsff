@@ -87,7 +87,10 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const scheduledMs = roomSettings.data?.settings.draft.scheduled_at ? Date.parse(roomSettings.data.settings.draft.scheduled_at) : NaN;
   // Fast part (draft, picks, clock, teams, queue) refreshes often and live; the heavy
   // player list comes from its own query and drafted players are hidden from it at once.
-  const { data: liveData, error: roomError, refetch: refetchRoom, isFetching: roomFetching } = useQuery<DraftRoomState>({
+  // Bumped when the app comes back from the background: live connections are rebuilt
+  // (the phone often drops them while the app is away) and the room shows "Catching up".
+  const [resumedAt, setResumedAt] = useState(0);
+  const { data: liveData, error: roomError, refetch: refetchRoom, isFetching: roomFetching, dataUpdatedAt: roomUpdatedAt } = useQuery<DraftRoomState>({
     queryKey: ["draft-room", leagueId],
     retry: 1,
     // A refresh that hangs must fail (and be retried), never block every later one.
@@ -194,7 +197,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
       if (status === "SUBSCRIBED") void ch.track({ teamId: myTeamForPresence });
     });
     return () => { void supabase.removeChannel(ch); };
-  }, [leagueId, user, myTeamForPresence]);
+  }, [leagueId, user, myTeamForPresence, resumedAt]);
   const boardById = useMemo(
     () => new Map((data?.board ?? []).map((p) => [p.id, p])),
     [data],
@@ -263,20 +266,40 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "draft_picks_v2", filter: `league_id=eq.${leagueId}` }, onPick)
       .subscribe();
     return () => { if (timer) clearTimeout(timer); void supabase.removeChannel(channel); };
-  }, [leagueId, queryClient]);
+  }, [leagueId, queryClient, resumedAt]);
 
-  // Coming back to the app: refresh at once so you never see old picks.
+  // Coming back to the app: throw away any refresh that was frozen when the app went to
+  // the background (waiting on it used to leave the old board up for ~10 s, eating your
+  // clock), fetch fresh right away, and reconnect the live updates.
   useEffect(() => {
-    const onShow = () => { if (document.visibilityState === "visible") void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] }, { cancelRefetch: false }); };
-    document.addEventListener("visibilitychange", onShow);
-    window.addEventListener("focus", onShow);
-    window.addEventListener("pageshow", onShow);
+    let hiddenAt = document.visibilityState === "hidden" ? Date.now() : 0;
+    let lastResume = 0;
+    const key = ["draft-room", leagueId];
+    const resume = () => {
+      const now = Date.now();
+      if (now - lastResume < 800) return; // focus + visibilitychange + pageshow fire together
+      lastResume = now;
+      const away = hiddenAt ? now - hiddenAt : 0;
+      hiddenAt = 0;
+      if (away > 1500) {
+        setResumedAt(now);
+        void queryClient.cancelQueries({ queryKey: key }).then(() => queryClient.refetchQueries({ queryKey: key }));
+      } else {
+        void queryClient.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
+      }
+    };
+    const onVis = () => { if (document.visibilityState === "hidden") hiddenAt = Date.now(); else resume(); };
+    const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) hiddenAt = hiddenAt || Date.now() - 2000; resume(); };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", resume);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
-      document.removeEventListener("visibilitychange", onShow);
-      window.removeEventListener("focus", onShow);
-      window.removeEventListener("pageshow", onShow);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [leagueId, queryClient]);
+  const catchingUp = resumedAt > 0 && roomUpdatedAt < resumedAt && !roomError;
 
   const cancelDraft = async () => {
     const ok = await askConfirm({
@@ -542,6 +565,13 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
           </div>
         )}
 
+        {/* Just came back to the app: the board below may be a moment old. */}
+        {catchingUp && (
+          <div className="flex w-full items-center gap-2 border-t border-primary/40 bg-primary/10 px-3 py-1.5 text-[11px] font-semibold text-primary">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-primary bb-pulse" />
+            <span className="min-w-0 flex-1 truncate">Catching up on picks…</span>
+          </div>
+        )}
         {/* The last refresh failed: say so instead of quietly showing old picks. */}
         {roomError && (
           <button type="button" onClick={() => void refetchRoom()} className="flex w-full items-center gap-2 border-t border-warning/40 bg-warning/10 px-3 py-1.5 text-left text-[11px] font-semibold text-warning">
