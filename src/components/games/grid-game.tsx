@@ -36,7 +36,7 @@ export function GridGame({ index, sport, mode }: { index: PackIndex; sport: Game
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <Board key={info.key} index={index} sport={sport} mode={mode} scope={eff} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <GridBoard key={info.key} index={index} sport={sport} mode={mode} scope={eff} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
@@ -59,7 +59,7 @@ interface Pick {
   p: number;
 }
 
-function Board({ index, sport, mode, scope, info, onAgain }: { index: PackIndex; sport: GameSport; mode: RunMode; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+export function GridBoard({ index, sport, mode, scope, info, onAgain }: { index: PackIndex; sport: GameSport; mode: RunMode; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
   const { user } = useAuth();
   const puzzle = useMemo(() => makeGrid(index, info.seed, 3, scope), [index, info.seed, scope]);
   const [picks, setPicks] = useSaved<Pick[]>(info.key, () => []);

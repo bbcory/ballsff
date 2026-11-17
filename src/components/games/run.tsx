@@ -4,7 +4,7 @@
  * resumes, submit at the end (the server replays and scores it), and show the
  * result with points, rank, badges and a share card.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Award, Share2, Trophy } from "lucide-react";
@@ -135,11 +135,22 @@ export function useRun(sport: GameSport, game: GameKey, mode: RunMode, variant: 
 }
 
 /** Submit a finished run: server-checked when signed in, scored on the device otherwise. */
+/**
+ * Multiplayer races: a game rendered inside a RaceContext sends its finished run to the
+ * room (the server scores it there) instead of the Daily/Unlimited run.
+ */
+export const RaceContext = createContext<{ submit: (sub: Submission) => Promise<void> } | null>(null);
+
 export function useSubmit(index: PackIndex, info: RunInfo | null) {
   const qc = useQueryClient();
+  const race = useContext(RaceContext);
   return useMutation({
     mutationFn: async (sub: Submission): Promise<RunResult> => {
       const local = (): RunResult => ({ scored: scoreSubmission(index, sub), paid: [], rank: null, streak: null, newBadges: [], local: true });
+      if (race) {
+        try { await race.submit(sub); } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't send your finish"); }
+        return local();
+      }
       if (!info?.runId) return local();
       try {
         const r = await submitRun({ data: { runId: info.runId, submission: sub as unknown as Record<string, unknown> } });

@@ -6,6 +6,8 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Spin Draft in Games: a random NFL team and season every round, draft a fantasy team with the stats hidden, then the reveal shows who really scored. Solo, 1v1 or rooms up to 8 | /games/spin",
+  "Multiplayer Games: head-to-head Mystery Player, Higher or Lower and Grid (same puzzle, at the same time), quick match, rematch and a 1v1 record on your profile | /games/play",
   "Player Cards now earn BB Points: every card you own earns from each of its player's real games, and its tier multiplies it, from Bronze 1x up to Eclipse 5x. Emerald and up get better odds in that player's Player packs, and Diamond and Eclipse unlock a ring and title. Player Cards have their own tab with what each card earned, the cards themselves got a sharper, richer look, and everyone gets a second free Player Card | /cards?view=locker",
   "Cards 3.0: a new Cards section with Home, Players, Packs, Binder and Trades tabs, all-new card designs and finishes (Chrome, Prism, Etch, Gold, Apex…) with real card edges and shine, and packs and boxes that open in 3D on a dark table with LED lights. Rip the pack, read the edges, and watch the big ones light up | /cards",
   "League History → Drafts now shows each team's original drafted roster, this season included. Tap any player for his points per game with that team and since he was traded, every trade or drop along the way, and where he finished | /history?tab=drafts",

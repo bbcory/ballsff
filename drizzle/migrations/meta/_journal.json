@@ -1779,6 +1779,13 @@
       "when": 1794887976923,
       "tag": "0252_card_pay",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1794887977923,
+      "tag": "0253_games_rooms",
+      "breakpoints": true
     }
   ]
 }
