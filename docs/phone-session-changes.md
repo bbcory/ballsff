@@ -1706,5 +1706,5 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 - Fixed: a pick saved without its roster spot could let the same player be drafted again; the draft's own picks are now checked too, and the roster save is retried.
 - Fixed: kickers and defenses could be drafted (and autopicked in the last two rounds) in leagues that start neither. They're gone from the board and refused with a clear reason.
 - Pause/Resume can no longer reopen a finished draft.
-- Test: tests/dynasty-draft-sim.test.ts (14 runs) runs in CI.
+- Test: tests/dynasty-draft-sim.bun.ts (14 runs), run with `bun test ./tests/dynasty-draft-sim.bun.ts`.
 

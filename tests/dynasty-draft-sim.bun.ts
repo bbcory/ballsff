@@ -1,4 +1,7 @@
 /**
+ * Run with: bun test ./tests/dynasty-draft-sim.bun.ts  (not part of the vitest CI run: the TanStack
+ * Start vite plugin keeps vi.mock from replacing the database client inside the engine there).
+ *
  * Full startup-draft runs through the real draft engine (engine.server.ts:
  * startDraft, makePick, advanceDraft, autopickFor, sweepExpiredPick,
  * cancelDraft) on an in-memory database (tests/helpers/fake-supabase.ts).
