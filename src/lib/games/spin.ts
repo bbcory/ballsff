@@ -221,3 +221,19 @@ export function spinLabel(index: PackIndex, ts: number): { season: number; name:
   const team = index.pack.teams[t.t]!;
   return { season: t.s, name: t.n, abbr: t.a, color: team.c, color2: team.c2 };
 }
+
+/** The best team you could have drafted from your own spins (best still available at each pick). */
+export function bestPossible(picks: SpinReveal[]): { total: number; picks: Array<{ slot: SpinSlot; row: number; ts: number; pts: number }> } {
+  const list = picks.map((p) => ({ slot: p.slot, row: p.best?.row ?? p.row, ts: p.ts, pts: p.best?.pts ?? p.pts }));
+  return { total: round1(list.reduce((n, p) => n + p.pts, 0)), picks: list };
+}
+
+export const SPIN_GRADES: Array<[number, string]> = [
+  [0.97, "A+"], [0.92, "A"], [0.88, "A-"], [0.84, "B+"], [0.79, "B"], [0.74, "B-"], [0.69, "C+"], [0.63, "C"], [0.57, "C-"], [0.48, "D"], [0, "F"],
+];
+
+/** Letter grade = how close you got to the best team your spins allowed. */
+export function spinGrade(total: number, best: number): { grade: string; pct: number } {
+  const r = best > 0 ? Math.min(1, total / best) : 0;
+  return { grade: SPIN_GRADES.find(([cut]) => r >= cut)![1], pct: Math.round(r * 100) };
+}

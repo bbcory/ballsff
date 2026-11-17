@@ -1793,6 +1793,20 @@
       "when": 1794888037923,
       "tag": "0254_playoff_leagues",
       "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1794888038923,
+      "tag": "0255_games_spin_scores",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1794895137882,
+      "tag": "0256_apply_pending_0253_0255",
+      "breakpoints": true
     }
   ]
 }
