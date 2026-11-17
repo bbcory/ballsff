@@ -958,6 +958,7 @@ export type Database = {
       }
       card_settings: {
         Row: {
+          bonus_free_used: boolean
           free_card_used: boolean
           hide_pulls: boolean
           intro_seen_at: string | null
@@ -970,6 +971,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          bonus_free_used?: boolean
           free_card_used?: boolean
           hide_pulls?: boolean
           intro_seen_at?: string | null
@@ -982,6 +984,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          bonus_free_used?: boolean
           free_card_used?: boolean
           hide_pulls?: boolean
           intro_seen_at?: string | null
@@ -11788,6 +11791,7 @@ export type Database = {
           games: number
           id: string
           mint: number
+          points_earned: number
           sport: string
           user_id: string
           xp: number
@@ -11803,6 +11807,7 @@ export type Database = {
           games?: number
           id?: string
           mint: number
+          points_earned?: number
           sport: string
           user_id: string
           xp?: number
@@ -11818,6 +11823,7 @@ export type Database = {
           games?: number
           id?: string
           mint?: number
+          points_earned?: number
           sport?: string
           user_id?: string
           xp?: number
@@ -12767,6 +12773,16 @@ export type Database = {
       card_finish_key: { Args: { _f: string }; Returns: string }
       card_log_xp: { Args: { _rows: Json }; Returns: Json }
       card_moment_lock: { Args: { _card: string; _uid: string }; Returns: Json }
+      card_pay_award: {
+        Args: {
+          _amount: number
+          _cap: number
+          _card: string
+          _game: string
+          _uid: string
+        }
+        Returns: number
+      }
       card_recycle: {
         Args: { _cards: string[]; _dupe: Json; _uid: string }
         Returns: Json
