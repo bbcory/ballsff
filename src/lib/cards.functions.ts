@@ -84,7 +84,7 @@ export interface LockerCard {
   acquiredAt: string;
   free: boolean;
   moments: OwnedMoment[];
-  /** BB Points this card has earned, all-time (Card Pay, 0249). */
+  /** BB Points this card has earned, all-time (Card Pay, 0250). */
   pointsEarned: number;
   /** Its most recent game's pay, when it's been paid in the last week. */
   lastPay: { amount: number; at: string } | null;
@@ -227,7 +227,7 @@ export function friendly(error: { message?: string; code?: string } | null | und
 async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[]; moments: OwnedMoment[]; pay: LockerPay }> {
   const payP = loadCardPay(db, userId);
   const [{ data: cardRows }, { data: owned }] = await Promise.all([
-    // "*": points_earned (0249) may not exist yet on an older database.
+    // "*": points_earned (0250) may not exist yet on an older database.
     db.from("user_cards").select("*")
       .eq("user_id", userId).order("acquired_at", { ascending: false }).limit(500),
     db.from("user_moments").select("moment_id, copy_no, claimed_at").eq("user_id", userId).order("claimed_at", { ascending: false }).limit(500),
@@ -377,7 +377,7 @@ async function teamColors(db: any, teams: Array<{ sport: string; team: string }>
 }
 
 async function settingsFor(db: any, userId: string) {
-  // select("*"): bonus_free_used (0249) may not exist yet on an older database.
+  // select("*"): bonus_free_used (0250) may not exist yet on an older database.
   const [{ data }, launch] = await Promise.all([
     db.from("card_settings").select("*").eq("user_id", userId).maybeSingle(),
     import("./launches.server").then((m) => m.readLaunch(db)).catch(() => null),

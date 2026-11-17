@@ -51,7 +51,7 @@ export interface MyLaunch {
   freeCards: number;
 }
 
-/** Free Player Cards left: same rule as card_buy (0249) and cards.functions settingsFor. */
+/** Free Player Cards left: same rule as card_buy (0250) and cards.functions settingsFor. */
 async function freeCardsLeft(c: any, userId: string, s: LaunchSettings): Promise<number> {
   const { data } = await c.from("card_settings").select("*").eq("user_id", userId).maybeSingle();
   const bonusLive = s.id === "cards3" && Boolean(s.liveSince);

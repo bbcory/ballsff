@@ -177,7 +177,7 @@ export async function awardCardXp(dates: string[]) {
  * Card Pay (card-pay.ts): every card whose game was newly applied earns BB Points
  * from that game's BB Score × its tier multiplier (tier before the game, Set
  * Card collection XP included), once per card + game, under the daily cap.
- * card_pay_award (0249) is the guard; before 0249 the old big-game payout runs.
+ * card_pay_award (0250) is the guard; before 0250 the old big-game payout runs.
  */
 async function payCardGames(
   db: any,
@@ -208,7 +208,7 @@ async function payCardGames(
     if (!legacy) {
       const { error } = await db.rpc("card_pay_award", { _uid: card.user_id, _card: card.id, _game: r.game_id, _amount: pay.total, _cap: settings.cap });
       if (!error) continue;
-      // 0249 not applied yet: fall back to the old big-game payout for the rest of this run.
+      // 0250 not applied yet: fall back to the old big-game payout for the rest of this run.
       if (!/card_pay_award|function|schema cache/i.test(String(error.message))) { console.error("[cards] card pay", error.message); continue; }
       legacy = true;
     }
