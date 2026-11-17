@@ -14,6 +14,7 @@ import {
 import { SectionCard } from "@/components/league/section-card";
 import { RootingGuideCard } from "@/components/league/season-implications";
 import { useActiveLeague } from "@/lib/active-league";
+import { weekList, weekName } from "@/lib/week-label";
 import { scoreboardQuery, standingsQuery, weekInfoQuery, leagueBundleQuery, leagueSettingsQuery } from "@/lib/engine-queries";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
 import { ChoppingBlock } from "@/components/league/knockout-panels";
@@ -91,6 +92,8 @@ function ScoresPage() {
 
   const myTeamId = bundle.data?.myTeamId ?? null;
   const weeks = info.data?.weeks ?? 14;
+  // Playoff Leagues play weeks 19–22 (week-label.ts).
+  const firstWeek = info.data?.first ?? 1;
   const shown = board.data?.week ?? null;
   const rivalry = settings.data?.settings.schedule.rivalry;
   const isRivalryWeek = Boolean(rivalry?.enabled && rivalry.week === week);
@@ -99,14 +102,14 @@ function ScoresPage() {
   useEffect(() => {
     if (!activeLeagueId || !week) return;
     for (const w of [week - 1, week + 1]) {
-      if (w >= 1 && w <= weeks) void queryClient.prefetchQuery(scoreboardQuery(activeLeagueId, w));
+      if (w >= firstWeek && w <= weeks) void queryClient.prefetchQuery(scoreboardQuery(activeLeagueId, w));
     }
   }, [activeLeagueId, week, weeks, queryClient]);
 
   const currentWeek = info.data?.week ?? null;
   const step = (by: -1 | 1) => setWeek((w) => {
     const next = (w ?? currentWeek ?? 1) + by;
-    return next < 1 || next > weeks ? w : next;
+    return next < firstWeek || next > weeks ? w : next;
   });
   // Swipe left/right on the scoreboard to change weeks.
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -141,7 +144,7 @@ function ScoresPage() {
                 Scoreboard
               </p>
               <h1 className="font-display flex items-center gap-2 text-2xl uppercase tracking-tight">
-                {week != null ? `Week ${week}` : "Scoreboard"}
+                {week != null ? weekName(week, info.data) : "Scoreboard"}
                 {board.data?.live && (
                   <span className="relative inline-flex h-2 w-2" aria-label="Games live now">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-foreground opacity-60" />
@@ -152,16 +155,16 @@ function ScoresPage() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <button type="button" aria-label="Previous week" disabled={!week || week <= 1} onClick={() => step(-1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+            <button type="button" aria-label="Previous week" disabled={!week || week <= firstWeek} onClick={() => step(-1)} className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
             <select
               value={week ?? ""}
               onChange={(e) => setWeek(Number(e.target.value))}
               className="min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm"
               aria-label="Choose week"
             >
-              {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => (
+              {weekList(info.data).map((w) => (
                 <option key={w} value={w}>
-                  Wk {w}{w === currentWeek ? " · now" : ""}
+                  {info.data?.labels?.[w] ?? `Wk ${w}`}{w === currentWeek ? " · now" : ""}
                 </option>
               ))}
             </select>

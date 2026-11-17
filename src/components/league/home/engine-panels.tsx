@@ -1,3 +1,4 @@
+import { weekName } from "@/lib/week-label";
 import { Link } from "@tanstack/react-router";
 import { AskBallerButton } from "@/components/baller/ask-button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,6 +64,9 @@ export function EngineHero() {
   const game = mq.data?.game ?? null;
   const myTeamId = mq.data?.myTeamId ?? null;
   const week = mq.data?.week ?? null;
+  // Playoff Leagues name their weeks (Wild Card … Super Bowl).
+  const weekInfo = useQuery(weekInfoQuery(activeLeagueId));
+  const weekTitle = weekName(week, weekInfo.data);
   // Records are a nice-to-have, so they only load once your game is on screen.
   const standings = useQuery({ ...standingsQuery(activeLeagueId), enabled: Boolean(activeLeagueId && game) });
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -141,7 +145,7 @@ export function EngineHero() {
       <section className={`panel relative mb-4 overflow-hidden p-4 shadow-[var(--shadow-glow)] ${isRivalryWeek ? "border-warning/50" : ""}`}>
         {isRivalryWeek && <div className="mb-3"><RivalryBanner name={rivalry?.name} /></div>}
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-primary">Week {week} matchup</span>
+          <span className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-primary">{weekTitle} matchup</span>
           <span className="flex items-center gap-2">
             <TauntButton leagueId={activeLeagueId} targetTeamId={them.id} context="matchup" week={game.week} />
             <AskBallerButton leagueId={activeLeagueId} question={`How do I beat ${them.name} this week?`} label="Ask" />
@@ -188,7 +192,7 @@ export function EngineHero() {
       {isRivalryWeek && <div className="mb-3"><RivalryBanner name={rivalry?.name} /></div>}
       <div className="flex items-center justify-between gap-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          Week {week}
+          {weekTitle}
         </span>
         <span className="flex items-center gap-2">
           <TauntButton leagueId={activeLeagueId} targetTeamId={them.id} context="matchup" week={game.week} />

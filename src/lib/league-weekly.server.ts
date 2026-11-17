@@ -25,9 +25,10 @@ async function db() {
  */
 export async function queueLeagueWeekly(season: number, week: number, mode: "rollover" | "touchup") {
   const conn = await db();
-  const { data: leagues } = await conn.from("leagues").select("id, sport");
+  const { data: leagues } = await conn.from("leagues").select("id, sport, league_format");
+  // Playoff Leagues run their own bracket (playoff-league.server advancePlayoffLeagues), never the regular weekly work.
   const rows = (leagues ?? [])
-    .filter((l) => !l.sport || l.sport === "nfl")
+    .filter((l) => (!l.sport || l.sport === "nfl") && l.league_format !== "playoff")
     .map((l) => ({ league_id: l.id as string, season, week, mode }));
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await (await jobs())
@@ -95,9 +96,10 @@ export async function maybeQueueFinalize(now = new Date()) {
   const m = (marker?.value ?? {}) as { season?: number; week?: number };
   if (m.season === season && (m.week ?? 0) >= target) return { queued: 0 };
 
-  const { data: leagues } = await conn.from("leagues").select("id, sport");
+  const { data: leagues } = await conn.from("leagues").select("id, sport, league_format");
+  // Playoff Leagues run their own bracket (playoff-league.server advancePlayoffLeagues), never the regular weekly work.
   const rows = (leagues ?? [])
-    .filter((l) => !l.sport || l.sport === "nfl")
+    .filter((l) => (!l.sport || l.sport === "nfl") && l.league_format !== "playoff")
     .map((l) => ({ league_id: l.id as string, season, week: target, mode: "finalize" }));
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await (await jobs())

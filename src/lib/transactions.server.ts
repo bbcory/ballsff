@@ -4,7 +4,7 @@
  * so the league can see exactly what happened and when.
  */
 import { getLeagueSettings } from "./engine.server";
-import { currentWeek } from "./lineup.server";
+import { currentWeek, leagueNow } from "./lineup.server";
 import { isDailySport, type DailySport } from "./fantasy-sports";
 import { allAccepted, validateMultiTrade, waitingOn, type MultiItem } from "./trade-multi";
 
@@ -143,9 +143,10 @@ export async function addDropPlayer(opts: {
   const db = await admin();
   const team = await teamInLeague(opts.leagueId, opts.teamId);
   const names = await playersByIds([opts.addPlayerId, opts.dropPlayerId].filter(Boolean) as string[]);
-  const { week } = await currentWeek();
+  const { week } = await leagueNow(opts.leagueId);
 
   if (opts.addPlayerId && !opts.byCommish) await (await import("./knockout.server")).assertNotEliminated(opts.leagueId, opts.teamId);
+  if (opts.addPlayerId) await (await import("./playoff-league.server")).assertPlayoffAddable(opts.leagueId, opts.addPlayerId);
   if (opts.addPlayerId && !opts.byCommish) {
     const left = await acquisitionsLeft(opts.leagueId, opts.teamId, week);
     if (left !== null && left <= 0) {
@@ -434,6 +435,7 @@ export async function proposeTrade(opts: {
     throw new Error("Add at least one player or pick to the trade.");
   }
   await (await import("./knockout.server")).assertKnockoutTrades(opts.leagueId, [opts.from.teamId, opts.to.teamId]);
+  if ((await (await import("./lineup.server")).leagueFormatOf(opts.leagueId)) === "playoff") throw new Error("Playoff Leagues don't have trades. Use waivers between rounds.");
   await assertTradesOpen(opts.leagueId);
 
   await teamInLeague(opts.leagueId, opts.from.teamId);
@@ -514,6 +516,7 @@ export async function proposeMultiTrade(opts: {
   const errors = validateMultiTrade(teamIds, opts.items);
   if (errors.length) throw new Error(errors[0]);
   await (await import("./knockout.server")).assertKnockoutTrades(opts.leagueId, teamIds);
+  if ((await (await import("./lineup.server")).leagueFormatOf(opts.leagueId)) === "playoff") throw new Error("Playoff Leagues don't have trades. Use waivers between rounds.");
   await assertTradesOpen(opts.leagueId);
   for (const t of teamIds) {
     await teamInLeague(opts.leagueId, t);

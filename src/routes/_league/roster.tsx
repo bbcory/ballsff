@@ -1,3 +1,4 @@
+import { weekList, weekName } from "@/lib/week-label";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ShareButton } from "@/components/chat/share-sheet";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
@@ -152,6 +153,7 @@ function MyTeamPage() {
   const currentWeek = info.data?.week ?? open.data?.week ?? snapshot?.week ?? null;
   const week = pickedWeek ?? currentWeek;
   const totalWeeks = info.data?.weeks ?? snapshot?.weeks ?? 14;
+  const firstWeek = info.data?.first ?? 1;
   const [teamEditOpen, setTeamEditOpen] = useState(false);
   const editableTeam = (leagueTeams.find((t) => t.id === teamId) ?? null) as EditableTeam | null;
   const canEditTeam = Boolean(editableTeam && (teamId === myTeamId || isCommish));
@@ -580,11 +582,11 @@ function MyTeamPage() {
 
         {/* Week switcher + score */}
         <div className="mt-2 flex items-center gap-1 px-3">
-          <button type="button" aria-label="Previous week" disabled={!week || week <= 1} onClick={() => setPickedWeek((week ?? 1) - 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-2/70 disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" /></button>
+          <button type="button" aria-label="Previous week" disabled={!week || week <= firstWeek} onClick={() => setPickedWeek((week ?? 1) - 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-2/70 disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" /></button>
           <label className="relative flex items-center gap-1 rounded-full bg-surface-2/70 px-2.5 py-1 text-[11px] font-semibold">
             <CalendarDays className="h-3 w-3 text-primary" />
             <select value={week ?? ""} onChange={(e) => setPickedWeek(Number(e.target.value))} className="appearance-none bg-transparent font-semibold" aria-label="Choose week">
-              {Array.from({ length: totalWeeks }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Week {w}{w === currentWeek ? " · now" : ""}</option>)}
+              {weekList({ weeks: totalWeeks, first: firstWeek }).map((w) => <option key={w} value={w}>{weekName(w, info.data)}{w === currentWeek ? " · now" : ""}</option>)}
             </select>
           </label>
           <button type="button" aria-label="Next week" disabled={!week || week >= totalWeeks} onClick={() => setPickedWeek((week ?? 0) + 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-2/70 disabled:opacity-30"><ChevronRight className="h-3.5 w-3.5" /></button>

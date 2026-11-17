@@ -37,7 +37,16 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
             const { syncGames } = await import("@/lib/nfl-live.server");
             const field = await syncPlayoffField(state.season).catch((e) => ({ error: String(e) }));
             const games = state.week >= 18 ? await Promise.all([19, 20, 21, 22].map((w) => syncGames(state.season, w, 10 * 60_000).catch(() => null))) : null;
-            playoff = { field, games: games?.map((g) => (g && "games" in g ? g.games : 0)) ?? null };
+            // Official stats and projections for the playoff week (and the one before, for corrections).
+            const { liveNflWeek, advancePlayoffLeagues } = await import("@/lib/playoff-league.server");
+            const pw = await liveNflWeek(state).catch(() => state.week);
+            let postStats: unknown = null;
+            if (pw >= 19) {
+              postStats = await Promise.all([pw, pw - 1].filter((w) => w >= 19).flatMap((w) => [syncWeekStats(state.season, w).catch(() => null), syncWeekProjections(state.season, w).catch(() => null)]));
+            }
+            // Bracket: scores, next round's matchups, results and BB Points (idempotent).
+            const leagues = await advancePlayoffLeagues().catch((e) => ({ error: String(e) }));
+            playoff = { field, games: games?.map((g) => (g && "games" in g ? g.games : 0)) ?? null, week: pw, postStats: Boolean(postStats), leagues };
           }
           // Card Pay morning alert: once a day from 7 AM Eastern (does nothing before then or once sent).
           const { sendCardPayDigest } = await import("@/lib/cards.server");

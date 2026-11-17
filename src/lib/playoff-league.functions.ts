@@ -48,3 +48,18 @@ export const setPlayoffLeaguesOn = createServerFn({ method: "POST" })
 
 export const playoffLeagueStatusQuery = (leagueId: string | null) =>
   queryOptions({ queryKey: ["playoff-league", leagueId], queryFn: () => getPlayoffLeagueStatus({ data: { leagueId: leagueId! } }), enabled: Boolean(leagueId), staleTime: 60_000 });
+
+/** The bracket for a Playoff League you're in. */
+export const getPlayoffBracket = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(leagueInput)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: member } = await (supabaseAdmin as any).from("league_members").select("user_id").eq("league_id", data.leagueId).eq("user_id", context.userId).eq("status", "active").maybeSingle();
+    if (!member && !(await isAdmin(context))) throw new Error("You're not in this league.");
+    const m = await import("./playoff-league.server");
+    return m.playoffBracketView(context.userId, data.leagueId);
+  });
+
+export const playoffBracketQuery = (leagueId: string | null, enabled = true) =>
+  queryOptions({ queryKey: ["playoff-league", "bracket", leagueId], queryFn: () => getPlayoffBracket({ data: { leagueId: leagueId! } }), enabled: Boolean(leagueId) && enabled, staleTime: 60_000, refetchInterval: 120_000 });

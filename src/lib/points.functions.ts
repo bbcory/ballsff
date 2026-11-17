@@ -123,13 +123,15 @@ export const claimFantasyRewards = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = await admin();
     const [{ data: league }, { data: team }, { count: teamCount }, rewarded] = await Promise.all([
-      db.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle(),
+      db.from("leagues").select("sport, league_format").eq("id", data.leagueId).maybeSingle(),
       // Owners and co-managers both earn their team's fantasy rewards.
       import("./team-access.server").then(({ myTeamInLeague }) => myTeamInLeague<{ id: string }>(data.leagueId, context.userId)).then((t) => ({ data: t })),
       db.from("teams_v2").select("id", { count: "exact", head: true }).eq("league_id", data.leagueId),
       rewardedLeaguesThisWeek(db, context.userId),
     ]);
     if (!league || !team) return { earned: [] as { reason: string; amount: number }[] };
+    // Playoff Leagues pay through their own bracket payouts (playoff-league.server), never the weekly fantasy rewards.
+    if ((league as { league_format?: string | null }).league_format === "playoff") return { earned: [] as { reason: string; amount: number }[] };
     // Small or extra leagues don't pay (stops farming with throwaway leagues).
     if (Number(teamCount ?? 0) < FANTASY_MIN_MEMBERS) return { earned: [] as { reason: string; amount: number }[] };
     if (!rewarded.has(data.leagueId) && rewarded.size >= FANTASY_MAX_LEAGUES) return { earned: [] as { reason: string; amount: number }[] };

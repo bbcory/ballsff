@@ -60,10 +60,37 @@ async function leagueSlots(leagueId: string): Promise<SlotDef[]> {
 }
 
 export async function leagueWeeks(leagueId: string) {
+  // Playoff Leagues play app weeks 19–22 (playoff-league.ts).
+  if ((await leagueFormatOf(leagueId)) === "playoff") return 22;
   const db = await admin();
   const { data } = await db.from("league_settings").select("schedule_json").eq("league_id", leagueId).maybeSingle();
   const sched = (data?.schedule_json ?? {}) as { regular_season_weeks?: number };
   return Math.min(17, Math.max(4, sched.regular_season_weeks ?? 14));
+}
+
+const formatMemo = new Map<string, { at: number; value: Promise<string> }>();
+/** A league's format, cached a minute (it never changes for a league, except at creation). */
+export function leagueFormatOf(leagueId: string): Promise<string> {
+  const hit = formatMemo.get(leagueId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.value;
+  const value = (async () => {
+    const db = await admin();
+    const { data } = await db.from("leagues").select("league_format").eq("id", leagueId).maybeSingle();
+    return String(data?.league_format ?? "redraft");
+  })().catch(() => "redraft");
+  formatMemo.set(leagueId, { at: Date.now(), value });
+  return value;
+}
+
+/**
+ * The week a league is on: currentWeek() for every league, except Playoff
+ * Leagues, which are on their playoff round (weeks 19–22).
+ */
+export async function leagueNow(leagueId: string): Promise<{ week: number; season: number }> {
+  const base = await currentWeek();
+  if ((await leagueFormatOf(leagueId)) !== "playoff") return base;
+  const { playoffCurrentWeek } = await import("./playoff-league.server");
+  return { season: base.season, week: await playoffCurrentWeek(base.season) };
 }
 
 /** Tiny in-process cache so a burst of visitors shares one answer. */
@@ -129,7 +156,7 @@ async function ensureWeekData(season: number, week: number) {
     if ((!stats.data || !projections.data) && !backfilled.has(key)) {
       backfilled.add(key);
       const { week: nowWeek } = await currentWeek();
-      if (!stats.data && week <= nowWeek) void syncWeekStats(season, week).catch(() => null);
+      if (!stats.data && (week <= nowWeek || week >= 19)) void syncWeekStats(season, week).catch(() => null);
       if (!projections.data) void syncWeekProjections(season, week).catch(() => null);
     }
     void import("./fantasy-live.server")
@@ -185,6 +212,8 @@ export interface PlayerRow {
   kickoff: string | null;
   /** Still in this week's saved lineup but no longer on the team (traded or dropped after playing). */
   departed?: boolean;
+  /** Playoff Leagues: his NFL team is knocked out (scores 0 from here on). */
+  eliminated?: boolean;
 
 }
 
@@ -406,7 +435,7 @@ export async function releaseFromLineups(leagueId: string, playerIds: string[], 
   const ids = [...new Set(playerIds.filter(Boolean))];
   if (!ids.length) return;
   const db = await admin();
-  const { season, week } = await currentWeek();
+  const { season, week } = await leagueNow(leagueId);
   let q = db.from("lineups").select("id, week").eq("league_id", leagueId).gte("week", week);
   if (teamId) q = q.eq("team_id", teamId);
   const { data: lineups } = await q;
@@ -527,7 +556,7 @@ export async function applyBestBall(leagueId: string, week: number, teamIds?: st
 /** One team's lineup for a week, with points and the bench pool. */
 export async function getTeamWeek(leagueId: string, teamId: string, week: number) {
   const db = await admin();
-  const { season, week: nowWeek } = await currentWeek();
+  const { season, week: nowWeek } = await leagueNow(leagueId);
   // A finished week is a record: nothing in it is re-seated, filled or cleared.
   const isPast = week < nowWeek;
   if (!isPast) await applyBestBall(leagueId, week, [teamId]).catch(() => null);
@@ -628,6 +657,20 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     }
   }
 
+  // Playoff Leagues: players whose NFL team is knocked out get the OUT tag (and never count as a bye).
+  if ((await leagueFormatOf(leagueId)) === "playoff") {
+    const { playoffPicture } = await import("./playoff-league.server");
+    const pic = await playoffPicture(season).catch(() => null);
+    if (pic && pic.out.size) {
+      const mark = (p: PlayerRow | null | undefined) => {
+        const lost = p ? pic.out.get(p.nflTeam.toUpperCase()) : undefined;
+        if (p && lost !== undefined && lost < week) p.eliminated = true;
+      };
+      for (const sl of filled) mark(sl.player);
+      for (const p of roster) mark(p);
+    }
+  }
+
   const starters = filled.filter((s) => s.slot !== "BN" && s.slot !== "IR");
   const assigned = new Set(filled.map((s) => s.player?.id).filter(Boolean) as string[]);
 
@@ -674,7 +717,7 @@ export async function seatNewPlayers(
   opts?: { startersFirst?: boolean },
 ) {
   const db = await admin();
-  const { week: current, season } = await currentWeek();
+  const { week: current, season } = await leagueNow(leagueId);
   const wk = week ?? current;
   // Finished weeks are a record and are never re-seated.
   if (wk < current) return;
@@ -1122,7 +1165,7 @@ export async function getScoreboard(leagueId: string, week: number) {
  */
 export async function getMyMatchup(leagueId: string, userId: string, weekArg?: number) {
   const db = await admin();
-  const { season, week: nowWeek } = await currentWeek();
+  const { season, week: nowWeek } = await leagueNow(leagueId);
   const weeks = await leagueWeeks(leagueId);
   const week = Math.min(weekArg ?? nowWeek, weeks);
 
@@ -1488,7 +1531,7 @@ export async function finalizeWeekScores(leagueId: string, week: number) {
 export async function fillStartersAfterDraft(leagueId: string, teamIds: string[], week?: number) {
   const db = await admin();
   const { fillEmptyStarters } = await import("./lineup-fill");
-  const { week: current, season } = await currentWeek();
+  const { week: current, season } = await leagueNow(leagueId);
   const wk = week ?? current;
   await seatNewPlayers(leagueId, teamIds, wk, { startersFirst: true });
   // When each player was drafted (this league's draft), to compare with his kickoff.

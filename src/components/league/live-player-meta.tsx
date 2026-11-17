@@ -27,6 +27,7 @@ function kickoffLabel(iso: string | null) {
 
 /** "CIN 17-14 · Q3 4:12" while live, "Final" after, kickoff before. */
 export function gameContextLabel(player: PlayerRow) {
+  if (player.eliminated) return "OUT · team eliminated";
   if (player.gameStatus === "bye") return "BYE";
   if (player.gameStatus === "in" && player.isStale) return player.gameScore ? `${player.gameScore} · delayed` : "Scores delayed";
   if (player.gameStatus === "in") {

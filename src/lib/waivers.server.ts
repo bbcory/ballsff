@@ -124,6 +124,7 @@ export async function placeClaim(opts: {
   if (settings.waivers.type === "none") throw new Error("This league does not use waivers.");
   const ko = await import("./knockout.server");
   await ko.assertNotEliminated(opts.leagueId, team.id);
+  await (await import("./playoff-league.server")).assertPlayoffAddable(opts.leagueId, opts.playerId);
   if (settings.format === "knockout" && settings.waivers.type === "faab" && !settings.knockout.zeroBids && Math.round(opts.bid ?? 0) < 1) {
     throw new Error("This knockout league doesn't allow $0 bids.");
   }

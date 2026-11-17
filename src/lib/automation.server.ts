@@ -23,8 +23,8 @@ const ACTIVE = ["in_season", "playoffs", "active"];
 
 async function activeNflLeagues() {
   const db = await admin();
-  const { data } = await db.from("leagues").select("id, name, sport, status, is_test_league").in("status", ACTIVE);
-  return (data ?? []).filter((l) => (l.sport ?? "nfl") === "nfl" && !l.is_test_league).map((l) => ({ id: l.id as string, name: l.name as string }));
+  const { data } = await db.from("leagues").select("id, name, sport, status, is_test_league, league_format").in("status", ACTIVE);
+  return (data ?? []).filter((l) => (l.sport ?? "nfl") === "nfl" && !l.is_test_league && l.league_format !== "playoff").map((l) => ({ id: l.id as string, name: l.name as string }));
 }
 
 async function siteAdminIds() {

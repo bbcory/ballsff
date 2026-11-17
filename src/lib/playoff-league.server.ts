@@ -319,3 +319,206 @@ export async function preparePlayoffDraft(leagueId: string) {
   await db.from("playoff_seeds").insert(seeded.map((id, i) => ({ league_id: leagueId, season, team_id: id, seed: i + 1, bracket: "championship" })));
   return { teams: seeded.length };
 }
+
+const roundMemo = new Map<number, { at: number; value: Promise<PlayoffWeek> }>();
+/** The playoff week (19–22) Playoff Leagues are on right now (cached 30 s). */
+export function playoffCurrentWeek(season: number): Promise<PlayoffWeek> {
+  const hit = roundMemo.get(season);
+  if (hit && Date.now() - hit.at < 30_000) return hit.value;
+  const value = (async () => {
+    const db = await admin();
+    const { data } = await db.from("nfl_games").select("week, status, kickoff").eq("season", season).in("week", [...PLAYOFF_WEEKS]);
+    const { playoffWeekNow } = await import("./playoff-league");
+    return playoffWeekNow((data ?? []) as Array<{ week: number; status: string | null; kickoff: string | null }>, new Date());
+  })().catch(() => 19 as PlayoffWeek);
+  roundMemo.set(season, { at: Date.now(), value });
+  return value;
+}
+
+/**
+ * The NFL week the live jobs should follow: the regular week, until every Week 18
+ * game is final; then the playoff week (19–22), so live scores and live fantasy
+ * points keep running through the Super Bowl.
+ */
+export async function liveNflWeek(state: { season: number; week: number }): Promise<number> {
+  if (state.week < 18) return state.week;
+  const db = await admin();
+  const { data } = await db.from("nfl_games").select("status").eq("season", state.season).eq("week", 18);
+  const over = (data ?? []).length > 0 && (data ?? []).every((g: any) => g.status === "post");
+  return over ? playoffCurrentWeek(state.season) : state.week;
+}
+
+/* ------------------------------------------------------- the weekly bracket */
+
+async function seededTeams(db: any, leagueId: string, season: number): Promise<string[]> {
+  const { data } = await db.from("playoff_seeds").select("team_id, seed").eq("league_id", leagueId).eq("season", season).order("seed");
+  return ((data ?? []) as any[]).map((r) => String(r.team_id));
+}
+
+/** Points per team per playoff week, from team_week_scores (finished weeks are snapshotted first). */
+async function playoffScores(db: any, leagueId: string, snapshot: number[]): Promise<Map<string, Partial<Record<PlayoffWeek, number>>>> {
+  if (snapshot.length) {
+    const { snapshotWeekScores } = await import("./lineup.server");
+    for (const w of snapshot) await snapshotWeekScores(leagueId, w).catch(() => null);
+  }
+  const { data } = await db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).in("week", [...PLAYOFF_WEEKS]);
+  const out = new Map<string, Partial<Record<PlayoffWeek, number>>>();
+  for (const r of (data ?? []) as any[]) {
+    const e = out.get(String(r.team_id)) ?? {};
+    e[Number(r.week) as PlayoffWeek] = Number(r.actual ?? 0);
+    out.set(String(r.team_id), e);
+  }
+  return out;
+}
+
+/** One league's bracket as it stands, with what the job needs to write and pay. */
+async function leagueBracket(db: any, leagueId: string, season: number, opts: { snapshot: boolean }) {
+  const { bracketState, finishedWeeks } = await import("./playoff-league");
+  const seeded = await seededTeams(db, leagueId, season);
+  if (seeded.length < 4) return null;
+  const current = await playoffCurrentWeek(season);
+  const { data: games } = await db.from("nfl_games").select("week, status").eq("season", season).in("week", [...PLAYOFF_WEEKS]);
+  const done = finishedWeeks(current, (games ?? []) as any[]);
+  // The current week is snapshotted too so the bracket screen shows live totals.
+  const scores = await playoffScores(db, leagueId, opts.snapshot ? [...done, current].filter((w, i, a) => a.indexOf(w) === i) : []);
+  return { seeded, current, done, scores, state: bracketState(seeded, scores, done) };
+}
+
+/**
+ * The every-15-minutes step for every drafted Playoff League: snapshot scores,
+ * write each week's matchups (bracket, third place, consolation) once they're
+ * known, send results, pay BB Points once, and finish the league at the end.
+ * Everything here is idempotent.
+ */
+export async function advancePlayoffLeagues(): Promise<{ leagues: number; written: number; paid: number }> {
+  const db = await admin();
+  const { currentWeek } = await import("./lineup.server");
+  const { season } = await currentWeek();
+  const { data: leagues } = await db.from("leagues").select("id, name, status").eq("league_format", "playoff").eq("season_year", season).in("status", ["active", "in_season", "complete", "drafting"]);
+  let written = 0, paid = 0, n = 0;
+  for (const lg of (leagues ?? []) as any[]) {
+    const { data: dr } = await db.from("drafts").select("status").eq("league_id", lg.id).maybeSingle();
+    if (dr?.status !== "complete") continue;
+    n += 1;
+    try {
+      const b = await leagueBracket(db, lg.id, season, { snapshot: lg.status !== "complete" });
+      if (!b) continue;
+      written += await writeBracketMatchups(db, lg.id, b.state);
+      paid += await payAndAnnounce(db, lg, b.state);
+    } catch (e) {
+      console.error("[playoff-league] advance", lg.id, e);
+    }
+  }
+  return { leagues: n, written, paid };
+}
+
+async function writeBracketMatchups(db: any, leagueId: string, state: import("./playoff-league").BracketState): Promise<number> {
+  const { matchupsForWeek } = await import("./playoff-league");
+  let changed = 0;
+  for (const w of PLAYOFF_WEEKS) {
+    const want = matchupsForWeek(state, w).map((m) => ({
+      league_id: leagueId, week: w, home_team_id: m.home, away_team_id: m.away, is_playoff: true,
+      round_name: m.round, home_seed: m.homeSeed, away_seed: m.awaySeed,
+    }));
+    const { data: have } = await db.from("schedule_matchups").select("home_team_id, away_team_id, round_name").eq("league_id", leagueId).eq("week", w);
+    const sig = (rows: any[]) => rows.map((r) => `${r.home_team_id}|${r.away_team_id}|${r.round_name}`).sort().join(";");
+    if (sig(want) === sig(have ?? [])) continue;
+    // Never take games away from a week once they exist (a later round can only add).
+    if (want.length < (have ?? []).length) continue;
+    await db.from("schedule_matchups").delete().eq("league_id", leagueId).eq("week", w);
+    if (want.length) await db.from("schedule_matchups").insert(want);
+    changed += 1;
+  }
+  return changed;
+}
+
+async function payAndAnnounce(db: any, lg: { id: string; name: string; status: string }, state: import("./playoff-league").BracketState): Promise<number> {
+  const { playoffPayouts } = await import("./playoff-league");
+  const { data: teams } = await db.from("teams_v2").select("id, name, owner_user_id").eq("league_id", lg.id);
+  const owner = new Map(((teams ?? []) as any[]).map((t) => [String(t.id), t.owner_user_id ? String(t.owner_user_id) : null]));
+  const name = new Map(((teams ?? []) as any[]).map((t) => [String(t.id), String(t.name ?? "Team")]));
+  const { awardOnce } = await import("./points.server");
+  const { notify, once } = await import("./notify.server");
+  let paid = 0;
+  for (const p of playoffPayouts(lg.id, state)) {
+    const uid = owner.get(p.team);
+    if (!uid) continue;
+    const got = await awardOnce(db, uid, p.amount, p.reason, "playoff_league", p.ref, false).catch(() => 0);
+    if (got > 0) paid += 1;
+  }
+  // Results: each decided bracket game once, to both managers.
+  for (const m of state.matchups) {
+    if (m.kind !== "bracket" || !m.winner) continue;
+    if (!(await once(`playoff-league:${lg.id}:${m.key}`))) continue;
+    const loser = m.winner === m.home ? m.away : m.home;
+    const final = m.round === "Championship";
+    const w = owner.get(m.winner), l = owner.get(loser);
+    if (w) await notify([w], "league_announcements", { title: final ? `${lg.name}: you're the champion` : `${lg.name}: you advance`, body: final ? `You beat ${name.get(loser)} in the final.` : `You beat ${name.get(loser)} in the ${m.round}.`, path: `/?league=${lg.id}` }).catch(() => null);
+    if (l) await notify([l], "league_announcements", { title: `${lg.name}: knocked out`, body: final ? `${name.get(m.winner)} won the final. You still play for the Most points award if it's open.` : `${name.get(m.winner)} beat you in the ${m.round}. You keep playing in consolation games.`, path: `/?league=${lg.id}` }).catch(() => null);
+  }
+  if (state.places.length && lg.status !== "complete") {
+    await db.from("leagues").update({ status: "complete" }).eq("id", lg.id);
+    if (await once(`playoff-league:${lg.id}:done`)) {
+      const ids = [...new Set([...owner.values()].filter((x): x is string => Boolean(x)))];
+      await notify(ids, "league_announcements", { title: `${lg.name}: ${name.get(state.champion!)} wins it all`, body: state.mostPoints ? `Most points: ${name.get(state.mostPoints)}.` : "See the final bracket.", path: `/?league=${lg.id}` }).catch(() => null);
+    }
+  }
+  return paid;
+}
+
+export interface BracketView {
+  current: PlayoffWeek;
+  done: PlayoffWeek[];
+  teams: Array<{ id: string; name: string; seed: number; logoUrl: string | null; mine: boolean; total: number }>;
+  matchups: Array<import("./playoff-league").Matchup & { homePoints: number; awayPoints: number; live: boolean }>;
+  byes: Record<string, string[]>;
+  champion: string | null;
+  runnerUp: string | null;
+  third: string | null;
+  mostPoints: string | null;
+  places: string[];
+}
+
+/** The bracket screen's data (no writes). */
+export async function playoffBracketView(userId: string, leagueId: string): Promise<BracketView | null> {
+  const db = await admin();
+  const { currentWeek } = await import("./lineup.server");
+  const { season } = await currentWeek();
+  const b = await leagueBracket(db, leagueId, season, { snapshot: false });
+  if (!b) return null;
+  const { data: teams } = await db.from("teams_v2").select("id, name, logo_url, owner_user_id").eq("league_id", leagueId);
+  const seedOf = new Map(b.seeded.map((t, i) => [t, i + 1]));
+  const pts = (t: string, weeks: readonly PlayoffWeek[]) => weeks.reduce((n, w) => n + (b.scores.get(t)?.[w] ?? 0), 0);
+  return {
+    current: b.current,
+    done: b.done,
+    teams: ((teams ?? []) as any[]).filter((t) => seedOf.has(String(t.id))).map((t) => ({ id: String(t.id), name: String(t.name ?? "Team"), seed: seedOf.get(String(t.id))!, logoUrl: t.logo_url ?? null, mine: t.owner_user_id === userId, total: Math.round(pts(String(t.id), PLAYOFF_WEEKS) * 10) / 10 })).sort((a, z) => a.seed - z.seed),
+    matchups: b.state.matchups.map((m) => ({ ...m, homePoints: Math.round(pts(m.home, m.weeks) * 10) / 10, awayPoints: Math.round(pts(m.away, m.weeks) * 10) / 10, live: m.weeks.includes(b.current) && !m.winner })),
+    byes: b.state.byes,
+    champion: b.state.champion,
+    runnerUp: b.state.runnerUp,
+    third: b.state.third,
+    mostPoints: b.state.mostPoints,
+    places: b.state.places,
+  };
+}
+
+/** Playoff Leagues: only players on playoff teams still alive can be added or claimed. No-op for other leagues. */
+export async function assertPlayoffAddable(leagueId: string, playerId: string) {
+  const { leagueFormatOf, currentWeek } = await import("./lineup.server");
+  if ((await leagueFormatOf(leagueId)) !== "playoff") return;
+  const db = await admin();
+  const { data: p } = await db.from("nfl_players").select("nfl_team").eq("id", playerId).maybeSingle();
+  const pic = await playoffPicture((await currentWeek()).season);
+  const { canAddPlayer } = await import("./playoff-league");
+  if (pic.field.length === 14 && !canAddPlayer(String(p?.nfl_team ?? "").toUpperCase(), pic.field, pic.out)) throw new Error("In a Playoff League you can only add players whose team is still alive in the NFL playoffs.");
+}
+
+/** Teams still alive (or every team before the field is set), for filtering pickup lists. Null = not a Playoff League. */
+export async function playoffAliveTeams(leagueId: string): Promise<Set<string> | null> {
+  const { leagueFormatOf, currentWeek } = await import("./lineup.server");
+  if ((await leagueFormatOf(leagueId)) !== "playoff") return null;
+  const pic = await playoffPicture((await currentWeek()).season);
+  if (pic.field.length !== 14) return null;
+  return new Set(pic.field.map((f) => f.team).filter((t) => !pic.out.has(t)));
+}

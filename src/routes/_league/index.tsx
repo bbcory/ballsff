@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { claimFantasyRewards } from "@/lib/points.functions";
 import { OffseasonCard } from "@/components/league/home/offseason-card";
 import { PlayoffLeagueCard } from "@/components/league/playoff-league-card";
+import { PlayoffBracket } from "@/components/league/playoff-bracket";
 import { ArrowRight, ChevronRight, Megaphone, Newspaper, Plus, Star, Sun, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
@@ -113,17 +114,20 @@ function FootballDashboard() {
       <PlayoffLeagueCard leagueId={activeLeagueId} />
       <OffseasonCard />
       <KnockoutHomeCard />
-      {!activeLeague?.isKnockout && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} />}
+      {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} />}
       {!activeLeague?.isKnockout && <EngineHero />}
+      {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       <TradeOffersStrip leagueId={activeLeagueId} />
       <SeasonFinaleCard />
       <ChampionBanner />
       <ExpansionLiveBanner leagueId={activeLeagueId} />
 
-      <Deferred ready={ready}>
-        <EngineStandings />
-      </Deferred>
+      {!activeLeague?.isPlayoff && (
+        <Deferred ready={ready}>
+          <EngineStandings />
+        </Deferred>
+      )}
 
       <PackReadyStrip className="mb-3" />
       <WeekAwardsStrip leagueId={activeLeagueId} />

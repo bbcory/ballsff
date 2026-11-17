@@ -16,7 +16,7 @@ function edgeTone(player: PlayerRow | null, starter: boolean) {
   if (!player) return starter ? "bg-destructive" : "bg-transparent";
   if (player.isRedZone && !player.isStale) return "bg-destructive";
   if (player.gameStatus === "in" && !player.isStale) return "bg-success";
-  if (starter && (player.gameStatus === "bye" || OUT.test(player.injury))) return "bg-destructive";
+  if (starter && (player.eliminated || player.gameStatus === "bye" || OUT.test(player.injury))) return "bg-destructive";
   if (/^(Q|QUESTIONABLE)$/i.test(player.injury)) return "bg-warning";
   return "bg-transparent";
 }

@@ -410,6 +410,11 @@ const LABELS: Record<string, string> = {
   live_watch: "Followed a live game",
   card_payback: "Player Card big game",
   card_pay: "Player Card games",
+  playoff_league_win: "Playoff League win",
+  playoff_league_champion: "Playoff League champion",
+  playoff_league_runner_up: "Playoff League runner-up",
+  playoff_league_third: "Playoff League 3rd place",
+  playoff_league_most_points: "Playoff League most points",
   level_reward: "Level reward",
   relaunch_gift: "BB Points relaunch gift",
   first_play_of_day: "First pick of the day",
@@ -439,7 +444,7 @@ export function pointsReasonLabel(reason: string): string {
 
 /** Rough group for the history filter and icons. */
 export function pointsReasonGroup(reason: string): "fantasy" | "daily" | "cards" | "live" | "other" {
-  if (reason.startsWith("fantasy_") || reason.startsWith("Superlative")) return "fantasy";
+  if (reason.startsWith("fantasy_") || reason.startsWith("playoff_league_") || reason.startsWith("Superlative")) return "fantasy";
   if (["daily_streak", "streak_bonus", "challenge", "challenge_sweep", "weekly_bonus", "scores_checkin", "level_reward", "relaunch_gift"].includes(reason)) return "daily";
   if (["card_buy", "moment_claim", "pack_open", "pack_box", "card_payback", "card_pay"].includes(reason)) return "cards";
   if (reason === "live_watch" || reason.startsWith("Live Pick")) return "live";

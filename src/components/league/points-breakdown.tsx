@@ -12,6 +12,7 @@ const OUT = /^(O|OUT|INACTIVE|IR|D|DOUBTFUL|PUP|NFI|SUS|SUSP|SUSPENDED|DNR|NA)$/
 /** "BYE" / "OUT" when the player won't play this week, else null. */
 export function notPlayingLabel(p: PlayerRow | null | undefined): string | null {
   if (!p) return null;
+  if (p.eliminated) return "OUT";
   if (p.gameStatus === "bye") return "BYE";
   if (p.gameStatus === "pre" && OUT.test((p.injury ?? "").trim())) return "OUT";
   return null;

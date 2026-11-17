@@ -211,3 +211,23 @@ describe("playoff draft board", () => {
     expect(out.some((b) => b.player.id === "qb-kc")).toBe(false);
   });
 });
+
+describe("current round", () => {
+  it("moves on the Tuesday after a round's last game is final", async () => {
+    const { playoffWeekNow, finishedWeeks, tuesdayAfter } = await import("../src/lib/playoff-league");
+    // Monday night Wild Card game, Jan 18 2027 8:15 PM ET = Jan 19 01:15Z.
+    expect(new Date(tuesdayAfter("2027-01-19T01:15:00Z")).toISOString()).toBe("2027-01-19T05:00:00.000Z");
+    const g = [
+      { week: 19, status: "post", kickoff: "2027-01-16T21:30:00Z" },
+      { week: 19, status: "post", kickoff: "2027-01-19T01:15:00Z" },
+      { week: 20, status: "pre", kickoff: "2027-01-23T21:30:00Z" },
+    ];
+    expect(playoffWeekNow(g, new Date("2027-01-19T04:00:00Z"))).toBe(19);
+    expect(playoffWeekNow(g, new Date("2027-01-19T06:00:00Z"))).toBe(20);
+    expect(playoffWeekNow([], new Date())).toBe(19);
+    expect(finishedWeeks(20, g)).toEqual([19]);
+    const sb = [19, 20, 21].map((week) => ({ week, status: "post", kickoff: "2027-01-01T00:00:00Z" })).concat([{ week: 22, status: "post", kickoff: "2027-02-14T23:30:00Z" }]);
+    expect(playoffWeekNow(sb, new Date("2027-02-15T12:00:00Z"))).toBe(22);
+    expect(finishedWeeks(22, sb)).toEqual([19, 20, 21, 22]);
+  });
+});

@@ -729,8 +729,8 @@ export const leagueWeekInfo = createServerFn({ method: "POST" })
       return h.getHoopsWeekInfo(data.leagueId);
     }
     const l = await lineups();
-    const [{ week, season }, weeks] = await Promise.all([l.currentWeek(), l.leagueWeeks(data.leagueId)]);
-    return { week: Math.min(week, weeks), season, weeks };
+    const [{ week, season }, weeks] = await Promise.all([l.leagueNow(data.leagueId), l.leagueWeeks(data.leagueId)]);
+    return { week: Math.min(week, weeks), season, weeks, ...(await playoffWeekMeta(data.leagueId)) };
   });
 
 export const teamWeek = createServerFn({ method: "POST" })
@@ -760,14 +760,14 @@ export const myTeamOpen = createServerFn({ method: "POST" })
       (await import("./team-access.server")).myTeamInLeague(data.leagueId, context.userId).then((t) => ({ data: t })),
       leagueSport(data.leagueId),
     ]);
-    let info: { week: number; season: number; weeks: number };
+    let info: { week: number; season: number; weeks: number; first?: number; labels?: Record<number, string> };
     if (isDailySport(sport)) {
       const h = await import("./hoops.server");
       info = (await h.getHoopsWeekInfo(data.leagueId)) as typeof info;
     } else {
       const l = await lineups();
-      const [{ week, season }, weeks] = await Promise.all([l.currentWeek(), l.leagueWeeks(data.leagueId)]);
-      info = { week: Math.min(week, weeks), season, weeks };
+      const [{ week, season }, weeks] = await Promise.all([l.leagueNow(data.leagueId), l.leagueWeeks(data.leagueId)]);
+      info = { week: Math.min(week, weeks), season, weeks, ...(await playoffWeekMeta(data.leagueId)) };
     }
     const teamId = (mine?.id as string | undefined) ?? null;
     if (!teamId) return { info, teamId: null, teamWeek: null };
@@ -818,7 +818,7 @@ export const weekScoreboard = createServerFn({ method: "POST" })
       return board;
     }
     const l = await lineups();
-    const { week: liveWeek } = await l.currentWeek();
+    const { week: liveWeek } = await l.leagueNow(data.leagueId);
     const isLive = data.week === liveWeek;
     // The whole-league board is the heaviest build in the app. A copy shared by every
     // viewer is kept for a few seconds (live week) or minutes (other weeks); an older
@@ -1669,3 +1669,11 @@ export const leaguePlayoffOdds = createServerFn({ method: "POST" })
     await assertMember(data.leagueId, context.userId);
     return (await import("./playoff-odds.server")).getPlayoffOdds(data.leagueId);
   });
+
+/** Playoff Leagues play weeks 19–22: the first week and a name for each, for week pickers. */
+async function playoffWeekMeta(leagueId: string): Promise<{ first?: number; labels?: Record<number, string> }> {
+  const l = await lineups();
+  if ((await l.leagueFormatOf(leagueId)) !== "playoff") return {};
+  const { PLAYOFF_WEEK_NAME } = await import("./playoff-league");
+  return { first: 19, labels: { ...PLAYOFF_WEEK_NAME } };
+}

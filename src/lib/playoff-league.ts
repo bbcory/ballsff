@@ -405,3 +405,47 @@ export function playoffBoard<T extends BoardIn>(
     })
     .sort((a, b) => b.value - a.value || b.player.outlook - a.player.outlook || a.player.id.localeCompare(b.player.id));
 }
+
+/* ------------------------------------------------------- the current round */
+
+/** Tuesday 12 AM Eastern after a moment (the app's weekly rollover). */
+export function tuesdayAfter(iso: string): number {
+  const t = Date.parse(iso);
+  // Walk forward in hours until it's Tuesday 00:00–00:59 Eastern (cheap and DST-proof).
+  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hourCycle: "h23" });
+  for (let h = 1; h <= 24 * 8; h += 1) {
+    const at = t + h * 3_600_000;
+    const parts = fmt.formatToParts(new Date(at));
+    const wd = parts.find((p) => p.type === "weekday")?.value;
+    const hr = Number(parts.find((p) => p.type === "hour")?.value ?? -1);
+    if (wd === "Tue" && hr === 0) return at - (at % 3_600_000);
+  }
+  return t + 7 * 86_400_000;
+}
+
+/**
+ * The playoff week a Playoff League is on: the first of 19–22 that isn't over.
+ * A week is over once all its games are final and the Tuesday rollover after its
+ * last kickoff has passed (the same hold as the regular season). Before the
+ * schedule exists it's the Wild Card week.
+ */
+export function playoffWeekNow(games: Array<{ week: number; status: string | null; kickoff: string | null }>, now: Date): PlayoffWeek {
+  for (const w of PLAYOFF_WEEKS) {
+    const gs = games.filter((g) => g.week === w);
+    if (!gs.length) return w;
+    if (gs.some((g) => g.status !== "post")) return w;
+    const last = gs.map((g) => g.kickoff).filter((k): k is string => Boolean(k)).sort().at(-1);
+    if (!last || now.getTime() < tuesdayAfter(last)) return w;
+  }
+  return 22;
+}
+
+/** Weeks of the playoffs that are over (for bracketState's doneWeeks). */
+export function finishedWeeks(current: PlayoffWeek, games: Array<{ week: number; status: string | null }>): PlayoffWeek[] {
+  return PLAYOFF_WEEKS.filter((w) => {
+    if (w < current) return true;
+    if (w !== 22 || current !== 22) return false;
+    const gs = games.filter((g) => g.week === 22);
+    return gs.length > 0 && gs.every((g) => g.status === "post");
+  });
+}

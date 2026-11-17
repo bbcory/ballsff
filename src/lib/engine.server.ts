@@ -503,6 +503,7 @@ export async function listUserLeagues(userId: string) {
         scoringFormat: (r.leagues!.scoring_format ?? "points") as ScoringFormat,
         isDynasty: r.leagues!.league_format === "dynasty" || r.leagues!.league_format === "keeper",
         isKnockout: r.leagues!.league_format === "knockout",
+        isPlayoff: r.leagues!.league_format === "playoff",
         myTeamId: mine?.id ?? null,
         myTeamName: mine?.name ?? null,
       };
@@ -682,6 +683,14 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
     import("./waivers.server").then((w) => w.waiverUntilMap(leagueId, "nfl")).catch(() => new Map<string, string>()),
   ]);
 
+  // Playoff Leagues: free agents only from NFL playoff teams still alive (rostered players stay listed).
+  {
+    const alive = await import("./playoff-league.server").then((m) => m.playoffAliveTeams(leagueId)).catch(() => null);
+    if (alive && players) {
+      const owned = new Set((taken ?? []).map((r) => r.player_id as string));
+      players.splice(0, players.length, ...players.filter((p) => owned.has(p.id) || alive.has(String(p.nfl_team ?? "").toUpperCase())));
+    }
+  }
   const ownerByPlayer = new Map((taken ?? []).map((r) => [r.player_id, r.team_id]));
   // Next-game projection with this league's scoring, so free agents can be streamed weekly.
   const wr = await import("./weekly-rankings.server");

@@ -21,6 +21,8 @@ export interface LeagueSummary {
   scoringFormat?: ScoringFormat;
   isDynasty?: boolean;
   isKnockout?: boolean;
+  /** A Playoff League (playoff-league.ts). */
+  isPlayoff?: boolean;
   myTeamId?: string | null;
   myTeamName?: string | null;
 }

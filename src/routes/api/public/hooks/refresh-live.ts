@@ -18,7 +18,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
         {
           const idle = await import("@/lib/job-idle.server");
           const { currentWeek } = await import("@/lib/lineup.server");
-          const st = await currentWeek().catch(() => null);
+          const st0 = await currentWeek().catch(() => null);
+          // After Week 18, follow the playoff week (playoff-league.server liveNflWeek).
+          const st = st0 ? { ...st0, week: await (await import("@/lib/playoff-league.server")).liveNflWeek(st0).catch(() => st0.week) } : null;
           if (st && !(await idle.nflWindowActive(st.season, st.week)) && (await idle.ranWithin("refresh-live", 14 * 60_000))) {
             return new Response(JSON.stringify({ ok: true, skipped: "no games on" }), { headers: { "Content-Type": "application/json" } });
           }
@@ -30,7 +32,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
 
           const body = (await request.json().catch(() => ({}))) as { week?: number };
           const state = await currentWeek();
-          const week = body.week ?? state.week;
+          const { liveNflWeek } = await import("@/lib/playoff-league.server");
+          const week = body.week ?? (await liveNflWeek(state).catch(() => state.week));
 
           const games = await syncGames(state.season, week, 5_000).catch((e: unknown) => ({
             skipped: true,

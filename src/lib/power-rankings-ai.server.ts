@@ -671,7 +671,7 @@ export async function publishAllFootballRankings() {
   const db = await admin();
   const { data } = await db.from("leagues").select("id, league_format").eq("is_test_league", false);
   const errors: string[] = [];
-  for (const l of (data ?? []).filter((x) => x.league_format !== "knockout")) {
+  for (const l of (data ?? []).filter((x) => x.league_format !== "knockout" && x.league_format !== "playoff")) {
     try {
       await publishPowerRankings(l.id);
     } catch (e) {
