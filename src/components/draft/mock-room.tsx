@@ -282,7 +282,7 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
         onTouchStart={onSwipeStart}
         onTouchMove={(e) => { const st = swipe.current; const t = e.touches[0]; if (st && t && Math.abs(t.clientY - st.y) > 45) swipe.current = null; }} onTouchEnd={onSwipeEnd}>
         {tab === "grid" ? (
-          <div className="flex min-h-0 flex-1 flex-col pt-2">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none pt-2">
             <DraftGrid teams={teams} rounds={session.rounds} type="snake" picks={rows} currentOverall={done ? null : clock.overall} myTeamId={myTeamId} onCellTap={() => !done && setTab("players")} />
           </div>
         ) : tab === "team" ? (

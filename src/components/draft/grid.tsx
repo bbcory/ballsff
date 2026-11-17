@@ -66,7 +66,7 @@ export function DraftGrid({
   }, [currentOverall]);
 
   return (
-    <div className="min-h-0 w-full flex-1 overflow-auto overscroll-contain pb-2" data-no-tab-swipe data-no-pull>
+    <div className="min-h-0 w-full flex-1 overflow-auto overscroll-none pb-2" data-no-tab-swipe data-no-pull>
       <div className="inline-block min-w-full px-2">
         {/* Teams across the top, in draft order. */}
         <div className="sticky top-0 z-20 flex bg-background pb-1.5">
