@@ -65,20 +65,25 @@ function secondsLeft(state: string, period: number, clock: number) {
  * blocked host can never freeze the live view.
  */
 async function fetchScoreboard(season: number, week: number) {
+  // Weeks 19–22 are the postseason (playoff-league.ts): ESPN seasontype 3, weeks 1, 2, 3 and 5.
+  const { isPlayoffWeek, espnPostWeek } = await import("./playoff-league");
+  const post = isPlayoffWeek(week);
+  const st = post ? 3 : 2;
+  const ew = post ? espnPostWeek(week) : week;
   const sources: Array<{ name: string; url: string; pick: (json: unknown) => EspnEvent[] }> = [
     {
       name: "espn-site",
-      url: `${SCOREBOARD}?seasontype=2&week=${week}&dates=${season}`,
+      url: `${SCOREBOARD}?seasontype=${st}&week=${ew}&dates=${season}`,
       pick: (json) => ((json as { events?: EspnEvent[] }).events ?? []),
     },
     {
       name: "espn-cdn",
-      url: `https://cdn.espn.com/core/nfl/scoreboard?xhr=1&year=${season}&seasontype=2&week=${week}`,
+      url: `https://cdn.espn.com/core/nfl/scoreboard?xhr=1&year=${season}&seasontype=${st}&week=${ew}`,
       pick: (json) => ((json as { content?: { sbData?: { events?: EspnEvent[] } } }).content?.sbData?.events ?? []),
     },
     {
       name: "espn-web-api",
-      url: `https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${season}`,
+      url: `https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=${st}&week=${ew}&dates=${season}`,
       pick: (json) => ((json as { events?: EspnEvent[] }).events ?? []),
     },
   ];

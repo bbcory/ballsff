@@ -29,10 +29,20 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           ]);
           const { refreshPublicLab } = await import("@/lib/public-lab.server");
           const publicLab = await refreshPublicLab().catch(() => null);
+          // Playoff Leagues: keep the NFL playoff field and the postseason schedule (app weeks 19–22) fresh
+          // from Week 17 on. The field stops changing once it's locked after Week 18.
+          let playoff: unknown = null;
+          if (state.week >= 17) {
+            const { syncPlayoffField } = await import("@/lib/playoff-league.server");
+            const { syncGames } = await import("@/lib/nfl-live.server");
+            const field = await syncPlayoffField(state.season).catch((e) => ({ error: String(e) }));
+            const games = state.week >= 18 ? await Promise.all([19, 20, 21, 22].map((w) => syncGames(state.season, w, 10 * 60_000).catch(() => null))) : null;
+            playoff = { field, games: games?.map((g) => (g && "games" in g ? g.games : 0)) ?? null };
+          }
           // Card Pay morning alert: once a day from 7 AM Eastern (does nothing before then or once sent).
           const { sendCardPayDigest } = await import("@/lib/cards.server");
           const cardPay = await sendCardPayDigest().catch(() => null);
-          return { season: state.season, week: state.week, stats, projections, lineups, tradesExpiring, publicLab, cardPay };
+          return { season: state.season, week: state.week, stats, projections, lineups, tradesExpiring, publicLab, cardPay, playoff };
         });
 
         if (outcome.skipped) {

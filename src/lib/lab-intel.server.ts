@@ -68,7 +68,7 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>, pff
   const [adv, weeks, gamesRes, oddsRes, wxRes, pool, market, snaps] = await Promise.all([
     pageAll<ARow>((a, b) => db.from("nfl_advanced_weekly").select("player_id, week, team, targets, carries, target_share, air_yards_share, fantasy_ppr, wopr, receptions, attempts, rec_epa, rush_epa, pass_epa, cpoe, explosive, rush_tds, rec_tds, stats_json").eq("season", season).range(a, b)),
     pageAll<WRow>((a, b) => db.from("nfl_player_weeks").select("week, position, opponent, points_ppr").eq("season", season).in("position", ["QB", "RB", "WR", "TE", "DEF"]).range(a, b)),
-    db.from("nfl_games").select("week, home_team, away_team").eq("season", season),
+    db.from("nfl_games").select("week, home_team, away_team").eq("season", season).lte("week", 18),
     db.from("game_odds").select("home_team, away_team, total, spread_home, implied_home, implied_away").eq("season", season).eq("week", week),
     db.from("game_weather").select("home_team, wind_mph, precip_pct, temp_f, is_dome").eq("season", season).eq("week", week),
     // Ids, positions and values only — the per-request weekly refresh isn't needed here.

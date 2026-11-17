@@ -61,7 +61,7 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
   ]);
 
   // Bye week per NFL team, from the schedule (only gaps the loaded schedule covers).
-  const { data: games } = await db.from("nfl_games").select("week, home_team, away_team").eq("season", season);
+  const { data: games } = await db.from("nfl_games").select("week, home_team, away_team").eq("season", season).lte("week", 18);
   const played = new Map<string, Set<number>>();
   for (const g of games ?? []) for (const tm of [g.home_team, g.away_team]) if (tm) (played.get(tm) ?? played.set(tm, new Set()).get(tm)!).add(Number(g.week));
   const bye = new Map<string, number>();

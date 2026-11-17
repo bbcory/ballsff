@@ -291,11 +291,21 @@ export async function syncSeasonRanks(season: number, force = false) {
 type StatMap = Record<string, Record<string, number>>;
 
 /** Cache one week of actual stats. */
+/**
+ * Sleeper path for a week. Weeks 19–22 are the postseason (playoff-league.ts) and read
+ * Sleeper's post weeks 1–4; they're still saved under the app's week number with
+ * season_type "regular", so every week-keyed reader works unchanged.
+ */
+async function weekPath(kind: "stats" | "projections", season: number, week: number) {
+  const { isPlayoffWeek, sleeperPostWeek } = await import("./playoff-league");
+  return isPlayoffWeek(week) ? `/${kind}/nfl/post/${season}/${sleeperPostWeek(week)}` : `/${kind}/nfl/regular/${season}/${week}`;
+}
+
 export async function syncWeekStats(season: number, week: number) {
   const db = await admin();
   let raw: StatMap;
   try {
-    raw = await getJson<StatMap>(`/stats/nfl/regular/${season}/${week}`);
+    raw = await getJson<StatMap>(await weekPath("stats", season, week));
   } catch {
     return { synced: 0, error: "Sleeper stats unavailable" };
   }
@@ -307,7 +317,7 @@ export async function syncWeekProjections(season: number, week: number) {
   const db = await admin();
   let raw: StatMap;
   try {
-    raw = await getJson<StatMap>(`/projections/nfl/regular/${season}/${week}`);
+    raw = await getJson<StatMap>(await weekPath("projections", season, week));
   } catch {
     return { synced: 0, error: "Sleeper projections unavailable" };
   }
