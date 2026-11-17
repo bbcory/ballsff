@@ -22,16 +22,32 @@ function slotCount(slots: SlotDef[], slot: string) {
 export function draftCaps(opts: { rounds: number; slots: SlotDef[]; kind?: string | null }): Record<string, number> {
   if (opts.kind === "rookie") return { QB: 99, RB: 99, WR: 99, TE: 99, K: 99, DEF: 99 };
   const rounds = Math.max(1, Math.floor(opts.rounds) || 1);
-  if (rounds <= 18) return { ...BASE_CAPS };
+  // A league that doesn't start a kicker / defense can't draft one (cap 0).
+  const noKDef = (caps: Record<string, number>) => {
+    if (!opts.slots.length) return caps;
+    for (const p of ["K", "DEF"]) if (!positionDraftable(p, opts.slots)) caps[p] = 0;
+    return caps;
+  };
+  if (rounds <= 18) return noKDef({ ...BASE_CAPS });
   const superflex = isSuperflexSlots(opts.slots);
-  return {
+  return noKDef({
     QB: Math.max(BASE_CAPS["QB"]!, Math.ceil(rounds * (superflex ? 0.24 : 0.17))),
     RB: Math.max(BASE_CAPS["RB"]!, Math.ceil(rounds * 0.45)),
     WR: Math.max(BASE_CAPS["WR"]!, Math.ceil(rounds * 0.5)),
     TE: Math.max(BASE_CAPS["TE"]!, Math.ceil(rounds * 0.2)),
     K: 2,
     DEF: 2,
-  };
+  });
+}
+
+/**
+ * Can this position be drafted at all? Kickers and defenses only in leagues that
+ * start one (no lineup info = allowed). Everything else always.
+ */
+export function positionDraftable(position: string, slots: SlotDef[]): boolean {
+  if (position !== "K" && position !== "DEF") return true;
+  if (!slots.length) return true;
+  return slotCount(slots, position) > 0;
 }
 
 /** Autopick stops stacking a position at about three quarters of its cap. */

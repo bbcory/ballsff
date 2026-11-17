@@ -9,7 +9,12 @@ const SLOTS = [{ slot: "QB", count: 1 }, { slot: "RB", count: 2 }, { slot: "WR",
 
 describe("draft rules", () => {
   it("keeps the fixed caps for normal drafts", () => {
-    expect(draftCaps({ rounds: 15, slots: SLOTS })).toEqual({ QB: 4, RB: 8, WR: 8, TE: 3, K: 2, DEF: 2 });
+    expect(draftCaps({ rounds: 15, slots: [...SLOTS, { slot: "K", count: 1 }, { slot: "DEF", count: 1 }] })).toEqual({ QB: 4, RB: 8, WR: 8, TE: 3, K: 2, DEF: 2 });
+  });
+  it("can't draft a kicker or defense in a league that starts neither", () => {
+    expect(draftCaps({ rounds: 15, slots: SLOTS })).toEqual({ QB: 4, RB: 8, WR: 8, TE: 3, K: 0, DEF: 0 });
+    expect(draftCaps({ rounds: 19, slots: [...SLOTS, { slot: "SUPERFLEX", count: 1 }] })["K"]).toBe(0);
+    expect(draftCaps({ rounds: 15, slots: [] })["K"]).toBe(2); // no lineup info: allowed
   });
   it("lets a deep startup draft be finished", () => {
     const caps = draftCaps({ rounds: 28, slots: SLOTS });

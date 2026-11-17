@@ -5,7 +5,7 @@ import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat }
  * Sleeper supplies players/stats only; it never owns league state.
  */
 import { clampDynasty, isDynastyFormat } from "./dynasty";
-import { autopickChoice, clockForRound, draftCaps, forcedPick, pickDeadline, requiredPositions, softCaps, starterNeeds } from "./draft-rules";
+import { autopickChoice, clockForRound, draftCaps, forcedPick, pickDeadline, positionDraftable, requiredPositions, softCaps, starterNeeds } from "./draft-rules";
 import { collegeSlots, normalizeCollegeRules } from "./college-fantasy";
 import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
 import {
@@ -36,6 +36,17 @@ function slug(name: string) {
 
 function code() {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
+}
+
+/** Run a write up to 3 times until it reports no error (dropped requests happen mid-draft). */
+async function retryWrite(write: () => PromiseLike<{ error: { message: string } | null }>): Promise<void> {
+  let last: { message: string } | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { error } = await write();
+    if (!error) return;
+    last = error;
+  }
+  throw new Error(last?.message ?? "Could not save.");
 }
 
 /** Snake order: team index for a given overall pick. */
@@ -772,8 +783,9 @@ export async function getAvailableBoard(leagueId: string, limit = 400) {
   ]);
 
   const gone = new Set((taken ?? []).map((r) => r.player_id));
+  const slots = (await getLeagueSettings(leagueId).catch(() => null))?.slots ?? [];
   return players
-    .filter((p) => !gone.has(p.id))
+    .filter((p) => !gone.has(p.id) && positionDraftable(p.position, slots))
     .slice(0, limit);
 }
 
@@ -825,6 +837,15 @@ export interface DraftPickRow {
 /** Create (or reset) the pick board and start the clock. */
 export async function startDraft(leagueId: string, rounds: number, secondsPerPick: number) {
   const db = await admin();
+  // Never wipe a draft that's running (Start tapped twice, or a manual start landing on the
+  // automatic one): that used to delete the live draft, or leave the league with two drafts
+  // so the room couldn't load and picks failed.
+  {
+    const { data: existing } = await db.from("drafts").select("id, status").eq("league_id", leagueId);
+    if ((existing ?? []).some((d) => d.status === "live" || d.status === "paused")) {
+      throw new Error("The draft is already running. To start over, cancel it first.");
+    }
+  }
   await syncNflPlayers(false);
   // Playoff Leagues: only members who joined get a team, seeded by the regular season, drafting in reverse.
   {
@@ -844,10 +865,10 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
     }
   }
 
-  await db.from("drafts").delete().eq("league_id", leagueId);
-  await db.from("roster_spots").delete().eq("league_id", leagueId).eq("acquisition", "draft");
+  // Only finished / never-started drafts are cleared; a draft that just went live is left alone.
+  await db.from("drafts").delete().eq("league_id", leagueId).not("status", "in", "(live,paused)");
 
-  const { data: draft } = await db
+  const { data: draft, error: draftError } = await db
     .from("drafts")
     .insert({
       league_id: leagueId,
@@ -862,7 +883,26 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
     })
     .select("*")
     .single();
-  if (!draft) throw new Error("Could not start the draft.");
+  if (!draft) {
+    // One draft per league (drafts_one_per_league): another start won the race.
+    if (draftError && /duplicate|unique|23505/i.test(`${draftError.message} ${(draftError as { code?: string }).code ?? ""}`)) throw new Error("The draft is already starting.");
+    throw new Error("Could not start the draft. Try again.");
+  }
+  // Belt and braces where the one-per-league rule isn't in the database yet: if another
+  // start slipped in at the same moment, the earliest draft wins and this one steps aside.
+  {
+    const { data: all } = await db.from("drafts").select("id, started_at").eq("league_id", leagueId);
+    const rows = (all ?? []) as Array<{ id: string; started_at: string | null }>;
+    if (rows.length > 1) {
+      const keep = [...rows].sort((a, b) => String(a.started_at ?? "").localeCompare(String(b.started_at ?? "")) || a.id.localeCompare(b.id))[0]!;
+      if (keep.id !== draft.id) {
+        await db.from("drafts").delete().eq("id", draft.id);
+        throw new Error("The draft is already starting.");
+      }
+    }
+  }
+  // Players left on rosters by an earlier (finished or cancelled) draft go back in the pool.
+  await db.from("roster_spots").delete().eq("league_id", leagueId).eq("acquisition", "draft");
 
   const bySlot = new Map(list.map((t) => [t.draft_slot as number, t.id]));
   // Startup picks traded before the draft (dynasty): "round:originalTeamId" → new owner.
@@ -882,9 +922,26 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
       team_id: owner && teamIds.has(owner) ? owner : original,
     });
   }
-  for (let i = 0; i < rows.length; i += 500) await db.from("draft_picks_v2").insert(rows.slice(i, i + 500));
+  // Every pick row must exist, or the draft would end early or skip teams: retry, else undo.
+  for (let i = 0; i < rows.length; i += 500) {
+    const chunk = rows.slice(i, i + 500);
+    let ok = false;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      const { error } = await db.from("draft_picks_v2").insert(chunk);
+      if (!error) ok = true;
+      else {
+        // A retry after a timeout may find the rows already there.
+        const { count } = await db.from("draft_picks_v2").select("id", { count: "exact", head: true }).eq("draft_id", draft.id).gte("overall_pick", chunk[0]!.overall_pick).lte("overall_pick", chunk.at(-1)!.overall_pick);
+        if ((count ?? 0) === chunk.length) ok = true;
+      }
+    }
+    if (!ok) {
+      await db.from("drafts").delete().eq("id", draft.id);
+      throw new Error("Could not set up the draft board. Try starting again.");
+    }
+  }
   // The first pick may have been traded.
-  if (rows[0] && rows[0].team_id !== list[0]!.id) await db.from("drafts").update({ current_team_id: rows[0].team_id }).eq("id", draft.id);
+  if (rows[0] && rows[0].team_id !== list[0]!.id) await retryWrite(() => db.from("drafts").update({ current_team_id: rows[0]!.team_id }).eq("id", draft.id));
 
   await db.from("leagues").update({ status: "drafting" }).eq("id", leagueId);
 
@@ -981,6 +1038,12 @@ export async function makePick(opts: {
     db.from("leagues").select("league_format").eq("id", opts.leagueId).maybeSingle(),
   ]);
   if (!slot) throw new Error("That pick no longer exists.");
+  // The pick on the clock was already made but the clock never moved on (the step after
+  // saving failed): move it on now instead of refusing every pick forever.
+  if (slot.player_id) {
+    await advanceDraft(opts.leagueId).catch(() => null);
+    throw new Error("That pick was just made. Refresh the board.");
+  }
   // Playoff Leagues draft only from the 14 playoff teams (never a knocked-out one).
   if (lgFormat?.league_format === "playoff" && player) {
     const { currentWeek } = await import("./lineup.server");
@@ -998,7 +1061,13 @@ export async function makePick(opts: {
   }
   if (already) throw new Error("That player is already rostered.");
   if (!player) throw new Error("Unknown player.");
+  {
+    // Also check this draft's picks: a pick saved without its roster spot still counts.
+    const { data: picked } = await db.from("draft_picks_v2").select("id").eq("draft_id", draft.id).eq("player_id", opts.playerId).limit(1);
+    if (picked?.length) throw new Error("That player was already drafted.");
+  }
   const cap = rules.caps[player.position] ?? 99;
+  if (cap === 0) throw new Error(`This league doesn't start a ${player.position === "DEF" ? "defense" : player.position === "K" ? "kicker" : player.position}, so you can't draft one.`);
   if ((counts[player.position] ?? 0) >= cap && !opts.byCommissioner) throw new Error(`Roster limit reached at ${player.position}.`);
   const forced = forcedPosition(counts, teamPicksLeft ?? 0, rules.required);
   if (forced && player.position !== forced && !opts.byCommissioner) {
@@ -1021,19 +1090,28 @@ export async function makePick(opts: {
   if (fillError) throw new Error(fillError.message);
   if (!filled?.length) throw new Error("That pick was just made. Refresh the board.");
 
-  const { error: rosterError } = await db.from("roster_spots").insert({
-    league_id: opts.leagueId,
-    team_id: slot.team_id,
-    player_id: opts.playerId,
-    acquisition: "draft",
-  });
+  // Save the roster spot; a dropped request is retried (a duplicate means someone else has him).
+  let rosterError: { message: string; code?: string } | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { error } = await db.from("roster_spots").insert({
+      league_id: opts.leagueId,
+      team_id: slot.team_id,
+      player_id: opts.playerId,
+      acquisition: "draft",
+    });
+    rosterError = error;
+    if (!error) break;
+    const { data: mine } = await db.from("roster_spots").select("team_id").eq("league_id", opts.leagueId).eq("player_id", opts.playerId).maybeSingle();
+    if (mine?.team_id === slot.team_id) { rosterError = null; break; } // the earlier try did land
+    if (mine) break; // another team has him
+  }
   if (rosterError) {
     // The same player was taken in another slot a moment ago: reopen this pick.
-    await db
+    await retryWrite(() => db
       .from("draft_picks_v2")
       .update({ player_id: null, picked_at: null, is_autopick: false, forced_by_commissioner: false })
       .eq("id", slot.id)
-      .eq("player_id", opts.playerId);
+      .eq("player_id", opts.playerId));
     throw new Error("That player was just drafted. Pick someone else.");
   }
 
@@ -1067,10 +1145,10 @@ export async function advanceDraft(leagueId: string) {
     .maybeSingle();
 
   if (!next) {
-    await db
+    await retryWrite(() => db
       .from("drafts")
       .update({ status: "complete", completed_at: new Date().toISOString(), pick_expires_at: null })
-      .eq("id", draft.id);
+      .eq("id", draft.id));
     if (draft.kind === "rookie") {
       // A rookie draft ends in the preseason: the schedule and lineups wait
       // until the commissioner starts the season (roster limits are checked then).
@@ -1126,7 +1204,8 @@ export async function advanceDraft(leagueId: string) {
   const late = draft.kind === "rookie" ? null : (await getLeagueSettings(leagueId).catch(() => null))?.draft.late_clock;
   const seconds = clockForRound(draft.seconds_per_pick, Number(next.round ?? 1), late);
 
-  await db
+  // Moving the clock must land, or the draft freezes on a pick that's already made.
+  await retryWrite(() => db
     .from("drafts")
     .update({
       current_overall_pick: next.overall_pick,
@@ -1134,7 +1213,8 @@ export async function advanceDraft(leagueId: string) {
       pick_expires_at: new Date(pickDeadline(Date.now(), seconds)).toISOString(),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", draft.id);
+    .eq("id", draft.id)
+    .eq("status", "live"));
 
   // Alerts go out after the response when the worker allows it, so a pick never waits on them.
   const announce = () => announceDraftClock(leagueId, draft.id, seconds).catch(() => null);
@@ -1242,6 +1322,11 @@ export async function sweepExpiredPick(leagueId: string) {
   if (draft?.type === "auction") return (await import("./auction.server")).sweepAuction(leagueId);
   if (!draft || draft.status !== "live" || !draft.current_team_id) return { autopicked: false };
   if (draft.pick_expires_at && new Date(draft.pick_expires_at).getTime() > Date.now()) return { autopicked: false };
+  {
+    // The pick on the clock is already made (the clock move after it failed): just move on.
+    const { data: cur } = await db.from("draft_picks_v2").select("player_id").eq("draft_id", draft.id).eq("overall_pick", draft.current_overall_pick).maybeSingle();
+    if (cur?.player_id) { await advanceDraft(leagueId); return { autopicked: false, advanced: true }; }
+  }
 
   // Claim the expired clock with a short lease (not by clearing it): if this autopick
   // dies halfway, the lease runs out and the next check picks again. Clearing it used to

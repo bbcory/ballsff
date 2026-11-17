@@ -1807,6 +1807,13 @@
       "when": 1794895137882,
       "tag": "0256_apply_pending_0253_0255",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1794895197882,
+      "tag": "0257_drafts_one_per_league",
+      "breakpoints": true
     }
   ]
 }

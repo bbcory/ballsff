@@ -335,7 +335,9 @@ export const setDraftStatus = createServerFn({ method: "POST" })
         pick_expires_at:
           data.status === "live" ? new Date(pickDeadline(Date.now(), seconds)).toISOString() : null,
       })
-      .eq("league_id", data.leagueId);
+      .eq("league_id", data.leagueId)
+      // Only a running draft can be paused or resumed (never reopen a finished one).
+      .in("status", ["live", "paused"]);
     if (data.status === "live") {
       const n = await import("./notify.server");
       await n.notifyDraftState({ leagueId: data.leagueId, state: "live" }).catch(() => null);

@@ -28,7 +28,7 @@ export async function rankedNflDraftPool(leagueId: string): Promise<RankedDraftP
   // Playoff Leagues rank only the 14 playoff teams, by value × expected games; the field (and who's out) is in the key.
   const playoff = settings.format === "playoff" ? await (await import("./playoff-league.server")).playoffPicture(state.season) : null;
   const playoffKey = playoff ? `:po:${playoff.field.map((f) => f.team).sort().join(",")}:${[...playoff.out.keys()].sort().join(",")}` : "";
-  const key = `draft-board-v5:${leagueId}:${state.season}:${state.week}:${JSON.stringify(rankingSettings)}${playoffKey}`;
+  const key = `draft-board-v6:${leagueId}:${state.season}:${state.week}:${JSON.stringify(rankingSettings)}${playoffKey}`;
   return durableLab(key, 30 * 60_000, 24 * 3600_000, async () => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const players = [];
@@ -67,7 +67,10 @@ export async function rankedNflDraftPool(leagueId: string): Promise<RankedDraftP
       return playoffBoard(ins, playoff.field, playoff.expected, { teamCount: settings.teamCount, starters }, playoff.out)
         .map((b, i) => ({ ...b.player, rank: i + 1, playoffGames: b.games, playoffSeed: b.seed, wildCardBye: b.wildCardBye }));
     }
-    return rankDraftPool(mapped, values.ros, values.pool, settings,
+    // No kickers / defenses in leagues that don't start them (they can't be drafted there).
+    const { positionDraftable } = await import("./draft-rules");
+    const draftable = mapped.filter((p) => positionDraftable(p.position, settings.slots));
+    return rankDraftPool(draftable, values.ros, values.pool, settings,
       settings.format === "dynasty" ? new Map([...dynasty].map(([id, p]) => [id, p.dynastyRank])) : undefined);
   });
 }
