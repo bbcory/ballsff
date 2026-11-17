@@ -98,6 +98,8 @@ import { Route as BracketsSlugRouteImport } from './routes/brackets_.$slug'
 import { Route as GamesIndexRouteImport } from './routes/games.index'
 import { Route as GamesBoardRouteImport } from './routes/games.board'
 import { Route as GamesCareerRouteImport } from './routes/games.career'
+import { Route as GamesPlayRouteImport } from './routes/games.play'
+import { Route as GamesSpinRouteImport } from './routes/games.spin'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
 import { Route as LabAskRouteImport } from './routes/lab.ask'
 import { Route as LabBoomBustRouteImport } from './routes/lab.boom-bust'
@@ -178,6 +180,7 @@ import { Route as ApiPublicStatusRouteImport } from './routes/api/public/status'
 import { Route as GamesSportGameRouteImport } from './routes/games.$sport.$game'
 import { Route as GamesDuelIndexRouteImport } from './routes/games.duel.index'
 import { Route as GamesDuelIdRouteImport } from './routes/games.duel.$id'
+import { Route as GamesRoomIdRouteImport } from './routes/games.room.$id'
 import { Route as LabSportSportRouteImport } from './routes/lab.sport.$sport'
 import { Route as LiveAnalyticsSportRouteImport } from './routes/live.analytics.$sport'
 import { Route as LiveGuideSportRouteImport } from './routes/live.guide.$sport'
@@ -687,6 +690,16 @@ const GamesCareerRoute = GamesCareerRouteImport.update({
   path: '/career',
   getParentRoute: () => GamesRoute,
 } as any)
+const GamesPlayRoute = GamesPlayRouteImport.update({
+  id: '/play',
+  path: '/play',
+  getParentRoute: () => GamesRoute,
+} as any)
+const GamesSpinRoute = GamesSpinRouteImport.update({
+  id: '/spin',
+  path: '/spin',
+  getParentRoute: () => GamesRoute,
+} as any)
 const LabIndexRoute = LabIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1088,6 +1101,11 @@ const GamesDuelIndexRoute = GamesDuelIndexRouteImport.update({
 const GamesDuelIdRoute = GamesDuelIdRouteImport.update({
   id: '/duel/$id',
   path: '/duel/$id',
+  getParentRoute: () => GamesRoute,
+} as any)
+const GamesRoomIdRoute = GamesRoomIdRouteImport.update({
+  id: '/room/$id',
+  path: '/room/$id',
   getParentRoute: () => GamesRoute,
 } as any)
 const LabSportSportRoute = LabSportSportRouteImport.update({
@@ -1538,6 +1556,8 @@ export interface FileRoutesByFullPath {
   '/brackets/$slug': typeof BracketsSlugRoute
   '/games/board': typeof GamesBoardRoute
   '/games/career': typeof GamesCareerRoute
+  '/games/play': typeof GamesPlayRoute
+  '/games/spin': typeof GamesSpinRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1615,6 +1635,7 @@ export interface FileRoutesByFullPath {
   '/api/public/status': typeof ApiPublicStatusRoute
   '/games/$sport/$game': typeof GamesSportGameRoute
   '/games/duel/$id': typeof GamesDuelIdRoute
+  '/games/room/$id': typeof GamesRoomIdRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/guide/$sport': typeof LiveGuideSportRoute
@@ -1766,6 +1787,8 @@ export interface FileRoutesByTo {
   '/brackets/$slug': typeof BracketsSlugRoute
   '/games/board': typeof GamesBoardRoute
   '/games/career': typeof GamesCareerRoute
+  '/games/play': typeof GamesPlayRoute
+  '/games/spin': typeof GamesSpinRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1843,6 +1866,7 @@ export interface FileRoutesByTo {
   '/api/public/status': typeof ApiPublicStatusRoute
   '/games/$sport/$game': typeof GamesSportGameRoute
   '/games/duel/$id': typeof GamesDuelIdRoute
+  '/games/room/$id': typeof GamesRoomIdRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/guide/$sport': typeof LiveGuideSportRoute
@@ -2000,6 +2024,8 @@ export interface FileRoutesById {
   '/brackets_/$slug': typeof BracketsSlugRoute
   '/games/board': typeof GamesBoardRoute
   '/games/career': typeof GamesCareerRoute
+  '/games/play': typeof GamesPlayRoute
+  '/games/spin': typeof GamesSpinRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -2078,6 +2104,7 @@ export interface FileRoutesById {
   '/api/public/status': typeof ApiPublicStatusRoute
   '/games/$sport/$game': typeof GamesSportGameRoute
   '/games/duel/$id': typeof GamesDuelIdRoute
+  '/games/room/$id': typeof GamesRoomIdRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/guide/$sport': typeof LiveGuideSportRoute
@@ -2236,6 +2263,8 @@ export interface FileRouteTypes {
     | '/brackets/$slug'
     | '/games/board'
     | '/games/career'
+    | '/games/play'
+    | '/games/spin'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2313,6 +2342,7 @@ export interface FileRouteTypes {
     | '/api/public/status'
     | '/games/$sport/$game'
     | '/games/duel/$id'
+    | '/games/room/$id'
     | '/lab/sport/$sport'
     | '/live/analytics/$sport'
     | '/live/guide/$sport'
@@ -2464,6 +2494,8 @@ export interface FileRouteTypes {
     | '/brackets/$slug'
     | '/games/board'
     | '/games/career'
+    | '/games/play'
+    | '/games/spin'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2541,6 +2573,7 @@ export interface FileRouteTypes {
     | '/api/public/status'
     | '/games/$sport/$game'
     | '/games/duel/$id'
+    | '/games/room/$id'
     | '/lab/sport/$sport'
     | '/live/analytics/$sport'
     | '/live/guide/$sport'
@@ -2697,6 +2730,8 @@ export interface FileRouteTypes {
     | '/brackets_/$slug'
     | '/games/board'
     | '/games/career'
+    | '/games/play'
+    | '/games/spin'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2775,6 +2810,7 @@ export interface FileRouteTypes {
     | '/api/public/status'
     | '/games/$sport/$game'
     | '/games/duel/$id'
+    | '/games/room/$id'
     | '/lab/sport/$sport'
     | '/live/analytics/$sport'
     | '/live/guide/$sport'
@@ -3570,6 +3606,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamesCareerRouteImport
       parentRoute: typeof GamesRoute
     }
+    '/games/play': {
+      id: '/games/play'
+      path: '/play'
+      fullPath: '/games/play'
+      preLoaderRoute: typeof GamesPlayRouteImport
+      parentRoute: typeof GamesRoute
+    }
+    '/games/spin': {
+      id: '/games/spin'
+      path: '/spin'
+      fullPath: '/games/spin'
+      preLoaderRoute: typeof GamesSpinRouteImport
+      parentRoute: typeof GamesRoute
+    }
     '/lab/': {
       id: '/lab/'
       path: '/'
@@ -4128,6 +4178,13 @@ declare module '@tanstack/react-router' {
       path: '/duel/$id'
       fullPath: '/games/duel/$id'
       preLoaderRoute: typeof GamesDuelIdRouteImport
+      parentRoute: typeof GamesRoute
+    }
+    '/games/room/$id': {
+      id: '/games/room/$id'
+      path: '/room/$id'
+      fullPath: '/games/room/$id'
+      preLoaderRoute: typeof GamesRoomIdRouteImport
       parentRoute: typeof GamesRoute
     }
     '/lab/sport/$sport': {
@@ -4785,18 +4842,24 @@ const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
 interface GamesRouteChildren {
   GamesBoardRoute: typeof GamesBoardRoute
   GamesCareerRoute: typeof GamesCareerRoute
+  GamesPlayRoute: typeof GamesPlayRoute
+  GamesSpinRoute: typeof GamesSpinRoute
   GamesIndexRoute: typeof GamesIndexRoute
   GamesSportGameRoute: typeof GamesSportGameRoute
   GamesDuelIdRoute: typeof GamesDuelIdRoute
+  GamesRoomIdRoute: typeof GamesRoomIdRoute
   GamesDuelIndexRoute: typeof GamesDuelIndexRoute
 }
 
 const GamesRouteChildren: GamesRouteChildren = {
   GamesBoardRoute: GamesBoardRoute,
   GamesCareerRoute: GamesCareerRoute,
+  GamesPlayRoute: GamesPlayRoute,
+  GamesSpinRoute: GamesSpinRoute,
   GamesIndexRoute: GamesIndexRoute,
   GamesSportGameRoute: GamesSportGameRoute,
   GamesDuelIdRoute: GamesDuelIdRoute,
+  GamesRoomIdRoute: GamesRoomIdRoute,
   GamesDuelIndexRoute: GamesDuelIndexRoute,
 }
 
@@ -5020,13 +5083,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
