@@ -93,11 +93,13 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
     return () => { setHost(null); stage.destroy(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The pack drops as soon as the stage is up; its cards join when the server has opened it.
+  const openingRef = useRef<RoomOpening | null>(null);
   useEffect(() => {
-    if (!host || !result) return;
+    if (!host) return;
     const o = new RoomOpening(host, {
       pack: packSpec(set, sport),
-      cards: tableCardsFor(result, set),
+      cards: result ? tableCardsFor(result, set) : [],
       setColor: set.color,
       reduced,
       holdDist: holdFor(rootRef.current ? rootRef.current.clientWidth / Math.max(1, rootRef.current.clientHeight) : 0.5),
@@ -108,9 +110,11 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
       },
       onCaption: (title, sub) => setCap({ title, sub }),
     });
+    openingRef.current = o;
     if (apiRef) apiRef.current = { skip: () => o.skip() };
-    return () => { if (apiRef) apiRef.current = null; o.destroy(); };
-  }, [host, result]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { if (apiRef) apiRef.current = null; openingRef.current = null; o.destroy(); };
+  }, [host]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (result) openingRef.current?.setCards(tableCardsFor(result, set)); }, [result, host]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="absolute inset-0">
@@ -119,9 +123,7 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/60 backdrop-blur-[2px] transition-opacity duration-500" style={{ opacity: summary ? 1 : 0 }} />
       {!summary && (
         <div className="pointer-events-none absolute inset-x-5 bottom-[max(1.5rem,var(--safe-bottom))] flex flex-col items-center gap-1 text-center text-white">
-          {!result ? (
-            <p className="bb-pulse text-[12px] font-bold uppercase tracking-[0.3em] text-white/60">Getting your pack…</p>
-          ) : stage !== "spread" && (
+          {stage !== "spread" && (
             <>
               {cap.title && <p className="font-display text-[32px] uppercase leading-none tracking-wide [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">{cap.title}</p>}
               {cap.sub && <p className="max-w-[320px] text-[12px] font-semibold leading-snug text-white/80 [text-shadow:0_1px_8px_rgba(0,0,0,0.95)]">{cap.sub}</p>}

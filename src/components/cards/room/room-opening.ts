@@ -26,6 +26,7 @@ import { cardFlip, cardsSlide, cardTap, crinkle, glints, heartbeat, packLand, ri
 import { haptic } from "@/lib/haptics";
 import { CORE, CORE_COLORS, FX_OF, GLOW, WEIGHT, paintPackFace, paintTableBack, paintTableFace, type TableCard, type TableStage } from "../break-table";
 import { BURST, FX_SEC, type FxKind } from "../table-fx";
+import { radialGlow } from "../stage/glow-tex";
 import { drawPackPrint3, PACK3_H, PACK3_W } from "@/lib/card-print3";
 
 /** Where the camera sits for an opening: leaning in over the mat (the hub glides here first). */
@@ -60,7 +61,7 @@ export interface OpeningHost {
 
 export interface RoomOpeningOptions {
   pack: PackArtSpec;
-  /** Reveal order: first card first, best card last. */
+  /** Reveal order: first card first, best card last. May be empty and come later through setCards (the pack can drop while the server opens it). */
   cards: TableCard[];
   setColor: string;
   tilt?: (() => { x: number; y: number } | null) | undefined;
@@ -210,6 +211,7 @@ export class RoomOpening {
   private next = 0;
   private focus: Card3 | null = null;
   private busy = true;
+  private waitingForCards = false;
   private alpha!: THREE.CanvasTexture;
   // effects
   private sparks!: Sparks;
@@ -222,6 +224,10 @@ export class RoomOpening {
   private key!: THREE.SpotLight;
   private rim!: THREE.PointLight;
   private under!: THREE.PointLight;
+  /** A burst of the card's colour that lights the card, the table and the stage when it lands. */
+  private flash!: THREE.PointLight;
+  /** The light inside the pack once it's open. */
+  private mouth = new THREE.PointLight(0xffffff, 0, 1.0, 2);
   // input
   private drag: { id: number; x0: number; y0: number; x: number; y: number; moved: boolean; onTop: boolean } | null = null;
   private tiltNow = { x: 0, y: 0 };
@@ -249,15 +255,11 @@ export class RoomOpening {
 
   /* ------------------------------------------------------------ setup */
 
-  private sprite(): THREE.CanvasTexture {
-    const c = document.createElement("canvas"); c.width = c.height = 64;
-    const g = c.getContext("2d")!;
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,0.7)"); gr.addColorStop(0.5, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    const t = new THREE.CanvasTexture(c); this.disposables.push(t);
+  private sprite(): THREE.Texture {
+    const t = radialGlow(64, 0.9, 2.4); this.disposables.push(t);
     return t;
   }
+
 
   private build() {
     const spr = this.sprite();
@@ -277,15 +279,17 @@ export class RoomOpening {
     this.root.add(this.key, this.key.target, this.rim, this.under);
 
     // effects
-    this.sparks = new Sparks(900, spr, 0.016); this.root.add(this.sparks.points); this.disposables.push(this.sparks);
+    this.sparks = new Sparks(700, spr, 0.011); this.root.add(this.sparks.points); this.disposables.push(this.sparks);
     this.dust = new Sparks(160, spr, 0.03); this.root.add(this.dust.points); this.disposables.push(this.dust);
     const radial = (inner: string) => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d")!; const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, inner); gr.addColorStop(0.18, "rgba(255,255,255,0.4)"); gr.addColorStop(0.42, "rgba(255,255,255,0.08)"); gr.addColorStop(0.5, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); this.disposables.push(t); return t; };
     const add = (m: THREE.Mesh) => { m.renderOrder = 4; this.root.add(m); return m; };
     const addMat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
     this.halo = add(new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), addMat(radial("rgba(255,255,255,1)"))));
-    this.ring = add(new THREE.Mesh(new THREE.RingGeometry(0.17, 0.2, 96), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide })));
+    this.halo.visible = false;
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.2, 96), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
+    this.disposables.push(this.ring.geometry, this.ring.material as THREE.Material);
     const rayTex = (() => { const c = document.createElement("canvas"); c.width = 32; c.height = 256; const g = c.getContext("2d")!; const gr = g.createLinearGradient(0, 256, 0, 0); gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.beginPath(); g.moveTo(10, 256); g.lineTo(22, 256); g.lineTo(32, 0); g.lineTo(0, 0); g.fill(); const t = new THREE.CanvasTexture(c); this.disposables.push(t); return t; })();
-    this.rays = new THREE.Group(); this.root.add(this.rays);
+    this.rays = new THREE.Group(); this.root.add(this.rays); this.rays.visible = false;
     for (let k = 0; k < 14; k += 1) {
       const len = 0.55 + (k % 3) * 0.18;
       const geo = new THREE.PlaneGeometry(0.05 + (k % 2) * 0.03, len); geo.translate(0, len / 2, 0);
@@ -293,6 +297,8 @@ export class RoomOpening {
       this.rays.add(m);
     }
     // the pack's own light, for when it's open
+    this.flash = new THREE.PointLight(0xffffff, 0, 1.6, 2);
+    this.root.add(this.flash);
     this.packGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.6), addMat(radial("rgba(255,255,255,1)")));
     this.packRays = new THREE.Group();
     for (let k = 0; k < 7; k += 1) {
@@ -303,7 +309,7 @@ export class RoomOpening {
     }
 
     this.buildPack();
-    this.buildCards();
+    if (this.opts.cards.length) this.buildCards(this.opts.cards);
   }
 
   private buildPack() {
@@ -319,7 +325,7 @@ export class RoomOpening {
     const tex = (repeatY: number, offY: number) => { const t = new THREE.CanvasTexture(this.packCanvas); t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(1, repeatY); t.offset.set(0, offY); this.packTex.push(t); this.disposables.push(t); return t; };
     const foil = new THREE.MeshStandardMaterial({ color: 0xc9ced8, metalness: 0.9, roughness: 0.3, envMap: this.host.env, envMapIntensity: 0.25 });
     const backMat = new THREE.MeshStandardMaterial({ color: 0x9aa0aa, metalness: 0.85, roughness: 0.35, envMap: this.host.env, envMapIntensity: 0.2 });
-    const front = (t: THREE.Texture) => new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.32, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.12, envMap: this.host.env, envMapIntensity: 0.22 });
+    const front = (t: THREE.Texture) => new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.32, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.25, envMap: this.host.env, envMapIntensity: 0.08 });
     const bodyH = PH * (1 - STRIP);
     const body = new THREE.Mesh(new THREE.BoxGeometry(PW, bodyH, PT), [foil, foil, foil, foil, front(tex(1 - STRIP, 0)), backMat]);
     body.position.y = -PH / 2 + bodyH / 2;
@@ -334,15 +340,23 @@ export class RoomOpening {
     sm.castShadow = true;
     this.strip.add(sm);
     // the light inside, shown once it's open
-    this.packGlow.position.set(0, PH / 2 - PH * STRIP + 0.05, 0.01); g.add(this.packGlow);
-    this.packRays.position.set(0, PH / 2 - PH * STRIP, 0); g.add(this.packRays);
+    this.packGlow.position.set(0, PH / 2 - PH * STRIP + 0.05, 0.01); g.add(this.packGlow); this.packGlow.visible = false;
+    this.mouth.position.set(0, PH / 2 - PH * STRIP + 0.04, 0.06); g.add(this.mouth);
+    this.packRays.position.set(0, PH / 2 - PH * STRIP, 0); g.add(this.packRays); this.packRays.visible = false;
     for (const m of this.packRays.children) ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0;
   }
 
-  private buildCards() {
-    const n = this.opts.cards.length;
+  /** The pack's cards, once the server has opened it. The tear waits for them if it gets there first. */
+  setCards(cards: TableCard[]) {
+    if (this.dead || this.cards.length || !cards.length) return;
+    this.buildCards(cards);
+    if (this.waitingForCards) { this.waitingForCards = false; this.afterTear(); }
+  }
+
+  private buildCards(list: TableCard[]) {
+    const n = list.length;
     const d = Math.min(1.5, window.devicePixelRatio || 1);
-    this.opts.cards.forEach((card, i) => {
+    list.forEach((card, i) => {
       const g = new THREE.Group(); this.root.add(g);
       const spin = new THREE.Group(); g.add(spin);
       const face = document.createElement("canvas");
@@ -353,8 +367,8 @@ export class RoomOpening {
       const wgt = card.paint ? 0 : WEIGHT[card.finish];
       const glow = card.paint ? "#bcd7ee" : GLOW[card.finish];
       const core = card.paint ? "#bcd7ee" : CORE_COLORS[CORE[card.finish]][0];
-      const faceMat = new THREE.MeshPhysicalMaterial({ map: faceTex, emissiveMap: faceTex, emissive: 0xffffff, emissiveIntensity: 0.08, roughness: 0.3, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.06, envMap: this.host.env, envMapIntensity: 0.2, alphaMap: this.alpha, alphaTest: 0.5 });
-      const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.45, metalness: 0.05, envMap: this.host.env, envMapIntensity: 0.15, alphaMap: this.alpha, alphaTest: 0.5, emissiveMap: backTex, emissive: 0xffffff, emissiveIntensity: 0.05 });
+      const faceMat = new THREE.MeshPhysicalMaterial({ map: faceTex, emissiveMap: faceTex, emissive: 0xffffff, emissiveIntensity: 0.08, roughness: 0.3, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.22, envMap: this.host.env, envMapIntensity: 0.07, alphaMap: this.alpha, alphaTest: 0.5 });
+      const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.45, metalness: 0.05, envMap: this.host.env, envMapIntensity: 0.06, alphaMap: this.alpha, alphaTest: 0.5, emissiveMap: backTex, emissive: 0xffffff, emissiveIntensity: 0.05 });
       const sideMat = new THREE.MeshStandardMaterial({ color: core, roughness: card.paint ? 0.05 : 0.4, metalness: CORE[card.finish] === "gold" && !card.paint ? 0.9 : 0.1, emissive: new THREE.Color(glow), emissiveIntensity: 0, transparent: Boolean(card.paint), opacity: card.paint ? 0.7 : 1 });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(CW, CH, CT), [sideMat, sideMat, sideMat, sideMat, faceMat, backMat]);
       mesh.castShadow = true;
@@ -441,6 +455,7 @@ export class RoomOpening {
       this.stripPivot.rotation.set(-k * 1.3, 0, (this.tear.dir > 0 ? 1 : -1) * k * 0.25);
     }
     const pl = this.packLight.v;
+    this.mouth.color.copy(this.fxColor); this.mouth.intensity = pl * 2.2 * (0.85 + 0.15 * Math.sin(this.t * 9));
     (this.packGlow.material as THREE.MeshBasicMaterial).opacity = pl * (0.8 + 0.2 * Math.sin(this.t * 9));
     (this.packGlow.material as THREE.MeshBasicMaterial).color.copy(this.fxColor);
     this.packRays.children.forEach((m, i) => {
@@ -483,9 +498,14 @@ export class RoomOpening {
     this.ring.position.copy(anchor).addScaledVector(this.f, 0.01); this.ring.quaternion.copy(this.qHold);
     this.ring.scale.setScalar(0.6 + f.ringS * 3.2);
     const rm = this.ring.material as THREE.MeshBasicMaterial; rm.opacity = clamp(f.ring, 0, 1); rm.color.copy(this.fxColor);
-    this.rim.color.copy(this.fxColor); this.rim.intensity = f.tell * 6 + f.halo * 2;
-    this.under.color.copy(this.fxColor); this.under.intensity = f.halo * 1.5;
-    if (this.focus) this.focus.sideMat.emissiveIntensity = f.tell * 2.5 + f.halo * 0.6;
+    // light, not glow: a coloured back light rims the card, a light below catches the table,
+    // and a burst in front lights the card's face for a moment when it lands
+    this.rim.color.copy(this.fxColor); this.rim.intensity = f.tell * 7 + f.halo * 3.5;
+    this.under.color.copy(this.fxColor); this.under.intensity = f.halo * 2.2;
+    this.flash.color.copy(this.fxColor);
+    this.flash.position.copy(anchor).addScaledVector(this.f, -0.22).addScaledVector(this.u, 0.12);
+    this.flash.intensity = clamp(f.ring, 0, 1) * 2.4;
+    if (this.focus) this.focus.sideMat.emissiveIntensity = f.tell * 3 + f.halo * 0.8;
   }
 
   private updateCam() {
@@ -510,22 +530,22 @@ export class RoomOpening {
     this.setStage("drop");
     this.say("", "");
     const p = this.packPose;
-    Object.assign(p, { x: MAT.x, y: MAT.y + 1.25, z: MAT.z + 0.02, face: 0, rx: 0, ry: 0, rz: -0.5, s: 1 });
-    this.to(p, { y: MAT.y + PT / 2 }, 0.95, { ease: bounce, done: () => {
+    Object.assign(p, { x: MAT.x, y: MAT.y + 0.85, z: MAT.z + 0.02, face: 0, rx: 0, ry: 0, rz: -0.5, s: 1 });
+    this.to(p, { y: MAT.y + PT / 2 }, 0.6, { ease: bounce, done: () => {
       packLand(); haptic("medium");
       this.cam.shake = 0.5;
       this.dust.emit(MAT.clone().add(new THREE.Vector3(0, 0.01, 0)), 60, ["#d9c6a8", "#a89276", "#ffffff"], { speed: 0.55, spread: new THREE.Vector3(1, 0.15, 1), life: 0.9, gravity: 0.3, bright: 0.9 });
     } });
-    this.to(p, { rz: -0.18 }, 0.95, { ease: easeOut });
+    this.to(p, { rz: -0.18 }, 0.6, { ease: easeOut });
     // then it rises into your hands
-    this.after(1.45, () => {
+    this.after(0.8, () => {
       crinkle(0.7);
-      this.to(p, { x: this.hold.x, y: this.hold.y + 0.01, z: this.hold.z, face: 1, rz: 0 }, 0.85, { ease: easeInOut, done: () => {
+      this.to(p, { x: this.hold.x, y: this.hold.y + 0.01, z: this.hold.z, face: 1, rz: 0 }, 0.55, { ease: easeInOut, done: () => {
         this.setStage("pack");
         this.say("Rip it open", "Drag across the top of the pack");
         this.busy = false;
       } });
-      this.to(p, { s: 1.0 }, 0.85);
+      this.to(p, { s: 1.0 }, 0.55);
     });
   }
 
@@ -556,6 +576,14 @@ export class RoomOpening {
     this.strip.position.copy(local).sub(this.stripPivot.position);
     this.stripFly = { v: new THREE.Vector3((tr.dir > 0 ? 1 : -1) * 0.9, 1.0, 0.6), w: new THREE.Vector3(5, 3, (tr.dir > 0 ? -1 : 1) * 8), pos: this.strip.position.clone() };
     this.after(1.2, () => { this.strip.visible = false; });
+    this.cam.shake = 0.35;
+    if (!this.cards.length) { this.waitingForCards = true; this.say("", "Getting your cards…"); return; }
+    this.afterTear();
+  }
+
+  /** Light pours out of the opened pack, then the cards come out. */
+  private afterTear() {
+    this.say("", "");
     // light pours out of the pack, in the colour of the best card inside
     const best = this.cards.reduce((a, c) => (c.wgt > a.wgt ? c : a), this.cards[0]!);
     this.fxColor.set(best.wgt >= 2 ? best.glow : "#fff3d6");
@@ -563,8 +591,7 @@ export class RoomOpening {
     const mouth = new THREE.Vector3(0, PH / 2 - PH * STRIP + 0.01, 0).applyMatrix4(this.pack.matrixWorld);
     this.sparks.emit(mouth, 140, ["#ffffff", this.opts.setColor, best.wgt >= 2 ? best.glow : "#fff3d6"], { speed: 0.9, dir: this.u.clone().multiplyScalar(0.9), spread: new THREE.Vector3(1, 0.6, 1), life: 1.1, gravity: 0.9 });
     this.host.pulse(best.wgt >= 2 ? best.glow : "#fff3d6", 1);
-    this.cam.shake = 0.35;
-    this.after(0.6, () => this.emerge());
+    this.after(0.45, () => this.emerge());
   }
 
   private emerge() {
@@ -684,7 +711,7 @@ export class RoomOpening {
     if (wgt >= 1) {
       sting(Math.min(3, wgt) as 1 | 2 | 3);
       this.host.pulse(c.glow, wgt);
-      this.sparks.emit(at, wgt >= 3 ? 420 : wgt === 2 ? 260 : 110, colors, { speed: wgt >= 2 ? 1.5 : 1.0, spread: new THREE.Vector3(1, 1, 0.5), dir: this.f.clone().multiplyScalar(-0.25), life: wgt >= 2 ? 1.7 : 1.1, gravity: 0.7, jitter: 0.05 });
+      this.sparks.emit(at, wgt >= 3 ? 240 : wgt === 2 ? 160 : 70, colors, { speed: wgt >= 2 ? 1.5 : 1.0, spread: new THREE.Vector3(1, 1, 0.5), dir: this.f.clone().multiplyScalar(-0.25), life: wgt >= 2 ? 1.7 : 1.1, gravity: 0.7, jitter: 0.05 });
       this.fx.ring = 1; this.fx.ringS = 0;
       this.to(this.fx, { ringS: 1, ring: 0 }, wgt >= 2 ? 0.9 : 0.6, { ease: easeOut });
       this.to(this.fx, { halo: wgt >= 2 ? 1.1 : 0.6, rays: wgt >= 2 ? 1 : 0.55, tell: 0 }, 0.18, { ease: easeOut, done: () => this.to(this.fx, { halo: wgt >= 2 ? 0.55 : 0.3, rays: wgt >= 2 ? 0.75 : 0.35 }, 0.9) });
@@ -696,7 +723,7 @@ export class RoomOpening {
     } else {
       cardTap(0.6); haptic("light");
       this.sparks.emit(at, 24, colors, { speed: 0.5, spread: new THREE.Vector3(1, 1, 0.3), life: 0.6, gravity: 0.4, bright: 1.1 });
-      this.to(this.fx, { halo: 0.12, rays: 0, tell: 0 }, 0.3);
+      this.to(this.fx, { halo: 0, rays: 0, tell: 0 }, 0.3);
     }
     const spec = c.card.spec;
     const serial = !c.card.paint && spec.serial && spec.printRun ? `${spec.serial} / ${spec.printRun} · ` : "";

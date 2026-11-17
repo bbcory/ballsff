@@ -18,7 +18,8 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-import { feltMat } from "../room/room-textures";
+import { feltMat, walnut } from "../room/room-textures";
+import { barGlow } from "./glow-tex";
 import { OPEN_FOV, OPEN_LOOK, OPEN_POS, type OpeningHost } from "../room/room-opening";
 
 const MAT = new THREE.Vector3(0, 0.783, 1.52);
@@ -62,6 +63,7 @@ export class OpeningStage {
   private segOrder: number[] = [];
   private bars: Array<{ mat: THREE.MeshBasicMaterial; glow: THREE.MeshBasicMaterial; h: number }> = [];
   private spill: THREE.PointLight[] = [];
+  private wallWash: THREE.PointLight[] = [];
   private lamp!: THREE.SpotLight;
   private mood = { on: 0, onGoal: 0, dim: 0.8, color: new THREE.Color(1, 0.6, 0.3), goalColor: new THREE.Color(1, 0.6, 0.3), flash: 0, flashColor: new THREE.Color(1, 1, 1) };
   private base = new THREE.Color();
@@ -72,7 +74,8 @@ export class OpeningStage {
     const r = root.getBoundingClientRect();
     this.w = Math.max(1, Math.round(r.width)); this.h = Math.max(1, Math.round(r.height));
     const low = lowEnd();
-    const pr = Math.min(low ? 1.5 : 2, window.devicePixelRatio || 1);
+    // sharp on every phone: up to 2× pixels (1.6× on slower phones)
+    const pr = Math.min(low ? 1.6 : 2, window.devicePixelRatio || 1);
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     this.renderer = renderer;
     renderer.setPixelRatio(pr);
@@ -82,13 +85,13 @@ export class OpeningStage {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity 450ms ease";
+    renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity 220ms ease";
     root.appendChild(renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(OPEN_FOV, this.w / this.h, 0.03, 30);
     this.setCam(OPEN_POS, OPEN_LOOK, OPEN_FOV);
     this.scene.background = new THREE.Color(0x020203);
-    this.scene.fog = new THREE.Fog(0x020203, 3.5, 7.5);
+    this.scene.fog = new THREE.Fog(0x020203, 4.5, 9);
     const pm = new THREE.PMREMGenerator(renderer);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.05;
@@ -99,7 +102,7 @@ export class OpeningStage {
     this.composer.setPixelRatio(pr);
     this.composer.setSize(this.w, this.h);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(this.w / 2, this.h / 2), 0.42, 0.45, 0.9));
+    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 0.38, 0.4, 0.9));
     this.composer.addPass(new OutputPass());
 
     this.base.set(opts.setColor);
@@ -113,23 +116,27 @@ export class OpeningStage {
 
   /* ------------------------------------------------------------ build */
 
-  private tex(paint: (g: CanvasRenderingContext2D, w: number, h: number) => void, w: number, h: number): THREE.CanvasTexture {
+  private tex(paint: (g: CanvasRenderingContext2D, w: number, h: number) => void, w: number, h: number, repeat?: [number, number]): THREE.CanvasTexture {
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     const g = c.getContext("2d"); if (g) paint(g, w, h);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
     this.textures.push(t);
     return t;
   }
 
   private build() {
     const S = this.scene;
-    // the table: black lacquer that mirrors the LEDs
-    const table = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshPhysicalMaterial({ color: 0x07070a, roughness: 0.18, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.4 }));
-    table.rotation.x = -Math.PI / 2; table.position.set(0, MAT.y - 0.003, MAT.z - 1);
+    // the table: dark walnut under a lacquer coat that mirrors the LEDs
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2), new THREE.MeshPhysicalMaterial({ map: this.tex(walnut, 1024, 1024, [2, 1.4]), color: 0x6a6a6a, roughness: 0.42, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 0.35 }));
+    table.rotation.x = -Math.PI / 2; table.position.set(0, MAT.y - 0.003, MAT.z - 0.15);
     table.receiveShadow = true;
     S.add(table);
     // the mat, in the set's colour
-    const mat = new THREE.Mesh(new THREE.PlaneGeometry(MAT_W, MAT_D), new THREE.MeshStandardMaterial({ map: this.tex(feltMat(this.opts.setColor), 1024, 640), roughness: 0.95 }));
+    // the table's edge, so it reads as a real piece of furniture and not a floor
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 0.04), new THREE.MeshPhysicalMaterial({ color: 0x2a1a10, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 }));
+    edge.position.set(0, MAT.y - 0.033, MAT.z - 0.15 + 1.1); S.add(edge);
+    const mat = new THREE.Mesh(new THREE.PlaneGeometry(MAT_W, MAT_D), new THREE.MeshStandardMaterial({ map: this.tex(feltMat(this.opts.setColor), 2048, 1280), roughness: 0.95 }));
     mat.rotation.x = -Math.PI / 2; mat.position.copy(MAT).add(new THREE.Vector3(0, -0.001, 0.02));
     mat.receiveShadow = true;
     S.add(mat);
@@ -167,19 +174,28 @@ export class OpeningStage {
     order.forEach((o, rank) => { this.segOrder[o.i] = rank / SEGS; });
 
     // the LED wall: tall bars far behind the table, fading into the dark
-    const glowTex = this.tex((g, w, h) => {
-      const gr = g.createLinearGradient(0, 0, w, 0);
-      gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.5, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, "rgba(0,0,0,0.9)"); v.addColorStop(0.2, "rgba(0,0,0,0)"); v.addColorStop(0.8, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.9)");
-      g.globalCompositeOperation = "destination-out"; g.fillStyle = v; g.fillRect(0, 0, w, h);
-    }, 64, 256);
+    const glowTex = barGlow(64, 256); this.textures.push(glowTex);
+    // the wall the LED bars hang on: dark wood slats, lit only by the bars
+    const slats = this.tex((g, w, h) => {
+      g.fillStyle = "#121014"; g.fillRect(0, 0, w, h);
+      const n = 32;
+      for (let k = 0; k < n; k += 1) {
+        const x = (k / n) * w;
+        const tone = 18 + ((k * 37) % 9);
+        g.fillStyle = `rgb(${tone + 6},${tone + 2},${tone})`; g.fillRect(x + 2, 0, w / n - 4, h);
+        g.fillStyle = "#060507"; g.fillRect(x, 0, 2, h);
+      }
+    }, 1024, 512);
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 3.2), new THREE.MeshStandardMaterial({ map: slats, roughness: 0.8, metalness: 0 }));
+    wall.position.set(0, MAT.y + 1.2, -1.62); S.add(wall);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshStandardMaterial({ color: 0x08080a, roughness: 0.9 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0); S.add(floor);
     for (let i = 0; i < BARS; i += 1) {
       const x = (i - (BARS - 1) / 2) * 0.48;
       const hgt = 1.1 + Math.cos((i / (BARS - 1)) * Math.PI * 2) * 0.25 + (i % 2) * 0.12;
       const m = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, hgt, 0.03), m);
-      bar.position.set(x, MAT.y + 0.25 + hgt / 2, -1.35 - Math.abs(i - (BARS - 1) / 2) * 0.06);
+      bar.position.set(x, MAT.y + 0.25 + hgt / 2, -1.585);
       S.add(bar);
       const gm = new THREE.MeshBasicMaterial({ map: glowTex, color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.5, hgt * 1.15), gm);
@@ -194,6 +210,8 @@ export class OpeningStage {
     this.lamp.position.set(0, MAT.y + 2.1, MAT.z - 0.1); this.lamp.target.position.copy(MAT);
     this.lamp.castShadow = true; this.lamp.shadow.mapSize.set(1024, 1024); this.lamp.shadow.bias = -0.0004; this.lamp.shadow.radius = 4;
     S.add(this.lamp, this.lamp.target);
+    // the bars wash the wall behind them
+    for (const x of [-1.6, 0, 1.6]) { const p = new THREE.PointLight(0xffffff, 0, 2.4, 2); p.position.set(x, MAT.y + 1.0, -1.3); S.add(p); this.wallWash.push(p); }
     for (const [x, z] of [[-0.75, MAT.z], [0.75, MAT.z], [0, MAT.z - 0.55], [0, MAT.z + 0.55]] as const) {
       const p = new THREE.PointLight(0xffffff, 0, 1.4, 2); p.position.set(x, MAT.y + 0.12, z); S.add(p); this.spill.push(p);
     }
@@ -236,6 +254,7 @@ export class OpeningStage {
       b.mat.color.copy(c);
       b.glow.color.copy(c).multiplyScalar(0.6);
     });
+    for (const p of this.wallWash) { p.color.copy(m.color).lerp(m.flashColor, Math.min(1, m.flash)); p.intensity = m.on * 1.6 + tell * 2.5 + m.flash * 3; }
     for (const p of this.spill) { p.color.copy(m.color).lerp(m.flashColor, Math.min(1, m.flash)); p.intensity = m.on * 0.5 + tell * 1.4 + m.flash * 2.5; }
     this.lamp.intensity = 16 * (1 - tell * 0.25);
     this.renderer.toneMappingExposure = 1.0 + m.flash * 0.25;

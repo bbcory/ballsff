@@ -17,6 +17,7 @@ import type { PackArtSpec } from "@/lib/card-art";
 import { boom, charge, chime, rip } from "@/lib/card-sound";
 import { haptic } from "@/lib/haptics";
 import { paintPackFace } from "../break-table";
+import { radialGlow } from "../stage/glow-tex";
 import { OPEN_FOV, OPEN_LOOK, OPEN_POS, type OpeningHost } from "./room-opening";
 
 const MAT = new THREE.Vector3(0, 0.783, 1.52);
@@ -132,9 +133,7 @@ export class RoomBox {
     const half = (sx: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(BW / 2 + 0.006, BH + 0.01, BD + 0.012), film); m.position.set(sx * (BW / 4 + 0.002), (BH + 0.01) / 2, 0); m.renderOrder = 3; this.box.add(m); return m; };
     this.wrapL = half(-1); this.wrapR = half(1);
     // the light inside, once the lid is up
-    const gc = document.createElement("canvas"); gc.width = gc.height = 128;
-    const gg = gc.getContext("2d")!; const gr = gg.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(255,244,214,1)"); gr.addColorStop(1, "rgba(255,244,214,0)"); gg.fillStyle = gr; gg.fillRect(0, 0, 128, 128);
-    const gt = new THREE.CanvasTexture(gc); this.texs.push(gt);
+    const gt = radialGlow(128, 0.95, 2.4); this.texs.push(gt);
     this.glow = new THREE.Mesh(new THREE.PlaneGeometry(BW * 1.6, BW * 1.2), new THREE.MeshBasicMaterial({ map: gt, color: new THREE.Color(this.opts.spec.setColor).lerp(new THREE.Color(1, 1, 1), 0.5), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.glow.position.set(0, BH + 0.08, 0);
     this.box.add(this.glow);
@@ -214,7 +213,7 @@ export class RoomBox {
     const due = this.timers.filter((x) => x.at <= this.t); this.timers = this.timers.filter((x) => x.at > this.t);
     for (const x of due) x.fn();
     this.lid.rotation.x = -this.lidK.v * 1.95;
-    (this.glow.material as THREE.MeshBasicMaterial).opacity = this.light.v * (0.75 + 0.25 * Math.sin(this.t * 6));
+    (this.glow.material as THREE.MeshBasicMaterial).opacity = this.light.v * 0.35 * (0.8 + 0.2 * Math.sin(this.t * 6));
     this.glow.quaternion.copy(this.host.camera.quaternion);
     const w = this.wrapK.v;
     this.wrapL.position.x = -(BW / 4 + 0.002) - w * 0.5; this.wrapL.position.y = (BH + 0.01) / 2 + w * 0.25; this.wrapL.rotation.z = w * 1.2;
