@@ -3668,6 +3668,86 @@ export type Database = {
         }
         Relationships: []
       }
+      games_rooms: {
+        Row: {
+          actions: Json
+          code: string
+          config: Json
+          created_at: string
+          host: string
+          id: string
+          invited: string[]
+          kind: string
+          max_players: number
+          move_count: number
+          open_match: boolean
+          players: string[]
+          rematch_id: string | null
+          rematch_of: string | null
+          result: Json | null
+          seed: number
+          sport: string
+          started_at: string | null
+          status: string
+          updated_at: string
+          winner: string | null
+        }
+        Insert: {
+          actions?: Json
+          code: string
+          config?: Json
+          created_at?: string
+          host: string
+          id?: string
+          invited?: string[]
+          kind: string
+          max_players?: number
+          move_count?: number
+          open_match?: boolean
+          players?: string[]
+          rematch_id?: string | null
+          rematch_of?: string | null
+          result?: Json | null
+          seed: number
+          sport: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          winner?: string | null
+        }
+        Update: {
+          actions?: Json
+          code?: string
+          config?: Json
+          created_at?: string
+          host?: string
+          id?: string
+          invited?: string[]
+          kind?: string
+          max_players?: number
+          move_count?: number
+          open_match?: boolean
+          players?: string[]
+          rematch_id?: string | null
+          rematch_of?: string | null
+          result?: Json | null
+          seed?: number
+          sport?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          winner?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "games_rooms_rematch_of_fkey"
+            columns: ["rematch_of"]
+            isOneToOne: false
+            referencedRelation: "games_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       games_runs: {
         Row: {
           created_at: string
@@ -3725,6 +3805,39 @@ export type Database = {
           submission?: Json | null
           user_id?: string
           variant?: string
+        }
+        Relationships: []
+      }
+      games_spin_scores: {
+        Row: {
+          best: number
+          created_at: string
+          grade: string
+          id: string
+          picks: Json
+          seed: number
+          total: number
+          user_id: string
+        }
+        Insert: {
+          best: number
+          created_at?: string
+          grade: string
+          id?: string
+          picks?: Json
+          seed: number
+          total: number
+          user_id: string
+        }
+        Update: {
+          best?: number
+          created_at?: string
+          grade?: string
+          id?: string
+          picks?: Json
+          seed?: number
+          total?: number
+          user_id?: string
         }
         Relationships: []
       }
@@ -5850,6 +5963,7 @@ export type Database = {
           name: string
           open_listing: boolean
           open_note: string
+          parent_league_id: string | null
           scoring_format: string
           season_year: number
           slug: string
@@ -5867,6 +5981,7 @@ export type Database = {
           name: string
           open_listing?: boolean
           open_note?: string
+          parent_league_id?: string | null
           scoring_format?: string
           season_year?: number
           slug: string
@@ -5884,6 +5999,7 @@ export type Database = {
           name?: string
           open_listing?: boolean
           open_note?: string
+          parent_league_id?: string | null
           scoring_format?: string
           season_year?: number
           slug?: string
@@ -5891,7 +6007,15 @@ export type Database = {
           status?: string
           timezone?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "leagues_parent_league_id_fkey"
+            columns: ["parent_league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       lineup_slots: {
         Row: {
@@ -7432,6 +7556,33 @@ export type Database = {
           status?: string
           updated_at?: string
           years_exp?: number | null
+        }
+        Relationships: []
+      }
+      nfl_playoff_field: {
+        Row: {
+          conference: string
+          locked: boolean
+          season: number
+          seed: number
+          team: string
+          updated_at: string
+        }
+        Insert: {
+          conference: string
+          locked?: boolean
+          season: number
+          seed: number
+          team: string
+          updated_at?: string
+        }
+        Update: {
+          conference?: string
+          locked?: boolean
+          season?: number
+          seed?: number
+          team?: string
+          updated_at?: string
         }
         Relationships: []
       }
