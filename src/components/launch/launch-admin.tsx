@@ -66,8 +66,8 @@ function LaunchAdminSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
 
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-2 p-3">
               <span>
-                <span className="block text-sm font-bold">Free box</span>
-                <span className="block text-[12px] text-muted-foreground">{size > 0 ? `${size} packs, one per person. They pick NBA or NFL.` : "No box. Just the announcement."}</span>
+                <span className="block text-sm font-bold">Packs in each person's box</span>
+                <span className="block text-[12px] text-muted-foreground">{size > 0 ? `Everyone gets their own ${size}-pack box. They pick NBA or NFL when they open it.` : "No box. Just the announcement."}</span>
               </span>
               <span className="flex items-center gap-1.5">
                 <Button type="button" size="icon" variant="secondary" className="h-9 w-9" aria-label="Fewer packs" onClick={() => setSize((n) => Math.max(0, n - 1))}><Minus className="h-4 w-4" /></Button>
@@ -88,7 +88,7 @@ function LaunchAdminSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             </label>
 
             <div className="grid grid-cols-2 gap-2 text-center">
-              <div className="rounded-2xl bg-surface-2 p-3"><p className="font-display text-3xl leading-none">{q.data?.claims ?? 0}</p><p className="mt-1 text-[11px] uppercase tracking-wide text-muted-foreground">Boxes claimed</p></div>
+              <div className="rounded-2xl bg-surface-2 p-3"><p className="font-display text-3xl leading-none">{q.data?.claims ?? 0}</p><p className="mt-1 text-[11px] uppercase tracking-wide text-muted-foreground">People who claimed their box</p></div>
               <Button type="button" variant="secondary" className="h-full" onClick={() => { onOpenChange(false); openLaunch({ preview: true }); }}>Preview it</Button>
             </div>
 
