@@ -1772,6 +1772,13 @@
       "when": 1794887912502,
       "tag": "0251_big_balls_ppr_te_premium",
       "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1794887976923,
+      "tag": "0252_card_pay",
+      "breakpoints": true
     }
   ]
 }
