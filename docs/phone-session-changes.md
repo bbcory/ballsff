@@ -1716,4 +1716,5 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 - Header: "30s from Rd 9" became its own line ("Clock drops to 30s in Rd 9").
 - Draft board no longer rubber-bands when dragged past its edges (overscroll-none).
 - Reopening the app on your pick: the room used to wait on the refresh the phone froze when the app went to the background (~10 s of old board). Now it drops that refresh, loads fresh at once, reconnects live updates, and shows "Catching up on picks…" meanwhile.
+- Draft board "Whole board" view (default): all 12 teams and every round on one screen as small position-colored squares with last names; tap a square for the pick's details; switch to "Details" for the big cells. The choice is remembered on the phone.
 
