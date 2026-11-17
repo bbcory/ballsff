@@ -133,7 +133,7 @@ export function FairnessMeter({ give, get, compact = false }: { give: SetCardVie
   const pos = 50 + f.lean * 50;
   const tone = f.label === "Even" || f.label === "Close" ? "text-success" : f.label === "Leans" ? "text-primary" : "text-destructive";
   return (
-    <div className={compact ? "" : "rounded-2xl border border-border bg-surface-2/70 p-3"}>
+    <div className={compact ? "" : "rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3"}>
       <div className="flex items-baseline justify-between gap-2">
         <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground"><Scale className="h-3.5 w-3.5" /> Trade value</p>
         <p className={`text-sm font-bold ${tone}`}>
@@ -156,7 +156,7 @@ export function FairnessMeter({ give, get, compact = false }: { give: SetCardVie
 export function TierWarnings({ shifts }: { shifts: TierShift[] }) {
   if (!shifts.length) return null;
   return (
-    <div className="space-y-1.5 rounded-2xl border border-border bg-surface-2/70 p-3">
+    <div className="space-y-1.5 rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
       <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Your Player Cards</p>
       {shifts.map((s) => {
         const down = s.xpAfter < s.xpBefore;

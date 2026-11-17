@@ -86,7 +86,7 @@ export function DropCard({ drop, compact = false }: { drop: DropRow; compact?: b
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-surface-2/60 p-3">
+    <div className="rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
       <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide">
         <span className="flex min-w-0 items-center gap-1.5">
           <span style={{ color: pal.accent }}>{MOMENT_LABEL[drop.rarity]} · {drop.sport.toUpperCase()}</span>

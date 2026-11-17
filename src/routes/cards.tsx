@@ -26,6 +26,7 @@ import { Binder } from "@/components/cards/binder";
 import { BinderRankings } from "@/components/cards/binder-rankings";
 import { TradeCenter } from "@/components/cards/trades/trade-center";
 import { CardsHome } from "@/components/cards/cards-home";
+import { Eyebrow, LedPanel } from "@/components/cards/stage-ui";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VIEWS = CARD_VIEWS;
@@ -99,14 +100,12 @@ function PlayersView() {
 
 function LockerGrid({ cards, onOpen }: { cards: LockerCard[]; onOpen: (c: LockerCard) => void }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-5 desk:gap-4">
+    <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 desk:grid-cols-5 desk:gap-4">
       {cards.map((c) => (
         <button key={c.id} type="button" onClick={() => onOpen(c)} className="text-left">
           <PlayerCardArt spec={{ ...specFromCard(c), setCards: c.collection.cards }} width={200} interactive={false} />
-          <p className="mt-1 truncate text-[12px] font-semibold">{c.name}</p>
-          <p className="truncate text-[10px] text-muted-foreground">
-            {TIER_LABEL[c.tier]} · #{c.mint.toLocaleString()} · {CARD_SPORT_LABEL[c.sport]}
-          </p>
+          <p className="mt-2 truncate text-center text-[13px] font-bold">{c.name}</p>
+          <p className="truncate text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{TIER_LABEL[c.tier]} · #{c.mint.toLocaleString()}</p>
         </button>
       ))}
     </div>
@@ -117,7 +116,7 @@ function MomentsRow({ moments, onOpen }: { moments: OwnedMoment[]; onOpen: (m: O
   if (!moments.length) return null;
   return (
     <section>
-      <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Moment Cards ({moments.length})</h2>
+      <Eyebrow className="mb-2">Moment Cards · {moments.length}</Eyebrow>
       <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-1">
         {moments.map((m) => (
           <button key={m.id} type="button" onClick={() => onOpen(m)} className="w-64 shrink-0 snap-start text-left">
@@ -133,11 +132,11 @@ function Filters({ sport, setSport, sort, setSort }: { sport: CardSport | "all";
   return (
     <div className="flex items-center gap-1.5">
       {(["all", "nfl", "nba"] as const).map((s) => (
-        <button key={s} type="button" onClick={() => setSport(s)} className={`h-7 rounded-md px-2.5 text-[11px] font-semibold uppercase ${sport === s ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+        <button key={s} type="button" onClick={() => setSport(s)} className={`h-8 rounded-full px-3.5 text-[11px] font-bold uppercase tracking-wide ring-1 ring-inset ${sport === s ? "bg-foreground text-background ring-transparent" : "bg-background/60 text-muted-foreground ring-border/70"}`}>
           {s === "all" ? "All" : CARD_SPORT_LABEL[s]}
         </button>
       ))}
-      <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="ml-auto h-7 rounded-md border border-border bg-surface-2 px-2 text-[11px] font-semibold" aria-label="Sort cards">
+      <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="ml-auto h-8 rounded-full bg-background/60 px-3 text-[11px] font-bold ring-1 ring-inset ring-border/70" aria-label="Sort cards">
         <option value="tier">Best tier</option>
         <option value="newest">Newest</option>
         <option value="mint">Lowest mint</option>
@@ -184,20 +183,20 @@ function MyLocker() {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border border-border bg-surface-2/70 p-3">
+      <LedPanel led="var(--primary)" className="p-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="font-display text-2xl uppercase leading-none">{data.owner.name}'s Locker</p>
+            <p className="font-display text-[28px] uppercase leading-none">{data.owner.name}'s Locker</p>
             <p className="mt-1 text-[12px] text-muted-foreground">
               {all.length} card{all.length === 1 ? "" : "s"} · {data.moments.length} Moment Card{data.moments.length === 1 ? "" : "s"}
               {best ? ` · best tier ${TIER_LABEL[best.tier]}` : ""}
             </p>
           </div>
-          <Button type="button" size="sm" variant="ghost" className="h-8 shrink-0 px-2" onClick={openCardsIntro}>
-            <HelpCircle className="h-4 w-4" /> How it works
+          <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0 rounded-full" onClick={openCardsIntro} aria-label="How it works">
+            <HelpCircle className="h-4 w-4" />
           </Button>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-2 [&_button]:rounded-full">
           <SaveImageButton
             label="Save Locker image"
             make={() => lockerImage(data.owner.name, top.map((c) => specFromCard(c)), { cards: all.length, moments: data.moments.length, top: best?.tier ?? null })}
@@ -209,12 +208,12 @@ function MyLocker() {
             {data.settings.lockerPublic ? "Public" : "Private"}
           </Button>
         </div>
-      </section>
+      </LedPanel>
 
       <CardPlayerSearch free={data.settings.freeAvailable} balance={points.data?.balance ?? 0} owns={new Set(all.map((c) => `${c.sport}:${c.athleteId}`))} />
 
       {all.length === 0 ? (
-        <section className="relative overflow-hidden rounded-2xl border border-primary/40 bg-surface-2/80 p-5 text-center">
+        <LedPanel led="var(--primary)" glow className="p-5 text-center">
           <div className="relative mx-auto mb-3 flex h-40 w-full max-w-[260px] items-end justify-center">
             <div className="absolute left-3 top-3 w-20 -rotate-12 opacity-80"><PlayerCardArt spec={{ sport: "nfl", name: "Your Player", position: "WR", team: "", jersey: "1", tier: "gold", progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#fb4f14" }} width={80} interactive={false} /></div>
             <div className="absolute right-3 top-3 w-20 rotate-12 opacity-80"><PlayerCardArt spec={{ sport: "nba", name: "Any Player", position: "C", team: "", jersey: "21", tier: "diamond", progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#007a33" }} width={80} interactive={false} /></div>
@@ -226,7 +225,7 @@ function MyLocker() {
             <Button asChild><Link to="/cards" search={{ view: "players", u: undefined }}><ShoppingBag className="h-4 w-4" /> {data.settings.freeAvailable ? "Pick my free player" : "Browse players"}</Link></Button>
             <Button asChild variant="secondary"><Link to="/cards" search={{ view: "packs", u: undefined }}><Sparkles className="h-4 w-4" /> Open a pack</Link></Button>
           </div>
-        </section>
+        </LedPanel>
       ) : (
         <>
           <Filters sport={sport} setSport={setSport} sort={sort} setSort={setSort} />
@@ -257,10 +256,10 @@ function PublicLocker({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border border-border bg-surface-2/70 p-3">
-        <p className="font-display text-2xl uppercase leading-none">{data.owner.name}'s Locker</p>
+      <LedPanel led="var(--primary)" className="p-3">
+        <p className="font-display text-[28px] uppercase leading-none">{data.owner.name}'s Locker</p>
         <p className="mt-1 text-[12px] text-muted-foreground">{data.cards.length} cards · {data.moments.length} Moment Cards</p>
-      </section>
+      </LedPanel>
       {data.cards.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">No cards yet.</p>
       ) : (
@@ -282,24 +281,27 @@ function Drops() {
   const past = q.data?.past ?? [];
   return (
     <div className="space-y-4">
-      <p className="rounded-xl bg-surface-2 p-3 text-[12px] leading-relaxed text-muted-foreground">
-        A Moment Card drops when a player has one of the biggest games of the night: 10 copies — 5 to claim (one per person, for 24 hours) and 5 hidden in packs.
-        Claiming opens an hour after the drop; owners of that player's card get a heads-up.
-      </p>
+      <details className="group rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 px-3 py-2.5 ring-1 ring-inset ring-border/70">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-bold">How Moment drops work <span className="text-[11px] font-semibold text-primary group-open:hidden">Show</span></summary>
+        <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+          A Moment Card drops when a player has one of the biggest games of the night: 10 copies — 5 to claim (one per person, for 24 hours) and 5 hidden in packs.
+          Claiming opens an hour after the drop; owners of that player's card get a heads-up.
+        </p>
+      </details>
       {q.isLoading && <LoadingLine className="py-6 text-center text-sm text-muted-foreground">Loading drops…</LoadingLine>}
       {!q.isLoading && live.length === 0 && (
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-surface-2/70 p-4 text-center">
+        <LedPanel led="var(--primary)" glow className="p-4 text-center">
           <div className="pointer-events-none mx-auto mb-3 max-w-[300px] opacity-60">
             <MomentArt interactive={false} width={300} spec={{ sport: "nba", name: "Next Big Night", position: "", team: "", opponent: "", gameDate: new Date().toISOString().slice(0, 10), finalScore: "Tonight?", rarity: "historic", bbScore: 97.5, milestone: "Could be yours", headline: "", statLine: { pts: 50, reb: 10, ast: 10 }, copyNo: null, copies: 10 }} />
           </div>
           <p className="font-display text-xl uppercase">No drops open right now</p>
-          <p className="mt-1 text-[12px] text-muted-foreground">Moments drop after the night's games are final — the biggest performances only. Own a player's card and you'll hear about his an hour before claiming opens.</p>
-        </div>
+          <p className="mt-1 text-[12px] text-muted-foreground">Moments drop after the night's games are final — the biggest performances only.</p>
+        </LedPanel>
       )}
       {live.map((d) => <DropCard key={d.id} drop={d} />)}
       {past.length > 0 && (
         <section>
-          <h2 className="mb-1.5 mt-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Recent drops</h2>
+          <Eyebrow className="mb-2 mt-2">Recent drops</Eyebrow>
           <div className="space-y-3">{past.map((d) => <DropCard key={d.id} drop={d} compact />)}</div>
         </section>
       )}

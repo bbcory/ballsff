@@ -191,7 +191,7 @@ function Offers({ d, goMarket }: { d: Center; goMarket: () => void }) {
           <SectionTitle icon={<Users className="h-3.5 w-3.5" />}>Collectors to trade with</SectionTitle>
           <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {d.partners.map((p) => (
-              <button key={p.userId} type="button" onClick={() => openTradeBuilder({ partner: p })} className="w-36 shrink-0 rounded-2xl border border-border bg-surface-2/60 p-3 text-left">
+              <button key={p.userId} type="button" onClick={() => openTradeBuilder({ partner: p })} className="w-36 shrink-0 rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3 text-left">
                 <Avatar p={p} size={36} />
                 <p className="mt-2 truncate text-sm font-semibold">{handleOf(p)}</p>
                 <p className="text-[11px] text-muted-foreground">#{p.rank} · {p.cards.toLocaleString()} cards</p>
@@ -343,7 +343,7 @@ function SparesCard({ d }: { d: Center }) {
   if (!d.spares) return null;
   const offBlock = spares.filter((c) => !c.onBlock).length;
   return (
-    <section className="rounded-2xl border border-border bg-surface-2/60 p-3">
+    <section className="rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
       <div className="flex items-start gap-3">
         <span className="rounded-xl bg-primary/15 p-2"><Layers className="h-5 w-5 text-primary" /></span>
         <div className="min-w-0 flex-1">
@@ -443,7 +443,7 @@ function Board({ d }: { d: Center }) {
 
 function ListingCard({ l, onClose }: { l: Listing; onClose?: () => void }) {
   return (
-    <article className="rounded-2xl border border-border bg-surface-2/50 p-3">
+    <article className="rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
       <PersonChip p={l.owner} sub={`${l.cards.length} card${l.cards.length === 1 ? "" : "s"} · ${new Date(l.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`} right={l.expiresAt ? <span className="text-[10px] text-muted-foreground">Closes {expiresIn(l.expiresAt)}</span> : null} />
       {l.note && <p className="mt-2 text-[13px]">{l.note}</p>}
       <div className="mt-2"><CardStrip cards={l.cards} width={70} /></div>
@@ -550,7 +550,7 @@ function Wishlist({ d, find }: { d: Center; find: (name: string) => void }) {
   });
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border border-border bg-surface-2/60 p-3">
+      <section className="rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
         <p className="text-sm font-semibold">Who are you chasing?</p>
         <p className="mb-2 text-[12px] text-muted-foreground">Add players (any card of them) here, or a specific card from its card screen. When someone puts one on the block, it shows up in your matches.</p>
         <PlayerFinder onPick={(p) => add.mutate(p)} />
@@ -568,7 +568,7 @@ function Wishlist({ d, find }: { d: Center; find: (name: string) => void }) {
 
 function WishRow({ w, onRemove, onFind }: { w: WishItem; onRemove: () => void; onFind: () => void }) {
   return (
-    <li className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2/50 p-3">
+    <li className="flex items-center gap-3 rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
       <div className="w-14 shrink-0">
         {w.card ? <MiniCard c={w.card} width={56} /> : (
           <div className="flex aspect-[1000/1400] items-center justify-center rounded-md border border-dashed border-border text-center text-[9px] font-bold uppercase text-muted-foreground">Any<br />card</div>

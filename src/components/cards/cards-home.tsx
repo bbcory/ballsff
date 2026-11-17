@@ -27,6 +27,7 @@ import { laneIsLive, sortLanes } from "@/lib/start-home";
 import type { LaptopInfo } from "./room/room-textures";
 import { myPointsQuery } from "@/components/points-pill";
 import { AUTO_OPEN_KEY, openCardsIntro } from "./cards-intro";
+import { Eyebrow, LedPanel, Pedestal, StageRow } from "./stage-ui";
 import { cardRoomTestOn } from "@/lib/cards3";
 import { LAB_SETS, labSpec } from "./look-extras";
 import { CardRoomLazy, roomSupported } from "./room/room-lazy";
@@ -118,7 +119,7 @@ export function CardsHome() {
 
   if (!user) {
     return (
-      <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
+      <div className="rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-5 text-center">
         <p className="font-display text-2xl uppercase">Collect players</p>
         <p className="mt-1 text-sm text-muted-foreground">A free pack every day. Cards level up from real games.</p>
         <Button asChild className="mt-3"><Link to="/login">Sign in</Link></Button>
@@ -179,71 +180,57 @@ export function CardsHome() {
         </button>
       )}
       <LaunchClaimBanner />
-      {/* Today's pack, on the table. */}
-      <section className="relative overflow-hidden rounded-2xl border border-border bg-surface-1">
-        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(70% 80% at 50% 0%, color-mix(in oklab, ${color} 26%, transparent), transparent 70%)` }} />
-        <div className="relative flex items-center gap-3 p-3">
-          <div className="w-[104px] shrink-0 -rotate-6">
-            {pack ? <PackArt spec={pack} width={104} interactive={false} /> : <div className="aspect-[10/16] w-full rounded-lg bg-surface-2" />}
+      {/* Today's pack, big, on a lit pedestal. */}
+      <LedPanel led={color} glow className="px-4 pb-5 pt-4">
+        <Eyebrow color={color}>{set ? `Set ${String(set.number).padStart(2, "0")} · ${set.name}` : "Packs"}</Eyebrow>
+        <p className="font-display text-[34px] uppercase leading-none">{set ? (ready ? "Free pack ready" : "Free pack opened") : "No set is live"}</p>
+        {pack && (
+          <div className="mt-5">
+            <Pedestal color={color}><PackArt spec={pack} width={176} interactive={false} className={ready ? "animate-[packFloat_3.4s_ease-in-out_infinite]" : "opacity-80"} /></Pedestal>
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em]" style={{ color }}>{set ? `Set ${String(set.number).padStart(2, "0")} · ${set.name}` : "Packs"}</p>
-            <p className="font-display text-3xl uppercase leading-none">{set ? (ready ? "Free pack ready" : "Free pack opened") : "No set is live"}</p>
-            <p className="mt-1 text-[12px] text-muted-foreground">{set ? (ready ? "Three Set Cards and a Multiplier, on the house." : "Come back tomorrow for the next one. More packs are in the store.") : "Packs return with the next set."}</p>
-            <Button asChild className="mt-2.5 w-full"><Link to="/cards" search={{ view: "packs", u: undefined }} onClick={() => { if (ready) { try { sessionStorage.setItem(AUTO_OPEN_KEY, "1"); } catch { /* private mode */ } } }}>{ready ? "Rip today's pack" : "Go to packs"}</Link></Button>
-          </div>
-        </div>
-      </section>
+        )}
+        <Button asChild className="mt-4 h-14 w-full rounded-full text-base font-bold" style={ready ? { boxShadow: `0 0 26px -6px ${color}` } : undefined}>
+          <Link to="/cards" search={{ view: "packs", u: undefined }} onClick={() => { if (ready) { try { sessionStorage.setItem(AUTO_OPEN_KEY, "1"); } catch { /* private mode */ } } }}>{ready ? "Rip today's pack" : "Go to packs"}</Link>
+        </Button>
+        {set && !ready && <p className="mt-2 text-center text-[11px] text-muted-foreground">Next free pack tomorrow. More packs are in the store.</p>}
+      </LedPanel>
 
-      {live.length > 0 && (
-        <Link to="/cards" search={{ view: "drops", u: undefined }} className="flex items-center gap-3 rounded-2xl border border-primary/50 bg-primary/10 p-3">
-          <Gem className="h-5 w-5 shrink-0 text-primary" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Moment drop · live</span>
-            <span className="block font-display text-xl uppercase leading-none">{live.length === 1 ? "A Moment is open to claim" : `${live.length} Moments are open to claim`}</span>
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      {/* Everything else: one row each. */}
+      <LedPanel className="divide-y divide-border/50">
+        {live.length > 0 && (
+          <Link to="/cards" search={{ view: "drops", u: undefined }} className="block">
+            <StageRow color={color} icon={<Gem className="h-5 w-5" />} title={live.length === 1 ? "A Moment is open to claim" : `${live.length} Moments open to claim`} sub="Live now" right={<span className="h-2 w-2 shrink-0 rounded-full bg-primary bb-pulse" />} />
+          </Link>
+        )}
+        <Link to="/cards" search={{ view: "trades", u: undefined }} className="block">
+          <StageRow color={color} icon={<ArrowLeftRight className="h-5 w-5" />} title={incoming > 0 ? `${incoming} trade offer${incoming === 1 ? "" : "s"}` : "Trades"} sub={incoming > 0 ? "Waiting on you" : "Trade Set Cards and Moments"} right={incoming > 0 ? <span className="min-w-6 rounded-full bg-primary px-2 text-center text-[12px] font-bold leading-6 text-primary-foreground">{incoming}</span> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />} />
         </Link>
-      )}
+        <Link to="/cards" search={{ view: "rankings", u: undefined }} className="block">
+          <StageRow color={color} icon={<Trophy className="h-5 w-5" />} title="Rankings" sub="The best binders in the app" right={<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />} />
+        </Link>
+      </LedPanel>
 
-      <section className="rounded-2xl border border-border bg-surface-1 p-3">
+      <LedPanel className="p-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{pinned.length ? "Your Showcase" : "Your best cards"}</h2>
-          <Link to="/cards" search={{ view: "locker", u: undefined }} className="flex items-center text-[11px] font-semibold uppercase tracking-wide text-primary">Collection <ChevronRight className="h-3.5 w-3.5" /></Link>
+          <Eyebrow>{pinned.length ? "Your Showcase" : "Your best cards"}</Eyebrow>
+          <Link to="/cards" search={{ view: "locker", u: undefined }} className="flex items-center text-[11px] font-bold uppercase tracking-wide text-primary">Collection <ChevronRight className="h-3.5 w-3.5" /></Link>
         </div>
         {shelf.length ? (
-          <div className="mt-2 grid grid-cols-3 gap-2.5">
+          <div className="mt-3 grid grid-cols-3 gap-3">
             {shelf.map((c) => (
               <Link key={c.id} to="/cards" search={{ view: "locker", u: undefined }} className="block">
                 <PlayerCardArt spec={specFromCard(c)} width={120} interactive={false} />
-                <p className="mt-1 truncate text-center text-[11px] font-semibold">{c.name}</p>
+                <p className="mt-1.5 truncate text-center text-[11px] font-semibold">{c.name}</p>
               </Link>
             ))}
           </div>
         ) : (
-          <div className="mt-2 rounded-xl bg-surface-2 p-3 text-center">
+          <div className="mt-3 text-center">
             <p className="text-sm text-muted-foreground">No Player Cards yet. Your first one is free.</p>
-            <Button asChild variant="secondary" className="mt-2"><Link to="/cards" search={{ view: "players", u: undefined }}>Pick a player</Link></Button>
+            <Button asChild variant="secondary" className="mt-2 rounded-full"><Link to="/cards" search={{ view: "players", u: undefined }}>Pick a player</Link></Button>
           </div>
         )}
-      </section>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Link to="/cards" search={{ view: "trades", u: undefined }} className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface-1 p-3">
-          <ArrowLeftRight className="h-5 w-5 shrink-0 text-primary" />
-          <span className="min-w-0">
-            <span className="block font-display text-xl uppercase leading-none">{incoming > 0 ? `${incoming} offer${incoming === 1 ? "" : "s"}` : "Trades"}</span>
-            <span className="block truncate text-[11px] text-muted-foreground">{incoming > 0 ? "Waiting on you" : "Trade Set Cards and Moments"}</span>
-          </span>
-        </Link>
-        <Link to="/cards" search={{ view: "rankings", u: undefined }} className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface-1 p-3">
-          <Trophy className="h-5 w-5 shrink-0 text-primary" />
-          <span className="min-w-0">
-            <span className="block font-display text-xl uppercase leading-none">Rankings</span>
-            <span className="block truncate text-[11px] text-muted-foreground">Best binders in the app</span>
-          </span>
-        </Link>
-      </div>
+      </LedPanel>
     </div>
   );
 }

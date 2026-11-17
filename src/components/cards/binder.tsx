@@ -348,7 +348,7 @@ function PlayerTotals({ cards, term, sport, setSport, owned, onFilter }: {
       </div>
       {owned && missing > 0 && <p className="text-[12px] text-muted-foreground">You hold Set Cards of <b className="text-foreground">{missing}</b> player{missing === 1 ? "" : "s"} without their Player Card. Their XP starts counting the moment you get one.</p>}
       {rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No players match.</p> : (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-surface-2/40 px-3">
+        <ul className="divide-y divide-border rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 px-3">
           {rows.map((r) => (
             <li key={r.key} className="py-2">
               <button type="button" onClick={() => onFilter(r.name)} className="flex w-full items-center gap-3 text-left">
@@ -474,7 +474,7 @@ export function Binder({ userId }: { userId?: string } = {}) {
         <Button type="button" className="h-11 w-full font-bold" onClick={() => openTradeBuilder({ partner: owner })}><ArrowLeftRight className="h-4 w-4" /> Offer {owner.username ? `@${owner.username}` : owner.name} a trade</Button>
       )}
       {!other && (spareCount > 0 || unlockedMoments > 0) && (
-        <Link to="/cards" search={{ view: "trades", u: undefined }} className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2/60 p-3">
+        <Link to="/cards" search={{ view: "trades", u: undefined }} className="flex items-center gap-3 rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
           <ArrowLeftRight className="h-5 w-5 shrink-0 text-primary" />
           <span className="min-w-0 flex-1 text-[12px]">
             {spareCount > 0 && <span className="block font-semibold">{spareCount} spare{spareCount === 1 ? "" : "s"} to trade or recycle</span>}

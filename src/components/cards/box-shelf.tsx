@@ -56,7 +56,7 @@ export function BoxShelf({ set, kind, balance, available }: { set: CardSetInfo; 
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-primary/40 bg-[radial-gradient(120%_90%_at_50%_0%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent_65%)] bg-surface-1 p-3" aria-label="Pack boxes">
+    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 p-3 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70" aria-label="Pack boxes">
       <div className="flex items-baseline justify-between">
         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-primary"><BoxIcon className="h-3.5 w-3.5" /> {sizes.length ? "Hobby boxes" : "Your boxes"}</p>
         {sizes.length > 0 && <p className="text-[11px] text-muted-foreground">{d.unlimited ? "No limit" : `${d.left} left today`}</p>}
@@ -85,7 +85,7 @@ export function BoxShelf({ set, kind, balance, available }: { set: CardSetInfo; 
             const short = balance < price;
             const out = !d.unlimited && d.left <= 0;
             return (
-              <div key={size} className="flex flex-col items-center rounded-xl border border-border bg-background/40 px-2 pb-2.5 pt-1">
+              <div key={size} className="flex flex-col items-center rounded-2xl bg-background/60 px-2 pb-2.5 pt-1 ring-1 ring-inset ring-border/70">
                 <div className="flex h-[118px] w-full items-center justify-center" style={{ perspective: 1100, "--tx": 0.35, "--ty": 0.15 } as CSSProperties}>
                   <Box3D spec={boxSpec(set, kind, size, s.hit)} width={size === 20 ? 128 : 112} rx={-16} ry={-28} wrap={1} />
                 </div>

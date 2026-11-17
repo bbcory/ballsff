@@ -48,7 +48,7 @@ export function BinderRankings() {
   const mine = user ? ranks.find((r) => r.userId === user.id) : undefined;
   return (
     <div className="space-y-3">
-      <section className="rounded-2xl border border-border bg-surface-2/70 p-3">
+      <section className="rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
         <p className="flex items-center gap-1.5 font-display text-2xl uppercase leading-none"><Trophy className="h-5 w-5 text-primary" /> Binder rankings</p>
         <p className="mt-1 text-[12px] text-muted-foreground">Binder Value adds up every Set Card: rarer finishes count far more (a Black 1/1 is worth 1,000 Base cards), inserts and low serials count extra, and every different player adds a little. Tap someone to see their binder.</p>
       </section>

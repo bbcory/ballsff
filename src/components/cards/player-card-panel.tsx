@@ -74,7 +74,7 @@ export function PlayerCardPanel({ sport, athleteId, name, position, team, jersey
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
         </button>
       ) : (
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2/70 p-2.5">
+        <div className="flex items-center gap-3 rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-2.5">
           <div className="w-20 shrink-0">
             <PlayerCardArt
               width={80}

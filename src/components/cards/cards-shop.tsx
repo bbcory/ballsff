@@ -141,7 +141,7 @@ export function CardPlayerSearch({ free, balance, owns }: { free: boolean; balan
 /** Header for the Players tab inside Cards. */
 function PlayersIntro({ free }: { free: boolean }) {
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-border bg-surface-2/80 p-3">
+    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
       <div className="flex items-center gap-3">
         <div className="relative h-24 w-24 shrink-0">
           <div className="absolute left-0 top-1 w-14 -rotate-6"><PlayerCardArt width={56} interactive={false} spec={{ sport: "nfl", name: "Your Player", position: "WR", team: "", jersey: "1", tier: "diamond", progress: 0.6, xp: 0, mint: 27, minted: 300, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#fb4f14" }} /></div>

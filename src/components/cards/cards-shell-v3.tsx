@@ -111,9 +111,9 @@ export function CardsShellV3({ view, title, children, tabs = true }: { view: Car
               <button type="button" onClick={() => setSettings(true)} aria-label="Card settings" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2/80 text-muted-foreground"><Settings2 className="h-4 w-4" /></button>
             </header>
             {tab === "collection" && (
-              <nav aria-label="Collection" className="mb-3 grid grid-cols-4 gap-1 rounded-full border border-border bg-surface-2/70 p-1">
+              <nav aria-label="Collection" className="mb-3 grid grid-cols-4 gap-1 rounded-full bg-background/60 p-1 ring-1 ring-inset ring-border/70">
                 {COLLECTION.map((c) => (
-                  <Link key={c.view} to="/cards" search={{ view: c.view, u: undefined }} replace className={`flex h-8 items-center justify-center rounded-full px-1 text-center text-[10.5px] font-bold uppercase leading-none tracking-wide ${view === c.view ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{c.label}</Link>
+                  <Link key={c.view} to="/cards" search={{ view: c.view, u: undefined }} replace className={`flex h-8 items-center justify-center rounded-full px-1 text-center text-[10.5px] font-bold uppercase leading-none tracking-wide ${view === c.view ? "bg-foreground text-background" : "text-muted-foreground"}`} style={view === c.view ? { boxShadow: `0 0 14px -2px color-mix(in oklab, ${color} 70%, transparent)` } : undefined}>{c.label}</Link>
                 ))}
               </nav>
             )}
@@ -127,15 +127,18 @@ export function CardsShellV3({ view, title, children, tabs = true }: { view: Car
       </main>
 
       {tabs && (
-        <nav aria-label="Cards" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[var(--safe-bottom)] backdrop-blur">
+        <nav aria-label="Cards" className="fixed inset-x-0 bottom-0 z-30 bg-background/90 pb-[var(--safe-bottom)] backdrop-blur-xl">
+          {/* an LED strip along the top of the tab bar */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, color-mix(in oklab, ${color} 70%, transparent), transparent)`, boxShadow: `0 0 10px 0 color-mix(in oklab, ${color} 50%, transparent)` }} />
           <div className="mx-auto grid max-w-3xl grid-cols-5">
             {TABS.map((t) => {
               const Icon = TAB_ICON[t];
               const active = tab === t;
               return (
-                <Link key={t} to="/cards" search={{ view: TAB_VIEW[t], u: undefined }} replace aria-current={active ? "page" : undefined} className={`relative flex h-[3.75rem] flex-col items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wide ${active ? "text-primary" : "text-muted-foreground"}`}>
+                <Link key={t} to="/cards" search={{ view: TAB_VIEW[t], u: undefined }} replace aria-current={active ? "page" : undefined} className={`relative flex h-[3.75rem] flex-col items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wide ${active ? "text-foreground" : "text-muted-foreground"}`}>
+                  {active && <span aria-hidden className="absolute inset-x-5 top-0 h-[3px] rounded-b-full" style={{ background: color, boxShadow: `0 0 12px 2px color-mix(in oklab, ${color} 60%, transparent)` }} />}
                   <span className="relative">
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-5 w-5" style={active ? { color, filter: `drop-shadow(0 0 6px color-mix(in oklab, ${color} 60%, transparent))` } : undefined} />
                     {t === "packs" && badge.data?.ready && <span aria-hidden className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-primary bb-pulse" />}
                     {t === "moments" && liveDrops > 0 && <span aria-hidden className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-primary bb-pulse" />}
                     {t === "trades" && incoming > 0 && <span className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] leading-4 text-primary-foreground">{incoming}</span>}

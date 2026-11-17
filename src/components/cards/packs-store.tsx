@@ -48,6 +48,7 @@ import { CARD_TYPE_LABEL, CITY_MIN, DUO_MIN, INSERT_ODDS, INSERT_ORDER } from "@
 import { TopPulls } from "./top-pulls";
 import { useConfirm } from "./confirm-sheet";
 import { LoadingLine } from "@/components/loading";
+import { Eyebrow, LedPanel, Pedestal, Segments, StageRow } from "./stage-ui";
 import { AUTO_OPEN_KEY } from "./cards-intro";
 import { PlayerPacks, TeamPacks, type TargetOpen } from "./targeted-packs";
 import { PackSettingsSheet } from "./pack-settings-admin";
@@ -112,30 +113,13 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
   );
 }
 
-function SetBanner({ set, day }: { set: CardSetInfo; day: string }) {
-  const left = daysLeft(set.endsOn, day);
-  return (
-    <div className="rounded-2xl border p-3" style={{ borderColor: `${set.color}66`, background: `linear-gradient(135deg, ${set.color}26, transparent 70%)` }}>
-      <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: set.color }}>Set {String(set.number).padStart(2, "0")} · live now</p>
-      <p className="font-display text-3xl uppercase leading-none">{set.name}</p>
-      {set.tagline && <p className="mt-1 text-[12px] text-muted-foreground">{set.tagline}</p>}
-      {!isHeld(set) && <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold"><CalendarClock className="h-3.5 w-3.5" /> {left} day{left === 1 ? "" : "s"} left · retires for good after {new Date(`${set.endsOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</p>}
-    </div>
-  );
-}
-
-/** Site admin only: three switches. On = the normal daily limit; off = unlimited. */
-/** Ways to earn free packs around the app. */
 function EarnPacks({ bonus }: { bonus: number }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/15 via-surface-2/60 to-surface-2/60">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 p-3 text-left">
-        <span className="rounded-xl bg-primary/20 p-2"><Gift className="h-5 w-5 text-primary" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold">Earn free packs</span>
-          <span className="block text-[11px] text-muted-foreground">{bonus > 0 ? `${bonus} earned pack${bonus === 1 ? "" : "s"} waiting — open ${bonus === 1 ? "it" : "them"} with the free pack button.` : "Streaks, matchup wins, Live Picks and Games all pay packs."}</span>
-        </span>
+    <section className="overflow-hidden rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 ring-1 ring-inset ring-border/70">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
+        <Gift className="h-4 w-4 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-bold">{bonus > 0 ? `${bonus} earned pack${bonus === 1 ? "" : "s"} waiting` : "Earn free packs"}</span>
         <span className="text-[11px] font-semibold text-primary">{open ? "Hide" : "How"}</span>
       </button>
       {open && (
@@ -171,6 +155,7 @@ function AdminPackLimits({ set }: { set: CardSetInfo | null }) {
   const [settings, setSettings] = useState(false);
   const [gifts, setGifts] = useState(false);
   const [giftBox, setGiftBox] = useState(false);
+  const [panel, setPanel] = useState(false);
   // Admin search can open these sheets directly.
   useAdminIntent("pack-settings", () => setSettings(true));
   useAdminIntent("pack-boosts", () => setBoosts(true));
@@ -181,34 +166,43 @@ function AdminPackLimits({ set }: { set: CardSetInfo | null }) {
     { key: "freeOn" as const, label: "Free limit", hint: lim.freeOn ? `${FREE_PACKS_PER_DAY} a day` : "Unlimited" },
     { key: "adminOn" as const, label: "Limits for me", hint: lim.adminOn ? "Same as everyone" : "Unlimited" },
   ];
+  const tool = "flex h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-background/60 text-[11px] font-bold uppercase tracking-wide text-primary ring-1 ring-inset ring-border/70";
   return (
-    <section className="flex items-stretch gap-1.5 rounded-xl border border-primary/40 bg-primary/5 p-1.5" aria-label="Site admin pack limits">
-      {rows.map((r) => (
-        <label key={r.key} className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 rounded-lg bg-surface-2 px-2 py-1.5">
-          <span className="min-w-0">
-            <span className="block truncate text-[11px] font-bold">{r.label}</span>
-            <span className="block truncate text-[10px] text-muted-foreground">{r.hint}</span>
-          </span>
-          <Switch checked={lim[r.key]} disabled={save.isPending} onCheckedChange={(on) => save.mutate({ ...lim, [r.key]: on })} aria-label={r.label} />
-        </label>
-      ))}
-      <button type="button" onClick={() => setSettings(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-primary px-2 text-[10px] font-bold uppercase tracking-wide text-primary-foreground" aria-label="Pack settings">
-        <Settings2 className="h-4 w-4" /> Settings
+    <>
+      <button type="button" onClick={() => setPanel(true)} className="flex h-8 items-center gap-1.5 rounded-full bg-background/60 px-3 text-[11px] font-bold uppercase tracking-wide text-primary ring-1 ring-inset ring-primary/40" aria-label="Admin tools">
+        <Settings2 className="h-3.5 w-3.5" /> Admin
       </button>
-      <button type="button" onClick={() => setBoosts(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Pack boosts">
-        <Wand2 className="h-4 w-4" /> Boosts
-      </button>
-      <button type="button" onClick={() => setGifts(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Gift packs">
-        <Gift className="h-4 w-4" /> Gift
-      </button>
-      <button type="button" onClick={() => setGiftBox(true)} className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-surface-2 px-2 text-[10px] font-bold uppercase tracking-wide text-primary" aria-label="Gift a box to a league">
-        <BoxIcon className="h-4 w-4" /> Gift box
-      </button>
+      <Sheet open={panel} onOpenChange={setPanel}>
+        <SheetContent side="bottom" className="max-h-[88dvh] overflow-y-auto pb-[max(1.25rem,var(--safe-bottom))]">
+          <SheetHeader><SheetTitle className="font-display text-2xl uppercase">Pack admin</SheetTitle></SheetHeader>
+          <div className="mt-3 space-y-2">
+            {rows.map((r) => (
+              <label key={r.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-surface-2 px-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-bold">{r.label}</span>
+                  <span className="block text-[11px] text-muted-foreground">{r.hint}</span>
+                </span>
+                <Switch checked={lim[r.key]} disabled={save.isPending} onCheckedChange={(on) => save.mutate({ ...lim, [r.key]: on })} aria-label={r.label} />
+              </label>
+            ))}
+            <div className="grid grid-cols-4 gap-2 pt-1">
+              <button type="button" onClick={() => { setPanel(false); setSettings(true); }} className={tool}><Settings2 className="h-4 w-4" /> Settings</button>
+              <button type="button" onClick={() => { setPanel(false); setBoosts(true); }} className={tool}><Wand2 className="h-4 w-4" /> Boosts</button>
+              <button type="button" onClick={() => { setPanel(false); setGifts(true); }} className={tool}><Gift className="h-4 w-4" /> Gift</button>
+              <button type="button" onClick={() => { setPanel(false); setGiftBox(true); }} className={tool}><BoxIcon className="h-4 w-4" /> Gift box</button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <LookLabEntry set={set} />
+              <LaunchAdminEntry />
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
       <GiftBoxSheet open={giftBox} onOpenChange={setGiftBox} set={set} />
       <AdminOddsSheet open={boosts} onOpenChange={setBoosts} />
       <GiftPacksSheet open={gifts} onOpenChange={setGifts} />
       <PackSettingsSheet open={settings} onOpenChange={setSettings} onBoosts={() => { setSettings(false); setBoosts(true); }} />
-    </section>
+    </>
   );
 }
 
@@ -340,7 +334,7 @@ export function PacksStore() {
       <div className="space-y-4">
         {set && <SetBanner set={set} day={live.data!.day} />}
         {set && <div className="mx-auto w-48"><PackArt spec={packSpec(set, "nba")} width={192} /></div>}
-        <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
+        <div className="rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-5 text-center">
           <p className="font-display text-2xl uppercase">A free pack every day</p>
           <p className="mt-1 text-sm text-muted-foreground">3 Set Cards from real games and a Multiplier Card. Sign in to open yours.</p>
           <Button asChild className="mt-3"><Link to="/login">Sign in</Link></Button>
@@ -360,173 +354,153 @@ export function PacksStore() {
   const canBuy = regularLeft > 0 && data.balance >= data.prices[sport];
   const typeTabs = PACK_TYPES.filter((t) => data.types[t].enabled);
 
+  const color = set?.color ?? "var(--primary)";
+  const left = set ? daysLeft(set.endsOn, data.day) : 0;
+  const freeLabel = data.freeLeft > 50 ? "Open a free pack" : data.freeLeft > 1 ? `Open a free pack · ${data.freeLeft} left` : data.freeLeft > 0 ? "Open today's free pack" : null;
+  const counts = (vault.data?.vault ?? {}) as Partial<Record<VaultFloor, number>>;
+  const ownedVault = [...VAULT_FLOORS].reverse().filter((f) => (counts[f] ?? 0) > 0);
+
   return (
     <div className="space-y-4">
-      {isSiteAdmin && <AdminPackLimits set={set ?? null} />}
-      {isSiteAdmin && (
-        <div className="grid grid-cols-2 gap-1.5">
-          <LookLabEntry set={set ?? null} />
-          <LaunchAdminEntry />
-        </div>
-      )}
+      {isSiteAdmin && <div className="-mb-1 flex justify-end"><AdminPackLimits set={set ?? null} /></div>}
       <LaunchClaimBanner />
-      {set && typeTabs.length > 1 && (
-        <div className="grid gap-1 rounded-2xl border border-border bg-surface-2/70 p-1" style={{ gridTemplateColumns: `repeat(${typeTabs.length}, minmax(0, 1fr))` }}>
-          {typeTabs.map((t) => {
-            const info = data.types[t];
-            const left = Math.max(info.left.nba, info.left.nfl);
-            return (
-              <button key={t} type="button" onClick={() => setPackType(t)} className={`flex h-12 flex-col items-center justify-center rounded-xl leading-tight ${packType === t ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                <span className="text-[12px] font-bold uppercase tracking-wide">{PACK_TYPE_LABEL[t]}</span>
-                <span className="text-[9px] font-semibold opacity-80">{t === "regular" ? "Random cards" : t === "team" ? "One team" : "One player"}{info.unlimited ? "" : ` · ${left} left`}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+
       {(unfinished.data?.packs ?? []).length > 0 && (
-        <section className="rounded-2xl border border-primary/50 bg-primary/10 p-3" aria-label="Packs to finish">
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-primary"><PackageOpen className="h-3.5 w-3.5" /> Finish opening</p>
-          <ul className="mt-2 space-y-1.5">
+        <LedPanel led={color} aria-label="Packs to finish">
+          <div className="px-3 pt-3"><Eyebrow color={color}><PackageOpen className="mr-1 inline h-3.5 w-3.5" />Finish opening</Eyebrow></div>
+          <ul className="divide-y divide-border/50">
             {unfinished.data!.packs.map((r) => (
-              <li key={r.packId} className="flex items-center justify-between gap-2 rounded-xl bg-background/50 px-2.5 py-2">
-                <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-semibold">{r.result.set.name} · {PACK_KIND_LABEL[r.result.kind]}{r.result.type && r.result.type !== "regular" ? ` · ${PACK_TYPE_LABEL[r.result.type as PackType]}` : ""}</span>
-                  <span className="block text-[11px] text-muted-foreground">Closed early {new Date(r.openedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Same cards when you reopen it.</span>
-                </span>
-                <Button type="button" size="sm" className="h-8 shrink-0" onClick={() => resumePack(r)}>Open</Button>
+              <li key={r.packId}>
+                <StageRow title={`${r.result.set.name} · ${PACK_KIND_LABEL[r.result.kind]}${r.result.type && r.result.type !== "regular" ? ` · ${PACK_TYPE_LABEL[r.result.type as PackType]}` : ""}`} sub="Closed early. Same cards when you reopen it." right={<Button type="button" size="sm" className="h-8 shrink-0" onClick={() => resumePack(r)}>Open</Button>} />
               </li>
             ))}
           </ul>
-        </section>
+        </LedPanel>
       )}
+
       {set && (gifts.data?.gifts ?? []).length > 0 && (
-        <section className="rounded-2xl border border-warning/50 bg-[radial-gradient(120%_90%_at_0%_0%,color-mix(in_oklab,var(--warning)_18%,transparent),transparent_60%)] bg-surface-1 p-3" aria-label="Gift packs">
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-warning"><Gift className="h-3.5 w-3.5" /> Gift packs from BB Sports</p>
-          <ul className="mt-2 space-y-1.5">
+        <LedPanel led="var(--warning)" glow aria-label="Gift packs">
+          <div className="px-3 pt-3"><Eyebrow className="text-warning"><Gift className="mr-1 inline h-3.5 w-3.5" />Gift packs</Eyebrow></div>
+          <ul className="divide-y divide-border/50">
             {gifts.data!.gifts.map((g) => (
-              <li key={g.id} className="flex items-center justify-between gap-2 rounded-xl bg-background/50 px-2.5 py-2">
-                <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-semibold">{giftPackName(g)}{g.kind ? ` · ${PACK_KIND_LABEL[g.kind]}` : ""}</span>
-                  <span className="block text-[11px] text-muted-foreground">{giftPackPromise(g)}{g.note ? ` "${g.note}"` : ""}</span>
-                </span>
-                <Button type="button" size="sm" className="h-8 shrink-0" disabled={!g.kind && !data.available[sport]} onClick={() => void openGift(g, set, sport)}>
-                  Open{g.kind ? "" : ` · ${PACK_KIND_LABEL[sport]}`}
-                </Button>
+              <li key={g.id}>
+                <StageRow title={`${giftPackName(g)}${g.kind ? ` · ${PACK_KIND_LABEL[g.kind]}` : ""}`} sub={`${giftPackPromise(g)}${g.note ? ` "${g.note}"` : ""}`}
+                  right={<Button type="button" size="sm" className="h-8 shrink-0" disabled={!g.kind && !data.available[sport]} onClick={() => void openGift(g, set, sport)}>Open{g.kind ? "" : ` · ${PACK_KIND_LABEL[sport]}`}</Button>} />
               </li>
             ))}
           </ul>
-          {gifts.data!.gifts.some((g) => !g.kind) && <p className="mt-1.5 text-[10px] text-muted-foreground">Free and never uses a daily pack. Packs without a sport open in the one picked below (NBA, Offense or Defense).</p>}
-        </section>
+        </LedPanel>
       )}
-      {user && <EarnPacks bonus={data.limits.bonus ?? 0} />}
-      {set && packType !== "regular" && data.types[packType].enabled && (
-        packType === "team"
-          ? <TeamPacks set={set} info={data.types.team} balance={data.balance} onOpen={(t) => void openPack(false, t.kind, set, t)} />
-          : <PlayerPacks set={set} info={data.types.player} balance={data.balance} onOpen={(t) => void openPack(false, t.kind, set, t)} />
-      )}
-      {set ? <SetBanner set={set} day={data.day} /> : (
-        <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
+
+      {set ? (
+        <LedPanel led={color} glow className="px-4 pb-5 pt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <Eyebrow color={color}>Set {String(set.number).padStart(2, "0")} · live now</Eyebrow>
+              <p className="font-display text-[34px] uppercase leading-none">{set.name}</p>
+            </div>
+            {!isHeld(set) && <span className="mt-1 flex shrink-0 items-center gap-1 rounded-full bg-background/60 px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ring-border/70"><CalendarClock className="h-3.5 w-3.5" /> {left}d left</span>}
+          </div>
+          {typeTabs.length > 1 && (
+            <div className="mt-3">
+              <Segments size="sm" color={color} value={packType} onChange={setPackType} options={typeTabs.map((t) => ({ value: t, label: PACK_TYPE_LABEL[t] }))} />
+            </div>
+          )}
+          {packType === "regular" ? (
+            <>
+              <div className="mt-2">
+                <Segments color={color} value={sport} onChange={setSport} options={PACK_KINDS.map((k) => ({ value: k, label: PACK_KIND_LABEL[k], sub: `${data.prices[k].toLocaleString()} BB` }))} />
+              </div>
+              <div className="mt-6">
+                <Pedestal color={set.color}>
+                  <PackArt spec={packSpec(set, sport)} width={236} className="mx-auto animate-[packFloat_3.4s_ease-in-out_infinite]" />
+                </Pedestal>
+              </div>
+              {!data.available[sport] ? (
+                <p className="mt-4 rounded-2xl bg-background/60 p-3 text-center text-[12px] text-muted-foreground">No {PACK_KIND_LABEL[sport]} games this season yet. Packs open once the first games are final.</p>
+              ) : (
+                <div className="mt-5 grid gap-2">
+                  {freeLabel && (
+                    <Button type="button" className="h-14 rounded-full text-base font-bold" style={{ boxShadow: `0 0 26px -6px ${set.color}` }} onClick={() => void open(true)}>
+                      <Gift className="h-5 w-5" /> {freeLabel}
+                    </Button>
+                  )}
+                  <Button type="button" variant={freeLabel ? "secondary" : "default"} className={`rounded-full font-bold ${freeLabel ? "h-12" : "h-14 text-base"}`} disabled={!canBuy} onClick={() => void open(false)}>
+                    <Coins className="h-4 w-4" /> Open a pack · {data.prices[sport].toLocaleString()} BB
+                  </Button>
+                  <p className="text-center text-[11px] text-muted-foreground">
+                    {!freeLabel ? `Free pack opened · next in ${resetCountdown()} · ` : ""}
+                    {data.types.regular.unlimited ? "No daily limit" : `${regularLeft} of ${data.limits.bought} left today`}
+                    {regularLeft > 0 && data.balance < data.prices[sport] ? ` · you have ${data.balance.toLocaleString()} BB` : ""}
+                  </p>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="mt-4">
+              {packType === "team"
+                ? <TeamPacks set={set} info={data.types.team} balance={data.balance} onOpen={(t) => void openPack(false, t.kind, set, t)} />
+                : <PlayerPacks set={set} info={data.types.player} balance={data.balance} onOpen={(t) => void openPack(false, t.kind, set, t)} />}
+            </div>
+          )}
+        </LedPanel>
+      ) : (
+        <LedPanel className="p-5 text-center">
           <p className="font-display text-2xl uppercase">No set is live</p>
           <p className="mt-1 text-sm text-muted-foreground">{data.next ? `${data.next.name} opens ${new Date(`${data.next.startsOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}.` : "The next set is on the way."}</p>
-        </div>
+        </LedPanel>
+      )}
+
+      {set && packType === "regular" && data.available[sport] && ownedVault.length > 0 && (
+        <LedPanel led="var(--warning)" aria-label="Your Vault">
+          <div className="flex items-baseline justify-between px-3 pt-3">
+            <Eyebrow className="text-warning">Your Vault · free</Eyebrow>
+            <Link to="/points" search={{ tab: "levels" }} className="text-[11px] font-semibold text-muted-foreground">Rewards</Link>
+          </div>
+          <ul className="divide-y divide-border/50">
+            {ownedVault.map((f) => (
+              <li key={f} className="flex items-center justify-between gap-2 px-3 py-2.5">
+                <VaultPackChip floor={f} count={counts[f] ?? 0} />
+                <Button type="button" size="sm" className="h-8 shrink-0" onClick={() => void openVault(f, sport, set)}>Open · {PACK_KIND_LABEL[sport]}</Button>
+              </li>
+            ))}
+          </ul>
+        </LedPanel>
+      )}
+
+      {set && packType === "regular" && <BoxShelf set={set} kind={sport} balance={data.balance} available={data.available[sport]} />}
+
+      {set && packType === "regular" && (
+        <LedPanel className="grid grid-cols-2 divide-x divide-border/50">
+          <div className="p-3">
+            <Eyebrow><ShieldCheck className="mr-1 inline h-3.5 w-3.5" />Guarantee</Eyebrow>
+            <p className="mt-1 text-[13px] font-bold leading-snug">{pity.goldGuaranteed ? "Gold Foil+ next pack" : `Gold Foil+ in ${pity.goldIn} packs`}</p>
+          </div>
+          <div className="p-3">
+            <Eyebrow><Sparkles className="mr-1 inline h-3.5 w-3.5" />Set Points</Eyebrow>
+            <p className="mt-1 text-[13px] font-bold leading-snug">{data.setPoints.toLocaleString()} <span className="font-semibold text-muted-foreground">· {CRAFT_COST} makes a card</span></p>
+          </div>
+        </LedPanel>
       )}
 
       {set && packType === "regular" && (
-        // Computer (desk:): pack + open buttons on the left, vault/guarantees/top pulls on
-        // the right. Same order as the phone's single column.
-        <div className="space-y-4 desk:grid desk:grid-cols-[minmax(0,360px)_minmax(0,1fr)] desk:items-start desk:gap-6 desk:space-y-0">
-          <div className="space-y-4 desk:sticky desk:top-24">
-          <div className="flex gap-1 rounded-lg bg-surface-2 p-1 text-[11px] font-semibold uppercase">
-            {PACK_KINDS.map((s) => (
-              <button key={s} type="button" onClick={() => setSport(s)} className={`flex h-10 flex-1 flex-col items-center justify-center rounded-md leading-tight ${sport === s ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                <span>{PACK_KIND_LABEL[s]}</span>
-                <span className="text-[9px] font-semibold opacity-80">{data.prices[s].toLocaleString()} BB</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="relative mx-auto w-full max-w-[230px]">
-            <div aria-hidden className="absolute -inset-6 -z-10 rounded-full blur-2xl" style={{ background: `radial-gradient(circle, ${set.color}55, transparent 70%)` }} />
-            <PackArt spec={packSpec(set, sport)} width={230} className="mx-auto animate-[packFloat_3.4s_ease-in-out_infinite]" />
-          </div>
-
-          {!data.available[sport] ? (
-            <p className="rounded-xl bg-surface-2 p-3 text-center text-[12px] text-muted-foreground">No {PACK_KIND_LABEL[sport]} games this season yet. Packs open once the first games are final.</p>
-          ) : (
-            <div className="grid gap-2">
-              <Button type="button" className="h-12 text-base" disabled={data.freeLeft <= 0} onClick={() => void open(true)}>
-                <Gift className="h-5 w-5" /> {data.freeLeft > 50 ? "Open a free pack" : data.freeLeft > 1 ? `Open a free pack · ${data.freeLeft} left today` : data.freeLeft > 0 ? "Open today's free pack" : `Free pack opened · next in ${resetCountdown()}`}
-              </Button>
-              <Button type="button" variant="secondary" className="h-12" disabled={!canBuy} onClick={() => void open(false)}>
-                <Coins className="h-4 w-4" /> Open a pack · {data.prices[sport].toLocaleString()} BB
-                <span className="ml-1 text-[11px] font-normal text-muted-foreground">({data.types.regular.unlimited ? "no limit" : `${regularLeft} of ${data.limits.bought} left today`})</span>
-              </Button>
-              {regularLeft > 0 && data.balance < data.prices[sport] && <p className="text-center text-[11px] text-muted-foreground">You have {data.balance.toLocaleString()} BB Points.</p>}
-              {data.total.on && <p className="text-center text-[11px] text-muted-foreground">{Math.max(0, data.total.perDay - data.total.used)} of {data.total.perDay} packs left today across every type.</p>}
-            </div>
-          )}
-          </div>
-
-          <div className="min-w-0 space-y-4">
-
-          {data.available[sport] && (() => {
-            const counts = (vault.data?.vault ?? {}) as Partial<Record<VaultFloor, number>>;
-            const owned = [...VAULT_FLOORS].reverse().filter((f) => (counts[f] ?? 0) > 0);
-            if (!owned.length) return null;
-            return (
-              <section className="rounded-2xl border border-warning/40 bg-[radial-gradient(120%_90%_at_100%_0%,color-mix(in_oklab,var(--warning)_16%,transparent),transparent_60%)] bg-surface-1 p-3">
-                <div className="flex items-baseline justify-between">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-warning">Your Vault</p>
-                  <Link to="/points" search={{ tab: "levels" }} className="text-[11px] font-semibold text-muted-foreground">BB Level rewards</Link>
-                </div>
-                <ul className="mt-2 space-y-1.5">
-                  {owned.map((f) => (
-                    <li key={f} className="flex items-center justify-between gap-2 rounded-xl bg-background/50 px-2.5 py-2">
-                      <VaultPackChip floor={f} count={counts[f] ?? 0} />
-                      <Button type="button" size="sm" className="h-8 shrink-0" onClick={() => void openVault(f, sport, set)}>
-                        Open · {PACK_KIND_LABEL[sport]}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-1.5 text-[10px] text-muted-foreground">Free, never uses your daily pack. Pick NBA, Offense or Defense above first.</p>
-              </section>
-            );
-          })()}
-
-          <BoxShelf set={set} kind={sport} balance={data.balance} available={data.available[sport]} />
-
-          <div className="grid grid-cols-2 gap-2 text-[12px]">
-            <div className="rounded-xl bg-surface-2 p-2.5">
-              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" /> Guarantees</p>
-              <p className="mt-0.5 font-semibold">{pity.goldGuaranteed ? "Gold Foil+ guaranteed next pack" : `Gold Foil+ guaranteed in ${pity.goldIn} packs`}</p>
-              <p className="text-muted-foreground">{pity.foilGuaranteed ? "Holo+ guaranteed next pack" : "Holo+ within 3 packs"}</p>
-            </div>
-            <div className="rounded-xl bg-surface-2 p-2.5">
-              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><Sparkles className="h-3.5 w-3.5" /> Set Points</p>
-              <p className="mt-0.5 font-semibold">{data.setPoints.toLocaleString()}</p>
-              <p className="text-muted-foreground">{CRAFT_COST} makes a card you're missing</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" className="w-full" onClick={() => openRarityGuide()}><Gem className="h-4 w-4" /> How rare is each?</Button>
-            <Button type="button" variant="ghost" className="w-full" onClick={() => setOdds(true)}><Info className="h-4 w-4" /> Odds and rules</Button>
-          </div>
-          <TopPulls />
-          </div>
+        <div className="flex items-center justify-center gap-5 text-[12px] font-semibold text-muted-foreground">
+          <button type="button" onClick={() => openRarityGuide()} className="flex items-center gap-1"><Gem className="h-3.5 w-3.5" /> How rare is each?</button>
+          <button type="button" onClick={() => setOdds(true)} className="flex items-center gap-1"><Info className="h-3.5 w-3.5" /> Odds and rules</button>
         </div>
       )}
 
+      {user && <EarnPacks bonus={data.limits.bonus ?? 0} />}
+      {set && packType === "regular" && <TopPulls />}
+
       {data.next && set && (
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2/60 p-3">
-          <div className="w-14 shrink-0"><PackArt spec={packSpec(data.next, sport)} width={56} interactive={false} /></div>
+        <LedPanel className="flex items-center gap-3 p-3">
+          <div className="w-12 shrink-0"><PackArt spec={packSpec(data.next, sport)} width={48} interactive={false} /></div>
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Next set</p>
+            <Eyebrow>Next set · opens {new Date(`${data.next.startsOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</Eyebrow>
             <p className="font-display text-xl uppercase leading-none">{data.next.name}</p>
-            <p className="text-[12px] text-muted-foreground">Opens {new Date(`${data.next.startsOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</p>
           </div>
-        </div>
+        </LedPanel>
       )}
 
       <OddsSheet open={odds} onOpenChange={setOdds} />
