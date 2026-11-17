@@ -7598,6 +7598,7 @@ export type Database = {
           id: string
           juiced: boolean
           kind: string | null
+          launch: string | null
           league_id: string | null
           luck: number
           note: string
@@ -7617,6 +7618,7 @@ export type Database = {
           id?: string
           juiced?: boolean
           kind?: string | null
+          launch?: string | null
           league_id?: string | null
           luck?: number
           note?: string
@@ -7636,6 +7638,7 @@ export type Database = {
           id?: string
           juiced?: boolean
           kind?: string | null
+          launch?: string | null
           league_id?: string | null
           luck?: number
           note?: string
