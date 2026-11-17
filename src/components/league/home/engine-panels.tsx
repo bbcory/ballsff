@@ -350,7 +350,7 @@ export function EngineLeaguePulse() {
   return (
     <SectionCard
       title="League pulse"
-      eyebrow={week ? `Week ${week}` : ""}
+      eyebrow={week ? weekName(week) : ""}
       icon={Radio}
       action={
         <Link to="/scores" className="text-[11px] font-semibold uppercase tracking-widest text-primary">

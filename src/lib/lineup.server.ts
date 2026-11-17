@@ -1,3 +1,4 @@
+import { canonicalTeamCode } from "./nfl-team-codes";
 import { liveInjuryCode, situationalLiveProjection, LIVE_SCRIPT_LABEL } from "./live-projection";
 import { footballShareLeft } from "./win-probability";
 /**
@@ -663,7 +664,7 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     const pic = await playoffPicture(season).catch(() => null);
     if (pic && pic.out.size) {
       const mark = (p: PlayerRow | null | undefined) => {
-        const lost = p ? pic.out.get(p.nflTeam.toUpperCase()) : undefined;
+        const lost = p ? pic.out.get(canonicalTeamCode(p.nflTeam)) : undefined;
         if (p && lost !== undefined && lost < week) p.eliminated = true;
       };
       for (const sl of filled) mark(sl.player);

@@ -538,7 +538,7 @@ function MyTeamPage() {
                   kind: "team",
                   path: "/roster",
                   leagueId: activeLeagueId,
-                  kicker: `Week ${week ?? ""} · ${activeLeague?.name ?? "Fantasy"}`.trim(),
+                  kicker: `${week ? weekName(week) : ""} · ${activeLeague?.name ?? "Fantasy"}`.trim(),
                   title: teamName,
                   subtitle: editableTeam?.slogan || null,
                   stats: [
@@ -611,7 +611,7 @@ function MyTeamPage() {
                 <div className="flex h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="bg-primary transition-all" style={{ width: `${chance.mine}%` }} /></div>
               </Link>
             ) : (
-              <div className="text-center text-[10px] uppercase tracking-wider text-muted-foreground">{editingOther ? "Team total" : week !== currentWeek ? `Week ${week}` : "This week"}</div>
+              <div className="text-center text-[10px] uppercase tracking-wider text-muted-foreground">{editingOther ? "Team total" : week !== currentWeek ? weekName(week) : "This week"}</div>
             )}
             <div className="text-right">
               {oppSide ? (

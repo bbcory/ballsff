@@ -1,3 +1,4 @@
+import { canonicalTeamCode } from "./nfl-team-codes";
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues } from "./player-value.server";
 import { rankDraftPool } from "./draft-ranking";
@@ -62,7 +63,7 @@ export async function rankedNflDraftPool(leagueId: string): Promise<RankedDraftP
       const { normalizeGroup } = await import("./player-value.server");
       const starters: Record<string, number> = {};
       for (const sl of settings.slots) if (sl.slot !== "BN" && sl.slot !== "IR") starters[sl.slot] = (starters[sl.slot] ?? 0) + sl.count;
-      const ins = mapped.map((p) => ({ ...p, position: normalizeGroup(p.position), nflTeam: (p.nflTeam ?? "").toUpperCase() }));
+      const ins = mapped.map((p) => ({ ...p, position: normalizeGroup(p.position), nflTeam: canonicalTeamCode(p.nflTeam) }));
       return playoffBoard(ins, playoff.field, playoff.expected, { teamCount: settings.teamCount, starters }, playoff.out)
         .map((b, i) => ({ ...b.player, rank: i + 1, playoffGames: b.games, playoffSeed: b.seed, wildCardBye: b.wildCardBye }));
     }

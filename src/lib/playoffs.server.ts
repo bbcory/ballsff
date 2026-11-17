@@ -47,7 +47,15 @@ export function roundLabel(round: number, totalRounds: number) {
  * Snapshot the final regular-season order into playoff_seeds.
  * Safe to call more than once: existing seeds are kept unless force is set.
  */
+/** Playoff Leagues (playoff-league.server) seed and write their own bracket; the regular-season playoff code must never touch them. */
+async function isPlayoffLeague(leagueId: string) {
+  const { leagueFormatOf } = await import("./lineup.server");
+  return (await leagueFormatOf(leagueId)) === "playoff";
+}
+const PLAYOFF_LEAGUE_MSG = "Playoff Leagues build their bracket automatically.";
+
 export async function seedPlayoffs(leagueId: string, opts?: { force?: boolean }) {
+  if (await isPlayoffLeague(leagueId)) throw new Error(PLAYOFF_LEAGUE_MSG);
   const db = await admin();
   const { season } = await currentWeek();
   const { teams: fieldSize } = await playoffConfig(leagueId);
@@ -137,6 +145,7 @@ async function writeRound(
  * the seeds; later rounds come from the winners of the week before.
  */
 export async function buildPlayoffBracket(leagueId: string) {
+  if (await isPlayoffLeague(leagueId)) throw new Error(PLAYOFF_LEAGUE_MSG);
   const db = await admin();
   const { season, week: nowWeek } = await currentWeek();
   const cfg = await playoffConfig(leagueId);
@@ -344,6 +353,7 @@ export async function getProjectedBracket(leagueId: string) {
  * bracket and keep it moving as each playoff week finishes.
  */
 export async function maintainPlayoffs(leagueId: string) {
+  if (await isPlayoffLeague(leagueId)) return { skipped: true as const };
   const { week: nowWeek, season } = await currentWeek();
   const regular = await leagueWeeks(leagueId);
   if (nowWeek <= regular) return { skipped: true as const };

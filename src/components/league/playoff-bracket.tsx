@@ -102,3 +102,33 @@ export function PlayoffBracket({ leagueId }: { leagueId: string | null }) {
     </section>
   );
 }
+
+/**
+ * Matchup screen strip for a Playoff League: round, seeds, and for two-week
+ * rounds the running total across both weeks (the screen below shows one week).
+ */
+export function PlayoffLeagueMatchBanner({ leagueId, week, homeId }: { leagueId: string | null; week: number; homeId: string }) {
+  const q = useQuery(playoffBracketQuery(leagueId));
+  const v = q.data;
+  if (!v) return null;
+  const m = v.matchups.find((x) => x.weeks.includes(week as PlayoffWeek) && (x.home === homeId || x.away === homeId));
+  if (!m) return null;
+  const name = (id: string) => v.teams.find((t) => t.id === id)?.name ?? "Team";
+  const title = m.kind === "bracket" ? `${m.round} · #${m.homeSeed} vs #${m.awaySeed}` : m.round;
+  const two = m.weeks.length > 1;
+  const final = m.kind === "bracket" && m.round === "Championship";
+  const line = m.winner
+    ? `${name(m.winner)} ${m.kind === "consolation" ? "won" : final ? "won the title" : "moved on"}.`
+    : m.kind === "consolation" ? "For pride and the Most points race." : m.kind === "third" ? "Winner finishes third." : final ? "Winner takes the title." : "Win or go home.";
+  return (
+    <div className={`mb-2 overflow-hidden rounded-xl border ${final ? "border-primary/60 bg-primary/10" : "border-primary/30 bg-surface"} px-3 py-2 text-center`}>
+      <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-primary">{title}</p>
+      <p className="mt-0.5 text-[12px] font-semibold">{line}</p>
+      {two && (
+        <p className="mt-1 text-[12px] text-muted-foreground">
+          Two weeks ({weeksLabel(m.weeks)}). Total so far: {name(m.home)} <span className="num font-bold text-foreground">{m.homePoints.toFixed(1)}</span> · {name(m.away)} <span className="num font-bold text-foreground">{m.awayPoints.toFixed(1)}</span>
+        </p>
+      )}
+    </div>
+  );
+}

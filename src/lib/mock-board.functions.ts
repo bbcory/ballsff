@@ -125,9 +125,10 @@ async function playoffMockBoard(board: DraftBoardPlayer[], teamCount: number, sl
   if (pic.field.length !== 14) { await pl.syncPlayoffField(season).catch(() => null); pic = await pl.playoffPicture(season); }
   if (pic.field.length !== 14) throw new Error("The playoff picture isn't available right now. Try again in a bit.");
   const { playoffBoard } = await import("./playoff-league");
+  const { canonicalTeamCode } = await import("./nfl-team-codes");
   const starters: Record<string, number> = {};
   for (const sl of slots) if (sl.slot !== "BN" && sl.slot !== "IR") starters[sl.slot] = (starters[sl.slot] ?? 0) + sl.count;
-  const ranked = playoffBoard(board.map((p) => ({ ...p, outlook: p.proj })), pic.field, pic.expected, { teamCount, starters }, pic.out);
+  const ranked = playoffBoard(board.map((p) => ({ ...p, nflTeam: canonicalTeamCode(String(p.nflTeam ?? "")), outlook: p.proj })), pic.field, pic.expected, { teamCount, starters }, pic.out);
   return ranked.map((b, i) => {
     const rank = i + 1;
     const tier = rank <= teamCount ? 1 : rank <= teamCount * 3 ? 2 : rank <= teamCount * 7 ? 3 : 4;

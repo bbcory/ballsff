@@ -1,3 +1,4 @@
+import { canonicalTeamCode } from "./nfl-team-codes";
 import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat } from "./fantasy-sports";
 /**
  * League engine — our database is the only source of truth.
@@ -688,7 +689,7 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
     const alive = await import("./playoff-league.server").then((m) => m.playoffAliveTeams(leagueId)).catch(() => null);
     if (alive && players) {
       const owned = new Set((taken ?? []).map((r) => r.player_id as string));
-      players.splice(0, players.length, ...players.filter((p) => owned.has(p.id) || alive.has(String(p.nfl_team ?? "").toUpperCase())));
+      players.splice(0, players.length, ...players.filter((p) => owned.has(p.id) || alive.has(canonicalTeamCode(String(p.nfl_team ?? "")))));
     }
   }
   const ownerByPlayer = new Map((taken ?? []).map((r) => [r.player_id, r.team_id]));
@@ -986,7 +987,7 @@ export async function makePick(opts: {
     const { playoffPicture } = await import("./playoff-league.server");
     const { canAddPlayer } = await import("./playoff-league");
     const pic = await playoffPicture((await currentWeek()).season);
-    if (pic.field.length === 14 && !canAddPlayer(String(player.nfl_team ?? "").toUpperCase(), pic.field, pic.out)) throw new Error("Only players on NFL playoff teams still alive can be drafted.");
+    if (pic.field.length === 14 && !canAddPlayer(canonicalTeamCode(String(player.nfl_team ?? "")), pic.field, pic.out)) throw new Error("Only players on NFL playoff teams still alive can be drafted.");
   }
   // The slot's owner is the source of truth; recount for it if the draft row disagreed.
   let counts = countsNow;

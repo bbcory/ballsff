@@ -76,8 +76,8 @@ export async function playoffGames(season: number): Promise<NflPlayoffGame[]> {
     .eq("season", season).in("week", [...PLAYOFF_WEEKS]);
   return ((data ?? []) as any[]).map((g) => ({
     week: g.week as PlayoffWeek,
-    home: String(g.home_team),
-    away: String(g.away_team),
+    home: canonicalTeamCode(String(g.home_team)),
+    away: canonicalTeamCode(String(g.away_team)),
     homeScore: g.status === "post" ? Number(g.home_score ?? 0) : null,
     awayScore: g.status === "post" ? Number(g.away_score ?? 0) : null,
   }));
@@ -511,7 +511,7 @@ export async function assertPlayoffAddable(leagueId: string, playerId: string) {
   const { data: p } = await db.from("nfl_players").select("nfl_team").eq("id", playerId).maybeSingle();
   const pic = await playoffPicture((await currentWeek()).season);
   const { canAddPlayer } = await import("./playoff-league");
-  if (pic.field.length === 14 && !canAddPlayer(String(p?.nfl_team ?? "").toUpperCase(), pic.field, pic.out)) throw new Error("In a Playoff League you can only add players whose team is still alive in the NFL playoffs.");
+  if (pic.field.length === 14 && !canAddPlayer(canonicalTeamCode(String(p?.nfl_team ?? "")), pic.field, pic.out)) throw new Error("In a Playoff League you can only add players whose team is still alive in the NFL playoffs.");
 }
 
 /** Teams still alive (or every team before the field is set), for filtering pickup lists. Null = not a Playoff League. */

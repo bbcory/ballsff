@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { PageHeader } from "@/components/league/page-header";
 import { useActiveLeague } from "@/lib/active-league";
+import { PlayoffBracket } from "@/components/league/playoff-bracket";
 import { leagueBundleQuery, leaguePlayoffsQuery, projectedBracketQuery } from "@/lib/engine-queries";
 import { rebuildPlayoffBracket } from "@/lib/engine.functions";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/_league/playoffs")({
 });
 
 function PlayoffsPage() {
-  const { activeLeagueId: leagueId } = useActiveLeague();
+  const { activeLeagueId: leagueId, activeLeague } = useActiveLeague();
   const qc = useQueryClient();
   const bundle = useQuery(leagueBundleQuery(leagueId));
   const playoffs = useQuery(leaguePlayoffsQuery(leagueId));
@@ -55,6 +56,15 @@ function PlayoffsPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (activeLeague?.isPlayoff) {
+    return (
+      <>
+        <PageHeader eyebrow="Postseason" title="Playoffs" />
+        <PlayoffBracket leagueId={leagueId} />
+      </>
+    );
   }
 
   if (!leagueId) {

@@ -1,5 +1,7 @@
+import { weekName } from "@/lib/week-label";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PlayoffMatchBanner } from "@/components/league/playoff-mode";
+import { PlayoffLeagueMatchBanner } from "@/components/league/playoff-bracket";
 import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/points-breakdown";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -187,7 +189,11 @@ function MatchupDetail() {
 
   return (
     <div className={`pb-4 ${premium ? "[&_[data-matchup-top]]:mb-0 [&_[data-matchup-top]]:rounded-b-none [&_[data-matchup-top]]:border-b-0 [&_[data-matchup-scores]]:rounded-t-none [&_[data-matchup-scores]]:border-t-0" : ""}`}>
-      <PlayoffMatchBanner leagueId={activeLeagueId} week={week} homeId={home} myTeamId={myTeamId} />
+      {activeLeague?.isPlayoff ? (
+        <PlayoffLeagueMatchBanner leagueId={activeLeagueId} week={week} homeId={home} />
+      ) : (
+        <PlayoffMatchBanner leagueId={activeLeagueId} week={week} homeId={home} myTeamId={myTeamId} />
+      )}
       <GamePager
         index={pager.index}
         total={pager.total}
@@ -230,7 +236,7 @@ function MatchupDetail() {
                     const final = leftPlay.live + leftPlay.left + rightPlay.live + rightPlay.left === 0;
                     const f1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
                     void import("@/lib/finale-card").then((m) => m.shareFinaleCard({
-                      kicker: `Week ${week} · ${activeLeague?.name ?? "Fantasy"}`,
+                      kicker: `${weekName(week)} · ${activeLeague?.name ?? "Fantasy"}`,
                       title: `${leftName} vs ${rightName}`,
                       big: `${f1(ls)}–${f1(rs)}`,
                       bigLabel: final ? (ls > rs ? `${leftName} wins` : rs > ls ? `${rightName} wins` : "Tie game") : `Live · ${leftPlay.live + rightPlay.live} playing, ${leftPlay.left + rightPlay.left} to go`,
@@ -264,7 +270,7 @@ function MatchupDetail() {
                       kind: "matchup",
                       path: `/scores/${weekParam}/${home}`,
                       leagueId: activeLeagueId,
-                      kicker: `Week ${week} · ${activeLeague?.name ?? "Fantasy"}`,
+                      kicker: `${weekName(week)} · ${activeLeague?.name ?? "Fantasy"}`,
                       title: `${leftName} ${f1(ls)}, ${rightName} ${f1(rs)}`,
                       sides: [
                         { name: leftName, score: f1(ls), sub: final ? null : lp != null ? `Proj ${f1(lp)}` : null, win: final && ls > rs },
