@@ -56,7 +56,7 @@ function flameTone(streak: number) {
   return streak >= 50 ? "g-accent-2" : streak >= 25 ? "g-good" : streak >= 10 ? "g-near" : streak >= 5 ? "g-accent" : "g-dim";
 }
 
-function FaceOff({ index, sport, stat, scope, info, onAgain }: { index: PackIndex; sport: GameSport; stat: string; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+export function FaceOff({ index, sport, stat, scope, info, onAgain }: { index: PackIndex; sport: GameSport; stat: string; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
   const seq = useMemo(() => higherSequence(index, info.seed, stat, 80, scope), [index, info.seed, stat, scope]);
   const pack = statPacks(sport).find((p) => p.key === stat)!;
   const [calls, setCalls] = useSaved<Call[]>(info.key, () => []);

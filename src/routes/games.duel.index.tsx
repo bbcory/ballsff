@@ -120,6 +120,14 @@ function DuelHome() {
           </button>
         </div>
 
+        <Link to="/games/play" search={{ kind: undefined, code: undefined }} className="flex items-center justify-between g-panel-2 p-3">
+          <span>
+            <span className="block font-display text-lg">More 1v1 games</span>
+            <span className="text-[11px] g-dim">Spin Draft, Mystery Player, Higher or Lower and Grid head to head, plus rooms up to 8.</span>
+          </span>
+          <ChevronRight className="h-5 w-5 g-dim" />
+        </Link>
+
         <div className="g-panel flex gap-2 p-3">
           <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Invite code" className="h-11 flex-1 rounded-xl g-panel-2 px-3 font-display text-xl tracking-widest" />
           <button type="button" className="g-btn !min-h-11" disabled={code.trim().length < 4 || join.isPending} onClick={() => join.mutate()}>

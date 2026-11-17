@@ -46,13 +46,13 @@ export function MysteryGame({ index, sport, mode }: { index: PackIndex; sport: G
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <Case key={info.key} index={index} sport={sport} pool={mode === "daily" ? "all" : pool} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <MysteryCase key={info.key} index={index} sport={sport} pool={mode === "daily" ? "all" : pool} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
 }
 
-function Case({ index, sport, pool, info, onAgain }: { index: PackIndex; sport: GameSport; pool: MysteryPool; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+export function MysteryCase({ index, sport, pool, info, onAgain }: { index: PackIndex; sport: GameSport; pool: MysteryPool; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
   const target = useMemo(() => mysteryTarget(index, info.seed, pool), [index, info.seed, pool]);
   const hints = useMemo(() => mysteryHints(index, target), [index, target]);
   const [guesses, setGuesses] = useSaved<number[]>(info.key, () => []);

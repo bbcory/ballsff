@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Check, ChevronRight, Clock, Lock, Swords, Trophy } from "lucide-react";
+import { Award, Check, ChevronRight, Clock, Lock, Swords, Trophy, Users } from "lucide-react";
 import { CAREER_SPORTS } from "@/lib/games/career/career";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -137,6 +137,24 @@ function GamesHome() {
           </span>
         </Link>
       )}
+
+      {/* Multiplayer + Spin Draft */}
+      <div className="mt-5 grid grid-cols-2 gap-2.5">
+        <Link to="/games/spin" onClick={() => sfx("tap")} className="g-rise col-span-2 block overflow-hidden rounded-[1.2rem] border border-[color:var(--ga)]/60 p-4" style={{ background: "linear-gradient(135deg, color-mix(in oklch, var(--gb) 35%, var(--g-bg)), var(--g-bg) 75%)" }}>
+          <span className="g-chip">New · NFL</span>
+          <p className="mt-2 g-title text-4xl g-chrome">Spin Draft</p>
+          <p className="mt-1 text-[13px] leading-snug g-dim">A random team and season every round. Draft a fantasy team with the stats hidden, then see who really scored. Solo, 1v1 or rooms up to 8.</p>
+          <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-bold" style={{ color: "var(--ga)" }}>Spin <ChevronRight className="h-4 w-4" /></span>
+        </Link>
+        <Link to="/games/play" search={{ kind: undefined, code: undefined }} onClick={() => sfx("tap")} className="g-rise col-span-2 flex items-center gap-3 g-panel p-4">
+          <Users className="h-8 w-8 g-accent" />
+          <div className="flex-1">
+            <p className="g-title text-2xl">Multiplayer</p>
+            <p className="text-[12px] g-dim">Spin Draft rooms and head-to-head Mystery Player, Higher or Lower and Grid. Quick match, friends or league mates.</p>
+          </div>
+          <ChevronRight className="h-5 w-5 g-dim" />
+        </Link>
+      </div>
 
       {/* Shelf */}
       <section className="mt-5">
