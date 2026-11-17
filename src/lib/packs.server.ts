@@ -47,7 +47,8 @@ import {
   type SetDesign,
   type StampKey,
 } from "./packs";
-import { CARD_SPORTS, isPrimetime, type CardSport } from "./cards";
+import { CARD_SPORTS, isPrimetime, tierFor, type CardSport } from "./cards";
+import { PLAYER_PACK_LUCK } from "./card-pay";
 import type { VaultFloor } from "./points";
 import { distinctForCollection } from "./card-trade";
 import {
@@ -1292,7 +1293,16 @@ export async function openPack(
   // A Vault or gift floor raises the best card; with an admin boost, the higher floor wins.
   const floor: Finish | null = higherFloor(higherFloor(opts.floor ?? null, covered?.floor ?? null), gift?.floor ?? null);
   // A gift box can carry juiced odds of its own; other gifts open at normal odds.
-  const luck = gift ? Math.min(10, Math.max(1, gift.luck ?? 1)) : combinedLuck(cfg.luck, covered?.luck ?? 1);
+  // Tier perk: an Emerald+ Player Card makes his own Player packs luckier (card-pay.ts PLAYER_PACK_LUCK).
+  let ownLuck = 1;
+  if (type === "player" && !gift && target) {
+    const { data: mine } = await db.from("user_cards").select("xp").eq("user_id", userId).eq("sport", sport).eq("athlete_id", target).maybeSingle();
+    if (mine) {
+      const extra = (await collectionXpFor(db, sport, [{ user_id: userId, athlete_id: target }]).catch(() => new Map<string, number>())).get(`${userId}:${target}`) ?? 0;
+      ownLuck = PLAYER_PACK_LUCK[tierFor(Number(mine.xp ?? 0) + extra)] ?? 1;
+    }
+  }
+  const luck = gift ? Math.min(10, Math.max(1, gift.luck ?? 1)) : combinedLuck(cfg.luck, (covered?.luck ?? 1) * ownLuck);
   const odds = luck > 1 || floor ? { luck, floor, inserts: covered?.inserts ?? 1 } : null;
   // Packs that don't count toward the guarantees can't trigger them either (gifts never do).
   const pity = cfg.pity && !gift ? { sinceFoil: Number(s?.packs_since_foil ?? 0), sinceGold: Number(s?.packs_since_gold ?? 0) } : { sinceFoil: 0, sinceGold: 0 };

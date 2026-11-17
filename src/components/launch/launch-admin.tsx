@@ -96,7 +96,7 @@ function LaunchAdminSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             {q.data?.ready && !q.data.setLive && <p className="rounded-xl bg-warning/10 p-3 text-[12px] text-warning">No card set is live, so the box can't be filled. The pop-up shows without the gift until a set is live.</p>}
             {def.id === "cards3" && (
               <p className="rounded-xl bg-surface-2 p-3 text-[12px] text-muted-foreground">
-                The pop-up shows the Cards 3.0 look. Members don't have Cards 3.0 yet, so keep this off until you release it. Claiming in Preview gives you a real box (once).
+                The pop-up walks through what's new (Player Cards earning BB Points, tiers, the new packs, the five tabs), then the gifts. Switching it live also gives everyone a second free Player Card (two in total), for good. Claiming in Preview gives you a real box (once); the second free card only unlocks once it's live.
               </p>
             )}
           </div>

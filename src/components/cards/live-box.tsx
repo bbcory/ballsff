@@ -10,7 +10,9 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BOX_D, BOX_H, BOX_W, drawBoxFace, drawPackPrint, PACK_PH, PACK_PW, type BoxArtSpec, type BoxFace } from "@/lib/card-print";
+import { drawBoxFace3, drawPackPrint3, PACK3_H, PACK3_W } from "@/lib/card-print3";
 import { PACK_CLIP } from "./live-pack";
+import { useCards3 } from "./use-cards3";
 
 const FACE_SIZE: Record<BoxFace, [number, number]> = {
   front: [BOX_W, BOX_H],
@@ -24,7 +26,9 @@ const faceCache = new Map<string, string>();
 
 /** Printed faces as image URLs, drawn once per spec (and cached for the session). */
 export function useBoxFaces(spec: BoxArtSpec, pxWidth: number) {
-  const key = JSON.stringify(spec);
+  // Cards 3.0: the same box print as the 3D box on the stage (card-print3 drawBoxFace3; same face sizes).
+  const v3 = useCards3();
+  const key = `${v3 ? "v3:" : ""}${JSON.stringify(spec)}`;
   const scale = Math.min(1, Math.max(0.45, (pxWidth * Math.min(2, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1)) / BOX_W));
   const [faces, setFaces] = useState<Partial<Record<BoxFace, string>>>(() => {
     const out: Partial<Record<BoxFace, string>> = {};
@@ -46,8 +50,9 @@ export function useBoxFaces(spec: BoxArtSpec, pxWidth: number) {
           const g = c.getContext("2d");
           if (!g) continue;
           g.scale(scale, scale);
-          drawBoxFace(g, spec, f);
-          url = c.toDataURL("image/jpeg", 0.9);
+          if (v3) drawBoxFace3(g, { ...spec, hitLabel: spec.hitLabel ?? "" }, f);
+          else drawBoxFace(g, spec, f);
+          url = c.toDataURL("image/jpeg", 0.92);
           faceCache.set(ck, url);
         }
         out[f] = url;
@@ -63,7 +68,8 @@ const packThumbCache = new Map<string, string>();
 
 /** A sealed pack drawn once to an image (the pack's print, crimps and gloss) — cheap enough for a box of 20. */
 export function PackThumb({ spec, width, className = "", style }: { spec: BoxArtSpec; width: number; className?: string; style?: CSSProperties }) {
-  const key = `${spec.design}:${spec.setName}:${spec.setNumber}:${spec.kind ?? spec.sport}`;
+  const v3 = useCards3();
+  const key = `${v3 ? "v3:" : ""}${spec.design}:${spec.setName}:${spec.setNumber}:${spec.kind ?? spec.sport}`;
   const [url, setUrl] = useState(() => packThumbCache.get(key) ?? null);
   useEffect(() => {
     if (url) return;
@@ -72,11 +78,12 @@ export function PackThumb({ spec, width, className = "", style }: { spec: BoxArt
       try { await document.fonts?.ready; } catch { /* draw anyway */ }
       const c = document.createElement("canvas");
       const k = 0.36;
-      c.width = Math.round(PACK_PW * k); c.height = Math.round(PACK_PH * k);
+      c.width = Math.round((v3 ? PACK3_W : PACK_PW) * k); c.height = Math.round((v3 ? PACK3_H : PACK_PH) * k);
       const g = c.getContext("2d");
       if (!g) return;
       g.scale(k, k);
-      drawPackPrint(g, spec);
+      if (v3) drawPackPrint3(g, spec);
+      else drawPackPrint(g, spec);
       const u = c.toDataURL("image/jpeg", 0.88);
       packThumbCache.set(key, u);
       if (!cancelled) setUrl(u);
@@ -94,16 +101,20 @@ export function PackThumb({ spec, width, className = "", style }: { spec: BoxArt
 }
 
 /** Sheen + edge falloff on a face, driven by the tilt variables (--tx/--ty on the box). */
-function FaceLight({ angle = 115 }: { angle?: number }) {
+function FaceLight({ angle = 115, shade = 0 }: { angle?: number; shade?: number }) {
   return (
     <>
+      {/* a narrow, bright reflection of the key light that slides with the tilt (gloss board, not haze) */}
       <div className="pointer-events-none absolute inset-0" style={{
-        background: `linear-gradient(${angle}deg, transparent 30%, rgba(255,255,255,.34) 45%, rgba(255,240,200,.18) 52%, transparent 66%)`,
+        background: `linear-gradient(${angle}deg, transparent 40%, rgba(255,255,255,.26) 47%, rgba(255,255,255,.08) 51%, transparent 57%)`,
         backgroundSize: "260% 260%",
         backgroundPosition: "calc(50% + var(--tx, 0) * 80%) calc(50% - var(--ty, 0) * 60%)",
         mixBlendMode: "screen",
       }} />
-      <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,.12), inset 0 0 40px rgba(0,0,0,.35)" }} />
+      {/* light falls off toward the bottom, like a box under a lamp */}
+      <div className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(180deg, rgba(255,255,255,.06), transparent 35%, rgba(0,0,0,${0.28 + shade}) 100%)`, mixBlendMode: "multiply" }} />
+      {/* crisp card-stock edges */}
+      <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.08), inset 0 -10px 18px -10px rgba(0,0,0,.6)" }} />
     </>
   );
 }
@@ -113,7 +124,7 @@ function Wrap({ on }: { on: number }) {
   if (on <= 0) return null;
   return (
     <div className="pointer-events-none absolute inset-0" style={{ opacity: on, transition: "opacity 300ms ease" }}>
-      <div className="absolute inset-0" style={{ background: "linear-gradient(160deg, rgba(255,255,255,.18), rgba(255,255,255,.02) 40%, rgba(255,255,255,.12) 75%, rgba(255,255,255,.03))" }} />
+      <div className="absolute inset-0" style={{ background: "linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,0) 35%, rgba(255,255,255,.07) 75%, rgba(255,255,255,0))" }} />
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 64" preserveAspectRatio="none" style={{ mixBlendMode: "screen", opacity: 0.55 }}>
         <path d="M0 6 L22 12 L40 4 L63 10 L100 3" stroke="rgba(255,255,255,.6)" strokeWidth=".35" fill="none" />
         <path d="M0 58 L18 52 L37 60 L58 54 L81 61 L100 55" stroke="rgba(255,255,255,.5)" strokeWidth=".3" fill="none" />
@@ -122,7 +133,7 @@ function Wrap({ on }: { on: number }) {
         <path d="M30 18 L48 26 L70 20" stroke="rgba(255,255,255,.22)" strokeWidth=".2" fill="none" />
       </svg>
       <div className="absolute inset-0" style={{
-        background: "linear-gradient(105deg, transparent 38%, rgba(255,150,220,.16) 46%, rgba(150,220,255,.18) 52%, rgba(255,240,170,.14) 58%, transparent 66%)",
+        background: "linear-gradient(105deg, transparent 42%, rgba(255,150,220,.08) 47%, rgba(150,220,255,.1) 52%, rgba(255,240,170,.08) 57%, transparent 62%)",
         backgroundSize: "240% 240%",
         backgroundPosition: "calc(50% - var(--tx, 0) * 90%) calc(50% + var(--ty, 0) * 50%)",
         mixBlendMode: "color-dodge",
@@ -179,13 +190,13 @@ export function Box3D({ spec, width, rx, ry, lid = 0, wrap = 0, glow = null, chi
       {/* outer faces */}
       <div style={face({ width: W, height: H, left: 0, top: 0, transform: `translateZ(${D / 2}px)`, ...bg("front") })}><FaceLight /><Wrap on={wrap} /></div>
       <div style={face({ width: W, height: H, left: 0, top: 0, transform: `rotateY(180deg) translateZ(${D / 2}px)`, ...bg("back") })}><FaceLight angle={65} /><Wrap on={wrap} /></div>
-      <div style={face({ width: D, height: H, left: (W - D) / 2, top: 0, transform: `rotateY(90deg) translateZ(${W / 2}px)`, ...bg("side"), filter: "brightness(.82)" })}><FaceLight angle={95} /><Wrap on={wrap} /></div>
-      <div style={face({ width: D, height: H, left: (W - D) / 2, top: 0, transform: `rotateY(-90deg) translateZ(${W / 2}px)`, ...bg("side"), filter: "brightness(.7)" })}><FaceLight angle={95} /><Wrap on={wrap} /></div>
+      <div style={face({ width: D, height: H, left: (W - D) / 2, top: 0, transform: `rotateY(90deg) translateZ(${W / 2}px)`, ...bg("side"), filter: "brightness(.78) contrast(1.05)" })}><FaceLight angle={95} shade={0.12} /><Wrap on={wrap} /></div>
+      <div style={face({ width: D, height: H, left: (W - D) / 2, top: 0, transform: `rotateY(-90deg) translateZ(${W / 2}px)`, ...bg("side"), filter: "brightness(.62) contrast(1.05)" })}><FaceLight angle={95} shade={0.2} /><Wrap on={wrap} /></div>
       <div style={face({ width: W, height: D, left: 0, top: (H - D) / 2, transform: `rotateX(-90deg) translateZ(${H / 2}px)`, background: "#050608" })} />
 
       {/* the lid: art on top, a printed underside, hinged on the back edge */}
       <div style={{ position: "absolute", width: W, height: D, left: 0, top: (H - D) / 2, transformStyle: "preserve-3d", transform: `translate3d(0, ${-H / 2}px, ${-D / 2}px) rotateX(${lidDeg}deg) translate3d(0, ${D / 2}px, 0)`, transition: t }}>
-        <div style={face({ inset: 0, ...bg("lid"), filter: "brightness(1.08)" })}><FaceLight angle={140} /><Wrap on={wrap} /></div>
+        <div style={face({ inset: 0, ...bg("lid"), filter: "brightness(1.12) contrast(1.04)" })}><FaceLight angle={140} shade={-0.2} /><Wrap on={wrap} /></div>
         <div style={face({ inset: 0, transform: "rotateX(180deg)", background: `radial-gradient(ellipse at 50% 60%, ${spec.setColor}44, #0b0c11 70%)` })}>
           <div className="absolute inset-[8%] flex items-center justify-center rounded-lg border" style={{ borderColor: `${spec.setColor}88` }}>
             <span className="font-display text-[11px] uppercase tracking-[0.4em]" style={{ color: "#e7c778", fontSize: Math.max(9, W * 0.05) }}>Pull a pack</span>

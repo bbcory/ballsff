@@ -1,7 +1,7 @@
 /**
  * The launch pop-up (mounted in __root). When the site admin switches a launch
- * live (Cards → Packs → Launch), everyone sees it once: a short showcase, then
- * the free box to claim. "Later"/"Not now" hides it on that device; the Packs
+ * live (Cards → Packs → Launch), everyone sees it once: a short walkthrough (what's new, Player Card
+ * pay, tiers, packs, the five tabs), then the gifts: the free box and the free Player Cards. "Later"/"Not now" hides it on that device; the Packs
  * tab keeps a claim banner until the box is claimed. The admin can preview it
  * any time without it being live. The screens load only when it opens.
  */
@@ -115,7 +115,9 @@ export function LaunchPopup() {
           onClaim={() => void claim()}
           onOpenBox={(b) => { setForced(null); setOpening(b); }}
           onLater={close}
-          onGoToCards={() => { close(); void navigate({ to: "/cards", search: { view: "packs", u: undefined } }); }}
+          onGoToCards={() => { close(); void navigate({ to: "/cards", search: { view: "home", u: undefined } }); }}
+          freeCards={data.freeCards ?? 0}
+          onPickPlayers={() => { close(); void navigate({ to: "/cards", search: { view: "players", u: undefined } }); }}
         />
       </Suspense>
     </div>,

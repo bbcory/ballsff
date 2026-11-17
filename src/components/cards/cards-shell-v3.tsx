@@ -1,15 +1,13 @@
 /**
  * The Cards 3.0 section frame (preview: site admin with the Look Lab switch on).
- * Five fixed tabs at the bottom instead of seven that scroll sideways, so
- * Moments can't sit off screen; the collection screens (Player Cards, Set
- * Cards, Add a player, Rankings) share one Collection tab; sound, motion and
+ * Five fixed tabs at the bottom (Home, Players, Packs, Binder, Trades); sound, motion and
  * help sit behind two header buttons, so each screen starts right under the
  * header. Every screen inside is the same component the current section uses.
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, Coins, Gem, HelpCircle, Home, Layers, Package, Settings2 } from "lucide-react";
+import { ArrowLeftRight, Coins, HelpCircle, Home, Layers, Package, Settings2, UserRound } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { PageTransition } from "@/components/page-transition";
@@ -23,31 +21,41 @@ import { openCardsIntro } from "./cards-intro";
 import { roomSupported } from "./room/room-lazy";
 import { CardControls, type CardView } from "./cards-shell";
 import { RarityGuideHost } from "./rarity-guide";
+import { CardPayGuideHost } from "./player-hub";
 import { TopPullAlerts } from "./top-pulls";
 import { TradeBuilderHost } from "./trades/trade-builder";
 import { TradeDetailHost } from "./trades/trade-detail";
 
 export { useCards3 } from "./use-cards3";
 
-type Tab = "home" | "packs" | "collection" | "moments" | "trades";
-const TAB_VIEW: Record<Tab, CardView> = { home: "home", packs: "packs", collection: "locker", moments: "drops", trades: "trades" };
-const TAB_LABEL: Record<Tab, string> = { home: "Home", packs: "Packs", collection: "Collection", moments: "Moments", trades: "Trades" };
-const TAB_ICON: Record<Tab, typeof Home> = { home: Home, packs: Package, collection: Layers, moments: Gem, trades: ArrowLeftRight };
-const TABS: Tab[] = ["home", "packs", "collection", "moments", "trades"];
-const COLLECTION: Array<{ view: CardView; label: string }> = [
-  { view: "locker", label: "Player Cards" },
-  { view: "binder", label: "Set Cards" },
-  { view: "players", label: "Add a player" },
-  { view: "rankings", label: "Rankings" },
-];
+/**
+ * Five tabs. Player Cards get their own tab right after Home (they earn BB
+ * Points now); Set Cards, Moments and Rankings share Binder.
+ */
+type Tab = "home" | "players" | "packs" | "binder" | "trades";
+const TAB_VIEW: Record<Tab, CardView> = { home: "home", players: "locker", packs: "packs", binder: "binder", trades: "trades" };
+const TAB_LABEL: Record<Tab, string> = { home: "Home", players: "Players", packs: "Packs", binder: "Binder", trades: "Trades" };
+const TAB_ICON: Record<Tab, typeof Home> = { home: Home, players: UserRound, packs: Package, binder: Layers, trades: ArrowLeftRight };
+const TABS: Tab[] = ["home", "players", "packs", "binder", "trades"];
+const SUBNAV: Partial<Record<Tab, Array<{ view: CardView; label: string }>>> = {
+  players: [
+    { view: "locker", label: "My Players" },
+    { view: "players", label: "Get a player" },
+  ],
+  binder: [
+    { view: "binder", label: "Set Cards" },
+    { view: "drops", label: "Moments" },
+    { view: "rankings", label: "Rankings" },
+  ],
+};
 
 function tabFor(view: CardView | null): Tab | null {
   if (!view) return null;
   if (view === "home") return "home";
   if (view === "packs") return "packs";
-  if (view === "drops") return "moments";
   if (view === "trades") return "trades";
-  return "collection";
+  if (view === "locker" || view === "players") return "players";
+  return "binder";
 }
 
 export function CardsShellV3({ view, title, children, tabs = true }: { view: CardView | null; title?: string; children: ReactNode; tabs?: boolean }) {
@@ -110,14 +118,18 @@ export function CardsShellV3({ view, title, children, tabs = true }: { view: Car
               <button type="button" onClick={openCardsIntro} aria-label="How cards work" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2/80 text-muted-foreground"><HelpCircle className="h-4 w-4" /></button>
               <button type="button" onClick={() => setSettings(true)} aria-label="Card settings" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2/80 text-muted-foreground"><Settings2 className="h-4 w-4" /></button>
             </header>
-            {tab === "collection" && (
-              <nav aria-label="Collection" className="mb-3 grid grid-cols-4 gap-1 rounded-full bg-background/60 p-1 ring-1 ring-inset ring-border/70">
-                {COLLECTION.map((c) => (
-                  <Link key={c.view} to="/cards" search={{ view: c.view, u: undefined }} replace className={`flex h-8 items-center justify-center rounded-full px-1 text-center text-[10.5px] font-bold uppercase leading-none tracking-wide ${view === c.view ? "bg-foreground text-background" : "text-muted-foreground"}`} style={view === c.view ? { boxShadow: `0 0 14px -2px color-mix(in oklab, ${color} 70%, transparent)` } : undefined}>{c.label}</Link>
+            {tab && SUBNAV[tab] && (
+              <nav aria-label={TAB_LABEL[tab]} className="mb-3 flex gap-1 rounded-full bg-background/60 p-1 ring-1 ring-inset ring-border/70">
+                {SUBNAV[tab]!.map((c) => (
+                  <Link key={c.view} to="/cards" search={{ view: c.view, u: undefined }} replace className={`relative flex h-8 flex-1 items-center justify-center rounded-full px-1 text-center text-[11px] font-bold uppercase leading-none tracking-wide ${view === c.view ? "bg-foreground text-background" : "text-muted-foreground"}`} style={view === c.view ? { boxShadow: `0 0 14px -2px color-mix(in oklab, ${color} 70%, transparent)` } : undefined}>
+                    {c.label}
+                    {c.view === "drops" && liveDrops > 0 && <span aria-hidden className="ml-1 h-1.5 w-1.5 rounded-full bg-primary bb-pulse" />}
+                  </Link>
                 ))}
               </nav>
             )}
             <RarityGuideHost set={set} />
+            <CardPayGuideHost />
             <TopPullAlerts />
           </>
         )}
@@ -140,7 +152,7 @@ export function CardsShellV3({ view, title, children, tabs = true }: { view: Car
                   <span className="relative">
                     <Icon className="h-5 w-5" style={active ? { color, filter: `drop-shadow(0 0 6px color-mix(in oklab, ${color} 60%, transparent))` } : undefined} />
                     {t === "packs" && badge.data?.ready && <span aria-hidden className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-primary bb-pulse" />}
-                    {t === "moments" && liveDrops > 0 && <span aria-hidden className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-primary bb-pulse" />}
+                    {t === "binder" && liveDrops > 0 && <span aria-hidden className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-primary bb-pulse" />}
                     {t === "trades" && incoming > 0 && <span className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] leading-4 text-primary-foreground">{incoming}</span>}
                   </span>
                   {TAB_LABEL[t]}

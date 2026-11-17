@@ -409,6 +409,7 @@ const LABELS: Record<string, string> = {
   weekly_bonus: "Weekly challenge bonus",
   live_watch: "Followed a live game",
   card_payback: "Player Card big game",
+  card_pay: "Player Card games",
   level_reward: "Level reward",
   relaunch_gift: "BB Points relaunch gift",
   first_play_of_day: "First pick of the day",
@@ -440,7 +441,7 @@ export function pointsReasonLabel(reason: string): string {
 export function pointsReasonGroup(reason: string): "fantasy" | "daily" | "cards" | "live" | "other" {
   if (reason.startsWith("fantasy_") || reason.startsWith("Superlative")) return "fantasy";
   if (["daily_streak", "streak_bonus", "challenge", "challenge_sweep", "weekly_bonus", "scores_checkin", "level_reward", "relaunch_gift"].includes(reason)) return "daily";
-  if (["card_buy", "moment_claim", "pack_open", "pack_box", "card_payback"].includes(reason)) return "cards";
+  if (["card_buy", "moment_claim", "pack_open", "pack_box", "card_payback", "card_pay"].includes(reason)) return "cards";
   if (reason === "live_watch" || reason.startsWith("Live Pick")) return "live";
   return "other";
 }
@@ -498,7 +499,7 @@ export const EARN_GUIDE: { group: string; rows: [string, string][] }[] = [
     rows: [
       ["League champion", `${EARN.fantasyTitle.toLocaleString("en-US")} (football)`],
       ["Season superlative", `${EARN.superlativeSeason}`],
-      ["Player Card big game", "15 at BB Score 85 · 20 at 90 · 30 at 95"],
+      ["Your Player Cards' games", "Every card earns from each of its player's games (about 22 for a star NFL game, 5 for an NBA game), × its tier: Bronze 1x up to Eclipse 5x. Big games add 15/20/30 first. Up to 1,000 a day"],
       ["Log a game in Stubs", `${EARN.stub} · +${EARN.stubLive} if you checked in at the game`],
       ["Level up", "Points, bonus packs, guaranteed Vault packs, Set Points, level-only items and daily pack perks — see the Levels tab"],
     ],

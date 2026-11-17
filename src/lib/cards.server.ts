@@ -168,29 +168,116 @@ export async function awardCardXp(dates: string[]) {
     const spent = [...multi.entries()].filter(([key]) => appliedKeys.has(key.split(":")[0]!)).flatMap(([, v]) => v.ids);
     await markMultipliersUsed(db, spent).catch((e) => console.error("[cards] multipliers used", e));
     await notifyLevelUps(db, sport, cards, applied).catch((e) => console.error("[cards] level-up alerts", e));
-    await payCardBigGames(db, cards, rows, applied).catch((e) => console.error("[cards] big-game points", e));
+    await payCardGames(db, sport, cards, rows, applied).catch((e) => console.error("[cards] card pay", e));
   }
   return out;
 }
 
-/** BB Points for owners when a card's player posts an 85+ BB Score game (once per card + game, only games newly applied). */
-async function payCardBigGames(
+/**
+ * Card Pay (card-pay.ts): every card whose game was newly applied earns BB Points
+ * from that game's BB Score × its tier multiplier (tier before the game, Set
+ * Card collection XP included), once per card + game, under the daily cap.
+ * card_pay_award (0249) is the guard; before 0249 the old big-game payout runs.
+ */
+async function payCardGames(
   db: any,
-  cards: Array<{ id: string; user_id: string }>,
+  sport: CardSport,
+  cards: Array<{ id: string; user_id: string; athlete_id: string }>,
   rows: Array<{ card_id: string; game_id: string; bb_score: number }>,
-  applied: Array<{ card_id: string }>,
+  applied: Array<{ card_id: string; before: number; after: number }>,
 ) {
-  const { cardPayback } = await import("./points");
-  const { awardOnce } = await import("./points.server");
-  const owner = new Map(cards.map((c) => [c.id, c.user_id]));
-  const done = new Set(applied.map((a) => a.card_id));
+  if (!applied.length) return;
+  const { cardGamePay, normalizeCardPay } = await import("./card-pay");
+  const { data: cfg } = await db.from("site_settings").select("value").eq("key", "card_pay").maybeSingle();
+  const settings = normalizeCardPay(cfg?.value);
+  if (!settings.on) return;
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  // XP each card had before this run (the first applied row's "before").
+  const before = new Map<string, number>();
+  for (const a of applied) if (!before.has(a.card_id)) before.set(a.card_id, Number(a.before));
+  const { collectionXpFor } = await import("./packs.server");
+  const collection = await collectionXpFor(db, sport, [...before.keys()].map((id) => byId.get(id)!).filter(Boolean)).catch(() => new Map<string, number>());
+  let legacy = false;
   for (const r of rows) {
-    if (!done.has(r.card_id)) continue;
+    const card = byId.get(r.card_id);
+    const xp = before.get(r.card_id);
+    if (!card || xp === undefined) continue;
+    const tier = tierFor(xp + (collection.get(`${card.user_id}:${card.athlete_id}`) ?? 0));
+    const pay = cardGamePay(sport, Number(r.bb_score), tier, settings);
+    if (!pay.total) continue;
+    if (!legacy) {
+      const { error } = await db.rpc("card_pay_award", { _uid: card.user_id, _card: card.id, _game: r.game_id, _amount: pay.total, _cap: settings.cap });
+      if (!error) continue;
+      // 0249 not applied yet: fall back to the old big-game payout for the rest of this run.
+      if (!/card_pay_award|function|schema cache/i.test(String(error.message))) { console.error("[cards] card pay", error.message); continue; }
+      legacy = true;
+    }
+    const { cardPayback } = await import("./points");
+    const { awardOnce } = await import("./points.server");
     const amount = cardPayback(Number(r.bb_score));
-    const uid = owner.get(r.card_id);
-    if (!amount || !uid) continue;
-    await awardOnce(db, uid, amount, "card_payback", "card_payback", `${r.card_id}:${r.game_id}`);
+    if (amount) await awardOnce(db, card.user_id, amount, "card_payback", "card_payback", `${r.card_id}:${r.game_id}`);
   }
+}
+
+/**
+ * The morning Card Pay alert (7 AM Eastern or later, once per person per day):
+ * what your cards earned yesterday and your top earner. Runs from refresh-reminders.
+ */
+export async function sendCardPayDigest(now = new Date()): Promise<{ sent: number; day: string } | null> {
+  const { etDay, etHour, dayBefore } = await import("./card-pay");
+  if (etHour(now) < 7) return null;
+  const db = await admin();
+  const day = dayBefore(etDay(now));
+  const { once } = await import("./notify.server");
+  if (!(await once(`card-pay-digest:${day}`))) return { sent: 0, day };
+  // Yesterday in Eastern time is at most 25 hours wide; read a little either side and keep exact days.
+  const from = new Date(Date.parse(`${day}T00:00:00Z`) - 6 * 3_600_000).toISOString();
+  const to = new Date(Date.parse(`${day}T00:00:00Z`) + 31 * 3_600_000).toISOString();
+  const rows: Array<{ user_id: string; amount: number; ref_id: string; created_at: string }> = [];
+  for (let page = 0; page < 20; page += 1) {
+    const { data } = await db.from("predict_ledger").select("user_id, amount, ref_id, created_at").eq("reason", "card_pay")
+      .gte("created_at", from).lt("created_at", to).order("created_at", { ascending: true }).range(page * 1000, page * 1000 + 999);
+    const got = (data ?? []) as typeof rows;
+    rows.push(...got);
+    if (got.length < 1000) break;
+  }
+  const per = new Map<string, { total: number; cards: Map<string, number> }>();
+  for (const r of rows) {
+    if (etDay(new Date(r.created_at)) !== day) continue;
+    const e = per.get(r.user_id) ?? { total: 0, cards: new Map<string, number>() };
+    const card = String(r.ref_id).split(":")[0] ?? "";
+    e.total += Number(r.amount);
+    e.cards.set(card, (e.cards.get(card) ?? 0) + Number(r.amount));
+    per.set(r.user_id, e);
+  }
+  if (!per.size) return { sent: 0, day };
+  const topIds = [...per.values()].map((e) => [...e.cards.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]).filter((x): x is string => Boolean(x));
+  const names = new Map<string, string>();
+  for (const part of chunks([...new Set(topIds)], 200)) {
+    const { data } = await db.from("user_cards").select("id, sport, athlete_id").in("id", part);
+    const list = (data ?? []) as Array<{ id: string; sport: string; athlete_id: string }>;
+    for (const sport of CARD_SPORTS) {
+      const ids = list.filter((c) => c.sport === sport).map((c) => c.athlete_id);
+      if (!ids.length) continue;
+      const { data: ps } = await db.from("card_players").select("athlete_id, name").eq("sport", sport).in("athlete_id", ids);
+      const n = new Map(((ps ?? []) as Array<{ athlete_id: string; name: string }>).map((p) => [p.athlete_id, p.name]));
+      for (const c of list) if (c.sport === sport) names.set(c.id, n.get(c.athlete_id) ?? "");
+    }
+  }
+  const { notify } = await import("./notify.server");
+  let sent = 0;
+  for (const [uid, e] of per) {
+    if (e.total <= 0) continue;
+    const top = [...e.cards.entries()].sort((a, b) => b[1] - a[1])[0];
+    const who = top ? names.get(top[0]) : "";
+    await notify([uid], "cards", {
+      title: `Your cards earned ${e.total.toLocaleString()} BB Points`,
+      body: who && top ? `${who} led the way with ${top[1].toLocaleString()}.` : "From last night's games.",
+      path: "/cards?view=locker",
+    }).catch(() => undefined);
+    sent += 1;
+  }
+  return { sent, day };
 }
 
 /** Keys "user:athlete:game" for players in a starting slot of a lineup the user manages (owner or co-manager). */

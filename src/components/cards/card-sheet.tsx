@@ -23,6 +23,7 @@ import type { SetCardView } from "@/lib/packs.server";
 import { haptic } from "@/lib/haptics";
 import { SetCardArt, specFromSetCard } from "./set-card-art";
 import { SetCardSheet } from "./binder";
+import { CardPayBlock } from "./player-hub";
 
 
 export { SaveImageButton } from "./save-image-button";
@@ -114,6 +115,8 @@ export function CardSheet({
               </div>
 
               <TierRoad card={card} spec={baseSpec} current={prog.tier} preview={preview} onPick={(t) => setPreview(t === prog.tier ? null : t)} />
+
+              {editable && <CardPayBlock card={card} />}
 
               <div className="w-full max-w-sm space-y-1.5">
                 <div className="flex items-baseline justify-between text-sm">

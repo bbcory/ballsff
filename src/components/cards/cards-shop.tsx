@@ -47,6 +47,7 @@ export function CollectRow({ sport, athleteId, name, team, position, detail, own
       void qc.invalidateQueries({ queryKey: ["cards"] });
       void qc.invalidateQueries({ queryKey: ["points"] });
       void qc.invalidateQueries({ queryKey: ["bank"] });
+      void qc.invalidateQueries({ queryKey: ["launch"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -74,7 +75,7 @@ export function CollectRow({ sport, athleteId, name, team, position, detail, own
           onClick={async () => {
             const ok = await confirm({
               title: free ? `Collect ${name} free?` : `Collect ${name}?`,
-              body: free ? "This is your free first card." : `${price.toLocaleString()} BB Points.`,
+              body: free ? "This uses one of your free Player Cards. It starts earning BB Points from his next game." : `${price.toLocaleString()} BB Points. It starts earning BB Points from his next game.`,
               confirm: free ? "Collect free" : `Collect · ${price.toLocaleString()}`,
             });
             if (ok) buy.mutate();
@@ -139,7 +140,7 @@ export function CardPlayerSearch({ free, balance, owns }: { free: boolean; balan
 
 /** Shop → Cards: free first card, hot players from recent games, most collected. */
 /** Header for the Players tab inside Cards. */
-function PlayersIntro({ free }: { free: boolean }) {
+function PlayersIntro({ free, freeCards }: { free: boolean; freeCards: number }) {
   return (
     <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-surface-2/90 to-surface-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-border/70 p-3">
       <div className="flex items-center gap-3">
@@ -148,9 +149,9 @@ function PlayersIntro({ free }: { free: boolean }) {
           <div className="absolute right-0 top-0 w-14 rotate-6"><PlayerCardArt width={56} interactive={false} spec={{ sport: "nba", name: "Any Player", position: "SF", team: "", jersey: "23", tier: "goat", progress: 1, xp: 0, mint: 4, minted: 900, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#552583" }} /></div>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-2xl uppercase leading-none">Collect a player</p>
-          <p className="mt-1 text-[12px] leading-snug text-muted-foreground">His Player Card is yours forever, with your mint number. It levels up from his real games and every Set Card of him you pull. {CARD_PRICE.nfl} NFL · {CARD_PRICE.nba} NBA.</p>
-          {free && <p className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-primary"><Gift className="h-3.5 w-3.5" /> Your first one is free — pick anyone</p>}
+          <p className="font-display text-2xl uppercase leading-none">Get a player</p>
+          <p className="mt-1 text-[12px] leading-snug text-muted-foreground">His Player Card is yours forever, with your mint number. It earns BB Points from every game he plays and earns more as it levels up. {CARD_PRICE.nfl} NFL · {CARD_PRICE.nba} NBA.</p>
+          {free && <p className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-primary"><Gift className="h-3.5 w-3.5" /> {freeCards > 1 ? `${freeCards} free cards left — pick anyone` : "1 free card left — pick anyone"}</p>}
         </div>
       </div>
     </section>
@@ -169,7 +170,7 @@ export function CardsShop({ balance, inCards = false }: { balance: number; inCar
   return (
     <div className="space-y-4">
       <PackReadyStrip />
-      {inCards ? <PlayersIntro free={Boolean(user && free)} /> : (
+      {inCards ? <PlayersIntro free={Boolean(user && free)} freeCards={intro.data?.freeCards ?? (free ? 1 : 0)} /> : (
       <section className="overflow-hidden rounded-2xl border border-primary/40 bg-surface-2 p-3">
         <div className="flex items-center gap-3">
           <div className="relative h-24 w-24 shrink-0">
@@ -181,7 +182,7 @@ export function CardsShop({ balance, inCards = false }: { balance: number; inCar
             <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
               Collect any player. His card levels up from his real games and every Set Card of him you pull from packs. {CARD_PRICE.nfl} pts NFL · {CARD_PRICE.nba} pts NBA.
             </p>
-            {user && free && <p className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-primary"><Gift className="h-3.5 w-3.5" /> Your first card is free</p>}
+            {user && free && <p className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-primary"><Gift className="h-3.5 w-3.5" /> You have a free card to use</p>}
           </div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">

@@ -7,10 +7,12 @@
  */
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { paintPack, type PackArtSpec } from "@/lib/card-art";
-import { drawFoil, glSupported } from "@/lib/card-gl";
+import { drawFoil, drawPackLab, glSupported } from "@/lib/card-gl";
+import { drawPackPrint3, packMasks3, PACK3_H, PACK3_W } from "@/lib/card-print3";
 import { drawPackPrint, packClipPath, packMasks, PACK_PH, PACK_PW } from "@/lib/card-print";
 import { gyroOn, gyroTilt, useCardPrefs, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
+import { useCards3 } from "./use-cards3";
 
 export const PACK_CLIP = packClipPath();
 
@@ -29,6 +31,8 @@ function pixels(cssW: number, cssH: number): [number, number] {
  */
 export function usePackFrames(spec: PackArtSpec, cssW: number, cssH: number, targets: Array<RefObject<HTMLCanvasElement | null>>, tilt: RefObject<{ x: number; y: number } | null>, live: boolean) {
   const [gl] = useState(() => glSupported());
+  // Cards 3.0: the same printed pack and foil shader as the 3D opening (break-table paintPackFace), so the store pack matches the one you rip.
+  const v3 = useCards3();
   const key = JSON.stringify(spec);
   useGyro(live && gl);
   useEffect(() => {
@@ -41,14 +45,19 @@ export function usePackFrames(spec: PackArtSpec, cssW: number, cssH: number, tar
       return;
     }
     const [pw, ph] = pixels(cssW, cssH);
-    const printKey = `pp:${key}`, masksKey = `pk:${spec.setName}`;
-    const print = () => { const c = document.createElement("canvas"); c.width = PACK_PW; c.height = PACK_PH; drawPackPrint(c.getContext("2d")!, spec); return c; };
-    const masks = () => packMasks(spec);
+    const printKey = v3 ? `bt3:pack:${spec.design}:${spec.setName}:${spec.kind ?? spec.sport}:p` : `pp:${key}`;
+    const masksKey = v3 ? `bt3:pack:${spec.design}:${spec.setName}:${spec.kind ?? spec.sport}:m` : `pk:${spec.setName}`;
+    const print = v3
+      ? () => { const c = document.createElement("canvas"); c.width = PACK3_W; c.height = PACK3_H; drawPackPrint3(c.getContext("2d")!, spec); return c; }
+      : () => { const c = document.createElement("canvas"); c.width = PACK_PW; c.height = PACK_PH; drawPackPrint(c.getContext("2d")!, spec); return c; };
+    const masks = v3 ? () => packMasks3(spec) : () => packMasks(spec);
     const state = { x: 0.15, y: -0.1, vx: 0, vy: 0 };
     const t0 = performance.now();
     let last = t0, raf = 0, stopped = false;
     const draw = (time: number) => {
-      drawFoil(first, pw, ph, { finish: WRAPPER, tilt: [state.x, state.y], time, sweep: -1 }, printKey, print, masksKey, masks);
+      if (!(v3 && drawPackLab(first, pw, ph, { tilt: [state.x, state.y], time }, printKey, print, masksKey, masks))) {
+        drawFoil(first, pw, ph, { finish: WRAPPER, tilt: [state.x, state.y], time, sweep: -1 }, printKey, print, masksKey, masks);
+      }
       for (const t of targets.slice(1)) { const c = t.current; if (!c) continue; if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; } c.getContext("2d")?.drawImage(first, 0, 0); }
     };
     if (!live) { draw(0); return; }
@@ -66,7 +75,7 @@ export function usePackFrames(spec: PackArtSpec, cssW: number, cssH: number, tar
     };
     raf = requestAnimationFrame(frame);
     return () => { stopped = true; cancelAnimationFrame(raf); };
-  }, [key, cssW, cssH, live, gl]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, cssW, cssH, live, gl, v3]); // eslint-disable-line react-hooks/exhaustive-deps
   return gl;
 }
 
@@ -120,7 +129,10 @@ function crinkle(): string | null {
  * edge facing up, faint creases and a glint that sweeps across now and then. Pure CSS
  * over the canvas (clipped to the pack's shape); one rAF writes two CSS variables.
  */
-export function PackGloss({ tilt, live, className = "", style }: { tilt: RefObject<{ x: number; y: number } | null>; live: boolean; className?: string; style?: CSSProperties }) {
+export function PackGloss({ tilt, live, className = "", style, lite }: { tilt: RefObject<{ x: number; y: number } | null>; live: boolean; className?: string; style?: CSSProperties; lite?: boolean | undefined }) {
+  // Cards 3.0: the shader already lights the foil, so the CSS film stays clear (no prism wash or crinkle haze).
+  const v3 = useCards3();
+  const clear = lite ?? v3;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -147,17 +159,18 @@ export function PackGloss({ tilt, live, className = "", style }: { tilt: RefObje
   return (
     <div ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} style={{ clipPath: PACK_CLIP, WebkitClipPath: PACK_CLIP, ["--tx" as string]: 0.15, ["--ty" as string]: -0.1, ...style } as CSSProperties}>
       {/* Holographic film: a prism band that slides with the tilt. */}
-      <div className="absolute inset-0" style={{
+      {!clear && <div className="absolute inset-0" style={{
         background: "linear-gradient(115deg, transparent 28%, rgba(255,110,200,.55) 38%, rgba(110,215,255,.6) 46%, rgba(170,255,190,.5) 54%, rgba(255,235,140,.5) 61%, transparent 72%)",
         backgroundSize: "300% 300%",
         backgroundPosition: "calc(50% + var(--tx) * 70%) calc(50% - var(--ty) * 60%)",
         mixBlendMode: "color-dodge",
         opacity: 0.42,
-      }} />
+      }} />}
       {/* The hot spot: where the room's light hits the plastic. */}
       <div className="absolute inset-0" style={{
         background: "radial-gradient(ellipse 48% 26% at calc(50% - var(--tx) * 48%) calc(32% + var(--ty) * 40%), rgba(255,255,255,.62), rgba(255,255,255,.12) 45%, transparent 72%)",
         mixBlendMode: "screen",
+        opacity: clear ? 0.38 : 1,
       }} />
       {/* A darker falloff on the far side so the pack reads as rounded, not flat. */}
       <div className="absolute inset-0" style={{
@@ -174,7 +187,7 @@ export function PackGloss({ tilt, live, className = "", style }: { tilt: RefObje
         mixBlendMode: "multiply",
       }} />
       {/* Crinkled film: creases that light up and go dark as the pack turns. */}
-      {crinkle() && <div className="absolute inset-0" style={{
+      {!clear && crinkle() && <div className="absolute inset-0" style={{
         backgroundImage: `url(${crinkle()})`,
         backgroundSize: "100% 100%",
         mixBlendMode: "overlay",

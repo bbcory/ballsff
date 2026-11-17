@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 /**
  * Slow fantasy maintenance: lineup problem nudges, expiring trade reminders,
- * and the weekly stats/projections refresh. Runs every 15 minutes — none of
+ * the weekly stats/projections refresh, and the morning Card Pay alert. Runs every 15 minutes — none of
  * this needs to be live-grade, and keeping it off the fast paths is what
  * protects them.
  */
@@ -29,7 +29,10 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           ]);
           const { refreshPublicLab } = await import("@/lib/public-lab.server");
           const publicLab = await refreshPublicLab().catch(() => null);
-          return { season: state.season, week: state.week, stats, projections, lineups, tradesExpiring, publicLab };
+          // Card Pay morning alert: once a day from 7 AM Eastern (does nothing before then or once sent).
+          const { sendCardPayDigest } = await import("@/lib/cards.server");
+          const cardPay = await sendCardPayDigest().catch(() => null);
+          return { season: state.season, week: state.week, stats, projections, lineups, tradesExpiring, publicLab, cardPay };
         });
 
         if (outcome.skipped) {

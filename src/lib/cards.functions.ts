@@ -84,6 +84,21 @@ export interface LockerCard {
   acquiredAt: string;
   free: boolean;
   moments: OwnedMoment[];
+  /** BB Points this card has earned, all-time (Card Pay, 0249). */
+  pointsEarned: number;
+  /** Its most recent game's pay, when it's been paid in the last week. */
+  lastPay: { amount: number; at: string } | null;
+}
+
+/** Card Pay for a person's whole Locker: what it earned last night (Eastern) and today, and the top card. */
+export interface LockerPay {
+  today: number;
+  yesterday: number;
+  /** The card that earned the most yesterday (else today). */
+  top: { cardId: string; amount: number } | null;
+  /** Daily cap and tier table currently in force. */
+  cap: number;
+  on: boolean;
 }
 
 export interface DropRow {
@@ -209,9 +224,11 @@ export function friendly(error: { message?: string; code?: string } | null | und
 }
 
 /** Every card and Moment one person owns, newest first. */
-async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[]; moments: OwnedMoment[] }> {
+async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[]; moments: OwnedMoment[]; pay: LockerPay }> {
+  const payP = loadCardPay(db, userId);
   const [{ data: cardRows }, { data: owned }] = await Promise.all([
-    db.from("user_cards").select("id, sport, athlete_id, mint, xp, games, best_score, best_game_id, best_game_date, display_season, acquired_at, free")
+    // "*": points_earned (0249) may not exist yet on an older database.
+    db.from("user_cards").select("*")
       .eq("user_id", userId).order("acquired_at", { ascending: false }).limit(500),
     db.from("user_moments").select("moment_id, copy_no, claimed_at").eq("user_id", userId).order("claimed_at", { ascending: false }).limit(500),
   ]);
@@ -273,6 +290,7 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
   ]);
   const collections = packs.collectionByAthlete(setCards);
   const empty: CollectionXp = { xp: 0, base: 0, multiplier: 1, cards: 0, sets: 0 };
+  const pay = await payP.catch(() => ({ last: new Map<string, { amount: number; at: string }>(), summary: { today: 0, yesterday: 0, top: null, cap: 1000, on: true } as LockerPay }));
   const cards: LockerCard[] = rows.filter((r) => isCardSport(r.sport)).map((r) => {
     const p = players.get(`${r.sport}:${r.athlete_id}`) ?? {};
     const mine = moments.filter((m) => m.sport === r.sport && m.athleteId === r.athlete_id);
@@ -306,9 +324,40 @@ async function loadLocker(db: any, userId: string): Promise<{ cards: LockerCard[
       acquiredAt: r.acquired_at,
       free: Boolean(r.free),
       moments: mine,
+      pointsEarned: Number(r.points_earned ?? 0),
+      lastPay: pay.last.get(r.id) ?? null,
     };
   });
-  return { cards, moments };
+  return { cards, moments, pay: pay.summary };
+}
+
+/** The last week of Card Pay from the ledger (ref_id = "<card>:<game>"). */
+async function loadCardPay(db: any, userId: string): Promise<{ last: Map<string, { amount: number; at: string }>; summary: LockerPay }> {
+  const { etDay, dayBefore, normalizeCardPay } = await import("./card-pay");
+  const [{ data }, { data: cfg }] = await Promise.all([
+    db.from("predict_ledger").select("amount, ref_id, created_at").eq("user_id", userId).eq("reason", "card_pay")
+      .gte("created_at", new Date(Date.now() - 8 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(2000),
+    db.from("site_settings").select("value").eq("key", "card_pay").maybeSingle(),
+  ]);
+  const settings = normalizeCardPay(cfg?.value);
+  const today = etDay(new Date());
+  const yday = dayBefore(today);
+  const last = new Map<string, { amount: number; at: string }>();
+  const byDay = { today: new Map<string, number>(), yesterday: new Map<string, number>() };
+  let t = 0;
+  let y = 0;
+  for (const r of (data ?? []) as Array<{ amount: number; ref_id: string; created_at: string }>) {
+    const card = String(r.ref_id ?? "").split(":")[0] ?? "";
+    const amount = Number(r.amount ?? 0);
+    if (!card || amount <= 0) continue;
+    if (!last.has(card)) last.set(card, { amount, at: r.created_at });
+    const d = etDay(new Date(r.created_at));
+    if (d === today) { t += amount; byDay.today.set(card, (byDay.today.get(card) ?? 0) + amount); }
+    else if (d === yday) { y += amount; byDay.yesterday.set(card, (byDay.yesterday.get(card) ?? 0) + amount); }
+  }
+  const best = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1])[0];
+  const top = best(byDay.yesterday) ?? best(byDay.today);
+  return { last, summary: { today: t, yesterday: y, top: top ? { cardId: top[0], amount: top[1] } : null, cap: settings.cap, on: settings.on } };
 }
 
 /** Latest team colors seen on the scoreboard, keyed "sport:CODE". */
@@ -328,12 +377,21 @@ async function teamColors(db: any, teams: Array<{ sport: string; team: string }>
 }
 
 async function settingsFor(db: any, userId: string) {
-  const { data } = await db.from("card_settings").select("locker_public, showcase, intro_seen_at, free_card_used").eq("user_id", userId).maybeSingle();
+  // select("*"): bonus_free_used (0249) may not exist yet on an older database.
+  const [{ data }, launch] = await Promise.all([
+    db.from("card_settings").select("*").eq("user_id", userId).maybeSingle(),
+    import("./launches.server").then((m) => m.readLaunch(db)).catch(() => null),
+  ]);
+  // The Cards 3.0 launch gives everyone a second free Player Card once it has gone live (card_buy checks the same).
+  const bonusOn = Boolean(launch && launch.id === "cards3" && launch.liveSince) && data?.bonus_free_used === false;
+  const freeCards = (data?.free_card_used ? 0 : 1) + (bonusOn || (!data && launch?.id === "cards3" && launch.liveSince) ? 1 : 0);
   return {
     lockerPublic: data ? Boolean(data.locker_public) : true,
     showcase: ((data?.showcase ?? []) as string[]).slice(0, 3),
     introSeen: Boolean(data?.intro_seen_at),
-    freeAvailable: !data?.free_card_used,
+    freeAvailable: freeCards > 0,
+    /** Free Player Cards left (0–2). */
+    freeCards,
   };
 }
 
@@ -372,6 +430,7 @@ export const getMyCardFor = createServerFn({ method: "GET" })
     return {
       card: cards.find((c) => c.sport === data.sport && c.athleteId === data.athleteId) ?? null,
       freeAvailable: settings.freeAvailable,
+      freeCards: settings.freeCards,
       balance: Number((wallet as any)?.balance ?? 0),
     };
   });
@@ -385,6 +444,13 @@ export const getMyLocker = createServerFn({ method: "GET" })
       settingsFor(db, context.userId),
       db.from("profiles").select("display_name, username").eq("user_id", context.userId).maybeSingle(),
     ]);
+    // Tier rewards: a Diamond / Eclipse card unlocks its profile ring and title (once; ignoreDuplicates).
+    const { itemsForTiers } = await import("./card-pay");
+    const owed = itemsForTiers(locker.cards.map((c) => c.tier));
+    if (owed.length) {
+      await db.from("user_inventory").upsert(owed.map((item_id) => ({ user_id: context.userId, item_id, qty: 1 })), { onConflict: "user_id,item_id", ignoreDuplicates: true })
+        .then(() => undefined, () => undefined);
+    }
     return { ...locker, settings, owner: { name: profile?.display_name || profile?.username || "You", username: profile?.username ?? "" } };
   });
 
@@ -397,8 +463,8 @@ export const getPublicLocker = createServerFn({ method: "GET" })
     const { data: profile } = await db.from("profiles").select("display_name, username").eq("user_id", data.userId).maybeSingle();
     if (!profile) return { found: false as const };
     if (!settings.lockerPublic) return { found: true as const, hidden: true as const, owner: { name: profile.display_name || profile.username, username: profile.username } };
-    const locker = await loadLocker(db, data.userId);
-    return { found: true as const, hidden: false as const, ...locker, showcase: settings.showcase, owner: { name: profile.display_name || profile.username, username: profile.username } };
+    const { cards, moments } = await loadLocker(db, data.userId);
+    return { found: true as const, hidden: false as const, cards, moments, showcase: settings.showcase, owner: { name: profile.display_name || profile.username, username: profile.username } };
   });
 
 /** Top 3 showcase cards for a profile, if the Locker is public. */
@@ -526,7 +592,7 @@ export const getCardIntro = createServerFn({ method: "GET" })
       const st = await packState(db, context.userId);
       pack = { set: st.set ? { name: st.set.name, number: st.set.number, color: st.set.color, design: st.set.design, tagline: st.set.tagline } : null, freeLeft: st.freeLeft };
     } catch { /* packs not set up yet */ }
-    return { seen: seenAt >= Date.parse(CARDS_INTRO_SINCE), freeAvailable: s.freeAvailable, pack };
+    return { seen: seenAt >= Date.parse(CARDS_INTRO_SINCE), freeAvailable: s.freeAvailable, freeCards: s.freeCards, pack };
   });
 
 /* --------------------------------------------------------------- writes */

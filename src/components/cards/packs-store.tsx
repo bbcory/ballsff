@@ -40,6 +40,7 @@ import { PackArt, packSpec } from "./set-card-art";
 import { PackOpening, type PackResult } from "./pack-opening";
 import { LookLabEntry } from "./look-lab";
 import { LaunchAdminEntry } from "@/components/launch/launch-admin";
+import { CardPayAdminEntry } from "./card-pay-admin";
 import { LaunchClaimBanner } from "@/components/launch/launch-popup";
 import { BoxShelf } from "./box-shelf";
 import { openRarityGuide } from "./rarity-guide";
@@ -194,6 +195,7 @@ function AdminPackLimits({ set }: { set: CardSetInfo | null }) {
             <div className="grid grid-cols-2 gap-2 pt-1">
               <LookLabEntry set={set} />
               <LaunchAdminEntry />
+              <CardPayAdminEntry />
             </div>
           </div>
         </SheetContent>
@@ -522,14 +524,14 @@ export function PacksStore() {
                   const left = t.left[opening.sport === "nba" ? "nba" : "nfl"] - 1;
                   const price = t.prices[opening.sport];
                   return left > 0 && data.balance - price >= price
-                    ? { onAgain: () => { const tg = opening.target!; setOpening(null); setTimeout(() => void openPack(false, tg.kind, set, tg, true), 50); }, againLabel: `Open another · ${price.toLocaleString()} BB` }
+                    ? { onAgain: () => { const tg = opening.target!; setOpening(null); setTimeout(() => void openPack(false, tg.kind, set, tg, true), 50); }, againLabel: `Open next · ${price.toLocaleString()} BB` }
                     : {};
                 })()
             : data.freeLeft - (opening.free ? 1 : 0) > 0
               // Free packs left (or free packs unlimited): the next one is free too.
-              ? { onAgain: () => { setOpening(null); setTimeout(() => void open(true), 50); }, againLabel: "Open another · free" }
+              ? { onAgain: () => { const k = opening.sport; setOpening(null); setTimeout(() => void openPack(true, k, set), 50); }, againLabel: "Open next · Free" }
               : regularLeft - (opening.free ? 0 : 1) > 0
-                ? { onAgain: () => { setOpening(null); setTimeout(() => void open(false), 50); }, againLabel: `Open another · ${data.prices[opening.sport].toLocaleString()} BB` }
+                ? { onAgain: () => { const k = opening.sport; setOpening(null); setTimeout(() => void openPack(false, k, set, undefined, true), 50); }, againLabel: `Open next · ${data.prices[opening.sport].toLocaleString()} BB` }
                 : {})}
         />
       )}

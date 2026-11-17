@@ -47,6 +47,17 @@ export interface MyLaunch {
   /** The claimed box, while it still has packs in it. */
   box: BoxView | null;
   set: CardSetInfo | null;
+  /** Free Player Cards this person still has (the first, plus the Cards 3.0 launch's second once it's gone live). */
+  freeCards: number;
+}
+
+/** Free Player Cards left: same rule as card_buy (0249) and cards.functions settingsFor. */
+async function freeCardsLeft(c: any, userId: string, s: LaunchSettings): Promise<number> {
+  const { data } = await c.from("card_settings").select("*").eq("user_id", userId).maybeSingle();
+  const bonusLive = s.id === "cards3" && Boolean(s.liveSince);
+  const first = data?.free_card_used ? 0 : 1;
+  const bonus = bonusLive && (!data || data.bonus_free_used === false) ? 1 : 0;
+  return first + bonus;
 }
 
 async function liveSet(c: any): Promise<CardSetInfo | null> {
@@ -65,12 +76,12 @@ async function claimedBox(c: any, userId: string, launchId: string): Promise<{ i
 export async function myLaunch(userId: string, isAdmin: boolean): Promise<MyLaunch> {
   const c = await db();
   const s = await readLaunch(c);
-  const none: MyLaunch = { launch: null, claimed: false, box: null, set: null };
+  const none: MyLaunch = { launch: null, claimed: false, box: null, set: null, freeCards: 0 };
   if (!s.id || !(s.live || isAdmin)) return none;
   const def = LAUNCHES[s.id];
   const ok = await launchReady(c);
   const row = ok ? await claimedBox(c, userId, def.id) : null;
-  const set = await liveSet(c);
+  const [set, freeCards] = await Promise.all([liveSet(c), freeCardsLeft(c, userId, s).catch(() => 0)]);
   let box: BoxView | null = null;
   if (row) {
     const boxes = await import("./pack-boxes.server");
@@ -81,6 +92,7 @@ export async function myLaunch(userId: string, isAdmin: boolean): Promise<MyLaun
     claimed: Boolean(row) || s.boxSize <= 0 || !ok || !set,
     box,
     set,
+    freeCards,
   };
 }
 

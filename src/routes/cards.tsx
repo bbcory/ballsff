@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, HelpCircle, ShoppingBag, Sparkles } from "lucide-react";
+import { Eye, EyeOff, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -27,6 +27,7 @@ import { BinderRankings } from "@/components/cards/binder-rankings";
 import { TradeCenter } from "@/components/cards/trades/trade-center";
 import { CardsHome } from "@/components/cards/cards-home";
 import { Eyebrow, LedPanel } from "@/components/cards/stage-ui";
+import { MultChip, PlayerHero, openCardPayGuide } from "@/components/cards/player-hub";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VIEWS = CARD_VIEWS;
@@ -105,7 +106,10 @@ function LockerGrid({ cards, onOpen }: { cards: LockerCard[]; onOpen: (c: Locker
         <button key={c.id} type="button" onClick={() => onOpen(c)} className="text-left">
           <PlayerCardArt spec={{ ...specFromCard(c), setCards: c.collection.cards }} width={200} interactive={false} />
           <p className="mt-2 truncate text-center text-[13px] font-bold">{c.name}</p>
-          <p className="truncate text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{TIER_LABEL[c.tier]} · #{c.mint.toLocaleString()}</p>
+          <p className="flex items-center justify-center gap-1 truncate text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {TIER_LABEL[c.tier]} <MultChip tier={c.tier} className="px-1.5 py-0 text-[9px]" />
+            {c.lastPay ? <span className="text-primary">+{c.lastPay.amount}</span> : null}
+          </p>
         </button>
       ))}
     </div>
@@ -165,12 +169,12 @@ function MyLocker() {
 
   if (!user) {
     return (
-      <div className="rounded-2xl border border-border bg-surface-2 p-5 text-center">
+      <LedPanel led="var(--primary)" glow className="p-5 text-center">
         <p className="font-display text-2xl uppercase">Collect players</p>
-        <p className="mt-1 text-sm text-muted-foreground">Cards level up from real games. Your first one is free.</p>
-        <Button asChild className="mt-3"><Link to="/login">Sign in</Link></Button>
-        <Button type="button" variant="ghost" className="mt-1 w-full" onClick={openCardsIntro}>How cards work</Button>
-      </div>
+        <p className="mt-1 text-sm text-muted-foreground">Every Player Card earns BB Points from its player's real games. Your first two are free.</p>
+        <Button asChild className="mt-3 h-12 w-full rounded-full"><Link to="/login">Sign in</Link></Button>
+        <Button type="button" variant="ghost" className="mt-1 w-full" onClick={openCardPayGuide}>How Card Pay works</Button>
+      </LedPanel>
     );
   }
   if (locker.isLoading) return <LoadingLine className="py-10 text-center text-sm text-muted-foreground">Opening your Locker…</LoadingLine>;
@@ -180,23 +184,30 @@ function MyLocker() {
   const all = data.cards;
   const best = all.reduce<LockerCard | null>((b, c) => (!b || tierIndex(c.tier) > tierIndex(b.tier) ? c : b), null);
   const top = sortCards(all, "tier").slice(0, 6);
+  const freeCards = data.settings.freeCards ?? (data.settings.freeAvailable ? 1 : 0);
 
   return (
     <div className="space-y-4">
-      <LedPanel led="var(--primary)" className="p-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="font-display text-[28px] uppercase leading-none">{data.owner.name}'s Locker</p>
-            <p className="mt-1 text-[12px] text-muted-foreground">
-              {all.length} card{all.length === 1 ? "" : "s"} · {data.moments.length} Moment Card{data.moments.length === 1 ? "" : "s"}
-              {best ? ` · best tier ${TIER_LABEL[best.tier]}` : ""}
-            </p>
+      <PlayerHero cards={all} pay={data.pay} showcase={data.settings.showcase} freeCards={freeCards} onOpen={setOpen} />
+
+      <CardPlayerSearch free={data.settings.freeAvailable} balance={points.data?.balance ?? 0} owns={new Set(all.map((c) => `${c.sport}:${c.athleteId}`))} />
+
+      {all.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-end justify-between">
+            <Eyebrow>All your players · {all.length}</Eyebrow>
+            <button type="button" onClick={openCardPayGuide} className="text-[11px] font-bold uppercase tracking-wide text-primary">Tiers & pay</button>
           </div>
-          <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0 rounded-full" onClick={openCardsIntro} aria-label="How it works">
-            <HelpCircle className="h-4 w-4" />
-          </Button>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 [&_button]:rounded-full">
+          <Filters sport={sport} setSport={setSport} sort={sort} setSort={setSort} />
+          <LockerGrid cards={cards} onOpen={setOpen} />
+        </section>
+      )}
+
+      <MomentsRow moments={data.moments} onOpen={setMoment} />
+
+      <LedPanel className="p-3">
+        <Eyebrow className="mb-2">Your Locker</Eyebrow>
+        <div className="grid grid-cols-2 gap-2 [&_button]:rounded-full">
           <SaveImageButton
             label="Save Locker image"
             make={() => lockerImage(data.owner.name, top.map((c) => specFromCard(c)), { cards: all.length, moments: data.moments.length, top: best?.tier ?? null })}
@@ -208,32 +219,8 @@ function MyLocker() {
             {data.settings.lockerPublic ? "Public" : "Private"}
           </Button>
         </div>
+        <button type="button" onClick={openCardsIntro} className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-muted-foreground"><HelpCircle className="h-4 w-4" /> How cards work</button>
       </LedPanel>
-
-      <CardPlayerSearch free={data.settings.freeAvailable} balance={points.data?.balance ?? 0} owns={new Set(all.map((c) => `${c.sport}:${c.athleteId}`))} />
-
-      {all.length === 0 ? (
-        <LedPanel led="var(--primary)" glow className="p-5 text-center">
-          <div className="relative mx-auto mb-3 flex h-40 w-full max-w-[260px] items-end justify-center">
-            <div className="absolute left-3 top-3 w-20 -rotate-12 opacity-80"><PlayerCardArt spec={{ sport: "nfl", name: "Your Player", position: "WR", team: "", jersey: "1", tier: "gold", progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#fb4f14" }} width={80} interactive={false} /></div>
-            <div className="absolute right-3 top-3 w-20 rotate-12 opacity-80"><PlayerCardArt spec={{ sport: "nba", name: "Any Player", position: "C", team: "", jersey: "21", tier: "diamond", progress: 0.5, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#007a33" }} width={80} interactive={false} /></div>
-            <div className="relative z-10 w-24"><PlayerCardArt spec={{ sport: "nba", name: "First Pick", position: "SF", team: "", jersey: "23", tier: "goat", progress: 1, xp: 0, mint: 1, minted: 1, season: "2026", games: 0, bestScore: 0, moments: [], teamColor: "#552583" }} width={96} interactive={false} /></div>
-          </div>
-          <p className="font-display text-2xl uppercase">{data.settings.freeAvailable ? "Your first Player Card is free" : "Start your collection"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">Pick any NFL or NBA player. His card levels up from his real games and every Set Card of him you pull.</p>
-          <div className="mt-3 grid gap-2">
-            <Button asChild><Link to="/cards" search={{ view: "players", u: undefined }}><ShoppingBag className="h-4 w-4" /> {data.settings.freeAvailable ? "Pick my free player" : "Browse players"}</Link></Button>
-            <Button asChild variant="secondary"><Link to="/cards" search={{ view: "packs", u: undefined }}><Sparkles className="h-4 w-4" /> Open a pack</Link></Button>
-          </div>
-        </LedPanel>
-      ) : (
-        <>
-          <Filters sport={sport} setSport={setSport} sort={sort} setSort={setSort} />
-          <LockerGrid cards={cards} onOpen={setOpen} />
-        </>
-      )}
-
-      <MomentsRow moments={data.moments} onOpen={setMoment} />
 
       <CardSheet card={open} owner={data.owner.name} open={Boolean(open)} onOpenChange={(o) => { if (!o) setOpen(null); }} editable showcase={data.settings.showcase} />
       <MomentSheet moment={moment} copyNo={moment?.copyNo ?? null} open={Boolean(moment)} onOpenChange={(o) => { if (!o) setMoment(null); }} />

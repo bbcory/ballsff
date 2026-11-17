@@ -1007,7 +1007,7 @@ export function PackOpening({
         <div className="flex items-center gap-2">
           {phase === "reveal" && <button type="button" onClick={() => { setShown(items.map(() => true)); setPhase("summary"); }} className="h-9 rounded-full bg-white/10 px-4 text-[12px] font-semibold uppercase tracking-wide">Skip</button>}
           {use3d && phase !== "summary" && result && <button type="button" onClick={() => api3d.current?.skip()} className="h-9 rounded-full bg-white/10 px-4 text-[12px] font-semibold uppercase tracking-wide backdrop-blur">Skip</button>}
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 ring-1 ring-inset ring-white/25 backdrop-blur active:bg-white/25"><X className="h-5 w-5" /></button>
         </div>
       </div>
 
@@ -1072,7 +1072,7 @@ export function PackOpening({
             />
           );
           return (
-          <div className="max-h-full w-full max-w-md overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="max-h-full w-full max-w-md overflow-y-auto pb-28 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <p className="text-center text-[10px] font-bold uppercase tracking-[0.3em] text-white/50">Your pack</p>
             {hero && (
               <div className="relative mx-auto mt-2 flex flex-col items-center">
@@ -1099,17 +1099,27 @@ export function PackOpening({
             </div>
             <PackImpact result={result} onClose={onClose} />
             <p className="mt-3 text-center text-[11px] text-white/50">{result.setPoints.toLocaleString()} Set Points · {result.balance.toLocaleString()} BB Points</p>
-            <div className="mt-3 grid gap-2">
-              {onAgain && <Button type="button" className="h-12 text-base font-bold" onClick={onAgain}>{againLabel ?? "Open another"}</Button>}
-              <div className="grid grid-cols-2 gap-2">
-                <Button asChild variant="secondary" className="h-11"><Link to="/cards" search={{ view: "binder", u: undefined }} onClick={onClose}>My binder</Link></Button>
-                <Button type="button" variant="ghost" className="h-11 text-white" onClick={onClose}>Done</Button>
-              </div>
+            <div className="mt-3 flex justify-center">
+              <Link to="/cards" search={{ view: "binder", u: undefined }} onClick={onClose} className="text-[12px] font-bold uppercase tracking-wide text-white/70 underline-offset-4 hover:underline">Open my binder</Link>
             </div>
           </div>
           );
         })()}
       </div>
+
+      {/* Always in reach on the summary: get out, or rip the next one (free or its price). */}
+      {phase === "summary" && result && (
+        <div className="absolute inset-x-0 bottom-0 z-[5] bg-gradient-to-t from-black via-black/85 to-transparent px-4 pb-[max(1rem,var(--safe-bottom))] pt-8">
+          <div className={`mx-auto grid max-w-md gap-2 ${onAgain ? "grid-cols-[1fr_1.6fr]" : "grid-cols-1"}`}>
+            <Button type="button" variant="secondary" className="h-14 rounded-full text-base font-bold" onClick={onClose}>Done</Button>
+            {onAgain && (
+              <Button type="button" className="h-14 rounded-full text-base font-bold" style={{ boxShadow: `0 0 26px -6px ${set.color}` }} onClick={onAgain}>
+                {againLabel ?? "Open next"}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </div>,
     document.body,
   );
