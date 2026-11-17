@@ -908,7 +908,7 @@ export async function startDraft(leagueId: string, rounds: number, secondsPerPic
   // Startup picks traded before the draft (dynasty): "round:originalTeamId" → new owner.
   const owners = await (await import("./startup-picks.server")).startupOwners(leagueId).catch(() => ({}) as Record<string, string>);
   const teamIds = new Set(list.map((t) => t.id));
-  const rows = [];
+  const rows: Array<{ draft_id: string; league_id: string; round: number; pick_in_round: number; overall_pick: number; team_id: string }> = [];
   for (let overall = 1; overall <= rounds * list.length; overall++) {
     const { round, inRound, slot } = snakeSlot(overall, list.length);
     const original = bySlot.get(slot)!;
