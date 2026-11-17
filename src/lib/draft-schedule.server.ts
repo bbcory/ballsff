@@ -45,6 +45,10 @@ export async function sweepDraftSchedules(now = Date.now()) {
       : ["drafting", "complete", "in_season"].includes(String(hoopsBy.get(d.leagueId)?.status ?? ""));
     if (begun) continue;
     const kind = reminderDue(Date.parse(at), now)!;
+    if (kind === "soon" && sport === "nfl") {
+      // Build the draft room's player list ahead of time, so nobody waits on it at the start.
+      await import("./engine.server").then((e) => e.warmDraftBoards(d.leagueId)).catch(() => null);
+    }
     if (kind !== "start") {
       await n.notifyDraftReminder({ leagueId: d.leagueId, at, kind }).catch(() => null);
       sent++;

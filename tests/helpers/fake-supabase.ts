@@ -15,6 +15,8 @@ export interface FakeOptions {
   failRate?: number;
   /** Only fail writes to these tables (default: all). */
   failTables?: string[];
+  /** Fixed delay (ms) per request, to time how many trips happen one after another. */
+  fixedMs?: number;
   /** Seed for jitter / failures. */
   seed?: number;
 }
@@ -57,6 +59,7 @@ export class FakeDb {
   channel() { return { on: () => ({ subscribe: () => ({}) }), subscribe: () => ({}) }; }
   async settle() {
     this.calls++;
+    if (this.opts.fixedMs) { await new Promise((r) => setTimeout(r, this.opts.fixedMs)); return; }
     const j = this.opts.jitterMs ?? 0;
     if (j > 0) await new Promise((r) => setTimeout(r, Math.floor(this.rand() * j)));
     else await Promise.resolve();

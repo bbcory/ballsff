@@ -31,6 +31,8 @@ export function PlayerList({
   const [injuredOnly, setInjuredOnly] = useState(false);
   const [limit, setLimit] = useState(60);
 
+  // Only positions this league can draft (no K / DEF chips in leagues that start neither).
+  const present = useMemo(() => new Set(board.map((p) => p.position)), [board]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return board.filter((p) => {
@@ -52,7 +54,7 @@ export function PlayerList({
           className="h-9 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/50"
         />
         <div className="flex gap-1 overflow-x-auto pb-0.5">
-          {(positions ? ["ALL", ...positions] : POS_FILTERS).map((f) => (
+          {(positions ? ["ALL", ...positions] : POS_FILTERS.filter((f) => f === "ALL" || present.has(f))).map((f) => (
             <button
               key={f}
               type="button"
@@ -128,96 +130,100 @@ export function PlayerCard({
 }) {
   const delta = player.adp != null ? Math.round(player.adp - player.rank) : null;
   return (
-    <div className="rounded-xl border border-border bg-surface-2/60 p-2">
-      <div className="flex items-center gap-2.5">
-        <span className="num w-7 shrink-0 text-center text-xs font-bold text-muted-foreground">{player.rank}</span>
+    <div className="flex gap-2.5 rounded-xl border border-border bg-surface-2/60 p-2.5">
+      {/* Left: who he is (wraps freely; never moves the buttons). */}
+      <div className="flex shrink-0 flex-col items-center gap-1">
         {player.headshot ? (
           <img
             src={player.headshot}
             alt=""
             loading="lazy"
-            className="h-11 w-11 shrink-0 rounded-full border border-border object-cover"
+            className="h-11 w-11 rounded-full border border-border object-cover"
             onError={(e) => (e.currentTarget.style.visibility = "hidden")}
           />
         ) : (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-[10px] font-bold text-muted-foreground">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-2 text-[10px] font-bold text-muted-foreground">
             {player.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}
           </span>
         )}
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 truncate text-sm font-bold leading-tight">
-            <span className="truncate">{player.name}</span>
-            <InjuryTag status={player.injury} />
-          </p>
-          <p className="num mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-            <span>{player.position} · {player.nflTeam || "FA"}</span>
-            {player.playoffSeed != null ? <span>· Seed {player.playoffSeed}</span> : player.bye != null && <span>· Bye {player.bye}</span>}
-            {delta != null && delta !== 0 && (
-              <span className={`inline-flex items-center gap-0 ${delta > 0 ? "text-success" : "text-destructive"}`}>
-                {delta > 0 ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                {Math.abs(delta)}
-              </span>
-            )}
-          </p>
+        <span className="num text-[10px] font-bold text-muted-foreground">#{player.rank}</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 text-sm font-bold leading-tight">
+          <span className="truncate">{player.name}</span>
+          <InjuryTag status={player.injury} />
+        </p>
+        <p className="num mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10px] text-muted-foreground">
+          <PosChip position={player.position} />
+          <span>{player.nflTeam || "FA"}</span>
+          {player.playoffSeed != null ? <span>· Seed {player.playoffSeed}</span> : player.bye != null && <span>· Bye {player.bye}</span>}
+          {delta != null && delta !== 0 && (
+            <span className={`inline-flex items-center ${delta > 0 ? "text-success" : "text-destructive"}`}>
+              {delta > 0 ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+              {Math.abs(delta)}
+            </span>
+          )}
+        </p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          <TierChip tier={player.tier} label={player.rookieLabel ?? player.tierLabel} />
+          {player.basis === "dynasty" && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-dynasty">
+              <Crown className="h-3 w-3" />
+              {player.age != null ? `Age ${player.age}` : "Dynasty"}
+            </span>
+          )}
+          {player.playoffGames != null && (
+            <span className="num rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+              ~{player.playoffGames.toFixed(1)} games{player.wildCardBye ? " · WC bye" : ""}
+            </span>
+          )}
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-0.5">
-          <span className="num text-sm font-bold text-primary">{player.proj.toFixed(1)}</span>
-          <span className="text-[9px] uppercase tracking-wide text-muted-foreground">{player.basis ? "ROS/gm" : "proj/gm"}</span>
-        </div>
+        {player.form.length > 0 && (
+          <p className="num mt-1 text-[10px] text-muted-foreground">Last 3: {player.form.map((f) => f.toFixed(1)).join(" · ")}</p>
+        )}
+        {player.basis === "dynasty" && player.dynastyValue != null && (
+          <p className="num mt-0.5 text-[10px] text-muted-foreground">
+            <span className="text-dynasty">Value {player.dynastyValue.toFixed(1)}</span>
+            {player.ageMult != null && <span> · Age outlook {player.ageMult.toFixed(2)}×</span>}
+          </p>
+        )}
       </div>
 
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-        <TierChip tier={player.tier} label={player.rookieLabel ?? player.tierLabel} />
-        {player.basis === "dynasty" && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-dynasty">
-            <Crown className="h-3 w-3" />
-            {player.age != null ? `Age ${player.age}` : "Dynasty"}
-          </span>
-        )}
-        {player.playoffGames != null && (
-          <span className="num rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-            ~{player.playoffGames.toFixed(1)} games{player.wildCardBye ? " · Wild Card bye" : ""}
-          </span>
-        )}
-        {player.form.length > 0 && (
-          <span className="num rounded border border-border bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground">
-            last 3: {player.form.map((f) => f.toFixed(1)).join(" · ")}
-          </span>
-        )}
-        <span className="flex-1" />
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={() => onQueueToggle(player.id)}
-          aria-label={queued ? "Remove from queue" : "Add to queue"}
-          className={`rounded-lg border p-1.5 ${
-            queued ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"
-          }`}
-        >
-          {queued ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-        </Button>
-        {queued && queueIndex >= 0 && (
-          <span className="num rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
-            Q{queueIndex + 1}
-          </span>
-        )}
-        <Button
-          type="button"
-          onClick={() => onDraft(player)}
-          className={`h-8 rounded-lg px-3 text-xs font-bold uppercase tracking-wide ${
-            myTurn ? "bg-primary text-primary-foreground" : "border border-border bg-surface-2 text-muted-foreground"
-          }`}
-        >
-          Draft
-        </Button>
-      </div>
-      {player.basis === "dynasty" && player.dynastyValue != null && (
-        <div className="mt-1 flex flex-wrap gap-x-3 text-[10px] text-muted-foreground">
-          <span className="num text-dynasty">Long-term value {player.dynastyValue.toFixed(1)}/100</span>
-          {player.ageMult != null && <span className="num">5-year age outlook {player.ageMult.toFixed(2)}×</span>}
+      {/* Right: fixed-width column, so Draft sits in the same spot on every card. */}
+      <div className="flex w-[104px] shrink-0 flex-col items-end justify-between gap-2">
+        <div className="text-right leading-none">
+          <span className="num block text-base font-bold text-primary">{player.proj.toFixed(1)}</span>
+          <span className="text-[9px] uppercase tracking-wide text-muted-foreground">{player.basis ? "ROS/gm" : "proj/gm"}</span>
         </div>
-      )}
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => onQueueToggle(player.id)}
+            aria-label={queued ? "Remove from queue" : "Add to queue"}
+            className={`relative h-9 w-9 rounded-lg border p-0 ${
+              queued ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"
+            }`}
+          >
+            {queued ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+            {queued && queueIndex >= 0 && (
+              <span className="num absolute -right-1.5 -top-1.5 rounded-full bg-primary px-1 text-[9px] font-bold leading-4 text-primary-foreground">
+                {queueIndex + 1}
+              </span>
+            )}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => onDraft(player)}
+            className={`h-9 w-[58px] rounded-lg px-0 text-xs font-bold uppercase tracking-wide ${
+              myTurn ? "bg-primary text-primary-foreground" : "border border-border bg-surface-2 text-muted-foreground"
+            }`}
+          >
+            Draft
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

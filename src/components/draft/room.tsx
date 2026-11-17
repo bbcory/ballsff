@@ -331,7 +331,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     const first = setTimeout(() => {
       fire();
       repeat = setInterval(fire, 2000);
-    }, Math.max(0, due - (Date.now() + skewMs)) + 300);
+    }, Math.max(0, due - (Date.now() + skewMs)) + 150);
     return () => { clearTimeout(first); if (repeat) clearInterval(repeat); };
   }, [live, auction, expiresAt, leagueId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -483,13 +483,16 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
               {rookie ? "Rookie draft" : data.leagueName}
             </p>
             {draft && (
-              <p className="num text-sm font-bold leading-tight">
-                {auction ? <>Auction · Player {auction.lotNo}</> : <>Round {round} · Pick {pickNo}</>}
+              <>
+                <p className="num truncate text-sm font-bold leading-tight">
+                  {auction ? <>Auction · Player {auction.lotNo}</> : <>Round {round} · Pick {pickNo}</>}
+                  {paused && <span className="ml-2 text-warning">PAUSED</span>}
+                </p>
+                {/* Its own line, so it never wraps mid-phrase ("30s from Rd / 9"). */}
                 {!auction && !complete && draft.lateClock && round < draft.lateClock.fromRound && (
-                  <span className="ml-2 text-[10px] font-semibold text-muted-foreground">{clockLabel(draft.lateClock.seconds)} from Rd {draft.lateClock.fromRound}</span>
+                  <p className="num truncate text-[10px] font-semibold leading-tight text-muted-foreground">Clock drops to {clockLabel(draft.lateClock.seconds)} in Rd {draft.lateClock.fromRound}</p>
                 )}
-                {paused && <span className="ml-2 text-warning">PAUSED</span>}
-              </p>
+              </>
             )}
             {!draft && <p className="text-sm font-bold leading-tight">Pre-draft</p>}
           </div>
@@ -714,7 +717,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             }}
           />
         ) : tab === "grid" ? (
-          <div className="min-h-0 flex-1 overflow-y-auto py-2">
+          <div className="flex min-h-0 flex-1 flex-col pt-2">
             <DraftGrid
               teams={data.teams}
               rounds={draft.rounds}

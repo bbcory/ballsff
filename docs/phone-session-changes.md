@@ -1708,3 +1708,10 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 - Pause/Resume can no longer reopen a finished draft.
 - Test: tests/dynasty-draft-sim.bun.ts (14 runs), run with `bun test ./tests/dynasty-draft-sim.bun.ts`.
 
+## Draft room speed + look (Nov 17, 2026 evening, after Cory's test drafts)
+- Autopick was ~5 s after the clock ran out: about 20 database trips one after another. Now the lookups run together and settings are read once per pick (simulated 2.4 s → 1.2 s on the server); the room also asks 0.15 s after zero instead of 0.3 s.
+- Players slow to load at the start while pick 1's clock ran: the player lists are now built in the background when the draft starts and 10 minutes before a scheduled draft, and pick 1 gets a 10-second head start (the clock shows full until it begins).
+- Player cards: the Draft button is always in the same spot (fixed right column). K/DEF filters hidden in leagues without them.
+- Board redesigned: teams across the top with full names, rounds down the side, picks colored by position, empty picks just show their number, your column highlighted, traded picks show their owner. Empty picks no longer show a blank photo, a dash and "?".
+- Header: "30s from Rd 9" became its own line ("Clock drops to 30s in Rd 9").
+

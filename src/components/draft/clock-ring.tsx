@@ -38,7 +38,9 @@ export function ClockRing({
   if (paused || !expiresAt) return null;
 
   const total = Math.max(1, secondsPerPick);
-  const pct = Math.max(0, Math.min(1, left / total));
+  // Pick 1's head start: the ring holds full until the real clock begins.
+  const shown = Math.min(left, total);
+  const pct = Math.max(0, Math.min(1, shown / total));
   const urgent = left <= 10;
   const size = 34;
   const r = (size - 4) / 2;
@@ -47,7 +49,7 @@ export function ClockRing({
   return (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center ${urgent ? "bb-pulse" : ""}`}
-      aria-label={`${formatClock(left)} left on the clock`}
+      aria-label={`${formatClock(shown)} left on the clock`}
     >
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth="3" className="text-border" />
@@ -65,7 +67,7 @@ export function ClockRing({
         />
       </svg>
       <span className={`num absolute text-[10px] font-bold ${urgent ? "text-destructive" : "text-foreground"}`}>
-        {formatClock(left)}
+        {formatClock(shown)}
       </span>
     </span>
   );

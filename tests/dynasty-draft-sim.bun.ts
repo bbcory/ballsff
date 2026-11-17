@@ -296,3 +296,26 @@ describe("dynasty startup draft — full runs on the real engine", () => {
     expect(db.t("roster_spots")[0]!.player_id).toBe(deep.id);
   });
 });
+
+describe("speed (100 ms per database trip, about a real trip from the server)", () => {
+  it("an autopick lands in about a second, a manual pick faster", async () => {
+    const { db, engine } = await setup();
+    await engine.startDraft(LEAGUE, ROUNDS, 60);
+    for (let i = 0; i < 20; i++) { expire(db); await engine.sweepExpiredPick(LEAGUE); }
+    db.opts.fixedMs = 100;
+    expire(db);
+    let t = Date.now();
+    await engine.sweepExpiredPick(LEAGUE);
+    const auto = Date.now() - t;
+    const d = db.t("drafts")[0]!;
+    db.opts.fixedMs = 0;
+    const board = await engine.getAvailableBoard(LEAGUE, 5);
+    db.opts.fixedMs = 100;
+    t = Date.now();
+    await engine.makePick({ leagueId: LEAGUE, teamId: d.current_team_id, playerId: board[0].id });
+    const manual = Date.now() - t;
+    expect(db.t("draft_picks_v2").filter((p) => p.player_id)).toHaveLength(22);
+    expect(auto).toBeLessThan(1600); // was 2.4 s before the Nov 17 speed-up
+    expect(manual).toBeLessThan(1200);
+  }, 60_000);
+});
