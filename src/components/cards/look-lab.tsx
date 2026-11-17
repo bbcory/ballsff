@@ -7,7 +7,7 @@ import { cards3LiveQuery, setCards3Live } from "@/lib/cards3.functions";
  * anything changes for members. Nothing here reads or writes data, and no
  * member screen draws with the test look.
  */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Sparkles, X } from "lucide-react";
 
@@ -23,9 +23,10 @@ import { PRINT_RUN, type CardSetInfo, type Finish } from "@/lib/packs";
 import { gyroOn, gyroTilt, requestGyro, useGyro } from "./card-motion";
 import { useReducedMotion } from "./card-art-view";
 import { LiveCard } from "./live-card";
-import { OpeningLab } from "./opening-lab";
-import { BoxLab } from "./box-lab";
-import { cards3PreviewOn, setCards3Preview } from "@/lib/cards3";
+
+/** Test openings run on the same 3D stage members get (three.js loads only then). */
+const LabStage = lazy(() => import("./stage/lab-stage"));
+import { cardRoomTestOn, cards3PreviewOn, setCardRoomTest, setCards3Preview } from "@/lib/cards3";
 
 /** Three art finishes keep their scene and get new effects on top. Black 1/1 is rebuilt from scratch in the foil test shader. */
 const ART_FINISHES = ["glass", "nebula", "molten"] as const;
@@ -344,6 +345,7 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
               <span>New Cards section (only you)</span><span>{section ? "On" : "Off"}</span>
             </button>
             <EveryoneSwitch />
+            <RoomTestSwitch />
             <div className="mt-4 space-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] leading-relaxed text-white/65">
               <p><span className="font-semibold text-white">Drag the card or tilt your phone.</span> Switch sets above: every set is its own design now (frame, number, type, skyline, back, pack and box), and every card prints its 3.0 finish name.</p>
               <p><span className="font-semibold text-white">The opening</span> runs in the Break Room. Tear the pack with your finger, read the edges, and watch for the tell before a big card. Turn Sound on in Cards settings to hear it.</p>
@@ -409,8 +411,8 @@ function LookLab({ set, onClose }: { set: CardSetInfo | null; onClose: () => voi
           </div>
         )}
 
-        {opening && <OpeningLab set={opening} onClose={() => setOpening(null)} />}
-        {boxing && <BoxLab set={boxing} onClose={() => setBoxing(null)} />}
+        {opening && <Suspense fallback={null}><LabStage set={opening} kind="pack" onClose={() => setOpening(null)} /></Suspense>}
+        {boxing && <Suspense fallback={null}><LabStage set={boxing} kind="box" onClose={() => setBoxing(null)} /></Suspense>}
         {zoom && (
           <div className="fixed inset-0 z-[117] flex flex-col items-center justify-center gap-4 bg-black/85 px-4" role="dialog" aria-modal="true" aria-label="Card">
             <LabCard key={`zoom-${zoom.spec.name}-${zoom.finish}`} spec={zoom.spec} finish={zoom.finish} width={width} live={!reduced} holder="toploader" onFail={() => setZoom(null)} />
@@ -455,6 +457,16 @@ function EveryoneSwitch() {
   return (
     <button type="button" disabled={busy || live.isLoading} onClick={() => void flip()} aria-pressed={on} className={`mt-2 flex h-11 items-center justify-between rounded-full px-4 text-[12px] font-bold uppercase tracking-wide ${on ? "bg-primary text-primary-foreground" : "bg-white/10 text-white/80"}`}>
       <span>Cards 3.0 for everyone</span><span>{on ? "Live" : "Off"}</span>
+    </button>
+  );
+}
+
+/** The Card Room as your Cards Home, on this device only (a test; members never see it). */
+function RoomTestSwitch() {
+  const [on, setOn] = useState(() => cardRoomTestOn());
+  return (
+    <button type="button" onClick={() => { setCardRoomTest(!on); setOn(!on); }} aria-pressed={on} className={`mt-2 flex h-11 items-center justify-between rounded-full px-4 text-[12px] font-bold uppercase tracking-wide ${on ? "bg-white text-black" : "bg-white/10 text-white/80"}`}>
+      <span>Card Room (testing, only you)</span><span>{on ? "On" : "Off"}</span>
     </button>
   );
 }

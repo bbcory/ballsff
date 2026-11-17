@@ -32,6 +32,16 @@ import { drawPackPrint3, PACK3_H, PACK3_W } from "@/lib/card-print3";
 export const OPEN_POS = new THREE.Vector3(0, 1.85, 3.05);
 export const OPEN_LOOK = new THREE.Vector3(0, 0.26, -0.2);
 export const OPEN_FOV = 52;
+/**
+ * How far in front of the camera to hold the cards so a revealed card fills about three quarters
+ * of the screen's width on this screen shape (tall phones need it further away).
+ */
+export function holdFor(aspect: number): number {
+  const tanV = Math.tan(((OPEN_FOV * (aspect < 0.62 ? 1.1 : 1)) * Math.PI) / 360);
+  const d = 0.227 / (0.74 * 2 * tanV * Math.max(0.3, aspect)) + 0.07;
+  return Math.max(0.45, Math.min(0.8, d));
+}
+
 /** The mat on the break table (its centre, top surface). */
 const MAT = new THREE.Vector3(0, 0.783, 1.52);
 
@@ -57,6 +67,8 @@ export interface RoomOpeningOptions {
   onStage?: ((s: TableStage) => void) | undefined;
   onCaption?: ((title: string, sub: string) => void) | undefined;
   reduced?: boolean | undefined;
+  /** How far in front of the camera held cards float (metres). Smaller = bigger on screen. */
+  holdDist?: number | undefined;
 }
 
 /* sizes, in metres: held cards are display-size so they fill the screen; on the mat they shrink */
@@ -220,7 +232,7 @@ export class RoomOpening {
     this.f.copy(OPEN_LOOK).sub(OPEN_POS).normalize();
     this.r.crossVectors(this.f, new THREE.Vector3(0, 1, 0)).normalize();
     this.u.crossVectors(this.r, this.f).normalize();
-    this.hold.copy(OPEN_POS).addScaledVector(this.f, 0.64);
+    this.hold.copy(OPEN_POS).addScaledVector(this.f, opts.holdDist ?? 0.64);
     this.qHold.setFromRotationMatrix(new THREE.Matrix4().makeBasis(this.r, this.u, this.f.clone().negate()));
     this.qFlat.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0)));
     host.scene.add(this.root);
@@ -241,7 +253,7 @@ export class RoomOpening {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const g = c.getContext("2d")!;
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,0.75)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,0.7)"); gr.addColorStop(0.5, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     const t = new THREE.CanvasTexture(c); this.disposables.push(t);
     return t;
@@ -267,10 +279,10 @@ export class RoomOpening {
     // effects
     this.sparks = new Sparks(900, spr, 0.016); this.root.add(this.sparks.points); this.disposables.push(this.sparks);
     this.dust = new Sparks(160, spr, 0.03); this.root.add(this.dust.points); this.disposables.push(this.dust);
-    const radial = (inner: string) => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d")!; const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, inner); gr.addColorStop(0.35, "rgba(255,255,255,0.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); this.disposables.push(t); return t; };
+    const radial = (inner: string) => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d")!; const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, inner); gr.addColorStop(0.18, "rgba(255,255,255,0.4)"); gr.addColorStop(0.42, "rgba(255,255,255,0.08)"); gr.addColorStop(0.5, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); this.disposables.push(t); return t; };
     const add = (m: THREE.Mesh) => { m.renderOrder = 4; this.root.add(m); return m; };
     const addMat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
-    this.halo = add(new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), addMat(radial("rgba(255,255,255,1)"))));
+    this.halo = add(new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), addMat(radial("rgba(255,255,255,1)"))));
     this.ring = add(new THREE.Mesh(new THREE.RingGeometry(0.17, 0.2, 96), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide })));
     const rayTex = (() => { const c = document.createElement("canvas"); c.width = 32; c.height = 256; const g = c.getContext("2d")!; const gr = g.createLinearGradient(0, 256, 0, 0); gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.beginPath(); g.moveTo(10, 256); g.lineTo(22, 256); g.lineTo(32, 0); g.lineTo(0, 0); g.fill(); const t = new THREE.CanvasTexture(c); this.disposables.push(t); return t; })();
     this.rays = new THREE.Group(); this.root.add(this.rays);
@@ -281,7 +293,7 @@ export class RoomOpening {
       this.rays.add(m);
     }
     // the pack's own light, for when it's open
-    this.packGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), addMat(radial("rgba(255,255,255,1)")));
+    this.packGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.6), addMat(radial("rgba(255,255,255,1)")));
     this.packRays = new THREE.Group();
     for (let k = 0; k < 7; k += 1) {
       const len = 0.35 + (k % 3) * 0.12;
@@ -561,7 +573,7 @@ export class RoomOpening {
     const n = this.cards.length;
     // the cards rise out of the pack's mouth
     this.cards.forEach((c, i) => {
-      const depth = (n - 1 - i);
+      const depth = i;
       c.g.visible = true;
       Object.assign(c.pose, { x: this.hold.x, y: this.hold.y, z: this.hold.z, face: 1, rx: 0, ry: Math.PI, rz: 0, s: 0.86 });
       const p0 = this.hold.clone().addScaledVector(this.u, -0.07).addScaledVector(this.f, 0.004 * depth);
@@ -580,7 +592,7 @@ export class RoomOpening {
     // the stack settles in front of you, fanned just enough to read the edges
     this.after(0.75, () => {
       this.cards.forEach((c, i) => {
-        const depth = (n - 1 - i);
+        const depth = i;
         const p = this.hold.clone().addScaledVector(this.f, 0.009 * depth).addScaledVector(this.r, depth * 0.005).addScaledVector(this.u, -depth * 0.004);
         this.to(c.pose, { x: p.x, y: p.y, z: p.z, s: 1, rz: depth * 0.025 }, 0.55, { ease: easeOutBack });
       });

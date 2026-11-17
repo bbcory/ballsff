@@ -1,19 +1,16 @@
 /**
- * The box opening's stage in 3D (Cards 3.0): the Card Room full screen with a
- * RoomBox on the table. BoxOpening keeps the steps and the server calls and
+ * The box opening in 3D (Cards 3.0): a RoomBox on the opening stage (dark table,
+ * LED strips). While a pack from the box is opened, PackOpening puts its own
+ * stage on top; this one waits underneath with the box hidden. BoxOpening keeps the steps and the server calls and
  * talks to the box through `apiRef`; taps and swipes on the box come back
  * through the callbacks.
  */
 import { useEffect, useRef } from "react";
 
-import { useAuth } from "@/lib/auth";
 import type { PackArtSpec } from "@/lib/card-art";
 import type { CardSetInfo } from "@/lib/packs";
-import { favoriteIdentities } from "@/lib/team-identity";
-import { basicRoomData } from "./pack-opening-3d";
-import { acquireRoom, releaseRoom } from "./room-cache";
-import type { RoomHub } from "./room-hub";
 import { RoomBox } from "./room-box";
+import { OpeningStage } from "../stage/opening-stage";
 
 export interface BoxStageApi {
   tearWrap: () => void;
@@ -33,7 +30,6 @@ export default function BoxStage3D({ set, spec, count, unsealed, dim, apiRef, on
   onTapPack: (i: number) => void;
   onSwipe: (dx: number, dy: number) => void;
 }) {
-  const { user, profile } = useAuth();
   const rootRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<RoomBox | null>(null);
   const cb = useRef({ onTapBox, onTapPack, onSwipe });
@@ -43,14 +39,8 @@ export default function BoxStage3D({ set, spec, count, unsealed, dim, apiRef, on
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const name = profile?.display_name || profile?.username || "You";
-    const teams = favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team);
-    let box: RoomBox | null = null;
-    // When a pack opening hands the room back, take the camera and lights back too.
-    const back = (h: RoomHub) => { h.setOpening(true, true); box?.resume(); };
-    const hub: RoomHub = acquireRoom(`${user?.id ?? "anon"}:${set.design}:${set.number}`, basicRoomData(set, name, teams), root, { onStation: () => undefined, onReady: () => back(hub) }, true);
-    hub.setOpening(true, true);
-    box = new RoomBox(hub.openingHost(), {
+    const stage = new OpeningStage(root, { setColor: set.color });
+    const box = new RoomBox(stage.openingHost(), {
       spec, count, unsealed,
       onTapBox: () => cb.current.onTapBox(),
       onTapPack: (i) => cb.current.onTapPack(i),
@@ -58,11 +48,11 @@ export default function BoxStage3D({ set, spec, count, unsealed, dim, apiRef, on
     });
     boxRef.current = box;
     apiRef.current = {
-      tearWrap: () => box?.tearWrap(),
-      openLid: () => box?.openLid(),
-      setVisible: (on) => { visible.current = on; box?.setVisible(on); if (on) back(hub); },
+      tearWrap: () => box.tearWrap(),
+      openLid: () => box.openLid(),
+      setVisible: (on) => { visible.current = on; box.setVisible(on); stage.pause(!on); if (on) box.resume(); },
     };
-    return () => { apiRef.current = null; boxRef.current = null; box?.destroy(); hub.setOpening(false, true); releaseRoom(hub, root); };
+    return () => { apiRef.current = null; boxRef.current = null; box.destroy(); stage.destroy(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // packs opened leave the rows

@@ -20,8 +20,7 @@ import { dropsQuery } from "@/lib/cards-queries";
 import { tradeBadgeQuery } from "@/lib/card-trades-queries";
 import { packBadgeQuery } from "@/lib/packs-queries";
 import { openCardsIntro } from "./cards-intro";
-import { preloadRoom, roomSupported } from "./room/room-lazy";
-import { favoriteIdentities } from "@/lib/team-identity";
+import { roomSupported } from "./room/room-lazy";
 import { CardControls, type CardView } from "./cards-shell";
 import { RarityGuideHost } from "./rarity-guide";
 import { TopPullAlerts } from "./top-pulls";
@@ -52,7 +51,7 @@ function tabFor(view: CardView | null): Tab | null {
 }
 
 export function CardsShellV3({ view, title, children, tabs = true }: { view: CardView | null; title?: string; children: ReactNode; tabs?: boolean }) {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const on = Boolean(user);
   const badge = useQuery({ ...packBadgeQuery(), enabled: on });
@@ -66,22 +65,15 @@ export function CardsShellV3({ view, title, children, tabs = true }: { view: Car
   const incoming = trades.data?.incoming ?? 0;
   const liveDrops = drops.data?.live.length ?? 0;
 
-  // Get the Card Room ready while you look around Cards, so a pack opens on the table without a wait.
+  // Fetch the 3D opening's code while you look around, so a pack opens without a wait.
   useEffect(() => {
-    if (!user || !set || typeof window === "undefined") return;
-    const run = () => {
-      if (!roomSupported()) return;
-      preloadRoom();
-      if (view === "home") return; // Cards Home builds the full room itself
-      void Promise.all([import("./room/room-cache"), import("./room/pack-opening-3d")]).then(([cache, p]) => {
-        cache.prewarmRoom(`basic:${user.id}:${set.design}:${set.number}`, p.basicRoomData(set, profile?.display_name || profile?.username || "You", favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team)));
-      }).catch(() => null);
-    };
+    if (!user || typeof window === "undefined") return;
+    const run = () => { if (roomSupported()) { void import("./room/pack-opening-3d").catch(() => null); } };
     const w = window as Window & { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    if (w.requestIdleCallback) { const id = w.requestIdleCallback(run, { timeout: 2500 }); return () => w.cancelIdleCallback?.(id); }
-    const id = window.setTimeout(run, 900);
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(run, { timeout: 3000 }); return () => w.cancelIdleCallback?.(id); }
+    const id = window.setTimeout(run, 1200);
     return () => window.clearTimeout(id);
-  }, [user?.id, set?.design, set?.number, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cards opens on Home in the preview, unless the link asked for a screen.
   useEffect(() => {

@@ -1,28 +1,23 @@
 /**
- * A real pack, opened in 3D on the Card Room's table (Cards 3.0). PackOpening
- * renders this in place of its flat pack and reveal steps when Cards 3.0 is on;
- * the summary afterwards is still PackOpening's own, drawn over the dimmed room.
- *
- * The room comes from room-cache.ts: if Cards Home already built it, it's
- * borrowed full screen and handed back afterwards; if not, a plain room is
- * built (your set, your teams) while the pack is fetched.
+ * A real pack, opened in 3D on the opening stage (Cards 3.0): a dark table with
+ * LED strips that come on as the pack lands. PackOpening renders this in place
+ * of its flat pack and reveal steps when Cards 3.0 is on; the summary
+ * afterwards is still PackOpening's own, drawn over the dimmed stage.
  */
 import { useEffect, useRef, useState } from "react";
 
-import { useAuth } from "@/lib/auth";
 import { drawMultiplierCard } from "@/lib/card-art";
 import { CARD_TYPE_LABEL } from "@/lib/card-types";
 import { finishRank, type CardSetInfo, type PackKind } from "@/lib/packs";
-import { favoriteIdentities } from "@/lib/team-identity";
 import type { TableCard, TableStage } from "../break-table";
 import { gyroOn, gyroTilt, useGyro } from "../card-motion";
 import { LAB_SETS, labSpec } from "../look-extras";
 import { FROM_LIVE, NAME } from "../opening-lab";
 import type { PackResult } from "../pack-opening";
 import { packSpec, specFromMultiplier, specFromSetCard } from "../set-card-art";
-import { acquireRoom, releaseRoom } from "./room-cache";
-import type { RoomData, RoomHub } from "./room-hub";
-import { RoomOpening } from "./room-opening";
+import type { RoomData } from "./room-hub";
+import { holdFor, RoomOpening, type OpeningHost } from "./room-opening";
+import { OpeningStage } from "../stage/opening-stage";
 
 /** A room with only what an opening needs: your set, your name, your teams. */
 export function basicRoomData(set: Pick<CardSetInfo, "design" | "name" | "number" | "color">, name: string, teams: RoomData["teams"]): RoomData {
@@ -82,9 +77,8 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
   apiRef?: { current: Opening3DApi | null } | undefined;
   reduced?: boolean | undefined;
 }) {
-  const { user, profile } = useAuth();
   const rootRef = useRef<HTMLDivElement>(null);
-  const [hub, setHub] = useState<RoomHub | null>(null);
+  const [host, setHost] = useState<OpeningHost | null>(null);
   const [stage, setStage] = useState<TableStage>("drop");
   const [cap, setCap] = useState({ title: "", sub: "" });
   const doneRef = useRef(onDone);
@@ -94,21 +88,19 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const name = profile?.display_name || profile?.username || "You";
-    const teams = favoriteIdentities(profile?.favorite_teams, profile?.favorite_nfl_team);
-    const h = acquireRoom(`${user?.id ?? "anon"}:${set.design}:${set.number}`, basicRoomData(set, name, teams), root, { onStation: () => undefined, reduced }, true);
-    h.setOpening(true, true);
-    setHub(h);
-    return () => { h.setOpening(false, true); releaseRoom(h, root); };
+    const stage = new OpeningStage(root, { setColor: set.color });
+    setHost(stage.openingHost());
+    return () => { setHost(null); stage.destroy(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!hub || !result) return;
-    const o = new RoomOpening(hub.openingHost(), {
+    if (!host || !result) return;
+    const o = new RoomOpening(host, {
       pack: packSpec(set, sport),
       cards: tableCardsFor(result, set),
       setColor: set.color,
       reduced,
+      holdDist: holdFor(rootRef.current ? rootRef.current.clientWidth / Math.max(1, rootRef.current.clientHeight) : 0.5),
       tilt: () => (gyroOn() ? gyroTilt() : null),
       onStage: (s) => {
         setStage(s);
@@ -118,7 +110,7 @@ export default function PackOpening3D({ set, sport, result, summary, onDone, api
     });
     if (apiRef) apiRef.current = { skip: () => o.skip() };
     return () => { if (apiRef) apiRef.current = null; o.destroy(); };
-  }, [hub, result]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [host, result]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="absolute inset-0">

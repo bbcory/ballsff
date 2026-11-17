@@ -24,3 +24,17 @@ export function onCards3Preview(fn: () => void): () => void {
   window.addEventListener(EVENT, fn);
   return () => window.removeEventListener(EVENT, fn);
 }
+
+/**
+ * The Card Room (3D room as the Cards Home) is a site-admin test on this device only,
+ * switched in the Look Lab. Everyone else gets the normal Home screen.
+ */
+const ROOM_TEST = "bb_card_room_test";
+export function cardRoomTestOn(): boolean {
+  if (typeof window === "undefined") return false;
+  try { return window.localStorage.getItem(ROOM_TEST) === "1"; } catch { return false; }
+}
+export function setCardRoomTest(on: boolean) {
+  if (typeof window === "undefined") return;
+  try { if (on) window.localStorage.setItem(ROOM_TEST, "1"); else window.localStorage.removeItem(ROOM_TEST); } catch { /* private mode */ }
+}

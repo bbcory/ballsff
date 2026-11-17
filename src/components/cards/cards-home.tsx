@@ -27,6 +27,7 @@ import { laneIsLive, sortLanes } from "@/lib/start-home";
 import type { LaptopInfo } from "./room/room-textures";
 import { myPointsQuery } from "@/components/points-pill";
 import { AUTO_OPEN_KEY, openCardsIntro } from "./cards-intro";
+import { cardRoomTestOn } from "@/lib/cards3";
 import { LAB_SETS, labSpec } from "./look-extras";
 import { CardRoomLazy, roomSupported } from "./room/room-lazy";
 import type { RoomData, Station } from "./room/room-hub";
@@ -50,7 +51,7 @@ function RoomFrame({ children }: { children: ReactNode }) {
 }
 
 export function CardsHome() {
-  const { user, profile } = useAuth();
+  const { user, profile, isSiteAdmin } = useAuth();
   const on = Boolean(user);
   const badge = useQuery({ ...packBadgeQuery(), enabled: on });
   const locker = useQuery({ ...myLockerQuery(), enabled: on });
@@ -61,13 +62,16 @@ export function CardsHome() {
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const { switchLeague } = useActiveLeague();
-  // Card Room (preview): the home is a 3D room unless this device chose the list or can't draw it.
+  // The Card Room is a site-admin test (Look Lab → "Card Room (testing)"); everyone else gets this screen.
+  const [roomTest, setRoomTest] = useState(false);
   const [mode, setMode] = useState<"room" | "list" | null>(null);
   useEffect(() => {
     let saved: string | null = null;
     try { saved = localStorage.getItem(ROOM_KEY); } catch { saved = null; }
-    setMode(saved === "list" || !roomSupported() ? "list" : "room");
-  }, []);
+    const testing = isSiteAdmin && cardRoomTestOn() && roomSupported();
+    setRoomTest(testing);
+    setMode(testing && saved !== "list" ? "room" : "list");
+  }, [isSiteAdmin]);
   const pickMode = (m: "room" | "list") => { setMode(m); try { localStorage.setItem(ROOM_KEY, m); } catch { /* ok */ } };
   const ready0 = Boolean(badge.data) && Boolean(locker.data) && Boolean(drops.data);
   // The laptop on the desk: your closest fantasy matchup, or live scores when you're in no league.
@@ -168,9 +172,9 @@ export function CardsHome() {
 
   return (
     <div className="space-y-3">
-      {mode === "list" && roomSupported() && (
+      {mode === "list" && roomTest && (
         <button type="button" onClick={() => pickMode("room")} className="flex w-full items-center justify-between rounded-2xl border border-primary/40 bg-primary/10 px-3 py-2.5 text-left">
-          <span><span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Preview</span><span className="block font-display text-xl uppercase leading-none">Walk into the Card Room</span></span>
+          <span><span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Admin test</span><span className="block font-display text-xl uppercase leading-none">Walk into the Card Room</span></span>
           <ChevronRight className="h-4 w-4 text-primary" />
         </button>
       )}
@@ -186,7 +190,7 @@ export function CardsHome() {
             <p className="text-[10px] font-bold uppercase tracking-[0.22em]" style={{ color }}>{set ? `Set ${String(set.number).padStart(2, "0")} · ${set.name}` : "Packs"}</p>
             <p className="font-display text-3xl uppercase leading-none">{set ? (ready ? "Free pack ready" : "Free pack opened") : "No set is live"}</p>
             <p className="mt-1 text-[12px] text-muted-foreground">{set ? (ready ? "Three Set Cards and a Multiplier, on the house." : "Come back tomorrow for the next one. More packs are in the store.") : "Packs return with the next set."}</p>
-            <Button asChild className="mt-2.5 w-full"><Link to="/cards" search={{ view: "packs", u: undefined }}>{ready ? "Rip today's pack" : "Go to packs"}</Link></Button>
+            <Button asChild className="mt-2.5 w-full"><Link to="/cards" search={{ view: "packs", u: undefined }} onClick={() => { if (ready) { try { sessionStorage.setItem(AUTO_OPEN_KEY, "1"); } catch { /* private mode */ } } }}>{ready ? "Rip today's pack" : "Go to packs"}</Link></Button>
           </div>
         </div>
       </section>
