@@ -38,6 +38,8 @@ function code() {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
 }
 
+type DraftRow = import("@/integrations/supabase/types").Database["public"]["Tables"]["drafts"]["Row"];
+
 /** Extra seconds on pick 1 so loading the room never eats into the first clock. */
 export const FIRST_PICK_GRACE_S = 10;
 
@@ -1056,10 +1058,10 @@ export async function makePick(opts: {
   playerId: string;
   isAutopick?: boolean;
   byCommissioner?: boolean;
-}, known?: Record<string, any> | null) {
+}, known?: DraftRow | null) {
   const db = await admin();
   // The autopick hands over the draft it just claimed (fresh: its clock lease was taken on it).
-  const draft = (known && "seconds_per_pick" in known ? known : (await db.from("drafts").select("*").eq("league_id", opts.leagueId).maybeSingle()).data) as Record<string, any> | null;
+  const draft: DraftRow | null = known ?? (await db.from("drafts").select("*").eq("league_id", opts.leagueId).maybeSingle()).data;
   if (!draft || draft.status !== "live") throw new Error("The draft is not running.");
   if (draft.type === "auction") throw new Error("This is an auction draft — nominate or bid instead.");
   if (draft.current_team_id !== opts.teamId && !opts.byCommissioner) throw new Error("It is not your pick.");
@@ -1313,7 +1315,7 @@ async function announceDraftClock(leagueId: string, draftId: string, secondsPerP
 }
 
 /** Best available for a team, honouring the queue, needs and caps. */
-export async function autopickFor(leagueId: string, teamId: string, knownDraft?: { id: string; type?: string | null; rounds?: number | null; kind?: string | null } | null) {
+export async function autopickFor(leagueId: string, teamId: string, knownDraft?: DraftRow | null) {
   const db = await admin();
   // Everything the choice needs, at once (it used to be about eight trips one after another,
   // which is most of why an autopick took seconds after the clock ran out).
