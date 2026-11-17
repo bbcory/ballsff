@@ -44,6 +44,10 @@ export interface DraftBoardPlayer {
   dynastyValue?: number | null;
   ageMult?: number | null;
   basis?: "dynasty" | "redraft";
+  /** Playoff Leagues: expected playoff games for his team, its seed, and a Wild Card bye (a sure 0 in round 1). */
+  playoffGames?: number;
+  playoffSeed?: number;
+  wildCardBye?: boolean;
 }
 
 export const TIER_LABELS = ["Elite", "Strong", "Starter", "Depth"] as const;
@@ -161,6 +165,9 @@ export async function getEnrichedBoard(leagueId: string, limit = 400, includeRos
     ageMult?: number | null;
     outlook?: number;
     basis?: "dynasty" | "redraft";
+    playoffGames?: number;
+    playoffSeed?: number;
+    wildCardBye?: boolean;
   }>;
   if (base.length === 0) return [];
 
@@ -186,7 +193,7 @@ export async function getEnrichedBoard(leagueId: string, limit = 400, includeRos
     let tier = 4;
     if (isRookieBoard) {
       tier = ROOKIE_TIER_RANK[p.tier ?? ""] ?? 4;
-    } else if (p.basis === "dynasty") {
+    } else if (p.basis === "dynasty" || settings.format === "playoff") {
       tier = p.rank <= settings.teamCount ? 1 : p.rank <= settings.teamCount * 3 ? 2 : p.rank <= settings.teamCount * 7 ? 3 : 4;
     } else {
       const pool = values.pool[pos] ?? [];
@@ -217,6 +224,7 @@ export async function getEnrichedBoard(leagueId: string, limit = 400, includeRos
       dynastyValue: p.dynastyValue ?? null,
       ageMult: p.ageMult ?? null,
       basis: p.basis ?? "redraft",
+      ...(p.playoffGames != null ? { playoffGames: p.playoffGames, playoffSeed: p.playoffSeed, wildCardBye: Boolean(p.wildCardBye) } : {}),
     };
   });
 }

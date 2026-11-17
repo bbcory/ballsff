@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { claimFantasyRewards } from "@/lib/points.functions";
 import { OffseasonCard } from "@/components/league/home/offseason-card";
+import { PlayoffLeagueCard } from "@/components/league/playoff-league-card";
 import { ArrowRight, ChevronRight, Megaphone, Newspaper, Plus, Star, Sun, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
@@ -53,7 +54,12 @@ import { HoopsTonight } from "@/components/league/hoops-planner";
 import { LoadingLine } from "@/components/loading";
 
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const Route = createFileRoute("/_league/")({
+  // ?league=<id> opens that league's home (Playoff League alerts use it), when you're in it.
+  validateSearch: (search: Record<string, unknown>): { league?: string } =>
+    typeof search["league"] === "string" && UUID.test(search["league"]) ? { league: search["league"] } : {},
   // Start your matchup fetching with the navigation, not after the first paint.
   loader: ({ context }) => {
     const leagueId = typeof window === "undefined" ? null : window.localStorage.getItem("bb-active-league");
@@ -104,6 +110,7 @@ function FootballDashboard() {
       <div className="min-w-0">
       <PinnedNote />
       <MyDayEntry earned={earned} />
+      <PlayoffLeagueCard leagueId={activeLeagueId} />
       <OffseasonCard />
       <KnockoutHomeCard />
       {!activeLeague?.isKnockout && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} />}
@@ -429,6 +436,12 @@ function useFantasyRewards(leagueId: string | null) {
 }
 
 function DashboardSwitch() {
+  const { league } = Route.useSearch();
+  const { activeLeagueId, leagues, switchLeague } = useActiveLeague();
+  const member = league ? leagues.some((l) => l.id === league) : false;
+  useEffect(() => {
+    if (league && member && league !== activeLeagueId) switchLeague(league);
+  }, [league, member, activeLeagueId]); // eslint-disable-line react-hooks/exhaustive-deps
   return <FootballDashboard />;
 }
 

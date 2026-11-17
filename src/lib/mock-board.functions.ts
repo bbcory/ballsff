@@ -38,7 +38,8 @@ const OK_SLOTS = new Set(["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "WRRB", "
  * custom setup sent in. Dynasty trade values are refreshed first if stale.
  */
 export const getMockRoomBoard = createServerFn({ method: "POST" })
-  .inputValidator((d: { leagueId?: string | null; mode: MockMode; teamCount?: number; slots?: SlotDef[]; scoring?: "ppr" | "half_ppr" | "standard"; tePremium?: number }) => ({
+  .inputValidator((d: { leagueId?: string | null; mode: MockMode; teamCount?: number; slots?: SlotDef[]; scoring?: "ppr" | "half_ppr" | "standard"; tePremium?: number; playoff?: boolean }) => ({
+    playoff: Boolean(d?.playoff),
     leagueId: d?.leagueId ? String(d.leagueId).slice(0, 40) : null,
     mode: (d?.mode === "dynasty" ? "dynasty" : "redraft") as MockMode,
     teamCount: Math.min(16, Math.max(4, Math.round(Number(d?.teamCount) || 12))),
@@ -62,7 +63,8 @@ export const getMockRoomBoard = createServerFn({ method: "POST" })
       valuesUpdatedAt = await freshDynastyValues().catch(() => null);
     }
 
-    if (data.leagueId) {
+    // Playoff mock: no league board (unless the league IS a Playoff League), only the 14 playoff teams.
+    if (data.leagueId && !data.playoff) {
       const [{ data: member }, { data: lg }] = await Promise.all([
         conn.from("league_members").select("league_id").eq("league_id", data.leagueId).eq("user_id", userId).maybeSingle(),
         conn.from("leagues").select("id, name, sport, league_format").eq("id", data.leagueId).maybeSingle(),
@@ -105,6 +107,30 @@ export const getMockRoomBoard = createServerFn({ method: "POST" })
       slots,
       scoring: { ...ls.presetScoring(data.scoring), rec_te_bonus: data.tePremium, ...(data.tePremium ? { preset: "custom" as const } : {}) },
     };
-    const board = await getCustomMockBoard(settings, data.mode);
+    let board = await getCustomMockBoard(settings, data.mode, data.playoff ? 1200 : 600);
+    if (data.playoff) board = await playoffMockBoard(board, settings.teamCount, slots);
     return { board, mode: data.mode, superflex: ls.isSuperflexSlots(slots), sameAsDraftRoom: false, valuesUpdatedAt, league: null };
   });
+
+/**
+ * A mock board for the playoffs: the 14 playoff teams only (the current picture
+ * before Week 18 is final), ranked by value × expected playoff games like a real
+ * Playoff League's draft room.
+ */
+async function playoffMockBoard(board: DraftBoardPlayer[], teamCount: number, slots: SlotDef[]): Promise<DraftBoardPlayer[]> {
+  const { currentWeek } = await import("./lineup.server");
+  const pl = await import("./playoff-league.server");
+  const { season } = await currentWeek();
+  let pic = await pl.playoffPicture(season);
+  if (pic.field.length !== 14) { await pl.syncPlayoffField(season).catch(() => null); pic = await pl.playoffPicture(season); }
+  if (pic.field.length !== 14) throw new Error("The playoff picture isn't available right now. Try again in a bit.");
+  const { playoffBoard } = await import("./playoff-league");
+  const starters: Record<string, number> = {};
+  for (const sl of slots) if (sl.slot !== "BN" && sl.slot !== "IR") starters[sl.slot] = (starters[sl.slot] ?? 0) + sl.count;
+  const ranked = playoffBoard(board.map((p) => ({ ...p, outlook: p.proj })), pic.field, pic.expected, { teamCount, starters }, pic.out);
+  return ranked.map((b, i) => {
+    const rank = i + 1;
+    const tier = rank <= teamCount ? 1 : rank <= teamCount * 3 ? 2 : rank <= teamCount * 7 ? 3 : 4;
+    return { ...b.player, rank, tier, tierLabel: ["Elite", "Strong", "Starter", "Depth"][tier - 1] ?? "Depth", playoffGames: b.games, playoffSeed: b.seed, wildCardBye: b.wildCardBye };
+  });
+}

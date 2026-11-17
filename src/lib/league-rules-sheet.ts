@@ -120,6 +120,7 @@ function about(format: LeagueFormat, s: LeagueSettings) {
     const k = s.knockout;
     return `Guillotine: the lowest-scoring team each week is knocked out and its players go to waivers. ${k.graceWeeks ? `No cuts in the first ${k.graceWeeks} week${k.graceWeeks === 1 ? "" : "s"}. ` : ""}The last ${k.finalists} teams play for the title in Week ${k.finalWeek}.`;
   }
+  if (format === "playoff") return "A new draft from the 14 NFL playoff teams only, then a head-to-head bracket from Wild Card weekend to the Super Bowl. The final adds the Conference round and the Super Bowl. Knocked-out NFL players score 0; waivers open between rounds.";
   return "One season. Every team drafts a brand-new roster each year.";
 }
 

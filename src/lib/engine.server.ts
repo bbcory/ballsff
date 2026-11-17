@@ -152,6 +152,7 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
     dynasty_json: { ...input.dynasty, format: input.format, knockout: input.knockout },
   });
   if (s.format === "knockout") applyKnockoutShape(s);
+  else if (s.format === "playoff") s.teamCount = Math.min(10, Math.max(4, Math.floor(s.teamCount) || 8));
   else {
     s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
     if (s.teamCount % 2 === 1) s.teamCount += 1;
@@ -174,7 +175,16 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
   s.schedule.rivalry.week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(s.schedule.rivalry.week) || 1));
   s.schedule.rivalry.name = s.schedule.rivalry.name.trim().slice(0, 32) || "Rivalry Week";
   if (s.format === "knockout") applyKnockoutShape(s);
+  if (s.format === "playoff") applyPlayoffShape(s);
   return s;
+}
+
+/** Playoff League (playoff-league.ts): 4–10 teams (odd is fine, top seeds get byes), the bracket over weeks 19–22, no trades. */
+function applyPlayoffShape(s: LeagueSettings) {
+  s.teamCount = Math.min(10, Math.max(4, Math.floor(s.teamCount) || 8));
+  s.schedule.playoff_teams = s.teamCount;
+  s.schedule.playoff_weeks = [19, 20, 21, 22];
+  s.trades.deadline_week = 0;
 }
 
 function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): LeagueSettings {
@@ -806,6 +816,11 @@ export interface DraftPickRow {
 export async function startDraft(leagueId: string, rounds: number, secondsPerPick: number) {
   const db = await admin();
   await syncNflPlayers(false);
+  // Playoff Leagues: only members who joined get a team, seeded by the regular season, drafting in reverse.
+  {
+    const { data: lgf } = await db.from("leagues").select("league_format").eq("id", leagueId).maybeSingle();
+    if (lgf?.league_format === "playoff") await (await import("./playoff-league.server")).preparePlayoffDraft(leagueId);
+  }
 
   const { data: teams } = await db.from("teams_v2").select("id, draft_slot").eq("league_id", leagueId).order("draft_slot");
   const list = (teams ?? []).filter((t) => t.draft_slot !== null);
@@ -946,15 +961,24 @@ export async function makePick(opts: {
   // Every check at once (they don't depend on each other): a pick used to make about ten
   // trips to the database one after another before it was saved.
   const pickTeam = draft.current_team_id as string;
-  const [{ data: slot }, { data: already }, { data: player }, countsNow, rules, { count: picksLeftNow }] = await Promise.all([
+  const [{ data: slot }, { data: already }, { data: player }, countsNow, rules, { count: picksLeftNow }, { data: lgFormat }] = await Promise.all([
     db.from("draft_picks_v2").select("*").eq("draft_id", draft.id).eq("overall_pick", draft.current_overall_pick).maybeSingle(),
     db.from("roster_spots").select("id").eq("league_id", opts.leagueId).eq("player_id", opts.playerId).maybeSingle(),
-    db.from("nfl_players").select("position").eq("id", opts.playerId).maybeSingle(),
+    db.from("nfl_players").select("position, nfl_team").eq("id", opts.playerId).maybeSingle(),
     rosterCounts(opts.leagueId, pickTeam),
     draftRulesFor(opts.leagueId, draft),
     db.from("draft_picks_v2").select("id", { count: "exact", head: true }).eq("draft_id", draft.id).eq("team_id", pickTeam).is("player_id", null),
+    db.from("leagues").select("league_format").eq("id", opts.leagueId).maybeSingle(),
   ]);
   if (!slot) throw new Error("That pick no longer exists.");
+  // Playoff Leagues draft only from the 14 playoff teams (never a knocked-out one).
+  if (lgFormat?.league_format === "playoff" && player) {
+    const { currentWeek } = await import("./lineup.server");
+    const { playoffPicture } = await import("./playoff-league.server");
+    const { canAddPlayer } = await import("./playoff-league");
+    const pic = await playoffPicture((await currentWeek()).season);
+    if (pic.field.length === 14 && !canAddPlayer(String(player.nfl_team ?? "").toUpperCase(), pic.field, pic.out)) throw new Error("Only players on NFL playoff teams still alive can be drafted.");
+  }
   // The slot's owner is the source of truth; recount for it if the draft row disagreed.
   let counts = countsNow;
   let teamPicksLeft = picksLeftNow;
@@ -1047,7 +1071,8 @@ export async function advanceDraft(leagueId: string) {
       await db.from("leagues").update({ status: "in_season" }).eq("id", leagueId);
       // Mid-season startup: the season starts this week. Weeks before it never count
       // (they'd be 0-0 ties for everyone), so drop any matchups already made for them.
-      try {
+      const isPlayoffLeague = (await getLeagueSettings(leagueId).catch(() => null))?.format === "playoff";
+      if (!isPlayoffLeague) try {
         const lineupMod = await import("./lineup.server");
         const { firstWeekAfterStartup } = await import("./league-settings");
         const now = await lineupMod.currentWeek();
@@ -1063,7 +1088,8 @@ export async function advanceDraft(leagueId: string) {
         .from("schedule_matchups")
         .select("id", { count: "exact", head: true })
         .eq("league_id", leagueId);
-      if (!existing) {
+      // Playoff Leagues get their bracket from the weekly job instead (playoff-league.ts).
+      if (!existing && !isPlayoffLeague) {
         const { generateSchedule } = await import("./lineup.server");
         await generateSchedule(leagueId).catch(() => null);
       }

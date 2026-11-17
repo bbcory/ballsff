@@ -10,6 +10,8 @@ export interface RankedDraftPlayer {
   headshot: string | null; rank: number; age: number | null;
   dynastyValue: number | null; ageMult: number | null;
   outlook: number; basis: "dynasty" | "redraft";
+  /** Playoff Leagues: expected playoff games for his team, its seed, and a Wild Card bye. */
+  playoffGames?: number; playoffSeed?: number; wildCardBye?: boolean;
 }
 
 /** Durable, league-scoped full board shared by manual picks, autopick and mocks. */
@@ -22,7 +24,10 @@ export async function rankedNflDraftPool(leagueId: string): Promise<RankedDraftP
   // player's values + dynasty board) and a live draft must never wait on it.
   const { draft: _draft, ...rankingSettings } = settings;
   void _draft;
-  const key = `draft-board-v5:${leagueId}:${state.season}:${state.week}:${JSON.stringify(rankingSettings)}`;
+  // Playoff Leagues rank only the 14 playoff teams, by value × expected games; the field (and who's out) is in the key.
+  const playoff = settings.format === "playoff" ? await (await import("./playoff-league.server")).playoffPicture(state.season) : null;
+  const playoffKey = playoff ? `:po:${playoff.field.map((f) => f.team).sort().join(",")}:${[...playoff.out.keys()].sort().join(",")}` : "";
+  const key = `draft-board-v5:${leagueId}:${state.season}:${state.week}:${JSON.stringify(rankingSettings)}${playoffKey}`;
   return durableLab(key, 30 * 60_000, 24 * 3600_000, async () => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const players = [];
@@ -52,6 +57,15 @@ export async function rankedNflDraftPool(leagueId: string): Promise<RankedDraftP
         basis: settings.format === "dynasty" ? "dynasty" : "redraft",
       };
     });
+    if (playoff) {
+      const { playoffBoard } = await import("./playoff-league");
+      const { normalizeGroup } = await import("./player-value.server");
+      const starters: Record<string, number> = {};
+      for (const sl of settings.slots) if (sl.slot !== "BN" && sl.slot !== "IR") starters[sl.slot] = (starters[sl.slot] ?? 0) + sl.count;
+      const ins = mapped.map((p) => ({ ...p, position: normalizeGroup(p.position), nflTeam: (p.nflTeam ?? "").toUpperCase() }));
+      return playoffBoard(ins, playoff.field, playoff.expected, { teamCount: settings.teamCount, starters }, playoff.out)
+        .map((b, i) => ({ ...b.player, rank: i + 1, playoffGames: b.games, playoffSeed: b.seed, wildCardBye: b.wildCardBye }));
+    }
     return rankDraftPool(mapped, values.ros, values.pool, settings,
       settings.format === "dynasty" ? new Map([...dynasty].map(([id, p]) => [id, p.dynastyRank])) : undefined);
   });

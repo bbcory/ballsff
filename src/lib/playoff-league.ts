@@ -345,3 +345,63 @@ function hash(s: string): number {
   for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
+
+/* ------------------------------------------------------------- draft board */
+
+export interface BoardIn {
+  id: string;
+  /** QB / RB / WR / TE / K / DEF. */
+  position: string;
+  nflTeam: string;
+  /** Projected points per game in the league's scoring. */
+  outlook: number;
+}
+
+export interface BoardOut<T extends BoardIn> {
+  player: T;
+  /** Expected playoff games for his team (Wild Card through the Super Bowl). */
+  games: number;
+  /** His team's seed (1–7). */
+  seed: number;
+  /** Points over a replacement starter at his position, times expected games. */
+  value: number;
+  /** His team has a Wild Card bye (a sure 0 in round 1). */
+  wildCardBye: boolean;
+}
+
+/**
+ * The playoff draft board: only players on the 14 playoff teams, ranked by how
+ * much better than a replacement starter they are per game, times how many
+ * games their team is expected to play. Replacement = the Nth best at the
+ * position, N = teams × starters there (FLEX spread over RB/WR/TE). Players of
+ * knocked-out teams are left off.
+ */
+export function playoffBoard<T extends BoardIn>(
+  players: T[],
+  field: FieldTeam[],
+  expected: Map<string, { games: number }>,
+  league: { teamCount: number; starters: Partial<Record<string, number>> },
+  out: Map<string, PlayoffWeek> = new Map(),
+): Array<BoardOut<T>> {
+  const seedOf = new Map(field.map((f) => [f.team, f.seed]));
+  const live = players.filter((p) => seedOf.has(p.nflTeam) && !out.has(p.nflTeam));
+  const flex = league.starters["FLEX"] ?? 0;
+  const need = (pos: string) => {
+    const base = league.starters[pos] ?? 0;
+    const share = pos === "RB" ? 0.4 : pos === "WR" ? 0.45 : pos === "TE" ? 0.15 : 0;
+    return Math.max(1, Math.round(league.teamCount * (base + flex * share)));
+  };
+  const byPos = new Map<string, number[]>();
+  for (const p of live) (byPos.get(p.position) ?? byPos.set(p.position, []).get(p.position)!).push(p.outlook);
+  for (const v of byPos.values()) v.sort((a, b) => b - a);
+  const repl = (pos: string) => { const v = byPos.get(pos) ?? []; return v.at(Math.min(v.length - 1, need(pos))) ?? 0; };
+  return live
+    .map((p) => {
+      const games = expected.get(p.nflTeam)?.games ?? 1;
+      const over = Math.max(0, p.outlook - repl(p.position));
+      // A sliver of raw volume breaks ties between replacement-level players.
+      const value = Math.round((over * games + p.outlook * games * 0.05) * 100) / 100;
+      return { player: p, games: Math.round(games * 100) / 100, seed: seedOf.get(p.nflTeam)!, value, wildCardBye: seedOf.get(p.nflTeam) === 1 };
+    })
+    .sort((a, b) => b.value - a.value || b.player.outlook - a.player.outlook || a.player.id.localeCompare(b.player.id));
+}

@@ -13,6 +13,7 @@ import { draftStateQuery, leagueBundleQuery, leagueSettingsQuery, myDraftQueueQu
 import { minDraftRounds } from "@/lib/league-settings";
 import { ClockPicker, RoundsStepper } from "@/components/league/clock-picker";
 import { DraftTimeCard } from "@/components/draft/draft-time-card";
+import { PlayoffLeagueCard } from "@/components/league/playoff-league-card";
 import { claimTeam, saveDraftQueue, startLeagueDraft } from "@/lib/engine.functions";
 
 const POS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
@@ -125,6 +126,7 @@ export function DraftHub() {
 
   return (
     <>
+      <PlayoffLeagueCard leagueId={activeLeagueId} inDraftHub />
       <LeagueStartGuide teams={teams} isCommish={!!isCommish} myTeamId={myTeamId} draftLive={!!live} queueSize={queued.length} />
       {!live && draft?.status !== "complete" && activeLeagueId && leagueSettings.data && (
         <DraftTimeCard

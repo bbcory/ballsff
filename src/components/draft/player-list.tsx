@@ -151,7 +151,7 @@ export function PlayerCard({
           </p>
           <p className="num mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
             <span>{player.position} · {player.nflTeam || "FA"}</span>
-            {player.bye != null && <span>· Bye {player.bye}</span>}
+            {player.playoffSeed != null ? <span>· Seed {player.playoffSeed}</span> : player.bye != null && <span>· Bye {player.bye}</span>}
             {delta != null && delta !== 0 && (
               <span className={`inline-flex items-center gap-0 ${delta > 0 ? "text-success" : "text-destructive"}`}>
                 {delta > 0 ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
@@ -172,6 +172,11 @@ export function PlayerCard({
           <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-dynasty">
             <Crown className="h-3 w-3" />
             {player.age != null ? `Age ${player.age}` : "Dynasty"}
+          </span>
+        )}
+        {player.playoffGames != null && (
+          <span className="num rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+            ~{player.playoffGames.toFixed(1)} games{player.wildCardBye ? " · Wild Card bye" : ""}
           </span>
         )}
         {player.form.length > 0 && (

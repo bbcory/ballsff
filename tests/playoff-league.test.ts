@@ -191,3 +191,23 @@ describe("ESPN standings → field", () => {
     expect(fieldFromStandings({ children: [json.children[0]] })).toEqual([]);
   });
 });
+
+describe("playoff draft board", () => {
+  it("keeps only playoff teams, drops knocked-out teams, and rewards teams that go deep", async () => {
+    const { playoffBoard } = await import("../src/lib/playoff-league");
+    const e = expectedGames(FIELD);
+    const players = [
+      { id: "qb-kc", position: "QB", nflTeam: "KC", outlook: 22 },
+      { id: "qb-den", position: "QB", nflTeam: "DEN", outlook: 22 },
+      { id: "qb-nyj", position: "QB", nflTeam: "NYJ", outlook: 30 },
+      { id: "qb-pit", position: "QB", nflTeam: "PIT", outlook: 15 },
+      ...FIELD.slice(2, 12).map((f, i) => ({ id: `qb-${f.team}-${i}`, position: "QB", nflTeam: f.team, outlook: 14 })),
+    ];
+    const board = playoffBoard(players, FIELD, e, { teamCount: 8, starters: { QB: 1 } });
+    expect(board.some((b) => b.player.id === "qb-nyj")).toBe(false);
+    expect(board[0]!.player.id).toBe("qb-kc"); // same points, more expected games
+    expect(board[0]!.wildCardBye).toBe(true);
+    const out = playoffBoard(players, FIELD, e, { teamCount: 8, starters: { QB: 1 } }, new Map([["KC", 19 as PlayoffWeek]]));
+    expect(out.some((b) => b.player.id === "qb-kc")).toBe(false);
+  });
+});

@@ -68,6 +68,11 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
   );
 }
 
+const PLAYOFF_SLOTS = [
+  { slot: "QB", count: PLAYOFF_ROSTER.QB }, { slot: "RB", count: PLAYOFF_ROSTER.RB }, { slot: "WR", count: PLAYOFF_ROSTER.WR }, { slot: "TE", count: PLAYOFF_ROSTER.TE },
+  { slot: "FLEX", count: PLAYOFF_ROSTER.FLEX }, { slot: "K", count: PLAYOFF_ROSTER.K }, { slot: "DEF", count: PLAYOFF_ROSTER.DEF }, { slot: "BN", count: PLAYOFF_ROSTER.BENCH },
+];
+
 export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
   const navigate = useNavigate();
   const { leagues, activeLeagueId } = useActiveLeague();
@@ -86,6 +91,8 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
   const src = source ?? defaultSource;
   const leagueId = src === "custom" ? null : src;
 
+  // Playoffs: a redraft mock from the 14 NFL playoff teams (the Playoff League draft).
+  const [playoff, setPlayoff] = useState(false);
   const [teams, setTeams] = useState(12);
   const [superflex, setSuperflex] = useState(defaultMode === "dynasty");
   const [scoring, setScoring] = useState<"ppr" | "half_ppr" | "standard">("ppr");
@@ -98,10 +105,10 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
   const [speed, setSpeed] = useState<MockSpeed>("fast");
   const [starting, setStarting] = useState(false);
 
-  const custom = useMemo(() => customSlots({ superflex, bench, kdef, wr: 2 }), [superflex, bench, kdef]);
+  const custom = useMemo(() => (playoff ? PLAYOFF_SLOTS : customSlots({ superflex, bench, kdef, wr: 2 })), [superflex, bench, kdef, playoff]);
   const q = useQuery({
-    queryKey: ["mock-room-board", mode, leagueId ?? "", leagueId ? "" : JSON.stringify([teams, custom, scoring, tePremium])],
-    queryFn: () => getMockRoomBoard({ data: { leagueId, mode, teamCount: teams, slots: custom, scoring, tePremium } }),
+    queryKey: ["mock-room-board", mode, playoff, leagueId ?? "", leagueId && !playoff ? "" : JSON.stringify([teams, custom, scoring, tePremium])],
+    queryFn: () => getMockRoomBoard({ data: { leagueId: playoff ? null : leagueId, mode, teamCount: teams, slots: custom, scoring, tePremium, playoff } }),
     staleTime: 5 * 60_000,
   });
   const league = q.data?.league ?? null;
@@ -118,7 +125,7 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
     if (!q.data) return;
     setStarting(true);
     try {
-      const title = league ? league.name : `${teamCount}-team ${superflex ? "superflex " : ""}${mode === "dynasty" ? "dynasty" : "redraft"}`;
+      const title = league ? league.name : playoff ? `${teamCount}-team playoff draft` : `${teamCount}-team ${superflex ? "superflex " : ""}${mode === "dynasty" ? "dynasty" : "redraft"}`;
       const session = newMockSession({
         id: newMockId(),
         mode,
@@ -181,21 +188,23 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
         <Card title="New mock" hint="Pick a league to copy its scoring, lineup and size, or set your own.">
           <Row label="Type">
             <div className="flex gap-1.5">
-              <button type="button" className={chip(mode === "redraft")} onClick={() => { setMode("redraft"); setSource(null); }}>Redraft</button>
-              <button type="button" className={chip(mode === "dynasty")} onClick={() => { setMode("dynasty"); setSource(null); }}>Dynasty</button>
+              <button type="button" className={chip(mode === "redraft" && !playoff)} onClick={() => { setMode("redraft"); setPlayoff(false); setSource(null); }}>Redraft</button>
+              <button type="button" className={chip(mode === "dynasty")} onClick={() => { setMode("dynasty"); setPlayoff(false); setSource(null); }}>Dynasty</button>
+              <button type="button" className={chip(playoff)} onClick={() => { setMode("redraft"); setPlayoff(true); setSource("custom"); setTeams((n) => Math.min(10, Math.max(4, n > 10 ? 8 : n))); }}>Playoffs</button>
             </div>
           </Row>
-          <div className="flex flex-wrap gap-1.5">
+          {!playoff && <div className="flex flex-wrap gap-1.5">
             {football.map((l) => (
               <button key={l.id} type="button" className={chip(src === l.id)} onClick={() => setSource(l.id)}>{l.isDynasty ? "👑 " : ""}{l.name}</button>
             ))}
             <button type="button" className={chip(src === "custom")} onClick={() => setSource("custom")}>Custom</button>
-          </div>
+          </div>}
+          {playoff && <p className="text-[11px] text-muted-foreground">Only players on the 14 NFL playoff teams (the current picture until Week 18 is final), ranked by how many playoff games their team should play. QB, 2 RB, 2 WR, TE, FLEX, K, DEF and 5 bench, like a Playoff League.</p>}
           {q.isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading the board…</LoadingLine>}
           {q.error && <p className="text-sm text-destructive">{(q.error as Error).message}</p>}
           {q.data && (
             <p className="rounded-lg bg-surface-2/70 px-3 py-2 text-[11px] text-muted-foreground">
-              {q.data.sameAsDraftRoom ? `Same board as ${league?.name}'s draft room` : league ? `${mode === "dynasty" ? "Dynasty" : "Redraft"} rankings with ${league.name}'s scoring and lineup` : `${mode === "dynasty" ? "Dynasty" : "Redraft"} rankings for this setup`}
+              {playoff ? "Playoff rankings" : q.data.sameAsDraftRoom ? `Same board as ${league?.name}'s draft room` : league ? `${mode === "dynasty" ? "Dynasty" : "Redraft"} rankings with ${league.name}'s scoring and lineup` : `${mode === "dynasty" ? "Dynasty" : "Redraft"} rankings for this setup`}
               {` · ${q.data.superflex ? "superflex" : "1QB"} · ${q.data.board.length} players`}
               {mode === "dynasty" ? `. Trade values updated ${timeAgo(q.data.valuesUpdatedAt)}.` : "."}
             </p>
@@ -204,8 +213,9 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
           {!league && (
             <>
               <Row label="Teams">
-                <div className="flex flex-wrap gap-1.5">{[8, 10, 12, 14].map((n) => <button key={n} type="button" className={chip(teams === n)} onClick={() => setTeams(n)}>{n}</button>)}</div>
+                <div className="flex flex-wrap gap-1.5">{(playoff ? [4, 6, 8, 10] : [8, 10, 12, 14]).map((n) => <button key={n} type="button" className={chip(teams === n)} onClick={() => setTeams(n)}>{n}</button>)}</div>
               </Row>
+              {!playoff && <>
               <Row label="QB format">
                 <div className="flex gap-1.5">
                   <button type="button" className={chip(!superflex)} onClick={() => setSuperflex(false)}>1QB</button>
@@ -227,6 +237,14 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
                 </div>
               </Row>
               <Row label="Bench spots"><RoundsStepper min={3} max={20} value={bench} onChange={setBench} /></Row>
+              </>}
+              {playoff && (
+                <Row label="Scoring">
+                  <div className="flex flex-wrap gap-1.5">
+                    {([["ppr", "PPR"], ["half_ppr", "Half"], ["standard", "Std"]] as const).map(([v, l]) => <button key={v} type="button" className={chip(scoring === v)} onClick={() => setScoring(v)}>{l}</button>)}
+                  </div>
+                </Row>
+              )}
             </>
           )}
 
