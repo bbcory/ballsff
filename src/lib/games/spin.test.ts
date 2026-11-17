@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { indexPack, player, row, type GamesPack } from "./pack";
-import { applySpin, currentSpin, newSpin, pickable, replaySpin, roundOrder, spinFor, spinResult, spinRoster, SPIN_RESPINS, SPIN_ROUNDS, SpinError, type SpinAction, type SpinState } from "./spin";
+import { applySpin, bestPossible, spinGrade, currentSpin, newSpin, pickable, replaySpin, roundOrder, spinFor, spinResult, spinRoster, SPIN_RESPINS, SPIN_ROUNDS, SpinError, type SpinAction, type SpinState } from "./spin";
 
 const index = indexPack(JSON.parse(readFileSync(join(process.cwd(), "public", "games-data", "nfl.v1.json"), "utf8")) as GamesPack);
 
@@ -77,5 +77,19 @@ describe("Spin Draft", () => {
     expect(r.totals[0]! + r.totals[1]!).toBeGreaterThan(0);
     if (r.totals[0] !== r.totals[1]) expect(r.winner).toBe(r.totals[0]! > r.totals[1]! ? 0 : 1);
     for (const p of r.picks[0]!) if (p.best) expect(p.best.pts).toBeGreaterThanOrEqual(p.pts);
+  });
+});
+
+describe("Spin Draft grade", () => {
+  it("grades against the best team the spins allowed", () => {
+    expect(spinGrade(1000, 1000)).toEqual({ grade: "A+", pct: 100 });
+    expect(spinGrade(800, 1000).grade).toBe("B");
+    expect(spinGrade(100, 1000).grade).toBe("F");
+    expect(spinGrade(0, 0).grade).toBe("F");
+  });
+  it("best possible is never below what you drafted", () => {
+    const { actions } = play(77, 1);
+    const r = spinResult(index, 77, 1, actions);
+    expect(bestPossible(r.picks[0]!).total).toBeGreaterThanOrEqual(r.totals[0]!);
   });
 });

@@ -176,7 +176,20 @@ function Rematch({ room }: { room: RoomView }) {
 
 function SpinDone({ index, room }: { index: PackIndex; room: RoomView }) {
   const result = room.result as SpinResult;
-  return <SpinReveal index={index} result={result} names={room.players.map((p) => p.name)} seat={room.seat} extra={<Rematch room={room} />} />;
+  // Watched the reveal once on this phone: open straight on the results after that.
+  const key = `bb-room-seen:${room.id}`;
+  const [seen] = useState(() => { try { return localStorage.getItem(key) === "1"; } catch { return false; } });
+  return (
+    <SpinReveal
+      index={index}
+      result={result}
+      names={room.players.map((p) => p.name)}
+      seat={room.seat}
+      startAtSummary={seen}
+      onSummary={() => { try { localStorage.setItem(key, "1"); } catch { /* private mode */ } }}
+      footer={<div className="pb-4"><Rematch room={room} /></div>}
+    />
+  );
 }
 
 function fmtMs(ms: number) {
