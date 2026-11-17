@@ -726,11 +726,13 @@ export const leagueWeekInfo = createServerFn({ method: "POST" })
     await assertMember(data.leagueId, context.userId);
     if (isDailySport(await leagueSport(data.leagueId))) {
       const h = await import("./hoops.server");
-      return h.getHoopsWeekInfo(data.leagueId);
+      const info: WeekInfoOut = await h.getHoopsWeekInfo(data.leagueId);
+      return info;
     }
     const l = await lineups();
     const [{ week, season }, weeks] = await Promise.all([l.leagueNow(data.leagueId), l.leagueWeeks(data.leagueId)]);
-    return { week: Math.min(week, weeks), season, weeks, ...(await playoffWeekMeta(data.leagueId)) };
+    const out: WeekInfoOut = { week: Math.min(week, weeks), season, weeks, ...(await playoffWeekMeta(data.leagueId)) };
+    return out;
   });
 
 export const teamWeek = createServerFn({ method: "POST" })
@@ -1671,6 +1673,9 @@ export const leaguePlayoffOdds = createServerFn({ method: "POST" })
   });
 
 /** Playoff Leagues play weeks 19–22: the first week and a name for each, for week pickers. */
+/** Week picker info; Playoff Leagues add `first` and round `labels` (week-label.ts). */
+type WeekInfoOut = { week: number; season: number; weeks: number; first?: number; labels?: Record<number, string> };
+
 async function playoffWeekMeta(leagueId: string): Promise<{ first?: number; labels?: Record<number, string> }> {
   const l = await lineups();
   if ((await l.leagueFormatOf(leagueId)) !== "playoff") return {};
