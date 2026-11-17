@@ -818,20 +818,62 @@ export const weekScoreboard = createServerFn({ method: "POST" })
       return board;
     }
     const l = await lineups();
-    const board = await l.getScoreboard(data.leagueId, data.week);
-    // Only the week in progress needs snapshots and win-history readings, and
-    // neither one blocks the answer — the page gets its numbers straight away.
     const { week: liveWeek } = await l.currentWeek();
-    if (data.week === liveWeek) {
-      void (async () => {
+    const isLive = data.week === liveWeek;
+    // The whole-league board is the heaviest build in the app. A copy shared by every
+    // viewer is kept for a few seconds (live week) or minutes (other weeks); an older
+    // copy is shown at once while a fresh one builds, and the page asks again shortly.
+    const key = `board:v1:${data.leagueId}:${data.week}`;
+    const freshMs = isLive ? 15_000 : 5 * 60_000;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const cache = supabaseAdmin as any;
+    const build = async () => {
+      const board = await l.getScoreboard(data.leagueId, data.week);
+      await cache.from("lab_cache").upsert({ key, payload: board, built_at: new Date().toISOString() }, { onConflict: "key" }).then(() => null, () => null);
+      // Only the week in progress needs snapshots and win-history readings.
+      if (isLive) {
         const { recordWinHistory } = await import("./win-history.server");
         await Promise.all([
           l.snapshotWeekScores(data.leagueId, data.week, board).catch(() => null),
           recordWinHistory(data.leagueId, data.week, board.games).catch(() => null),
         ]);
-      })().catch(() => null);
+      }
+      return board;
+    };
+    type Board = Awaited<ReturnType<typeof l.getScoreboard>>;
+    const { data: hit } = await cache.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle().then((r: any) => r, () => ({ data: null }));
+    const age = hit?.built_at ? Date.now() - new Date(hit.built_at).getTime() : Infinity;
+    if (hit?.payload && age < freshMs) return { ...(hit.payload as Board), refreshing: false };
+    if (hit?.payload && age < 30 * 60_000) {
+      const { runInBackground } = await import("./background.server");
+      if (runInBackground(() => buildOnce(key, build))) return { ...(hit.payload as Board), refreshing: true };
     }
-    return board;
+    return { ...(await buildOnce(key, build)), refreshing: false };
+  });
+
+/** One build per board per server instance at a time. */
+const boardBuilds = new Map<string, Promise<any>>();
+function buildOnce<T>(key: string, build: () => Promise<T>): Promise<T> {
+  const cur = boardBuilds.get(key) as Promise<T> | undefined;
+  if (cur) return cur;
+  const p = build().finally(() => boardBuilds.delete(key));
+  boardBuilds.set(key, p);
+  return p;
+}
+
+/** Who a team plays this week — tiny, so the matchup screen can load both sides at once. */
+export const matchupOpponent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string; week: number }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin.from("schedule_matchups").select("home_team_id, away_team_id")
+      .eq("league_id", data.leagueId).eq("week", data.week)
+      .or(`home_team_id.eq.${data.teamId},away_team_id.eq.${data.teamId}`).limit(1);
+    const m = rows?.[0];
+    if (!m) return { opponentId: null as string | null };
+    return { opponentId: (m.home_team_id === data.teamId ? m.away_team_id : m.home_team_id) as string | null };
   });
 
 /** Only your own game for the week — the fastest read on the home screen. */

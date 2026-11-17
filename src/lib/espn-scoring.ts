@@ -60,16 +60,43 @@ function slotFor(id: number): string | null {
   return null;
 }
 
-/** An item's points: its main value, or its per-position value when ESPN only sends those. */
+/**
+ * An item's points for the position that plays it. A per-position value for that slot
+ * wins over the main value: ESPN leagues with position scoring can have a main value
+ * that is really another position's (a 1.25 "reception" whose WR/RB value is 1).
+ * Receptions never fall back to the TE value; that's the TE premium, read separately.
+ */
 function pts(items: Map<number, EspnScoringItem>, id: number): number {
   const item = items.get(id);
   if (!item) return 0;
-  if (item.points !== 0 || !item.pointsOverrides) return item.points;
   const o = item.pointsOverrides;
+  if (!o) return item.points;
   const slot = slotFor(id);
+  if (id === 53) {
+    const flexSlots = ["4", "2", "23", "0"];
+    for (const s of flexSlots) if (Number.isFinite(o[s])) return o[s]!;
+    return item.points;
+  }
   if (slot && Number.isFinite(o[slot])) return o[slot]!;
+  if (item.points !== 0) return item.points;
   const first = Object.values(o).find((v) => Number.isFinite(v) && v !== 0);
   return first ?? 0;
+}
+
+/**
+ * ESPN can list the same stat twice (a main value and a per-position entry). Keep one:
+ * the non-zero main value, with every per-position value merged in.
+ */
+function mergeItems(list: EspnScoringItem[]): Map<number, EspnScoringItem> {
+  const out = new Map<number, EspnScoringItem>();
+  for (const i of list) {
+    if (!Number.isFinite(i.statId) || !Number.isFinite(i.points)) continue;
+    const prev = out.get(i.statId);
+    if (!prev) { out.set(i.statId, { ...i }); continue; }
+    const overrides = prev.pointsOverrides || i.pointsOverrides ? { ...(prev.pointsOverrides ?? {}), ...(i.pointsOverrides ?? {}) } : undefined;
+    out.set(i.statId, { statId: i.statId, points: prev.points !== 0 ? prev.points : i.points, ...(overrides ? { pointsOverrides: overrides } : {}) });
+  }
+  return out;
 }
 const has = (items: Map<number, EspnScoringItem>, id: number) => items.has(id);
 
@@ -84,7 +111,7 @@ const GROUPS: Array<{ name: string; ids: number[]; keys: Key[] }> = [
 const CORE: Key[] = ["pass_yd", "pass_td", "rush_yd", "rush_td", "rec_yd", "rec_td"];
 
 export function scoringFromEspn(list: EspnScoringItem[], current: ScoringRules): { rules: ScoringRules; changes: string[]; unsupported: string[]; kept: string[] } {
-  const items = new Map(list.filter((i) => Number.isFinite(i.statId) && Number.isFinite(i.points)).map((i) => [i.statId, i]));
+  const items = mergeItems(list);
   const next: ScoringRules = { ...current, preset: "custom" };
   const set = (k: Key, v: number) => { (next as unknown as Record<string, number>)[k] = Math.round(v * 1000) / 1000; };
 
@@ -95,8 +122,10 @@ export function scoringFromEspn(list: EspnScoringItem[], current: ScoringRules):
   set("rush_yd", perYard([[24, 1], [27, 5], [28, 10], [29, 20], [30, 25], [31, 50], [32, 100]]));
   set("rec_yd", perYard([[42, 1], [47, 5], [48, 10], [49, 20], [50, 25], [51, 50], [52, 100]]));
   // TE premium: ESPN overrides receptions for the TE slot (lineup slot 6).
-  const te = items.get(53)?.pointsOverrides?.["6"];
-  set("rec_te_bonus", te !== undefined ? te - pts(items, 53) : 0);
+  // The TE value is ESPN's TE override, or the main value when other positions are overridden.
+  const recItem = items.get(53);
+  const te = recItem?.pointsOverrides?.["6"] ?? (recItem?.pointsOverrides ? recItem.points : undefined);
+  set("rec_te_bonus", te !== undefined ? Math.max(0, te - pts(items, 53)) : 0);
   // ESPN pays one of 300-399 / 400+ (and 100-199 / 200+); ours add up, so the higher bonus is the difference.
   set("bonus_pass_400", has(items, 18) ? pts(items, 18) - pts(items, 17) : 0);
   set("bonus_rush_200", has(items, 38) ? pts(items, 38) - pts(items, 37) : 0);

@@ -3,7 +3,7 @@ import { matchupWinHistory, myMatchup } from "./engine.functions";
 import { lastMatchup, rememberMatchup } from "./matchup-cache";
 import { rememberMyTeam } from "./my-team-cache";
 import { sameLeaguePlaceholder } from "./league-scope";
-import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leaguePlayoffOdds, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard, myTeamOpen } from "./engine.functions";
+import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leaguePlayoffOdds, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard, myTeamOpen, matchupOpponent } from "./engine.functions";
 
 
 import { getTradeNews } from "./trade.functions";
@@ -184,7 +184,17 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     // Keep the week you were looking at on screen while the next one loads.
     placeholderData: sameLeaguePlaceholder,
     refetchOnWindowFocus: true,
-    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
+    // A saved copy came back while a fresh one builds: ask again shortly.
+    refetchInterval: (q) => ((q.state.data as { refreshing?: boolean } | undefined)?.refreshing ? 2_500 : livePoll(q.state.data as { live?: boolean } | undefined)),
+  });
+
+/** A team's opponent for a week (tiny lookup; the matchup screen loads both sides with it). */
+export const matchupOpponentQuery = (leagueId: string | null, teamId: string | null, week: number | null) =>
+  queryOptions({
+    queryKey: ["engine", "opponent", leagueId, teamId, week],
+    queryFn: () => matchupOpponent({ data: { leagueId: leagueId!, teamId: teamId!, week: week! } }),
+    enabled: Boolean(leagueId && teamId && week),
+    staleTime: 5 * 60_000,
   });
 
 /** Your own game only — the first thing the home screen asks for. */

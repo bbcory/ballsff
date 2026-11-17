@@ -41,6 +41,15 @@ export const syncEspnScoringRules = createServerFn({ method: "POST" })
     return syncEspnScoring(await featuredLeagueId());
   });
 
+/** Owner-only: copy ESPN's scoring, then re-score every season week that doesn't match ESPN. */
+export const rescoreSeasonWithEspn = createServerFn({ method: "POST" })
+  .handler(async () => {
+    await requireSiteAdmin();
+    const { featuredLeagueId } = await import("./espn-roster-sync.server");
+    const { rescoreSeasonAgainstEspn } = await import("./espn-rescore.server");
+    return rescoreSeasonAgainstEspn(await featuredLeagueId());
+  });
+
 /** Owner-only: the automatic ESPN sweep (every 10 min) — status, on/off, run now. */
 export const getEspnSweepStatus = createServerFn({ method: "POST" }).handler(async () => {
   await requireSiteAdmin();

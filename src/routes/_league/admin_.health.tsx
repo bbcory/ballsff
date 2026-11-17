@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { syncEspnScoringRules } from "@/lib/espn.functions";
+import { rescoreSeasonWithEspn, syncEspnScoringRules } from "@/lib/espn.functions";
 
 import { useAuth } from "@/lib/auth";
 import { adminDataHealthQuery, adminHealthQuery, adminModelHealthQuery, nflRolloverQuery } from "@/lib/admin-insights.functions";
@@ -273,6 +273,41 @@ function MatchEspnScoring() {
       {out && (out.changes.length ? <><p className="text-success">Updated {out.changes.length} scoring rule{out.changes.length === 1 ? "" : "s"} to match ESPN:</p>{out.changes.map((c) => <p key={c} className="font-mono text-muted-foreground">{c}</p>)}</> : <p className="text-success">Scoring already matches ESPN.</p>)}
       {out?.kept?.map((k) => <p key={k} className="text-warning">{k}</p>)}
       {out && out.unsupported.length > 0 && <p className="text-warning">ESPN also scores: {out.unsupported.join(", ")}. BB can't score these yet.</p>}
+      <RescoreSeason />
+    </div>
+  );
+}
+
+/** Re-score this season's weeks that don't match ESPN, then show week by week what's left. */
+function RescoreSeason() {
+  const run = useServerFn(rescoreSeasonWithEspn);
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<Awaited<ReturnType<typeof rescoreSeasonWithEspn>> | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  async function go() {
+    setBusy(true); setErr(null);
+    try { setOut(await run()); } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't reach ESPN."); } finally { setBusy(false); }
+  }
+  const off = out?.weeks.filter((w) => w.diffs.length) ?? [];
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <button type="button" disabled={busy} onClick={() => void go()} className="inline-flex min-h-9 items-center rounded-md border border-input bg-background px-3 font-medium disabled:opacity-60">{busy ? "Re-scoring weeks… (up to a minute)" : "Fix season scores to match ESPN"}</button>
+      <p className="mt-1 text-muted-foreground">Copies ESPN's scoring, re-scores every finished week that differs from ESPN, then checks again.</p>
+      {err && <p className="text-destructive">{err}</p>}
+      {out && (
+        <div className="mt-2 space-y-1">
+          {out.scoring.changes.map((c) => <p key={c} className="font-mono text-muted-foreground">{c}</p>)}
+          <p className={off.length ? "text-warning" : "text-success"}>
+            {out.weeks.length} weeks checked · {out.weeks.filter((w) => w.rescored).length} re-scored · {off.length ? `${off.length} still off` : "every week matches ESPN"}
+          </p>
+          {out.weeks.map((w) => (
+            <p key={w.week} className="font-mono text-[11px]">
+              Wk {w.week}: {w.rescored ? `${w.before} off → ${w.after} off` : "matched"}
+              {w.diffs.slice(0, 3).map((d) => <span key={d.teamId} className="block pl-4 text-warning">{d.teamName}: {d.ours} here, {d.espn} ESPN ({d.diff > 0 ? "+" : ""}{d.diff})</span>)}
+            </p>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -120,3 +120,7 @@
 - Gift boxes (0243): pack_boxes rows with gift_from/gift_from_name/note/luck/league_id, price 0, kind NULL until the person picks a sport (unsealBox stores it), seen_at for the pop-up. Their packs are pack_gifts with luck and kind NULL; openPack uses gift.luck (1–10) as the odds boost for gifts. Sent by the site admin via sendLeagueGiftBoxes (pack-boxes.server). Gift boxes never count in boughtToday. Odds preview: pure giftOddsRows / oneIn (tested).
 
 - Launch pop-ups: pure rules in launches.ts (tested), I/O in launches.server.ts, bridge launches.functions.ts. A launch box claim must go through claimLaunchBox (unique pack_boxes (user_id, launch) index from 0247 is the guard); never make launch boxes count toward the daily box limit (pack_box_buy counts price > 0 only).
+
+## League scoreboard cache
+- `weekScoreboard` keeps the built board in `lab_cache` (`board:v1:<league>:<week>`): fresh 15 s on the live week, 5 min otherwise; older copies (<30 min) are returned with `refreshing: true` while `runInBackground` rebuilds, and `scoreboardQuery` re-polls at 2.5 s. Delete those keys after anything that rewrites past scores (see `espn-rescore.server.ts`). Lineup-sensitive screens read `teamWeek`, which is never cached.
+- ESPN scoring: per-position overrides beat the main value (`espn-scoring.ts`); receptions use the WR/RB value, TE premium = TE value − that.
