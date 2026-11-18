@@ -2599,6 +2599,27 @@ export type Database = {
           },
         ]
       }
+      dynasty_value_history: {
+        Row: {
+          day: string
+          player_id: string
+          sf_value: number
+          value: number
+        }
+        Insert: {
+          day: string
+          player_id: string
+          sf_value?: number
+          value?: number
+        }
+        Update: {
+          day?: string
+          player_id?: string
+          sf_value?: number
+          value?: number
+        }
+        Relationships: []
+      }
       dynasty_values: {
         Row: {
           age: number | null
