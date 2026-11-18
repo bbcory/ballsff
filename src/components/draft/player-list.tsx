@@ -81,7 +81,7 @@ export function PlayerList({
         </div>
       </div>
 
-      <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-2.5">
+      <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-none px-3 py-2.5" data-no-pull>
         {filtered.slice(0, limit).map((p) => (
           <li key={p.id}>
             <PlayerCard

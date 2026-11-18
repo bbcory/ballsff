@@ -268,6 +268,16 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     return () => { if (timer) clearTimeout(timer); void supabase.removeChannel(channel); };
   }, [leagueId, queryClient, resumedAt]);
 
+  // The room fills the screen: the page behind it must never scroll (a swipe on the player
+  // list at its top or bottom used to move the whole screen instead of the list).
+  useEffect(() => {
+    const html = document.documentElement, body = document.body;
+    const prev = [html.style.overflow, body.style.overflow, html.style.overscrollBehavior, body.style.overscrollBehavior];
+    html.style.overflow = "hidden"; body.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none"; body.style.overscrollBehavior = "none";
+    return () => { [html.style.overflow, body.style.overflow, html.style.overscrollBehavior, body.style.overscrollBehavior] = prev as [string, string, string, string]; };
+  }, []);
+
   // Coming back to the app: throw away any refresh that was frozen when the app went to
   // the background (waiting on it used to leave the old board up for ~10 s, eating your
   // clock), fetch fresh right away, and reconnect the live updates.
@@ -487,7 +497,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const round = Math.floor((pickNo - 1) / Math.max(1, data.teams.length)) + 1;
 
   return (
-    <div className="relative flex h-[100dvh] flex-col bg-background">
+    <div className="relative flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-background">
       {/* my-turn pulse */}
       {myTurn && <div className="pointer-events-none fixed inset-0 z-40 bb-pulse ring-2 ring-inset ring-primary/60" />}
 

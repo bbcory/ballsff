@@ -220,8 +220,10 @@ function DetailGrid({
   }, [currentOverall]);
 
   return (
-    <div className="min-h-0 w-full flex-1 overflow-auto overscroll-none pb-2" data-no-tab-swipe data-no-pull>
-      <div className="inline-block min-w-full px-2">
+    // Two scroll areas, one per direction, so a swipe moves the board one way at a time:
+    // the outer one only goes sideways, the inner one only up and down (team names stay pinned on top).
+    <div className="min-h-0 w-full flex-1 overflow-x-auto overflow-y-hidden overscroll-none" data-no-tab-swipe data-no-pull>
+      <div className="h-full w-max min-w-full overflow-y-auto overflow-x-hidden overscroll-none px-2 pb-2">
         {/* Teams across the top, in draft order. */}
         <div className="sticky top-0 z-20 flex bg-background pb-1.5">
           <div className={`${ROUND_COL} sticky left-0 z-30 shrink-0 bg-background`} />

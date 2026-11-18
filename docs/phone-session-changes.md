@@ -1724,4 +1724,5 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 - Pack summary: tap any card (or the Multiplier) to see it full screen: drag to tilt, flip to the back, send it.
 - Finish names now match what's printed on the cards everywhere: Chrome (was Holo), Prism (Refractor), Etch (Cracked Ice), Gold (Gold Foil), Apex (Superfractor).
 - Removed the blurred glow behind the top card on the summary.
+- Draft room: swiping the player list no longer scrolls the whole screen (page behind the room is locked); the Details board moves one direction per swipe (sideways or up/down, never both).
 
