@@ -9,7 +9,7 @@ import { WinBar } from "@/components/league/win-bar";
 import type { ScoreboardSide, ScoreboardWeek, TopPerformer } from "@/lib/engine-queries";
 import { winChance } from "@/lib/win-probability";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
-import { ManagerLink } from "@/components/account/manager-link";
+import { ManagerLink, ManagerTag } from "@/components/account/manager-link";
 
 function statusFor(a: ScoreboardSide, b: ScoreboardSide) {
   if (a.inPlay > 0 || b.inPlay > 0) return "live" as const;
@@ -103,6 +103,7 @@ function SideRow({
               </span>
             )}
           </span>
+          <ManagerTag teamId={side.id} link={false} className="-mt-0.5" />
           <LeftDots side={side} />
         </span>
       </span>
