@@ -1828,6 +1828,13 @@
       "when": 1794903880075,
       "tag": "0259_dynasty_value_history",
       "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1794974790356,
+      "tag": "0260_0259_dynasty_value_history",
+      "breakpoints": true
     }
   ]
 }
