@@ -31,6 +31,9 @@ export interface WeeklySeason {
   now?: Map<string, string> | undefined;
   /** The week the current owner picked him up, when known. */
   since?: Map<string, number> | undefined;
+  /** The league's first week this season (a mid-season startup draft starts later than week 1).
+   *  Weeks before it belong to no team in this league. */
+  firstWeek?: number | undefined;
 }
 
 export interface PpgLine { games: number; pts: number; ppg: number | null }
@@ -55,7 +58,7 @@ export interface DraftJourney {
   keptSeasons: number;
 }
 
-interface Unit { season: number; week: number; period: number; team: string | null; pts: number; started: boolean }
+interface Unit { season: number; week: number; period: number; team: string | null; pts: number; started: boolean; pre?: boolean }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const line = (us: Unit[]): PpgLine => {
@@ -124,7 +127,9 @@ export function draftJourneys(
           for (const m of moves) if (m.week <= wk) owner = m.to;
           if (nowTeam !== undefined && nowTeam !== afterTrades && nowTeam && since && wk >= since) owner = nowTeam;
         }
-        out.push({ season: weekly.season, week: wk, period: 0, team: owner, pts: w?.[wk] ?? 0, started: false });
+        // Before the league started (mid-season startup): nobody in this league had him.
+        const pre = wk < (weekly.firstWeek ?? 1);
+        out.push({ season: weekly.season, week: wk, period: 0, team: pre ? null : owner, pts: w?.[wk] ?? 0, started: false, ...(pre ? { pre: true } : {}) });
       }
     }
     out.sort(order);
@@ -179,6 +184,7 @@ export function draftJourneys(
       const isWeekly = !!weekly && weekly.season === season && weekly.pts.has(p.player);
       for (const u of all) {
         // Weekly seasons list unrostered weeks too (team null): that's a drop.
+        if (u.pre) { prev = u; continue; }
         if (isWeekly && u.season === season && u.team === null && cur !== null) {
           path.push({ season: u.season, week: u.week, kind: "dropped", from: cur, to: null });
           cur = null; prev = u; continue;

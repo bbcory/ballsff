@@ -59,3 +59,22 @@ describe("draftJourneys current season", () => {
     expect(j!.endTeam).toBe("C");
   });
 });
+
+describe("draftJourneys mid-season startup league", () => {
+  it("counts points for the team only from the league's first week", () => {
+    // Drafted before week 11; weeks 1–10 were before the league existed.
+    const pts = new Map([["star", { 1: 25, 2: 30, 9: 20, 10: 22 }]]);
+    const [j] = draftJourneys([pick(1, "A", "star")], [], [], { season: 2024, lastWeek: 10, pts, now: new Map([["star", "A"]]), firstWeek: 11 });
+    expect(j!.withTeam.pts).toBe(0);
+    expect(j!.withTeam.games).toBe(0);
+    expect(j!.path).toHaveLength(0); // no "dropped" for the weeks before the league
+    expect(j!.endTeam).toBe("A");
+    expect(j!.season.pts).toBe(97); // his own season stays complete
+  });
+  it("counts the league weeks once they're played", () => {
+    const pts = new Map([["star", { 10: 22, 11: 18, 12: 12 }]]);
+    const [j] = draftJourneys([pick(1, "A", "star")], [], [], { season: 2024, lastWeek: 12, pts, now: new Map([["star", "A"]]), firstWeek: 11 });
+    expect(j!.withTeam.pts).toBe(30);
+    expect(j!.withTeam.games).toBe(2);
+  });
+});

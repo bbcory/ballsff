@@ -211,7 +211,10 @@ export async function gather(leagueId: string): Promise<Raw> {
         for (const [w, v] of Object.entries(f.pts)) if (Number(w) <= done) wk[Number(w)] = v;
         pts.set(loreId, wk);
       }
-      draftWeekly = { season: yr, lastWeek: done, pts };
+      // A mid-season startup league only owned players from its first week on.
+      const { data: lsRow } = await a.from("league_settings").select("schedule_json").eq("league_id", leagueId).maybeSingle();
+      const firstWeek = Number((lsRow?.schedule_json as { first_week?: number } | null)?.first_week ?? 1) || 1;
+      draftWeekly = { season: yr, lastWeek: done, pts, firstWeek };
       // Who has each drafted player today, and the week he got there.
       const uuidToLore = new Map([...draftUuid].map(([l, u]) => [u, l]));
       const { data: spots } = await a.from("roster_spots").select("team_id, player_id, acquisition, acquired_at").eq("league_id", leagueId).in("player_id", [...draftUuid.values()]);

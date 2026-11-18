@@ -157,11 +157,15 @@ export async function gather(leagueId: string) {
   const { isDailySport } = await import("./fantasy-sports");
   if (isDailySport(sport)) return gatherDaily(leagueId, sport);
   const { getStandings, currentWeek } = await import("./lineup.server");
-  const { season, week } = await currentWeek();
-  const last = week - 1;
+  const { getLeagueSettings } = await import("./engine.server");
+  const [{ season, week }, settings] = await Promise.all([currentWeek(), getLeagueSettings(leagueId)]);
+  // A league that started mid-season (dynasty startup drafts) has played only from its first
+  // week: before that there are no results in this league, whatever the NFL week says.
+  const firstWeek = Math.max(1, Number(settings.schedule.first_week ?? 1) || 1);
+  const last = week - 1 >= firstWeek ? week - 1 : 0;
   const { standings } = await getStandings(leagueId);
   const [{ data: scores }, { data: games }, { data: spots }] = await Promise.all([
-    db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).lte("week", last),
+    db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).gte("week", firstWeek).lte("week", last),
     db.from("schedule_matchups").select("week, home_team_id, away_team_id").eq("league_id", leagueId),
     db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId),
   ]);
@@ -170,8 +174,6 @@ export async function gather(leagueId: string) {
     ? await db.from("nfl_players").select("id, full_name, position, injury_status").in("id", ids)
     : { data: [] };
   const pById = new Map((players ?? []).map((p) => [p.id, p]));
-  const { getLeagueSettings } = await import("./engine.server");
-  const settings = await getLeagueSettings(leagueId);
   const strength = await (await import("./team-strength.server")).computeLeagueStrength(leagueId).catch(() => null);
   const st = new Map((strength?.teams ?? []).map((t) => [t.team_id, t]));
 
@@ -203,7 +205,7 @@ export async function gather(leagueId: string) {
       ignore,
     };
   });
-  const allGames = (games ?? []).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id }));
+  const allGames = (games ?? []).filter((g) => g.week >= firstWeek).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id }));
   const regularWeeks = settings.schedule.regular_season_weeks;
   const fieldSize = settings.schedule.playoff_teams;
   const { inputs, leagueAvg } = finish({ base, games: allGames, scoreOf, last, week, regularWeeks, fieldSize, roto: false });
@@ -309,7 +311,8 @@ function analyze(g: Gathered, prevRank: Map<string, number>) {
       outlook: i.sched.restGames ? `outlook ranks ${ordinal(outlookRank(i.id))} (record plus a ${ordinal(restRank(i.id))}-toughest remaining schedule)` : `outlook ranks ${ordinal(outlookRank(i.id))}`,
       form: `last 3 weeks rank ${ordinal(formRank(i.id))} (${r1(i.recent)}${g.perUnit})`,
     };
-    const order = (Object.keys(s.parts) as PowerComponent[]).sort((a, b) => s.parts[b] - s.parts[a]);
+    // No games in this league yet: only roster strength and outlook, never record or form.
+    const order = (Object.keys(s.parts) as PowerComponent[]).filter((k) => last >= 1 || k === "rating" || k === "outlook").sort((a, b) => s.parts[b] - s.parts[a]);
     const plus = order.filter((k) => s.parts[k] > 0.05).slice(0, 2).map((k) => `strength: ${text[k]}`);
     const worst = order[order.length - 1]!;
     const minus = s.parts[worst] < -0.05 ? [`holding it back: ${text[worst]}`] : [];
@@ -608,7 +611,10 @@ export async function draftPowerRankings(leagueId: string) {
   const db = await admin();
   const g = await gather(leagueId);
   const { season, week, last, inputs, sportWord } = g;
-  if (last < 1 || !inputs.length) throw new Error("No games played yet.");
+  if (!inputs.length) throw new Error("No teams to rank yet.");
+  // The league's first week (week 1, or a mid-season startup's first week): rank on rosters.
+  const preseason = last < 1;
+  if (preseason && !inputs.some((i) => i.strength > 0)) throw new Error("No rosters to rank yet.");
   const teamMap = await ensureRankingTeams(leagueId);
   const prior = await priorRanks(leagueId, season, week, teamMap);
   const { scored, facts, stats } = analyze(g, prior.ranks);
@@ -617,7 +623,9 @@ export async function draftPowerRankings(leagueId: string) {
   const top = lastScores.sort((a, b) => b.scored - a.scored)[0];
   const league = {
     sport: sportWord,
-    timing: last === week ? `Week ${week}, still in progress (scores so far)` : `published before Week ${week}, after Week ${last}`,
+    timing: preseason
+      ? `published before Week ${week}, the league's FIRST week: no games have been played in this league yet. Rank on rosters and projections only. Never mention records, last week, past scores, streaks or trends`
+      : last === week ? `Week ${week}, still in progress (scores so far)` : `published before Week ${week}, after Week ${last}`,
     teams: facts.length,
     averageScore: Math.round(g.leagueAvg * 10) / 10,
     topScoreLastWeek: top ?? null,

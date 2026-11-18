@@ -147,6 +147,7 @@ export async function addDropPlayer(opts: {
 
   if (opts.addPlayerId && !opts.byCommish) await (await import("./knockout.server")).assertNotEliminated(opts.leagueId, opts.teamId);
   if (opts.addPlayerId) await (await import("./playoff-league.server")).assertPlayoffAddable(opts.leagueId, opts.addPlayerId);
+  if (opts.addPlayerId) await (await import("./engine.server")).assertPositionStartable(opts.leagueId, opts.addPlayerId);
   if (opts.addPlayerId && !opts.byCommish) {
     const left = await acquisitionsLeft(opts.leagueId, opts.teamId, week);
     if (left !== null && left <= 0) {

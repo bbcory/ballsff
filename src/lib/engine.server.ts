@@ -706,9 +706,22 @@ export function forgetPlayerPool(leagueId: string) {
 
 async function buildPlayerPool(leagueId: string, opts: { position?: string; search?: string; limit?: number }) {
   const db = await admin();
-  const state = await syncNflState().catch(() => null);
-  const sync = await syncNflPlayers(false);
-  await syncSeasonRanks(state?.season ?? new Date().getFullYear()).catch(() => null);
+  // Keeping the NFL feed fresh never holds up the list: wait at most a moment, then let it
+  // finish in the background (a stale feed used to make this screen wait on a full download).
+  const { runInBackground } = await import("./background.server");
+  const freshen = (async () => {
+    const st = await syncNflState().catch(() => null);
+    const sy = await syncNflPlayers(false);
+    await syncSeasonRanks(st?.season ?? new Date().getFullYear()).catch(() => null);
+    return { state: st, sync: sy };
+  })();
+  runInBackground(() => freshen);
+  const quick = await Promise.race([
+    freshen.catch(() => null),
+    new Promise<null>((r) => setTimeout(() => r(null), 1200)),
+  ]);
+  const state = quick?.state ?? null;
+  const sync = quick?.sync ?? { lastUpdated: null as string | null, error: null as string | null };
 
   let q = db
     .from("nfl_players")
@@ -721,49 +734,46 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
   if (opts.position && opts.position !== "ALL") q = q.eq("position", opts.position);
   if (opts.search?.trim()) q = q.ilike("search_name", `%${opts.search.trim().toLowerCase()}%`);
 
-  const [{ data: players }, { data: taken }, waiverUntil] = await Promise.all([
+  const wr = await import("./weekly-rankings.server");
+  // Everything that doesn't depend on the player list, at once.
+  const [{ data: players }, { data: taken }, waiverUntil, alive, target, settings, mods] = await Promise.all([
     q,
     db.from("roster_spots").select("player_id, team_id").eq("league_id", leagueId),
     import("./waivers.server").then((w) => w.waiverUntilMap(leagueId, "nfl")).catch(() => new Map<string, string>()),
+    import("./playoff-league.server").then((m) => m.playoffAliveTeams(leagueId)).catch(() => null),
+    wr.upcomingNflWeek().catch(() => null),
+    getLeagueSettings(leagueId).catch(() => null),
+    Promise.all([import("./scoring"), import("./league-settings"), import("./nfl-live.server"), import("./draft-rules")]),
   ]);
-
-  // Playoff Leagues: free agents only from NFL playoff teams still alive (rostered players stay listed).
-  {
-    const alive = await import("./playoff-league.server").then((m) => m.playoffAliveTeams(leagueId)).catch(() => null);
-    if (alive && players) {
-      const owned = new Set((taken ?? []).map((r) => r.player_id as string));
-      players.splice(0, players.length, ...players.filter((p) => owned.has(p.id) || alive.has(canonicalTeamCode(String(p.nfl_team ?? "")))));
-    }
-  }
+  const [{ scoreStatLine }, { DEFAULT_SCORING }, { gameStateByTeam }, { positionDraftable }] = mods;
+  const owned = new Set((taken ?? []).map((r) => r.player_id as string));
+  const slots = settings?.slots ?? [];
+  const list = (players ?? []).filter((p) =>
+    // No kickers / defenses in leagues that don't start them.
+    (owned.has(p.id) || positionDraftable(String(p.position ?? ""), slots)) &&
+    // Playoff Leagues: free agents only from NFL playoff teams still alive (rostered players stay listed).
+    (!alive || owned.has(p.id) || alive.has(canonicalTeamCode(String(p.nfl_team ?? "")))),
+  );
   const ownerByPlayer = new Map((taken ?? []).map((r) => [r.player_id, r.team_id]));
-  // Next-game projection with this league's scoring, so free agents can be streamed weekly.
-  const wr = await import("./weekly-rankings.server");
-  const target = await wr.upcomingNflWeek().catch(() => null);
-  const ids = (players ?? []).map((p) => p.id);
-  const weekly = target
-    ? await wr.leagueProjectionMap(target.season, target.week, ids, leagueId).catch(() => new Map<string, number>())
-    : new Map<string, number>();
   const sidelined = /^(out|o|ir|injured|pup|nfi|sus|doubt|d$|inactive)/i;
 
-  // Points already scored this week (ESPN-style: played players keep their
-  // projection sort but show what they put up) plus who has already played,
-  // so a started game can no longer be picked up.
+  // Next-game projection with this league's scoring, points already scored this week
+  // (played players keep their projection sort but show what they put up), and who has
+  // already played so a started game can no longer be picked up: together.
   const season = target?.season ?? state?.season ?? new Date().getFullYear();
   const week = target?.week ?? state?.week ?? 1;
-  const [{ scoreStatLine }, { DEFAULT_SCORING }, { gameStateByTeam }] = await Promise.all([
-    import("./scoring"),
-    import("./league-settings"),
-    import("./nfl-live.server"),
-  ]);
-  const [{ data: ls }, { data: weekStats }, games] = await Promise.all([
-    db.from("league_settings").select("scoring_json").eq("league_id", leagueId).maybeSingle(),
+  const ids = list.map((p) => p.id);
+  const [weekly, { data: weekStats }, games] = await Promise.all([
+    target
+      ? wr.leagueProjectionMap(target.season, target.week, ids, leagueId).catch(() => new Map<string, number>())
+      : Promise.resolve(new Map<string, number>()),
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
       : Promise.resolve({ data: [] as { player_id: string; stats_json: unknown }[] }),
     gameStateByTeam(season, week).catch(() => new Map()),
   ]);
-  const scoring = { ...DEFAULT_SCORING, ...((ls?.scoring_json ?? {}) as object) };
-  const positionById = new Map((players ?? []).map((p) => [p.id, p.position ?? ""]));
+  const scoring = { ...DEFAULT_SCORING, ...((settings?.scoring ?? {}) as object) };
+  const positionById = new Map(list.map((p) => [p.id, p.position ?? ""]));
   const scoredByPlayer = new Map(
     (weekStats ?? []).map((r) => {
       const pos = positionById.get(r.player_id) ?? "";
@@ -779,7 +789,7 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
     season,
     feedUpdatedAt: sync.lastUpdated,
     feedError: sync.error ?? null,
-    players: (players ?? []).map((p, i) => ({
+    players: list.map((p, i) => ({
       id: p.id,
       name: p.full_name,
       position: p.position,
@@ -797,6 +807,20 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
       waiverUntil: waiverUntil.get(p.id) ?? null,
     })),
   };
+}
+
+/** Refuse a kicker / defense pickup in a league that doesn't start one. */
+export async function assertPositionStartable(leagueId: string, playerId: string) {
+  const db = await admin();
+  const [{ data: p }, settings] = await Promise.all([
+    db.from("nfl_players").select("position, full_name").eq("id", playerId).maybeSingle(),
+    getLeagueSettings(leagueId).catch(() => null),
+  ]);
+  if (!p || !settings) return;
+  const { positionDraftable } = await import("./draft-rules");
+  if (!positionDraftable(String(p.position ?? ""), settings.slots)) {
+    throw new Error(`This league doesn't start a ${p.position === "DEF" ? "defense" : p.position === "K" ? "kicker" : p.position}, so ${p.full_name ?? "he"} can't be added.`);
+  }
 }
 
 /** Ranked, still-available board for the draft room. */

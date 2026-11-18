@@ -1727,3 +1727,9 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 - Draft room: swiping the player list no longer scrolls the whole screen (page behind the room is locked); the Details board moves one direction per swipe (sideways or up/down, never both).
 - Superflex lineups (after the dynasty startup draft): the lineup rule only knew the regular FLEX, so nobody could be placed at superflex (and the auto-fill after the draft left it empty). One shared rule now: superflex takes QB/RB/WR/TE, used by the roster screen, the server, Best lineup and lineup alerts.
 
+## After the dynasty startup draft (Nov 17, 2026 night)
+- Kickers and defenses no longer show on the Players screen in leagues that don't start them, and adding/claiming one is refused with a reason.
+- Players screen faster (the NFL feed refresh no longer holds the list; lookups run in parallel) and cleaner (position-colored photo rings, one fixed right column with projection and a round Add button, Rising pickups only when there are some, chips only for positions the league uses).
+- Power rankings know when a league started: a mid-season startup's first week is treated like week 1 (rank on rosters and projections, never mention past results); later weeks only count games played in this league.
+- Draft history "Pts for team" only counts weeks since the league started (0 right after a mid-season startup draft), not the player's whole season.
+
