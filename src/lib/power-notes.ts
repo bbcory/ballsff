@@ -34,6 +34,14 @@ export interface NoteFacts {
   lineup: { projected: number; projectedRank: number; core: string[]; losses: string[] };
   /** Injured players who don't affect the lineup — never mention them. */
   ignore: string[];
+  /** The roster itself: best and weakest position rooms (rank in the league), best bench pieces, bye crunches. */
+  roster?: { bestRoom: string; weakestRoom: string; bench: string[]; benchProfile: string; byeCrunch?: number[] | undefined } | undefined;
+  /** This week's matchup with the same projections the matchup screen shows. */
+  thisWeek?: { projected: number; opponent: string; opponentProjected: number } | undefined;
+  /** Adds and trades from the last 8 days. */
+  moves?: string[] | undefined;
+  /** Dynasty leagues: long-term rank and window. Colour only, never why a team sits where it does this season. */
+  dynasty?: { futureRank: number; window: string; note: string } | undefined;
   angle?: string | undefined;
 }
 
@@ -56,6 +64,21 @@ export function assignAngles(teams: NoteFacts[], teamCount = teams.length): void
     if (Math.abs(f.luck.luck) >= 1) add("luck", `${f.luck.label}: ${f.luck.actualWins} wins vs ${f.luck.expectedWins} expected from its weekly scores`, 2 + Math.abs(f.luck.luck) * 1.2);
     const gap = (f.standing ?? f.rank) - f.lineup.projectedRank;
     if (Math.abs(gap) >= 3) add("roster vs record", gap > 0 ? `roster projects ${f.lineup.projectedRank} of ${n} but sits ${f.standing} in the standings` : `standings spot (${f.standing}) is ahead of a roster that projects ${f.lineup.projectedRank} of ${n}`, 2.9);
+    if (f.moves?.length) add("recent move", `${f.moves[0]}: say what it does for this roster`, 3.3);
+    if (f.roster) {
+      const best = Number(/ranks (\d+)/.exec(f.roster.bestRoom)?.[1] ?? 0);
+      const worst = Number(/ranks (\d+)/.exec(f.roster.weakestRoom)?.[1] ?? 0);
+      if (best === 1) add("best room", `${f.roster.bestRoom}: the best in the league at it, name the players`, 2.8);
+      if (worst >= n - 1 && n >= 6) add("weak spot", `${f.roster.weakestRoom}: the hole in this roster`, 2.7);
+      if (f.roster.bench.length) add("bench", `bench ${f.roster.benchProfile.toLowerCase()}: ${f.roster.bench.join("; ")}`, f.roster.benchProfile === "Upside-heavy" ? 2.6 : f.roster.benchProfile === "Thin" ? 2.4 : 1.9);
+      if (f.roster.byeCrunch?.length) add("bye crunch", `two or more core starters on bye in week ${f.roster.byeCrunch.join(" and ")}`, 2.1);
+    }
+    if (f.thisWeek) {
+      const gap = f.thisWeek.projected - f.thisWeek.opponentProjected;
+      if (Math.abs(gap) <= 6) add("this week", `projected ${f.thisWeek.projected} vs ${f.thisWeek.opponent} at ${f.thisWeek.opponentProjected}: a coin flip`, 2.5);
+      else add("this week", `projected ${f.thisWeek.projected} vs ${f.thisWeek.opponent} at ${f.thisWeek.opponentProjected}`, 1.6);
+    }
+    if (f.dynasty && Math.abs(f.dynasty.futureRank - f.rank) >= Math.max(4, Math.round(n / 3))) add("dynasty contrast", `${f.rank} this season but ${f.dynasty.futureRank} of ${n} on the long-term board (${f.dynasty.window}); one clause of colour, not the reason for the spot`, 2.2);
     if (edge(f.schedule.soFarRank)) add("schedule so far", f.schedule.soFarRank <= 2 ? `has drawn one of the toughest schedules (opponents average ${f.schedule.oppAvg})` : `has drawn one of the softest schedules (opponents average ${f.schedule.oppAvg})`, 2.4);
     if (Math.abs(f.schedule.oppOver) >= 6) add("opponents vs them", f.schedule.oppOver > 0 ? `opponents scored ${f.schedule.oppOver} above their own average against them` : `opponents scored ${Math.abs(f.schedule.oppOver)} below their own average against them`, 2 + Math.abs(f.schedule.oppOver) / 8);
     if (edge(f.schedule.restRank) && (f.schedule.restGames ?? 0) >= 2) add("rest of schedule", `${f.schedule.restRank! <= 2 ? "one of the hardest" : "one of the easiest"} remaining schedules (${f.schedule.restGames} games left)`, 2.3);
@@ -75,13 +98,17 @@ export function assignAngles(teams: NoteFacts[], teamCount = teams.length): void
   cands.sort((a, b) => b.score - a.score);
   const used = new Map<string, number>();
   const got = new Set<number>();
+  // Schedule talk gets old fast: at most two schedule-based angles in the whole article.
+  const SCHEDULE = new Set(["schedule so far", "rest of schedule", "opponents vs them", "next matchup"]);
+  let scheduleUsed = 0;
   for (const c of cands) {
     if (got.has(c.t) || (used.get(c.kind) ?? 0) >= 2) continue;
+    if (SCHEDULE.has(c.kind)) { if (scheduleUsed >= 2) continue; scheduleUsed++; }
     got.add(c.t);
     used.set(c.kind, (used.get(c.kind) ?? 0) + 1);
     teams[c.t]!.angle = `${c.kind}: ${c.why}`;
   }
-  teams.forEach((f, t) => { if (!got.has(t)) f.angle = `lineup: lean on its core lineup (${f.lineup.core.slice(0, 2).join(", ") || "top players"})`; });
+  teams.forEach((f, t) => { if (!got.has(t)) f.angle = `players: who this roster runs through (${f.lineup.core.slice(0, 2).join(", ") || "top players"})`; });
 }
 
 /** Phrases that read like an AI or a press release. Matched case-insensitively. */

@@ -66,9 +66,13 @@ interface BaseTeam {
   recordText: string;
   pointsFor: number;
   strength: number;
+  /** What the model ranks on: the whole roster's rest-of-season lineup strength plus a little bench upside. */
+  model?: number | undefined;
   core: string[];
   lossesText: string[];
   ignore: string[];
+  /** Roster story material for the writer (football). */
+  extra?: Pick<NoteFacts, "roster" | "thisWeek" | "moves" | "dynasty"> | undefined;
 }
 
 export type RankInput = PowerInput & {
@@ -118,7 +122,7 @@ function finish(opts: {
   const oddsTeams: OddsTeam[] = base.map((b) => {
     const weekly = new Map<number, number>();
     for (let w = 1; w <= finished; w++) { const v = scoreOf(b.id, w); if (v > 0) weekly.set(w, v); }
-    return { id: b.id, name: b.name, weekly, strength: b.strength };
+    return { id: b.id, name: b.name, weekly, strength: b.model ?? b.strength };
   });
   const { models, leagueAvg } = teamModels(oddsTeams, finished + 1);
   const sched = scheduleMetrics({ ids: base.map((b) => b.id), games, scoreOf, ratingOf: (id) => models.get(id) ?? leagueAvg, last, week, regularWeeks });
@@ -150,6 +154,68 @@ function finish(opts: {
   return { inputs, leagueAvg };
 }
 
+/**
+ * Roster material so the notes can talk about the team, not just the schedule: each room's
+ * rank in the league, the best bench pieces, bye-week crunches, this week's projected
+ * matchup (the same number the matchup screen shows), moves from the last 8 days and,
+ * in dynasty leagues, the long-term outlook.
+ */
+async function rosterStories(leagueId: string, week: number, teams: import("./team-strength").RankedStrength[], regularWeeks: number) {
+  const db = await admin();
+  const out = new Map<string, NonNullable<BaseTeam["extra"]>>();
+  const since = new Date(Date.now() - 8 * 86400_000).toISOString();
+  const [board, { data: adds }, { data: trades }, dyn] = await Promise.all([
+    week <= regularWeeks ? import("./lineup.server").then((m) => m.getScoreboard(leagueId, week)).catch(() => null) : Promise.resolve(null),
+    db.from("league_transactions").select("team_id, kind, detail, created_at").eq("league_id", leagueId).eq("kind", "add").gte("created_at", since).limit(80),
+    db.from("league_trades").select("id, from_team_id, to_team_id, resolved_at, league_trade_items(player_id, to_team_id, pick_id)").eq("league_id", leagueId).in("status", ["executed", "accepted"]).gte("resolved_at", since).limit(20),
+    import("./dynasty-outlook.server").then((m) => m.dynastyRankingsIfDynasty(leagueId)).catch(() => null),
+  ]);
+  const ids = new Set<string>();
+  for (const a of adds ?? []) { const d = (a.detail ?? {}) as { addPlayerId?: string; dropPlayerId?: string }; if (d.addPlayerId) ids.add(d.addPlayerId); if (d.dropPlayerId) ids.add(d.dropPlayerId); }
+  for (const t of trades ?? []) for (const it of (t.league_trade_items ?? []) as { player_id: string | null }[]) if (it.player_id) ids.add(it.player_id);
+  const { data: named } = ids.size ? await db.from("nfl_players").select("id, full_name, position").in("id", [...ids]) : { data: [] as { id: string; full_name: string; position: string }[] };
+  const nm = new Map((named ?? []).map((p) => [p.id, `${p.full_name} (${p.position})`]));
+  const n = teams.length;
+  const roomRank = (g: string, v: number) => 1 + teams.filter((t) => (t.byGroup[g] ?? 0) > v).length;
+  const games = (board?.games ?? []) as { home: { id: string; name: string; projected: number }; away: { id: string; name: string; projected: number } }[];
+  const dynBy = new Map((dyn?.teams ?? []).map((t) => [t.teamId, t]));
+  for (const t of teams) {
+    const rooms = (["QB", "RB", "WR", "TE"] as const).map((g) => ({ room: g, rank: roomRank(g, t.byGroup[g] ?? 0) }));
+    const sorted = [...rooms].sort((a, b) => a.rank - b.rank);
+    const g = games.find((x) => x.home.id === t.team_id || x.away.id === t.team_id);
+    const me = g ? (g.home.id === t.team_id ? g.home : g.away) : null;
+    const op = g ? (g.home.id === t.team_id ? g.away : g.home) : null;
+    const moves: string[] = [];
+    for (const a of adds ?? []) {
+      if (a.team_id !== t.team_id) continue;
+      const d = (a.detail ?? {}) as { addPlayerId?: string; dropPlayerId?: string; via?: string };
+      if (!d.addPlayerId || !nm.has(d.addPlayerId)) continue;
+      moves.push(`added ${nm.get(d.addPlayerId)}${d.via === "waiver" ? " off waivers" : ""}${d.dropPlayerId && nm.has(d.dropPlayerId) ? `, dropped ${nm.get(d.dropPlayerId)}` : ""}`);
+    }
+    for (const tr of trades ?? []) {
+      if (tr.from_team_id !== t.team_id && tr.to_team_id !== t.team_id) continue;
+      const items = (tr.league_trade_items ?? []) as { player_id: string | null; to_team_id: string; pick_id: string | null }[];
+      const got = items.filter((i) => i.to_team_id === t.team_id).map((i) => (i.player_id ? nm.get(i.player_id) : i.pick_id ? "a draft pick" : null)).filter(Boolean);
+      const gave = items.filter((i) => i.to_team_id !== t.team_id).map((i) => (i.player_id ? nm.get(i.player_id) : i.pick_id ? "a draft pick" : null)).filter(Boolean);
+      if (got.length || gave.length) moves.push(`traded ${gave.join(", ") || "nothing listed"} for ${got.join(", ") || "nothing listed"}`);
+    }
+    const d = dynBy.get(t.team_id);
+    out.set(t.team_id, {
+      roster: {
+        bestRoom: `${sorted[0]!.room} room ranks ${sorted[0]!.rank} of ${n}`,
+        weakestRoom: `${sorted.at(-1)!.room} room ranks ${sorted.at(-1)!.rank} of ${n}`,
+        bench: t.bench.slice(0, 2).filter((b) => b.upside > 0 || b.perWeek >= 8).map((b) => `${b.name} (${b.position}, ${b.perWeek}/wk, ${b.label === "Stash" ? "stash who's trending up" : b.label === "Boom" ? "boom-or-bust" : "steady"})`),
+        benchProfile: t.benchProfile,
+        byeCrunch: t.byeCrunch.length ? t.byeCrunch.slice(0, 2) : undefined,
+      },
+      thisWeek: me && op && me.projected > 0 ? { projected: Math.round(me.projected * 10) / 10, opponent: op.name, opponentProjected: Math.round(op.projected * 10) / 10 } : undefined,
+      moves: moves.length ? moves.slice(0, 3) : undefined,
+      dynasty: d ? { futureRank: d.futureRank, window: d.window, note: "dynasty only, colour not a ranking reason" } : undefined,
+    });
+  }
+  return out;
+}
+
 export async function gather(leagueId: string) {
   const db = await admin();
   const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
@@ -176,6 +242,7 @@ export async function gather(leagueId: string) {
   const pById = new Map((players ?? []).map((p) => [p.id, p]));
   const strength = await (await import("./team-strength.server")).computeLeagueStrength(leagueId).catch(() => null);
   const st = new Map((strength?.teams ?? []).map((t) => [t.team_id, t]));
+  const extras = await rosterStories(leagueId, week, strength?.teams ?? [], settings.schedule.regular_season_weeks).catch(() => new Map<string, NonNullable<BaseTeam["extra"]>>());
 
   const scoreMap = new Map<string, number>();
   for (const s of scores ?? []) scoreMap.set(`${s.team_id}|${s.week}`, Number(s.actual ?? 0));
@@ -200,6 +267,8 @@ export async function gather(leagueId: string) {
       recordText: `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`,
       pointsFor: t.pointsFor,
       strength: ts?.starters ?? 0,
+      model: ts ? ts.starters + 0.3 * ts.upside : 0,
+      extra: extras.get(t.id),
       core: (ts?.lineup ?? []).slice().sort((a, b) => b.perWeek - a.perWeek).slice(0, 4).map((p) => `${p.name} (${p.position}, ${p.perWeek}/wk)`),
       lossesText: losses.slice(0, 2).map((l) => `${l.name} (${l.position}, ${l.status}): lineup loses about ${l.impact}/wk without him`),
       ignore,
@@ -306,7 +375,9 @@ function analyze(g: Gathered, prevRank: Map<string, number>) {
 
   const describe = (s: PowerScore, i: RankInput): string[] => {
     const text: Record<PowerComponent, string> = {
-      rating: `${ordinal(ratingRank(i.id))}-best expected score going forward (${r1(i.rating ?? 0)}${g.perUnit})`,
+      rating: i.base.strength > 0
+        ? `${ordinal(ratingRank(i.id))}-best roster for the rest of this season (the whole roster's best lineup averages ${r1(i.base.strength)}${g.perUnit} from here, bench covering byes and injuries)`
+        : `${ordinal(ratingRank(i.id))}-best expected score going forward (${r1(i.rating ?? 0)}${g.perUnit})`,
       resume: roto ? `${i.base.recordText} (${ordinal(i.base.standing)})` : `${i.base.recordText} record, ${ordinal(resumeRank(i.id))} once luck is taken out`,
       outlook: i.sched.restGames ? `outlook ranks ${ordinal(outlookRank(i.id))} (record plus a ${ordinal(restRank(i.id))}-toughest remaining schedule)` : `outlook ranks ${ordinal(outlookRank(i.id))}`,
       form: `last 3 weeks rank ${ordinal(formRank(i.id))} (${r1(i.recent)}${g.perUnit})`,
@@ -368,6 +439,7 @@ function analyze(g: Gathered, prevRank: Map<string, number>) {
       },
       lineup: { projected: r1(i.strength), projectedRank: anyStrength ? projRank(i.id) : 0, core: b.core, losses: b.lossesText },
       ignore: b.ignore,
+      ...(b.extra ?? {}),
     };
   });
   if (roto) for (const f of facts) { f.luck = { ...f.luck, luck: 0, label: "n/a (roto)" }; }
@@ -411,13 +483,21 @@ function lastGame(g: Gathered, id: string): NoteFacts["lastWeek"] {
 
 const SYSTEM = `You write the weekly power rankings blurbs for a fantasy league of friends in the BB Sports app.
 
-The ORDER IS FINAL. A model ranked the teams from: expected score going forward (season scoring, recent form and the projected best lineup, with injuries counted only when they hit a real starter), the record with luck taken out, the outlook from here (record plus remaining schedule) and recent form. Your job is to explain each spot so a manager reads it and thinks "yeah, that's fair" — not to argue with it.
+The ORDER IS FINAL. A model ranked the teams on this season only: the whole roster's strength for the rest of the season (the best lineup it can field each remaining week, bench covering byes and injuries, injuries counted only when they hit a real starter), the record with luck taken out, the projected finish and recent form. Your job is to explain each spot so a manager reads it and thinks "yeah, that's fair" — not to argue with it.
+
+WRITE ABOUT THE TEAM, NOT THE SPREADSHEET. Readers know their rosters. The best notes name players and talk about how the roster is built: the room that carries it, the hole in it, a bench stash about to matter, the move they just made, the matchup this week, the streak, the luck. Numbers support a point; they are never the point.
+- Schedule (so far, remaining or next opponent) appears only when it is that team's assigned angle.
+- At most three notes in the whole article may quote the per-week roster number. Never call it "expected scoring"; if you use it, say what it is ("the best lineup this roster can field averages 131 a week from here").
+- thisWeek.projected is the matchup screen's projection for this week only. Don't confuse it with the rest-of-season number.
+- dynasty facts are colour for dynasty leagues: at most one clause, and never the reason for this season's spot.
+- moves: only mention what's listed; say what the move does for the roster.
 
 VOICE: a sharp manager in the league posting in the group chat. Casual, specific, a little edge when the spot earns it, never mean about the real people. Not a press release, not an AI. Mix short punchy sentences with longer ones.
 
 EACH NOTE:
 - 1 to 3 sentences, 15 to 45 words.
-- Built around the team's assigned "angle", plus at most one supporting fact. The note must make clear WHY the team sits at this spot (the "why" list is the model's actual reasoning — use it).
+- Built around the team's assigned "angle", plus at most one supporting fact. The note must make clear WHY the team sits at this spot (the "why" list is the model's reasoning; put it in plain words, it doesn't have to be the headline).
+- No two notes may make the same kind of point. If three teams in a row would all talk projections, find the player, room or move story instead.
 - If the team moved (lastRank vs rank), the note should say what changed, in plain words.
 - Use only facts given. Every number you write must appear in that team's facts or the league facts. Round to one decimal at most. Never invent stats, trades, news or injuries.
 - Injuries: only mention players listed in lineup.losses. Never mention anyone in "ignore" — those are bench players whose injury doesn't change the lineup.
@@ -431,6 +511,9 @@ GOOD:
 "Five straight wins, but the all-play record says 38-34. Some of this run is opponents laying eggs on the right week."
 "Top-three scoring, losing record. Opponents have put up 11.2 above their own average against this team, which is just cruel."
 "Down two after the WR1 went to IR. The lineup loses about 6 a week without him and the bench doesn't cover it."
+"The deepest WR room in the league, and it isn't close. Even the WR4 would start for half these teams."
+"Grabbing Jaylen Warren off waivers fixes the RB2 spot that sank them all month. Now the tight end is the only real hole."
+"Projected 141 against 138 this week. Whoever wins that one probably sits second next week."
 
 INTRO: one plain sentence with the most interesting thing in the league this week. No "Week X is here".`;
 

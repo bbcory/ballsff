@@ -123,9 +123,11 @@ export function teamModels(teams: OddsTeam[], currentWeek: number) {
     const recent = recentXs.length ? recentXs.reduce((a, b) => a + b, 0) / recentXs.length : ppg;
     return { t, xs, ppg, recent };
   });
-  const leagueAvg = all.length ? all.reduce((a, b) => a + b, 0) / all.length : 100;
   const withStrength = stats.filter((s) => s.t.strength > 0);
   const avgStrength = withStrength.length ? withStrength.reduce((a, s) => a + s.t.strength, 0) / withStrength.length : 0;
+  // No games yet: the projections are the only scale there is, so keep them in real points
+  // (a made-up average of 100 turned a 140-point roster into "110.8 a week").
+  const leagueAvg = all.length ? all.reduce((a, b) => a + b, 0) / all.length : avgStrength > 0 ? avgStrength : 100;
   // Projections run on their own scale; rescale so the league average matches real scoring.
   const scale = avgStrength > 0 ? leagueAvg / avgStrength : 0;
   let resid = 0, n = 0;

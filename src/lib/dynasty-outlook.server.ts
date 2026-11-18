@@ -261,3 +261,15 @@ export async function sendDynastyReports(leagueId: string, week: number) {
   }
   return sent;
 }
+
+/** Dynasty rankings only for dynasty leagues (null otherwise) — used as colour in power rankings. */
+export async function dynastyRankingsIfDynasty(leagueId: string) {
+  const db = await admin();
+  const { isDynastyFormat, normalizeFormat } = await import("./dynasty");
+  const [{ data: lg }, { data: ls }] = await Promise.all([
+    db.from("leagues").select("league_format").eq("id", leagueId).maybeSingle(),
+    db.from("league_settings").select("dynasty_json").eq("league_id", leagueId).maybeSingle(),
+  ]);
+  if (!isDynastyFormat(normalizeFormat(ls?.dynasty_json, lg?.league_format ?? null))) return null;
+  return dynastyRankings(leagueId, null);
+}

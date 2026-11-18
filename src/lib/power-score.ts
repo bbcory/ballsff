@@ -43,7 +43,9 @@ export type PowerComponent = "rating" | "resume" | "outlook" | "form";
 /** Component weights by season stage (0 = no games, 1 = 8+ games). Always sums to 1. */
 export function powerWeights(stage: number): Record<PowerComponent, number> {
   const s = Math.min(1, Math.max(0, stage));
-  return { rating: 0.5 - 0.15 * s, resume: 0.2 + 0.15 * s, outlook: 0.2, form: 0.1 };
+  // Early on it's the roster (rest-of-season lineup strength from the whole roster); results
+  // take over as games pile up. The schedule only enters through the projected record.
+  return { rating: 0.7 - 0.32 * s, resume: 0.1 + 0.27 * s, outlook: 0.1 + 0.05 * s, form: 0.1 };
 }
 
 /** Résumé blend: the real record counts most, all-play irons out schedule luck. */

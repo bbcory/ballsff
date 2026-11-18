@@ -58,7 +58,7 @@ describe("angles", () => {
     assignAngles(teams);
     const kinds = teams.map((t) => String(t.angle).split(":")[0]);
     expect(kinds.every(Boolean)).toBe(true);
-    for (const k of new Set(kinds.filter((x) => x !== "lineup"))) expect(kinds.filter((x) => x === k).length).toBeLessThanOrEqual(2);
+    for (const k of new Set(kinds.filter((x) => x !== "players"))) expect(kinds.filter((x) => x === k).length).toBeLessThanOrEqual(2);
     expect(teams[3]!.angle).toMatch(/^lineup loss/);
   });
 });
@@ -68,5 +68,22 @@ describe("fallback", () => {
     const n = fallbackNote(facts("t5"));
     expect(n).toContain("131.4-118.2");
     expect(n.split(/\s+/).length).toBeLessThan(55);
+  });
+});
+
+describe("roster angles", () => {
+  it("prefers roster stories and keeps schedule talk to two notes", () => {
+    const teams = Array.from({ length: 10 }, (_, i) => {
+      const f = facts(`t${i + 1}`, { rank: i + 1, lastRank: i + 1 });
+      f.schedule = { ...f.schedule, soFarRank: i % 2 ? 1 : 10, restRank: i % 2 ? 10 : 1, restGames: 4, next: "Team X", nextRank: 3 };
+      return f;
+    });
+    teams[0]!.moves = ["added Jaylen Warren (RB) off waivers"];
+    teams[1]!.roster = { bestRoom: "WR room ranks 1 of 10", weakestRoom: "TE room ranks 6 of 10", bench: [], benchProfile: "Safe depth" };
+    assignAngles(teams);
+    expect(teams[0]!.angle).toMatch(/^recent move/);
+    expect(teams[1]!.angle).toMatch(/^best room/);
+    const sched = teams.filter((t) => /^(schedule so far|rest of schedule|opponents vs them|next matchup)/.test(String(t.angle)));
+    expect(sched.length).toBeLessThanOrEqual(2);
   });
 });
