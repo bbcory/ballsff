@@ -278,19 +278,20 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
 }
 
 /** Read the league's full rule set. */
-// One draft pick reads league settings several times (rules, board, clock); share one read
-// for a couple of seconds instead of a database trip each time.
-const settingsMemo = new Map<string, { at: number; p: Promise<LeagueSettings> }>();
+// One draft pick reads league settings several times (rules, board, clock); keep the finished
+// answer for a couple of seconds. Only plain finished values are kept, never a lookup still in
+// progress: requests never wait on each other's database calls.
+const settingsMemo = new Map<string, { at: number; v: LeagueSettings }>();
 const SETTINGS_MEMO_MS = 3000;
 export function forgetLeagueSettings(leagueId: string) { settingsMemo.delete(leagueId); }
 
 export async function getLeagueSettings(leagueId: string): Promise<LeagueSettings> {
   const hit = settingsMemo.get(leagueId);
-  if (hit && Date.now() - hit.at < SETTINGS_MEMO_MS) return structuredClone(await hit.p);
-  const p = loadLeagueSettings(leagueId);
-  settingsMemo.set(leagueId, { at: Date.now(), p });
-  p.catch(() => settingsMemo.delete(leagueId));
-  return structuredClone(await p);
+  if (hit && Date.now() - hit.at < SETTINGS_MEMO_MS) return structuredClone(hit.v);
+  const v = await loadLeagueSettings(leagueId);
+  settingsMemo.set(leagueId, { at: Date.now(), v });
+  if (settingsMemo.size > 500) settingsMemo.delete(settingsMemo.keys().next().value!);
+  return structuredClone(v);
 }
 
 async function loadLeagueSettings(leagueId: string) {
