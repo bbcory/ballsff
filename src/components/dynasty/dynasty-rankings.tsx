@@ -176,7 +176,7 @@ function Moves({ title, tone, list }: { title: string; tone: string; list: { id:
 
 /** Rookies tab: the next class's projected order with who owns each pick and what it's worth. */
 export function ProjectedRookieOrder({ picks, season, teamName, teamAbbr, myTeamId, teamCount }: {
-  picks: { id: string; season: number; round: number; slot: number | null; projectedSlot: number | null; originalTeamId: string; currentTeamId: string; used: boolean; value: number }[];
+  picks: { id: string; season: number; round: number; slot: number | null; projectedSlot?: number | null; originalTeamId: string; currentTeamId: string; used: boolean; value: number }[];
   season: number;
   teamName: (id: string | null) => string;
   teamAbbr: (id: string | null) => string;
@@ -187,7 +187,7 @@ export function ProjectedRookieOrder({ picks, season, teamName, teamAbbr, myTeam
   const rounds = [...new Set(picks.filter((p) => p.season === season).map((p) => p.round))].sort((a, b) => a - b);
   const list = picks
     .filter((p) => p.season === season && p.round === round && !p.used)
-    .map((p) => ({ ...p, at: p.slot ?? p.projectedSlot }))
+    .map((p) => ({ ...p, at: p.slot ?? p.projectedSlot ?? null }))
     .sort((a, b) => (a.at ?? 99) - (b.at ?? 99));
   if (!list.length) return null;
   const third = (at: number | null) => (at == null ? "" : at <= Math.ceil(teamCount / 3) ? "Early" : at > Math.floor((teamCount * 2) / 3) ? "Late" : "Mid");
