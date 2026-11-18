@@ -1,6 +1,6 @@
 import { DynastyRankingsTab, DynastyReportCard, ProjectedRookieOrder } from "@/components/dynasty/dynasty-rankings";
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight, Dice5, RefreshCw, Sparkles, Undo2 } from "lucide-react";
@@ -55,6 +55,7 @@ export const Route = createFileRoute("/_league/dynasty")({
 
 const TABS = ["Rankings", "Teams", "Picks", "Rookies", "My squad", "Expansion"] as const;
 type Tab = (typeof TABS)[number];
+const TAB_FROM_URL: Record<string, Tab> = { rankings: "Rankings", teams: "Teams", picks: "Picks", rookies: "Rookies", squad: "My squad", expansion: "Expansion" };
 
 function DynastyPage() {
   const { activeLeagueId: leagueId, activeLeague, isCommish } = useActiveLeague();
@@ -63,9 +64,12 @@ function DynastyPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("Rankings");
+  // ?tab= picks the tab (menu links, notifications); follows changes while the screen is open.
+  const urlTab = useRouterState({ select: (s) => new URLSearchParams(s.location.searchStr).get("tab") });
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "expansion") setTab("Expansion");
-  }, []);
+    const t = TAB_FROM_URL[urlTab ?? ""];
+    if (t) setTab(t);
+  }, [urlTab]);
 
   const data = overview.data;
   const season = data?.season ?? new Date().getFullYear();

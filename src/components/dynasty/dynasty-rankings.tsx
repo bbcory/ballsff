@@ -5,7 +5,8 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownRight, ArrowUpRight, ChevronDown, Hourglass, Rocket, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Crown, Hourglass, Rocket, TrendingUp } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { dynastyRankingsQuery, dynastyReportQuery } from "@/lib/dynasty-queries";
 import { WINDOW_LABELS, WINDOW_TONES, type Window } from "@/lib/dynasty";
 import { LoadingLine } from "@/components/loading";
@@ -224,5 +225,46 @@ export function ProjectedRookieOrder({ picks, season, teamName, teamAbbr, myTeam
         })}
       </div>
     </div>
+  );
+}
+
+/** League home (dynasty leagues): your Now / Future rank, window, the report's headline, one tap into Dynasty HQ. */
+export function DynastyHomeCard({ leagueId }: { leagueId: string | null }) {
+  const ranks = useQuery(dynastyRankingsQuery(leagueId));
+  const report = useQuery(dynastyReportQuery(leagueId));
+  const me = ranks.data?.teams.find((t) => t.mine);
+  if (!leagueId || !me) return null;
+  const r = report.data;
+  const headline = r?.risers[0]
+    ? `${r.risers[0].name} up ${r.risers[0].pct}% this week`
+    : r?.fallers[0]
+      ? `${r.fallers[0].name} down ${Math.abs(r.fallers[0].pct)}% this week`
+      : r?.aging[0]
+        ? `${r.aging[0].name} is in his sell window`
+        : r?.promote[0]
+          ? `Taxi: ${r.promote[0].name} is ready to promote`
+          : null;
+  const n = ranks.data!.teams.length;
+  const w = me.window as Window;
+  return (
+    <Link to="/dynasty" search={{ tab: "rankings" } as never} className="panel mb-3 block p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-dynasty"><Crown className="h-3.5 w-3.5" /> Dynasty HQ</p>
+        <span className={`rounded-full border border-border px-2 py-0.5 text-[10px] font-bold uppercase ${WINDOW_TONES[w] ?? ""}`}>{WINDOW_LABELS[w] ?? me.window}</span>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="rounded-xl bg-surface-2/70 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase text-muted-foreground">Now</p>
+          <p className="font-display text-2xl leading-none">{ord(me.nowRank)}<span className="ml-1 text-xs font-sans text-muted-foreground">of {n}</span></p>
+        </div>
+        <div className="rounded-xl bg-surface-2/70 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase text-muted-foreground">Future</p>
+          <p className="font-display text-2xl leading-none">{ord(me.futureRank)}<span className="ml-1 text-xs font-sans text-muted-foreground">of {n}</span></p>
+        </div>
+      </div>
+      <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{me.reason}</p>
+      {headline && <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold"><TrendingUp className="h-3.5 w-3.5 text-dynasty" />{headline}</p>}
+      <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-primary">Rankings, picks, rookies and your report <ChevronRight className="h-3.5 w-3.5" /></p>
+    </Link>
   );
 }

@@ -11,6 +11,7 @@ import { leagueTradesQuery } from "@/lib/engine-queries";
 import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { toggleTargetFn } from "@/lib/trade-block.functions";
 import { BlockTab } from "@/components/trade/block-tab";
+import { NeedsTab } from "@/components/trade/needs-tab";
 import { TeamsTab } from "@/components/trade/teams-tab";
 import { MyBlockTab } from "@/components/trade/my-block-tab";
 import { OffersTab } from "@/components/trade/offers-tab";
@@ -23,12 +24,13 @@ import { FinderTab } from "@/components/trade/finder-tab";
 import { LoadingLine } from "@/components/loading";
 
 type TabKey = "deals" | "build" | "finder" | "market" | "history";
-type LegacyTab = "block" | "teams" | "mine" | "offers" | "calc" | "grades";
-type MarketView = "block" | "teams" | "mine";
+type LegacyTab = "block" | "needs" | "teams" | "mine" | "offers" | "calc" | "grades";
+type MarketView = "block" | "needs" | "teams" | "mine";
 type HistoryView = "trades" | "grades" | "draft";
 
 const LEGACY: Record<LegacyTab, TabKey> = {
   block: "market",
+  needs: "market",
   teams: "market",
   mine: "market",
   offers: "deals",
@@ -103,8 +105,10 @@ function TradeHqPage() {
     void navigate({ to: "/trades", search: (prev) => ({ ...prev, tab: t }) });
   };
   const [market, setMarket] = useState<MarketView>(
-    search.tab === "teams" || search.tab === "mine" ? search.tab : "block",
+    search.tab === "teams" || search.tab === "mine" || search.tab === "needs" ? search.tab : "block",
   );
+  // Team needs → tap a team → its shop opens on that team.
+  const [shopTeam, setShopTeam] = useState<string | null>(null);
   const [historyView, setHistoryView] = useState<HistoryView>(search.tab === "grades" ? "grades" : "trades");
   const [buildMode, setBuildMode] = useState<"two" | "multi">("two");
   // A deal opened from the Lab ("Offer this trade") starts filled in.
@@ -267,11 +271,13 @@ function TradeHqPage() {
         <FinderTab hub={hub} onLoad={loadIdea} />
       ) : tab === "market" ? (
         <div className="space-y-3">
-          <SubPills value={market} onChange={setMarket} options={[["block", "Trade block"], ["teams", "Team shops"], ["mine", "My block"]]} />
+          <SubPills value={market} onChange={setMarket} options={[["block", "Trade block"], ["needs", "Team needs"], ["teams", "Team shops"], ["mine", "My block"]]} />
           {market === "block" ? (
             <BlockTab hub={hub} onOffer={openOffer} onTarget={onTarget} />
+          ) : market === "needs" ? (
+            <NeedsTab leagueId={leagueId} hub={hub} onOpenTeam={(id) => { setShopTeam(id); setMarket("teams"); }} />
           ) : market === "teams" ? (
-            <TeamsTab hub={hub} onOffer={openOffer} onTarget={onTarget} />
+            <TeamsTab key={shopTeam ?? "first"} hub={hub} onOffer={openOffer} onTarget={onTarget} initialTeamId={shopTeam} />
           ) : (
             <MyBlockTab leagueId={leagueId} hub={hub} />
           )}

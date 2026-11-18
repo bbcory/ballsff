@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Team needs in the trade block: pick QB, RB, WR or TE and see who's weakest there, with every team's other position ranks and a fit line when your strength matches their hole | /trades?tab=needs",
   "Faster pickups and a League wire: adds and drops go through in about a second, a full roster opens your team so you can pick who to drop (or cancel), every pickup in your league shows at the top of Players and pops up in the app, and you can turn on a push for league pickups in Notifications | /players?wire=1",
   "Dynasty HQ upgrade: Now vs Future rankings with each team's window and why, an age and value profile for every roster, a weekly dynasty report (value risers and fallers, sell-window players, taxi players worth promoting), live rookie pick values with the projected draft order, and a dynasty read on every trade (who wins now, who wins later) | /dynasty",
   "Spin Draft in Games: a random NFL team and season every round, draft a fantasy team with the stats hidden, then the reveal shows who really scored. Solo, 1v1 or rooms up to 8 | /games/spin",

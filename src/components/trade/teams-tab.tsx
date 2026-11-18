@@ -8,13 +8,15 @@ export function TeamsTab({
   hub,
   onOffer,
   onTarget,
+  initialTeamId,
 }: {
   hub: TradeHubData;
   onOffer: (teamId: string, playerId: string) => void;
   onTarget: (playerId: string) => void;
+  initialTeamId?: string | null;
 }) {
   const others = hub.teams.filter((t) => t.id !== hub.myTeamId);
-  const [teamId, setTeamId] = useState(others[0]?.id ?? "");
+  const [teamId, setTeamId] = useState(initialTeamId && others.some((t) => t.id === initialTeamId) ? initialTeamId : others[0]?.id ?? "");
 
   useEffect(() => {
     if (!teamId && others[0]) setTeamId(others[0].id);

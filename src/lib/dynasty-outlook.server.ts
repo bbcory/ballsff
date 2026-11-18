@@ -82,6 +82,54 @@ export async function dynastyRankings(leagueId: string, userId: string | null, l
   const nowKey = (r: (typeof rows)[number]) => (perWeek.get(r.p.teamId) ?? 0) * 1000 + r.o.nowValue / 1000;
   const nowOrder = [...rows].sort((a, b) => nowKey(b) - nowKey(a)).map((r) => r.p.teamId);
   const futOrder = [...rows].sort((a, b) => b.o.futureScore - a.o.futureScore).map((r) => r.p.teamId);
+  const n = rows.length;
+
+  // Facts for the write-ups: position rooms, depth, top asset, age rank, picks, value trend.
+  const { bestLineup, projectValue } = await import("./dynasty-outlook");
+  const { dynastyBlurbs, dynastyWindow } = await import("./dynasty-blurbs");
+  const facts = rows.map(({ p, o }) => {
+    const roster = byTeam.get(p.teamId) ?? [];
+    const lineup = bestLineup(roster, settings.slots);
+    const inLineup = new Set(lineup.map((x) => x.id));
+    const roomValue: Record<string, number> = { QB: 0, RB: 0, WR: 0, TE: 0 };
+    for (const x of lineup) if (x.position in roomValue) roomValue[x.position]! += x.value;
+    const depth = roster.filter((x) => !inLineup.has(x.id)).sort((a, b) => b.value - a.value).slice(0, 6).reduce((s, x) => s + x.value, 0);
+    const total = roster.reduce((s, x) => s + x.value, 0) || 1;
+    const top = [...roster].sort((a, b) => b.value - a.value)[0] ?? null;
+    const now0 = roster.reduce((s, x) => s + x.value, 0);
+    const now2 = roster.reduce((s, x) => s + projectValue(x.value, x.position, x.age, 2), 0);
+    return { id: p.teamId, roomValue, depth, top: top ? { ...top, share: top.value / total } : null, trend: now0 ? now2 / now0 - 1 : 0, age: o.avgStarterAge, firsts: p.firsts };
+  });
+  const rankBy = (val: (f: (typeof facts)[number]) => number, high = true) => (id: string) => {
+    const me = val(facts.find((f) => f.id === id)!);
+    return 1 + facts.filter((f) => (high ? val(f) > me : val(f) < me)).length;
+  };
+  const firstsSame = new Set(facts.map((f) => f.firsts)).size <= 1;
+  const blurbInput = rows.map(({ p, o }) => {
+    const f = facts.find((x) => x.id === p.teamId)!;
+    const nowRank = nowOrder.indexOf(p.teamId) + 1;
+    const futureRank = futOrder.indexOf(p.teamId) + 1;
+    return {
+      id: p.teamId,
+      name: p.name,
+      nowRank,
+      futureRank,
+      n,
+      avgStarterAge: o.avgStarterAge,
+      ageRank: rankBy((x) => x.age ?? 99, false)(p.teamId),
+      firsts: p.firsts,
+      firstsRank: firstsSame ? null : rankBy((x) => x.firsts)(p.teamId),
+      top: f.top ? { name: f.top.name, position: f.top.position, age: f.top.age, share: f.top.share } : null,
+      young: o.youngest.map((x) => ({ name: x.name, position: x.position, age: x.age })),
+      aging: o.aging.map((x) => ({ name: x.name, position: x.position, age: x.age })),
+      trend: f.trend,
+      rooms: (["QB", "RB", "WR", "TE"] as const).map((pos) => ({ position: pos, rank: rankBy((x) => x.roomValue[pos] ?? 0)(p.teamId) })),
+      depthRank: rankBy((x) => x.depth)(p.teamId),
+    };
+  });
+  // Seeded by league and ET week: wording shifts week to week, not on every refresh.
+  const wk = Math.floor((Date.now() - 5 * 3600_000) / (7 * 86400_000));
+  const blurbs = dynastyBlurbs(blurbInput, `${leagueId}:${wk}`);
   const teams: DynastyRankRow[] = rows.map(({ p, o }) => {
     const nowRank = nowOrder.indexOf(p.teamId) + 1;
     const futureRank = futOrder.indexOf(p.teamId) + 1;
@@ -95,8 +143,9 @@ export async function dynastyRankings(leagueId: string, userId: string | null, l
       nowPerWeek: perWeek.has(p.teamId) ? Math.round(perWeek.get(p.teamId)! * 10) / 10 : null,
       futureRank,
       futureScore: o.futureScore,
-      window: p.window,
-      reason: windowReason({ window: p.window, nowRank, futureRank, teams: rows.length, firsts: p.firsts, avgStarterAge: o.avgStarterAge, youngPct: p.youngValuePct }),
+      // Window from the same ranks the screen shows, so tag, order and words agree.
+      window: dynastyWindow(nowRank, futureRank, n),
+      reason: blurbs.get(p.teamId) ?? windowReason({ window: p.window, nowRank, futureRank, teams: n, firsts: p.firsts, avgStarterAge: o.avgStarterAge, youngPct: p.youngValuePct }),
       firsts: p.firsts,
       totalValue: p.totalValue,
       outlook: o,

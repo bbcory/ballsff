@@ -16,6 +16,8 @@ import {
   TrendingUp,
   ArrowLeftRight,
   Crown,
+  Sprout,
+  Ticket,
   Calculator,
   BookOpen,
   ListOrdered,
@@ -78,7 +80,7 @@ export const Route = createFileRoute("/_league")({
   ),
 });
 
-type NavLink = { to: string; label: string; icon: typeof Users; hint?: string };
+type NavLink = { to: string; label: string; icon: typeof Users; hint?: string; search?: Record<string, string> };
 type NavSection = { label: string; items: NavLink[]; collapsed?: boolean };
 
 const SECTIONS: NavSection[] = [
@@ -236,6 +238,23 @@ function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onO
       )
     : SECTIONS;
   const { activeLeague: koLeague } = useActiveLeague();
+  // Dynasty leagues: everything dynasty gets its own section at the top instead of hiding under Draft.
+  if (koLeague?.isDynasty) {
+    const moved = new Set(["/dynasty", "/dynasty-rankings"]);
+    sections = [
+      {
+        label: "Dynasty",
+        items: [
+          { to: "/dynasty", label: "Dynasty HQ", icon: Crown, hint: "Now vs future ranks, team windows, your weekly report", search: { tab: "rankings" } },
+          { to: "/dynasty", label: "Rookie Picks", icon: Ticket, hint: "Every pick, who owns it and what it's worth", search: { tab: "picks" } },
+          { to: "/dynasty", label: "Rookie Class", icon: Sprout, hint: "Projected draft order and the next class", search: { tab: "rookies" } },
+          { to: "/dynasty", label: "My Squad", icon: Users, hint: "Taxi squad and contracts", search: { tab: "squad" } },
+          { to: "/dynasty-rankings", label: "Dynasty Ranks", icon: TrendingUp, hint: "Long-term player values" },
+        ],
+      },
+      ...sections.map((sec) => (sec.label === "Draft" ? { ...sec, items: sec.items.filter((i) => !moved.has(i.to)) } : sec)),
+    ];
+  }
   // Once the league has drafted, the seven draft links fold up so the menu stays short.
   const drafted = Boolean(koLeague && koLeague.status !== "setup" && koLeague.status !== "drafting");
   if (drafted) sections = sections.map((sec) => (sec.label === "Draft" ? { ...sec, collapsed: true } : sec));
@@ -276,8 +295,9 @@ function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onO
               {sections.map((section) => {
                 const links = section.items.map((item) => (
                       <Link
-                        key={item.to}
+                        key={`${item.to}-${item.label}`}
                         to={item.to}
+                        {...(item.search ? { search: item.search as never, activeOptions: { includeSearch: true } } : {})}
                         className="flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-colors active:bg-surface-2"
                         activeProps={{ className: "bg-surface-2 ring-1 ring-primary/30" }}
                       >

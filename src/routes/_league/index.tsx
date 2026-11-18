@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { claimFantasyRewards } from "@/lib/points.functions";
 import { OffseasonCard } from "@/components/league/home/offseason-card";
+import { DynastyHomeCard } from "@/components/dynasty/dynasty-rankings";
 import { PlayoffLeagueCard } from "@/components/league/playoff-league-card";
 import { PlayoffBracket } from "@/components/league/playoff-bracket";
 import { ArrowRight, ChevronRight, Megaphone, Newspaper, Plus, Star, Sun, Trash2 } from "lucide-react";
@@ -118,6 +119,7 @@ function FootballDashboard() {
       {!activeLeague?.isKnockout && <EngineHero />}
       {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
+      {activeLeague?.isDynasty && !isDailySport(sport) && <DynastyHomeCard leagueId={activeLeagueId} />}
       <TradeOffersStrip leagueId={activeLeagueId} />
       <SeasonFinaleCard />
       <ChampionBanner />
