@@ -237,6 +237,9 @@ export interface GameContext {
   playProbability?: number;
 }
 
+/** Market projection below this share of ours = he no longer has the role. */
+export const ROLE_GONE_RATIO = 0.3;
+
 export interface Contribution {
   label: string;
   points: number;
@@ -396,11 +399,17 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   const anchor = input.anchorPoints;
   if (anchor != null && anchor > 0 && afterWeather > 0) {
     const edge = clamp(afterWeather / Math.max(0.5, basePoints), 0.88, 1.15);
-    const w = clamp(params.anchorWeight, 0, 1);
+    // The market under a third of our number means the role is gone (a starter
+    // benched back to backup, a QB who filled in for an injury). Our line is built
+    // from the games he started, so blending kept ~40% of a starter's projection for
+    // a backup. Then the market's number stands on its own.
+    const roleGone = anchor < ROLE_GONE_RATIO * afterWeather;
+    const w = roleGone ? 1 : clamp(params.anchorWeight, 0, 1);
     const target = w * anchor * edge + (1 - w) * afterWeather;
     const fixed = allowedPoints(line);
     const counting = neutralPoints(line, position) - fixed;
-    const mult = counting > 0 ? clamp((target - fixed) / counting, 0.4, 3) : 1;
+    const mult = counting > 0 ? clamp((target - fixed) / counting, roleGone ? 0.01 : 0.4, 3) : 1;
+    if (roleGone) notes.push("Role change: projected as a backup");
     line = multiplyLine(line, mult, ALLOWED_KEYS);
     afterAnchor = neutralPoints(line, position);
   }
