@@ -7668,6 +7668,7 @@ export type Database = {
           knockout: boolean
           lab_alerts: boolean
           league_announcements: boolean
+          league_pickups: boolean
           lineup_reminders: boolean
           live_picks: boolean
           matchup_results: boolean
@@ -7704,6 +7705,7 @@ export type Database = {
           knockout?: boolean
           lab_alerts?: boolean
           league_announcements?: boolean
+          league_pickups?: boolean
           lineup_reminders?: boolean
           live_picks?: boolean
           matchup_results?: boolean
@@ -7740,6 +7742,7 @@ export type Database = {
           knockout?: boolean
           lab_alerts?: boolean
           league_announcements?: boolean
+          league_pickups?: boolean
           lineup_reminders?: boolean
           live_picks?: boolean
           matchup_results?: boolean
