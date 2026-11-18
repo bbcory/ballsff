@@ -199,7 +199,7 @@ export function isVaultFloor(f: string): f is VaultFloor {
 
 export function vaultPackName(floor: VaultFloor): string {
   if (floor === "black") return "Black 1/1 pack";
-  if (floor === "super") return "Superfractor pack";
+  if (floor === "super") return "Apex pack";
   return `${FINISH_LABEL[floor]}+ pack`;
 }
 

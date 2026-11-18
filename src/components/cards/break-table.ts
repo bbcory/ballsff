@@ -72,7 +72,7 @@ const ART = new Set<TableFinish>(["glass", "nebula", "molten"]);
  * Draw a card's face into a canvas at pw×ph: the GPU look for its finish at this tilt (−1…1) and time,
  * or its 2D paint (the Multiplier, drawn once). Shared by the Break Table and the Card Room opening.
  */
-export function paintTableFace(face: HTMLCanvasElement, card: TableCard, pw: number, ph: number, tx: number, ty: number, time: number) {
+export function paintTableFace(face: HTMLCanvasElement, card: TableCard, pw: number, ph: number, tx: number, ty: number, time: number, sweep = -1) {
   if (card.paint) {
     if (face.width === pw && face.height === ph) return;
     face.width = pw; face.height = ph;
@@ -93,7 +93,7 @@ export function paintTableFace(face: HTMLCanvasElement, card: TableCard, pw: num
     if (x) drawExpansionLab(face, pw, ph, { ...x, tilt: [tx, ty], time, sweep: -1, team, team2: shiftHue(team, 35, -0.08), bulbs: BULBS_UV }, `${key}:p`, print, `${key}:m`, masks);
     return;
   }
-  drawFoilLab(face, pw, ph, { finish: f as LabFinish, tilt: [tx, ty], time, team, pattern: SET_PATTERN[spec.design] }, `${key}:p`, print, `${key}:m`, masks);
+  drawFoilLab(face, pw, ph, { finish: f as LabFinish, tilt: [tx, ty], time, team, pattern: SET_PATTERN[spec.design], sweep: sweep >= 0 ? sweep : undefined }, `${key}:p`, print, `${key}:m`, masks);
 }
 
 /** A card's back (its player's game back, or its own plain back) into a canvas at pw×ph. */

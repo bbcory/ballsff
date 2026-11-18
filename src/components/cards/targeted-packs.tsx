@@ -58,7 +58,7 @@ function OddsNote({ info }: { info: TypeInfo }) {
   const bits: string[] = [];
   if (info.luck > 1) {
     const o = boostedOdds(info.luck);
-    bits.push(`${info.luck}× luck: Holo+ ${Math.round((1 - o.base) * 1000) / 10}%, Gold Foil+ ${Math.round((o.goldfoil + o.molten + o.super + o.black + o.moment) * 1000) / 10}%`);
+    bits.push(`${info.luck}× luck: Chrome+ ${Math.round((1 - o.base) * 1000) / 10}%, Gold+ ${Math.round((o.goldfoil + o.molten + o.super + o.black + o.moment) * 1000) / 10}%`);
   } else bits.push("Same odds as Regular packs");
   if (!info.pity) bits.push("doesn't count toward guarantees");
   if (!info.moments) bits.push("no Moments");
@@ -183,7 +183,7 @@ export function PlayerPacks({ set, info, balance, onOpen }: { set: CardSetInfo; 
         <>
           <TargetedPackArt set={set} kind={d.kind} banner={{ big: d.jersey ? `#${d.jersey}` : d.team || "★", small: d.name }} />
           <div className="grid grid-cols-4 gap-1.5 text-center">
-            {[["Games", d.games], ["Holo+", d.tiers.holo], ["Numbered", d.tiers.ice], ["Gold+", d.tiers.goldfoil]].map(([l, v]) => (
+            {[["Games", d.games], ["Chrome+", d.tiers.holo], ["Numbered", d.tiers.ice], ["Gold+", d.tiers.goldfoil]].map(([l, v]) => (
               <div key={String(l)} className="rounded-lg bg-surface-2 p-2"><p className="font-display text-lg leading-none">{v}</p><p className="mt-1 text-[9px] font-semibold uppercase text-muted-foreground">{l}</p></div>
             ))}
           </div>

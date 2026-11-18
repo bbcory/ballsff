@@ -26,7 +26,7 @@ describe("pack boxes", () => {
     expect(boxesLeft(DEFAULT_BOX_SETTINGS, 5)).toBe(0);
     expect(boxesLeft({ ...DEFAULT_BOX_SETTINGS, enabled: false }, 0)).toBe(0);
     expect(boxesLeft(DEFAULT_BOX_SETTINGS, 5, true)).toBe(99);
-    expect(hitLabel("goldfoil")).toBe("Gold Foil or better");
+    expect(hitLabel("goldfoil")).toBe("Gold or better");
   });
 });
 

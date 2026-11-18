@@ -31,9 +31,9 @@ const LENGTHS: Array<{ key: string; label: string; packs: number | null; days: n
 const FREE_STEPS: Array<number | null> = [null, 2, 3, 5, 10, 999];
 
 const PRESETS: Array<{ label: string; hint: string; d: Draft }> = [
-  { label: "Early friend", hint: "3× luck · Holo+ every pack · 2 free a day · 10 packs", d: { luck: 3, floor: "holo", inserts: 2, freePerDay: 2, length: "p10", note: "Early friend" } },
-  { label: "Big boost", hint: "10× luck · Gold Foil+ every pack · 5× inserts · 25 packs", d: { luck: 10, floor: "goldfoil", inserts: 5, freePerDay: 3, length: "p25", note: "Big boost" } },
-  { label: "Jackpot", hint: "50× luck · Superfractor+ · 25× inserts · next 3 packs", d: { luck: 50, floor: "super", inserts: 25, freePerDay: null, length: "p3", note: "Jackpot" } },
+  { label: "Early friend", hint: "3× luck · Chrome+ every pack · 2 free a day · 10 packs", d: { luck: 3, floor: "holo", inserts: 2, freePerDay: 2, length: "p10", note: "Early friend" } },
+  { label: "Big boost", hint: "10× luck · Gold+ every pack · 5× inserts · 25 packs", d: { luck: 10, floor: "goldfoil", inserts: 5, freePerDay: 3, length: "p25", note: "Big boost" } },
+  { label: "Jackpot", hint: "50× luck · Apex+ · 25× inserts · next 3 packs", d: { luck: 50, floor: "super", inserts: 25, freePerDay: null, length: "p3", note: "Jackpot" } },
 ];
 
 const NORMAL: Draft = { luck: 1, floor: null, inserts: 1, freePerDay: null, length: "p10", note: "" };

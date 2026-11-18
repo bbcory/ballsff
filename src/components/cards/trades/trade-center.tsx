@@ -481,7 +481,7 @@ function ListingComposer({ open, onOpenChange, settings }: { open: boolean; onOp
       <SheetContent side="bottom" className="flex h-[94dvh] flex-col p-0">
         <SheetHeader className="border-b border-border px-4 pb-3 pt-4"><SheetTitle className="font-display text-2xl uppercase">Post a listing</SheetTitle></SheetHeader>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
-          <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 280))} placeholder="What are you after? (e.g. any Jokić Gold Foil)" className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm outline-none" />
+          <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 280))} placeholder="What are you after? (e.g. any Jokić Gold)" className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm outline-none" />
           <div>
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Looking for (optional)</p>
             <div className="mb-1.5 flex flex-wrap gap-1">

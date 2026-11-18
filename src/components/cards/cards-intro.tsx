@@ -121,7 +121,7 @@ function Steps({
               </div>
             ))}
           </div>
-          <p>The finish is the rarity: it's the foil the card is printed with, and it moves when you tilt. Cracked Ice (250), Stained Glass (150), Nebula (99), Gold Foil (50), Molten (25) and Superfractor (10) are numbered, and a Black 1/1 is the only copy of that game ever. Inserts like City Lights, Boom, Milestone, Rookie, Duo and Holiday are special designs that can come in any finish. Moments — the biggest games of the night — have {MOMENT_COPIES * 2}: {MOMENT_COPIES} to claim and {MOMENT_COPIES} hidden in packs. Odds are published and the same for everyone, and a new set with its own design drops every two weeks.</p>
+          <p>The finish is the rarity: it's the foil the card is printed with, and it moves when you tilt. Etch (250), Stained Glass (150), Nebula (99), Gold (50), Molten (25) and Apex (10) are numbered, and a Black 1/1 is the only copy of that game ever. Inserts like City Lights, Boom, Milestone, Rookie, Duo and Holiday are special designs that can come in any finish. Moments — the biggest games of the night — have {MOMENT_COPIES * 2}: {MOMENT_COPIES} to claim and {MOMENT_COPIES} hidden in packs. Odds are published and the same for everyone, and a new set with its own design drops every two weeks.</p>
         </>
       ),
     },

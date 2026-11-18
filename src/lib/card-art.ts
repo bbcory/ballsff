@@ -2209,7 +2209,7 @@ export async function explainerImage(): Promise<Blob | null> {
   label("MULTIPLIER", 70 + 3 * (cw + gap) + cw / 2, y);
   label("1 in every pack", 70 + 3 * (cw + gap) + cw / 2, y + 32, muted, 20);
   y += 90;
-  body("Set Cards are real games — date, final score, box score and BB Score, printed over the player's city. Eleven finishes, rarest last: Base, Holo, Refractor, Cracked Ice (250 printed), Stained Glass (150), Nebula (99), Gold Foil (50), Molten (25), Superfractor (10) and the Black 1/1. Big games get foil seals like 50-Point Game or Playoff Game. Moments (0.2%) are the biggest games of the night. Odds are printed on every pack and the same for everyone.");
+  body("Set Cards are real games — date, final score, box score and BB Score, printed over the player's city. Eleven finishes, rarest last: Base, Chrome, Prism, Etch (250 printed), Stained Glass (150), Nebula (99), Gold (50), Molten (25), Apex (10) and the Black 1/1. Big games get foil seals like 50-Point Game or Playoff Game. Moments (0.2%) are the biggest games of the night. Odds are printed on every pack and the same for everyone.");
 
   // Player Card.
   heading("Your Player Card", "FROM BRONZE TO ECLIPSE");

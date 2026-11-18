@@ -77,7 +77,7 @@ export const STORE_PANELS: StorePanel[] = [
   {
     id: "packs",
     headline: "Rip a pack every day",
-    sub: "A free pack daily. Cards come from real games, in finishes from Holo to a Black 1/1.",
+    sub: "A free pack daily. Cards come from real games, in finishes from Chrome to a Black 1/1.",
     route: "/cards?view=packs",
     shot: "Mid-rip with the cards rising out of the pack, or a rare card just landed with its name showing. Screenshot during the opening.",
   },
@@ -252,7 +252,7 @@ RIP A PACK EVERY DAY
 A free pack every day, and more for check-in streaks, matchup wins, Live Picks runs and the daily Games. Every card comes from a real game this season. Pull the pack open with your finger, watch the cards come out one at a time and see your best card land last. Open Team packs for one team or Player packs for one player. Odds are shown in the app before you open.
 
 COLLECT AND TRADE
-Set Cards come in finishes from Holo to a one-of-one Black. Player Cards cut from Bronze to Eclipse level up as the real player performs and as you collect his games. Trade cards with anyone: send offers and counters, put spares on your trade block, keep a wishlist and post on the open trade board. Cards trade for cards only. No real money, ever.
+Set Cards come in finishes from Chrome to a one-of-one Black. Player Cards cut from Bronze to Eclipse level up as the real player performs and as you collect his games. Trade cards with anyone: send offers and counters, put spares on your trade block, keep a wishlist and post on the open trade board. Cards trade for cards only. No real money, ever.
 
 THE LAB
 A research desk for your lineup: Trade Calculator with a 1 to 99 Value Grade, Start/Sit, Breakout, Buy Low and Sell High boards graded every week against what actually happened, D/ST and kicker streams, handcuffs, touchdown luck, weather and deep usage stats.

@@ -182,7 +182,7 @@ export function LevelLadder({ info }: { info: LevelInfo }) {
       </div>
       <div className="mt-2 rounded-xl border border-border bg-surface-1 p-3 text-[11px] leading-snug text-muted-foreground">
         <p><strong className="text-foreground">How it works.</strong> Every point you earn from playing counts toward your level — spending never lowers it, and level rewards themselves don't count.</p>
-        <p className="mt-1.5"><strong className="text-foreground">Vault packs</strong> are free packs with a guaranteed best card: Holo, Cracked Ice, Gold Foil, Molten, Superfractor, and a Black 1/1 at Level 30. Open them any time from the Packs tab — they never use your daily free pack.</p>
+        <p className="mt-1.5"><strong className="text-foreground">Vault packs</strong> are free packs with a guaranteed best card: Chrome, Etch, Gold, Molten, Apex, and a Black 1/1 at Level 30. Open them any time from the Packs tab — they never use your daily free pack.</p>
         <p className="mt-1.5"><strong className="text-foreground">Level-only items</strong> — frames, banners, titles, name styles, chat bubbles and taunts — can't be bought. They're yours the moment you reach the level; equip them in the shop under Mine.</p>
         <p className="mt-1.5"><strong className="text-foreground">Daily perks</strong> stack: +1 free pack a day at Level 15, +2 at 25, +3 at 30, and +1 pack you can buy at 20. Plus {fmt(totals.setPoints)} Set Points along the way for crafting.</p>
       </div>

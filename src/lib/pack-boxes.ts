@@ -5,7 +5,7 @@
  * would cost one at a time. Buying one (pack_box_buy) spends the BB Points and
  * creates the box's packs as pack_gifts rows tagged with the box, so each pack
  * opens through the same once-only path as a gift pack: no daily pack limit,
- * no boosts, and it never moves the Holo+ / Gold Foil+ guarantees. One pack in
+ * no boosts, and it never moves the Chrome+ / Gold+ guarantees. One pack in
  * every box is the "box hit": its best card is at least the box's hit finish.
  */
 import { FINISH_LABEL, FINISH_ODDS, PACK_SET_CARDS, boostedOdds, isGiftFloor, PACK_KINDS, type Finish, type GiftFloor, type PackKind } from "./packs";

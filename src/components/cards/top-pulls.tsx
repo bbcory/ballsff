@@ -3,7 +3,7 @@
  * (Eastern day), with the username, the card, its serial and how rare it is.
  * Tap one to open it. People with "Hide my pulls" on never appear.
  * TopPullAlerts slides in a short note while you're in Cards when someone pulls
- * a Black 1/1, Superfractor, Moment or Molten.
+ * a Black 1/1, Apex, Moment or Molten.
  */
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -51,7 +51,7 @@ export function TopPulls({ compact = false }: { compact?: boolean }) {
   return (
     <section className="space-y-2">
       <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"><Flame className="h-3.5 w-3.5 text-primary" /> Top pulls today</h2>
-      {!top && <p className="rounded-xl bg-surface-2 p-3 text-[12px] text-muted-foreground">No big pulls yet today. Cracked Ice and up land here.</p>}
+      {!top && <p className="rounded-xl bg-surface-2 p-3 text-[12px] text-muted-foreground">No big pulls yet today. Etch and up land here.</p>}
       {top && (
         <button type="button" onClick={() => setOpen(top.card)} className="flex w-full items-center gap-3 rounded-2xl border p-3 text-left" style={{ borderColor: `${FOILS[top.card.finish].glow}88`, background: `radial-gradient(circle at 15% 30%, ${FOILS[top.card.finish].glow}2e, transparent 65%)` }}>
           <SetCardArt spec={specFromSetCard(top.card)} width={compact ? 72 : 88} interactive={false} />

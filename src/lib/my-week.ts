@@ -102,8 +102,8 @@ export function summarizePoints(rows: Array<{ amount: number; ref_type: string }
 const FINISH_RANK: Record<string, number> = { black: 10, moment: 9, super: 8, molten: 7, goldfoil: 6, nebula: 5, glass: 4, ice: 3, refractor: 2, holo: 1, base: 0 };
 
 export const FINISH_LABEL: Record<string, string> = {
-  black: "Black", moment: "Moment", super: "Super", molten: "Molten", goldfoil: "Gold Foil",
-  nebula: "Nebula", glass: "Glass", ice: "Ice", refractor: "Refractor", holo: "Holo", base: "Base",
+  black: "Black", moment: "Moment", super: "Apex", molten: "Molten", goldfoil: "Gold",
+  nebula: "Nebula", glass: "Glass", ice: "Etch", refractor: "Prism", holo: "Chrome", base: "Base",
 };
 
 export interface PulledCard { print_id?: string; finish: string; serial?: number | null; print_run?: number | null; duplicate?: boolean }

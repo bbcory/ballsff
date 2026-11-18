@@ -128,7 +128,7 @@ function Body({ onBoosts }: { onBoosts: () => void }) {
           ))}
         </div>
         <div className="mt-2 divide-y divide-border">
-          <Row title="Counts toward guarantees" hint="Holo+ in 3 packs, Gold Foil+ by the 20th. Off = these packs neither build nor use it.">
+          <Row title="Counts toward guarantees" hint="Chrome+ in 3 packs, Gold+ by the 20th. Off = these packs neither build nor use it.">
             <Switch checked={t.pity} onCheckedChange={(v) => setT({ pity: v })} />
           </Row>
           <Row title="Inserts" hint="City, Boom, Duo, Rookie, Milestone, Holiday">
@@ -137,7 +137,7 @@ function Body({ onBoosts }: { onBoosts: () => void }) {
           <Row title="Moments" hint="Pack copies of Moments can be pulled">
             <Switch checked={t.moments} onCheckedChange={(v) => setT({ moments: v })} />
           </Row>
-          <Row title="Black 1/1" hint="Off = a Black roll becomes a Superfractor">
+          <Row title="Black 1/1" hint="Off = a Black roll becomes an Apex">
             <Switch checked={t.black} onCheckedChange={(v) => setT({ black: v })} />
           </Row>
         </div>

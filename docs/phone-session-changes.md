@@ -1718,3 +1718,10 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 - Reopening the app on your pick: the room used to wait on the refresh the phone froze when the app went to the background (~10 s of old board). Now it drops that refresh, loads fresh at once, reconnects live updates, and shows "Catching up on picks…" meanwhile.
 - Draft board "Whole board" view (default): all 12 teams and every round on one screen as small position-colored squares with last names; tap a square for the pick's details; switch to "Details" for the big cells. The choice is remembered on the phone.
 
+## Chrome look + card close-up (Nov 17, 2026 night)
+- Chrome looked like Base. The finish is rebuilt as a real mirror: reflections you can see even when the card is still, a polished silver frame, a solid chrome number with a dark cut around it; the team color still tints the steel. Checked in a headless render next to Base.
+- In the opening a Chrome card now lands with a light sweep across its face, two glass tings, silver sparks and a quick silver flash (still a quick reveal, no build-up).
+- Pack summary: tap any card (or the Multiplier) to see it full screen: drag to tilt, flip to the back, send it.
+- Finish names now match what's printed on the cards everywhere: Chrome (was Holo), Prism (Refractor), Etch (Cracked Ice), Gold (Gold Foil), Apex (Superfractor).
+- Removed the blurred glow behind the top card on the summary.
+

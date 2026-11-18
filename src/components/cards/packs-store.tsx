@@ -85,13 +85,13 @@ export function OddsSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
             </tbody>
           </table>
           <ul className="list-disc space-y-1 pl-5">
-            <li>Numbered finishes per game: Cracked Ice {PRINT_RUN.ice}, Stained Glass {PRINT_RUN.glass}, Nebula {PRINT_RUN.nebula}, Gold Foil {PRINT_RUN.goldfoil}, Molten {PRINT_RUN.molten}, Superfractor {PRINT_RUN.super}, and a Black 1/1 is the only copy. Moments have {MOMENT_PACK_COPIES} pack copies (#6–#10); the other 5 are claimed from drops.</li>
+            <li>Numbered finishes per game: Etch {PRINT_RUN.ice}, Stained Glass {PRINT_RUN.glass}, Nebula {PRINT_RUN.nebula}, Gold {PRINT_RUN.goldfoil}, Molten {PRINT_RUN.molten}, Apex {PRINT_RUN.super}, and a Black 1/1 is the only copy. Moments have {MOMENT_PACK_COPIES} pack copies (#6–#10); the other 5 are claimed from drops.</li>
             <li><strong className="text-foreground">Inserts:</strong> at most one per pack, in place of a Set Card, printed in whatever finish that card rolled. {INSERT_ORDER.map((t) => `${CARD_TYPE_LABEL[t]} 1 in ${Math.round(1 / INSERT_ODDS[t])} packs`).join(", ")}. Each only appears when a game qualifies: City Lights BB {CITY_MIN}+, Boom from monster stat lines, Milestone from a career high or triple-double, Rookie from first-year players, Duo when two teammates both hit BB {DUO_MIN}+, Holiday only the week of Christmas (NBA) or Thanksgiving (NFL). A Duo counts toward both players' Player Cards.</li>
-            <li>If every copy of a finish is gone, or there's no game for it yet, that card drops one finish (Black 1/1 or Moment → Superfractor → Molten → Gold Foil → Nebula → Stained Glass → Cracked Ice → Refractor → Holo → Base).</li>
+            <li>If every copy of a finish is gone, or there's no game for it yet, that card drops one finish (Black 1/1 or Moment → Apex → Molten → Gold → Nebula → Stained Glass → Etch → Prism → Chrome → Base).</li>
             <li>Cards come from <strong className="text-foreground">every game this season</strong> — opening night counts as much as last night. Bigger games show up more often within a finish. The same player never appears twice in one pack.</li>
             <li>NFL packs come two ways: <strong className="text-foreground">Offense</strong> (QBs, running backs, receivers and tight ends, kickers) and <strong className="text-foreground">Defense</strong> (every defensive player, 75 BB Points cheaper). Offensive linemen aren't in packs. Each pack's Multiplier matches its side.</li>
             <li><strong className="text-foreground">Team and Player packs:</strong> a Team pack's 3 cards all come from one team's games this season (3 different players); a Player pack's 3 cards are all one player, each from a different game (BB Score 30+). They use the same odds as Regular packs unless a different luck is shown on the pack, each has its own daily limit, and by default they don't count toward (or use) the guarantees below. Player packs don't include Moments. Free, Vault and bonus packs are Regular.</li>
-            <li><strong className="text-foreground">Guarantees:</strong> Holo or better after {FOIL_PITY} packs in a row without one; Gold Foil or better on the {GOLD_PITY}th pack without one.</li>
+            <li><strong className="text-foreground">Guarantees:</strong> Chrome or better after {FOIL_PITY} packs in a row without one; Gold or better on the {GOLD_PITY}th pack without one.</li>
             <li>Duplicates are kept as spares: trade them in the Trades tab, or recycle a spare into Set Points ({FINISHES.map((f) => `${FINISH_LABEL[f]} ${DUPE_POINTS[f]}`).join(", ")}). {CRAFT_COST} Set Points makes a Base card of any game this season you're missing in the live set.</li>
           </ul>
           <table className="w-full text-left text-[13px]">
@@ -476,7 +476,7 @@ export function PacksStore() {
         <LedPanel className="grid grid-cols-2 divide-x divide-border/50">
           <div className="p-3">
             <Eyebrow><ShieldCheck className="mr-1 inline h-3.5 w-3.5" />Guarantee</Eyebrow>
-            <p className="mt-1 text-[13px] font-bold leading-snug">{pity.goldGuaranteed ? "Gold Foil+ next pack" : `Gold Foil+ in ${pity.goldIn} packs`}</p>
+            <p className="mt-1 text-[13px] font-bold leading-snug">{pity.goldGuaranteed ? "Gold+ next pack" : `Gold+ in ${pity.goldIn} packs`}</p>
           </div>
           <div className="p-3">
             <Eyebrow><Sparkles className="mr-1 inline h-3.5 w-3.5" />Set Points</Eyebrow>

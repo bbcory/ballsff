@@ -25,10 +25,10 @@ export const STREAK_PACK_EVERY = 7;
 export const PICKS_FOR_PACK = 5;
 
 export const PACK_REWARDS: Record<PackRewardKey, PackReward> = {
-  streak7: { key: "streak7", kind: "vault", floor: "holo", title: "7-day streak", how: `Check in ${STREAK_PACK_EVERY} days in a row. Every ${STREAK_PACK_EVERY}th day pays a pack with a guaranteed Holo or better.`, earned: "7-day streak: a pack with a guaranteed Holo or better is waiting.", to: "/points" },
+  streak7: { key: "streak7", kind: "vault", floor: "holo", title: "7-day streak", how: `Check in ${STREAK_PACK_EVERY} days in a row. Every ${STREAK_PACK_EVERY}th day pays a pack with a guaranteed Chrome or better.`, earned: "7-day streak: a pack with a guaranteed Chrome or better is waiting.", to: "/points" },
   fantasyWin: { key: "fantasyWin", kind: "bonus", title: "Win your matchup", how: "Win a fantasy matchup. One pack a week, paid the week after.", earned: "You won your matchup. A free pack is waiting.", to: "/matchups" },
-  fantasyPlayoffWin: { key: "fantasyPlayoffWin", kind: "vault", floor: "holo", title: "Playoff win", how: "Win a fantasy playoff game: a pack with a guaranteed Holo or better.", earned: "Playoff win: a pack with a guaranteed Holo or better is waiting.", to: "/matchups" },
-  fantasyTitle: { key: "fantasyTitle", kind: "vault", floor: "goldfoil", title: "League champion", how: "Win your league: a pack with a guaranteed Gold Foil or better.", earned: "League champion: a pack with a guaranteed Gold Foil or better is waiting.", to: "/matchups" },
+  fantasyPlayoffWin: { key: "fantasyPlayoffWin", kind: "vault", floor: "holo", title: "Playoff win", how: "Win a fantasy playoff game: a pack with a guaranteed Chrome or better.", earned: "Playoff win: a pack with a guaranteed Chrome or better is waiting.", to: "/matchups" },
+  fantasyTitle: { key: "fantasyTitle", kind: "vault", floor: "goldfoil", title: "League champion", how: "Win your league: a pack with a guaranteed Gold or better.", earned: "League champion: a pack with a guaranteed Gold or better is waiting.", to: "/matchups" },
   livePicks: { key: "livePicks", kind: "bonus", title: "Live Picks run", how: `Get ${PICKS_FOR_PACK} Live Picks right in a row. One pack a day.`, earned: `${PICKS_FOR_PACK} Live Picks in a row. A free pack is waiting.`, to: "/live" },
   gamesSweep: { key: "gamesSweep", kind: "bonus", title: "Sweep the daily Games", how: "Finish every daily game in a sport. One pack a day.", earned: "Every daily game done. A free pack is waiting.", to: "/games" },
 };

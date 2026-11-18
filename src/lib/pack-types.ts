@@ -32,7 +32,7 @@ export interface TypeSettings {
   prices: Record<PackKind, number>;
   /** Every finish above Base is this many times likelier for everyone (1 = normal odds). */
   luck: number;
-  /** Counts toward (and can trigger) the Holo+/Gold Foil+ guarantees. */
+  /** Counts toward (and can trigger) the Chrome+/Gold+ guarantees. */
   pity: boolean;
   /** Inserts (City, Boom, Duo, Rookie, Milestone, Holiday) can replace a card. */
   inserts: boolean;

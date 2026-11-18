@@ -3,7 +3,7 @@
  * anywhere to rip it: the tear follows your finger with a jagged edge, foil shards
  * fly off, light spills out and the cards rise as the wrapper opens. Cards come out
  * one at a time, the Multiplier first and the best card last. Each reveal scales
- * with its finish, and the last card (Holo or better) is a slow roll: it comes out
+ * with its finish, and the last card (Chrome or better) is a slow roll: it comes out
  * of its sleeve in stops before it lands. The summary shows the best card as the
  * hero and what the pack did for you. Skip jumps to the summary.
  */
@@ -11,10 +11,10 @@ import { ShareButton } from "@/components/chat/share-sheet";
 import { setCardShare } from "./card-share";
 import { setCardImage } from "@/lib/card-art";
 import { useAuth } from "@/lib/auth";
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftRight, ArrowUpCircle, ChevronRight, Layers, Lock, UserPlus, X } from "lucide-react";
+import { ArrowLeftRight, ArrowUpCircle, ChevronRight, Layers, Lock, RotateCcw, UserPlus, X } from "lucide-react";
 
 import { DUPE_POINTS, FINISH_LABEL, PACK_KIND_LABEL, finishRank, multiplierStat, type CardSetInfo, type Finish, type PackKind } from "@/lib/packs";
 import { CARD_TIERS, TIER_LABEL, TIER_XP, tierFor, tierIndex } from "@/lib/cards";
@@ -489,6 +489,51 @@ function SealedPack({
   );
 }
 
+/* ------------------------------------------------------------- close-up */
+
+/** One pulled card, full screen: drag to tilt it under the light, flip it to read the back. */
+function CardCloseUp({ item, set, result, onClose, share }: { item: Item; set: CardSetInfo; result: PackResult; onClose: () => void; share: (c: Opened) => ReactNode }) {
+  const [flipped, setFlipped] = useState(false);
+  const w = Math.min(330, Math.round((typeof window === "undefined" ? 360 : window.innerWidth) * 0.8));
+  const cap = captionFor(item, result);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const c = item.kind === "card" ? item.card : null;
+  const finishLine = c
+    ? `${c.duplicate ? "Spare · " : ""}${FINISH_LABEL[c.finish]}${c.finish !== "black" && c.serial && c.printRun ? ` · #${c.serial}/${c.printRun}` : ""} · BB ${c.bbScore.toFixed(1)}`
+    : null;
+  return (
+    <div className="absolute inset-0 z-[8] flex flex-col bg-black/92 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Card close-up">
+      <div className="flex shrink-0 items-center justify-between px-4 pt-[max(0.75rem,var(--safe-top))]">
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-white/50">Drag to tilt</p>
+        <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white active:bg-white/20">
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+      {/* Tap the empty space around the card to go back. */}
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div style={{ width: w }}>
+          {item.kind === "card" ? <SetCardArt spec={specFromSetCard(item.card)} width={w} interactive flipped={flipped} /> : <MultiplierArt spec={specFromMultiplier(item.m, set)} width={w} interactive />}
+        </div>
+        <p className="mt-4 text-center font-display text-2xl uppercase leading-none text-white">{c ? c.name : cap.title}</p>
+        <p className="mt-1.5 text-center text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: c ? FINISH_COLORS[c.finish][1] : "#f1d27a" }}>{finishLine ?? cap.sub}</p>
+        {c && <p className="mt-1 text-center text-[11px] text-white/55">{cap.sub}</p>}
+        <div className="mt-4 flex items-center gap-2">
+          {c && (
+            <button type="button" onClick={() => setFlipped((f) => !f)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/12 px-4 text-xs font-bold uppercase tracking-wide text-white active:bg-white/20">
+              <RotateCcw className="h-4 w-4" /> {flipped ? "Front" : "Flip"}
+            </button>
+          )}
+          {c && share(c)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------- the reveal */
 
 function captionFor(item: Item, result: PackResult) {
@@ -518,7 +563,7 @@ function RevealCard({ item, set, width, onDone, revealed, finale = false }: { it
   const [stage, setStage] = useState<"back" | "charge" | "flip" | "roll" | "face">(revealed ? "face" : "back");
   const kind = item.kind === "card" ? revealKindFor(item.card.finish, item.card.cardType) : null;
   const big = weight(finish) >= 2 || kind != null;
-  // The slow roll: the pack's last card, when it's Holo or better, comes out of its sleeve
+  // The slow roll: the pack's last card, when it's Chrome or better, comes out of its sleeve
   // from the top in stops instead of flipping. A Moment keeps its own spin.
   const roll = finale && !reduced && item.kind === "card" && finish !== "moment" && (weight(finish) >= 1 || kind != null);
   const [peel, setPeel] = useState(revealed ? 1 : 0);
@@ -886,6 +931,8 @@ export function PackOpening({
 }) {
   const [phase, setPhase] = useState<"pack" | "reveal" | "summary">("pack");
   const { user: packUser } = useAuth();
+  // A card from the summary, opened up close.
+  const [examine, setExamine] = useState<Item | null>(null);
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState<boolean[]>([]);
   const [burst, setBurst] = useState<{ key: number; finish: Finish; colors: string[] } | null>(null);
@@ -950,7 +997,7 @@ export function PackOpening({
       const k = revealKindFor(current.card.finish, current.card.cardType);
       const colors = k ? PRELUDE_COLORS[k] : FINISH_COLORS[current.card.finish];
       setBurst({ key: Date.now(), finish: current.card.finish, colors });
-      // Holo and up land with a ring of light; Gold Foil and up shake the screen.
+      // Chrome and up land with a ring of light; Gold and up shake the screen.
       if (weight(current.card.finish) >= 1 || k) setShock({ key: Date.now(), color: colors[1] ?? colors[0] ?? "#fff", big: weight(current.card.finish) >= 2 });
       if (weight(current.card.finish) >= 2 && !reducedMotion) {
         try {
@@ -1073,13 +1120,12 @@ export function PackOpening({
           );
           return (
           <div className="max-h-full w-full max-w-md overflow-y-auto pb-28 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <p className="text-center text-[10px] font-bold uppercase tracking-[0.3em] text-white/50">Your pack</p>
+            <p className="text-center text-[10px] font-bold uppercase tracking-[0.3em] text-white/50">Your pack · tap a card to look closer</p>
             {hero && (
               <div className="relative mx-auto mt-2 flex flex-col items-center">
-                <div aria-hidden className="pointer-events-none absolute left-1/2 top-[44%] h-56 w-56 animate-[heroGlow_3.2s_ease-in-out_infinite] rounded-full blur-2xl" style={{ background: `radial-gradient(circle, ${heroColor}aa, transparent 70%)` }} />
-                <div className="relative animate-[dealIn_560ms_cubic-bezier(.2,1.1,.4,1)_both]" style={{ width: 168 }}>
-                  <SetCardArt spec={specFromSetCard(hero.card)} width={168} interactive />
-                </div>
+                <button type="button" onClick={() => setExamine(hero)} aria-label={`Look at ${hero.card.name} up close`} className="relative animate-[dealIn_560ms_cubic-bezier(.2,1.1,.4,1)_both]" style={{ width: 168 }}>
+                  <SetCardArt spec={specFromSetCard(hero.card)} width={168} interactive={false} />
+                </button>
                 <p className="relative mt-2 font-display text-2xl uppercase leading-none">{hero.card.name}</p>
                 <p className="relative mt-1 text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: heroColor }}>
                   {hero.card.duplicate ? "Spare · " : ""}{FINISH_LABEL[hero.card.finish]}{hero.card.finish !== "black" && hero.card.serial && hero.card.printRun ? ` · #${hero.card.serial}/${hero.card.printRun}` : ""} · BB {hero.card.bbScore.toFixed(1)}
@@ -1090,7 +1136,9 @@ export function PackOpening({
             <div className="mt-3 flex justify-center gap-2.5">
               {rest.map((it, i) => (
                 <div key={i} className="w-[84px] animate-[dealIn_520ms_cubic-bezier(.2,1.1,.4,1)_both]" style={{ animationDelay: `${140 + i * 110}ms` }}>
-                  {it.kind === "card" ? <SetCardArt spec={specFromSetCard(it.card)} width={84} interactive={false} /> : <MultiplierArt spec={specFromMultiplier(it.m, set)} width={84} interactive={false} />}
+                  <button type="button" onClick={() => setExamine(it)} aria-label={it.kind === "card" ? `Look at ${it.card.name} up close` : "Look at the Multiplier up close"} className="block w-full active:scale-[0.97]">
+                    {it.kind === "card" ? <SetCardArt spec={specFromSetCard(it.card)} width={84} interactive={false} /> : <MultiplierArt spec={specFromMultiplier(it.m, set)} width={84} interactive={false} />}
+                  </button>
                   <p className="mt-1 truncate text-center text-[10px] font-semibold uppercase">{it.kind === "card" ? it.card.name : "Multiplier"}</p>
                   <p className="truncate text-center text-[9px] uppercase text-white/50">{it.kind === "card" ? (it.card.duplicate ? `Spare · ${FINISH_LABEL[it.card.finish]}` : FINISH_LABEL[it.card.finish]) : `${FINISH_LABEL[it.m.finish]} ×${it.m.strength}`}</p>
                   {it.kind === "card" && <div className="mt-1 flex justify-center">{share(it.card)}</div>}
@@ -1106,6 +1154,20 @@ export function PackOpening({
           );
         })()}
       </div>
+
+      {/* A summary card up close: big, tilt it by dragging, flip it over, send it. */}
+      {phase === "summary" && result && examine && (
+        <CardCloseUp item={examine} set={set} result={result} onClose={() => setExamine(null)} share={(c) => (
+          <ShareButton
+            size="sm"
+            label="Send"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/12 px-4 text-xs font-bold uppercase tracking-wide text-white active:bg-white/20"
+            share={() => setCardShare(specFromSetCard(c), packUser?.id ?? null)}
+            image={() => setCardImage(specFromSetCard(c))}
+            filename={`${c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-pull.png`}
+          />
+        )} />
+      )}
 
       {/* Always in reach on the summary: get out, or rip the next one (free or its price). */}
       {phase === "summary" && result && (

@@ -33,7 +33,7 @@ function oneIn(n: number, unit: string) {
   return n <= 1 ? `Most ${unit}s` : `1 in ${n.toLocaleString()} ${unit}s`;
 }
 
-/** 0–1 rarity for the meter (log scale, so Superfractor isn't a dot next to Base). */
+/** 0–1 rarity for the meter (log scale, so Apex isn't a dot next to Base). */
 function meter(f: Finish) {
   const p = finishRarity(f).perCard;
   return Math.min(1, Math.max(0.06, Math.log(1 / p) / Math.log(2600)));
@@ -102,8 +102,8 @@ export function RarityGuideHost({ set }: { set: { name: string; number: number; 
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11px] text-muted-foreground">An insert takes the place of one Set Card and keeps that card's finish, so a City Lights can also be Holo, Gold Foil or a Black 1/1.</p>
-        <p className="mt-3 text-[11px] text-muted-foreground">Every pack has 3 Set Cards. Holo or better is guaranteed after {FOIL_PITY} packs without one, and Gold Foil or better by your {GOLD_PITY}th. Numbered finishes (/250 down to the 1/1) stop printing for a game once every copy is pulled.</p>
+        <p className="mt-2 text-[11px] text-muted-foreground">An insert takes the place of one Set Card and keeps that card's finish, so a City Lights can also be Chrome, Gold or a Black 1/1.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground">Every pack has 3 Set Cards. Chrome or better is guaranteed after {FOIL_PITY} packs without one, and Gold or better by your {GOLD_PITY}th. Numbered finishes (/250 down to the 1/1) stop printing for a game once every copy is pulled.</p>
       </SheetContent>
     </Sheet>
   );

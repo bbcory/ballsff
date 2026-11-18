@@ -91,7 +91,7 @@ export function CardPicker({
         <span className="mx-0.5 w-px shrink-0 bg-border" />
         {(["all", "nba", "nfl"] as const).map((s) => <button key={s} type="button" className={chip(sport === s)} onClick={() => setSport(s)}>{s === "all" ? "Both" : s.toUpperCase()}</button>)}
         <span className="mx-0.5 w-px shrink-0 bg-border" />
-        {([["all", "Any finish"], ["holo", "Holo+"], ["ice", "Numbered"], ["goldfoil", "Gold+"]] as const).map(([k, l]) => <button key={k} type="button" className={chip(rare === k)} onClick={() => setRare(k)}>{l}</button>)}
+        {([["all", "Any finish"], ["holo", "Chrome+"], ["ice", "Numbered"], ["goldfoil", "Gold+"]] as const).map(([k, l]) => <button key={k} type="button" className={chip(rare === k)} onClick={() => setRare(k)}>{l}</button>)}
         {sets.length > 1 && <span className="mx-0.5 w-px shrink-0 bg-border" />}
         {sets.length > 1 && <button type="button" className={chip(setId === "all")} onClick={() => setSetId("all")}>All sets</button>}
         {sets.length > 1 && sets.map((s) => <button key={s.id} type="button" className={chip(setId === s.id)} onClick={() => setSetId(s.id)}>{s.name}</button>)}

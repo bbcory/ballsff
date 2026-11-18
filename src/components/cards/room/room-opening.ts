@@ -22,7 +22,7 @@
 import * as THREE from "three";
 
 import type { PackArtSpec } from "@/lib/card-art";
-import { cardFlip, cardsSlide, cardTap, crinkle, glints, heartbeat, packLand, riser, settle, sting, tearBit, tearDone } from "@/lib/card-sound3";
+import { cardFlip, cardsSlide, cardTap, crinkle, facet, glints, heartbeat, packLand, riser, settle, sting, tearBit, tearDone } from "@/lib/card-sound3";
 import { haptic } from "@/lib/haptics";
 import { CORE, CORE_COLORS, FX_OF, GLOW, WEIGHT, paintPackFace, paintTableBack, paintTableFace, type TableCard, type TableStage } from "../break-table";
 import { BURST, FX_SEC, type FxKind } from "../table-fx";
@@ -100,6 +100,8 @@ interface Card3 {
   glow: string;
   live: boolean;
   slot: number;
+  /** A glint running across the face (Chrome's landing), 0…1; −1 = none. */
+  sweep: number;
 }
 
 /* ------------------------------------------------------------ sparks */
@@ -376,7 +378,7 @@ export class RoomOpening {
       this.disposables.push(faceTex, backTex, faceMat, backMat, sideMat, mesh.geometry);
       // stacked inside the pack, face away from you, the top card first
       const pose: Pose = { x: this.hold.x, y: this.hold.y, z: this.hold.z, face: 1, rx: 0, ry: Math.PI, rz: 0, s: 0.92 };
-      const c: Card3 = { card, g, spin, pose, face, faceTex, faceMat, sideMat, wgt, glow, live: false, slot: i };
+      const c: Card3 = { card, g, spin, pose, face, faceTex, faceMat, sideMat, wgt, glow, live: false, slot: i, sweep: -1 };
       g.visible = false;
       this.cards.push(c);
       void n;
@@ -474,7 +476,7 @@ export class RoomOpening {
       if (focus && !c.card.paint) {
         // the foil follows the light as the card turns
         const tx = clamp(this.tiltNow.x * 1.3, -1, 1), ty = clamp(this.tiltNow.y * 1.3, -1, 1);
-        paintTableFace(c.face, c.card, c.face.width, c.face.height, tx, ty, this.t);
+        paintTableFace(c.face, c.card, c.face.width, c.face.height, tx, ty, this.t, c.sweep);
         c.faceTex.needsUpdate = true;
       }
     }
@@ -720,6 +722,16 @@ export class RoomOpening {
       if (wgt >= 2) this.after(0.18, () => haptic("success"));
       this.to(c.faceMat, { emissiveIntensity: 0.45 }, 0.1, { done: () => this.to(c.faceMat, { emissiveIntensity: wgt >= 2 ? 0.16 : 0.12 }, 0.8) });
       this.after(0.5, () => this.host.setMood(0.88, c.glow));
+    } else if (c.card.finish === "chrome") {
+      // Chrome: no build-up, but it can't pass for Base. A bright glint runs across the mirror as it lands,
+      // two glass tings, a silver sparkle and a quick silver flash behind it.
+      cardTap(0.6); haptic("medium");
+      facet(1); this.after(0.16, () => facet(0.8));
+      this.sparks.emit(at, 60, colors, { speed: 0.75, spread: new THREE.Vector3(1, 1, 0.4), dir: this.f.clone().multiplyScalar(-0.2), life: 0.9, gravity: 0.35, bright: 1.5 });
+      c.sweep = 0;
+      this.to(c, { sweep: 1 }, 0.75, { ease: easeInOut, done: () => { c.sweep = -1; } });
+      this.to(this.fx, { halo: 0.45, rays: 0.25, tell: 0 }, 0.12, { ease: easeOut, done: () => this.to(this.fx, { halo: 0.12, rays: 0 }, 0.7) });
+      this.to(c.faceMat, { emissiveIntensity: 0.3 }, 0.08, { done: () => this.to(c.faceMat, { emissiveIntensity: 0.06 }, 0.6) });
     } else {
       cardTap(0.6); haptic("light");
       this.sparks.emit(at, 24, colors, { speed: 0.5, spread: new THREE.Vector3(1, 1, 0.3), life: 0.6, gravity: 0.4, bright: 1.1 });

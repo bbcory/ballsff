@@ -79,14 +79,14 @@ export interface Foil {
 
 export const FOILS: Record<Finish, Foil> = {
   base: { name: "Base", index: 0, blurb: "Matte print. Satin on the frame and number.", numbered: false, glow: "#f0a040", reveal: 0 },
-  holo: { name: "Holo", index: 1, blurb: "Rainbow bands slide across the whole card.", numbered: false, glow: "#9fd4ff", reveal: 1 },
-  refractor: { name: "Refractor", index: 2, blurb: "Fine prism crosshatch. Sharper, sparklier.", numbered: false, glow: "#c9b6ff", reveal: 1 },
-  ice: { name: "Cracked Ice", index: 3, blurb: "Shattered foil. Every shard catches its own light. 250 printed.", numbered: true, glow: "#bfefff", reveal: 2 },
+  holo: { name: "Chrome", index: 1, blurb: "Mirror chrome stock with a polished silver frame. Reflections slide across it as you tilt.", numbered: false, glow: "#9fd4ff", reveal: 1 },
+  refractor: { name: "Prism", index: 2, blurb: "Chrome cut with fine circular grooves: rainbow arms sweep around the number as you tilt.", numbered: false, glow: "#c9b6ff", reveal: 1 },
+  ice: { name: "Etch", index: 3, blurb: "Black chrome engraved by machine, a new pattern every set, team-color foil in the cuts. 250 printed.", numbered: true, glow: "#bfefff", reveal: 2 },
   glass: { name: "Stained Glass", index: 10, blurb: "A gothic window of hammered cathedral glass, lit from behind. 150 printed.", numbered: true, glow: "#ffb347", reveal: 2 },
   nebula: { name: "Nebula", index: 8, blurb: "Deep space, a ringed planet and shooting stars. Watch for the UFO. 99 printed.", numbered: true, glow: "#b18cff", reveal: 2 },
-  goldfoil: { name: "Gold Foil", index: 4, blurb: "Real gold stamping on frame, number, name and seals. 50 printed.", numbered: true, glow: "#ffd766", reveal: 2 },
+  goldfoil: { name: "Gold", index: 4, blurb: "The whole print re-struck in gold, with fine engraving and black lacquer. 50 printed.", numbered: true, glow: "#ffd766", reveal: 2 },
   molten: { name: "Molten", index: 9, blurb: "Cracked basalt, flowing lava and a molten-gold number that drips. 25 printed.", numbered: true, glow: "#ff6a1a", reveal: 3 },
-  super: { name: "Superfractor", index: 5, blurb: "Full-art foil. The chase. 10 printed.", numbered: true, glow: "#ff9adf", reveal: 3 },
+  super: { name: "Apex", index: 5, blurb: "A turning gold spiral that splits the light into color, with god rays behind the number. The chase. 10 printed.", numbered: true, glow: "#ff9adf", reveal: 3 },
   moment: { name: "Moment", index: 6, blurb: "A game people will talk about. 10 printed.", numbered: true, glow: "#f5cd57", reveal: 3 },
   black: { name: "Black 1/1", index: 11, blurb: "Black chrome, gold leaf and a diamond border. One copy per game, ever.", numbered: true, glow: "#e7c778", reveal: 3 },
 };

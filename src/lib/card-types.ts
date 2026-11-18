@@ -1,7 +1,7 @@
 /**
  * Card types (inserts). A card type is a different design for a Set Card; the
- * finish is still printed on top of it, so a City Lights card can also be Holo,
- * Gold Foil or a Black 1/1. Pure rules, client-safe and tested.
+ * finish is still printed on top of it, so a City Lights card can also be Chrome,
+ * Gold or a Black 1/1. Pure rules, client-safe and tested.
  *
  * At most one insert per pack. Each type is rolled in order (rarest first) with
  * its published chance; a type only counts when the pool has a game that

@@ -695,7 +695,7 @@ export function drawBoxFace(g: Ctx, spec: BoxArtSpec, face: BoxFace) {
     } else {
       eng(g, spec.juiced && (spec.luck ?? 1) > 1 ? `JUICED ODDS PER CARD (${spec.luck}×)` : "ODDS PER CARD", 70, 120, `700 26px ${BODY_FONT}`, a(accent, 1), "left", "0.4em");
       const O = spec.juiced && (spec.luck ?? 1) > 1 ? boostedOdds(spec.luck ?? 1) : FINISH_ODDS;
-      const rows: Array<[string, number]> = [["Holo", O.holo], ["Refractor", O.refractor], ["Ice", O.ice], ["Glass", O.glass], ["Nebula", O.nebula], ["Gold Foil", O.goldfoil], ["Molten", O.molten], ["Superfractor", O.super]];
+      const rows: Array<[string, number]> = [["Chrome", O.holo], ["Prism", O.refractor], ["Etch", O.ice], ["Glass", O.glass], ["Nebula", O.nebula], ["Gold", O.goldfoil], ["Molten", O.molten], ["Apex", O.super]];
       rows.forEach(([label, p], i) => {
         const y = 175 + i * 44;
         eng(g, label.toUpperCase(), 70, y, `600 22px ${BODY_FONT}`, IVORY, "left", "0.16em");

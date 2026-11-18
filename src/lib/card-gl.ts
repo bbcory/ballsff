@@ -1042,14 +1042,33 @@ void main(){
   float tooth=(vnoise(tc*uRes*0.8)-0.5)*0.035; col*=1.0+tooth;
   col+=soft(env(Rn))*raised*0.07;
  } else if(uFin==1){
-  // Chrome: a mirror under the ink. Cold steel, a hard horizon line and a wide band of light, no color.
+  // Chrome: the stock is a polished mirror. It reflects a studio even when the card sits still: dark and bright
+  // soft-box bands that roll with the tilt, a hard horizon line and a bright band of light. The ink only tints the
+  // steel (like a chrome refractor's stock), the frame and name are polished silver and the number is solid chrome.
   float sh=band(pc);
-  float hz=smoothstep(-0.035,0.035,pc.y-uTilt.y*0.45+0.06+sin(pc.x*5.0+uTilt.x*2.0)*0.02);
-  vec3 lb=soft(env(Rn))+vec3(sh*0.8);
-  vec3 steel=mix(tintInk,vec3(1.0),0.35)*silver;
-  vec3 metal=steel*(lb*0.62*depth+0.04)*mix(0.62,1.18,hz)+print*0.5;
-  metal+=silver*smoothstep(0.02,0.0,abs(pc.y-uTilt.y*0.45+0.06))*0.10*depth;
-  col=mix(col*0.9,metal,stockShow*0.95);
+  float s1=dot(pc,vec2(0.32,1.0))+uTilt.y*0.6-uTilt.x*0.28;
+  float bands=smoothstep(0.18,0.82,0.5+0.5*sin(s1*7.0+0.9));
+  float fine=0.5+0.5*sin(s1*23.0+1.7);
+  float hy=pc.y-uTilt.y*0.45+0.04+sin(pc.x*4.0+uTilt.x*2.0)*0.025;
+  float hz=smoothstep(-0.02,0.02,hy);
+  vec3 envC=soft(env(Rn)); float le=lum(envC);
+  float refl=mix(0.035,0.82,bands)*mix(0.32,1.0,hz)+fine*0.06+le*0.16+sh*0.95;
+  vec3 tint=mix(vec3(1.0),tintInk,0.74);
+  vec3 steel=silver*tint;
+  vec3 metal=steel*refl*(0.30+0.50*depth)+print*0.16;
+  metal+=silver*smoothstep(0.012,0.0,abs(hy))*0.5*depth;
+  col=mix(col*0.8,metal,stockShow);
+  // Polished silver frame and name, solid chrome number with a bright rim.
+  vec3 polished=silver*(0.16+0.8*bands+sh*1.1+le*0.3)*mix(0.6,1.1,hz)+vec3(F*0.4);
+  col=mix(col,polished+print*0.06,clamp(M.a*0.9,0.0,1.0));
+  float nb=0.5+0.5*sin(s1*12.0+Rn.x*3.5);
+  vec3 numChrome=silver*(0.22+1.25*smoothstep(0.2,0.8,nb)+sh*1.6+le*0.35)+vec3(F*0.8);
+  // A dark cut around the number so the chrome lifts off the steel behind it.
+  float cut=clamp(M.g-M.r,0.0,1.0);
+  col*=1.0-cut*0.75;
+  col=mix(col,numChrome,clamp(M.r*0.95,0.0,1.0));
+  // A glint the opening runs across the card when it lands (uSweep 0…1; −1 off).
+  if(uSweep>=0.0){float d=dot(pc,vec2(0.8,0.6))-(uSweep*2.6-1.3);col+=silver*(exp(-d*d/0.0035)*1.8+exp(-d*d/0.03)*0.4);}
  } else if(uFin==2){
   // Prism: a refractor. Chrome cut with microscopic circular grooves around the number, like the back of a disc:
   // the light breaks into two rainbow arms that sweep around the card as it tilts, and a soft spectrum rides
@@ -1341,6 +1360,8 @@ export interface LabFrame {
   team: string;
   /** Etch pattern for the set (card-print3 SET_PATTERN). */
   pattern?: number | undefined;
+  /** A glint running across the card, 0…1 (Chrome's landing in the opening); leave out for none. */
+  sweep?: number | undefined;
 }
 
 /** Draw a Set Card face with the Cards 3.0 test look. False when this device can't run it. */
@@ -1359,7 +1380,7 @@ export function drawFoilLab(target: HTMLCanvasElement, w: number, h: number, fra
   gl.uniform2f(p.u("uRes"), w, h);
   gl.uniform2f(p.u("uTilt"), frame.tilt[0], frame.tilt[1]);
   gl.uniform1f(p.u("uTime"), frame.time);
-  gl.uniform1f(p.u("uSweep"), -1);
+  gl.uniform1f(p.u("uSweep"), frame.sweep ?? -1);
   gl.uniform1i(p.u("uFin"), LAB_FINISHES.indexOf(frame.finish));
   gl.uniform1i(p.u("uPat"), frame.pattern ?? 0);
   gl.uniform3fv(p.u("uTeam"), hex3(frame.team));
