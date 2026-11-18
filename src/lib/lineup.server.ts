@@ -1,3 +1,4 @@
+import { nflSlotAccepts, nflSlotBreadth } from "./nfl-slots";
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { liveInjuryCode, situationalLiveProjection, LIVE_SCRIPT_LABEL } from "./live-projection";
 import { footballShareLeft } from "./win-probability";
@@ -42,10 +43,9 @@ export const DEFAULT_SLOTS: SlotDef[] = [
   { slot: "IR", count: 1 },
 ];
 
+/** NFL slot rule (nfl-slots.ts): superflex/OP take QB/RB/WR/TE, flex RB/WR/TE. */
 export function slotAccepts(slot: string, position: string) {
-  if (slot === "BN" || slot === "IR") return true;
-  if (slot === "FLEX") return FLEX_POSITIONS.includes(position);
-  return slot === position;
+  return nflSlotAccepts(slot, position);
 }
 
 /** Starting slots in display order (everything that is not bench or IR). */
@@ -646,7 +646,7 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
       before,
       info,
       (slot, id) => slotAccepts(slot, byId.get(id)?.position ?? ""),
-      (slot) => (slot === "FLEX" ? 3 : 1),
+      (slot) => nflSlotBreadth(slot),
     );
     const changed = after.filter((a, i) => a.playerId !== before[i]!.playerId);
     if (changed.length) {
@@ -1571,7 +1571,7 @@ export async function fillStartersAfterDraft(leagueId: string, teamIds: string[]
         }]),
       );
       const before = (rows ?? []).map((r) => ({ id: r.id as string, slot: r.slot_type as string, playerId: (r.player_id as string) ?? null }));
-      const eligible = (slot: string) => (slot === "FLEX" ? FLEX_POSITIONS.length : 1);
+      const eligible = (slot: string) => nflSlotBreadth(slot);
       const after = fillEmptyStarters(
         before,
         players,

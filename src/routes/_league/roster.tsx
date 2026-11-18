@@ -1,3 +1,4 @@
+import { nflSlotAccepts, nflSlotBreadth } from "@/lib/nfl-slots";
 import { weekList, weekName } from "@/lib/week-label";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ShareButton } from "@/components/chat/share-sheet";
@@ -99,9 +100,7 @@ function slotAccepts(slot: string, position: string, sport: "nfl" | DailySport) 
     if (slot === "IR") return true;
     return canFill(sport, slot, position.split("/"));
   }
-  if (slot === "FLEX") return ["RB", "WR", "TE"].includes(position);
-  if (slot === "IR") return true;
-  return slot === position;
+  return nflSlotAccepts(slot, position);
 }
 
 function irEligible(injury: string) {
@@ -347,7 +346,7 @@ function MyTeamPage() {
       slots.map((s) => ({ id: s.slotId, slot: s.slot, playerId: draft[s.slotId] ?? null })),
       meta,
       (slot, id) => slotAccepts(slot, playerById.get(id)?.position ?? "", sport),
-      (slot) => (slot === "FLEX" || slot === "UTIL" ? 3 : slot === "G" || slot === "F" ? 2 : 1),
+      (slot) => (slot === "UTIL" ? 3 : slot === "G" || slot === "F" ? 2 : nflSlotBreadth(slot)),
     );
     setDraft(Object.fromEntries(next.map((s) => [s.id, s.playerId])));
     toast.success("Best lineup set — tap Save to keep it.");
@@ -496,7 +495,7 @@ function MyTeamPage() {
         slots.map((sl) => ({ slotId: sl.slotId, slot: sl.slot, playerId: original[sl.slotId] ?? null })),
         new Map(roster.map((p) => [p.id, p.points])),
         (slot, id) => slotAccepts(slot, playerById.get(id)?.position ?? "", sport),
-        (slot) => (slot === "FLEX" || slot === "UTIL" ? 3 : 1),
+        (slot) => (slot === "UTIL" ? 3 : nflSlotBreadth(slot)),
       )
     : null;
 

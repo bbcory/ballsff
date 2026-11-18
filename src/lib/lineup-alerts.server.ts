@@ -6,6 +6,7 @@
  * exact problem — an empty slot, a bye-week starter, or someone ruled out.
  * Alerts are de-duplicated per owner, per week, per problem.
  */
+import { nflSlotAccepts } from "./nfl-slots";
 import { currentWeek, getTeamWeek } from "./lineup.server";
 
 async function admin() {
@@ -20,7 +21,7 @@ type Slots = Awaited<ReturnType<typeof getTeamWeek>>["slots"];
 
 /** The best healthy bench player who can fill this slot this week, if any. */
 function benchFix(slots: Slots, slot: string): string {
-  const fits = (pos: string) => (slot === "FLEX" ? ["RB", "WR", "TE"].includes(pos) : slot === pos);
+  const fits = (pos: string) => nflSlotAccepts(slot, pos);
   const pick = slots
     .filter((s) => s.slot === "BN" && s.player && s.player.gameStatus === "pre" && !OUT_STATUSES.includes((s.player.injury || "").toLowerCase()) && fits(s.player.position))
     .map((s) => s.player!)

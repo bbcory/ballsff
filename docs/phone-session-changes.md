@@ -1725,4 +1725,5 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 - Finish names now match what's printed on the cards everywhere: Chrome (was Holo), Prism (Refractor), Etch (Cracked Ice), Gold (Gold Foil), Apex (Superfractor).
 - Removed the blurred glow behind the top card on the summary.
 - Draft room: swiping the player list no longer scrolls the whole screen (page behind the room is locked); the Details board moves one direction per swipe (sideways or up/down, never both).
+- Superflex lineups (after the dynasty startup draft): the lineup rule only knew the regular FLEX, so nobody could be placed at superflex (and the auto-fill after the draft left it empty). One shared rule now: superflex takes QB/RB/WR/TE, used by the roster screen, the server, Best lineup and lineup alerts.
 

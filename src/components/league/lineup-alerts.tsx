@@ -1,3 +1,4 @@
+import { nflSlotAccepts } from "@/lib/nfl-slots";
 import { AlertTriangle } from "lucide-react";
 
 import type { PlayerRow } from "@/lib/lineup.server";
@@ -10,8 +11,7 @@ export interface LineupSlotView {
 const OUT = /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i;
 
 function accepts(slot: string, position: string) {
-  if (slot === "FLEX") return ["RB", "WR", "TE"].includes(position);
-  return slot === position;
+  return nflSlotAccepts(slot, position);
 }
 
 /**
