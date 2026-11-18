@@ -84,6 +84,7 @@ async function setup(dbOpts: ConstructorParameters<typeof FakeDb>[0] = {}) {
   db.seed("nfl_players", players.map(({ value: _v, ...p }) => ({ ...p, is_fantasy: true, is_active: true })));
   G.__pool = players.map((p, i) => ({ id: p.id, name: p.full_name, position: p.position, nflTeam: p.nfl_team, injury: "", headshot: null, rank: i + 1, age: 25, dynastyValue: null, ageMult: null, outlook: 10, basis: "dynasty" }));
   const engine = await import("../src/lib/engine.server");
+  engine.forgetLeagueSettings(LEAGUE);
   return { db, engine, teams };
 }
 
@@ -317,5 +318,93 @@ describe("speed (100 ms per database trip, about a real trip from the server)", 
     expect(db.t("draft_picks_v2").filter((p) => p.player_id)).toHaveLength(22);
     expect(auto).toBeLessThan(1600); // was 2.4 s before the Nov 17 speed-up
     expect(manual).toBeLessThan(1200);
+  }, 60_000);
+});
+
+describe("draft night checks (Nov 17, 2026, before the 8:30 startup)", () => {
+  it("pick 1 gets the 10 s head start on top of the clock", async () => {
+    const { db, engine } = await setup();
+    const t0 = Date.now();
+    await engine.startDraft(LEAGUE, ROUNDS, 60);
+    const left = Date.parse(db.t("drafts")[0]!.pick_expires_at) - t0;
+    expect(left).toBeGreaterThan(68_000);
+    expect(left).toBeLessThan(72_500);
+  });
+
+  it("the clock drops to 30 s from round 9 (late clock) and stays 60 s before it", async () => {
+    const { db, engine } = await setup();
+    const row = db.t("league_settings")[0]!;
+    row.draft_json = { ...(row.draft_json ?? {}), late_clock: { from_round: 9, seconds: 30 } };
+    await engine.startDraft(LEAGUE, ROUNDS, 60);
+    const d = db.t("drafts")[0]!;
+    const clockAt = async (overall: number) => {
+      while (d.current_overall_pick < overall) { expire(db); await engine.sweepExpiredPick(LEAGUE); }
+      return Date.parse(d.pick_expires_at) - Date.now();
+    };
+    const r8 = await clockAt(7 * 12 + 2); // round 8
+    expect(r8).toBeGreaterThan(50_000);
+    const r9 = await clockAt(8 * 12 + 1); // first pick of round 9
+    expect(r9).toBeLessThan(31_500);
+    expect(r9).toBeGreaterThan(25_000);
+  }, 60_000);
+
+  it("commissioner force-autopick (lightning button) picks for the team on the clock, never twice when it races the clock", async () => {
+    const { db, engine } = await setup({ jitterMs: 3, seed: 17 });
+    await engine.startDraft(LEAGUE, ROUNDS, 60);
+    for (let i = 0; i < 24; i++) {
+      const d = db.t("drafts")[0]!;
+      expire(db);
+      await Promise.all([
+        engine.autopickFor(LEAGUE, d.current_team_id).catch((e: Error) => e),
+        engine.sweepExpiredPick(LEAGUE).catch((e: Error) => e),
+        engine.autopickFor(LEAGUE, d.current_team_id).catch((e: Error) => e),
+      ]);
+      const after = db.t("drafts")[0]!;
+      if (after.pick_expires_at && Date.parse(after.pick_expires_at) > Date.now() + 5000) after.pick_expires_at = new Date(Date.now() - 1).toISOString();
+    }
+    const made = db.t("draft_picks_v2").filter((p) => p.player_id);
+    expect(new Set(made.map((p) => p.player_id)).size).toBe(made.length);
+    expect(db.t("roster_spots")).toHaveLength(made.length);
+    expect(made.length).toBeGreaterThanOrEqual(24);
+    expect(db.t("drafts")[0]!.current_overall_pick).toBe(made.length + 1);
+  }, 60_000);
+
+  it("Finish draft (commissioner) fills every remaining pick legally and completes the league", async () => {
+    const { db, engine } = await setup();
+    await engine.startDraft(LEAGUE, ROUNDS, 60);
+    for (let i = 0; i < 40; i++) { expire(db); await engine.sweepExpiredPick(LEAGUE); }
+    await engine.simulateRestOfDraft(LEAGUE);
+    checkFinished(db);
+  }, 60_000);
+
+  it("Finish draft right after a pause still works", async () => {
+    const { db, engine } = await setup();
+    await engine.startDraft(LEAGUE, ROUNDS, 60);
+    for (let i = 0; i < 5; i++) { expire(db); await engine.sweepExpiredPick(LEAGUE); }
+    db.t("drafts")[0]!.status = "paused";
+    await engine.simulateRestOfDraft(LEAGUE);
+    checkFinished(db);
+  }, 60_000);
+
+  it("a manual pick right as the clock runs out: exactly one of them counts", async () => {
+    const { db, engine } = await setup({ jitterMs: 4, seed: 23 });
+    await engine.startDraft(LEAGUE, ROUNDS, 60);
+    for (let i = 0; i < 30; i++) {
+      const d = db.t("drafts")[0]!;
+      const board = await engine.getAvailableBoard(LEAGUE, 10);
+      expire(db);
+      const before = d.current_overall_pick;
+      await Promise.all([
+        engine.makePick({ leagueId: LEAGUE, teamId: d.current_team_id, playerId: board[3].id }).catch((e: Error) => e),
+        engine.sweepExpiredPick(LEAGUE).catch((e: Error) => e),
+        engine.sweepExpiredPick(LEAGUE).catch((e: Error) => e),
+      ]);
+      const after = db.t("drafts")[0]!;
+      if (after.current_overall_pick === before && after.pick_expires_at && Date.parse(after.pick_expires_at) > Date.now() + 5000) after.pick_expires_at = new Date(Date.now() - 1).toISOString();
+    }
+    const made = db.t("draft_picks_v2").filter((p) => p.player_id);
+    expect(new Set(made.map((p) => p.player_id)).size).toBe(made.length);
+    expect(db.t("roster_spots")).toHaveLength(made.length);
+    for (const p of made) expect(db.t("draft_picks_v2").filter((q) => q.overall_pick === p.overall_pick)).toHaveLength(1);
   }, 60_000);
 });

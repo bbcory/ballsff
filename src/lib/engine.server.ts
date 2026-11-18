@@ -871,6 +871,8 @@ export interface DraftPickRow {
 /** Create (or reset) the pick board and start the clock. */
 export async function startDraft(leagueId: string, rounds: number, secondsPerPick: number) {
   const db = await admin();
+  // Settings saved a moment ago (clock, late clock, rounds) must count: read them fresh.
+  forgetLeagueSettings(leagueId);
   // Never wipe a draft that's running (Start tapped twice, or a manual start landing on the
   // automatic one): that used to delete the live draft, or leave the league with two drafts
   // so the room couldn't load and picks failed.
