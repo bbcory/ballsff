@@ -250,7 +250,12 @@ async function computeNflGrade(data: GradeInput): Promise<TradeGrade> {
   const strip = ({ values: _v, ...side }: TradeSideTotals & { values: number[] }): TradeSideTotals => side;
   const sideA = strip(a);
   const sideB = strip(b);
+  // Dynasty leagues also get the long view: dynasty value now and two seasons out.
+  const dynastyRead = await import("./dynasty-outlook.server")
+    .then((m) => m.dynastyTradeFor(data.leagueId, data.sendA, data.sendB, data.picksA ?? [], data.picksB ?? []))
+    .catch(() => null);
   return {
+    dynasty: dynastyRead,
     a: sideA,
     b: sideB,
     gap,

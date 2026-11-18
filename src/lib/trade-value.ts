@@ -87,7 +87,18 @@ export interface TradeGrade {
   hasMarket: boolean;
   hasCustomBoard: boolean;
   analysis: { a: string; b: string; summary: string };
+  /** Dynasty leagues: the deal on dynasty value, today and two seasons out (picks count toward later). */
+  dynasty?: DynastyTradeRead | null;
 }
+
+export interface DynastySideRead {
+  nowGain: number;
+  futureGain: number;
+  share: number;
+  verdict: "wins-both" | "wins-now" | "builds-later" | "even" | "loses-both";
+  label: string;
+}
+export interface DynastyTradeRead { a: DynastySideRead; b: DynastySideRead; nextClass: number }
 
 /**
  * Team A receives side B's package and vice versa. Keep whole-number shares

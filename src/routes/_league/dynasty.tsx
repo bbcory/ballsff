@@ -1,3 +1,4 @@
+import { DynastyRankingsTab, DynastyReportCard, ProjectedRookieOrder } from "@/components/dynasty/dynasty-rankings";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,7 +53,7 @@ export const Route = createFileRoute("/_league/dynasty")({
   component: DynastyPage,
 });
 
-const TABS = ["Teams", "Picks", "Rookies", "My squad", "Expansion"] as const;
+const TABS = ["Rankings", "Teams", "Picks", "Rookies", "My squad", "Expansion"] as const;
 type Tab = (typeof TABS)[number];
 
 function DynastyPage() {
@@ -61,7 +62,7 @@ function DynastyPage() {
   const bundle = useQuery(leagueBundleQuery(leagueId));
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("Teams");
+  const [tab, setTab] = useState<Tab>("Rankings");
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("tab") === "expansion") setTab("Expansion");
   }, []);
@@ -210,6 +211,8 @@ function DynastyPage() {
         <OpenTeams profiles={data.profiles} picks={data.picks} nextClass={nextClass} pickYears={data.rules.pickYears} inviteCode={data.inviteCode ?? null} leagueName={data.leagueName ?? ""} />
       )}
 
+      <DynastyReportCard leagueId={leagueId} />
+
       {/* My picks */}
       <div className="panel p-4">
         <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Your picks ({myPicks.length})</p>
@@ -245,9 +248,15 @@ function DynastyPage() {
         ))}
       </div>
 
+      {tab === "Rankings" && <DynastyRankingsTab leagueId={leagueId} />}
       {tab === "Teams" && <TeamsTab profiles={data.profiles} myTeamId={data.myTeamId} />}
       {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={nextClass} />}
-      {tab === "Rookies" && <RookiesTab leagueId={leagueId} season={nextClass} teamName={teamName} myTeamId={data.myTeamId} />}
+      {tab === "Rookies" && (
+        <div className="space-y-3">
+          <ProjectedRookieOrder picks={data.picks} season={nextClass} teamName={teamName} teamAbbr={teamAbbr} myTeamId={data.myTeamId} teamCount={Math.max(2, teams.length)} />
+          <RookiesTab leagueId={leagueId} season={nextClass} teamName={teamName} myTeamId={data.myTeamId} />
+        </div>
+      )}
       {tab === "Expansion" && <ExpansionPanel leagueId={leagueId} isCommish={isCommish} />}
       {tab === "My squad" && (
         <MySquadTab

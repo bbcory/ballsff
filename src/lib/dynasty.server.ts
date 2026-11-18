@@ -14,7 +14,6 @@ import {
   openPickSeasons,
   pickRange,
   pickValue,
-  projectedSlotPct,
   rookieOrderBasis,
   teamWindow,
   windowPlans,
@@ -132,21 +131,58 @@ export interface PickAsset {
  * Likely slot (0–1) for each team's pick in the next rookie draft: last
  * season's saved finish in the offseason, today's standings while a season runs.
  */
-async function projectedSlots(leagueId: string, stage: OffseasonStage): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
+// Live projected slots are worked out at most every 10 minutes per league (finished values only).
+type SlotGuess = { pct: number; raw: number };
+const slotMemo = new Map<string, { at: number; v: Map<string, SlotGuess> }>();
+
+/**
+ * Where each team's next-class pick is likely to land (0 = first pick … 1 = last), in season:
+ * the league's own rookie-order rule (max potential points, points, record…) on the games
+ * played since the league started, trusted more as the season goes; before a single game,
+ * a light lean on roster strength (weakest lineup picks earliest). Offseason: the saved order.
+ */
+async function projectedSlots(leagueId: string, stage: OffseasonStage): Promise<Map<string, SlotGuess>> {
+  const out = new Map<string, SlotGuess>();
   if (stage === "preseason" || stage === "rookie_draft") return out;
   if (stage !== "in_season") {
     const basis = (await seasonMeta(leagueId)).basis ?? [];
-    basis.forEach((id, i) => out.set(id, basis.length > 1 ? i / (basis.length - 1) : 0.5));
+    basis.forEach((id, i) => { const r = basis.length > 1 ? i / (basis.length - 1) : 0.5; out.set(id, { pct: r, raw: r }); });
     return out;
   }
-  const { getStandings, leagueWeeks } = await import("./lineup.server");
-  const [{ standings }, weeks] = await Promise.all([getStandings(leagueId), leagueWeeks(leagueId)]);
+  const hit = slotMemo.get(leagueId);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return new Map(hit.v);
+  const { rules } = await leagueMeta(leagueId);
+  const [{ getStandings }, { getLeagueSettings }, { regularWeeks }] = await Promise.all([import("./lineup.server"), import("./engine.server"), import("./league-settings")]);
+  const [{ standings }, settings] = await Promise.all([getStandings(leagueId), getLeagueSettings(leagueId)]);
   const list = standings as { id: string; wins: number; losses: number; ties: number }[];
   const played = Math.max(0, ...list.map((t) => t.wins + t.losses + t.ties));
-  if (!played) return out;
-  const worstFirst = [...list].reverse();
-  worstFirst.forEach((t, i) => { const pct = projectedSlotPct(i, worstFirst.length, played, weeks); if (pct !== null) out.set(t.id, pct); });
+  // Weeks this league actually plays (a mid-season startup plays first_week…regular_season_weeks).
+  const weeks = Math.max(1, regularWeeks(settings.schedule).length || settings.schedule.regular_season_weeks);
+  let worstFirst: string[] = [];
+  let sure = 0;
+  if (played > 0) {
+    const live = await (await import("./rookie-order.server")).computeRookieBases(leagueId).catch(() => null);
+    const byRule = live
+      ? rules.orderRule === "max_pf" ? live.maxPfBasis
+        : rules.orderRule === "points" ? live.pointsBasis
+          : rules.orderRule === "toilet_bowl" ? live.toiletBasis
+            : live.standingsBasis
+      : null;
+    worstFirst = byRule?.length ? byRule : [...list].reverse().map((t) => t.id);
+    sure = Math.min(1, played / weeks);
+  } else {
+    const strength = await import("./team-strength.server").then((m) => m.computeLeagueStrength(leagueId)).catch(() => null);
+    if (strength?.teams.length) worstFirst = [...strength.teams].sort((a, b) => a.starters - b.starters).map((t) => t.team_id);
+    sure = 0.25;
+  }
+  const n = worstFirst.length;
+  worstFirst.forEach((id, i) => {
+    if (n < 2) return;
+    const raw = i / (n - 1);
+    // Value leans on the projection as the season firms up; the shown order is the projection itself.
+    out.set(id, { pct: Math.round((0.5 + (raw - 0.5) * sure) * 1000) / 1000, raw });
+  });
+  slotMemo.set(leagueId, { at: Date.now(), v: new Map(out) });
   return out;
 }
 
@@ -155,7 +191,7 @@ export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
   const { season } = await leagueMeta(leagueId);
   const stage = await getSeasonStage(leagueId);
   const nextClass = nextDraftClass(season, stage);
-  const projected = await projectedSlots(leagueId, stage).catch(() => new Map<string, number>());
+  const projected = await projectedSlots(leagueId, stage).catch(() => new Map<string, SlotGuess>());
   const { data } = await db
     .from("dynasty_pick_assets")
     .select("id, season, round, slot, overall_pick, original_team_id, current_team_id, used_player_id, voided")
@@ -169,7 +205,8 @@ export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
   const teamCount = Math.max(1, (teams ?? []).length);
 
   return (data ?? []).map((p) => {
-    const guess = !p.slot && p.season === nextClass ? projected.get(p.original_team_id) ?? null : null;
+    const g = !p.slot && p.season === nextClass ? projected.get(p.original_team_id) ?? null : null;
+    const guess = g?.pct ?? null;
     const slotPct = p.slot ? (p.slot - 1) / Math.max(1, teamCount - 1) : null;
     const out = Math.max(0, p.season - nextClass);
     const range = pickRange(p.round, slotPct, out);
@@ -188,7 +225,7 @@ export async function listPickAssets(leagueId: string): Promise<PickAsset[]> {
       value: mid,
       low: range.low,
       high: range.high,
-      projectedSlot: guess !== null ? Math.round(guess * (teamCount - 1)) + 1 : null,
+      projectedSlot: g ? Math.round(g.raw * (teamCount - 1)) + 1 : null,
     };
   });
 }
@@ -745,6 +782,13 @@ export async function refreshDynastyValues() {
 
     for (let i = 0; i < rows.length; i += 500) {
       await db.from("dynasty_values").upsert(rows.slice(i, i + 500), { onConflict: "player_id" });
+    }
+    // Daily copy for the weekly dynasty report's risers and fallers (0259; skipped until it exists).
+    const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const hist = rows.map((r) => ({ day, player_id: r.player_id, value: r.value, sf_value: r.sf_value }));
+    for (let i = 0; i < hist.length; i += 500) {
+      const { error } = await db.from("dynasty_value_history" as never).upsert(hist.slice(i, i + 500) as never, { onConflict: "day,player_id" });
+      if (error) break;
     }
     return { saved: rows.length };
   } catch (err) {

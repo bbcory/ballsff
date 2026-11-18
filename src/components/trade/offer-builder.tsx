@@ -733,6 +733,7 @@ function TradeAnalysis({
         <p className="text-[9px] font-bold uppercase text-primary">Deal read</p>
         <p className="mt-1 text-xs leading-relaxed text-foreground">{grade.analysis.summary}</p>
       </div>
+      {grade.dynasty && <DynastyRead grade={grade} />}
       <div className="grid md:grid-cols-2">
         {([grade.a, grade.b] as const).map((side, index) => (
           <div
@@ -920,3 +921,29 @@ export function OfferBuilder({
     />
   );
 }
+
+/** Dynasty leagues: each side's gain on dynasty value today and two seasons out. */
+function DynastyRead({ grade }: { grade: TradeGrade }) {
+  const d = grade.dynasty!;
+  const tone = (v: string) =>
+    v === "wins-both" ? "text-success" : v === "loses-both" ? "text-destructive" : v === "even" ? "text-muted-foreground" : "text-primary";
+  const fmt = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Math.round(n)).toLocaleString()}`;
+  return (
+    <div className="border-b border-border bg-dynasty/5 p-3">
+      <p className="text-[9px] font-bold uppercase text-dynasty">Dynasty read · now vs two seasons out</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {([[grade.a.teamName, d.a], [grade.b.teamName, d.b]] as const).map(([name, side]) => (
+          <div key={name} className="rounded-lg border border-border bg-surface-2/60 p-2">
+            <p className="truncate text-[11px] font-bold">{name}</p>
+            <p className={`mt-0.5 text-[12px] font-bold ${tone(side.verdict)}`}>{side.label}</p>
+            <p className="mt-1 text-[10px] tabular-nums text-muted-foreground">Now {fmt(side.nowGain)} · Later {fmt(side.futureGain)}</p>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-1"><div className="h-full rounded-full bg-dynasty" style={{ width: `${side.share}%` }} /></div>
+            <p className="mt-0.5 text-[9px] text-muted-foreground">{side.share}% of the dynasty value</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[9px] text-muted-foreground">Dynasty value with age curves; picks count toward later, valued by their projected spot.</p>
+    </div>
+  );
+}
+

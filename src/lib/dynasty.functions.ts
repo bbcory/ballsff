@@ -38,6 +38,26 @@ export const getDynastyOverview = createServerFn({ method: "GET" })
     return dynastyOverview(data.leagueId, context.userId);
   });
 
+/** Now vs Future rankings, windows and age/value profiles for every team (dynasty-outlook.server). */
+export const getDynastyRankings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const { dynastyRankings } = await import("./dynasty-outlook.server");
+    return dynastyRankings(data.leagueId, context.userId);
+  });
+
+/** This week's dynasty report for the signed-in manager's team. */
+export const getDynastyReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const { dynastyReport } = await import("./dynasty-outlook.server");
+    return dynastyReport(data.leagueId, context.userId);
+  });
+
 export const getRookieBoard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { season: number }) => d)

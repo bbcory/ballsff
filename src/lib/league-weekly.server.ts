@@ -191,6 +191,11 @@ async function runLeagueWeekly(leagueId: string, week: number, mode: string) {
       await n.notifyRivalryWeek({ leagueId, week: d.upcoming.week, homeId: pick.pair.homeId, awayId: pick.pair.awayId, score: pick.heat.score, reason: pick.heat.reasons[0] ?? null }).catch(() => null);
     });
   }
+  if (isNfl && mode === "rollover") {
+    await step("dynasty report", async () => {
+      await (await import("./dynasty-outlook.server")).sendDynastyReports(leagueId, week);
+    });
+  }
   await step("season finale", async () => {
     await (await import("./season-finale.server")).finalizeSeasonIfDone(leagueId);
   });

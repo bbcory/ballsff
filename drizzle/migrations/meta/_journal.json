@@ -1821,6 +1821,13 @@
       "when": 1794903820075,
       "tag": "0258_0257_drafts_one_per_league",
       "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1794903880075,
+      "tag": "0259_dynasty_value_history",
+      "breakpoints": true
     }
   ]
 }

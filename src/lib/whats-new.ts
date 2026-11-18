@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Dynasty HQ upgrade: Now vs Future rankings with each team's window and why, an age and value profile for every roster, a weekly dynasty report (value risers and fallers, sell-window players, taxi players worth promoting), live rookie pick values with the projected draft order, and a dynasty read on every trade (who wins now, who wins later) | /dynasty",
   "Spin Draft in Games: a random NFL team and season every round, draft a fantasy team with the stats hidden, then the reveal shows who really scored. Solo, 1v1 or rooms up to 8 | /games/spin",
   "Multiplayer Games: head-to-head Mystery Player, Higher or Lower and Grid (same puzzle, at the same time), quick match, rematch and a 1v1 record on your profile | /games/play",
   "Player Cards now earn BB Points: every card you own earns from each of its player's real games, and its tier multiplies it, from Bronze 1x up to Eclipse 5x. Emerald and up get better odds in that player's Player packs, and Diamond and Eclipse unlock a ring and title. Player Cards have their own tab with what each card earned, the cards themselves got a sharper, richer look, and everyone gets a second free Player Card | /cards?view=locker",
