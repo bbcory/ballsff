@@ -26,7 +26,7 @@ const WinHistorySheet = lazy(() => import("@/components/league/win-history-sheet
 import { LiveActivityButton } from "@/components/live/live-activity-button";
 import { LIVE_ACTIVITIES_ENABLED } from "@/lib/live-activity-contract";
 import { GamePager } from "@/components/live/game-pager";
-import { ManagerLink } from "@/components/account/manager-link";
+import { ManagerLink, ManagerTag } from "@/components/account/manager-link";
 import { MatchupTalk } from "@/components/league/matchup-talk";
 import { SeriesRecord } from "@/components/league/series-record";
 import { SeasonImplicationsCard } from "@/components/league/season-implications";
@@ -352,6 +352,7 @@ function MatchupDetail() {
                       </span>
                       {side && <ManagerLink teamId={side.id} />}
                     </span>
+                    {side && <ManagerTag teamId={side.id} className={`mt-0.5 ${right ? "text-right" : ""}`} />}
                     <p className={`mt-1 font-display leading-none tabular-nums ${premium ? "text-[44px]" : "text-2xl"}`}>
                       <RollingNumber value={actual.toFixed(1)} />
                     </p>

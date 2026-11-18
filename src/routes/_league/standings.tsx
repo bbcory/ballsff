@@ -6,6 +6,7 @@ import { Trophy } from "lucide-react";
 
 import { PageHeader } from "@/components/league/page-header";
 import { TeamLogo } from "@/components/league/identity";
+import { ManagerTag } from "@/components/account/manager-link";
 import { OddsChip } from "@/components/league/playoff-odds";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leagueSettingsQuery, playoffOddsQuery, scheduleQuery, standingsQuery, weekInfoQuery } from "@/lib/engine-queries";
@@ -147,6 +148,7 @@ function StandingsPage() {
                       <TeamLogo name={r.name} path={r.logo_url} size={28} />
                       <span className="min-w-0">
                         <span className="block truncate text-[13px] font-semibold">{r.name}{mine ? <span className="ml-1 text-[10px] font-bold uppercase text-primary">You</span> : null}</span>
+                        <ManagerTag teamId={r.id} link={false} className="!text-[10px] !font-normal" />
                         <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                           {form?.streak ? <span className={form.streak.startsWith("W") ? "font-bold text-success" : form.streak.startsWith("L") ? "font-bold text-destructive" : ""}>{form.streak}</span> : null}
                           <FormDots results={form?.last5 ?? []} />
