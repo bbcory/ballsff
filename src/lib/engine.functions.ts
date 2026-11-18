@@ -1263,8 +1263,22 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
       const h = await import("./hoops.server");
       if (data.addPlayerId) {
         const res = await h.hoopsAddDrop(data.leagueId, context.userId, data.teamId, data.addPlayerId, data.dropPlayerId ?? null);
-        if (data.dropPlayerId) await alertWatchers(data.leagueId, data.dropPlayerId, context.userId, sportNow).catch(() => null);
         (await engine()).forgetPlayerPool(data.leagueId);
+        const later = async () => {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const ids = [data.addPlayerId!, data.dropPlayerId].filter(Boolean) as string[];
+          const [{ data: team }, { data: ps }] = await Promise.all([
+            supabaseAdmin.from("teams_v2").select("name").eq("id", data.teamId).maybeSingle(),
+            supabaseAdmin.from("fantasy_players").select("id, full_name").in("id", ids),
+          ]);
+          const nm = new Map((ps ?? []).map((p) => [p.id, p.full_name]));
+          await Promise.all([
+            (await import("./notify.server")).notifyLeaguePickup({ leagueId: data.leagueId, actorId: context.userId, teamName: team?.name ?? "A team", added: nm.get(data.addPlayerId!) ?? null, dropped: data.dropPlayerId ? nm.get(data.dropPlayerId) ?? null : null }).catch(() => null),
+            data.dropPlayerId ? alertWatchers(data.leagueId, data.dropPlayerId, context.userId, sportNow).catch(() => null) : null,
+          ]);
+        };
+        const { runInBackground } = await import("./background.server");
+        if (!runInBackground(later)) await later();
         return res;
       }
       if (data.dropPlayerId) {
@@ -1288,24 +1302,29 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
       byCommish: isCommish && !owned.includes(data.teamId),
     });
     (await engine()).forgetPlayerPool(data.leagueId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: team } = await supabaseAdmin
-      .from("teams_v2")
-      .select("name")
-      .eq("id", data.teamId)
-      .maybeSingle();
-    const n = await import("./notify.server");
-    await n
-      .notifyRosterMove({
-        leagueId: data.leagueId,
-        actorId: context.userId,
-        teamName: team?.name ?? "A team",
-        addedPlayerId: data.addPlayerId ?? null,
-        droppedPlayerId: data.dropPlayerId ?? null,
-      })
-      .catch(() => null);
-    if (data.dropPlayerId) await alertWatchers(data.leagueId, data.dropPlayerId, context.userId, "nfl").catch(() => null);
+    // Watcher alerts go out after the response so the add returns right away.
+    const later = async () => {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: team } = await supabaseAdmin.from("teams_v2").select("name").eq("id", data.teamId).maybeSingle();
+      const n = await import("./notify.server");
+      await Promise.all([
+        n.notifyRosterMove({ leagueId: data.leagueId, actorId: context.userId, teamName: team?.name ?? "A team", addedPlayerId: data.addPlayerId ?? null, droppedPlayerId: data.dropPlayerId ?? null }).catch(() => null),
+        data.dropPlayerId ? alertWatchers(data.leagueId, data.dropPlayerId, context.userId, "nfl").catch(() => null) : null,
+      ]);
+    };
+    const { runInBackground } = await import("./background.server");
+    if (!runInBackground(later)) await later();
     return result;
+  });
+
+/** Roster + limit for the "drop someone to add him" sheet. */
+export const getDropChoices = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
+    return (await tx()).dropChoices(data.leagueId, data.teamId);
   });
 
 /** Tell anyone watching a just-dropped player (by id) that he's available. */

@@ -1835,6 +1835,13 @@
       "when": 1794974790356,
       "tag": "0260_0259_dynasty_value_history",
       "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1794974850356,
+      "tag": "0261_league_pickups_pref",
+      "breakpoints": true
     }
   ]
 }

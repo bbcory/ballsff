@@ -28,6 +28,7 @@ export const NOTIFY_KEYS = [
   "rivalry",
   "knockout",
   "games",
+  "league_pickups",
 ] as const;
 
 export type NotifyKey = (typeof NOTIFY_KEYS)[number];
@@ -68,6 +69,7 @@ const DEFAULTS: NotifyPrefs = {
   rivalry: true,
   knockout: true,
   games: true,
+  league_pickups: false,
   push_enabled: true,
   quiet_hours_enabled: false,
   quiet_start: 22,
@@ -122,6 +124,7 @@ const prefsSchema = z.object({
   rivalry: z.boolean().optional().default(true),
   knockout: z.boolean().optional().default(true),
   games: z.boolean().optional().default(true),
+  league_pickups: z.boolean().optional().default(false),
   push_enabled: z.boolean(),
   quiet_hours_enabled: z.boolean(),
   quiet_start: z.number().int().min(0).max(23),
@@ -141,6 +144,11 @@ export const saveNotifyPrefs = createServerFn({ method: "POST" })
     const zone = data.time_zone && validTimeZone(data.time_zone) ? data.time_zone : null;
     const { time_zone: _tz, ...base } = data;
     let { error } = await upsert({ ...base, ...(zone ? { time_zone: zone } : {}), user_id: context.userId });
+    // Before 0261 adds the League pickups switch, save everything else.
+    if (error && /league_pickups/.test(error.message)) {
+      const { league_pickups: _lp2, ...rest } = base;
+      ({ error } = await upsert({ ...rest, ...(zone ? { time_zone: zone } : {}), user_id: context.userId }));
+    }
     // Before migration 0211 the time_zone column doesn't exist yet.
     if (error && /time_zone/.test(error.message)) ({ error } = await upsert({ ...base, user_id: context.userId }));
     // Before 0213 adds the newer switches (brackets, points, live picks, rivalry, knockout), save the rest.

@@ -1,3 +1,4 @@
+import { openDropToAdd } from "@/components/league/add-player-flow";
 import { InjuryDetail } from "@/components/status/injury-detail";
 import { ShareButton } from "@/components/chat/share-sheet";
 import { useState } from "react";
@@ -68,7 +69,7 @@ export function PlayerCardSheet({
       refresh();
       onOpenChange(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => (/roster (is )?full/i.test(e.message) ? goDropFirst() : toast.error(e.message)),
   });
 
   const drop = useMutation({
@@ -94,10 +95,11 @@ export function PlayerCardSheet({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // Full roster: your roster opens in a sheet to pick who to drop (or Cancel).
   const goDropFirst = () => {
+    if (!leagueId || !d?.myTeamId) return;
     onOpenChange(false);
-    toast.info("Your roster is full — drop someone, then add this player.");
-    navigate({ to: "/roster" });
+    openDropToAdd({ leagueId, teamId: d.myTeamId, player: { id: playerId!, name: d.player.name, position: d.player.position, team: d.player.nflTeam, headshot: d.player.headshot ?? null } });
   };
 
   return (
@@ -314,7 +316,7 @@ export function PlayerCardSheet({
                   disabled={add.isPending}
                   onClick={() => (d.rosterFull ? goDropFirst() : add.mutate())}
                 >
-                  {d.rosterFull ? "Roster full — drop someone" : "Add player"}
+                  {d.rosterFull ? "Add (pick a drop)" : "Add player"}
                 </Button>
               )}
               {isCommish && leagueTeams.length > 0 ? (

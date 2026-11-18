@@ -77,6 +77,11 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
         label: "Watched players added or dropped",
         hint: "Anyone on your watchlist changing teams.",
       },
+      {
+        key: "league_pickups",
+        label: "League pickups (push)",
+        hint: "Every add and drop in your league already shows in the app. Turn this on to also get a push for each one.",
+      },
     ],
   },
   {

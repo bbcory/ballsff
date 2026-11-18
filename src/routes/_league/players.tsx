@@ -11,22 +11,25 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useActiveLeague } from '@/lib/active-league';
-import { invalidateRosterMove, leagueBundleQuery, leagueWatchlistQuery, playerPoolQuery } from '@/lib/engine-queries';
+import { leagueBundleQuery, leagueWatchlistQuery, playerPoolQuery } from '@/lib/engine-queries';
 import { storedActiveLeagueId } from '@/lib/my-team-cache';
-import { refreshPlayerFeed, rosterAddDrop, toggleWatchPlayer } from '@/lib/engine.functions';
+import { refreshPlayerFeed, toggleWatchPlayer } from '@/lib/engine.functions';
 import { marketRoster } from '@/lib/market-roster.functions';
 import { risingAvailable } from '@/lib/market-roster';
-import { setPendingAdd } from '@/lib/pending-add';
 import { useOpenPlayer } from '@/lib/player-sheet';
-import { logAction } from '@/lib/activity';
 import { InjuryTag } from '@/components/league/injury-tag';
 import { injuryInfo } from '@/lib/injury';
 import { leagueAbbr, positionFilters } from '@/lib/fantasy-sports';
 import { LoadingLine } from "@/components/loading";
+import { useAddPlayer, dropChoicesQuery } from "@/components/league/add-player-flow";
+import { LeagueWireStrip, LeagueWireSheet } from "@/components/league/league-wire";
 import { haptic } from "@/lib/haptics";
 
 export const Route = createFileRoute('/_league/players')({
-  validateSearch: (s: Record<string, unknown>): { q?: string } => (typeof s['q'] === 'string' && s['q'] ? { q: s['q'].slice(0, 60) } : {}),
+  validateSearch: (s: Record<string, unknown>): { q?: string; wire?: number } => ({
+    ...(typeof s['q'] === 'string' && s['q'] ? { q: s['q'].slice(0, 60) } : {}),
+    ...(s['wire'] === 1 || s['wire'] === '1' ? { wire: 1 } : {}),
+  }),
   head: () => ({ meta: [
     { title: 'Available Players & Rising Pickups — BB Sports' },
     { name: 'description', content: 'Find available fantasy pickups with projections, rankings, ESPN roster percentages and recent market movement.' },
@@ -56,7 +59,9 @@ function PlayersPage() {
 }
 function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; sport: string; isCommish: boolean }) {
   const [position, setPosition] = useState('ALL');
-  const initialQ = Route.useSearch().q ?? '';
+  const search = Route.useSearch();
+  const initialQ = search.q ?? '';
+  const [wireOpen, setWireOpen] = useState(Boolean(search.wire));
   const [query, setQuery] = useState(initialQ);
   const [status, setStatus] = useState(initialQ ? 'all' : 'available');
   const [sort, setSort] = useState('projection');
@@ -65,7 +70,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(50);
   useEffect(() => setVisibleCount(50), [position, query, status, sort, health, watchOnly]);
-  const [addingId, setAddingId] = useState<string | null>(null);
+  const { addPlayer: runAdd, busyId: addingId } = useAddPlayer();
   const [claimTarget, setClaimTarget] = useState<ClaimTarget | null>(null);
   // Typing searches the whole player list on the server, not just the loaded top 800.
   const [remoteQ, setRemoteQ] = useState('');
@@ -74,9 +79,10 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   const navigate = useNavigate();
   const qc = useQueryClient();
   const watchFn = useServerFn(toggleWatchPlayer);
-  const addFn = useServerFn(rosterAddDrop);
   const marketFn = useServerFn(marketRoster);
   const bundle = useQuery(leagueBundleQuery(leagueId));
+  // Know ahead of time whether the roster is full, so a full roster opens the drop picker instantly.
+  useQuery(dropChoicesQuery(leagueId, bundle.data?.myTeamId ?? null));
   const watch = useQuery(leagueWatchlistQuery(leagueId));
   // One complete pool; local filters/search do not repeatedly hit the player feeds.
   const pool = useQuery(playerPoolQuery(leagueId, 'ALL', '', POOL_SIZE));
@@ -124,17 +130,8 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     // Players on waivers can't be added outright: open the claim form instead.
     if (target?.waiverUntil) { setClaimTarget({ id: playerId, name: playerName, position: target.position, team: target.nflTeam, waiverUntil: target.waiverUntil }); return; }
     if (target?.played) { toast.error(`${playerName} already played this week — locked until next week.`); return; }
-    setAddingId(playerId);
-    try {
-      await addFn({ data: { leagueId, teamId, addPlayerId: playerId } });
-      logAction('Player added', { player: playerName }); haptic("success"); toast.success(`${playerName} added to your team.`);
-      await invalidateRosterMove(qc, leagueId);
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'Could not add that player.';
-      if (/roster is full/i.test(message)) {
-        setPendingAdd({ leagueId, playerId, playerName }); toast.message(`Your roster is full — drop someone to add ${playerName}.`); void navigate({ to: '/roster' });
-      } else toast.error(message);
-    } finally { setAddingId(null); }
+    // Room on the roster: added on the spot. Full: your roster opens to pick a drop (or Cancel).
+    await runAdd({ leagueId, teamId, player: { id: playerId, name: playerName, position: target?.position ?? '', team: target?.nflTeam ?? '', headshot: target?.headshot ?? null } });
   }
   type Player = (typeof all)[number];
   function row(p: Player) {
@@ -223,6 +220,8 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     <div role="tablist" aria-label="Position" className="sticky top-[68px] z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-background px-1 pb-2 [scrollbar-width:none]">
       {positionFilters(sport).filter(v => v === 'ALL' || !all.length || presentPositions.has(v)).map(v => <button key={v} type="button" role="tab" aria-selected={position === v} onClick={() => setPosition(v)} className={`h-8 shrink-0 rounded-full px-3.5 text-[12px] font-bold ${position === v ? 'bg-primary text-primary-foreground' : 'bg-surface-2 text-muted-foreground'}`}>{v === 'ALL' ? 'All' : v === 'DEF' ? 'D/ST' : v === 'TEAM_OFFENSE' ? 'Team' : v}</button>)}
     </div>
+    {/* League wire: the latest pickups in this league; tap for the full list. */}
+    {!query.trim() && !watchOnly && <LeagueWireStrip leagueId={leagueId} teamNames={teamNames} onOpen={() => setWireOpen(true)} />}
     {/* Rising pickups: only when there are some. */}
     {!query.trim() && status === 'available' && !watchOnly && movers.length > 0 && <section className="mt-2 rounded-2xl border border-success/25 bg-success/[0.06] px-3 pb-1 pt-2.5">
       <div className="flex items-center justify-between"><h2 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-success"><TrendingUp className="h-3.5 w-3.5" /> Rising on ESPN</h2>{sport === 'nfl' && <Link to="/lab/waivers" className="text-[11px] font-semibold text-lab">Pickup advice ›</Link>}</div>
@@ -245,6 +244,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
       </div>
     </SheetContent></Sheet>
     <ClaimSheet leagueId={leagueId} player={claimTarget} onOpenChange={(o) => { if (!o) setClaimTarget(null); }} />
+    <LeagueWireSheet leagueId={leagueId} teamNames={teamNames} open={wireOpen} onOpenChange={setWireOpen} />
   </div>;
 }
 

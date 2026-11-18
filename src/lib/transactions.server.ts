@@ -141,68 +141,66 @@ export async function addDropPlayer(opts: {
   viaWaiver?: boolean;
 }) {
   const db = await admin();
-  const team = await teamInLeague(opts.leagueId, opts.teamId);
-  const names = await playersByIds([opts.addPlayerId, opts.dropPlayerId].filter(Boolean) as string[]);
-  const { week } = await leagueNow(opts.leagueId);
+  const add = opts.addPlayerId ?? null;
+  const drop = opts.dropPlayerId ?? null;
+  if (add && add === drop) throw new Error("Pick a different player to add.");
+  const [w, eng, lu, dyn] = await Promise.all([import("./waivers.server"), import("./engine.server"), import("./lineup.server"), import("./dynasty.server")]);
 
-  if (opts.addPlayerId && !opts.byCommish) await (await import("./knockout.server")).assertNotEliminated(opts.leagueId, opts.teamId);
-  if (opts.addPlayerId) await (await import("./playoff-league.server")).assertPlayoffAddable(opts.leagueId, opts.addPlayerId);
-  if (opts.addPlayerId) await (await import("./engine.server")).assertPositionStartable(opts.leagueId, opts.addPlayerId);
-  if (opts.addPlayerId && !opts.byCommish) {
-    const left = await acquisitionsLeft(opts.leagueId, opts.teamId, week);
-    if (left !== null && left <= 0) {
-      throw new Error("You have used all of your adds for this week.");
+  // Every check runs (side by side) before anything changes, so a failed add never costs the dropped player.
+  // Each read used to be its own trip in a row; on a phone that was most of the wait.
+  const [team, names, { week }, dropRes, settings, mineRes, taxi] = await Promise.all([
+    teamInLeague(opts.leagueId, opts.teamId),
+    playersByIds([add, drop].filter(Boolean) as string[]),
+    leagueNow(opts.leagueId),
+    drop
+      ? db.from("roster_spots").select("*").eq("league_id", opts.leagueId).eq("team_id", opts.teamId).eq("player_id", drop).maybeSingle()
+      : Promise.resolve({ data: null }),
+    getLeagueSettings(opts.leagueId),
+    add ? db.from("roster_spots").select("player_id").eq("league_id", opts.leagueId).eq("team_id", opts.teamId) : Promise.resolve({ data: [] as { player_id: string }[] }),
+    add ? lu.taxiPlayerIds(opts.leagueId).catch(() => new Set<string>()) : Promise.resolve(new Set<string>()),
+  ]);
+  const dropRow = (dropRes.data as ({ id: string } & Record<string, unknown>) | null) ?? null;
+  if (drop && !dropRow) throw new Error("That player is no longer on your roster.");
+
+  if (add) {
+    const fa = opts.viaWaiver || opts.byCommish;
+    const checks: Promise<unknown>[] = [
+      assertFreeAgent(opts.leagueId, add),
+      import("./playoff-league.server").then((m) => m.assertPlayoffAddable(opts.leagueId, add)),
+      eng.assertPositionStartable(opts.leagueId, add),
+    ];
+    if (!opts.byCommish) {
+      checks.push(
+        import("./knockout.server").then((m) => m.assertNotEliminated(opts.leagueId, opts.teamId)),
+        acquisitionsLeft(opts.leagueId, opts.teamId, week).then((left) => {
+          if (left !== null && left <= 0) throw new Error("You have used all of your adds for this week.");
+        }),
+        dyn.assertNotLockedRookie(opts.leagueId, add),
+      );
     }
-  }
-
-
-  // Every check runs before anything changes, so a failed add never costs the dropped player.
-  let dropRow: ({ id: string } & Record<string, unknown>) | null = null;
-  if (opts.dropPlayerId) {
-    const { data } = await db
-      .from("roster_spots")
-      .select("*")
-      .eq("league_id", opts.leagueId)
-      .eq("team_id", opts.teamId)
-      .eq("player_id", opts.dropPlayerId)
-      .maybeSingle();
-    if (!data) throw new Error("That player is no longer on your roster.");
-    dropRow = data;
-  }
-
-  if (opts.addPlayerId) {
-    if (opts.addPlayerId === opts.dropPlayerId) throw new Error("Pick a different player to add.");
-    await assertFreeAgent(opts.leagueId, opts.addPlayerId);
-    if (!opts.viaWaiver && !opts.byCommish) {
-      const w = await import("./waivers.server");
-      if (await w.isOnWaivers(opts.leagueId, opts.addPlayerId)) {
-        throw new Error("That player is on waivers — put in a claim instead.");
-      }
-      if (await w.gameLockedUntil("nfl", opts.addPlayerId)) {
-        throw new Error("His game has already started — he can't be added until next week.");
-      }
+    if (!fa) {
+      checks.push(
+        w.isOnWaivers(opts.leagueId, add).then((on) => { if (on) throw new Error("That player is on waivers — put in a claim instead."); }),
+        w.gameLockedUntil("nfl", add).then((locked) => { if (locked) throw new Error("His game has already started — he can't be added until next week."); }),
+      );
     }
-    if (!opts.byCommish) await (await import("./dynasty.server")).assertNotLockedRookie(opts.leagueId, opts.addPlayerId);
-    const limit = await rosterLimit(opts.leagueId);
-    const [{ data: mine }, taxi] = await Promise.all([
-      db.from("roster_spots").select("player_id").eq("league_id", opts.leagueId).eq("team_id", opts.teamId),
-      (await import("./lineup.server")).taxiPlayerIds(opts.leagueId).catch(() => new Set<string>()),
-    ]);
+    await Promise.all(checks);
+    const limit = settings.slots.reduce((sum, sl) => sum + sl.count, 0);
     // Taxi-squad players don't use a roster spot.
-    const active = (mine ?? []).filter((r) => !taxi.has(r.player_id) && r.player_id !== opts.dropPlayerId).length;
+    const active = (mineRes.data ?? []).filter((r) => !taxi.has(r.player_id) && r.player_id !== drop).length;
     if (active >= limit) throw new Error("Roster is full — drop someone first.");
   }
 
-  if (opts.dropPlayerId && dropRow) {
+  if (drop && dropRow) {
     const { error } = await db.from("roster_spots").delete().eq("id", dropRow.id);
     if (error) throw new Error("Could not drop that player.");
   }
 
-  if (opts.addPlayerId) {
+  if (add) {
     const { error } = await db.from("roster_spots").insert({
       league_id: opts.leagueId,
       team_id: opts.teamId,
-      player_id: opts.addPlayerId,
+      player_id: add,
       acquisition: opts.byCommish ? "commissioner" : opts.viaWaiver ? "waiver" : "free_agent",
     });
     if (error) {
@@ -210,44 +208,75 @@ export async function addDropPlayer(opts: {
       if (dropRow) await db.from("roster_spots").insert(dropRow as never);
       throw new Error("Could not add that player — he may have just been picked up.");
     }
-    await db
-      .from("league_waiver_assets")
-      .delete()
-      .eq("league_id", opts.leagueId)
-      .eq("asset_sport", "nfl")
-      .eq("player_key", opts.addPlayerId);
   }
 
-  if (opts.dropPlayerId && dropRow) {
-    // Past weeks keep him (box scores); this week he stays only if he already played as a starter.
-    await (await import("./lineup.server")).releaseFromLineups(opts.leagueId, [opts.dropPlayerId]);
-    await (await import("./dynasty.server")).clearTaxi(opts.leagueId, [opts.dropPlayerId]);
-    const w = await import("./waivers.server");
-    await w.placeOnWaivers(opts.leagueId, opts.dropPlayerId).catch(() => null);
+  const added = add ? names.get(add)?.name : null;
+  const dropped = drop ? names.get(drop)?.name : null;
+  const summary = [added ? `added ${added}` : null, dropped ? `dropped ${dropped}` : null].filter(Boolean).join(" and ");
+
+  // Follow-up writes don't depend on each other: run them together.
+  await Promise.all([
+    add ? db.from("league_waiver_assets").delete().eq("league_id", opts.leagueId).eq("asset_sport", "nfl").eq("player_key", add).then(() => null) : null,
+    drop && dropRow
+      ? (async () => {
+          // Past weeks keep him (box scores); this week he stays only if he already played as a starter.
+          await lu.releaseFromLineups(opts.leagueId, [drop]);
+          await Promise.all([dyn.clearTaxi(opts.leagueId, [drop]), w.placeOnWaivers(opts.leagueId, drop).catch(() => null)]);
+        })()
+      : null,
+    log({
+      leagueId: opts.leagueId,
+      kind: add && drop ? "add_drop" : add ? "add" : "drop",
+      teamId: opts.teamId,
+      summary: `${team.name} ${summary}${opts.byCommish ? " (commissioner)" : ""}`,
+      detail: { addPlayerId: add, dropPlayerId: drop, week, via: opts.byCommish ? "commissioner" : opts.viaWaiver ? "waiver" : "free_agent" },
+      userId: opts.userId,
+    }),
+  ]);
+  if (add) await lu.seatNewPlayers(opts.leagueId, [opts.teamId]);
+
+  // Everyone else in the league hears about it (in-app; push for those who turned it on).
+  const pickup = () =>
+    import("./notify.server").then((n) =>
+      n.notifyLeaguePickup({ leagueId: opts.leagueId, actorId: opts.userId, teamName: team.name, added: added ?? null, dropped: dropped ?? null, viaWaiver: Boolean(opts.viaWaiver), byCommish: Boolean(opts.byCommish) }),
+    ).catch(() => null);
+  const { runInBackground } = await import("./background.server");
+  if (!runInBackground(pickup)) await pickup();
+
+  return { ok: true as const, added: added ?? null, dropped: dropped ?? null };
+}
+
+/** The manager's roster for the "drop someone to add him" sheet: who's on it, the limit, and how many spots are used. */
+export async function dropChoices(leagueId: string, teamId: string) {
+  const db = await admin();
+  const sport = await leagueSport(leagueId);
+  const settings = await getLeagueSettings(leagueId);
+  const limit = settings.slots.reduce((sum, sl) => sum + sl.count, 0);
+  if (isDailySport(sport)) {
+    const { data } = await db.from("fantasy_rosters").select("player_id, fantasy_players(full_name, positions, team_code, injury_status, headshot_url, avg_season)").eq("league_id", leagueId).eq("team_id", teamId);
+    const players = (data ?? []).map((r) => {
+      const p = r.fantasy_players as unknown as { full_name: string; positions: string[] | null; team_code: string | null; injury_status: string | null; headshot_url: string | null; avg_season: number | null } | null;
+      return { id: r.player_id as string, name: p?.full_name ?? "Player", position: p?.positions?.[0] ?? "UTIL", team: p?.team_code ?? "", injury: p?.injury_status ?? null, headshot: p?.headshot_url ?? null, slot: null as string | null, value: p?.avg_season != null ? Math.round(Number(p.avg_season) * 10) / 10 : null, valueLabel: "avg" };
+    });
+    return { sport, limit, used: players.length, players };
   }
-
-  if (opts.addPlayerId) {
-    const { seatNewPlayers } = await import("./lineup.server");
-    await seatNewPlayers(opts.leagueId, [opts.teamId]);
-  }
-
-
-  const added = opts.addPlayerId ? names.get(opts.addPlayerId)?.name : null;
-  const dropped = opts.dropPlayerId ? names.get(opts.dropPlayerId)?.name : null;
-  const summary = [added ? `added ${added}` : null, dropped ? `dropped ${dropped}` : null]
-    .filter(Boolean)
-    .join(" and ");
-
-  await log({
-    leagueId: opts.leagueId,
-    kind: opts.addPlayerId && opts.dropPlayerId ? "add_drop" : opts.addPlayerId ? "add" : "drop",
-    teamId: opts.teamId,
-    summary: `${team.name} ${summary}${opts.byCommish ? " (commissioner)" : ""}`,
-    detail: { addPlayerId: opts.addPlayerId ?? null, dropPlayerId: opts.dropPlayerId ?? null, week },
-    userId: opts.userId,
-  });
-
-  return { ok: true as const };
+  const lu = await import("./lineup.server");
+  const [{ data }, taxi, { week }] = await Promise.all([
+    db.from("roster_spots").select("player_id, nfl_players(full_name, position, nfl_team, injury_status, headshot_url, proj_ppr)").eq("league_id", leagueId).eq("team_id", teamId),
+    lu.taxiPlayerIds(leagueId).catch(() => new Set<string>()),
+    leagueNow(leagueId),
+  ]);
+  // This week's lineup slots, so starters and bench are labelled.
+  const { data: lineup } = await db.from("lineups").select("id").eq("league_id", leagueId).eq("team_id", teamId).eq("week", week).maybeSingle();
+  const { data: slots } = lineup ? await db.from("lineup_slots").select("player_id, slot_type").eq("lineup_id", lineup.id) : { data: [] as { player_id: string | null; slot_type: string }[] };
+  const slotOf = new Map((slots ?? []).filter((x) => x.player_id).map((x) => [x.player_id as string, x.slot_type]));
+  const players = (data ?? [])
+    .filter((r) => !taxi.has(r.player_id))
+    .map((r) => {
+      const p = r.nfl_players as unknown as { full_name: string; position: string; nfl_team: string | null; injury_status: string | null; headshot_url: string | null; proj_ppr: number | null } | null;
+      return { id: r.player_id as string, name: p?.full_name ?? "Player", position: p?.position ?? "", team: p?.nfl_team ?? "", injury: p?.injury_status ?? null, headshot: p?.headshot_url ?? null, slot: slotOf.get(r.player_id) ?? null, value: p?.proj_ppr != null ? Math.round(Number(p.proj_ppr)) : null, valueLabel: "season proj" };
+    });
+  return { sport, limit, used: players.length, players };
 }
 
 /** Commissioner/site-admin move: hand a player straight to another team. */
@@ -1120,18 +1149,42 @@ export async function listTransactions(leagueId: string, limit = 50) {
   const db = await admin();
   const { data } = await db
     .from("league_transactions")
-    .select("id, kind, team_id, other_team_id, summary, created_at")
+    .select("id, kind, team_id, other_team_id, summary, created_at, detail")
     .eq("league_id", leagueId)
     .order("created_at", { ascending: false })
     .limit(limit);
+  // Pickups carry the players so screens can show who moved (photo, position, team).
+  const ids = new Set<string>();
+  for (const r of data ?? []) {
+    const d = (r.detail ?? {}) as { addPlayerId?: string | null; dropPlayerId?: string | null };
+    if (d.addPlayerId) ids.add(d.addPlayerId);
+    if (d.dropPlayerId) ids.add(d.dropPlayerId);
+  }
+  const sport = ids.size ? await leagueSport(leagueId) : "nfl";
+  const people = new Map<string, PlayerLite & { headshot: string | null }>();
+  if (ids.size) {
+    if (isDailySport(sport)) {
+      const { data: ps } = await db.from("fantasy_players").select("id, full_name, positions, team_code, headshot_url").in("id", [...ids]);
+      for (const p of ps ?? []) people.set(p.id, { id: p.id, name: p.full_name, position: p.positions?.[0] ?? "UTIL", nflTeam: p.team_code ?? "", headshot: p.headshot_url });
+    } else {
+      const { data: ps } = await db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url").in("id", [...ids]);
+      for (const p of ps ?? []) people.set(p.id, { id: p.id, name: p.full_name, position: p.position, nflTeam: p.nfl_team ?? "", headshot: p.headshot_url });
+    }
+  }
   return {
-    rows: (data ?? []).map((r) => ({
-      id: r.id,
-      kind: r.kind,
-      teamId: r.team_id,
-      otherTeamId: r.other_team_id,
-      summary: r.summary,
-      createdAt: r.created_at,
-    })),
+    rows: (data ?? []).map((r) => {
+      const d = (r.detail ?? {}) as { addPlayerId?: string | null; dropPlayerId?: string | null; via?: string | null };
+      return {
+        id: r.id,
+        kind: r.kind,
+        teamId: r.team_id,
+        otherTeamId: r.other_team_id,
+        summary: r.summary,
+        createdAt: r.created_at,
+        added: d.addPlayerId ? people.get(d.addPlayerId) ?? null : null,
+        dropped: d.dropPlayerId ? people.get(d.dropPlayerId) ?? null : null,
+        via: d.via ?? null,
+      };
+    }),
   };
 }

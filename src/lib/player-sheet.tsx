@@ -1,3 +1,4 @@
+import { DropToAddHost } from "@/components/league/add-player-flow";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { PlayerCardSheet } from "@/components/league/player-card-sheet";
 import { useActiveLeague } from "./active-league";
@@ -24,6 +25,7 @@ export function PlayerSheetProvider({ children, leagueId }: { children: ReactNod
   return (
     <PlayerSheetContext.Provider value={{ openPlayer: setPlayerId }}>
       {children}
+      <DropToAddHost />
       <PlayerCardSheet
         leagueId={leagueId === undefined ? activeLeagueId : leagueId}
         playerId={playerId}

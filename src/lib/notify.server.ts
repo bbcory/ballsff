@@ -35,7 +35,8 @@ export type NotifyCategory =
   | "live_picks"
   | "rivalry"
   | "knockout"
-  | "games";
+  | "games"
+  | "league_pickups";
 
 export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   chat_all: false,
@@ -63,6 +64,8 @@ export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   rivalry: true,
   knockout: true,
   games: true,
+  // Push is opt-in; the in-app entry always goes out (notifyLeaguePickup).
+  league_pickups: false,
 };
 
 type PrefRow = {
@@ -542,6 +545,44 @@ export async function notifyRosterMove(opts: {
       path: added ? "/watchlist" : "/players",
     });
   }
+}
+
+/**
+ * League wire: someone in your league added or dropped a player. Every other member gets it
+ * in the app (Activity + the slide-in banner); a push only goes to people who turned on
+ * "League pickups" (off by default, column added in 0261).
+ */
+export async function notifyLeaguePickup(opts: {
+  leagueId: string;
+  actorId: string;
+  teamName: string;
+  added: string | null;
+  dropped: string | null;
+  viaWaiver?: boolean;
+  byCommish?: boolean;
+}) {
+  if (!opts.added && !opts.dropped) return;
+  const members = await leagueMemberIds(opts.leagueId, opts.actorId);
+  if (!members.length) return;
+  const db = await admin();
+  const [league, { data: prefs }] = await Promise.all([
+    leagueName(opts.leagueId),
+    db.from("notification_preferences").select("*").in("user_id", members),
+  ]);
+  const title = opts.added
+    ? `${opts.teamName} ${opts.viaWaiver ? "claimed" : "added"} ${opts.added}`
+    : `${opts.teamName} dropped ${opts.dropped}`;
+  const body = [opts.added && opts.dropped ? `Dropped ${opts.dropped}.` : opts.added ? null : "He's on waivers now.", league, opts.byCommish ? "(commissioner move)" : ""].filter(Boolean).join(" · ");
+  const byUser = new Map((prefs ?? []).map((r) => [r.user_id as string, r as unknown as PrefRow & { league_pickups?: boolean }]));
+  const wantPush = members.filter((id) => {
+    const row = byUser.get(id);
+    return Boolean(row && row.league_pickups === true && row.push_enabled && !inQuietHours(row, "league_pickups"));
+  });
+  const pushTo = await underBurstCap(wantPush, "league_pickups");
+  const message: PushMessage = { title, body, path: "/players?wire=1", group: `wire-${opts.leagueId}` };
+  const result = pushTo.length ? await sendPushToUsers(pushTo, { ...deliveryFor("league_pickups", message.path), subtitle: notifStyle("league_pickups", title).label, ...message }) : { sent: 0 };
+  const delivered = result.sent > 0 ? new Set(pushTo) : new Set<string>();
+  await saveFeed(members.map((user_id) => ({ user_id, category: "league_pickups", title, body, path: message.path, pushed: delivered.has(user_id) })));
 }
 
 /* ---------- Draft ---------- */

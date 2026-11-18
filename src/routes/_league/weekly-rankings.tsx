@@ -1,3 +1,4 @@
+import { useAddPlayer } from "@/components/league/add-player-flow";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -107,6 +108,7 @@ function WeeklyRankingsPage() {
   const teamNames = new Map((bundle.data?.teams ?? []).map((team) => [team.id, team.name]));
   const myTeamId = bundle.data?.myTeamId ?? null;
 
+  const { addPlayer: runAdd } = useAddPlayer();
   async function addPlayer(player: P) {
     if (!activeLeagueId || !myTeamId) {
       toast.error("You do not own a team in this league yet.");
@@ -114,19 +116,8 @@ function WeeklyRankingsPage() {
     }
     setAddingId(player.player_id);
     try {
-      await addFn({ data: { leagueId: activeLeagueId, teamId: myTeamId, addPlayerId: player.player_id } });
-      logAction("Player added", { player: player.full_name });
-      toast.success(`${player.full_name} added to your team.`);
-      await queryClient.invalidateQueries({ queryKey: ["engine"] });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not add that player.";
-      if (/roster is full/i.test(message)) {
-        setPendingAdd({ leagueId: activeLeagueId, playerId: player.player_id, playerName: player.full_name });
-        toast.message(`Your roster is full — drop someone to add ${player.full_name}.`);
-        void navigate({ to: "/roster" });
-      } else {
-        toast.error(message);
-      }
+      // Full roster opens the drop picker; otherwise he's added on the spot.
+      await runAdd({ leagueId: activeLeagueId, teamId: myTeamId, player: { id: player.player_id, name: player.full_name, position: player.position } });
     } finally {
       setAddingId(null);
     }
