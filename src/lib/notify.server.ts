@@ -579,10 +579,11 @@ export async function notifyLeaguePickup(opts: {
     return Boolean(row && row.league_pickups === true && row.push_enabled && !inQuietHours(row, "league_pickups"));
   });
   const pushTo = await underBurstCap(wantPush, "league_pickups");
-  const message: PushMessage = { title, body, path: "/players?wire=1", group: `wire-${opts.leagueId}` };
+  const path = "/players?wire=1";
+  const message: PushMessage = { title, body, path, group: `wire-${opts.leagueId}` };
   const result = pushTo.length ? await sendPushToUsers(pushTo, { ...deliveryFor("league_pickups", message.path), subtitle: notifStyle("league_pickups", title).label, ...message }) : { sent: 0 };
   const delivered = result.sent > 0 ? new Set(pushTo) : new Set<string>();
-  await saveFeed(members.map((user_id) => ({ user_id, category: "league_pickups", title, body, path: message.path, pushed: delivered.has(user_id) })));
+  await saveFeed(members.map((user_id) => ({ user_id, category: "league_pickups", title, body, path, pushed: delivered.has(user_id) })));
 }
 
 /* ---------- Draft ---------- */
