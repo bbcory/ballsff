@@ -1732,4 +1732,5 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 - Players screen faster (the NFL feed refresh no longer holds the list; lookups run in parallel) and cleaner (position-colored photo rings, one fixed right column with projection and a round Add button, Rising pickups only when there are some, chips only for positions the league uses).
 - Power rankings know when a league started: a mid-season startup's first week is treated like week 1 (rank on rosters and projections, never mention past results); later weeks only count games played in this league.
 - Draft history "Pts for team" only counts weeks since the league started (0 right after a mid-season startup draft), not the player's whole season.
+- IR now sticks: a player put on IR stays on IR in every following week until moved (new weeks copy IR from the last lineup; weeks already created are updated when you move someone on or off IR).
 

@@ -495,11 +495,28 @@ export async function ensureLineup(leagueId: string, teamId: string, week: numbe
   const existingKeys = new Set((currentRows ?? []).map((row) => `${row.slot_type}:${row.slot_index}`));
   const rows: { lineup_id: string; league_id: string; slot_type: string; slot_index: number; player_id: string | null }[] = [];
 
+  // IR carries over: whoever was on IR in the team's last lineup stays there (if still on the
+  // roster) until the manager moves him. They're held back from the starters below.
+  const onRoster = new Map(pool.map((p) => [p.id, p]));
+  const irQueue: PlayerRow[] = [];
+  {
+    const { data: prevLu } = await db.from("lineups").select("id").eq("league_id", leagueId).eq("team_id", teamId).lt("week", week).order("week", { ascending: false }).limit(1).maybeSingle();
+    if (prevLu) {
+      const { data: prevIr } = await db.from("lineup_slots").select("player_id, slot_index").eq("lineup_id", prevLu.id).eq("slot_type", "IR").order("slot_index");
+      for (const r of prevIr ?? []) {
+        const p = r.player_id ? onRoster.get(r.player_id) : undefined;
+        if (p && !used.has(p.id)) { irQueue.push(p); used.add(p.id); }
+      }
+    }
+  }
+
   for (const def of slots) {
     for (let i = 1; i <= def.count; i++) {
       if (existingKeys.has(`${def.slot}:${i}`)) continue;
       let pick: PlayerRow | null = null;
-      if (def.slot !== "IR") {
+      if (def.slot === "IR") {
+        pick = irQueue.shift() ?? null;
+      } else {
         pick = pool.find((p) => !used.has(p.id) && slotAccepts(def.slot, p.position)) ?? null;
       }
       if (pick) used.add(pick.id);
@@ -840,6 +857,16 @@ export async function saveLineup(
   }
   await db.from("lineups").update({ updated_at: new Date().toISOString() }).eq("id", lineupId);
 
+  // IR sticks: carry IR moves into this team's later lineups that already exist (weeks not
+  // created yet copy IR from the latest lineup when they're made, in ensureLineup).
+  {
+    const wasIr = new Set((slotRows ?? []).filter((r) => r.slot_type === "IR" && r.player_id).map((r) => r.player_id as string));
+    const nowIr = new Set(assignments.filter((a) => a.playerId && slotType.get(a.slotId) === "IR").map((a) => a.playerId as string));
+    const toIr = [...nowIr].filter((id) => !wasIr.has(id));
+    const offIr = [...wasIr].filter((id) => !nowIr.has(id));
+    if (toIr.length || offIr.length) await carryIrForward(leagueId, teamId, week, toIr, offIr).catch(() => null);
+  }
+
   if (opts.override && opts.userId && moved > 0) {
     const { data: team } = await db.from("teams_v2").select("name").eq("id", teamId).maybeSingle();
     const { logLineupOverride } = await import("./transactions.server");
@@ -853,6 +880,39 @@ export async function saveLineup(
     }).catch(() => null);
   }
   return { ok: true, moved };
+}
+
+/**
+ * Apply IR moves made in `week` to the team's later, still-open lineups: a player put on IR
+ * goes to an open IR spot there; a player taken off IR goes to an open bench spot.
+ */
+async function carryIrForward(leagueId: string, teamId: string, week: number, toIr: string[], offIr: string[]) {
+  const db = await admin();
+  const { data: later } = await db.from("lineups").select("id").eq("league_id", leagueId).eq("team_id", teamId).gt("week", week).eq("status", "open");
+  for (const lu of later ?? []) {
+    const { data: rows } = await db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lu.id);
+    const list = (rows ?? []).map((r) => ({ ...r }));
+    const set = async (id: string, playerId: string | null) => {
+      await db.from("lineup_slots").update({ player_id: playerId }).eq("id", id).eq("lineup_id", lu.id);
+      const r = list.find((x) => x.id === id); if (r) r.player_id = playerId;
+    };
+    for (const pid of toIr) {
+      const where = list.find((r) => r.player_id === pid);
+      if (where?.slot_type === "IR") continue;
+      const open = list.find((r) => r.slot_type === "IR" && !r.player_id);
+      if (!open) continue;
+      if (where) await set(where.id, null);
+      await set(open.id, pid);
+    }
+    for (const pid of offIr) {
+      const where = list.find((r) => r.player_id === pid && r.slot_type === "IR");
+      if (!where) continue;
+      const bench = list.find((r) => r.slot_type === "BN" && !r.player_id);
+      if (!bench) continue; // no room: leave him on IR there rather than drop him from the lineup
+      await set(where.id, null);
+      await set(bench.id, pid);
+    }
+  }
 }
 
 /** Randomised, balanced round-robin schedule for the whole regular season. */
