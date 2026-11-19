@@ -1,5 +1,5 @@
 /**
- * War Room: the real draft read through one dynasty league.
+ * Draft Desk: the real draft read through one dynasty league.
  *
  * Same live feed as Draft Night, a different job. A dynasty manager cares
  * about where the rookies land, where they will go in the league's rookie
@@ -8,7 +8,7 @@
  * your roster, and the full pick log.
  */
 import { useMemo, useState, type ReactNode } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ChevronDown, Repeat, Tv } from "lucide-react";
 
@@ -21,10 +21,11 @@ import { FANTASY_POS, isProDraftSport, PRO_DRAFT_LABEL, rookieBoard, rookieSlotL
 import { draftLeagueContextQuery, proDraftQuery } from "@/lib/pro-draft-queries";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/war-room")({
+// Path cast: the generated route list picks this file up on the next build.
+export const Route = createFileRoute("/draft-desk" as never)({
   validateSearch: (s: Record<string, unknown>): { league?: string } => (typeof s["league"] === "string" && /^[0-9a-f-]{36}$/i.test(s["league"]) ? { league: s["league"] } : {}),
-  head: () => ({ meta: [{ title: `War Room | ${APP_NAME}` }] }),
-  component: WarRoomPage,
+  head: () => ({ meta: [{ title: `Draft Desk | ${APP_NAME}` }] }),
+  component: DraftDeskPage,
 });
 
 const TABS = ["Rookie board", "My roster", "Every pick"] as const;
@@ -34,8 +35,8 @@ function Note({ children }: { children: ReactNode }) {
   return <div className="dn-desk p-4 text-sm leading-relaxed text-muted-foreground">{children}</div>;
 }
 
-function WarRoomPage() {
-  const { league: fromUrl } = Route.useSearch();
+function DraftDeskPage() {
+  const fromUrl = (useSearch({ strict: false }) as { league?: string }).league;
   const { user, ready } = useAuth();
   const { activeLeagueId, leagues } = useActiveLeague();
   const leagueId = fromUrl ?? (leagues.find((l) => l.id === activeLeagueId && l.isDynasty)?.id ?? leagues.find((l) => l.isDynasty)?.id ?? null);
@@ -46,17 +47,17 @@ function WarRoomPage() {
   const data = draftQ.data ?? null;
 
   let body: ReactNode;
-  if (ready && !user) body = <Note>Sign in to open your league's War Room. <Link to="/login" className="font-semibold text-primary">Sign in</Link></Note>;
-  else if (!leagueId && ready) body = <Note>The War Room is for dynasty leagues. You can still follow every pick on <Link to={"/draft-night" as never} className="font-semibold text-primary">Draft Night</Link>.</Note>;
+  if (ready && !user) body = <Note>Sign in to open your league's Draft Desk. <Link to="/login" className="font-semibold text-primary">Sign in</Link></Note>;
+  else if (!leagueId && ready) body = <Note>The Draft Desk is for dynasty leagues. You can still follow every pick on <Link to={"/draft-night" as never} className="font-semibold text-primary">Draft Night</Link>.</Note>;
   else if (ctxQ.error) body = <Note>{(ctxQ.error as Error).message}</Note>;
   else if (ctx && !ctx.dynasty) body = <Note>{ctx.leagueName} is not a dynasty league, so it has no rookie draft to plan for. Every pick is on <Link to={"/draft-night" as never} className="font-semibold text-primary">Draft Night</Link>.</Note>;
   else if (ctx && !sport) body = <Note>There is no pro draft feed for this league's sport.</Note>;
-  else if (!ctx || draftQ.isLoading) body = <LoadingLine className="text-sm text-muted-foreground">Setting up the War Room…</LoadingLine>;
+  else if (!ctx || draftQ.isLoading) body = <LoadingLine className="text-sm text-muted-foreground">Setting up the Draft Desk…</LoadingLine>;
   else if (!data) body = <Note>The draft feed isn't answering right now. This screen fills in on its own when it does.</Note>;
   else body = <Room ctx={ctx} data={data} />;
 
   return (
-    <DraftScene scene="war" title="War Room" subtitle={ctx?.leagueName} fallback="/dynasty">
+    <DraftScene scene="war" title="Draft Desk" subtitle={ctx?.leagueName} fallback="/dynasty">
       {body}
     </DraftScene>
   );

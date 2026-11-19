@@ -1,5 +1,5 @@
 /**
- * Shared pieces for Draft Night (/draft-night) and the dynasty War Room (/war-room).
+ * Shared pieces for Draft Night (/draft-night) and the dynasty Draft Desk (/draft-desk).
  * Both screens paint inside their own color scope (.dn-night / .dn-war in styles.css),
  * so everything here uses the normal semantic utilities and takes the scene's colors.
  */

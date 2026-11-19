@@ -6,7 +6,7 @@
  * what it means for fantasy, who is left, and each team's haul. Works signed out.
  */
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ClipboardList, Crown } from "lucide-react";
 
@@ -18,7 +18,7 @@ import { FANTASY_POS, isProDraftSport, PRO_DRAFT_LABEL, PRO_DRAFT_SPORTS, rookie
 import { proDraftQuery } from "@/lib/pro-draft-queries";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/draft-night")({
+export const Route = createFileRoute("/draft-night" as never)({
   validateSearch: (s: Record<string, unknown>): { sport: ProDraftSport } => ({ sport: isProDraftSport(s["sport"]) ? s["sport"] : "nfl" }),
   head: () => ({
     meta: [
@@ -35,8 +35,9 @@ const TABS = ["Board", "Fantasy", "Available", "Teams"] as const;
 type Tab = (typeof TABS)[number];
 
 function DraftNightPage() {
-  const { sport } = Route.useSearch();
-  const navigate = useNavigate({ from: "/draft-night" });
+  const raw = (useSearch({ strict: false }) as { sport?: string }).sport;
+  const sport: ProDraftSport = isProDraftSport(raw) ? raw : "nfl";
+  const navigate = useNavigate();
   const q = useQuery(proDraftQuery(sport));
   const data = q.data ?? null;
   const fresh = useFreshPick(data?.draft);
@@ -48,7 +49,7 @@ function DraftNightPage() {
     <DraftScene scene="night" title="Draft Night" subtitle={data?.draft.title} fallback="/live">
       <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
         {PRO_DRAFT_SPORTS.map((s) => (
-          <button key={s} type="button" onClick={() => void navigate({ search: { sport: s }, replace: true })} className={cn("h-9 shrink-0 rounded-full border px-4 text-xs font-bold tracking-wide", s === sport ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground")}>
+          <button key={s} type="button" onClick={() => void navigate({ to: "/draft-night" as never, search: { sport: s } as never, replace: true })} className={cn("h-9 shrink-0 rounded-full border px-4 text-xs font-bold tracking-wide", s === sport ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground")}>
             {PRO_DRAFT_LABEL[s]}
           </button>
         ))}
@@ -66,10 +67,10 @@ function DraftNightPage() {
         <>
           <Stage data={data} fresh={fresh} />
           {dynastyLeague && (
-            <Link to={"/war-room" as never} search={{ league: dynastyLeague.id } as never} className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-3">
+            <Link to={"/draft-desk" as never} search={{ league: dynastyLeague.id } as never} className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-3">
               <Crown className="h-5 w-5 shrink-0 text-warning" />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold">Open your War Room</span>
+                <span className="block text-sm font-bold">Open your Draft Desk</span>
                 <span className="block truncate text-[12px] text-muted-foreground">This draft through {dynastyLeague.name}: your rookie picks, your roster, the rookie board.</span>
               </span>
             </Link>
@@ -81,7 +82,7 @@ function DraftNightPage() {
           {tab === "Teams" && <TeamsTab data={data} />}
           <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
             Picks come from ESPN's draft feed and update on their own. The percentages are our projection from the board order, each team's listed needs and the feed's best fit. They move only when a pick is made.{" "}
-            {sport !== "wnba" && <Link to="/real-mock" search={{ sport } as never} className="font-semibold text-primary">Run your own mock</Link>}
+            {sport !== "wnba" && <Link to={"/real-mock" as never} search={{ sport } as never} className="font-semibold text-primary">Run your own mock</Link>}
           </p>
         </>
       )}

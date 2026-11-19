@@ -49,14 +49,14 @@ export function DraftNightBanner({ sport }: { sport: string }) {
 }
 
 /** Dynasty league home: the league's sport is drafting its next rookie class. */
-export function WarRoomCard({ leagueId, sport }: { leagueId: string; sport: string }) {
+export function DraftDeskCard({ leagueId, sport }: { leagueId: string; sport: string }) {
   const { data } = useQuery({ ...draftPulsesQuery(), enabled: draftWindowSports().length > 0 && isProDraftSport(sport) });
   const p = (data ?? []).find((x) => x.sport === sport);
   if (!p) return null;
-  return <Strip p={p} scene="war" to="/war-room" search={{ league: leagueId }} title="War Room" />;
+  return <Strip p={p} scene="war" to="/draft-desk" search={{ league: leagueId }} title="Draft Desk" />;
 }
 
-const QUIET = /^\/(draft-night|war-room|draft|mock-room|login|signup|reset)/;
+const QUIET = /^\/(draft-night|draft-desk|draft|mock-room|login|signup|reset)/;
 const seenKey = (p: DraftPulse) => `bb-draft-night:${p.sport}:${new Date().toISOString().slice(0, 10)}`;
 
 /** One slide-in per draft per day, the first time the app sees it live. Mounted in the root. */

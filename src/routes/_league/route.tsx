@@ -252,7 +252,7 @@ function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onO
           { to: "/dynasty", label: "Rookie Class", icon: Sprout, hint: "Projected draft order and the next class", search: { tab: "rookies" } },
           { to: "/dynasty", label: "My Squad", icon: Users, hint: "Taxi squad and contracts", search: { tab: "squad" } },
           { to: "/dynasty-rankings", label: "Dynasty Ranks", icon: TrendingUp, hint: "Long-term player values" },
-          { to: "/war-room", label: "War Room", icon: Tv, hint: "The real draft through your league", search: { league: koLeague.id } },
+          { to: "/draft-desk", label: "Draft Desk", icon: Tv, hint: "The real draft through your league", search: { league: koLeague.id } },
         ],
       },
       ...sections.map((sec) => (sec.label === "Draft" ? { ...sec, items: sec.items.filter((i) => !moved.has(i.to)) } : sec)),
