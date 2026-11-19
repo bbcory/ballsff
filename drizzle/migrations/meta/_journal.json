@@ -1856,6 +1856,13 @@
       "when": 1794980375457,
       "tag": "0263_daily_taxi_contracts",
       "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1794980376457,
+      "tag": "0264_daily_expansion",
+      "breakpoints": true
     }
   ]
 }

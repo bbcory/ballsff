@@ -1053,6 +1053,8 @@ export async function startHoopsRookieDraft(leagueId: string, userId: string, se
   const b = await leagueBundle(leagueId);
   if (!b.isDynasty) throw new Error("Rookie drafts are for dynasty leagues.");
   if (b.state.status !== "active") throw new Error("Finish the current draft first.");
+  const { data: openExp } = await b.conn.from("league_expansions").select("id").eq("league_id", leagueId).in("status", ["protect", "draft"]).maybeSingle();
+  if (openExp) throw new Error("Finish the expansion draft first.");
   await ensureHoopsPicks(b);
   const { dailyRookieOrderFor } = await import("./hoops-dynasty.server");
   const ctx = await dailyRookieOrderFor(leagueId);

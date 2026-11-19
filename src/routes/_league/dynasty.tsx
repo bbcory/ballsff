@@ -679,9 +679,9 @@ function ContractRow({
 
 /* ---------------- Daily sports (basketball, hockey, baseball, college) ---------------- */
 
-const DAILY_TABS = ["Rankings", "Teams", "Picks", "Rookies", "My squad"] as const;
+const DAILY_TABS = ["Rankings", "Teams", "Picks", "Rookies", "My squad", "Expansion"] as const;
 type DailyTab = (typeof DAILY_TABS)[number];
-const DAILY_TAB_FROM_URL: Record<string, DailyTab> = { teams: "Teams", picks: "Picks", rookies: "Rookies", rankings: "Rankings", squad: "My squad" };
+const DAILY_TAB_FROM_URL: Record<string, DailyTab> = { teams: "Teams", picks: "Picks", rookies: "Rookies", rankings: "Rankings", squad: "My squad", expansion: "Expansion" };
 
 /**
  * Dynasty HQ for daily-sport leagues: the same screens as football (team windows
@@ -826,6 +826,7 @@ function DailyDynastyPage() {
           onDone={() => void qc.invalidateQueries({ queryKey: ["engine", "dynasty-daily"] })}
         />
       )}
+      {tab === "Expansion" && <ExpansionPanel leagueId={leagueId} isCommish={isCommish} daily />}
       {tab === "Rankings" && (
         <div className="space-y-3">
           <DynastyReportCard leagueId={leagueId} />

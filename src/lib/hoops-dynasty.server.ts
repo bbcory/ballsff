@@ -57,7 +57,7 @@ export async function dailyRookieOrderFor(leagueId: string) {
   const nextClass = Number(b.state.season) + 1;
   const { dailyRookieOrder } = await import("./hoops-dynasty");
   const manual = Array.isArray(b.dynastyJson["dailyManualOrder"]) ? (b.dynastyJson["dailyManualOrder"] as string[]) : null;
-  const { order, note } = dailyRookieOrder({
+  const { order: rawOrder, note } = dailyRookieOrder({
     mode: b.dynasty.orderRule as RookieOrderRule,
     standingsBestFirst: best,
     playoffIds,
@@ -68,6 +68,23 @@ export async function dailyRookieOrderFor(leagueId: string) {
     lottery: { seed: `${leagueId}:${nextClass}`, topWeight: b.dynasty.lotteryWeight },
     manual,
   });
+  // Expansion teams finished this offseason join the class under the commissioner's entry rule.
+  const { data: expansion } = await b.conn
+    .from("league_expansions")
+    .select("new_team_ids, rookie_entry")
+    .eq("league_id", leagueId)
+    .eq("season", Number(b.state.season))
+    .eq("status", "complete")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const expansionIds = ((expansion?.new_team_ids as string[] | undefined) ?? []).filter((id) => b.teams.some((t) => t.id === id));
+  const { insertExpansionTeams } = await import("./expansion");
+  const known = rawOrder.filter((id) => !expansionIds.includes(id));
+  const rest = b.teams.map((t) => t.id).filter((id) => !known.includes(id) && !expansionIds.includes(id));
+  const order = expansionIds.length
+    ? insertExpansionTeams([...known, ...rest], expansionIds, field, (expansion?.rookie_entry as "lottery" | "reverse") ?? "lottery")
+    : rawOrder;
   const seasonOver = Boolean(championId) || (field < 2 && standings.week >= Number(b.state.weeks) && Boolean(b.state.season_start) && new Date() > new Date(Date.parse(`${b.state.season_start}T00:00:00Z`) + Number(b.state.weeks) * 7 * 86400_000));
   const today = new Date().toISOString().slice(0, 10);
   const stage: OffseasonStage =
