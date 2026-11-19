@@ -107,3 +107,20 @@ describe("dynasty age", () => {
     expect(dynastyAgeMultiplier("WR", 22)).toBeGreaterThan(1);
   });
 });
+
+describe("market says the role is gone", () => {
+  const qbGames = [6, 7, 8, 9].map((week) => ({ week, stats: { pass_att: 34, pass_cmp: 22, pass_yd: 260, pass_td: 2, rush_att: 4, rush_yd: 20 } }));
+  const ctx = (o: Partial<GameContext> = {}): GameContext => ({ matchupRatio: null, impliedTotal: null, spread: null, windMph: null, precipPct: null, dome: false, bye: false, injuryStatus: "", ...o });
+  it("a QB who started recently but is the backup again follows the market, not 40% of a starter", () => {
+    const starter = projectPlayerWeek({ position: "QB", priorPoints: 17, observed: qbGames, throughWeek: 10, context: ctx() });
+    const benched = projectPlayerWeek({ position: "QB", priorPoints: 17, observed: qbGames, throughWeek: 10, anchorPoints: 1, context: ctx() });
+    expect(starter.points).toBeGreaterThan(12);
+    expect(benched.points).toBeLessThan(2.5);
+  });
+  it("a normal market disagreement still blends", () => {
+    const ours = projectPlayerWeek({ position: "QB", priorPoints: 17, observed: qbGames, throughWeek: 10, context: ctx() });
+    const blended = projectPlayerWeek({ position: "QB", priorPoints: 17, observed: qbGames, throughWeek: 10, anchorPoints: ours.points * 0.8, context: ctx() });
+    expect(blended.points).toBeGreaterThan(ours.points * 0.75);
+    expect(blended.points).toBeLessThan(ours.points);
+  });
+});

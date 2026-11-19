@@ -53,6 +53,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { isDailySport } from "@/lib/fantasy-sports";
 import { HoopsTonight } from "@/components/league/hoops-planner";
+import { DailyDynastyHomeCard } from "@/components/dynasty/daily-dynasty-card";
 import { LoadingLine } from "@/components/loading";
 
 
@@ -120,6 +121,7 @@ function FootballDashboard() {
       {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       {activeLeague?.isDynasty && !isDailySport(sport) && <DynastyHomeCard leagueId={activeLeagueId} />}
+      {activeLeague?.isDynasty && isDailySport(sport) && <DailyDynastyHomeCard leagueId={activeLeagueId} />}
       <TradeOffersStrip leagueId={activeLeagueId} />
       <SeasonFinaleCard />
       <ChampionBanner />

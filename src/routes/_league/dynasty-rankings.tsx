@@ -23,15 +23,22 @@ export const Route = createFileRoute("/_league/dynasty-rankings")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { sport?: "nfl" | "nba" | "nhl" | "mlb" } =>
+    s["sport"] === "nba" || s["sport"] === "nhl" || s["sport"] === "mlb" || s["sport"] === "nfl" ? { sport: s["sport"] } : {},
   component: DynastyRankingsPage,
 });
 
+type RankSport = "nfl" | "nba" | "nhl" | "mlb";
+
 function DynastyRankingsPage() {
   const fn = useServerFn(getDynastyRankings);
-  const [sport, setSport] = useState<"nfl" | "nba" | "nhl" | "mlb">("nfl");
+  const { activeLeagueId, activeLeague } = useActiveLeague();
+  const search = Route.useSearch();
+  // Opens on the league's own sport (or ?sport=) instead of always football.
+  const leagueSport = activeLeague?.sport;
+  const [sport, setSport] = useState<RankSport>(() => search.sport ?? (leagueSport === "nba" || leagueSport === "nhl" || leagueSport === "mlb" ? leagueSport : "nfl"));
   const [sf, setSf] = useState(false);
   const [pos, setPos] = useState("ALL");
-  const { activeLeagueId } = useActiveLeague();
   const { isSiteAdmin } = useAuth();
   const qc = useQueryClient();
   const adjustFn = useServerFn(setDynastyAdjust);

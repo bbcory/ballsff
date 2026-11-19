@@ -315,9 +315,14 @@ export interface TeamPlan { advice: string; sell: PlanMove[]; buy: PlanMove[] }
  * teams are the likeliest sellers. Only players worth a starter's value
  * (minValue) are named.
  */
-export function windowPlans(teams: { teamId: string; window: Window; players: PlanPlayer[] }[], minValue = 2500): Map<string, TeamPlan> {
+export function windowPlans(
+  teams: { teamId: string; window: Window; players: PlanPlayer[] }[],
+  minValue = 2500,
+  /** Other sports pass their own "past prime" test (football's SELL_AGE by default). */
+  isPastPrime: (position: string, age: number | null | undefined) => boolean = pastPrime,
+): Map<string, TeamPlan> {
   const sellersOf = (t: { teamId: string; players: PlanPlayer[] }) =>
-    t.players.filter((p) => p.value >= minValue && pastPrime(p.position, p.age)).sort((a, b) => b.value - a.value).map((p) => ({ ...p, teamId: t.teamId }));
+    t.players.filter((p) => p.value >= minValue && isPastPrime(p.position, p.age)).sort((a, b) => b.value - a.value).map((p) => ({ ...p, teamId: t.teamId }));
   const market = teams.filter((t) => t.window === "rebuild" || t.window === "retool").flatMap(sellersOf).sort((a, b) => b.value - a.value);
   const out = new Map<string, TeamPlan>();
   for (const t of teams) {

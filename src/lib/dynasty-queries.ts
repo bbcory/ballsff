@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDynastyOverview, getDynastyRankings, getDynastyReport, getRookieBoard, getRookieScouting } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getRookieBoard, getRookieScouting } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -38,4 +38,20 @@ export const dynastyReportQuery = (leagueId: string | null) =>
     queryFn: () => getDynastyReport({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 10 * 60_000,
+  });
+
+export const dailyDynastyOverviewQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "dynasty-daily", leagueId],
+    queryFn: () => getDailyDynastyOverview({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 60_000,
+  });
+
+export const dailyRookieBoardQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "dynasty-daily-rookies", leagueId],
+    queryFn: () => getDailyRookieBoard({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 5 * 60_000,
   });

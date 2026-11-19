@@ -291,3 +291,85 @@ export async function startSeason(leagueId: string) {
   await lineup.fillStartersAfterDraft(leagueId, (teams ?? []).map((t: any) => t.id as string), week).catch(() => null);
   return { ok: true };
 }
+
+/** Rookie-draft picks in the daily pick log are numbered 10,000 × (season − 2025) + pick. */
+export function dailyDraftClass(overall: number, startupSeason: number) {
+  return overall < 10_000 ? startupSeason : 2025 + Math.floor(overall / 10_000) + 1;
+}
+
+/**
+ * Daily sports (basketball, hockey, baseball, college): save a finished season to
+ * History before the next one wipes the live schedule — games (with playoffs), team
+ * names and managers, that season's draft and its trades. Same tables and team
+ * numbers as football, so History, GOAT Ladder and rivalries read it unchanged.
+ * Safe to repeat: a season that already has games in History is left alone.
+ */
+export async function archiveDailySeason(leagueId: string, season: number) {
+  const db = await admin();
+  const { data: have } = await db.from("league_history_matchups").select("id").eq("league_id", leagueId).eq("season", season).limit(1);
+  if (have?.length) return { skipped: true as const, games: 0, picks: 0, trades: 0 };
+  const { teams, number } = await teamNumbers(leagueId);
+  if (teams.length < 2) throw new Error("This league has no teams to save.");
+  const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  const sport = String(lg?.sport ?? "nba");
+  const { hoopsLoreGames } = await import("./hoops.server");
+  const lore = await hoopsLoreGames(leagueId);
+  if (lore.season !== season) throw new Error(`The live schedule is season ${lore.season}, not ${season}.`);
+  await saveFranchises(leagueId, season);
+
+  const games = lore.games.flatMap((g) => {
+    const hn = number.get(g.home), an = number.get(g.away);
+    if (!hn || !an || (g.homePts === 0 && g.awayPts === 0)) return [];
+    return [{ league_id: leagueId, season, week: g.week, home_espn_id: hn, away_espn_id: an, home_pts: g.homePts, away_pts: g.awayPts, is_playoff: g.playoff }];
+  });
+
+  const players = async (ids: string[]) => {
+    const out = new Map<string, { name: string; pos: string }>();
+    for (const part of chunks([...new Set(ids)])) {
+      const { data } = await db.from("fantasy_players").select("id, full_name, positions").eq("sport", sport).in("id", part);
+      for (const p of data ?? []) out.set(String(p.id), { name: p.full_name, pos: Array.isArray(p.positions) ? p.positions.join("/") : "" });
+    }
+    return out;
+  };
+
+  // The draft this season was played with: the startup in the first season, a rookie class after that.
+  let pickRows: any[] = [];
+  const { data: priorDrafts } = await db.from("league_history_drafts").select("season").eq("league_id", leagueId).limit(1);
+  const { data: log } = await db.from("hoops_picks").select("overall, team_id, player_id").eq("league_id", leagueId).order("overall");
+  const startupSeason = priorDrafts?.length ? -1 : season;
+  const mine = ((log ?? []) as { overall: number; team_id: string; player_id: string }[]).filter((p) => dailyDraftClass(p.overall, startupSeason) === season);
+  if (mine.length) {
+    const info = await players(mine.map((p) => p.player_id));
+    const perRound = Math.max(1, teams.length);
+    pickRows = mine.flatMap((p, i) => {
+      const n = number.get(p.team_id), x = info.get(p.player_id);
+      return n && x ? [{ league_id: leagueId, season, overall_pick: i + 1, round: Math.floor(i / perRound) + 1, espn_team_id: n, player_espn_id: p.player_id, player_name: x.name, position: x.pos, keeper: false }] : [];
+    });
+  }
+
+  // Trades this season (daily-sport trades live in league_trades too).
+  // Only trades since this season's draft (the live table holds every season).
+  const { data: hl } = await db.from("hoops_leagues").select("season_start").eq("league_id", leagueId).maybeSingle();
+  let tq = db.from("league_trades").select("id, from_team_id, to_team_id, effective_week, created_at, league_trade_items(player_id, to_team_id)").eq("league_id", leagueId).in("status", ["executed", "accepted"]);
+  const { data: prevSeason } = await db.from("league_history_matchups").select("season").eq("league_id", leagueId).lt("season", season).limit(1);
+  if (prevSeason?.length && hl?.season_start) tq = tq.gte("created_at", new Date(Date.parse(`${hl.season_start}T00:00:00Z`) - 60 * 86400_000).toISOString());
+  const { data: trades } = await tq;
+  const tInfo = await players((trades ?? []).flatMap((t: any) => (t.league_trade_items ?? []).map((i: any) => i.player_id).filter(Boolean)));
+  const tradeRows = (trades ?? []).flatMap((t: any) => {
+    const a = number.get(t.from_team_id), b = number.get(t.to_team_id);
+    const gets = (team: string) => (t.league_trade_items ?? []).filter((i: any) => i.player_id && i.to_team_id === team && tInfo.has(String(i.player_id))).map((i: any) => ({ id: String(i.player_id), name: tInfo.get(String(i.player_id))!.name, pos: tInfo.get(String(i.player_id))!.pos }));
+    const ag = gets(t.from_team_id), bg = gets(t.to_team_id);
+    if (!a || !b || (!ag.length && !bg.length)) return [];
+    return [{ league_id: leagueId, season, week: Number(t.effective_week ?? 1) || 1, team_a: a, team_b: b, a_gets: ag, b_gets: bg }];
+  });
+
+  // Games last: they mark the season as saved.
+  if (pickRows.length) {
+    const { data: hasDraft } = await db.from("league_history_drafts").select("overall_pick").eq("league_id", leagueId).eq("season", season).limit(1);
+    if (!hasDraft?.length) await insertAll(db, "league_history_drafts", pickRows, "league_id,season,overall_pick");
+  }
+  await db.from("league_history_trades").delete().eq("league_id", leagueId).eq("season", season);
+  await insertAll(db, "league_history_trades", tradeRows);
+  await insertAll(db, "league_history_matchups", games, "league_id,season,week,home_espn_id");
+  return { skipped: false as const, games: games.length, picks: pickRows.length, trades: tradeRows.length };
+}

@@ -346,15 +346,21 @@ async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport
       playoffShare: 0,
     };
   };
-  const side = (teamId: string, ids: string[]): TradeSideTotals => {
+  // Dynasty rookie picks: the value of the rookie expected at that slot, on the same
+  // board scale as the players (Dynasty HQ shows the same numbers). They used to count as nothing.
+  const pickRaw = dynasty && ((data.picksA ?? []).length || (data.picksB ?? []).length)
+    ? await (await import("./hoops-dynasty.server")).dailyPickValues(data.leagueId).catch(() => new Map<string, number>())
+    : new Map<string, number>();
+  const pickPts = (id: string) => round1(toTradePoints(pickRaw.get(id) ?? 0, nbaMax));
+  const side = (teamId: string, ids: string[], picks: string[]): TradeSideTotals => {
     const players = ids.map(describe).filter((player): player is TradePlayerValue => Boolean(player));
-    const total = round1(players.reduce((sum, player) => sum + player.vor, 0));
+    const total = round1(players.reduce((sum, player) => sum + player.vor, 0) + picks.reduce((n, id) => n + pickPts(id), 0));
     return { teamId, teamName: nameOf(teamId), league: total, market: total, legacy: total, blended: total, players };
   };
-  const a = side(data.teamAId, data.sendA);
-  const b = side(data.teamBId, data.sendB);
+  const a = side(data.teamAId, data.sendA, data.picksA ?? []);
+  const b = side(data.teamBId, data.sendB, data.picksB ?? []);
   // Same package math and verdict as every other calculator.
-  const deal = readDeal(a.players.map((p) => p.vor), b.players.map((p) => p.vor));
+  const deal = readDeal([...a.players.map((p) => p.vor), ...(data.picksA ?? []).map(pickPts)], [...b.players.map((p) => p.vor), ...(data.picksB ?? []).map(pickPts)]);
   a.blended = deal.sentA;
   b.blended = deal.sentB;
   const { gap, verdict, favors } = deal;
