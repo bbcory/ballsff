@@ -40,6 +40,7 @@ import { SeasonFinalePrompt } from "@/components/finale/finale-banner";
 import { BracketPrompt } from "@/components/brackets/brackets-promo";
 import { ActiveLeagueProvider } from "@/lib/active-league";
 import { DraftJoinWatcher } from "@/components/draft/draft-join-watcher";
+import { DraftNightPrompt } from "@/components/draft-night/draft-prompts";
 import { GiftBoxPopup } from "@/components/cards/gift-box-popup";
 import { LaunchPopup } from "@/components/launch/launch-popup";
 import { NotificationBanner } from "@/components/notifications/notification-banner";
@@ -149,6 +150,7 @@ function RootComponent() {
         <LaunchReset />
         <StaleAppReload />
         <DraftJoinWatcher />
+        <DraftNightPrompt />
         <GiftBoxPopup />
         <LaunchPopup />
         <NotificationBanner />

@@ -54,6 +54,7 @@ import { Badge } from "@/components/ui/badge";
 import { isDailySport } from "@/lib/fantasy-sports";
 import { HoopsTonight } from "@/components/league/hoops-planner";
 import { DailyDynastyHomeCard } from "@/components/dynasty/daily-dynasty-card";
+import { WarRoomCard } from "@/components/draft-night/draft-prompts";
 import { LoadingLine } from "@/components/loading";
 
 
@@ -120,6 +121,7 @@ function FootballDashboard() {
       {!activeLeague?.isKnockout && <EngineHero />}
       {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
+      {activeLeague?.isDynasty && activeLeagueId && <WarRoomCard leagueId={activeLeagueId} sport={sport} />}
       {activeLeague?.isDynasty && !isDailySport(sport) && <DynastyHomeCard leagueId={activeLeagueId} />}
       {activeLeague?.isDynasty && isDailySport(sport) && <DailyDynastyHomeCard leagueId={activeLeagueId} />}
       <TradeOffersStrip leagueId={activeLeagueId} />

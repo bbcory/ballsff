@@ -2748,3 +2748,107 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 [data-sonner-toast][data-type="warning"] [data-icon] { background: color-mix(in oklab, var(--warning) 16%, transparent); color: var(--warning); }
 [data-sonner-toast][data-type="success"] { box-shadow: inset 0 1px 0 color-mix(in oklab, var(--success) 45%, transparent), 0 16px 40px -14px rgba(0,0,0,0.75) !important; }
 [data-sonner-toast][data-type="error"] { box-shadow: inset 0 1px 0 color-mix(in oklab, var(--destructive) 50%, transparent), 0 16px 40px -14px rgba(0,0,0,0.75) !important; }
+
+/* ---------------- Draft Night (real pro drafts) + War Room (dynasty lens) ----------------
+   Both screens re-point the semantic tokens inside their own scope, so every utility
+   (bg-surface, text-muted-foreground, border-border, text-primary …) takes the scene's
+   colors. Draft Night = broadcast stage (midnight blue, ice light). War Room = scouting
+   desk (dark green felt, brass). Neither follows the app theme on purpose. */
+.dn-night {
+  --background: oklch(0.13 0.035 264);
+  --foreground: oklch(0.97 0.008 250);
+  --card: oklch(0.18 0.04 264);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.18 0.04 264);
+  --popover-foreground: var(--foreground);
+  --surface: oklch(0.18 0.04 264);
+  --surface-2: oklch(0.23 0.045 264);
+  --muted: oklch(0.23 0.04 264);
+  --muted-foreground: oklch(0.74 0.035 255);
+  --border: oklch(0.31 0.05 264);
+  --input: oklch(0.31 0.05 264);
+  --primary: oklch(0.87 0.12 212);
+  --primary-foreground: oklch(0.15 0.04 264);
+  --accent: oklch(0.27 0.06 264);
+  --accent-foreground: var(--foreground);
+  --ring: var(--primary);
+  --success: oklch(0.8 0.17 155);
+  --warning: oklch(0.84 0.15 85);
+  --destructive: oklch(0.68 0.21 22);
+  --dn-glow: oklch(0.87 0.12 212);
+  background: var(--background);
+  color: var(--foreground);
+}
+.dn-war {
+  --background: oklch(0.15 0.018 160);
+  --foreground: oklch(0.95 0.02 95);
+  --card: oklch(0.19 0.02 160);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.19 0.02 160);
+  --popover-foreground: var(--foreground);
+  --surface: oklch(0.19 0.02 160);
+  --surface-2: oklch(0.235 0.022 160);
+  --muted: oklch(0.235 0.02 160);
+  --muted-foreground: oklch(0.72 0.03 110);
+  --border: oklch(0.32 0.03 150);
+  --input: oklch(0.32 0.03 150);
+  --primary: oklch(0.82 0.13 85);
+  --primary-foreground: oklch(0.17 0.02 160);
+  --dynasty: oklch(0.82 0.13 85);
+  --accent: oklch(0.27 0.03 160);
+  --accent-foreground: var(--foreground);
+  --ring: var(--primary);
+  --success: oklch(0.8 0.16 150);
+  --warning: oklch(0.82 0.14 70);
+  --destructive: oklch(0.7 0.19 25);
+  --dn-glow: oklch(0.82 0.13 85);
+  background: var(--background);
+  color: var(--foreground);
+}
+/* The stage: a spotlight from above and a slow beam across it. */
+.dn-stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid color-mix(in oklab, var(--dn-glow) 34%, var(--border));
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 78% at 50% -18%, color-mix(in oklab, var(--dn-glow) 30%, transparent), transparent 62%),
+    linear-gradient(180deg, var(--surface-2), var(--surface) 55%, var(--background));
+  box-shadow: 0 24px 60px -28px color-mix(in oklab, var(--dn-glow) 55%, transparent), inset 0 1px 0 color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.dn-stage::before {
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 44%, color-mix(in oklab, var(--dn-glow) 13%, transparent) 50%, transparent 56%);
+  animation: dn-beam 7s ease-in-out infinite;
+  pointer-events: none;
+}
+.dn-stage[data-live="false"]::before { animation: none; opacity: .5; }
+@keyframes dn-beam { 0%, 100% { transform: translateX(-22%); } 50% { transform: translateX(22%); } }
+/* War Room desk: ruled paper lines instead of a beam. */
+.dn-desk {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, color-mix(in oklab, var(--foreground) 5%, transparent) 27px 28px),
+    var(--surface);
+}
+.dn-num { font-family: var(--font-display); line-height: .82; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.dn-stencil { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .18em; font-size: 10px; font-weight: 700; }
+.dn-live-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--destructive); box-shadow: 0 0 0 0 color-mix(in oklab, var(--destructive) 70%, transparent); animation: dn-ping 1.6s ease-out infinite; }
+@keyframes dn-ping { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--destructive) 70%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.dn-bar { height: 6px; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 10%, transparent); overflow: hidden; }
+.dn-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in oklab, var(--dn-glow) 60%, transparent), var(--dn-glow)); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+/* "The pick is in": card drops in, name wipes up. */
+.dn-reveal { animation: dn-drop .7s cubic-bezier(.2, .9, .25, 1.15) both; }
+.dn-reveal-name { animation: dn-wipe .65s .35s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes dn-drop { from { opacity: 0; transform: translateY(-18px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes dn-wipe { from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(10px); } to { opacity: 1; clip-path: inset(0); transform: none; } }
+.dn-row-new { animation: dn-flash 2.4s ease-out both; }
+@keyframes dn-flash { 0% { background: color-mix(in oklab, var(--dn-glow) 34%, transparent); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .dn-stage::before, .dn-live-dot, .dn-reveal, .dn-reveal-name, .dn-row-new { animation: none; }
+}

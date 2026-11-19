@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Draft Night: the real NFL, NBA, NHL, MLB and WNBA drafts pick by pick, with who's most likely to go next, the fantasy read on every landing spot, and a War Room for dynasty leagues that lines the class up with your rookie picks and your roster | /draft-night",
   "Basketball, hockey and baseball dynasty now match football: taxi squads and contracts in My Squad, Now vs Future team rankings with a weekly dynasty report (plus a Monday push), dynasty notes in power rankings, dynasty mock drafts off each sport's dynasty rankings, and expansion drafts after the playoffs | /dynasty",
   "Dynasty HQ for basketball, hockey and baseball leagues: team windows with buy/sell plans, every rookie pick with its value and projected slot, the rookie order and class, and a rookie draft the commissioner starts after the playoffs | /dynasty",
   "Team needs in the trade block: pick QB, RB, WR or TE and see who's weakest there, with every team's other position ranks and a fit line when your strength matches their hole | /trades?tab=needs",
