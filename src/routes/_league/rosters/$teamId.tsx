@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 
@@ -25,6 +25,10 @@ export const Route = createFileRoute("/_league/rosters/$teamId")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // Every team now opens in the My Team view (read-only for other teams), so it looks exactly like yours.
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/roster", search: { team: params.teamId } });
+  },
   component: TeamPage,
 });
 

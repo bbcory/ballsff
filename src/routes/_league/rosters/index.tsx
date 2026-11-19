@@ -67,8 +67,8 @@ function RostersPage() {
           return (
             <Link
               key={team.id}
-              to="/rosters/$teamId"
-              params={{ teamId: team.id }}
+              to="/roster"
+              search={{ team: team.id }}
               className={`panel group p-4 transition-colors hover:border-primary/60 ${mine ? MINE_ROW : ""}`}
             >
               <div className="flex items-start justify-between gap-3">

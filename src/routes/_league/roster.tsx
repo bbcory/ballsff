@@ -6,7 +6,7 @@ import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { askConfirm } from "@/components/confirm-host";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { TeamLogo } from "@/components/league/identity";
@@ -83,6 +83,8 @@ export const Route = createFileRoute("/_league/roster")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // ?team=<id> opens any team in the league in this same view (read-only unless it's yours).
+  validateSearch: (s: Record<string, unknown>): { team?: string } => (typeof s["team"] === "string" && /^[0-9a-f-]{36}$/i.test(s["team"]) ? { team: s["team"] } : {}),
   // Start loading the lineup the moment the tab is touched (intent preload).
   loader: ({ context }) => {
     if (typeof window === "undefined") return;
@@ -144,10 +146,17 @@ function MyTeamPage() {
   const isCommish = role === "commissioner" || role === "co_commissioner";
   const leagueTeams = bundle.data?.teams ?? [];
   const myTeamId = bundle.data?.myTeamId ?? open.data?.teamId ?? snapshot?.teamId ?? null;
-  const [pickedTeamId, setPickedTeamId] = useState<string | null>(null);
+  const urlTeam = Route.useSearch().team ?? null;
+  const [pickedTeamId, setPickedTeamId] = useState<string | null>(urlTeam);
+  useEffect(() => { if (urlTeam) { setPickedTeamId(urlTeam); setCommishEdit(false); } }, [urlTeam]);
+  // Commissioner editing (from Commissioner tools) vs just looking at another team.
+  const [commishEdit, setCommishEdit] = useState(false);
   const [override, setOverride] = useState(false);
   const teamId = pickedTeamId ?? myTeamId ?? (isCommish ? leagueTeams[0]?.id ?? null : null);
-  const editingOther = Boolean(teamId && myTeamId && teamId !== myTeamId);
+  const editingOther = Boolean(teamId && myTeamId && teamId !== myTeamId && isCommish && commishEdit);
+  /** Someone else's team, opened to look: same screen, nothing editable, taps open the player card. */
+  const viewOnly = Boolean(teamId && teamId !== myTeamId && !(isCommish && (commishEdit || !myTeamId)));
+  const lookAt = (id: string) => { setPickedTeamId(id); setCommishEdit(false); setPickedWeek(null); };
   const [pickedWeek, setPickedWeek] = useState<number | null>(null);
   const currentWeek = info.data?.week ?? open.data?.week ?? snapshot?.week ?? null;
   const week = pickedWeek ?? currentWeek;
@@ -155,7 +164,7 @@ function MyTeamPage() {
   const firstWeek = info.data?.first ?? 1;
   const [teamEditOpen, setTeamEditOpen] = useState(false);
   const editableTeam = (leagueTeams.find((t) => t.id === teamId) ?? null) as EditableTeam | null;
-  const canEditTeam = Boolean(editableTeam && (teamId === myTeamId || isCommish));
+  const canEditTeam = Boolean(editableTeam && !viewOnly && (teamId === myTeamId || isCommish));
 
   // The one-trip open request fills the default view; only extra views fetch on their own.
   const twOptions = teamWeekQuery(activeLeagueId, teamId, week);
@@ -520,9 +529,16 @@ function MyTeamPage() {
               )}
             </div>
             <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-              {editingOther ? <span className="font-semibold text-primary">Editing as commissioner</span> : editableTeam?.slogan || activeLeague?.name || "Your lineup"}
+              {editingOther ? <span className="font-semibold text-primary">Editing as commissioner</span> : viewOnly ? <span className="font-semibold text-primary">Viewing only · {(leagueTeams.findIndex((t) => t.id === teamId) + 1)} of {leagueTeams.length}</span> : editableTeam?.slogan || activeLeague?.name || "Your lineup"}
             </p>
           </div>
+          {leagueTeams.length > 1 && (
+            <TeamFlipper teams={leagueTeams} teamId={teamId} myTeamId={myTeamId} onPick={async (id) => {
+              // Unsaved lineup changes: ask before flipping away.
+              if (dirty && !(await askConfirm({ title: "Leave without saving?", description: "Your lineup changes haven't been saved.", confirmLabel: "Leave", cancelLabel: "Stay", destructive: true }))) return;
+              if (id === myTeamId) { setPickedTeamId(myTeamId); setCommishEdit(false); setPickedWeek(null); } else lookAt(id);
+            }} />
+          )}
           {data && (
             <ShareButton
               size="sm"
@@ -564,7 +580,7 @@ function MyTeamPage() {
                   <DropdownMenuSubTrigger><Users />Edit a roster: <span className="ml-1 truncate font-semibold">{editableTeam?.name ?? "—"}</span></DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="max-h-[60dvh] w-56 overflow-y-auto">
                     {leagueTeams.map((t) => (
-                      <DropdownMenuItem key={t.id} onSelect={() => setPickedTeamId(t.id)} className={t.id === teamId ? "font-semibold text-primary" : ""}>
+                      <DropdownMenuItem key={t.id} onSelect={() => { setPickedTeamId(t.id); setCommishEdit(true); }} className={t.id === teamId ? "font-semibold text-primary" : ""}>
                         {t.name}{t.id === myTeamId ? " (you)" : ""}
                       </DropdownMenuItem>
                     ))}
@@ -573,7 +589,7 @@ function MyTeamPage() {
                 <DropdownMenuCheckboxItem checked={override} onCheckedChange={(checked) => setOverride(checked === true)} onSelect={(event) => event.preventDefault()}>
                   <LockKeyhole />Override {startWord(sport)} locks
                 </DropdownMenuCheckboxItem>
-                {editingOther ? <DropdownMenuItem onSelect={() => setPickedTeamId(myTeamId ?? "")}><Users />Return to my team</DropdownMenuItem> : null}
+                {editingOther ? <DropdownMenuItem onSelect={() => { setPickedTeamId(myTeamId ?? ""); setCommishEdit(false); }}><Users />Return to my team</DropdownMenuItem> : null}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -631,6 +647,12 @@ function MyTeamPage() {
           <p className="mx-3 mt-2 rounded-lg border border-success/40 bg-success/10 px-2.5 py-1.5 text-[11px]">Perfect lineup this week — nobody on your bench outscored a starter.</p>
         ) : null}
 
+        {viewOnly ? (
+          <div className="flex items-center gap-2 px-3 py-2">
+            <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={() => { setPickedTeamId(myTeamId); setPickedWeek(null); }} disabled={!myTeamId}><Users className="mr-1 h-3.5 w-3.5" />Back to my team</Button>
+            <Button size="sm" className="h-8 flex-1 text-xs" asChild><Link to="/trades" search={{ tab: "build", with: teamId ?? undefined } as never}><ArrowLeftRight className="mr-1 h-3.5 w-3.5" />Propose trade</Link></Button>
+          </div>
+        ) : (
         <div className="flex items-center gap-2 px-3 py-2">
           <Button variant="outline" size="sm" className="h-8 w-8 shrink-0 p-0" asChild aria-label="Add player"><Link to="/players"><Plus className="h-4 w-4" /></Link></Button>
           {bestBall ? (
@@ -647,7 +669,10 @@ function MyTeamPage() {
           )}
           <Link to="/lab/start-sit" search={{ ids: undefined }} className="shrink-0 px-1 text-[11px] font-semibold text-lab">Start/sit ›</Link>
         </div>
-        {bestBall ? (
+        )}
+        {viewOnly ? (
+          <p className="px-3 pb-1 text-[10px] text-muted-foreground">Looking only. Tap a player for his card, or use the arrows to flip through every team.</p>
+        ) : bestBall ? (
           <p className="mx-3 mb-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1.5 text-[11px]">Best ball league: your highest scorers start automatically every {sport === "nfl" || sport === "ncaaf" ? "week" : "day"}. No lineup to set{sport !== "nfl" ? " — IR is the only spot you manage" : ""}.</p>
         ) : weeklyLock ? (
           <p className="mx-3 mb-1 rounded-md border border-border bg-surface-2 px-2 py-1.5 text-[11px]">Weekly lineups: set once for the week (Mon–Sun). It locks at the week's first game and unlocks Monday. Best lineup ranks players by their projected points for the whole week, so two-start {sport === "nhl" ? "goalies" : sport === "mlb" ? "pitchers" : "players"} count for more.</p>
@@ -684,7 +709,7 @@ function MyTeamPage() {
       ) : null}
 
       {weekPlanner && hoopsView === "week" && teamId && week && activeLeagueId ? (
-        <HoopsWeekGrid leagueId={activeLeagueId} teamId={teamId} week={week} canEdit={teamId === myTeamId || isCommish} />
+        <HoopsWeekGrid leagueId={activeLeagueId} teamId={teamId} week={week} canEdit={!viewOnly && (teamId === myTeamId || isCommish)} />
       ) : loadingFirst ? (
         <MyTeamSkeleton rowsOnly />
       ) : (
@@ -702,7 +727,7 @@ function MyTeamPage() {
           >
             {starters.map((s) => {
               const p = occupant(s.slotId);
-              return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
+              return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => (viewOnly ? (p ? openPlayer(p.id) : undefined) : setSheet({ kind: "slot", id: s.slotId }))} /></li>;
             })}
           </RowGroup>
 
@@ -710,7 +735,7 @@ function MyTeamPage() {
             <Collapsible title={`Bench · ${bench.filter((s) => draft[s.slotId]).length}`}>
               {bench.map((s) => {
                 const p = occupant(s.slotId);
-                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
+                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => (viewOnly ? (p ? openPlayer(p.id) : undefined) : setSheet({ kind: "slot", id: s.slotId }))} /></li>;
               })}
             </Collapsible>
           )}
@@ -718,7 +743,7 @@ function MyTeamPage() {
             <Collapsible title={`Injured reserve · ${ir.filter((s) => draft[s.slotId]).length}/${ir.length}`}>
               {ir.map((s) => {
                 const p = occupant(s.slotId);
-                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
+                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => (viewOnly ? (p ? openPlayer(p.id) : undefined) : setSheet({ kind: "slot", id: s.slotId }))} /></li>;
               })}
             </Collapsible>
           )}
@@ -844,6 +869,24 @@ function MyTeamSkeleton({ rowsOnly = false }: { rowsOnly?: boolean }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Prev / next arrows plus a list of every team, so any roster is one tap away. */
+function TeamFlipper({ teams, teamId, myTeamId, onPick }: { teams: { id: string; name: string }[]; teamId: string | null; myTeamId: string | null; onPick: (id: string) => void | Promise<void> }) {
+  const i = Math.max(0, teams.findIndex((t) => t.id === teamId));
+  const go = (d: number) => void onPick(teams[(i + d + teams.length) % teams.length]!.id);
+  return (
+    <div className="flex shrink-0 items-center rounded-full bg-surface-2/70">
+      <button type="button" aria-label="Previous team" onClick={() => go(-1)} className="flex h-8 w-7 items-center justify-center"><ChevronLeft className="h-3.5 w-3.5" /></button>
+      <label className="relative flex h-8 items-center px-1">
+        <Users className="h-3.5 w-3.5 text-primary" />
+        <select value={teamId ?? ""} onChange={(e) => void onPick(e.target.value)} aria-label="View a team" className="absolute inset-0 cursor-pointer opacity-0">
+          {teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myTeamId ? " (you)" : ""}</option>)}
+        </select>
+      </label>
+      <button type="button" aria-label="Next team" onClick={() => go(1)} className="flex h-8 w-7 items-center justify-center"><ChevronRight className="h-3.5 w-3.5" /></button>
     </div>
   );
 }

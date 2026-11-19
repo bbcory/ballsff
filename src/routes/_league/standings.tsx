@@ -139,8 +139,8 @@ function StandingsPage() {
                     </div>
                   )}
                   <Link
-                    to="/rosters/$teamId"
-                    params={{ teamId: r.id }}
+                    to="/roster"
+                    search={{ team: r.id }}
                     className={`grid min-h-14 grid-cols-[1.5rem_minmax(0,1fr)_3.4rem_3.6rem_2.6rem] items-center gap-2 border-b border-border/50 px-3 py-2 active:bg-surface-2 ${mine ? "bg-primary/10" : ""}`}
                   >
                     <span className={`num text-sm font-bold tabular-nums ${field && i < field ? "text-primary" : "text-muted-foreground"}`}>{i + 1}</span>

@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "See any team exactly like your own: use the arrows on My Team (or tap a team in Standings) to flip through every roster, lineup and score in the same view | /roster",
   "Dynasty HQ for basketball, hockey and baseball leagues: team windows with buy/sell plans, every rookie pick with its value and projected slot, the rookie order and class, and a rookie draft the commissioner starts after the playoffs | /dynasty",
   "Team needs in the trade block: pick QB, RB, WR or TE and see who's weakest there, with every team's other position ranks and a fit line when your strength matches their hole | /trades?tab=needs",
   "Faster pickups and a League wire: adds and drops go through in about a second, a full roster opens your team so you can pick who to drop (or cancel), every pickup in your league shows at the top of Players and pops up in the app, and you can turn on a push for league pickups in Notifications | /players?wire=1",
