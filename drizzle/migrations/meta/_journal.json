@@ -1870,6 +1870,13 @@
       "when": 1794980377457,
       "tag": "0265_prospect_info",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1794980437457,
+      "tag": "0266_default_team_names",
+      "breakpoints": true
     }
   ]
 }

@@ -1819,3 +1819,4 @@ Part 2 (Nov 19, 2026) — all four built:
 
 ## Dynasty rank badge (Nov 19, 2026)
 - DynastyRankChip (components/dynasty/dynasty-rank-chip.tsx): crown + dynasty rank, dynasty leagues only. On My Team rows and the whole-roster view (crown + number) and at the top of the player card ("DR 12 · WR4"). Data: getLeagueDynastyRanks (dynasty.functions) = the same board as the league's Dynasty Ranks page, one cached read per league (leagueDynastyRanksQuery, 30 min).
+- Default team names (Nov 19, 2026): migration 0266. Claimed teams still named "Team 7" etc. become "Cory's Team" (the manager's display name, else username); names anyone typed stay as they are. From now on a team gets its manager's name the moment it's claimed or assigned, and a default-named team that changes hands takes the new manager's name.
