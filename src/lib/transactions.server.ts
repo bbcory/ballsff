@@ -746,6 +746,8 @@ async function executeTrade(
   for (const item of playerItems) {
     if (isDailySport(sport)) {
       await db.from("fantasy_rosters").update({ team_id: item.to_team_id, acquired_via: "trade" }).eq("league_id", leagueId).eq("player_id", item.player_id);
+      // A traded taxi player joins the new team's active roster (no-op before 0263).
+      await db.from("fantasy_rosters").update({ taxi: false } as never).eq("league_id", leagueId).eq("player_id", item.player_id).then(() => null, () => null);
     } else {
       await db.from("roster_spots").update({ team_id: item.to_team_id, acquisition: "trade" }).eq("league_id", leagueId).eq("player_id", item.player_id);
     }

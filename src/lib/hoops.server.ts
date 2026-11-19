@@ -832,6 +832,23 @@ async function rosters(conn: Db, leagueId: string) {
   return by;
 }
 
+/** Players stashed on a dynasty taxi squad (fantasy_rosters.taxi, 0263). Empty before the migration. */
+export async function hoopsTaxiIds(conn: Db, leagueId: string): Promise<Set<string>> {
+  const { data, error } = await conn.from("fantasy_rosters").select("player_id").eq("league_id", leagueId).eq("taxi", true);
+  if (error) return new Set();
+  return new Set((data ?? []).map((r: any) => String(r.player_id)));
+}
+
+/**
+ * Rosters without taxi players: who can be in a lineup and counts against the
+ * roster limit. Ownership checks (trades, drops, who's a free agent) use rosters().
+ */
+async function activeRosters(conn: Db, leagueId: string) {
+  const [all, taxi] = await Promise.all([rosters(conn, leagueId), hoopsTaxiIds(conn, leagueId)]);
+  if (!taxi.size) return all;
+  return new Map([...all].map(([team, ids]) => [team, ids.filter((id) => !taxi.has(id))]));
+}
+
 
 
 type SavedLineupRow = { lineup_date: string; slot: string; slot_index: number; player_id: string };
@@ -1389,7 +1406,7 @@ function hoopsWinPct(a: Awaited<ReturnType<typeof teamWeek>>, c: Awaited<ReturnT
 async function sharedHoopsContext(leagueId: string) {
   const b = await leagueBundle(leagueId);
   const pool = await loadPool(b.conn, b.weights, b.sport);
-  return { b, poolMap: new Map(pool.map((p) => [p.id, p])), ros: await rosters(b.conn, leagueId) };
+  return { b, poolMap: new Map(pool.map((p) => [p.id, p])), ros: await activeRosters(b.conn, leagueId) };
 }
 
 /** Basketball adapters consumed by the same dashboard and matchup routes as football. */
@@ -1768,6 +1785,7 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
   b.state = state;
   const poolMap = new Map(pool.map((p) => [p.id, p]));
   const ros = await rosters(b.conn, leagueId);
+  const hubTaxi = b.isDynasty ? await hoopsTaxiIds(b.conn, leagueId) : new Set<string>();
   const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
   const myTeam = b.teams.find((t) => mineIds.has(t.id)) ?? null;
   const today = easternDayKey();
@@ -1781,7 +1799,7 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
     slots: b.slots,
     weights: b.weights,
     categories: b.categories,
-    teams: b.teams.map((t) => ({ id: t.id, name: t.name, abbr: t.abbr, logo: t.logo_url, isMine: t.id === myTeam?.id, size: ros.get(t.id)?.length ?? 0 })),
+    teams: b.teams.map((t) => ({ id: t.id, name: t.name, abbr: t.abbr, logo: t.logo_url, isMine: t.id === myTeam?.id, size: (ros.get(t.id) ?? []).filter((id) => !hubTaxi.has(id)).length })),
     myTeamId: myTeam?.id ?? null,
     cap: rosterCap(b.slots),
     isDynasty: b.isDynasty,
@@ -1915,7 +1933,7 @@ export async function saveHoopsLineup(leagueId: string, userId: string, teamId: 
   if (day < today) throw new Error("That day is over.");
   await (await import("./knockout.server")).assertNotEliminated(leagueId, teamId);
   const pool = new Map((await loadPool(conn, b.weights, b.sport)).map((p) => [p.id, p]));
-  const ros = new Set((await rosters(conn, leagueId)).get(teamId) ?? []);
+  const ros = new Set((await activeRosters(conn, leagueId)).get(teamId) ?? []);
   const lockAt = await lockClock(b, day);
   const isLocked = (pid: string | null) => {
     const at = lockAt(pid ? pool.get(pid)?.team : null);
@@ -1967,7 +1985,7 @@ export async function startActiveHoops(leagueId: string, userId: string, teamId:
     return { ok: true };
   }
   const pool = new Map((await loadPool(conn, b.weights, b.sport)).map((p) => [p.id, p]));
-  const baseRoster = ((await rosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
+  const baseRoster = ((await activeRosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
   const dproj = await dayProjections(b.sport, conn, [day], baseRoster.map((p) => p.id));
   const sched = (await gamesOn(conn, [day], b.sport)).get(day) ?? new Map();
   // Start/sit off today's projection, not the season number.
@@ -2027,7 +2045,7 @@ async function setWeeklyLineup(b: Bundle, leagueId: string, userId: string, team
   const lockAt = (await lockClock(b, days[0]! < today ? today : days[0]!))(null);
   if (lockAt != null && lockAt <= Date.now()) throw new Error("This week's lineups already locked. Next week's open Monday.");
   const pool = new Map((await loadPool(conn, b.weights, b.sport)).map((p) => [p.id, p]));
-  const roster = ((await rosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
+  const roster = ((await activeRosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
   const sched = await gamesOn(conn, days, b.sport);
   const dproj = await dayProjections(b.sport, conn, days, roster.map((p) => p.id));
   const prev = (await lineupFor(conn, leagueId, teamId, days[0]! < today ? today : days[0]!, b.slots, roster, null, b.sport)).lineup;
@@ -2073,7 +2091,10 @@ export async function hoopsAddDrop(leagueId: string, userId: string, teamId: str
     if (await isOnWaivers(leagueId, addId)) throw new Error("That player is on waivers — put in a claim instead.");
   }
   if (dropId && !ros.includes(dropId)) throw new Error("You don't have the player you're dropping.");
-  if (ros.length - (dropId ? 1 : 0) >= rosterCap(b.slots)) throw new Error("Roster full — pick someone to drop.");
+  // Taxi players don't use a roster spot (dropping one doesn't free one either).
+  const taxiIds = b.isDynasty ? await hoopsTaxiIds(conn, leagueId) : new Set<string>();
+  const activeCount = ros.filter((id) => !taxiIds.has(id)).length;
+  if (activeCount - (dropId && !taxiIds.has(dropId) ? 1 : 0) >= rosterCap(b.slots)) throw new Error("Roster full — pick someone to drop.");
   {
     // Weekly acquisitions cap (league setting); waiver claims count too.
     const cap = (b.state.max_adds_week as number | null) ?? null;
@@ -2166,9 +2187,12 @@ export async function respondHoopsTrade(leagueId: string, userId: string, tradeI
   const fromR = ros.get(t.from_team) ?? [], toR = ros.get(t.to_team) ?? [];
   if (t.send.some((p: string) => !fromR.includes(p)) || t.receive.some((p: string) => !toR.includes(p))) throw new Error("Rosters changed — this trade can't go through.");
   const cap = rosterCap(b.slots);
-  if (fromR.length - t.send.length + t.receive.length > cap || toR.length - t.receive.length + t.send.length > cap) throw new Error("A roster would go over the limit.");
-  for (const p of t.send) await conn.from("fantasy_rosters").update({ team_id: t.to_team, acquired_via: "trade" }).eq("league_id", leagueId).eq("player_id", p);
-  for (const p of t.receive) await conn.from("fantasy_rosters").update({ team_id: t.from_team, acquired_via: "trade" }).eq("league_id", leagueId).eq("player_id", p);
+  // Taxi players don't count; a traded taxi player joins the other team's active roster.
+  const taxiIds = b.isDynasty ? await hoopsTaxiIds(conn, leagueId) : new Set<string>();
+  const act = (ids: string[]) => ids.filter((id) => !taxiIds.has(id)).length;
+  if (act(fromR) - act(t.send) + t.receive.length > cap || act(toR) - act(t.receive) + t.send.length > cap) throw new Error("A roster would go over the limit.");
+  for (const p of t.send) await conn.from("fantasy_rosters").update({ team_id: t.to_team, acquired_via: "trade", ...(taxiIds.has(p) ? { taxi: false } : {}) }).eq("league_id", leagueId).eq("player_id", p);
+  for (const p of t.receive) await conn.from("fantasy_rosters").update({ team_id: t.from_team, acquired_via: "trade", ...(taxiIds.has(p) ? { taxi: false } : {}) }).eq("league_id", leagueId).eq("player_id", p);
   const { data: pk } = await conn.from("hoops_draft_picks").select("id,owner_team,used").eq("league_id", leagueId).in("id", [...(t.send_picks ?? []), ...(t.receive_picks ?? [])]);
   const own = new Map<string, any>((pk ?? []).map((p: any) => [p.id, p]));
   if ((t.send_picks ?? []).some((id: string) => own.get(id)?.owner_team !== t.from_team || own.get(id)?.used) || (t.receive_picks ?? []).some((id: string) => own.get(id)?.owner_team !== t.to_team || own.get(id)?.used)) throw new Error("Pick ownership changed — this trade can't go through.");
@@ -2188,7 +2212,7 @@ export async function getHoopsProjections(leagueId: string, userId: string, day:
   const b = await leagueBundle(leagueId);
   const [dproj, ros, { data: players }, { data: grades }, { data: params }] = await Promise.all([
     dayProjections(b.sport, b.conn, [day]),
-    rosters(b.conn, leagueId),
+    activeRosters(b.conn, leagueId),
     b.conn.from("fantasy_players").select("id,full_name,team_code,positions,headshot_url,injury_status,season_avg").eq("sport", b.sport),
     b.sport === "nba" ? b.conn.from("nba_projection_grades").select("*").order("game_date", { ascending: false }).limit(14) : Promise.resolve({ data: [] as any[] }),
     b.sport === "nba" ? b.conn.from("nba_projection_params").select("*") : Promise.resolve({ data: [] as any[] }),
@@ -2725,7 +2749,7 @@ export async function getHoopsWeekGrid(leagueId: string, userId: string, teamId:
   const days = weekDays(b.state.season_start, week);
   const pool = await loadPool(b.conn, b.weights, b.sport);
   const poolMap = new Map(pool.map((p) => [p.id, p]));
-  const ids = (await rosters(b.conn, leagueId)).get(teamId) ?? [];
+  const ids = (await activeRosters(b.conn, leagueId)).get(teamId) ?? [];
   const roster = ids.map((id) => poolMap.get(id)).filter((p): p is HoopsPlayer => Boolean(p)).sort((a, x) => x.proj - a.proj);
   const sched = await gamesOn(b.conn, days, b.sport);
   const dproj = await dayProjections(b.sport, b.conn, days.filter((d) => d >= today), roster.map((p) => p.id));
@@ -2773,7 +2797,7 @@ export async function setHoopsDayStart(leagueId: string, userId: string, teamId:
   const conn = await assertOwnsTeam(leagueId, userId, teamId);
   const b = await leagueBundle(leagueId);
   const pool = new Map((await loadPool(conn, b.weights, b.sport)).map((p) => [p.id, p]));
-  const roster = ((await rosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
+  const roster = ((await activeRosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
   if (!roster.some((p) => p.id === playerId)) throw new Error("He isn't on your roster.");
   const sched = (await gamesOn(conn, [day], b.sport)).get(day) ?? new Map();
   const dproj = await dayProjections(b.sport, conn, [day], roster.map((p) => p.id));
@@ -2865,7 +2889,7 @@ export async function getHoopsTonight(leagueId: string, userId: string) {
   const day = easternDayKey();
   const pool = await loadPool(b.conn, b.weights, b.sport);
   const poolMap = new Map(pool.map((p) => [p.id, p]));
-  const roster = ((await rosters(b.conn, leagueId)).get(teamId) ?? []).map((id) => poolMap.get(id)).filter(Boolean) as HoopsPlayer[];
+  const roster = ((await activeRosters(b.conn, leagueId)).get(teamId) ?? []).map((id) => poolMap.get(id)).filter(Boolean) as HoopsPlayer[];
   const sched = (await gamesOn(b.conn, [day], b.sport)).get(day) ?? new Map();
   const { lineup } = await lineupFor(b.conn, leagueId, teamId, day, b.slots, roster, new Set(sched.keys()), b.sport);
   const dproj = await dayProjections(b.sport, b.conn, [day], roster.map((p) => p.id));

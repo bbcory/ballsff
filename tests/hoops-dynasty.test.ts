@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyPickValue, dailyRookieOrder, dailyWindows, overallOf } from "../src/lib/hoops-dynasty";
+import { dailyPickValue, dailyProjectValue, dailyRookieOrder, dailyTeamOutlook, dailyWindows, overallOf } from "../src/lib/hoops-dynasty";
 import { nextSeasonStart } from "../src/lib/daily-feeds.server";
 import { dailyDraftClass } from "../src/lib/dynasty-season.server";
 
@@ -58,5 +58,22 @@ describe("daily season rollover dates", () => {
   it("pick log numbers map to the class they belong to", () => {
     expect(dailyDraftClass(5, 2026)).toBe(2026);
     expect(dailyDraftClass(10_000 * (2026 - 2025) + 3, 2026)).toBe(2027);
+  });
+});
+
+describe("daily dynasty outlook", () => {
+  it("young players grow, prime holds, vets slide (steeper later)", () => {
+    expect(dailyProjectValue(50, "nba", 21, 2)).toBeGreaterThan(50);
+    expect(dailyProjectValue(50, "nba", 26, 2)).toBe(50);
+    expect(dailyProjectValue(50, "nba", 31, 2)).toBeLessThan(45);
+    expect(dailyProjectValue(50, "nba", 34, 1)).toBeLessThan(dailyProjectValue(50, "nba", 30, 1));
+  });
+  it("a young core projects up two years out; an old core projects down", () => {
+    const young = dailyTeamOutlook([1, 2, 3, 4, 5].map((i) => ({ id: `y${i}`, name: "Y", position: "G", age: 21, value: 40 })), [], "nba", 5, 2027);
+    const old = dailyTeamOutlook([1, 2, 3, 4, 5].map((i) => ({ id: `o${i}`, name: "O", position: "G", age: 32, value: 40 })), [], "nba", 5, 2027);
+    expect(young.value2028).toBeGreaterThan(young.nowValue);
+    expect(old.value2028).toBeLessThan(old.nowValue);
+    expect(old.aging.length).toBeGreaterThan(0);
+    expect(young.trend).toBeGreaterThan(0);
   });
 });

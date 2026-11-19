@@ -39,11 +39,22 @@ export const getDynastyOverview = createServerFn({ method: "GET" })
   });
 
 /** Now vs Future rankings, windows and age/value profiles for every team (dynasty-outlook.server). */
+/** Basketball, hockey, baseball and college leagues run dynasty on the daily tables. */
+async function isDailyLeague(leagueId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  return (await import("./fantasy-sports")).isDailySport(data?.sport);
+}
+
 export const getDynastyRankings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await requireMember(data.leagueId, context.userId);
+    if (await isDailyLeague(data.leagueId)) {
+      const { dailyDynastyRankings } = await import("./hoops-dynasty.server");
+      return dailyDynastyRankings(data.leagueId, context.userId);
+    }
     const { dynastyRankings } = await import("./dynasty-outlook.server");
     return dynastyRankings(data.leagueId, context.userId);
   });
@@ -54,6 +65,10 @@ export const getDynastyReport = createServerFn({ method: "GET" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await requireMember(data.leagueId, context.userId);
+    if (await isDailyLeague(data.leagueId)) {
+      const { dailyDynastyReport } = await import("./hoops-dynasty.server");
+      return dailyDynastyReport(data.leagueId, context.userId);
+    }
     const { dynastyReport } = await import("./dynasty-outlook.server");
     return dynastyReport(data.leagueId, context.userId);
   });
@@ -166,6 +181,12 @@ export const toggleTaxiSpot = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id").eq("id", data.teamId).eq("league_id", data.leagueId).maybeSingle();
     if (!team || !(await (await import("./team-access.server")).managesTeam(data.teamId, context.userId, team.owner_user_id))) throw new Error("You can only manage your own taxi squad.");
+    // Daily sports keep taxi players on fantasy_rosters (taxi flag).
+    const { data: lg } = await supabaseAdmin.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+    if ((await import("./fantasy-sports")).isDailySport(lg?.sport)) {
+      const { setDailyTaxi } = await import("./hoops-dynasty.server");
+      return setDailyTaxi(data.leagueId, data.teamId, data.playerId, data.on);
+    }
     const { setTaxi } = await import("./dynasty.server");
     return setTaxi(data.leagueId, data.teamId, data.playerId, data.on);
   });

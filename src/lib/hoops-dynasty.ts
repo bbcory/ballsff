@@ -109,3 +109,67 @@ export function dailyWindows(sport: DailySport, teams: DailyTeamValue[]): Map<st
     return [r.t.teamId, { ...read, playerValue: Math.round(r.playerValue * 10) / 10, youngPct: Math.round(r.youngPct * 100), avgAge: r.avgAge }];
   }));
 }
+
+/* ---------------- Outlook (rankings tab, weekly report) ---------------- */
+
+/** Peak years by sport: value grows before, holds through, and slides after. */
+const AGE_CURVE: Record<DailySport, { rise: number; peakEnd: number; slide: number; steep: number }> = {
+  nba: { rise: 24, peakEnd: 29, slide: 0.09, steep: 33 },
+  nhl: { rise: 24, peakEnd: 30, slide: 0.08, steep: 34 },
+  mlb: { rise: 25, peakEnd: 31, slide: 0.08, steep: 35 },
+  ncaaf: { rise: 20, peakEnd: 22, slide: 0.3, steep: 23 },
+};
+
+/** A player's board value `years` seasons from now along the sport's age curve. */
+export function dailyProjectValue(value: number, sport: DailySport, age: number | null, years: number) {
+  if (!years || age == null) return value;
+  const c = AGE_CURVE[sport];
+  let v = value;
+  for (let y = 1; y <= years; y++) {
+    const a = age + y;
+    if (a <= c.rise) v *= 1.07;
+    else if (a <= c.peakEnd) v *= 1;
+    else v *= 1 - (a >= c.steep ? c.slide * 1.8 : c.slide);
+  }
+  return Math.round(v * 10) / 10;
+}
+
+export interface DailyOutlookPlayer { id: string; name: string; position: string; age: number | null; value: number }
+
+/** Same fields as football's TeamOutlook, on the board's 0–100 scale. */
+export function dailyTeamOutlook(players: DailyOutlookPlayer[], picks: { season: number; value: number }[], sport: DailySport, starters: number, nextClass: number) {
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const sorted = [...players].sort((a, b) => b.value - a.value);
+  const lineup = sorted.slice(0, Math.max(1, starters));
+  const depth = sorted.slice(lineup.length, lineup.length + 6);
+  const starterIds = new Set(lineup.map((p) => p.id));
+  const core = [...lineup, ...depth];
+  const weight = (p: DailyOutlookPlayer) => (starterIds.has(p.id) ? 1 : 0.35);
+  const sumAt = (years: number) => core.reduce((n, p) => n + dailyProjectValue(p.value, sport, p.age, years) * weight(p), 0);
+  const pickAt = (season: number) => picks.filter((pk) => pk.season <= season).reduce((n, pk) => n + pk.value * 0.8, 0);
+  const y0 = sumAt(0), y1 = sumAt(1), y2 = sumAt(2);
+  const aged = lineup.filter((p) => p.age);
+  const total = players.reduce((n, p) => n + p.value, 0) || 1;
+  const groups = [
+    { label: "24 and under", test: (a: number) => a <= 24 },
+    { label: "25–27", test: (a: number) => a >= 25 && a <= 27 },
+    { label: "28–30", test: (a: number) => a >= 28 && a <= 30 },
+    { label: "31+", test: (a: number) => a >= 31 },
+  ];
+  const sell = DAILY_SELL_AGE[sport];
+  return {
+    nowValue: r1(lineup.reduce((n, p) => n + p.value, 0)),
+    value2027: r1(y1 + pickAt(nextClass)),
+    value2028: r1(y2 + pickAt(nextClass + 1)),
+    futureScore: r1(0.25 * y0 + 0.4 * (y1 + pickAt(nextClass)) + 0.35 * (y2 + pickAt(nextClass + 1))),
+    avgStarterAge: aged.length ? Math.round((aged.reduce((n, p) => n + (p.age ?? 0), 0) / aged.length) * 10) / 10 : null,
+    ageGroups: groups.map((g) => {
+      const value = players.filter((p) => g.test(p.age ?? 26)).reduce((n, p) => n + p.value, 0);
+      return { label: g.label, value: r1(value), pct: Math.round((value / total) * 100) };
+    }),
+    youngest: players.filter((p) => (p.age ?? 99) <= 24 && p.value >= 20).sort((a, b) => b.value - a.value).slice(0, 3),
+    aging: players.filter((p) => p.age != null && p.age >= sell && p.value >= 20).sort((a, b) => b.value - a.value).slice(0, 3),
+    pickValue: r1(picks.reduce((n, pk) => n + pk.value, 0)),
+    trend: y0 ? y2 / y0 - 1 : 0,
+  };
+}

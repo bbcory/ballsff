@@ -196,6 +196,11 @@ async function runLeagueWeekly(leagueId: string, week: number, mode: string) {
       await (await import("./dynasty-outlook.server")).sendDynastyReports(leagueId, week);
     });
   }
+  if (!isNfl && mode === "rollover" && league.league_format === "dynasty") {
+    await step("dynasty report", async () => {
+      await (await import("./hoops-dynasty.server")).sendDailyDynastyReports(leagueId, week);
+    });
+  }
   await step("season finale", async () => {
     await (await import("./season-finale.server")).finalizeSeasonIfDone(leagueId);
   });
