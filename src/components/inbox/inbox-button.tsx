@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftRight, Inbox, Trophy } from "lucide-react";
+import { ArrowLeftRight, Inbox, Settings2, Trophy } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { getSocialInbox } from "@/lib/social.functions";
@@ -124,7 +124,12 @@ export function InboxButton({ className }: { className: string }) {
             <SheetTitle className="flex items-center gap-2 text-2xl">
               <Inbox className="size-5 text-primary" /> Inbox
             </SheetTitle>
-            <p className="text-sm text-muted-foreground">{count ? `${count} new` : "You're all caught up"}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground">{count ? `${count} new` : "You're all caught up"}</p>
+              <Link to="/settings/notifications" onClick={() => setOpen(false)} className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 text-[12px] font-semibold">
+                <Settings2 className="h-3.5 w-3.5" /> Notification settings
+              </Link>
+            </div>
           </SheetHeader>
           <div className="mt-5 space-y-3" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
             <TradeActionsSection />
