@@ -1,6 +1,6 @@
 import { DynastyRankingsTab, DynastyReportCard, ProjectedRookieOrder } from "@/components/dynasty/dynasty-rankings";
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight, Dice5, RefreshCw, Sparkles, Undo2 } from "lucide-react";
@@ -10,7 +10,10 @@ import { DynastyGuideButton } from "@/components/league/dynasty-guide";
 import { ExpansionPanel } from "@/components/league/expansion-panel";
 import { Button } from "@/components/ui/button";
 import { useActiveLeague } from "@/lib/active-league";
-import { dynastyOverviewQuery, rookieScoutingQuery } from "@/lib/dynasty-queries";
+import { dailyDynastyOverviewQuery, dailyRookieBoardQuery, dynastyOverviewQuery, rookieScoutingQuery } from "@/lib/dynasty-queries";
+import { isDailySport, FANTASY_SPORTS, type DailySport } from "@/lib/fantasy-sports";
+import { startHoopsRookieDraftFn } from "@/lib/hoops.functions";
+import { saveDailyManualOrder } from "@/lib/dynasty.functions";
 import { leagueBundleQuery } from "@/lib/engine-queries";
 import {
   advanceDynastyStage,
@@ -24,6 +27,7 @@ import {
 import { askConfirm } from "@/components/confirm-host";
 import { inviteLink } from "@/lib/app-links";
 import {
+  ORDER_RULE_LABELS,
   STAGE_HINTS,
   STAGE_LABELS,
   STAGE_NEXT,
@@ -58,6 +62,11 @@ type Tab = (typeof TABS)[number];
 const TAB_FROM_URL: Record<string, Tab> = { rankings: "Rankings", teams: "Teams", picks: "Picks", rookies: "Rookies", squad: "My squad", expansion: "Expansion" };
 
 function DynastyPage() {
+  const { activeLeague } = useActiveLeague();
+  return isDailySport(activeLeague?.sport) ? <DailyDynastyPage /> : <FootballDynastyPage />;
+}
+
+function FootballDynastyPage() {
   const { activeLeagueId: leagueId, activeLeague, isCommish } = useActiveLeague();
   const overview = useQuery(dynastyOverviewQuery(leagueId));
   const bundle = useQuery(leagueBundleQuery(leagueId));
@@ -619,6 +628,188 @@ function ContractRow({
       >
         Save
       </Button>
+    </div>
+  );
+}
+
+
+/* ---------------- Daily sports (basketball, hockey, baseball, college) ---------------- */
+
+const DAILY_TABS = ["Teams", "Picks", "Rookies", "Rankings"] as const;
+type DailyTab = (typeof DAILY_TABS)[number];
+const DAILY_TAB_FROM_URL: Record<string, DailyTab> = { teams: "Teams", picks: "Picks", rookies: "Rookies", rankings: "Rankings" };
+
+/**
+ * Dynasty HQ for daily-sport leagues: the same screens as football (team windows
+ * with buy/sell plans, every pick with its value and projected slot, the rookie
+ * order and class), built from the daily tables. The offseason here is one step:
+ * when the season and playoffs are over, the commissioner starts the rookie draft;
+ * the season is saved to History and the next one opens with the real season.
+ */
+function DailyDynastyPage() {
+  const { activeLeagueId: leagueId, activeLeague, isCommish } = useActiveLeague();
+  const q = useQuery(dailyDynastyOverviewQuery(leagueId));
+  const bundle = useQuery(leagueBundleQuery(leagueId));
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<DailyTab>("Teams");
+  const urlTab = useRouterState({ select: (s) => new URLSearchParams(s.location.searchStr).get("tab") });
+  useEffect(() => {
+    const t = DAILY_TAB_FROM_URL[urlTab ?? ""];
+    if (t) setTab(t);
+  }, [urlTab]);
+  const [secs, setSecs] = useState(90);
+  const startRookie = useMutation({
+    mutationFn: () => startHoopsRookieDraftFn({ data: { leagueId: leagueId!, seconds: secs } }),
+    onSuccess: () => { toast.success("Rookie draft is live"); void qc.invalidateQueries({ queryKey: ["engine"] }); void navigate({ to: "/draft" }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const saveOrder = useMutation({
+    mutationFn: (order: string[]) => saveDailyManualOrder({ data: { leagueId: leagueId!, order } }),
+    onSuccess: () => { toast.success("Rookie order saved"); void qc.invalidateQueries({ queryKey: ["engine", "dynasty-daily"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const data = q.data;
+  const teams = bundle.data?.teams ?? [];
+  const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name ?? "—";
+  const teamAbbr = (id: string | null) => teams.find((t) => t.id === id)?.abbr ?? "—";
+  const sportLabel = FANTASY_SPORTS[(activeLeague?.sport ?? "nba") as DailySport]?.label ?? "League";
+  const myPicks = useMemo(() => (data ? data.picks.filter((p) => p.currentTeamId === data.myTeamId && !p.used) : []), [data]);
+
+  if (!leagueId || q.isLoading) return <LoadingLine className="panel px-6 py-10 text-center text-sm text-muted-foreground">Loading dynasty HQ…</LoadingLine>;
+  if (!data) return <div className="panel p-5 text-center text-sm text-muted-foreground">{q.error instanceof Error ? q.error.message : "Couldn't load Dynasty HQ."}</div>;
+
+  const stage = data.stage as OffseasonStage;
+  const headline =
+    stage === "rookie_draft" ? "Rookie draft is live"
+    : stage === "order_set" ? "Season over: rookie draft next"
+    : stage === "preseason" ? `${data.season} season starts soon`
+    : `${data.season} season in progress`;
+  const hint =
+    stage === "rookie_draft" ? "Every pick goes to a first-year player. Your picks are in the room."
+    : stage === "order_set" ? (isCommish ? "When the new rookies are in the player list (after the real draft), start the rookie draft. The season is saved to History first." : "The commissioner starts the rookie draft once the new rookies are in.")
+    : stage === "preseason" ? "Rosters carry over. The new season starts with the real one."
+    : `The rookie order below is projected from today's standings. Rookies are locked once the playoffs end, until the rookie draft.`;
+
+  return (
+    <div className="space-y-3">
+      <PageHeader title="Dynasty HQ" description={`${sportLabel} · ${data.season} season · ${data.picks.filter((p) => !p.used).length} live picks`} action={<DynastyGuideButton />} />
+
+      <div className="panel space-y-2 p-4">
+        <p className="text-[10px] font-bold uppercase text-muted-foreground">Right now</p>
+        <p className="font-display text-lg uppercase">{headline}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p className="text-[11px] text-muted-foreground">Rookie order: {ORDER_RULE_LABELS[data.rules.orderRule]}{data.rookieOrderNote ? ` · ${data.rookieOrderNote}` : ""}</p>
+        {isCommish && stage === "order_set" && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              Clock
+              <select value={secs} onChange={(e) => setSecs(Number(e.target.value))} className="h-9 rounded-md border border-border bg-surface px-2 text-xs text-foreground">
+                {[30, 60, 90, 120, 180, 300].map((s) => <option key={s} value={s}>{s < 60 ? `${s}s` : `${s / 60} min`}</option>)}
+              </select>
+            </label>
+            <Button size="sm" disabled={startRookie.isPending} onClick={async () => {
+              const ok = await askConfirm({ title: "Start the rookie draft?", description: "The season is saved to History, the draft opens in this order, and the next season starts with the real one.", confirmLabel: "Start" });
+              if (ok) startRookie.mutate();
+            }}>
+              <Sparkles className="mr-1.5 h-3.5 w-3.5" /> {startRookie.isPending ? "Starting…" : "Start the rookie draft"}
+            </Button>
+          </div>
+        )}
+        {isCommish && stage === "in_season" && data.isTest && (
+          <div className="border-t border-border pt-3">
+            <Button size="sm" variant="outline" disabled={startRookie.isPending} onClick={() => startRookie.mutate()}>Rehearse the rookie draft (test league)</Button>
+          </div>
+        )}
+        {stage === "rookie_draft" && (
+          <Button size="sm" onClick={() => navigate({ to: "/draft" })}><Sparkles className="mr-1.5 h-3.5 w-3.5" /> Go to the rookie draft</Button>
+        )}
+      </div>
+
+      {isCommish && data.rules.orderRule === "manual" && stage !== "rookie_draft" && (
+        <ManualOrder teams={teams.map((t) => ({ id: t.id, name: t.name }))} start={data.rookieOrder} onSave={(order) => saveOrder.mutate(order)} />
+      )}
+
+      {data.profiles.some((t) => t.open) && (
+        <OpenTeams profiles={data.profiles} picks={data.picks} nextClass={data.nextClass} pickYears={data.rules.pickYears} inviteCode={data.inviteCode ?? null} leagueName={data.leagueName ?? ""} />
+      )}
+
+      <div className="panel p-4">
+        <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Your picks ({myPicks.length})</p>
+        {myPicks.length === 0 ? (
+          <p className="text-xs text-muted-foreground">You don't own any future picks right now.</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {myPicks.map((p) => (
+              <span key={p.id} className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs">
+                <span className="font-semibold">{pickLabel(p)}</span>
+                {!p.slot && p.projectedSlot ? <span className="ml-1 text-muted-foreground">proj. {p.round}.{String(p.projectedSlot).padStart(2, "0")}</span> : null}
+                {p.traded && <span className="ml-1 text-muted-foreground">via {teamAbbr(p.originalTeamId)}</span>}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="flex gap-1.5 overflow-x-auto">
+        {DAILY_TABS.map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={`min-h-9 shrink-0 rounded-lg border px-3 text-xs font-semibold uppercase transition-colors ${tab === t ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>{t}</button>
+        ))}
+      </div>
+
+      {tab === "Teams" && (
+        <>
+          <p className="px-1 text-[11px] text-muted-foreground">Values are on the {sportLabel.toLowerCase()} dynasty board's 0–100 scale. A pick is worth the rookie expected at that slot.</p>
+          <TeamsTab profiles={data.profiles} myTeamId={data.myTeamId} />
+        </>
+      )}
+      {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={data.nextClass} />}
+      {tab === "Rookies" && (
+        <div className="space-y-3">
+          <ProjectedRookieOrder picks={data.picks.map((p) => ({ ...p, slot: p.slot, projectedSlot: p.projectedSlot ?? (data.rookieOrder.indexOf(p.originalTeamId) + 1 || null) }))} season={data.nextClass} teamName={teamName} teamAbbr={teamAbbr} myTeamId={data.myTeamId} teamCount={Math.max(2, teams.length)} />
+          <DailyRookies leagueId={leagueId} teamName={teamName} myTeamId={data.myTeamId} />
+        </div>
+      )}
+      {tab === "Rankings" && (
+        <Link to="/dynasty-rankings" search={{ sport: activeLeague?.sport } as never} className="panel flex items-center justify-between p-4">
+          <span>
+            <span className="block font-display text-lg uppercase">{sportLabel} dynasty rankings</span>
+            <span className="text-xs text-muted-foreground">Long-term value: production carried over the age curve.</span>
+          </span>
+          <ArrowRight className="h-4 w-4 text-muted-foreground" />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** The rookie class (first-year players) ranked by dynasty value, with who has each one. */
+function DailyRookies({ leagueId, teamName, myTeamId }: { leagueId: string; teamName: (id: string | null) => string; myTeamId: string | null }) {
+  const q = useQuery(dailyRookieBoardQuery(leagueId));
+  const rows = q.data ?? [];
+  const free = rows.filter((r) => !r.teamId).length;
+  return (
+    <div className="panel overflow-hidden">
+      <div className="flex items-center justify-between border-b border-border px-3 py-2">
+        <p className="text-[10px] font-bold uppercase text-muted-foreground">Rookie class</p>
+        <p className="text-[10px] text-muted-foreground">{free} unrostered</p>
+      </div>
+      {q.isLoading && <p className="p-4 text-center text-xs text-muted-foreground">Loading rookies…</p>}
+      {!q.isLoading && rows.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">No first-year players in the feed yet. The new class shows up after the real draft.</p>}
+      <div className="divide-y divide-border">
+        {rows.slice(0, 60).map((r) => (
+          <div key={r.id} className={`flex items-center gap-2 px-3 py-2 text-xs ${r.teamId && r.teamId === myTeamId ? "bg-primary/5" : ""}`}>
+            <span className="num w-6 text-muted-foreground">{r.rank}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{r.name}</span>
+              <span className="text-[11px] text-muted-foreground">{r.position || "—"}{r.team ? ` · ${r.team}` : ""}{r.age ? ` · ${r.age}` : ""}</span>
+            </span>
+            <span className={`truncate text-[11px] ${r.teamId ? "text-muted-foreground" : "font-semibold text-primary"}`}>{r.teamId ? teamName(r.teamId) : "Available"}</span>
+            <span className="num w-10 text-right text-muted-foreground">{r.value.toFixed(1)}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

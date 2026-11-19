@@ -200,3 +200,40 @@ export const startRookieDraftFn = createServerFn({ method: "POST" })
     const draft = await startRookieDraft(data.leagueId, data.secondsPerPick);
     return { id: draft.id as string };
   });
+
+/* ---------------- Daily sports (basketball, hockey, baseball, college) ---------------- */
+
+/** Dynasty HQ for a daily-sport league: picks, windows, rookie order, stage. */
+export const getDailyDynastyOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const { dailyDynastyOverview } = await import("./hoops-dynasty.server");
+    return dailyDynastyOverview(data.leagueId, context.userId);
+  });
+
+/** The sport's rookie class with board values and who has each one. */
+export const getDailyRookieBoard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const { dailyRookieBoard } = await import("./hoops-dynasty.server");
+    return dailyRookieBoard(data.leagueId);
+  });
+
+/** Commissioner-set rookie order (league rule "Commissioner sets it"). */
+export const saveDailyManualOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; order: string[] }) => ({ leagueId: d.leagueId, order: (d.order ?? []).slice(0, 40).map(String) }))
+  .handler(async ({ data, context }) => {
+    await requireCommish(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const { data: row } = await db.from("league_settings").select("dynasty_json").eq("league_id", data.leagueId).maybeSingle();
+    const next = { ...((row?.dynasty_json as Record<string, unknown> | null) ?? {}), dailyManualOrder: data.order };
+    const { error } = await db.from("league_settings").update({ dynasty_json: next }).eq("league_id", data.leagueId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

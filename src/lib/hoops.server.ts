@@ -23,7 +23,7 @@ import {
 } from "./fantasy-sports";
 import { easternDayKey, shiftDate } from "./sports-config";
 import { AVG_GAMES_PER_WEEK, HOOPS_WIN, availabilityOf, bestLineup, cappedGames, countsAsStart, startsOverCap, positionLabel, positionRanks, projectLine, rosterStrength, seasonFactor, strengthScores, todayFactor, type Availability } from "./hoops-model";
-import { collegeTeamAssetId, currentSeason, espnBase, headshotFor, mapPositions as feedPositions, parseSummary, probablesFrom, rosterAthletes, seasonAverages, seasonStartFloor } from "./daily-feeds.server";
+import { collegeTeamAssetId, currentSeason, espnBase, headshotFor, mapPositions as feedPositions, nextSeasonStart, parseSummary, probablesFrom, rosterAthletes, seasonAverages, seasonStartFloor } from "./daily-feeds.server";
 import { dvpGroup } from "./lab-daily";
 import { autoLineup, dayAdjusted, expandSlots, lineupLockMode, pickOwnerFor, playValue, rosterCap, scaleLine, teamForPick, weekDays, weekOf, type HoopsPlayer, type Lineup } from "./daily-engine";
 // Re-exported so existing importers of hoops.server keep working.
@@ -463,7 +463,7 @@ async function leagueBundle(leagueId: string) {
   const conn = await db();
   const [{ data: league }, { data: settings }, { data: teams }, { data: hl }] = await Promise.all([
     conn.from("leagues").select("id,name,sport,scoring_format,status,league_format").eq("id", leagueId).single(),
-    conn.from("league_settings").select("roster_slots_json,scoring_json,categories_json,college_json,schedule_json,lock_lineups_at").eq("league_id", leagueId).maybeSingle(),
+    conn.from("league_settings").select("roster_slots_json,scoring_json,categories_json,college_json,schedule_json,lock_lineups_at,dynasty_json").eq("league_id", leagueId).maybeSingle(),
     conn.from("teams_v2").select("id,name,abbr,logo_url,owner_user_id,draft_slot").eq("league_id", leagueId).order("created_at"),
     conn.from("hoops_leagues").select("*").eq("league_id", leagueId).maybeSingle(),
   ]);
@@ -519,10 +519,16 @@ async function leagueBundle(leagueId: string) {
   const opp = sport === "nhl" || sport === "mlb" ? await opponentMap(conn, sport) : null;
   // Per-request memo (weekShared): one bundle serves one request, so nothing goes stale.
   const memo = new Map<string, Promise<unknown>>();
-  return { conn, league, sport, def, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as ScoringFormat, isDynasty, eligible, bestBall, lockMode, opp, memo };
+  // Dynasty rules (rookie rounds, pick years, order rule) — the same settings football uses.
+  const { normalizeDynasty, clampDynasty } = await import("./dynasty");
+  const dynasty = clampDynasty(normalizeDynasty(settings?.dynasty_json));
+  return { conn, league, sport, def, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as ScoringFormat, isDynasty, eligible, bestBall, lockMode, opp, memo, dynasty, dynastyJson: (settings?.dynasty_json ?? {}) as Record<string, unknown> };
 }
 
 type Bundle = Awaited<ReturnType<typeof leagueBundle>>;
+
+/** The league bundle for other daily-sport modules (dynasty HQ, rollover). */
+export const hoopsLeagueBundle = (leagueId: string) => leagueBundle(leagueId);
 
 
 /**
@@ -578,13 +584,20 @@ export async function nbaBoardRanks(conn: Db) {
   return new Map<string, number>(rows.map((r) => [r.player_id, r.rank]));
 }
 
-/** Make sure every team owns its own 1st and 2nd round rookie picks for the next three seasons. */
-async function ensureHoopsPicks(b: Bundle) {
+/**
+ * Make sure every team owns its own rookie picks: the league's rookie rounds for
+ * each of its pick years (Dynasty settings; 2 rounds × 3 years by default). Existing
+ * picks (and trades of them) are never touched.
+ */
+export async function ensureHoopsPicks(b: Bundle) {
   if (!b.isDynasty || !b.teams.length) return;
   const season = b.state.season as number;
+  // Leagues that never saved rookie rounds keep the old 2 (football's default is 4).
+  const rounds = typeof b.dynastyJson["rookieRounds"] === "number" ? Math.max(1, Math.min(7, b.dynasty.rookieRounds)) : 2;
+  const years = Math.max(1, Math.min(5, b.dynasty.pickYears || 3));
   const rows: any[] = [];
-  for (let s = season + 1; s <= season + 3; s++)
-    for (let r = 1; r <= 2; r++)
+  for (let s = season + 1; s <= season + years; s++)
+    for (let r = 1; r <= rounds; r++)
       for (const t of b.teams) rows.push({ league_id: b.league.id, season: s, round: r, original_team: t.id, owner_team: t.id });
   await b.conn.from("hoops_draft_picks").upsert(rows, { onConflict: "league_id,season,round,original_team", ignoreDuplicates: true });
 }
@@ -874,7 +887,11 @@ function nextMonday(from: string) {
 async function finishDraft(conn: Db, leagueId: string, teams: Team[], weeks: number, s?: any, sport: DailySport = "nba") {
   const rookie = s?.draft_kind === "rookie";
   const floor = seasonStartFloor(sport);
-  const start = [nextMonday(easternDayKey()), rookie ? "0000-00-00" : nextMonday(shiftDate(floor, -1))].sort().reverse()[0]!;
+  // After a rookie draft the new season starts with the real one (opening week),
+  // not next Monday — a summer rookie draft used to run the whole season with no games.
+  const start = [nextMonday(easternDayKey()), rookie ? nextSeasonStart(sport, easternDayKey()) : nextMonday(shiftDate(floor, -1))].sort().reverse()[0]!;
+  // Save the season that just ended to History before its schedule is replaced.
+  if (rookie && s?.season) await (await import("./dynasty-season.server")).archiveDailySeason(leagueId, Number(s.season)).catch((e: unknown) => console.error("archiveDailySeason", e));
   const upd: Record<string, unknown> = { status: "active", season_start: start, pick_expires_at: null, draft_kind: "startup", rookie_pick_ids: [] };
   // A finished rookie draft opens the next season: new schedule, pick window rolls forward.
   if (rookie) upd['season'] = (s.season ?? 2026) + 1;
@@ -1008,20 +1025,28 @@ export async function startHoopsDraft(leagueId: string, userId: string, opts: { 
   return { ok: true };
 }
 
-/** Dynasty: open next season's rookie draft. Order = pick round, then worst regular-season record first. */
+/**
+ * Dynasty: open next season's rookie draft once the season is over (a test league
+ * can start early). Order = round, then the league's rookie order rule (reverse
+ * standings, points, lottery, commissioner) — the same order Dynasty HQ shows.
+ * The finished season is saved to History first.
+ */
 export async function startHoopsRookieDraft(leagueId: string, userId: string, seconds?: number) {
   if (!(await isCommish(leagueId, userId))) throw new Error("Only the commissioner can start the rookie draft.");
   const b = await leagueBundle(leagueId);
   if (!b.isDynasty) throw new Error("Rookie drafts are for dynasty leagues.");
   if (b.state.status !== "active") throw new Error("Finish the current draft first.");
   await ensureHoopsPicks(b);
-  const pool = await loadPool(b.conn, b.weights, b.sport);
-  const poolMap = new Map(pool.map((p) => [p.id, p]));
-  const ros = await rosters(b.conn, leagueId);
-  const standings = await computeStandings(b, poolMap, ros, b.state.weeks + 1);
-  const finish = new Map(standings.map((s, i) => [s.teamId, i])); // 0 = best
+  const { dailyRookieOrderFor } = await import("./hoops-dynasty.server");
+  const ctx = await dailyRookieOrderFor(leagueId);
+  if (!ctx.seasonOver) {
+    const { data: lg } = await b.conn.from("leagues").select("is_test_league").eq("id", leagueId).maybeSingle();
+    if (!lg?.is_test_league) throw new Error("The rookie draft opens once the season (and playoffs) are over.");
+  }
+  await (await import("./dynasty-season.server")).archiveDailySeason(leagueId, Number(b.state.season)).catch((e: unknown) => console.error("archiveDailySeason", e));
+  const slot = new Map(ctx.order.map((id, i) => [id, i]));
   const { data: picks } = await b.conn.from("hoops_draft_picks").select("*").eq("league_id", leagueId).eq("season", b.state.season + 1).eq("used", false);
-  const ordered = (picks ?? []).sort((x: any, y: any) => x.round - y.round || (finish.get(y.original_team) ?? 0) - (finish.get(x.original_team) ?? 0));
+  const ordered = (picks ?? []).sort((x: any, y: any) => x.round - y.round || (slot.get(x.original_team) ?? 99) - (slot.get(y.original_team) ?? 99));
   if (!ordered.length) throw new Error("No rookie picks left for next season.");
   const secs = Math.min(300, Math.max(30, seconds ?? 90));
   await b.conn.from("hoops_leagues").update({
@@ -2065,6 +2090,16 @@ export async function hoopsAddDrop(leagueId: string, userId: string, teamId: str
     const { data: fp } = await conn.from("fantasy_players").select("team_code,positions").eq("sport", b.sport).eq("id", addId).maybeSingle();
     if (!fp || !b.eligible({ team: fp.team_code, positions: fp.positions ?? [] })) throw new Error("That player isn't eligible in this league.");
   }
+  // Dynasty: between the end of the season (playoffs done) and the rookie draft,
+  // first-year players are saved for the draft — the same rule football has.
+  if (b.isDynasty && b.state.season_start) {
+    const field = Math.min(Number(b.state.playoff_teams) || 0, b.teams.length);
+    const rounds = field >= 2 ? Math.ceil(Math.log2(field)) : 0;
+    if (weekOf(b.state.season_start, easternDayKey()) > Number(b.state.weeks) + rounds) {
+      const { data: fp } = await conn.from("fantasy_players").select("experience").eq("sport", b.sport).eq("id", addId).maybeSingle();
+      if (fp?.experience === 0) throw new Error("Rookies are saved for the rookie draft. They can be added once it's over.");
+    }
+  }
   if (dropId) {
     await conn.from("fantasy_rosters").delete().eq("league_id", leagueId).eq("player_id", dropId);
     const { placeOnWaivers } = await import("./waivers.server");
@@ -2617,7 +2652,12 @@ export async function hoopsLoreGames(leagueId: string) {
   const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
   const info = await getHoopsWeekInfo(leagueId);
   if (!b.state.season_start) return { season: info.season, regularWeeks: Number(b.state.weeks) || 0, games: [] as { week: number; home: string; away: string; homePts: number; awayPts: number; playoff: boolean }[] };
-  const { data } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", leagueId).lt("week", info.week);
+  // Finished weeks through the playoffs: getHoopsWeekInfo stops at the last regular
+  // week, which left the final regular week and every playoff round out of History.
+  const field = Math.min(Number(b.state.playoff_teams) || 0, b.teams.length);
+  const rounds = field >= 2 ? Math.ceil(Math.log2(field)) : 0;
+  const realWeek = Math.min(info.weeks + rounds + 1, weekOf(b.state.season_start, easternDayKey()));
+  const { data } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", leagueId).lt("week", realWeek);
   const games = [];
   const rows = ((data ?? []) as { week: number; team_a: string; team_b: string | null }[]).filter((g) => g.team_b);
   const scored = await finishedWeeks(b, poolMap, ros, rows.map((g) => ({ week: g.week, teams: [g.team_a, g.team_b!] })));

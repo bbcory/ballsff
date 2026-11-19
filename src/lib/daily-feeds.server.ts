@@ -46,6 +46,24 @@ export function seasonStartFloor(s: DailySport, now = new Date()) {
   return `${y}-03-29`;
 }
 
+/** Opening week of each sport's season, month-day. */
+const OPENING: Record<DailySport, string> = { nba: "10-19", nhl: "10-05", ncaaf: "08-24", mlb: "03-29" } as Record<DailySport, string>;
+
+/**
+ * Monday of the next real season's opening week on or after `today` (YYYY-MM-DD).
+ * Used when a dynasty rookie draft finishes in the offseason, so the new fantasy
+ * season starts when games do.
+ */
+export function nextSeasonStart(s: DailySport, today: string) {
+  const md = OPENING[s] ?? "10-19";
+  let y = Number(today.slice(0, 4));
+  if (`${y}-${md}` < today) y += 1;
+  const d = new Date(`${y}-${md}T12:00:00Z`);
+  const back = (d.getUTCDay() + 6) % 7; // days since Monday
+  d.setUTCDate(d.getUTCDate() - back);
+  return d.toISOString().slice(0, 10);
+}
+
 export function mapPositions(s: DailySport, abbr: string | undefined): string[] {
   const a = (abbr ?? "").toUpperCase();
   const out = new Set<string>();
