@@ -152,3 +152,12 @@ describe("when it's promoted", () => {
     expect(p).toMatchObject({ kind: "live", next: { overall: 4, team: "Team4" }, last: { overall: 3, name: "Made 3" } });
   });
 });
+
+describe("upcomingDraftYear", () => {
+  it("rolls over after the draft window", async () => {
+    const { upcomingDraftYear } = await import("../src/lib/pro-draft");
+    expect(upcomingDraftYear("nfl", new Date("2026-11-19T12:00:00Z"))).toBe(2027);
+    expect(upcomingDraftYear("nfl", new Date("2027-04-23T12:00:00Z"))).toBe(2027);
+    expect(upcomingDraftYear("mlb", new Date("2027-03-01T12:00:00Z"))).toBe(2027);
+  });
+});

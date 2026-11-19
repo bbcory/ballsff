@@ -25,6 +25,7 @@ import {
   type ProDraftPayload,
   type ProDraft,
   type ProDraftSport,
+  upcomingDraftYear,
 } from "./pro-draft";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -99,8 +100,14 @@ async function teamRosters(sport: ProDraftSport): Promise<Map<string, Incumbent[
 
 async function build(sport: ProDraftSport): Promise<ProDraftPayload | null> {
   const { espnJson } = await import("./espn-http.server");
-  const raw = await espnJson<unknown>(`https://site.api.espn.com/apis/site/v2/sports/${PRO_DRAFT_PATH[sport]}/draft`, { timeoutMs: 9_000 });
-  const draft = raw ? parseDraftFeed(raw, sport) : null;
+  const url = `https://site.api.espn.com/apis/site/v2/sports/${PRO_DRAFT_PATH[sport]}/draft`;
+  const read = async (season?: number) => {
+    const raw = await espnJson<unknown>(season ? `${url}?season=${season}` : url, { timeoutMs: 9_000 });
+    return raw ? parseDraftFeed(raw, sport) : null;
+  };
+  // The next draft when the feed has it, otherwise the last one, otherwise whatever the feed calls current.
+  const next = upcomingDraftYear(sport);
+  const draft = (await read(next)) ?? (await read(next - 1)) ?? (await read());
   if (!draft) return null;
   const [board, rosters] = await Promise.all([
     draft.state === "done" ? Promise.resolve([] as PoolPlayer[]) : prospectBoard(sport, draft.year).catch(() => [] as PoolPlayer[]),
@@ -108,12 +115,13 @@ async function build(sport: ProDraftSport): Promise<ProDraftPayload | null> {
   ]);
   const pool = buildPool(draft, board);
   const teamById = new Map(draft.teams.map((t) => [t.id, t]));
-  const code = async (abbr: string) => (sport === "nfl" ? (await import("./nfl-team-codes")).canonicalTeamCode(abbr) : abbr.toUpperCase());
+  const canonical = sport === "nfl" ? (await import("./nfl-team-codes")).canonicalTeamCode : null;
+  const code = (abbr: string) => (canonical ? canonical(abbr) : abbr.toUpperCase());
   const reads: Record<number, LandingRead> = {};
   for (const p of draft.picks) {
     if (!p.player) continue;
     const team = teamById.get(p.teamId);
-    const roster = team ? rosters.get(await code(team.abbr)) ?? [] : [];
+    const roster = team ? rosters.get(code(team.abbr)) ?? [] : [];
     reads[p.overall] = landingRead(sport, { pos: p.player.pos, overall: p.overall, round: p.round }, team?.short ?? "the new team", roster);
   }
   return { draft, projections: projectPicks(draft, pool), pool: pool.slice(0, 80), reads, builtAt: new Date().toISOString() };

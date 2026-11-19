@@ -533,6 +533,12 @@ const WINDOWS: Record<ProDraftSport, [string, string]> = {
   mlb: ["07-01", "07-24"],
 };
 
+/** The year of the next draft: this year until its window has passed, then next year. */
+export function upcomingDraftYear(sport: ProDraftSport, now = new Date()) {
+  const y = new Date(now.getTime() - 5 * 3600_000).getUTCFullYear();
+  return monthDay(now) > WINDOWS[sport][1] ? y + 1 : y;
+}
+
 /** Eastern calendar day as MM-DD. */
 function monthDay(now: Date) {
   const et = new Date(now.getTime() - 5 * 3600_000);
