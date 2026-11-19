@@ -66,6 +66,9 @@ export async function runNightlyCleanup() {
   steps.push({ name: "projection_check", run: async () => { const r = await (await import("./projection-check.server")).runProjectionCheck(); return "mismatches" in r ? r.mismatches : 0; } });
   steps.push({ name: "scoring_check", run: async () => { const r = await (await import("./scoring-check.server")).runScoringCheck(); return "mismatches" in r ? r.mismatches : 0; } });
 
+  // Last on purpose: a board import can be slow and must never hold up the steps above.
+  steps.push({ name: "scouting", run: async () => { await (await import("./scouting.server")).scoutingNightly(); return 1; } });
+
   const results: Record<string, number | string> = {};
   for (const step of steps) {
     try {

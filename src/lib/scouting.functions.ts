@@ -1,0 +1,37 @@
+import { createServerFn } from "@tanstack/react-start";
+import { queryOptions } from "@tanstack/react-query";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+import { isScoutSport, type ScoutSport } from "./scouting";
+
+const sportOf = (s: unknown): ScoutSport => (isScoutSport(s) ? s : "nfl");
+
+/** The monthly BB mock, the class rating and the prospect board. Public. */
+export const getScoutingHub = createServerFn({ method: "GET" })
+  .inputValidator((d: { sport?: string; month?: string }) => ({ sport: sportOf(d?.sport), month: typeof d?.month === "string" && /^\d{4}-\d{2}$/.test(d.month) ? d.month : undefined }))
+  .handler(async ({ data }) => (await import("./scouting.server")).scoutingHub(data.sport, data.month));
+
+/** A prospect's college numbers. Public. */
+export const getProspectProfile = createServerFn({ method: "GET" })
+  .inputValidator((d: { sport?: string; athleteId: string }) => ({ sport: sportOf(d?.sport), athleteId: String(d?.athleteId ?? "").slice(0, 12) }))
+  .handler(async ({ data }) => (await import("./scouting.server")).prospectProfile(data.sport, data.athleteId));
+
+/** One dynasty league's side: picks, needs, roster, tank read. Members only. */
+export const getScoutingLeague = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: member } = await supabaseAdmin.from("league_members").select("role").eq("league_id", data.leagueId).eq("user_id", context.userId).eq("status", "active").maybeSingle();
+    if (!member) throw new Error("You are not in this league.");
+    return (await import("./scouting.server")).scoutingLeague(data.leagueId, context.userId);
+  });
+
+export const scoutingHubQuery = (sport: ScoutSport, month?: string) =>
+  queryOptions({ queryKey: ["scouting", sport, month ?? "now"], queryFn: () => getScoutingHub({ data: month ? { sport, month } : { sport } }), staleTime: 30 * 60_000, gcTime: 60 * 60_000 });
+
+export const prospectProfileQuery = (sport: ScoutSport, athleteId: string) =>
+  queryOptions({ queryKey: ["scouting-prospect", sport, athleteId], queryFn: () => getProspectProfile({ data: { sport, athleteId } }), staleTime: 6 * 3_600_000 });
+
+export const scoutingLeagueQuery = (leagueId: string) =>
+  queryOptions({ queryKey: ["scouting-league", leagueId], queryFn: () => getScoutingLeague({ data: { leagueId } }), staleTime: 10 * 60_000 });

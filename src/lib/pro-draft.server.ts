@@ -65,7 +65,7 @@ async function prospectBoard(sport: ProDraftSport, year: number): Promise<PoolPl
 }
 
 /** Each pro team's current players with their dynasty-value rank at their position. Keyed by team code. */
-async function teamRosters(sport: ProDraftSport): Promise<Map<string, Incumbent[]>> {
+export async function teamRosters(sport: ProDraftSport): Promise<Map<string, Incumbent[]>> {
   if (sport === "wnba") return new Map();
   return reuse(`rosters:${sport}`, 30 * 60_000, async () => {
     const rows: { id: string; name: string; pos: string; team: string; value: number }[] = [];

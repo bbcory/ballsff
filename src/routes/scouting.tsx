@@ -1,0 +1,414 @@
+/**
+ * Scouting: the incoming class, months before the draft.
+ *
+ * - Mock: the BB mock draft, one edition a month per sport, with the fantasy
+ *   read on every landing spot and who moved since last month.
+ * - Board: every prospect, his mock slot, projected rookie pick and college numbers.
+ * - Class: how this class compares with recent ones.
+ * - My team (dynasty leagues): what the class means for your roster. Your picks,
+ *   who's there, where you're thin, and whether losing helps.
+ *
+ * Same scouting-desk look as the Draft Desk. The first three tabs work signed out.
+ */
+import { useMemo, useState, type ReactNode } from "react";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, ChevronDown, Flame } from "lucide-react";
+
+import { DraftScene, GradeBadge, Headshot, ReadBlock, SceneTabs } from "@/components/draft-night/parts";
+import { LoadingLine } from "@/components/loading";
+import { useActiveLeague } from "@/lib/active-league";
+import { APP_NAME } from "@/lib/app-config";
+import { useAuth } from "@/lib/auth";
+import { PRO_DRAFT_LABEL, rookieSlotLabel } from "@/lib/pro-draft";
+import { COLLEGE_SPORT, isScoutSport, MOCK_ROUNDS, monthLabel, SCOUT_SPORTS, type MockEdition, type MockEditionPick, type MockRookie, type ScoutingHub, type ScoutingLeague, type ScoutProspect, type ScoutSport } from "@/lib/scouting";
+import { prospectProfileQuery, scoutingHubQuery, scoutingLeagueQuery } from "@/lib/scouting.functions";
+import { cn } from "@/lib/utils";
+
+// Path cast: the generated route list picks this file up on the next build.
+export const Route = createFileRoute("/scouting" as never)({
+  validateSearch: (s: Record<string, unknown>): { sport?: ScoutSport; league?: string } => ({
+    ...(isScoutSport(s["sport"]) ? { sport: s["sport"] } : {}),
+    ...(typeof s["league"] === "string" && /^[0-9a-f-]{36}$/i.test(s["league"]) ? { league: s["league"] } : {}),
+  }),
+  head: () => ({
+    meta: [
+      { title: `Scouting | ${APP_NAME}` },
+      { name: "description", content: "A new mock draft every month, the incoming rookie class rated against recent ones, and what it means for your dynasty team." },
+    ],
+  }),
+  component: ScoutingPage,
+});
+
+const TABS = ["Mock", "Board", "Class", "My team"] as const;
+type Tab = (typeof TABS)[number];
+
+function Note({ children }: { children: ReactNode }) {
+  return <div className="dn-desk p-4 text-sm leading-relaxed text-muted-foreground">{children}</div>;
+}
+
+function ScoutingPage() {
+  const search = useSearch({ strict: false }) as { sport?: string; league?: string };
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { activeLeagueId, leagues } = useActiveLeague();
+  const league = leagues.find((l) => l.id === search.league) ?? leagues.find((l) => l.id === activeLeagueId && l.isDynasty) ?? leagues.find((l) => l.isDynasty) ?? null;
+  const leagueSport = league?.sport;
+  const sport: ScoutSport = isScoutSport(search.sport) ? search.sport : isScoutSport(leagueSport) ? leagueSport : "nfl";
+  const [month, setMonth] = useState<string | undefined>(undefined);
+  const [tab, setTab] = useState<Tab>("Mock");
+  const hubQ = useQuery(scoutingHubQuery(sport, month));
+  const lens = league && league.isDynasty && league.sport === sport ? league : null;
+  const leagueQ = useQuery({ ...scoutingLeagueQuery(lens?.id ?? ""), enabled: Boolean(user && lens) });
+  const hub = hubQ.data ?? null;
+  const mine = leagueQ.data ?? null;
+
+  return (
+    <DraftScene scene="war" title="Scouting" subtitle={lens?.name} fallback="/dynasty">
+      <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
+        {SCOUT_SPORTS.map((s) => (
+          <button key={s} type="button" onClick={() => { setMonth(undefined); void navigate({ to: "/scouting" as never, search: { sport: s } as never, replace: true }); }} className={cn("h-9 shrink-0 rounded-full border px-4 text-xs font-bold tracking-wide", s === sport ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground")}>
+            {PRO_DRAFT_LABEL[s]}
+          </button>
+        ))}
+      </div>
+      <header>
+        <p className="dn-stencil text-primary">{PRO_DRAFT_LABEL[sport]} draft class</p>
+        <h1 className="font-display text-4xl uppercase leading-none">Class of {hub?.year ?? ""}</h1>
+      </header>
+      <SceneTabs tabs={TABS} value={tab} onChange={setTab} />
+
+      {hubQ.isLoading && <LoadingLine className="text-sm text-muted-foreground">Opening the scouting files…</LoadingLine>}
+      {hubQ.error && <Note>{(hubQ.error as Error).message}</Note>}
+      {hub && tab === "Mock" && <MockTab hub={hub} month={month} setMonth={setMonth} mine={mine} />}
+      {hub && tab === "Board" && <BoardTab hub={hub} mine={mine} />}
+      {hub && tab === "Class" && <ClassTab hub={hub} />}
+      {hub && tab === "My team" && (
+        !user ? <Note>Sign in to see what this class means for your dynasty team. <Link to="/login" className="font-semibold text-primary">Sign in</Link></Note>
+          : !lens ? <Note>This tab is for dynasty leagues in this sport. You don't have one, so there are no rookie picks to plan around.</Note>
+          : leagueQ.isLoading ? <LoadingLine className="text-sm text-muted-foreground">Reading your roster…</LoadingLine>
+          : mine ? <TeamTab hub={hub} mine={mine} /> : <Note>{(leagueQ.error as Error | null)?.message ?? "Couldn't load your league."}</Note>
+      )}
+
+      <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+        The mock is ours: draft order from today's standings, the prospect board, and what each team's roster lacks by dynasty value. One edition a month; it doesn't change once published. Landing reads use the players already on that team.
+      </p>
+    </DraftScene>
+  );
+}
+
+/* ---------------- Mock ---------------- */
+
+function MockTab({ hub, month, setMonth, mine }: { hub: ScoutingHub; month: string | undefined; setMonth: (m: string | undefined) => void; mine: ScoutingLeague | null }) {
+  const e = hub.edition;
+  const [round, setRound] = useState(1);
+  const [open, setOpen] = useState<number | null>(null);
+  const mySet = useMemo(() => new Set(mine?.mine ?? []), [mine]);
+  if (!e) return <Note>No mock yet for this class. It publishes once the prospect board has at least 20 players and the standings are in. Check back soon.</Note>;
+  const rounds = Array.from({ length: MOCK_ROUNDS[hub.sport] }, (_, i) => i + 1).filter((r) => e.picks.some((p) => p.round === r));
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-display text-2xl uppercase leading-none">{monthLabel(e.month)} edition</p>
+          <p className="text-[11px] text-muted-foreground">Order from standings on {new Date(e.builtAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p>
+        </div>
+        {hub.editions.length > 1 && (
+          <select value={month ?? e.month} onChange={(ev) => setMonth(ev.target.value === hub.editions[0] ? undefined : ev.target.value)} className="h-9 shrink-0 rounded-lg border border-border bg-surface px-2 text-xs font-semibold text-foreground">
+            {hub.editions.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+          </select>
+        )}
+      </div>
+
+      {(e.risers.length > 0 || e.fallers.length > 0) && (
+        <div className="grid grid-cols-2 gap-2">
+          {([["Up since last month", e.risers, true], ["Down since last month", e.fallers, false]] as const).map(([title, rows, up]) => (
+            <div key={title} className="dn-desk p-2.5">
+              <p className="dn-stencil mb-1 text-muted-foreground">{title}</p>
+              {rows.length === 0 && <p className="text-[12px] text-muted-foreground">Nobody moved three spots.</p>}
+              {rows.map((m) => (
+                <p key={m.id} className="flex items-center gap-1 truncate text-[12px]">
+                  {up ? <ArrowUp className="h-3 w-3 shrink-0 text-success" /> : <ArrowDown className="h-3 w-3 shrink-0 text-destructive" />}
+                  <span className="min-w-0 flex-1 truncate font-semibold">{m.name}</span>
+                  <span className="shrink-0 font-mono text-muted-foreground">{m.from}→{m.to}</span>
+                </p>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {rounds.length > 1 && (
+        <div className="flex gap-1.5">
+          {rounds.map((r) => <button key={r} type="button" onClick={() => setRound(r)} className={cn("h-8 rounded-lg border px-3 text-[12px] font-bold", r === round ? "border-primary text-primary" : "border-border text-muted-foreground")}>Round {r}</button>)}
+        </div>
+      )}
+      <div className="dn-desk overflow-hidden">
+        {e.picks.filter((p) => p.round === round).map((p) => <MockRow key={p.overall} p={p} open={open === p.overall} onToggle={() => setOpen(open === p.overall ? null : p.overall)} mySet={mySet} />)}
+      </div>
+    </div>
+  );
+}
+
+function MockRow({ p, open, onToggle, mySet }: { p: MockEditionPick; open: boolean; onToggle: () => void; mySet: Set<string> }) {
+  const touchesMe = p.read.affected.some((a) => mySet.has(a.id));
+  return (
+    <div className={cn("border-b border-border/70 last:border-b-0", touchesMe && "bg-primary/10")}>
+      <button type="button" onClick={onToggle} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left">
+        <span className="dn-num w-8 shrink-0 text-center text-2xl text-primary">{p.overall}</span>
+        {p.team.logo ? <img src={p.team.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" /> : <span className="w-7 shrink-0 text-center text-[10px] font-bold text-muted-foreground">{p.team.code}</span>}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold">{p.prospect.name} <span className="font-normal text-muted-foreground">{p.prospect.pos}</span></span>
+          <span className="block truncate text-[11px] text-muted-foreground">{p.team.name} · {p.prospect.school}{touchesMe ? " · touches your roster" : ""}</span>
+        </span>
+        {p.read.relevant && <GradeBadge grade={p.read.grade} />}
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="space-y-2 px-3 pb-3">
+          <p className="text-[12px] text-muted-foreground">{p.reason} Board rank {p.prospect.rank}.</p>
+          <ReadBlock read={p.read} mark={(id) => (mySet.has(id) ? "Yours" : null)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Board ---------------- */
+
+function BoardTab({ hub, mine }: { hub: ScoutingHub; mine: ScoutingLeague | null }) {
+  const [pos, setPos] = useState("All");
+  const [open, setOpen] = useState<string | null>(null);
+  const positions = useMemo(() => ["All", ...new Set(hub.board.map((p) => p.pos).filter(Boolean))], [hub.board]);
+  const mockAt = useMemo(() => new Map((hub.edition?.picks ?? []).map((p) => [p.prospect.id, p])), [hub.edition]);
+  const rookieAt = useMemo(() => rookieOrder(hub.edition, mine?.superflex ?? false), [hub.edition, mine?.superflex]);
+  if (!hub.board.length) return <Note>The prospect board for the {hub.year} class isn't in yet.</Note>;
+  const rows = hub.board.filter((p) => pos === "All" || p.pos === pos);
+  const teams = Math.max(2, mine?.teams ?? 12);
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
+        {positions.map((p) => <button key={p} type="button" onClick={() => setPos(p)} className={cn("h-8 shrink-0 rounded-lg border px-3 text-[12px] font-bold", p === pos ? "border-primary text-primary" : "border-border text-muted-foreground")}>{p}</button>)}
+      </div>
+      <div className="dn-desk overflow-hidden">
+        {rows.map((p) => {
+          const m = mockAt.get(p.id);
+          const r = rookieAt.get(p.id);
+          const fits = Boolean(mine?.needs.includes(p.pos)) && r != null;
+          return (
+            <div key={p.id} className="border-b border-border/70 last:border-b-0">
+              <button type="button" onClick={() => setOpen(open === p.id ? null : p.id)} className="flex w-full items-center gap-2.5 px-3 py-2 text-left">
+                <span className="w-8 shrink-0 text-center font-mono text-[13px] font-bold text-primary">{p.rank}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold">{p.name} <span className="font-normal text-muted-foreground">{p.pos}</span></span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{p.school}{m ? ` · mock: ${m.overall} to ${m.team.code}` : ""}{r != null ? ` · rookie ${rookieSlotLabel(r, teams)}` : ""}</span>
+                </span>
+                {fits && <span className="shrink-0 rounded-md border border-primary/60 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">Need</span>}
+                {p.grade != null && <span className="shrink-0 font-mono text-[12px] text-muted-foreground">{p.grade}</span>}
+                <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open === p.id && "rotate-180")} />
+              </button>
+              {open === p.id && <ProspectCard sport={hub.sport} p={p} mock={m ?? null} rookieIndex={r ?? null} teams={teams} />}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Prospect id → index in rookie-draft order for this league's format. */
+function rookieOrder(e: MockEdition | null, superflex: boolean) {
+  const rows: MockRookie[] = [...(e?.rookies ?? [])].sort((a, b) => (superflex ? b.scoreSf - a.scoreSf : b.score - a.score));
+  return new Map(rows.map((r, i) => [r.id, i]));
+}
+
+function ProspectCard({ sport, p, mock, rookieIndex, teams }: { sport: ScoutSport; p: ScoutProspect; mock: MockEditionPick | null; rookieIndex: number | null; teams: number }) {
+  const canLoad = Boolean(p.athleteId && COLLEGE_SPORT[sport]);
+  const q = useQuery({ ...prospectProfileQuery(sport, p.athleteId ?? ""), enabled: canLoad });
+  const prof = q.data ?? null;
+  const facts = [p.size || [prof?.height, prof?.weight].filter(Boolean).join(" · "), prof?.classYear, prof?.age ? `Age ${prof.age}` : "", p.grade != null ? `Scouting grade ${p.grade}` : ""].filter(Boolean);
+  return (
+    <div className="space-y-3 px-3 pb-3">
+      <div className="flex items-center gap-3">
+        <Headshot src={p.headshot ?? (prof?.headshot || null)} name={p.name} className="h-14 w-14 text-lg" />
+        <div className="min-w-0 text-[12px] text-muted-foreground">
+          <p className="text-foreground"><span className="font-semibold">No. {p.rank}</span> on the board</p>
+          {facts.map((f) => <p key={f}>{f}</p>)}
+        </div>
+      </div>
+      {mock ? (
+        <div className="rounded-xl border border-border bg-background/50 p-3">
+          <p className="dn-stencil mb-1.5 text-muted-foreground">This month's mock · pick {mock.overall} · {mock.team.name}</p>
+          <ReadBlock read={mock.read} />
+          {rookieIndex != null && <p className="mt-2 text-[12px] text-muted-foreground">Projected rookie pick <span className="font-mono font-bold text-primary">{rookieSlotLabel(rookieIndex, teams)}</span> in a {teams}-team league.</p>}
+        </div>
+      ) : (
+        <p className="text-[12px] text-muted-foreground">Outside this month's mock ({MOCK_ROUNDS[sport]} {MOCK_ROUNDS[sport] === 1 ? "round" : "rounds"}).</p>
+      )}
+      {canLoad && q.isLoading && <LoadingLine className="text-[12px] text-muted-foreground">Pulling his college numbers…</LoadingLine>}
+      {prof?.season && <StatStrip title={prof.season.title} labels={prof.season.labels} rows={[{ key: "s", lead: "", values: prof.season.values }]} />}
+      {prof?.career && prof.career.rows.length > 0 && <StatStrip title={prof.career.title} labels={prof.career.labels} rows={prof.career.rows.map((r) => ({ key: `${r.season}${r.team}`, lead: `${r.season} ${r.team}`.trim(), values: r.values }))} />}
+      {!canLoad && COLLEGE_SPORT[sport] && <p className="text-[11px] text-muted-foreground">College numbers show here once the board lists his player page.</p>}
+    </div>
+  );
+}
+
+function StatStrip({ title, labels, rows }: { title: string; labels: string[]; rows: { key: string; lead: string; values: string[] }[] }) {
+  return (
+    <div>
+      <p className="dn-stencil mb-1 text-muted-foreground">{title}</p>
+      <div className="overflow-x-auto rounded-xl border border-border bg-background/50" data-no-pull>
+        <table className="w-full text-[11px]">
+          <thead>
+            <tr className="text-muted-foreground">
+              {rows.some((r) => r.lead) && <th className="px-2 py-1.5 text-left font-semibold">Season</th>}
+              {labels.map((l, i) => <th key={`${l}${i}`} className="whitespace-nowrap px-2 py-1.5 text-right font-semibold">{l}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="border-t border-border/60">
+                {rows.some((x) => x.lead) && <td className="whitespace-nowrap px-2 py-1.5 font-semibold">{r.lead}</td>}
+                {labels.map((l, i) => <td key={`${l}${i}`} className="whitespace-nowrap px-2 py-1.5 text-right font-mono">{r.values[i] ?? ""}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Class ---------------- */
+
+function ClassTab({ hub }: { hub: ScoutingHub }) {
+  const r = hub.edition?.rating ?? null;
+  if (!hub.edition) return <Note>The class rating comes with the first mock for this class.</Note>;
+  if (!r) return <Note>No rating for this class yet. A fair comparison needs scouting grades for this class and recent ones{hub.sport === "nfl" ? ", or past drafts to compare with" : ""}, and the feed doesn't have them right now. Nothing is guessed in the meantime.</Note>;
+  const max = Math.max(r.index, ...r.past.map((p) => p.index), 110);
+  return (
+    <div className="space-y-3">
+      <section className="dn-stage p-4" data-live="false">
+        <p className="dn-stencil text-primary">Class of {hub.year}</p>
+        <div className="mt-1 flex items-end justify-between gap-3">
+          <p className="font-display text-6xl uppercase leading-none">{r.tier}</p>
+          <p className="text-right"><span className="dn-num text-4xl text-primary">{r.index}</span><span className="block text-[10px] text-muted-foreground">100 = a normal class</span></p>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">{r.summary}</p>
+      </section>
+      <section className="dn-desk p-3">
+        <p className="dn-stencil mb-2 text-muted-foreground">Against recent classes</p>
+        {[{ year: hub.year, index: r.index, now: true }, ...r.past.map((p) => ({ ...p, now: false }))].map((row) => (
+          <div key={row.year} className="mb-1.5 flex items-center gap-2 text-[12px]">
+            <span className={cn("w-10 shrink-0 font-mono", row.now ? "font-bold text-primary" : "text-muted-foreground")}>{row.year}</span>
+            <div className="dn-bar flex-1"><i style={{ width: `${Math.round((row.index / max) * 100)}%`, opacity: row.now ? 1 : 0.45 }} /></div>
+            <span className="w-8 shrink-0 text-right font-mono">{row.index}</span>
+          </div>
+        ))}
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {r.basis === "grades" ? "Based on the average scouting grade of the top ten players, this class against each past class before its draft." : "Based on fantasy draft capital: how early the top twelve quarterbacks, backs, receivers and tight ends go. This class uses the current mock; past classes use the real draft."}
+        </p>
+      </section>
+      {r.positions.length > 0 && (
+        <section className="dn-desk p-3">
+          <p className="dn-stencil mb-2 text-muted-foreground">Fantasy positions in the first two rounds</p>
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {r.positions.map((p) => (
+              <div key={p.pos} className="rounded-xl border border-border bg-background/50 py-2">
+                <p className="text-[11px] font-bold text-muted-foreground">{p.pos}</p>
+                <p className={cn("dn-num text-3xl", p.count > p.usual ? "text-success" : p.count < p.usual - 0.5 ? "text-destructive" : "text-foreground")}>{p.count}</p>
+                <p className="text-[10px] text-muted-foreground">usual {p.usual}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- My team ---------------- */
+
+function TeamTab({ hub, mine }: { hub: ScoutingHub; mine: ScoutingLeague }) {
+  const e = hub.edition;
+  const sameClass = Boolean(e && mine.nextClass === e.year);
+  const order = useMemo(() => [...(e?.rookies ?? [])].sort((a, b) => (mine.superflex ? b.scoreSf - a.scoreSf : b.score - a.score)), [e, mine.superflex]);
+  const mySet = useMemo(() => new Set(mine.mine), [mine.mine]);
+  const impact = useMemo(() => (e?.picks ?? []).flatMap((p) => p.read.affected.filter((a) => mySet.has(a.id)).map((a) => ({ a, p }))), [e, mySet]);
+  const teams = Math.max(2, mine.teams);
+  if (!mine.myTeamId) return <Note>You don't have a team in {mine.leagueName}.</Note>;
+  return (
+    <div className="space-y-3">
+      {mine.tank && (
+        <section className="dn-stage p-4" data-live="false">
+          <div className="flex items-center justify-between gap-2">
+            <p className="dn-stencil text-primary">What this class means for you</p>
+            <span className="flex items-center gap-1 text-[11px] text-muted-foreground"><Flame className="h-3.5 w-3.5 text-warning" /> {mine.tank.heat}</span>
+          </div>
+          <p className="mt-1 font-display text-4xl uppercase leading-none">{mine.tank.verdict}</p>
+          <div className="dn-bar mt-2"><i style={{ width: `${mine.tank.heat}%` }} /></div>
+          <p className="mt-1 text-[10px] text-muted-foreground">How much a worse finish helps your team this year, 0 to 100.</p>
+          <ul className="mt-2 space-y-1 text-[13px] leading-snug text-muted-foreground">{mine.tank.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          {!sameClass && e && <p className="mt-2 text-[11px] text-warning">Your league drafts the {mine.nextClass} class next; this mock is the {e.year} class, so the class rating isn't applied.</p>}
+        </section>
+      )}
+
+      <section>
+        <p className="dn-stencil mb-1.5 text-muted-foreground">Your rookie picks{mine.nextClass ? ` · ${mine.nextClass}` : ""}</p>
+        {mine.picks.length === 0 ? <Note>You don't hold a rookie pick for the next class.</Note> : (
+          <div className="dn-desk overflow-hidden">
+            {mine.picks.map((pk) => {
+              const idx = pk.slot != null ? (pk.round - 1) * teams + pk.slot - 1 : null;
+              const range = sameClass && idx != null ? order.slice(Math.max(0, idx - 1), idx + 2) : [];
+              return (
+                <div key={pk.id} className="flex items-start gap-3 border-b border-border/70 px-3 py-2.5 last:border-b-0">
+                  <span className="dn-num w-14 shrink-0 text-3xl text-primary">{pk.slot != null ? `${pk.round}.${String(pk.slot).padStart(2, "0")}` : `R${pk.round}`}</span>
+                  <span className="min-w-0 flex-1 text-[12px]">
+                    {range.length > 0 ? range.map((r) => (
+                      <span key={r.id} className="flex items-center gap-1.5 truncate">
+                        <span className="rounded border border-border px-1 text-[10px] font-bold text-muted-foreground">{r.pos}</span>
+                        <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
+                        {mine.needs.includes(r.pos) && <span className="shrink-0 text-[10px] font-bold uppercase text-primary">need</span>}
+                        <GradeBadge grade={r.grade} className="h-5 w-5 rounded-md text-sm" />
+                      </span>
+                    )) : <span className="text-muted-foreground">{pk.slot == null ? "Slot not set yet." : sameClass ? "Past the players in this month's mock." : "Lines up once this class's mock is out."}</span>}
+                    {!pk.own && <span className="block text-[10px] text-muted-foreground">Acquired in a trade</span>}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {hub.sport === "nfl" && (
+        <section className="dn-desk p-3">
+          <p className="dn-stencil mb-1.5 text-muted-foreground">Where your roster is thin</p>
+          {mine.needs.length ? (
+            <p className="text-sm">{mine.needs.map((n) => <span key={n} className="mr-1.5 rounded-md border border-primary/60 bg-primary/10 px-2 py-0.5 text-[12px] font-bold text-primary">{n}</span>)}</p>
+          ) : <p className="text-sm text-muted-foreground">No thin spots by dynasty value. Draft the best player.</p>}
+          {mine.needs.length > 0 && sameClass && (
+            <p className="mt-2 text-[12px] text-muted-foreground">Best fits in this mock: {order.filter((r) => mine.needs.includes(r.pos)).slice(0, 4).map((r) => `${r.name} (${r.pos}, rookie ${rookieSlotLabel(order.indexOf(r), teams)})`).join(", ") || "none in range"}.</p>
+          )}
+        </section>
+      )}
+
+      <section>
+        <p className="dn-stencil mb-1.5 text-muted-foreground">Your players this mock touches</p>
+        {impact.length === 0 ? <Note>No pick in this month's mock changes the outlook for a player on your roster.</Note> : (
+          <div className="dn-desk overflow-hidden">
+            {impact.map(({ a, p }) => (
+              <div key={`${p.overall}${a.id}`} className="flex items-start gap-2.5 border-b border-border/70 px-3 py-2.5 last:border-b-0">
+                {a.dir === "up" ? <ArrowUp className="mt-0.5 h-4 w-4 shrink-0 text-success" /> : a.dir === "down" ? <ArrowDown className="mt-0.5 h-4 w-4 shrink-0 text-destructive" /> : <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold">{a.name} <span className="font-normal text-muted-foreground">{a.pos}</span></span>
+                  <span className="block text-[12px] text-muted-foreground">{a.note} if {p.team.name} take {p.prospect.name} ({p.prospect.pos}) at {p.overall}.</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

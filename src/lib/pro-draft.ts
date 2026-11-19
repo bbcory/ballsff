@@ -48,6 +48,8 @@ export interface DraftPlayer {
   size: string;
   rank: number | null;
   posRank: number | null;
+  /** The feed's scouting grade, when it has one. */
+  grade: number | null;
 }
 
 export interface DraftPick {
@@ -105,6 +107,7 @@ function parsePlayer(raw: unknown, positions: Map<string, string>): DraftPlayer 
     size,
     rank: attr("overall"),
     posRank: attr("rank"),
+    grade: attr("grade"),
   };
 }
 

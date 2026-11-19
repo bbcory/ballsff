@@ -46,7 +46,7 @@ export async function importFromEspn(sport: MockSport, year: number) {
   const list = await espnJsonAny<any>([`${base}/athletes?limit=500`]).catch(() => null);
   const refs: string[] = ((list?.items ?? []) as any[]).map((i) => String(i.$ref ?? "")).filter(Boolean).slice(0, 400);
   if (!refs.length) return { imported: 0 };
-  const rows: { name: string; position: string; school: string; espnId: string; rank: number | null; order: number }[] = [];
+  const rows: { name: string; position: string; school: string; espnId: string; rank: number | null; order: number; info: Record<string, unknown> }[] = [];
   for (let i = 0; i < refs.length; i += 20) {
     const part = await Promise.all(refs.slice(i, i + 20).map((r) => espnJsonAny<any>([r.replace(/^http:/, "https:")]).catch(() => null)));
     part.forEach((a, k) => {
@@ -60,20 +60,45 @@ export async function importFromEspn(sport: MockSport, year: number) {
         name, position: String(a.position?.abbreviation ?? a.position?.name ?? "").toUpperCase().slice(0, 6),
         school: String(a.college?.shortName ?? a.college?.name ?? a.team?.shortDisplayName ?? a.team?.location ?? ""),
         espnId: String(a.id ?? ""), rank: Number.isFinite(rank) && rank > 0 ? rank : null, order: i + k,
+        info: prospectInfo(a, attrs),
       });
     });
   }
   if (rows.length < 20) return { imported: 0 };
   rows.sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.order - b.order);
-  await saveBoard(sport, year, rows.map((r, i) => ({ rank: i + 1, name: r.name, position: r.position, school: r.school, espn_id: r.espnId || null })), "espn");
+  await saveBoard(sport, year, rows.map((r, i) => ({ rank: i + 1, name: r.name, position: r.position, school: r.school, espn_id: r.espnId || null, info: r.info })), "espn");
   return { imported: rows.length };
 }
 
-async function saveBoard(sport: MockSport, year: number, rows: { rank: number; name: string; position: string; school: string; espn_id: string | null }[], source: string) {
+/**
+ * Scouting details the board import can carry (Scouting screens read them):
+ * the athlete id his college stats live under, the scouting grade, size and
+ * photo. Every field is optional: the feed doesn't have all of them for everyone.
+ */
+function prospectInfo(a: any, attrs: { name?: string; value?: unknown; displayValue?: string }[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const fromUid = /~a:(\d+)/.exec(String(a.uid ?? ""))?.[1];
+  const fromRef = /\/athletes\/(\d+)/.exec(String(a.athlete?.$ref ?? ""))?.[1];
+  const athleteId = String(a.alternativeId ?? fromUid ?? fromRef ?? "");
+  if (/^\d+$/.test(athleteId)) out["athleteId"] = athleteId;
+  const gradeAttr = attrs.find((x) => /grade/i.test(String(x.name ?? "")));
+  const grade = Number(gradeAttr?.value ?? gradeAttr?.displayValue ?? NaN);
+  if (Number.isFinite(grade) && grade > 0) out["grade"] = grade;
+  const size = [a.displayHeight, a.displayWeight].map((x: unknown) => String(x ?? "").trim()).filter(Boolean).join(" · ");
+  if (size) out["size"] = size;
+  const headshot = String(a.headshot?.href ?? "");
+  if (headshot.startsWith("https://")) out["headshot"] = headshot;
+  return out;
+}
+
+async function saveBoard(sport: MockSport, year: number, rows: { rank: number; name: string; position: string; school: string; espn_id: string | null; info?: Record<string, unknown> }[], source: string) {
   const conn = await db();
   await conn.from("draft_prospects").delete().eq("sport", sport).eq("draft_year", year);
   for (let i = 0; i < rows.length; i += 200) {
-    const { error } = await conn.from("draft_prospects").insert(rows.slice(i, i + 200).map((r) => ({ ...r, sport, draft_year: year, source, updated_at: new Date().toISOString() })));
+    const part = rows.slice(i, i + 200).map((r) => ({ ...r, sport, draft_year: year, source, updated_at: new Date().toISOString() }));
+    let { error } = await conn.from("draft_prospects").insert(part);
+    // Before the info column exists (0265 not applied yet), save the board without it.
+    if (error && /info/i.test(error.message)) ({ error } = await conn.from("draft_prospects").insert(part.map(({ info: _info, ...rest }) => rest)));
     if (error) throw new Error(error.message);
   }
 }

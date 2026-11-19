@@ -1863,6 +1863,13 @@
       "when": 1794980376457,
       "tag": "0264_daily_expansion",
       "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1794980377457,
+      "tag": "0265_prospect_info",
+      "breakpoints": true
     }
   ]
 }
