@@ -1808,3 +1808,8 @@ Part 2 (Nov 19, 2026) — all four built:
 - New public screen /mock-draft-monthly (Draft Night look): the same monthly edition as Scouting, shown for every fan. Tabs Mock (value tag per pick: Steal / Value / Fair / Reach against the board), Teams (a grade and one-line summary for each team's haul), Board, Class. Linked from the Scores More sheet ("BB Mock Draft") and Draft Night.
 - /scouting stays the dynasty view (fantasy reads first, My team tab). Both routes render components/draft-night/scouting-screen.tsx with mode "public" or "dynasty".
 - Mock now also uses the draft feed's listed team needs (every position) when the feed has them for the class, and a team doesn't draft the same need twice. Pure additions in scouting.ts: pickValue, teamHauls (tested).
+
+## Home card, My Team bench, slot labels (Nov 19, 2026)
+- Home matchup card: columns are minmax(0,1fr) and long team names wrap to two lines, so the opponent's score and projection stay on the card.
+- My Team: Bench and IR are CompactGroup (components/league/my-team/lineup-row.tsx): closed = two-across tiles (position, name, team, injury tag, points or projection; still tappable to move), "Details" opens the full rows. Remembered per device (bb-myteam-bench-open / bb-myteam-ir-open). Starters keep the full rows.
+- Slot tags use short labels (SF, OP, W/R, W/T) on My Team and the matchup screen; "SUPERFLEX" spilled out of the tag.

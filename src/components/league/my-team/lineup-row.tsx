@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { LockKeyhole } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChevronDown, LockKeyhole } from "lucide-react";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
@@ -7,7 +7,8 @@ import { gameContextLabel } from "@/components/league/live-player-meta";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/points-breakdown";
 
-export const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BE", IR: "IR" };
+// Short labels only: the slot tag is a fixed 2.4rem box.
+export const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BE", IR: "IR", SUPERFLEX: "SF", OP: "OP", WRRB: "W/R", RBWR: "W/R", WRTE: "W/T" };
 
 const OUT = /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i;
 
@@ -127,6 +128,77 @@ export function RowGroup({ title, right, children }: { title: string; right?: Re
         {right}
       </header>
       <ul className="divide-y divide-border/60">{children}</ul>
+    </section>
+  );
+}
+
+export interface CompactItem { key: string; slot: string; player: PlayerRow | null; locked: boolean; changed: boolean; onTap: () => void }
+
+const shortName = (name: string) => {
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 1 ? `${parts[0]![0]}. ${parts.slice(1).join(" ")}` : name;
+};
+
+/**
+ * Bench / IR that fits the screen: closed, every player is a small tile (name,
+ * position, team, and his points or projection) two across, still tappable to
+ * move him. "Details" opens the same full rows the starters use. The choice is
+ * remembered on the device per group.
+ */
+export function CompactGroup({ title, storageKey, items, totalPeriods = 4 }: { title: string; storageKey: string; items: CompactItem[]; totalPeriods?: number }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    try { setOpen(window.localStorage.getItem(storageKey) === "1"); } catch { /* private mode */ }
+  }, [storageKey]);
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try { window.localStorage.setItem(storageKey, next ? "1" : "0"); } catch { /* private mode */ }
+  };
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border bg-card">
+      <button type="button" onClick={toggle} aria-expanded={open} className="flex h-8 w-full items-center justify-between border-b border-border bg-surface-2/40 px-3">
+        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{title}</span>
+        <span className="flex items-center gap-1 text-[10px] font-semibold text-primary">{open ? "Compact" : "Details"}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} /></span>
+      </button>
+      {open ? (
+        <ul className="divide-y divide-border/60">
+          {items.map((it) => (
+            <li key={it.key}><LineupRow totalPeriods={totalPeriods} slot={it.slot} player={it.player} starter={false} locked={it.locked} changed={it.changed} onTap={it.onTap} /></li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="grid grid-cols-2 gap-px bg-border/60">
+          {items.map((it) => {
+            const p = it.player;
+            const played = p ? p.gameStatus === "in" || p.gameStatus === "post" : false;
+            const injury = p?.injury && !/^(ACTIVE|A)$/i.test(p.injury) ? p.injury : "";
+            return (
+              <li key={it.key} className="bg-card">
+                <button type="button" onClick={it.onTap} className={`relative flex h-10 w-full items-center gap-1.5 pl-2.5 pr-2 text-left active:bg-surface-2 ${it.changed ? "ring-1 ring-inset ring-primary" : ""}`}>
+                  <span className={`absolute inset-y-2 left-0 w-[3px] rounded-r ${edgeTone(p, false)}`} />
+                  {p ? (
+                    <>
+                      <span className="w-7 shrink-0 text-[10px] font-bold uppercase text-primary">{p.position.split("/")[0]}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12px] font-semibold leading-tight">{shortName(p.name)}</span>
+                        <span className="block truncate text-[10px] leading-tight text-muted-foreground">
+                          {p.nflTeam || "FA"}{injury ? <span className="ml-1 font-bold text-destructive">{injury.slice(0, 3).toUpperCase()}</span> : null}{p.gameStatus === "bye" ? " · bye" : ""}
+                        </span>
+                      </span>
+                      {it.locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                      <span className={`shrink-0 text-[12px] tabular-nums ${played ? "font-bold" : "text-muted-foreground"}`}>{(played ? p.points : p.projected).toFixed(1)}</span>
+                    </>
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground">Empty {SLOT_LABEL[it.slot] ?? it.slot}</span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+          {items.length % 2 === 1 && <li className="bg-card" aria-hidden />}
+        </ul>
+      )}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { nflSlotAccepts, nflSlotBreadth } from "@/lib/nfl-slots";
 import { weekList, weekName } from "@/lib/week-label";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ShareButton } from "@/components/chat/share-sheet";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { askConfirm } from "@/components/confirm-host";
@@ -17,7 +17,7 @@ import { lineupAlerts } from "@/components/league/lineup-alerts";
 import { bestLineup } from "@/lib/lineup-fill";
 import { benchPointsLeft } from "@/lib/bench-left";
 import { DraftGradePopup } from "@/components/draft/draft-grade-popup";
-import { LineupRow, RowGroup } from "@/components/league/my-team/lineup-row";
+import { CompactGroup, LineupRow, RowGroup } from "@/components/league/my-team/lineup-row";
 import { MoveSheet, type MoveOption } from "@/components/league/my-team/move-sheet";
 
 import {
@@ -707,20 +707,20 @@ function MyTeamPage() {
           </RowGroup>
 
           {bench.length > 0 && (
-            <Collapsible title={`Bench · ${bench.filter((s) => draft[s.slotId]).length}`}>
-              {bench.map((s) => {
-                const p = occupant(s.slotId);
-                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
-              })}
-            </Collapsible>
+            <CompactGroup
+              title={`Bench · ${bench.filter((s) => draft[s.slotId]).length}`}
+              storageKey="bb-myteam-bench-open"
+              totalPeriods={PERIODS[sport] ?? 4}
+              items={bench.map((s) => { const p = occupant(s.slotId); return { key: s.slotId, slot: s.slot, player: p, locked: playerLocked(p), changed: changedSlots.has(s.slotId), onTap: () => setSheet({ kind: "slot", id: s.slotId }) }; })}
+            />
           )}
           {ir.length > 0 && (
-            <Collapsible title={`Injured reserve · ${ir.filter((s) => draft[s.slotId]).length}/${ir.length}`}>
-              {ir.map((s) => {
-                const p = occupant(s.slotId);
-                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
-              })}
-            </Collapsible>
+            <CompactGroup
+              title={`Injured reserve · ${ir.filter((s) => draft[s.slotId]).length}/${ir.length}`}
+              storageKey="bb-myteam-ir-open"
+              totalPeriods={PERIODS[sport] ?? 4}
+              items={ir.map((s) => { const p = occupant(s.slotId); return { key: s.slotId, slot: s.slot, player: p, locked: playerLocked(p), changed: changedSlots.has(s.slotId), onTap: () => setSheet({ kind: "slot", id: s.slotId }) }; })}
+            />
           )}
         </>
       )}
@@ -815,18 +815,6 @@ function MyTeamPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
-}
-
-function Collapsible({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <details open className="group overflow-hidden rounded-2xl border border-border bg-card">
-      <summary className="flex h-8 cursor-pointer list-none items-center justify-between border-b border-border bg-surface-2/40 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground [&::-webkit-details-marker]:hidden">
-        {title}
-        <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
-      </summary>
-      <ul className="divide-y divide-border/60">{children}</ul>
-    </details>
   );
 }
 
