@@ -54,13 +54,37 @@ export function slotPicks(slot: number, teamCount: number, rounds: number) {
 
 const count = (slots: SlotDef[], slot: string) => slots.filter((s) => s.slot === slot).reduce((n, s) => n + s.count, 0);
 
+/**
+ * Daily sports (basketball, hockey, baseball) pass their slot → positions map;
+ * football leaves it out and uses its own flex rules. Players can hold several
+ * positions ("PG/SG"); the first is the one counted for roster needs.
+ */
+export type Eligibility = Record<string, string[]>;
+const BENCHY = new Set(["BN", "IR", "IL", "TAXI"]);
+export const positionsOf = (p: { position: string }) => p.position.split("/").filter(Boolean);
+const primary = (p: { position: string }) => positionsOf(p)[0] ?? p.position;
+/** Age bands for the AI's styles: "young" and the age value starts to slide. */
+export interface MockAges { young: number; old: number }
+
 export { isSuperflexSlots as isSuperflex } from "./league-settings";
 
 /**
  * Starters and a sensible roster cap per position for the AI.
  * Flex spots are shared by RB/WR (TE rarely); superflex adds a QB starter.
  */
-export function positionTargets(slots: SlotDef[], rounds: number) {
+export function positionTargets(slots: SlotDef[], rounds: number, elig?: Eligibility): { starters: Record<string, number>; cap: Record<string, number> } {
+  if (elig) {
+    const starters: Record<string, number> = {};
+    for (const s of slots) {
+      if (BENCHY.has(s.slot) || !s.count) continue;
+      const ok = elig[s.slot] ?? [s.slot];
+      for (const pos of ok) starters[pos] = (starters[pos] ?? 0) + s.count / ok.length;
+    }
+    const total = Object.values(starters).reduce((a, b) => a + b, 0) || 1;
+    const cap: Record<string, number> = {};
+    for (const [pos, n] of Object.entries(starters)) cap[pos] = Math.max(Math.ceil(n) + 1, Math.round((rounds * n) / total) + 1);
+    return { starters, cap };
+  }
   const sf = count(slots, "SUPERFLEX") + count(slots, "OP");
   const flex = count(slots, "FLEX") + count(slots, "WRRB") + count(slots, "RBWR");
   const s = {
@@ -84,20 +108,21 @@ export function positionTargets(slots: SlotDef[], rounds: number) {
     K: s.K,
     DEF: s.DEF,
   };
-  const starters: typeof s & Record<string, number> = s;
+  const starters: Record<string, number> = s;
   return { starters, cap };
 }
 
 /** How much a style likes a player on top of his board value. */
-export function styleLean(p: Pick<DynastyMockPlayer, "age" | "position" | "rookie">, strategy: MockStrategy) {
+export function styleLean(p: Pick<DynastyMockPlayer, "age" | "position" | "rookie">, strategy: MockStrategy, ages?: MockAges) {
   if (strategy === "balanced" || p.age == null) return 1;
-  const old = p.position === "RB" ? 27 : p.position === "QB" ? 32 : 29;
+  const old = ages ? ages.old : p.position === "RB" ? 27 : p.position === "QB" ? 32 : 29;
+  const young = ages ? ages.young : 24;
   if (strategy === "win_now") {
-    if (p.rookie || p.age <= 22) return 0.86;
-    if (p.age >= 25 && p.age < old) return 1.12;
+    if (p.rookie || p.age <= young - 2) return 0.86;
+    if (p.age >= young + 1 && p.age < old) return 1.12;
     return 1;
   }
-  if (p.age <= 24 || p.rookie) return 1.15;
+  if (p.age <= young || p.rookie) return 1.15;
   if (p.age >= old) return 0.72;
   return 1;
 }
@@ -120,10 +145,14 @@ export interface PickContext {
   /** Picks this team has left, this one included. */
   picksLeft: number;
   rng?: () => number;
+  /** Daily sports: slot → positions. */
+  eligibility?: Eligibility;
+  ages?: MockAges;
 }
 
 /** Positions a league actually starts (K/DEF only if the lineup has them). */
-export function draftablePositions(slots: SlotDef[]) {
+export function draftablePositions(slots: SlotDef[], elig?: Eligibility) {
+  if (elig) return new Set(slots.filter((s) => !BENCHY.has(s.slot) && s.count > 0).flatMap((s) => elig[s.slot] ?? [s.slot]));
   const out = new Set(["QB", "RB", "WR", "TE"]);
   if (count(slots, "K") > 0) out.add("K");
   if (count(slots, "DEF") > 0) out.add("DEF");
@@ -137,9 +166,9 @@ export function draftablePositions(slots: SlotDef[]) {
 export function aiDynastyPick(available: DynastyMockPlayer[], roster: DynastyMockPlayer[], ctx: PickContext): DynastyMockPlayer | null {
   if (!available.length) return null;
   const rng = ctx.rng ?? Math.random;
-  const t = positionTargets(ctx.slots, ctx.rounds);
+  const t = positionTargets(ctx.slots, ctx.rounds, ctx.eligibility);
   const have: Record<string, number> = {};
-  for (const p of roster) have[p.position] = (have[p.position] ?? 0) + 1;
+  for (const p of roster) have[primary(p)] = (have[primary(p)] ?? 0) + 1;
   const special = ["K", "DEF"].filter((pos) => (t.starters[pos] ?? 0) > (have[pos] ?? 0));
   if (special.length && ctx.picksLeft <= special.length) {
     const pick = available.find((p) => special.includes(p.position));
@@ -152,8 +181,8 @@ export function aiDynastyPick(available: DynastyMockPlayer[], roster: DynastyMoc
   const reach = Math.max(0.6, (ctx.round <= 1 ? 0.9 : ctx.round <= 3 ? 1.5 : ctx.round <= 6 ? 2.4 : 3.4) * ctx.personality);
   const needWeight = Math.min(1, Math.max(0, (ctx.round - 1) / 4));
   const weights = pool.map((p, i) => {
-    const n = need(p.position, have, t, ctx.round, ctx.rounds);
-    return Math.exp(-i / reach) * styleLean(p, ctx.strategy) * Math.max(0.02, 1 + (n - 1) * needWeight);
+    const n = Math.max(...positionsOf(p).map((pos) => need(pos, have, t, ctx.round, ctx.rounds)));
+    return Math.exp(-i / reach) * styleLean(p, ctx.strategy, ctx.ages) * Math.max(0.02, 1 + (n - 1) * needWeight);
   });
   const total = weights.reduce((a, b) => a + b, 0);
   if (total <= 0) return pool[0] ?? null;
@@ -175,17 +204,19 @@ const FLEX_OK: Record<string, string[]> = {
 };
 
 /** Best starting lineup by dynasty score: straight slots first, then flex, then superflex. */
-export function bestLineup(picks: DynastyMockPlayer[], slots: SlotDef[]) {
+export function bestLineup(picks: DynastyMockPlayer[], slots: SlotDef[], elig?: Eligibility) {
   const pool = [...picks].sort((a, b) => b.score - a.score);
   const used = new Set<string>();
   const rows: { slot: string; player: DynastyMockPlayer | null }[] = [];
-  const order = [...slots.filter((s) => !FLEX_OK[s.slot] && !["BN", "IR", "IL", "TAXI"].includes(s.slot)), ...slots.filter((s) => FLEX_OK[s.slot] && s.slot !== "SUPERFLEX" && s.slot !== "OP"), ...slots.filter((s) => s.slot === "SUPERFLEX" || s.slot === "OP")];
+  const order = elig
+    ? slots.filter((s) => !BENCHY.has(s.slot)).sort((a, b) => (elig[a.slot]?.length ?? 1) - (elig[b.slot]?.length ?? 1))
+    : [...slots.filter((s) => !FLEX_OK[s.slot] && !BENCHY.has(s.slot)), ...slots.filter((s) => FLEX_OK[s.slot] && s.slot !== "SUPERFLEX" && s.slot !== "OP"), ...slots.filter((s) => s.slot === "SUPERFLEX" || s.slot === "OP")];
   for (const s of order) {
-    const ok = FLEX_OK[s.slot] ?? [s.slot];
+    const ok = elig ? elig[s.slot] ?? [s.slot] : FLEX_OK[s.slot] ?? [s.slot];
     for (let i = 0; i < s.count; i++) {
-      const p = pool.find((x) => !used.has(x.id) && ok.includes(x.position)) ?? null;
+      const p = pool.find((x) => !used.has(x.id) && positionsOf(x).some((pos) => ok.includes(pos))) ?? null;
       if (p) used.add(p.id);
-      rows.push({ slot: s.slot === "SUPERFLEX" || s.slot === "OP" ? "SF" : s.slot, player: p });
+      rows.push({ slot: !elig && (s.slot === "SUPERFLEX" || s.slot === "OP") ? "SF" : s.slot, player: p });
     }
   }
   return { rows, bench: pool.filter((p) => !used.has(p.id)) };
@@ -206,9 +237,9 @@ const LETTERS = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D"];
  * Grades every team against the others: 65% starting lineup value, 35% whole roster.
  * Letters spread by finish (best team A+, worst D in a 10+ team draft).
  */
-export function gradeDraft(teams: { slot: number; picks: DynastyMockPlayer[] }[], slots: SlotDef[]): TeamGrade[] {
+export function gradeDraft(teams: { slot: number; picks: DynastyMockPlayer[] }[], slots: SlotDef[], elig?: Eligibility): TeamGrade[] {
   const scored = teams.map((t) => {
-    const { rows } = bestLineup(t.picks, slots);
+    const { rows } = bestLineup(t.picks, slots, elig);
     const starters = rows.map((r) => r.player).filter((p): p is DynastyMockPlayer => !!p);
     const starterValue = starters.reduce((n, p) => n + p.score, 0);
     const totalValue = t.picks.reduce((n, p) => n + p.score, 0);

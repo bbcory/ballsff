@@ -837,6 +837,13 @@ function DailyDynastyPage() {
             </span>
             <ArrowRight className="h-4 w-4 text-muted-foreground" />
           </Link>
+          <Link to="/dynasty-mock" className="panel flex items-center justify-between p-4">
+            <span>
+              <span className="block font-display text-lg uppercase">{sportLabel} dynasty mock draft</span>
+              <span className="text-xs text-muted-foreground">Practice a startup off these rankings against AI managers.</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
         </div>
       )}
     </div>

@@ -135,3 +135,95 @@ async function playoffMockBoard(board: DraftBoardPlayer[], teamCount: number, sl
     return { ...b.player, rank, tier, tierLabel: ["Elite", "Strong", "Starter", "Depth"][tier - 1] ?? "Depth", playoffGames: b.games, playoffSeed: b.seed, wildCardBye: b.wildCardBye };
   });
 }
+
+export type DailyMockSport = "nba" | "nhl" | "mlb";
+
+export interface DailyMockBoardResult {
+  board: DraftBoardPlayer[];
+  sport: DailyMockSport;
+  slots: SlotDef[];
+  eligibility: Record<string, string[]>;
+  ages: { young: number; old: number };
+  league: MockLeagueInfo | null;
+}
+
+/**
+ * Dynasty startup board for basketball, hockey or baseball: the sport's dynasty
+ * rankings (same 0–100 scores as its Dynasty Rankings page). With a league of that
+ * sport you belong to, the mock uses its lineup and team names; otherwise the
+ * sport's default lineup.
+ */
+export const getDailyMockBoard = createServerFn({ method: "POST" })
+  .inputValidator((d: { sport: DailyMockSport; leagueId?: string | null }) => ({
+    sport: (["nba", "nhl", "mlb"].includes(String(d?.sport)) ? d.sport : "nba") as DailyMockSport,
+    leagueId: d?.leagueId ? String(d.leagueId).slice(0, 40) : null,
+  }))
+  .handler(async ({ data }): Promise<DailyMockBoardResult> => {
+    const { currentUserId, db } = await import("./session.server");
+    const userId = await currentUserId();
+    const conn = await db();
+    const { FANTASY_SPORTS } = await import("./fantasy-sports");
+    const { DAILY_SELL_AGE, DAILY_YOUNG_AGE } = await import("./hoops-dynasty");
+    const hd = await import("./hoops-dynasty.server");
+    const def = FANTASY_SPORTS[data.sport];
+    const [values, rookies] = await Promise.all([hd.dailyDynastyValues(data.sport), hd.dailyRookies(data.sport).catch(() => [])]);
+    const rookieIds = new Set(rookies.map((r) => r.id));
+
+    let slots: SlotDef[] = def.defaultSlots;
+    let league: MockLeagueInfo | null = null;
+    if (data.leagueId) {
+      const [{ data: member }, { data: lg }] = await Promise.all([
+        conn.from("league_members").select("league_id").eq("league_id", data.leagueId).eq("user_id", userId).maybeSingle(),
+        conn.from("leagues").select("id, sport").eq("id", data.leagueId).maybeSingle(),
+      ]);
+      if (member && lg?.sport === data.sport) {
+        const b = await (await import("./hoops.server")).hoopsLeagueBundle(data.leagueId);
+        slots = b.slots;
+        const slotOf = (t: unknown) => Number((t as { draft_slot?: number | null }).draft_slot ?? 99);
+        const teams = [...b.teams].sort((a, c) => slotOf(a) - slotOf(c));
+        const rounds = slots.filter((s) => s.slot !== "IR" && s.slot !== "IL").reduce((n, s) => n + s.count, 0);
+        league = {
+          id: b.league.id,
+          name: b.league.name ?? "Your league",
+          format: b.league.league_format ?? "redraft",
+          teamCount: teams.length,
+          slots,
+          rounds,
+          minRounds: rounds,
+          secondsPerPick: 60,
+          teams: teams.map((t, i) => ({ id: t.id, name: t.name?.trim() || `Team ${i + 1}`, logoUrl: t.logo_url ?? null })),
+          myTeamId: teams.find((t) => t.owner_user_id === userId)?.id ?? null,
+        };
+      }
+    }
+
+    const ranked = [...values.entries()].filter(([, v]) => v.value > 0 && v.position).sort((a, c) => c[1].value - a[1].value).slice(0, 700);
+    const teamCount = league?.teamCount ?? 12;
+    const board: DraftBoardPlayer[] = ranked.map(([id, v], i) => {
+      const rank = i + 1;
+      const tier = rank <= teamCount ? 1 : rank <= teamCount * 3 ? 2 : rank <= teamCount * 7 ? 3 : 4;
+      return {
+        id,
+        name: v.name,
+        position: v.position,
+        nflTeam: v.team ?? "",
+        injury: "",
+        headshot: v.headshot,
+        rank,
+        adp: null,
+        proj: 0,
+        vor: 0,
+        tier,
+        tierLabel: ["Elite", "Strong", "Starter", "Depth"][tier - 1] ?? "Depth",
+        bye: null,
+        form: [],
+        rookieLabel: rookieIds.has(id) ? "Rookie" : null,
+        age: v.age,
+        dynastyValue: v.value,
+        basis: "dynasty",
+      };
+    });
+    const eligibility: Record<string, string[]> = {};
+    for (const [slot, ok] of Object.entries(def.slotEligibility)) if (slot !== "BN" && slot !== "IR") eligibility[slot] = ok;
+    return { board, sport: data.sport, slots, eligibility, ages: { young: DAILY_YOUNG_AGE[data.sport], old: DAILY_SELL_AGE[data.sport] }, league };
+  });

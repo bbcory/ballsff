@@ -85,3 +85,48 @@ describe("dynasty mock", () => {
     expect(g.find((x) => x.slot === 1)!.place).toBe(1);
   });
 });
+
+describe("daily-sport dynasty mocks", () => {
+  const NBA_ELIG = { PG: ["PG"], SG: ["SG"], SF: ["SF"], PF: ["PF"], C: ["C"], G: ["PG", "SG"], F: ["SF", "PF"], UTIL: ["PG", "SG", "SF", "PF", "C"] };
+  const NBA_SLOTS = [{ slot: "PG", count: 1 }, { slot: "SG", count: 1 }, { slot: "SF", count: 1 }, { slot: "PF", count: 1 }, { slot: "C", count: 1 }, { slot: "G", count: 1 }, { slot: "F", count: 1 }, { slot: "UTIL", count: 2 }, { slot: "BN", count: 3 }, { slot: "IR", count: 2 }];
+  const hoops = (): DynastyMockPlayer[] => {
+    const pos = ["PG", "SG/SF", "SF/PF", "PF/C", "C", "PG/SG"];
+    return Array.from({ length: 200 }, (_, i) => ({ id: `h${i}`, name: `H${i}`, position: pos[i % pos.length]!, team: "BOS", age: 20 + (i % 15), headshot: null, rank: i + 1, score: 100 - i * 0.4 }));
+  };
+
+  it("fills every basketball slot, using any listed position", () => {
+    const picks = hoops().slice(0, 12);
+    const { rows } = bestLineup(picks, NBA_SLOTS, NBA_ELIG);
+    expect(rows).toHaveLength(9);
+    expect(rows.every((r) => r.player)).toBe(true);
+    expect(rows.map((r) => r.slot)).not.toContain("SF_");
+  });
+
+  it("targets come from the sport's slots", () => {
+    const t = positionTargets(NBA_SLOTS, 12, NBA_ELIG);
+    expect(Object.keys(t.starters).sort()).toEqual(["C", "PF", "PG", "SF", "SG"]);
+    expect(t.starters.C).toBeCloseTo(1.4, 1);
+  });
+
+  it("AI teams in a basketball mock end up with a full lineup", () => {
+    const rng = seededRng(7);
+    const left = hoops();
+    const rosters: DynastyMockPlayer[][] = Array.from({ length: 10 }, () => []);
+    for (let overall = 1; overall <= 120; overall++) {
+      const slot = snakeSlot(overall, 10);
+      const r = rosters[slot - 1]!;
+      const p = aiDynastyPick(left, r, { round: Math.ceil(overall / 10), rounds: 12, slots: NBA_SLOTS, strategy: "balanced", personality: 1, picksLeft: 12 - r.length, rng, eligibility: NBA_ELIG, ages: { young: 25, old: 30 } })!;
+      left.splice(left.indexOf(p), 1);
+      r.push(p);
+    }
+    for (const r of rosters) expect(bestLineup(r, NBA_SLOTS, NBA_ELIG).rows.every((x) => x.player)).toBe(true);
+    const g = gradeDraft(rosters.map((picks, i) => ({ slot: i + 1, picks })), NBA_SLOTS, NBA_ELIG);
+    expect(g.map((x) => x.place).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it("styles use the sport's age bands", () => {
+    const vet = { age: 31, position: "C" };
+    expect(styleLean(vet, "youth", { young: 25, old: 30 })).toBeLessThan(1);
+    expect(styleLean({ age: 25, position: "C" }, "youth", { young: 25, old: 30 })).toBeGreaterThan(1);
+  });
+});

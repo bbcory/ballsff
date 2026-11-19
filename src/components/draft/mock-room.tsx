@@ -127,8 +127,15 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
   const grades = useMemo(() => mockGrades(session), [session]);
   const board = useMemo(() => availableBoard(session), [session]);
   const boardById = useMemo(() => new Map(session.board.map((p) => [p.id, p])), [session.board]);
-  const slots = useMemo(() => lineupSlots(session.slots), [session.slots]);
-  const positions = useMemo(() => [...new Set(["QB", "RB", "WR", "TE", ...session.board.map((p) => p.position)])].filter((p) => session.board.some((b) => b.position === p)), [session.board]);
+  const slots = useMemo(() => lineupSlots(session.slots, session.eligibility), [session.slots, session.eligibility]);
+  const positions = useMemo(() => {
+    if (session.eligibility) {
+      // Daily sports: the sport's own positions, in lineup order, that someone on the board plays.
+      const seen = new Set(session.board.flatMap((p) => p.position.split("/")));
+      return [...new Set(session.slots.flatMap((s) => session.eligibility![s.slot] ?? []))].filter((p) => seen.has(p));
+    }
+    return [...new Set(["QB", "RB", "WR", "TE", ...session.board.map((p) => p.position)])].filter((p) => session.board.some((b) => b.position === p));
+  }, [session.board, session.eligibility, session.slots]);
   const onClockTeam = clock.done ? null : session.teams[clock.slot - 1]!;
 
   // AI picks (and mine with Auto on). Instant runs straight to my next pick.
@@ -294,7 +301,7 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
         {!done && (
           <div className={tab === "players" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
             <PlayerList
-              note={`${session.mode === "dynasty" ? "Dynasty" : "Redraft"} board · ${session.superflex ? "superflex" : "1QB"}${session.sameAsDraftRoom ? " · same as your draft room" : ""}`}
+              note={`${session.mode === "dynasty" ? "Dynasty" : "Redraft"} board · ${session.eligibility ? SPORT_NAMES[session.sport ?? ""] ?? "daily" : session.superflex ? "superflex" : "1QB"}${session.sameAsDraftRoom ? " · same as your draft room" : ""}`}
               board={board}
               positions={positions}
               queue={session.queue}
@@ -377,6 +384,8 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+const SPORT_NAMES: Record<string, string> = { nba: "basketball", nhl: "hockey", mlb: "baseball" };
+
 function gradeTone(g: string) {
   return g.startsWith("A") ? "text-success" : g.startsWith("B") ? "text-dynasty" : g.startsWith("D") ? "text-destructive" : "text-foreground";
 }
@@ -390,9 +399,9 @@ function Results({ session, onAgain, setupPath }: { session: MockSession; onAgai
   const score = (p: DraftBoardPlayer) => (session.mode === "dynasty" ? Number(p.dynastyValue ?? 0) : p.vor);
   const asMock = (p: DraftBoardPlayer) => ({ id: p.id, name: p.name, position: p.position, team: p.nflTeam, age: p.age ?? null, headshot: p.headshot, rank: p.rank, score: score(p) });
   const rosters = session.teams.map((_, i) => ({ slot: i + 1, picks: rosterOf(session, i + 1).map(asMock) }));
-  const grades = gradeDraft(rosters, session.slots);
+  const grades = gradeDraft(rosters, session.slots, session.eligibility);
   const mine = grades.find((g) => g.slot === session.mySlot)!;
-  const { rows, bench } = bestLineup(rosters[session.mySlot - 1]!.picks, session.slots);
+  const { rows, bench } = bestLineup(rosters[session.mySlot - 1]!.picks, session.slots, session.eligibility);
   const byId = new Map(session.board.map((p) => [p.id, p]));
   const myPicks = session.picks.filter((p) => p.slot === session.mySlot).map((p) => ({ ...p, player: byId.get(p.playerId)! }));
   const steals = [...myPicks].sort((a, b) => (b.overall - b.player.rank) - (a.overall - a.player.rank));
