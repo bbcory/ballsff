@@ -1816,3 +1816,6 @@ Part 2 (Nov 19, 2026) — all four built:
 
 ## My Team: whole roster on one screen (Nov 19, 2026)
 - "Whole roster" button on the Starters header opens FullRoster (my-team/lineup-row.tsx): a full-screen layer over the top bar, sport tabs and bottom nav. Starters are slim rows, bench and IR are tiles two across; rows stretch or tighten to fill the phone (flex-grow weights + grid-auto-rows minmax), and only a very deep roster scrolls. Players stay tappable (the move sheet opens above it, layer is z-45) and Save shows in its header when the lineup changed.
+
+## Dynasty rank badge (Nov 19, 2026)
+- DynastyRankChip (components/dynasty/dynasty-rank-chip.tsx): crown + dynasty rank, dynasty leagues only. On My Team rows and the whole-roster view (crown + number) and at the top of the player card ("DR 12 · WR4"). Data: getLeagueDynastyRanks (dynasty.functions) = the same board as the league's Dynasty Ranks page, one cached read per league (leagueDynastyRanksQuery, 30 min).

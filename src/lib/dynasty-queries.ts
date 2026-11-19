@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getRookieBoard, getRookieScouting } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -54,4 +54,14 @@ export const dailyRookieBoardQuery = (leagueId: string | null) =>
     queryFn: () => getDailyRookieBoard({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 5 * 60_000,
+  });
+
+/** playerId → [dynasty rank, rank at his position] for a dynasty league. One read per league, shared by every badge. */
+export const leagueDynastyRanksQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "dynasty-ranks", leagueId],
+    queryFn: () => getLeagueDynastyRanks({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 30 * 60_000,
+    gcTime: 60 * 60_000,
   });

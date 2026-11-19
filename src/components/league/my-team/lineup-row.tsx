@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, LockKeyhole, X } from "lucide-react";
 
+import { DynastyRankChip } from "@/components/dynasty/dynasty-rank-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { gameContextLabel } from "@/components/league/live-player-meta";
@@ -80,6 +81,7 @@ export function LineupRow({
           <span className={`truncate text-[13px] font-semibold leading-tight ${player ? "" : "text-muted-foreground"}`}>
             {player?.name ?? "Empty"}
           </span>
+          <DynastyRankChip playerId={player?.id} position={player?.position} />
           {injury && <span className="shrink-0 rounded bg-destructive/15 px-1 text-[9px] font-bold uppercase leading-4 text-destructive">{injury}</span>}
           {locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}
         </span>
@@ -272,6 +274,7 @@ export function FullRoster({ open, onClose, title, sub, points, projected, start
                     <span className="min-w-0">
                       <span className="flex min-w-0 items-center gap-1">
                         <span className={`truncate text-[13px] font-semibold leading-tight ${p ? "" : "text-muted-foreground"}`}>{p?.name ?? "Empty"}</span>
+                        <DynastyRankChip playerId={p?.id} position={p?.position} />
                         {injury && <span className="shrink-0 rounded bg-destructive/15 px-1 text-[9px] font-bold uppercase leading-4 text-destructive">{injury.slice(0, 3)}</span>}
                         {it.locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}
                       </span>

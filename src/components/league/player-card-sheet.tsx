@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { DynastyRankChip } from "@/components/dynasty/dynasty-rank-chip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -121,7 +122,7 @@ export function PlayerCardSheet({
                   </div>
                 )}
                 <div className="min-w-0">
-                  <SheetTitle className="truncate text-lg">{d.player.name}</SheetTitle>
+                  <SheetTitle className="flex min-w-0 items-center gap-1.5 text-lg"><span className="min-w-0 truncate">{d.player.name}</span><DynastyRankChip playerId={playerId} position={d.player.position} leagueId={leagueId} full /></SheetTitle>
                   <p className="text-xs text-muted-foreground">
                     {d.player.position} · {d.player.nflTeam || "FA"}
                     {d.player.rank ? (daily ? ` · ${leagueAbbr(sport)} #${d.player.rank}` : ` · PPR #${d.player.rank}`) : ""}

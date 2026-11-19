@@ -258,3 +258,36 @@ export const saveDailyManualOrder = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/**
+ * Dynasty rank for every ranked player in a dynasty league: playerId → [overall, at his position].
+ * Same board as the league's Dynasty Ranks page. Empty for non-dynasty leagues.
+ */
+export const getLeagueDynastyRanks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }): Promise<Record<string, [number, number]>> => {
+    await requireMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: lg } = await supabaseAdmin.from("leagues").select("sport, league_format").eq("id", data.leagueId).maybeSingle();
+    const { isDynastyFormat } = await import("./dynasty");
+    if (!lg || !isDynastyFormat(lg.league_format)) return {};
+    const sport = String(lg.sport ?? "nfl");
+    const board = await import("./dynasty-rank.server");
+    let rows: { id: string; position: string; dynastyRank: number }[];
+    if (sport === "nba") rows = await board.nbaDynastyBoard();
+    else if (sport === "nhl" || sport === "mlb" || sport === "ncaaf") rows = await board.dailyDynastyBoard(sport);
+    else {
+      const settings = await (await import("./engine.server")).getLeagueSettings(data.leagueId).catch(() => null);
+      rows = await board.nflDynastyBoard(settings ? { settings } : {});
+    }
+    const out: Record<string, [number, number]> = {};
+    const atPos = new Map<string, number>();
+    for (const r of [...rows].sort((a, b) => a.dynastyRank - b.dynastyRank)) {
+      const pos = r.position.split("/")[0] ?? r.position;
+      const n = (atPos.get(pos) ?? 0) + 1;
+      atPos.set(pos, n);
+      out[String(r.id)] = [r.dynastyRank, n];
+    }
+    return out;
+  });
