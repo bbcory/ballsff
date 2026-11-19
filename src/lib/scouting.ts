@@ -44,6 +44,8 @@ export interface MockEditionPick {
   prospect: ScoutProspect;
   reason: string;
   read: LandingRead;
+  /** The pick fills a listed or roster need (absent on editions built before this was tracked). */
+  need?: boolean;
 }
 
 export interface MockRookie { id: string; name: string; pos: string; school: string; overall: number; team: string; score: number; scoreSf: number; grade: LandingGrade | null; label: string }
@@ -104,16 +106,23 @@ export function buildMock(input: {
   rosters: Map<string, Incumbent[]>;
   previous?: MockEdition | null;
   rating?: ClassRating | null;
+  /** Team code → positions the draft feed lists as unfilled needs (every position, not just fantasy ones). */
+  feedNeeds?: Map<string, string[]>;
 }): MockEdition | null {
   const { sport, teams } = input;
   const left = [...input.prospects].sort((a, b) => a.rank - b.rank);
   if (teams.length < 4 || left.length < teams.length) return null;
   const tookQb = new Set<string>();
+  const filled = new Map<string, Set<string>>();
   const picks: MockEditionPick[] = [];
   for (const slot of mockOrder(teams, MOCK_ROUNDS[sport])) {
     if (!left.length) break;
     const roster = input.rosters.get(slot.team.code) ?? [];
     const needs = teamNeeds(sport, roster);
+    // Listed needs cover every position; a roster that is already strong there still wins the argument.
+    for (const pos of input.feedNeeds?.get(slot.team.code) ?? []) if ((needs[pos] ?? 1) >= 0.8) needs[pos] = Math.max(needs[pos] ?? 1, 1.6);
+    // A need this team already drafted for in this mock is no longer one.
+    for (const pos of filled.get(slot.team.code) ?? []) needs[pos] = Math.min(needs[pos] ?? 1, 0.8);
     const tau = 1.6 + slot.overall * 0.04;
     let best = 0, bestW = -1;
     left.slice(0, LOOK).forEach((p, i) => {
@@ -126,11 +135,12 @@ export function buildMock(input: {
     const prospect = left.splice(best, 1)[0]!;
     if (prospect.pos === "QB") tookQb.add(slot.team.code);
     const need = (needs[prospect.pos] ?? 1) > 1.2;
+    (filled.get(slot.team.code) ?? (filled.set(slot.team.code, new Set()), filled.get(slot.team.code)!)).add(prospect.pos);
     const reason = best > 0 ? `Passes on ${top.name} to fill a need at ${prospect.pos}.` : need ? `Best player left and a need at ${prospect.pos}.` : "Best player left on the board.";
     picks.push({
       overall: slot.overall, round: slot.round, pick: slot.pick,
       team: { code: slot.team.code, name: slot.team.name, logo: slot.team.logo },
-      prospect, reason,
+      prospect, reason, need,
       read: landingRead(sport, { pos: prospect.pos, overall: slot.overall, round: slot.round }, slot.team.name, roster),
     });
   }
@@ -150,6 +160,52 @@ export function buildMock(input: {
     fallers: moves.filter((m) => m.to > m.from).sort((a, b) => (b.to - b.from) - (a.to - a.from)).slice(0, 5),
     rating: input.rating ?? null,
   };
+}
+
+/* ---------------- Grading the mock itself ---------------- */
+
+export type ValueTag = "Steal" | "Value" | "Fair" | "Reach";
+
+/**
+ * Where a player went against where the board has him. The band widens with
+ * the pick: three spots matter at pick 5, not at pick 80.
+ */
+export function pickValue(overall: number, rank: number): { tag: ValueTag; diff: number; units: number } {
+  const diff = Math.round(overall - rank);
+  const band = Math.max(3, overall * 0.2);
+  const units = Math.max(-2, Math.min(2, diff / band));
+  return { tag: units >= 1.6 ? "Steal" : units >= 0.8 ? "Value" : units <= -1.2 ? "Reach" : "Fair", diff, units };
+}
+
+export interface TeamHaul {
+  code: string;
+  name: string;
+  logo: string;
+  picks: MockEditionPick[];
+  grade: LandingGrade;
+  needsFilled: number;
+  line: string;
+}
+
+/** Each team's mock haul: value against the board plus needs filled. Best haul first. */
+export function teamHauls(e: MockEdition): TeamHaul[] {
+  const by = new Map<string, MockEditionPick[]>();
+  for (const p of e.picks) (by.get(p.team.code) ?? (by.set(p.team.code, []), by.get(p.team.code)!)).push(p);
+  return [...by.values()].map((picks) => {
+    const vals = picks.map((p) => pickValue(p.overall, p.prospect.rank));
+    const needsFilled = picks.filter((p) => p.need).length;
+    const score = vals.reduce((a, v) => a + v.units, 0) / picks.length + 0.45 * (needsFilled / picks.length);
+    const best = picks.map((p, i) => ({ p, v: vals[i]! })).sort((a, b) => b.v.units - a.v.units)[0]!;
+    const worst = picks.map((p, i) => ({ p, v: vals[i]! })).sort((a, b) => a.v.units - b.v.units)[0]!;
+    const bits = [
+      needsFilled ? `${needsFilled} ${needsFilled === 1 ? "need" : "needs"} filled` : "No listed need filled",
+      best.v.units >= 0.8 ? `best value: ${best.p.prospect.name} at ${best.p.overall} (board ${best.p.prospect.rank})` : "",
+      worst.v.units <= -1.2 ? `reach: ${worst.p.prospect.name} at ${worst.p.overall} (board ${worst.p.prospect.rank})` : "",
+    ].filter(Boolean);
+    const t = picks[0]!.team;
+    const grade: LandingGrade = score >= 0.7 ? "A" : score >= 0.2 ? "B" : score >= -0.4 ? "C" : "D";
+    return { code: t.code, name: t.name, logo: t.logo, picks, grade, needsFilled, line: `${bits.join("; ")}.`, score };
+  }).sort((a, b) => b.score - a.score).map(({ score: _score, ...rest }) => rest);
 }
 
 /* ---------------- Class rating ---------------- */

@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "BB Mock Draft: our own mock of the next NFL, NBA, NHL and MLB draft, new every month, with a value tag on every pick, a grade for each team's haul, who moved since last month and a rating of the class | /mock-draft-monthly",
   "Scouting for dynasty leagues: a new BB mock draft every month for the NFL, NBA, NHL and MLB, a rating of the incoming class against recent ones, deeper prospect pages with college numbers, and a read on your own team (your picks, thin spots, and whether a worse finish helps this year) | /scouting",
   "Draft Night: the real NFL, NBA, NHL, MLB and WNBA drafts pick by pick, with who's most likely to go next, the fantasy read on every landing spot, and a Draft Desk for dynasty leagues that lines the class up with your rookie picks and your roster | /draft-night",
   "Basketball, hockey and baseball dynasty now match football: taxi squads and contracts in My Squad, Now vs Future team rankings with a weekly dynasty report (plus a Monday push), dynasty notes in power rankings, dynasty mock drafts off each sport's dynasty rankings, and expansion drafts after the playoffs | /dynasty",

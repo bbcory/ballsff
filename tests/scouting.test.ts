@@ -95,3 +95,27 @@ describe("helpers", () => {
     expect(monthLabel("2026-11")).toBe("November 2026");
   });
 });
+
+describe("grading the mock", () => {
+  it("tags value against the board, wider late", async () => {
+    const { pickValue } = await import("../src/lib/scouting");
+    expect(pickValue(5, 5).tag).toBe("Fair");
+    expect(pickValue(12, 4).tag).toBe("Steal");
+    expect(pickValue(5, 12).tag).toBe("Reach");
+    expect(pickValue(80, 76).tag).toBe("Fair");
+    expect(pickValue(80, 60).tag).toBe("Value");
+  });
+  it("listed needs steer picks at any position, once per team", async () => {
+    const { teamHauls } = await import("../src/lib/scouting");
+    const feedNeeds = new Map([["T0", ["EDGE"]]]);
+    const m = buildMock({ sport: "nfl", year: 2027, month: "2026-11", builtAt: "x", teams, prospects: prospects(), rosters: new Map([["T0", inc([["QB", 2]])]]), feedNeeds })!;
+    expect(m.picks[0]!.prospect.pos).toBe("EDGE");
+    expect(m.picks[0]!.need).toBe(true);
+    const t0 = m.picks.filter((p) => p.team.code === "T0");
+    expect(t0.filter((p) => p.prospect.pos === "EDGE").length).toBe(1);
+    const hauls = teamHauls(m);
+    expect(hauls).toHaveLength(8);
+    expect(hauls.find((h) => h.code === "T0")!.needsFilled).toBeGreaterThanOrEqual(1);
+    expect(["A", "B", "C", "D"]).toContain(hauls[0]!.grade);
+  });
+});

@@ -88,7 +88,13 @@ async function buildEdition(sport: ScoutSport, month: string): Promise<MockEditi
   const teams = setup.teams.map((t) => ({ ...t, code: canonical(t.code) }));
   const prevMonth = months.find((m) => m < month) ?? null;
   const previous = prevMonth ? await readEdition(sport, prevMonth).catch(() => null) : null;
-  const first = buildMock({ sport, year: setup.year, month, builtAt: new Date().toISOString(), teams, prospects, rosters: rosterMap, previous: previous?.year === setup.year ? previous : null });
+  // Team needs for every position, when the draft feed already lists them for this class.
+  const feedNeeds = new Map<string, string[]>();
+  const feed = await (await import("./pro-draft.server")).getProDraft(sport).catch(() => null);
+  if (feed && feed.draft.year === setup.year && feed.draft.state !== "done") {
+    for (const t of feed.draft.teams) if (t.needs.length) feedNeeds.set(canonical(t.abbr), t.needs.filter((n) => !n.met).map((n) => n.pos));
+  }
+  const first = buildMock({ sport, year: setup.year, month, builtAt: new Date().toISOString(), teams, prospects, rosters: rosterMap, previous: previous?.year === setup.year ? previous : null, feedNeeds });
   if (!first) return null;
   // Rate the class on where this mock sends everyone, with board grades where the import has them.
   const current: ClassPick[] = first.picks.map((p) => ({ pos: p.prospect.pos, overall: p.overall, grade: p.prospect.grade }));

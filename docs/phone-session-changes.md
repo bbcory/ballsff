@@ -1803,3 +1803,8 @@ Part 2 (Nov 19, 2026) — all four built:
 - Prospect details: migration 0265 adds draft_prospects.info (college athlete id, scouting grade, size, photo), filled by the same board import. College season/career lines load from the college player page when the athlete id is known. PFF college data is not used: its rows have no id that links to draft prospects, and players are never matched by name.
 - Nightly cleanup gets a last step "scouting": refresh one sport's imported board a night when it's over six days old (never an admin-pasted board), then make sure this month's editions exist.
 - Not run against real data yet: the import's extra fields are read defensively and may come back empty for some sports.
+
+## BB Mock Draft for everyone (Nov 19, 2026)
+- New public screen /mock-draft-monthly (Draft Night look): the same monthly edition as Scouting, shown for every fan. Tabs Mock (value tag per pick: Steal / Value / Fair / Reach against the board), Teams (a grade and one-line summary for each team's haul), Board, Class. Linked from the Scores More sheet ("BB Mock Draft") and Draft Night.
+- /scouting stays the dynasty view (fantasy reads first, My team tab). Both routes render components/draft-night/scouting-screen.tsx with mode "public" or "dynasty".
+- Mock now also uses the draft feed's listed team needs (every position) when the feed has them for the class, and a team doesn't draft the same need twice. Pure additions in scouting.ts: pickValue, teamHauls (tested).
