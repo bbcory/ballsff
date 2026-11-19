@@ -6,7 +6,7 @@ import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { askConfirm } from "@/components/confirm-host";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Maximize2, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { TeamLogo } from "@/components/league/identity";
@@ -17,7 +17,7 @@ import { lineupAlerts } from "@/components/league/lineup-alerts";
 import { bestLineup } from "@/lib/lineup-fill";
 import { benchPointsLeft } from "@/lib/bench-left";
 import { DraftGradePopup } from "@/components/draft/draft-grade-popup";
-import { CompactGroup, LineupRow, RowGroup } from "@/components/league/my-team/lineup-row";
+import { CompactGroup, FullRoster, LineupRow, RowGroup, type CompactItem } from "@/components/league/my-team/lineup-row";
 import { MoveSheet, type MoveOption } from "@/components/league/my-team/move-sheet";
 
 import {
@@ -174,6 +174,7 @@ function MyTeamPage() {
   const [draft, setDraft] = useState<Record<string, string | null>>({});
   const [sheet, setSheet] = useState<{ kind: "slot" | "free"; id: string } | null>(null);
   const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
+  const [fullOpen, setFullOpen] = useState(false);
   const blockToggle = useServerFn(setPlayerTradeBlock);
   const blockedIds = useMemo(
     () => new Set((watch.data?.tradeBlock ?? []).filter((b) => b.teamId === teamId).map((b) => b.playerId)),
@@ -499,6 +500,11 @@ function MyTeamPage() {
       )
     : null;
 
+  const tile = (s: { slotId: string; slot: string }): CompactItem => {
+    const p = occupant(s.slotId);
+    return { key: s.slotId, slot: s.slot, player: p ?? null, locked: playerLocked(p), changed: changedSlots.has(s.slotId), onTap: () => setSheet({ kind: "slot", id: s.slotId }) };
+  };
+
   return (
     <div className="space-y-2.5 pb-4">
       <DraftGradePopup />
@@ -699,6 +705,7 @@ function MyTeamPage() {
 
           <RowGroup
             title={`Starters · ${starters.length}`}
+            right={<button type="button" onClick={() => setFullOpen(true)} className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-primary"><Maximize2 className="h-3.5 w-3.5" />Whole roster</button>}
           >
             {starters.map((s) => {
               const p = occupant(s.slotId);
@@ -706,12 +713,26 @@ function MyTeamPage() {
             })}
           </RowGroup>
 
+          <FullRoster
+            open={fullOpen}
+            onClose={() => setFullOpen(false)}
+            title={teamName}
+            sub={week ? `Week ${week} · tap a player to move him` : "Tap a player to move him"}
+            points={data?.actual ?? 0}
+            projected={data?.liveProjected ?? data?.projected ?? 0}
+            starters={starters.map(tile)}
+            bench={bench.map(tile)}
+            ir={ir.map(tile)}
+            dirty={dirty && teamId === myTeamId}
+            saving={save.isPending}
+            onSave={() => save.mutate()}
+          />
           {bench.length > 0 && (
             <CompactGroup
               title={`Bench · ${bench.filter((s) => draft[s.slotId]).length}`}
               storageKey="bb-myteam-bench-open"
               totalPeriods={PERIODS[sport] ?? 4}
-              items={bench.map((s) => { const p = occupant(s.slotId); return { key: s.slotId, slot: s.slot, player: p, locked: playerLocked(p), changed: changedSlots.has(s.slotId), onTap: () => setSheet({ kind: "slot", id: s.slotId }) }; })}
+              items={bench.map(tile)}
             />
           )}
           {ir.length > 0 && (
@@ -719,7 +740,7 @@ function MyTeamPage() {
               title={`Injured reserve · ${ir.filter((s) => draft[s.slotId]).length}/${ir.length}`}
               storageKey="bb-myteam-ir-open"
               totalPeriods={PERIODS[sport] ?? 4}
-              items={ir.map((s) => { const p = occupant(s.slotId); return { key: s.slotId, slot: s.slot, player: p, locked: playerLocked(p), changed: changedSlots.has(s.slotId), onTap: () => setSheet({ kind: "slot", id: s.slotId }) }; })}
+              items={ir.map(tile)}
             />
           )}
         </>

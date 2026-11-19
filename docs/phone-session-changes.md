@@ -1813,3 +1813,6 @@ Part 2 (Nov 19, 2026) — all four built:
 - Home matchup card: columns are minmax(0,1fr) and long team names wrap to two lines, so the opponent's score and projection stay on the card.
 - My Team: Bench and IR are CompactGroup (components/league/my-team/lineup-row.tsx): closed = two-across tiles (position, name, team, injury tag, points or projection; still tappable to move), "Details" opens the full rows. Remembered per device (bb-myteam-bench-open / bb-myteam-ir-open). Starters keep the full rows.
 - Slot tags use short labels (SF, OP, W/R, W/T) on My Team and the matchup screen; "SUPERFLEX" spilled out of the tag.
+
+## My Team: whole roster on one screen (Nov 19, 2026)
+- "Whole roster" button on the Starters header opens FullRoster (my-team/lineup-row.tsx): a full-screen layer over the top bar, sport tabs and bottom nav. Starters are slim rows, bench and IR are tiles two across; rows stretch or tighten to fill the phone (flex-grow weights + grid-auto-rows minmax), and only a very deep roster scrolls. Players stay tappable (the move sheet opens above it, layer is z-45) and Save shows in its header when the lineup changed.
