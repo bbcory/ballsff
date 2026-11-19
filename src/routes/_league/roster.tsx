@@ -1,12 +1,12 @@
 import { nflSlotAccepts, nflSlotBreadth } from "@/lib/nfl-slots";
 import { weekList, weekName } from "@/lib/week-label";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ShareButton } from "@/components/chat/share-sheet";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { askConfirm } from "@/components/confirm-host";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Maximize2, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { TeamLogo } from "@/components/league/identity";
@@ -17,7 +17,7 @@ import { lineupAlerts } from "@/components/league/lineup-alerts";
 import { bestLineup } from "@/lib/lineup-fill";
 import { benchPointsLeft } from "@/lib/bench-left";
 import { DraftGradePopup } from "@/components/draft/draft-grade-popup";
-import { LineupRow, RowGroup } from "@/components/league/my-team/lineup-row";
+import { CompactGroup, FullRoster, LineupRow, RowGroup, type CompactItem } from "@/components/league/my-team/lineup-row";
 import { MoveSheet, type MoveOption } from "@/components/league/my-team/move-sheet";
 
 import {
@@ -183,6 +183,7 @@ function MyTeamPage() {
   const [draft, setDraft] = useState<Record<string, string | null>>({});
   const [sheet, setSheet] = useState<{ kind: "slot" | "free"; id: string } | null>(null);
   const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
+  const [fullOpen, setFullOpen] = useState(false);
   const blockToggle = useServerFn(setPlayerTradeBlock);
   const blockedIds = useMemo(
     () => new Set((watch.data?.tradeBlock ?? []).filter((b) => b.teamId === teamId).map((b) => b.playerId)),
@@ -508,6 +509,11 @@ function MyTeamPage() {
       )
     : null;
 
+  const tile = (s: { slotId: string; slot: string }): CompactItem => {
+    const p = occupant(s.slotId);
+    return { key: s.slotId, slot: s.slot, player: p ?? null, locked: playerLocked(p), changed: changedSlots.has(s.slotId), onTap: () => (viewOnly ? (p ? openPlayer(p.id) : undefined) : setSheet({ kind: "slot", id: s.slotId })) };
+  };
+
   return (
     <div className="space-y-2.5 pb-4">
       <DraftGradePopup />
@@ -724,6 +730,7 @@ function MyTeamPage() {
 
           <RowGroup
             title={`Starters · ${starters.length}`}
+            right={<button type="button" onClick={() => setFullOpen(true)} className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-primary"><Maximize2 className="h-3.5 w-3.5" />Whole roster</button>}
           >
             {starters.map((s) => {
               const p = occupant(s.slotId);
@@ -731,21 +738,35 @@ function MyTeamPage() {
             })}
           </RowGroup>
 
+          <FullRoster
+            open={fullOpen}
+            onClose={() => setFullOpen(false)}
+            title={teamName}
+            sub={viewOnly ? `${week ? `Week ${week} · ` : ""}viewing only, tap a player for his card` : week ? `Week ${week} · tap a player to move him` : "Tap a player to move him"}
+            points={data?.actual ?? 0}
+            projected={data?.liveProjected ?? data?.projected ?? 0}
+            starters={starters.map(tile)}
+            bench={bench.map(tile)}
+            ir={ir.map(tile)}
+            dirty={dirty && teamId === myTeamId}
+            saving={save.isPending}
+            onSave={() => save.mutate()}
+          />
           {bench.length > 0 && (
-            <Collapsible title={`Bench · ${bench.filter((s) => draft[s.slotId]).length}`}>
-              {bench.map((s) => {
-                const p = occupant(s.slotId);
-                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => (viewOnly ? (p ? openPlayer(p.id) : undefined) : setSheet({ kind: "slot", id: s.slotId }))} /></li>;
-              })}
-            </Collapsible>
+            <CompactGroup
+              title={`Bench · ${bench.filter((s) => draft[s.slotId]).length}`}
+              storageKey="bb-myteam-bench-open"
+              totalPeriods={PERIODS[sport] ?? 4}
+              items={bench.map(tile)}
+            />
           )}
           {ir.length > 0 && (
-            <Collapsible title={`Injured reserve · ${ir.filter((s) => draft[s.slotId]).length}/${ir.length}`}>
-              {ir.map((s) => {
-                const p = occupant(s.slotId);
-                return <li key={s.slotId}><LineupRow totalPeriods={PERIODS[sport] ?? 4} slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => (viewOnly ? (p ? openPlayer(p.id) : undefined) : setSheet({ kind: "slot", id: s.slotId }))} /></li>;
-              })}
-            </Collapsible>
+            <CompactGroup
+              title={`Injured reserve · ${ir.filter((s) => draft[s.slotId]).length}/${ir.length}`}
+              storageKey="bb-myteam-ir-open"
+              totalPeriods={PERIODS[sport] ?? 4}
+              items={ir.map(tile)}
+            />
           )}
         </>
       )}
@@ -840,18 +861,6 @@ function MyTeamPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
-}
-
-function Collapsible({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <details open className="group overflow-hidden rounded-2xl border border-border bg-card">
-      <summary className="flex h-8 cursor-pointer list-none items-center justify-between border-b border-border bg-surface-2/40 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground [&::-webkit-details-marker]:hidden">
-        {title}
-        <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
-      </summary>
-      <ul className="divide-y divide-border/60">{children}</ul>
-    </details>
   );
 }
 

@@ -36,7 +36,7 @@ export function PlayerList({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return board.filter((p) => {
-      if (pos !== "ALL" && p.position !== pos) return false;
+      if (pos !== "ALL" && p.position !== pos && !p.position.split("/").includes(pos)) return false;
       if (injuredOnly && !p.injury) return false;
       if (q && !p.name.toLowerCase().includes(q) && !p.nflTeam.toLowerCase().includes(q)) return false;
       return true;

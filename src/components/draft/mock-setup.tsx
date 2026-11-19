@@ -20,6 +20,8 @@ import { getMockRoomBoard, type MockMode } from "@/lib/mock-board.functions";
 import { isComplete, newMockSession, progressLabel, type MockSession, type MockSpeed } from "@/lib/mock-session";
 import { deleteMock, listMocks, newMockId, saveMock } from "@/lib/mock-store";
 import { cn } from "@/lib/utils";
+import { DAILY_MOCK_SPORTS, DailyMockForm } from "./daily-mock-form";
+import type { DailyMockSport } from "@/lib/mock-board.functions";
 
 const chip = (on: boolean) =>
   cn("h-9 shrink-0 rounded-full border px-3 text-xs font-semibold", on ? "border-dynasty bg-dynasty/15 text-dynasty" : "border-border bg-surface-2 text-muted-foreground");
@@ -84,6 +86,11 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
   useEffect(() => setSaved(listMocks()), []);
 
   const [mode, setMode] = useState<MockMode>(defaultMode);
+  // Dynasty mocks also run for basketball, hockey and baseball (their own board and lineups).
+  const activeSport = leagues.find((l) => l.id === activeLeagueId)?.sport ?? "nfl";
+  const [sportPick, setSportPick] = useState<"nfl" | DailyMockSport | null>(null);
+  const sport = sportPick ?? (DAILY_MOCK_SPORTS.some((s) => s.key === activeSport) && defaultMode === "dynasty" ? (activeSport as DailyMockSport) : "nfl");
+  const dailySport = mode === "dynasty" && sport !== "nfl" ? sport : null;
   const defaultSource = useMemo(() => {
     const prefer = (l: (typeof football)[number]) => (mode === "dynasty" ? !!l.isDynasty : !l.isDynasty);
     return football.find((l) => l.id === activeLeagueId && prefer(l))?.id ?? football.find(prefer)?.id ?? football.find((l) => l.id === activeLeagueId)?.id ?? "custom";
@@ -111,6 +118,7 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
     queryKey: ["mock-room-board", mode, playoff, leagueId ?? "", leagueId && !playoff ? "" : JSON.stringify([teams, custom, scoring, tePremium])],
     queryFn: () => getMockRoomBoard({ data: { leagueId: playoff ? null : leagueId, mode, teamCount: teams, slots: custom, scoring, tePremium, playoff } }),
     staleTime: 5 * 60_000,
+    enabled: !dailySport,
   });
   const league = q.data?.league ?? null;
   const slots = league ? league.slots : custom;
@@ -176,7 +184,7 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{m.title}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground">{m.mode === "dynasty" ? "Dynasty" : "Redraft"} · pick {m.mySlot} · {progressLabel(m)}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">{m.mode === "dynasty" ? `${DAILY_MOCK_SPORTS.find((s) => s.key === m.sport)?.label ?? ""} Dynasty`.trim() : "Redraft"} · pick {m.mySlot} · {progressLabel(m)}</span>
                     </span>
                   </Link>
                   <button type="button" onClick={() => void remove(m)} aria-label="Delete mock" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground"><Trash2 className="h-4 w-4" /></button>
@@ -194,6 +202,15 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
               <button type="button" className={chip(playoff)} onClick={() => { setMode("redraft"); setPlayoff(true); setSource("custom"); setTeams((n) => Math.min(10, Math.max(4, n > 10 ? 8 : n))); }}>Playoffs</button>
             </div>
           </Row>
+          {mode === "dynasty" && (
+            <Row label="Sport">
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" className={chip(sport === "nfl")} onClick={() => setSportPick("nfl")}>Football</button>
+                {DAILY_MOCK_SPORTS.map((s) => <button key={s.key} type="button" className={chip(sport === s.key)} onClick={() => setSportPick(s.key)}>{s.label}</button>)}
+              </div>
+            </Row>
+          )}
+          {dailySport ? <DailyMockForm sport={dailySport} /> : <>
           {!playoff && <div className="flex flex-wrap gap-1.5">
             {football.map((l) => (
               <button key={l.id} type="button" className={chip(src === l.id)} onClick={() => setSource(l.id)}>{l.isDynasty ? "👑 " : ""}{l.name}</button>
@@ -280,10 +297,11 @@ export function MockSetup({ defaultMode }: { defaultMode: MockMode }) {
           <button type="button" disabled={!q.data || q.data.board.length === 0 || starting} onClick={start} className="h-12 w-full rounded-xl bg-dynasty text-sm font-black uppercase tracking-wide text-background disabled:opacity-50">
             {starting ? "Opening the room…" : `Start mock · ${teamCount} teams · ${roundCount} rounds`}
           </button>
+          </>}
         </Card>
 
         <div className="flex justify-center gap-4 text-xs font-semibold">
-          <Link to={mode === "dynasty" ? "/dynasty-rankings" : "/rankings"} className="text-dynasty">{mode === "dynasty" ? "Dynasty rankings" : "Rankings"}</Link>
+          <Link to={mode === "dynasty" ? "/dynasty-rankings" : "/rankings"} search={(mode === "dynasty" && dailySport ? { sport: dailySport } : {}) as never} className="text-dynasty">{mode === "dynasty" ? "Dynasty rankings" : "Rankings"}</Link>
           <Link to="/live-draft" className="text-dynasty">Mock live with friends</Link>
         </div>
       </div>

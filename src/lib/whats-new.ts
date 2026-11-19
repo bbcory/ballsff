@@ -7,6 +7,10 @@
  */
 export const RECENT_HIGHLIGHTS: string[] = [
   "See any team exactly like your own: use the arrows on My Team (or tap a team in Standings) to flip through every roster, lineup and score in the same view | /roster",
+  "BB Mock Draft: our own mock of the next NFL, NBA, NHL and MLB draft, new every month, with a value tag on every pick, a grade for each team's haul, who moved since last month and a rating of the class | /mock-draft-monthly",
+  "Scouting for dynasty leagues: a new BB mock draft every month for the NFL, NBA, NHL and MLB, a rating of the incoming class against recent ones, deeper prospect pages with college numbers, and a read on your own team (your picks, thin spots, and whether a worse finish helps this year) | /scouting",
+  "Draft Night: the real NFL, NBA, NHL, MLB and WNBA drafts pick by pick, with who's most likely to go next, the fantasy read on every landing spot, and a Draft Desk for dynasty leagues that lines the class up with your rookie picks and your roster | /draft-night",
+  "Basketball, hockey and baseball dynasty now match football: taxi squads and contracts in My Squad, Now vs Future team rankings with a weekly dynasty report (plus a Monday push), dynasty notes in power rankings, dynasty mock drafts off each sport's dynasty rankings, and expansion drafts after the playoffs | /dynasty",
   "Dynasty HQ for basketball, hockey and baseball leagues: team windows with buy/sell plans, every rookie pick with its value and projected slot, the rookie order and class, and a rookie draft the commissioner starts after the playoffs | /dynasty",
   "Team needs in the trade block: pick QB, RB, WR or TE and see who's weakest there, with every team's other position ranks and a fit line when your strength matches their hole | /trades?tab=needs",
   "Faster pickups and a League wire: adds and drops go through in about a second, a full roster opens your team so you can pick who to drop (or cancel), every pickup in your league shows at the top of Players and pops up in the app, and you can turn on a push for league pickups in Notifications | /players?wire=1",

@@ -16,8 +16,11 @@ import {
   draftablePositions,
   gradeDraft,
   roundOf,
+  positionsOf,
   snakeSlot,
   type DynastyMockPlayer,
+  type Eligibility,
+  type MockAges,
   type MockStrategy,
 } from "./dynasty-mock";
 
@@ -64,6 +67,10 @@ export interface MockSession {
   auto: boolean;
   /** When my current clock started (null when it isn't my pick). */
   clockStartedAt: string | null;
+  /** Daily-sport mocks (nba / nhl / mlb): the sport, its slot → positions map and age bands. Football leaves these out. */
+  sport?: string;
+  eligibility?: Eligibility;
+  ages?: MockAges;
 }
 
 export interface NewMockInput {
@@ -84,6 +91,9 @@ export interface NewMockInput {
   leagueTeams?: { id: string; name: string; logoUrl: string | null }[];
   now: string;
   rng?: () => number;
+  sport?: string;
+  eligibility?: Eligibility;
+  ages?: MockAges;
 }
 
 export function newMockSession(input: NewMockInput): MockSession {
@@ -101,9 +111,9 @@ export function newMockSession(input: NewMockInput): MockSession {
     };
   });
   // Keep the snapshot small enough for device storage: everything the draft can reach plus a cushion.
-  const allowed = draftablePositions(input.slots);
+  const allowed = draftablePositions(input.slots, input.eligibility);
   // Recent-form arrays are dropped: they're the bulkiest field and the cards work without them.
-  const board = input.board.filter((p) => allowed.has(p.position)).slice(0, input.teamCount * input.rounds + 160).map((p) => ({ ...p, form: [] }));
+  const board = input.board.filter((p) => positionsOf(p).some((pos) => allowed.has(pos))).slice(0, input.teamCount * input.rounds + 160).map((p) => ({ ...p, form: [] }));
   const first = snakeSlot(1, input.teamCount) === input.mySlot;
   return {
     v: 1,
@@ -127,6 +137,9 @@ export function newMockSession(input: NewMockInput): MockSession {
     queue: [],
     auto: false,
     clockStartedAt: first ? input.now : null,
+    ...(input.sport ? { sport: input.sport } : {}),
+    ...(input.eligibility ? { eligibility: input.eligibility } : {}),
+    ...(input.ages ? { ages: input.ages } : {}),
   };
 }
 
@@ -206,6 +219,8 @@ export function chooseFor(s: MockSession, rng: () => number = Math.random): Draf
     personality: mine ? 0.8 : team.personality,
     picksLeft: s.rounds - roster.length,
     rng,
+    ...(s.eligibility ? { eligibility: s.eligibility } : {}),
+    ...(s.ages ? { ages: s.ages } : {}),
   });
   return pick ? left.find((p) => p.id === pick.id) ?? null : null;
 }
@@ -271,11 +286,11 @@ const FLEX: Record<string, string[]> = {
 const SHORT: Record<string, string> = { SUPERFLEX: "SF", OP: "SF", DEF: "D/ST", WRRB: "W/R", RBWR: "W/R", WRTE: "W/T" };
 
 /** Starting lineup in the Team tab's shape. */
-export function lineupSlots(slots: SlotDef[]) {
+export function lineupSlots(slots: SlotDef[], elig?: Eligibility) {
   const out: { label: string; accepts: string[] }[] = [];
   for (const s of slots) {
     if (["BN", "IR", "IL", "TAXI"].includes(s.slot)) continue;
-    for (let i = 0; i < s.count; i++) out.push({ label: SHORT[s.slot] ?? s.slot, accepts: FLEX[s.slot] ?? [s.slot] });
+    for (let i = 0; i < s.count; i++) out.push({ label: elig ? s.slot : SHORT[s.slot] ?? s.slot, accepts: elig ? elig[s.slot] ?? [s.slot] : FLEX[s.slot] ?? [s.slot] });
   }
   return out;
 }
@@ -286,7 +301,7 @@ export function lineupSlots(slots: SlotDef[]) {
  */
 export function mockGrades(s: MockSession): RecapTeam[] {
   const rosters = s.teams.map((_, i) => ({ slot: i + 1, picks: rosterOf(s, i + 1).map((p) => asMockPlayer(p, s.mode)) }));
-  const grades = gradeDraft(rosters, s.slots);
+  const grades = gradeDraft(rosters, s.slots, s.eligibility);
   const byId = new Map(s.board.map((p) => [p.id, p]));
   return s.teams.map((t, i) => {
     const g = grades.find((x) => x.slot === i + 1)!;

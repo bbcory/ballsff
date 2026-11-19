@@ -1,0 +1,382 @@
+/**
+ * Scouting (pure): the BB monthly mock draft, the class rating and the tank read.
+ *
+ * - buildMock: one mock per sport per month. Order = today's standings, worst
+ *   first. Each team takes the best player left, leaning toward what its roster
+ *   lacks (the same dynasty value ranks the rest of the app uses). No random
+ *   numbers: an edition changes only when the board, the standings or the
+ *   rosters change.
+ * - rateClass: how this class compares with the last few, on one of two bases:
+ *   scouting grades when the feed has them, otherwise fantasy draft capital
+ *   (how early the quarterbacks, backs, receivers and tight ends go).
+ * - tankRead: what the class means for one dynasty team, from where it stands
+ *   now, where it's headed and whether it still owns its first.
+ */
+import { FANTASY_POS, landingRead, rookieScore, type Incumbent, type LandingGrade, type LandingRead } from "./pro-draft";
+
+export type ScoutSport = "nfl" | "nba" | "nhl" | "mlb";
+export const SCOUT_SPORTS: ScoutSport[] = ["nfl", "nba", "nhl", "mlb"];
+export const isScoutSport = (s: unknown): s is ScoutSport => typeof s === "string" && (SCOUT_SPORTS as string[]).includes(s);
+export const MOCK_ROUNDS: Record<ScoutSport, number> = { nfl: 3, nba: 2, nhl: 1, mlb: 1 };
+/** College feed that carries a prospect's stats, where there is one. */
+export const COLLEGE_SPORT: Record<ScoutSport, string | null> = { nfl: "ncaaf", nba: "ncaam", nhl: null, mlb: null };
+
+export interface ScoutProspect {
+  id: string;
+  rank: number;
+  name: string;
+  pos: string;
+  school: string;
+  /** College athlete id (opens his stats), when the board has it. */
+  athleteId: string | null;
+  grade: number | null;
+  size: string;
+  headshot: string | null;
+}
+
+export interface MockTeam { code: string; name: string; logo: string; winPct: number; diff: number }
+
+export interface MockEditionPick {
+  overall: number;
+  round: number;
+  pick: number;
+  team: { code: string; name: string; logo: string };
+  prospect: ScoutProspect;
+  reason: string;
+  read: LandingRead;
+  /** The pick fills a listed or roster need (absent on editions built before this was tracked). */
+  need?: boolean;
+}
+
+export interface MockRookie { id: string; name: string; pos: string; school: string; overall: number; team: string; score: number; scoreSf: number; grade: LandingGrade | null; label: string }
+export interface MockMove { id: string; name: string; pos: string; from: number; to: number }
+
+export interface MockEdition {
+  sport: ScoutSport;
+  year: number;
+  /** "2026-11" */
+  month: string;
+  builtAt: string;
+  picks: MockEditionPick[];
+  /** Fantasy-relevant picks in rookie-draft order (1QB order; scoreSf re-sorts for superflex). */
+  rookies: MockRookie[];
+  /** Biggest changes from last month's edition. */
+  risers: MockMove[];
+  fallers: MockMove[];
+  rating: ClassRating | null;
+}
+
+const SPECIALISTS = new Set(["K", "PK", "P", "LS"]);
+
+/**
+ * How much a team wants each fantasy position (1 = neutral), from who it already
+ * has. Football only: other positions and other sports are best-player-available.
+ */
+export function teamNeeds(sport: ScoutSport, roster: Incumbent[]): Record<string, number> {
+  if (sport !== "nfl") return {};
+  const at = (pos: string) => roster.filter((r) => r.pos === pos && r.posRank != null).map((r) => r.posRank!).sort((a, b) => a - b);
+  const qb = at("QB")[0] ?? 999, rb = at("RB")[0] ?? 999, te = at("TE")[0] ?? 999;
+  const wr = at("WR").filter((r) => r <= 40).length;
+  return {
+    QB: qb <= 10 ? 0.3 : qb <= 20 ? 0.8 : 1.6,
+    RB: rb <= 12 ? 0.7 : rb <= 30 ? 1 : 1.5,
+    WR: wr >= 3 ? 0.75 : wr === 2 ? 1 : 1.4,
+    TE: te <= 10 ? 0.5 : te <= 20 ? 1 : 1.3,
+  };
+}
+
+/** Worst record first (ties: point differential), same order every round. */
+export function mockOrder(teams: MockTeam[], rounds: number) {
+  const order = [...teams].sort((a, b) => a.winPct - b.winPct || a.diff - b.diff || a.name.localeCompare(b.name));
+  const out: { overall: number; round: number; pick: number; team: MockTeam }[] = [];
+  for (let r = 1; r <= rounds; r++) order.forEach((team, i) => out.push({ overall: (r - 1) * order.length + i + 1, round: r, pick: i + 1, team }));
+  return out;
+}
+
+const LOOK = 8;
+
+export function buildMock(input: {
+  sport: ScoutSport;
+  year: number;
+  month: string;
+  builtAt: string;
+  teams: MockTeam[];
+  prospects: ScoutProspect[];
+  /** Pro team code → current players with dynasty value ranks. */
+  rosters: Map<string, Incumbent[]>;
+  previous?: MockEdition | null;
+  rating?: ClassRating | null;
+  /** Team code → positions the draft feed lists as unfilled needs (every position, not just fantasy ones). */
+  feedNeeds?: Map<string, string[]>;
+}): MockEdition | null {
+  const { sport, teams } = input;
+  const left = [...input.prospects].sort((a, b) => a.rank - b.rank);
+  if (teams.length < 4 || left.length < teams.length) return null;
+  const tookQb = new Set<string>();
+  const filled = new Map<string, Set<string>>();
+  const picks: MockEditionPick[] = [];
+  for (const slot of mockOrder(teams, MOCK_ROUNDS[sport])) {
+    if (!left.length) break;
+    const roster = input.rosters.get(slot.team.code) ?? [];
+    const needs = teamNeeds(sport, roster);
+    // Listed needs cover every position; a roster that is already strong there still wins the argument.
+    for (const pos of input.feedNeeds?.get(slot.team.code) ?? []) if ((needs[pos] ?? 1) >= 0.8) needs[pos] = Math.max(needs[pos] ?? 1, 1.6);
+    // A need this team already drafted for in this mock is no longer one.
+    for (const pos of filled.get(slot.team.code) ?? []) needs[pos] = Math.min(needs[pos] ?? 1, 0.8);
+    const tau = 1.6 + slot.overall * 0.04;
+    let best = 0, bestW = -1;
+    left.slice(0, LOOK).forEach((p, i) => {
+      let w = Math.exp(-i / tau) * (needs[p.pos] ?? 1);
+      if (sport === "nfl" && SPECIALISTS.has(p.pos)) w *= 0.02;
+      if (p.pos === "QB" && tookQb.has(slot.team.code)) w *= 0.1;
+      if (w > bestW) { bestW = w; best = i; }
+    });
+    const top = left[0]!;
+    const prospect = left.splice(best, 1)[0]!;
+    if (prospect.pos === "QB") tookQb.add(slot.team.code);
+    const need = (needs[prospect.pos] ?? 1) > 1.2;
+    (filled.get(slot.team.code) ?? (filled.set(slot.team.code, new Set()), filled.get(slot.team.code)!)).add(prospect.pos);
+    const reason = best > 0 ? `Passes on ${top.name} to fill a need at ${prospect.pos}.` : need ? `Best player left and a need at ${prospect.pos}.` : "Best player left on the board.";
+    picks.push({
+      overall: slot.overall, round: slot.round, pick: slot.pick,
+      team: { code: slot.team.code, name: slot.team.name, logo: slot.team.logo },
+      prospect, reason, need,
+      read: landingRead(sport, { pos: prospect.pos, overall: slot.overall, round: slot.round }, slot.team.name, roster),
+    });
+  }
+  const rookies: MockRookie[] = picks.flatMap((p) => {
+    const score = rookieScore(sport, p.prospect.pos, p.overall, p.read.grade, false);
+    if (score <= 0) return [];
+    return [{ id: p.prospect.id, name: p.prospect.name, pos: p.prospect.pos, school: p.prospect.school, overall: p.overall, team: p.team.code, score, scoreSf: rookieScore(sport, p.prospect.pos, p.overall, p.read.grade, true), grade: p.read.grade, label: p.read.label }];
+  }).sort((a, b) => b.score - a.score);
+  const before = new Map((input.previous?.picks ?? []).map((p) => [p.prospect.id, p.overall]));
+  const moves: MockMove[] = picks.flatMap((p) => {
+    const from = before.get(p.prospect.id);
+    return from != null && Math.abs(from - p.overall) >= 3 ? [{ id: p.prospect.id, name: p.prospect.name, pos: p.prospect.pos, from, to: p.overall }] : [];
+  });
+  return {
+    sport, year: input.year, month: input.month, builtAt: input.builtAt, picks, rookies,
+    risers: moves.filter((m) => m.to < m.from).sort((a, b) => (b.from - b.to) - (a.from - a.to)).slice(0, 5),
+    fallers: moves.filter((m) => m.to > m.from).sort((a, b) => (b.to - b.from) - (a.to - a.from)).slice(0, 5),
+    rating: input.rating ?? null,
+  };
+}
+
+/* ---------------- Grading the mock itself ---------------- */
+
+export type ValueTag = "Steal" | "Value" | "Fair" | "Reach";
+
+/**
+ * Where a player went against where the board has him. The band widens with
+ * the pick: three spots matter at pick 5, not at pick 80.
+ */
+export function pickValue(overall: number, rank: number): { tag: ValueTag; diff: number; units: number } {
+  const diff = Math.round(overall - rank);
+  const band = Math.max(3, overall * 0.2);
+  const units = Math.max(-2, Math.min(2, diff / band));
+  return { tag: units >= 1.6 ? "Steal" : units >= 0.8 ? "Value" : units <= -1.2 ? "Reach" : "Fair", diff, units };
+}
+
+export interface TeamHaul {
+  code: string;
+  name: string;
+  logo: string;
+  picks: MockEditionPick[];
+  grade: LandingGrade;
+  needsFilled: number;
+  line: string;
+}
+
+/** Each team's mock haul: value against the board plus needs filled. Best haul first. */
+export function teamHauls(e: MockEdition): TeamHaul[] {
+  const by = new Map<string, MockEditionPick[]>();
+  for (const p of e.picks) (by.get(p.team.code) ?? (by.set(p.team.code, []), by.get(p.team.code)!)).push(p);
+  return [...by.values()].map((picks) => {
+    const vals = picks.map((p) => pickValue(p.overall, p.prospect.rank));
+    const needsFilled = picks.filter((p) => p.need).length;
+    const score = vals.reduce((a, v) => a + v.units, 0) / picks.length + 0.45 * (needsFilled / picks.length);
+    const best = picks.map((p, i) => ({ p, v: vals[i]! })).sort((a, b) => b.v.units - a.v.units)[0]!;
+    const worst = picks.map((p, i) => ({ p, v: vals[i]! })).sort((a, b) => a.v.units - b.v.units)[0]!;
+    const bits = [
+      needsFilled ? `${needsFilled} ${needsFilled === 1 ? "need" : "needs"} filled` : "No listed need filled",
+      best.v.units >= 0.8 ? `best value: ${best.p.prospect.name} at ${best.p.overall} (board ${best.p.prospect.rank})` : "",
+      worst.v.units <= -1.2 ? `reach: ${worst.p.prospect.name} at ${worst.p.overall} (board ${worst.p.prospect.rank})` : "",
+    ].filter(Boolean);
+    const t = picks[0]!.team;
+    const grade: LandingGrade = score >= 0.7 ? "A" : score >= 0.2 ? "B" : score >= -0.4 ? "C" : "D";
+    return { code: t.code, name: t.name, logo: t.logo, picks, grade, needsFilled, line: `${bits.join("; ")}.`, score };
+  }).sort((a, b) => b.score - a.score).map(({ score: _score, ...rest }) => rest);
+}
+
+/* ---------------- Class rating ---------------- */
+
+export type ClassTier = "Elite" | "Strong" | "Average" | "Thin" | "Weak";
+export interface ClassPick { pos: string; overall: number; grade: number | null }
+export interface ClassRating {
+  tier: ClassTier;
+  /** 100 = the average of the past classes it's compared with. */
+  index: number;
+  basis: "grades" | "capital";
+  past: { year: number; index: number }[];
+  /** Football: fantasy positions in the first two rounds, this class vs the usual. */
+  positions: { pos: string; count: number; usual: number }[];
+  summary: string;
+}
+
+/** Fantasy draft capital of a class: the twelve most valuable rookie-draft players by where they went. */
+export function fantasyCapital(sport: ScoutSport, picks: ClassPick[]) {
+  return picks.map((p) => rookieScore(sport, p.pos, p.overall, null, false)).filter((s) => s > 0).sort((a, b) => b - a).slice(0, 12).reduce((a, b) => a + b, 0);
+}
+function topGrades(sport: ScoutSport, picks: ClassPick[]) {
+  const fantasy = FANTASY_POS[sport];
+  const g = picks.filter((p) => p.grade != null && (!fantasy || fantasy.includes(p.pos))).map((p) => p.grade!).sort((a, b) => b - a).slice(0, 10);
+  return g.length >= 8 ? g.reduce((a, b) => a + b, 0) / g.length : null;
+}
+export const tierOf = (index: number): ClassTier => (index >= 112 ? "Elite" : index >= 104 ? "Strong" : index >= 96 ? "Average" : index >= 88 ? "Thin" : "Weak");
+
+const TIER_LINE: Record<ClassTier, string> = {
+  Elite: "One of the best classes in years. Early rookie picks are worth more than usual.",
+  Strong: "Better than a normal class. First-round rookie picks carry extra value.",
+  Average: "A normal class. Rookie picks are worth what they usually are.",
+  Thin: "Lighter than usual. Rookie picks past the first few lose value fast.",
+  Weak: "A down class. This is a year to trade rookie picks for proven players.",
+};
+
+/**
+ * Rate a class against past ones. Grades are compared on a tight scale (a point
+ * of average grade is a lot), capital on its own scale. Null when there is
+ * nothing fair to compare: no past classes, or a sport where capital says
+ * nothing (every class has the same picks) and grades are missing.
+ */
+export function rateClass(sport: ScoutSport, current: ClassPick[], past: { year: number; picks: ClassPick[] }[]): ClassRating | null {
+  if (!past.length || !current.length) return null;
+  const nowG = topGrades(sport, current);
+  const pastG = past.map((p) => ({ year: p.year, v: topGrades(sport, p.picks) })).filter((p): p is { year: number; v: number } => p.v != null);
+  let basis: ClassRating["basis"];
+  let index: number;
+  let pastIdx: { year: number; index: number }[];
+  if (nowG != null && pastG.length >= 2) {
+    basis = "grades";
+    const avg = pastG.reduce((a, p) => a + p.v, 0) / pastG.length;
+    // Grades move in a narrow band, so each point of average grade counts as four index points.
+    const toIdx = (v: number) => Math.round(100 + (v - avg) * 4);
+    index = toIdx(nowG);
+    pastIdx = pastG.map((p) => ({ year: p.year, index: toIdx(p.v) }));
+  } else if (sport === "nfl") {
+    basis = "capital";
+    const rows = past.map((p) => ({ year: p.year, v: fantasyCapital(sport, p.picks) })).filter((p) => p.v > 0);
+    if (!rows.length) return null;
+    const avg = rows.reduce((a, p) => a + p.v, 0) / rows.length;
+    index = Math.round((fantasyCapital(sport, current) / avg) * 100);
+    pastIdx = rows.map((p) => ({ year: p.year, index: Math.round((p.v / avg) * 100) }));
+  } else return null;
+  const fantasy = FANTASY_POS[sport] ?? [];
+  const early = (picks: ClassPick[], pos: string) => picks.filter((p) => p.pos === pos && p.overall <= 64).length;
+  const positions = fantasy.map((pos) => ({ pos, count: early(current, pos), usual: Math.round((past.reduce((a, p) => a + early(p.picks, pos), 0) / past.length) * 10) / 10 }));
+  const tier = tierOf(index);
+  return { tier, index, basis, past: pastIdx.sort((a, b) => b.year - a.year), positions, summary: TIER_LINE[tier] };
+}
+
+/* ---------------- What it means for one dynasty team ---------------- */
+
+export type TankVerdict = "Push to win" | "Hold course" | "Lean into the rebuild" | "Tanking makes sense" | "Nothing to gain";
+export interface TankInput {
+  tier: ClassTier | null;
+  teams: number;
+  nowRank: number;
+  futureRank: number;
+  /** Still holds its own first-round rookie pick for this class. */
+  ownsFirst: boolean;
+  /** Projected slot of that pick (1 = first), when known. */
+  slot: number | null;
+  /** Who would be there at that slot in this month's mock. */
+  target: string | null;
+}
+export interface TankRead { verdict: TankVerdict; /** 0–100: how much losing helps this team this year. */ heat: number; lines: string[] }
+
+const TIER_HEAT: Record<ClassTier, number> = { Elite: 90, Strong: 72, Average: 50, Thin: 32, Weak: 18 };
+
+export function tankRead(i: TankInput): TankRead {
+  const third = Math.max(1, Math.ceil(i.teams / 3));
+  const top = i.nowRank <= third, bottom = i.nowRank > i.teams - third;
+  const tier = i.tier ?? "Average";
+  const classLine = i.tier ? `This class rates ${i.tier.toLowerCase()}.` : "No class rating yet, so this assumes a normal class.";
+  const pickLine = i.ownsFirst ? (i.slot ? `Your first projects at ${i.slot} of ${i.teams}${i.target ? `, where ${i.target} is the pick this month` : ""}.` : "You hold your own first.") : "You don't hold your own first, so a worse finish helps another team.";
+  const heat = Math.round(TIER_HEAT[tier] * (bottom ? 1 : top ? 0.15 : 0.6) * (i.ownsFirst ? 1 : 0.1));
+  if (!i.ownsFirst && !top) return { verdict: "Nothing to gain", heat, lines: [pickLine, "Play to win every week. If the roster can't, sell veterans for picks instead of losing on purpose."] };
+  if (top) return { verdict: "Push to win", heat, lines: [`You're ${ord(i.nowRank)} of ${i.teams} right now.`, classLine, "Contenders pick late whatever the class. Use your picks as trade chips for help now."] };
+  if (bottom) {
+    if (tier === "Elite" || tier === "Strong") return { verdict: "Tanking makes sense", heat, lines: [`You're ${ord(i.nowRank)} of ${i.teams} right now.`, classLine, pickLine, "A top pick in this class is worth more than a few extra wins. Move aging starters now."] };
+    if (tier === "Average") return { verdict: "Lean into the rebuild", heat, lines: [`You're ${ord(i.nowRank)} of ${i.teams} right now.`, classLine, pickLine, "A high pick helps, but it won't fix the roster alone. Sell veterans for more picks."] };
+    return { verdict: "Hold course", heat, lines: [`You're ${ord(i.nowRank)} of ${i.teams} right now.`, classLine, pickLine, "A top pick is worth less than usual this year. Trading it for a proven young player is the better play."] };
+  }
+  if ((tier === "Elite" || tier === "Strong") && i.futureRank > i.teams / 2) return { verdict: "Lean into the rebuild", heat, lines: [`You're ${ord(i.nowRank)} now and ${ord(i.futureRank)} in future value.`, classLine, pickLine, "Stuck in the middle with a thin future: this is the class to get younger for."] };
+  return { verdict: "Hold course", heat, lines: [`You're ${ord(i.nowRank)} of ${i.teams} right now.`, classLine, pickLine, "Not bad enough for a top pick, not out of the race. Play it out and decide at the deadline."] };
+}
+
+function ord(n: number) {
+  const s = ["th", "st", "nd", "rd"], v = n % 100;
+  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
+}
+
+/** Positions a fantasy roster is short at (football): thin rooms by dynasty value rank. */
+export function rosterNeeds(roster: Incumbent[], superflex: boolean): string[] {
+  const at = (pos: string) => roster.filter((r) => r.pos === pos && r.posRank != null).map((r) => r.posRank!).sort((a, b) => a - b);
+  const out: string[] = [];
+  const qb = at("QB");
+  if ((qb[0] ?? 999) > 12 || (superflex && (qb[1] ?? 999) > 24)) out.push("QB");
+  if (at("RB").filter((r) => r <= 24).length < 2) out.push("RB");
+  if (at("WR").filter((r) => r <= 36).length < 3) out.push("WR");
+  if ((at("TE")[0] ?? 999) > 12) out.push("TE");
+  return out;
+}
+
+/* ---------------- What the screens get ---------------- */
+
+export interface ScoutingHub {
+  sport: ScoutSport;
+  year: number;
+  edition: MockEdition | null;
+  editions: string[];
+  board: ScoutProspect[];
+}
+
+export interface ScoutingLeague {
+  leagueId: string;
+  leagueName: string;
+  sport: string;
+  superflex: boolean;
+  teams: number;
+  myTeamId: string | null;
+  nextClass: number | null;
+  nowRank: number | null;
+  futureRank: number | null;
+  window: string | null;
+  /** My rookie picks for the next class: round, slot (when known) and whether it started as mine. */
+  picks: { id: string; round: number; slot: number | null; own: boolean }[];
+  /** Positions my roster is short at (football). */
+  needs: string[];
+  /** App player ids on my roster. */
+  mine: string[];
+  tank: TankRead | null;
+}
+
+export interface ProspectProfile {
+  headshot: string;
+  height: string;
+  weight: string;
+  age: string;
+  classYear: string;
+  birthPlace: string;
+  season: { title: string; labels: string[]; values: string[] } | null;
+  career: { title: string; labels: string[]; rows: { season: string; team: string; values: string[] }[] } | null;
+}
+
+export const monthKey = (now = new Date()) => {
+  const et = new Date(now.getTime() - 5 * 3600_000);
+  return `${et.getUTCFullYear()}-${String(et.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+export function monthLabel(key: string) {
+  const [y, m] = key.split("-").map(Number);
+  return `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][(m ?? 1) - 1] ?? ""} ${y}`;
+}

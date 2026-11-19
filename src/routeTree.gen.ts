@@ -14,17 +14,21 @@ import { Route as AskRouteImport } from './routes/ask'
 import { Route as BallerRouteImport } from './routes/baller'
 import { Route as BracketsRouteImport } from './routes/brackets'
 import { Route as CardsRouteImport } from './routes/cards'
+import { Route as DraftDeskRouteImport } from './routes/draft-desk'
+import { Route as DraftNightRouteImport } from './routes/draft-night'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as LabRouteImport } from './routes/lab'
 import { Route as LeagueRouteImport } from './routes/league'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MockDraftMonthlyRouteImport } from './routes/mock-draft-monthly'
 import { Route as OpenLeaguesRouteImport } from './routes/open-leagues'
 import { Route as PicksRouteImport } from './routes/picks'
 import { Route as PointsRouteImport } from './routes/points'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RealMockRouteImport } from './routes/real-mock'
+import { Route as ScoutingRouteImport } from './routes/scouting'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as StatusRouteImport } from './routes/status'
@@ -269,6 +273,16 @@ const CardsRoute = CardsRouteImport.update({
   path: '/cards',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DraftDeskRoute = DraftDeskRouteImport.update({
+  id: '/draft-desk',
+  path: '/draft-desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DraftNightRoute = DraftNightRouteImport.update({
+  id: '/draft-night',
+  path: '/draft-night',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExploreRoute = ExploreRouteImport.update({
   id: '/explore',
   path: '/explore',
@@ -299,6 +313,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MockDraftMonthlyRoute = MockDraftMonthlyRouteImport.update({
+  id: '/mock-draft-monthly',
+  path: '/mock-draft-monthly',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OpenLeaguesRoute = OpenLeaguesRouteImport.update({
   id: '/open-leagues',
   path: '/open-leagues',
@@ -322,6 +341,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const RealMockRoute = RealMockRouteImport.update({
   id: '/real-mock',
   path: '/real-mock',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScoutingRoute = ScoutingRouteImport.update({
+  id: '/scouting',
+  path: '/scouting',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShopRoute = ShopRouteImport.update({
@@ -1474,17 +1498,21 @@ export interface FileRoutesByFullPath {
   '/baller': typeof BallerRoute
   '/brackets': typeof BracketsRoute
   '/cards': typeof CardsRoute
+  '/draft-desk': typeof DraftDeskRoute
+  '/draft-night': typeof DraftNightRoute
   '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/games': typeof GamesRouteWithChildren
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
+  '/mock-draft-monthly': typeof MockDraftMonthlyRoute
   '/open-leagues': typeof OpenLeaguesRoute
   '/picks': typeof PicksRoute
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
   '/real-mock': typeof RealMockRoute
+  '/scouting': typeof ScoutingRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
@@ -1709,15 +1737,19 @@ export interface FileRoutesByTo {
   '/baller': typeof BallerRoute
   '/brackets': typeof BracketsRoute
   '/cards': typeof CardsRoute
+  '/draft-desk': typeof DraftDeskRoute
+  '/draft-night': typeof DraftNightRoute
   '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
+  '/mock-draft-monthly': typeof MockDraftMonthlyRoute
   '/open-leagues': typeof OpenLeaguesRoute
   '/picks': typeof PicksRoute
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
   '/real-mock': typeof RealMockRoute
+  '/scouting': typeof ScoutingRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
@@ -1942,17 +1974,21 @@ export interface FileRoutesById {
   '/baller': typeof BallerRoute
   '/brackets': typeof BracketsRoute
   '/cards': typeof CardsRoute
+  '/draft-desk': typeof DraftDeskRoute
+  '/draft-night': typeof DraftNightRoute
   '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/games': typeof GamesRouteWithChildren
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
+  '/mock-draft-monthly': typeof MockDraftMonthlyRoute
   '/open-leagues': typeof OpenLeaguesRoute
   '/picks': typeof PicksRoute
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
   '/real-mock': typeof RealMockRoute
+  '/scouting': typeof ScoutingRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/status': typeof StatusRoute
@@ -2181,17 +2217,21 @@ export interface FileRouteTypes {
     | '/baller'
     | '/brackets'
     | '/cards'
+    | '/draft-desk'
+    | '/draft-night'
     | '/explore'
     | '/feedback'
     | '/games'
     | '/lab'
     | '/league'
     | '/login'
+    | '/mock-draft-monthly'
     | '/open-leagues'
     | '/picks'
     | '/points'
     | '/privacy'
     | '/real-mock'
+    | '/scouting'
     | '/shop'
     | '/start'
     | '/status'
@@ -2416,15 +2456,19 @@ export interface FileRouteTypes {
     | '/baller'
     | '/brackets'
     | '/cards'
+    | '/draft-desk'
+    | '/draft-night'
     | '/explore'
     | '/feedback'
     | '/league'
     | '/login'
+    | '/mock-draft-monthly'
     | '/open-leagues'
     | '/picks'
     | '/points'
     | '/privacy'
     | '/real-mock'
+    | '/scouting'
     | '/shop'
     | '/start'
     | '/status'
@@ -2648,17 +2692,21 @@ export interface FileRouteTypes {
     | '/baller'
     | '/brackets'
     | '/cards'
+    | '/draft-desk'
+    | '/draft-night'
     | '/explore'
     | '/feedback'
     | '/games'
     | '/lab'
     | '/league'
     | '/login'
+    | '/mock-draft-monthly'
     | '/open-leagues'
     | '/picks'
     | '/points'
     | '/privacy'
     | '/real-mock'
+    | '/scouting'
     | '/shop'
     | '/start'
     | '/status'
@@ -2886,17 +2934,21 @@ export interface RootRouteChildren {
   BallerRoute: typeof BallerRoute
   BracketsRoute: typeof BracketsRoute
   CardsRoute: typeof CardsRoute
+  DraftDeskRoute: typeof DraftDeskRoute
+  DraftNightRoute: typeof DraftNightRoute
   ExploreRoute: typeof ExploreRoute
   FeedbackRoute: typeof FeedbackRoute
   GamesRoute: typeof GamesRouteWithChildren
   LabRoute: typeof LabRouteWithChildren
   LeagueRoute: typeof LeagueRoute
   LoginRoute: typeof LoginRoute
+  MockDraftMonthlyRoute: typeof MockDraftMonthlyRoute
   OpenLeaguesRoute: typeof OpenLeaguesRoute
   PicksRoute: typeof PicksRoute
   PointsRoute: typeof PointsRoute
   PrivacyRoute: typeof PrivacyRoute
   RealMockRoute: typeof RealMockRoute
+  ScoutingRoute: typeof ScoutingRoute
   ShopRoute: typeof ShopRoute
   StartRoute: typeof StartRoute
   StatusRoute: typeof StatusRoute
@@ -3018,6 +3070,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CardsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/draft-desk': {
+      id: '/draft-desk'
+      path: '/draft-desk'
+      fullPath: '/draft-desk'
+      preLoaderRoute: typeof DraftDeskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/draft-night': {
+      id: '/draft-night'
+      path: '/draft-night'
+      fullPath: '/draft-night'
+      preLoaderRoute: typeof DraftNightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/explore': {
       id: '/explore'
       path: '/explore'
@@ -3060,6 +3126,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mock-draft-monthly': {
+      id: '/mock-draft-monthly'
+      path: '/mock-draft-monthly'
+      fullPath: '/mock-draft-monthly'
+      preLoaderRoute: typeof MockDraftMonthlyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/open-leagues': {
       id: '/open-leagues'
       path: '/open-leagues'
@@ -3093,6 +3166,13 @@ declare module '@tanstack/react-router' {
       path: '/real-mock'
       fullPath: '/real-mock'
       preLoaderRoute: typeof RealMockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scouting': {
+      id: '/scouting'
+      path: '/scouting'
+      fullPath: '/scouting'
+      preLoaderRoute: typeof ScoutingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shop': {
@@ -4985,17 +5065,21 @@ const rootRouteChildren: RootRouteChildren = {
   BallerRoute: BallerRoute,
   BracketsRoute: BracketsRoute,
   CardsRoute: CardsRoute,
+  DraftDeskRoute: DraftDeskRoute,
+  DraftNightRoute: DraftNightRoute,
   ExploreRoute: ExploreRoute,
   FeedbackRoute: FeedbackRoute,
   GamesRoute: GamesRouteWithChildren,
   LabRoute: LabRouteWithChildren,
   LeagueRoute: LeagueRoute,
   LoginRoute: LoginRoute,
+  MockDraftMonthlyRoute: MockDraftMonthlyRoute,
   OpenLeaguesRoute: OpenLeaguesRoute,
   PicksRoute: PicksRoute,
   PointsRoute: PointsRoute,
   PrivacyRoute: PrivacyRoute,
   RealMockRoute: RealMockRoute,
+  ScoutingRoute: ScoutingRoute,
   ShopRoute: ShopRoute,
   StartRoute: StartRoute,
   StatusRoute: StatusRoute,

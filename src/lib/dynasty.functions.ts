@@ -39,11 +39,22 @@ export const getDynastyOverview = createServerFn({ method: "GET" })
   });
 
 /** Now vs Future rankings, windows and age/value profiles for every team (dynasty-outlook.server). */
+/** Basketball, hockey, baseball and college leagues run dynasty on the daily tables. */
+async function isDailyLeague(leagueId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  return (await import("./fantasy-sports")).isDailySport(data?.sport);
+}
+
 export const getDynastyRankings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await requireMember(data.leagueId, context.userId);
+    if (await isDailyLeague(data.leagueId)) {
+      const { dailyDynastyRankings } = await import("./hoops-dynasty.server");
+      return dailyDynastyRankings(data.leagueId, context.userId);
+    }
     const { dynastyRankings } = await import("./dynasty-outlook.server");
     return dynastyRankings(data.leagueId, context.userId);
   });
@@ -54,6 +65,10 @@ export const getDynastyReport = createServerFn({ method: "GET" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await requireMember(data.leagueId, context.userId);
+    if (await isDailyLeague(data.leagueId)) {
+      const { dailyDynastyReport } = await import("./hoops-dynasty.server");
+      return dailyDynastyReport(data.leagueId, context.userId);
+    }
     const { dynastyReport } = await import("./dynasty-outlook.server");
     return dynastyReport(data.leagueId, context.userId);
   });
@@ -166,6 +181,12 @@ export const toggleTaxiSpot = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id").eq("id", data.teamId).eq("league_id", data.leagueId).maybeSingle();
     if (!team || !(await (await import("./team-access.server")).managesTeam(data.teamId, context.userId, team.owner_user_id))) throw new Error("You can only manage your own taxi squad.");
+    // Daily sports keep taxi players on fantasy_rosters (taxi flag).
+    const { data: lg } = await supabaseAdmin.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+    if ((await import("./fantasy-sports")).isDailySport(lg?.sport)) {
+      const { setDailyTaxi } = await import("./hoops-dynasty.server");
+      return setDailyTaxi(data.leagueId, data.teamId, data.playerId, data.on);
+    }
     const { setTaxi } = await import("./dynasty.server");
     return setTaxi(data.leagueId, data.teamId, data.playerId, data.on);
   });
@@ -236,4 +257,37 @@ export const saveDailyManualOrder = createServerFn({ method: "POST" })
     const { error } = await db.from("league_settings").update({ dynasty_json: next }).eq("league_id", data.leagueId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/**
+ * Dynasty rank for every ranked player in a dynasty league: playerId → [overall, at his position].
+ * Same board as the league's Dynasty Ranks page. Empty for non-dynasty leagues.
+ */
+export const getLeagueDynastyRanks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }): Promise<Record<string, [number, number]>> => {
+    await requireMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: lg } = await supabaseAdmin.from("leagues").select("sport, league_format").eq("id", data.leagueId).maybeSingle();
+    const { isDynastyFormat } = await import("./dynasty");
+    if (!lg || !isDynastyFormat(lg.league_format)) return {};
+    const sport = String(lg.sport ?? "nfl");
+    const board = await import("./dynasty-rank.server");
+    let rows: { id: string; position: string; dynastyRank: number }[];
+    if (sport === "nba") rows = await board.nbaDynastyBoard();
+    else if (sport === "nhl" || sport === "mlb" || sport === "ncaaf") rows = await board.dailyDynastyBoard(sport);
+    else {
+      const settings = await (await import("./engine.server")).getLeagueSettings(data.leagueId).catch(() => null);
+      rows = await board.nflDynastyBoard(settings ? { settings } : {});
+    }
+    const out: Record<string, [number, number]> = {};
+    const atPos = new Map<string, number>();
+    for (const r of [...rows].sort((a, b) => a.dynastyRank - b.dynastyRank)) {
+      const pos = r.position.split("/")[0] ?? r.position;
+      const n = (atPos.get(pos) ?? 0) + 1;
+      atPos.set(pos, n);
+      out[String(r.id)] = [r.dynastyRank, n];
+    }
+    return out;
   });

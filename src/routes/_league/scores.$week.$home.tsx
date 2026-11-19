@@ -78,7 +78,8 @@ export const Route = createFileRoute("/_league/scores/$week/$home")({
   component: MatchupDetail,
 });
 
-const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BN", IR: "IR" };
+// Short labels: the slot bubble is a fixed small circle ("SUPERFLEX" spilled out of it).
+const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BN", IR: "IR", SUPERFLEX: "SF", OP: "OP", FLEX: "FLX", WRRB: "W/R", RBWR: "W/R", WRTE: "W/T", UTIL: "UT" };
 
 function MatchupDetail() {
   const premium = useDesignMode() === "premium";

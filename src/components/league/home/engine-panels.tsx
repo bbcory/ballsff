@@ -152,7 +152,7 @@ export function EngineHero() {
             {live ? <span className="flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-destructive"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />Live</span> : null}
           </span>
         </div>
-        <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="mt-3 grid grid-cols-[1fr_auto_1fr] items-start gap-2" aria-label={`Open ${mine.name} versus ${them.name} matchup`}>
+        <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2" aria-label={`Open ${mine.name} versus ${them.name} matchup`}>
           <Side team={mine} record={recordFor(mine.id)} you big />
           <span className="mt-9 text-[12px] font-bold uppercase tracking-[0.2em] text-muted-foreground">vs</span>
           <Side team={them} record={recordFor(them.id)} align="right" big />
@@ -212,7 +212,7 @@ export function EngineHero() {
 
 
 
-      <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
         <Side team={mine} record={recordFor(mine.id)} you />
         <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">vs</span>
         <Side team={them} record={recordFor(them.id)} align="right" />
@@ -279,10 +279,11 @@ function Side({
   const delta = Math.round((projected - team.projected) * 10) / 10;
   const right = align === "right";
   return (
-    <div className={right ? "text-right" : ""}>
-      <span className={`flex items-center gap-1.5 ${right ? "justify-end" : ""}`}>
+    <div className={`min-w-0 ${right ? "text-right" : ""}`}>
+      <span className={`flex min-w-0 items-center gap-1.5 ${right ? "justify-end" : ""}`}>
         <TeamCrest team={team} />
-        <span className="min-w-0 truncate text-sm font-semibold">{team.name}</span>
+        {/* Long team names wrap to a second line instead of pushing the score off the card. */}
+        <span className="min-w-0 break-words text-sm font-semibold leading-tight line-clamp-2">{team.name}</span>
         {champions.has(team.name.toLowerCase()) && <Crown className="h-3.5 w-3.5 shrink-0 text-warning" aria-label="Past champion" />}
         {you && <span className="shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>}
       </span>

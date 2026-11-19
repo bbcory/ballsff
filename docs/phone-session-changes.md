@@ -1781,4 +1781,41 @@ Fixed in this pass:
 - Rookie lock: first-year players can't be added between the end of the playoffs and the rookie draft.
 - Daily trade grades count rookie picks (dailyPickValues, same numbers as HQ).
 - History for daily leagues now includes the last regular week and the playoffs.
-Still to build (part 2): taxi squad and contracts for daily sports, weekly dynasty report card and dynasty notes in power rankings, dynasty mock drafts for daily sports, expansion for daily sports.
+Part 2 (Nov 19, 2026) — all four built:
+- Taxi squads + contracts (0263: fantasy_rosters.taxi, player_contracts.player_id → text). setDailyTaxi follows the league's taxi rules (on/off, size, max years by experience, in-season lock, deadline week, not while in today's lineup; stashing clears his upcoming lineup spots; promoting checks the roster cap). Taxi players don't count toward the roster cap, can't be started, and lose the taxi flag when traded. My Squad tab is back for daily leagues (stash / sign sections).
+- Dynasty rankings + weekly report: dailyDynastyRankings (Now = points per week, then lineup value; Future = dailyTeamOutlook over the sport's age curve + picks), dailyDynastyReport (aging core, taxi players worth promoting), sendDailyDynastyReports in the daily weekly rollover. getDynastyRankings / getDynastyReport route daily leagues to these; dynastyRankingsIfDynasty feeds power-ranking dynasty notes for daily leagues too. Rankings is the first tab in daily HQ (report card + Now/Future table + links).
+- Dynasty mock drafts for basketball/hockey/baseball: Sport row in /dynasty-mock (dynasty mode). getDailyMockBoard = the sport's dynasty board, the league's lineup when you pick one of your leagues. The mock engine takes an optional slot→positions map and age bands (dynasty-mock.ts Eligibility/MockAges; multi-position players count for every slot they list). Tests in tests/dynasty-mock.test.ts.
+- Expansion for daily sports (0264: expansion_protections.player_ids → text[], expansion_picks.player_id → text). expansion.server routes every read/write through a store (football tables vs daily tables). Daily expansion only after the season + playoffs and before the rookie draft; the season is archived first; new teams get picks (ensureHoopsPicks) and enter the daily rookie order by the chosen entry rule; the rookie draft can't start while an expansion is open; next season's schedule (built when the rookie draft finishes) includes them.
+
+## Draft Night + Draft Desk (Nov 19, 2026)
+- New screen /draft-night (public): the real NFL / NBA / NHL / MLB / WNBA draft from ESPN's draft feed. Stage with the pick on the clock (team, record, needs) and the three most likely players with a % each; "The pick is in" reveal when a pick lands; tabs Board (by round, tap a pick for the fantasy read), Fantasy (class in rookie-draft order, 1QB/superflex), Available, Teams.
+- New screen /draft-desk (dynasty leagues, signed in): same feed through one league. Your rookie picks with the players in range, the on-the-clock pick with the chance it's a fantasy position, Rookie board (projected rookie slot + which team in the league holds it), My roster (players on rosters helped or hurt by a pick), Every pick.
+- Both have their own look (color scopes .dn-night / .dn-war in styles.css) and do not follow the app theme.
+- Rules are pure and tested: src/lib/pro-draft.ts (parseDraftFeed, buildPool, projectPicks, landingRead, rookieScore/rookieBoard, draft windows), tests/pro-draft.test.ts. Server: pro-draft.server.ts (lab_cache key prodraft:v1:<sport>; fresh 6 s live, 45 s in draft week, 30 min+ otherwise). No migration.
+- Prompts only in draft weeks (pro-draft.ts WINDOWS): banner on Scores, card on dynasty league homes, one slide-in per draft per day when it goes live. All year: "Draft Night" tile in the Scores More sheet and "Draft Desk" in the Dynasty menu.
+- Not checked against a live draft or on a phone yet; the feed shape for an in-progress draft is taken from ESPN's finished and scheduled drafts.
+
+## Scouting (Nov 19, 2026)
+- New screen /scouting (Mock, Board and Class tabs public; My team for dynasty leagues), in the Draft Desk look. Linked from the Dynasty menu, the Draft Desk and Draft Night.
+- Monthly BB mock (pure scouting.ts buildMock, tested in tests/scouting.test.ts): order = today's standings worst first; each team takes the best player left, leaning toward what its roster lacks by dynasty value rank (football; other sports are best player available). No random numbers. NFL 3 rounds, NBA 2, NHL 1, MLB 1. One edition per sport per month in lab_cache (bbmock:v1:<sport>:<YYYY-MM>), built on first view or by the nightly job, never changed after. Shows movers vs last month and the fantasy read (same landingRead as Draft Night) on every pick.
+- Class rating (rateClass): compares with the last four classes, on scouting grades when both sides have them, else (football) on fantasy draft capital: how early the top twelve QB/RB/WR/TE go, this class from the mock vs past classes from the real draft. No rating is shown when neither is available.
+- My team (tankRead, rosterNeeds): verdict + 0–100 "how much a worse finish helps" from the class tier, now/future rank and whether the team still holds its own first; rookie picks with the players in range; thin positions; own players touched by mock picks.
+- Prospect details: migration 0265 adds draft_prospects.info (college athlete id, scouting grade, size, photo), filled by the same board import. College season/career lines load from the college player page when the athlete id is known. PFF college data is not used: its rows have no id that links to draft prospects, and players are never matched by name.
+- Nightly cleanup gets a last step "scouting": refresh one sport's imported board a night when it's over six days old (never an admin-pasted board), then make sure this month's editions exist.
+- Not run against real data yet: the import's extra fields are read defensively and may come back empty for some sports.
+
+## BB Mock Draft for everyone (Nov 19, 2026)
+- New public screen /mock-draft-monthly (Draft Night look): the same monthly edition as Scouting, shown for every fan. Tabs Mock (value tag per pick: Steal / Value / Fair / Reach against the board), Teams (a grade and one-line summary for each team's haul), Board, Class. Linked from the Scores More sheet ("BB Mock Draft") and Draft Night.
+- /scouting stays the dynasty view (fantasy reads first, My team tab). Both routes render components/draft-night/scouting-screen.tsx with mode "public" or "dynasty".
+- Mock now also uses the draft feed's listed team needs (every position) when the feed has them for the class, and a team doesn't draft the same need twice. Pure additions in scouting.ts: pickValue, teamHauls (tested).
+
+## Home card, My Team bench, slot labels (Nov 19, 2026)
+- Home matchup card: columns are minmax(0,1fr) and long team names wrap to two lines, so the opponent's score and projection stay on the card.
+- My Team: Bench and IR are CompactGroup (components/league/my-team/lineup-row.tsx): closed = two-across tiles (position, name, team, injury tag, points or projection; still tappable to move), "Details" opens the full rows. Remembered per device (bb-myteam-bench-open / bb-myteam-ir-open). Starters keep the full rows.
+- Slot tags use short labels (SF, OP, W/R, W/T) on My Team and the matchup screen; "SUPERFLEX" spilled out of the tag.
+
+## My Team: whole roster on one screen (Nov 19, 2026)
+- "Whole roster" button on the Starters header opens FullRoster (my-team/lineup-row.tsx): a full-screen layer over the top bar, sport tabs and bottom nav. Starters are slim rows, bench and IR are tiles two across; rows stretch or tighten to fill the phone (flex-grow weights + grid-auto-rows minmax), and only a very deep roster scrolls. Players stay tappable (the move sheet opens above it, layer is z-45) and Save shows in its header when the lineup changed.
+
+## Dynasty rank badge (Nov 19, 2026)
+- DynastyRankChip (components/dynasty/dynasty-rank-chip.tsx): crown + dynasty rank, dynasty leagues only. On My Team rows and the whole-roster view (crown + number) and at the top of the player card ("DR 12 · WR4"). Data: getLeagueDynastyRanks (dynasty.functions) = the same board as the league's Dynasty Ranks page, one cached read per league (leagueDynastyRanksQuery, 30 min).

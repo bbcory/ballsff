@@ -511,15 +511,19 @@ function MySquadTab({
   contracts,
   rules,
   onDone,
+  roster,
 }: {
   leagueId: string;
   myTeamId: string | null;
   taxi: { id: string; teamId: string; playerId: string; name: string; position: string; nflTeam: string }[];
   contracts: { id: string; teamId: string; playerId: string; name: string; position: string; years: number; salary: number; status: string }[];
-  rules: { taxiEnabled: boolean; taxiSize: number; contractsEnabled: boolean; capTotal: number };
+  rules: { taxiEnabled: boolean; taxiSize: number; contractsEnabled: boolean; capTotal: number; taxiMaxYears?: number };
   onDone: () => void;
+  /** Daily sports: your active roster, so players can be stashed or signed right here. */
+  roster?: { playerId: string; name: string; position: string; experience: number | null }[] | undefined;
 }) {
   const mine = taxi.filter((t) => t.teamId === myTeamId);
+  const [busy, setBusy] = useState<string | null>(null);
   const myDeals = contracts.filter((c) => c.teamId === myTeamId && c.status === "active");
   const spend = myDeals.reduce((n, c) => n + c.salary, 0);
 
@@ -559,6 +563,46 @@ function MySquadTab({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {roster && rules.taxiEnabled && myTeamId && (
+        <div className="panel p-4">
+          <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Stash a young player</p>
+          {(() => {
+            const max = rules.taxiMaxYears ?? 1;
+            const ok = roster.filter((p) => p.experience !== null && p.experience < max);
+            if (!ok.length) return <p className="text-xs text-muted-foreground">Nobody on your roster is in their first {max} season{max === 1 ? "" : "s"}.</p>;
+            return (
+              <div className="space-y-1.5">
+                {ok.map((p) => (
+                  <div key={p.playerId} className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+                    <span className="w-9 font-bold text-primary">{p.position.split("/")[0]}</span>
+                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    <span className="text-muted-foreground">{p.experience === 0 ? "Rookie" : `Year ${(p.experience ?? 0) + 1}`}</span>
+                    <Button size="sm" variant="outline" disabled={busy === p.playerId || mine.length >= rules.taxiSize} onClick={() => {
+                      setBusy(p.playerId);
+                      toggleTaxiSpot({ data: { leagueId, teamId: myTeamId, playerId: p.playerId, on: true } })
+                        .then(() => { toast.success("Stashed on your taxi squad"); onDone(); })
+                        .catch((e: Error) => toast.error(e.message))
+                        .finally(() => setBusy(null));
+                    }}>Stash</Button>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {roster && rules.contractsEnabled && myTeamId && (
+        <div className="panel p-4">
+          <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Sign a player</p>
+          <div className="space-y-1.5">
+            {roster.filter((p) => !contracts.some((c) => c.playerId === p.playerId && c.status === "active")).slice(0, 25).map((p) => (
+              <ContractRow key={p.playerId} leagueId={leagueId} teamId={myTeamId} contract={{ playerId: p.playerId, name: p.name, position: p.position.split("/")[0] ?? "", years: 1, salary: 1 }} onDone={onDone} />
+            ))}
+          </div>
         </div>
       )}
 
@@ -635,9 +679,9 @@ function ContractRow({
 
 /* ---------------- Daily sports (basketball, hockey, baseball, college) ---------------- */
 
-const DAILY_TABS = ["Teams", "Picks", "Rookies", "Rankings"] as const;
+const DAILY_TABS = ["Rankings", "Teams", "Picks", "Rookies", "My squad", "Expansion"] as const;
 type DailyTab = (typeof DAILY_TABS)[number];
-const DAILY_TAB_FROM_URL: Record<string, DailyTab> = { teams: "Teams", picks: "Picks", rookies: "Rookies", rankings: "Rankings" };
+const DAILY_TAB_FROM_URL: Record<string, DailyTab> = { teams: "Teams", picks: "Picks", rookies: "Rookies", rankings: "Rankings", squad: "My squad", expansion: "Expansion" };
 
 /**
  * Dynasty HQ for daily-sport leagues: the same screens as football (team windows
@@ -652,7 +696,7 @@ function DailyDynastyPage() {
   const bundle = useQuery(leagueBundleQuery(leagueId));
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<DailyTab>("Teams");
+  const [tab, setTab] = useState<DailyTab>("Rankings");
   const urlTab = useRouterState({ select: (s) => new URLSearchParams(s.location.searchStr).get("tab") });
   useEffect(() => {
     const t = DAILY_TAB_FROM_URL[urlTab ?? ""];
@@ -771,14 +815,37 @@ function DailyDynastyPage() {
           <DailyRookies leagueId={leagueId} teamName={teamName} myTeamId={data.myTeamId} />
         </div>
       )}
+      {tab === "My squad" && (
+        <MySquadTab
+          leagueId={leagueId}
+          myTeamId={data.myTeamId}
+          taxi={data.taxi}
+          contracts={data.contracts}
+          rules={data.rules}
+          roster={data.myRoster}
+          onDone={() => void qc.invalidateQueries({ queryKey: ["engine", "dynasty-daily"] })}
+        />
+      )}
+      {tab === "Expansion" && <ExpansionPanel leagueId={leagueId} isCommish={isCommish} daily />}
       {tab === "Rankings" && (
-        <Link to="/dynasty-rankings" search={{ sport: activeLeague?.sport } as never} className="panel flex items-center justify-between p-4">
-          <span>
-            <span className="block font-display text-lg uppercase">{sportLabel} dynasty rankings</span>
-            <span className="text-xs text-muted-foreground">Long-term value: production carried over the age curve.</span>
-          </span>
-          <ArrowRight className="h-4 w-4 text-muted-foreground" />
-        </Link>
+        <div className="space-y-3">
+          <DynastyReportCard leagueId={leagueId} />
+          <DynastyRankingsTab leagueId={leagueId} />
+          <Link to="/dynasty-rankings" search={{ sport: activeLeague?.sport } as never} className="panel flex items-center justify-between p-4">
+            <span>
+              <span className="block font-display text-lg uppercase">{sportLabel} player dynasty rankings</span>
+              <span className="text-xs text-muted-foreground">Every player's long-term value: production carried over the age curve.</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+          <Link to="/dynasty-mock" className="panel flex items-center justify-between p-4">
+            <span>
+              <span className="block font-display text-lg uppercase">{sportLabel} dynasty mock draft</span>
+              <span className="text-xs text-muted-foreground">Practice a startup off these rankings against AI managers.</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+        </div>
       )}
     </div>
   );

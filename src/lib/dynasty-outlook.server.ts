@@ -320,8 +320,8 @@ export async function dynastyRankingsIfDynasty(leagueId: string) {
     db.from("league_settings").select("dynasty_json").eq("league_id", leagueId).maybeSingle(),
   ]);
   if (!isDynastyFormat(normalizeFormat(ls?.dynasty_json, lg?.league_format ?? null))) return null;
-  // The football outlook reads football rosters; daily sports would get an empty/wrong read.
+  // Daily sports have their own outlook (daily tables, sport age curves).
   const { isDailySport } = await import("./fantasy-sports");
-  if (isDailySport(lg?.sport)) return null;
+  if (isDailySport(lg?.sport)) return (await import("./hoops-dynasty.server")).dailyDynastyRankings(leagueId, null);
   return dynastyRankings(leagueId, null);
 }

@@ -59,7 +59,7 @@ import { UsernameGate } from "@/components/league/username-gate";
 import { BadgeReveal } from "@/components/badges/badge-bits";
 import { DynastyGuideAuto } from "@/components/league/dynasty-guide";
 import { KnockoutGuideAuto } from "@/components/league/knockout-guide";
-import { Axe, Skull } from "lucide-react";
+import { Axe, Skull, Telescope, Tv } from "lucide-react";
 import { DraftRevealAuto } from "@/components/draft/order-reveal";
 import { DraftTimePopup } from "@/components/draft/draft-time-popup";
 import { PublicWelcome } from "@/components/public-welcome";
@@ -250,10 +250,11 @@ function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onO
           { to: "/dynasty", label: "Dynasty HQ", icon: Crown, hint: "Now vs future ranks, team windows, your weekly report", search: { tab: "rankings" } },
           { to: "/dynasty", label: "Rookie Picks", icon: Ticket, hint: "Every pick, who owns it and what it's worth", search: { tab: "picks" } },
           { to: "/dynasty", label: "Rookie Class", icon: Sprout, hint: "Projected draft order and the next class", search: { tab: "rookies" } },
-          // Taxi squads and contracts are football-only for now.
-          ...(koLeague.sport === "nfl" || !koLeague.sport ? [{ to: "/dynasty", label: "My Squad", icon: Users, hint: "Taxi squad and contracts", search: { tab: "squad" } }] : []),
+          { to: "/dynasty", label: "My Squad", icon: Users, hint: "Taxi squad and contracts", search: { tab: "squad" } },
           { to: "/dynasty-rankings", label: "Dynasty Ranks", icon: TrendingUp, hint: "Long-term player values" },
-        ] as NavSection["items"],
+          { to: "/scouting", label: "Scouting", icon: Telescope, hint: "Monthly mock draft, class rating, what it means for your team", search: { league: koLeague.id } },
+          { to: "/draft-desk", label: "Draft Desk", icon: Tv, hint: "The real draft through your league", search: { league: koLeague.id } },
+        ],
       },
       ...sections.map((sec) => (sec.label === "Draft" ? { ...sec, items: sec.items.filter((i) => !moved.has(i.to)) } : sec)),
     ];

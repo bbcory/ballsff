@@ -55,7 +55,7 @@ export function ExpansionLiveBanner({ leagueId }: { leagueId: string | null }) {
   );
 }
 
-export function ExpansionPanel({ leagueId, isCommish }: { leagueId: string | null; isCommish: boolean }) {
+export function ExpansionPanel({ leagueId, isCommish, daily = false }: { leagueId: string | null; isCommish: boolean; daily?: boolean }) {
   const fetchState = useServerFn(getExpansion);
   const q = useQuery({
     queryKey: key(leagueId ?? ""),
@@ -72,11 +72,11 @@ export function ExpansionPanel({ leagueId, isCommish }: { leagueId: string | nul
 
   return (
     <div className="space-y-3">
-      <ExplainCard />
+      <ExplainCard daily={daily} />
       {(!exp || exp.status === "complete") && isCommish && <StartCard leagueId={leagueId} />}
       {!exp && !isCommish && (
         <p className="rounded-xl border border-border bg-surface p-3 text-sm text-muted-foreground">
-          No expansion right now. Your commissioner can start one in the offseason.
+          No expansion right now. Your commissioner can start one {daily ? "after the season ends, before the rookie draft" : "in the offseason"}.
         </p>
       )}
       {exp && exp.status === "protect" && "myRoster" in s && (
@@ -91,17 +91,17 @@ export function ExpansionPanel({ leagueId, isCommish }: { leagueId: string | nul
 type State = NonNullable<Awaited<ReturnType<typeof getExpansion>>>;
 type Full = Extract<State, { myRoster: unknown }>;
 
-function ExplainCard() {
+function ExplainCard({ daily }: { daily: boolean }) {
   return (
     <div className="rounded-xl border border-dynasty/30 bg-dynasty/5 p-3 text-sm">
       <div className="mb-1 flex items-center gap-2 font-semibold text-dynasty">
         <Crown className="h-4 w-4" /> League expansion
       </div>
       <ol className="list-decimal space-y-0.5 pl-5 text-muted-foreground">
-        <li>The commissioner adds 1–4 new franchises in the offseason.</li>
+        <li>The commissioner adds 1–4 new franchises {daily ? "after the season (and playoffs) end, before the rookie draft" : "in the offseason"}.</li>
         <li>Every existing team protects its core (7–8 by default). Taxi players are safe automatically.</li>
         <li>New teams draft from everyone left unprotected. Each existing team can lose only one player.</li>
-        <li>New teams get 3 years of their own picks and join the rookie draft.</li>
+        <li>New teams get their own picks for every open rookie class and join the rookie draft{daily ? "; next season's schedule includes them" : ""}.</li>
       </ol>
     </div>
   );

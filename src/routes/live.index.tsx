@@ -7,7 +7,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { lastScoresSport, rememberScoresSport } from "@/lib/scores-sport";
 import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 import { ScoresSearch } from "@/components/live/scores-search";
-import { ChartNoAxesCombined } from "lucide-react";
+import { ChartNoAxesCombined, Tv } from "lucide-react";
+import { DraftNightBanner } from "@/components/draft-night/draft-prompts";
+import { isProDraftSport } from "@/lib/pro-draft";
 
 import { APP_NAME } from "@/lib/app-config";
 import {
@@ -332,6 +334,7 @@ function ScoreboardPage() {
         </div>
       )}
 
+      {tab === "scores" && <div className="mb-2 empty:hidden"><DraftNightBanner sport={sport} /></div>}
       {tab === "scores" && <BracketsStrip sport={sport} />}
 
       {sport === "soccer" && (
@@ -624,6 +627,8 @@ function ScoreboardPage() {
             {hasBBScore(sport) && day && <MoreTile to="/live/grades" search={{ sport, date: day }} icon={Medal} label="BB Scores" hint="Today's grades" />}
             {showBracket && <MoreTile to="/live/postseason/$sport" params={{ sport }} icon={Trophy} label="Bracket" hint="Postseason" />}
             <MoreTile to="/brackets" icon={Trophy} label="Bracket challenges" hint="Fill one out" />
+            {isProDraftSport(sport) && <MoreTile to="/draft-night" search={{ sport }} icon={Tv} label="Draft Night" hint="The real draft, pick by pick" />}
+            {(sport === "nfl" || sport === "nba" || sport === "nhl" || sport === "mlb") && <MoreTile to="/mock-draft-monthly" search={{ sport }} icon={ListOrdered} label="BB Mock Draft" hint="Our mock, new every month" />}
             {(sport === "nfl" || sport === "nba" || sport === "nhl" || sport === "mlb") && <MoreTile to="/real-mock" search={{ sport }} icon={ListOrdered} label="Mock the draft" hint="Real draft, your picks" />}
             {isCardSport(sport) && <MoreTile to="/cards" search={{ view: "locker", u: undefined }} icon={Sparkles} label="Cards" hint="Your collection" />}
             {user && <MoreTile to="/today" icon={Sun} label="My Day" hint="Your teams today" />}
