@@ -18,7 +18,7 @@ import { FANTASY_POS, isProDraftSport, PRO_DRAFT_LABEL, PRO_DRAFT_SPORTS, rookie
 import { proDraftQuery } from "@/lib/pro-draft-queries";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/draft-night" as never)({
+export const Route = createFileRoute("/draft-night")({
   validateSearch: (s: Record<string, unknown>): { sport: ProDraftSport } => ({ sport: isProDraftSport(s["sport"]) ? s["sport"] : "nfl" }),
   head: () => ({
     meta: [

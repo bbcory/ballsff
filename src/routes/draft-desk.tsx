@@ -22,7 +22,7 @@ import { draftLeagueContextQuery, proDraftQuery } from "@/lib/pro-draft-queries"
 import { cn } from "@/lib/utils";
 
 // Path cast: the generated route list picks this file up on the next build.
-export const Route = createFileRoute("/draft-desk" as never)({
+export const Route = createFileRoute("/draft-desk")({
   validateSearch: (s: Record<string, unknown>): { league?: string } => (typeof s["league"] === "string" && /^[0-9a-f-]{36}$/i.test(s["league"]) ? { league: s["league"] } : {}),
   head: () => ({ meta: [{ title: `Draft Desk | ${APP_NAME}` }] }),
   component: DraftDeskPage,
