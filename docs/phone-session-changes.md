@@ -1754,3 +1754,23 @@ Before Cory's startup draft. Ran complete 12-team, 19-round superflex dynasty dr
 
 ## Projections: backups who recently started (Nov 18, 2026)
 - Bug (Cory: Shedeur Sanders projected 9 while Deshaun Watson is the starter): our own line for a player is built from his recent games, so a QB who filled in for a few weeks looked like a starter. The market number (Sleeper) knows he's the backup again, but the blend kept ~40% of our number (anchor weight plus a 0.4 floor on the scale), so a backup kept 8–10 points. Now when the market is under 30% of our number (ROLE_GONE_RATIO in projection-model.ts) the market number stands on its own and the note says "Role change: projected as a backup". Normal disagreements still blend as before. Tests in tests/model-audit-fixes.test.ts.
+
+## Daily-sport dynasty audit + parity, part 1 (Nov 18, 2026)
+Audit findings (basketball, hockey, baseball and college dynasty leagues all run on the daily engine):
+- Dynasty HQ ran football code: a basketball league saw football pick assets (a different table from the picks its trades and rookie draft really use), the NFL rookie class, football taxi/contracts and football values.
+- Nothing in the app could start a daily rookie draft (the server function existed, no button).
+- Daily rookie picks ignored the league's dynasty settings (always 2 rounds × 3 years) and always used worst-record order.
+- A rookie draft wiped the season's schedule with nothing saved to History, and History already missed the final regular week and every playoff round.
+- After a summer rookie draft the next season started the following Monday (no games for the whole fantasy season).
+- No rookie lock between the end of the season and the rookie draft.
+- Daily trade grades counted rookie picks as zero.
+- Power-ranking notes pulled the football dynasty outlook for daily leagues.
+
+Fixed in this pass:
+- Daily Dynasty HQ (lib/hoops-dynasty.ts pure + tested, lib/hoops-dynasty.server.ts): stage card, rookie order under the league's rule (reverse standings, points, lottery seeded by league + class, commissioner order; max PF / toilet bowl fall back to points with a note), Teams (windows + buy/sell plans on the sport's dynasty board, sell ages per sport), Picks (value = the rookie expected at that slot, projected slots mid-season), Rookies (projected order + rookie class with who has each player), Rankings link opens dynasty rankings on the league's sport. Home card for daily dynasty leagues. My Squad hidden for daily (taxi/contracts not built yet).
+- Commissioner starts the rookie draft from HQ after the playoffs (test leagues can rehearse). The season is archived to History first (archiveDailySeason: games incl. playoffs, franchises, that season's draft, trades), and the next season starts at the sport's real opening week (nextSeasonStart).
+- Rookie picks follow Dynasty settings (rounds only when the league saved them; old leagues keep 2), pick years.
+- Rookie lock: first-year players can't be added between the end of the playoffs and the rookie draft.
+- Daily trade grades count rookie picks (dailyPickValues, same numbers as HQ).
+- History for daily leagues now includes the last regular week and the playoffs.
+Still to build (part 2): taxi squad and contracts for daily sports, weekly dynasty report card and dynasty notes in power rankings, dynasty mock drafts for daily sports, expansion for daily sports.

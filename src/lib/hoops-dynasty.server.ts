@@ -193,3 +193,22 @@ export async function dailyRookieBoard(leagueId: string) {
   const owner = new Map(((ros ?? []) as any[]).map((r) => [String(r.player_id), String(r.team_id)]));
   return rookies.slice(0, 120).map((r, i) => ({ ...r, rank: i + 1, teamId: owner.get(r.id) ?? null }));
 }
+
+/** Every unused rookie pick's value (board scale), the same numbers Dynasty HQ shows — used by trade grades. */
+export async function dailyPickValues(leagueId: string) {
+  const db = await admin();
+  const ctx = await dailyRookieOrderFor(leagueId);
+  const { b, order, nextClass } = ctx;
+  const [rookies, { data: picks }] = await Promise.all([
+    dailyRookies(b.sport as DailySport),
+    db.from("hoops_draft_picks").select("id, season, round, original_team").eq("league_id", leagueId).eq("used", false),
+  ]);
+  const { dailyPickValue, overallOf, slotsFrom } = await import("./hoops-dynasty");
+  const teamCount = Math.max(2, b.teams.length);
+  const slots = slotsFrom(order);
+  const values = rookies.map((r) => r.value).filter((v) => v > 0);
+  return new Map(((picks ?? []) as any[]).map((p) => {
+    const slot = Number(p.season) === nextClass ? slots.get(p.original_team) ?? Math.ceil(teamCount / 2) : Math.ceil(teamCount / 2);
+    return [String(p.id), dailyPickValue(values, overallOf(Number(p.round), slot, teamCount), Math.max(0, Number(p.season) - nextClass))];
+  }));
+}
