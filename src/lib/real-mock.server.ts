@@ -149,6 +149,20 @@ async function saveBoard(sport: MockSport, year: number, rows: { rank: number; n
   await conn.from("draft_prospects").delete().eq("sport", sport).eq("draft_year", year).gt("rank", rows.length);
 }
 
+/**
+ * Re-order the saved board from the order kept with the app (prospect-seed.ts),
+ * with no network read. For when the provider's feed can't be reached from the server.
+ */
+export async function reorderFromSeed(sport: MockSport, year: number): Promise<number> {
+  const { seededOrder } = await import("./prospect-seed");
+  const { data } = await (await db()).from("draft_prospects").select("*").eq("sport", sport).eq("draft_year", year).order("rank").limit(600);
+  const rows = (data ?? []) as any[];
+  const ordered = seededOrder(sport, year, rows.map((r) => ({ ...r, espn_id: r.espn_id == null ? null : String(r.espn_id), rank: Number(r.rank) })));
+  if (!ordered) return 0;
+  await saveBoard(sport, year, ordered.map((r: any, i) => ({ rank: i + 1, name: String(r.name), position: String(r.position ?? ""), school: String(r.school ?? ""), espn_id: r.espn_id, info: (r.info ?? {}) as Record<string, unknown> })), BOARD_SOURCE);
+  return ordered.length;
+}
+
 /** Site admin pastes a board: one prospect per line, "Name, POS, School". */
 export async function saveBoardText(sport: MockSport, text: string) {
   const year = draftYear(sport);

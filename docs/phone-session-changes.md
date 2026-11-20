@@ -1913,3 +1913,8 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 ## Players: search any player and see who has him (Nov 20, 2026)
 - Cory: a league mate spent a minute hunting through rosters to find who has a player; the search only covered available players unless you changed a filter first.
 - Typing two or more letters in the Players search now searches every player, rostered or not, whatever the filter says. Each result shows a tag: the fantasy team that has him ("On your team" for yours), "Free agent" or "On waivers". Rostered players get a button that opens that team's roster. The box has a clear button.
+
+## Scouting mock: cause found, board order shipped with the app (Nov 20, 2026)
+- The admin box read: "the prospect list didn't load". The server can't read the provider's 2027 NFL prospect list (the same address loads from outside), so the saved board, still in the old position-rank order, could never be re-imported and no mock was built.
+- Fix: src/lib/prospect-seed.ts holds the provider's overall board order for the 2027 NFL class as 50 prospect ids (the list comes back in overall order; checked by hand at ranks 1-7, 9-16, 30, 40, 50). When the import fails, buildEdition re-orders the saved board from that list (real-mock.server reorderFromSeed: ids only, names/schools/details untouched) and builds the mock.
+- Still open: why the server is refused on that feed, and whether other screens that read the same service (UFC, college leaders, postseason, event sports) are affected. The board won't refresh on its own until the server can read the feed again; the seeded order has to be updated by hand until then.

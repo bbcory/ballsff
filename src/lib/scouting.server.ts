@@ -110,7 +110,9 @@ async function buildEdition(sport: ScoutSport, month: string): Promise<MockEditi
   if (head?.source === "espn") {
     let fail = "";
     const r = await real.importFromEspn(sport, setup.year).catch((e: unknown) => { fail = e instanceof Error ? e.message : String(e); return { imported: 0, listed: 0, read: 0, note: "" }; });
-    if (!r.imported) return stop(`The ${setup.year} board needs a fresh import (the saved one is in the old order) and the import didn't finish: ${fail || r.note || `${r.read} of ${r.listed} prospects read`}.`);
+    // The feed can be unreachable from the server: fall back to the board order kept with the app.
+    const seeded = r.imported ? 0 : await real.reorderFromSeed(sport, setup.year).catch((e: unknown) => { fail = `${fail || r.note || ""}; re-ordering from the saved order also failed: ${e instanceof Error ? e.message : String(e)}`; return 0; });
+    if (!r.imported && !seeded) return stop(`The ${setup.year} board needs a fresh import (the saved one is in the old order) and the import didn't finish: ${fail || r.note || `${r.read} of ${r.listed} prospects read`}. No saved order for this class matched the board either.`);
   }
   let prospects = await scoutBoard(sport, setup.year);
   if (prospects.length < 20) {
