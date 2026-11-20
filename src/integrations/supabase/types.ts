@@ -2360,6 +2360,7 @@ export type Database = {
         Row: {
           draft_year: number
           espn_id: string | null
+          info: Json
           name: string
           position: string
           rank: number
@@ -2371,6 +2372,7 @@ export type Database = {
         Insert: {
           draft_year: number
           espn_id?: string | null
+          info?: Json
           name: string
           position?: string
           rank: number
@@ -2382,6 +2384,7 @@ export type Database = {
         Update: {
           draft_year?: number
           espn_id?: string | null
+          info?: Json
           name?: string
           position?: string
           rank?: number
@@ -2919,6 +2922,7 @@ export type Database = {
           id: string
           league_id: string
           player_id: string
+          taxi: boolean
           team_id: string
         }
         Insert: {
@@ -2927,6 +2931,7 @@ export type Database = {
           id?: string
           league_id: string
           player_id: string
+          taxi?: boolean
           team_id: string
         }
         Update: {
@@ -2935,6 +2940,7 @@ export type Database = {
           id?: string
           league_id?: string
           player_id?: string
+          taxi?: boolean
           team_id?: string
         }
         Relationships: [
@@ -6089,6 +6095,8 @@ export type Database = {
       }
       lineups: {
         Row: {
+          edited_at: string | null
+          edited_by: string | null
           id: string
           league_id: string
           status: string
@@ -6097,6 +6105,8 @@ export type Database = {
           week: number
         }
         Insert: {
+          edited_at?: string | null
+          edited_by?: string | null
           id?: string
           league_id: string
           status?: string
@@ -6105,6 +6115,8 @@ export type Database = {
           week: number
         }
         Update: {
+          edited_at?: string | null
+          edited_by?: string | null
           id?: string
           league_id?: string
           status?: string
@@ -12987,6 +12999,7 @@ export type Database = {
           username: string
         }[]
       }
+      default_team_name: { Args: { _user: string }; Returns: string }
       delete_old_activity: { Args: never; Returns: number }
       delete_user_data: { Args: { _user_id: string }; Returns: Json }
       expire_titles: { Args: never; Returns: number }
