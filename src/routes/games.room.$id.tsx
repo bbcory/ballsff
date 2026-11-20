@@ -7,10 +7,12 @@ import { toast } from "sonner";
 import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
-import { joinRoom, raceSubmit, rematchRoom, roomControl, roomQuery, spinMove, type RoomView } from "@/lib/games-rooms.functions";
+import { joinRoom, raceSubmit, rematchRoom, roomControl, roomQuery, showdownMove, spinMove, type RoomView } from "@/lib/games-rooms.functions";
+import type { ShowdownAction } from "@/lib/games/showdown";
+import { ShowdownTable } from "@/components/games/showdown-table";
 import type { PackIndex } from "@/lib/games/pack";
 import { replaySpin, type SpinAction, type SpinResult } from "@/lib/games/spin";
-import { QUICK_WAIT_MS, RACE_LABEL, SERIES_WINS, SPIN_NUDGE_MS, raceLimitMs, type RaceEntry, type RaceGame, type SeriesState } from "@/lib/games/rooms";
+import { QUICK_WAIT_MS, RACE_LABEL, SERIES_WINS, SHOWDOWN_NUDGE_MS, SPIN_NUDGE_MS, raceLimitMs, type RaceEntry, type RaceGame, type SeriesState } from "@/lib/games/rooms";
 import type { Submission } from "@/lib/games/verify";
 import { GamesShell, PackGate, confetti, sfx } from "@/components/games/kit";
 import { LadderDelta, MatchIntro, TierChip } from "@/components/games/versus";
@@ -29,7 +31,7 @@ export const Route = createFileRoute("/games/room/$id")({
   component: RoomScreen,
 });
 
-const titleOf = (r: Pick<RoomView, "kind" | "config">) => (r.kind === "spin" ? "Spin Draft" : RACE_LABEL[(r.config.game ?? "mystery") as RaceGame]);
+const titleOf = (r: Pick<RoomView, "kind" | "config">) => (r.kind === "spin" ? "Spin Draft" : r.kind === "showdown" ? "Stat Showdown" : RACE_LABEL[(r.config.game ?? "mystery") as RaceGame]);
 
 function RoomScreen() {
   const { id } = Route.useParams();
@@ -72,6 +74,7 @@ function Room({ index, room, userId }: { index: PackIndex; room: RoomView; userI
   if (room.status === "expired") return <Closed />;
   if (room.status === "lobby" || room.seat === null) return <Lobby room={room} />;
   const intro = room.maxPlayers === 2 && room.players.length === 2 && room.status === "active" && !room.config.played ? <MatchIntro id={room.id} a={room.players[0]!} b={room.players[1]!} me={room.seat} ghost={Boolean(room.config.ghost)} /> : null;
+  if (room.kind === "showdown") return <>{intro}<Showdown index={index} room={room} userId={userId} /></>;
   if (room.kind === "spin") return room.status === "done" ? <SpinDone index={index} room={room} /> : <>{intro}<SpinLive index={index} room={room} /></>;
   return <>{intro}<Race index={index} room={room} userId={userId} /></>;
 }
@@ -198,6 +201,50 @@ function SpinLive({ index, room }: { index: PackIndex; room: RoomView }) {
       busy={move.isPending}
       onAction={(a) => move.mutate(a.t === "pick" ? { t: "pick", row: a.row, ...(a.slot ? { slot: a.slot } : {}) } : { t: "respin" })}
       onNudge={stalled ? () => move.mutate({ t: "auto" }) : undefined}
+    />
+  );
+}
+
+function Showdown({ index, room, userId }: { index: PackIndex; room: RoomView; userId: string }) {
+  const set = useRoomSet();
+  const done = room.status === "done";
+  const move = useMutation({
+    mutationFn: (action: { t: "call"; card: number; stat: string } | { t: "answer"; card: number } | { t: "auto" }) => showdownMove({ data: { id: room.id, at: room.moveCount, action } }),
+    onSuccess: (r) => set(r),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "That didn't go through"),
+  });
+  const skew = useMemo(() => new Date(room.now).getTime() - Date.now(), [room.now]);
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
+  const stalled = !done && Date.now() + skew - new Date(room.updatedAt).getTime() > SHOWDOWN_NUDGE_MS;
+  const won = done && room.winnerId === userId;
+  useEffect(() => { if (won) confetti(); }, [won]);
+  const ladder = (room.result?.ladder ?? null) as Record<string, { delta: number; after: number; tierLabel: string; tierUp: boolean }> | null;
+  const mineLadder = ladder?.[userId];
+  const seat = room.seat ?? 0;
+  return (
+    <ShowdownTable
+      index={index}
+      sport={room.sport}
+      seed={room.seed}
+      actions={room.actions as ShowdownAction[]}
+      pendingCall={room.pendingCall}
+      seat={seat}
+      names={[room.players[0]?.name ?? "Player", room.players[1]?.name ?? "Player"]}
+      done={done}
+      busy={move.isPending}
+      onMove={(m) => move.mutate(m)}
+      onNudge={stalled ? () => move.mutate({ t: "auto" }) : undefined}
+      footer={done ? (
+        <div className="space-y-3">
+          <section className={`g-panel g-felt p-5 text-center ${won ? "g-result-win" : room.winnerId ? "g-result-loss" : ""}`}>
+            <p className="g-label">Stat Showdown{room.config.ranked ? " · Ranked" : ""}</p>
+            <p className="mt-2 g-title g-title-xl g-chrome g-stamp">{won ? "You win" : room.winnerId ? "You lose" : "Dead heat"}</p>
+            {mineLadder && <LadderDelta delta={mineLadder.delta} after={mineLadder.after} tierLabel={mineLadder.tierLabel} tierUp={mineLadder.tierUp} />}
+          </section>
+          <Rematch room={room} />
+        </div>
+      ) : undefined}
     />
   );
 }

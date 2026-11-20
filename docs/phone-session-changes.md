@@ -1882,3 +1882,8 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 - Career Path, Chain, Stat Match and Blind Rank can now be played 1v1 (they join Mystery Player, Higher or Lower and Grid).
 - During a round you see the other player's move count and when they finish (a realtime broadcast between the two phones; nothing about what they played is sent).
 - Rematches are friendly (not ranked).
+
+## Stat Showdown (Nov 20, 2026)
+- New 1v1 game on Versus, every sport. Each player is dealt five real player-season cards. The caller lays one face down and names a stat; the other player sees only the stat and answers with a card; the higher number takes the round and both cards are spent. First to three rounds, five at most, each stat once a match. Callers alternate.
+- Can be played live or a move at a time (push on your move; after 12 hours either player can play the waiting move). Play now pairs you with the next player and is ranked from Level 3.
+- Needs migration 0271 (lets games_rooms hold kind "showdown"). Until it runs, starting a Showdown shows an error; nothing else is affected.

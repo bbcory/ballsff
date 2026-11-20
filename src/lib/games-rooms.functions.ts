@@ -47,7 +47,7 @@ export interface RoomConfig {
 export interface RoomView {
   id: string;
   code: string;
-  kind: "spin" | "race";
+  kind: "spin" | "race" | "showdown";
   sport: GameSport;
   config: RoomConfig;
   seed: number;
@@ -66,6 +66,8 @@ export interface RoomView {
   result: any;
   winnerId: string | null;
   rematchId: string | null;
+  /** Stat Showdown: a call waiting on you. The caller's card stays on the server until you answer. */
+  pendingCall?: { by: number; stat: string } | undefined;
   startedAt: string | null;
   updatedAt: string;
   now: string;
@@ -85,6 +87,16 @@ async function names(db: any, ids: string[]) {
 function toView(row: any, userId: string, nm: Map<string, { name: string }>): RoomView {
   const players = ((row.players ?? []) as string[]).map(String);
   const seat = players.indexOf(userId);
+  let actions: any[] = Array.isArray(row.actions) ? row.actions : [];
+  let pendingCall: RoomView["pendingCall"];
+  if (row.kind === "showdown" && row.status === "active") {
+    const last = actions[actions.length - 1];
+    if (last?.t === "call" && last.by !== seat) {
+      // Face down: the other player sees the stat, never the card.
+      pendingCall = { by: Number(last.by), stat: String(last.stat) };
+      actions = actions.slice(0, -1);
+    }
+  }
   return {
     id: String(row.id),
     code: String(row.code),
@@ -100,7 +112,8 @@ function toView(row: any, userId: string, nm: Map<string, { name: string }>): Ro
     invited: ((row.invited ?? []) as string[]).filter((x) => !players.includes(x)).length,
     quick: Boolean(row.open_match),
     maxPlayers: Number(row.max_players),
-    actions: Array.isArray(row.actions) ? row.actions : [],
+    actions,
+    ...(pendingCall ? { pendingCall } : {}),
     moveCount: Number(row.move_count ?? 0),
     result: row.result ?? null,
     winnerId: row.winner ? String(row.winner) : null,
@@ -197,7 +210,7 @@ async function settle(db: any, row: any, winner: string | null, order: string[])
   }
   const nm = await gs.namesFor(db, order);
   const { notify } = await import("./notify.server");
-  const title = row.kind === "spin" ? "Spin Draft finished" : cfg.ghost ? "Your run was played" : "Your race is over";
+  const title = row.kind === "spin" ? "Spin Draft finished" : row.kind === "showdown" ? "Stat Showdown finished" : cfg.ghost ? "Your run was played" : "Your race is over";
   for (const id of order) {
     const place = order.indexOf(id) + 1;
     const body = winner === id ? "You won. See the result." : winner ? `${nm.get(winner)?.name ?? "Your rival"} won. You finished #${place}.` : "It ended in a tie.";
@@ -230,7 +243,7 @@ async function startRoom(db: any, row: any) {
   if (started) {
     const { notify } = await import("./notify.server");
     const others = (started.players as string[]).filter((p) => p !== started.host);
-    if (others.length) await notify(others.map(String), "games", { title: started.kind === "spin" ? "Spin Draft is on" : "Race is on", body: started.kind === "spin" ? "The draft started. Watch for your pick." : "Same puzzle, everyone at once. Go.", path: `/games/room/${started.id}` }).catch(() => undefined);
+    if (others.length) await notify(others.map(String), "games", { title: started.kind === "spin" ? "Spin Draft is on" : started.kind === "showdown" ? "Stat Showdown is on" : "Race is on", body: started.kind === "spin" ? "The draft started. Watch for your pick." : started.kind === "showdown" ? "Your cards are dealt. The host calls first." : "Same puzzle, everyone at once. Go.", path: `/games/room/${started.id}` }).catch(() => undefined);
   }
   return started ?? (await load(db, row.id));
 }
@@ -257,7 +270,7 @@ export const createRoom = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({
-      kind: z.enum(["spin", "race"]),
+      kind: z.enum(["spin", "race", "showdown"]),
       sport: sportZ.default("nfl"),
       game: raceZ.optional(),
       maxPlayers: z.number().int().min(2).max(8).default(2),
@@ -275,6 +288,7 @@ export const createRoom = createServerFn({ method: "POST" })
     const config: RoomConfig = data.kind === "race" ? await raceConfig(sport, data.game!) : {};
     // Two live players race a best-of-three; a run played alone or against a posted run stays one round.
     if (data.kind === "race" && data.maxPlayers === 2) config.bestOf = 3;
+    if (data.kind === "showdown") data.maxPlayers = 2;
     const quick = data.quick && data.maxPlayers === 2 && data.invite.length === 0;
     if (quick) {
       // Play now counts on the ladder once ranked is unlocked.
@@ -311,7 +325,7 @@ export const createRoom = createServerFn({ method: "POST" })
     if (invite.length) {
       const nm = await gs.namesFor(db, [context.userId]);
       const { RACE_LABEL } = await import("./games/rooms");
-      const what = data.kind === "spin" ? "Spin Draft" : `${RACE_LABEL[data.game!]}, best of three`;
+      const what = data.kind === "spin" ? "Spin Draft" : data.kind === "showdown" ? "Stat Showdown" : `${RACE_LABEL[data.game!]}, best of three`;
       const { notify } = await import("./notify.server");
       await notify(invite, "games", { title: data.maxPlayers === 2 ? "1v1 challenge" : "Game invite", body: `${nm.get(context.userId)?.name ?? "A friend"} invited you to ${what}.`, path: `/games/room/${ins.id}` }).catch(() => undefined);
     }
@@ -458,6 +472,56 @@ export const spinMove = createServerFn({ method: "POST" })
       await notify([players[next.turn]!], "games", { title: "You're on the clock", body: `Round ${next.round + 1} of ${spin.SPIN_ROUNDS} in Spin Draft.`, path: `/games/room/${row.id}` }).catch(() => undefined);
     }
     return viewOf(db, saved[0], context.userId);
+  });
+
+const showdownActionZ = z.union([
+  z.object({ t: z.literal("call"), card: z.number().int().min(0).max(9), stat: z.string().max(24) }),
+  z.object({ t: z.literal("answer"), card: z.number().int().min(0).max(9) }),
+  z.object({ t: z.literal("auto") }),
+]);
+
+/** A Stat Showdown move. `auto` plays for a seat that's been away half a day (either player can tap it). */
+export const showdownMove = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), at: z.number().int().min(0).max(40), action: showdownActionZ }).parse(d))
+  .handler(async ({ data, context }) => {
+    const gs = await import("./games.server");
+    const db = await gs.gamesAdmin();
+    const row = await load(db, data.id);
+    if (!row || !(row.players ?? []).includes(context.userId)) throw new Error("Game not found.");
+    if (row.kind !== "showdown" || row.status !== "active") throw new Error("This match isn't live.");
+    const moves = (Array.isArray(row.actions) ? row.actions : []) as any[];
+    if (data.at !== moves.length) throw new Error("The match moved on. Refreshing.");
+    const players = (row.players as string[]).map(String);
+    const mySeat = players.indexOf(context.userId);
+    const index = await gs.serverPack(row.sport as GameSport);
+    const sd = await import("./games/showdown");
+    const state = sd.replayShowdown(index, Number(row.seed), moves);
+    let action: any;
+    if (data.action.t === "auto") {
+      const { SHOWDOWN_NUDGE_MS } = await import("./games/rooms");
+      if (state.turn === null || state.turn === mySeat) throw new Error("It's your move.");
+      if (Date.now() - new Date(row.updated_at).getTime() < SHOWDOWN_NUDGE_MS) throw new Error("Give them time. You can play for them after 12 hours.");
+      action = sd.autoMove(index, state);
+      if (!action) throw new Error("Nothing to play.");
+    } else action = { by: mySeat, ...data.action };
+    const all = [...moves, action];
+    let next: any;
+    try { next = sd.replayShowdown(index, Number(row.seed), all); } catch (e) { throw new Error(e instanceof Error ? e.message : "That move doesn't work."); }
+    const patch: Record<string, unknown> = { actions: all, move_count: all.length, updated_at: new Date().toISOString() };
+    let winner: string | null = null;
+    if (next.done) {
+      winner = next.winner === null ? null : players[next.winner]!;
+      Object.assign(patch, { status: "done", result: { ...sd.showdownResult(next), order: winner ? [winner, ...players.filter((p) => p !== winner)] : players }, winner });
+    }
+    const { data: saved } = await db.from("games_rooms").update(patch).eq("id", row.id).eq("status", "active").eq("move_count", moves.length).select("*");
+    if (!saved?.length) throw new Error("The match moved on. Refreshing.");
+    if (next.done) await settle(db, saved[0], winner, winner ? [winner, ...players.filter((p) => p !== winner)] : players);
+    else if (next.turn !== null && next.turn !== action.by) {
+      const { notify } = await import("./notify.server");
+      await notify([players[next.turn]!], "games", { title: "Your move", body: next.pending ? "A stat was called on you in Stat Showdown. Pick your card." : "You call the next stat in Stat Showdown.", path: `/games/room/${row.id}` }).catch(() => undefined);
+    }
+    return viewOf(db, (await load(db, row.id)) ?? saved[0], context.userId);
   });
 
 /** A race finish: the server scores what you did on the room's puzzle (never a number from the phone). */

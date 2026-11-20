@@ -16,8 +16,9 @@ import { GamesShell, SportPills, sfx } from "@/components/games/kit";
 import { useGamesSport } from "@/components/games/sport-pref";
 import { LadderCard } from "@/components/games/versus";
 
-type PlayPick = "spin" | "builder" | RaceGame;
+type PlayPick = "spin" | "builder" | "showdown" | RaceGame;
 const PICKS: Array<{ key: PlayPick; label: string; blurb: string; time: string }> = [
+  { key: "showdown", label: "Stat Showdown", blurb: "Five player cards each. Lay one face down, call a stat, higher number takes the round. First to three.", time: "New · 2 min" },
   { key: "mystery", label: "Mystery Player", blurb: "Same hidden player. Fewer guesses wins, then speed.", time: "90 sec" },
   { key: "higher", label: "Higher or Lower", blurb: "Same deck. Longest streak wins, then speed.", time: "90 sec" },
   { key: "grid", label: "Grid", blurb: "Same grid. Most squares wins, then speed.", time: "3 min" },
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/games/play")({
 });
 
 function roomTitle(r: Pick<RoomView, "kind" | "config">) {
-  return r.kind === "spin" ? "Spin Draft" : RACE_LABEL[(r.config.game ?? "mystery") as RaceGame];
+  return r.kind === "spin" ? "Spin Draft" : r.kind === "showdown" ? "Stat Showdown" : RACE_LABEL[(r.config.game ?? "mystery") as RaceGame];
 }
 
 /** One line in "Your matches": rooms and Build-a-Player duels together, what needs you first. */
@@ -61,7 +62,11 @@ function roomLine(r: RoomView, userId: string): MatchLine {
   const rivals = r.players.filter((p) => p.id !== userId).map((p) => p.name);
   const posted = Boolean(r.config.solo) && r.players.length === 1;
   const myEntry = r.kind === "race" && (r.actions as Array<{ by: number }>).some((e) => e.by === r.seat);
-  const needsMe = r.status === "active" && (r.kind === "race" ? !myEntry : true);
+  const acts = r.actions as Array<{ by: number; t?: string }>;
+  const sdLast = acts[acts.length - 1];
+  // Stat Showdown: it's on me when a call is waiting, when I'm the one to call, or (mid-round) never while my own call is out.
+  const sdMine = r.kind === "showdown" && (Boolean(r.pendingCall) || (sdLast?.t !== "call" && Math.floor(acts.length / 2) % 2 === r.seat));
+  const needsMe = r.status === "active" && (r.kind === "race" ? !myEntry : r.kind === "showdown" ? sdMine : true);
   const label =
     r.status === "done" ? (r.winnerId === userId ? "Won" : r.winnerId ? "Lost" : "Tie")
     : r.status === "lobby" ? `Waiting · ${r.code}`
@@ -100,7 +105,7 @@ function PlayHub() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [pick, setPick] = useState<PlayPick>(search.kind ?? "mystery");
+  const [pick, setPick] = useState<PlayPick>(search.kind ?? "showdown");
   const [sport, setSport] = useGamesSport();
   const [size, setSize] = useState(2);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -116,7 +121,7 @@ function PlayHub() {
   const level = rooms.data?.level ?? 1;
   const rankedOpen = unlocked("ranked", level);
   const isBuilder = pick === "builder";
-  const duo = isBuilder || size === 2;
+  const duo = isBuilder || pick === "showdown" || size === 2;
   const goRoom = (id: string) => void navigate({ to: "/games/room/$id", params: { id } });
   const goDuel = (id: string) => void navigate({ to: "/games/duel/$id", params: { id } });
   const fail = (fallback: string) => (e: unknown) => toast.error(e instanceof Error ? e.message : fallback);
@@ -126,7 +131,7 @@ function PlayHub() {
         const d = await createDuel({ data: { sport, version: v, ranked: Boolean(o.quick) && rankedOpen, quick: Boolean(o.quick), ...(o.invite?.[0] ? { opponent: o.invite[0] } : {}) } });
         return { duel: d.id };
       }
-      const r = await createRoom({ data: { kind: pick === "spin" ? "spin" : "race", sport: pick === "spin" ? "nfl" : sport, ...(pick === "spin" ? {} : { game: pick as RaceGame }), maxPlayers: size, invite: o.invite ?? [], quick: Boolean(o.quick) } });
+      const r = await createRoom({ data: { kind: pick === "spin" ? "spin" : pick === "showdown" ? "showdown" : "race", sport: pick === "spin" ? "nfl" : sport, ...(pick === "spin" || pick === "showdown" ? {} : { game: pick as RaceGame }), maxPlayers: pick === "showdown" ? 2 : size, invite: o.invite ?? [], quick: Boolean(o.quick) } });
       return { room: r.id };
     },
     onSuccess: (r) => {
@@ -227,7 +232,7 @@ function PlayHub() {
           <p className="g-label">Pick a game</p>
           <div className="-mx-3 mt-2 flex snap-x gap-2 overflow-x-auto px-3 pb-1" data-no-pull>
             {PICKS.map((p) => (
-              <button key={p.key} type="button" aria-pressed={pick === p.key} onClick={() => { sfx("tap"); setPick(p.key); if (p.key === "builder") setSize(2); }} className={`g-table-card w-[9.5rem] shrink-0 snap-start text-left ${pick === p.key ? "is-on" : ""}`}>
+              <button key={p.key} type="button" aria-pressed={pick === p.key} onClick={() => { sfx("tap"); setPick(p.key); if (p.key === "builder" || p.key === "showdown") setSize(2); }} className={`g-table-card w-[9.5rem] shrink-0 snap-start text-left ${pick === p.key ? "is-on" : ""}`}>
                 <span className="block g-title text-[1.35rem] leading-[0.95]">{p.label}</span>
                 <span className="mt-1 block text-[10px] font-extrabold uppercase tracking-wider g-accent">{p.time}</span>
               </button>
@@ -247,6 +252,7 @@ function PlayHub() {
           <p className="mt-1.5 text-center text-[11px] g-dim">
             {!duo ? "Play now is 1v1. Set the room back to 2, or invite people below."
               : isBuilder ? `Pairs you with the next player${rankedOpen ? " · Ranked" : ""}. Turns can be taken any time.`
+              : pick === "showdown" ? `Pairs you with the next player${rankedOpen ? " · Ranked" : ""}. Play it live or a move at a time.`
               : pick === "spin" ? `Pairs you with the next player${rankedOpen ? " · Ranked" : ""}.`
               : `Best of three against a live player. If nobody's here in 20 seconds you play one round against a posted run, or post yours${rankedOpen ? " · Ranked" : ""}.`}
           </p>
@@ -258,7 +264,7 @@ function PlayHub() {
 
           {panel === "people" && (
             <div className="mt-2 g-rise">
-              {!isBuilder && (
+              {!isBuilder && pick !== "showdown" && (
                 <div className="mb-2 flex items-center justify-between rounded-xl g-panel-2 px-3 py-2">
                   <span className="text-[13px] font-bold">{size === 2 ? "1v1" : `Room of ${size}`}</span>
                   <span className="flex items-center gap-2">

@@ -46,6 +46,8 @@ export const QUICK_WAIT_MS = 20_000;
 export const RUN_OPEN_MS = 24 * 3_600_000;
 /** A Spin Draft turn can be auto-picked by anyone in the room after this long. */
 export const SPIN_NUDGE_MS = 90_000;
+/** Stat Showdown can be played over a day; after this long either player can play the waiting move. */
+export const SHOWDOWN_NUDGE_MS = 12 * 3_600_000;
 
 export interface RaceEntry { by: number; score: number; line: string; ms: number }
 
