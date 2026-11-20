@@ -182,6 +182,8 @@ export async function syncGames(season: number, week: number, maxAgeMs = 15_000)
 export const LIVE_STALE_MS = 120_000;
 
 export interface TeamGameState {
+  /** ESPN event id: opens the game in Scores (/live/<id>). */
+  gameId: string;
   status: "pre" | "in" | "post";
   period: number;
   clock: string;
@@ -219,6 +221,7 @@ export async function gameStateByTeam(season: number, week: number): Promise<Map
     const stale =
       g.status === "in" && Date.now() - new Date(g.updated_at as string).getTime() > LIVE_STALE_MS;
     const base = {
+      gameId: String(g.external_id ?? ""),
       status: g.status as "pre" | "in" | "post",
       period: g.period,
       clock: g.clock,

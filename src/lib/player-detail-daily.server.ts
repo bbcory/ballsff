@@ -182,6 +182,7 @@ export async function getDailyPlayerDetail(leagueId: string, playerId: string, u
       statLine: tonightLine?.line ?? "",
       isRedZone: false,
       gameScore: "",
+      gameId: "",
     },
     seasonPoints,
     log: [],

@@ -210,6 +210,8 @@ export interface PlayerRow {
   isStale: boolean;
   hasPossession: boolean;
   gameScore: string;
+  /** ESPN event id of his game, when known: opens the live game feed. */
+  gameId?: string;
   kickoff: string | null;
   /** Still in this week's saved lineup but no longer on the team (traded or dropped after playing). */
   departed?: boolean;
@@ -376,6 +378,7 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
       isStale: Boolean(game?.stale),
       hasPossession: game?.hasPossession ?? false,
       gameScore: game ? `${game.awayTeam} ${game.awayScore}-${game.homeScore} ${game.homeTeam}` : "",
+      gameId: game?.gameId ?? "",
       kickoff: game?.kickoff ?? null,
       ...(s.departed ? { departed: true } : {}),
     };

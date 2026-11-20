@@ -5,6 +5,7 @@
 import { useState } from "react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PlayerGamePanel } from "@/components/league/player-game-panel";
 import type { PlayerRow } from "@/lib/lineup.server";
 
 const OUT = /^(O|OUT|INACTIVE|IR|D|DOUBTFUL|PUP|NFI|SUS|SUSP|SUSPENDED|DNR|NA)$/i;
@@ -25,7 +26,6 @@ export function PointsBreakdownButton({ player, className = "" }: { player: Play
     e.preventDefault();
     setOpen(true);
   };
-  const parts = player.breakdown ?? [];
   return (
     <>
       <span
@@ -39,34 +39,12 @@ export function PointsBreakdownButton({ player, className = "" }: { player: Play
         {player.points.toFixed(1)}
       </span>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm" onClick={(e) => e.stopPropagation()}>
+        <DialogContent className="max-h-[88vh] max-w-sm overflow-y-auto" onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle className="text-base">{player.name} — {player.points.toFixed(1)} pts</DialogTitle>
           </DialogHeader>
-          <p className="-mt-2 text-xs text-muted-foreground">
-            {player.position} · {player.nflTeam || "FA"} · {player.gameStatus === "post" ? "Final" : player.gameStatus === "in" ? "Live" : player.opponent}
-          </p>
-          {parts.length ? (
-            <ul className="divide-y divide-border/60 rounded-lg border border-border">
-              {parts.map((p, i) => (
-                <li key={`${p.label}-${i}`} className="flex items-center justify-between px-3 py-2 text-sm">
-                  <span>
-                    <span className="font-semibold tabular-nums">{p.value}</span>{" "}
-                    <span className="text-muted-foreground">{p.label}</span>
-                  </span>
-                  <span className={`font-display tabular-nums ${p.points < 0 ? "text-destructive" : ""}`}>
-                    {p.points > 0 ? "+" : ""}{p.points.toFixed(2).replace(/\.?0+$/, "")}
-                  </span>
-                </li>
-              ))}
-              <li className="flex items-center justify-between bg-surface-2/50 px-3 py-2 text-sm font-semibold">
-                <span>Total</span>
-                <span className="font-display tabular-nums">{player.points.toFixed(1)}</span>
-              </li>
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">No scoring plays yet.</p>
-          )}
+          <p className="-mt-2 text-xs text-muted-foreground">{player.position} · {player.nflTeam || "FA"}</p>
+          <PlayerGamePanel player={player} />
         </DialogContent>
       </Dialog>
     </>

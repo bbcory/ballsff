@@ -116,6 +116,8 @@ async function playerOutlook(
   season: number,
   scoring: ScoringRules,
   grades: GradeTable,
+  /** The team's real schedule by week ("bye" when the league plays that week and the team doesn't). */
+  known: Map<number, { opponent: string; away: boolean } | "bye">,
 ): Promise<OutlookWeek[]> {
   if (!sleeperId) return [];
   let weeks: Record<string, WeekProjection | null>;
@@ -131,22 +133,27 @@ async function playerOutlook(
   }
 
   return Object.entries(weeks ?? {})
-    .map(([key, value]) => {
+    .flatMap(([key, value]) => {
       const week = Number(value?.week ?? key);
-      const bye = !value;
+      // The feed sends nothing for a week when it has no projection for the player (a backup,
+      // an injured player). That is not a bye: only the real schedule can say so.
+      const real = known.get(week);
+      if (!value && !real) return [];
+      const bye = !value && real === "bye";
       const projected = value?.stats
         ? Math.round(scoreStatLine(value.stats as StatLine, position, scoring) * 100) / 100
         : 0;
-      const away = value?.is_away_team ?? false;
-      const code = (value?.opponent ?? "").toUpperCase();
-      return {
+      const fromSchedule = real && real !== "bye" ? real : null;
+      const away = value?.is_away_team ?? fromSchedule?.away ?? false;
+      const code = (value?.opponent ?? fromSchedule?.opponent ?? "").toUpperCase();
+      return [{
         week,
         bye,
         projected,
         opponent: bye ? "BYE" : `${away ? "@" : "vs"} ${code || "—"}`,
         grade: bye || !code ? null : grades.grade(code, position, !away),
         gradeDetail: bye || !code ? null : grades.detail(code, position, !away),
-      };
+      }];
     })
     .filter((row) => row.week > 0)
     .sort((a, b) => a.week - b.week);
@@ -215,6 +222,19 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const game = (games as Map<string, TeamGameState>).get(player.nfl_team) ?? null;
   await ensureDvp(season, week).catch(() => null);
   const grades = await getGradeTable(season, scoring, week);
+  // The team's real schedule from stored games: who it plays, and true byes (the week has a full
+  // slate stored and this team isn't in it).
+  const known = new Map<number, { opponent: string; away: boolean } | "bye">();
+  if (player.nfl_team) {
+    const { data: slate } = await db.from("nfl_games").select("week, home_team, away_team").eq("season", season).gte("week", week).lte("week", 18);
+    const perWeek = new Map<number, number>();
+    for (const g of slate ?? []) {
+      perWeek.set(g.week, (perWeek.get(g.week) ?? 0) + 1);
+      if (g.home_team === player.nfl_team) known.set(g.week, { opponent: g.away_team, away: false });
+      else if (g.away_team === player.nfl_team) known.set(g.week, { opponent: g.home_team, away: true });
+    }
+    for (const [w, n] of perWeek) if (n >= 10 && !known.has(w)) known.set(w, "bye");
+  }
   const [news, outlook] = await Promise.all([
     playerNews(player.id, player.full_name),
     playerOutlook(
@@ -223,6 +243,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       season,
       scoring,
       grades,
+      known,
     ),
   ]);
   const matchupGrade =
@@ -310,6 +331,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       ),
       isRedZone: game?.isRedZone ?? false,
       gameScore: game ? `${game.awayTeam} ${game.awayScore}-${game.homeScore} ${game.homeTeam}` : "",
+      gameId: game?.gameId ?? "",
     },
 
     seasonPoints,

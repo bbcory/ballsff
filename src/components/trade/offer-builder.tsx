@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   Check,
   ChevronDown,
+  Plus,
   RotateCcw,
   Search,
   Send,
@@ -16,6 +17,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   Select,
   SelectContent,
@@ -125,6 +127,9 @@ export function TradeWorkspace({
   const [busy, setBusy] = useState(false);
   const [ideas, setIdeas] = useState<PackageSuggestion[]>([]);
   const [openPlayer, setOpenPlayer] = useState<string | null>(null);
+  // Phone: one roster at a time, and the verdict + send live in a review sheet.
+  const [active, setActive] = useState<"a" | "b">("a");
+  const [review, setReview] = useState(false);
 
   const bothPlayers = sideA.length > 0 && sideB.length > 0;
   const totalA = packageTotal(hub, sideA);
@@ -195,6 +200,7 @@ export function TradeWorkspace({
       });
       logAction("Trade proposed");
       toast.success("Offer sent");
+      setReview(false);
       reset();
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["engine", "trades", leagueId] }),
@@ -241,26 +247,45 @@ export function TradeWorkspace({
     },
   ];
 
+  const mineKey = userIsB ? "b" : "a";
+  const sideName = (key: "a" | "b") => (canPropose ? (key === mineKey ? "You give" : "You get") : teamName(hub, key === "a" ? teamA : teamB));
+  const pieces = { a: packagePieces(sideA, picksA), b: packagePieces(sideB, picksB) };
+
   return (
     <div className="space-y-3">
-      <PackageSummary
+      <DealStrip
         hub={hub}
-        teamA={teamA}
-        teamB={teamB}
-        sideA={sideA}
-        sideB={sideB}
-        picksA={picksA}
-        picksB={picksB}
-        grade={grade}
-        loading={gradeQuery.isFetching}
-        onRemoveA={(id) => onSideAChange(sideA.filter((item) => item !== id))}
-        onRemoveB={(id) => onSideBChange(sideB.filter((item) => item !== id))}
+        columns={sides.map((side) => ({
+          key: side.key,
+          title: sideName(side.key),
+          team: teamName(hub, side.teamId),
+          ids: side.ids,
+          picks: side.picks,
+          removePlayer: (id: string) => side.setIds(side.ids.filter((item) => item !== id)),
+          removePick: (id: string) => side.setPicks?.(side.picks.filter((item) => item !== id)),
+        }))}
         onReset={reset}
       />
 
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-1 p-1 md:hidden">
+        {sides.map((side) => (
+          <button
+            key={side.key}
+            type="button"
+            onClick={() => setActive(side.key)}
+            className={`flex h-11 min-w-0 flex-col items-center justify-center rounded-lg px-2 ${active === side.key ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+          >
+            <span className="max-w-full truncate text-[12px] font-bold leading-tight">{teamName(hub, side.teamId)}</span>
+            <span className="text-[9px] font-semibold uppercase tracking-wide opacity-80">{sideName(side.key)} · {pieces[side.key]}</span>
+          </button>
+        ))}
+      </div>
+
       <div className="grid gap-3 md:grid-cols-2">
         {sides.map(({ key: sideKey, ...side }) => (
-          <RosterSelector key={sideKey} hub={hub} {...side} />
+          <div key={sideKey} className={active === sideKey ? "" : "hidden md:block"}>
+            <RosterSelector hub={hub} {...side} />
+          </div>
         ))}
       </div>
 
@@ -304,56 +329,111 @@ export function TradeWorkspace({
         </section>
       )}
 
-      {grade && completePackage && (
-        <TradeAnalysis grade={grade} openPlayer={openPlayer} setOpenPlayer={setOpenPlayer} />
-      )}
-
-      <details className="rounded-lg border border-border bg-surface-1">
-        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between px-3 text-xs font-semibold [&::-webkit-details-marker]:hidden">
-          How this grade works <ChevronDown className="h-4 w-4 text-muted-foreground" />
-        </summary>
-        <p className="border-t border-border px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
-          The grade uses this league’s scoring, rest-of-season projections, replacement value, your
-          rankings, public market context, and the players who would actually enter each starting
-          lineup. Each player receives a league-relative Value Grade from 1–99, with the league’s
-          most valuable player set at 99. Short-term starters, handcuffs and players returning from
-          IR keep real value. Taking back extra players over the roster limit still accounts for
-          whoever would have to be dropped.
-        </p>
-      </details>
-
-      {canPropose ? (
-        <section className="rounded-lg border border-border bg-surface-1 p-3">
-          <h2 className="text-xs font-bold uppercase">Final review</h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
-            The offer will go to {teamName(hub, userIsA ? teamB : teamA)}.
-          </p>
-          <Input
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="Add a note (optional)"
-            className="mt-2 h-10 bg-surface-2"
-          />
-          {!completePackage && (
-            <p className="mt-2 text-[11px] text-warning">
-              Choose at least one player or pick from each team.
+      {/* Always in reach: what's in the deal and the way to the verdict. */}
+      <div className="sticky bottom-2 z-20">
+        <div className="flex items-center gap-2 rounded-2xl border border-primary/40 bg-surface-1/95 p-2 shadow-lg backdrop-blur">
+          <div className="min-w-0 flex-1 pl-1">
+            <p className="truncate text-[12px] font-bold">
+              {sideName("a")} {pieces.a} · {sideName("b")} {pieces.b}
             </p>
-          )}
-          <Button
-            className="mt-2 w-full"
-            disabled={busy || !completePackage}
-            onClick={() => void sendOffer()}
-          >
-            <Send className="mr-1.5 h-4 w-4" />
-            {busy ? "Sending…" : "Send offer"}
+            <p className="truncate text-[10px] text-muted-foreground">
+              {!completePackage ? "Add at least one player or pick on each side." : gradeQuery.isFetching ? "Grading the deal…" : grade ? grade.analysis.summary : "Ready to review."}
+            </p>
+          </div>
+          <Button className="h-11 shrink-0 px-4" disabled={!completePackage} onClick={() => setReview(true)}>
+            {canPropose ? "Review offer" : "See the grade"}
           </Button>
-        </section>
-      ) : (
-        <p className="rounded-lg border border-border bg-surface-1 px-3 py-2.5 text-center text-[11px] text-muted-foreground">
-          Comparison only — include your team to turn this package into an offer.
-        </p>
-      )}
+        </div>
+      </div>
+
+      <Sheet open={review} onOpenChange={setReview}>
+        <SheetContent side="bottom" className="max-h-[92vh] overflow-y-auto rounded-t-2xl px-3 pb-[calc(var(--safe-bottom)+1rem)]">
+          <SheetHeader className="mb-2 text-left">
+            <SheetTitle className="text-base">{canPropose ? "Review your offer" : "Trade grade"}</SheetTitle>
+          </SheetHeader>
+          <div className="space-y-3">
+            <PackageSummary
+              hub={hub}
+              teamA={teamA}
+              teamB={teamB}
+              sideA={sideA}
+              sideB={sideB}
+              picksA={picksA}
+              picksB={picksB}
+              grade={grade}
+              loading={gradeQuery.isFetching}
+              onRemoveA={(id) => onSideAChange(sideA.filter((item) => item !== id))}
+              onRemoveB={(id) => onSideBChange(sideB.filter((item) => item !== id))}
+              onReset={() => { setReview(false); reset(); }}
+            />
+            {canPropose && (
+              <section className="rounded-lg border border-primary/40 bg-surface-1 p-3">
+                <p className="text-[11px] text-muted-foreground">The offer goes to {teamName(hub, userIsA ? teamB : teamA)}.</p>
+                <Input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note (optional)" className="mt-2 h-10 bg-surface-2" />
+                <Button className="mt-2 h-12 w-full" disabled={busy || !completePackage} onClick={() => void sendOffer()}>
+                  <Send className="mr-1.5 h-4 w-4" />
+                  {busy ? "Sending…" : "Send offer"}
+                </Button>
+              </section>
+            )}
+            {grade && completePackage && <TradeAnalysis grade={grade} openPlayer={openPlayer} setOpenPlayer={setOpenPlayer} />}
+            <details className="rounded-lg border border-border bg-surface-1">
+              <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between px-3 text-xs font-semibold [&::-webkit-details-marker]:hidden">
+                How this grade works <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              </summary>
+              <p className="border-t border-border px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                The grade uses this league's scoring, rest-of-season projections, replacement value, your rankings, public market context, and the players who would actually enter each starting lineup. Each player receives a league-relative Value Grade from 1–99, with the league's most valuable player set at 99. Short-term starters, handcuffs and players returning from IR keep real value. Taking back extra players over the roster limit still accounts for whoever would have to be dropped.
+              </p>
+            </details>
+            {!canPropose && <p className="rounded-lg border border-border bg-surface-1 px-3 py-2.5 text-center text-[11px] text-muted-foreground">Comparison only. Include your team to turn this package into an offer.</p>}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
+  );
+}
+
+/** What's in the deal, small enough to stay above the rosters: two columns of removable chips. */
+function DealStrip({ hub, columns, onReset }: {
+  hub: TradeHubData;
+  columns: { key: string; title: string; team: string; ids: string[]; picks: string[]; removePlayer: (id: string) => void; removePick: (id: string) => void }[];
+  onReset: () => void;
+}) {
+  const any = columns.some((c) => c.ids.length + c.picks.length > 0);
+  return (
+    <section className="rounded-xl border border-border bg-surface-1 p-2">
+      <div className="grid grid-cols-2 gap-2">
+        {columns.map((c) => (
+          <div key={c.key} className="min-w-0">
+            <p className="truncate text-[9px] font-bold uppercase tracking-widest text-primary">{c.title}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{c.team}</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {c.ids.map((id) => {
+                const player = hub.players.find((item) => item.playerId === id);
+                return (
+                  <button key={id} type="button" onClick={() => c.removePlayer(id)} aria-label={`Remove ${player?.name ?? "player"}`} className="flex h-7 max-w-full items-center gap-1 rounded-full border border-primary/40 bg-primary/10 pl-2 pr-1.5 text-[11px] font-semibold">
+                    <span className="truncate">{player?.name ?? "Player"}</span>
+                    <X className="h-3 w-3 shrink-0 text-muted-foreground" />
+                  </button>
+                );
+              })}
+              {c.picks.map((id) => (
+                <button key={id} type="button" onClick={() => c.removePick(id)} aria-label="Remove pick" className="flex h-7 max-w-full items-center gap-1 rounded-full border border-border bg-surface-2 pl-2 pr-1.5 text-[11px] font-semibold">
+                  <span className="truncate">{hub.picks.find((pick) => pick.pickId === id)?.label ?? "Pick"}</span>
+                  <X className="h-3 w-3 shrink-0 text-muted-foreground" />
+                </button>
+              ))}
+              {c.ids.length + c.picks.length === 0 && <span className="text-[11px] text-muted-foreground">Nothing yet</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+      {any && (
+        <button type="button" onClick={onReset} className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <RotateCcw className="h-3 w-3" /> Start over
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -582,6 +662,12 @@ function RosterSelector({
     );
   const toggle = (id: string) =>
     setIds(ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
+  const teamPicks = hub.dynasty ? hub.picks.filter((pick) => pick.teamId === teamId) : [];
+  const hasPicks = teamPicks.length > 0;
+  const [tab, setTab] = useState<"players" | "picks">("players");
+  const [all, setAll] = useState(false);
+  // First screenful by value; searching or filtering shows every match.
+  const shown = all || search.trim() || position !== "ALL" ? visible : visible.slice(0, 10);
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-surface-1">
       <div className="border-b border-border p-3">
@@ -635,79 +721,79 @@ function RosterSelector({
           ))}
         </div>
       </div>
-      <div className="max-h-[22rem] divide-y divide-border overflow-y-auto">
-        {visible.length === 0 ? (
-          <p className="px-3 py-8 text-center text-xs text-muted-foreground">
-            No players match this filter.
-          </p>
-        ) : (
-          visible.map((player) => {
-            const selected = ids.includes(player.playerId);
-            const untouchable = player.status === "untouchable";
-            return (
-              <Button
-                key={player.playerId}
-                type="button"
-                variant="ghost"
-                className={`grid h-auto min-h-14 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-2 rounded-none border-l-[3px] px-2 py-1.5 text-left ${selected ? "border-l-primary bg-primary/10" : "border-l-transparent"}`}
-                onClick={() => toggle(player.playerId)}
-              >
-                <PlayerHead
-                  name={player.name}
-                  headshot={player.headshot}
-                  position={player.position}
-                  nflTeam={player.nflTeam}
-                  size={38}
-                  round
-                />
-                <span className="min-w-0">
-                  <span className="flex items-center gap-1">
-                    <span className="truncate text-[13px] font-semibold">{player.name}</span>
-                    {player.injury && <InjuryTag status={player.injury} />}
+      {hasPicks && (
+        <div className="grid grid-cols-2 gap-1 border-b border-border p-1.5">
+          {(["players", "picks"] as const).map((t) => (
+            <button key={t} type="button" onClick={() => setTab(t)} className={`h-9 rounded-lg text-[11px] font-bold uppercase tracking-wide ${tab === t ? "bg-surface-2 text-foreground" : "text-muted-foreground"}`}>
+              {t === "players" ? `Players · ${ids.length}` : `Draft picks · ${picks.length}`}
+            </button>
+          ))}
+        </div>
+      )}
+      {/* The page scrolls, not this box: a list inside a list fought every swipe. Only the round
+          button adds or removes a player, so scrolling over a row never changes the deal. */}
+      {tab === "players" && (
+        <div className="divide-y divide-border">
+          {visible.length === 0 ? (
+            <p className="px-3 py-8 text-center text-xs text-muted-foreground">No players match this filter.</p>
+          ) : (
+            shown.map((player) => {
+              const selected = ids.includes(player.playerId);
+              const untouchable = player.status === "untouchable";
+              return (
+                <div key={player.playerId} className={`grid min-h-14 grid-cols-[2.5rem_minmax(0,1fr)_auto_2.75rem] items-center gap-2 border-l-[3px] px-2 py-1.5 ${selected ? "border-l-primary bg-primary/10" : "border-l-transparent"}`}>
+                  <PlayerHead name={player.name} headshot={player.headshot} position={player.position} nflTeam={player.nflTeam} size={38} round />
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1">
+                      <span className="truncate text-[13px] font-semibold">{player.name}</span>
+                      {player.injury && <InjuryTag status={player.injury} />}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                      <PosChip position={player.position} />
+                      <span>{player.nflTeam || "FA"}</span>
+                      {untouchable && <span className="font-bold uppercase text-destructive">Untouchable</span>}
+                    </span>
                   </span>
-                  <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                    <PosChip position={player.position} />
-                    <span>{player.nflTeam || "FA"}</span>
-                    {untouchable && (
-                      <span className="font-bold uppercase text-destructive">Untouchable</span>
-                    )}
-                  </span>
-                </span>
-                <span className="flex items-center gap-1">
                   <ValueGrade value={player.value} maxValue={maxValue} compact />
-                  {selected && <Check className="h-3 w-3 text-primary" />}
-                </span>
-              </Button>
-            );
-          })
-        )}
-      </div>
-      {hub.dynasty && hub.picks.some((pick) => pick.teamId === teamId) && (
-        <div className="border-t border-border p-2.5">
-          <p className="mb-1.5 text-[9px] font-bold uppercase text-muted-foreground">Draft picks</p>
-          <div className="flex flex-wrap gap-1.5">
-            {hub.picks
-              .filter((pick) => pick.teamId === teamId)
-              .map((pick) => (
-                <Button
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={selected ? `Remove ${player.name}` : `Add ${player.name}`}
+                    onClick={() => toggle(player.playerId)}
+                    className={`grid h-11 w-11 place-items-center rounded-full border ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2 text-muted-foreground"}`}
+                  >
+                    {selected ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                  </button>
+                </div>
+              );
+            })
+          )}
+          {visible.length > shown.length && (
+            <button type="button" onClick={() => setAll(true)} className="h-11 w-full text-[11px] font-semibold uppercase tracking-widest text-primary">
+              Show all {visible.length} players
+            </button>
+          )}
+        </div>
+      )}
+      {tab === "picks" && hasPicks && (
+        <div className="p-2.5">
+          <div className="grid grid-cols-3 gap-1.5">
+            {teamPicks.map((pick) => {
+              const on = picks.includes(pick.pickId);
+              return (
+                <button
                   key={pick.pickId}
                   type="button"
-                  size="sm"
-                  variant={picks.includes(pick.pickId) ? "default" : "outline"}
-                  className="h-7 text-[10px]"
-                  onClick={() =>
-                    setPicks?.(
-                      picks.includes(pick.pickId)
-                        ? picks.filter((id) => id !== pick.pickId)
-                        : [...picks, pick.pickId],
-                    )
-                  }
+                  aria-pressed={on}
+                  onClick={() => setPicks?.(on ? picks.filter((id) => id !== pick.pickId) : [...picks, pick.pickId])}
+                  className={`flex h-11 items-center justify-center rounded-lg border px-1 text-center text-[11px] font-semibold leading-tight ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2"}`}
                 >
                   {pick.label}
-                </Button>
-              ))}
+                </button>
+              );
+            })}
           </div>
-          {hub.picks.some((pick) => pick.teamId === teamId && pick.pickId.startsWith("su:")) && (
+          {teamPicks.some((pick) => pick.pickId.startsWith("su:")) && (
             <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
               Until the startup draft is done, each team has to get back as many players and startup picks as it sends, so nobody drafts too many. Rookie picks don't count.
             </p>

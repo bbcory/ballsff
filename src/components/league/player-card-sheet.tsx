@@ -17,7 +17,10 @@ import { askConfirm } from "@/components/confirm-host";
 import { leagueAbbr } from "@/lib/fantasy-sports";
 import { gradeLabel, gradeTone } from "@/lib/grade-tone";
 import { MatchupGradeChip } from "./matchup-grade-chip";
-import { Bell, BellRing } from "lucide-react";
+import { Bell, BellRing, ChevronRight, Radio, TrendingDown, TrendingUp } from "lucide-react";
+import { LiveGameLink } from "@/components/league/player-game-panel";
+import { useActiveLeague } from "@/lib/active-league";
+import { SELL_AGE } from "@/lib/dynasty";
 import { playerNewsQuery } from "@/lib/news-queries";
 import { togglePlayerNewsFollow } from "@/lib/news.functions";
 import { QbSplitsPanel } from "@/components/qb-splits/qb-splits-panel";
@@ -125,9 +128,10 @@ export function PlayerCardSheet({
                   <SheetTitle className="flex min-w-0 items-center gap-1.5 text-lg"><span className="min-w-0 truncate">{d.player.name}</span><DynastyRankChip playerId={playerId} position={d.player.position} leagueId={leagueId} full /></SheetTitle>
                   <p className="text-xs text-muted-foreground">
                     {d.player.position} · {d.player.nflTeam || "FA"}
-                    {d.player.rank ? (daily ? ` · ${leagueAbbr(sport)} #${d.player.rank}` : ` · PPR #${d.player.rank}`) : ""}
+                    {d.player.rank && d.player.rank <= 400 ? (daily ? ` · ${leagueAbbr(sport)} #${d.player.rank}` : ` · PPR #${d.player.rank}`) : ""}
                   </p>
-                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                  {/* The score line is the way into the live game feed. */}
+                  <LiveGameLink gameId={daily || d.live.gameStatus === "bye" ? null : d.live.gameId} kickoff={d.live.kickoff} onNavigate={() => onOpenChange(false)} className="flex items-center gap-1 text-xs text-muted-foreground">
                     {d.live.gameStatus === "in" && (
                       <span className={`relative flex h-1.5 w-1.5 ${d.live.isRedZone ? "text-destructive" : "text-success"}`} aria-hidden>
                         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-70" />
@@ -142,7 +146,8 @@ export function PlayerCardSheet({
                     {d.live.isRedZone && (
                       <span className="rounded border border-destructive/50 bg-destructive/20 px-1 text-[9px] font-bold uppercase text-destructive">RZ</span>
                     )}
-                  </p>
+                    {!daily && d.live.gameId && d.live.gameStatus !== "bye" && <span className="ml-0.5 flex shrink-0 items-center font-bold text-primary"><Radio className="h-3 w-3" /><ChevronRight className="h-3 w-3" /></span>}
+                  </LiveGameLink>
                   {d.live.statLine && <p className="truncate text-xs text-foreground/80">{d.live.statLine}</p>}
 
                 </div>
@@ -155,7 +160,7 @@ export function PlayerCardSheet({
                     title: d.player.name,
                     subtitle: [
                       `${d.player.position} · ${d.player.nflTeam || "FA"}`,
-                      d.player.rank ? (daily ? `${leagueAbbr(sport)} #${d.player.rank}` : `PPR #${d.player.rank}`) : "",
+                      d.player.rank && d.player.rank <= 400 ? (daily ? `${leagueAbbr(sport)} #${d.player.rank}` : `PPR #${d.player.rank}`) : "",
                       d.player.injury || "",
                     ].filter(Boolean).join(" · "),
                     image: d.player.headshot || null,
@@ -226,6 +231,8 @@ export function PlayerCardSheet({
                 <p className="text-base font-semibold">{d.seasonPoints.toFixed(1)}</p>
               </div>
             </div>
+
+            {!daily && <LeagueLens d={d} leagueId={leagueId} />}
 
             {daily ? (
               <div className="mt-2 space-y-1 rounded-xl border bg-card px-3 py-2.5 text-xs">
@@ -554,3 +561,54 @@ function PlayerNewsTab({
     </>
   );
 }
+
+type NflDetail = import("@/lib/player-detail.server").PlayerDetail;
+
+/**
+ * What matters about a player depends on the league. Dynasty: age against the
+ * point his position usually loses value, experience, and how he was acquired.
+ * Redraft: this season only — scoring average, recent form, and what he cost
+ * in the draft against where he ranks now.
+ */
+function LeagueLens({ d, leagueId }: { d: NflDetail; leagueId: string | null }) {
+  const { leagues } = useActiveLeague();
+  const dynasty = Boolean(leagues.find((l) => l.id === leagueId)?.isDynasty);
+  const played = d.log.filter((g) => g.week < d.week || d.live.gameStatus === "post");
+  const avg = played.length ? played.reduce((t, g) => t + g.points, 0) / played.length : null;
+  const last3 = played.slice(-3);
+  const recent = last3.length >= 2 ? last3.reduce((t, g) => t + g.points, 0) / last3.length : null;
+  const trend = avg != null && recent != null ? recent - avg : 0;
+  const pos = d.player.position;
+  const limit = SELL_AGE[pos];
+  const age = d.player.age;
+  const ageNote = !dynasty || age == null || !limit ? ""
+    : age >= limit ? `At or past ${limit}, where ${pos}s usually start losing dynasty value.`
+    : age >= limit - 2 ? `Within two years of ${limit}, where ${pos}s usually start losing dynasty value.`
+    : `${limit - age} years before ${limit}, where ${pos}s usually start losing dynasty value.`;
+  const exp = d.player.yearsExp == null ? "" : d.player.yearsExp === 0 ? "Rookie" : `Year ${d.player.yearsExp + 1}`;
+  const tiles = [
+    ...(dynasty ? [{ label: "Age", value: age != null ? String(age) : "—" }, { label: "Experience", value: exp || "—" }] : []),
+    { label: "Avg / game", value: avg != null ? avg.toFixed(1) : "—" },
+    { label: "Last 3", value: recent != null ? recent.toFixed(1) : "—", trend },
+    ...(!dynasty ? [{ label: "ADP", value: d.player.adp ? Number(d.player.adp).toFixed(1) : "—" }, { label: "Games", value: String(played.length) }] : []),
+  ];
+  const drafted = d.draft ? `Drafted round ${d.draft.round}, pick ${d.draft.pick} (No. ${d.draft.overall})${d.draft.team ? ` by ${d.draft.team}` : ""}.` : "";
+  return (
+    <div className="mt-2 rounded-xl border bg-card px-3 py-2.5">
+      <p className="text-[10px] font-bold uppercase text-muted-foreground">{dynasty ? "Dynasty file" : "This season"}</p>
+      <div className="mt-1.5 grid grid-cols-4 gap-1.5 text-center">
+        {tiles.map((t) => (
+          <div key={t.label} className="min-w-0">
+            <p className="truncate text-[10px] uppercase text-muted-foreground">{t.label}</p>
+            <p className="flex items-center justify-center gap-0.5 truncate text-sm font-semibold tabular-nums">
+              {t.value}
+              {"trend" in t && Math.abs(t.trend ?? 0) >= 1.5 ? (t.trend! > 0 ? <TrendingUp className="h-3 w-3 text-success" /> : <TrendingDown className="h-3 w-3 text-destructive" />) : null}
+            </p>
+          </div>
+        ))}
+      </div>
+      {(ageNote || drafted) && <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{[ageNote, drafted].filter(Boolean).join(" ")}</p>}
+    </div>
+  );
+}
+
