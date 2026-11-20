@@ -104,6 +104,7 @@ import { Route as GamesBoardRouteImport } from './routes/games.board'
 import { Route as GamesCareerRouteImport } from './routes/games.career'
 import { Route as GamesPlayRouteImport } from './routes/games.play'
 import { Route as GamesSpinRouteImport } from './routes/games.spin'
+import { Route as GamesTriviaRouteImport } from './routes/games.trivia'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
 import { Route as LabAskRouteImport } from './routes/lab.ask'
 import { Route as LabBoomBustRouteImport } from './routes/lab.boom-bust'
@@ -171,6 +172,7 @@ import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.p
 import { Route as LeagueAdminRankGapsRouteImport } from './routes/_league/admin_.rank-gaps'
 import { Route as LeagueAdminStoreRouteImport } from './routes/_league/admin_.store'
 import { Route as LeagueAdminTradeLabRouteImport } from './routes/_league/admin_.trade-lab'
+import { Route as LeagueAdminTriviaRouteImport } from './routes/_league/admin_.trivia'
 import { Route as LeagueAdminWhatsNewRouteImport } from './routes/_league/admin_.whats-new'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePeopleUserIdRouteImport } from './routes/_league/people.$userId'
@@ -724,6 +726,11 @@ const GamesSpinRoute = GamesSpinRouteImport.update({
   path: '/spin',
   getParentRoute: () => GamesRoute,
 } as any)
+const GamesTriviaRoute = GamesTriviaRouteImport.update({
+  id: '/trivia',
+  path: '/trivia',
+  getParentRoute: () => GamesRoute,
+} as any)
 const LabIndexRoute = LabIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1059,6 +1066,11 @@ const LeagueAdminStoreRoute = LeagueAdminStoreRouteImport.update({
 const LeagueAdminTradeLabRoute = LeagueAdminTradeLabRouteImport.update({
   id: '/admin_/trade-lab',
   path: '/admin/trade-lab',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueAdminTriviaRoute = LeagueAdminTriviaRouteImport.update({
+  id: '/admin_/trivia',
+  path: '/admin/trivia',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueAdminWhatsNewRoute = LeagueAdminWhatsNewRouteImport.update({
@@ -1586,6 +1598,7 @@ export interface FileRoutesByFullPath {
   '/games/career': typeof GamesCareerRoute
   '/games/play': typeof GamesPlayRoute
   '/games/spin': typeof GamesSpinRoute
+  '/games/trivia': typeof GamesTriviaRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1654,6 +1667,7 @@ export interface FileRoutesByFullPath {
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/trade-lab': typeof LeagueAdminTradeLabRoute
+  '/admin/trivia': typeof LeagueAdminTriviaRoute
   '/admin/whats-new': typeof LeagueAdminWhatsNewRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -1821,6 +1835,7 @@ export interface FileRoutesByTo {
   '/games/career': typeof GamesCareerRoute
   '/games/play': typeof GamesPlayRoute
   '/games/spin': typeof GamesSpinRoute
+  '/games/trivia': typeof GamesTriviaRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1889,6 +1904,7 @@ export interface FileRoutesByTo {
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/admin/store': typeof LeagueAdminStoreRoute
   '/admin/trade-lab': typeof LeagueAdminTradeLabRoute
+  '/admin/trivia': typeof LeagueAdminTriviaRoute
   '/admin/whats-new': typeof LeagueAdminWhatsNewRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -2062,6 +2078,7 @@ export interface FileRoutesById {
   '/games/career': typeof GamesCareerRoute
   '/games/play': typeof GamesPlayRoute
   '/games/spin': typeof GamesSpinRoute
+  '/games/trivia': typeof GamesTriviaRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -2131,6 +2148,7 @@ export interface FileRoutesById {
   '/_league/admin_/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/_league/admin_/store': typeof LeagueAdminStoreRoute
   '/_league/admin_/trade-lab': typeof LeagueAdminTradeLabRoute
+  '/_league/admin_/trivia': typeof LeagueAdminTriviaRoute
   '/_league/admin_/whats-new': typeof LeagueAdminWhatsNewRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -2305,6 +2323,7 @@ export interface FileRouteTypes {
     | '/games/career'
     | '/games/play'
     | '/games/spin'
+    | '/games/trivia'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2373,6 +2392,7 @@ export interface FileRouteTypes {
     | '/admin/rank-gaps'
     | '/admin/store'
     | '/admin/trade-lab'
+    | '/admin/trivia'
     | '/admin/whats-new'
     | '/chat/$threadId'
     | '/people/$userId'
@@ -2540,6 +2560,7 @@ export interface FileRouteTypes {
     | '/games/career'
     | '/games/play'
     | '/games/spin'
+    | '/games/trivia'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2608,6 +2629,7 @@ export interface FileRouteTypes {
     | '/admin/rank-gaps'
     | '/admin/store'
     | '/admin/trade-lab'
+    | '/admin/trivia'
     | '/admin/whats-new'
     | '/chat/$threadId'
     | '/people/$userId'
@@ -2780,6 +2802,7 @@ export interface FileRouteTypes {
     | '/games/career'
     | '/games/play'
     | '/games/spin'
+    | '/games/trivia'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2849,6 +2872,7 @@ export interface FileRouteTypes {
     | '/_league/admin_/rank-gaps'
     | '/_league/admin_/store'
     | '/_league/admin_/trade-lab'
+    | '/_league/admin_/trivia'
     | '/_league/admin_/whats-new'
     | '/_league/chat_/$threadId'
     | '/_league/people/$userId'
@@ -3700,6 +3724,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamesSpinRouteImport
       parentRoute: typeof GamesRoute
     }
+    '/games/trivia': {
+      id: '/games/trivia'
+      path: '/trivia'
+      fullPath: '/games/trivia'
+      preLoaderRoute: typeof GamesTriviaRouteImport
+      parentRoute: typeof GamesRoute
+    }
     '/lab/': {
       id: '/lab/'
       path: '/'
@@ -4167,6 +4198,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/trade-lab'
       fullPath: '/admin/trade-lab'
       preLoaderRoute: typeof LeagueAdminTradeLabRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/admin_/trivia': {
+      id: '/_league/admin_/trivia'
+      path: '/admin/trivia'
+      fullPath: '/admin/trivia'
+      preLoaderRoute: typeof LeagueAdminTriviaRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/admin_/whats-new': {
@@ -4811,6 +4849,7 @@ interface LeagueRouteRouteChildren {
   LeagueAdminRankGapsRoute: typeof LeagueAdminRankGapsRoute
   LeagueAdminStoreRoute: typeof LeagueAdminStoreRoute
   LeagueAdminTradeLabRoute: typeof LeagueAdminTradeLabRoute
+  LeagueAdminTriviaRoute: typeof LeagueAdminTriviaRoute
   LeagueAdminWhatsNewRoute: typeof LeagueAdminWhatsNewRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
   LeaguePeopleUserIdRoute: typeof LeaguePeopleUserIdRoute
@@ -4900,6 +4939,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminRankGapsRoute: LeagueAdminRankGapsRoute,
   LeagueAdminStoreRoute: LeagueAdminStoreRoute,
   LeagueAdminTradeLabRoute: LeagueAdminTradeLabRoute,
+  LeagueAdminTriviaRoute: LeagueAdminTriviaRoute,
   LeagueAdminWhatsNewRoute: LeagueAdminWhatsNewRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
   LeaguePeopleUserIdRoute: LeaguePeopleUserIdRoute,
@@ -4924,6 +4964,7 @@ interface GamesRouteChildren {
   GamesCareerRoute: typeof GamesCareerRoute
   GamesPlayRoute: typeof GamesPlayRoute
   GamesSpinRoute: typeof GamesSpinRoute
+  GamesTriviaRoute: typeof GamesTriviaRoute
   GamesIndexRoute: typeof GamesIndexRoute
   GamesSportGameRoute: typeof GamesSportGameRoute
   GamesDuelIdRoute: typeof GamesDuelIdRoute
@@ -4936,6 +4977,7 @@ const GamesRouteChildren: GamesRouteChildren = {
   GamesCareerRoute: GamesCareerRoute,
   GamesPlayRoute: GamesPlayRoute,
   GamesSpinRoute: GamesSpinRoute,
+  GamesTriviaRoute: GamesTriviaRoute,
   GamesIndexRoute: GamesIndexRoute,
   GamesSportGameRoute: GamesSportGameRoute,
   GamesDuelIdRoute: GamesDuelIdRoute,

@@ -23,6 +23,7 @@ Owner/site admin: Cory Rines. Only he has admin; creators never get admin powers
 - shadcn/Radix UI, lucide icons, Recharts, three.js (body map), dnd-kit.
 - Backend: Lovable Cloud (Supabase Postgres, auth, storage, realtime). Server runs on **Cloudflare Workers (workerd), not Node** — no `fs`, `child_process`, Node-only libs.
 - Routing is TanStack file routes in `src/routes`. Never add react-router-dom. Never edit `src/routeTree.gen.ts`.
+- `createFileRoute("/path")` must be a plain string — NEVER `createFileRoute("/path" as never)` or any cast. A cast breaks the route generator and the whole preview stops updating. New route files register themselves on the next build; type errors about an unknown path go away then.
 
 ## 3. Code layout & conventions
 - `src/lib/*.ts` pure math (tested with `*.test.ts`, Vitest).

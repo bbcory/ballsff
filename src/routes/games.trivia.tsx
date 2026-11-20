@@ -11,7 +11,7 @@ import { TRIVIA, fmtPoints, payFor, phaseAt, type TriviaPhase } from "@/lib/triv
 import { GamesShell, confetti, sfx } from "@/components/games/kit";
 
 // New page: Lovable adds it to the page list on its next build (until then the path is cast).
-export const Route = createFileRoute("/games/trivia" as never)({
+export const Route = createFileRoute("/games/trivia")({
   head: () => ({ meta: [{ title: `Trivia · Games | ${APP_NAME}` }, { name: "description", content: "A live sports trivia show every night at 8:00 PM Eastern. Ten questions, ten seconds each, one miss and you're out." }] }),
   component: TriviaScreen,
 });
