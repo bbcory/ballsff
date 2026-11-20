@@ -3656,6 +3656,39 @@ export type Database = {
         }
         Relationships: []
       }
+      games_ladder: {
+        Row: {
+          peak: number
+          played: number
+          rating: number
+          season: string
+          season_played: number
+          updated_at: string
+          user_id: string
+          wins: number
+        }
+        Insert: {
+          peak?: number
+          played?: number
+          rating?: number
+          season: string
+          season_played?: number
+          updated_at?: string
+          user_id: string
+          wins?: number
+        }
+        Update: {
+          peak?: number
+          played?: number
+          rating?: number
+          season?: string
+          season_played?: number
+          updated_at?: string
+          user_id?: string
+          wins?: number
+        }
+        Relationships: []
+      }
       games_progress: {
         Row: {
           badges: string[]
@@ -11841,6 +11874,86 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      trivia_entries: {
+        Row: {
+          answers: Json
+          day: string
+          joined_at: string
+          paid: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          day: string
+          joined_at?: string
+          paid?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          day?: string
+          joined_at?: string
+          paid?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trivia_entries_day_fkey"
+            columns: ["day"]
+            isOneToOne: false
+            referencedRelation: "trivia_shows"
+            referencedColumns: ["day"]
+          },
+        ]
+      }
+      trivia_shows: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          day: string
+          questions: Json
+          result: Json | null
+          settled_at: string | null
+          spares: Json
+          starts_at: string
+          status: string
+          updated_at: string
+          voided: number[]
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          day: string
+          questions?: Json
+          result?: Json | null
+          settled_at?: string | null
+          spares?: Json
+          starts_at: string
+          status?: string
+          updated_at?: string
+          voided?: number[]
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          day?: string
+          questions?: Json
+          result?: Json | null
+          settled_at?: string | null
+          spares?: Json
+          starts_at?: string
+          status?: string
+          updated_at?: string
+          voided?: number[]
+        }
+        Relationships: []
       }
       ufc_rankings_snapshot: {
         Row: {
