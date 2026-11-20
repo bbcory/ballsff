@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-20 — Nightly check: 11-19 changes not logged below
+
+- Most of the 11-19 work (daily-sport dynasty part 2, Draft Night + Draft Desk, Scouting, BB Mock Draft, Home card + My Team bench tiles, whole roster, dynasty rank badge, default team names, Commissioner Lineups, best lineups after a draft, Home and league Scores cleanup) is logged in its own entries at the bottom of this file.
+- Not logged elsewhere: `a7323db` notification settings are easier to find (button in the inbox, an item in the League menu, a quick row on the profile). `f4d0796` any team in the league opens in the My Team layout: arrows + a team list to flip through every roster, `?team=` links from Standings and Rosters, view-only for other teams (taps open the player card, "Propose trade" button). `62c8f5c` commissioner edit mode can step through teams with Next / Save & next. `badc367` Draft Night reads the upcoming draft when ESPN has it, else the last one. `5d8f68e`, `2faa471`, `797adb3` are merges.
+- Lovable: `e2925ae` fixed the route id casts on draft-night / draft-desk / scouting / mock-draft-monthly that broke the route generator, and regenerated `src/routeTree.gen.ts`. `66bdea9` applied 0263–0267 with marker `0268_0268_apply_pending_0263_0267`, and corrected 0266 to look up `profiles.user_id` (it had `profiles.id`, which would have left default team names unchanged). Journal + snapshots in order; `src/integrations/supabase/types.ts` regenerated.
+- Review: no new tables (only new columns: taxi flag, prospect info, lineup edited_by/edited_at; contract/expansion player ids changed to text). The default-team-name functions are locked to the server. Commissioner lineup tools check commissioner; dynasty ranks, Draft Desk and Scouting "My team" check league membership; the view-only team screen can't edit. The dynasty weekly report goes through `notify()`. No name matching of players, secrets, Node-only code, hardcoded colors, auto sign-out or betting wording (draft pick chances are labeled a model, not odds).
+- Minor: `getCommishLineups` (Commissioner Lineups) passes its input through without a Zod check; it's behind the commissioner check, so low risk.
+- CI: every push on 11-19 passed tests and typecheck (latest `994d099`).
+
 ## 2026-11-19 — Nightly check: 11-18 changes not logged below
 
 - All of today's feature work (power rankings rework, pickups rework + League wire, usernames on matchups/scoreboard/standings, Dynasty menu + home card + rebuilt write-ups, Team needs, backup-QB projection fix, daily-sport dynasty part 1 incl. rookie picks in trade grades) is logged in its own entries at the bottom of this file.
