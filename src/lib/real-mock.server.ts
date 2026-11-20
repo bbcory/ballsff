@@ -45,10 +45,14 @@ export async function importFromEspn(sport: MockSport, year: number) {
   const base = `https://sports.core.api.espn.com/v2/sports/${group}/leagues/${league}/seasons/${year}/draft`;
   const list = await espnJsonAny<any>([`${base}/athletes?limit=500`]).catch(() => null);
   const refs: string[] = ((list?.items ?? []) as any[]).map((i) => String(i.$ref ?? "")).filter(Boolean).slice(0, 400);
-  if (!refs.length) return { imported: 0 };
+  if (!refs.length) return { imported: 0, listed: 0, read: 0 };
   const rows: { name: string; position: string; school: string; espnId: string; rank: number | null; order: number; info: Record<string, unknown> }[] = [];
   for (let i = 0; i < refs.length; i += 20) {
-    const part = await Promise.all(refs.slice(i, i + 20).map((r) => espnJsonAny<any>([r.replace(/^http:/, "https:")]).catch(() => null)));
+    // Each prospect is its own read; one that fails is tried once more before it's skipped.
+    const part = await Promise.all(refs.slice(i, i + 20).map(async (r) => {
+      const url = r.replace(/^http:/, "https:");
+      return (await espnJsonAny<any>([url]).catch(() => null)) ?? (await espnJsonAny<any>([url]).catch(() => null));
+    }));
     part.forEach((a, k) => {
       if (!a) return;
       const name = String(a.displayName ?? a.fullName ?? "").trim();
@@ -63,10 +67,10 @@ export async function importFromEspn(sport: MockSport, year: number) {
       });
     });
   }
-  if (rows.length < 20) return { imported: 0 };
+  if (rows.length < 20) return { imported: 0, listed: refs.length, read: rows.length };
   rows.sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.order - b.order);
   await saveBoard(sport, year, rows.map((r, i) => ({ rank: i + 1, name: r.name, position: r.position, school: r.school, espn_id: r.espnId || null, info: r.info })), BOARD_SOURCE);
-  return { imported: rows.length };
+  return { imported: rows.length, listed: refs.length, read: rows.length };
 }
 
 /** Marks boards imported with the overall-rank fix (older "espn" boards were ordered by position rank). */
@@ -108,14 +112,17 @@ function prospectInfo(a: any, attrs: { name?: string; value?: unknown; displayVa
 
 async function saveBoard(sport: MockSport, year: number, rows: { rank: number; name: string; position: string; school: string; espn_id: string | null; info?: Record<string, unknown> }[], source: string) {
   const conn = await db();
-  await conn.from("draft_prospects").delete().eq("sport", sport).eq("draft_year", year);
+  // Write over the old board rank by rank, then trim what's left past the end. The board is
+  // never empty in between, and two imports running at once can't trip over each other
+  // (delete-then-insert left an empty board whenever the insert failed).
   for (let i = 0; i < rows.length; i += 200) {
     const part = rows.slice(i, i + 200).map((r) => ({ ...r, sport, draft_year: year, source, updated_at: new Date().toISOString() }));
-    let { error } = await conn.from("draft_prospects").insert(part);
+    let { error } = await conn.from("draft_prospects").upsert(part, { onConflict: "sport,draft_year,rank" });
     // Before the info column exists (0265 not applied yet), save the board without it.
-    if (error && /info/i.test(error.message)) ({ error } = await conn.from("draft_prospects").insert(part.map(({ info: _info, ...rest }) => rest)));
+    if (error && /info/i.test(error.message)) ({ error } = await conn.from("draft_prospects").upsert(part.map(({ info: _info, ...rest }) => rest), { onConflict: "sport,draft_year,rank" }));
     if (error) throw new Error(error.message);
   }
+  await conn.from("draft_prospects").delete().eq("sport", sport).eq("draft_year", year).gt("rank", rows.length);
 }
 
 /** Site admin pastes a board: one prospect per line, "Name, POS, School". */

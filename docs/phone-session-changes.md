@@ -1887,3 +1887,8 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 - New 1v1 game on Versus, every sport. Each player is dealt five real player-season cards. The caller lays one face down and names a stat; the other player sees only the stat and answers with a card; the higher number takes the round and both cards are spent. First to three rounds, five at most, each stat once a match. Callers alternate.
 - Can be played live or a move at a time (push on your move; after 12 hours either player can play the waiting move). Play now pairs you with the next player and is ranked from Level 3.
 - Needs migration 0271 (lets games_rooms hold kind "showdown"). Until it runs, starting a Showdown shows an error; nothing else is affected.
+
+## Scouting mock came up empty (Nov 20, 2026)
+- Cory's screenshots: Scouting → Mock said "No mock yet" and the league Rookie Mock had no players, for the 2027 NFL class. ESPN's board is fine (50 prospects, Jeremiah Smith overall No. 1, checked by hand). The server log wasn't visible from here, so the exact failure isn't confirmed.
+- Hardened the path: the board save now writes over the old rows and trims the tail (it used to delete the whole board first, so a failed or doubled save left it empty); each prospect read is retried once; the optional extras in the build (past classes, team rosters, listed needs) are time-boxed and can no longer stop a mock; a missing `needs` list on a cached draft payload is tolerated.
+- When there is still no mock, the reason is recorded (scouting.server mockWhyNot) and shown under the message to the site admin only.

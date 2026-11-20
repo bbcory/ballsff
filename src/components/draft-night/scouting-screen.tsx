@@ -101,10 +101,17 @@ export function ScoutingScreen({ mode }: { mode: ScoutingMode }) {
 
 function MockTab({ hub, month, setMonth, mine, pub }: { hub: ScoutingHub; month: string | undefined; setMonth: (m: string | undefined) => void; mine: ScoutingLeague | null; pub: boolean }) {
   const e = hub.edition;
+  const { isSiteAdmin } = useAuth();
   const [round, setRound] = useState(1);
   const [open, setOpen] = useState<number | null>(null);
   const mySet = useMemo(() => new Set(mine?.mine ?? []), [mine]);
-  if (!e) return <Note>No mock yet for this class. It publishes once the prospect board has at least 20 players and the standings are in. Check back soon.</Note>;
+  if (!e)
+    return (
+      <Note>
+        No mock yet for this class. It publishes once the prospect board has at least 20 players and the standings are in. Check back soon.
+        {isSiteAdmin && hub.why ? <span className="mt-2 block text-xs text-foreground">Admin only: {hub.why}</span> : null}
+      </Note>
+    );
   const rounds = Array.from({ length: MOCK_ROUNDS[hub.sport] }, (_, i) => i + 1).filter((r) => e.picks.some((p) => p.round === r));
   return (
     <div className="space-y-3">

@@ -75,22 +75,35 @@ export async function listEditions(sport: ScoutSport): Promise<string[]> {
   return ((data ?? []) as { key: string }[]).map((r) => r.key.split(":")[3] ?? "").filter(Boolean);
 }
 
+/** Why the last build of a sport's mock came up empty (shown to the site admin on the screen). */
+const whyNot = new Map<ScoutSport, string>();
+export const mockWhyNot = (sport: ScoutSport) => whyNot.get(sport) ?? null;
+
+/** Resolve with `fallback` if `work` takes longer than `ms`: optional extras must never hold up a mock. */
+function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([work.catch(() => fallback), new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
+}
+
 async function buildEdition(sport: ScoutSport, month: string): Promise<MockEdition | null> {
   const real = await import("./real-mock.server");
   const setup = await real.getMockSetup(sport);
+  const stop = (why: string) => { whyNot.set(sport, why); console.error("[scouting] no mock", sport, why); return null; };
   // A board imported before the rank fix is ordered by position rank. Never publish from it:
   // re-import first (boards the site admin pasted are left alone).
   const { data: head } = await (await db()).from("draft_prospects").select("source").eq("sport", sport).eq("draft_year", setup.year).order("rank").limit(1).maybeSingle();
   if (head?.source === "espn") {
-    const r = await real.importFromEspn(sport, setup.year).catch(() => ({ imported: 0 }));
-    if (!r.imported) return null;
+    let fail = "";
+    const r = await real.importFromEspn(sport, setup.year).catch((e: unknown) => { fail = e instanceof Error ? e.message : String(e); return { imported: 0, listed: 0, read: 0 }; });
+    if (!r.imported) return stop(`The ${setup.year} board needs a fresh import (the saved one is in the old order) and the import didn't finish: ${fail || `${r.read} of ${r.listed} prospects read`}.`);
   }
   const prospects = await scoutBoard(sport, setup.year);
-  if (prospects.length < 20 || setup.teams.length < 4) return null;
+  if (prospects.length < 20) return stop(`The ${setup.year} prospect board has ${prospects.length} players (20 needed).`);
+  if (setup.teams.length < 4) return stop(`Standings came back with ${setup.teams.length} teams.`);
   const [rosterMap, months, past] = await Promise.all([
-    (await import("./pro-draft.server")).teamRosters(sport).catch(() => new Map<string, Incumbent[]>()),
+    within((await import("./pro-draft.server")).teamRosters(sport), 8_000, new Map<string, Incumbent[]>()),
     listEditions(sport).catch(() => [] as string[]),
-    Promise.all([1, 2, 3, 4].map(async (back) => ({ year: setup.year - back, picks: await pastClass(sport, setup.year - back).catch(() => null) }))),
+    // Past classes only feed the class rating; a slow read just means "no rating yet".
+    Promise.all([1, 2, 3, 4].map(async (back) => ({ year: setup.year - back, picks: await within(pastClass(sport, setup.year - back), 6_000, null) }))),
   ]);
   const canonical = sport === "nfl" ? (await import("./nfl-team-codes")).canonicalTeamCode : (c: string) => c.toUpperCase();
   const teams = setup.teams.map((t) => ({ ...t, code: canonical(t.code) }));
@@ -98,12 +111,13 @@ async function buildEdition(sport: ScoutSport, month: string): Promise<MockEditi
   const previous = prevMonth ? await readEdition(sport, prevMonth).catch(() => null) : null;
   // Team needs for every position, when the draft feed already lists them for this class.
   const feedNeeds = new Map<string, string[]>();
-  const feed = await (await import("./pro-draft.server")).getProDraft(sport).catch(() => null);
-  if (feed && feed.draft.year === setup.year && feed.draft.state !== "done") {
-    for (const t of feed.draft.teams) if (t.needs.length) feedNeeds.set(canonical(t.abbr), t.needs.filter((n) => !n.met).map((n) => n.pos));
+  const feed = await within((await import("./pro-draft.server")).getProDraft(sport), 6_000, null);
+  if (feed && feed.draft?.year === setup.year && feed.draft.state !== "done") {
+    for (const t of feed.draft.teams ?? []) if (t.needs?.length) feedNeeds.set(canonical(t.abbr), t.needs.filter((n) => !n.met).map((n) => n.pos));
   }
   const first = buildMock({ sport, year: setup.year, month, builtAt: new Date().toISOString(), teams, prospects, rosters: rosterMap, previous: previous?.year === setup.year ? previous : null, feedNeeds });
-  if (!first) return null;
+  if (!first) return stop(`The mock couldn't be laid out from ${prospects.length} prospects and ${teams.length} teams.`);
+  whyNot.delete(sport);
   // Rate the class on where this mock sends everyone, with board grades where the import has them.
   const current: ClassPick[] = first.picks.map((p) => ({ pos: p.prospect.pos, overall: p.overall, grade: p.prospect.grade }));
   const rating = rateClass(sport, current, past.filter((p): p is { year: number; picks: ClassPick[] } => Array.isArray(p.picks)));
@@ -123,7 +137,7 @@ export async function getMockEdition(sport: ScoutSport, month?: string): Promise
   const running = building.get(key);
   if (running) return running;
   const run = buildEdition(sport, want)
-    .catch((e: unknown) => { console.error("[scouting] mock build failed", sport, e instanceof Error ? e.message : e); return null; })
+    .catch((e: unknown) => { whyNot.set(sport, `The build stopped with an error: ${e instanceof Error ? e.message : String(e)}`); console.error("[scouting] mock build failed", sport, e instanceof Error ? e.message : e); return null; })
     .finally(() => building.delete(key));
   building.set(key, run);
   return run;
@@ -134,7 +148,7 @@ export async function scoutingHub(sport: ScoutSport, month?: string): Promise<Sc
   const edition = await getMockEdition(sport, month);
   const year = edition?.year ?? draftYear(sport);
   const [editions, board] = await Promise.all([listEditions(sport).catch(() => [] as string[]), scoutBoard(sport, year).catch(() => [] as ScoutProspect[])]);
-  return { sport, year, edition, editions, board: board.slice(0, 200) };
+  return { sport, year, edition, editions, board: board.slice(0, 200), ...(edition ? {} : { why: mockWhyNot(sport) ?? `No reason recorded. Board: ${board.length} players for ${year}.` }) };
 }
 
 /* ---------------- One league's side ---------------- */
@@ -297,7 +311,7 @@ export async function scoutingNightly(): Promise<string> {
   let imported = "kept";
   const imported2 = data?.source === "espn-v2";
   if (!data || data.source === "espn" || (imported2 && Date.now() - new Date(data.updated_at as string).getTime() > 6 * 86_400_000)) {
-    const r = await (await import("./real-mock.server")).importFromEspn(sport, year).catch(() => ({ imported: 0 }));
+    const r = await (await import("./real-mock.server")).importFromEspn(sport, year).catch(() => ({ imported: 0, listed: 0, read: 0 }));
     imported = `imported ${r.imported}`;
   }
   let built = 0;

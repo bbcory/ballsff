@@ -341,6 +341,8 @@ export interface ScoutingHub {
   edition: MockEdition | null;
   editions: string[];
   board: ScoutProspect[];
+  /** When there's no edition: what stopped it (shown to the site admin). */
+  why?: string | undefined;
 }
 
 export interface ScoutingLeague {
