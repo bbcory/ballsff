@@ -1589,13 +1589,16 @@ export async function finalizeWeekScores(leagueId: string, week: number) {
 
 
 /**
- * Right after a draft: seat everyone, then fill every empty starting spot with the
- * highest-projected player who fits (restrictive spots first, FLEX last).
- * Never moves a player who is already starting.
+ * Right after a draft: every team gets its best possible lineup for the week the draft finished.
+ * Nobody has set anything yet, so the whole lineup is rebuilt (not just empty spots filled):
+ * highest projections start (actual or live points for games already played or under way),
+ * players who are out / doubtful / on bye sit, and a player drafted after his game kicked off
+ * (a Thursday-night player taken on the weekend) can't start that week, so his points don't count.
+ * Leaves the lineup unmarked (edited_by stays empty) so it still shows as "not set" for the manager.
  */
 export async function fillStartersAfterDraft(leagueId: string, teamIds: string[], week?: number) {
   const db = await admin();
-  const { fillEmptyStarters } = await import("./lineup-fill");
+  const { postDraftLineup } = await import("./lineup-fill");
   const { week: current, season } = await leagueNow(leagueId);
   const wk = week ?? current;
   await seatNewPlayers(leagueId, teamIds, wk, { startersFirst: true });
@@ -1608,43 +1611,21 @@ export async function fillStartersAfterDraft(leagueId: string, teamIds: string[]
       for (const p of picks ?? []) if (p.player_id && p.picked_at) pickedAt.set(p.player_id as string, p.picked_at as string);
     }
   }
-  for (const teamId of [...new Set(teamIds)].filter(Boolean)) {
+  const teams = [...new Set(teamIds)].filter(Boolean);
+  const rosterMap = await rosterWithPoints(leagueId, teams, season, wk);
+  for (const teamId of teams) {
     try {
-      const { lineupId, slots } = await ensureLineup(leagueId, teamId, wk);
-      const [{ data: rows }, rosterMap] = await Promise.all([
-        db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId),
-        rosterWithPoints(leagueId, [teamId], season, wk),
-      ]);
+      const { lineupId } = await ensureLineup(leagueId, teamId, wk);
+      const { data: rows } = await db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId);
       const roster = rosterMap.get(teamId) ?? [];
       const byId = new Map(roster.map((p) => [p.id, p]));
-      // A player counts this week only if he was on the team before his game kicked
-      // off: someone drafted Sunday morning plays; a Thursday-night player (or anyone
-      // taken after his game started) stays on the bench and his points don't count.
-      const joinedBeforeKickoff = (p: (typeof roster)[number]) => {
-        if (p.gameStatus === "pre") return true;
-        if (p.gameStatus === "bye") return false;
-        const at = pickedAt.get(p.id);
-        return !!(at && p.kickoff && Date.parse(at) < Date.parse(p.kickoff));
-      };
-      const players = new Map(
-        roster.map((p) => [p.id, {
-          id: p.id,
-          projected: p.projected || Math.max(0, 500 - p.rank) / 100,
-          available: !/^(out|ir)/i.test(p.injury ?? "") && joinedBeforeKickoff(p),
-          locked: !joinedBeforeKickoff(p),
-        }]),
-      );
       const before = (rows ?? []).map((r) => ({ id: r.id as string, slot: r.slot_type as string, playerId: (r.player_id as string) ?? null }));
-      const eligible = (slot: string) => nflSlotBreadth(slot);
-      const after = fillEmptyStarters(
-        before,
-        players,
-        (slot, pid) => slotAccepts(slot, byId.get(pid)?.position ?? ""),
-        eligible,
-      );
+      const after = postDraftLineup(before, roster, pickedAt, (slot, pid) => slotAccepts(slot, byId.get(pid)?.position ?? ""), (slot) => nflSlotBreadth(slot));
       const changed = after.filter((a, i) => a.playerId !== before[i]!.playerId);
-      for (const c of changed) {
-        await db.from("lineup_slots").update({ player_id: c.playerId }).eq("id", c.id);
+      // Clear the moved spots first, then fill them, so no player is ever in two spots at once.
+      if (changed.length) {
+        await Promise.all(changed.map((c) => db.from("lineup_slots").update({ player_id: null }).eq("id", c.id)));
+        await Promise.all(changed.filter((c) => c.playerId).map((c) => db.from("lineup_slots").update({ player_id: c.playerId }).eq("id", c.id)));
       }
     } catch {
       // Never block the draft finishing.

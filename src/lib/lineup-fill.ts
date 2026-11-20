@@ -115,3 +115,52 @@ export function bestLineup(
 export function keepsSeat(slotType: string, gameStarted: boolean) {
   return gameStarted && slotType !== "BN" && slotType !== "IR";
 }
+
+export interface DraftedPlayer {
+  id: string;
+  projected: number;
+  points?: number | null;
+  liveProjected?: number | null;
+  rank: number;
+  injury?: string | null;
+  gameStatus: "pre" | "in" | "post" | "bye";
+  kickoff?: string | null;
+}
+
+const SITS = /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i;
+
+/**
+ * The best lineup right after a draft (tested). Rebuilds the whole lineup: highest value starts
+ * (actual points for finished games, live projection for games under way, else the projection,
+ * else draft rank), out / doubtful / bye players sit, and a player drafted after his game kicked
+ * off can't start that week. Nothing is locked: the lineup was only just created.
+ */
+export function postDraftLineup(
+  slots: FillSlot[],
+  roster: DraftedPlayer[],
+  pickedAt: Map<string, string>,
+  accepts: (slot: string, playerId: string) => boolean,
+  eligibleCount: (slot: string) => number,
+): FillSlot[] {
+  const joinedBeforeKickoff = (p: DraftedPlayer) => {
+    if (p.gameStatus === "pre") return true;
+    if (p.gameStatus === "bye") return false;
+    const at = pickedAt.get(p.id);
+    return !!(at && p.kickoff && Date.parse(at) < Date.parse(p.kickoff));
+  };
+  const value = (p: DraftedPlayer) =>
+    p.gameStatus === "post" ? p.points ?? 0
+      : p.gameStatus === "in" ? p.liveProjected ?? p.projected ?? 0
+        : p.projected || Math.max(0, 500 - p.rank) / 100;
+  const players = new Map(roster.map((p) => [p.id, {
+    id: p.id,
+    projected: value(p),
+    available: joinedBeforeKickoff(p) && p.gameStatus !== "bye" && !SITS.test(p.injury ?? ""),
+    locked: false,
+  }]));
+  // Everyone on the roster is in play, even players not seated anywhere yet.
+  const seated = new Set(slots.map((x) => x.playerId).filter(Boolean));
+  const waiting = roster.map((p) => p.id).filter((id) => !seated.has(id));
+  const start = slots.map((x) => (x.playerId || !waiting.length || x.slot === "IR" ? { ...x } : { ...x, playerId: waiting.shift()! }));
+  return bestLineup(start, players, accepts, eligibleCount);
+}
