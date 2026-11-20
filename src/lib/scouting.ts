@@ -81,24 +81,50 @@ export interface MockEdition {
 
 const SPECIALISTS = new Set(["K", "PK", "P", "LS"]);
 
+/** An early pick a team made in one of the last two drafts. `back` 1 = the most recent draft. */
+export interface RecentPick { pos: string; round: number; overall: number; back: number; name: string }
+
+const GROUPS: Record<string, string> = {
+  HB: "RB", FB: "RB", T: "OT", G: "IOL", OG: "IOL", C: "IOL", OL: "IOL", DE: "EDGE", OLB: "EDGE",
+  NT: "DT", DL: "DT", ILB: "LB", MLB: "LB", FS: "S", SS: "S", DB: "S",
+};
+/** Position family a team thinks in: a guard and a center are the same need, an end and an edge are too. */
+export const posGroup = (pos: string) => GROUPS[pos] ?? pos;
+
 /**
- * How much a team wants each fantasy position (1 = neutral), from who it already
- * has. Football only: other positions and other sports are best-player-available.
+ * How much a team wants each position family (1 = neutral, missing = neutral). Football only.
+ * Two things decide it: who is already there (dynasty value rank and age), and what the team
+ * just spent early picks on. A team that took a quarterback first overall last spring is not
+ * taking another one, whatever his rank says after one season.
  */
-export function teamNeeds(sport: ScoutSport, roster: Incumbent[]): Record<string, number> {
+export function teamNeeds(sport: ScoutSport, roster: Incumbent[], recent: RecentPick[] = []): Record<string, number> {
   if (sport !== "nfl") return {};
-  const at = (pos: string) => roster.filter((r) => r.pos === pos && r.posRank != null).map((r) => r.posRank!).sort((a, b) => a - b);
-  const qb = at("QB")[0] ?? 999, rb = at("RB")[0] ?? 999, te = at("TE")[0] ?? 999;
+  const at = (pos: string) => roster.filter((r) => r.pos === pos && r.posRank != null).sort((a, b) => a.posRank! - b.posRank!);
+  const qb1 = at("QB")[0], rb1 = at("RB")[0], te1 = at("TE")[0];
+  const qb = qb1?.posRank ?? 999, te = te1?.posRank ?? 999;
+  // A back near 30 is one bad season from needing a replacement: read him a tier lower.
+  const rb = (rb1?.posRank ?? 999) + ((rb1?.age ?? 0) >= 29 ? 10 : 0);
   // Receivers are judged as a room, not by the best one: four solid ones is a full room
   // even with no star, and one star alone still leaves a job open next to him.
-  const wrs = at("WR").filter((r) => r <= 60);
+  const wrs = at("WR").map((r) => r.posRank!).filter((r) => r <= 60);
   const wrPts = wrs.reduce((n, r) => n + (r <= 12 ? 3 : r <= 24 ? 2 : r <= 40 ? 1.5 : 1), 0);
-  return {
-    QB: qb <= 10 ? 0.15 : qb <= 20 ? 0.7 : 1.6,
+  const oldQb = (qb1?.age ?? 0) >= 36;
+  const needs: Record<string, number> = {
+    QB: qb <= 10 ? (oldQb ? 0.6 : 0.15) : qb <= 20 ? (oldQb ? 1.2 : 0.7) : 1.6,
     RB: rb <= 8 ? 0.4 : rb <= 16 ? 0.7 : rb <= 30 ? 1 : 1.5,
     WR: wrPts >= 4 && wrs.length >= 3 ? 0.35 : wrPts >= 3 && wrs.length >= 2 ? 0.7 : wrPts >= 2 ? 1 : 1.4,
     TE: te <= 8 ? 0.35 : te <= 20 ? 1 : 1.3,
   };
+  for (const p of recent) {
+    if (p.round > 2 || p.back > 2) continue;
+    const g = posGroup(p.pos);
+    const first = p.round === 1;
+    const cut = g === "QB"
+      ? (first ? (p.back === 1 ? 0.05 : 0.15) : 0.6)
+      : p.back === 1 ? (first ? 0.3 : 0.6) : first ? 0.5 : 0.85;
+    needs[g] = (needs[g] ?? 1) * cut;
+  }
+  return needs;
 }
 
 /** Worst record first (ties: point differential), same order every round. */
@@ -124,6 +150,8 @@ export function buildMock(input: {
   rating?: ClassRating | null;
   /** Team code → positions the draft feed lists as unfilled needs (every position, not just fantasy ones). */
   feedNeeds?: Map<string, string[]>;
+  /** Team code → what it spent its first two rounds on in the last two drafts. */
+  recent?: Map<string, RecentPick[]>;
 }): MockEdition | null {
   const { sport, teams } = input;
   const left = [...input.prospects].sort((a, b) => a.rank - b.rank);
@@ -134,9 +162,10 @@ export function buildMock(input: {
   for (const slot of mockOrder(teams, MOCK_ROUNDS[sport])) {
     if (!left.length) break;
     const roster = input.rosters.get(slot.team.code) ?? [];
-    const needs = teamNeeds(sport, roster);
+    const spent = input.recent?.get(slot.team.code) ?? [];
+    const needs = teamNeeds(sport, roster, spent);
     // Listed needs cover every position; a roster that is already strong there still wins the argument.
-    for (const pos of input.feedNeeds?.get(slot.team.code) ?? []) if ((needs[pos] ?? 1) >= 0.8) needs[pos] = Math.max(needs[pos] ?? 1, 1.6);
+    for (const raw of input.feedNeeds?.get(slot.team.code) ?? []) { const pos = posGroup(raw); if ((needs[pos] ?? 1) >= 0.8) needs[pos] = Math.max(needs[pos] ?? 1, 1.6); }
     // A need this team already drafted for in this mock is no longer one.
     for (const pos of filled.get(slot.team.code) ?? []) needs[pos] = Math.min(needs[pos] ?? 1, 0.8);
     const tau = 1.6 + slot.overall * 0.04;
@@ -144,7 +173,7 @@ export function buildMock(input: {
     left.slice(0, LOOK).forEach((p, i) => {
       // Nobody passes on a top-three player over a depth chart: need can only help him.
       // Quarterbacks are the exception (a team with its starter takes someone else).
-      let w = Math.exp(-i / tau) * (p.rank <= 3 && p.pos !== "QB" ? Math.max(1, needs[p.pos] ?? 1) : needs[p.pos] ?? 1);
+      let w = Math.exp(-i / tau) * (p.rank <= 3 && p.pos !== "QB" ? Math.max(1, needs[posGroup(p.pos)] ?? 1) : needs[posGroup(p.pos)] ?? 1);
       if (sport === "nfl" && SPECIALISTS.has(p.pos)) w *= 0.02;
       if (p.pos === "QB" && tookQb.has(slot.team.code)) w *= 0.1;
       if (w > bestW) { bestW = w; best = i; }
@@ -152,9 +181,12 @@ export function buildMock(input: {
     const top = left[0]!;
     const prospect = left.splice(best, 1)[0]!;
     if (prospect.pos === "QB") tookQb.add(slot.team.code);
-    const need = (needs[prospect.pos] ?? 1) > 1.2;
-    (filled.get(slot.team.code) ?? (filled.set(slot.team.code, new Set()), filled.get(slot.team.code)!)).add(prospect.pos);
-    const reason = best > 0 ? `Passes on ${top.name} to fill a need at ${prospect.pos}.` : need ? `Best player left and a need at ${prospect.pos}.` : "Best player left on the board.";
+    const need = (needs[posGroup(prospect.pos)] ?? 1) > 1.2;
+    (filled.get(slot.team.code) ?? (filled.set(slot.team.code, new Set()), filled.get(slot.team.code)!)).add(posGroup(prospect.pos));
+    // Say why the best player left was passed over when the reason is a pick the team already made.
+    const blocker = best > 0 ? spent.filter((r) => r.round <= 2 && posGroup(r.pos) === posGroup(top.pos)).sort((a, b) => a.back - b.back || a.overall - b.overall)[0] : undefined;
+    const reason = blocker ? `Passes on ${top.name}: ${blocker.name} went in round ${blocker.round} ${blocker.back === 1 ? "last year" : "two years ago"}. Takes the best fit instead.`
+      : best > 0 ? (need ? `Passes on ${top.name} to fill a need at ${prospect.pos}.` : `Passes on ${top.name}: already set at ${top.pos}. Takes the best fit instead.`) : need ? `Best player left and a need at ${prospect.pos}.` : "Best player left on the board.";
     picks.push({
       overall: slot.overall, round: slot.round, pick: slot.pick,
       team: { code: slot.team.code, name: slot.team.name, logo: slot.team.logo },

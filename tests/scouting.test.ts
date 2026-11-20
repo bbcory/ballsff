@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMock, fantasyCapital, monthKey, monthLabel, rateClass, rosterNeeds, tankRead, teamNeeds, tierOf, type ClassPick, type MockTeam, type ScoutProspect } from "../src/lib/scouting";
+import { buildMock, fantasyCapital, monthKey, monthLabel, rateClass, rosterNeeds, tankRead, teamNeeds, posGroup, type RecentPick, tierOf, type ClassPick, type MockTeam, type ScoutProspect } from "../src/lib/scouting";
 import type { Incumbent } from "../src/lib/pro-draft";
 
 const teams: MockTeam[] = Array.from({ length: 8 }, (_, i) => ({ code: `T${i}`, name: `Team ${i}`, logo: "", winPct: i / 10, diff: 0 }));
@@ -200,5 +200,31 @@ describe("receiver rooms", () => {
     expect(teamNeeds("nfl", room([28, 37, 46, 55]))["WR"]).toBe(0.35);
     expect(teamNeeds("nfl", room([4]))["WR"]).toBe(1);
     expect(teamNeeds("nfl", room([70]))["WR"]).toBe(1.4);
+  });
+});
+
+describe("needs remember recent early picks", () => {
+  const qbPick: RecentPick = { pos: "QB", round: 1, overall: 1, back: 1, name: "Rookie Passer" };
+  it("a team that just took a quarterback in round 1 has no need there, whatever his rank", () => {
+    expect(teamNeeds("nfl", inc([["QB", 24]]))["QB"]).toBe(1.6);
+    expect(teamNeeds("nfl", inc([["QB", 24]]), [qbPick])["QB"]).toBeLessThan(0.1);
+  });
+  it("covers every position family, and fades with time and round", () => {
+    const n = teamNeeds("nfl", [], [{ pos: "OG", round: 1, overall: 20, back: 1, name: "G" }, { pos: "CB", round: 2, overall: 40, back: 2, name: "C" }, { pos: "S", round: 3, overall: 70, back: 1, name: "S" }]);
+    expect(posGroup("C")).toBe("IOL");
+    expect(n["IOL"]).toBe(0.3);
+    expect(n["CB"]).toBe(0.85);
+    expect(n["S"]).toBeUndefined();
+  });
+  it("the mock sends the top quarterback past the team that drafted one last year, and says why", () => {
+    const recent = new Map([["T0", [qbPick]]]);
+    const m = buildMock({ sport: "nfl", year: 2027, month: "2026-11", builtAt: "x", teams, prospects: prospects(), rosters: new Map(), recent })!;
+    expect(m.picks[0]!.team.code).toBe("T0");
+    expect(m.picks[0]!.prospect.pos).not.toBe("QB");
+    expect(m.picks[0]!.reason).toContain("Rookie Passer went in round 1 last year");
+    expect(m.picks.filter((p) => p.team.code === "T0").every((p) => p.prospect.pos !== "QB")).toBe(true);
+  });
+  it("an old quarterback keeps the door open", () => {
+    expect(teamNeeds("nfl", [{ id: "q", name: "Old", pos: "QB", posRank: 8, age: 37 }])["QB"]).toBe(0.6);
   });
 });

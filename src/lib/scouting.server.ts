@@ -11,6 +11,7 @@ import type { Incumbent } from "./pro-draft";
 import {
   buildMock, COLLEGE_SPORT, monthKey, rateClass, rosterNeeds, tankRead,
   type ClassPick, type LeagueRookieMock, type MockEdition, type ProspectProfile, type ScoutingHub, type ScoutingLeague, type ScoutProspect, type ScoutSport, type TankRead,
+  type RecentPick,
 } from "./scouting";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,7 +20,7 @@ async function db() {
 }
 
 // v2: editions before the board-rank fix (boards ordered by position rank) are not read.
-const editionKey = (sport: ScoutSport, month: string) => `bbmock:v4:${sport}:${month}`;
+const editionKey = (sport: ScoutSport, month: string) => `bbmock:v5:${sport}:${month}`;
 const memory = new Map<string, MockEdition>();
 const building = new Map<string, Promise<MockEdition | null>>();
 
@@ -59,6 +60,43 @@ async function pastClass(sport: ScoutSport, year: number): Promise<ClassPick[] |
   return picks;
 }
 
+const ESPN_NFL: Record<string, string> = { 1: "ATL", 2: "BUF", 3: "CHI", 4: "CIN", 5: "CLE", 6: "DAL", 7: "DEN", 8: "DET", 9: "GB", 10: "TEN", 11: "IND", 12: "KC", 13: "LV", 14: "LAR", 15: "MIA", 16: "MIN", 17: "NE", 18: "NO", 19: "NYG", 20: "NYJ", 21: "PHI", 22: "ARI", 23: "PIT", 24: "LAC", 25: "SF", 26: "SEA", 27: "TB", 28: "WSH", 29: "CAR", 30: "JAX", 33: "BAL", 34: "HOU" };
+
+/**
+ * What each team spent its first two rounds on in the last two drafts (football). The mock
+ * uses it so a team that just drafted a quarterback early doesn't take another. Kept once
+ * both drafts are read; an unreadable draft just leaves that year out.
+ */
+async function recentPicks(sport: ScoutSport, year: number): Promise<Map<string, RecentPick[]>> {
+  const out = new Map<string, RecentPick[]>();
+  if (sport !== "nfl") return out;
+  const key = `recentpicks:v1:${sport}:${year}`;
+  const conn = await db();
+  const { data } = await conn.from("lab_cache").select("payload").eq("key", key).maybeSingle();
+  let rows = (Array.isArray(data?.payload) ? data.payload : null) as (RecentPick & { team: string })[] | null;
+  if (!rows) {
+    const { espnJson } = await import("./espn-http.server");
+    const { parseDraftFeed, PRO_DRAFT_PATH } = await import("./pro-draft");
+    const { canonicalTeamCode } = await import("./nfl-team-codes");
+    rows = [];
+    let complete = true;
+    for (const back of [1, 2]) {
+      const raw = await espnJson<unknown>(`https://site.api.espn.com/apis/site/v2/sports/${PRO_DRAFT_PATH[sport]}/draft?season=${year - back}`, { timeoutMs: 9_000 }).catch(() => null);
+      const d = raw ? parseDraftFeed(raw, sport) : null;
+      if (!d || d.state !== "done") { complete = false; continue; }
+      const abbr = new Map(d.teams.map((t) => [t.id, t.abbr]));
+      for (const p of d.picks) {
+        if (!p.player || p.round > 2) continue;
+        const code = abbr.get(p.teamId) || ESPN_NFL[p.teamId];
+        if (code) rows.push({ team: canonicalTeamCode(code), pos: p.player.pos, round: p.round, overall: p.overall, back, name: p.player.name });
+      }
+    }
+    if (complete && rows.length >= 100) await conn.from("lab_cache").upsert({ key, payload: rows, built_at: new Date().toISOString() }, { onConflict: "key" }).then(() => null, () => null);
+  }
+  for (const r of rows) (out.get(r.team) ?? (out.set(r.team, []), out.get(r.team)!)).push({ pos: r.pos, round: r.round, overall: r.overall, back: r.back, name: r.name });
+  return out;
+}
+
 async function readEdition(sport: ScoutSport, month: string): Promise<MockEdition | null> {
   const key = editionKey(sport, month);
   const mem = memory.get(key);
@@ -71,7 +109,7 @@ async function readEdition(sport: ScoutSport, month: string): Promise<MockEditio
 
 /** Months that have an edition for this sport, newest first. */
 export async function listEditions(sport: ScoutSport): Promise<string[]> {
-  const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v4:${sport}:%`).order("key", { ascending: false }).limit(24);
+  const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v5:${sport}:%`).order("key", { ascending: false }).limit(24);
   return ((data ?? []) as { key: string }[]).map((r) => r.key.split(":")[3] ?? "").filter(Boolean);
 }
 
@@ -142,7 +180,10 @@ async function buildEdition(sport: ScoutSport, month: string): Promise<MockEditi
   if (feed && feed.draft?.year === setup.year && feed.draft.state !== "done") {
     for (const t of feed.draft.teams ?? []) if (t.needs?.length) feedNeeds.set(canonical(t.abbr), t.needs.filter((n) => !n.met).map((n) => n.pos));
   }
-  const first = buildMock({ sport, year: setup.year, month, builtAt: new Date().toISOString(), teams, prospects, rosters: rosterMap, previous: previous?.year === setup.year ? previous : null, feedNeeds });
+  const recent = await within(recentPicks(sport, setup.year), 12_000, new Map<string, RecentPick[]>());
+  // Without it the mock sends quarterbacks to teams that just drafted one, and editions are permanent.
+  if (sport === "nfl" && recent.size < 20) return stop(`The last two drafts didn't load (${recent.size} teams read), so team needs would be wrong. Try again in a minute.`);
+  const first = buildMock({ sport, year: setup.year, month, builtAt: new Date().toISOString(), teams, prospects, rosters: rosterMap, previous: previous?.year === setup.year ? previous : null, feedNeeds, recent });
   if (!first) return stop(`The mock couldn't be laid out from ${prospects.length} prospects and ${teams.length} teams.`);
   whyNot.delete(sport);
   // Rate the class on where this mock sends everyone, with board grades where the import has them.

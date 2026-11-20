@@ -67,8 +67,8 @@ async function prospectBoard(sport: ProDraftSport, year: number): Promise<PoolPl
 /** Each pro team's current players with their dynasty-value rank at their position. Keyed by team code. */
 export async function teamRosters(sport: ProDraftSport): Promise<Map<string, Incumbent[]>> {
   if (sport === "wnba") return new Map();
-  return reuse(`rosters:${sport}`, 30 * 60_000, async () => {
-    const rows: { id: string; name: string; pos: string; team: string; value: number }[] = [];
+  return reuse(`rosters2:${sport}`, 30 * 60_000, async () => {
+    const rows: { id: string; name: string; pos: string; team: string; value: number; age?: number | null }[] = [];
     if (sport === "nfl") {
       const { canonicalTeamCode } = await import("./nfl-team-codes");
       const conn = await db();
@@ -79,13 +79,13 @@ export async function teamRosters(sport: ProDraftSport): Promise<Map<string, Inc
       const ids = [...market.entries()].filter(([, v]) => Number(v.value) > 0).map(([id]) => id);
       const pages = await Promise.all(
         Array.from({ length: Math.ceil(ids.length / 300) }, (_, i) => ids.slice(i * 300, i * 300 + 300)).map((part) =>
-          conn.from("nfl_players").select("id, full_name, position, nfl_team").in("id", part).in("position", ["QB", "RB", "WR", "TE"]).limit(300).then((r: { data: unknown[] | null }) => r.data ?? []),
+          conn.from("nfl_players").select("id, full_name, position, nfl_team, age").in("id", part).in("position", ["QB", "RB", "WR", "TE"]).limit(300).then((r: { data: unknown[] | null }) => r.data ?? []),
         ),
       );
       const data = pages.flat();
       for (const p of (data ?? []) as any[]) {
         const value = Number(market.get(p.id)?.value ?? 0);
-        if (value > 0 && p.nfl_team) rows.push({ id: p.id, name: p.full_name, pos: p.position, team: canonicalTeamCode(p.nfl_team), value });
+        if (value > 0 && p.nfl_team) rows.push({ id: p.id, name: p.full_name, pos: p.position, team: canonicalTeamCode(p.nfl_team), value, age: typeof p.age === "number" ? p.age : null });
       }
     } else {
       const values = await (await import("./hoops-dynasty.server")).dailyDynastyValues(sport);
@@ -98,7 +98,7 @@ export async function teamRosters(sport: ProDraftSport): Promise<Map<string, Inc
       const rank = (seen.get(primary) ?? 0) + 1;
       seen.set(primary, rank);
       const list = out.get(r.team) ?? [];
-      list.push({ id: r.id, name: r.name, pos: r.pos, posRank: rank });
+      list.push({ id: r.id, name: r.name, pos: r.pos, posRank: rank, age: r.age ?? null });
       out.set(r.team, list);
     }
     return out;

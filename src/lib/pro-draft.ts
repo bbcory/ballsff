@@ -356,6 +356,8 @@ export interface Incumbent {
   pos: string;
   /** Rank at his (first) position by dynasty value across the league, 1 = best. */
   posRank: number | null;
+  /** Age in years, when the player table has it. */
+  age?: number | null;
 }
 
 export type LandingGrade = "A" | "B" | "C" | "D";

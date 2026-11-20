@@ -1930,3 +1930,10 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 - landingRead for receivers: three top-36 receivers or four top-60 receivers is "Deep room", grade D, names the players ahead, and a good quarterback no longer lifts it.
 - rookieScore: a mocked landing now moves the score at 80% strength (was 40%), and C/D landings cost more (0.88 / 0.72). A receiver mocked into a full room falls about a round in rookie order.
 - Editions move to bbmock:v4 so this month's mock is rebuilt.
+
+## Mock: team needs rebuilt around what teams just drafted (Nov 20, 2026)
+- Cory: the mock gave Las Vegas a first-round quarterback a year after it took one first overall. Cause: needs only looked at dynasty value rank, and a rookie quarterback ranks low after one season, so the team read as "no quarterback".
+- recentPicks (scouting.server) reads the last two finished drafts from the draft feed and keeps each team's round 1–2 picks (lab_cache recentpicks:v1). teamNeeds takes them: a round-1 quarterback last year cuts quarterback interest to almost nothing (two years ago: very low); other positions fade by round and by year. This covers every position family (line, edge, corner, safety too) via posGroup, where before only QB/RB/WR/TE had any need logic.
+- Age now counts: a top quarterback aged 36+ leaves the door open for a successor; a lead back aged 29+ reads a tier weaker. teamRosters carries age.
+- The pick's reason names the earlier pick when that is why a player was passed ("Passes on X: Y went in round 1 last year").
+- A football mock is not written unless the last two drafts loaded (editions are permanent). Editions move to bbmock:v5.
