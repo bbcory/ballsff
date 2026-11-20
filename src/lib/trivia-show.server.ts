@@ -175,8 +175,8 @@ export async function triviaState(userId: string | null): Promise<TriviaState> {
     result = { ...payoutPlan(finishers), settled: Boolean(show.settledAt) };
     if (!show.settledAt) {
       const { runInBackground } = await import("./background.server");
-      const work = settleShow(day).catch(() => undefined);
-      if (!runInBackground(work)) await work;
+      const work = () => settleShow(day).catch(() => undefined);
+      if (!runInBackground(work)) await work();
     }
   }
   return { ...base, off: false, entered: entries.length, alive, me, question, history, result };
@@ -486,7 +486,7 @@ export async function triviaAdmin(): Promise<{ days: TriviaAdminDay[]; hasKey: b
     out.push({ day, exists: Boolean(show), status: show?.status ?? "draft", startMs, locked: Date.now() >= startMs - 60_000, questions: show?.questions ?? [], spares: show?.spares ?? [], voided: show?.voided ?? [], settled: Boolean(show?.settledAt), result: show?.result ?? null, entered: Number(count ?? 0) });
   }
   showMemo = null;
-  return { days, hasKey: Boolean(process.env["ANTHROPIC_API_KEY"]), today };
+  return { days: out, hasKey: Boolean(process.env["ANTHROPIC_API_KEY"]), today };
 }
 
 /** Save an edited set (admin). Refused from one minute before the show. */
