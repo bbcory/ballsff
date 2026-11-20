@@ -93,7 +93,7 @@ export const createDuel = createServerFn({ method: "POST" })
       const { levelInfoFor } = await import("./points.server");
       const { unlocked } = await import("./games/rewards");
       const lvl = (await levelInfoFor(db, context.userId).catch(() => null))?.level ?? 1;
-      if (!unlocked("ranked", lvl)) throw new Error("Ranked 1v1 unlocks at Level 10.");
+      if (!unlocked("ranked", lvl)) throw new Error("Ranked 1v1 unlocks at Level 3.");
     }
     if (data.quick) {
       const { data: open } = await db
@@ -229,18 +229,18 @@ export const duelMove = createServerFn({ method: "POST" })
     const { notify } = await import("./notify.server");
     const rivalId = side === "a" ? row.b_user : row.a_user;
     if (finished && winnerId) {
-      const { GAMES_EARN, GAMES_REF, DUEL_PAID_PER_DAY } = await import("./games/rewards");
       const progress = await gs.getProgress(db, winnerId);
       const wins = (progress.duel_wins ?? 0) + 1;
       const badges = new Set(progress.badges ?? []);
       if (wins >= 10) badges.add("duel-10");
       if (wins >= 50) badges.add("duel-50");
       await db.from("games_progress").update({ duel_wins: wins, badges: [...badges] }).eq("user_id", winnerId);
-      const day = gs.easternToday();
-      const { count } = await db.from("predict_ledger").select("id", { count: "exact", head: true }).eq("user_id", winnerId).eq("ref_type", GAMES_REF.duel).like("ref_id", `${day}:%`);
-      if (Number(count ?? 0) < DUEL_PAID_PER_DAY) {
-        const { awardOnce } = await import("./points.server");
-        await awardOnce(db, winnerId, GAMES_EARN.duel, "games_duel", GAMES_REF.duel, `${day}:${row.id}`);
+      const ladder = await import("./games-ladder.server");
+      const loserId = winnerId === String(row.a_user) ? String(row.b_user) : String(row.a_user);
+      await ladder.payWin(db, winnerId, loserId, String(row.id));
+      if (row.ranked && row.b_user) {
+        const change = await ladder.applyLadder(db, String(row.a_user), String(row.b_user), winnerId === String(row.a_user) ? 1 : 0);
+        if (change) await db.from("games_duels").update({ result: { ...(patch["result"] as object), ladder: change } }).eq("id", row.id);
       }
       if (rivalId) await notify([String(rivalId)], "games", { title: "1v1 finished", body: winnerId === rivalId ? "You won your Build-a-Player 1v1." : "Your Build-a-Player 1v1 is over. See the series.", path: `/games/duel/${row.id}` }).catch(() => undefined);
     } else if (rivalId && state.turn && state.turn !== side) {

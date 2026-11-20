@@ -148,7 +148,7 @@ function Match({ index, duel }: { index: PackIndex; duel: DuelView }) {
               );
             })}
           </div>
-          <Link to="/games/duel" search={{ code: undefined }} className="g-btn mt-4 w-full">
+          <Link to="/games/play" search={{ kind: "builder", code: undefined }} className="g-btn mt-4 w-full">
             <Trophy className="h-5 w-5" /> Another duel
           </Link>
         </div>

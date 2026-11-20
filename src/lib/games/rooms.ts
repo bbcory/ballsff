@@ -7,6 +7,10 @@ export const RACE_GAMES: readonly RaceGame[] = ["mystery", "higher", "grid"];
 export const RACE_LABEL: Record<RaceGame, string> = { mystery: "Mystery Player", higher: "Higher or Lower", grid: "Grid" };
 /** A race closes this long after it starts; anyone who hasn't finished scores 0. */
 export const RACE_LIMIT_MS = 20 * 60_000;
+/** Play now waits this long for a live opponent before you start on your own. */
+export const QUICK_WAIT_MS = 20_000;
+/** A run posted without an opponent stays open to challengers this long. */
+export const RUN_OPEN_MS = 24 * 3_600_000;
 /** A Spin Draft turn can be auto-picked by anyone in the room after this long. */
 export const SPIN_NUDGE_MS = 90_000;
 

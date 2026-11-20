@@ -1857,3 +1857,12 @@ Part 2 (Nov 19, 2026) — all four built:
 
 ## Rookie mock: light roster need (Nov 20, 2026)
 - The league rookie mock is now drafted pick by pick (scouting.ts simulateRookieDraft, tested). Talent decides; a team's thin positions (rosterNeeds, football) add 10% only among the best few players left that are within 12% of the top one. The clear best player always goes (1.01 is never a need pick). When need tips a pick, the note says who was passed and why.
+
+## Games upgrade, push 1: Versus, ladder, card-table look (Nov 20, 2026)
+Plan: Claude doc "BB Sports — Games Upgrade Plan". This push covers build steps 1, 2 and 4.
+- Look: `.games-arcade` in styles.css is now a card table (dark felt, gold accent `--ga` for every game, each game keeps its own second colour `--gb`). New classes: g-felt, g-label, g-btn-xl, g-round-btn, g-table-card, g-versus-card, g-tier, g-medal, g-vs (match intro), g-result-win/loss.
+- Versus (/games/play): one screen for every 1v1 (Mystery, Higher or Lower, Grid, Build-a-Player, Spin Draft). Ladder card, invites, "Your matches" (rooms and duels together, what needs you first), game cards, Play now, Challenge, Get a code, one code box (room codes, then duel codes). /games/duel redirects there.
+- Play now always starts (races): join a waiting lobby, else play a posted run (ghost match, labelled), else wait 20 s and start alone; the finished run stays open 24 h for the next Play now or anyone with the link ("beat my score"). All in games_rooms.config (solo / ghost / joinedAt / ranked), no schema change.
+- Ladder (0269 games_ladder; pure games/ladder.ts tested; games-ladder.server.ts): rating per player, tiers Bronze to Eclipse, Eastern-month seasons with a halfway pull-back and a once-only tier payout (5 matches needed). Play now matches are ranked from Level 3 (was Level 10); ghost matches count at half weight; friend challenges and code games are friendly.
+- Pay: a 1v1 win pays 20 (was 15) for the first 5 a day (was 3), at most 2 a day against the same person.
+- Not built yet: best-of-3 short rounds and live opponent progress, the other dailies as 1v1, new games, quests, Knockout Night, the daily trivia show.

@@ -158,7 +158,7 @@ export const submitRun = createServerFn({ method: "POST" })
       if (!Array.isArray(sub.actions) || sub.actions.length > 40) throw new Error("That draft doesn't check out.");
     }
     if (game === "builder") {
-      if (sub.config?.career && !rewards.unlocked("ranked", lvl)) throw new Error("Career mode unlocks at Level 10.");
+      if (sub.config?.career && !rewards.unlocked("career", lvl)) throw new Error("Career mode unlocks at Level 10.");
       if (sub.config?.sport !== sport || !Array.isArray(sub.actions) || sub.actions.length > 30) throw new Error("That build doesn't check out.");
     }
     if (game === "rank" && Number(sub.size) === 10) {

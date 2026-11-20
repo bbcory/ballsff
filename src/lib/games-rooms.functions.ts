@@ -26,6 +26,14 @@ export interface RoomConfig {
   pool?: "all" | undefined;
   stat?: string | undefined;
   scope?: "all" | "now" | undefined;
+  /** Counts on the 1v1 ladder (Play now matches for Level 3+). */
+  ranked?: boolean | undefined;
+  /** The host started alone: their finished run waits for a challenger (24 hours). */
+  solo?: boolean | undefined;
+  /** A challenger is playing (or played) the host's finished run. Counts at half weight on the ladder. */
+  ghost?: boolean | undefined;
+  /** When the challenger of a posted run started their clock. */
+  joinedAt?: string | undefined;
 }
 
 export interface RoomView {
@@ -40,8 +48,10 @@ export interface RoomView {
   isHost: boolean;
   /** Your seat (null = invited, not joined yet). */
   seat: number | null;
-  players: Array<{ id: string; name: string }>;
+  players: Array<{ id: string; name: string; tier?: string | undefined; tierLabel?: string | undefined }>;
   invited: number;
+  /** Made by Play now (open to the next person). */
+  quick: boolean;
   maxPlayers: number;
   actions: any[];
   moveCount: number;
@@ -80,6 +90,7 @@ function toView(row: any, userId: string, nm: Map<string, { name: string }>): Ro
     seat: seat >= 0 ? seat : null,
     players: players.map((id) => ({ id, name: nm.get(id)?.name ?? "Player" })),
     invited: ((row.invited ?? []) as string[]).filter((x) => !players.includes(x)).length,
+    quick: Boolean(row.open_match),
     maxPlayers: Number(row.max_players),
     actions: Array.isArray(row.actions) ? row.actions : [],
     moveCount: Number(row.move_count ?? 0),
@@ -103,14 +114,29 @@ function canSee(row: any, userId: string) {
 
 async function viewOf(db: any, row: any, userId: string): Promise<RoomView> {
   const nm = await names(db, [...new Set([...(row.players ?? []), row.host].map(String))]);
-  return toView(row, userId, nm);
+  const view = toView(row, userId, nm);
+  if (Number(row.max_players) === 2 && view.players.length) {
+    // 1v1: ladder tiers for the match intro and the result.
+    const { ladderTiers } = await import("./games-ladder.server");
+    const tiers = await ladderTiers(db, view.players.map((p) => p.id));
+    view.players = view.players.map((p) => ({ ...p, tier: tiers.get(p.id)?.tier, tierLabel: tiers.get(p.id)?.tierLabel }));
+  }
+  return view;
 }
 
 /** Race rooms close RACE_LIMIT_MS after the start; whoever hasn't finished scores 0. */
 async function closeLateRace(db: any, row: any) {
   if (row.kind !== "race" || row.status !== "active" || !row.started_at) return row;
-  const { RACE_LIMIT_MS } = await import("./games/rooms");
-  if (Date.now() - new Date(row.started_at).getTime() < RACE_LIMIT_MS) return row;
+  const { RACE_LIMIT_MS, RUN_OPEN_MS } = await import("./games/rooms");
+  const cfg = (row.config ?? {}) as RoomConfig;
+  if (cfg.solo && (row.players ?? []).length === 1) {
+    // A posted run waits a day for a challenger, then closes with no result.
+    if (Date.now() - new Date(row.started_at).getTime() < RUN_OPEN_MS) return row;
+    const { data } = await db.from("games_rooms").update({ status: "expired", updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "active").filter("players", "eq", `{${row.players.join(",")}}`).select("*");
+    return data?.[0] ?? (await load(db, row.id));
+  }
+  const from = cfg.ghost && cfg.joinedAt ? cfg.joinedAt : row.started_at;
+  if (Date.now() - new Date(from).getTime() < RACE_LIMIT_MS) return row;
   return finishRace(db, row, Array.isArray(row.actions) ? row.actions : []);
 }
 
@@ -126,27 +152,46 @@ async function finishRace(db: any, row: any, entries: RaceEntry[]) {
   return data?.[0] ?? (await load(db, row.id));
 }
 
-/** Winner's points (shared daily cap with Build-a-Player 1v1) and the finish ping. */
+/** Winner's points (shared daily limits with Build-a-Player 1v1), the ladder, and the finish ping. */
 async function settle(db: any, row: any, winner: string | null, order: string[]) {
   const gs = await import("./games.server");
-  if (winner) {
-    const { GAMES_EARN, GAMES_REF, DUEL_PAID_PER_DAY } = await import("./games/rewards");
-    const day = gs.easternToday();
-    const { count } = await db.from("predict_ledger").select("id", { count: "exact", head: true }).eq("user_id", winner).eq("ref_type", GAMES_REF.duel).like("ref_id", `${day}:%`);
-    if (Number(count ?? 0) < DUEL_PAID_PER_DAY) {
-      const { awardOnce } = await import("./points.server");
-      await awardOnce(db, winner, GAMES_EARN.duel, "games_duel", GAMES_REF.duel, `${day}:room:${row.id}`).catch(() => null);
-    }
+  const ladder = await import("./games-ladder.server");
+  const players = ((row.players ?? []) as string[]).map(String);
+  const cfg = (row.config ?? {}) as RoomConfig;
+  const duo = players.length === 2;
+  if (winner) await ladder.payWin(db, winner, duo ? players.find((p) => p !== winner) ?? null : null, `room:${row.id}`);
+  if (duo && cfg.ranked) {
+    const score = winner === null ? 0.5 : winner === players[0] ? 1 : 0;
+    const change = await ladder.applyLadder(db, players[0]!, players[1]!, score, cfg.ghost ? 0.5 : 1);
+    if (change) await db.from("games_rooms").update({ result: { ...(row.result ?? {}), ladder: change } }).eq("id", row.id);
   }
   const nm = await gs.namesFor(db, order);
   const { notify } = await import("./notify.server");
-  const title = row.kind === "spin" ? "Spin Draft finished" : "Your race is over";
+  const title = row.kind === "spin" ? "Spin Draft finished" : cfg.ghost ? "Your run was played" : "Your race is over";
   for (const id of order) {
     const place = order.indexOf(id) + 1;
-    const body = winner === id ? "You won. See the reveal." : winner ? `${nm.get(winner)?.name ?? "Your rival"} won. You finished #${place}.` : "It ended in a tie.";
+    const body = winner === id ? "You won. See the result." : winner ? `${nm.get(winner)?.name ?? "Your rival"} won. You finished #${place}.` : "It ended in a tie.";
     await notify([id], "games", { title, body, path: `/games/room/${row.id}` }).catch(() => undefined);
   }
 }
+
+/** Sit down against a finished run that's waiting for a challenger. Null when someone else got there first. */
+async function claimRun(db: any, room: any, userId: string) {
+  const cfg = (room.config ?? {}) as RoomConfig;
+  const { data } = await db.from("games_rooms")
+    .update({ players: [...room.players, userId], open_match: false, config: { ...cfg, solo: false, ghost: true, joinedAt: new Date().toISOString() }, updated_at: new Date().toISOString() })
+    .eq("id", room.id).eq("status", "active").eq("move_count", 1).filter("players", "eq", `{${room.players.join(",")}}`).select("*");
+  const claimed = data?.[0];
+  if (claimed) {
+    const gs = await import("./games.server");
+    const nm = await gs.namesFor(db, [userId]);
+    const { notify } = await import("./notify.server");
+    await notify([String(room.host)], "games", { title: "Someone's playing your run", body: `${nm.get(userId)?.name ?? "A player"} is trying to beat your score.`, path: `/games/room/${room.id}` }).catch(() => undefined);
+  }
+  return claimed ?? null;
+}
+
+const isOpenRun = (row: any) => row.kind === "race" && row.status === "active" && Boolean(row.config?.solo) && (row.players ?? []).length === 1;
 
 async function startRoom(db: any, row: any) {
   const { data } = await db.from("games_rooms").update({ status: "active", started_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -198,6 +243,13 @@ export const createRoom = createServerFn({ method: "POST" })
     const config: RoomConfig = data.kind === "race" ? await raceConfig(sport, data.game!) : {};
     const quick = data.quick && data.maxPlayers === 2 && data.invite.length === 0;
     if (quick) {
+      // Play now counts on the ladder once ranked is unlocked.
+      const { levelInfoFor } = await import("./points.server");
+      const { unlocked } = await import("./games/rewards");
+      const lvl = (await levelInfoFor(db, context.userId).catch(() => null))?.level ?? 1;
+      if (unlocked("ranked", lvl)) config.ranked = true;
+    }
+    if (quick) {
       // Join the oldest open 1v1 of the same game, if anyone's waiting.
       let q = db.from("games_rooms").select("*").eq("status", "lobby").eq("open_match", true).eq("kind", data.kind).eq("sport", sport).eq("max_players", 2).neq("host", context.userId).order("created_at", { ascending: true }).limit(5);
       if (data.kind === "race") q = q.eq("config->>game", data.game!);
@@ -206,6 +258,15 @@ export const createRoom = createServerFn({ method: "POST" })
         if ((room.players ?? []).length !== 1) continue;
         const { data: claimed } = await db.from("games_rooms").update({ players: [...room.players, context.userId], updated_at: new Date().toISOString() }).eq("id", room.id).eq("status", "lobby").eq("move_count", 0).filter("players", "eq", `{${room.players.join(",")}}`).select("*");
         if (claimed?.length) return viewOf(db, await startRoom(db, claimed[0]), context.userId);
+      }
+      if (data.kind === "race") {
+        // Nobody waiting live: play a real player's finished run on the same board.
+        const { data: runs } = await db.from("games_rooms").select("*").eq("status", "active").eq("open_match", true).eq("kind", "race").eq("sport", sport).eq("max_players", 2).eq("move_count", 1).eq("config->>game", data.game!).eq("config->>solo", "true").neq("host", context.userId).order("created_at", { ascending: true }).limit(5);
+        for (const run of (runs ?? []) as any[]) {
+          if (!isOpenRun(run)) continue;
+          const claimed = await claimRun(db, run, context.userId);
+          if (claimed) return viewOf(db, claimed, context.userId);
+        }
       }
     }
     const invite = [...new Set(data.invite.filter((x) => x !== context.userId))].slice(0, data.maxPlayers - 1);
@@ -235,6 +296,12 @@ export const joinRoom = createServerFn({ method: "POST" })
     if (!row) throw new Error("No game with that code.");
     if (data.id && !data.code && !(row.invited ?? []).includes(context.userId) && !(row.players ?? []).includes(context.userId)) throw new Error("Ask for the room code to join.");
     if ((row.players ?? []).includes(context.userId)) return viewOf(db, row, context.userId);
+    if (isOpenRun(row)) {
+      if (Number(row.move_count ?? 0) < 1) throw new Error("They're still playing their run. Try again in a minute.");
+      const claimed = await claimRun(db, row, context.userId);
+      if (!claimed) throw new Error("Someone else just took that one.");
+      return viewOf(db, claimed, context.userId);
+    }
     if (row.status !== "lobby") throw new Error("That game already started.");
     if ((row.players ?? []).length >= row.max_players) throw new Error("That room is full.");
     const next = [...row.players, context.userId];
@@ -267,13 +334,26 @@ export const roomQuery = (id: string) => queryOptions({ queryKey: ["games", "roo
 /** Host: start a room of 3+ early (needs 2 people). Or leave a lobby (host leaving closes it). */
 export const roomControl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), action: z.enum(["start", "leave"]) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), action: z.enum(["start", "leave", "solo"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const gs = await import("./games.server");
     const db = await gs.gamesAdmin();
     const row = await load(db, data.id);
     if (!canSee(row, context.userId)) throw new Error("Game not found.");
-    if (row.status !== "lobby") throw new Error("That game already started.");
+    if (row.status !== "lobby") {
+      if (data.action === "solo") return viewOf(db, row, context.userId);
+      throw new Error("That game already started.");
+    }
+    if (data.action === "solo") {
+      // Nobody joined: play it now. The finished run waits a day for a challenger.
+      if (row.host !== context.userId) throw new Error("Only the host can start.");
+      if (row.kind !== "race" || row.max_players !== 2) throw new Error("That game needs another player.");
+      if ((row.players ?? []).length !== 1) return viewOf(db, row, context.userId);
+      const now = new Date().toISOString();
+      const { data: saved } = await db.from("games_rooms").update({ status: "active", started_at: now, updated_at: now, config: { ...(row.config ?? {}), solo: true } })
+        .eq("id", row.id).eq("status", "lobby").filter("players", "eq", `{${row.players.join(",")}}`).select("*");
+      return viewOf(db, saved?.[0] ?? (await load(db, row.id)), context.userId);
+    }
     if (data.action === "start") {
       if (row.host !== context.userId) throw new Error("Only the host can start.");
       if ((row.players ?? []).length < 2) throw new Error("Wait for at least one more player.");
@@ -368,9 +448,10 @@ export const raceSubmit = createServerFn({ method: "POST" })
     const index = await gs.serverPack(row.sport as GameSport);
     const { scoreSubmission } = await import("./games/verify");
     const scored = scoreSubmission(index, sub);
-    const ms = Math.max(0, Date.now() - new Date(row.started_at ?? row.created_at).getTime());
+    const clock = cfg.ghost && seat === 1 && cfg.joinedAt ? cfg.joinedAt : (row.started_at ?? row.created_at);
+    const ms = Math.max(0, Date.now() - new Date(clock).getTime());
     const all = [...entries, { by: seat, score: scored.score, line: scored.line, ms }];
-    if (all.length >= players.length) {
+    if (all.length >= players.length && !(cfg.solo && players.length === 1)) {
       row = await finishRace(db, { ...row, actions: entries }, all);
       return viewOf(db, row, context.userId);
     }
@@ -381,7 +462,7 @@ export const raceSubmit = createServerFn({ method: "POST" })
       const freshEntries = (fresh.actions ?? []) as RaceEntry[];
       if (freshEntries.some((e) => e.by === seat)) return viewOf(db, fresh, context.userId);
       const again = [...freshEntries, { by: seat, score: scored.score, line: scored.line, ms }];
-      if (again.length >= players.length) return viewOf(db, await finishRace(db, fresh, again), context.userId);
+      if (again.length >= ((fresh.players ?? []) as string[]).length && !(fresh.config?.solo && (fresh.players ?? []).length === 1)) return viewOf(db, await finishRace(db, fresh, again), context.userId);
       const { data: s2 } = await db.from("games_rooms").update({ actions: again, move_count: again.length, updated_at: new Date().toISOString() }).eq("id", row.id).eq("move_count", freshEntries.length).select("*");
       return viewOf(db, s2?.[0] ?? fresh, context.userId);
     }
@@ -438,7 +519,10 @@ export const myRooms = createServerFn({ method: "GET" })
     ]);
     const rows = [...((mine ?? []) as any[]), ...((invites ?? []) as any[]).filter((r) => !(r.players ?? []).includes(context.userId))];
     const nm = await gs.namesFor(db, [...new Set(rows.flatMap((r) => [...(r.players ?? []), r.host]).map(String))]);
-    return { rooms: rows.map((r) => toView(r, context.userId, nm)), record: await recordFor(db, context.userId) };
+    const { ladderOf } = await import("./games-ladder.server");
+    const { levelInfoFor } = await import("./points.server");
+    const [record, ladder, level] = await Promise.all([recordFor(db, context.userId), ladderOf(db, context.userId), levelInfoFor(db, context.userId).then((l: any) => Number(l?.level ?? 1)).catch(() => 1)]);
+    return { rooms: rows.map((r) => toView(r, context.userId, nm)), record, ladder, level };
   });
 
 export const myRoomsQuery = () => queryOptions({ queryKey: ["games", "rooms"], queryFn: () => myRooms(), staleTime: 10_000 });

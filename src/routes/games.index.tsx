@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Check, ChevronRight, Clock, Lock, Swords, Trophy, Users } from "lucide-react";
+import { Award, Check, ChevronRight, Clock, Lock, Swords, Trophy } from "lucide-react";
 import { CAREER_SPORTS } from "@/lib/games/career/career";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -81,6 +81,16 @@ function GamesHome() {
         </div>
       </section>
 
+      {/* Versus: the front door for every 1v1 */}
+      <Link to="/games/play" search={{ kind: undefined, code: undefined }} onClick={() => sfx("tap")} className="g-versus-card g-rise mt-3 flex items-center gap-3 p-4">
+        <span className="g-medal" data-tier="gold" aria-hidden><Swords className="h-6 w-6" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block g-title text-4xl leading-none g-chrome">Versus</span>
+          <span className="mt-1 block text-[12px] leading-snug g-dim">1v1 in every head-to-head game. Play now always finds you a match, and wins move you up the ladder.</span>
+        </span>
+        {(home.data?.duelsWaiting ?? 0) > 0 ? <span className="g-chip"><Swords className="h-3.5 w-3.5" />{home.data?.duelsWaiting} waiting</span> : <span className="g-btn !min-h-10 px-4 !text-lg">Play</span>}
+      </Link>
+
       {/* Today */}
       <section className="mt-4">
         <div className="mb-2 flex items-end justify-between px-1">
@@ -146,14 +156,6 @@ function GamesHome() {
           <p className="mt-1 text-[13px] leading-snug g-dim">A random team and season every round. Draft a fantasy team with the stats hidden, then see who really scored. Solo, 1v1 or rooms up to 8.</p>
           <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-bold" style={{ color: "var(--ga)" }}>Spin <ChevronRight className="h-4 w-4" /></span>
         </Link>
-        <Link to="/games/play" search={{ kind: undefined, code: undefined }} onClick={() => sfx("tap")} className="g-rise col-span-2 flex items-center gap-3 g-panel p-4">
-          <Users className="h-8 w-8 g-accent" />
-          <div className="flex-1">
-            <p className="g-title text-2xl">Multiplayer</p>
-            <p className="text-[12px] g-dim">Spin Draft rooms and head-to-head Mystery Player, Higher or Lower and Grid. Quick match, friends or league mates.</p>
-          </div>
-          <ChevronRight className="h-5 w-5 g-dim" />
-        </Link>
       </div>
 
       {/* Shelf */}
@@ -187,7 +189,7 @@ function GamesHome() {
             const style = { animationDelay: `${i * 35}ms` };
             if (g === "duel")
               return (
-                <Link key={g} to="/games/duel" search={{ code: undefined }} onClick={() => sfx("tap")} className={cls} data-game={g} style={style}>
+                <Link key={g} to="/games/play" search={{ kind: "builder", code: undefined }} onClick={() => sfx("tap")} className={cls} data-game={g} style={style}>
                   {body}
                 </Link>
               );

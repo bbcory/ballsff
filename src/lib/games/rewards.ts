@@ -18,8 +18,8 @@ export const GAMES_EARN = {
   unlimited: 5,
   /** Top 10 on a daily leaderboard (paid once a day). */
   top10: 25,
-  /** Win a 1v1 (first DUEL_PAID_PER_DAY wins a day). */
-  duel: 15,
+  /** Win a 1v1 (first DUEL_PAID_PER_DAY wins a day, DUEL_PAID_PER_RIVAL against the same person). */
+  duel: 20,
   /** First perfect season in a sport, ever (outside the daily cap). */
   perfect: 500,
   streak7: 100,
@@ -27,7 +27,9 @@ export const GAMES_EARN = {
 } as const;
 
 export const UNLIMITED_PAID_PER_DAY = 5;
-export const DUEL_PAID_PER_DAY = 3;
+export const DUEL_PAID_PER_DAY = 5;
+/** Paid wins a day against the same person, so two people can't trade wins for points. */
+export const DUEL_PAID_PER_RIVAL = 2;
 
 /** Ledger ref types (each covered by the once-only unique index in migration 0217). */
 export const GAMES_REF = {
@@ -40,15 +42,18 @@ export const GAMES_REF = {
   perfect: "games_perfect",
   streak7: "games_streak7",
   streak30: "games_streak30",
+  /** Ladder season payout, once per season (index added in 0269). */
+  ladder: "games_ladder",
 } as const;
 
 /** BB Level unlocks inside Games. The base games are never locked. */
 export const GAMES_UNLOCKS: Array<{ level: number; key: string; label: string }> = [
   { level: 1, key: "classic", label: "Every game, Classic and Daily" },
   { level: 3, key: "knower", label: "Ball Knower mode" },
+  { level: 3, key: "ranked", label: "Ranked 1v1 and the ladder" },
   { level: 5, key: "cap", label: "Salary Cap mode and the first court and field skins" },
   { level: 8, key: "franchise", label: "One Franchise and One Season modes" },
-  { level: 10, key: "ranked", label: "Ranked 1v1 and Career mode in Build-a-Player" },
+  { level: 10, key: "career", label: "Career mode in Build-a-Player" },
   { level: 12, key: "nomvp", label: "No MVPs and Role Players Only modes" },
   { level: 15, key: "extraSkip", label: "A second team re-spin in Unlimited" },
   { level: 20, key: "rank10", label: "Blind Rank 10 and animated result cards" },

@@ -83,7 +83,7 @@ function Build({ index, sport, version, info, onAgain }: { index: PackIndex; spo
   const { user } = useAuth();
   const home = useQuery({ ...gamesHomeQuery(), enabled: Boolean(user) });
   const level = home.data?.level ?? 1;
-  const careerOpen = unlocked("ranked", level);
+  const careerOpen = unlocked("career", level);
   const v = builderVersion(sport, version)!;
   const [saved, setSaved] = useSaved<Saved>(info.key, () => ({ version, career: false, pool: lastPool(), actions: [], started: false }));
   const submit = useSubmit(index, info);

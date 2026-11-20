@@ -43,7 +43,7 @@ function GameScreen() {
   const { sport, game } = Route.useParams();
   const search = Route.useSearch();
   if (!isGameSport(sport) || !isGameKey(game)) return <Navigate to="/games" />;
-  if (game === "duel") return <Navigate to="/games/duel" search={{ code: undefined }} />;
+  if (game === "duel") return <Navigate to="/games/play" search={{ kind: "builder", code: undefined }} />;
   const s = sport as GameSport;
   const g = game as GameKey;
   return (
