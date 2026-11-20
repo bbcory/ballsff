@@ -515,6 +515,17 @@ function MyTeamPage() {
       )
     : null;
 
+  // Commissioner editing: flip team to team and stay in edit mode ("look, fix, next").
+  const commishCycling = Boolean(isCommish && commishEdit && leagueTeams.length > 1);
+  const teamIndex = Math.max(0, leagueTeams.findIndex((t) => t.id === teamId));
+  async function flipTo(id: string, skipAsk = false) {
+    // Unsaved lineup changes: ask before flipping away.
+    if (!skipAsk && dirty && !(await askConfirm({ title: "Leave without saving?", description: "Your lineup changes haven't been saved.", confirmLabel: "Leave", cancelLabel: "Stay", destructive: true }))) return;
+    setPickedWeek(null);
+    if (isCommish && commishEdit) { setPickedTeamId(id); return; }
+    if (id === myTeamId) { setPickedTeamId(myTeamId); setCommishEdit(false); } else lookAt(id);
+  }
+  const step = (d: number, skipAsk = false) => flipTo(leagueTeams[(teamIndex + d + leagueTeams.length) % leagueTeams.length]!.id, skipAsk);
   const tile = (s: { slotId: string; slot: string }): CompactItem => {
     const p = occupant(s.slotId);
     return { key: s.slotId, slot: s.slot, player: p ?? null, locked: playerLocked(p), changed: changedSlots.has(s.slotId), onTap: () => (viewOnly ? (p ? openPlayer(p.id) : undefined) : setSheet({ kind: "slot", id: s.slotId })) };
@@ -523,6 +534,23 @@ function MyTeamPage() {
   return (
     <div className="space-y-2.5 pb-4">
       <DraftGradePopup />
+      {commishCycling && (
+        <div className="sticky top-0 z-20 -mx-1 flex items-center gap-1.5 rounded-xl border border-primary/40 bg-surface-1/95 px-2 py-1.5 shadow-sm backdrop-blur">
+          <Button variant="outline" size="sm" className="h-9 w-9 shrink-0 p-0" aria-label="Previous team" onClick={() => void step(-1)}><ChevronLeft className="h-4 w-4" /></Button>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="text-[9px] font-bold uppercase tracking-widest text-primary">Commissioner · {teamIndex + 1} of {leagueTeams.length}</p>
+            <p className="truncate text-[13px] font-bold">{teamName}</p>
+          </div>
+          {dirty ? (
+            <Button size="sm" className="h-9 shrink-0 px-3 text-xs" disabled={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => void step(1, true) })}>
+              {save.isPending ? "Saving…" : <>Save & next <ChevronRight className="ml-0.5 h-3.5 w-3.5" /></>}
+            </Button>
+          ) : (
+            <Button size="sm" className="h-9 shrink-0 px-3 text-xs" onClick={() => void step(1)}>Next <ChevronRight className="ml-0.5 h-3.5 w-3.5" /></Button>
+          )}
+          <Button variant="ghost" size="sm" className="h-9 shrink-0 px-2 text-[11px]" asChild><Link to="/commish">Done</Link></Button>
+        </div>
+      )}
       {editableTeam && activeLeagueId && (
         <TeamEditDialog leagueId={activeLeagueId} team={editableTeam} open={teamEditOpen} onOpenChange={setTeamEditOpen} />
       )}
@@ -545,11 +573,7 @@ function MyTeamPage() {
             </p>
           </div>
           {leagueTeams.length > 1 && (
-            <TeamFlipper teams={leagueTeams} teamId={teamId} myTeamId={myTeamId} onPick={async (id) => {
-              // Unsaved lineup changes: ask before flipping away.
-              if (dirty && !(await askConfirm({ title: "Leave without saving?", description: "Your lineup changes haven't been saved.", confirmLabel: "Leave", cancelLabel: "Stay", destructive: true }))) return;
-              if (id === myTeamId) { setPickedTeamId(myTeamId); setCommishEdit(false); setPickedWeek(null); } else lookAt(id);
-            }} />
+            <TeamFlipper teams={leagueTeams} teamId={teamId} myTeamId={myTeamId} onPick={flipTo} />
           )}
           {data && (
             <ShareButton
