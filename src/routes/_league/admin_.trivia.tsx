@@ -10,7 +10,6 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { askConfirm } from "@/components/confirm-host";
 import { LoadingLine } from "@/components/loading";
 
-// New page: Lovable adds it to the page list on its next build (until then the path is cast).
 export const Route = createFileRoute("/_league/admin_/trivia")({
   head: () => ({ meta: [{ title: "Trivia — BB Sports Admin" }, { name: "description", content: "Check, edit and approve the nightly trivia questions." }] }),
   component: TriviaAdmin,
