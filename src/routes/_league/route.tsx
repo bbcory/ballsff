@@ -248,6 +248,7 @@ function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onO
         label: "Dynasty",
         items: [
           { to: "/dynasty", label: "Dynasty HQ", icon: Crown, hint: "Now vs future ranks, team windows, your weekly report", search: { tab: "rankings" } },
+          { to: "/dynasty", label: "5-Year Outlook", icon: TrendingUp, hint: "Where your team ranks each season through the next five, and what to do", search: { tab: "outlook" } },
           { to: "/dynasty", label: "Rookie Picks", icon: Ticket, hint: "Every pick, who owns it and what it's worth", search: { tab: "picks" } },
           { to: "/dynasty", label: "Rookie Class", icon: Sprout, hint: "Projected draft order and the next class", search: { tab: "rookies" } },
           { to: "/dynasty", label: "My Squad", icon: Users, hint: "Taxi squad and contracts", search: { tab: "squad" } },

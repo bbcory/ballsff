@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Dynasty 5-Year Outlook: see where your team ranks each season for the next five years, with a best and worst case, your weak spots, who rises and falls, and what to do each year | /dynasty?tab=outlook",
   "Stat Showdown: a new 1v1 card game in Versus. Five real player-seasons each, lay one face down, call a stat, higher number takes the round. Live 1v1 races are now best of three, and every daily game can be played head to head | /games/play",
   "Trivia night: a live sports trivia show every night at 8:00 PM Eastern. 10 questions, 10 seconds each, one miss and you're out. Everyone who gets all 10 splits 10,000 BB Points | /games/trivia",
   "Games has a new look and a new front door: Versus. One screen for every 1v1, Play now always gets you a match, and wins move you up a ladder from Bronze to Eclipse | /games/play",

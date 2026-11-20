@@ -1,4 +1,5 @@
 import { DynastyRankingsTab, DynastyReportCard, ProjectedRookieOrder } from "@/components/dynasty/dynasty-rankings";
+import { DynastyForecastTab } from "@/components/dynasty/dynasty-forecast";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,9 +58,9 @@ export const Route = createFileRoute("/_league/dynasty")({
   component: DynastyPage,
 });
 
-const TABS = ["Rankings", "Teams", "Picks", "Rookies", "My squad", "Expansion"] as const;
+const TABS = ["Rankings", "Outlook", "Teams", "Picks", "Rookies", "My squad", "Expansion"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_FROM_URL: Record<string, Tab> = { rankings: "Rankings", teams: "Teams", picks: "Picks", rookies: "Rookies", squad: "My squad", expansion: "Expansion" };
+const TAB_FROM_URL: Record<string, Tab> = { rankings: "Rankings", outlook: "Outlook", teams: "Teams", picks: "Picks", rookies: "Rookies", squad: "My squad", expansion: "Expansion" };
 
 function DynastyPage() {
   const { activeLeague } = useActiveLeague();
@@ -262,6 +263,7 @@ function FootballDynastyPage() {
       </div>
 
       {tab === "Rankings" && <DynastyRankingsTab leagueId={leagueId} />}
+      {tab === "Outlook" && <DynastyForecastTab leagueId={leagueId} />}
       {tab === "Teams" && <TeamsTab profiles={data.profiles} myTeamId={data.myTeamId} />}
       {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={nextClass} />}
       {tab === "Rookies" && (

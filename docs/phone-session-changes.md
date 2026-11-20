@@ -1892,3 +1892,10 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 - Cory's screenshots: Scouting → Mock said "No mock yet" and the league Rookie Mock had no players, for the 2027 NFL class. ESPN's board is fine (50 prospects, Jeremiah Smith overall No. 1, checked by hand). The server log wasn't visible from here, so the exact failure isn't confirmed.
 - Hardened the path: the board save now writes over the old rows and trims the tail (it used to delete the whole board first, so a failed or doubled save left it empty); each prospect read is retried once; the optional extras in the build (past classes, team rosters, listed needs) are time-boxed and can no longer stop a mock; a missing `needs` list on a cached draft payload is tolerated.
 - When there is still no mock, the reason is recorded (scouting.server mockWhyNot) and shown under the message to the site admin only.
+
+## Dynasty 5-Year Outlook (Nov 20, 2026)
+- Dynasty HQ → Outlook tab (football dynasty leagues; also League menu → Dynasty → 5-Year Outlook). For any team: projected league rank this season and the next five, with a best-case/worst-case band, peak year, top-third seasons and lasting weak points.
+- Tap a season for the detail: tier, strength vs league average, each position room's league rank, what changed from the year before (who falls off, who climbs, picks arriving), a "What to do" call, and the projected lineup.
+- "Who carries you, and when": a grid of the team's top assets with their projected value each season.
+- How it's worked out: every player's dynasty value moves along his position's age curve; picks become players the year their class arrives and take the weakest non-QB starting spot they beat; the best lineup is rebuilt every season for all teams and ranked. Best case = young players and picks hit; worst case = veterans fall faster and picks miss.
+- Limits said on the screen: no trades, injuries or undrafted future rookies; seasons three and later are labelled a rough guide. Year one's rank is by roster value, so it can differ a little from the Rankings tab's Now rank (that one uses this season's projected points).

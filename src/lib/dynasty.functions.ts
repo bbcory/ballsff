@@ -59,6 +59,17 @@ export const getDynastyRankings = createServerFn({ method: "GET" })
     return dynastyRankings(data.leagueId, context.userId);
   });
 
+/** Season-by-season forecast for every team (football dynasty leagues). Null for daily sports. */
+export const getDynastyForecast = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    if (await isDailyLeague(data.leagueId)) return null;
+    const { dynastyForecast } = await import("./dynasty-outlook.server");
+    return dynastyForecast(data.leagueId, context.userId);
+  });
+
 /** This week's dynasty report for the signed-in manager's team. */
 export const getDynastyReport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

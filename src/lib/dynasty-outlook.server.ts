@@ -67,7 +67,7 @@ async function loadRosters(leagueId: string) {
     if (pk.used) continue;
     (picksBy.get(pk.currentTeamId) ?? picksBy.set(pk.currentTeamId, []).get(pk.currentTeamId)!).push({ season: pk.season, round: pk.round, value: pk.value });
   }
-  return { settings, superflex, nextClass, byTeam, picksBy, profiles, picks, taxi, values };
+  return { settings, superflex, nextClass, byTeam, picksBy, profiles, picks, taxi, values, seasonYear: Number(league?.season_year ?? new Date().getFullYear()) };
 }
 
 export async function dynastyRankings(leagueId: string, userId: string | null, loaded?: Awaited<ReturnType<typeof loadRosters>>): Promise<{ nextClass: number; teams: DynastyRankRow[] }> {
@@ -324,4 +324,24 @@ export async function dynastyRankingsIfDynasty(leagueId: string) {
   const { isDailySport } = await import("./fantasy-sports");
   if (isDailySport(lg?.sport)) return (await import("./hoops-dynasty.server")).dailyDynastyRankings(leagueId, null);
   return dynastyRankings(leagueId, null);
+}
+
+/**
+ * The five-year forecast for every team in a football dynasty league
+ * (pure math in dynasty-forecast.ts). One read of rosters, values and picks.
+ */
+export async function dynastyForecast(leagueId: string, userId: string | null) {
+  const loaded = await loadRosters(leagueId);
+  const { leagueForecast } = await import("./dynasty-forecast");
+  const myTeam = userId ? await import("./team-access.server").then((m) => m.myTeamInLeague<{ id: string }>(leagueId, userId, "id")).catch(() => null) : null;
+  // The season on the field: the class before the next one to be drafted, never earlier than the league's own season.
+  const base = Math.max(loaded.seasonYear, loaded.nextClass - 1);
+  const f = leagueForecast(
+    loaded.profiles.map((p) => ({ id: p.teamId, name: p.name, players: loaded.byTeam.get(p.teamId) ?? [], picks: loaded.picksBy.get(p.teamId) ?? [] })),
+    loaded.settings.slots,
+    base,
+    undefined,
+    loaded.nextClass,
+  );
+  return { ...f, myTeamId: myTeam?.id ?? null, superflex: loaded.superflex, logos: Object.fromEntries(loaded.profiles.map((p) => [p.teamId, p.logoUrl ?? null])) };
 }
