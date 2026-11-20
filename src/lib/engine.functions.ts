@@ -1703,3 +1703,28 @@ async function playoffWeekMeta(leagueId: string): Promise<{ first?: number; labe
   const { PLAYOFF_WEEK_NAME } = await import("./playoff-league");
   return { first: 19, labels: { ...PLAYOFF_WEEK_NAME } };
 }
+
+/** Commissioner: every team's lineup this week (who set it, projected vs best, problems). Football. */
+export const getCommishLineups = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertCommish(data.leagueId, context.userId, context.supabase);
+    if (isDailySport(await leagueSport(data.leagueId))) return { week: 0, tracked: false, rows: [], unsupported: true as const };
+    return { ...(await (await import("./lineup-commish.server")).lineupBoard(data.leagueId)), unsupported: false as const };
+  });
+
+/** Commissioner: set the best lineup for chosen teams, or for every team nobody has set this week. */
+export const commishSetBestLineups = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamIds?: string[]; untouched?: boolean }) => ({
+    leagueId: d.leagueId,
+    teamIds: Array.isArray(d.teamIds) ? d.teamIds.filter((x) => typeof x === "string").slice(0, 40) : [],
+    untouched: Boolean(d.untouched),
+  }))
+  .handler(async ({ data, context }) => {
+    await assertCommish(data.leagueId, context.userId, context.supabase);
+    if (isDailySport(await leagueSport(data.leagueId))) throw new Error("Bulk best lineups are football only for now.");
+    const m = await import("./lineup-commish.server");
+    return m.setBestLineups(data.leagueId, data.untouched ? { untouched: true } : { teamIds: data.teamIds }, context.userId);
+  });

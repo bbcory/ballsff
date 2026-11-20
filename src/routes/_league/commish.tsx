@@ -1,3 +1,4 @@
+import { CommishLineupsPanel } from "@/components/league/commish-lineups";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -21,6 +22,7 @@ import {
   Users,
   Wallet,
   X,
+  ListChecks,
 } from "lucide-react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -98,7 +100,7 @@ function CommishConsole() {
       <PageHeader
         eyebrow="Commissioner"
         title="Commissioner Settings"
-        description="Everything the commissioner of this league controls: dues, trades, rankings, news and the rulebook."
+        description="Everything the commissioner of this league controls: lineups, dues, trades, rankings, news and the rulebook."
         action={
           <Button size="sm" variant="outline" onClick={() => setCommishUnlocked(false)}>
             <LogOut className="mr-1.5 h-3.5 w-3.5" /> Lock
@@ -106,8 +108,11 @@ function CommishConsole() {
         }
       />
 
-      <Tabs defaultValue="dues">
+      <Tabs defaultValue="lineups">
         <TabsList className="mb-5 flex h-auto w-full flex-wrap justify-start gap-1 bg-surface-2 p-1">
+          <TabsTrigger value="lineups" className="gap-1.5">
+            <ListChecks className="h-3.5 w-3.5" /> Lineups
+          </TabsTrigger>
           <TabsTrigger value="dues" className="gap-1.5">
             <Wallet className="h-3.5 w-3.5" /> Dues
           </TabsTrigger>
@@ -137,6 +142,9 @@ function CommishConsole() {
           </TabsTrigger>
         </TabsList>
 
+        <TabsContent value="lineups">
+          <CommishLineupsPanel />
+        </TabsContent>
         <TabsContent value="dues">
           <DuesPanel />
         </TabsContent>

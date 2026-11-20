@@ -1877,6 +1877,13 @@
       "when": 1794980437457,
       "tag": "0266_default_team_names",
       "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1794980497457,
+      "tag": "0267_lineup_edited_by",
+      "breakpoints": true
     }
   ]
 }

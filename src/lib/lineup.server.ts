@@ -856,6 +856,10 @@ export async function saveLineup(
     await db.from("lineup_slots").update({ player_id: a.playerId }).eq("id", a.slotId).eq("lineup_id", lineupId);
   }
   await db.from("lineups").update({ updated_at: new Date().toISOString() }).eq("id", lineupId);
+  // Who saved it (0267): a person's save marks the lineup as set; commissioner auto-sets pass no userId.
+  if (opts.userId) {
+    await db.from("lineups").update({ edited_by: opts.userId, edited_at: new Date().toISOString() } as never).eq("id", lineupId).then(() => null, () => null);
+  }
 
   // IR sticks: carry IR moves into this team's later lineups that already exist (weeks not
   // created yet copy IR from the latest lineup when they're made, in ensureLineup).

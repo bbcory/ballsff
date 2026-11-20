@@ -84,7 +84,11 @@ export const Route = createFileRoute("/_league/roster")({
     ],
   }),
   // ?team=<id> opens any team in the league in this same view (read-only unless it's yours).
-  validateSearch: (s: Record<string, unknown>): { team?: string } => (typeof s["team"] === "string" && /^[0-9a-f-]{36}$/i.test(s["team"]) ? { team: s["team"] } : {}),
+  // ?edit=1 (Commissioner → Lineups → Edit) opens that team in commissioner edit mode.
+  validateSearch: (s: Record<string, unknown>): { team?: string; edit?: number } => ({
+    ...(typeof s["team"] === "string" && /^[0-9a-f-]{36}$/i.test(s["team"]) ? { team: s["team"] } : {}),
+    ...(s["edit"] === 1 || s["edit"] === "1" ? { edit: 1 } : {}),
+  }),
   // Start loading the lineup the moment the tab is touched (intent preload).
   loader: ({ context }) => {
     if (typeof window === "undefined") return;
@@ -146,11 +150,13 @@ function MyTeamPage() {
   const isCommish = role === "commissioner" || role === "co_commissioner";
   const leagueTeams = bundle.data?.teams ?? [];
   const myTeamId = bundle.data?.myTeamId ?? open.data?.teamId ?? snapshot?.teamId ?? null;
-  const urlTeam = Route.useSearch().team ?? null;
+  const routeSearch = Route.useSearch();
+  const urlTeam = routeSearch.team ?? null;
+  const urlEdit = routeSearch.edit === 1;
   const [pickedTeamId, setPickedTeamId] = useState<string | null>(urlTeam);
-  useEffect(() => { if (urlTeam) { setPickedTeamId(urlTeam); setCommishEdit(false); } }, [urlTeam]);
   // Commissioner editing (from Commissioner tools) vs just looking at another team.
-  const [commishEdit, setCommishEdit] = useState(false);
+  const [commishEdit, setCommishEdit] = useState(urlEdit);
+  useEffect(() => { if (urlTeam) { setPickedTeamId(urlTeam); setCommishEdit(urlEdit); } }, [urlTeam, urlEdit]);
   const [override, setOverride] = useState(false);
   const teamId = pickedTeamId ?? myTeamId ?? (isCommish ? leagueTeams[0]?.id ?? null : null);
   const editingOther = Boolean(teamId && myTeamId && teamId !== myTeamId && isCommish && commishEdit);

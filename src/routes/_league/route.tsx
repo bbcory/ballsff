@@ -277,7 +277,7 @@ function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onO
         ? {
             ...sec,
             items: [
-              { to: "/commish", label: "Commissioner", icon: ShieldCheck, hint: "Dues, trades, rules, news, awards" },
+              { to: "/commish", label: "Commissioner", icon: ShieldCheck, hint: "Set lineups, dues, trades, rules, news, awards" },
               ...sec.items,
             ],
           }
