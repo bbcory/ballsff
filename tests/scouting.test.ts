@@ -158,3 +158,25 @@ describe("rookie order and its notes", () => {
     expect(overallRank({}, [{ name: "rank", abbreviation: "RK", displayValue: "4" }])).toBe(4);
   });
 });
+
+describe("rookie draft simulation", () => {
+  it("talent first; need only tips close calls", async () => {
+    const { simulateRookieDraft } = await import("../src/lib/scouting");
+    const order = [
+      { id: "smith", pos: "WR", s: 120 }, { id: "qb", pos: "QB", s: 104 }, { id: "wr2", pos: "WR", s: 80 }, { id: "rb1", pos: "RB", s: 76 },
+      { id: "wr3", pos: "WR", s: 60 }, { id: "rb2", pos: "RB", s: 40 },
+    ];
+    // The team at 1.01 needs a running back and still takes the clear best player.
+    const sim = simulateRookieDraft(order, [{ needs: ["RB"] }, { needs: [] }, { needs: ["RB"] }, { needs: [] }], (r) => r.s);
+    expect(sim[0]!.chosen!.id).toBe("smith");
+    expect(sim[0]!.passed).toBeNull();
+    expect(sim[1]!.chosen!.id).toBe("qb");
+    // Third pick: a receiver and a back graded close; the team short on backs leans back.
+    expect(sim[2]!.chosen!.id).toBe("rb1");
+    expect(sim[2]!.passed!.id).toBe("wr2");
+    expect(sim[3]!.chosen!.id).toBe("wr2");
+    // A big gap is never jumped for need.
+    const gap = simulateRookieDraft([{ id: "a", pos: "WR", s: 100 }, { id: "b", pos: "RB", s: 70 }], [{ needs: ["RB"] }], (r) => r.s);
+    expect(gap[0]!.chosen!.id).toBe("a");
+  });
+});

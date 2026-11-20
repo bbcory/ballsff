@@ -1854,3 +1854,6 @@ Part 2 (Nov 19, 2026) — all four built:
 - Rookie order (pro-draft rookieScore): before the draft the board rank leads (70% board, 30% mocked slot), a back/receiver/tight end ranked top five in the class gets a lift so he goes ahead of quarterbacks even in superflex, superflex QB weight is 1.05 (was 1.2), and a mocked landing spot moves the score less than a real one. In the mock itself, need can no longer push a top-three non-QB down.
 - Pick notes (scouting.ts rookieMockNotes, tested): board rank and position rank, the gap to the next player at his position, where the mock lands him with the landing line, why the pick sits where it does (record, traded from), and who is next if he's gone. No two picks open the same way.
 - Rounds past the end of the mock are filled from the board in order instead of "No player attached".
+
+## Rookie mock: light roster need (Nov 20, 2026)
+- The league rookie mock is now drafted pick by pick (scouting.ts simulateRookieDraft, tested). Talent decides; a team's thin positions (rosterNeeds, football) add 10% only among the best few players left that are within 12% of the top one. The clear best player always goes (1.01 is never a need pick). When need tips a pick, the note says who was passed and why.

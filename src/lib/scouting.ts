@@ -418,6 +418,40 @@ export interface RookieNoteIn {
   nextSamePos: { name: string; boardRank: number } | null;
   /** The next players in rookie order (who is there if he's gone). */
   fallback: string[];
+  /** Set when the team's roster tipped a close call: the higher-ranked player it passed on. */
+  needOver?: { name: string; pos: string } | null;
+}
+
+/**
+ * Runs a league's rookie draft pick by pick. Talent decides; roster need only breaks
+ * near-ties: a team looks at the best few players left, and a position it is thin at
+ * gets a small lift (10%) among those within 12% of the best. So the clear best player
+ * always goes (1.01 is never a need pick), and in the middle of a round a team short on
+ * backs takes the back over a receiver graded about the same.
+ */
+export function simulateRookieDraft<T extends { id: string; pos: string }>(
+  order: T[],
+  picks: { needs: string[] }[],
+  scoreOf: (r: T) => number,
+): { chosen: T | null; passed: T | null; next: T[] }[] {
+  const left = [...order];
+  return picks.map((pick) => {
+    const best = left[0];
+    if (!best) return { chosen: null, passed: null, next: [] };
+    const top = scoreOf(best);
+    let at = 0, bestW = top * (pick.needs.includes(best.pos) ? 1.1 : 1);
+    // Players without a score (past the end of the mock) go strictly in order.
+    if (top > 0) {
+      left.slice(1, 4).forEach((r, k) => {
+        const s = scoreOf(r);
+        if (s < top * 0.88) return;
+        const w = s * (pick.needs.includes(r.pos) ? 1.1 : 1);
+        if (w > bestW) { bestW = w; at = k + 1; }
+      });
+    }
+    const chosen = left.splice(at, 1)[0]!;
+    return { chosen, passed: at > 0 ? best : null, next: left.slice(0, 2) };
+  });
 }
 
 const POS_WORD: Record<string, string> = { QB: "quarterback", RB: "running back", WR: "receiver", TE: "tight end" };
@@ -494,6 +528,14 @@ export function rookieMockNotes(picks: RookieNoteIn[], ctx: { superflex: boolean
         `Mocked to ${r.nflTeam} at ${r.nflPick}: ${r.landing.toLowerCase()}. ${r.landingLine}`,
         `${r.nflTeam} at pick ${r.nflPick} in this month's mock. ${r.landingLine}`,
         `Pick ${r.nflPick} to ${r.nflTeam} this month. ${r.landingLine}`,
+      ], i));
+    }
+    if (r && p.needOver) {
+      const word = POS_WORD[r.pos] ?? r.pos;
+      lines.push(choose("need", [
+        `${p.needOver.name} (${p.needOver.pos}) grades a touch higher, but it's close and ${p.holder} are thin at ${word}. Roster tips it.`,
+        `A close call with ${p.needOver.name} (${p.needOver.pos}). ${p.holder} need a ${word} more, so ${r.name} gets the nod.`,
+        `On talent alone it's ${p.needOver.name} (${p.needOver.pos}) by a hair. ${p.holder}'s roster is short at ${word}, which swings it.`,
       ], i));
     }
     const whose = p.round === 1 ? "first" : `round-${p.round} pick`;

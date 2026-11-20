@@ -220,13 +220,23 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
   const byPos = new Map<string, { id: string; name: string; rank: number }[]>();
   for (const p of byId.values()) (byPos.get(p.prospect.pos) ?? (byPos.set(p.prospect.pos, []), byPos.get(p.prospect.pos)!)).push({ id: p.prospect.id, name: p.prospect.name, rank: p.prospect.rank });
   for (const list of byPos.values()) list.sort((x, y) => x.rank - y.rank);
+  // Each fantasy team's thin positions (football), so close calls can lean toward need.
+  const needsByTeam = new Map<string, string[]>();
+  if (same && ctx.sport === "nfl") {
+    const all = [...(await (await import("./pro-draft.server")).teamRosters("nfl").catch(() => new Map<string, Incumbent[]>())).values()].flat();
+    const { rosterNeeds } = await import("./scouting");
+    for (const t of ctx.teams) needsByTeam.set(t.id, rosterNeeds(all.filter((pl) => ctx.owners[pl.id] === t.id), ctx.superflex));
+  }
+  const { simulateRookieDraft } = await import("./scouting");
+  const slotted = ctx.picks.filter((p) => p.slot != null).sort((x, y) => x.round - y.round || x.slot! - y.slot!);
+  const sim = simulateRookieDraft(order, slotted.map((p) => ({ needs: needsByTeam.get(p.teamId) ?? [] })), (r) => (ctx.superflex ? r.scoreSf : r.score));
+  const simBy = new Map(slotted.map((p, i) => [p.id, sim[i]!]));
   const rows = ctx.picks.map((p) => {
-    const index = p.slot != null ? (p.round - 1) * teams + p.slot - 1 : null;
-    const r = index != null ? order[index] ?? null : null;
+    const hit = simBy.get(p.id) ?? null;
     const label = p.slot != null ? `${p.round}.${String(p.slot).padStart(2, "0")}` : `R${p.round}`;
-    return { p, index, r, label };
+    return { p, r: hit?.chosen ?? null, passed: hit?.passed ?? null, next: hit?.next ?? [], label };
   });
-  const notes = rookieMockNotes(rows.map(({ p, index, r, label }) => {
+  const notes = rookieMockNotes(rows.map(({ p, r, passed, next: after, label }) => {
     const mp = r ? byId.get(r.id) : undefined;
     const list = mp ? byPos.get(mp.prospect.pos) ?? [] : [];
     const at = mp ? list.findIndex((x) => x.id === mp.prospect.id) : -1;
@@ -236,7 +246,8 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
       record: record.get(p.originalTeamId) ?? null,
       rookie: r && mp ? { name: r.name, pos: r.pos, boardRank: mp.prospect.rank, posRank: at + 1, nflTeam: mp.team.name, nflPick: mp.overall, landing: mp.read.label, landingLine: mp.read.lines[0] ?? "" } : null,
       nextSamePos: next ? { name: next.name, boardRank: next.rank } : null,
-      fallback: index != null ? order.slice(index + 1, index + 3).map((x) => `${x.name} (${x.pos})`) : [],
+      fallback: after.map((x) => `${x.name} (${x.pos})`),
+      needOver: passed ? { name: passed.name, pos: passed.pos } : null,
     };
   }), { superflex: ctx.superflex, seed: `${leagueId}:${edition?.month ?? ""}` });
   const picks = rows.map(({ p, r, label }, i) => ({
