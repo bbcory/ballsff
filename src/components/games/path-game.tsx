@@ -54,7 +54,7 @@ export function PathGame({ index, sport, mode }: { index: PackIndex; sport: Game
   );
 }
 
-function CareerLine({ index, sport, tier, scope, info, onAgain }: { index: PackIndex; sport: GameSport; tier: 0 | 1 | 2; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+export function CareerLine({ index, sport, tier, scope, info, onAgain }: { index: PackIndex; sport: GameSport; tier: 0 | 1 | 2; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
   const puzzle = useMemo(() => makePath(index, info.seed, tier, scope), [index, info.seed, tier, scope]);
   const [guesses, setGuesses] = useSaved<number[]>(info.key, () => []);
   const [shake, setShake] = useState(false);

@@ -50,6 +50,24 @@ export function easternToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 }
 
+/**
+ * Multiplayer races: a game rendered inside a RaceContext sends its finished run to the
+ * room (the server scores it there) instead of the Daily/Unlimited run. `progress` tells
+ * the room how many moves you've made, so your opponent sees you playing (never what you played).
+ */
+export const RaceContext = createContext<{ submit: (sub: Submission) => Promise<void>; progress?: (moves: number) => void } | null>(null);
+
+/** A rough move count from any game's saved state (guesses, calls, filled squares, chain links, tries). */
+export function movesIn(v: unknown): number {
+  if (Array.isArray(v)) return v.filter((x) => x !== -1 && x !== null).length;
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    if (Array.isArray(o["chain"])) return Math.max(0, o["chain"].length - 1);
+    if (Array.isArray(o["tries"]) || Array.isArray(o["placed"])) return (Array.isArray(o["tries"]) ? o["tries"].length * 6 : 0) + (Array.isArray(o["placed"]) ? o["placed"].filter((x) => x !== -1 && x !== null).length : 0);
+  }
+  return 0;
+}
+
 const SAVE = "bb-games-save:";
 
 /** Progress saved on the device for one run (resume after a refresh). */
@@ -63,6 +81,12 @@ export function useSaved<T>(key: string | null, initial: () => T): [T, (v: T | (
       return initial();
     }
   });
+  const race = useContext(RaceContext);
+  const moves = race?.progress ? movesIn(value) : 0;
+  useEffect(() => {
+    if (moves > 0) race?.progress?.(moves);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moves]);
   const keyRef = useRef(key);
   useEffect(() => {
     if (keyRef.current === key) return;
@@ -139,7 +163,7 @@ export function useRun(sport: GameSport, game: GameKey, mode: RunMode, variant: 
  * Multiplayer races: a game rendered inside a RaceContext sends its finished run to the
  * room (the server scores it there) instead of the Daily/Unlimited run.
  */
-export const RaceContext = createContext<{ submit: (sub: Submission) => Promise<void> } | null>(null);
+
 
 export function useSubmit(index: PackIndex, info: RunInfo | null) {
   const qc = useQueryClient();

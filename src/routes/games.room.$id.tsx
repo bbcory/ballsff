@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { joinRoom, raceSubmit, rematchRoom, roomControl, roomQuery, spinMove, type RoomView } from "@/lib/games-rooms.functions";
 import type { PackIndex } from "@/lib/games/pack";
 import { replaySpin, type SpinAction, type SpinResult } from "@/lib/games/spin";
-import { QUICK_WAIT_MS, RACE_LABEL, RACE_LIMIT_MS, SPIN_NUDGE_MS, type RaceEntry, type RaceGame } from "@/lib/games/rooms";
+import { QUICK_WAIT_MS, RACE_LABEL, SERIES_WINS, SPIN_NUDGE_MS, raceLimitMs, type RaceEntry, type RaceGame, type SeriesState } from "@/lib/games/rooms";
 import type { Submission } from "@/lib/games/verify";
 import { GamesShell, PackGate, confetti, sfx } from "@/components/games/kit";
 import { LadderDelta, MatchIntro, TierChip } from "@/components/games/versus";
@@ -19,6 +19,10 @@ import { SpinReveal, SpinTable, seatTone } from "@/components/games/spin-draft";
 import { MysteryCase } from "@/components/games/mystery-game";
 import { FaceOff } from "@/components/games/higher-game";
 import { GridBoard } from "@/components/games/grid-game";
+import { CareerLine } from "@/components/games/path-game";
+import { ChainBoard } from "@/components/games/chain-game";
+import { MatchStage } from "@/components/games/match-game";
+import { RankLadder } from "@/components/games/rank-game";
 
 export const Route = createFileRoute("/games/room/$id")({
   head: () => ({ meta: [{ title: `Game room | ${APP_NAME}` }] }),
@@ -67,7 +71,7 @@ function RoomScreen() {
 function Room({ index, room, userId }: { index: PackIndex; room: RoomView; userId: string }) {
   if (room.status === "expired") return <Closed />;
   if (room.status === "lobby" || room.seat === null) return <Lobby room={room} />;
-  const intro = room.maxPlayers === 2 && room.players.length === 2 && room.status === "active" ? <MatchIntro id={room.id} a={room.players[0]!} b={room.players[1]!} me={room.seat} ghost={Boolean(room.config.ghost)} /> : null;
+  const intro = room.maxPlayers === 2 && room.players.length === 2 && room.status === "active" && !room.config.played ? <MatchIntro id={room.id} a={room.players[0]!} b={room.players[1]!} me={room.seat} ghost={Boolean(room.config.ghost)} /> : null;
   if (room.kind === "spin") return room.status === "done" ? <SpinDone index={index} room={room} /> : <>{intro}<SpinLive index={index} room={room} /></>;
   return <>{intro}<Race index={index} room={room} userId={userId} /></>;
 }
@@ -249,6 +253,18 @@ function Race({ index, room, userId }: { index: PackIndex; room: RoomView; userI
   const [now, setNow] = useState(() => Date.now() + skew);
   useEffect(() => { if (done) return; const t = setInterval(() => setNow(Date.now() + skew), 1000); return () => clearInterval(t); }, [done, skew]);
   const sentRef = useRef(false);
+  // Live progress: each phone tells the room how many moves it has made (never what they were).
+  const [theirMoves, setTheirMoves] = useState(0);
+  const liveRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const live2 = room.players.length === 2 && !ghost;
+  useEffect(() => {
+    if (!live2 || done) return;
+    const ch = supabase.channel(`games-room-live-${room.id}`, { config: { broadcast: { self: false } } })
+      .on("broadcast", { event: "moves" }, (m) => { const p = m.payload as { seat?: number; n?: number }; if (p.seat !== room.seat && typeof p.n === "number") setTheirMoves((x) => Math.max(x, p.n ?? 0)); })
+      .subscribe();
+    liveRef.current = ch;
+    return () => { liveRef.current = null; void supabase.removeChannel(ch); };
+  }, [room.id, room.seat, live2, done]);
   const race = useMemo(() => ({
     submit: async (sub: Submission) => {
       if (sentRef.current) return;
@@ -256,7 +272,34 @@ function Race({ index, room, userId }: { index: PackIndex; room: RoomView; userI
       try { set(await raceSubmit({ data: { id: room.id, submission: sub as unknown as Record<string, unknown> } })); }
       catch (e) { sentRef.current = false; throw e; }
     },
-  }), [room.id, set]);
+    progress: (n: number) => { void liveRef.current?.send({ type: "broadcast", event: "moves", payload: { seat: room.seat, n } }); },
+  }), [room.id, room.seat, set]);
+  const limit = raceLimitMs(room.config);
+  const series = (room.result?.series ?? null) as SeriesState | null;
+  const inSeries = Boolean(room.config.bestOf) && room.players.length === 2 && !ghost;
+  const winsNow: [number, number] = series?.wins ?? room.config.wins ?? [0, 0];
+  const roundNo = (room.config.played ?? 0) + 1;
+  const mySeat = room.seat ?? 0;
+  const rival = room.players[mySeat === 0 ? 1 : 0];
+  // A finished round that isn't the last: show it for a moment, then move both phones to the next board.
+  const navigate = useNavigate();
+  const nextId = done && series && !series.final ? room.rematchId : null;
+  useEffect(() => {
+    if (!nextId) return;
+    const t = setTimeout(() => void navigate({ to: "/games/room/$id", params: { id: nextId }, replace: true }), 2_600);
+    return () => clearTimeout(t);
+  }, [nextId, navigate]);
+  const seriesBar = inSeries ? (
+    <div className="g-panel flex items-center justify-between gap-2 px-3 py-2">
+      <span className="min-w-0 flex-1 truncate text-[13px] font-bold">You</span>
+      <span className="flex items-center gap-1" aria-label={`You ${winsNow[mySeat]}, ${rival?.name ?? "rival"} ${winsNow[mySeat === 0 ? 1 : 0]}`}>
+        {Array.from({ length: SERIES_WINS }, (_, i) => <i key={`m${i}`} className={`h-2.5 w-2.5 rounded-full ${i < winsNow[mySeat] ? "bg-[color:var(--ga)]" : "bg-[color:var(--g-ink)]/15"}`} />)}
+        <span className="mx-1.5 font-display text-lg tabular-nums">{winsNow[mySeat]} – {winsNow[mySeat === 0 ? 1 : 0]}</span>
+        {Array.from({ length: SERIES_WINS }, (_, i) => <i key={`r${i}`} className={`h-2.5 w-2.5 rounded-full ${i < winsNow[mySeat === 0 ? 1 : 0] ? "bg-[color:var(--gb)]" : "bg-[color:var(--g-ink)]/15"}`} />)}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-right text-[13px] font-bold">{rival?.name ?? "Rival"}</span>
+    </div>
+  ) : null;
   const info: RunInfo = useMemo(() => ({ key: `room:${room.id}`, runId: null, seed: room.seed, day: "", mode: "unlimited", done: null, avoid: [] }), [room.id, room.seed]);
   const game = room.config.game ?? "mystery";
   const won = done && room.winnerId === userId;
@@ -269,7 +312,7 @@ function Race({ index, room, userId }: { index: PackIndex; room: RoomView; userI
     <div className="g-panel p-3">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] g-dim">{done ? "Final" : "Finishers"}</p>
-        {!done && !solo && <p className="flex items-center gap-1 text-[12px] font-bold g-dim"><Timer className="h-3.5 w-3.5" /> {fmtMs(now - start)} · closes in {fmtMs(RACE_LIMIT_MS - (now - start))}</p>}
+        {!done && !solo && <p className="flex items-center gap-1 text-[12px] font-bold g-dim"><Timer className="h-3.5 w-3.5" /> {fmtMs(now - start)} · closes in {fmtMs(limit - (now - start))}</p>}
       </div>
       <ul className="space-y-1">
         {(done ? ((room.result?.standings ?? []) as number[]) : room.players.map((_, i) => i)).map((seat, place) => {
@@ -304,26 +347,55 @@ function Race({ index, room, userId }: { index: PackIndex; room: RoomView; userI
       </div>
     );
   }
+  if (done && series && !series.final) {
+    const roundWinner = (room.result?.roundWinner ?? null) as string | null;
+    return (
+      <div className="space-y-3">
+        {seriesBar}
+        <section className="g-panel g-felt p-5 text-center">
+          <p className="g-label">Round {series.played}</p>
+          <p className="mt-2 g-title text-5xl g-chrome g-stamp">{roundWinner === userId ? "Yours" : roundWinner ? `${rival?.name ?? "Rival"}'s` : "Tied"}</p>
+          <p className="mt-2 text-[13px] g-dim">{roundWinner ? "First to two rounds takes the match." : "A tied round is played again."} Next board coming up.</p>
+        </section>
+        {board}
+      </div>
+    );
+  }
   if (done || mine) {
     const mineLadder = ladder?.[userId];
     return (
       <div className="space-y-3">
+        {seriesBar}
         {done && (
           <section className={`g-panel g-felt p-5 text-center ${won ? "g-result-win" : room.winnerId ? "g-result-loss" : ""}`}>
             <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] g-dim">{titleOf(room)}{room.config.ranked ? " · Ranked" : ""}{ghost ? " · vs a posted run" : ""}</p>
             <p className="mt-2 g-title g-title-xl g-chrome g-stamp">{won ? "You win" : room.winnerId ? "You lose" : "Dead heat"}</p>
+            {series && <p className="mt-1 font-display text-2xl tabular-nums">{series.wins[mySeat]} – {series.wins[mySeat === 0 ? 1 : 0]} <span className="text-[12px] font-sans font-bold uppercase tracking-wider g-dim">rounds</span></p>}
             {!won && room.winnerId && <p className="mt-1 text-[13px] g-dim">{room.players.find((p) => p.id === room.winnerId)?.name ?? "Your rival"} took it.</p>}
             {mineLadder && <LadderDelta delta={mineLadder.delta} after={mineLadder.after} tierLabel={mineLadder.tierLabel} tierUp={mineLadder.tierUp} half={ghost} />}
           </section>
         )}
-        {!done && <p className="text-center text-[13px] g-dim">You're in: {mine?.line}. Waiting on the rest.</p>}
+        {!done && <p className="text-center text-[13px] g-dim">You're in: {mine?.line}. {live2 ? `${rival?.name ?? "Your rival"} is still playing${theirMoves ? ` (${theirMoves} move${theirMoves === 1 ? "" : "s"} in)` : ""}. The round closes in ${fmtMs(limit - (now - start))}.` : "Waiting on the rest."}</p>}
         {board}
         {done && <Rematch room={room} />}
       </div>
     );
   }
+  if (now < start) {
+    return (
+      <div className="space-y-3">
+        {seriesBar}
+        <section className="g-panel g-felt p-6 text-center">
+          <p className="g-label">Round {roundNo}</p>
+          <p className="mt-2 font-display text-7xl tabular-nums g-chrome">{Math.max(1, Math.ceil((start - now) / 1000))}</p>
+          <p className="mt-1 text-[13px] g-dim">New board. Same for both of you.</p>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="space-y-3">
+      {seriesBar}
       {ghost && room.seat === 1 && host && (
         <div className="g-panel-2 flex items-center gap-2 p-3 text-[13px]">
           <Ghost className="h-5 w-5 shrink-0 g-accent" />
@@ -332,13 +404,17 @@ function Race({ index, room, userId }: { index: PackIndex; room: RoomView; userI
       )}
       {solo && <p className="g-panel-2 p-3 text-[13px] g-dim">Nobody was waiting, so you go first. The next player faces this exact board and your score.</p>}
       <div className="g-panel flex items-center justify-between p-3">
-        <p className="font-display text-lg">{solo ? "Your run" : ghost ? "Beat the run" : "Same puzzle for everyone"}</p>
-        <p className="flex items-center gap-1 text-[13px] font-bold g-accent"><Timer className="h-4 w-4" /> {fmtMs(now - start)}</p>
+        <p className="min-w-0 font-display text-lg">{solo ? "Your run" : ghost ? "Beat the run" : inSeries ? `Round ${roundNo}` : "Same puzzle for everyone"}{live2 && <span className="ml-2 font-sans text-[12px] font-bold g-dim">{rival?.name ?? "Rival"}: {entries.some((e) => e.by !== room.seat) ? "finished" : theirMoves ? `${theirMoves} move${theirMoves === 1 ? "" : "s"}` : "thinking"}</span>}</p>
+        <p className={`flex shrink-0 items-center gap-1 text-[13px] font-bold ${inSeries && limit - (now - start) < 15_000 ? "g-bad g-flicker" : "g-accent"}`}><Timer className="h-4 w-4" /> {inSeries ? fmtMs(limit - (now - start)) : fmtMs(now - start)}</p>
       </div>
       <RaceContext.Provider value={race}>
         {game === "mystery" && <MysteryCase index={index} sport={room.sport} pool="all" info={info} onAgain={undefined} />}
         {game === "higher" && <FaceOff index={index} sport={room.sport} stat={room.config.stat ?? ""} scope={room.config.scope ?? "all"} info={info} onAgain={undefined} />}
         {game === "grid" && <GridBoard index={index} sport={room.sport} mode="unlimited" scope={room.config.scope ?? "all"} info={info} onAgain={undefined} />}
+        {game === "path" && <CareerLine index={index} sport={room.sport} tier={room.config.tier ?? 1} scope={room.config.scope ?? "all"} info={info} onAgain={undefined} />}
+        {game === "chain" && <ChainBoard index={index} sport={room.sport} timed={false} scope={room.config.scope ?? "all"} info={info} onAgain={undefined} />}
+        {game === "match" && <MatchStage index={index} sport={room.sport} scope={room.config.scope ?? "all"} info={info} onAgain={undefined} />}
+        {game === "rank" && <RankLadder index={index} sport={room.sport} size={room.config.size ?? 5} scope={room.config.scope ?? "all"} info={info} onAgain={undefined} />}
       </RaceContext.Provider>
       {entries.length > 0 && !ghost && board}
     </div>

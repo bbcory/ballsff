@@ -37,13 +37,13 @@ export function MatchGame({ index, sport, mode }: { index: PackIndex; sport: Gam
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <Stage key={info.key} scope={eff} index={index} sport={sport} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <MatchStage key={info.key} scope={eff} index={index} sport={sport} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
 }
 
-function Stage({ index, sport, scope, info, onAgain }: { index: PackIndex; sport: GameSport; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+export function MatchStage({ index, sport, scope, info, onAgain }: { index: PackIndex; sport: GameSport; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
   const puzzle = useMemo(() => makeMatch(index, info.seed, scope), [index, info.seed, scope]);
   const pack = statPacks(sport).find((p) => p.key === puzzle.stat)!;
   const truth = useMemo(() => puzzle.entries.map((_, i) => i).sort((a, b) => (puzzle.entries[b]?.value ?? 0) - (puzzle.entries[a]?.value ?? 0)), [puzzle]);

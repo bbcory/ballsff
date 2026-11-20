@@ -48,7 +48,7 @@ export function ChainGame({ index, sport, mode }: { index: PackIndex; sport: Gam
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <Board key={info.key} index={index} sport={sport} scope={eff} timed={mode === "unlimited" && timed} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <ChainBoard key={info.key} index={index} sport={sport} scope={eff} timed={mode === "unlimited" && timed} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
@@ -65,7 +65,7 @@ function Magnet({ index, p, tone }: { index: PackIndex; p: number; tone: "start"
   );
 }
 
-function Board({ index, sport, timed, scope, info, onAgain }: { index: PackIndex; sport: GameSport; timed: boolean; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+export function ChainBoard({ index, sport, timed, scope, info, onAgain }: { index: PackIndex; sport: GameSport; timed: boolean; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
   const puzzle = useMemo(() => makeChain(index, info.seed, scope), [index, info.seed, scope]);
   const [saved, setSaved] = useSaved<Saved>(info.key, () => ({ chain: [puzzle.from], gaveUp: false, startedAt: Date.now() }));
   const [bad, setBad] = useState(false);

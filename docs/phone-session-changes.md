@@ -1876,3 +1876,9 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 - The 7:50 PM lobby push and payouts run from the every-minute draft-clock job (quick reads only).
 - Needs migration 0270 (trivia_shows, trivia_entries) and the ANTHROPIC_API_KEY secret. Without the key no set is written and the screen says "No show tonight" unless questions are typed in by hand.
 - Terms updated (trivia and ladder payouts), dated November 20, 2026.
+
+## Games upgrade, push 2: live head-to-head (Nov 20, 2026)
+- Live 1v1 races are now a best-of-three of short rounds (90 seconds; Chain 2 minutes, Grid 3). One room per round, linked by rematch_id; the next board is dealt by the server and both phones move to it after the round result. Tied rounds are replayed, five rounds at most. Points and the ladder are settled once, when the series ends. A run played alone or against a posted run is still one round.
+- Career Path, Chain, Stat Match and Blind Rank can now be played 1v1 (they join Mystery Player, Higher or Lower and Grid).
+- During a round you see the other player's move count and when they finish (a realtime broadcast between the two phones; nothing about what they played is sent).
+- Rematches are friendly (not ranked).

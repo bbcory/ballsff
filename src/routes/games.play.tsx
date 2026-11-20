@@ -18,9 +18,13 @@ import { LadderCard } from "@/components/games/versus";
 
 type PlayPick = "spin" | "builder" | RaceGame;
 const PICKS: Array<{ key: PlayPick; label: string; blurb: string; time: string }> = [
-  { key: "mystery", label: "Mystery Player", blurb: "Same hidden player. Fewer guesses wins, then speed.", time: "1 min" },
-  { key: "higher", label: "Higher or Lower", blurb: "Same deck. Longest streak wins, then speed.", time: "1 min" },
+  { key: "mystery", label: "Mystery Player", blurb: "Same hidden player. Fewer guesses wins, then speed.", time: "90 sec" },
+  { key: "higher", label: "Higher or Lower", blurb: "Same deck. Longest streak wins, then speed.", time: "90 sec" },
   { key: "grid", label: "Grid", blurb: "Same grid. Most squares wins, then speed.", time: "3 min" },
+  { key: "path", label: "Career Path", blurb: "Name the player from his teams. Fewer misses wins, then speed.", time: "90 sec" },
+  { key: "rank", label: "Blind Rank", blurb: "Rank five players without seeing who's next. Closest order wins.", time: "90 sec" },
+  { key: "match", label: "Stat Match", blurb: "Match six players to their numbers. Most right wins, then speed.", time: "90 sec" },
+  { key: "chain", label: "Chain", blurb: "Link two players through teammates. Shortest chain wins, then speed.", time: "2 min" },
   { key: "builder", label: "Build-a-Player", blurb: "One wheel, two builders, then a seven-game series.", time: "Turns" },
   { key: "spin", label: "Spin Draft", blurb: "Snake draft off random NFL team-seasons. Stats hidden.", time: "5 min" },
 ];
@@ -68,7 +72,7 @@ function roomLine(r: RoomView, userId: string): MatchLine {
   return {
     key: `r${r.id}`,
     title: `${roomTitle(r)}${rivals.length ? ` · vs ${rivals.slice(0, 3).join(", ")}${rivals.length > 3 ? ` +${rivals.length - 3}` : ""}` : ""}`,
-    sub: posted ? "Waiting for a challenger" : r.maxPlayers === 2 ? `1v1${r.config.ranked ? " · Ranked" : ""}${r.config.ghost ? " · posted run" : ""}` : `${r.players.length}/${r.maxPlayers} players`,
+    sub: posted ? "Waiting for a challenger" : r.maxPlayers === 2 ? `1v1${r.config.bestOf && !r.config.ghost ? " · best of 3" : ""}${r.config.ranked ? " · Ranked" : ""}${r.config.ghost ? " · posted run" : ""}` : `${r.players.length}/${r.maxPlayers} players`,
     label,
     tone,
     rank: r.status === "done" || r.status === "expired" ? 2 : needsMe ? 0 : 1,
@@ -163,7 +167,7 @@ function PlayHub() {
   const rec = rooms.data?.record;
   const list = rooms.data?.rooms ?? [];
   const invites = list.filter((r) => r.seat === null && r.status === "lobby");
-  const lines = [...list.filter((r) => r.seat !== null).map((r) => roomLine(r, user.id)), ...(duels.data?.duels ?? []).map(duelLine)].sort((a, b) => a.rank - b.rank || b.at.localeCompare(a.at));
+  const lines = [...list.filter((r) => r.seat !== null && !(r.status === "done" && r.result?.series && !r.result.series.final)).map((r) => roomLine(r, user.id)), ...(duels.data?.duels ?? []).map(duelLine)].sort((a, b) => a.rank - b.rank || b.at.localeCompare(a.at));
   const open = lines.filter((l) => l.rank < 2);
   const shown = showAll ? lines : [...open, ...lines.filter((l) => l.rank === 2).slice(0, Math.max(0, 3 - open.length))];
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length < size - 1 ? [...c, id] : c));
@@ -244,7 +248,7 @@ function PlayHub() {
             {!duo ? "Play now is 1v1. Set the room back to 2, or invite people below."
               : isBuilder ? `Pairs you with the next player${rankedOpen ? " · Ranked" : ""}. Turns can be taken any time.`
               : pick === "spin" ? `Pairs you with the next player${rankedOpen ? " · Ranked" : ""}.`
-              : `20 seconds to find someone live. If nobody's there you play right away against a posted run, or post yours${rankedOpen ? " · Ranked" : ""}.`}
+              : `Best of three against a live player. If nobody's here in 20 seconds you play one round against a posted run, or post yours${rankedOpen ? " · Ranked" : ""}.`}
           </p>
 
           <div className="mt-3 grid grid-cols-2 gap-2">

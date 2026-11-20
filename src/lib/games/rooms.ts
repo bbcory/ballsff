@@ -2,9 +2,42 @@
  * Multiplayer rooms (pure): race results for head-to-head daily games and the
  * win–loss records shown on Games and profiles. Spin Draft rules live in spin.ts.
  */
-export type RaceGame = "mystery" | "higher" | "grid";
-export const RACE_GAMES: readonly RaceGame[] = ["mystery", "higher", "grid"];
-export const RACE_LABEL: Record<RaceGame, string> = { mystery: "Mystery Player", higher: "Higher or Lower", grid: "Grid" };
+export type RaceGame = "mystery" | "higher" | "grid" | "path" | "chain" | "match" | "rank";
+export const RACE_GAMES: readonly RaceGame[] = ["mystery", "higher", "grid", "path", "chain", "match", "rank"];
+export const RACE_LABEL: Record<RaceGame, string> = { mystery: "Mystery Player", higher: "Higher or Lower", grid: "Grid", path: "Career Path", chain: "Chain", match: "Stat Match", rank: "Blind Rank" };
+/** A live 1v1 race is a best-of-three series of short rounds; this is each game's round clock. */
+export const ROUND_LIMIT_MS: Record<RaceGame, number> = { mystery: 90_000, higher: 90_000, grid: 180_000, path: 90_000, chain: 120_000, match: 90_000, rank: 90_000 };
+export const SERIES_WINS = 2;
+/** Tied rounds are replayed, but a series never runs past this many rounds. */
+export const SERIES_MAX_ROUNDS = 5;
+
+export interface SeriesState {
+  /** Round wins by seat. */
+  wins: [number, number];
+  /** Rounds played, this one included. */
+  played: number;
+  /** The series is decided (or out of rounds). */
+  final: boolean;
+  /** Seat that won the series; null while it runs or when it ends level. */
+  winner: 0 | 1 | null;
+}
+
+/** Fold one finished round into a best-of-three. `roundWinner` is a seat or null for a tied round. */
+export function seriesAfter(before: { wins?: readonly number[] | undefined; played?: number | undefined } | null | undefined, roundWinner: number | null): SeriesState {
+  const wins: [number, number] = [Number(before?.wins?.[0] ?? 0), Number(before?.wins?.[1] ?? 0)];
+  if (roundWinner === 0 || roundWinner === 1) wins[roundWinner]++;
+  const played = Number(before?.played ?? 0) + 1;
+  const decided = wins[0] >= SERIES_WINS || wins[1] >= SERIES_WINS;
+  const final = decided || played >= SERIES_MAX_ROUNDS;
+  const winner = !final || wins[0] === wins[1] ? null : wins[0] > wins[1] ? 0 : 1;
+  return { wins, played, final, winner };
+}
+
+/** How long a race stays open: a short round clock in a series, the long window otherwise. */
+export function raceLimitMs(config: { game?: string | undefined; bestOf?: number | undefined } | null | undefined): number {
+  const g = config?.game as RaceGame | undefined;
+  return config?.bestOf && g && ROUND_LIMIT_MS[g] ? ROUND_LIMIT_MS[g] : RACE_LIMIT_MS;
+}
 /** A race closes this long after it starts; anyone who hasn't finished scores 0. */
 export const RACE_LIMIT_MS = 20 * 60_000;
 /** Play now waits this long for a live opponent before you start on your own. */
@@ -34,6 +67,8 @@ export function raceResult(entries: RaceEntry[], seats: number): RaceResult {
 }
 
 export interface RecordRoom {
+  /** A round inside an unfinished series: not a result on its own. */
+  midSeries?: boolean | undefined;
   players: string[];
   status: string;
   winner: string | null;
@@ -64,7 +99,7 @@ export function gamesRecord(userId: string, rooms: RecordRoom[], duels: Array<{ 
     rivals.set(rival, x);
   };
   for (const room of rooms) {
-    if (room.status !== "done" || !room.players.includes(userId)) continue;
+    if (room.status !== "done" || room.midSeries || !room.players.includes(userId)) continue;
     if (room.players.length === 2) {
       const rival = room.players.find((p) => p !== userId)!;
       const r = room.winner === null ? "T" : room.winner === userId ? "W" : "L";

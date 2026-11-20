@@ -51,13 +51,13 @@ export function RankGame({ index, sport, mode }: { index: PackIndex; sport: Game
         (info.done ? (
           <DoneToday line={info.done.line} onUnlimited={() => switchMode("unlimited")} />
         ) : (
-          <Ladder key={info.key} scope={eff} index={index} sport={sport} size={useSize} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
+          <RankLadder key={info.key} scope={eff} index={index} sport={sport} size={useSize} info={info} onAgain={mode === "unlimited" ? () => setNonce((n) => n + 1) : undefined} />
         ))}
     </div>
   );
 }
 
-function Ladder({ index, sport, size, scope, info, onAgain }: { index: PackIndex; sport: GameSport; size: 5 | 10; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
+export function RankLadder({ index, sport, size, scope, info, onAgain }: { index: PackIndex; sport: GameSport; size: 5 | 10; scope: Scope; info: NonNullable<ReturnType<typeof useRun>["info"]>; onAgain: (() => void) | undefined }) {
   const puzzle = useMemo(() => makeRank(index, info.seed, size, scope), [index, info.seed, size, scope]);
   const pack = statPacks(sport).find((p) => p.key === puzzle.stat)!;
   // slots[rung] = entry index or −1; entries arrive in puzzle order.
