@@ -19,7 +19,7 @@ async function db() {
 }
 
 // v2: editions before the board-rank fix (boards ordered by position rank) are not read.
-const editionKey = (sport: ScoutSport, month: string) => `bbmock:v3:${sport}:${month}`;
+const editionKey = (sport: ScoutSport, month: string) => `bbmock:v4:${sport}:${month}`;
 const memory = new Map<string, MockEdition>();
 const building = new Map<string, Promise<MockEdition | null>>();
 
@@ -71,7 +71,7 @@ async function readEdition(sport: ScoutSport, month: string): Promise<MockEditio
 
 /** Months that have an edition for this sport, newest first. */
 export async function listEditions(sport: ScoutSport): Promise<string[]> {
-  const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v3:${sport}:%`).order("key", { ascending: false }).limit(24);
+  const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v4:${sport}:%`).order("key", { ascending: false }).limit(24);
   return ((data ?? []) as { key: string }[]).map((r) => r.key.split(":")[3] ?? "").filter(Boolean);
 }
 

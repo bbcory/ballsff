@@ -193,3 +193,12 @@ describe("prospect grade", () => {
     expect(prospectGrade(0, 115)).toBeNull();
   });
 });
+
+describe("receiver rooms", () => {
+  const room = (ranks: number[]) => ranks.map((r, i) => ({ id: `w${i}`, name: `WR ${i}`, pos: "WR", posRank: r }));
+  it("treats four solid receivers as a full room even with no star", () => {
+    expect(teamNeeds("nfl", room([28, 37, 46, 55]))["WR"]).toBe(0.35);
+    expect(teamNeeds("nfl", room([4]))["WR"]).toBe(1);
+    expect(teamNeeds("nfl", room([70]))["WR"]).toBe(1.4);
+  });
+});

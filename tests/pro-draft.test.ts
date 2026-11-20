@@ -165,3 +165,17 @@ describe("upcomingDraftYear", () => {
     expect(upcomingDraftYear("mlb", new Date("2027-03-01T12:00:00Z"))).toBe(2027);
   });
 });
+
+describe("receiver landing in a full room", () => {
+  const room = [28, 37, 46, 55].map((r, i) => ({ id: `w${i}`, name: `WR ${i}`, pos: "WR", posRank: r }));
+  const qb = { id: "q", name: "Star Passer", pos: "QB", posRank: 5 };
+  it("grades it a D even with a top quarterback, and names who is ahead", () => {
+    const read = landingRead("nfl", { pos: "WR", overall: 25, round: 1 }, "Green Bay", [...room, qb]);
+    expect(read.grade).toBe("D");
+    expect(read.label).toBe("Deep room");
+    expect(read.lines[0]).toContain("WR 0 (WR28)");
+  });
+  it("drops him in rookie order against the same player with an open job", () => {
+    expect(rookieScore("nfl", "WR", 25, "D", false, 20)).toBeLessThan(rookieScore("nfl", "WR", 25, "B", false, 20) * 0.85);
+  });
+});

@@ -410,15 +410,20 @@ function nflRead(pick: { pos: string; round: number }, team: string, roster: Inc
 
   if (pick.pos === "WR") {
     const starters = at("WR").filter((r) => r.posRank! <= 36);
-    let grade: LandingGrade = starters.length === 0 ? "A" : starters.length === 1 ? "B" : "C";
-    const label = starters.length === 0 ? "Clear path" : starters.length === 1 ? "No. 2 role open" : "Crowded";
+    const room = at("WR").filter((r) => r.posRank! <= 60);
+    // A deep room buries a rookie even when nobody in it is a star: he is the fourth option.
+    const deep = starters.length >= 3 || room.length >= 4;
+    const named = (list: Incumbent[]) => list.map((r) => `${r.name} (${tag(r)})`).join(", ").replace(/, ([^,]*)$/, " and $1");
+    let grade: LandingGrade = deep ? "D" : starters.length === 0 ? (room.length <= 2 ? "A" : "B") : starters.length === 1 ? "B" : "C";
+    const label = deep ? "Deep room" : starters.length === 0 ? "Clear path" : starters.length === 1 ? "No. 2 role open" : "Crowded";
     const lines = [
-      starters.length === 0 ? `No top-36 receiver in ${team}. Targets are there to take.`
+      deep ? `Joins a full room: ${named(room.slice(0, 3))} are already there. He starts behind all of them.`
+        : starters.length === 0 ? `No top-36 receiver in ${team}. Targets are there to take.`
         : starters.length === 1 ? `Lines up next to ${starters[0]!.name} (${tag(starters[0]!)}).`
-        : `Has to pass ${starters.slice(0, 2).map((r) => `${r.name} (${tag(r)})`).join(" and ")} for targets.`,
+        : `Has to pass ${named(starters.slice(0, 2))} for targets.`,
     ];
     if (round >= 4) grade = down(grade);
-    if (qb && qb.posRank! <= 10) { grade = up(grade); lines.push(`Catches passes from ${qb.name} (${tag(qb)}).`); }
+    if (qb && qb.posRank! <= 10) { if (!deep) grade = up(grade); lines.push(`Catches passes from ${qb.name} (${tag(qb)}).`); }
     else if (!qb || qb.posRank! > 26) { grade = down(grade); lines.push(qb ? `Quarterback is a question: ${qb.name} (${tag(qb)}).` : "No settled quarterback to throw him the ball."); }
     else lines.push(`Quarterback: ${qb.name} (${tag(qb)}).`);
     lines.push(capitalLine(round));
@@ -476,7 +481,7 @@ export function landingRead(sport: ProDraftSport, pick: { pos: string; overall: 
 /* ---------------- Dynasty rookie ranking ---------------- */
 
 const CAPITAL_SCALE: Record<ProDraftSport, number> = { nfl: 48, nba: 14, wnba: 6, nhl: 20, mlb: 30 };
-const GRADE_MULT: Record<LandingGrade, number> = { A: 1.12, B: 1, C: 0.9, D: 0.8 };
+const GRADE_MULT: Record<LandingGrade, number> = { A: 1.12, B: 1, C: 0.88, D: 0.72 };
 
 /**
  * How early a player should go in a dynasty rookie draft (higher = earlier):
@@ -497,8 +502,9 @@ export function rookieScore(sport: ProDraftSport, pos: string, overall: number, 
     const top = mocked ? boardRank! : overall;
     if (pos !== "QB" && mult > 0) mult *= top <= 5 ? 1.2 : top <= 12 ? 1.08 : 1;
   }
-  // A mocked landing spot is a guess, so it moves the score less than a real one.
-  const landing = grade ? (mocked ? 1 + (GRADE_MULT[grade] - 1) * 0.4 : GRADE_MULT[grade]) : 1;
+  // A mocked landing spot is a guess, so it moves the score a little less than a real one.
+  // It still has to move it: a receiver mocked into a full room should not go as if the job were open.
+  const landing = grade ? (mocked ? 1 + (GRADE_MULT[grade] - 1) * 0.8 : GRADE_MULT[grade]) : 1;
   return Math.round(capital * mult * landing * 10) / 10;
 }
 

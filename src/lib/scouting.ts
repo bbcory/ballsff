@@ -89,12 +89,15 @@ export function teamNeeds(sport: ScoutSport, roster: Incumbent[]): Record<string
   if (sport !== "nfl") return {};
   const at = (pos: string) => roster.filter((r) => r.pos === pos && r.posRank != null).map((r) => r.posRank!).sort((a, b) => a - b);
   const qb = at("QB")[0] ?? 999, rb = at("RB")[0] ?? 999, te = at("TE")[0] ?? 999;
-  const wr = at("WR").filter((r) => r <= 40).length;
+  // Receivers are judged as a room, not by the best one: four solid ones is a full room
+  // even with no star, and one star alone still leaves a job open next to him.
+  const wrs = at("WR").filter((r) => r <= 60);
+  const wrPts = wrs.reduce((n, r) => n + (r <= 12 ? 3 : r <= 24 ? 2 : r <= 40 ? 1.5 : 1), 0);
   return {
-    QB: qb <= 10 ? 0.3 : qb <= 20 ? 0.8 : 1.6,
-    RB: rb <= 12 ? 0.7 : rb <= 30 ? 1 : 1.5,
-    WR: wr >= 3 ? 0.75 : wr === 2 ? 1 : 1.4,
-    TE: te <= 10 ? 0.5 : te <= 20 ? 1 : 1.3,
+    QB: qb <= 10 ? 0.15 : qb <= 20 ? 0.7 : 1.6,
+    RB: rb <= 8 ? 0.4 : rb <= 16 ? 0.7 : rb <= 30 ? 1 : 1.5,
+    WR: wrPts >= 4 && wrs.length >= 3 ? 0.35 : wrPts >= 3 && wrs.length >= 2 ? 0.7 : wrPts >= 2 ? 1 : 1.4,
+    TE: te <= 8 ? 0.35 : te <= 20 ? 1 : 1.3,
   };
 }
 
