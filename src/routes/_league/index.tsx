@@ -112,14 +112,14 @@ function FootballDashboard() {
   return (
     <div className="desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(0,400px)] desk:items-start desk:gap-5">
       <div className="min-w-0">
+      {/* Your matchup leads. Promos and shortcuts come after it, never above it. */}
       <PinnedNote />
-      <MyDayEntry earned={earned} />
-      <PlayoffLeagueCard leagueId={activeLeagueId} />
       <OffseasonCard />
       <KnockoutHomeCard />
       {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} />}
       {!activeLeague?.isKnockout && <EngineHero />}
       {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
+      <MyDayEntry earned={earned} />
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       {activeLeague?.isDynasty && activeLeagueId && <DraftDeskCard leagueId={activeLeagueId} sport={sport} />}
       {activeLeague?.isDynasty && !isDailySport(sport) && <DynastyHomeCard leagueId={activeLeagueId} />}
@@ -135,6 +135,7 @@ function FootballDashboard() {
         </Deferred>
       )}
 
+      <PlayoffLeagueCard leagueId={activeLeagueId} />
       <PackReadyStrip className="mb-3" />
       <WeekAwardsStrip leagueId={activeLeagueId} />
 
@@ -207,7 +208,6 @@ function PositionRankingsPanel() {
   return (
     <SectionCard
       title="Player rankings"
-      eyebrow="Rest of season · this week"
       icon={Star}
       collapsible
       defaultOpen={false}

@@ -341,7 +341,6 @@ export function EngineLeaguePulse() {
     },
   });
   if (!bundle.data?.league) return null;
-  const mine = games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId);
   const featured = games.find((g) => g.home.id === gotw.data?.homeTeamId) ?? null;
   const leaders = games.flatMap((g) => [g.home, g.away]).sort((a, b) => b.actual - a.actual);
   const leader = leaders[0];
@@ -372,7 +371,6 @@ export function EngineLeaguePulse() {
             </button>
           )}
           {leader && <div className="rounded-lg border border-border bg-surface-2/60 px-3 py-3"><p className="text-[10px] font-bold uppercase text-muted-foreground">Weekly high score</p><p className="mt-1 truncate text-sm font-semibold">{leader.name}</p><p className="num text-lg font-bold text-primary">{fmt(leader.actual)}</p></div>}
-          {mine && ((mine.home.id === myTeamId ? mine.home : mine.away).yetToPlay > 0) && <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-3"><p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-warning"><AlertTriangle className="h-3.5 w-3.5" /> Your lineup</p><p className="mt-1 text-sm">{(mine.home.id === myTeamId ? mine.home : mine.away).yetToPlay} starter(s) still to play.</p></div>}
         </div>
       )}
       {canPick && games.length > 0 && !picking && featured && (
@@ -422,6 +420,15 @@ export function EngineStandings() {
   const isRoto = rotoCats.length > 0;
   const rotoOf = (t: (typeof rows)[number]) => ("roto" in t ? t.roto : undefined) as { points: number; cats: Record<string, { value: string; points: number; rank: number }> } | undefined;
   const [openRoto, setOpenRoto] = useState<string | null>(null);
+  // Home shows the top of the table and the teams around you; the rest is one tap away.
+  const [showAll, setShowAll] = useState(false);
+  const myIndex = rows.findIndex((t) => t.id === myTeamId);
+  const focused = !showAll && !isRoto && rows.length > 7;
+  const shownRows = new Set<number>(
+    focused ? [0, 1, 2, ...(myIndex >= 0 ? [myIndex - 1, myIndex, myIndex + 1] : [3, 4])].filter((i) => i >= 0 && i < rows.length) : rows.map((_, i) => i),
+  );
+  // One "···" where rows are skipped.
+  const gapBefore = new Set<number>([...shownRows].filter((i) => i + 1 < rows.length && !shownRows.has(i + 1)).map((i) => i + 1));
   const odds = usePlayoffOdds(activeLeagueId);
   const oddsById = new Map((odds.data?.teams ?? []).map((t) => [t.id, t.playoffPct]));
   const oddsByName = new Map((odds.data?.teams ?? []).map((t) => [t.name.trim().toLowerCase(), t.playoffPct]));
@@ -477,7 +484,7 @@ export function EngineStandings() {
           )}
           {isRoto && rows.length > 0 && <p className="mb-1 text-[11px] text-muted-foreground">Teams are ranked in each category on season totals; first earns {rows.length} points, last 1. Tap a team for its categories.</p>}
           <ol className="space-y-1">
-            {rows.map((t, i) => (
+            {rows.map((t, i) => !shownRows.has(i) ? (gapBefore.has(i) ? <li key={t.id} aria-hidden className="px-2 text-center text-xs leading-3 text-muted-foreground">···</li> : null) : (
               <li
                 key={t.id}
                 onClick={isRoto ? () => setOpenRoto(openRoto === t.id ? null : t.id) : undefined}
@@ -517,9 +524,16 @@ export function EngineStandings() {
             ))}
           </ol>
           {rows.length > 0 && (
-            <Link to="/standings" className="mt-2 flex min-h-10 items-center justify-center gap-1 rounded-lg border border-border text-[11px] font-semibold uppercase tracking-widest text-primary">
-              Full standings <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="mt-2 flex gap-2">
+              {focused && (
+                <button type="button" onClick={() => setShowAll(true)} className="flex min-h-10 flex-1 items-center justify-center rounded-lg border border-border text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  All {rows.length} teams
+                </button>
+              )}
+              <Link to="/standings" className="flex min-h-10 flex-1 items-center justify-center gap-1 rounded-lg border border-border text-[11px] font-semibold uppercase tracking-widest text-primary">
+                Full standings <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           )}
         </>
       ) : (
@@ -687,7 +701,7 @@ export function EngineMyTeam() {
       weight="quiet"
       action={
         <Link to="/roster" className="text-[11px] font-semibold uppercase tracking-widest text-primary">
-          My team
+          Set lineup
         </Link>
       }
     >

@@ -34,15 +34,15 @@ export function WinBar({
       className="w-full text-left"
     >
       <div className="flex items-end justify-between gap-2">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 basis-0">
           <p className="font-display text-lg leading-none tabular-nums text-primary">{mine}%</p>
           <p className="mt-0.5 truncate text-[10px] uppercase tracking-widest text-muted-foreground">{mineLabel}</p>
         </div>
-        <p className="flex items-center gap-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="flex shrink-0 items-center gap-1 whitespace-nowrap pb-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Win chance
           {onOpenHistory && <LineChart className="h-3 w-3 text-primary" />}
         </p>
-        <div className="min-w-0 text-right">
+        <div className="min-w-0 flex-1 basis-0 text-right">
           <p className="font-display text-lg leading-none tabular-nums text-muted-foreground">{chance.theirs}%</p>
           <p className="mt-0.5 truncate text-[10px] uppercase tracking-widest text-muted-foreground">{themLabel}</p>
         </div>

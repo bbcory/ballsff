@@ -50,14 +50,16 @@ function statusPill(a: ScoreboardSide, b: ScoreboardSide) {
   );
 }
 
-function sideLabel(side: ScoreboardSide) {
-  return side.abbr?.trim() || side.name;
+// Team names everywhere, not abbreviations: auto-made ones ("6", "WRU", "K9") told nobody which team it was.
+/** Leaders only mean something once somebody has scored. */
+function hasPoints(...sides: ScoreboardSide[]) {
+  return sides.some((s) => (s.top ?? []).some((p) => p.points !== 0));
 }
 
 function marginNote(a: ScoreboardSide, b: ScoreboardSide) {
   const chance = winChance(a, b);
   const leader = chance.margin >= 0 ? a : b;
-  return `${leader.abbr?.trim() || leader.name} +${Math.abs(chance.margin).toFixed(1)}`;
+  return `${leader.name} +${Math.abs(chance.margin).toFixed(1)}`;
 }
 
 /** One dot per starter still to play (filled = playing now). */
@@ -216,26 +218,24 @@ export function PinnedMyMatchupCard({
       <div className="mt-2 border-t border-border/60 pt-2">
         <WinBar
           chance={chance}
-          mineLabel={mineSide.abbr || mineSide.name}
-          themLabel={theirSide.abbr || theirSide.name}
+          mineLabel={mineSide.name}
+          themLabel={theirSide.name}
           compact
         />
       </div>
       <MyStakesLine week={game.week} homeId={game.home.id} awayId={game.away.id} myTeamId={myTeamId} />
-      <div className="mt-2 grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-2">
-        <div>
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            {mineSide.abbr || mineSide.name} leaders
-          </p>
-          <StarterRows side={mineSide} />
+      {hasPoints(mineSide, theirSide) && (
+        <div className="mt-2 grid grid-cols-2 gap-3 border-t border-border/60 pt-2">
+          <div className="min-w-0">
+            <p className="mb-1 truncate text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Your leaders</p>
+            <StarterRows side={mineSide} />
+          </div>
+          <div className="min-w-0">
+            <p className="mb-1 truncate text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Their leaders</p>
+            <StarterRows side={theirSide} />
+          </div>
         </div>
-        <div>
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            {theirSide.abbr || theirSide.name} leaders
-          </p>
-          <StarterRows side={theirSide} />
-        </div>
-      </div>
+      )}
       <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border/60 pt-2">
         <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="flex h-9 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">Open matchup</Link>
         <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} hash="talk" className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border text-xs font-semibold"><MessageCircle className="h-3.5 w-3.5" />Talk</Link>
@@ -311,22 +311,24 @@ export function MatchupBroadcastCard({
         <div className="space-y-2 border-t border-border/60 bg-surface/40 px-3 py-2">
           <WinBar
             chance={chance}
-            mineLabel={game.home.abbr || game.home.name}
-            themLabel={game.away.abbr || game.away.name}
+            mineLabel={game.home.name}
+            themLabel={game.away.name}
             compact
           />
-          <div>
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-              {game.home.abbr || game.home.name} leaders
-            </p>
-            <StarterRows side={game.home} />
-          </div>
-          <div>
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-              {game.away.abbr || game.away.name} leaders
-            </p>
-            <StarterRows side={game.away} />
-          </div>
+          {hasPoints(game.home, game.away) ? (
+            <>
+              <div>
+                <p className="mb-1 truncate text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{game.home.name} leaders</p>
+                <StarterRows side={game.home} />
+              </div>
+              <div>
+                <p className="mb-1 truncate text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{game.away.name} leaders</p>
+                <StarterRows side={game.away} />
+              </div>
+            </>
+          ) : (
+            <p className="text-[11px] text-muted-foreground">Leaders show once someone scores.</p>
+          )}
         </div>
       )}
     </div>
@@ -416,7 +418,7 @@ export function StandingsSnapshotCard({
             {row.seed ?? index + 1}
           </span>
           <TeamLogo name={row.name} path={row.logo_url ?? null} size={22} />
-          <span className="min-w-0 flex-1 truncate text-sm">{row.abbr?.trim() || row.name}</span>
+          <span className="min-w-0 flex-1 truncate text-sm">{row.name}</span>
           <ManagerLink teamId={row.id} />
           <span className="num shrink-0 text-xs text-muted-foreground">
             {row.roto ? `${row.roto.points} roto` : `${row.wins}-${row.losses}`}
