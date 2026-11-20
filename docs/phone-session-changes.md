@@ -1909,3 +1909,7 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 - Board import (real-mock.server importFromEspn) now reads prospects six at a time and saves what it has read in lab_cache (`prospect-import:v1:<sport>:<year>`); a run that gets refused or cut short is continued by the next one. The board is saved once 90% of the listed prospects are in.
 - buildEdition imports the board itself when the saved board has fewer than 20 players (it used to rely on a twice-a-day attempt).
 - The reason a mock didn't build is saved (lab_cache `bbmock:why:<sport>`), so any server instance can show it. Site admin sees it in an "Admin only" box on both the Mock tab and the Rookie Mock tab, with a "Build the mock now" button that runs the build and prints what happened.
+
+## Players: search any player and see who has him (Nov 20, 2026)
+- Cory: a league mate spent a minute hunting through rosters to find who has a player; the search only covered available players unless you changed a filter first.
+- Typing two or more letters in the Players search now searches every player, rostered or not, whatever the filter says. Each result shows a tag: the fantasy team that has him ("On your team" for yours), "Free agent" or "On waivers". Rostered players get a button that opens that team's roster. The box has a clear button.

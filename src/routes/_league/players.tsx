@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, RefreshCw, Search, Star, SlidersHorizontal, TrendingUp, ArrowUp, ArrowDown, Clock3 } from 'lucide-react';
+import { Plus, RefreshCw, Search, Star, SlidersHorizontal, TrendingUp, ArrowUp, ArrowDown, Clock3, Users, X } from 'lucide-react';
 import { ClaimSheet, clearsLabel, type ClaimTarget } from '@/components/league/claim-sheet';
 import { SwipeActions } from '@/components/league/swipe-actions';
 import { useServerFn } from '@tanstack/react-start';
@@ -26,7 +26,8 @@ import { LeagueWireStrip, LeagueWireSheet } from "@/components/league/league-wir
 import { haptic } from "@/lib/haptics";
 
 export const Route = createFileRoute('/_league/players')({
-  validateSearch: (s: Record<string, unknown>): { q?: string; wire?: number } => ({
+  validateSearch: (s: Record<string, unknown>): { q?: string; wire?: number; find?: number } => ({
+    ...(s['find'] === 1 || s['find'] === '1' ? { find: 1 } : {}),
     ...(typeof s['q'] === 'string' && s['q'] ? { q: s['q'].slice(0, 60) } : {}),
     ...(s['wire'] === 1 || s['wire'] === '1' ? { wire: 1 } : {}),
   }),
@@ -103,10 +104,13 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   const teamNames = useMemo(() => new Map((bundle.data?.teams ?? []).map(t => [t.id, t.name])), [bundle.data]);
   const movers = risingAvailable(all, ownership);
   const presentPositions = useMemo(() => new Set(all.flatMap(p => p.position.split('/'))), [all]);
+  // Typing a name searches EVERY player, rostered or not: the point is to see who has him.
+  const searching = query.trim().length >= 2;
+  const myTeamId = bundle.data?.myTeamId ?? null;
   const activeCount = Number(status !== 'available') + Number(sort !== 'projection') + Number(health !== 'any') + Number(watchOnly);
   const players = all.filter(p => {
     const injured = Boolean(injuryInfo(p.injury));
-    return (status === 'all' || (status === 'available' ? !p.ownedByTeamId : Boolean(p.ownedByTeamId)))
+    return (searching || status === 'all' || (status === 'available' ? !p.ownedByTeamId : Boolean(p.ownedByTeamId)))
       && (position === 'ALL' || p.position.split('/').includes(position))
       && (!query.trim() || `${p.name} ${p.nflTeam}`.toLowerCase().includes(query.trim().toLowerCase()))
       && (!watchOnly || watchedIds.has(p.id))
@@ -157,8 +161,13 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
             <span className={`font-bold ${POS_TEXT[p.position] ?? ''}`}>{p.position === 'DEF' ? 'D/ST' : p.position}</span>
             <span>{p.nflTeam || 'FA'}</span>
             {p.rank && p.rank < 9999 ? <span className="tabular-nums">· #{p.rank}</span> : null}
-            {p.ownedByTeamId && <span className="truncate">· {teamNames.get(p.ownedByTeamId) ?? 'Rostered'}</span>}
+            {p.ownedByTeamId && !searching && <span className="truncate">· {teamNames.get(p.ownedByTeamId) ?? 'Rostered'}</span>}
           </span>
+          {searching && <span className="mt-1 flex items-center gap-1 text-[11px] font-bold">
+            {p.ownedByTeamId
+              ? <span className={`inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 ${p.ownedByTeamId === myTeamId ? 'bg-primary/15 text-primary' : 'bg-surface-2 text-foreground'}`}><Users className="!h-3 !w-3 shrink-0" /><span className="truncate">{p.ownedByTeamId === myTeamId ? 'On your team' : teamNames.get(p.ownedByTeamId) ?? 'Rostered'}</span></span>
+              : <span className="inline-flex items-center rounded-full bg-success/15 px-2 py-0.5 text-success">{p.waiverUntil ? 'On waivers' : 'Free agent'}</span>}
+          </span>}
           {(entry || (change != null && change !== 0)) && <span className="mt-0.5 flex items-center gap-1.5 text-[10px] tabular-nums text-muted-foreground">
             {entry && <span>{entry.rostered.toFixed(0)}% rostered</span>}
             {change != null && change !== 0 && <span className={`inline-flex items-center rounded px-1 font-bold ${change > 0 ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'}`}>{change > 0 ? <ArrowUp className="!h-2.5 !w-2.5" /> : <ArrowDown className="!h-2.5 !w-2.5" />}{Math.abs(change).toFixed(1)}</span>}
@@ -175,6 +184,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
           <div className="mt-0.5 text-[9px] uppercase tracking-wide text-muted-foreground">{p.played && p.scored != null ? `${Number(p.scored).toFixed(1)} pts` : 'proj'}</div>
         </div>
         <div className="w-9">
+          {p.ownedByTeamId && searching && <Link to="/roster" search={{ team: p.ownedByTeamId } as never} aria-label={`Open ${teamNames.get(p.ownedByTeamId) ?? 'that team'}'s roster`} title="Open that team" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface-2 text-muted-foreground"><Users className="h-4 w-4" /></Link>}
           {!p.ownedByTeamId && (p.played
             ? <span className="grid h-9 w-9 place-items-center text-[8px] font-bold uppercase text-muted-foreground" title={`${p.name} already played this week`}>Done</span>
             : <Button size="icon" className={`h-9 w-9 rounded-full ${p.waiverUntil ? 'bg-warning text-background hover:bg-warning/90' : 'bg-primary text-primary-foreground'}`} title={p.waiverUntil ? `Claim ${p.name}` : `Add ${p.name}`} aria-label={p.waiverUntil ? `Claim ${p.name}` : `Add ${p.name}`} disabled={addingId === p.id || !bundle.data?.myTeamId} onClick={() => addPlayer(p.id, p.name)}><Plus className="h-4 w-4" /></Button>)}
@@ -214,7 +224,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     <PageHeader eyebrow={`${leagueAbbr(sport)} · Pickup board`} title="Players" action={isCommish && sport === 'nfl' ? <Button variant="ghost" size="icon" title="Refresh players" aria-label="Refresh players" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw className={refresh.isPending ? 'animate-spin' : ''} /></Button> : null} />
 
     <div className="sticky top-0 z-20 flex gap-2 bg-background py-3">
-      <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} aria-label="Search players" onChange={e => setQuery(e.target.value)} placeholder="Player or team…" className="h-11 bg-surface-2 pl-9" /></div>
+      <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} aria-label="Search any player" onChange={e => setQuery(e.target.value)} placeholder="Search any player: see who has him" autoFocus={Boolean(search.find)} className="h-11 bg-surface-2 pl-9 pr-9" />{query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center text-muted-foreground"><X className="h-4 w-4" /></button>}</div>
       <Button variant={activeCount ? 'secondary' : 'outline'} className="h-11 px-3" onClick={() => setFiltersOpen(true)}><SlidersHorizontal /> Filters{activeCount > 0 ? ` (${activeCount})` : ''}</Button>
     </div>
     <div role="tablist" aria-label="Position" className="sticky top-[68px] z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-background px-1 pb-2 [scrollbar-width:none]">
@@ -228,7 +238,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
       {movers.map(p => risingRow(p))}
     </section>}
     <div className="flex items-end justify-between gap-2 pb-1 pt-4">
-      <h2 className="text-[12px] font-bold uppercase tracking-wide">{watchOnly ? 'Watchlist' : status === 'available' ? 'Available' : status === 'rostered' ? 'Rostered' : 'All players'} {!pool.isLoading && <span className="ml-1 font-semibold text-muted-foreground">{players.length}</span>}</h2>
+      <h2 className="text-[12px] font-bold uppercase tracking-wide">{searching ? 'Every player' : watchOnly ? 'Watchlist' : status === 'available' ? 'Available' : status === 'rostered' ? 'Rostered' : 'All players'} {!pool.isLoading && <span className="ml-1 font-semibold text-muted-foreground">{players.length}</span>}</h2>
       <span className="text-right text-[10px] leading-tight text-muted-foreground">Sorted by {({ projection: 'projection', rank: 'rank', roster: 'roster %', rising: 'rising' } as Record<string, string>)[sort]}{market.data?.updatedAt ? <><br />ESPN roster % · {new Date(market.data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</> : null}</span>
     </div>
     {pool.data?.feedError && <p className="py-2 text-xs text-muted-foreground">Player feed is stale — last saved data shown.</p>}
