@@ -29,6 +29,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           ]);
           const { refreshPublicLab } = await import("@/lib/public-lab.server");
           const publicLab = await refreshPublicLab().catch(() => null);
+          // Nightly trivia: draft tonight's and tomorrow's question sets for the admin to check.
+          const triviaSets = await import("@/lib/trivia-show.server").then((m) => m.triviaWrite()).catch(() => null);
           // Playoff Leagues: keep the NFL playoff field and the postseason schedule (app weeks 19–22) fresh
           // from Week 17 on. The field stops changing once it's locked after Week 18.
           let playoff: unknown = null;
@@ -51,7 +53,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           // Card Pay morning alert: once a day from 7 AM Eastern (does nothing before then or once sent).
           const { sendCardPayDigest } = await import("@/lib/cards.server");
           const cardPay = await sendCardPayDigest().catch(() => null);
-          return { season: state.season, week: state.week, stats, projections, lineups, tradesExpiring, publicLab, cardPay, playoff };
+          return { season: state.season, week: state.week, stats, projections, lineups, tradesExpiring, publicLab, cardPay, playoff, triviaSets };
         });
 
         if (outcome.skipped) {

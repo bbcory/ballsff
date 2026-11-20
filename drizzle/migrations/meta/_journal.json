@@ -1898,6 +1898,13 @@
       "when": 1795167356416,
       "tag": "0269_games_ladder",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1795167988120,
+      "tag": "0270_trivia_show",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,9 @@ export const Route = createFileRoute("/api/public/hooks/draft-clock")({
           const { sweepDraftSchedules } = await import("@/lib/draft-schedule.server");
           const schedules = await sweepDraftSchedules().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
 
+          // Nightly trivia show: the 7:50 PM push and payouts (quick reads; question writing runs in refresh-reminders).
+          const trivia = await import("@/lib/trivia-show.server").then((m) => m.triviaTick()).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+
           for (const leagueId of await expiredDraftLeagues()) {
             try {
               await sweepExpiredPick(leagueId);
@@ -55,7 +58,7 @@ export const Route = createFileRoute("/api/public/hooks/draft-clock")({
 
           const failed = results.filter((r) => !r.ok);
           if (failed.length) console.error("draft-clock failures", failed);
-          return { swept: results.length, failed: failed.length, schedules };
+          return { swept: results.length, failed: failed.length, schedules, trivia };
         });
         return new Response(
           JSON.stringify({ ok: true, ...(outcome.skipped ? { skipped: "already running" } : outcome.result) }),

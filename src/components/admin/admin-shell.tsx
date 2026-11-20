@@ -31,6 +31,7 @@ export const ADMIN_GROUPS = [
     { to: "/admin/health", label: "Health", hint: "Data feeds and jobs", icon: Activity },
     { to: "/admin/engagement", label: "Engagement", hint: "Usage trends", icon: BarChart3 },
     { to: "/admin/baller", label: "Big Baller", hint: "AI spend and limits", icon: Sparkles },
+    { to: "/admin/trivia" as never, label: "Trivia", hint: "Tonight's questions", icon: Sparkles },
   ] },
 ] as const;
 

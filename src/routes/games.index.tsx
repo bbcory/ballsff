@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { gamesHomeQuery } from "@/lib/games.functions";
 import { DAILY_GAMES, GAME_INFO, GAME_SPORTS, SPORT_GAMES, type GameKey, type GameSport } from "@/lib/games/sports";
 import { GAMES_BADGES, GAMES_UNLOCKS } from "@/lib/games/rewards";
+import { SHOW_MS, TRIVIA, addDays, easternDay, showStartMs } from "@/lib/trivia-show";
 import { GamesShell, SportPills, sfx } from "@/components/games/kit";
 import { GameCover, gameTitle } from "@/components/games/covers";
 import { useGamesSport } from "@/components/games/sport-pref";
@@ -54,6 +55,32 @@ function Countdown() {
   );
 }
 
+/** Tonight's trivia show: a countdown all day, "Live" while it runs. */
+function TriviaCard() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const today = showStartMs(easternDay(now));
+  const start = now > today + SHOW_MS ? showStartMs(addDays(easternDay(now), 1)) : today;
+  const ms = start - now;
+  const live = ms <= 0;
+  const lobby = !live && ms <= TRIVIA.lobbyMs;
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const left = `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  return (
+    <Link to={"/games/trivia" as never} onClick={() => sfx("tap")} className={`g-versus-card g-rise mt-2.5 flex items-center gap-3 p-4 ${live || lobby ? "g-glow" : ""}`}>
+      <span className="min-w-0 flex-1">
+        <span className="g-chip">{live ? "Live now" : lobby ? "Lobby open" : "Every night · 8 PM ET"}</span>
+        <span className="mt-1.5 block g-title text-3xl leading-none g-chrome">Trivia night</span>
+        <span className="mt-1 block text-[12px] leading-snug g-dim">10 questions, 10 seconds each, one miss and you're out. Finish and split {TRIVIA.pool.toLocaleString("en-US")} BB Points.</span>
+      </span>
+      <span className="text-right">
+        <span className="block font-display text-2xl tabular-nums leading-none">{live ? "LIVE" : left}</span>
+        <span className="text-[10px] font-bold uppercase tracking-wider g-dim">{live ? "tap to watch" : "to question 1"}</span>
+      </span>
+    </Link>
+  );
+}
+
 function GamesHome() {
   const { user } = useAuth();
   const [sport, setSport] = useGamesSport();
@@ -90,6 +117,8 @@ function GamesHome() {
         </span>
         {(home.data?.duelsWaiting ?? 0) > 0 ? <span className="g-chip"><Swords className="h-3.5 w-3.5" />{home.data?.duelsWaiting} waiting</span> : <span className="g-btn !min-h-10 px-4 !text-lg">Play</span>}
       </Link>
+
+      <TriviaCard />
 
       {/* Today */}
       <section className="mt-4">

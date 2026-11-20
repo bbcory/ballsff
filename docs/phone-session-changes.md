@@ -1866,3 +1866,13 @@ Plan: Claude doc "BB Sports — Games Upgrade Plan". This push covers build step
 - Ladder (0269 games_ladder; pure games/ladder.ts tested; games-ladder.server.ts): rating per player, tiers Bronze to Eclipse, Eastern-month seasons with a halfway pull-back and a once-only tier payout (5 matches needed). Play now matches are ranked from Level 3 (was Level 10); ghost matches count at half weight; friend challenges and code games are friendly.
 - Pay: a 1v1 win pays 20 (was 15) for the first 5 a day (was 3), at most 2 a day against the same person.
 - Not built yet: best-of-3 short rounds and live opponent progress, the other dailies as 1v1, new games, quests, Knockout Night, the daily trivia show.
+
+## Trivia night (Nov 20, 2026)
+Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade Plan".
+- A live show every night at 8:00 PM Eastern (/games/trivia): 10 multiple-choice questions, 10 seconds each, out on the first miss. Finishers split a fixed 10,000 BB Points pool and also get 1,000 for the ten right answers; anyone knocked out keeps 100 a question. Free, outside the 600-a-day cap.
+- The show runs off the clock (trivia-show.ts phaseAt), so nothing has to advance it. Phones poll getTriviaState; a question's text goes out when its round starts and its answer only after the 10 seconds.
+- Questions: written by Claude (Sonnet), re-checked by a second pass (Haiku), under the Big Baller monthly cap. Tonight's set is drafted from 6 AM, tomorrow's from 9 PM (refresh-reminders job). The admin gets a notice and checks them at Admin → App health → Trivia (/admin/trivia): edit, swap in a spare, approve, rewrite. An unapproved set still runs (Cory's call).
+- After a show the admin can throw out a wrong question; everyone it knocked out is paid as a finisher.
+- The 7:50 PM lobby push and payouts run from the every-minute draft-clock job (quick reads only).
+- Needs migration 0270 (trivia_shows, trivia_entries) and the ANTHROPIC_API_KEY secret. Without the key no set is written and the screen says "No show tonight" unless questions are typed in by hand.
+- Terms updated (trivia and ladder payouts), dated November 20, 2026.

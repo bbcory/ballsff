@@ -1955,6 +1955,18 @@ html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"
 @keyframes g-vs-right { from { transform: translateX(60vw); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes g-vs-out { to { opacity: 0; visibility: hidden; } }
 
+/* Trivia show: answer plates. */
+.g-answer { position: relative; display: flex; align-items: center; gap: .75rem; min-height: 3.6rem; width: 100%; overflow: hidden; padding: .6rem .85rem; border-radius: 1rem; color: var(--g-ink); background: linear-gradient(180deg, oklch(0.28 0.02 150), oklch(0.2 0.015 160)); border: 1px solid oklch(1 0 0 / 0.1); box-shadow: 0 5px 0 oklch(0.1 0.01 165), 0 12px 16px -12px black; transition: transform .09s cubic-bezier(.3,.7,.4,1), box-shadow .09s ease, border-color .15s ease, opacity .2s; }
+.g-answer:not(:disabled):active { transform: translateY(4px); box-shadow: 0 1px 0 oklch(0.1 0.01 165); }
+.g-answer:disabled { opacity: .78; }
+.g-answer.is-mine { opacity: 1; border-color: var(--g-gold); box-shadow: 0 5px 0 oklch(0.3 0.06 75), 0 0 0 1px var(--g-gold); }
+.g-answer.is-right { opacity: 1; border-color: var(--g-good); background: linear-gradient(180deg, color-mix(in oklch, var(--g-good) 38%, oklch(0.2 0.02 160)), color-mix(in oklch, var(--g-good) 22%, oklch(0.16 0.02 160))); box-shadow: 0 5px 0 color-mix(in oklch, var(--g-good) 35%, black), 0 0 26px -6px var(--g-good); }
+.g-answer.is-wrong { opacity: 1; border-color: var(--g-bad); background: linear-gradient(180deg, color-mix(in oklch, var(--g-bad) 34%, oklch(0.2 0.02 160)), color-mix(in oklch, var(--g-bad) 18%, oklch(0.16 0.02 160))); box-shadow: 0 5px 0 color-mix(in oklch, var(--g-bad) 35%, black); }
+.g-answer-letter { position: relative; display: inline-flex; height: 2rem; width: 2rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 999px; font-family: var(--font-display); font-size: 1.15rem; color: var(--games-foreground); background: linear-gradient(180deg, var(--g-gold-hi), var(--g-gold) 55%, var(--g-gold-lo)); }
+.g-answer.is-right .g-answer-letter { background: var(--g-good); }
+.g-answer.is-wrong .g-answer-letter { background: var(--g-bad); color: var(--g-ink); }
+.g-answer-fill { position: absolute; inset: 0 auto 0 0; background: oklch(1 0 0 / 0.07); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+
 /* Motion. */
 @keyframes g-sweep { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(220%) skewX(-18deg); } }
 .g-sweep { position: relative; overflow: hidden; }

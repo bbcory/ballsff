@@ -6,7 +6,8 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
-  "Games has a new look and a new front door: Versus. One screen for every 1v1, Play now always gets you a match, and wins move you up a ladder from Bronze to Eclipse.",
+  "Trivia night: a live sports trivia show every night at 8:00 PM Eastern. 10 questions, 10 seconds each, one miss and you're out. Everyone who gets all 10 splits 10,000 BB Points | /games/trivia",
+  "Games has a new look and a new front door: Versus. One screen for every 1v1, Play now always gets you a match, and wins move you up a ladder from Bronze to Eclipse | /games/play",
   "See any team exactly like your own: use the arrows on My Team (or tap a team in Standings) to flip through every roster, lineup and score in the same view | /roster",
   "BB Mock Draft: our own mock of the next NFL, NBA, NHL and MLB draft, new every month, with a value tag on every pick, a grade for each team's haul, who moved since last month and a rating of the class | /mock-draft-monthly",
   "Scouting for dynasty leagues: a new BB mock draft every month for the NFL, NBA, NHL and MLB, a rating of the incoming class against recent ones, deeper prospect pages with college numbers, and a read on your own team (your picks, thin spots, and whether a worse finish helps this year) | /scouting",
