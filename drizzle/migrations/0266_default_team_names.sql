@@ -16,7 +16,7 @@ AS $$
   END
   FROM (
     SELECT NULLIF(btrim(COALESCE(NULLIF(btrim(p.display_name), ''), p.username)), '') AS n
-    FROM public.profiles p WHERE p.id = _user
+    FROM public.profiles p WHERE p.user_id = _user
   ) x;
 $$;
 REVOKE ALL ON FUNCTION public.default_team_name(uuid) FROM PUBLIC, anon, authenticated;
