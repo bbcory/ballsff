@@ -479,11 +479,23 @@ const GRADE_MULT: Record<LandingGrade, number> = { A: 1.12, B: 1, C: 0.9, D: 0.8
  * draft capital, position (quarterbacks jump in superflex) and landing spot.
  * 0 means he isn't a rookie-draft player (NFL defense and linemen).
  */
-export function rookieScore(sport: ProDraftSport, pos: string, overall: number, grade: LandingGrade | null, superflex: boolean) {
-  const capital = 100 * Math.exp(-(overall - 1) / CAPITAL_SCALE[sport]);
+export function rookieScore(sport: ProDraftSport, pos: string, overall: number, grade: LandingGrade | null, superflex: boolean, boardRank?: number | null) {
+  // Before the draft, talent leads: the board rank counts for more than a mocked slot, which
+  // bends to team needs. After the draft there is no board rank and the real pick stands.
+  const mocked = boardRank != null && boardRank > 0;
+  const slot = mocked ? 0.7 * boardRank! + 0.3 * overall : overall;
+  const capital = 100 * Math.exp(-(slot - 1) / CAPITAL_SCALE[sport]);
   let mult = 1;
-  if (sport === "nfl") mult = pos === "RB" || pos === "WR" ? 1 : pos === "QB" ? (superflex ? 1.2 : 0.62) : pos === "TE" ? 0.72 : 0;
-  return Math.round(capital * mult * (grade ? GRADE_MULT[grade] : 1) * 10) / 10;
+  if (sport === "nfl") {
+    mult = pos === "RB" || pos === "WR" ? 1 : pos === "QB" ? (superflex ? 1.05 : 0.6) : pos === "TE" ? 0.72 : 0;
+    // NFL boards push quarterbacks up; a back, receiver or tight end ranked in the top five of
+    // the whole class is rare and goes first in rookie drafts whoever is picking.
+    const top = mocked ? boardRank! : overall;
+    if (pos !== "QB" && mult > 0) mult *= top <= 5 ? 1.2 : top <= 12 ? 1.08 : 1;
+  }
+  // A mocked landing spot is a guess, so it moves the score less than a real one.
+  const landing = grade ? (mocked ? 1 + (GRADE_MULT[grade] - 1) * 0.4 : GRADE_MULT[grade]) : 1;
+  return Math.round(capital * mult * landing * 10) / 10;
 }
 
 export interface RookieRow {
@@ -513,7 +525,7 @@ export function rookieBoard(d: ProDraft, reads: Record<number, LandingRead>, poo
   }
   const nextOverall = d.currentOverall ?? d.picks.length + 1;
   pool.slice(0, 80).forEach((p, i) => {
-    const score = rookieScore(d.sport, p.pos, nextOverall + i, null, superflex);
+    const score = rookieScore(d.sport, p.pos, nextOverall + i, null, superflex, p.rank);
     if (score > 0) rows.push({ id: p.id, name: p.name, pos: p.pos, school: p.school, headshot: null, overall: null, teamId: null, score, read: null });
   });
   return rows.sort((a, b) => b.score - a.score).slice(0, limit);

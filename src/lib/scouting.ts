@@ -126,7 +126,9 @@ export function buildMock(input: {
     const tau = 1.6 + slot.overall * 0.04;
     let best = 0, bestW = -1;
     left.slice(0, LOOK).forEach((p, i) => {
-      let w = Math.exp(-i / tau) * (needs[p.pos] ?? 1);
+      // Nobody passes on a top-three player over a depth chart: need can only help him.
+      // Quarterbacks are the exception (a team with its starter takes someone else).
+      let w = Math.exp(-i / tau) * (p.rank <= 3 && p.pos !== "QB" ? Math.max(1, needs[p.pos] ?? 1) : needs[p.pos] ?? 1);
       if (sport === "nfl" && SPECIALISTS.has(p.pos)) w *= 0.02;
       if (p.pos === "QB" && tookQb.has(slot.team.code)) w *= 0.1;
       if (w > bestW) { bestW = w; best = i; }
@@ -145,9 +147,9 @@ export function buildMock(input: {
     });
   }
   const rookies: MockRookie[] = picks.flatMap((p) => {
-    const score = rookieScore(sport, p.prospect.pos, p.overall, p.read.grade, false);
+    const score = rookieScore(sport, p.prospect.pos, p.overall, p.read.grade, false, p.prospect.rank);
     if (score <= 0) return [];
-    return [{ id: p.prospect.id, name: p.prospect.name, pos: p.prospect.pos, school: p.prospect.school, overall: p.overall, team: p.team.code, score, scoreSf: rookieScore(sport, p.prospect.pos, p.overall, p.read.grade, true), grade: p.read.grade, label: p.read.label }];
+    return [{ id: p.prospect.id, name: p.prospect.name, pos: p.prospect.pos, school: p.prospect.school, overall: p.overall, team: p.team.code, score, scoreSf: rookieScore(sport, p.prospect.pos, p.overall, p.read.grade, true, p.prospect.rank), grade: p.read.grade, label: p.read.label }];
   }).sort((a, b) => b.score - a.score);
   const before = new Map((input.previous?.picks ?? []).map((p) => [p.prospect.id, p.overall]));
   const moves: MockMove[] = picks.flatMap((p) => {
@@ -397,6 +399,111 @@ export interface LeagueRookieMock {
   month: string | null;
   rule: string;
   picks: LeagueMockPick[];
+}
+
+/* ---------------- Notes on each pick of a league's rookie mock ---------------- */
+
+export interface RookieNoteIn {
+  label: string;
+  round: number;
+  final: boolean;
+  slotKnown: boolean;
+  holder: string;
+  orig: string;
+  traded: boolean;
+  /** "3-7, 10 of 12 in the standings" for the original team, when the season has results. */
+  record: string | null;
+  rookie: { name: string; pos: string; boardRank: number; posRank: number; nflTeam: string; nflPick: number; landing: string; landingLine: string } | null;
+  /** Next player at his position on the board. */
+  nextSamePos: { name: string; boardRank: number } | null;
+  /** The next players in rookie order (who is there if he's gone). */
+  fallback: string[];
+}
+
+const POS_WORD: Record<string, string> = { QB: "quarterback", RB: "running back", WR: "receiver", TE: "tight end" };
+const nth = (n: number) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`; };
+function seedOf(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+/**
+ * Two to four short lines per pick: why this player (from the board: rank, position rank,
+ * the gap to the next player at his position), where the mock lands him and what that
+ * means, why the pick sits where it does, and who is next if he's gone. Every sentence
+ * comes from the facts passed in. No two picks open the same way, and a wording is
+ * reused only when the list is longer than the wordings.
+ */
+export function rookieMockNotes(picks: RookieNoteIn[], ctx: { superflex: boolean; seed: string }): string[][] {
+  const opened = new Set<string>();
+  const used = new Map<string, number>();
+  const choose = (key: string, options: string[], salt: number) => {
+    const start = (seedOf(`${ctx.seed}:${key}:${salt}`) + (used.get(key) ?? 0)) % options.length;
+    used.set(key, (used.get(key) ?? 0) + 1);
+    for (let k = 0; k < options.length; k++) {
+      const text = options[(start + k) % options.length]!;
+      const open = text.split(" ").slice(0, 3).join(" ");
+      if (!opened.has(open)) { opened.add(open); return text; }
+    }
+    return options[start]!;
+  };
+  return picks.map((p, i) => {
+    const lines: string[] = [];
+    const r = p.rookie;
+    if (r) {
+      const word = POS_WORD[r.pos] ?? r.pos;
+      const tag = `${r.pos}${r.posRank}`;
+      const gap = p.nextSamePos ? p.nextSamePos.boardRank - r.boardRank : 0;
+      let head: string;
+      if (r.pos !== "QB" && r.boardRank <= 5) {
+        head = choose("blue", [
+          `${r.name} is the No. ${r.boardRank} player in the whole class. A ${word} that high on an NFL board is rare, and he goes here whatever the roster looks like.`,
+          `No. ${r.boardRank} on the board at ${word}. Whoever holds this pick takes ${r.name} and doesn't look at need.`,
+          `A top-five player in the class who plays ${word}: ${r.name}, No. ${r.boardRank} overall. This is a talent pick, not a need pick.`,
+        ], i);
+      } else if (r.pos === "QB" && ctx.superflex) {
+        head = choose("qbsf", [
+          `Superflex pushes quarterbacks up: ${r.name} is QB${r.posRank} in the class and No. ${r.boardRank} on the board.`,
+          `${r.name}, QB${r.posRank} on the board, goes earlier here than he would in a one-quarterback league.`,
+          `With two quarterback spots to fill, QB${r.posRank} matters: ${r.name} is No. ${r.boardRank} overall.`,
+        ], i);
+      } else if (r.pos === "QB") {
+        head = choose("qb1", [
+          `One quarterback starts in this league, so ${r.name} waits: QB${r.posRank} in the class, No. ${r.boardRank} on the board.`,
+          `${r.name} is No. ${r.boardRank} on the NFL board but only QB${r.posRank} matters so much when each team starts one.`,
+        ], i);
+      } else if (gap >= 10 && p.nextSamePos) {
+        head = choose("gap", [
+          `The next ${word} on the board, ${p.nextSamePos.name}, is ${gap} spots behind ${r.name} (No. ${r.boardRank}). Pass here and the position falls off.`,
+          `${r.name} (${tag}, No. ${r.boardRank}) is ${gap} board spots clear of ${p.nextSamePos.name}, the next ${word}.`,
+          `After ${r.name} there is a ${gap}-spot drop to the next ${word}, ${p.nextSamePos.name}.`,
+        ], i);
+      } else if (r.posRank === 1) {
+        head = choose("first", [
+          `First ${word} off the board: ${r.name}, No. ${r.boardRank} in the class.`,
+          `${r.name} is the top ${word} in the class at No. ${r.boardRank} overall.`,
+        ], i);
+      } else {
+        head = choose("plain", [
+          `${r.name} is ${tag} in the class, No. ${r.boardRank} on the board.`,
+          `The board has ${r.name} at No. ${r.boardRank}, the ${nth(r.posRank)} ${word}.`,
+          `${tag} in this class and No. ${r.boardRank} overall: ${r.name}.`,
+          `At No. ${r.boardRank} on the board, ${r.name} is the ${nth(r.posRank)} ${word} available.`,
+        ], i);
+      }
+      lines.push(head);
+      lines.push(choose("land", [
+        `The mock sends him to ${r.nflTeam} at pick ${r.nflPick}. ${r.landingLine}`,
+        `Mocked to ${r.nflTeam} at ${r.nflPick}: ${r.landing.toLowerCase()}. ${r.landingLine}`,
+        `${r.nflTeam} at pick ${r.nflPick} in this month's mock. ${r.landingLine}`,
+        `Pick ${r.nflPick} to ${r.nflTeam} this month. ${r.landingLine}`,
+      ], i));
+    }
+    const whose = p.round === 1 ? "first" : `round-${p.round} pick`;
+    if (!p.slotKnown) lines.push(`${p.holder}'s slot in round ${p.round} isn't known yet.`);
+    else if (p.final) lines.push(p.traded ? `${p.holder} pick at ${p.label} with ${p.orig}'s ${whose}. The order is set.` : `${p.holder} pick at ${p.label}. The order is set.`);
+    else if (p.traded) lines.push(p.record ? `${p.holder} hold ${p.orig}'s ${whose}. ${p.orig} are ${p.record}, which puts it at ${p.label} for now.` : `${p.holder} hold ${p.orig}'s ${whose}, projected at ${p.label}.`);
+    else lines.push(p.record ? choose("slot", [`${p.orig} are ${p.record}. That puts their ${whose} at ${p.label} today.`, `At ${p.record}, ${p.orig} would pick ${p.label}.`, `${p.label} for now: ${p.orig} are ${p.record}.`], i) : `Projected at ${p.label} from ${p.orig}'s spot in the rookie order.`);
+    if (r && p.fallback.length) lines.push(p.fallback.length > 1 ? choose("next", [`If he's gone: ${p.fallback[0]}, then ${p.fallback[1]}.`, `Next in line here: ${p.fallback[0]} or ${p.fallback[1]}.`, `Without him, it's ${p.fallback[0]} or ${p.fallback[1]}.`], i) : `If he's gone: ${p.fallback[0]}.`);
+    return lines;
+  });
 }
 
 export const monthKey = (now = new Date()) => {

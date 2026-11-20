@@ -18,7 +18,8 @@ async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin as any;
 }
 
-const editionKey = (sport: ScoutSport, month: string) => `bbmock:v1:${sport}:${month}`;
+// v2: editions before the board-rank fix (boards ordered by position rank) are not read.
+const editionKey = (sport: ScoutSport, month: string) => `bbmock:v2:${sport}:${month}`;
 const memory = new Map<string, MockEdition>();
 const building = new Map<string, Promise<MockEdition | null>>();
 
@@ -70,13 +71,20 @@ async function readEdition(sport: ScoutSport, month: string): Promise<MockEditio
 
 /** Months that have an edition for this sport, newest first. */
 export async function listEditions(sport: ScoutSport): Promise<string[]> {
-  const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v1:${sport}:%`).order("key", { ascending: false }).limit(24);
+  const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v2:${sport}:%`).order("key", { ascending: false }).limit(24);
   return ((data ?? []) as { key: string }[]).map((r) => r.key.split(":")[3] ?? "").filter(Boolean);
 }
 
 async function buildEdition(sport: ScoutSport, month: string): Promise<MockEdition | null> {
-  const { getMockSetup } = await import("./real-mock.server");
-  const setup = await getMockSetup(sport);
+  const real = await import("./real-mock.server");
+  const setup = await real.getMockSetup(sport);
+  // A board imported before the rank fix is ordered by position rank. Never publish from it:
+  // re-import first (boards the site admin pasted are left alone).
+  const { data: head } = await (await db()).from("draft_prospects").select("source").eq("sport", sport).eq("draft_year", setup.year).order("rank").limit(1).maybeSingle();
+  if (head?.source === "espn") {
+    const r = await real.importFromEspn(sport, setup.year).catch(() => ({ imported: 0 }));
+    if (!r.imported) return null;
+  }
   const prospects = await scoutBoard(sport, setup.year);
   if (prospects.length < 20 || setup.teams.length < 4) return null;
   const [rosterMap, months, past] = await Promise.all([
@@ -194,31 +202,53 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
   const edition = ctx.dynasty && isScoutSport(ctx.sport) ? await getMockEdition(ctx.sport).catch(() => null) : null;
   const same = Boolean(edition && edition.year === ctx.nextClass);
   const order = same ? [...edition!.rookies].sort((a, b) => (ctx.superflex ? b.scoreSf - a.scoreSf : b.score - a.score)) : [];
-  const picks = ctx.picks.map((p) => {
+  // Later rounds run past the mock: fill them from the board, in board order.
+  const beyond = new Map<string, number>();
+  if (same && isScoutSport(ctx.sport)) {
+    const { FANTASY_POS } = await import("./pro-draft");
+    const fantasy = FANTASY_POS[ctx.sport];
+    const have = new Set(order.map((r) => r.id));
+    for (const b of await scoutBoard(ctx.sport, edition!.year).catch(() => [])) {
+      if (have.has(b.id) || (fantasy && !fantasy.includes(b.pos))) continue;
+      beyond.set(b.id, b.rank);
+      order.push({ id: b.id, name: b.name, pos: b.pos, school: b.school, overall: 0, team: b.school, score: 0, scoreSf: 0, grade: null, label: "Outside the mock" });
+    }
+  }
+  const { rookieMockNotes } = await import("./scouting");
+  const byId = new Map((same ? edition!.picks : []).map((p) => [p.prospect.id, p]));
+  // Rank at his position and the next player there, by board rank, among everyone in the mock.
+  const byPos = new Map<string, { id: string; name: string; rank: number }[]>();
+  for (const p of byId.values()) (byPos.get(p.prospect.pos) ?? (byPos.set(p.prospect.pos, []), byPos.get(p.prospect.pos)!)).push({ id: p.prospect.id, name: p.prospect.name, rank: p.prospect.rank });
+  for (const list of byPos.values()) list.sort((x, y) => x.rank - y.rank);
+  const rows = ctx.picks.map((p) => {
     const index = p.slot != null ? (p.round - 1) * teams + p.slot - 1 : null;
     const r = index != null ? order[index] ?? null : null;
-    const orig = name(p.originalTeamId);
     const label = p.slot != null ? `${p.round}.${String(p.slot).padStart(2, "0")}` : `R${p.round}`;
-    const why: string[] = [];
-    if (p.slot == null) why.push("The slot isn't known yet. It appears once the league has results to order teams by.");
-    else if (p.final) why.push(`The rookie order is set. This is pick ${label}.`);
-    else {
-      why.push(`Projected at ${label}: it follows where ${orig} lands in the rookie order.`);
-      if (rule) why.push(`This league orders rookie picks by: ${rule.toLowerCase()}.`);
-      const rec = record.get(p.originalTeamId);
-      if (rec) why.push(`${orig} is ${rec}.`);
-      why.push("It moves as results come in.");
-    }
-    if (p.originalTeamId !== p.teamId) why.push(`Originally ${orig}'s pick, now held by ${name(p.teamId)}.`);
-    if (r) why.push(`This month's mock has ${r.name} (${r.pos}, ${r.team}) going here: ${r.label.toLowerCase()} landing spot.`);
-    else if (p.slot != null && !same) why.push(`The ${ctx.nextClass ?? "next"} class doesn't have a mock yet, so no player is attached.`);
-    return {
-      pickId: p.id, round: p.round, slot: p.slot, label, final: p.final, teamId: p.teamId, teamName: name(p.teamId), originalTeamName: orig,
-      traded: p.originalTeamId !== p.teamId, mine: p.teamId === ctx.myTeamId,
-      rookie: r ? { name: r.name, pos: r.pos, team: r.team, grade: r.grade, label: r.label } : null,
-      why,
-    };
+    return { p, index, r, label };
   });
+  const notes = rookieMockNotes(rows.map(({ p, index, r, label }) => {
+    const mp = r ? byId.get(r.id) : undefined;
+    const list = mp ? byPos.get(mp.prospect.pos) ?? [] : [];
+    const at = mp ? list.findIndex((x) => x.id === mp.prospect.id) : -1;
+    const next = at >= 0 ? list[at + 1] : undefined;
+    return {
+      label, round: p.round, final: p.final, slotKnown: p.slot != null, holder: name(p.teamId), orig: name(p.originalTeamId), traded: p.originalTeamId !== p.teamId,
+      record: record.get(p.originalTeamId) ?? null,
+      rookie: r && mp ? { name: r.name, pos: r.pos, boardRank: mp.prospect.rank, posRank: at + 1, nflTeam: mp.team.name, nflPick: mp.overall, landing: mp.read.label, landingLine: mp.read.lines[0] ?? "" } : null,
+      nextSamePos: next ? { name: next.name, boardRank: next.rank } : null,
+      fallback: index != null ? order.slice(index + 1, index + 3).map((x) => `${x.name} (${x.pos})`) : [],
+    };
+  }), { superflex: ctx.superflex, seed: `${leagueId}:${edition?.month ?? ""}` });
+  const picks = rows.map(({ p, r, label }, i) => ({
+    pickId: p.id, round: p.round, slot: p.slot, label, final: p.final, teamId: p.teamId, teamName: name(p.teamId), originalTeamName: name(p.originalTeamId),
+    traded: p.originalTeamId !== p.teamId, mine: p.teamId === ctx.myTeamId,
+    rookie: r ? { name: r.name, pos: r.pos, team: r.team, grade: r.grade, label: r.label } : null,
+    why: [
+      ...(r && beyond.has(r.id) ? [`${r.name} (${r.pos}, ${r.school}) is No. ${beyond.get(r.id)} on the board and goes after this month's mock ends, so he has no landing spot yet.`] : []),
+      ...(notes[i] ?? []),
+      ...(!r && p.slot != null && !same ? [`The ${ctx.nextClass ?? "next"} class doesn't have a mock yet, so no player is attached.`] : []),
+    ],
+  }));
   return { leagueId, nextClass: ctx.nextClass, month: same ? edition!.month : null, rule, picks };
 }
 
@@ -254,7 +284,8 @@ export async function scoutingNightly(): Promise<string> {
   const year = draftYear(sport);
   const { data } = await (await db()).from("draft_prospects").select("source, updated_at").eq("sport", sport).eq("draft_year", year).order("rank").limit(1).maybeSingle();
   let imported = "kept";
-  if (!data || (data.source === "espn" && Date.now() - new Date(data.updated_at as string).getTime() > 6 * 86_400_000)) {
+  const imported2 = data?.source === "espn-v2";
+  if (!data || data.source === "espn" || (imported2 && Date.now() - new Date(data.updated_at as string).getTime() > 6 * 86_400_000)) {
     const r = await (await import("./real-mock.server")).importFromEspn(sport, year).catch(() => ({ imported: 0 }));
     imported = `imported ${r.imported}`;
   }

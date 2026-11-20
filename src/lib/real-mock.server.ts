@@ -54,8 +54,7 @@ export async function importFromEspn(sport: MockSport, year: number) {
       const name = String(a.displayName ?? a.fullName ?? "").trim();
       if (!name) return;
       const attrs = (a.attributes ?? []) as { name?: string; value?: unknown; displayValue?: string }[];
-      const rankAttr = attrs.find((x) => /rank/i.test(String(x.name ?? "")) && !/pos/i.test(String(x.name ?? "")));
-      const rank = Number(rankAttr?.value ?? a.rank ?? a.overallRank ?? NaN);
+      const rank = overallRank(a, attrs);
       rows.push({
         name, position: String(a.position?.abbreviation ?? a.position?.name ?? "").toUpperCase().slice(0, 6),
         school: String(a.college?.shortName ?? a.college?.name ?? a.team?.shortDisplayName ?? a.team?.location ?? ""),
@@ -66,8 +65,24 @@ export async function importFromEspn(sport: MockSport, year: number) {
   }
   if (rows.length < 20) return { imported: 0 };
   rows.sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.order - b.order);
-  await saveBoard(sport, year, rows.map((r, i) => ({ rank: i + 1, name: r.name, position: r.position, school: r.school, espn_id: r.espnId || null, info: r.info })), "espn");
+  await saveBoard(sport, year, rows.map((r, i) => ({ rank: i + 1, name: r.name, position: r.position, school: r.school, espn_id: r.espnId || null, info: r.info })), BOARD_SOURCE);
   return { imported: rows.length };
+}
+
+/** Marks boards imported with the overall-rank fix (older "espn" boards were ordered by position rank). */
+export const BOARD_SOURCE = "espn-v2";
+
+/**
+ * A prospect's rank on the whole board. The feed's attribute named "rank" is his rank
+ * at his POSITION (abbreviation "POS RK"); the board rank is the one named "overall".
+ * Reading "rank" put every position's No. 1 at the top of the board (kickers included).
+ */
+export function overallRank(a: any, attrs: { name?: string; abbreviation?: string; displayName?: string; value?: unknown; displayValue?: string }[]): number {
+  const num = (x: { value?: unknown; displayValue?: string } | undefined) => Number(x?.value ?? x?.displayValue ?? NaN);
+  const named = attrs.find((x) => /^overall/i.test(String(x.name ?? ""))) ?? attrs.find((x) => /overall/i.test(`${x.displayName ?? ""} ${x.abbreviation ?? ""}`));
+  const loose = attrs.find((x) => /rank/i.test(String(x.name ?? "")) && !/pos/i.test(`${x.name ?? ""} ${x.abbreviation ?? ""} ${x.displayName ?? ""}`));
+  for (const v of [num(named), Number(a.overallRank ?? NaN), num(loose)]) if (Number.isFinite(v) && v > 0) return v;
+  return NaN;
 }
 
 /**

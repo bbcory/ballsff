@@ -119,3 +119,42 @@ describe("grading the mock", () => {
     expect(["A", "B", "C", "D"]).toContain(hauls[0]!.grade);
   });
 });
+
+describe("rookie order and its notes", () => {
+  it("a top-five receiver goes ahead of the quarterbacks, even in superflex", async () => {
+    const { rookieScore } = await import("../src/lib/pro-draft");
+    const wr = rookieScore("nfl", "WR", 5, "B", true, 2);
+    const qb = rookieScore("nfl", "QB", 1, "A", true, 1);
+    expect(wr).toBeGreaterThan(qb);
+    // Need can't push a top-three player down the mock.
+    const board = prospects().map((p) => (p.id === "p1" ? { ...p, pos: "WR" } : p.id === "p0" ? { ...p, pos: "EDGE" } : p));
+    const m = buildMock({ sport: "nfl", year: 2027, month: "2026-11", builtAt: "x", teams, prospects: board, rosters: new Map(teams.map((t) => [t.code, inc([["WR", 1], ["WR", 2], ["WR", 3], ["QB", 40]])])) })!;
+    expect(m.picks.findIndex((p) => p.prospect.id === "p1")).toBeLessThan(3);
+  });
+  it("notes are specific and never open the same way twice", async () => {
+    const { rookieMockNotes } = await import("../src/lib/scouting");
+    const mk = (i: number, pos: string, boardRank: number, posRank: number) => ({
+      label: `1.${String(i + 1).padStart(2, "0")}`, round: 1, final: false, slotKnown: true, holder: `Team ${i}`, orig: `Team ${i}`, traded: i === 3,
+      record: `${i}-${10 - i}, ${12 - i} of 12 in the standings`,
+      rookie: { name: `Rookie ${i}`, pos, boardRank, posRank, nflTeam: `Club ${i}`, nflPick: boardRank + 1, landing: "Clear path", landingLine: `Line about club ${i}.` },
+      nextSamePos: { name: `Next ${i}`, boardRank: boardRank + (i === 2 ? 14 : 3) }, fallback: [`A${i} (WR)`, `B${i} (RB)`],
+    });
+    const notes = rookieMockNotes([mk(0, "WR", 2, 1), mk(1, "QB", 1, 1), mk(2, "RB", 9, 1), mk(3, "WR", 11, 2), mk(4, "WR", 15, 3), mk(5, "RB", 18, 2), mk(6, "TE", 20, 1), mk(7, "WR", 22, 4)], { superflex: true, seed: "L:2026-11" });
+    expect(notes[0]![0]).toContain("No. 2");
+    expect(notes[0]![0]).toMatch(/need|roster/);
+    expect(notes[1]![0]).toMatch(/uperflex|quarterback/);
+    expect(notes[2]![0]).toContain("14");
+    expect(notes[3]!.join(" ")).toContain("hold Team 3's first");
+    const heads = notes.map((n) => n[0]!);
+    expect(new Set(heads.map((h) => h.split(" ").slice(0, 3).join(" "))).size).toBe(heads.length);
+    expect(new Set(notes.map((n) => n[1]!.split(" ").slice(0, 2).join(" "))).size).toBeGreaterThan(2);
+    expect(notes.every((n) => n.length >= 3)).toBe(true);
+  });
+  it("reads the overall rank, not the position rank", async () => {
+    const { overallRank } = await import("../src/lib/real-mock.server");
+    const attrs = [{ name: "rank", abbreviation: "POS RK", displayName: "Rank", displayValue: "1" }, { name: "overall", displayValue: "37" }, { name: "grade", displayValue: "88" }];
+    expect(overallRank({}, attrs)).toBe(37);
+    expect(overallRank({}, [{ name: "rank", abbreviation: "POS RK", displayValue: "1" }])).toBeNaN();
+    expect(overallRank({}, [{ name: "rank", abbreviation: "RK", displayValue: "4" }])).toBe(4);
+  });
+});
