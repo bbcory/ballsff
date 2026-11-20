@@ -260,7 +260,7 @@ function Race({ index, room, userId }: { index: PackIndex; room: RoomView; userI
   useEffect(() => {
     if (!live2 || done) return;
     const ch = supabase.channel(`games-room-live-${room.id}`, { config: { broadcast: { self: false } } })
-      .on("broadcast", { event: "moves" }, (m) => { const p = m.payload as { seat?: number; n?: number }; if (p.seat !== room.seat && typeof p.n === "number") setTheirMoves((x) => Math.max(x, p.n ?? 0)); })
+      .on("broadcast", { event: "moves" }, (m) => { const p = m["payload"] as { seat?: number; n?: number }; if (p.seat !== room.seat && typeof p.n === "number") setTheirMoves((x) => Math.max(x, p.n ?? 0)); })
       .subscribe();
     liveRef.current = ch;
     return () => { liveRef.current = null; void supabase.removeChannel(ch); };
@@ -281,6 +281,8 @@ function Race({ index, room, userId }: { index: PackIndex; room: RoomView; userI
   const roundNo = (room.config.played ?? 0) + 1;
   const mySeat = room.seat ?? 0;
   const rival = room.players[mySeat === 0 ? 1 : 0];
+  const myWins = winsNow[mySeat] ?? 0;
+  const theirWins = winsNow[mySeat === 0 ? 1 : 0] ?? 0;
   // A finished round that isn't the last: show it for a moment, then move both phones to the next board.
   const navigate = useNavigate();
   const nextId = done && series && !series.final ? room.rematchId : null;
@@ -292,10 +294,10 @@ function Race({ index, room, userId }: { index: PackIndex; room: RoomView; userI
   const seriesBar = inSeries ? (
     <div className="g-panel flex items-center justify-between gap-2 px-3 py-2">
       <span className="min-w-0 flex-1 truncate text-[13px] font-bold">You</span>
-      <span className="flex items-center gap-1" aria-label={`You ${winsNow[mySeat]}, ${rival?.name ?? "rival"} ${winsNow[mySeat === 0 ? 1 : 0]}`}>
-        {Array.from({ length: SERIES_WINS }, (_, i) => <i key={`m${i}`} className={`h-2.5 w-2.5 rounded-full ${i < winsNow[mySeat] ? "bg-[color:var(--ga)]" : "bg-[color:var(--g-ink)]/15"}`} />)}
-        <span className="mx-1.5 font-display text-lg tabular-nums">{winsNow[mySeat]} – {winsNow[mySeat === 0 ? 1 : 0]}</span>
-        {Array.from({ length: SERIES_WINS }, (_, i) => <i key={`r${i}`} className={`h-2.5 w-2.5 rounded-full ${i < winsNow[mySeat === 0 ? 1 : 0] ? "bg-[color:var(--gb)]" : "bg-[color:var(--g-ink)]/15"}`} />)}
+      <span className="flex items-center gap-1" aria-label={`You ${myWins}, ${rival?.name ?? "rival"} ${theirWins}`}>
+        {Array.from({ length: SERIES_WINS }, (_, i) => <i key={`m${i}`} className={`h-2.5 w-2.5 rounded-full ${i < myWins ? "bg-[color:var(--ga)]" : "bg-[color:var(--g-ink)]/15"}`} />)}
+        <span className="mx-1.5 font-display text-lg tabular-nums">{myWins} – {theirWins}</span>
+        {Array.from({ length: SERIES_WINS }, (_, i) => <i key={`r${i}`} className={`h-2.5 w-2.5 rounded-full ${i < theirWins ? "bg-[color:var(--gb)]" : "bg-[color:var(--g-ink)]/15"}`} />)}
       </span>
       <span className="min-w-0 flex-1 truncate text-right text-[13px] font-bold">{rival?.name ?? "Rival"}</span>
     </div>
@@ -370,7 +372,7 @@ function Race({ index, room, userId }: { index: PackIndex; room: RoomView; userI
           <section className={`g-panel g-felt p-5 text-center ${won ? "g-result-win" : room.winnerId ? "g-result-loss" : ""}`}>
             <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] g-dim">{titleOf(room)}{room.config.ranked ? " · Ranked" : ""}{ghost ? " · vs a posted run" : ""}</p>
             <p className="mt-2 g-title g-title-xl g-chrome g-stamp">{won ? "You win" : room.winnerId ? "You lose" : "Dead heat"}</p>
-            {series && <p className="mt-1 font-display text-2xl tabular-nums">{series.wins[mySeat]} – {series.wins[mySeat === 0 ? 1 : 0]} <span className="text-[12px] font-sans font-bold uppercase tracking-wider g-dim">rounds</span></p>}
+            {series && <p className="mt-1 font-display text-2xl tabular-nums">{myWins} – {theirWins} <span className="text-[12px] font-sans font-bold uppercase tracking-wider g-dim">rounds</span></p>}
             {!won && room.winnerId && <p className="mt-1 text-[13px] g-dim">{room.players.find((p) => p.id === room.winnerId)?.name ?? "Your rival"} took it.</p>}
             {mineLadder && <LadderDelta delta={mineLadder.delta} after={mineLadder.after} tierLabel={mineLadder.tierLabel} tierUp={mineLadder.tierUp} half={ghost} />}
           </section>
