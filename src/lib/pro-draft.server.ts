@@ -72,10 +72,17 @@ export async function teamRosters(sport: ProDraftSport): Promise<Map<string, Inc
     if (sport === "nfl") {
       const { canonicalTeamCode } = await import("./nfl-team-codes");
       const conn = await db();
-      const [{ data }, market] = await Promise.all([
-        conn.from("nfl_players").select("id, full_name, position, nfl_team").eq("is_fantasy", true).eq("is_active", true).in("position", ["QB", "RB", "WR", "TE"]).limit(3000),
-        (await import("./dynasty.server")).dynastyValueMap().catch(() => new Map<string, { value: number; sf: number }>()),
-      ]);
+      const market = await (await import("./dynasty.server")).dynastyValueMap().catch(() => new Map<string, { value: number; sf: number }>());
+      // Read exactly the players that have a dynasty value, by id and in pages. One wide read of
+      // every active player is cut off at 1,000 rows by the database, which silently dropped
+      // whole backfields (the Lions came back with no running back at all).
+      const ids = [...market.entries()].filter(([, v]) => Number(v.value) > 0).map(([id]) => id);
+      const pages = await Promise.all(
+        Array.from({ length: Math.ceil(ids.length / 300) }, (_, i) => ids.slice(i * 300, i * 300 + 300)).map((part) =>
+          conn.from("nfl_players").select("id, full_name, position, nfl_team").in("id", part).in("position", ["QB", "RB", "WR", "TE"]).limit(300).then((r: { data: unknown[] | null }) => r.data ?? []),
+        ),
+      );
+      const data = pages.flat();
       for (const p of (data ?? []) as any[]) {
         const value = Number(market.get(p.id)?.value ?? 0);
         if (value > 0 && p.nfl_team) rows.push({ id: p.id, name: p.full_name, pos: p.position, team: canonicalTeamCode(p.nfl_team), value });

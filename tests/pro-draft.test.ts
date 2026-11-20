@@ -111,6 +111,10 @@ describe("landingRead", () => {
     expect(line.relevant).toBe(true);
     expect(line.affected.every((a) => a.dir === "up")).toBe(true);
     expect(landingRead("nfl", { pos: "DE", overall: 2, round: 1 }, "Team", []).relevant).toBe(false);
+    // No players read for the team: say so, never "no established back".
+    const blank = landingRead("nfl", { pos: "RB", overall: 27, round: 1 }, "Detroit Lions", []);
+    expect(blank.grade).toBeNull();
+    expect(blank.label).toBe("No read yet");
   });
   it("other sports", () => {
     expect(landingRead("nba", { pos: "G", overall: 2, round: 1 }, "Team", roster([["Big", "C", 3]])).grade).toBe("A");
@@ -130,7 +134,7 @@ describe("dynasty rookie order", () => {
   it("lists drafted players then the board", () => {
     const d = parseDraftFeed(feed(2), "nfl")!;
     const pool = buildPool(d, []);
-    const reads = { 1: landingRead("nfl", { pos: "QB", overall: 1, round: 1 }, "Team", []) };
+    const reads = { 1: landingRead("nfl", { pos: "QB", overall: 1, round: 1 }, "Team", [{ id: "old", name: "Old Passer", pos: "QB", posRank: 30 }]) };
     const rows = rookieBoard(d, reads, pool, true);
     expect(rows[0]).toMatchObject({ name: "Made 1", overall: 1 });
     expect(rows.some((r) => r.overall === null && r.pos === "RB")).toBe(true);

@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ChevronDown, Crown, Flame } from "lucide-react";
 
-import { DraftScene, GradeBadge, Headshot, ReadBlock, SceneTabs } from "@/components/draft-night/parts";
+import { DraftScene, GradeBadge, Headshot, LandingTag, ProspectGradeBadge, ReadBlock, SceneTabs } from "@/components/draft-night/parts";
 import { LoadingLine } from "@/components/loading";
 import { useActiveLeague } from "@/lib/active-league";
 import { useAuth } from "@/lib/auth";
@@ -207,7 +207,7 @@ function MockRow({ p, open, onToggle, mySet, pub }: { p: MockEditionPick; open: 
           <span className="block truncate text-sm font-bold">{p.prospect.name} <span className="font-normal text-muted-foreground">{p.prospect.pos}</span></span>
           <span className="block truncate text-[11px] text-muted-foreground">{p.team.name} · {p.prospect.school}{touchesMe ? " · touches your roster" : ""}</span>
         </span>
-        {pub ? <ValueChip overall={p.overall} rank={p.prospect.rank} /> : p.read.relevant && <GradeBadge grade={p.read.grade} />}
+        {pub ? <ValueChip overall={p.overall} rank={p.prospect.rank} /> : p.read.relevant && <LandingTag grade={p.read.grade} />}
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (
@@ -299,7 +299,7 @@ function RookieMockTab({ leagueId, leagueName, sport }: { leagueId: string; leag
                         {p.fillsNeed && <span className="ml-1.5 rounded-full bg-success/15 px-1.5 py-px text-[9px] font-bold uppercase text-success">Fills a need</span>}
                       </span>
                     </span>
-                    <GradeBadge grade={r?.grade ?? null} />
+                    <ProspectGradeBadge grade={r?.prospectGrade ?? null} />
                     <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
                   </button>
                   {isOpen && (
@@ -319,7 +319,8 @@ function RookieMockTab({ leagueId, leagueName, sport }: { leagueId: string; leag
                           ))}
                         </div>
                       )}
-                      {r?.landing && <p className="rounded-lg border border-border bg-surface p-2 text-[12px] leading-snug"><span className="font-bold">{r.nflTeam ? `With ${r.nflTeam}: ` : "Landing spot: "}</span>{r.landing}</p>}
+                      {r?.prospectGrade && <p className="text-[11px] text-muted-foreground"><span className="font-bold text-foreground">Prospect grade {r.prospectGrade}:</span> the player himself as a rookie pick, from his board rank, projected draft slot and position. Where he lands barely moves it.</p>}
+                      {r?.landing && <p className="rounded-lg border border-border bg-surface p-2 text-[12px] leading-snug"><LandingTag grade={r.grade} className="mr-1.5 align-middle" /><span className="font-bold">{r.nflTeam ? `With ${r.nflTeam}: ` : "Landing spot: "}</span>{r.landing}</p>}
                       <p className="text-[11px] text-muted-foreground">
                         <span className="font-bold text-foreground">{p.mine ? "Your" : `${p.teamName}'s`} thin spots:</span> {p.needs.length ? p.needs.join(", ") : "none stand out"}
                         {p.record ? <> · <span className="font-bold text-foreground">{p.traded ? `${p.originalTeamName} is` : "Record"}</span> {p.record}</> : null}
@@ -532,7 +533,7 @@ function TeamTab({ hub, mine }: { hub: ScoutingHub; mine: ScoutingLeague }) {
                         <span className="rounded border border-border px-1 text-[10px] font-bold text-muted-foreground">{r.pos}</span>
                         <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
                         {mine.needs.includes(r.pos) && <span className="shrink-0 text-[10px] font-bold uppercase text-primary">need</span>}
-                        <GradeBadge grade={r.grade} className="h-5 w-5 rounded-md text-sm" />
+                        <LandingTag grade={r.grade} />
                       </span>
                     )) : <span className="text-muted-foreground">{pk.slot == null ? "Slot not set yet." : sameClass ? "Past the players in this month's mock." : "Lines up once this class's mock is out."}</span>}
                     {!pk.own && <span className="block text-[10px] text-muted-foreground">Acquired in a trade</span>}

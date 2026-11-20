@@ -63,6 +63,23 @@ export function GradeBadge({ grade, className }: { grade: LandingGrade | null; c
   return <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg border font-display text-lg leading-none", GRADE_TONE[grade], className)}>{grade}</span>;
 }
 
+/** A rookie's own grade as a dynasty asset (A+ to D). Different from the landing-spot grade. */
+export function ProspectGradeBadge({ grade, className }: { grade: string | null; className?: string }) {
+  if (!grade) return null;
+  const tone = GRADE_TONE[(grade[0] as LandingGrade) in GRADE_TONE ? (grade[0] as LandingGrade) : "D"];
+  return (
+    <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg border font-display text-lg leading-none", tone, className)} title="Prospect grade" aria-label={`Prospect grade ${grade}`}>
+      {grade}
+    </span>
+  );
+}
+
+/** The landing-spot grade with its name on it, so it's never read as a grade of the player. */
+export function LandingTag({ grade, className }: { grade: LandingGrade | null; className?: string }) {
+  if (!grade) return null;
+  return <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase", GRADE_TONE[grade], className)}>Landing {grade}</span>;
+}
+
 /** The fantasy read on a pick: path lines and the players already there who are affected. */
 export function ReadBlock({ read, mark }: { read: LandingRead; mark?: ((id: string) => string | null) | undefined }) {
   return (

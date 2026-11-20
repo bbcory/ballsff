@@ -180,3 +180,16 @@ describe("rookie draft simulation", () => {
     expect(gap[0]!.chosen!.id).toBe("a");
   });
 });
+
+describe("prospect grade", () => {
+  it("grades the player against the best in the class, not his landing spot", async () => {
+    const { prospectGrade } = await import("@/lib/scouting");
+    expect(prospectGrade(115, 115)).toBe("A+");
+    expect(prospectGrade(90, 115)).toBe("A");
+    expect(prospectGrade(60, 115)).toBe("A-");
+    expect(prospectGrade(36, 115)).toBe("B");
+    expect(prospectGrade(14, 115)).toBe("C");
+    expect(prospectGrade(5, 115)).toBe("D");
+    expect(prospectGrade(0, 115)).toBeNull();
+  });
+});

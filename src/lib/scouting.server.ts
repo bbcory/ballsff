@@ -19,7 +19,7 @@ async function db() {
 }
 
 // v2: editions before the board-rank fix (boards ordered by position rank) are not read.
-const editionKey = (sport: ScoutSport, month: string) => `bbmock:v2:${sport}:${month}`;
+const editionKey = (sport: ScoutSport, month: string) => `bbmock:v3:${sport}:${month}`;
 const memory = new Map<string, MockEdition>();
 const building = new Map<string, Promise<MockEdition | null>>();
 
@@ -71,7 +71,7 @@ async function readEdition(sport: ScoutSport, month: string): Promise<MockEditio
 
 /** Months that have an edition for this sport, newest first. */
 export async function listEditions(sport: ScoutSport): Promise<string[]> {
-  const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v2:${sport}:%`).order("key", { ascending: false }).limit(24);
+  const { data } = await (await db()).from("lab_cache").select("key").like("key", `bbmock:v3:${sport}:%`).order("key", { ascending: false }).limit(24);
   return ((data ?? []) as { key: string }[]).map((r) => r.key.split(":")[3] ?? "").filter(Boolean);
 }
 
@@ -129,6 +129,9 @@ async function buildEdition(sport: ScoutSport, month: string): Promise<MockEditi
     // Past classes only feed the class rating; a slow read just means "no rating yet".
     Promise.all([1, 2, 3, 4].map(async (back) => ({ year: setup.year - back, picks: await within(pastClass(sport, setup.year - back), 6_000, null) }))),
   ]);
+  // Landing reads are written from each team's current players. Without them the mock would
+  // call every depth chart empty, and an edition is kept for good once written: don't write one.
+  if ((sport === "nfl" || sport === "nba") && rosterMap.size < setup.teams.length * 0.8) return stop(`Only ${rosterMap.size} of ${setup.teams.length} teams' current players loaded, so landing reads would be wrong. Try again in a minute.`);
   const canonical = sport === "nfl" ? (await import("./nfl-team-codes")).canonicalTeamCode : (c: string) => c.toUpperCase();
   const teams = setup.teams.map((t) => ({ ...t, code: canonical(t.code) }));
   const prevMonth = months.find((m) => m < month) ?? null;
@@ -289,6 +292,8 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
       needOver: passed ? { name: passed.name, pos: passed.pos } : null,
     };
   }), { superflex: ctx.superflex, seed: `${leagueId}:${edition?.month ?? ""}` });
+  const { prospectGrade } = await import("./scouting");
+  const bestScore = Math.max(0, ...order.map((r) => (ctx.superflex ? r.scoreSf : r.score)));
   const picks = rows.map(({ p, r, label }, i) => ({
     pickId: p.id, round: p.round, slot: p.slot, label, final: p.final, teamId: p.teamId, teamName: name(p.teamId), originalTeamName: name(p.originalTeamId),
     traded: p.originalTeamId !== p.teamId, mine: p.teamId === ctx.myTeamId,
@@ -298,6 +303,7 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
       const at = mp ? (byPos.get(mp.prospect.pos) ?? []).findIndex((x) => x.id === r.id) : -1;
       return {
         name: r.name, pos: r.pos, team: r.team, grade: r.grade, label: r.label,
+        prospectGrade: prospectGrade(ctx.superflex ? r.scoreSf : r.score, bestScore),
         school: r.school || b?.school || "", headshot: mp?.prospect.headshot ?? b?.headshot ?? null, size: mp?.prospect.size ?? b?.size ?? "",
         boardRank: mp?.prospect.rank ?? b?.rank ?? null, posRank: at >= 0 ? at + 1 : null,
         nflPick: mp?.overall ?? null, nflTeam: mp?.team.name ?? null,

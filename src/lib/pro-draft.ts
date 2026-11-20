@@ -459,6 +459,10 @@ function hoopsRead(pick: { pos: string; overall: number }, team: string, roster:
 
 /** What a pick means for fantasy rosters. `roster` is the drafting team's current players. */
 export function landingRead(sport: ProDraftSport, pick: { pos: string; overall: number; round: number }, team: string, roster: Incumbent[]): LandingRead {
+  // No players read for this team means no read at all: never describe an empty depth chart.
+  if (roster.length === 0 && (sport === "nfl" ? ["QB", "RB", "WR", "TE"].includes(pick.pos) : sport === "nba" || sport === "wnba")) {
+    return { relevant: true, grade: null, label: "No read yet", lines: [`${team}'s current players didn't load, so there's no landing read for this pick yet.`], affected: [] };
+  }
   if (sport === "nfl") return nflRead(pick, team, roster);
   if (sport === "nba") return hoopsRead(pick, team, roster, 14);
   if (sport === "wnba") return hoopsRead(pick, team, roster, 4);

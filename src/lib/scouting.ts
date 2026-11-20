@@ -48,6 +48,19 @@ export interface MockEditionPick {
   need?: boolean;
 }
 
+export type ProspectGrade = "A+" | "A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "D";
+
+/**
+ * A rookie's grade as a dynasty asset: his rookie score (board rank, draft capital,
+ * position) against the best score in the class. Talent leads; the landing spot is
+ * only a small part of the score, so the top of the class is an A+ wherever he goes.
+ */
+export function prospectGrade(score: number, best: number): ProspectGrade | null {
+  if (!(score > 0) || !(best > 0)) return null;
+  const r = score / best;
+  return r >= 0.85 ? "A+" : r >= 0.65 ? "A" : r >= 0.5 ? "A-" : r >= 0.4 ? "B+" : r >= 0.3 ? "B" : r >= 0.22 ? "B-" : r >= 0.15 ? "C+" : r >= 0.1 ? "C" : "D";
+}
+
 export interface MockRookie { id: string; name: string; pos: string; school: string; overall: number; team: string; score: number; scoreSf: number; grade: LandingGrade | null; label: string }
 export interface MockMove { id: string; name: string; pos: string; from: number; to: number }
 
@@ -391,7 +404,11 @@ export interface LeagueMockPick {
   traded: boolean;
   mine: boolean;
   rookie: {
-    name: string; pos: string; team: string; grade: LandingGrade | null; label: string;
+    name: string; pos: string; team: string;
+    /** How good his NFL landing spot is for fantasy (A–D). NOT a grade of the player. */
+    grade: LandingGrade | null; label: string;
+    /** The player himself as a rookie-draft asset, A+ to D, from talent and draft capital. Null when he is outside the mock. */
+    prospectGrade: ProspectGrade | null;
     school: string; headshot: string | null; size: string;
     /** Overall board rank and rank at his position among mocked players; null when unknown. */
     boardRank: number | null; posRank: number | null;
