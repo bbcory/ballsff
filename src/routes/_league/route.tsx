@@ -252,6 +252,7 @@ function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onO
           { to: "/dynasty", label: "Rookie Class", icon: Sprout, hint: "Projected draft order and the next class", search: { tab: "rookies" } },
           { to: "/dynasty", label: "My Squad", icon: Users, hint: "Taxi squad and contracts", search: { tab: "squad" } },
           { to: "/dynasty-rankings", label: "Dynasty Ranks", icon: TrendingUp, hint: "Long-term player values" },
+          { to: "/scouting", label: "Rookie Mock", icon: Telescope, hint: "Your league's rookie draft, projected pick by pick", search: { league: koLeague.id, tab: "rookie-mock" } },
           { to: "/scouting", label: "Scouting", icon: Telescope, hint: "Monthly mock draft, class rating, what it means for your team", search: { league: koLeague.id } },
           { to: "/draft-desk", label: "Draft Desk", icon: Tv, hint: "The real draft through your league", search: { league: koLeague.id } },
         ],

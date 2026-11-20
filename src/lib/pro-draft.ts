@@ -205,7 +205,7 @@ export interface DraftLeagueContext {
   /** Rookie class these picks belong to. */
   nextClass: number | null;
   /** Unused rookie picks for the next class, in draft order where known. */
-  picks: { id: string; round: number; slot: number | null; teamId: string; originalTeamId: string }[];
+  picks: { id: string; round: number; slot: number | null; teamId: string; originalTeamId: string; /** The league has set its rookie order (false = projected from standings). */ final: boolean }[];
   /** App player id → fantasy team that has him. */
   owners: Record<string, string>;
   rookieDraftLive: boolean;

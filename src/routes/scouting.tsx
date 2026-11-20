@@ -18,7 +18,8 @@ import { isScoutSport, type ScoutSport } from "@/lib/scouting";
 
 // Path cast: the generated route list picks this file up on the next build.
 export const Route = createFileRoute("/scouting")({
-  validateSearch: (s: Record<string, unknown>): { sport?: ScoutSport; league?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { sport?: ScoutSport; league?: string; tab?: "rookie-mock" } => ({
+    ...(s["tab"] === "rookie-mock" ? { tab: "rookie-mock" as const } : {}),
     ...(isScoutSport(s["sport"]) ? { sport: s["sport"] } : {}),
     ...(typeof s["league"] === "string" && /^[0-9a-f-]{36}$/i.test(s["league"]) ? { league: s["league"] } : {}),
   }),

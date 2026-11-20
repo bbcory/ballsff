@@ -13,12 +13,12 @@ import { useActiveLeague } from "@/lib/active-league";
 import { useAuth } from "@/lib/auth";
 import { PRO_DRAFT_LABEL, rookieSlotLabel } from "@/lib/pro-draft";
 import { COLLEGE_SPORT, isScoutSport, MOCK_ROUNDS, monthLabel, SCOUT_SPORTS, type MockEdition, type MockEditionPick, type MockRookie, type ScoutingHub, type ScoutingLeague, type ScoutProspect, type ScoutSport, pickValue, teamHauls, type ValueTag } from "@/lib/scouting";
-import { prospectProfileQuery, scoutingHubQuery, scoutingLeagueQuery } from "@/lib/scouting.functions";
+import { leagueRookieMockQuery, prospectProfileQuery, scoutingHubQuery, scoutingLeagueQuery } from "@/lib/scouting.functions";
 import { cn } from "@/lib/utils";
 
-const DYNASTY_TABS = ["Mock", "Board", "Class", "My team"] as const;
+const DYNASTY_TABS = ["Rookie mock", "Mock", "Board", "Class", "My team"] as const;
 const PUBLIC_TABS = ["Mock", "Teams", "Board", "Class"] as const;
-type Tab = "Mock" | "Teams" | "Board" | "Class" | "My team";
+type Tab = "Rookie mock" | "Mock" | "Teams" | "Board" | "Class" | "My team";
 export type ScoutingMode = "dynasty" | "public";
 
 function Note({ children }: { children: ReactNode }) {
@@ -33,7 +33,7 @@ function Note({ children }: { children: ReactNode }) {
 export function ScoutingScreen({ mode }: { mode: ScoutingMode }) {
   const pub = mode === "public";
   const path = pub ? "/mock-draft-monthly" : "/scouting";
-  const search = useSearch({ strict: false }) as { sport?: string; league?: string };
+  const search = useSearch({ strict: false }) as { sport?: string; league?: string; tab?: string };
   const navigate = useNavigate();
   const { user } = useAuth();
   const { activeLeagueId, leagues } = useActiveLeague();
@@ -41,7 +41,7 @@ export function ScoutingScreen({ mode }: { mode: ScoutingMode }) {
   const leagueSport = league?.sport;
   const sport: ScoutSport = isScoutSport(search.sport) ? search.sport : isScoutSport(leagueSport) ? leagueSport : "nfl";
   const [month, setMonth] = useState<string | undefined>(undefined);
-  const [tab, setTab] = useState<Tab>("Mock");
+  const [tab, setTab] = useState<Tab>(!pub && search.tab === "rookie-mock" ? "Rookie mock" : "Mock");
   const hubQ = useQuery(scoutingHubQuery(sport, month));
   const lens = league && league.isDynasty && league.sport === sport ? league : null;
   const leagueQ = useQuery({ ...scoutingLeagueQuery(lens?.id ?? ""), enabled: Boolean(user && lens && !pub) });
@@ -76,6 +76,11 @@ export function ScoutingScreen({ mode }: { mode: ScoutingMode }) {
       {hubQ.error && <Note>{(hubQ.error as Error).message}</Note>}
       {hub && tab === "Mock" && <MockTab hub={hub} month={month} setMonth={setMonth} mine={pub ? null : mine} pub={pub} />}
       {hub && tab === "Teams" && <HaulsTab hub={hub} />}
+      {tab === "Rookie mock" && (
+        !user ? <Note>Sign in to see your league's rookie mock. <Link to="/login" className="font-semibold text-primary">Sign in</Link></Note>
+          : !lens ? <Note>The rookie mock is for dynasty leagues in this sport.</Note>
+          : <RookieMockTab leagueId={lens.id} leagueName={lens.name} />
+      )}
       {hub && tab === "Board" && <BoardTab hub={hub} mine={pub ? null : mine} />}
       {hub && tab === "Class" && <ClassTab hub={hub} />}
       {hub && tab === "My team" && (
@@ -214,6 +219,50 @@ function HaulsTab({ hub }: { hub: ScoutingHub }) {
             ))}
           </div>
         </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- The league's own rookie draft, projected ---------------- */
+
+function RookieMockTab({ leagueId, leagueName }: { leagueId: string; leagueName: string }) {
+  const q = useQuery(leagueRookieMockQuery(leagueId));
+  const [open, setOpen] = useState<string | null>(null);
+  const data = q.data ?? null;
+  if (q.isLoading) return <LoadingLine className="text-sm text-muted-foreground">Lining up your league's picks…</LoadingLine>;
+  if (!data) return <Note>{(q.error as Error | null)?.message ?? "Couldn't load the rookie mock."}</Note>;
+  if (!data.picks.length) return <Note>{leagueName} has no rookie picks for the next class yet.</Note>;
+  const rounds = [...new Set(data.picks.map((p) => p.round))];
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="font-display text-2xl uppercase leading-none">{leagueName} rookie draft{data.nextClass ? ` · ${data.nextClass}` : ""}</p>
+        <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+          {data.month ? `Players from the ${monthLabel(data.month)} mock.` : "This class has no mock yet, so picks show without players."}{" "}
+          {data.picks.some((p) => !p.final && p.slot != null) ? `Slots marked ~ are projected${data.rule ? ` (${data.rule.toLowerCase()})` : ""} and move with results.` : ""}
+        </p>
+      </div>
+      {rounds.map((round) => (
+        <section key={round}>
+          <p className="dn-stencil mb-1.5 text-muted-foreground">Round {round}</p>
+          <div className="dn-desk overflow-hidden">
+            {data.picks.filter((p) => p.round === round).map((p) => (
+              <div key={p.pickId} className={cn("border-b border-border/70 last:border-b-0", p.mine && "bg-primary/10")}>
+                <button type="button" onClick={() => setOpen(open === p.pickId ? null : p.pickId)} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left">
+                  <span className="w-12 shrink-0 font-mono text-[13px] font-bold text-primary">{p.slot != null ? `${p.final ? "" : "~"}${p.label}` : p.label}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold">{p.rookie ? <>{p.rookie.name} <span className="font-normal text-muted-foreground">{p.rookie.pos} · {p.rookie.team}</span></> : <span className="font-normal text-muted-foreground">No player attached yet</span>}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{p.mine ? "Your pick" : p.teamName}{p.traded ? ` · from ${p.originalTeamName}` : ""}</span>
+                  </span>
+                  <GradeBadge grade={p.rookie?.grade ?? null} />
+                  <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open === p.pickId && "rotate-180")} />
+                </button>
+                {open === p.pickId && <ul className="space-y-1 px-3 pb-3 text-[12px] leading-snug text-muted-foreground">{p.why.map((w) => <li key={w}>{w}</li>)}</ul>}
+              </div>
+            ))}
+          </div>
+        </section>
       ))}
     </div>
   );

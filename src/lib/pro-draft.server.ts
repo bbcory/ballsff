@@ -222,7 +222,7 @@ export async function draftLeagueContext(leagueId: string, userId: string): Prom
     nextClass = nextClass ?? (open.length ? Math.min(...open.map((a) => a.season)) : null);
     picks = open
       .filter((a) => a.season === nextClass)
-      .map((a) => ({ id: a.id, round: a.round, slot: a.slot ?? a.projectedSlot ?? null, teamId: a.currentTeamId, originalTeamId: a.originalTeamId }))
+      .map((a) => ({ id: a.id, round: a.round, slot: a.slot ?? a.projectedSlot ?? null, teamId: a.currentTeamId, originalTeamId: a.originalTeamId, final: a.slot != null }))
       .sort((a, b) => a.round - b.round || (a.slot ?? 99) - (b.slot ?? 99));
   }
   return {

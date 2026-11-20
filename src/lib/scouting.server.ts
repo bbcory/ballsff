@@ -10,7 +10,7 @@
 import type { Incumbent } from "./pro-draft";
 import {
   buildMock, COLLEGE_SPORT, monthKey, rateClass, rosterNeeds, tankRead,
-  type ClassPick, type MockEdition, type ProspectProfile, type ScoutingHub, type ScoutingLeague, type ScoutProspect, type ScoutSport, type TankRead,
+  type ClassPick, type LeagueRookieMock, type MockEdition, type ProspectProfile, type ScoutingHub, type ScoutingLeague, type ScoutProspect, type ScoutSport, type TankRead,
 } from "./scouting";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -165,6 +165,61 @@ export async function scoutingLeague(leagueId: string, userId: string): Promise<
     nextClass: ctx.nextClass, nowRank: row?.nowRank ?? null, futureRank: row?.futureRank ?? null, window: row?.window ?? null,
     picks: myPicks, needs, mine, tank,
   };
+}
+
+/**
+ * The league's rookie draft as it projects today: each next-class pick in order,
+ * the team holding it and the rookie this month's mock puts there. Caller checks membership.
+ */
+export async function leagueRookieMock(leagueId: string, userId: string): Promise<LeagueRookieMock> {
+  const { draftLeagueContext } = await import("./pro-draft.server");
+  const { isScoutSport } = await import("./scouting");
+  const { isDailySport } = await import("./fantasy-sports");
+  const ctx = await draftLeagueContext(leagueId, userId);
+  const teams = Math.max(2, ctx.teams.length);
+  const name = (id: string) => ctx.teams.find((t) => t.id === id)?.name ?? "Team";
+  const daily = isDailySport(ctx.sport);
+  let rule = "";
+  const record = new Map<string, string>();
+  if (ctx.dynasty && !daily) {
+    const conn = await db();
+    const { data: s } = await conn.from("league_settings").select("dynasty_json").eq("league_id", leagueId).maybeSingle();
+    const { clampDynasty, normalizeDynasty, ORDER_RULE_LABELS } = await import("./dynasty");
+    rule = ORDER_RULE_LABELS[clampDynasty(normalizeDynasty(s?.dynasty_json)).orderRule] ?? "";
+    const st = await (await import("./lineup.server")).getStandings(leagueId).catch(() => null);
+    ((st?.standings ?? []) as { id: string; wins: number; losses: number; ties: number }[]).forEach((t, i) => {
+      if (t.wins + t.losses + t.ties > 0) record.set(t.id, `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}, ${i + 1} of ${teams} in the standings`);
+    });
+  }
+  const edition = ctx.dynasty && isScoutSport(ctx.sport) ? await getMockEdition(ctx.sport).catch(() => null) : null;
+  const same = Boolean(edition && edition.year === ctx.nextClass);
+  const order = same ? [...edition!.rookies].sort((a, b) => (ctx.superflex ? b.scoreSf - a.scoreSf : b.score - a.score)) : [];
+  const picks = ctx.picks.map((p) => {
+    const index = p.slot != null ? (p.round - 1) * teams + p.slot - 1 : null;
+    const r = index != null ? order[index] ?? null : null;
+    const orig = name(p.originalTeamId);
+    const label = p.slot != null ? `${p.round}.${String(p.slot).padStart(2, "0")}` : `R${p.round}`;
+    const why: string[] = [];
+    if (p.slot == null) why.push("The slot isn't known yet. It appears once the league has results to order teams by.");
+    else if (p.final) why.push(`The rookie order is set. This is pick ${label}.`);
+    else {
+      why.push(`Projected at ${label}: it follows where ${orig} lands in the rookie order.`);
+      if (rule) why.push(`This league orders rookie picks by: ${rule.toLowerCase()}.`);
+      const rec = record.get(p.originalTeamId);
+      if (rec) why.push(`${orig} is ${rec}.`);
+      why.push("It moves as results come in.");
+    }
+    if (p.originalTeamId !== p.teamId) why.push(`Originally ${orig}'s pick, now held by ${name(p.teamId)}.`);
+    if (r) why.push(`This month's mock has ${r.name} (${r.pos}, ${r.team}) going here: ${r.label.toLowerCase()} landing spot.`);
+    else if (p.slot != null && !same) why.push(`The ${ctx.nextClass ?? "next"} class doesn't have a mock yet, so no player is attached.`);
+    return {
+      pickId: p.id, round: p.round, slot: p.slot, label, final: p.final, teamId: p.teamId, teamName: name(p.teamId), originalTeamName: orig,
+      traded: p.originalTeamId !== p.teamId, mine: p.teamId === ctx.myTeamId,
+      rookie: r ? { name: r.name, pos: r.pos, team: r.team, grade: r.grade, label: r.label } : null,
+      why,
+    };
+  });
+  return { leagueId, nextClass: ctx.nextClass, month: same ? edition!.month : null, rule, picks };
 }
 
 /* ---------------- A prospect's college numbers ---------------- */

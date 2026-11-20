@@ -27,6 +27,20 @@ export const getScoutingLeague = createServerFn({ method: "GET" })
     return (await import("./scouting.server")).scoutingLeague(data.leagueId, context.userId);
   });
 
+/** The league's projected rookie draft (every next-class pick, holder and player). Members only. */
+export const getLeagueRookieMock = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d?.leagueId ?? "").slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: member } = await supabaseAdmin.from("league_members").select("role").eq("league_id", data.leagueId).eq("user_id", context.userId).eq("status", "active").maybeSingle();
+    if (!member) throw new Error("You are not in this league.");
+    return (await import("./scouting.server")).leagueRookieMock(data.leagueId, context.userId);
+  });
+
+export const leagueRookieMockQuery = (leagueId: string | null) =>
+  queryOptions({ queryKey: ["scouting-league-mock", leagueId], queryFn: () => getLeagueRookieMock({ data: { leagueId: leagueId! } }), enabled: Boolean(leagueId), staleTime: 10 * 60_000, gcTime: 60 * 60_000 });
+
 export const scoutingHubQuery = (sport: ScoutSport, month?: string) =>
   queryOptions({ queryKey: ["scouting", sport, month ?? "now"], queryFn: () => getScoutingHub({ data: month ? { sport, month } : { sport } }), staleTime: 30 * 60_000, gcTime: 60 * 60_000 });
 

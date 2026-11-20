@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { InjuryTag, PlayerHead, PosChip } from "@/components/draft/shared";
+import { PickSlotChip, slotText, usePickSlots } from "@/components/dynasty/pick-slot-chip";
 import { proposeLeagueTrade } from "@/lib/engine.functions";
 import { gradeTrade } from "@/lib/trade.functions";
 import { suggestPackagesFn } from "@/lib/trade-block.functions";
@@ -255,6 +256,7 @@ export function TradeWorkspace({
     <div className="space-y-3">
       <DealStrip
         hub={hub}
+        leagueId={leagueId}
         columns={sides.map((side) => ({
           key: side.key,
           title: sideName(side.key),
@@ -284,7 +286,7 @@ export function TradeWorkspace({
       <div className="grid gap-3 md:grid-cols-2">
         {sides.map(({ key: sideKey, ...side }) => (
           <div key={sideKey} className={active === sideKey ? "" : "hidden md:block"}>
-            <RosterSelector hub={hub} {...side} />
+            <RosterSelector hub={hub} leagueId={leagueId} {...side} />
           </div>
         ))}
       </div>
@@ -394,12 +396,14 @@ export function TradeWorkspace({
 }
 
 /** What's in the deal, small enough to stay above the rosters: two columns of removable chips. */
-function DealStrip({ hub, columns, onReset }: {
+function DealStrip({ hub, leagueId, columns, onReset }: {
   hub: TradeHubData;
+  leagueId: string | null;
   columns: { key: string; title: string; team: string; ids: string[]; picks: string[]; removePlayer: (id: string) => void; removePick: (id: string) => void }[];
   onReset: () => void;
 }) {
   const any = columns.some((c) => c.ids.length + c.picks.length > 0);
+  const slots = usePickSlots(leagueId);
   return (
     <section className="rounded-xl border border-border bg-surface-1 p-2">
       <div className="grid grid-cols-2 gap-2">
@@ -420,6 +424,7 @@ function DealStrip({ hub, columns, onReset }: {
               {c.picks.map((id) => (
                 <button key={id} type="button" onClick={() => c.removePick(id)} aria-label="Remove pick" className="flex h-7 max-w-full items-center gap-1 rounded-full border border-border bg-surface-2 pl-2 pr-1.5 text-[11px] font-semibold">
                   <span className="truncate">{hub.picks.find((pick) => pick.pickId === id)?.label ?? "Pick"}</span>
+                  {slotText(slots.get(id)) && <span className="shrink-0 font-mono text-[10px] text-dynasty">{slotText(slots.get(id))}</span>}
                   <X className="h-3 w-3 shrink-0 text-muted-foreground" />
                 </button>
               ))}
@@ -615,6 +620,7 @@ function PackageSide({
 
 function RosterSelector({
   hub,
+  leagueId,
   teamId,
   otherTeamId,
   ids,
@@ -629,6 +635,7 @@ function RosterSelector({
   locked,
 }: {
   hub: TradeHubData;
+  leagueId: string | null;
   teamId: string;
   otherTeamId: string;
   ids: string[];
@@ -781,15 +788,18 @@ function RosterSelector({
             {teamPicks.map((pick) => {
               const on = picks.includes(pick.pickId);
               return (
-                <button
-                  key={pick.pickId}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setPicks?.(on ? picks.filter((id) => id !== pick.pickId) : [...picks, pick.pickId])}
-                  className={`flex h-11 items-center justify-center rounded-lg border px-1 text-center text-[11px] font-semibold leading-tight ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2"}`}
-                >
-                  {pick.label}
-                </button>
+                <div key={pick.pickId} className={`flex min-h-14 flex-col items-stretch overflow-hidden rounded-lg border ${on ? "border-primary bg-primary/15" : "border-border bg-surface-2"}`}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setPicks?.(on ? picks.filter((id) => id !== pick.pickId) : [...picks, pick.pickId])}
+                    className={`flex min-h-9 flex-1 items-center justify-center px-1 text-center text-[11px] font-semibold leading-tight ${on ? "text-primary" : ""}`}
+                  >
+                    {on && <Check className="mr-1 h-3 w-3 shrink-0" />}{pick.label}
+                  </button>
+                  {/* Where it projects in the rookie draft; tap for why. */}
+                  <span className="flex justify-center pb-1 empty:hidden"><PickSlotChip leagueId={leagueId} pickId={pick.pickId} /></span>
+                </div>
               );
             })}
           </div>

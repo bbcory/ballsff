@@ -372,6 +372,33 @@ export interface ProspectProfile {
   career: { title: string; labels: string[]; rows: { season: string; team: string; values: string[] }[] } | null;
 }
 
+/** The league's own rookie draft, projected: every next-class pick, who holds it, who goes there. */
+export interface LeagueMockPick {
+  pickId: string;
+  round: number;
+  slot: number | null;
+  /** "1.04", or "R1" when the slot isn't known yet. */
+  label: string;
+  /** False while the slot is projected from the standings. */
+  final: boolean;
+  teamId: string;
+  teamName: string;
+  originalTeamName: string;
+  traded: boolean;
+  mine: boolean;
+  rookie: { name: string; pos: string; team: string; grade: LandingGrade | null; label: string } | null;
+  /** Plain-language reasons for the slot and the player. */
+  why: string[];
+}
+export interface LeagueRookieMock {
+  leagueId: string;
+  nextClass: number | null;
+  /** Month of the mock the players come from, null when this class has no mock yet. */
+  month: string | null;
+  rule: string;
+  picks: LeagueMockPick[];
+}
+
 export const monthKey = (now = new Date()) => {
   const et = new Date(now.getTime() - 5 * 3600_000);
   return `${et.getUTCFullYear()}-${String(et.getUTCMonth() + 1).padStart(2, "0")}`;
