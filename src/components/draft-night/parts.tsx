@@ -13,11 +13,11 @@ import type { DraftState, DraftTeam, LandingGrade, LandingRead, PickProjection, 
 import { cn } from "@/lib/utils";
 
 /** Full-screen scene with the app's top bar, painted in the scene's colors. */
-export function DraftScene({ scene, title, subtitle, fallback, children }: { scene: "night" | "war"; title: string; subtitle?: string | undefined; fallback: string; children: ReactNode }) {
+export function DraftScene({ scene, title, subtitle, fallback, children }: { scene: "night" | "war" | "app"; title: string; subtitle?: string | undefined; fallback: string; children: ReactNode }) {
   const router = useRouter();
   const navigate = useNavigate();
   return (
-    <div className={cn(scene === "night" ? "dn-night" : "dn-war", "flex min-h-[100dvh] flex-col")}>
+    <div className={cn(scene === "night" ? "dn-night" : scene === "war" ? "dn-war" : "dn-app bg-background text-foreground", "flex min-h-[100dvh] flex-col")}>
       <div className="sticky top-0 z-40">
         <AppTopBar title={title} subtitle={subtitle} onBack={() => smartBack(router, () => void navigate({ to: fallback as never }))} settingsTo="/live/settings" />
       </div>

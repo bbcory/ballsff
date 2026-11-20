@@ -1899,3 +1899,7 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 - "Who carries you, and when": a grid of the team's top assets with their projected value each season.
 - How it's worked out: every player's dynasty value moves along his position's age curve; picks become players the year their class arrives and take the weakest non-QB starting spot they beat; the best lineup is rebuilt every season for all teams and ranked. Best case = young players and picks hit; worst case = veterans fall faster and picks miss.
 - Limits said on the screen: no trades, injuries or undrafted future rookies; seasons three and later are labelled a rough guide. Year one's rank is by roster value, so it can differ a little from the Rankings tab's Now rank (that one uses this season's projected points).
+
+## Rookie draft screens: app theme, more per-pick detail (Nov 20, 2026)
+- Cory: "get rid of that ugly green color change filter on the rookie draft thing". Scouting (dynasty) and Draft Desk no longer use the felt/brass colour scope (.dn-war); they use DraftScene scene="app", which is the app's normal theme. The public BB Mock Draft and Draft Night keep their midnight scene.
+- Rookie Mock rows now show the player's photo, position rank and school, where the month's mock sends him in the real draft, and a "Fills a need" tag. Opened, a pick shows board rank, position rank, NFL mock pick, size, the landing-spot read, that fantasy team's thin positions, the original team's record, and the pick notes.

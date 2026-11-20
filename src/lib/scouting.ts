@@ -390,7 +390,21 @@ export interface LeagueMockPick {
   originalTeamName: string;
   traded: boolean;
   mine: boolean;
-  rookie: { name: string; pos: string; team: string; grade: LandingGrade | null; label: string } | null;
+  rookie: {
+    name: string; pos: string; team: string; grade: LandingGrade | null; label: string;
+    school: string; headshot: string | null; size: string;
+    /** Overall board rank and rank at his position among mocked players; null when unknown. */
+    boardRank: number | null; posRank: number | null;
+    /** Where this month's mock sends him in the real draft. */
+    nflPick: number | null; nflTeam: string | null;
+    /** One line on the landing spot from the mock. */
+    landing: string;
+  } | null;
+  /** Positions this fantasy team is thin at, and whether the player fills one. */
+  needs: string[];
+  fillsNeed: boolean;
+  /** The pick's original team this season, e.g. "3-8, 11 of 12 in the standings". */
+  record: string | null;
   /** Plain-language reasons for the slot and the player. */
   why: string[];
 }

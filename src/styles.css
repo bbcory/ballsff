@@ -2875,6 +2875,11 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
   background: var(--background);
   color: var(--foreground);
 }
+/* App scene: the dynasty screens (Scouting, Draft Desk) wear the app's own theme. No colour
+   re-pointing; the scene classes just settle into normal panels and labels. */
+.dn-app { --dn-glow: var(--primary); }
+.dn-app .dn-desk { background: var(--card); border-radius: var(--radius-lg, 14px); }
+.dn-app .dn-stencil { font-family: inherit; letter-spacing: .12em; }
 /* The stage: a spotlight from above and a slow beam across it. */
 .dn-stage {
   position: relative;

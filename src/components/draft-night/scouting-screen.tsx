@@ -49,7 +49,7 @@ export function ScoutingScreen({ mode }: { mode: ScoutingMode }) {
   const mine = leagueQ.data ?? null;
 
   return (
-    <DraftScene scene={pub ? "night" : "war"} title={pub ? "Mock Draft" : "Scouting"} subtitle={pub ? "A new edition every month" : lens?.name} fallback={pub ? "/live" : "/dynasty"}>
+    <DraftScene scene={pub ? "night" : "app"} title={pub ? "Mock Draft" : "Scouting"} subtitle={pub ? "A new edition every month" : lens?.name} fallback={pub ? "/live" : "/dynasty"}>
       <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
         {SCOUT_SPORTS.map((s) => (
           <button key={s} type="button" onClick={() => { setMonth(undefined); void navigate({ to: path as never, search: { sport: s } as never, replace: true }); }} className={cn("h-9 shrink-0 rounded-full border px-4 text-xs font-bold tracking-wide", s === sport ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground")}>
@@ -254,20 +254,54 @@ function RookieMockTab({ leagueId, leagueName }: { leagueId: string; leagueName:
         <section key={round}>
           <p className="dn-stencil mb-1.5 text-muted-foreground">Round {round}</p>
           <div className="dn-desk overflow-hidden">
-            {data.picks.filter((p) => p.round === round).map((p) => (
-              <div key={p.pickId} className={cn("border-b border-border/70 last:border-b-0", p.mine && "bg-primary/10")}>
-                <button type="button" onClick={() => setOpen(open === p.pickId ? null : p.pickId)} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left">
-                  <span className="w-12 shrink-0 font-mono text-[13px] font-bold text-primary">{p.slot != null ? `${p.final ? "" : "~"}${p.label}` : p.label}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold">{p.rookie ? <>{p.rookie.name} <span className="font-normal text-muted-foreground">{p.rookie.pos} · {p.rookie.team}</span></> : <span className="font-normal text-muted-foreground">No player attached yet</span>}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">{p.mine ? "Your pick" : p.teamName}{p.traded ? ` · from ${p.originalTeamName}` : ""}</span>
-                  </span>
-                  <GradeBadge grade={p.rookie?.grade ?? null} />
-                  <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open === p.pickId && "rotate-180")} />
-                </button>
-                {open === p.pickId && <ul className="space-y-1 px-3 pb-3 text-[12px] leading-snug text-muted-foreground">{p.why.map((w) => <li key={w}>{w}</li>)}</ul>}
-              </div>
-            ))}
+            {data.picks.filter((p) => p.round === round).map((p) => {
+              const r = p.rookie;
+              const isOpen = open === p.pickId;
+              return (
+                <div key={p.pickId} className={cn("border-b border-border/70 last:border-b-0", p.mine && "bg-primary/10")}>
+                  <button type="button" onClick={() => setOpen(isOpen ? null : p.pickId)} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left">
+                    <span className="w-11 shrink-0 font-mono text-[13px] font-bold text-primary">{p.slot != null ? `${p.final ? "" : "~"}${p.label}` : p.label}</span>
+                    {r ? <Headshot src={r.headshot} name={r.name} className="h-10 w-10 rounded-full object-cover text-sm" /> : null}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">{r ? r.name : <span className="font-normal text-muted-foreground">No player attached yet</span>}</span>
+                      {r && <span className="block truncate text-[11px] text-muted-foreground">{[r.posRank ? `${r.pos}${r.posRank}` : r.pos, r.school, r.nflPick ? `NFL mock #${r.nflPick}${r.nflTeam ? ` · ${r.nflTeam}` : ""}` : ""].filter(Boolean).join(" · ")}</span>}
+                      <span className="block truncate text-[11px]">
+                        <span className={p.mine ? "font-bold text-primary" : "text-muted-foreground"}>{p.mine ? "Your pick" : p.teamName}</span>
+                        {p.traded && <span className="text-muted-foreground"> · from {p.originalTeamName}</span>}
+                        {p.fillsNeed && <span className="ml-1.5 rounded-full bg-success/15 px-1.5 py-px text-[9px] font-bold uppercase text-success">Fills a need</span>}
+                      </span>
+                    </span>
+                    <GradeBadge grade={r?.grade ?? null} />
+                    <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
+                  </button>
+                  {isOpen && (
+                    <div className="space-y-2 px-3 pb-3">
+                      {r && (
+                        <div className="grid grid-cols-4 gap-1.5 text-center">
+                          {[
+                            ["Board", r.boardRank ? `#${r.boardRank}` : "n/a"],
+                            ["At position", r.posRank ? `${r.pos}${r.posRank}` : r.pos],
+                            ["NFL mock", r.nflPick ? `#${r.nflPick}` : "Unmocked"],
+                            ["Size", r.size || "n/a"],
+                          ].map(([k, v]) => (
+                            <div key={k} className="rounded-lg border border-border bg-surface px-1 py-1.5">
+                              <p className="text-[9px] font-bold uppercase text-muted-foreground">{k}</p>
+                              <p className="truncate text-[12px] font-bold">{v}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {r?.landing && <p className="rounded-lg border border-border bg-surface p-2 text-[12px] leading-snug"><span className="font-bold">{r.nflTeam ? `With ${r.nflTeam}: ` : "Landing spot: "}</span>{r.landing}</p>}
+                      <p className="text-[11px] text-muted-foreground">
+                        <span className="font-bold text-foreground">{p.mine ? "Your" : `${p.teamName}'s`} thin spots:</span> {p.needs.length ? p.needs.join(", ") : "none stand out"}
+                        {p.record ? <> · <span className="font-bold text-foreground">{p.traded ? `${p.originalTeamName} is` : "Record"}</span> {p.record}</> : null}
+                      </p>
+                      <ul className="space-y-1 text-[12px] leading-snug text-muted-foreground">{p.why.map((w) => <li key={w} className="flex gap-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-primary" /><span>{w}</span></li>)}</ul>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       ))}

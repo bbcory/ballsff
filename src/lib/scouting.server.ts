@@ -228,6 +228,7 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
       order.push({ id: b.id, name: b.name, pos: b.pos, school: b.school, overall: 0, team: b.school, score: 0, scoreSf: 0, grade: null, label: "Outside the mock" });
     }
   }
+  const boardById = new Map((same && isScoutSport(ctx.sport) ? await scoutBoard(ctx.sport, edition!.year).catch(() => [] as ScoutProspect[]) : []).map((b) => [b.id, b]));
   const { rookieMockNotes } = await import("./scouting");
   const byId = new Map((same ? edition!.picks : []).map((p) => [p.prospect.id, p]));
   // Rank at his position and the next player there, by board rank, among everyone in the mock.
@@ -267,7 +268,21 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
   const picks = rows.map(({ p, r, label }, i) => ({
     pickId: p.id, round: p.round, slot: p.slot, label, final: p.final, teamId: p.teamId, teamName: name(p.teamId), originalTeamName: name(p.originalTeamId),
     traded: p.originalTeamId !== p.teamId, mine: p.teamId === ctx.myTeamId,
-    rookie: r ? { name: r.name, pos: r.pos, team: r.team, grade: r.grade, label: r.label } : null,
+    rookie: r ? (() => {
+      const mp = byId.get(r.id);
+      const b = boardById.get(r.id);
+      const at = mp ? (byPos.get(mp.prospect.pos) ?? []).findIndex((x) => x.id === r.id) : -1;
+      return {
+        name: r.name, pos: r.pos, team: r.team, grade: r.grade, label: r.label,
+        school: r.school || b?.school || "", headshot: mp?.prospect.headshot ?? b?.headshot ?? null, size: mp?.prospect.size ?? b?.size ?? "",
+        boardRank: mp?.prospect.rank ?? b?.rank ?? null, posRank: at >= 0 ? at + 1 : null,
+        nflPick: mp?.overall ?? null, nflTeam: mp?.team.name ?? null,
+        landing: mp?.read.lines[0] ?? "",
+      };
+    })() : null,
+    needs: needsByTeam.get(p.teamId) ?? [],
+    fillsNeed: Boolean(r && (needsByTeam.get(p.teamId) ?? []).includes(r.pos)),
+    record: record.get(p.originalTeamId) ?? null,
     why: [
       ...(r && beyond.has(r.id) ? [`${r.name} (${r.pos}, ${r.school}) is No. ${beyond.get(r.id)} on the board and goes after this month's mock ends, so he has no landing spot yet.`] : []),
       ...(notes[i] ?? []),

@@ -57,7 +57,7 @@ function DraftDeskPage() {
   else body = <Room ctx={ctx} data={data} />;
 
   return (
-    <DraftScene scene="war" title="Draft Desk" subtitle={ctx?.leagueName} fallback="/dynasty">
+    <DraftScene scene="app" title="Draft Desk" subtitle={ctx?.leagueName} fallback="/dynasty">
       {body}
     </DraftScene>
   );
