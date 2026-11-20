@@ -77,7 +77,23 @@ export async function listEditions(sport: ScoutSport): Promise<string[]> {
 
 /** Why the last build of a sport's mock came up empty (shown to the site admin on the screen). */
 const whyNot = new Map<ScoutSport, string>();
-export const mockWhyNot = (sport: ScoutSport) => whyNot.get(sport) ?? null;
+const whyKey = (sport: ScoutSport) => `bbmock:why:${sport}`;
+/** The recorded reason, from this server instance or the saved copy (any instance may have tried the build). */
+export async function mockWhyNot(sport: ScoutSport): Promise<string | null> {
+  const mem = whyNot.get(sport);
+  if (mem) return mem;
+  try {
+    const { data } = await (await db()).from("lab_cache").select("payload, built_at").eq("key", whyKey(sport)).maybeSingle();
+    const p = (data?.payload ?? null) as { why?: string } | null;
+    return p?.why ? `${p.why} (${new Date(data!.built_at as string).toISOString().slice(0, 16).replace("T", " ")} UTC)` : null;
+  } catch {
+    return null;
+  }
+}
+async function saveWhy(sport: ScoutSport, why: string) {
+  whyNot.set(sport, why);
+  await (await db()).from("lab_cache").upsert({ key: whyKey(sport), payload: { why }, built_at: new Date().toISOString() }, { onConflict: "key" }).then(() => null, () => null);
+}
 
 /** Resolve with `fallback` if `work` takes longer than `ms`: optional extras must never hold up a mock. */
 function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
@@ -87,17 +103,23 @@ function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
 async function buildEdition(sport: ScoutSport, month: string): Promise<MockEdition | null> {
   const real = await import("./real-mock.server");
   const setup = await real.getMockSetup(sport);
-  const stop = (why: string) => { whyNot.set(sport, why); console.error("[scouting] no mock", sport, why); return null; };
+  const stop = async (why: string) => { await saveWhy(sport, why); console.error("[scouting] no mock", sport, why); return null; };
   // A board imported before the rank fix is ordered by position rank. Never publish from it:
   // re-import first (boards the site admin pasted are left alone).
   const { data: head } = await (await db()).from("draft_prospects").select("source").eq("sport", sport).eq("draft_year", setup.year).order("rank").limit(1).maybeSingle();
   if (head?.source === "espn") {
     let fail = "";
-    const r = await real.importFromEspn(sport, setup.year).catch((e: unknown) => { fail = e instanceof Error ? e.message : String(e); return { imported: 0, listed: 0, read: 0 }; });
-    if (!r.imported) return stop(`The ${setup.year} board needs a fresh import (the saved one is in the old order) and the import didn't finish: ${fail || `${r.read} of ${r.listed} prospects read`}.`);
+    const r = await real.importFromEspn(sport, setup.year).catch((e: unknown) => { fail = e instanceof Error ? e.message : String(e); return { imported: 0, listed: 0, read: 0, note: "" }; });
+    if (!r.imported) return stop(`The ${setup.year} board needs a fresh import (the saved one is in the old order) and the import didn't finish: ${fail || r.note || `${r.read} of ${r.listed} prospects read`}.`);
   }
-  const prospects = await scoutBoard(sport, setup.year);
-  if (prospects.length < 20) return stop(`The ${setup.year} prospect board has ${prospects.length} players (20 needed).`);
+  let prospects = await scoutBoard(sport, setup.year);
+  if (prospects.length < 20) {
+    // No usable board: import it here (getMockSetup only tries twice a day per server instance).
+    let fail = "";
+    const r = await real.importFromEspn(sport, setup.year).catch((e: unknown) => { fail = e instanceof Error ? e.message : String(e); return { imported: 0, listed: 0, read: 0, note: "" }; });
+    if (r.imported) prospects = await scoutBoard(sport, setup.year);
+    if (prospects.length < 20) return stop(`The ${setup.year} prospect board has ${prospects.length} players (20 needed). Import: ${fail || r.note || `${r.read} of ${r.listed} read`}.`);
+  }
   if (setup.teams.length < 4) return stop(`Standings came back with ${setup.teams.length} teams.`);
   const [rosterMap, months, past] = await Promise.all([
     within((await import("./pro-draft.server")).teamRosters(sport), 8_000, new Map<string, Incumbent[]>()),
@@ -137,7 +159,7 @@ export async function getMockEdition(sport: ScoutSport, month?: string): Promise
   const running = building.get(key);
   if (running) return running;
   const run = buildEdition(sport, want)
-    .catch((e: unknown) => { whyNot.set(sport, `The build stopped with an error: ${e instanceof Error ? e.message : String(e)}`); console.error("[scouting] mock build failed", sport, e instanceof Error ? e.message : e); return null; })
+    .catch(async (e: unknown) => { await saveWhy(sport, `The build stopped with an error: ${e instanceof Error ? e.message : String(e)}`).catch(() => undefined); console.error("[scouting] mock build failed", sport, e instanceof Error ? e.message : e); return null; })
     .finally(() => building.delete(key));
   building.set(key, run);
   return run;
@@ -148,7 +170,7 @@ export async function scoutingHub(sport: ScoutSport, month?: string): Promise<Sc
   const edition = await getMockEdition(sport, month);
   const year = edition?.year ?? draftYear(sport);
   const [editions, board] = await Promise.all([listEditions(sport).catch(() => [] as string[]), scoutBoard(sport, year).catch(() => [] as ScoutProspect[])]);
-  return { sport, year, edition, editions, board: board.slice(0, 200), ...(edition ? {} : { why: mockWhyNot(sport) ?? `No reason recorded. Board: ${board.length} players for ${year}.` }) };
+  return { sport, year, edition, editions, board: board.slice(0, 200), ...(edition ? {} : { why: (await mockWhyNot(sport)) ?? `No reason recorded. Board: ${board.length} players for ${year}.` }) };
 }
 
 /* ---------------- One league's side ---------------- */
@@ -289,7 +311,10 @@ export async function leagueRookieMock(leagueId: string, userId: string): Promis
       ...(!r && p.slot != null && !same ? [`The ${ctx.nextClass ?? "next"} class doesn't have a mock yet, so no player is attached.`] : []),
     ],
   }));
-  return { leagueId, nextClass: ctx.nextClass, month: same ? edition!.month : null, rule, picks };
+  const why = same || !isScoutSport(ctx.sport) ? undefined
+    : edition ? `This month's mock is for the ${edition.year} class and your league's next rookie class is ${ctx.nextClass ?? "not set"}.`
+    : (await mockWhyNot(ctx.sport)) ?? "No reason recorded yet.";
+  return { leagueId, nextClass: ctx.nextClass, month: same ? edition!.month : null, rule, picks, ...(why ? { why } : {}) };
 }
 
 /* ---------------- A prospect's college numbers ---------------- */
@@ -332,4 +357,12 @@ export async function scoutingNightly(): Promise<string> {
   let built = 0;
   for (const s of SCOUT_SPORTS) if (await getMockEdition(s).catch(() => null)) built++;
   return `${sport} board ${imported}; ${built} editions ready`;
+}
+
+/** Site admin: try the build again right now and say what happened. */
+export async function retryMock(sport: ScoutSport): Promise<{ ok: boolean; message: string }> {
+  building.delete(editionKey(sport, monthKey()));
+  const edition = await getMockEdition(sport);
+  if (edition) return { ok: true, message: `Built: ${edition.picks.length} picks for the ${edition.year} class.` };
+  return { ok: false, message: (await mockWhyNot(sport)) ?? "It didn't build and no reason was recorded." };
 }

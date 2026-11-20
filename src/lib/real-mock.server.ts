@@ -38,36 +38,60 @@ async function readBoard(sport: MockSport, year: number): Promise<Prospect[]> {
 
 const LEAGUE_PATH: Record<MockSport, [string, string]> = { nfl: ["football", "nfl"], nba: ["basketball", "nba"], nhl: ["hockey", "nhl"], mlb: ["baseball", "mlb"] };
 
-/** ESPN's draft board for the year: the athletes list, each resolved for name, position, school and rank. */
-export async function importFromEspn(sport: MockSport, year: number) {
+type ImportRow = { name: string; position: string; school: string; espnId: string; rank: number | null; info: Record<string, unknown> };
+
+/**
+ * ESPN's draft board for the year: the athletes list, each resolved for name,
+ * position, school and rank.
+ *
+ * Every prospect is its own read, and the provider throttles bursts from data
+ * centres, so this works in small groups and REMEMBERS what it has read
+ * (lab_cache `prospect-import:v1:<sport>:<year>`): a run that gets cut short
+ * is picked up by the next one instead of starting over. The board is saved
+ * once nine in ten of the listed prospects are in hand.
+ */
+export async function importFromEspn(sport: MockSport, year: number): Promise<{ imported: number; listed: number; read: number; note?: string }> {
   const { espnJsonAny } = await import("./espn-http.server");
   const [group, league] = LEAGUE_PATH[sport];
   const base = `https://sports.core.api.espn.com/v2/sports/${group}/leagues/${league}/seasons/${year}/draft`;
   const list = await espnJsonAny<any>([`${base}/athletes?limit=500`]).catch(() => null);
-  const refs: string[] = ((list?.items ?? []) as any[]).map((i) => String(i.$ref ?? "")).filter(Boolean).slice(0, 400);
-  if (!refs.length) return { imported: 0, listed: 0, read: 0 };
-  const rows: { name: string; position: string; school: string; espnId: string; rank: number | null; order: number; info: Record<string, unknown> }[] = [];
-  for (let i = 0; i < refs.length; i += 20) {
-    // Each prospect is its own read; one that fails is tried once more before it's skipped.
-    const part = await Promise.all(refs.slice(i, i + 20).map(async (r) => {
-      const url = r.replace(/^http:/, "https:");
-      return (await espnJsonAny<any>([url]).catch(() => null)) ?? (await espnJsonAny<any>([url]).catch(() => null));
-    }));
+  if (!list) return { imported: 0, listed: 0, read: 0, note: "the prospect list didn't load" };
+  const refs: string[] = ((list?.items ?? []) as any[]).map((i) => String(i.$ref ?? "").replace(/^http:/, "https:")).filter(Boolean).slice(0, 400);
+  if (!refs.length) return { imported: 0, listed: 0, read: 0, note: "the provider lists no prospects for this class yet" };
+  const conn = await db();
+  const key = `prospect-import:v1:${sport}:${year}`;
+  const have = new Map<string, ImportRow>();
+  try {
+    const { data } = await conn.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
+    const fresh = data?.built_at && Date.now() - new Date(data.built_at as string).getTime() < 3 * 86_400_000;
+    if (fresh) for (const [ref, row] of Object.entries((data!.payload ?? {}) as Record<string, ImportRow>)) have.set(ref, row);
+  } catch {
+    /* no saved progress: start from nothing */
+  }
+  const missing = refs.filter((r) => !have.has(r)).slice(0, 60);
+  let failed = 0;
+  for (let i = 0; i < missing.length; i += 6) {
+    const group6 = missing.slice(i, i + 6);
+    const part = await Promise.all(group6.map(async (url) => (await espnJsonAny<any>([url], { timeoutMs: 7_000 }).catch(() => null)) ?? (await espnJsonAny<any>([url], { timeoutMs: 7_000 }).catch(() => null))));
     part.forEach((a, k) => {
-      if (!a) return;
-      const name = String(a.displayName ?? a.fullName ?? "").trim();
-      if (!name) return;
+      const name = String(a?.displayName ?? a?.fullName ?? "").trim();
+      if (!a || !name) { failed++; return; }
       const attrs = (a.attributes ?? []) as { name?: string; value?: unknown; displayValue?: string }[];
       const rank = overallRank(a, attrs);
-      rows.push({
+      have.set(group6[k]!, {
         name, position: String(a.position?.abbreviation ?? a.position?.name ?? "").toUpperCase().slice(0, 6),
         school: String(a.college?.shortName ?? a.college?.name ?? a.team?.shortDisplayName ?? a.team?.location ?? ""),
-        espnId: String(a.id ?? ""), rank: Number.isFinite(rank) && rank > 0 ? rank : null, order: i + k,
+        espnId: String(a.id ?? ""), rank: Number.isFinite(rank) && rank > 0 ? rank : null,
         info: prospectInfo(a, attrs),
       });
     });
+    // A whole group refused means the provider is pushing back: stop and let the next run carry on.
+    if (part.every((a) => !a)) break;
   }
-  if (rows.length < 20) return { imported: 0, listed: refs.length, read: rows.length };
+  if (missing.length) await conn.from("lab_cache").upsert({ key, payload: Object.fromEntries(have), built_at: new Date().toISOString() }, { onConflict: "key" }).then(() => null, () => null);
+  const rows = refs.flatMap((r, order) => { const row = have.get(r); return row ? [{ ...row, order }] : []; });
+  const need = Math.max(20, Math.ceil(refs.length * 0.9));
+  if (rows.length < Math.min(need, refs.length)) return { imported: 0, listed: refs.length, read: rows.length, note: `${rows.length} of ${refs.length} prospects read so far${failed ? ` (${failed} reads refused this time)` : ""}; the next try carries on from here` };
   rows.sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.order - b.order);
   await saveBoard(sport, year, rows.map((r, i) => ({ rank: i + 1, name: r.name, position: r.position, school: r.school, espn_id: r.espnId || null, info: r.info })), BOARD_SOURCE);
   return { imported: rows.length, listed: refs.length, read: rows.length };

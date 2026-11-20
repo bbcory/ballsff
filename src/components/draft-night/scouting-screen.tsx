@@ -4,7 +4,8 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ChevronDown, Crown, Flame } from "lucide-react";
 
 import { DraftScene, GradeBadge, Headshot, ReadBlock, SceneTabs } from "@/components/draft-night/parts";
@@ -13,7 +14,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { useAuth } from "@/lib/auth";
 import { PRO_DRAFT_LABEL, rookieSlotLabel } from "@/lib/pro-draft";
 import { COLLEGE_SPORT, isScoutSport, MOCK_ROUNDS, monthLabel, SCOUT_SPORTS, type MockEdition, type MockEditionPick, type MockRookie, type ScoutingHub, type ScoutingLeague, type ScoutProspect, type ScoutSport, pickValue, teamHauls, type ValueTag } from "@/lib/scouting";
-import { leagueRookieMockQuery, prospectProfileQuery, scoutingHubQuery, scoutingLeagueQuery } from "@/lib/scouting.functions";
+import { leagueRookieMockQuery, prospectProfileQuery, retryScoutingMock, scoutingHubQuery, scoutingLeagueQuery } from "@/lib/scouting.functions";
 import { cn } from "@/lib/utils";
 
 const DYNASTY_TABS = ["Rookie mock", "Mock", "Board", "Class", "My team"] as const;
@@ -79,7 +80,7 @@ export function ScoutingScreen({ mode }: { mode: ScoutingMode }) {
       {tab === "Rookie mock" && (
         !user ? <Note>Sign in to see your league's rookie mock. <Link to="/login" className="font-semibold text-primary">Sign in</Link></Note>
           : !lens ? <Note>The rookie mock is for dynasty leagues in this sport.</Note>
-          : <RookieMockTab leagueId={lens.id} leagueName={lens.name} />
+          : <RookieMockTab leagueId={lens.id} leagueName={lens.name} sport={sport} />
       )}
       {hub && tab === "Board" && <BoardTab hub={hub} mine={pub ? null : mine} />}
       {hub && tab === "Class" && <ClassTab hub={hub} />}
@@ -97,11 +98,37 @@ export function ScoutingScreen({ mode }: { mode: ScoutingMode }) {
   );
 }
 
+/** Site admin only: why there is no mock, and a button that tries the build again and reports back. */
+function AdminMockFix({ sport, why }: { sport: ScoutSport; why: string | undefined }) {
+  const { isSiteAdmin } = useAuth();
+  const qc = useQueryClient();
+  const [last, setLast] = useState<string | null>(null);
+  const retry = useMutation({
+    mutationFn: () => retryScoutingMock({ data: { sport } }),
+    onSuccess: (r) => {
+      setLast(r.message);
+      if (r.ok) {
+        toast.success(r.message);
+        void qc.invalidateQueries({ queryKey: ["scouting"] });
+        void qc.invalidateQueries({ queryKey: ["scouting-league-mock"] });
+      } else toast.error("Still no mock. The reason is on the screen.");
+    },
+    onError: (e) => setLast(e instanceof Error ? e.message : "The retry itself failed."),
+  });
+  if (!isSiteAdmin) return null;
+  return (
+    <div className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
+      <p className="font-bold uppercase tracking-wide text-warning">Admin only</p>
+      <p className="mt-1 leading-snug">{last ?? why ?? "No reason recorded."}</p>
+      <button type="button" disabled={retry.isPending} onClick={() => retry.mutate()} className="mt-2 rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-60">{retry.isPending ? "Building… this can take 20 seconds" : "Build the mock now"}</button>
+    </div>
+  );
+}
+
 /* ---------------- Mock ---------------- */
 
 function MockTab({ hub, month, setMonth, mine, pub }: { hub: ScoutingHub; month: string | undefined; setMonth: (m: string | undefined) => void; mine: ScoutingLeague | null; pub: boolean }) {
   const e = hub.edition;
-  const { isSiteAdmin } = useAuth();
   const [round, setRound] = useState(1);
   const [open, setOpen] = useState<number | null>(null);
   const mySet = useMemo(() => new Set(mine?.mine ?? []), [mine]);
@@ -109,7 +136,7 @@ function MockTab({ hub, month, setMonth, mine, pub }: { hub: ScoutingHub; month:
     return (
       <Note>
         No mock yet for this class. It publishes once the prospect board has at least 20 players and the standings are in. Check back soon.
-        {isSiteAdmin && hub.why ? <span className="mt-2 block text-xs text-foreground">Admin only: {hub.why}</span> : null}
+        <AdminMockFix sport={hub.sport} why={hub.why} />
       </Note>
     );
   const rounds = Array.from({ length: MOCK_ROUNDS[hub.sport] }, (_, i) => i + 1).filter((r) => e.picks.some((p) => p.round === r));
@@ -233,7 +260,7 @@ function HaulsTab({ hub }: { hub: ScoutingHub }) {
 
 /* ---------------- The league's own rookie draft, projected ---------------- */
 
-function RookieMockTab({ leagueId, leagueName }: { leagueId: string; leagueName: string }) {
+function RookieMockTab({ leagueId, leagueName, sport }: { leagueId: string; leagueName: string; sport: ScoutSport }) {
   const q = useQuery(leagueRookieMockQuery(leagueId));
   const [open, setOpen] = useState<string | null>(null);
   const data = q.data ?? null;
@@ -249,6 +276,7 @@ function RookieMockTab({ leagueId, leagueName }: { leagueId: string; leagueName:
           {data.month ? `Players from the ${monthLabel(data.month)} mock.` : "This class has no mock yet, so picks show without players."}{" "}
           {data.picks.some((p) => !p.final && p.slot != null) ? `Slots marked ~ are projected${data.rule ? ` (${data.rule.toLowerCase()})` : ""} and move with results.` : ""}
         </p>
+        {!data.month && <AdminMockFix sport={sport} why={data.why} />}
       </div>
       {rounds.map((round) => (
         <section key={round}>

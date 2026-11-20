@@ -49,3 +49,15 @@ export const prospectProfileQuery = (sport: ScoutSport, athleteId: string) =>
 
 export const scoutingLeagueQuery = (leagueId: string) =>
   queryOptions({ queryKey: ["scouting-league", leagueId], queryFn: () => getScoutingLeague({ data: { leagueId } }), staleTime: 10 * 60_000 });
+
+/** Site admin: rebuild this month's mock now and report what happened. */
+export const retryScoutingMock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: ScoutSport }) => d)
+  .handler(async ({ data, context }) => {
+    const { isSiteAdmin, admin } = await import("./baller.server");
+    if (!(await isSiteAdmin(await admin(), context.userId))) throw new Error("Site admin only.");
+    const { isScoutSport } = await import("./scouting");
+    if (!isScoutSport(data.sport)) throw new Error("Unknown sport.");
+    return (await import("./scouting.server")).retryMock(data.sport);
+  });

@@ -415,6 +415,8 @@ export interface LeagueRookieMock {
   month: string | null;
   rule: string;
   picks: LeagueMockPick[];
+  /** When no players are attached: the reason (shown to the site admin). */
+  why?: string | undefined;
 }
 
 /* ---------------- Notes on each pick of a league's rookie mock ---------------- */

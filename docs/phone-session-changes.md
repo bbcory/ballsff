@@ -1903,3 +1903,9 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 ## Rookie draft screens: app theme, more per-pick detail (Nov 20, 2026)
 - Cory: "get rid of that ugly green color change filter on the rookie draft thing". Scouting (dynasty) and Draft Desk no longer use the felt/brass colour scope (.dn-war); they use DraftScene scene="app", which is the app's normal theme. The public BB Mock Draft and Draft Night keep their midnight scene.
 - Rookie Mock rows now show the player's photo, position rank and school, where the month's mock sends him in the real draft, and a "Fills a need" tag. Opened, a pick shows board rank, position rank, NFL mock pick, size, the landing-spot read, that fantasy team's thin positions, the original team's record, and the pick notes.
+
+## Scouting mock still empty: resumable import + admin "Build the mock now" (Nov 20, 2026)
+- Still couldn't see the server error, so this push makes the failure visible and the import harder to break. ESPN's 2027 list was re-checked by hand: 50 prospects, readable.
+- Board import (real-mock.server importFromEspn) now reads prospects six at a time and saves what it has read in lab_cache (`prospect-import:v1:<sport>:<year>`); a run that gets refused or cut short is continued by the next one. The board is saved once 90% of the listed prospects are in.
+- buildEdition imports the board itself when the saved board has fewer than 20 players (it used to rely on a twice-a-day attempt).
+- The reason a mock didn't build is saved (lab_cache `bbmock:why:<sport>`), so any server instance can show it. Site admin sees it in an "Admin only" box on both the Mock tab and the Rookie Mock tab, with a "Build the mock now" button that runs the build and prints what happened.
