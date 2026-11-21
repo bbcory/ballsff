@@ -438,6 +438,7 @@ export interface BallerFailure { at: string; status: number; type: string; messa
 /** Plain words for the site admin: what a failed model call means and what to do about it. */
 export function explainFailure(f: Pick<BallerFailure, "status" | "type" | "message">): string {
   const m = f.message.toLowerCase();
+  if (f.type === "save_failed") return "Claude answered, but the app couldn't save the answer. The person still sees it; it won't be in their past chats. This needs a code fix: send this message to Claude.";
   if (m.includes("credit balance")) return "The Claude Console account has no credits. Add funds on the Console Billing page (or wait for the monthly plan credit), then try again. The key itself is fine.";
   if (f.status === 401 || f.type === "authentication_error") return "The key was rejected. Make a new key in the Claude Console and replace the ANTHROPIC_API_KEY secret, then publish.";
   if (f.status === 403 || f.type === "permission_error") return "The key isn't allowed to use this model or workspace. Check the key's workspace in the Claude Console.";

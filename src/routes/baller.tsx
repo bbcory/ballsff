@@ -163,7 +163,13 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
   const send = useMutation({
     mutationFn: (v: { question: string; mode: BallerMode; tagged: string[] }) => ask({ data: { leagueId: activeLeague!, chatId, question: v.question, mode: v.mode, tagged: v.tagged } }),
     onMutate: (v) => { setPending({ question: v.question, mode: v.mode }); setDraft(""); setTags([]); },
-    onSuccess: (r) => {
+    onSuccess: (r, v) => {
+      // Never fail silently: no answer in the reply means something broke after the model call.
+      if (!r.messages.some((x) => x.role === "assistant")) {
+        toast.error("Big Baller answered but it didn't come through. Try again.");
+        setDraft(v.question);
+        return;
+      }
       setChatId(r.chatId);
       setMessages((m) => [...m, ...r.messages]);
       setUsage(r.usage);

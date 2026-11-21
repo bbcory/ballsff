@@ -50,7 +50,7 @@ function BallerAdmin() {
             <div className="panel space-y-1.5 border-destructive/40 p-3 text-[13px]">
               <p className="font-semibold text-destructive">Last question failed · {new Date(d.failure.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
               <p>{d.failure.fix}</p>
-              <p className="break-words text-[11px] text-muted-foreground">Service said ({d.failure.status}): {d.failure.message}</p>
+              <p className="break-words text-[11px] text-muted-foreground">{d.failure.status ? `Service said (${d.failure.status}): ` : ""}{d.failure.message}</p>
             </div>
           ) : null}
           <section className="panel space-y-2 p-4">

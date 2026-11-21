@@ -171,7 +171,10 @@ export const askBaller = createServerFn({ method: "POST" })
     const a = result.answer;
     const summary = [a.verdict, ...a.reasons, a.text].filter(Boolean).join(" ").slice(0, 1200);
     const rows = [
-      { chat_id: chatId, user_id: context.userId, role: "user", mode: data.mode, body: data.question },
+      // Both rows carry the SAME columns. When two rows in one insert have different columns, the
+      // database client sends the missing ones as empty rather than using the column defaults,
+      // and tokens/cost are required: the whole insert was refused and the answer vanished.
+      { chat_id: chatId, user_id: context.userId, role: "user", mode: data.mode, body: data.question, answer: null, action_status: null, tokens_in: 0, tokens_out: 0, cost_micros: 0 },
       {
         chat_id: chatId, user_id: context.userId, role: "assistant", mode: data.mode, body: summary, answer: a,
         action_status: a.action ? "pending" : null,
@@ -180,12 +183,17 @@ export const askBaller = createServerFn({ method: "POST" })
         cost_micros: result.micros,
       },
     ];
-    const { data: saved } = await db.from("baller_messages").insert(rows).select("*");
+    const { data: saved, error: saveErr } = await db.from("baller_messages").insert(rows).select("*");
+    // The answer was already paid for: if saving it fails, still show it (it just won't be in past chats) and tell the admin page why.
+    const kept = ((saved ?? []) as J[]).length === 2
+      ? (saved as J[])
+      : rows.map((r, i) => ({ ...r, id: `unsaved-${Date.now()}-${i}`, created_at: new Date(Date.now() + i).toISOString() }));
+    if (saveErr || ((saved ?? []) as J[]).length !== 2) await s.noteFailure(0, JSON.stringify({ error: { type: "save_failed", message: `The answer came back but couldn't be saved: ${String(saveErr?.message ?? "no rows returned").slice(0, 180)}` } }));
     const used = await usageToday(db, context.userId);
     const b = await import("@/lib/baller");
     return {
       chatId,
-      messages: ((saved ?? []) as J[]).map(toMessage).sort((x, y) => (x.role === "user" ? -1 : y.role === "user" ? 1 : 0)),
+      messages: kept.map(toMessage).sort((x, y) => (x.role === "user" ? -1 : y.role === "user" ? 1 : 0)),
       usage: unlimited ? b.usageLeft(used, true) : usageWithLimits(used, settings),
     };
   });

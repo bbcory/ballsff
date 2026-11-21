@@ -245,7 +245,7 @@ type Msg = { role: "user" | "assistant"; content: J };
 const FAILURE_KEY = "baller:lastfailure";
 
 /** Keep the last failed model call (status and the service's own reason, never the key or the question) for the admin page. */
-async function noteFailure(status: number, text: string) {
+export async function noteFailure(status: number, text: string) {
   let type = "", message = text.slice(0, 240);
   try {
     const j = JSON.parse(text) as { error?: { type?: unknown; message?: unknown } };

@@ -1957,3 +1957,8 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 - Answers: gold kicker with a rule, confidence as a three-bar meter (was a green pill), numbered reasons in gold (were bullets), each player's projection gets a small bar against the best one, rounder buttons. User messages are neutral grey bubbles (were tinted with the league color), so gold stays the only accent on the screen.
 - Keyboard: the ask field text is 16px. Under 16px an iPhone zooms the page when the field is focused, which was part of the glitch. With the keyboard up on the opening screen the orb and greeting shrink and only two suggestions show, so everything fits above the keys. This sits on top of the useKeyboardFrame pinning from earlier today.
 - NOT viewed on a phone by Claude.
+
+## Big Baller: answers were vanishing after the model replied (Nov 20, 2026)
+- Cory's recording: ask, "Thinking…" for a few seconds, then straight back to the opening screen with no answer and no error. The model HAD answered (and been paid for). Cause: the question row and the answer row were saved in one insert with different columns; the database client fills columns missing from one row with empty values instead of the defaults, and tokens_in / tokens_out / cost_micros are required, so the whole save was refused. The code ignored the save error and returned an empty list.
+- Fix: both rows carry the same columns. If saving ever fails again the answer is still shown (not kept in past chats) and the reason goes to the admin page's "Last question failed" box. The screen also shows an error and gives the question back if a reply ever arrives with no answer in it.
+- First real answers only became possible once credits were added, which is why this was never seen before.
