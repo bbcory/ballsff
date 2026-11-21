@@ -120,10 +120,15 @@ export async function cachedValueBoard(leagueId: string): Promise<LabBoard> {
   return durableLab(await valueBoardKey(leagueId), 10 * 60_000, 6 * 60 * 60_000, () => buildLabBoard(leagueId));
 }
 
+/** Dynasty values (players and picks, both 0–10,000) on the board's trade-points scale. One function so they always match. */
+export function dynastyTradeValue(v: number) {
+  return toTradePoints(v, 10000);
+}
+
 export async function valueBoardKey(leagueId: string) {
   const { upcomingNflWeek } = await import("./weekly-rankings.server");
   const { season, week } = await upcomingNflWeek().catch(() => ({ season: 0, week: 0 }));
-  return `value-board:${leagueId}:${season}:${week}`;
+  return `value-board:v2:${leagueId}:${season}:${week}`;
 }
 
 export async function buildLabBoard(forLeagueId?: string): Promise<LabBoard> {
@@ -389,11 +394,22 @@ export async function buildLabBoard(forLeagueId?: string): Promise<LabBoard> {
   }
   // Dynasty leagues: age and long-term outlook reshape every player's value.
   const dynastyMult = new Map<string, number>();
+  const dynastyValue = new Map<string, number>();
   {
     const { isDynastyLeague, nflDynastyMultipliers } = await import("./dynasty-rank.server");
     if (await isDynastyLeague(leagueId).catch(() => false)) {
       const mult = await nflDynastyMultipliers(superflex).catch(() => new Map<string, number>());
       for (const [id, m] of mult) dynastyMult.set(id, m);
+      // Dynasty leagues: players are valued on the same long-term scale as draft picks
+      // (dynasty value, superflex-aware). Mixing this-season value with pick value made
+      // two 1sts look worth three times a starting QB.
+      const { isSuperflexSlots } = await import("./league-settings");
+      const sf = isSuperflexSlots(settings.slots);
+      const vals = await (await import("./dynasty.server")).dynastyValueMap().catch(() => null);
+      for (const [id, v] of vals ?? []) {
+        const x = sf ? v.sf : v.value;
+        if (x > 0) dynastyValue.set(id, dynastyTradeValue(x));
+      }
     }
   }
   const maxVor = Math.max(1, ...raw.map((r) => r.modelVor));
@@ -430,7 +446,7 @@ export async function buildLabBoard(forLeagueId?: string): Promise<LabBoard> {
     // Sleeper consensus rank only guards players the trade market doesn't price.
     const own = prod === null ? model : model * 0.8 + prod * 0.2;
     const dyn = dynastyMult.get(r.p.id) ?? 1;
-    const value = dyn * (r.market
+    const value = dynastyValue.get(r.p.id) ?? dyn * (r.market
       ? anchoredValue(own, mkt, null, modelScale)
       : anchoredValue(own / Math.max(0.01, modelScale), null, mkt));
     const disagreement = mkt === null ? 0.1 : Math.min(0.25, Math.abs(model - mkt) / Math.max(1, model + mkt));
@@ -490,12 +506,18 @@ export async function buildLabBoard(forLeagueId?: string): Promise<LabBoard> {
   const teamCount = teams.length || settings.teamCount;
   // The nearest rookie draft on the board is "this year's"; later ones are discounted from it.
   const nextClass = Math.min(...((picksRes.data ?? []) as any[]).map((pk) => Number(pk.season)), 9999);
+  // Dynasty leagues: the same pick values as Dynasty HQ and the Dynasty read (projected slot by the league's own order rule).
+  const hqPick = new Map<string, number>();
+  if (dynastyValue.size) {
+    const list = await (await import("./dynasty.server")).listPickAssets(leagueId).catch(() => []);
+    for (const x of list) hqPick.set(x.id, x.value);
+  }
   for (const pk of (picksRes.data ?? []) as any[]) {
     const seed = seedOf.get(pk.original_team_id ?? pk.current_team_id) ?? Math.ceil(teamCount / 2);
     // Slot known: use it. Otherwise the original owner's standing guesses it
     // (best record picks last). Future seasons are discounted.
     const slotPct = pk.slot ? (pk.slot - 1) / Math.max(1, teamCount - 1) : teams.length ? 1 - (seed - 1) / Math.max(1, teamCount - 1) : null;
-    const v = toTradePoints(futurePickValue(pk.round, slotPct, Math.max(0, Number(pk.season) - nextClass)), 10000);
+    const v = dynastyTradeValue(hqPick.get(pk.id) ?? futurePickValue(pk.round, slotPct, Math.max(0, Number(pk.season) - nextClass)));
     const band = confidenceBand(v, 0.3);
     assets.push({
       id: `pick:${pk.id}`, kind: "pick", teamId: pk.current_team_id, name: `${pk.season} Round ${pk.round}`,
