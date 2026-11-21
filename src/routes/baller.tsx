@@ -3,7 +3,7 @@ import { useKeyboardFrame } from "@/lib/keyboard-frame";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowUp, AtSign, Check, ChevronDown, Clock, History, Pin, PinOff, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowUpRight, AtSign, Check, ChevronDown, Clock, History, Pin, PinOff, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -70,15 +70,15 @@ function Shell({ children, onBack, mood, sub, right }: { children: ReactNode; on
   // slide under the status bar and there is never a gap between the ask box and the keyboard.
   const frame = useKeyboardFrame();
   return (
-    <div className="fixed inset-x-0 top-0 flex flex-col overflow-hidden bg-background" style={frame ? { top: frame.top, height: frame.height } : { height: "100dvh" }}>
-      <header className="flex shrink-0 items-center gap-2.5 border-b border-border bg-background/95 px-3 pb-2.5 pt-[calc(var(--safe-top)+0.5rem)] backdrop-blur-md">
+    <div className="baller-stage fixed inset-x-0 top-0 flex flex-col overflow-hidden" style={frame ? { top: frame.top, height: frame.height } : { height: "100dvh" }}>
+      <header className="baller-head z-10 flex shrink-0 items-center gap-2.5 px-3 pb-2.5 pt-[calc(var(--safe-top)+0.5rem)]">
         <button type="button" onClick={onBack} aria-label="Back" className="-ml-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <BallerOrb size={30} mood={mood} />
+        <BallerOrb size={32} mood={mood} />
         <div className="min-w-0 flex-1">
-          <p className="font-display text-[22px] leading-none tracking-wide">Big Baller</p>
-          <p className={cn("truncate text-[12px]", mood === "thinking" ? "baller-accent" : "text-muted-foreground")}>{sub}</p>
+          <p className="baller-title font-display text-[23px] leading-none tracking-wide">Big Baller</p>
+          <p className={cn("mt-0.5 truncate text-[11.5px]", mood === "thinking" ? "baller-accent" : "text-muted-foreground")}>{sub}</p>
         </div>
         {right}
       </header>
@@ -209,7 +209,7 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
         </div>
       ) : null}
 
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-3">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pb-4 pt-3">
         {home.isLoading && !d ? (
           <div className="flex h-full flex-col items-center justify-center gap-3"><BallerOrb size={72} mood="thinking" /><p className="text-[13px] text-muted-foreground">Getting your teams…</p></div>
         ) : home.data && !home.data.ready ? (
@@ -221,16 +221,19 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
         ) : d && d.resting ? (
           <Centered mood="resting" title="Big Baller's resting until the 1st" body="The Lab's Start/Sit, Trade Calculator and waiver boards all still work." link={{ to: "/lab", label: "Open the Lab" }} />
         ) : empty && d ? (
-          <div className="flex flex-col items-center gap-5 pt-6">
-            <BallerOrb size={104} mood={mood} />
+          <div className={cn("flex flex-col items-center", keyboardOpen ? "gap-3 pt-1" : "gap-6 pt-8")}>
+            {/* Keyboard up: the hero shrinks so the prompts and the ask bar all stay on screen. */}
+            <BallerOrb size={keyboardOpen ? 56 : 120} mood={mood} rays={!keyboardOpen} />
             <div className="space-y-2 text-center">
-              <h1 className="font-display text-[32px] leading-[1.05] tracking-wide">{greeting(new Date().getHours())}{firstName ? `, ${firstName}` : ""}.</h1>
-              <p className="mx-auto max-w-sm text-[14px] leading-relaxed text-muted-foreground">{d.line}</p>
+              <h1 className={cn("font-display leading-[1.02] tracking-wide", keyboardOpen ? "text-[24px]" : "text-[36px]")}>{greeting(new Date().getHours())}{firstName ? <>, <span className="baller-title">{firstName}</span></> : ""}.</h1>
+              {keyboardOpen ? null : <p className="mx-auto max-w-[19rem] text-[14px] leading-relaxed text-muted-foreground">{d.line}</p>}
             </div>
             <div className="flex w-full flex-col gap-2">
-              {d.suggestions.map((s) => (
-                <button key={s.text} type="button" disabled={outForDay} onClick={() => submit(s.text)} className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-border bg-surface px-3.5 text-left text-[14px] font-semibold active:bg-surface-2 disabled:opacity-50">
-                  <span className="baller-accent text-base leading-none">›</span>{s.text}
+              <p className="baller-kicker px-1">Try asking</p>
+              {d.suggestions.slice(0, keyboardOpen ? 2 : undefined).map((s) => (
+                <button key={s.text} type="button" disabled={outForDay} onClick={() => submit(s.text)} className="baller-prompt flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3 text-left text-[14px] font-semibold disabled:opacity-50">
+                  <span className="baller-prompt-mark flex h-8 w-8 shrink-0 items-center justify-center rounded-full"><ArrowUpRight className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1 leading-snug">{s.text}</span>
                 </button>
               ))}
             </div>
@@ -254,7 +257,7 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
       </div>
 
       {d && d.enabled && !d.resting && d.leagues.length > 0 ? (
-        <footer className={cn("shrink-0 space-y-2 border-t border-border bg-background px-3 pt-2.5", keyboard?.open ? "pb-2" : "pb-[max(0.75rem,var(--safe-bottom))]")}>
+        <footer className={cn("baller-dock shrink-0 space-y-2 px-3 pt-3", keyboard?.open ? "pb-2" : "pb-[max(0.75rem,var(--safe-bottom))]")}>
           {outForDay ? (
             <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3">
               <BallerOrb size={44} mood="resting" />
@@ -269,17 +272,6 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
                   <span className="text-muted-foreground">Resets at midnight</span>
                 </p>
               ) : null}
-              <div className="flex items-center gap-1 self-start rounded-lg bg-surface-2 p-0.5" role="group" aria-label="Answer type">
-                {(["quick", "deep"] as const).map((k) => {
-                  const disabled = k === "quick" ? quickOut : deepOut;
-                  return (
-                    <button key={k} type="button" disabled={disabled} aria-pressed={effectiveMode === k} onClick={() => setMode(k)}
-                      className={cn("min-h-8 rounded-md px-3.5 text-[12px] font-bold disabled:opacity-40", effectiveMode === k ? "baller-gold-btn" : "text-muted-foreground")}>
-                      {k === "quick" ? "Quick" : "Deep"}
-                    </button>
-                  );
-                })}
-              </div>
               {tagTerm.length >= 2 && tagQuery ? (
                 <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-surface" role="listbox" aria-label="Players">
                   {tagSearch.isLoading ? <p className="px-3 py-2.5 text-[12px] text-muted-foreground">Searching…</p> : null}
@@ -302,7 +294,8 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
                   ))}
                 </div>
               ) : null}
-              <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(draft); }}>
+              {/* One ask bar: the field on top, answer type and the two buttons underneath, all in one rounded panel. */}
+              <form className="baller-field p-1.5" onSubmit={(e) => { e.preventDefault(); submit(draft); }}>
                 <label htmlFor="baller-ask" className="sr-only">Ask the Big Baller</label>
                 <input
                   ref={inputRef}
@@ -310,16 +303,27 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   maxLength={500}
-                  placeholder={messages.length ? "Ask a follow-up… (@ to tag a player)" : "Ask anything… (@ to tag a player)"}
-                  className="h-12 min-w-0 flex-1 rounded-full border border-border bg-surface px-4 text-[15px] outline-none focus:border-primary/60"
+                  placeholder={messages.length ? "Ask a follow-up…" : "Ask anything about your team…"}
+                  className="h-11 w-full bg-transparent px-3 text-[16px] outline-none placeholder:text-muted-foreground/70"
                   enterKeyHint="send"
+                  autoComplete="off"
                 />
-                <button type="button" aria-label="Tag a player" onClick={() => { setDraft((cur) => (cur && !cur.endsWith(" ") ? `${cur} @` : `${cur}@`)); inputRef.current?.focus(); }} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground">
-                  <AtSign className="h-5 w-5" />
-                </button>
-                <button type="submit" aria-label="Send" disabled={send.isPending || draft.trim().length < 2} className="baller-gold-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-full">
-                  <ArrowUp className="h-5 w-5" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <div className="baller-seg" role="group" aria-label="Answer type">
+                    {(["quick", "deep"] as const).map((k) => (
+                      <button key={k} type="button" disabled={k === "quick" ? quickOut : deepOut} aria-pressed={effectiveMode === k} onClick={() => setMode(k)}>
+                        {k === "quick" ? "Quick" : "Deep"}{left ? <span className="ml-1 font-medium opacity-70">{k === "quick" ? left.quick : left.deep}</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="flex-1" />
+                  <button type="button" aria-label="Tag a player" onClick={() => { setDraft((cur) => (cur && !cur.endsWith(" ") ? `${cur} @` : `${cur}@`)); inputRef.current?.focus(); }} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2">
+                    <AtSign className="h-[18px] w-[18px]" />
+                  </button>
+                  <button type="submit" aria-label="Send" disabled={send.isPending || draft.trim().length < 2} className="baller-gold-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
+                    <ArrowUp className="h-5 w-5" />
+                  </button>
+                </div>
               </form>
             </>
           )}
@@ -343,7 +347,7 @@ function Centered({ mood, title, body, link }: { mood: OrbMood; title: string; b
 }
 
 function UserBubble({ text }: { text: string }) {
-  return <p className="ml-auto max-w-[80%] rounded-[18px_18px_4px_18px] bg-primary/25 px-3.5 py-2.5 text-[15px] leading-snug">{text}</p>;
+  return <p className="ml-auto max-w-[80%] baller-user rounded-[20px_20px_6px_20px] px-4 py-2.5 text-[15px] leading-snug">{text}</p>;
 }
 
 function Thinking({ deep }: { deep: boolean }) {
@@ -353,7 +357,7 @@ function Thinking({ deep }: { deep: boolean }) {
     return () => clearInterval(t);
   }, [deep]);
   return (
-    <div className="baller-card flex items-center gap-3.5 rounded-2xl border p-3.5" role="status" aria-live="polite">
+    <div className="baller-card flex items-center gap-4 rounded-[22px] border p-4" role="status" aria-live="polite">
       <BallerOrb size={52} mood="thinking" />
       <ol className="flex-1 space-y-1 text-[13px]">
         {STEPS.map((s, n) => (
@@ -367,10 +371,10 @@ function Thinking({ deep }: { deep: boolean }) {
   );
 }
 
-const CONF: Record<string, { label: string; cls: string }> = {
-  lean: { label: "Lean", cls: "bg-muted text-muted-foreground" },
-  solid: { label: "Solid", cls: "bg-success/15 text-success" },
-  strong: { label: "Strong", cls: "bg-success/20 text-success" },
+const CONF: Record<string, { label: string; bars: number }> = {
+  lean: { label: "Lean", bars: 1 },
+  solid: { label: "Solid", bars: 2 },
+  strong: { label: "Strong", bars: 3 },
 };
 
 function AnswerCard({ m, fresh, deepLeft, onDeeper, onFollowup, onActionDone }: {
@@ -392,30 +396,44 @@ function AnswerCard({ m, fresh, deepLeft, onDeeper, onFollowup, onActionDone }: 
   if (!a) return <p className="rounded-2xl border border-border bg-surface p-3.5 text-[14px]">{m.body}</p>;
   const conf = a.confidence ? CONF[a.confidence] : null;
   const anim = fresh ? "animate-in fade-in slide-in-from-bottom-1 duration-500" : "";
+  const topProj = Math.max(1, ...(a.players ?? []).map((p) => p.proj));
   return (
     <div className="space-y-2">
-      <article className={cn("baller-card space-y-3 rounded-2xl border p-3.5", anim)}>
-        <div className="flex items-center justify-between gap-2">
-          <p className="baller-accent text-[11px] font-bold uppercase tracking-[0.2em]">{m.mode === "deep" ? "Deep breakdown" : "The call"}</p>
-          {conf ? <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider", conf.cls)}>{conf.label}</span> : null}
+      <article className={cn("baller-card space-y-3.5 rounded-[22px] border p-4", anim)}>
+        <div className="flex items-center gap-3">
+          <p className="baller-kicker min-w-0 flex-1">{m.mode === "deep" ? "Deep breakdown" : "The call"}</p>
+          {conf ? (
+            <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground" aria-label={`Confidence: ${conf.label}`}>
+              <span className="baller-meter" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} className={n <= conf.bars ? "on" : ""} />)}</span>
+              {conf.label}
+            </span>
+          ) : null}
         </div>
-        {a.verdict ? <h2 className="font-display text-[36px] leading-[0.95] tracking-wide">{a.verdict}</h2> : null}
+        {a.verdict ? <h2 className="font-display text-[38px] leading-[0.95] tracking-wide">{a.verdict}</h2> : null}
         {a.reasons.length ? (
-          <ul className="list-disc space-y-1.5 pl-5 text-[14px] leading-snug text-foreground/85">
-            {a.reasons.map((r, i) => <li key={i} className={fresh ? "animate-in fade-in duration-500" : ""} style={fresh ? { animationDelay: `${200 + i * 250}ms`, animationFillMode: "both" } : undefined}>{r}</li>)}
-          </ul>
+          <ol className="space-y-2 text-[14px] leading-snug text-foreground/90">
+            {a.reasons.map((r, i) => (
+              <li key={i} className={cn("flex gap-3", fresh && "animate-in fade-in duration-500")} style={fresh ? { animationDelay: `${200 + i * 250}ms`, animationFillMode: "both" } : undefined}>
+                <span className="baller-num w-5 shrink-0 font-display text-[17px] leading-[1.15]">{i + 1}</span>
+                <span className="min-w-0 flex-1">{r}</span>
+              </li>
+            ))}
+          </ol>
         ) : null}
         {a.text ? <p className="whitespace-pre-line text-[14px] leading-relaxed text-foreground/85">{a.text}</p> : null}
         {a.players?.length ? (
-          <div className="overflow-hidden rounded-xl border border-border">
+          <div className="overflow-hidden rounded-2xl border border-border bg-background/40">
             {a.players.map((p, i) => (
-              <div key={p.id} className={cn("flex items-center gap-2.5 px-3 py-2", i > 0 && "border-t border-border", i === 0 && "baller-soft")}>
+              <div key={p.id} className={cn("flex items-center gap-2.5 px-3 py-2.5", i > 0 && "border-t border-border", i === 0 && "baller-soft")}>
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[11px] font-bold text-muted-foreground">{p.pos}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-bold">{p.name}</span>
                   <span className="block truncate text-[12px] text-muted-foreground">{[p.team, p.opp, p.slot && p.slot !== "BN" ? `in your ${p.slot}` : p.slot === "BN" ? "on your bench" : "", p.injury].filter(Boolean).join(" · ")}</span>
                 </span>
-                <span className={cn("font-display text-[22px] tabular-nums", i === 0 ? "baller-accent" : "text-muted-foreground")}>{p.proj.toFixed(1)}</span>
+                <span className="w-14 shrink-0 text-right">
+                  <span className={cn("block font-display text-[22px] leading-none tabular-nums", i === 0 ? "baller-accent" : "text-muted-foreground")}>{p.proj.toFixed(1)}</span>
+                  <span className={cn("baller-bar mt-1.5 block", i === 0 && "lead")} aria-hidden="true"><i style={{ width: `${Math.round((Math.max(0, p.proj) / topProj) * 100)}%` }} /></span>
+                </span>
               </div>
             ))}
           </div>
@@ -423,12 +441,12 @@ function AnswerCard({ m, fresh, deepLeft, onDeeper, onFollowup, onActionDone }: 
         {a.jab ? <p className="text-[13px] leading-snug text-muted-foreground">{a.jab}</p> : null}
         <div className="flex items-center gap-2">
           {m.mode === "quick" ? (
-            <button type="button" onClick={onDeeper} disabled={deepLeft === 0} className="baller-outline min-h-11 flex-1 rounded-xl border text-[13px] font-bold disabled:opacity-40">
+            <button type="button" onClick={onDeeper} disabled={deepLeft === 0} className="baller-outline min-h-11 flex-1 rounded-full border text-[13px] font-bold disabled:opacity-40">
               Go deeper{deepLeft != null ? <span className="font-medium text-muted-foreground"> · {deepLeft === 0 ? "none left today" : `uses 1 of ${deepLeft} left`}</span> : null}
             </button>
           ) : <span className="flex-1" />}
-          <button type="button" aria-label="Good answer" aria-pressed={rating === 1} onClick={() => { setRating(1); void rate({ data: { messageId: m.id, rating: 1 } }); }} className={cn("flex h-11 w-11 items-center justify-center rounded-xl border border-border", rating === 1 ? "text-success" : "text-muted-foreground")}><ThumbsUp className="h-4 w-4" /></button>
-          <button type="button" aria-label="Bad answer" aria-pressed={rating === -1} onClick={() => { setRating(-1); void rate({ data: { messageId: m.id, rating: -1 } }); }} className={cn("flex h-11 w-11 items-center justify-center rounded-xl border border-border", rating === -1 ? "text-destructive" : "text-muted-foreground")}><ThumbsDown className="h-4 w-4" /></button>
+          <button type="button" aria-label="Good answer" aria-pressed={rating === 1} onClick={() => { setRating(1); void rate({ data: { messageId: m.id, rating: 1 } }); }} className={cn("flex h-11 w-11 items-center justify-center rounded-full border border-border", rating === 1 ? "text-success" : "text-muted-foreground")}><ThumbsUp className="h-4 w-4" /></button>
+          <button type="button" aria-label="Bad answer" aria-pressed={rating === -1} onClick={() => { setRating(-1); void rate({ data: { messageId: m.id, rating: -1 } }); }} className={cn("flex h-11 w-11 items-center justify-center rounded-full border border-border", rating === -1 ? "text-destructive" : "text-muted-foreground")}><ThumbsDown className="h-4 w-4" /></button>
         </div>
       </article>
 
@@ -449,7 +467,7 @@ function AnswerCard({ m, fresh, deepLeft, onDeeper, onFollowup, onActionDone }: 
 
       {a.followups.length ? (
         <div className="flex flex-wrap gap-1.5">
-          {a.followups.map((f) => <button key={f} type="button" onClick={() => onFollowup(f)} className="min-h-9 rounded-full border border-border px-3 text-[12px] font-semibold text-foreground/85 active:bg-surface-2">{f}</button>)}
+          {a.followups.map((f) => <button key={f} type="button" onClick={() => onFollowup(f)} className="baller-prompt min-h-9 rounded-full px-3.5 text-[12px] font-semibold text-foreground/90">{f}</button>)}
         </div>
       ) : null}
     </div>

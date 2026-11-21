@@ -1769,6 +1769,39 @@ html[data-design="premium"] :is(h2, h3).uppercase:is([class*="tracking-[0.18em]"
 .baller-outline { border-color: rgb(var(--baller-glow) / .45); color: var(--baller-hi); }
 .baller-soft { background: rgb(var(--baller-glow) / .08); }
 
+/* Big Baller screen (Nov 2026 look). One dark stage lit from the orb at the top, hairline gold
+   edges instead of boxes, and a single docked ask bar. Gold is the only accent: never add a
+   second color here. Text in the ask field is 16px on purpose: anything smaller makes iPhones
+   zoom the page when the keyboard opens. */
+.baller-stage { background:
+  radial-gradient(120% 52% at 50% -6%, rgb(var(--baller-glow) / .17), transparent 62%),
+  radial-gradient(80% 36% at 50% 108%, rgb(var(--baller-glow) / .07), transparent 70%),
+  var(--background); }
+.baller-head { position: relative; background: color-mix(in oklab, var(--background) 70%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); }
+.baller-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, rgb(var(--baller-light) / .55), transparent); }
+.baller-title { background: linear-gradient(180deg, var(--baller-glint), var(--baller-hi) 45%, var(--baller-gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.baller-kicker { display: flex; align-items: center; gap: .6rem; font-size: 10.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--baller-hi); }
+.baller-kicker::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgb(var(--baller-light) / .45), transparent); }
+.baller-card { position: relative; border-color: rgb(var(--baller-glow) / .28); background: linear-gradient(180deg, rgb(var(--baller-glow) / .12), transparent 40%), var(--surface); box-shadow: inset 0 1px 0 rgb(var(--baller-light) / .2), 0 20px 44px -26px rgb(0 0 0 / .75); }
+.baller-prompt { border: 1px solid var(--border); background: linear-gradient(90deg, rgb(var(--baller-glow) / .08), transparent 60%), var(--surface); transition: border-color .15s, transform .15s; }
+.baller-prompt:active { border-color: rgb(var(--baller-glow) / .55); transform: scale(.985); }
+.baller-prompt-mark { background: rgb(var(--baller-glow) / .12); color: var(--baller-hi); box-shadow: inset 0 0 0 1px rgb(var(--baller-glow) / .3); }
+.baller-num { color: var(--baller-hi); font-variant-numeric: tabular-nums; }
+.baller-user { background: var(--surface-2); border: 1px solid var(--border); }
+.baller-dock { background: linear-gradient(180deg, transparent, var(--background) 22%); }
+.baller-field { border: 1px solid rgb(var(--baller-glow) / .3); border-radius: 26px; background: var(--surface); box-shadow: inset 0 1px 0 rgb(var(--baller-light) / .12), 0 14px 32px -18px rgb(0 0 0 / .85); transition: border-color .18s, box-shadow .18s; }
+.baller-field:focus-within { border-color: rgb(var(--baller-light) / .7); box-shadow: inset 0 1px 0 rgb(var(--baller-light) / .18), 0 0 0 3px rgb(var(--baller-glow) / .14), 0 0 28px -6px rgb(var(--baller-glow) / .5); }
+.baller-seg { display: inline-flex; padding: 2px; border-radius: 9999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.baller-seg button { min-height: 2.25rem; padding: 0 .85rem; border-radius: 9999px; font-size: 12px; font-weight: 700; color: var(--muted-foreground); }
+.baller-seg button[aria-pressed="true"] { background: linear-gradient(160deg, var(--baller-hi), var(--baller-gold)); color: var(--baller-deep); box-shadow: 0 2px 10px -2px rgb(var(--baller-glow) / .6); }
+.baller-seg button:disabled { opacity: .4; }
+.baller-meter { display: inline-flex; align-items: center; gap: 3px; }
+.baller-meter i { width: 14px; height: 4px; border-radius: 2px; background: var(--border); }
+.baller-meter i.on { background: linear-gradient(90deg, var(--baller-gold), var(--baller-hi)); box-shadow: 0 0 8px rgb(var(--baller-glow) / .6); }
+.baller-bar { height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.baller-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--muted-foreground); opacity: .5; }
+.baller-bar.lead > i { background: linear-gradient(90deg, var(--baller-gold), var(--baller-hi)); opacity: 1; }
+
 /* Awards Night + Season Wrapped */
 .bb-finale-float { animation: bbFinaleFloat 4s ease-in-out infinite; }
 .bb-finale-shadow { filter: brightness(0) opacity(0.55); transform: scale(0.94); }

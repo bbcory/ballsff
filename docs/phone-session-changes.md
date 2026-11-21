@@ -1951,3 +1951,9 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 
 ## Big Baller: the admin page says why a question failed (Nov 20, 2026)
 - Cory got "Big Baller couldn't answer that. Try again." right after adding the key, with no way to tell why (the reason was only in server logs). Every failed model call now saves its status and the service's own reason (never the key or the question) to lab_cache `baller:lastfailure`; /admin/baller shows it for a day with a plain "what to do" line (explainFailure in baller.ts: no credits, bad key, rate limit, model not found, service busy).
+
+## Big Baller screen: new look (Nov 20, 2026)
+- Cory asked for a higher-end Big Baller and for the keyboard glitch to be gone for good. Look: one dark stage lit by a soft gold glow from the top (.baller-stage), a glass header with a gold hairline and gold-lettered name, a larger orb with rays on the opening screen, suggested questions as "Try asking" cards, and ONE ask bar (.baller-field): the text field on top, Quick/Deep (with how many are left today) and the tag/send buttons underneath, in a single rounded panel that glows gold when focused.
+- Answers: gold kicker with a rule, confidence as a three-bar meter (was a green pill), numbered reasons in gold (were bullets), each player's projection gets a small bar against the best one, rounder buttons. User messages are neutral grey bubbles (were tinted with the league color), so gold stays the only accent on the screen.
+- Keyboard: the ask field text is 16px. Under 16px an iPhone zooms the page when the field is focused, which was part of the glitch. With the keyboard up on the opening screen the orb and greeting shrink and only two suggestions show, so everything fits above the keys. This sits on top of the useKeyboardFrame pinning from earlier today.
+- NOT viewed on a phone by Claude.
