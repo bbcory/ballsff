@@ -430,3 +430,20 @@ export function greetingLine(c: BallerContext): string {
   if (lead > 0) return `You're projected to beat ${c.opponent.team} ${proj}.${rivalBit}`;
   return `You're projected ${proj} against ${c.opponent.team}. Let's find the points.${rivalBit}`;
 }
+
+/* ------------------------------------------------------------ why a model call failed */
+
+export interface BallerFailure { at: string; status: number; type: string; message: string }
+
+/** Plain words for the site admin: what a failed model call means and what to do about it. */
+export function explainFailure(f: Pick<BallerFailure, "status" | "type" | "message">): string {
+  const m = f.message.toLowerCase();
+  if (m.includes("credit balance")) return "The Claude Console account has no credits. Add funds on the Console Billing page (or wait for the monthly plan credit), then try again. The key itself is fine.";
+  if (f.status === 401 || f.type === "authentication_error") return "The key was rejected. Make a new key in the Claude Console and replace the ANTHROPIC_API_KEY secret, then publish.";
+  if (f.status === 403 || f.type === "permission_error") return "The key isn't allowed to use this model or workspace. Check the key's workspace in the Claude Console.";
+  if (f.status === 404 || f.type === "not_found_error") return "The model name the app asked for wasn't found. This needs a code fix: send this message to Claude.";
+  if (f.status === 429 || f.type === "rate_limit_error") return "The account hit its rate limit. New Console accounts start with low limits that rise after adding funds. Try again in a minute.";
+  if (f.status === 529 || f.type === "overloaded_error" || f.status >= 500) return "Claude's service was busy or down. Nothing to fix here: try again in a minute.";
+  if (f.status === 400) return "The request was refused as invalid. This needs a code fix: send this message to Claude.";
+  return "The model call failed. Send this message to Claude.";
+}

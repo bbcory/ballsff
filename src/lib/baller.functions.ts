@@ -298,6 +298,7 @@ export const getBallerAdmin = createServerFn({ method: "GET" })
     const list = (rows ?? []) as Array<{ user_id: string; mode: string; rating: number | null; cost_micros: number }>;
     const rated = list.filter((r) => r.rating != null);
     const mine = list.filter((r) => r.user_id === context.userId);
+    const failure = await s.lastFailure(db).catch(() => null);
     const byMode = (m: string) => list.filter((r) => r.mode === m);
     const sum = (xs: typeof list) => xs.reduce((t, r) => t + Number(r.cost_micros ?? 0), 0);
     const now = new Date();
@@ -316,6 +317,7 @@ export const getBallerAdmin = createServerFn({ method: "GET" })
       mine: { count: mine.length, deep: mine.filter((r) => r.mode === "deep").length, micros: sum(mine) },
       settings,
       connected: Boolean(process.env["ANTHROPIC_API_KEY"]),
+      failure: failure ? { at: failure.at, status: failure.status, message: failure.message, fix: b.explainFailure(failure) } : null,
     };
   });
 

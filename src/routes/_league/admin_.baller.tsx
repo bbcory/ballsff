@@ -46,6 +46,13 @@ function BallerAdmin() {
           {!d.connected ? (
             <p className="panel border-warning/40 p-3 text-[13px]">The <b>ANTHROPIC_API_KEY</b> secret isn't set, so Big Baller can't answer yet. Add it in Lovable Cloud secrets.</p>
           ) : null}
+          {d.failure ? (
+            <div className="panel space-y-1.5 border-destructive/40 p-3 text-[13px]">
+              <p className="font-semibold text-destructive">Last question failed · {new Date(d.failure.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+              <p>{d.failure.fix}</p>
+              <p className="break-words text-[11px] text-muted-foreground">Service said ({d.failure.status}): {d.failure.message}</p>
+            </div>
+          ) : null}
           <section className="panel space-y-2 p-4">
             <label className="flex min-h-11 items-center justify-between gap-3">
               <span className="min-w-0">

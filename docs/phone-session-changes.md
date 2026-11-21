@@ -1948,3 +1948,6 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 - Cory's screenshot: with the keyboard open on iPhone the header slid up under the status bar and a blank band sat between the ask box and the keyboard. Cause: the screen was sized 100dvh, which does not shrink for the iPhone keyboard; the browser slides the page up instead.
 - New `useKeyboardFrame` (src/lib/keyboard-frame.ts) reports the visible area. The Big Baller shell is now position: fixed and sized to it, so it fills exactly the space above the keyboard; the page scroll is reset if iOS moves it; the ask box drops its home-bar padding while the keyboard is up; the thread jumps to the newest message when the keyboard opens.
 - NOT yet checked on a real phone by Claude. Use the same hook for any other full-screen screen with a text box pinned to the bottom.
+
+## Big Baller: the admin page says why a question failed (Nov 20, 2026)
+- Cory got "Big Baller couldn't answer that. Try again." right after adding the key, with no way to tell why (the reason was only in server logs). Every failed model call now saves its status and the service's own reason (never the key or the question) to lab_cache `baller:lastfailure`; /admin/baller shows it for a day with a plain "what to do" line (explainFailure in baller.ts: no credits, bad key, rate limit, model not found, service busy).

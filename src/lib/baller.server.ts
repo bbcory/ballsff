@@ -242,6 +242,28 @@ export interface ModelResult { answer: BallerAnswer; usage: Record<string, numbe
 
 type Msg = { role: "user" | "assistant"; content: J };
 
+const FAILURE_KEY = "baller:lastfailure";
+
+/** Keep the last failed model call (status and the service's own reason, never the key or the question) for the admin page. */
+async function noteFailure(status: number, text: string) {
+  let type = "", message = text.slice(0, 240);
+  try {
+    const j = JSON.parse(text) as { error?: { type?: unknown; message?: unknown } };
+    if (typeof j.error?.type === "string") type = j.error.type;
+    if (typeof j.error?.message === "string") message = j.error.message.slice(0, 240);
+  } catch { /* not JSON: keep the raw start */ }
+  try {
+    await (await admin()).from("lab_cache").upsert({ key: FAILURE_KEY, payload: { at: new Date().toISOString(), status, type, message }, built_at: new Date().toISOString() }, { onConflict: "key" });
+  } catch { /* best effort */ }
+}
+
+/** The last failed model call, if it is newer than a day. */
+export async function lastFailure(db: Db): Promise<import("./baller").BallerFailure | null> {
+  const { data } = await db.from("lab_cache").select("payload").eq("key", FAILURE_KEY).maybeSingle();
+  const f = (data?.payload ?? null) as import("./baller").BallerFailure | null;
+  return f && typeof f.at === "string" && Date.now() - new Date(f.at).getTime() < 24 * 3600_000 ? f : null;
+}
+
 async function postMessages(key: string, body: J, timeoutMs: number): Promise<J> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -257,7 +279,9 @@ async function postMessages(key: string, body: J, timeoutMs: number): Promise<J>
     clearTimeout(timer);
   }
   if (!res.ok) {
-    console.error("[baller] model call failed", res.status, (await res.text().catch(() => "")).slice(0, 300));
+    const text = (await res.text().catch(() => "")).slice(0, 600);
+    console.error("[baller] model call failed", res.status, text.slice(0, 300));
+    await noteFailure(res.status, text);
     throw new Error(res.status === 429 || res.status === 529 ? "Big Baller is swamped. Try again in a minute." : "Big Baller couldn't answer that. Try again.");
   }
   return res.json();
