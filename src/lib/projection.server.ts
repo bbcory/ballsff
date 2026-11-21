@@ -24,6 +24,7 @@ import {
   type UsageGame,
 } from "./projection-context";
 import { availabilityMultiplier, dropPartialGames, neutralPoints } from "./projection-model";
+import { newStarterPrior, pickQbStarter } from "./qb-starter";
 import { LAYER_KEYS, layerEffects, leagueBaselines, type LayerKey, type PbpContext } from "./projection-layers";
 import { loadPbpContext } from "./pbp-context.server";
 import { unitGrades } from "./pff-model";
@@ -207,6 +208,37 @@ async function seasonSchedule(season: number) {
 }
 
 /**
+ * ESPN depth chart quarterback order for every team, as our player ids (matched by ESPN id).
+ * Saved for 3 hours, usable for a day. Empty map when ESPN can't be reached.
+ */
+async function qbDepthOrder(): Promise<Map<string, string[]>> {
+  const { durableFeed } = await import("./lab-cache.server");
+  const rows = await durableFeed<Array<[string, string[]]>>("qb-depth:v1", 3 * 3600_000, 24 * 3600_000, async () => {
+    const { espnJson } = await import("./espn-http.server");
+    const base = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
+    const list = await espnJson<any>(`${base}/teams`, { timeoutMs: 8_000 });
+    const teams: Array<{ id: string; abbr: string }> = (list?.sports?.[0]?.leagues?.[0]?.teams ?? [])
+      .map((t: any) => ({ id: String(t?.team?.id ?? ""), abbr: String(t?.team?.abbreviation ?? "") }))
+      .filter((t: { id: string; abbr: string }) => t.id && t.abbr);
+    const byTeam: Array<[string, string[]]> = [];
+    await Promise.all(teams.map(async (t) => {
+      const d = await espnJson<any>(`${base}/teams/${t.id}/depthcharts`, { timeoutMs: 8_000 });
+      for (const unit of d?.depthchart ?? []) {
+        const qb = unit?.positions?.qb?.athletes;
+        if (Array.isArray(qb) && qb.length) { byTeam.push([canonicalTeamCode(t.abbr) ?? t.abbr, qb.map((a: any) => String(a?.id ?? "")).filter(Boolean)]); break; }
+      }
+    }));
+    if (byTeam.length < 20) throw new Error("depth charts incomplete");
+    const db = await admin();
+    const espnIds = [...new Set(byTeam.flatMap(([, ids]) => ids))];
+    const { data } = await db.from("nfl_players").select("id, espn_id").in("espn_id", espnIds);
+    const ours = new Map(((data ?? []) as Array<{ id: string; espn_id: string | null }>).map((r) => [String(r.espn_id), r.id]));
+    return byTeam.map(([team, ids]) => [team, ids.map((e) => ours.get(e)).filter((x): x is string => Boolean(x))]);
+  });
+  return new Map(rows);
+}
+
+/**
  * Everything the model needs for one week, gathered once. Kept separate from
  * the maths so the learner can replay a week with different dials without
  * hitting the database again for every candidate.
@@ -291,6 +323,37 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
     list.forEach((p, i) => depthRank.set(p.id, i + 1));
   }
 
+  // Quarterbacks: one starter, and who it is decides everything. Use the market's weekly
+  // number when posted, else ESPN's depth chart (skipping released/injured players), and
+  // only then season projections (pickQbStarter). Backtests keep the old season ranking.
+  const qbStarters = new Set<string>();
+  const promoted = new Set<string>();
+  if (!hist) {
+    const depth = await qbDepthOrder().catch(() => new Map<string, string[]>());
+    const marketStarters: number[] = [];
+    for (const [unit, list] of byUnit) {
+      if (!unit.endsWith("|QB")) continue;
+      const team = unit.slice(0, -3);
+      const pick = pickQbStarter(
+        list.map((p) => ({ id: p.id, available: availabilityMultiplier(p.injury_status), market: prior.get(p.id) ?? null, seasonPerGame: seasonPrior(p) })),
+        depth.get(team) ?? [],
+        STARTER_MARKET_FLOOR,
+      );
+      if (!pick.starter) continue;
+      pick.order.forEach((id, i) => depthRank.set(id, i + 1));
+      qbStarters.add(pick.starter);
+      const starter = list.find((p) => p.id === pick.starter);
+      // Promoted: the starter has no weekly number, or one priced as a backup (posted before he was named).
+      if (starter && (prior.get(starter.id) ?? 0) < STARTER_MARKET_FLOOR) promoted.add(starter.id);
+    }
+    // Starting point for a starter with no weekly number: never below 85% of a typical starter.
+    for (const p of players) if (qbStarters.has(p.id) && !promoted.has(p.id)) marketStarters.push(prior.get(p.id) ?? seasonPrior(p));
+    for (const id of promoted) {
+      const p = players.find((x) => x.id === id);
+      if (p) prior.set(id, newStarterPrior(seasonPrior(p), marketStarters));
+    }
+  }
+
   const playedRecently = new Map<string, number>();
   const recentFrom = Math.max(1, week - 3);
   for (const [playerId, weeks] of observed) {
@@ -309,6 +372,8 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
   };
 
   const roleFactor = (p: (typeof players)[number]) => {
+    // The named starting QB plays the whole game, even if he hasn't played lately (just promoted).
+    if (qbStarters.has(p.id)) return 1;
     const ladder = DEPTH_SHARE[p.position] ?? [1, 0.6, 0.3, 0.15];
     const rank = depthRank.get(p.id) ?? 1;
     const depth = ladder[Math.min(rank, ladder.length) - 1] ?? 0.08;
@@ -382,10 +447,11 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
       opponent,
       injuryStatus: player.injury_status,
       priorPoints: priorFor(player),
-      anchorPoints: prior.get(player.id) ?? null,
+      // A promoted starter's number is our baseline, not the market's, so it never anchors.
+      anchorPoints: promoted.has(player.id) ? null : prior.get(player.id) ?? null,
       // Sleeper's weekly number already prices in depth chart and role; only
       // players it doesn't project fall back to our own depth-chart guess.
-      role: prior.has(player.id) ? 1 : roleFactor(player),
+      role: prior.has(player.id) && !promoted.has(player.id) ? 1 : roleFactor(player),
       matchupRatio: allowed && average ? allowed / average : null,
       impliedTotal: teamOdds?.implied ?? null,
       spread: teamOdds?.spread ?? null,

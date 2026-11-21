@@ -42,9 +42,12 @@ export const Route = createFileRoute("/api/public/hooks/rebuild-projections")({
         }
 
         const result = await rebuildProjections(season, week);
+        // Next week too, so looking ahead (My Team's next week, the Lab) uses the model, including
+        // who is starting at QB, instead of a rough recent-form guess. Only on scheduled runs.
+        const next = body.week == null && week < 18 ? await rebuildProjections(season, week + 1).catch((e) => ({ error: String(e) })) : null;
 
 
-        return new Response(JSON.stringify({ ok: true, usage, learned, factors, ...result }), {
+        return new Response(JSON.stringify({ ok: true, usage, learned, factors, ...result, next }), {
           headers: { "Content-Type": "application/json" },
         });
       },

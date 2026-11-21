@@ -36,7 +36,10 @@ export const rebuildProjectionEngine = createServerFn({ method: "POST" })
       await Promise.all([syncOdds(state.season, week).catch(() => null), syncWeather(state.season, week).catch(() => null)]);
     }
     if (week > 1) await buildUsageWeek(state.season, week - 1).catch(() => 0);
-    return rebuildProjections(state.season, week);
+    const result = await rebuildProjections(state.season, week);
+    // The admin button also refreshes next week (who starts at QB, look-ahead screens).
+    if (data.week == null && week < 18) await rebuildProjections(state.season, week + 1).catch(() => null);
+    return result;
   });
 
 /** Accuracy of our projections against what actually happened in a past week. */

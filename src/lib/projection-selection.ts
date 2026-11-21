@@ -10,9 +10,14 @@ export function selectWeeklyProjection(input: {
   feedStats?: StatLine | null | undefined;
   scoring: ScoringRules;
   prior?: number[] | undefined;
+  /** Our model has a row for him this week (even a near-zero one, e.g. a backup QB). */
+  appKnown?: boolean | undefined;
 }) {
   if (input.onBye || /^(O|OUT|INACTIVE|IR|D|DOUBTFUL|PUP|NFI|SUS|SUSP|SUSPENDED|DNR)$/i.test((input.injury ?? "").trim())) return 0;
   if ((input.appPoints ?? 0) > 0) return input.appPoints ?? 0;
+  // A model row of ~0 is an answer (he isn't playing), not a gap: never swap in recent form,
+  // which once gave a backup QB his one big start back as a projection.
+  if (input.appKnown) return Math.max(0, input.appPoints ?? 0);
   const feed = scoreProjection(input.feedStats, input.position, input.scoring);
   if (feed > 0) return feed;
   return projectionFallback(input.position, input.prior ?? []).points;

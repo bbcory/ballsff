@@ -167,7 +167,7 @@ async function refreshWeeklyPoints(pool: LabPool, rules: ScoringRules, useApp: b
       const week = weeks[index];
       if (week === undefined || week < 1) return 0;
       const prior = (priorBy.get(p.id) ?? []).filter((r) => r.week < week).map((r) => scoreStatLine(r.stats_json as StatLine, p.pos, rules));
-      return round1(selectWeeklyProjection({ position: p.pos, injury: p.injury, onBye: index === 0 && !p.opp, appPoints: apps[index]?.get(p.id)?.points, feedStats: feedBy.get(`${week}:${p.id}`), scoring: rules, prior }));
+      return round1(selectWeeklyProjection({ position: p.pos, injury: p.injury, onBye: index === 0 && !p.opp, appPoints: apps[index]?.get(p.id)?.points, appKnown: apps[index]?.has(p.id) ?? false, feedStats: feedBy.get(`${week}:${p.id}`), scoring: rules, prior }));
     };
     const week = valueAt(0);
     return { ...p, week, next: valueAt(1), trend: round1(week - valueAt(2)), why: whyFrom(apps[0]?.get(p.id)?.contributions) };

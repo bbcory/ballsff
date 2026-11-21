@@ -28,4 +28,9 @@ describe("same league, same weekly projection", () => {
     expect(selectWeeklyProjection({ position: "WR", scoring, injury: "OUT", appPoints: 21.27 })).toBe(0);
     expect(selectWeeklyProjection({ position: "WR", scoring, onBye: true, appPoints: 21.27 })).toBe(0);
   });
+  it("keeps a near-zero model number (a backup QB) instead of swapping in recent form", () => {
+    const scoring = labProjectionRules({ rec: 1, tePrem: 0, passTd: 4 });
+    expect(selectWeeklyProjection({ position: "QB", scoring, appPoints: 0, appKnown: true, prior: [22] })).toBe(0);
+    expect(selectWeeklyProjection({ position: "QB", scoring, appPoints: 0, prior: [22] })).toBeGreaterThan(10);
+  });
 });

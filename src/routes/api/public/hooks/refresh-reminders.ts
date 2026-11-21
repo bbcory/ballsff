@@ -21,9 +21,11 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           const { sweepTradeExpiry } = await import("@/lib/trade-alerts.server");
 
           const state = await currentWeek();
-          const [stats, projections, lineups, tradesExpiring] = await Promise.all([
+          const [stats, projections, nextProjections, lineups, tradesExpiring] = await Promise.all([
             syncWeekStats(state.season, state.week).catch(() => null),
             syncWeekProjections(state.season, state.week).catch(() => null),
+            // Next week too: it was pulled once and never again, so news (a new starter) never reached it.
+            state.week < 18 ? syncWeekProjections(state.season, state.week + 1).catch(() => null) : Promise.resolve(null),
             sweepLineupAlerts().catch(() => null),
             sweepTradeExpiry().catch(() => null),
           ]);
@@ -53,7 +55,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           // Card Pay morning alert: once a day from 7 AM Eastern (does nothing before then or once sent).
           const { sendCardPayDigest } = await import("@/lib/cards.server");
           const cardPay = await sendCardPayDigest().catch(() => null);
-          return { season: state.season, week: state.week, stats, projections, lineups, tradesExpiring, publicLab, cardPay, playoff, triviaSets };
+          return { season: state.season, week: state.week, stats, projections, nextProjections, lineups, tradesExpiring, publicLab, cardPay, playoff, triviaSets };
         });
 
         if (outcome.skipped) {

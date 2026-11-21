@@ -2002,3 +2002,13 @@ Cory: "the data is decent but the layout is kinda ugly and it's hard to find spe
 - buildPool now saves that refresh in lab_cache (`weekly:<pool key>`): under 45 s old it's served as-is, up to 30 min old it's served instantly while a new one builds. Past weeks' stats (`weekly-history`) stay fresh 10 min and usable for 7 days (they only change with stat corrections); before, they expired after a minute and were re-paged.
 - durable() (lab-cache.server) reads the cache row and the PFF source time in parallel (they were back to back on every check).
 - Lab home runs the prediction engine when the phone is idle after the first paint (the buy/sell table fills in a moment later). The section header's facts are memoized (they were recomputed on every render of every tool).
+
+## Next week's QB projections (Nov 21, 2026)
+- Cory, looking at next week on My Team: Anthony Richardson (named the Colts' starter Nov 20 after Daniel Jones was released) at 4.9, and Shedeur Sanders at 9.7 though Deshaun Watson is Cleveland's named starter.
+- Cause: next week had no model projections (only the current week is rebuilt) and Sleeper hasn't posted next week yet, so My Team used the rough recent-form fallback: Sanders' one big start carried him; Richardson's one mop-up appearance plus the baseline gave 4.9. Next week's Sleeper numbers were also pulled once and never refreshed.
+- Fixes:
+  * pickQbStarter (lib/qb-starter.ts, tested): each team's starting QB = the market (a healthy QB Sleeper projects ≥ 8), else ESPN's depth chart (qbDepthOrder in projection.server, saved 3 h as `qb-depth:v1`; skips players no longer on the team or unlikely to play), else season projection. Used in gatherWeekInputs for QB depth ranks; the named starter gets full playing time even if he hasn't played lately.
+  * newStarterPrior: a starter with no weekly number, or one priced as a backup, starts from the larger of his own number and 85% of a typical starter's, and never anchors to the market.
+  * Scheduled projection rebuilds (and the admin Rebuild button) now also build next week. refresh-reminders now also re-pulls next week's Sleeper numbers every run.
+  * selectWeeklyProjection takes appKnown: a model row of ~0 (a backup QB) is kept instead of swapping in recent form. Lab and My Team both pass it, so they still match.
+- Sources of truth lag: ESPN's Colts depth chart still listed Jones first on Nov 21; he's skipped because he's no longer on the team in our player table. If the player sync hasn't caught a release yet, the depth chart can still be wrong for a day.
