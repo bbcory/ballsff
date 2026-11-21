@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-21 — Nightly check: 11-20 changes not logged below
+
+- All of the 11-20 feature work (trade builder makeover, league rookie mock + pick slots and its fixes, games upgrade pushes 1–2, Trivia night, Stat Showdown, Scouting mock fixes, Dynasty 5-Year Outlook, Players search, injuries from news + Status upgrade, top bar, Big Baller screen/answers/league picking/broad questions, dynasty trade verdict) is logged in its own entries at the bottom of this file.
+- Not logged elsewhere: `cb8283e` removed stale comments on the Trivia page registrations. `452818d`, `563867d`, `f97196a`, `ad48507` are type-only fixes.
+- Lovable: `238a364` removed the route casts on the Trivia pages that broke the route generator, regenerated `src/routeTree.gen.ts` and added the no-cast rule to CLAUDE.md. `ef2a048` applied 0269–0271 (marker `0272_apply_pending_0269_0271`) and `1e80951` applied 0273 (marker `0274_apply_pending_0273`). Journal + snapshots in order; `src/integrations/supabase/types.ts` regenerated.
+- Review: new tables `games_ladder` (RLS, signed-in read, grants) and `trivia_shows` / `trivia_entries` (RLS; shows are server-only so answers can't be read early; players read only their own entries). Injury alerts go through `notify()`. No secrets, Node-only code in the app (`node:fs` only in a test), hardcoded colors, auto sign-out or betting wording (trivia and ladder pay BB Points only, no entry cost).
+- Flag: `374267f` "injuries from news" changes a player's injury status (and pushes his managers) when a news headline names him, and the headline is tied to the player by NAME (unique full name in the headline), which breaks the match-by-ID rule. Proposed fix on branch `nightly-fix/2026-11-20`: only ESPN news articles that ESPN itself tagged with that player's athlete id can change a status; Google News headlines still show as news but never set a status.
+- CI: every push on 11-20 passed tests and typecheck (latest `c2aacab`).
+
 ## 2026-11-20 — Nightly check: 11-19 changes not logged below
 
 - Most of the 11-19 work (daily-sport dynasty part 2, Draft Night + Draft Desk, Scouting, BB Mock Draft, Home card + My Team bench tiles, whole roster, dynasty rank badge, default team names, Commissioner Lineups, best lineups after a draft, Home and league Scores cleanup) is logged in its own entries at the bottom of this file.
