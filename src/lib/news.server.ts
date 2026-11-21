@@ -35,6 +35,8 @@ export interface IncomingItem {
   severity: "injury" | "news";
   publishedAt: string;
   playerIds: string[];
+  /** The one player ESPN itself tagged on this article (athlete id → our id). Only set from IDs, never names. */
+  taggedPlayerId?: string | null;
 }
 
 /* ---------- player name matching ---------- */
@@ -260,7 +262,7 @@ async function saveNewsStatuses(db: Db, ids: NewsStatusMap) {
 }
 
 /**
- * A clear headline about one player (unique name, last 6 hours) sets his status now:
+ * A clear headline about one player (ESPN-tagged by athlete id, unique name, last 6 hours) sets his status now:
  * "ruled out", "placed on IR", "listed doubtful", "will play". See injury-news.ts.
  */
 async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
@@ -271,6 +273,9 @@ async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
   for (const item of items) {
     if (item.source === "espn_injury" || item.playerIds.length !== 1) continue;
     const id = item.playerIds[0]!;
+    // Match by ID, never by name: the player must be the one ESPN tagged on the article by
+    // athlete id (Google News headlines have no ids, so they show as news but never set a status).
+    if (!item.taggedPlayerId || item.taggedPlayerId !== id) continue;
     const name = index.uniqueName.get(id);
     if (!name || !normalize(item.headline).includes(name)) continue;
     const at = Date.parse(item.publishedAt);
@@ -374,16 +379,28 @@ async function headlineItems(): Promise<IncomingItem[]> {
       description?: string;
       published?: string;
       links?: { web?: { href?: string } };
+      categories?: { type?: string; athleteId?: number | string }[];
     }[];
   }>(HEADLINE_FEED);
+  const index = await getNameIndex();
   const out: IncomingItem[] = [];
   for (const article of data?.articles ?? []) {
     const headline = (article.headline ?? "").trim();
     if (!headline) continue;
     const ids = await matchPlayers(`${headline} ${article.description ?? ""}`);
     if (ids.length === 0) continue;
+    // ESPN tags the athletes an article is about by id; only that tag may change a status.
+    const tagged = [
+      ...new Set(
+        (article.categories ?? [])
+          .filter((c) => c.type === "athlete" && c.athleteId != null)
+          .map((c) => index.byEspn.get(String(c.athleteId)))
+          .filter((v): v is string => !!v),
+      ),
+    ];
     out.push({
       source: "espn_news",
+      taggedPlayerId: tagged.length === 1 ? tagged[0]! : null,
       externalId: String(article.id ?? headline),
       headline,
       summary: (article.description ?? "").trim(),
