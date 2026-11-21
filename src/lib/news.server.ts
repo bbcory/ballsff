@@ -47,6 +47,8 @@ interface NameIndex {
   byEspn: Map<string, string>;
   /** "name|TEAM" → player id, only when exactly one player has that name on that team. */
   byNameTeam: Map<string, string | null>;
+  /** Player id → his normalized name, only when no other active player shares it. */
+  uniqueName: Map<string, string>;
 }
 
 let nameIndex: NameIndex | null = null;
@@ -69,6 +71,8 @@ async function getNameIndex(): Promise<NameIndex> {
   const lastNames = new Map<string, string[]>();
   const byEspn = new Map<string, string>();
   const byNameTeam = new Map<string, string | null>();
+  const nameCount = new Map<string, number>();
+  const nameOf = new Map<string, string>();
   const { canonicalTeamCode } = await import("./nfl-team-codes");
   let from = 0;
   for (;;) {
@@ -83,6 +87,8 @@ async function getNameIndex(): Promise<NameIndex> {
       const name = normalize(row.full_name);
       if (!name) continue;
       if (!byName.has(name)) byName.set(name, row.id);
+      nameCount.set(name, (nameCount.get(name) ?? 0) + 1);
+      nameOf.set(row.id, name);
       if (row.espn_id) byEspn.set(String(row.espn_id), row.id);
       const key = `${name}|${canonicalTeamCode(row.nfl_team ?? "")}`;
       byNameTeam.set(key, byNameTeam.has(key) ? null : row.id);
@@ -96,7 +102,8 @@ async function getNameIndex(): Promise<NameIndex> {
     if (rows.length < 1000) break;
     from += 1000;
   }
-  nameIndex = { builtAt: Date.now(), byName, lastNames, byEspn, byNameTeam };
+  const uniqueName = new Map([...nameOf].filter(([, n]) => nameCount.get(n) === 1));
+  nameIndex = { builtAt: Date.now(), byName, lastNames, byEspn, byNameTeam, uniqueName };
   return nameIndex;
 }
 
@@ -156,7 +163,7 @@ function officialCode(status: string): string | null {
 }
 
 /** Latest official statuses seen in the injury report, applied after each poll. */
-let pendingStatuses = new Map<string, string>();
+let pendingStatuses = new Map<string, { code: string; at: string }>();
 /** True only when the last poll read a real, complete report (so drop-offs can be trusted). */
 let pendingComplete = false;
 
@@ -181,8 +188,8 @@ async function injuryItems(): Promise<IncomingItem[]> {
       let playerId: string | null = espnId ? (index.byEspn.get(espnId) ?? null) : null;
       if (!playerId && team) playerId = index.byNameTeam.get(`${normalize(name)}|${team}`) ?? null;
       const code = officialCode(status);
-      if (code !== null && playerId) pendingStatuses.set(playerId, code);
       const when = row.date ?? new Date().toISOString();
+      if (code !== null && playerId) pendingStatuses.set(playerId, { code, at: when });
       const detail = (row.shortComment ?? row.longComment ?? row.details?.detail ?? "").trim();
       out.push({
         source: "espn_injury",
@@ -210,20 +217,88 @@ async function loadReport(db: Db): Promise<Record<string, string>> {
   return ((data?.value as { ids?: Record<string, string> } | null)?.ids ?? {}) as Record<string, string>;
 }
 
-/** Write statuses where they differ; returns how many rows changed. */
-async function writeStatuses(db: Db, statuses: Map<string, string>) {
+export interface StatusChange { playerId: string; from: string; to: string; source: "report" | "news" | "sleeper"; headline?: string }
+
+/** Write statuses where they differ; returns how many rows changed and what changed (for alerts). */
+async function writeStatuses(db: Db, statuses: Map<string, string>, source: StatusChange["source"] = "report", headlines?: Map<string, string>) {
   const ids = [...statuses.keys()];
   let updated = 0;
+  const changes: StatusChange[] = [];
   for (let i = 0; i < ids.length; i += 300) {
     const { data } = await db.from("nfl_players").select("id, injury_status").in("id", ids.slice(i, i + 300));
     for (const row of data ?? []) {
       const next = statuses.get(row.id);
       if (next === undefined || (row.injury_status ?? "") === next) continue;
       const { error } = await db.from("nfl_players").update({ injury_status: next }).eq("id", row.id);
-      if (!error) updated += 1;
+      if (!error) {
+        updated += 1;
+        changes.push({ playerId: row.id, from: row.injury_status ?? "", to: next, source, headline: headlines?.get(row.id) });
+      }
     }
   }
+  // Managers hear about it right away (rostered players only; deduped per player + status).
+  if (changes.length) {
+    await import("./injury-alerts.server").then((m) => m.notifyStatusChanges(changes)).catch(() => null);
+  }
   return updated;
+}
+
+/* ---------- statuses read from news (faster than the official report) ---------- */
+
+const NEWS_KEY = "news_injury_status";
+const NEWS_TTL_MS = 4 * 86400_000;
+type NewsStatusMap = Record<string, { code: string; at: string; headline: string }>;
+
+async function loadNewsStatuses(db: Db): Promise<NewsStatusMap> {
+  const { data } = await db.from("site_settings").select("value").eq("key", NEWS_KEY).maybeSingle();
+  const all = ((data?.value as { ids?: NewsStatusMap } | null)?.ids ?? {}) as NewsStatusMap;
+  const now = Date.now();
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => now - Date.parse(v.at) < NEWS_TTL_MS));
+}
+async function saveNewsStatuses(db: Db, ids: NewsStatusMap) {
+  await db.from("site_settings").upsert({ key: NEWS_KEY, value: { ids }, updated_at: new Date().toISOString() }, { onConflict: "key" });
+}
+
+/**
+ * A clear headline about one player (unique name, last 6 hours) sets his status now:
+ * "ruled out", "placed on IR", "listed doubtful", "will play". See injury-news.ts.
+ */
+async function applyNewsStatuses(db: Db, items: IncomingItem[]) {
+  const { statusFromHeadline, newsStatusApplies } = await import("./injury-news");
+  const index = await getNameIndex();
+  const since = Date.now() - 6 * 3600_000;
+  const found = new Map<string, { code: string; at: string; headline: string }>();
+  for (const item of items) {
+    if (item.source === "espn_injury" || item.playerIds.length !== 1) continue;
+    const id = item.playerIds[0]!;
+    const name = index.uniqueName.get(id);
+    if (!name || !normalize(item.headline).includes(name)) continue;
+    const at = Date.parse(item.publishedAt);
+    if (!Number.isFinite(at) || at < since) continue;
+    const code = statusFromHeadline(item.headline);
+    if (code === null) continue;
+    const prev = found.get(id);
+    if (!prev || Date.parse(prev.at) < at) found.set(id, { code, at: new Date(at).toISOString(), headline: item.headline });
+  }
+  if (!found.size) return 0;
+  const stored = await loadNewsStatuses(db);
+  const { data: rows } = await db.from("nfl_players").select("id, injury_status").in("id", [...found.keys()]);
+  const writes = new Map<string, string>();
+  const heads = new Map<string, string>();
+  for (const row of rows ?? []) {
+    const f = found.get(row.id)!;
+    const seen = stored[row.id];
+    if (seen && Date.parse(seen.at) >= Date.parse(f.at)) continue; // already acted on this (or newer) news
+    if (!newsStatusApplies(row.injury_status ?? "", f.code as never, f.headline)) continue;
+    writes.set(row.id, f.code);
+    heads.set(row.id, f.headline);
+    stored[row.id] = f;
+  }
+  if (!writes.size) return 0;
+  await saveNewsStatuses(db, stored);
+  const n = await writeStatuses(db, writes, "news", heads);
+  if (n > 0) await rebuildThisWeek();
+  return n;
 }
 
 /**
@@ -239,9 +314,19 @@ async function applyOfficialStatuses(db: Db) {
   if (statuses.size === 0) return 0;
 
   const previous = await loadReport(db);
-  const writes = new Map(statuses);
+  // News that is newer than the report row wins until the report catches up.
+  const news = await loadNewsStatuses(db);
+  let newsChanged = false;
+  const writes = new Map<string, string>();
+  for (const [id, s] of statuses) {
+    const n = news[id];
+    if (n && Date.parse(n.at) > Date.parse(s.at) && n.code !== s.code) continue;
+    if (n) { delete news[id]; newsChanged = true; }
+    writes.set(id, s.code);
+  }
+  if (newsChanged) await saveNewsStatuses(db, news);
   if (complete) {
-    const gone = Object.keys(previous).filter((id) => !statuses.has(id) && previous[id]);
+    const gone = Object.keys(previous).filter((id) => !statuses.has(id) && previous[id] && !news[id]);
     for (let i = 0; i < gone.length; i += 300) {
       const { data } = await db.from("nfl_players").select("id, injury_status").in("id", gone.slice(i, i + 300));
       for (const row of data ?? []) if ((row.injury_status ?? "") === previous[row.id]) writes.set(row.id, "");
@@ -250,7 +335,7 @@ async function applyOfficialStatuses(db: Db) {
   const updated = await writeStatuses(db, writes);
   if (complete) {
     const ids: Record<string, string> = {};
-    for (const [id, code] of statuses) if (code) ids[id] = code;
+    for (const [id, s] of statuses) if (s.code) ids[id] = s.code;
     await db.from("site_settings").upsert({ key: REPORT_KEY, value: { ids, at: new Date().toISOString() }, updated_at: new Date().toISOString() }, { onConflict: "key" });
   }
   // A status change (e.g. Questionable → Active) changes a player's outlook,
@@ -274,8 +359,11 @@ async function rebuildThisWeek() {
 /** After a Sleeper sync, put ESPN's current report back on top (it's fresher on game days). */
 export async function reapplyInjuryReport() {
   const db = await admin();
-  const report = await loadReport(db);
-  return writeStatuses(db, new Map(Object.entries(report)));
+  const [report, news] = await Promise.all([loadReport(db), loadNewsStatuses(db)]);
+  // Statuses read from newer news stay until the report catches up.
+  const merged = new Map(Object.entries(report));
+  for (const [id, n] of Object.entries(news)) merged.set(id, n.code);
+  return writeStatuses(db, merged, "sleeper");
 }
 
 async function headlineItems(): Promise<IncomingItem[]> {
@@ -440,7 +528,7 @@ export async function refreshNews() {
   const db = await admin();
   const groups = await Promise.all([injuryItems(), headlineItems(), googleItems()]);
   const items = groups.flat().filter((item) => item.playerIds.length > 0);
-  const statusesUpdated = await applyOfficialStatuses(db).catch(() => 0);
+  const statusesUpdated = (await applyOfficialStatuses(db).catch(() => 0)) + (await applyNewsStatuses(db, items).catch(() => 0));
 
   let stored = 0;
   const fresh: { headline: string; summary: string; playerIds: string[]; severity: string }[] = [];

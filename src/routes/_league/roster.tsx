@@ -85,8 +85,10 @@ export const Route = createFileRoute("/_league/roster")({
   }),
   // ?team=<id> opens any team in the league in this same view (read-only unless it's yours).
   // ?edit=1 (Commissioner → Lineups → Edit) opens that team in commissioner edit mode.
-  validateSearch: (s: Record<string, unknown>): { team?: string; edit?: number } => ({
+  // ?league=<id> (injury alerts) switches to that league first.
+  validateSearch: (s: Record<string, unknown>): { team?: string; edit?: number; league?: string } => ({
     ...(typeof s["team"] === "string" && /^[0-9a-f-]{36}$/i.test(s["team"]) ? { team: s["team"] } : {}),
+    ...(typeof s["league"] === "string" && /^[0-9a-f-]{36}$/i.test(s["league"]) ? { league: s["league"] } : {}),
     ...(s["edit"] === 1 || s["edit"] === "1" ? { edit: 1 } : {}),
   }),
   // Start loading the lineup the moment the tab is touched (intent preload).
@@ -151,6 +153,11 @@ function MyTeamPage() {
   const leagueTeams = bundle.data?.teams ?? [];
   const myTeamId = bundle.data?.myTeamId ?? open.data?.teamId ?? snapshot?.teamId ?? null;
   const routeSearch = Route.useSearch();
+  const { leagues: myLeagues, switchLeague } = useActiveLeague();
+  useEffect(() => {
+    const l = routeSearch.league;
+    if (l && l !== activeLeagueId && myLeagues.some((x) => x.id === l)) switchLeague(l);
+  }, [routeSearch.league, activeLeagueId, myLeagues]); // eslint-disable-line react-hooks/exhaustive-deps
   const urlTeam = routeSearch.team ?? null;
   const urlEdit = routeSearch.edit === 1;
   const [pickedTeamId, setPickedTeamId] = useState<string | null>(urlTeam);

@@ -1,6 +1,6 @@
 import { injuryInfo } from "@/lib/injury";
 
-/** Small status chip (Q / D / O / IR / PUP / SUS) shown next to a player name. */
+/** Small status chip (Q / D / OUT / IR / PUP / SUS) shown next to a player name. */
 export function InjuryTag({
   status,
   full = false,
@@ -13,10 +13,13 @@ export function InjuryTag({
 }) {
   const info = injuryInfo(status);
   if (!info) return null;
+  // Three clearly different looks: out-type (solid red) / doubtful (orange) / questionable (yellow).
   const tone =
-    info.tone === "bad"
-      ? "border-destructive/40 bg-destructive/15 text-destructive"
-      : "border-warning/40 bg-warning/15 text-warning";
+    info.level === "out"
+      ? "border-destructive bg-destructive text-destructive-foreground"
+      : info.level === "doubtful"
+        ? "border-warning/60 bg-warning/20 text-warning"
+        : "border-primary/40 bg-primary/10 text-primary";
   return (
     <span
       title={info.label}

@@ -1919,6 +1919,13 @@
       "when": 1795192877122,
       "tag": "0272_apply_pending_0269_0271",
       "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1795192937122,
+      "tag": "0273_refresh_news_every_minute",
+      "breakpoints": true
     }
   ]
 }

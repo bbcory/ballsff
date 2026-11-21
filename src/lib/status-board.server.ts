@@ -3,9 +3,9 @@ import { injuryLabel, isStatusSport, statusLevel, type StatusEntry } from "@/lib
 
 /** Per-instance copy so repeat reads on a warm server skip the database too. */
 const memory = new Map<SportKey, { at: number; rows: StatusEntry[] }>();
-const MEMORY_MS = 2 * 60_000;
+const MEMORY_MS = 45_000;
 /** Durable copy: served as-is while fresh, served instantly (with a background refresh) while stale. */
-const FRESH_MS = 5 * 60_000;
+const FRESH_MS = 90_000;
 const STALE_MS = 12 * 60 * 60_000;
 
 interface RawInjury {
@@ -79,11 +79,45 @@ export async function getStatusBoard(sport: SportKey): Promise<StatusEntry[]> {
   if (hit && Date.now() - hit.at < MEMORY_MS) return hit.rows;
   try {
     const { durableFeed } = await import("@/lib/lab-cache.server");
-    const rows = await durableFeed(`status-board:v2:${sport}`, FRESH_MS, STALE_MS, () => fetchBoard(sport));
+    const base = await durableFeed(`status-board:v2:${sport}`, FRESH_MS, STALE_MS, () => fetchBoard(sport));
+    // NFL: statuses read from news that are newer than ESPN's report show here too, so
+    // Status and the rest of the app never disagree while the report catches up.
+    const rows = sport === "nfl" ? await withNewsStatuses(base).catch(() => base) : base;
     memory.set(sport, { at: Date.now(), rows });
     return rows;
   } catch {
     // Feed down and nothing cached: keep showing the last copy this server had.
     return hit?.rows ?? [];
   }
+}
+
+/** Overlay news-read NFL statuses (news.server applyNewsStatuses) that are newer than the report row. */
+async function withNewsStatuses(rows: StatusEntry[]): Promise<StatusEntry[]> {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { data } = await db.from("site_settings").select("value").eq("key", "news_injury_status").maybeSingle();
+  const news = ((data?.value as { ids?: Record<string, { code: string; at: string; headline: string }> } | null)?.ids ?? {});
+  const fresh = Object.entries(news).filter(([, v]) => Date.now() - Date.parse(v.at) < 4 * 86400_000);
+  if (!fresh.length) return rows;
+  const { data: players } = await db.from("nfl_players").select("id, full_name, position, nfl_team, espn_id, headshot_url").in("id", fresh.map(([id]) => id));
+  const out = [...rows];
+  for (const p of players ?? []) {
+    const n = news[p.id as string]!;
+    const espn = String(p.espn_id ?? "");
+    if (!espn) continue;
+    const i = out.findIndex((r) => r.athleteId === espn);
+    if (i >= 0 && Date.parse(out[i]!.updated) >= Date.parse(n.at)) continue; // report is newer
+    const level = statusLevel(n.code === "" ? "active" : n.code);
+    if (i >= 0) {
+      if (!level) { out.splice(i, 1); continue; }
+      out[i] = { ...out[i]!, status: n.code === "IR" ? "Injured Reserve" : n.code, level, detail: n.headline, updated: n.at };
+    } else if (level) {
+      const code = (p.nfl_team as string | null) ?? "";
+      out.push({
+        athleteId: espn, name: p.full_name as string, headshot: (p.headshot_url as string | null) ?? "", position: (p.position as string | null) ?? "",
+        teamId: "", teamCode: code, teamName: code, teamLogo: code ? `https://a.espncdn.com/i/teamlogos/nfl/500/${code.toLowerCase()}.png` : "",
+        status: n.code === "IR" ? "Injured Reserve" : n.code, level, reason: "", detail: n.headline, updated: n.at, returnDate: "",
+      });
+    }
+  }
+  return out;
 }
