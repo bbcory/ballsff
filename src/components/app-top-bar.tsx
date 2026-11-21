@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { BallerTopButton } from "@/components/baller/ask-button";
+import { useBallerOn } from "@/components/baller/use-baller-on";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, House, Layers, MessageCircle, Radio, Settings2, Shield, User as UserIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -47,12 +48,16 @@ export function AppTopBar({
   const rail = useRailShown();
   const newFollowers = useNewFollowers();
   const unseen = path === "/profile" ? 0 : (newFollowers.data?.length ?? 0);
+  // The Big Baller orb is one more button in the bar. On a phone that pushed your picture off
+  // the right edge, so when he's showing, the row tightens: slightly smaller buttons and gaps,
+  // no streak in the points chip, and the online count steps aside on the narrowest phones.
+  const tight = useBallerOn();
   const icon =
-    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground";
+    `flex ${tight ? "h-8 w-8 sm:h-9 sm:w-9" : "h-9 w-9"} shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground`;
 
   return (
     <header data-app-bar className="shrink-0 border-b border-border bg-background/95 pt-[var(--safe-top)] backdrop-blur-md">
-      <div className="mx-auto flex h-12 max-w-6xl items-center gap-2 px-3">
+      <div className={`mx-auto flex h-12 max-w-6xl items-center ${tight ? "gap-1.5 sm:gap-2" : "gap-2"} px-3`}>
         {(onBack || backTo) &&
           (onBack ? (
             <button type="button" onClick={onBack} aria-label="Back" className={icon}>
@@ -70,15 +75,15 @@ export function AppTopBar({
         )}
         {/* Never squeezed to nothing: the right-hand buttons give way first. */}
         <div className="min-w-[4.5rem] flex-1 overflow-hidden">
-          {middle ?? <Link to="/start" aria-label="Home" className={`block truncate ${rail ? "desk:invisible" : ""} font-display text-lg uppercase leading-none tracking-tight`}>BB <span className="text-primary">Sports</span></Link>}
+          {middle ?? <Link to="/start" aria-label="Home" className={`block truncate ${rail ? "desk:invisible" : ""} font-display ${tight ? "text-base sm:text-lg" : "text-lg"} uppercase leading-none tracking-tight`}>BB <span className="text-primary">Sports</span></Link>}
         </div>
         {user ? (
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className={`flex shrink-0 items-center ${tight ? "gap-1 sm:gap-1.5" : "gap-1.5"}`}>
             {/* Who has the app open right now (green dot + count). */}
-            <OnlinePill />
+            {tight ? <span className="flex shrink-0 max-[389px]:hidden"><OnlinePill /></span> : <OnlinePill />}
             {/* BB Points live in the bar wherever there's room (no picker in the middle). */}
-            {!middle && <PointsPill />}
-            <BallerTopButton />
+            {!middle && <PointsPill compact={tight} />}
+            <BallerTopButton className="h-8 w-8 sm:h-9 sm:w-9" />
             <InboxButton className={icon} />
             <Link to="/chat" aria-label="People and messages" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
               <MessageCircle className="h-4 w-4" />

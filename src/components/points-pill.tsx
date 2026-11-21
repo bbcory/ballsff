@@ -15,6 +15,8 @@ export const myPointsQuery = () =>
   queryOptions({ queryKey: ["points", "me"], queryFn: () => myPoints(), staleTime: 30_000 });
 
 function short(n: number) {
+  if (n >= 10_000_000) return `${Math.round(n / 1_000_000)}M`;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 10_000) return `${Math.round(n / 1000)}k`;
   if (n >= 1_000) return `${(n / 1000).toFixed(1)}k`;
   return String(n);
@@ -108,7 +110,7 @@ export function useScoresCheckin(signedIn: boolean) {
 }
 
 /** Top-bar chip: your level, balance and streak. Tap to open BB Points. */
-export function PointsPill({ className = "" }: { className?: string }) {
+export function PointsPill({ className = "", compact = false }: { className?: string; /** Crowded bar: drop the streak on phones (it's still on the BB Points screen). */ compact?: boolean }) {
   const { data } = useQuery(myPointsQuery());
   useDailyPoints(Boolean(data));
   const streak = data?.streak ?? 0;
@@ -121,7 +123,7 @@ export function PointsPill({ className = "" }: { className?: string }) {
       {data ? <LevelBadge level={data.level.level} size="xs" className="ml-0.5" /> : <Coins className="ml-1 h-3.5 w-3.5" />}
       {data ? short(data.balance) : "–"}
       {streak > 1 && (
-        <span className="flex items-center text-[10px] text-foreground/80"><Flame className="h-3 w-3 text-warning" />{streak}</span>
+        <span className={`flex items-center text-[10px] text-foreground/80 ${compact ? "max-sm:hidden" : ""}`}><Flame className="h-3 w-3 text-warning" />{streak}</span>
       )}
       {data && data.checkedIn === false && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-background bg-primary" />}
     </Link>
