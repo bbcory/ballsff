@@ -92,6 +92,9 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
   const { profile } = useAuth();
   const firstName = profile?.display_name?.trim().split(" ")[0] ?? "";
   const [leagueId, setLeagueId] = useState<string | null>(search.league ?? null);
+  // Auto: he works out the league from each question. Picking a league by hand turns it off.
+  const [auto, setAuto] = useState(true);
+  const [answeredFor, setAnsweredFor] = useState<Record<string, string>>({});
   const home = useQuery(ballerHomeQuery(leagueId));
   const d = home.data && home.data.ready ? home.data : null;
   const activeLeague = leagueId ?? d?.leagueId ?? null;
@@ -161,7 +164,7 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
   };
 
   const send = useMutation({
-    mutationFn: (v: { question: string; mode: BallerMode; tagged: string[] }) => ask({ data: { leagueId: activeLeague!, chatId, question: v.question, mode: v.mode, tagged: v.tagged } }),
+    mutationFn: (v: { question: string; mode: BallerMode; tagged: string[] }) => ask({ data: { leagueId: activeLeague!, chatId, question: v.question, mode: v.mode, tagged: v.tagged, auto } }),
     onMutate: (v) => { setPending({ question: v.question, mode: v.mode }); setDraft(""); setTags([]); },
     onSuccess: (r, v) => {
       // Never fail silently: no answer in the reply means something broke after the model call.
@@ -172,6 +175,10 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
       }
       setChatId(r.chatId);
       setMessages((m) => [...m, ...r.messages]);
+      // Say which team the answer is about, and stay on that league for follow-ups.
+      const label = r.league.team ? `${r.league.team} · ${r.league.name}` : r.league.name;
+      setAnsweredFor((cur) => ({ ...cur, ...Object.fromEntries(r.messages.filter((x) => x.role === "assistant").map((x) => [x.id, label])) }));
+      if (r.league.id !== activeLeague) setLeagueId(r.league.id);
       setUsage(r.usage);
       const a = r.messages.find((x) => x.role === "assistant");
       if (a) setTalkingId(a.id);
@@ -200,17 +207,21 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
     >
       {d && d.leagues.length > 1 ? (
         <div className="shrink-0 px-3 pt-2.5">
-          <label className="relative flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-[13px] font-semibold">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
+          <label className="relative flex min-h-9 items-center gap-2 rounded-full border border-border bg-surface/70 px-3 text-[12px] font-semibold text-muted-foreground">
+            <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", auto ? "bg-warning" : "bg-muted-foreground")} />
             <span className="sr-only">League</span>
             <select
-              value={activeLeague ?? ""}
-              onChange={(e) => { setLeagueId(e.target.value); setChatId(null); setMessages([]); }}
-              className="min-w-0 flex-1 appearance-none bg-transparent py-2 pr-6 outline-none"
+              value={auto ? "auto" : activeLeague ?? ""}
+              onChange={(e) => {
+                if (e.target.value === "auto") { setAuto(true); return; }
+                setAuto(false); setLeagueId(e.target.value); setChatId(null); setMessages([]);
+              }}
+              className="min-w-0 flex-1 appearance-none bg-transparent py-1.5 pr-6 text-foreground outline-none"
             >
-              {d.leagues.map((l) => <option key={l.id} value={l.id}>{l.team ? `${l.team} · ${l.name}` : l.name}</option>)}
+              <option value="auto">Any league: I'll work out which one you mean</option>
+              {d.leagues.map((l) => <option key={l.id} value={l.id}>Only {l.team ? `${l.team} · ${l.name}` : l.name}</option>)}
             </select>
-            <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-muted-foreground" />
+            <ChevronDown className="pointer-events-none absolute right-3 h-3.5 w-3.5" />
           </label>
         </div>
       ) : null}
@@ -248,7 +259,7 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
           <div className="space-y-3">
             {messages.map((m) => m.role === "user"
               ? <UserBubble key={m.id} text={m.body} />
-              : <AnswerCard key={m.id} m={m} fresh={m.id === talkingId} deepLeft={left?.deep ?? null} onDeeper={() => {
+              : <AnswerCard key={m.id} m={m} league={d && d.leagues.length > 1 ? answeredFor[m.id] ?? null : null} fresh={m.id === talkingId} deepLeft={left?.deep ?? null} onDeeper={() => {
                   const q = [...messages].reverse().find((x) => x.role === "user" && x.createdAt <= m.createdAt)?.body;
                   if (q) submit(q, "deep");
                 }} onFollowup={(q) => submit(q)} onActionDone={(id, status) => setMessages((list) => list.map((x) => (x.id === id ? { ...x, actionStatus: status } : x)))} />)}
@@ -383,8 +394,8 @@ const CONF: Record<string, { label: string; bars: number }> = {
   strong: { label: "Strong", bars: 3 },
 };
 
-function AnswerCard({ m, fresh, deepLeft, onDeeper, onFollowup, onActionDone }: {
-  m: BallerMessage; fresh: boolean; deepLeft: number | null; onDeeper: () => void; onFollowup: (q: string) => void;
+function AnswerCard({ m, league, fresh, deepLeft, onDeeper, onFollowup, onActionDone }: {
+  m: BallerMessage; league: string | null; fresh: boolean; deepLeft: number | null; onDeeper: () => void; onFollowup: (q: string) => void;
   onActionDone: (id: string, status: BallerMessage["actionStatus"]) => void;
 }) {
   const a = m.answer;
@@ -415,6 +426,7 @@ function AnswerCard({ m, fresh, deepLeft, onDeeper, onFollowup, onActionDone }: 
             </span>
           ) : null}
         </div>
+        {league ? <p className="-mt-1.5 truncate text-[12px] text-muted-foreground">For {league}</p> : null}
         {a.verdict ? <h2 className="font-display text-[38px] leading-[0.95] tracking-wide">{a.verdict}</h2> : null}
         {a.reasons.length ? (
           <ol className="space-y-2 text-[14px] leading-snug text-foreground/90">

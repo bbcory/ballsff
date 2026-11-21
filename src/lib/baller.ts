@@ -448,3 +448,53 @@ export function explainFailure(f: Pick<BallerFailure, "status" | "type" | "messa
   if (f.status === 400) return "The request was refused as invalid. This needs a code fix: send this message to Claude.";
   return "The model call failed. Send this message to Claude.";
 }
+
+/* ------------------------------------------------------------ which league a question is about */
+
+export interface LeagueChoice {
+  id: string; name: string; team: string; sport: string; dynasty: boolean; knockout: boolean;
+  /** Full names of the players on the asker's team in this league, when known. */
+  rostered?: string[];
+}
+export type LeagueWhy = "league" | "team" | "player" | "format" | "sport" | "default";
+
+const plain = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+const FILLER = new Set(["league", "fantasy", "football", "basketball", "baseball", "hockey", "the", "and", "team", "dynasty", "keeper", "redraft"]);
+const SPORT_WORDS: Record<string, RegExp> = {
+  nfl: /\b(nfl|football)\b/, cfb: /\b(cfb|college football)\b/, nba: /\b(nba|basketball|hoops)\b/, wnba: /\bwnba\b/,
+  mlb: /\b(mlb|baseball)\b/, nhl: /\b(nhl|hockey)\b/,
+};
+
+/**
+ * Work out which of someone's leagues a question is about, so they never have to pick one.
+ * Strongest first: the league or team named, a player who is on their team there, the format
+ * ("dynasty", "knockout", "redraft"), the sport. With nothing to go on it stays on `preferred`
+ * (the league they came from or last asked about). Names are only used to choose the league
+ * here; players themselves are still matched by id everywhere else.
+ */
+export function pickLeague(question: string, leagues: LeagueChoice[], preferred?: string | null): { id: string; why: LeagueWhy } | null {
+  if (!leagues.length) return null;
+  const q = ` ${plain(question)} `;
+  const sportsNamed = Object.entries(SPORT_WORDS).filter(([, re]) => re.test(q)).map(([k]) => k);
+  let best: { id: string; why: LeagueWhy; score: number } | null = null;
+  for (const l of leagues) {
+    let score = 0;
+    let why: LeagueWhy = "default";
+    // Checks run strongest first, so the first one that hits is the reason shown.
+    const bump = (n: number, w: LeagueWhy) => { if (n > 0) { if (why === "default") why = w; score += n; } };
+    const name = plain(l.name), team = plain(l.team);
+    if (name.length >= 4 && q.includes(` ${name} `)) bump(12, "league");
+    else bump(Math.min(8, name.split(" ").filter((w) => w.length >= 4 && !FILLER.has(w) && q.includes(` ${w} `)).length * 4), "league");
+    if (team.length >= 4 && q.includes(` ${team} `)) bump(10, "team");
+    const mine = (l.rostered ?? []).map(plain).filter((n) => n.length >= 5);
+    if (mine.some((n) => q.includes(` ${n} `))) bump(7, "player");
+    else if (mine.some((n) => { const last = n.split(" ").filter((w) => !/^(jr|sr|ii|iii|iv)$/.test(w)).pop() ?? ""; return last.length >= 5 && q.includes(` ${last} `); })) bump(5, "player");
+    if (/\b(dynasty|keeper|rookie pick|rookie draft|long term)\b/.test(q)) { if (l.dynasty) bump(5, "format"); else score -= 3; }
+    if (/\b(knockout|guillotine)\b/.test(q)) { if (l.knockout) bump(6, "format"); else score -= 3; }
+    if (/\bredraft\b/.test(q)) { if (!l.dynasty && !l.knockout) bump(5, "format"); else score -= 3; }
+    if (sportsNamed.length) { if (sportsNamed.includes(l.sport)) bump(5, "sport"); else score -= 6; }
+    if (l.id === preferred) score += 1.5;
+    if (!best || score > best.score) best = { id: l.id, why: score > 1.5 ? why : "default", score };
+  }
+  return best ? { id: best.id, why: best.why } : null;
+}

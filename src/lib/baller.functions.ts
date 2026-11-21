@@ -122,11 +122,33 @@ export const askBaller = createServerFn({ method: "POST" })
       question: z.string().trim().min(2).max(500),
       mode: z.enum(["quick", "deep"]).default("quick"),
       tagged: z.array(z.string().min(1).max(40)).max(4).default([]),
+      /** Work out the league from the question (leagueId is then only the fallback). */
+      auto: z.boolean().default(false),
     }).parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data: input, context }) => {
     const s = await import("@/lib/baller.server");
     const db = await s.admin();
+    // Auto: the question decides the league (named league/team, a player on their team there,
+    // the format, the sport); with nothing to go on it stays on the one sent.
+    let data = input;
+    let why: import("@/lib/baller").LeagueWhy = "default";
+    if (input.auto) {
+      try {
+        const { pickLeague } = await import("@/lib/baller");
+        const { listUserLeagues } = await import("@/lib/engine.server");
+        const mine = (await listUserLeagues(context.userId)).filter((l) => l.myTeamId && l.status !== "setup" && l.status !== "drafting");
+        if (mine.length > 1) {
+          const { data: spots } = await db.from("roster_spots").select("team_id, nfl_players(full_name)").in("team_id", mine.map((l) => l.myTeamId)).limit(900);
+          const names = new Map<string, string[]>();
+          for (const r of (spots ?? []) as J[]) { const n = r.nfl_players?.full_name; if (typeof n === "string") (names.get(String(r.team_id)) ?? (names.set(String(r.team_id), []), names.get(String(r.team_id))!)).push(n); }
+          const got = pickLeague(input.question, mine.map((l) => ({ id: l.id, name: l.name, team: l.myTeamName ?? "", sport: l.sport, dynasty: l.isDynasty, knockout: l.isKnockout, rostered: names.get(String(l.myTeamId)) ?? [] })), input.leagueId);
+          if (got) { data = { ...input, leagueId: got.id }; why = got.why; }
+        }
+      } catch (e) {
+        console.error("[baller] league pick", e);
+      }
+    }
     const settings = await s.ballerSettings(db);
     const unlimited = await s.isSiteAdmin(db, context.userId);
     if (!settings.enabled && !unlimited) throw new Error("Big Baller is off right now.");
@@ -143,8 +165,9 @@ export const askBaller = createServerFn({ method: "POST" })
     // The chat this belongs to (yours only).
     let chatId = data.chatId;
     if (chatId) {
-      const { data: own } = await db.from("baller_chats").select("id").eq("id", chatId).eq("user_id", context.userId).maybeSingle();
-      if (!own) chatId = null;
+      const { data: own } = await db.from("baller_chats").select("id, league_id").eq("id", chatId).eq("user_id", context.userId).maybeSingle();
+      // A question about a different league starts a new chat: earlier answers were about another team.
+      if (!own || (own.league_id && own.league_id !== data.leagueId)) chatId = null;
     }
     const history = chatId
       ? (((await db.from("baller_messages").select("role, body").eq("chat_id", chatId).order("created_at", { ascending: false }).limit(6)).data ?? []) as Array<{ role: string; body: string }>).reverse()
@@ -193,6 +216,7 @@ export const askBaller = createServerFn({ method: "POST" })
     const b = await import("@/lib/baller");
     return {
       chatId,
+      league: { id: data.leagueId, name: ctx.league, team: ctx.team, why },
       messages: kept.map(toMessage).sort((x, y) => (x.role === "user" ? -1 : y.role === "user" ? 1 : 0)),
       usage: unlimited ? b.usageLeft(used, true) : usageWithLimits(used, settings),
     };
