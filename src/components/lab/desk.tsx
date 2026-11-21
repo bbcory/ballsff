@@ -13,7 +13,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Mono kicker with a hairline rule, optional link on the right ("All →"). */
-export function DeskHead({ label, to, more = "All", right, className }: { label: ReactNode; to?: string; more?: string; right?: ReactNode; className?: string }) {
+export function DeskHead({ label, to, more = "All", right, className }: { label: ReactNode; to?: string | undefined; more?: string | undefined; right?: ReactNode; className?: string | undefined }) {
   return (
     <div className={cn("desk-head", className)}>
       <span className="desk-kicker">{label}</span>
@@ -29,7 +29,7 @@ export function DeskHead({ label, to, more = "All", right, className }: { label:
 }
 
 /** A desk panel: hairline border, no glow. */
-export function Desk({ children, className, flush }: { children: ReactNode; className?: string; flush?: boolean }) {
+export function Desk({ children, className, flush }: { children: ReactNode; className?: string | undefined; flush?: boolean | undefined }) {
   return <section className={cn("desk-panel", flush ? "" : "p-3", className)}>{children}</section>;
 }
 
@@ -82,7 +82,7 @@ export function DeskTable<T>({ cols, rows, rowKey, onRow, empty = "Nothing here 
 }
 
 /** Tiny line (or bars) of recent values. The last point is marked. */
-export function Spark({ values, w = 52, h = 16, bars, tone = "lab", label }: { values: Array<number | null>; w?: number; h?: number; bars?: boolean; tone?: "lab" | "good" | "bad" | "dim"; label?: string }) {
+export function Spark({ values, w = 52, h = 16, bars, tone = "lab", label }: { values: Array<number | null>; w?: number | undefined; h?: number | undefined; bars?: boolean | undefined; tone?: "lab" | "good" | "bad" | "dim" | undefined; label?: string | undefined }) {
   const v = values.map((x) => (x == null || !Number.isFinite(x) ? null : x));
   const nums = v.filter((x): x is number => x != null);
   if (nums.length < 2) return <span className="desk-dim text-[10px]">—</span>;
@@ -111,7 +111,7 @@ export function Spark({ values, w = 52, h = 16, bars, tone = "lab", label }: { v
 }
 
 /** ▲/▼ change. Green when it's good news (invert for things where lower is better). */
-export function Delta({ v, suffix = "", digits = 1, invert, zero = "—" }: { v: number | null | undefined; suffix?: string; digits?: number; invert?: boolean; zero?: string }) {
+export function Delta({ v, suffix = "", digits = 1, invert, zero = "—" }: { v: number | null | undefined; suffix?: string | undefined; digits?: number | undefined; invert?: boolean | undefined; zero?: string | undefined }) {
   if (v == null || !Number.isFinite(v) || Math.abs(v) < 10 ** -digits / 2) return <span className="desk-dim">{zero}</span>;
   const up = v > 0;
   const good = invert ? !up : up;
@@ -119,7 +119,7 @@ export function Delta({ v, suffix = "", digits = 1, invert, zero = "—" }: { v:
 }
 
 /** One cell of a stat strip. */
-export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad" | "lab" }) {
+export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad" | "lab" | undefined }) {
   return (
     <div className="desk-stat">
       <span className="desk-stat-label">{label}</span>
@@ -151,7 +151,7 @@ export function RangeBar({ floor, median, ceiling, max }: { floor: number | null
 }
 
 /** Mono number, one decimal by default. */
-export function Num({ v, digits = 1, dim }: { v: number | null | undefined; digits?: number; dim?: boolean }) {
+export function Num({ v, digits = 1, dim }: { v: number | null | undefined; digits?: number | undefined; dim?: boolean | undefined }) {
   if (v == null || !Number.isFinite(v)) return <span className="desk-dim">—</span>;
   return <span className={cn("desk-num", dim && "desk-dim")}>{v.toFixed(digits)}</span>;
 }

@@ -331,7 +331,7 @@ function LabPlayerPage() {
   );
 }
 
-function TrendCell({ label, now, sub, values, bars }: { label: string; now: string; sub?: string; values: Array<number | null>; bars?: boolean }) {
+function TrendCell({ label, now, sub, values, bars }: { label: string; now: string; sub?: string | undefined; values: Array<number | null>; bars?: boolean | undefined }) {
   return (
     <div className="flex flex-col gap-1 p-2.5">
       <span className="desk-stat-label">{label}</span>
