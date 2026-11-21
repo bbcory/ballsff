@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Status got smarter: every injury has a plain-English read, an expected return window with a progress bar, doctor terms explained, and your own injury report on your league home | /status",
   "Faster injury news: players ruled out or put on IR update within about a minute, you get a push right away if he's on your team (and whether he's in your lineup), and tags are clearer: OUT red, Doubtful orange, Questionable yellow | /status",
   "Dynasty 5-Year Outlook: see where your team ranks each season for the next five years, with a best and worst case, your weak spots, who rises and falls, and what to do each year | /dynasty?tab=outlook",
   "Stat Showdown: a new 1v1 card game in Versus. Five real player-seasons each, lay one face down, call a stat, higher number takes the round. Live 1v1 races are now best of three, and every daily game can be played head to head | /games/play",

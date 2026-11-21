@@ -13,6 +13,8 @@ import { statusBoardQuery, statusExtrasQuery } from "@/lib/status-queries";
 import { StatusBodySheet } from "@/components/status/status-body-sheet";
 import { Thumb } from "@/components/status/thumb";
 import { matchInjury } from "@/lib/injury-library";
+import { injuryOutlook, plainRead } from "@/lib/injury-outlook";
+import { OutlookBar } from "@/components/status/injury-detail";
 import { LEVEL_LABEL, LEVEL_ORDER, STATUS_SPORTS, isCollegeStatusSport, isJustUpdated, isStatusSport, levelTone, returnLabel, type NextGame, type StatusEntry, type StatusExtra } from "@/lib/status-board";
 
 // Only leagues with a real injury feed — no tabs that can never show anything.
@@ -346,6 +348,8 @@ function PlayerCard({ sport, row: r, ex, game, highlight, mine, onBody }: { spor
   const back = returnLabel(r.returnDate);
   const onDays = ex?.since ? daysBetween(ex.since, new Date().toISOString()) : null;
   const rec = ex?.recovery;
+  const entry = matchInjury(r.reason, r.detail);
+  const outlook = injuryOutlook({ key: entry?.key ?? null, sport, level: r.level, status: r.status, text: `${r.status} ${r.reason} ${r.detail}`, since: ex?.since ?? null, returnDate: r.returnDate, history: rec ? { low: rec.low, median: rec.median, high: rec.high, cases: rec.cases } : null });
   return (
     <article className={`panel relative overflow-hidden ${highlight ? "ring-2 ring-primary" : ""}`}>
       <span className={`absolute inset-y-0 left-0 w-1 ${BAR[tone]}`} />
@@ -358,7 +362,8 @@ function PlayerCard({ sport, row: r, ex, game, highlight, mine, onBody }: { spor
               <Chip row={r} />
             </span>
             <span className="block truncate text-[11px] text-muted-foreground">{[r.position, r.teamCode, r.reason || "Undisclosed"].filter(Boolean).join(" · ")}</span>
-            {back && <span className="mt-0.5 block truncate text-[12px] font-semibold text-foreground">{back}</span>}
+            {back ? <span className="mt-0.5 block truncate text-[12px] font-semibold text-foreground">{back}</span>
+              : outlook.label && outlook.basis !== "none" ? <span className="mt-0.5 block truncate text-[12px] font-semibold text-foreground">{outlook.label}</span> : null}
             {mine && <span className="mt-1 block"><RosterFlag /></span>}
           </span>
         </PlayerLink>
@@ -370,11 +375,16 @@ function PlayerCard({ sport, row: r, ex, game, highlight, mine, onBody }: { spor
         {open ? "Less" : "Timeline, recovery & fantasy"}<ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && <>
-      {r.detail.length > 24 && <p className="line-clamp-2 mx-4 mb-2.5 overflow-hidden text-[12px] leading-snug text-muted-foreground">{r.detail}</p>}
+      <div className="mx-3 mb-2 rounded-lg border border-primary/30 bg-primary/[0.06] p-2.5">
+        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">The read</p>
+        <p className="mt-1 text-[13px] leading-snug">{plainRead({ name: r.name, sport, entry, reason: r.reason, outlook, level: r.level, side: r.side })}</p>
+      </div>
+      <div className="mx-3 mb-2"><OutlookBar outlook={outlook} /></div>
+      {r.detail.length > 24 && <p className="line-clamp-3 mx-4 mb-2.5 overflow-hidden text-[12px] leading-snug text-muted-foreground"><span className="font-semibold">Report:</span> {r.detail}</p>}
       <div className="grid grid-cols-2 gap-1.5 px-3 pb-3">
         <Fact label="Next game" value={game ? gameLabel(game) : "—"} sub={PLAY_ODDS[r.level]} />
         <Fact label="Timeline" value={onDays != null ? (onDays === 0 ? "Listed today" : `On report ${onDays}d`) : "—"} sub={r.updated ? `Updated ${ago(r.updated)}` : undefined} />
-        <Fact label="Typical recovery" value={rec ? `~${rec.median} ${rec.median === 1 ? "wk" : "wks"}` : "—"} sub={rec ? `${rec.low}–${rec.high} wks · ${rec.cases} cases${rec.playedThrough != null ? ` · ${rec.playedThrough}% played` : ""}` : "Not enough past cases"} />
+        <Fact label="Our past cases" value={rec ? `~${rec.median} ${rec.median === 1 ? "wk" : "wks"}` : "—"} sub={rec ? `${rec.low}–${rec.high} wks · ${rec.cases} cases${rec.playedThrough != null ? ` · ${rec.playedThrough}% played` : ""}` : "Not enough past cases"} />
         <Fact
           label="Fantasy"
           value={ex?.rostered != null ? `${ex.rostered}% rostered${ex.rosteredChange ? ` (${ex.rosteredChange > 0 ? "+" : ""}${ex.rosteredChange})` : ""}` : "—"}

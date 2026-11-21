@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { claimFantasyRewards } from "@/lib/points.functions";
 import { OffseasonCard } from "@/components/league/home/offseason-card";
+import { MyInjuriesCard } from "@/components/status/my-injuries-card";
 import { DynastyHomeCard } from "@/components/dynasty/dynasty-rankings";
 import { PlayoffLeagueCard } from "@/components/league/playoff-league-card";
 import { PlayoffBracket } from "@/components/league/playoff-bracket";
@@ -124,6 +125,7 @@ function FootballDashboard() {
       {activeLeague?.isDynasty && activeLeagueId && <DraftDeskCard leagueId={activeLeagueId} sport={sport} />}
       {activeLeague?.isDynasty && !isDailySport(sport) && <DynastyHomeCard leagueId={activeLeagueId} />}
       {activeLeague?.isDynasty && isDailySport(sport) && <DailyDynastyHomeCard leagueId={activeLeagueId} />}
+      <MyInjuriesCard sport={sport} />
       <TradeOffersStrip leagueId={activeLeagueId} />
       <SeasonFinaleCard />
       <ChampionBanner />

@@ -1,7 +1,8 @@
 /**
  * Built-in sports injury guide. Plain-language explanations are written from
  * public sports-medicine references (Physiopedia, MedlinePlus, AAOS OrthoInfo).
- * Recovery numbers are NEVER stored here — they come from real injury history.
+ * Recovery numbers are not stored here: real history comes from injury_stints and the
+ * typical reference ranges live in injury-outlook.ts.
  */
 import type { SportKey } from "./sports-config";
 
