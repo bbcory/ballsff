@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useKeyboardFrame } from "@/lib/keyboard-frame";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -65,8 +66,11 @@ function BallerPage() {
 }
 
 function Shell({ children, onBack, mood, sub, right }: { children: ReactNode; onBack: () => void; mood: OrbMood; sub: string; right?: ReactNode }) {
+  // Fill exactly the space above the keyboard (see useKeyboardFrame): the header can never
+  // slide under the status bar and there is never a gap between the ask box and the keyboard.
+  const frame = useKeyboardFrame();
   return (
-    <div className="flex h-[100dvh] flex-col bg-background">
+    <div className="fixed inset-x-0 top-0 flex flex-col overflow-hidden bg-background" style={frame ? { top: frame.top, height: frame.height } : { height: "100dvh" }}>
       <header className="flex shrink-0 items-center gap-2.5 border-b border-border bg-background/95 px-3 pb-2.5 pt-[calc(var(--safe-top)+0.5rem)] backdrop-blur-md">
         <button type="button" onClick={onBack} aria-label="Back" className="-ml-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2">
           <ArrowLeft className="h-5 w-5" />
@@ -101,6 +105,14 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
   const [historyOpen, setHistoryOpen] = useState(false);
   const [tags, setTags] = useState<Array<{ id: string; name: string }>>([]);
   const scroller = useRef<HTMLDivElement>(null);
+  const keyboard = useKeyboardFrame();
+  const keyboardOpen = Boolean(keyboard?.open);
+  // Keyboard up = less room: keep the newest message in view instead of hiding it behind the ask box.
+  useEffect(() => {
+    if (!keyboardOpen) return;
+    const el = scroller.current;
+    if (el) el.scrollTo({ top: el.scrollHeight });
+  }, [keyboardOpen]);
   const inputRef = useRef<HTMLInputElement>(null);
   // Text after the last "@", unless it's a player already tagged.
   const rawTag = /(?:^|\s)@([^@\n]{2,30})$/u.exec(draft)?.[1] ?? "";
@@ -197,7 +209,7 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
         </div>
       ) : null}
 
-      <div ref={scroller} className="flex-1 overflow-y-auto px-3 pb-3 pt-3">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-3">
         {home.isLoading && !d ? (
           <div className="flex h-full flex-col items-center justify-center gap-3"><BallerOrb size={72} mood="thinking" /><p className="text-[13px] text-muted-foreground">Getting your teams…</p></div>
         ) : home.data && !home.data.ready ? (
@@ -242,7 +254,7 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
       </div>
 
       {d && d.enabled && !d.resting && d.leagues.length > 0 ? (
-        <footer className="shrink-0 space-y-2 border-t border-border bg-background px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-2.5">
+        <footer className={cn("shrink-0 space-y-2 border-t border-border bg-background px-3 pt-2.5", keyboard?.open ? "pb-2" : "pb-[max(0.75rem,var(--safe-bottom))]")}>
           {outForDay ? (
             <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3">
               <BallerOrb size={44} mood="resting" />

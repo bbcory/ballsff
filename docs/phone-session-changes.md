@@ -1943,3 +1943,8 @@ Plan: "Daily trivia show" section of the Claude doc "BB Sports — Games Upgrade
 ## Top bar fits with the Big Baller orb on (Nov 20, 2026)
 - Cory: turning Big Baller on added the orb to the top bar and pushed his picture off the right edge on a phone. When the orb is showing (useBallerOn), the bar tightens on phones only: 32px buttons (36px before), smaller gaps, slightly smaller "BB Sports", the points chip drops the streak (still on the BB Points screen), and the online count hides under 390px wide. Nothing changes on tablets/computers or when Big Baller is off.
 - Points chip: balances of a million or more now read "10M" / "1.2M" (it was showing "10019k").
+
+## Big Baller screen: keyboard no longer breaks the layout (Nov 20, 2026)
+- Cory's screenshot: with the keyboard open on iPhone the header slid up under the status bar and a blank band sat between the ask box and the keyboard. Cause: the screen was sized 100dvh, which does not shrink for the iPhone keyboard; the browser slides the page up instead.
+- New `useKeyboardFrame` (src/lib/keyboard-frame.ts) reports the visible area. The Big Baller shell is now position: fixed and sized to it, so it fills exactly the space above the keyboard; the page scroll is reset if iOS moves it; the ask box drops its home-bar padding while the keyboard is up; the thread jumps to the newest message when the keyboard opens.
+- NOT yet checked on a real phone by Claude. Use the same hook for any other full-screen screen with a text box pinned to the bottom.
