@@ -84,7 +84,7 @@ export async function buildContext(userId: string, leagueId: string): Promise<Ba
   const db = await admin();
   const [{ data: member }, { data: league }] = await Promise.all([
     db.from("league_members").select("role").eq("league_id", leagueId).eq("user_id", userId).eq("status", "active").maybeSingle(),
-    db.from("leagues").select("id, name, sport").eq("id", leagueId).maybeSingle(),
+    db.from("leagues").select("id, name, sport, league_format").eq("id", leagueId).maybeSingle(),
   ]);
   if (!member || !league) throw new Error("You're not in this league.");
   const sport = String(league.sport ?? "nfl");
@@ -209,6 +209,7 @@ export async function buildContext(userId: string, leagueId: string): Promise<Ba
   const dailyRules = daily ? { ...(FANTASY_SPORTS[sport as "nba"]?.slotEligibility ?? {}) } : null;
 
   const value: BallerContext = {
+    format: String(league.league_format ?? "redraft"),
     sport,
     league: String(league.name ?? "League"),
     leagueId,
@@ -363,7 +364,15 @@ export async function callBaller(
   if (answerInput == null) throw new Error("I couldn't answer that one. Try asking it a different way.");
   } catch (e) {
     // Steps that already ran were billed: carry their cost out so it still counts toward the monthly cap.
-    throw Object.assign(e instanceof Error ? e : new Error("Big Baller couldn't answer that. Try again."), { ballerMicros: costMicros(mode, usage) });
+    // A cut-off call is not always a normal Error on this server, which used to turn it into the
+    // vague "couldn't answer" line. Name it, and keep the reason for the admin page.
+    const name = String((e as { name?: unknown })?.name ?? "");
+    const timedOut = name === "AbortError" || name === "TimeoutError";
+    const known = e instanceof Error && /Big Baller|couldn't answer that one/.test(e.message);
+    if (timedOut) await noteFailure(0, JSON.stringify({ error: { type: "timeout", message: `No reply within ${mode === "deep" ? 75 : 35} seconds (${mode}).` } }));
+    else if (!known) await noteFailure(0, JSON.stringify({ error: { type: "internal", message: String((e as { message?: unknown })?.message ?? e).slice(0, 200) } }));
+    const out = timedOut ? new Error("That took too long and got cut off. Ask again, or try Quick.") : e instanceof Error ? e : new Error("Big Baller couldn't answer that. Try again.");
+    throw Object.assign(out, { ballerMicros: costMicros(mode, usage) });
   }
 
   const raw = (answerInput ?? {}) as J;

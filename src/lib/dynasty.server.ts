@@ -798,9 +798,16 @@ export async function refreshDynastyValues() {
 
 export async function dynastyValueMap() {
   const db = await admin();
-  const { data } = await db.from("dynasty_values").select("player_id, value, sf_value, age, position, name").limit(3000);
+  // Read in pages: the database returns at most 1,000 rows per request whatever limit is asked for,
+  // and there are more valued players than that. One read silently dropped the rest.
+  const data: Array<{ player_id: string; value: number; sf_value: number; age: number | null; position: string | null; name: string | null }> = [];
+  for (let from = 0; from < 6000; from += 1000) {
+    const { data: page } = await db.from("dynasty_values").select("player_id, value, sf_value, age, position, name").order("player_id").range(from, from + 999);
+    data.push(...((page ?? []) as typeof data));
+    if ((page ?? []).length < 1000) break;
+  }
   const out = new Map<string, { value: number; sf: number; age: number | null; position: string | null; name: string | null }>();
-  for (const r of data ?? []) {
+  for (const r of data) {
     out.set(r.player_id, { value: Number(r.value), sf: Number(r.sf_value), age: r.age, position: r.position, name: r.name });
   }
   return out;

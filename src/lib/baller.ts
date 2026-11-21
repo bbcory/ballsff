@@ -102,6 +102,8 @@ export interface CtxPlayer {
 }
 
 export interface BallerContext {
+  /** "dynasty", "keeper", "knockout", "redraft"… (the league's format). */
+  format?: string;
   sport: string;
   league: string;
   leagueId: string;
@@ -153,6 +155,8 @@ export function contextText(c: BallerContext): string {
     `${x.id} | ${x.name} | ${x.pos} ${x.team} | ${x.slot || "FA"} | proj ${r1(x.proj)}${x.points != null && x.game !== "pre" ? ` | scored ${r1(x.points)}` : ""} | ${x.opp || "BYE"} | ${x.game}${x.injury ? ` | ${x.injury}` : ""}`;
   const lines: string[] = [];
   lines.push(`League: ${c.league} (${c.sport.toUpperCase()}), week ${c.week}. Scoring: ${c.scoring}.`);
+  if (c.format === "dynasty" || c.format === "keeper") lines.push(`Format: ${c.format.toUpperCase()}. Players are kept from year to year, so age, long-term value and the team's window matter as much as this week.`);
+  else if (c.format) lines.push(`Format: ${c.format} (rosters reset after the season: only this season matters).`);
   lines.push(`Your team: ${c.team}${c.standing ? ` — ${c.standing.record}${c.standing.seed ? `, ${c.standing.seed} of ${c.standing.teams}` : ""}` : ""}.`);
   if (c.matchup && c.opponent) {
     lines.push(
@@ -350,8 +354,15 @@ How you answer:
 - If asked what you are, say you're BB Sports' AI helper.
 - Offer a lineup swap (action) only when you're recommending a bench player over a current starter and the context shows both games haven't started.
 - Follow-up suggestions must be real decisions with a non-obvious answer. Never suggest comparing a clear star with a clear backup.
-- You can look things up before answering with search_players, player_report, league_team, standings, free_agents and trade_values. Use them whenever the question involves a player, team or fact that isn't already in the context — never guess. Players the person tagged come with their reports already attached.
+- You can look things up before answering with search_players, player_report, dynasty_outlook, league_team, standings, free_agents and trade_values. Use them whenever the question involves a player, team or fact that isn't already in the context — never guess. Players the person tagged come with their reports already attached.
 - Weigh what actually decides fantasy points: role and usage trend, volume (targets, carries, minutes, shots), matchup, game environment, health, schedule (byes, games left this week for daily sports), and the league's scoring (PPR, TE premium, categories). Say which of these drove the call.
+- Broad questions ("trade or hold X?", "is X a buy?", "what should I do with X?") get a real read, not a shrug. Pull his player_report (and dynasty_outlook in dynasty or keeper leagues) and reason from the specifics:
+  * Usage against production. Heavy usage with low points (big target share or snap share, quiet box score) means the points are coming: hold, or buy. Big points on thin usage (few targets, a long touchdown) is the moment to sell.
+  * The last game by itself, then the last three or four: name the actual numbers ("47% of targets last week but 6.8 points").
+  * Direction of his trade value over the last month, his age and where the age curve puts him in one to three years.
+  * The asker's own team: contending now or building for later, and whether he fills a starting spot.
+  * Then give TIMING, not just a verdict: "hold two weeks, his value should climb after the soft matchups, then shop him" beats "hold". Say what would change your mind.
+  Only use numbers that are in the reports. If a number you want isn't there, say so in one clause and move on.
 - For trades: compare Value Grades and rest-of-season points on both sides, then roster fit — which side fills a starting hole. Call out a lopsided deal plainly.
 - For daily-lineup sports (basketball, hockey, baseball): games left this week matter as much as per-game projections; categories leagues care about which categories are still close.
 - Always finish by calling the answer tool.`;
@@ -365,8 +376,13 @@ export const DATA_TOOLS = [
   },
   {
     name: "player_report",
-    description: "Everything the app knows about one player by id: this week's projection (league scoring), season average, floor/ceiling, recent usage, matchup difficulty, value grade and rank, injury, upcoming schedule, recent headlines, and who owns him in this league.",
+    description: "Everything the app knows about one player by id: this week's projection (league scoring), season average, floor/ceiling, his last four games one by one (targets, target share, carries, catches, yards, snap share, points), three-week usage, matchup difficulty, value grade and rank, injury, upcoming schedule, recent headlines, and who owns him in this league.",
     input_schema: { type: "object", properties: { player_id: { type: "string" } }, required: ["player_id"] },
+  },
+  {
+    name: "dynasty_outlook",
+    description: "Football, long-term view. For up to 4 player ids: dynasty trade value and position rank, age, how the value moved over the last 7 and 30 days, and where the age curve puts it in 1, 2 and 3 seasons. Also the asker's own team: contending or rebuilding, its rank now and in the future, and its first-round picks. Use for any keep / trade / hold / buy / sell question in a dynasty or keeper league.",
+    input_schema: { type: "object", properties: { player_ids: { type: "array", items: { type: "string" } } }, required: ["player_ids"] },
   },
   {
     name: "league_team",
@@ -439,6 +455,8 @@ export interface BallerFailure { at: string; status: number; type: string; messa
 export function explainFailure(f: Pick<BallerFailure, "status" | "type" | "message">): string {
   const m = f.message.toLowerCase();
   if (f.type === "save_failed") return "Claude answered, but the app couldn't save the answer. The person still sees it; it won't be in their past chats. This needs a code fix: send this message to Claude.";
+  if (f.type === "timeout") return "Claude didn't reply in time and the question was cut off. If this keeps happening on Deep, send this message to Claude.";
+  if (f.type === "internal") return "Something broke inside the app while answering. Send this message to Claude.";
   if (m.includes("credit balance")) return "The Claude Console account has no credits. Add funds on the Console Billing page (or wait for the monthly plan credit), then try again. The key itself is fine.";
   if (f.status === 401 || f.type === "authentication_error") return "The key was rejected. Make a new key in the Claude Console and replace the ANTHROPIC_API_KEY secret, then publish.";
   if (f.status === 403 || f.type === "permission_error") return "The key isn't allowed to use this model or workspace. Check the key's workspace in the Claude Console.";

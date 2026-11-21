@@ -168,12 +168,83 @@ async function playerReport(ctx: BallerContext, input: J): Promise<string> {
     `Rest of season: ${r1(p.perWeek)} per week (${r1(p.ros)} total); Value Grade ${p.value} of 99; playoff schedule ease ${p.schedule}/100.`,
     `Last 3 weeks usage: ${[u.tgt != null ? `${u.tgt} targets/g` : "", u.tgtShare != null ? `${u.tgtShare}% target share` : "", u.car ? `${u.car} carries/g` : "", u.carShare != null ? `${u.carShare}% of carries` : "", u.air != null ? `${u.air}% air yards share` : "", u.last3Ppr != null ? `${u.last3Ppr} PPR/g` : ""].filter(Boolean).join(", ") || "not available"}.`,
     snaps.length ? `Snap share last ${snaps.length}: ${snaps.map((s) => `${Math.round(s)}%`).join(", ")}.` : "",
+    recentWeeks.length ? `Game by game, newest first:\n${recentWeeks.map((w) => gameLine(w, boards.snapPct(intel, id, w.w))).join("\n")}` : "",
+    await dynastyLine(id, p.pos).catch(() => ""),
     intel?.rostered?.[id] != null ? `Rostered in ${Math.round(intel.rostered[id])}% of outside leagues.` : "",
     sched.length ? `Next: ${sched.join(", ")}.` : "",
     p.injury ? `Injury: ${p.injury}.` : "Healthy.",
     p.why?.length ? `Projection notes: ${(p.why as string[]).join("; ")}.` : "",
     news.length ? `Recent headlines: ${news.map((n) => `"${n.headline}"${n.published ? ` (${n.published.slice(0, 10)})` : ""}`).join("; ")}.` : "",
   ].filter(Boolean).join("\n");
+}
+
+const share = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? null : Math.round(x <= 1.5 ? x * 100 : x));
+
+/** One past game as a line: the usage next to the points, so a quiet box score on heavy usage is visible. */
+function gameLine(w: J, snap: number | null): string {
+  const bits = [
+    w.tgt != null ? `${w.tgt} targets${share(w.tgtShare) != null ? ` (${share(w.tgtShare)}% of the team's)` : ""}` : "",
+    w.rec != null ? `${w.rec} catches${w.recYd != null ? ` for ${w.recYd} yds` : ""}` : "",
+    w.car ? `${w.car} carries${share(w.carShare) != null ? ` (${share(w.carShare)}%)` : ""}${w.rushYd != null ? ` for ${w.rushYd} yds` : ""}` : "",
+    share(w.air) != null ? `${share(w.air)}% of air yards` : "",
+    snap != null ? `${Math.round(snap)}% of snaps` : "",
+    `${r1(w.ppr)} PPR points`,
+  ].filter(Boolean);
+  return `  Week ${w.w}${w.team ? ` (${w.team})` : ""}: ${bits.join(", ")}`;
+}
+
+let DYN: { at: number; map: Map<string, { value: number; sf: number; age: number | null; position: string | null; name: string | null }> } | null = null;
+async function dynValues() {
+  if (DYN && Date.now() - DYN.at < 10 * 60_000) return DYN.map;
+  const map = await (await import("./dynasty.server")).dynastyValueMap();
+  DYN = { at: Date.now(), map };
+  return map;
+}
+
+/** Long-term read on one football player: value, rank at his position, age, recent direction, age curve. */
+async function dynastyLine(id: string, pos: string): Promise<string> {
+  const map = await dynValues();
+  const me = map.get(id);
+  if (!me || !(me.value > 0)) return "";
+  const rank = [...map.values()].filter((v) => v.position === pos && v.value > me.value).length + 1;
+  const db = await admin();
+  const since = new Date(Date.now() - 35 * 86_400_000).toISOString().slice(0, 10);
+  const { data } = await db.from("dynasty_value_history").select("day, value").eq("player_id", id).gte("day", since).order("day", { ascending: true }).limit(60);
+  const hist = ((data ?? []) as J[]).map((h) => ({ day: String(h.day), value: Number(h.value) })).filter((h) => h.value > 0);
+  const ago = (days: number) => {
+    const cut = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const row = [...hist].reverse().find((h) => h.day <= cut);
+    if (!row) return "";
+    const pct = Math.round(((me.value - row.value) / row.value) * 1000) / 10;
+    return `${days} days ago ${Math.round(row.value)} (${pct > 0 ? "up" : pct < 0 ? "down" : "flat"}${pct ? ` ${Math.abs(pct)}%` : ""})`;
+  };
+  const moves = [ago(7), ago(30)].filter(Boolean);
+  const { valueAt } = await import("./dynasty-forecast");
+  const curve = [1, 2, 3].map((y) => `${Math.round((valueAt(me.value, pos, me.age, y) / me.value) * 100)}% in ${y}`).join(", ");
+  return `Dynasty: trade value ${Math.round(me.value)} (${pos}${rank} in dynasty)${me.age ? `, age ${me.age}` : ""}. ${moves.length ? `Value ${moves.join(", ")}.` : "No value history yet."} Age curve, share of today's value kept: ${curve} seasons.`;
+}
+
+async function dynastyOutlook(ctx: BallerContext, input: J): Promise<string> {
+  if (ctx.daily) return "The long-term view is football only for now.";
+  const ids = (Array.isArray(input?.player_ids) ? (input.player_ids as unknown[]) : []).filter((x): x is string => typeof x === "string").slice(0, 4);
+  const map = await dynValues();
+  const lines: string[] = [];
+  for (const id of ids) {
+    const v = map.get(id);
+    const line = v?.position ? await dynastyLine(id, v.position).catch(() => "") : "";
+    lines.push(line ? `${v!.name ?? id}: ${line.replace(/^Dynasty: /, "")}` : `${v?.name ?? id}: no dynasty value on file.`);
+  }
+  if (ctx.format === "dynasty" || ctx.format === "keeper") {
+    try {
+      const { dynastyRankings } = await import("./dynasty-outlook.server");
+      const r = await dynastyRankings(ctx.leagueId, null);
+      const mine = r.teams.find((t) => t.teamId === ctx.teamId);
+      if (mine) lines.push(`Your team (${mine.name}): ${mine.window}. Ranked ${mine.nowRank} of ${r.teams.length} right now and ${mine.futureRank} of ${r.teams.length} for the future. ${mine.reason} First-round picks owned: ${mine.firsts}.`);
+    } catch { /* no team read: the player lines still stand */ }
+  } else {
+    lines.push(`This league is ${ctx.format ?? "redraft"}: rosters don't carry over, so long-term value only matters as trade currency this season.`);
+  }
+  return lines.join("\n") || "Give me player ids (use search_players first).";
 }
 
 async function leagueTeam(ctx: BallerContext, input: J): Promise<string> {
@@ -236,6 +307,7 @@ export async function runTool(ctx: BallerContext, name: DataToolName | string, i
     switch (name) {
       case "search_players": return await searchPlayers(ctx, input);
       case "player_report": return await playerReport(ctx, input);
+      case "dynasty_outlook": return await dynastyOutlook(ctx, input);
       case "league_team": return await leagueTeam(ctx, input);
       case "standings": return await standings(ctx);
       case "free_agents": return await freeAgents(ctx, input);

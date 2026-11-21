@@ -181,6 +181,12 @@ export const askBaller = createServerFn({ method: "POST" })
       // The person gets their question back, but tokens already spent still count toward the $90 cap.
       const spent = Number((e as { ballerMicros?: number })?.ballerMicros ?? 0);
       if (spent > 0) await s.recordSpend(db, data.mode, spent).catch(() => null);
+      // The site admin sees why right in the message (everyone else gets the plain line).
+      if (unlimited) {
+        const f = await s.lastFailure(db).catch(() => null);
+        const b = await import("@/lib/baller");
+        if (f && Date.now() - new Date(f.at).getTime() < 90_000) throw new Error(`${e instanceof Error ? e.message : "Failed."} Admin note: ${b.explainFailure(f)} (${f.status}: ${f.message.slice(0, 140)})`);
+      }
       throw e;
     }
     await s.recordSpend(db, data.mode, result.micros);
