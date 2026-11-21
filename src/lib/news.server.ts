@@ -217,7 +217,7 @@ async function loadReport(db: Db): Promise<Record<string, string>> {
   return ((data?.value as { ids?: Record<string, string> } | null)?.ids ?? {}) as Record<string, string>;
 }
 
-export interface StatusChange { playerId: string; from: string; to: string; source: "report" | "news" | "sleeper"; headline?: string }
+export interface StatusChange { playerId: string; from: string; to: string; source: "report" | "news" | "sleeper"; headline?: string | undefined }
 
 /** Write statuses where they differ; returns how many rows changed and what changed (for alerts). */
 async function writeStatuses(db: Db, statuses: Map<string, string>, source: StatusChange["source"] = "report", headlines?: Map<string, string>) {
