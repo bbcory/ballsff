@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowUp, CalendarClock, ChevronRight, Search } from "lucide-react";
@@ -61,7 +61,17 @@ function LabHome() {
     return { todos, lineupGain, pickup, total: Math.round(best.total * 10) / 10 };
   }, [pool, roster, slots, team, free, league]);
 
-  const forecasts = useMemo(() => (pool ? buildForecasts(pool.players, board) : []), [pool, board]);
+  // The prediction engine is the heaviest thing on this screen. Run it after the first paint, when
+  // the phone is idle, so the home shows straight away and the buy/sell table fills in a moment later.
+  const [forecasts, setForecasts] = useState<ReturnType<typeof buildForecasts>>([]);
+  useEffect(() => {
+    if (!pool) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const run = () => setForecasts(buildForecasts(pool.players, board));
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(run, { timeout: 1500 }); return () => w.cancelIdleCallback?.(id); }
+    const t = setTimeout(run, 250);
+    return () => clearTimeout(t);
+  }, [pool, board]);
 
   const desk = useMemo(() => {
     if (!pool) return null;
@@ -206,7 +216,7 @@ function LabHome() {
             <DeskHead label="Trades · buy low / sell high" to="/lab/trade-targets" more="Buy/Sell" />
             <Desk flush className="px-2">
               <DeskTable
-                rows={desk.trades} rowKey={(t) => `${t.call}:${t.f.id}`} onRow={(t) => openPlayer(t.f.player)} empty="No strong buy or sell calls right now."
+                rows={desk.trades} rowKey={(t) => `${t.call}:${t.f.id}`} onRow={(t) => openPlayer(t.f.player)} empty={forecasts.length ? "No strong buy or sell calls right now." : "Working out buy and sell calls…"}
                 cols={[
                   { key: "p", label: "Player", align: "left", cell: (t) => <PlayerCell p={t.f.player} /> },
                   { key: "c", label: "Call", align: "center", cell: (t) => <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${t.call === "BUY" ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{t.call}</span> },

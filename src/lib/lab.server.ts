@@ -133,7 +133,12 @@ export async function buildPool(raw: Partial<LabScoring> | null | undefined, con
   // at most once every 45 seconds per pool.
   const hit = weeklyCache.get(key);
   if (hit && hit.base === built && Date.now() - hit.at < WEEKLY_TTL) return hit.pool;
-  const pool = await refreshWeeklyPoints(built, rules, useApp, key);
+  // The in-memory copy above only helps the same server copy, and the app runs on many short-lived
+  // ones, so most Lab opens used to redo this whole refresh (three weeks of app projections plus
+  // paging every projection row) before showing anything. Now the last refresh is saved: a copy
+  // under 45 s old is served as-is, an older one (up to 30 min) instantly while a new one builds.
+  const { durableLab } = await import("./lab-cache.server");
+  const pool = await durableLab<LabPool>(`weekly:${key}`, WEEKLY_TTL, 30 * 60_000, () => refreshWeeklyPoints(built, rules, useApp, key));
   weeklyCache.set(key, { at: Date.now(), pool, base: built });
   if (weeklyCache.size > 40) for (const k of [...weeklyCache.keys()].slice(0, 10)) weeklyCache.delete(k);
   return pool;
@@ -147,7 +152,7 @@ async function refreshWeeklyPoints(pool: LabPool, rules: ScoringRules, useApp: b
   const [apps, feeds, history] = await Promise.all([
     Promise.all(weeks.map((week) => useApp && week >= 1 ? appProjections(pool.season, week, rules) : Promise.resolve(new Map()))),
     pageAll<Row>((a, b) => db.from("player_projections").select("player_id, week, stats_json").eq("season", pool.season).in("week", weeks).range(a, b)),
-    import("./lab-cache.server").then(({ durableLab }) => durableLab<Row[]>(`weekly-history:${pool.season}:${pool.week}`, 60_000, 60_000,
+    import("./lab-cache.server").then(({ durableLab }) => durableLab<Row[]>(`weekly-history:${pool.season}:${pool.week}`, 10 * 60_000, 7 * 86_400_000,
       () => pageAll<Row>((a, b) => db.from("player_stats").select("player_id, week, stats_json").eq("season", pool.season).lt("week", pool.week).order("week").range(a, b)))),
   ]);
   const feedBy = new Map(feeds.map((r) => [`${r.week}:${r.player_id}`, r.stats_json as StatLine]));

@@ -50,11 +50,14 @@ async function durable<T>(key: string, freshMs: number, staleMs: number, build: 
   if (mem && Date.now() - mem.builtAt < freshMs) return mem.value as T;
   try {
     const conn = await db();
-    const { data } = await conn.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
+    // Both reads at once (they were one after the other on every cache check).
     // Builds older than the latest source refresh (e.g. a PFF sync) are rebuilt.
-    const { data: src } = checkSource
-      ? await conn.from("pff_season_cache").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle()
-      : { data: null };
+    const [{ data }, { data: src }] = await Promise.all([
+      conn.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle(),
+      checkSource
+        ? conn.from("pff_season_cache").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle()
+        : Promise.resolve({ data: null as { updated_at: string } | null }),
+    ]);
     const srcAt = src?.updated_at ? new Date(src.updated_at).getTime() : 0;
     if (data?.payload && new Date(data.built_at).getTime() >= srcAt) {
       const age = Date.now() - new Date(data.built_at).getTime();

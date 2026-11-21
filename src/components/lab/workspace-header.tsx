@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "./lab-context";
@@ -14,26 +15,28 @@ export function WorkspaceHeader() {
   const workspace = workspaceForPath(path);
   const { pool, free, league } = useLab();
   const intel = useLabIntel().data ?? null;
+  // Worked out once per data change, not on every render (this header sits on every tool screen).
+  const key = workspace?.key ?? null;
+  const facts = useMemo<[string, string][]>(() => {
+    if (!pool || !key) return [];
+    const last = (n?: string) => n?.split(" ").slice(-1)[0] ?? "—";
+    if (key === "pickups") {
+      const r = waiverRisers(league ? free : pool.players, intel)[0];
+      return [["Top usage jump", r ? `${last(r.player.name)} +${r.jump}%` : "—"], ["Pool", league ? "Your free agents" : "All players"]];
+    }
+    if (key === "longterm") {
+      const bye = byeWeeks(intel, pool.week)[0];
+      return [["Playoff weeks", playoffLabel(pool.playoffWeeks)], ["Next byes", bye ? `W${bye.week} · ${bye.teams.length} teams` : "None left"]];
+    }
+    if (key === "matchups") {
+      const t = impliedTotals(intel, pool.players)[0];
+      return [["Top team total", t ? `${t.team} ${t.implied}` : "—"], ["Weather flags", intel ? `${gameFlags(intel).length} games` : "—"]];
+    }
+    if (key === "stats") return [["Stats through", intel?.lastWeek ? `Week ${intel.lastWeek}` : "—"], ["Players", `${pool.players.length}`]];
+    return [["Scoring", league?.name ?? "Preset"], ["Weeks left", `${pool.weeksLeft}`]];
+  }, [pool, key, league, free, intel]);
   if (!workspace) return null;
   const tabs = workspaceTools(workspace);
-  const last = (n?: string) => n?.split(" ").slice(-1)[0] ?? "—";
-  let facts: [string, string][] = [];
-  if (pool) {
-    if (workspace.key === "pickups") {
-      const r = waiverRisers(league ? free : pool.players, intel)[0];
-      facts = [["Top usage jump", r ? `${last(r.player.name)} +${r.jump}%` : "—"], ["Pool", league ? "Your free agents" : "All players"]];
-    } else if (workspace.key === "longterm") {
-      const bye = byeWeeks(intel, pool.week)[0];
-      facts = [["Playoff weeks", playoffLabel(pool.playoffWeeks)], ["Next byes", bye ? `W${bye.week} · ${bye.teams.length} teams` : "None left"]];
-    } else if (workspace.key === "matchups") {
-      const t = impliedTotals(intel, pool.players)[0];
-      facts = [["Top team total", t ? `${t.team} ${t.implied}` : "—"], ["Weather flags", intel ? `${gameFlags(intel).length} games` : "—"]];
-    } else if (workspace.key === "stats") {
-      facts = [["Stats through", intel?.lastWeek ? `Week ${intel.lastWeek}` : "—"], ["Players", `${pool.players.length}`]];
-    } else {
-      facts = [["Scoring", league?.name ?? "Preset"], ["Weeks left", `${pool.weeksLeft}`]];
-    }
-  }
   return (
     <section className="share-hide mb-4">
       <div className="desk-head mb-2">
