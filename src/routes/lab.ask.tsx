@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
+
+import { useBallerOn } from "@/components/baller/use-baller-on";
 
 import { AskAnswer, AskBox } from "@/components/lab/ask-box";
 import { useLab } from "@/components/lab/lab-context";
@@ -20,6 +22,8 @@ export const Route = createFileRoute("/lab/ask")({
 function AskPage() {
   const { q } = Route.useSearch();
   const { poolLoading } = useLab();
+  // Big Baller replaced "Ask the Lab" (Nov 2026). This screen only answers while he's switched off.
+  if (useBallerOn()) return <Navigate to="/baller" search={q ? { q, go: "1" } : {}} replace />;
   return (
     <div>
       <PageTitle title="Ask the Lab" sub="Start/sit, trades, pickups, drops, values and playoff schedules — answered from our numbers." />

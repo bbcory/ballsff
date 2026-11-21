@@ -924,16 +924,61 @@ li[data-latest] + li { animation: livePushDown 240ms cubic-bezier(0.22, 1, 0.36,
 .honor-number { font: 700 25px var(--font-sans); }
 .honor-gallery-item { background: var(--surface); }
 
-/* Lab look: soft teal glow behind the page, lifted cards, crisper secondary text. */
-.lab-look main {
-  background:
-    radial-gradient(120% 60% at 50% -10%, color-mix(in oklab, var(--lab) 14%, transparent), transparent 60%),
-    var(--background);
-}
-.lab-look main :where(.rounded-xl, .rounded-2xl) {
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lab) 14%, transparent), 0 10px 28px -16px color-mix(in oklab, var(--lab) 40%, transparent);
-}
-.lab-look main :where(.text-muted-foreground) { color: color-mix(in oklab, var(--foreground) 68%, transparent); }
+/* Lab look: the "data desk" (Nov 2026 rework, Cory picked it over the gold look). Flat dark
+   background, hairline panels instead of glowing cards, mono uppercase labels, tabular numbers
+   right-aligned. --lab marks what's selected or leading; success/destructive only mean good/bad.
+   The kit lives in components/lab/desk.tsx; shared Lab parts (Card, BigStat, Chip, PageTitle,
+   Verdict) are restyled here so every tool picks the look up without its own changes. */
+.lab-look main { background: var(--background); }
+.lab-look main :where(.text-muted-foreground) { color: color-mix(in oklab, var(--foreground) 64%, transparent); }
+.lab-look main :where(.tabular-nums) { font-variant-numeric: tabular-nums; }
+.lab-look main :where(.rounded-2xl) { border-radius: 10px; }
+.lab-look main :where(.rounded-xl) { border-radius: 8px; }
+.desk-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; min-height: 1.5rem; }
+.desk-kicker { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--lab); white-space: nowrap; }
+.desk-rule { flex: 1; height: 1px; background: var(--border); }
+.desk-more { display: inline-flex; align-items: center; gap: 1px; min-height: 2rem; padding-left: .25rem; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); }
+.desk-panel { border: 1px solid var(--border); border-radius: 10px; background: color-mix(in oklab, var(--surface) 70%, var(--background)); }
+.desk-title { font-family: var(--font-display); font-size: 26px; line-height: 1; letter-spacing: .02em; text-transform: uppercase; }
+.desk-sub { margin-top: .25rem; font-size: 12px; color: var(--muted-foreground); }
+.desk-table-wrap { overflow-x: auto; margin: 0 -.25rem; }
+.desk-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.desk-table th { position: sticky; top: 0; padding: .35rem .25rem; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted-foreground); background: inherit; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.desk-table td { padding: .45rem .25rem; border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent); vertical-align: middle; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.desk-table td:where(.text-right) { font-family: var(--font-mono); font-size: 12px; }
+.desk-table tr:last-child td { border-bottom: 0; }
+.desk-row-tap { cursor: pointer; }
+.desk-row-tap:active td, .desk-row-tap:focus-visible td { background: color-mix(in oklab, var(--lab) 10%, transparent); }
+.desk-empty { padding: 1rem .25rem; font-size: 12px; color: var(--muted-foreground); }
+.desk-dim { color: var(--muted-foreground); }
+.desk-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.desk-up { color: var(--success); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.desk-down { color: var(--destructive); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.desk-lab { color: var(--lab); }
+.desk-spark polyline { stroke: currentColor; }
+.desk-spark rect { fill: color-mix(in oklab, currentColor 45%, transparent); }
+.desk-spark rect.desk-spark-last, .desk-spark circle.desk-spark-last { fill: currentColor; }
+.desk-spark-lab { color: var(--lab); }
+.desk-spark-good { color: var(--success); }
+.desk-spark-bad { color: var(--destructive); }
+.desk-spark-dim { color: var(--muted-foreground); }
+.desk-strip { display: grid; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--border); gap: 1px; }
+.desk-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: .55rem .6rem; background: color-mix(in oklab, var(--surface) 70%, var(--background)); }
+.desk-stat-label { font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.desk-stat-value { font-family: var(--font-mono); font-size: 17px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.desk-stat-sub { font-size: 10.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.desk-pos { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; height: 1.125rem; padding: 0 .25rem; border: 1px solid var(--border); border-radius: 4px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; color: var(--muted-foreground); }
+.desk-range { position: relative; height: 6px; border-radius: 3px; background: var(--border); }
+.desk-range-band { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: color-mix(in oklab, var(--lab) 40%, transparent); }
+.desk-range-mid { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--lab); }
+.desk-seg { display: flex; gap: 2px; padding: 2px; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; scrollbar-width: none; }
+.desk-seg::-webkit-scrollbar { display: none; }
+.desk-seg > * { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 .7rem; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--muted-foreground); }
+.desk-seg > [data-on="true"], .desk-seg > [aria-current="page"] { background: color-mix(in oklab, var(--lab) 16%, transparent); color: var(--foreground); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lab) 45%, transparent); }
+.desk-field { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in oklab, var(--surface) 70%, var(--background)); }
+.desk-field:focus-within { border-color: color-mix(in oklab, var(--lab) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--lab) 14%, transparent); }
+.desk-field input { min-width: 0; flex: 1; background: transparent; font-size: 16px; outline: none; }
+.desk-field input::placeholder { color: var(--muted-foreground); }
 
 @keyframes revealPop { 0% { opacity: 0; transform: scale(0.85); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes revealSlideIn { 0% { opacity: 0; transform: translateY(18px); } 100% { opacity: 1; transform: translateY(0); } }

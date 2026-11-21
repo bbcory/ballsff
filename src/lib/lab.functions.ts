@@ -382,3 +382,42 @@ export const getCallTrackRecord = createServerFn({ method: "GET" })
     const { callTrackRecord } = await import("./automation.server");
     return callTrackRecord();
   });
+
+/**
+ * Long-term view and news for the Lab player page: dynasty trade value (1QB and superflex),
+ * position rank, age, daily value history for the last 120 days, and recent headlines.
+ * Football only; ids are nfl_players ids (the Lab pool's ids).
+ */
+export const getLabPlayerLong = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; name: string }) => ({
+    id: String(d?.id ?? "").slice(0, 64),
+    name: String(d?.name ?? "").slice(0, 80),
+  }))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const since = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
+    const [{ data: me }, { data: hist }, news] = await Promise.all([
+      db.from("dynasty_values").select("value, sf_value, age, position").eq("player_id", data.id).maybeSingle(),
+      db.from("dynasty_value_history").select("day, value, sf_value").eq("player_id", data.id).gte("day", since).order("day", { ascending: true }).limit(130),
+      import("./player-detail.server").then((m) => m.playerNews(data.id, data.name)).catch(() => []),
+    ]);
+    let dynasty: null | { value: number; sf: number; age: number | null; pos: string | null; rank: number | null; sfRank: number | null; history: { day: string; value: number; sf: number }[] } = null;
+    if (me && Number(me.value) > 0) {
+      const pos = (me.position as string | null) ?? null;
+      const [{ count: above }, { count: sfAbove }] = await Promise.all([
+        db.from("dynasty_values").select("player_id", { count: "exact", head: true }).eq("position", pos).gt("value", me.value),
+        db.from("dynasty_values").select("player_id", { count: "exact", head: true }).eq("position", pos).gt("sf_value", me.sf_value),
+      ]);
+      dynasty = {
+        value: Number(me.value), sf: Number(me.sf_value), age: (me.age as number | null) ?? null, pos,
+        rank: typeof above === "number" ? above + 1 : null, sfRank: typeof sfAbove === "number" ? sfAbove + 1 : null,
+        history: ((hist ?? []) as { day: string; value: number; sf_value: number }[]).map((h) => ({ day: String(h.day), value: Number(h.value), sf: Number(h.sf_value) })).filter((h) => h.value > 0),
+      };
+    }
+    return {
+      dynasty,
+      news: (news as { headline: string; summary: string; published: string; link: string }[]).slice(0, 4).map((n) => ({ headline: n.headline, published: n.published, link: n.link })),
+    };
+  });

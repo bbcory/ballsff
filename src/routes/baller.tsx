@@ -19,10 +19,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/baller")({
-  validateSearch: (s: { league?: string; q?: string; chat?: string }) => ({
+  // go=1 sends q straight away (the Lab's ask bar and Find use it); without it q only fills the box.
+  validateSearch: (s: { league?: string; q?: string; chat?: string; go?: string }): { league?: string | undefined; q?: string | undefined; chat?: string | undefined; go?: "1" | undefined } => ({
     league: typeof s.league === "string" && /^[0-9a-f-]{36}$/i.test(s.league) ? s.league : undefined,
     q: typeof s.q === "string" ? s.q.slice(0, 300) : undefined,
     chat: typeof s.chat === "string" && /^[0-9a-f-]{36}$/i.test(s.chat) ? s.chat : undefined,
+    go: s.go === "1" || (s.go as unknown) === 1 ? "1" : undefined,
   }),
   head: () => ({
     meta: [
@@ -87,7 +89,7 @@ function Shell({ children, onBack, mood, sub, right }: { children: ReactNode; on
   );
 }
 
-function Baller({ search, onBack }: { search: { league?: string | undefined; q?: string | undefined; chat?: string | undefined }; onBack: () => void }) {
+function Baller({ search, onBack }: { search: { league?: string | undefined; q?: string | undefined; chat?: string | undefined; go?: "1" | undefined }; onBack: () => void }) {
   const qc = useQueryClient();
   const { profile } = useAuth();
   const firstName = profile?.display_name?.trim().split(" ")[0] ?? "";
@@ -193,6 +195,16 @@ function Baller({ search, onBack }: { search: { league?: string | undefined; q?:
     const tagged = tags.filter((t) => q.includes(`@${t.name}`)).map((t) => t.id);
     send.mutate({ question: q, mode: m, tagged });
   };
+
+  // Arrived with go=1 (Lab ask bar / Find): send the question once, as soon as the screen is ready.
+  const autoSent = useRef(false);
+  useEffect(() => {
+    if (autoSent.current || search.go !== "1" || !search.q || !activeLeague || !d || outForDay) return;
+    autoSent.current = true;
+    setDraft("");
+    submit(search.q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.go, search.q, activeLeague, d, outForDay]);
 
   const mood: OrbMood = off || outForDay ? "resting" : pending ? "thinking" : talkingId ? "talking" : "idle";
   const sub = pending ? (pending.mode === "deep" ? "Working on a deep breakdown…" : "Thinking…") : d ? `${d.leagues.length === 1 ? "Knows your league" : `Knows your ${d.leagues.length} leagues`}${d.week ? ` · Week ${d.week}` : ""}` : "Your fantasy helper";

@@ -42,15 +42,15 @@ export function ShareFrame({ title, sub, children, share = true }: { title: stri
       <div className={full ? "mx-auto w-full max-w-3xl px-4" : undefined}>
         <div className="mb-3 flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-2xl uppercase leading-none">{title}</h1>
-            {full ? <p className="mt-1 text-xs font-semibold text-lab">{stamp}</p> : sub ? <p className="mt-1 text-xs text-muted-foreground">{sub}</p> : null}
+            <h1 className="desk-title">{title}</h1>
+            {full ? <p className="mt-1 font-mono text-[11px] font-semibold text-lab">{stamp}</p> : sub ? <p className="desk-sub">{sub}</p> : null}
           </div>
           {share && (full ? (
             <button type="button" onClick={() => setFull(false)} aria-label="Close full screen" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface-1 opacity-60">
               <X className="h-5 w-5" />
             </button>
           ) : (
-            <button type="button" onClick={() => setFull(true)} aria-label="Full screen for a screenshot" title="Full screen" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface-1 text-muted-foreground">
+            <button type="button" onClick={() => setFull(true)} aria-label="Full screen for a screenshot" title="Full screen" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground">
               <Maximize2 className="h-4 w-4" />
             </button>
           ))}

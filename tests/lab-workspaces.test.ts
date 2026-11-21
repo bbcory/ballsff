@@ -8,12 +8,15 @@ describe("unified Lab tool access", () => {
     expect(keys.sort()).toEqual(LAB_TOOLS.map((t) => t.key).sort());
     expect(new Set(keys).size).toBe(keys.length);
   });
-  it("groups recorded changes and forecasts without changing their existing URLs", () => {
-    expect(["/lab/trends", "/lab/risers", "/lab/breakouts", "/lab/trade-targets"].map((p) => workspaceForPath(p)?.key)).toEqual(["discovery", "discovery", "discovery", "discovery"]);
-    expect(workspaceForPath("/lab/byes")?.key).toBe("schedule");
-    expect(workspaceForPath("/lab/boom-bust")?.key).toBe("outcomes");
-    expect(workspaceForPath("/lab/kickers")?.key).toBe("streaming");
+  it("sorts tools by the decision they help with, keeping their URLs", () => {
+    expect(["/lab/start-sit", "/lab/rankings", "/lab/range"].map((p) => workspaceForPath(p)?.key)).toEqual(["week", "week", "week"]);
+    expect(["/lab/waivers", "/lab/risers", "/lab/kickers"].map((p) => workspaceForPath(p)?.key)).toEqual(["pickups", "pickups", "pickups"]);
+    expect(workspaceForPath("/lab/trade-targets")?.key).toBe("trades");
+    expect(workspaceForPath("/lab/byes")?.key).toBe("longterm");
     expect(workspaceForPath("/lab/weather")?.key).toBe("matchups");
-    expect(workspaceForPath("/lab/leaders")?.key).toBe("rankings");
+    expect(workspaceForPath("/lab/leaders")?.key).toBe("stats");
+  });
+  it("leaves no tool outside a section", () => {
+    expect(STANDALONE_TOOLS).toEqual([]);
   });
 });

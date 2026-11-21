@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { FlaskConical } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
@@ -73,7 +73,14 @@ function LabLayout() {
 }
 
 function LabPlayerCards() {
-  const { leagueKey } = useLab();
+  const { leagueKey, byId } = useLab();
+  const navigate = useNavigate();
   const leagueId = leagueKey?.startsWith("app:") ? leagueKey.slice(4) : null;
-  return <PlayerSheetProvider leagueId={leagueId}><LabShell><Outlet /></LabShell></PlayerSheetProvider>;
+  // In the Lab a football player opens his full Lab page; anyone else (daily sports) keeps the pop-up card.
+  const route = (id: string) => {
+    if (!byId.has(id)) return false;
+    void navigate({ to: "/lab/player/$id", params: { id } });
+    return true;
+  };
+  return <PlayerSheetProvider leagueId={leagueId} route={route}><LabShell><Outlet /></LabShell></PlayerSheetProvider>;
 }

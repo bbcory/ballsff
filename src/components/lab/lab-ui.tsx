@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, MessageCircleQuestion, Plus, RefreshCw, Search, Share2, Users, Vote, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, MessageCircleQuestion, Plus, RefreshCw, Repeat, Search, Share2, Users, Vote, X } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { useDesktop } from "@/lib/desktop";
@@ -13,77 +13,61 @@ import { letter, isOut, SCORING_PRESETS, type LabPlayer } from "@/lib/lab";
 import { normName } from "@/lib/lab-ask";
 import { useLab, useLabMaybe } from "./lab-context";
 import { LAB_TOOLS } from "./lab-tools";
-import { LAB_WORKSPACES, STANDALONE_TOOLS, workspaceTools } from "./lab-workspaces";
+import { LAB_WORKSPACES, STANDALONE_TOOLS, workspaceForPath, workspaceTools } from "./lab-workspaces";
 import { WorkspaceHeader } from "./workspace-header";
 import { PageTransition } from "@/components/page-transition";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { CountUp } from "@/components/count-up";
 import { ShareFrame } from "./share-frame";
 
+/** Bottom tabs (Nov 2026): the three decisions people make most, plus Home and Find. */
 const TABS = [
-  { to: "/lab", label: "Home", icon: Home, exact: true },
-  { to: "/lab/trade", label: "Trade", icon: ArrowLeftRight, exact: false },
-  { to: "/lab/start-sit", label: "Start/Sit", icon: Users, exact: false },
-  { to: "/lab/search", label: "Search", icon: Search, exact: false },
+  { to: "/lab", label: "Home", icon: Home, section: null },
+  { to: "/lab/start-sit", label: "Week", icon: Users, section: "week" },
+  { to: "/lab/waivers", label: "Pickups", icon: Repeat, section: "pickups" },
+  { to: "/lab/trade", label: "Trades", icon: ArrowLeftRight, section: "trades" },
+  { to: "/lab/search", label: "Find", icon: Search, section: null },
 ] as const;
 
-const MORE = [
-  { to: "/lab/ask", label: "Ask the Lab", hint: "Type a question, get an answer", icon: MessageCircleQuestion },
-  { to: "/lab/polls", label: "Friend polls", hint: "Start/sit and trade votes", icon: Vote },
+export const LAB_MORE = [
   { to: "/lab/leagues", label: "My leagues", hint: "Sleeper, ESPN, MFL or manual", icon: Users },
+  { to: "/lab/polls", label: "Friend polls", hint: "Start/sit and trade votes", icon: Vote },
 ] as const;
 
 /** Lab's own frame: shared top bar with a team picker, lab-tinted, own bottom tabs. */
 export function LabShell({ children }: { children: ReactNode }) {
   const labMain = useRef<HTMLElement>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const [more, setMore] = useState(false);
-  const desktop = useDesktop();
-  const moreActive = [...MORE, ...LAB_TOOLS.filter((t) => !["/lab/trade", "/lab/start-sit"].includes(t.to))].some((m) => pathname.startsWith(m.to));
+  const section = workspaceForPath(pathname)?.key ?? null;
+  // A tab is lit for its own screen and for every tool in its section; Find is lit on the player page too.
+  const isOn = (t: (typeof TABS)[number]) =>
+    t.to === "/lab" ? pathname === "/lab" || pathname === "/lab/"
+    : t.section ? section === t.section
+    : pathname.startsWith(t.to) || (t.to === "/lab/search" && (pathname.startsWith("/lab/player") || (!section && pathname !== "/lab" && pathname !== "/lab/")));
   return (
     <div className="lab-look flex h-[100dvh] flex-col overflow-hidden bg-background">
       <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
-      <div className="h-0.5 shrink-0 bg-gradient-to-r from-lab/0 via-lab/80 to-lab/0" />
+      <div className="h-px shrink-0 bg-border" />
       <main ref={labMain} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain desk:order-2">
-        <PullToRefresh scrollRef={labMain}><div className="mx-auto w-full max-w-4xl desk:max-w-6xl px-3 [html[data-design=premium]_&]:px-4 pb-8 pt-3"><LeagueErrorBanner /><WorkspaceHeader /><PageTransition>{children}</PageTransition></div></PullToRefresh>
+        <PullToRefresh scrollRef={labMain}><div className="mx-auto w-full max-w-4xl desk:max-w-6xl px-3 pb-8 pt-3"><LeagueErrorBanner /><WorkspaceHeader /><PageTransition>{children}</PageTransition></div></PullToRefresh>
       </main>
       {/* Phone: bottom tabs. Computer (desk:): a tab strip under the top bar. */}
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)] desk:order-1 desk:border-b desk:border-t-0 desk:pb-0">
         <ul className="mx-auto flex max-w-md items-stretch desk:max-w-6xl desk:gap-1 desk:px-3 desk:py-1.5">
-          {TABS.map((t) => (
-            <li key={t.to} className="flex-1 desk:flex-none">
-              <Link to={t.to} activeOptions={{ exact: t.exact }} className="flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-lg desk:px-3 desk:py-1.5 desk:text-[12px] desk:normal-case" activeProps={{ className: "text-lab desk:bg-lab/10" }}>
-                <t.icon className="h-5 w-5 desk:h-4 desk:w-4" />
-                {t.label}
-              </Link>
-            </li>
-          ))}
-          <li className="flex-1 desk:ml-auto desk:flex-none">
-            <button type="button" onClick={() => setMore(true)} className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 py-2 text-[9px] font-semibold uppercase desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-lg desk:px-3 desk:py-1.5 desk:text-[12px] desk:normal-case ${moreActive ? "text-lab" : "text-muted-foreground"}`}>
-              <LayoutGrid className="h-5 w-5 desk:h-4 desk:w-4" />
-              Tools
-            </button>
-          </li>
+          {TABS.map((t) => {
+            const on = isOn(t);
+            return (
+              <li key={t.to} className="flex-1 desk:flex-none">
+                <Link to={t.to as never} aria-current={on ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 font-mono text-[9.5px] font-bold uppercase tracking-wider desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-md desk:px-3 desk:text-[11px] ${on ? "text-lab" : "text-muted-foreground"}`}>
+                  {on ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-b bg-lab desk:hidden" aria-hidden="true" /> : null}
+                  <t.icon className="h-5 w-5 desk:h-4 desk:w-4" />
+                  {t.label}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </nav>
-      <Sheet open={more} onOpenChange={setMore}>
-        {/* On a computer the tools open as a side panel instead of a bottom sheet. */}
-        <SheetContent side={desktop ? "right" : "bottom"} className={desktop ? "w-[440px] overflow-y-auto bg-background sm:max-w-[440px]" : "rounded-t-2xl bg-background pb-[max(1.5rem,var(--safe-bottom))]"}>
-          <SheetHeader><SheetTitle className="flex items-center gap-2 uppercase"><FlaskConical className="h-4 w-4 text-lab" /> All tools</SheetTitle></SheetHeader>
-          <div className={desktop ? "mt-2" : "mt-2 max-h-[70dvh] overflow-y-auto"}>
-            <div className="mb-4 grid grid-cols-3 gap-2">
-              {MORE.map((m) => (
-                <Link key={m.to} to={m.to} onClick={() => setMore(false)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface-1 px-2 py-2 text-center">
-                  <m.icon className="h-4 w-4 text-lab" />
-                  <span className="text-[11px] font-semibold leading-tight">{m.label}</span>
-                  <span className="text-[9px] leading-tight text-muted-foreground">{m.hint}</span>
-                </Link>
-              ))}
-            </div>
-            <ToolGrid onPick={() => setMore(false)} />
-          </div>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }
@@ -148,18 +132,19 @@ function LeagueErrorBanner() {
 export function PageTitle({ title, sub }: { title: string; sub?: string }) {
   return (
     <div className="mb-3">
-      <h1 className="font-display text-2xl uppercase leading-none">{title}</h1>
-      {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
+      <h1 className="desk-title">{title}</h1>
+      {sub && <p className="desk-sub">{sub}</p>}
     </div>
   );
 }
 
 export function Card({ title, right, children, className = "" }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`mb-3 rounded-2xl border border-border bg-surface-1 p-3 [html[data-design=premium]_&]:panel [html[data-design=premium]_&]:p-4 ${className}`}>
+    <section className={`desk-panel mb-3 p-3 ${className}`}>
       {(title || right) && (
-        <div className="mb-2 flex items-center justify-between gap-2">
-          {title && <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{title}</h2>}
+        <div className="desk-head">
+          {title && <h2 className="desk-kicker">{title}</h2>}
+          <span className="desk-rule" aria-hidden="true" />
           {right}
         </div>
       )}
@@ -170,10 +155,11 @@ export function Card({ title, right, children, className = "" }: { title?: React
 
 /** The plain-English answer that leads every screen. */
 export function Verdict({ tone, title, children }: { tone: "good" | "ok" | "bad"; title: string; children?: ReactNode }) {
-  const c = tone === "good" ? "border-success/40 bg-success/10" : tone === "bad" ? "border-destructive/40 bg-destructive/10" : "border-lab/40 bg-lab/10";
+  // Desk style: a colored rule on the left, not a tinted box.
+  const c = tone === "good" ? "border-l-success" : tone === "bad" ? "border-l-destructive" : "border-l-lab";
   return (
-    <div className={`mb-3 rounded-2xl border p-3 ${c}`}>
-      <p className="font-display text-lg uppercase leading-tight">{title}</p>
+    <div className={`desk-panel mb-3 border-l-[3px] p-3 ${c}`}>
+      <p className="font-display text-xl uppercase leading-tight">{title}</p>
       {children && <div className="mt-1 text-sm text-muted-foreground">{children}</div>}
     </div>
   );
@@ -437,7 +423,7 @@ export function ToolPage({ title, blurb, chips, children, share = true }: { titl
 
 export function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className={`h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2 text-muted-foreground"}`}>{children}</button>
+    <button type="button" onClick={onClick} aria-pressed={active} className={`h-8 shrink-0 rounded-md border px-3 font-mono text-[11px] font-bold uppercase tracking-wide ${active ? "border-lab/60 bg-lab/15 text-foreground" : "border-border bg-transparent text-muted-foreground"}`}>{children}</button>
   );
 }
 
@@ -449,15 +435,15 @@ export function PosChips({ value, onChange, options = ["RB", "WR", "TE", "QB"] }
 export function BigStat({ label, value, tone }: { label: string; value: ReactNode; tone?: "good" | "bad" | "accent" | undefined }) {
   const c = tone === "good" ? "text-success" : tone === "bad" ? "text-destructive" : tone === "accent" ? "text-primary" : "";
   return (
-    <div className="min-w-0 rounded-xl bg-surface-2 px-2.5 py-2">
-      <span className={`block font-display text-xl leading-none tabular-nums [html[data-design=premium]_&]:text-[28px] ${c}`}>{typeof value === "number" ? <CountUp value={value} decimals={Number.isInteger(value) ? 0 : 1} /> : typeof value === "string" && /^[+-]?\d+(\.\d+)?$/.test(value) ? <CountUp value={Number(value)} decimals={value.includes(".") ? 1 : 0} format={(n) => (value.startsWith("+") && n >= 0 ? "+" : "") + n.toFixed(value.includes(".") ? 1 : 0)} /> : value}</span>
-      <span className="mt-1 block truncate text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
+    <div className="desk-stat rounded-lg border border-border">
+      <span className={`desk-stat-value order-2 ${c}`}>{typeof value === "number" ? <CountUp value={value} decimals={Number.isInteger(value) ? 0 : 1} /> : typeof value === "string" && /^[+-]?\d+(\.\d+)?$/.test(value) ? <CountUp value={Number(value)} decimals={value.includes(".") ? 1 : 0} format={(n) => (value.startsWith("+") && n >= 0 ? "+" : "") + n.toFixed(value.includes(".") ? 1 : 0)} /> : value}</span>
+      <span className="desk-stat-label order-1">{label}</span>
     </div>
   );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{children}</div>;
+  return <div className="desk-panel border-dashed px-4 py-8 text-center text-sm text-muted-foreground">{children}</div>;
 }
 
 /** Ranked row number. */
