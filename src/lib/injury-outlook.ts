@@ -178,7 +178,7 @@ export function plainRead(o: { name: string; position?: string; sport: SportKey;
   if (e) {
     const ref = REFERENCE[e.key];
     const idx = o.outlook.severity === "mild" ? 0 : o.outlook.severity === "moderate" ? 1 : o.outlook.severity === "severe" ? 2 : -1;
-    const grade = idx >= 0 && o.outlook.stated ? ref?.grades?.[idx] : "";
+    const grade = idx >= 0 && o.outlook.stated ? (ref?.grades as string[] | undefined)?.[idx] : "";
     const nm = e.name.toLowerCase().replace("acl", "ACL").replace("mcl", "MCL").replace("ucl", "UCL").replace("(ac joint)", "(AC joint)").replace("achilles", "Achilles").replace("lisfranc", "Lisfranc").replace("tommy john", "Tommy John");
     out.push(`${first} has ${article(nm)} ${nm}${o.side ? ` (${o.side.toLowerCase()} side)` : ""}${grade ? `: ${grade}` : ""}. ${firstSentence(e.what)}`);
   } else {

@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import type { SportKey } from "@/lib/sports-config";
 import { getMyStatusRoster } from "@/lib/status-board.functions";
 import { statusBoardQuery, statusExtrasQuery } from "@/lib/status-queries";
-import { LEVEL_LABEL, LEVEL_ORDER, isStatusSport, levelTone } from "@/lib/status-board";
+import { LEVEL_LABEL, LEVEL_ORDER, isStatusSport, levelTone, type StatusExtra } from "@/lib/status-board";
 import { matchInjury } from "@/lib/injury-library";
 import { injuryOutlook } from "@/lib/injury-outlook";
 
@@ -40,7 +40,7 @@ export function MyInjuriesCard({ sport }: { sport: SportKey }) {
       </Link>
       <div className="mt-2 divide-y divide-border/50">
         {rows.slice(0, 5).map((r) => {
-          const ex = extras.data?.extras?.[r.athleteId];
+          const ex = (extras.data?.extras as Record<string, StatusExtra> | undefined)?.[r.athleteId];
           const entry = matchInjury(r.reason, r.detail);
           const o = injuryOutlook({ key: entry?.key ?? null, sport, level: r.level, status: r.status, text: `${r.status} ${r.reason} ${r.detail}`, since: ex?.since ?? null, returnDate: r.returnDate, history: ex?.recovery ? { low: ex.recovery.low, median: ex.recovery.median, high: ex.recovery.high, cases: ex.recovery.cases } : null });
           return (
