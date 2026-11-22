@@ -5,8 +5,6 @@
  */
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
-import { outdatedCopy } from "./stale-copy";
-
 export const PERSIST_KEY = "bb.screen-cache";
 export const PERSIST_VERSION = 1;
 
@@ -58,10 +56,6 @@ export function isPersistable(key: QueryKey): boolean {
   return ALLOW.some((prefix) => prefix.every((p, i) => parts[i] === p));
 }
 
-/** Fantasy screens that carry game state: a saved copy the games have moved past is not restored. */
-const GAME_STATE: string[][] = [["engine", "scoreboard"], ["engine", "teamweek"], ["engine", "my-matchup"], ["engine", "week"]];
-const showsGames = (key: QueryKey) => GAME_STATE.some((prefix) => prefix.every((p, i) => key[i] === p));
-
 type Entry = { key: QueryKey; at: number; data: unknown };
 export type Blob = { v: number; owner: string; build?: string; entries: Record<string, Entry> };
 
@@ -77,7 +71,7 @@ export function readBlob(): Blob | null {
 /** Entries usable for this account right now (version, owner and age checked). */
 export function usableEntries(blob: Blob | null, owner: string, now = Date.now()): Entry[] {
   if (!blob || blob.v !== PERSIST_VERSION || blob.owner !== owner || (blob.build ?? "") !== BUILD) return [];
-  return Object.values(blob.entries ?? {}).filter((e) => now - e.at < MAX_AGE && isPersistable(e.key) && !(showsGames(e.key) && outdatedCopy(e.data, e.at, now)));
+  return Object.values(blob.entries ?? {}).filter((e) => now - e.at < MAX_AGE && isPersistable(e.key));
 }
 
 export function clearPersisted() {

@@ -1,41 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { COPY_FRESH_MS, COPY_PENDING_MAX_MS, outdatedCopy } from "@/lib/stale-copy";
+import { GAME_OVER_MS, settleFinishedGames } from "@/lib/stale-copy";
 
 const now = Date.parse("2026-11-22T19:10:00Z"); // Sunday afternoon
-const ago = (ms: number) => now - ms;
-const HOUR = 3_600_000;
-const row = (gameStatus: string, kickoff: string | null = null) => ({ slot: "RB", player: { id: "p", gameStatus, kickoff, points: 4.2 } });
+const THURSDAY = "2026-11-20T01:15:00Z";
+const EARLY = "2026-11-22T18:00:00Z"; // kicked off 70 minutes ago
+const row = (gameStatus: string, kickoff: string | null, extra: Record<string, unknown> = {}) => ({
+  slot: "RB", player: { id: "p", gameStatus, kickoff, points: 8.4, liveProjected: 15.1, isRedZone: true, hasPossession: true, liveScript: "2-min drill", clock: "5:12", ...extra },
+});
 
-describe("outdatedCopy", () => {
-  it("drops a copy taken during a game that is long over", () => {
-    const thursday = { live: true, slots: [row("in", "2026-11-20T01:15:00Z"), row("pre", "2026-11-22T18:00:00Z")] };
-    expect(outdatedCopy(thursday, ago(66 * HOUR), now)).toBe(true);
+describe("settleFinishedGames", () => {
+  it("shows a game from days ago as finished, keeping the saved numbers", () => {
+    const copy = { live: true, team: { name: "Chasin Flowers" }, slots: [row("in", THURSDAY), row("pre", EARLY)] };
+    const out = settleFinishedGames(copy, now);
+    expect(out.slots[0]?.player).toMatchObject({ gameStatus: "post", points: 8.4, liveProjected: 8.4, isRedZone: false, hasPossession: false, liveScript: "" });
+    expect(out.slots[1]?.player.gameStatus).toBe("pre");
+    expect(out.live).toBe(false);
+    expect(out.team).toBe(copy.team);
   });
-  it("keeps a copy from seconds ago even while games are live", () => {
-    expect(outdatedCopy({ live: true, slots: [row("in")] }, ago(COPY_FRESH_MS - 1_000), now)).toBe(false);
+  it("leaves a game that could still be going alone, and the screen stays live", () => {
+    const copy = { live: true, slots: [row("in", THURSDAY), row("in", EARLY)] };
+    const out = settleFinishedGames(copy, now);
+    expect(out.slots[0]?.player.gameStatus).toBe("post");
+    expect(out.slots[1]?.player.gameStatus).toBe("in");
+    expect(out.live).toBe(true);
   });
-  it("drops a quiet copy once one of its players' games has kicked off", () => {
-    const saturday = { live: false, gameWindow: false, slots: [row("post", "2026-11-20T01:15:00Z"), row("pre", "2026-11-22T18:00:00Z")] };
-    expect(outdatedCopy(saturday, ago(20 * HOUR), now)).toBe(true);
+  it("returns the same object when nothing needs changing", () => {
+    const current = { live: true, slots: [row("in", EARLY), row("post", THURSDAY), row("bye", null)] };
+    expect(settleFinishedGames(current, now)).toBe(current);
+    const board = { live: false, games: [{ home: { id: "a", inPlay: 2 }, away: { id: "b", inPlay: 0 } }] };
+    expect(settleFinishedGames(board, now)).toBe(board);
+    expect(settleFinishedGames(null, now)).toBeNull();
   });
-  it("keeps a quiet copy when nothing has started since", () => {
-    const earlier = { live: false, gameWindow: false, slots: [row("post", "2026-11-20T01:15:00Z"), row("pre", "2026-11-24T01:15:00Z"), row("bye")] };
-    expect(outdatedCopy(earlier, ago(20 * HOUR), now)).toBe(false);
-    expect(outdatedCopy({ week: 12, weeks: 17, season: 2026 }, ago(48 * HOUR), now)).toBe(false);
+  it("does not guess when a row has no kickoff time", () => {
+    const copy = { live: true, slots: [row("in", null)] };
+    expect(settleFinishedGames(copy, now)).toBe(copy);
   });
-  it("reads matchup totals on a league scoreboard copy", () => {
-    const side = (inPlay: number, yetToPlay: number) => ({ id: "t", actual: 50, inPlay, yetToPlay });
-    expect(outdatedCopy({ live: false, games: [{ home: side(2, 3), away: side(0, 4) }] }, ago(10 * 60_000), now)).toBe(true);
-    expect(outdatedCopy({ live: false, games: [{ home: side(0, 3), away: side(0, 4) }] }, ago(10 * 60_000), now)).toBe(false);
-    expect(outdatedCopy({ live: false, games: [{ home: side(0, 3), away: side(0, 4) }] }, ago(COPY_PENDING_MAX_MS + 1_000), now)).toBe(true);
-    expect(outdatedCopy({ live: false, games: [{ home: side(0, 0), away: side(0, 0) }] }, ago(100 * HOUR), now)).toBe(false);
-  });
-  it("treats a copy with no saved time as old", () => {
-    expect(outdatedCopy({ live: true }, 0, now)).toBe(true);
-    expect(outdatedCopy({ live: true }, undefined, now)).toBe(true);
-    expect(outdatedCopy({ live: false, slots: [row("post")] }, 0, now)).toBe(false);
-  });
-  it("flags a copy taken right around a kickoff", () => {
-    expect(outdatedCopy({ live: false, gameWindow: true }, ago(5 * 60_000), now)).toBe(true);
+  it("waits the full window after kickoff", () => {
+    const kickoff = new Date(now - GAME_OVER_MS + 60_000).toISOString();
+    const copy = { slots: [row("in", kickoff)] };
+    expect(settleFinishedGames(copy, now)).toBe(copy);
+    expect(settleFinishedGames(copy, now + 120_000).slots[0]?.player.gameStatus).toBe("post");
   });
 });

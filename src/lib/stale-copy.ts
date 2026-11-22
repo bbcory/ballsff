@@ -1,48 +1,66 @@
 /**
- * Saved copies of fantasy screens (device cache, last-seen matchup, an older
- * in-memory copy) paint instantly while a fresh read loads. That is only
- * honest while the copy still describes the present. A copy taken during
- * Thursday's game shows that game "live" when it is opened on Sunday.
+ * Saved copies of a fantasy matchup paint instantly while the fresh read
+ * loads, and that must stay instant: a copy is never thrown away in favour of
+ * a loading state. The one thing an old copy must not do is show a game as
+ * still being played when it ended long ago (a matchup last opened during
+ * Thursday's game, reopened on Sunday).
  *
- * outdatedCopy says when the games have moved past what a copy shows, so the
- * caller drops it and shows a loading state for the moment the fresh read
- * takes. Pure: it reads only fields the copies already carry (`live`,
- * `gameWindow`, a player row's `gameStatus` + `kickoff`, a side's `inPlay` /
- * `yetToPlay`).
+ * settleFinishedGames returns the same copy with those games marked finished,
+ * using only what the copy carries (a player row's `gameStatus` + `kickoff`).
+ * The numbers stay as saved; the fresh read replaces them a moment later.
  */
 
-/** A copy this young is shown as is: the re-check behind it lands within seconds. */
-export const COPY_FRESH_MS = 90_000;
-/** With players still to play and no kickoff times to go by, a copy older than this is not trusted. */
-export const COPY_PENDING_MAX_MS = 3 * 60 * 60_000;
+/** Past this long after kickoff a game is over in every sport the app covers, overtime included. */
+export const GAME_OVER_MS = 4.5 * 60 * 60_000;
 
 const MAX_DEPTH = 6;
 
-function movedOn(value: unknown, age: number, now: number, depth: number): boolean {
-  if (value === null || typeof value !== "object" || depth > MAX_DEPTH) return false;
-  if (Array.isArray(value)) return value.some((v) => movedOn(v, age, now, depth + 1));
-  const o = value as Record<string, unknown>;
-  // Taken while games were on, or right around a kickoff.
-  if (o["live"] === true || o["gameWindow"] === true) return true;
-  // A player whose game was in progress, or has kicked off since.
-  if (o["gameStatus"] === "in") return true;
-  if (o["gameStatus"] === "pre" && typeof o["kickoff"] === "string") {
-    const start = Date.parse(o["kickoff"]);
-    if (Number.isFinite(start) && start <= now) return true;
+type Walk = { value: unknown; changed: boolean; stillLive: boolean };
+
+function walk(value: unknown, now: number, depth: number): Walk {
+  if (value === null || typeof value !== "object" || depth > MAX_DEPTH) return { value, changed: false, stillLive: false };
+  if (Array.isArray(value)) {
+    let changed = false;
+    let stillLive = false;
+    const next = value.map((v) => {
+      const r = walk(v, now, depth + 1);
+      changed ||= r.changed;
+      stillLive ||= r.stillLive;
+      return r.value;
+    });
+    return { value: changed ? next : value, changed, stillLive };
   }
-  // Matchup totals: someone was mid-game, or still had players to go a long while back.
-  if (typeof o["inPlay"] === "number" && o["inPlay"] > 0) return true;
-  if (typeof o["yetToPlay"] === "number" && o["yetToPlay"] > 0 && age > COPY_PENDING_MAX_MS) return true;
-  for (const v of Object.values(o)) if (typeof v === "object" && v !== null && movedOn(v, age, now, depth + 1)) return true;
-  return false;
+  const o = value as Record<string, unknown>;
+  if (o["gameStatus"] === "in") {
+    const start = typeof o["kickoff"] === "string" ? Date.parse(o["kickoff"]) : NaN;
+    if (!Number.isFinite(start) || now - start <= GAME_OVER_MS) return { value, changed: false, stillLive: true };
+    const done: Record<string, unknown> = { ...o, gameStatus: "post", isRedZone: false, hasPossession: false };
+    // A finished game has nothing left to project: the live number is what he has.
+    if (typeof o["points"] === "number" && typeof o["liveProjected"] === "number") done["liveProjected"] = o["points"];
+    if ("liveScript" in o) done["liveScript"] = "";
+    return { value: done, changed: true, stillLive: false };
+  }
+  let changed = false;
+  let stillLive = false;
+  const next: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) {
+    const r = walk(v, now, depth + 1);
+    changed ||= r.changed;
+    stillLive ||= r.stillLive;
+    next[k] = r.value;
+  }
+  return { value: changed ? next : value, changed, stillLive };
 }
 
 /**
- * True when a copy saved at `savedAt` (ms; 0 or missing = unknown, treated as old)
- * shows game state that is no longer current.
+ * The copy with long-finished games shown as finished. Returns the very same
+ * object when nothing needed changing.
  */
-export function outdatedCopy(data: unknown, savedAt: number | null | undefined, now = Date.now()): boolean {
-  const age = savedAt && savedAt > 0 ? now - savedAt : Infinity;
-  if (age <= COPY_FRESH_MS) return false;
-  return movedOn(data, age, now, 0);
+export function settleFinishedGames<T>(data: T, now = Date.now()): T {
+  const r = walk(data, now, 0);
+  if (!r.changed) return data;
+  const out = r.value as Record<string, unknown>;
+  // No game left in progress in this copy: it is no longer a "live" screen.
+  if (!r.stillLive && out["live"] === true) return { ...out, live: false } as T;
+  return out as T;
 }
