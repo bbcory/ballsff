@@ -135,7 +135,8 @@ export function realLine(sport: SportKey, tableTitle: string, columns: string[],
   if (sport === "nfl" || sport === "ncaaf") {
     if (v("C/ATT")) return list([`${n("YDS")} yd`, v("C/ATT"), cnt(n("TD"), "td"), cnt(n("INT"), "int")]);
     if (/rush/.test(title) || (v("CAR") && !v("REC"))) return list([`${n("YDS")} yd`, cnt(n("CAR"), "car"), cnt(n("TD"), "td")]);
-    if (/receiv/.test(title) || v("REC")) return list([`${n("YDS")} yd`, cnt(n("REC"), "rec"), cnt(n("TD"), "td")]);
+    // Targets show beside catches ("5 rec, 7 tgt") so a quiet day with looks still reads right.
+    if (/receiv/.test(title) || v("REC")) return list([`${n("YDS")} yd`, cnt(n("REC"), "rec"), cnt(n("TGT", "TGTS", "TAR"), "tgt"), cnt(n("TD"), "td")]);
     if (/defens|tackl/.test(title) || v("TOT")) return list([cnt(n("TOT", "SOLO"), "tkl"), cnt(n("SACKS", "SACK"), "sack", "sacks"), cnt(n("INT"), "int"), cnt(n("PD"), "pd"), cnt(n("TFL"), "tfl")], 3) || "0 tkl";
     if (/kick/.test(title) && !/return/.test(title)) return list([v("FG") ? `${v("FG")} fg` : "", v("XP") ? `${v("XP")} xp` : "", cnt(n("PTS"), "pt", "pts")]);
     if (/punt/.test(title) && !/return/.test(title)) return list([cnt(n("NO"), "punt", "punts"), v("AVG") ? `${v("AVG")} avg` : ""]);

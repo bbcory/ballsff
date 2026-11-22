@@ -85,3 +85,13 @@ describe("basketball play stats", () => {
   it("rebound shows rebounds", () => expect(at("Tyrese Maxey defensive rebound")).toBe("4 REB"));
   it("assist shows assists", () => expect(at("Tyrese Maxey assists", "Assist")).toBe("6 AST"));
 });
+
+describe("receiving line shows targets", () => {
+  it("adds targets beside catches", async () => {
+    const { realLine } = await import("@/lib/live-stat-lines");
+    const cols = ["REC", "YDS", "AVG", "TD", "LONG", "TGT"];
+    expect(realLine("nfl", "Receiving", cols, ["5", "61", "12.2", "1", "24", "7"])).toBe("61 yd, 5 rec, 7 tgt, 1 td");
+    expect(realLine("nfl", "Receiving", cols, ["0", "0", "0", "0", "0", "1"])).toBe("0 yd, 1 tgt");
+    expect(realLine("nfl", "Receiving", ["REC", "YDS", "AVG", "TD", "LONG"], ["3", "28", "9.3", "0", "14"])).toBe("28 yd, 3 rec");
+  });
+});
