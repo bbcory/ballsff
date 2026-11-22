@@ -7,7 +7,7 @@ import { footballShareLeft } from "./win-probability";
  * Our database owns all of this; Sleeper only supplies player stats.
  */
 import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.server";
-import { anyGameLive, gameStateByTeam, liveHealth } from "./nfl-live.server";
+import { anyGameLive, gameStateByTeam, liveHealth, LIVE_STALE_MS } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreBreakdown, scoreStatLine, type PointPart, type StatLine } from "./scoring";
 import { projectionFallback, selectWeeklyProjection } from "./projection-selection";
@@ -169,22 +169,22 @@ async function ensureWeekData(season: number, week: number) {
     // no longer freeze every fantasy screen (a game only counts as live while its row is fresh).
     const age = health.lastSyncedAt ? Date.now() - new Date(health.lastSyncedAt).getTime() : Infinity;
     const window = live || (await import("./job-idle.server").then((m) => m.nflWindowActive(season, week)).catch(() => false));
-    if (window && age > 20_000) {
+    // Around game time, anyone with the app open keeps game state and live points pulled
+    // (fantasy-pulse.server.ts), so screens answer from storage at once and never wait on
+    // ESPN. Opening a screen also starts a shared pull if one is due, after the reply.
+    if (window) {
+      const { kickFantasyLive } = await import("./fantasy-pulse.server");
+      kickFantasyLive(season, week);
+    }
+    // Only when stored game state is so old that live games would read as not started
+    // (nobody on the app and the scheduled job stalled) is it worth a short wait.
+    if (window && age > LIVE_STALE_MS) {
       const pull = import("./nfl-live.server").then((m) => m.syncGames(season, week, 20_000)).catch(() => null);
       await Promise.race([pull, new Promise((r) => setTimeout(r, 1_800))]);
       [live, health] = await Promise.all([
         anyGameLive(season, week).catch(() => live),
         liveHealth(season, week).catch(() => health),
       ]);
-    }
-    // Live games: fantasy points come from the same box scores as Scores.
-    // The scheduled live job is the main writer; here we wait briefly (capped)
-    // so an opened matchup shows the freshest numbers instead of racing them.
-    if (live) {
-      const sync = import("./fantasy-live.server")
-        .then((m) => m.syncLiveFantasyStats(season, week))
-        .catch(() => null);
-      await Promise.race([sync, new Promise((r) => setTimeout(r, 2_500))]);
     }
     return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt, window };
   });
