@@ -12,3 +12,11 @@ export const getMyLiveFantasy = createServerFn({ method: "GET" })
     const { myLiveFantasyAthletes } = await import("./live-fantasy.server");
     return { athletes: await myLiveFantasyAthletes(context.userId, data.sport) };
   });
+
+/** Who owns each NFL player across your leagues (mine / this week's opponent). New live feed preview. */
+export const getMyLeagueOwners = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { myLeagueOwners } = await import("./live-fantasy.server");
+    return { owners: await myLeagueOwners(context.userId) };
+  });

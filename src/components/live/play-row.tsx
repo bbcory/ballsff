@@ -216,7 +216,7 @@ const CUES = {
   },
 } satisfies Record<string, PlayCue>;
 
-function playCue(sport: SportKey, play: LivePlay): PlayCue {
+export function playCue(sport: SportKey, play: LivePlay): PlayCue {
   const words = `${play.playType} ${play.text}`.toLowerCase();
   const kick = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, play.text) : null;
   if (kick) {

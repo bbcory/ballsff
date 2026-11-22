@@ -10,6 +10,8 @@ import { myPlayersInGame, useMyLiveFantasy } from "@/components/live/fantasy-mar
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EspnImg } from "@/components/espn-img";
+import { FeedCard, readFeedV2, writeFeedV2, type OwnerMap } from "@/components/live/feed-v2";
+import { getMyLeagueOwners } from "@/lib/live-fantasy.functions";
 import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -222,6 +224,18 @@ function GameCenterPage() {
   const [followOverride, setFollowOverride] = useState<boolean | null>(null);
   const following = followOverride ?? (follows.data?.games ?? []).includes(gameId);
   const myFantasy = useMyLiveFantasy(sport);
+  // New feed preview: site admin only, football only, switched on per device.
+  const { isSiteAdmin } = useAuth();
+  const [feedV2, setFeedV2] = useState(false);
+  useEffect(() => setFeedV2(readFeedV2()), []);
+  const v2 = isSiteAdmin && feedV2 && (sport === "nfl" || sport === "ncaaf");
+  const ownersQ = useQuery({
+    queryKey: ["live-owners", user?.id ?? null],
+    queryFn: () => getMyLeagueOwners(),
+    enabled: Boolean(user) && v2 && sport === "nfl",
+    staleTime: 5 * 60_000,
+  });
+  const owners: OwnerMap = ownersQ.data?.owners ?? {};
   const myInGame = game ? myPlayersInGame(myFantasy, game.home.code, game.away.code) : [];
   const toggleFollow = async () => {
     const next = !following;
@@ -782,7 +796,7 @@ function GameCenterPage() {
                  // Computer (desk:): the play feed gets the box score beside it.
                  <div className={deskSide ? "desk:grid desk:grid-cols-[minmax(0,1fr)_380px] desk:items-start desk:gap-5" : undefined}>
                  <div className="min-w-0">
-                    {situation.data?.card?.kind === "football" ? null : situation.data?.card ? (
+                    {v2 ? null : situation.data?.card?.kind === "football" ? null : situation.data?.card ? (
                        <div className="mb-1.5 opacity-90">
                         <SituationPanel
                           card={situation.data.card}
@@ -818,14 +832,20 @@ function GameCenterPage() {
                             </button>
                           ))}
                         </div>
-                        {live ? (
+                        {isSiteAdmin && (sport === "nfl" || sport === "ncaaf") ? (
+                          <button type="button" onClick={() => { writeFeedV2(!feedV2); setFeedV2(!feedV2); }} aria-pressed={feedV2}
+                            className={`flex h-7 shrink-0 items-center rounded-full border px-2.5 text-[11px] font-bold uppercase ${feedV2 ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+                            {feedV2 ? "New feed" : "Try new feed"}
+                          </button>
+                        ) : null}
+                        {live && !v2 ? (
                           <button type="button" onClick={() => setPicksOpen(true)} className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 text-[11px] font-bold uppercase text-primary">
                             <Target className="h-3 w-3" /> Live Pick
                           </button>
                         ) : null}
                       </div>
                     ) : null}
-                    {myInGame.length > 0 ? (
+                    {!v2 && myInGame.length > 0 ? (
                       <div className="mb-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="Your players in this game">
                         <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-primary"><Trophy className="h-3 w-3" />Yours</span>
                         {myInGame.map((m) => (
@@ -835,7 +855,7 @@ function GameCenterPage() {
                         ))}
                       </div>
                     ) : null}
-                    <LiveInjuryRibbon plays={plays} live={live} />
+                    {v2 ? null : <LiveInjuryRibbon plays={plays} live={live} />}
                     {feedView === "all" ? <BasketballSubstitutions sport={sport} plays={shownSubstitutions} /> : null}
                      {shownPlays.length === 0 && loadingFeed ? (
                     <PlayFeedSkeleton fallback={<LoadingLine className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading plays…</LoadingLine>} />
@@ -858,6 +878,23 @@ function GameCenterPage() {
                          <p className="break-words px-3 py-2.5 text-[14px] leading-snug text-foreground">{playSentence(justIn)}</p>
                        </div>
                      ) : null}
+                     {v2 ? (
+                       <ol aria-label="Live play-by-play" className="-mx-3 border-t border-border/50">
+                         {shownPlays.slice(0, feedLimit).map((play, i) => (
+                           <FeedCard
+                             key={`${gameId}:${play.sequence}`}
+                             sport={sport}
+                             play={play}
+                             home={game.home.code}
+                             away={game.away.code}
+                             logoFor={logoFor}
+                             leadLine={(rowExtras.get(play.sequence) ?? EMPTY_EXTRAS).leadLine}
+                             owners={play.athleteId ? owners[play.athleteId] ?? (myFantasy.has(play.athleteId) ? myFantasy.get(play.athleteId)!.leagues.map((l) => ({ leagueId: l.leagueId, league: l.league, teamId: "", team: l.team, mine: true, rival: false })) : undefined) : undefined}
+                             latest={i === 0 && live}
+                           />
+                         ))}
+                       </ol>
+                     ) : (
                      <ol aria-label="Live play-by-play">
                          {shownPlays.slice(0, feedLimit).map((play, i, list) => {
                            const extras = rowExtras.get(play.sequence) ?? EMPTY_EXTRAS;
@@ -895,6 +932,7 @@ function GameCenterPage() {
                          </FeedItem>
                          );})}
                     </ol>
+                     )}
                     {shownPlays.length > feedLimit ? (
                       <button type="button" onClick={() => setFeedLimit((n) => n + 120)} className="mt-2 h-10 w-full rounded-xl border border-border text-[12px] font-semibold">
                         Show earlier plays ({shownPlays.length - feedLimit} more)
