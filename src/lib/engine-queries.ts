@@ -141,8 +141,12 @@ export const weekInfoQuery = (leagueId: string | null) =>
     staleTime: 5 * 60_000,
   });
 
-/** Poll every 10s while NFL games are being played, otherwise back off. */
-const livePoll = (data: { live?: boolean } | undefined) => (data?.live ? 10_000 : 120_000);
+/**
+ * Games being played: every 6 s. Around game time but nothing live yet (30 min before a
+ * kickoff, between games): every 20 s, so a kickoff shows without a manual refresh.
+ * Otherwise every 2 min.
+ */
+const livePoll = (data: { live?: boolean; gameWindow?: boolean } | undefined) => (data?.live ? 6_000 : data?.gameWindow ? 20_000 : 120_000);
 
 
 /**
@@ -170,9 +174,9 @@ export const teamWeekQuery = (leagueId: string | null, teamId: string | null, we
     queryKey: ["engine", "teamweek", leagueId, teamId, week],
     queryFn: () => teamWeek({ data: { leagueId: leagueId!, teamId: teamId!, week: week! } }),
     enabled: Boolean(leagueId && teamId && week),
-    staleTime: 10_000,
+    staleTime: 5_000,
     refetchOnWindowFocus: true,
-    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
+    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean; gameWindow?: boolean } | undefined),
   });
 
 export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
@@ -185,7 +189,7 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     placeholderData: sameLeaguePlaceholder,
     refetchOnWindowFocus: true,
     // A saved copy came back while a fresh one builds: ask again shortly.
-    refetchInterval: (q) => ((q.state.data as { refreshing?: boolean } | undefined)?.refreshing ? 2_500 : livePoll(q.state.data as { live?: boolean } | undefined)),
+    refetchInterval: (q) => ((q.state.data as { refreshing?: boolean } | undefined)?.refreshing ? 2_500 : livePoll(q.state.data as { live?: boolean; gameWindow?: boolean } | undefined)),
   });
 
 /** A team's opponent for a week (tiny lookup; the matchup screen loads both sides with it). */
@@ -217,7 +221,7 @@ export const myMatchupQuery = (leagueId: string | null) =>
     placeholderData: (prev: MyMatchup | undefined, prevQuery) =>
       sameLeaguePlaceholder(prev, prevQuery) ?? lastMatchup<MyMatchup>(leagueId),
     refetchOnWindowFocus: true,
-    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
+    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean; gameWindow?: boolean } | undefined),
   });
 
 

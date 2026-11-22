@@ -13,7 +13,7 @@ import { liveInjuryFeed } from "./live-injuries";
 import { LIVE_INJURY, LIVE_INJURY_KEY } from "./live-projection";
 
 const SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary";
-const MIN_INTERVAL_MS = 8_000;
+const MIN_INTERVAL_MS = 5_000;
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

@@ -85,7 +85,14 @@ export function PullToRefresh({
       armed.current = false;
       setBusy(true); setPull(THRESHOLD * 0.75);
       try {
-        await (onRefresh ? onRefresh() : queryClient.refetchQueries({ type: "active" }));
+        // The spinner shows for at least half a second (a fast refresh otherwise just flickers)
+        // and never more than 7 s: one slow background list used to hold it for as long as it took,
+        // even though the scores on screen had already updated. Anything still loading finishes on its own.
+        const work = Promise.resolve(onRefresh ? onRefresh() : queryClient.refetchQueries({ type: "active" })).catch(() => null);
+        await Promise.all([
+          Promise.race([work, new Promise((r) => setTimeout(r, 7_000))]),
+          new Promise((r) => setTimeout(r, 500)),
+        ]);
         haptic("success");
       } catch { /* queries report their own errors */ }
       finally { setBusy(false); setPull(0); }

@@ -110,7 +110,7 @@ function memo<T>(ttlMs: number) {
 }
 
 const weekMemo = memo<{ week: number; season: number }>(60_000);
-const weekDataMemo = memo<{ live: boolean; stale: boolean; lastSyncedAt: string | null }>(10_000);
+const weekDataMemo = memo<{ live: boolean; stale: boolean; lastSyncedAt: string | null; window: boolean }>(5_000);
 /** Weeks we've already kicked a background backfill for this process. */
 const backfilled = new Set<string>();
 
@@ -144,7 +144,7 @@ export async function currentWeek() {
 async function ensureWeekData(season: number, week: number) {
   return weekDataMemo(`${season}:${week}`, async () => {
     const db = await admin();
-    const [live, health, stats, projections] = await Promise.all([
+    let [live, health, stats, projections] = await Promise.all([
       anyGameLive(season, week).catch(() => false),
       liveHealth(season, week).catch(() => ({ lastSyncedAt: null, stale: true })),
       db.from("player_stats").select("id").eq("season", season).eq("week", week).limit(1).maybeSingle(),
@@ -163,6 +163,20 @@ async function ensureWeekData(season: number, week: number) {
     void import("./fantasy-live.server")
       .then(async (m) => m.ensureLinked((await import("@/integrations/supabase/client.server")).supabaseAdmin))
       .catch(() => null);
+    // Game state (kickoff, clock, final) is normally written by the once-a-minute job. Around
+    // game time we don't depend on it: if what's stored is over 20 s old, the screen being
+    // opened pulls it (capped wait). Kickoffs show up within seconds, and a stalled job can
+    // no longer freeze every fantasy screen (a game only counts as live while its row is fresh).
+    const age = health.lastSyncedAt ? Date.now() - new Date(health.lastSyncedAt).getTime() : Infinity;
+    const window = live || (await import("./job-idle.server").then((m) => m.nflWindowActive(season, week)).catch(() => false));
+    if (window && age > 20_000) {
+      const pull = import("./nfl-live.server").then((m) => m.syncGames(season, week, 20_000)).catch(() => null);
+      await Promise.race([pull, new Promise((r) => setTimeout(r, 1_800))]);
+      [live, health] = await Promise.all([
+        anyGameLive(season, week).catch(() => live),
+        liveHealth(season, week).catch(() => health),
+      ]);
+    }
     // Live games: fantasy points come from the same box scores as Scores.
     // The scheduled live job is the main writer; here we wait briefly (capped)
     // so an opened matchup shows the freshest numbers instead of racing them.
@@ -172,7 +186,7 @@ async function ensureWeekData(season: number, week: number) {
         .catch(() => null);
       await Promise.race([sync, new Promise((r) => setTimeout(r, 2_500))]);
     }
-    return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt };
+    return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt, window };
   });
 }
 
@@ -583,10 +597,13 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
   if (!isPast) await applyBestBall(leagueId, week, [teamId]).catch(() => null);
   // Everything independent loads at once; only the slot rows wait on the lineup id.
   // `seated` also returns players who left the team but still sit in this week's saved lineup, with their points.
+  // Points are read AFTER the live pull finishes (they used to be read beside it, so the
+  // screen waited for the pull and still showed the numbers from before it).
+  const liveReady = ensureWeekData(season, week);
   const [live, { lineupId, status, slots }, rosterMap, { data: team }, taxi] = await Promise.all([
-    ensureWeekData(season, week),
+    liveReady,
     ensureLineup(leagueId, teamId, week),
-    rosterWithPoints(leagueId, [teamId], season, week, { seated: true }),
+    liveReady.then(() => rosterWithPoints(leagueId, [teamId], season, week, { seated: true })),
     db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("id", teamId).maybeSingle(),
     taxiPlayerIds(leagueId).catch(() => new Set<string>()),
   ]);
@@ -699,6 +716,7 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     week,
     season,
     live: live.live,
+    gameWindow: live.window,
     liveStale: live.stale,
     liveSyncedAt: live.lastSyncedAt,
     team: team ?? null,
@@ -1058,7 +1076,7 @@ export async function getScoreboard(leagueId: string, week: number) {
 
   const teamIds = (teams ?? []).map((t) => t.id);
   if (teamIds.length) await applyBestBall(leagueId, week).catch(() => null);
-  if (teamIds.length === 0) return { week, season, live: live.live, liveStale: live.stale, liveSyncedAt: live.lastSyncedAt, games: [], teams: [], teamTotals: [], weeks: await leagueWeeks(leagueId) };
+  if (teamIds.length === 0) return { week, season, live: live.live, gameWindow: live.window, liveStale: live.stale, liveSyncedAt: live.lastSyncedAt, games: [], teams: [], teamTotals: [], weeks: await leagueWeeks(leagueId) };
 
   // Every team needs a lineup for the week, otherwise its score would read
   // zero — but only build the ones that are genuinely missing.
@@ -1216,6 +1234,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     week,
     season,
     live: live.live,
+    gameWindow: live.window,
     liveStale: live.stale,
     liveSyncedAt: live.lastSyncedAt,
     weeks: await leagueWeeks(leagueId),
@@ -1245,6 +1264,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
     season,
     weeks,
     live: live.live,
+    gameWindow: live.window,
     liveStale: live.stale,
     liveSyncedAt: live.lastSyncedAt,
     myTeamId: myTeam?.id ?? null,

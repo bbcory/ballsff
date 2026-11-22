@@ -1,4 +1,5 @@
 import { weekName } from "@/lib/week-label";
+import { useManualSpin } from "@/components/league/live-status-bar";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PlayoffMatchBanner } from "@/components/league/playoff-mode";
 import { PlayoffLeagueMatchBanner } from "@/components/league/playoff-bracket";
@@ -128,6 +129,8 @@ function MatchupDetail() {
   const homeLeft = myTeamId !== null && myTeamId === home;
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));
   const awayWeek = useQuery(teamWeekQuery(activeLeagueId, awayId, week));
+  // The icon spins for a tap, not for the automatic re-checks every few seconds.
+  const [spin, startSpin] = useManualSpin(board.isFetching || homeWeek.isFetching || awayWeek.isFetching);
   useEffect(() => {
     if (board.data && !board.isPlaceholderData) rememberQuery(boardOpts.queryKey, board.data);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -215,6 +218,7 @@ function MatchupDetail() {
               <button
                 type="button"
                 onClick={() => {
+                  startSpin();
                   board.refetch();
                   homeWeek.refetch();
                   awayWeek.refetch();
@@ -223,7 +227,7 @@ function MatchupDetail() {
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 ${board.isFetching || homeWeek.isFetching || awayWeek.isFetching ? "animate-spin" : ""}`}
+                  className={`h-3.5 w-3.5 ${spin ? "animate-spin text-primary" : ""}`}
                 />
               </button>
               {game && (

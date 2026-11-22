@@ -847,7 +847,9 @@ export const weekScoreboard = createServerFn({ method: "POST" })
     type Board = Awaited<ReturnType<typeof l.getScoreboard>>;
     const { data: hit } = await cache.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle().then((r: any) => r, () => ({ data: null }));
     const age = hit?.built_at ? Date.now() - new Date(hit.built_at).getTime() : Infinity;
-    if (hit?.payload && age < freshMs) return { ...(hit.payload as Board), refreshing: false };
+    // Games in progress: the shared copy is only good for 5 s (it was 15 s, which was most of the delay on league Scores).
+    const fresh = isLive && (hit?.payload as { live?: boolean } | undefined)?.live ? 5_000 : freshMs;
+    if (hit?.payload && age < fresh) return { ...(hit.payload as Board), refreshing: false };
     if (hit?.payload && age < 30 * 60_000) {
       const { runInBackground } = await import("./background.server");
       if (runInBackground(() => buildOnce(key, build))) return { ...(hit.payload as Board), refreshing: true };

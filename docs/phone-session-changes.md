@@ -2022,3 +2022,14 @@ Cory: back "just takes you to the immediate last page", and he wants to flip bet
 - Back arrows that were fixed links now follow the same rules (AppTopBar backTo, real-mock, open-leagues, brackets, wrapped, Lab player page).
 - Trades: an unsent offer is saved per league on the device (`bb-trade-draft:<league>`), cleared on send/reset.
 - Known limits: choices held only in a screen's memory (not in the URL) reset when you come back; the phone/browser's own back button still walks raw history; NOT tried on a phone by Claude.
+
+## Game-day audit: live fantasy scoring (Nov 22, 2026, first league with live games)
+What was checked: the live jobs, how screens pull and re-check, refresh and loading visuals.
+- How it works: game state (nfl_games: kickoff, clock, final) is written by the refresh-live job (about once a minute around games; its schedule lives in Lovable, not in this repo). Fantasy points come from ESPN box scores pulled ON DEMAND when a live screen is opened or re-checks (syncLiveFantasyStats, capped wait), so points don't wait for the job.
+- Found and fixed:
+  1. Single point of failure: a game only counted as live while the job had refreshed its row in the last 2 minutes. If the job stalled, every fantasy screen stopped pulling points and dropped to 2-minute re-checks. Now, around game time (nflWindowActive), a screen opening pulls game state itself when it is over 20 s old (ensureWeekData, 1.8 s capped wait). Kickoffs and clocks no longer depend on the job.
+  2. My Team / matchup sides read points BESIDE the live pull, so the request waited for the pull and still returned the numbers from before it. Points are now read after it.
+  3. Timing: live re-check 10 s → 6 s; server live memo 10 s → 5 s; minimum gap between box-score pulls 8 s → 5 s; shared league scoreboard copy 15 s → 5 s while games are on. New `gameWindow` flag: 30 min before a kickoff and between games screens re-check every 20 s (was 2 min), so a kickoff shows without a manual refresh.
+  4. Refresh icons (My Team status strip, matchup screen) spun on every automatic re-check, i.e. almost nonstop when live. They now spin only for a tap (useManualSpin, min 600 ms). The strip shows a green dot while live.
+  5. Pull-to-refresh spinner: at least 0.5 s, at most 7 s (one slow background list used to hold it open).
+- Not changed / can't see from here: the job schedules themselves (pg_cron in Lovable), ESPN's own delay (their box scores trail the broadcast by roughly 10–30 s). Admin → App health → Health lists each job's last run.
