@@ -21,7 +21,7 @@ describe("fan-style stat lines on play cards", () => {
   });
   it("play cards get the fan style through the index", () => {
     const index = buildStatLineIndex("nfl", [{ team: "DAL", title: "Dallas Receiving", columns: ["REC", "YDS", "AVG", "TD"], rows: [{ athleteId: "lamb", name: "C. Lamb", values: ["5", "61", "12.2", "0"] }] }], "in");
-    expect(playStatLine(index, { team: "DAL", athleteId: "lamb", athleteName: "CeeDee Lamb", athleteRole: "receiver" }, "real")).toBe("61 yd, 5 rec, 7 tgt");
+    expect(playStatLine(index, { team: "DAL", athleteId: "lamb", athleteName: "CeeDee Lamb", athleteRole: "receiver" }, "real")).toBe("61 yd, 5 rec");
     expect(playStatLine(index, { team: "DAL", athleteId: "lamb", athleteName: "CeeDee Lamb", athleteRole: "receiver" })).toBe("5 REC · 61 YDS");
   });
 });
