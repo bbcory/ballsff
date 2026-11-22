@@ -123,6 +123,30 @@ function MatchupDetail() {
       replace: true,
     });
 
+  // Keep the matchups either side loaded (and current while games are on), so moving
+  // between them shows up-to-date numbers at once instead of the last-seen copy.
+  const neighborTeams = useMemo(() => {
+    const games = board.data?.games ?? [];
+    return [pager.prevId, pager.nextId]
+      .flatMap((id) => {
+        const g = id ? games.find((x) => x.home.id === id) : undefined;
+        return g ? [g.home.id, g.away.id] : [];
+      })
+      .join(",");
+  }, [board.data, pager.prevId, pager.nextId]);
+  const gamesOn = Boolean(board.data?.live);
+  useEffect(() => {
+    if (!activeLeagueId || !week || !neighborTeams) return;
+    const warm = () => {
+      if (document.visibilityState !== "visible") return;
+      for (const teamId of neighborTeams.split(",")) void qc.prefetchQuery(teamWeekQuery(activeLeagueId, teamId, week));
+    };
+    warm();
+    if (!gamesOn) return;
+    const timer = window.setInterval(warm, 12_000);
+    return () => window.clearInterval(timer);
+  }, [activeLeagueId, week, neighborTeams, gamesOn, qc]);
+
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const myTeamId = bundle.data?.myTeamId ?? null;
   // Your team is always on the left (and "mine" on the win bar); otherwise away/home as before.
