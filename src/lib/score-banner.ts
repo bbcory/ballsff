@@ -136,6 +136,8 @@ export function touchdownHeadline(play: Pick<BannerPlay, "text" | "playType">) {
   if (/fumble return|fumble recovery/i.test(all)) return `${lead}fumble return TD`;
   if (/punt return/i.test(all)) return `${lead}punt return TD`;
   if (/kickoff return/i.test(all)) return `${lead}kickoff return TD`;
+  if (/kickoff|kicks? off|\bkicks \d+ yards/i.test(all)) return `${lead}kickoff return TD`;
+  if (/\bpunts?\b/i.test(all)) return `${lead}punt return TD`;
   if (/blocked/i.test(all)) return `${lead}blocked kick TD`;
   if (/pass|reception|complete/i.test(all)) return `${lead}TD pass`;
   if (/rush|run|up the middle|left end|right end|guard|tackle|scramble|sneak/i.test(all)) return `${lead}TD run`;

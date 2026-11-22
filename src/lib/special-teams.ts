@@ -59,11 +59,13 @@ export function specialTeamsPlay(playType: string, fullText: string) {
     const outcome = noPlay ? "No play" : kickOutcome(all);
     return { kind, kickDistance, kicker, outcome, returner: "", returnYards: undefined as string | undefined, spot: "", isReturn: false, summary: [kickDistance ? `${kickDistance} yds` : "", outcome].filter(Boolean).join(" · ") };
   }
-  const returnMatch = text.match(/(?:^|[.;]\s*|\bto\s+)([A-Z][A-Za-z.'’\-]*(?:\s+[A-Z][A-Za-z.'’\-]*){0,3})\s+(?:(?:returns?|returned)\b|to\s+[A-Z]{2,4}\s*-?\d+\s+for)/);
+  const returnMatch = text.match(/(?:^|[.;]\s*|\bto\s+)([A-Z][A-Za-z.'’\-]*(?:\s+[A-Z][A-Za-z.'’\-]*){0,3})\s+(?:(?:returns?|returned)\b|to\s+[A-Z]{2,4}\s*-?\d+\s+for|for\s+-?\d+\s+(?:yards?|yds?),?\s+TOUCHDOWN)/);
   const returner = returnMatch?.[1]?.trim() ?? "";
   const returnYards = text.match(/(?:returns?|returned)\s+(?:for\s+)?(-?\d+)\s*(?:yards?|yds?)/i)?.[1]
     ?? text.match(/(?:returns?|returned)[^.]*?\bfor\s+(-?\d+)\s*(?:yards?|yds?)/i)?.[1]
-    ?? (returnMatch ? text.slice((returnMatch.index ?? 0) + returnMatch[0].length).match(/^\s*(-?\d+)\s*(?:yards?|yds?)/i)?.[1] : undefined);
+    ?? (returnMatch ? text.slice((returnMatch.index ?? 0) + returnMatch[0].length).match(/^\s*(-?\d+)\s*(?:yards?|yds?)/i)?.[1] : undefined)
+    // "D.Walker for 86 yards, TOUCHDOWN": a return the feed words without "returns".
+    ?? text.match(/\bfor\s+(-?\d+)\s*(?:yards?|yds?),?\s+TOUCHDOWN/)?.[1];
   const fair = /fair catch|fair caught/i.test(text);
   const touchback = /touchback/i.test(text);
   const out = /out of bounds|\bob\b/i.test(text);
@@ -73,7 +75,8 @@ export function specialTeamsPlay(playType: string, fullText: string) {
   const isReturn = !fair && !touchback && (returnYards !== undefined || Boolean(returner) || /returns?|returned/i.test(text));
   const spotMatches = [...text.matchAll(/\b(?:to|at)\s+([A-Z]{2,4})\s*(-?\d+)\b/g)];
   const lastSpot = spotMatches.at(-1);
-  const spot = lastSpot ? `${lastSpot[1]} ${lastSpot[2]}` : "";
+  // On a return touchdown the last spot named is where the kick landed, not where the play ended.
+  const spot = lastSpot && !/touchdown/i.test(text) ? `${lastSpot[1]} ${lastSpot[2]}` : "";
   const outcome = noPlay ? "No play" : onside ? (recovered ? `Recovered by ${recovered}` : "Onside kick — recovery pending")
     : /touchdown/i.test(text) ? "Return touchdown"
     : /muff/i.test(text) ? (recovered ? `Muffed · recovered by ${recovered}` : "Muffed")

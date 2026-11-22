@@ -848,6 +848,10 @@ function GameCenterPage() {
                           logoFor={logoFor}
                            latest={shownPlays[0]?.sequence === play.sequence}
                            arrive={shownPlays[0]?.sequence === play.sequence && play.sequence > quietThrough}
+                           scoredBy={play.isScoring && older
+                             ? play.homeScore > older.homeScore && play.awayScore === older.awayScore ? game.home.code
+                               : play.awayScore > older.awayScore && play.homeScore === older.homeScore ? game.away.code : ""
+                             : ""}
                             milestones={extras.milestones}
                            live={live}
                            mine={Boolean(play.athleteId && myFantasy.has(play.athleteId))}

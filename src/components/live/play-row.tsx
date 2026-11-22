@@ -645,6 +645,7 @@ export const PlayRow = memo(function PlayRow({
   logoFor,
   latest = false,
   arrive = latest,
+  scoredBy = "",
   milestones = [],
   statFor,
   statLine: statLineProp,
@@ -668,6 +669,8 @@ export const PlayRow = memo(function PlayRow({
   latest?: boolean;
   /** Play the arrival animation. Off for the newest card when it was shown as a catch-up (opening or coming back). */
   arrive?: boolean;
+  /** The team whose score went up on this play, when the list can tell. The feed tags a kick return with the kicking team. */
+  scoredBy?: string;
   milestones?: PlayMilestone[];
   /** The athlete's running stat line for this game, shown on the card's right edge. */
   statFor?: (play: LivePlay) => string;
@@ -719,7 +722,14 @@ export const PlayRow = memo(function PlayRow({
   // A touchdown's banner already says "Touchdown"; the headline says what the play was.
   const headline = reviewState
     ? reviewHeadline(reviewState)
-    : banner?.label === "Touchdown" && !special ? touchdownHeadline(play) : resultHeadline(sport, play, cue);
+    : banner?.label === "Touchdown" ? touchdownHeadline(play) : resultHeadline(sport, play, cue);
+  // A kick or punt run back for a touchdown is the returner's play, scored by the receiving team.
+  const returnTd = banner?.label === "Touchdown" && special && (special.kind === "Kickoff" || special.kind === "Punt") ? special : null;
+  const scoringTeam = scoredBy || (returnTd && (play.team === home || play.team === away) ? (play.team === home ? away : home) : play.team);
+  const nameKey = (n: string) => n.toLowerCase().replace(/[^a-z]/g, "");
+  const returner = returnTd?.returner
+    ? athletes.find((a) => nameKey(shortName(a.name)) === nameKey(returnTd.returner) || nameKey(a.name) === nameKey(returnTd.returner))
+    : undefined;
   const summary = playSummary(sport, play);
   const mainText = playMainText(play);
   const pitchTrail = isBaseball(sport) ? play.text.match(/Pitches:\s*([^—]+)/)?.[1]?.trim() ?? "" : "";
@@ -775,17 +785,17 @@ export const PlayRow = memo(function PlayRow({
         </span>
       ) : null}
       {banner && bigScore ? (
-        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-primary px-3 text-primary-foreground ${arrive ? "score-banner-live" : ""} ${banner.size >= 3 ? "py-3.5" : banner.size === 2 ? "py-3" : latest ? "py-2.5" : "py-2"}`} role="status" aria-label={`${banner.label}${banner.yards ? `, ${banner.yards} yards` : ""}${play.team ? `, ${play.team}` : ""}`}>
+        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-primary px-3 text-primary-foreground ${arrive ? "score-banner-live" : ""} ${banner.size >= 3 ? "py-3.5" : banner.size === 2 ? "py-3" : latest ? "py-2.5" : "py-2"}`} role="status" aria-label={`${banner.label}${banner.yards ? `, ${banner.yards} yards` : ""}${scoringTeam ? `, ${scoringTeam}` : ""}`}>
           {sport === "nhl" || sport === "soccer" ? <Goal className="size-5 shrink-0" strokeWidth={2.5} aria-hidden /> : <Trophy className={`${banner.size >= 3 ? "size-7" : banner.size === 2 ? "size-6" : "size-5"} shrink-0`} strokeWidth={2.5} aria-hidden />}
           <span className={`min-w-0 truncate font-black uppercase leading-none tracking-wide ${banner.size >= 3 ? "text-[28px]" : banner.size === 2 ? "text-[24px]" : latest ? "text-[22px]" : "text-[18px]"}`}>{banner.label}</span>
           {banner.yards ? (
             <span className={`shrink-0 rounded px-1.5 py-0.5 font-black uppercase tabular-nums leading-none ${banner.size >= 2 ? "bg-primary-foreground text-primary text-[14px]" : "bg-primary-foreground/15 text-[12px]"}`}>{banner.yards} yd{banner.yards === 1 ? "" : "s"}</span>
           ) : null}
           {banner.points ? <span className="shrink-0 rounded bg-primary-foreground/15 px-1.5 py-0.5 text-[12px] font-black tabular-nums leading-none">+{banner.points}</span> : null}
-          {play.team ? (
+          {scoringTeam ? (
             <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[13px] font-black uppercase tabular-nums">
-              {logoFor(play.team) ? <EspnImg src={logoFor(play.team)} px={20} alt="" className="size-5 object-contain" /> : null}
-              {play.team}
+              {logoFor(scoringTeam) ? <EspnImg src={logoFor(scoringTeam)} px={20} alt="" className="size-5 object-contain" /> : null}
+              {scoringTeam}
             </span>
           ) : null}
         </div>
@@ -826,7 +836,7 @@ export const PlayRow = memo(function PlayRow({
         {playScore >= 3 ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${arrive ? "big-play-badge" : ""}`} /> : null}
       </div>
       <div className={`grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
-        <Face sport={sport} play={athletes[0]?.role === "penalty" ? { ...play, athleteId: athletes[0].id, athleteName: athletes[0].name, team: athletes[0].team } : play} teamLogo={logoFor(athletes[0]?.role === "penalty" ? athletes[0].team : play.team)} cue={cue} featured={latest} />
+        <Face sport={sport} play={returnTd ? { ...play, athleteId: returner?.id ?? "", athleteName: returner?.name ?? returnTd.returner, team: scoringTeam } : athletes[0]?.role === "penalty" ? { ...play, athleteId: athletes[0].id, athleteName: athletes[0].name, team: athletes[0].team } : play} teamLogo={logoFor(returnTd ? scoringTeam : athletes[0]?.role === "penalty" ? athletes[0].team : play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${arrive && playScore >= 7 ? "big-play-headline" : ""}`}>
@@ -861,7 +871,7 @@ export const PlayRow = memo(function PlayRow({
             </div>
           ) : (
             <>
-              <p className={`mt-0.5 break-words leading-tight text-foreground ${latest ? "text-[15px]" : "text-[14px]"}`}><span className="font-semibold">{special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team || "—")}</span>{(leadLine || hoopsStat) ? <span className="tabular-nums text-muted-foreground"> · {leadLine || hoopsStat}</span> : null}</p>
+              <p className={`mt-0.5 break-words leading-tight text-foreground ${latest ? "text-[15px]" : "text-[14px]"}`}><span className="font-semibold">{returnTd ? (returnTd.returner || scoringTeam || "—") : special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team || "—")}</span>{!returnTd && (leadLine || hoopsStat) ? <span className="tabular-nums text-muted-foreground"> · {leadLine || hoopsStat}</span> : null}</p>
               {play.assistName ? <p className="mt-0.5 break-words text-[12.5px] leading-tight text-muted-foreground"><span className="text-[10px] uppercase">Ast </span><span className="font-medium text-foreground/80">{shortName(play.assistName)}</span>{(assistLine || assistStat) ? <span className="tabular-nums"> · {assistLine || assistStat}</span> : null}</p> : null}
               {tdPair ? <p className="text-[11px] text-muted-foreground">{tdPair.receiver} / {tdPair.passer}</p> : null}
             </>

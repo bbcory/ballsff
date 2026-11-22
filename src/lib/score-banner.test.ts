@@ -79,5 +79,8 @@ describe("touchdownHeadline", () => {
     expect(touchdownHeadline({ text: "James Cook 11 Yd Run (Tyler Bass Kick)", playType: "Rushing Touchdown" })).toBe("11-yd TD run");
     expect(touchdownHeadline({ text: "Taron Johnson 42 Yd Interception Return (Tyler Bass Kick)", playType: "Interception Return Touchdown" })).toBe("42-yd interception return TD");
     expect(touchdownHeadline({ text: "TOUCHDOWN", playType: "" })).toBe("Touchdown");
+    const ret = { text: "R.Fitzgerald kicks 51 yards from CAR 35 to BLT 14. D.Walker for 86 yards, TOUCHDOWN. R.Patterson extra point is GOOD.", playType: "Kickoff Return Touchdown" };
+    expect(touchdownHeadline(ret)).toBe("86-yd kickoff return TD");
+    expect(scoreBanner("nfl", { ...ret, isScoring: true })).toMatchObject({ label: "Touchdown", size: 3, yards: 86 });
   });
 });

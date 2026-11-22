@@ -70,6 +70,16 @@ describe("football special-teams facts", () => {
     expect(specialTeamsPlay("Kickoff Return Touchdown", text)?.outcome).toBe("Return touchdown");
     expect(touchdownTry("Kickoff Return Touchdown", text)?.outcome).toBe("Good");
   });
+  it("names the returner when the feed words a return touchdown without 'returns'", () => {
+    const row = specialTeamsPlay("Kickoff Return Touchdown", "R.Fitzgerald kicks 51 yards from CAR 35 to BLT 14. D.Walker for 86 yards, TOUCHDOWN. R.Patterson extra point is GOOD, Center-N.Moore, Holder-R.Eckley.");
+    expect(row?.kind).toBe("Kickoff");
+    expect(row?.outcome).toBe("Return touchdown");
+    expect(row?.returner).toBe("D.Walker");
+    expect(row?.returnYards).toBe("86");
+    expect(row?.kicker).toBe("R.Fitzgerald");
+    expect(row?.kickDistance).toBe("51");
+    expect(row?.spot).toBe("");
+  });
   it("reads two-point tries after a touchdown", () => {
     expect(touchdownTry("Passing Touchdown", "J.Allen pass to K.Shakir for 5 yards, TOUCHDOWN. TWO-POINT CONVERSION ATTEMPT. J.Allen pass to D.Kincaid is complete. ATTEMPT SUCCEEDS.")).toEqual({ kind: "2-pt try", outcome: "Good" });
     expect(touchdownTry("Rushing Touchdown", "J.Cook for 1 yard, TOUCHDOWN. TWO-POINT CONVERSION ATTEMPT. J.Allen pass is incomplete. ATTEMPT FAILS.")).toEqual({ kind: "2-pt try", outcome: "No good" });
