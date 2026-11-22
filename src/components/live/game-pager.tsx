@@ -125,9 +125,12 @@ export function GamePager({
     };
   }, [activeGameId, stripKey]);
 
+  // What page is showing. Game screens pass the game id; pagers without one
+  // (fantasy matchups) are told apart by position. Without this the new page never
+  // slid in after a swipe and sat off-screen until the 0.9 s failsafe pulled it back.
+  const pageKey = activeGameId ?? (index >= 0 ? `#${index}` : undefined);
   useEffect(() => {
-    if (!activeGameId) return;
-
+    if (!pageKey) return;
 
     const direction = pendingDirection.current;
     if (direction == null) return;
@@ -155,7 +158,7 @@ export function GamePager({
       cancelAnimationFrame(firstFrame);
       cancelAnimationFrame(secondFrame);
     };
-  }, [activeGameId, games?.length]);
+  }, [pageKey, games?.length]);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
