@@ -108,7 +108,7 @@ async function basePool(raw: Partial<LabScoring> | null | undefined, context?: P
   const key = `v2:${st.season}:${st.week}:${scoringKey(scoring)}:${useApp ? "app" : "feed"}:${JSON.stringify(rules)}${po}`;
   const hit = poolCache.get(key);
   const { durableLab } = await import("./lab-cache.server");
-  const built = hit && Date.now() - hit.at < POOL_TTL ? hit.pool : await durableLab<LabPool>("pool:" + key, 10 * 60_000, 6 * 3600_000, () => buildPoolFresh(scoring, rules, useApp, playoffWeeks));
+  const built = hit && Date.now() - hit.at < POOL_TTL ? hit.pool : await durableLab<LabPool>("pool:" + key, 10 * 60_000, STALE_OK, () => buildPoolFresh(scoring, rules, useApp, playoffWeeks));
   if (!hit || Date.now() - hit.at >= POOL_TTL) poolCache.set(key, { at: Date.now(), pool: built });
   return { built, rules, useApp, key };
 }
@@ -126,6 +126,9 @@ export async function buildBasePool(raw: Partial<LabScoring> | null | undefined,
 const weeklyCache = new Map<string, { at: number; pool: LabPool; base: LabPool }>();
 const WEEKLY_TTL = 45_000;
 
+/** How old a saved Lab build may be and still be shown instantly while a new one builds (keys change every week anyway). */
+const STALE_OK = 3 * 86_400_000;
+
 export async function buildPool(raw: Partial<LabScoring> | null | undefined, context?: PoolContext): Promise<LabPool> {
   const { built, rules, useApp, key } = await basePool(raw, context);
   // Heavy season/schedule intel may be cached; weekly points may not. Refresh
@@ -137,8 +140,12 @@ export async function buildPool(raw: Partial<LabScoring> | null | undefined, con
   // ones, so most Lab opens used to redo this whole refresh (three weeks of app projections plus
   // paging every projection row) before showing anything. Now the last refresh is saved: a copy
   // under 45 s old is served as-is, an older one (up to 30 min) instantly while a new one builds.
-  const { durableLab } = await import("./lab-cache.server");
-  const pool = await durableLab<LabPool>(`weekly:${key}`, WEEKLY_TTL, 30 * 60_000, () => refreshWeeklyPoints(built, rules, useApp, key));
+  // Any saved copy from this week is shown at once (STALE_OK) while a new one builds after the
+  // reply; `refreshing` tells the screen to ask again in a few seconds. Only a week with no
+  // copy at all (first open after the Tuesday rollover) waits for a build.
+  const { durableLabMeta } = await import("./lab-cache.server");
+  const { value: pool, rebuilding } = await durableLabMeta<LabPool>(`weekly:${key}`, WEEKLY_TTL, STALE_OK, () => refreshWeeklyPoints(built, rules, useApp, key));
+  if (rebuilding) return { ...pool, refreshing: true };
   weeklyCache.set(key, { at: Date.now(), pool, base: built });
   if (weeklyCache.size > 40) for (const k of [...weeklyCache.keys()].slice(0, 10)) weeklyCache.delete(k);
   return pool;

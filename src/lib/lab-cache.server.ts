@@ -19,6 +19,11 @@ async function db() {
 }
 
 export async function durableLab<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>): Promise<T> {
+  return (await durable(key, freshMs, staleMs, build, true)).value;
+}
+
+/** Same, and says whether an older copy was served while a new one builds (so the screen can ask again shortly). */
+export async function durableLabMeta<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>): Promise<{ value: T; rebuilding: boolean }> {
   return durable(key, freshMs, staleMs, build, true);
 }
 
@@ -28,10 +33,10 @@ export async function durableLab<T>(key: string, freshMs: number, staleMs: numbe
  * copies instantly while a rebuild runs, so cold servers never wait on ESPN.
  */
 export async function durableFeed<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>): Promise<T> {
-  return durable(key, freshMs, staleMs, build, false);
+  return (await durable(key, freshMs, staleMs, build, false)).value;
 }
 
-async function durable<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>, checkSource: boolean): Promise<T> {
+async function durable<T>(key: string, freshMs: number, staleMs: number, build: () => Promise<T>, checkSource: boolean): Promise<{ value: T; rebuilding: boolean }> {
   const run = () => {
     const cur = inflight.get(key) as Promise<T> | undefined;
     if (cur) return cur;
@@ -47,7 +52,7 @@ async function durable<T>(key: string, freshMs: number, staleMs: number, build: 
     return p;
   };
   const mem = memory.get(key);
-  if (mem && Date.now() - mem.builtAt < freshMs) return mem.value as T;
+  if (mem && Date.now() - mem.builtAt < freshMs) return { value: mem.value as T, rebuilding: false };
   try {
     const conn = await db();
     // Both reads at once (they were one after the other on every cache check).
@@ -62,16 +67,20 @@ async function durable<T>(key: string, freshMs: number, staleMs: number, build: 
     if (data?.payload && new Date(data.built_at).getTime() >= srcAt) {
       const age = Date.now() - new Date(data.built_at).getTime();
       remember(key, data.payload, new Date(data.built_at).getTime());
-      if (age < freshMs) return data.payload as T;
+      if (age < freshMs) return { value: data.payload as T, rebuilding: false };
       if (age < staleMs) {
-        void run().catch(() => null);
-        return data.payload as T;
+        // The rebuild must outlive this response. A bare promise is dropped by the worker once
+        // the reply is sent, which left old copies in place until they aged out and the next
+        // visitor waited for the whole build. waitUntil keeps it alive.
+        const { runInBackground } = await import("./background.server");
+        if (!runInBackground(() => run())) void run().catch(() => null);
+        return { value: data.payload as T, rebuilding: true };
       }
     }
   } catch {
     /* cache unavailable — build directly */
   }
-  return run();
+  return { value: await run(), rebuilding: false };
 }
 
 /** When a cached build was last saved (ms), or null if never. */

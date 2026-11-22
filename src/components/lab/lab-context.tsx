@@ -95,7 +95,8 @@ export function LabProvider({ children }: { children: ReactNode }) {
     enabled: hydrated && (!leagueKey || !leagueQ.isLoading),
     staleTime: 30_000,
     // Every minute while games are on (projections and injuries move), every 5 otherwise.
-    refetchInterval: (q) => (gamesLive(q.state.data?.players) ? 60_000 : 5 * 60_000),
+    // An older saved copy was shown (a new one is building): ask again in 8 s until it's in.
+    refetchInterval: (q) => (q.state.data?.refreshing ? 8_000 : gamesLive(q.state.data?.players) ? 60_000 : 5 * 60_000),
   });
   const pool = poolQ.data ?? null;
 

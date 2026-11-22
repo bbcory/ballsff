@@ -38,7 +38,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined, op
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.intel;
   const { durableLab } = await import("./lab-cache.server");
-  const built = await durableLab<LabIntel>("intel:" + key, 10 * 60_000, 6 * 3600_000, () => buildIntelFresh(scoring, pffOn));
+  const built = await durableLab<LabIntel>("intel:" + key, 10 * 60_000, 3 * 86_400_000, () => buildIntelFresh(scoring, pffOn));
   // A build missing the play-by-play depth stats (the nflverse rebuild failed or
   // was still running) is not kept in memory, and the next request rebuilds it.
   if (!hasDepthStats(built)) {

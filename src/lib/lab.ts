@@ -125,6 +125,8 @@ export interface LabPool {
   scoring: LabScoring;
   players: LabPlayer[];
   builtAt: string;
+  /** An older saved copy: a new one is building, ask again in a few seconds. */
+  refreshing?: boolean;
   /** Kicking rules of the selected scoring, for Kicker streams. */
   kick?: KickRules;
   /** Full scoring rules of the selected scoring (D/ST model scoring). */
