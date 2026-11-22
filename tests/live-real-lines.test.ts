@@ -5,7 +5,7 @@ describe("fan-style stat lines on play cards", () => {
   it("football by table", () => {
     expect(realLine("nfl", "Dallas Passing", ["C/ATT", "YDS", "AVG", "TD", "INT"], ["16/30", "209", "7.0", "0", "0"])).toBe("209 yd, 16/30");
     expect(realLine("nfl", "Dallas Passing", ["C/ATT", "YDS", "AVG", "TD", "INT"], ["24/35", "268", "7.7", "3", "1"])).toBe("268 yd, 24/35, 3 td, 1 int");
-    expect(realLine("nfl", "Dallas Receiving", ["REC", "YDS", "AVG", "TD", "LONG", "TGTS"], ["5", "61", "12.2", "0", "26", "7"])).toBe("61 yd, 5 rec");
+    expect(realLine("nfl", "Dallas Receiving", ["REC", "YDS", "AVG", "TD", "LONG", "TGTS"], ["5", "61", "12.2", "0", "26", "7"])).toBe("61 yd, 5 rec, 7 tgt");
     expect(realLine("nfl", "Dallas Rushing", ["CAR", "YDS", "AVG", "TD", "LONG"], ["15", "60", "4.0", "1", "12"])).toBe("60 yd, 15 car, 1 td");
     expect(realLine("nfl", "San Francisco Defensive", ["TOT", "SOLO", "SACKS", "TFL", "PD", "QB HTS", "TD"], ["2", "1", "0", "0", "0", "0", "0"])).toBe("2 tkl");
     expect(realLine("nfl", "San Francisco Defensive", ["TOT", "SOLO", "SACKS", "TFL", "PD", "QB HTS", "TD"], ["6", "4", "1.5", "2", "1", "2", "0"])).toBe("6 tkl, 1.5 sacks, 1 pd");
@@ -21,7 +21,7 @@ describe("fan-style stat lines on play cards", () => {
   });
   it("play cards get the fan style through the index", () => {
     const index = buildStatLineIndex("nfl", [{ team: "DAL", title: "Dallas Receiving", columns: ["REC", "YDS", "AVG", "TD"], rows: [{ athleteId: "lamb", name: "C. Lamb", values: ["5", "61", "12.2", "0"] }] }], "in");
-    expect(playStatLine(index, { team: "DAL", athleteId: "lamb", athleteName: "CeeDee Lamb", athleteRole: "receiver" }, "real")).toBe("61 yd, 5 rec");
+    expect(playStatLine(index, { team: "DAL", athleteId: "lamb", athleteName: "CeeDee Lamb", athleteRole: "receiver" }, "real")).toBe("61 yd, 5 rec, 7 tgt");
     expect(playStatLine(index, { team: "DAL", athleteId: "lamb", athleteName: "CeeDee Lamb", athleteRole: "receiver" })).toBe("5 REC · 61 YDS");
   });
 });
