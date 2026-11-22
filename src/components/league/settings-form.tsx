@@ -382,7 +382,7 @@ export function LeagueSettingsForm({
         ))}
       </Section>
 
-      {slotCount("K") > 0 && <Section title="Kicking">
+      {slotCount("K") > 0 && <Section title="Scoring · Kicking">
         {kickerFields.map((f) => (
           <Row key={f.key} label={f.label}>
             <NumberField value={value.scoring[f.key] as number}
@@ -392,7 +392,7 @@ export function LeagueSettingsForm({
         ))}
       </Section>}
 
-      {slotCount("DEF") > 0 && <Section title="Defense / special teams">
+      {slotCount("DEF") > 0 && <Section title="Scoring · Defense / special teams">
         {defFields.map((f) => (
           <Row key={f.key} label={f.label}>
             <NumberField value={Number(value.scoring[f.key] ?? 0)}
@@ -402,7 +402,7 @@ export function LeagueSettingsForm({
         ))}
       </Section>}
 
-      <Section title="Bonuses & extras" hint="Optional. Leave at 0 to skip. Yardage bonuses are paid once per game when a player reaches the mark.">
+      <Section title="Scoring · Bonuses & extras" hint="Optional. Leave at 0 to skip. Yardage bonuses are paid once per game when a player reaches the mark.">
         {EXTRA_SCORING_FIELDS.map((f) => (
           <Row key={f.key} label={`${f.label} (${f.hint})`}>
             <NumberField value={Number(value.scoring[f.key] ?? 0)} {...(f.hint === "per yard" ? { step: 0.01 } : {})}

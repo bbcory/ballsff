@@ -1,4 +1,5 @@
 import { NewLeagueInvitePrompt } from "@/components/league/invite-sheet";
+import { leagueMenu } from "@/lib/league-menu";
 import { useSpotJump } from "@/components/spot-link";
 import { BrandSplash } from "@/components/brand-splash";
 import { PreDraftTeam } from "@/components/league/my-team/pre-draft-team";
@@ -82,66 +83,17 @@ export const Route = createFileRoute("/_league")({
   ),
 });
 
-type NavLink = { to: string; label: string; icon: typeof Users; hint?: string; search?: Record<string, string> };
-type NavSection = { label: string; items: NavLink[]; collapsed?: boolean };
-
-const SECTIONS: NavSection[] = [
-  {
-    label: "Teams & ranks",
-    items: [
-      { to: "/rosters", label: "League Rosters", icon: Users, hint: "Every team's players" },
-      { to: "/rankings", label: "Power Ranks", icon: TrendingUp, hint: "Weekly power rankings" },
-      { to: "/position-ranks", label: "Pos Ranks", icon: ListOrdered, hint: "Best group by position" },
-    ],
-  },
-  {
-    label: "Trades",
-    items: [
-      { to: "/trades", label: "Trades", icon: ArrowLeftRight, hint: "Propose and review" },
-      { to: "/trade-calc", label: "Trade Calc", icon: Calculator, hint: "Is it fair?" },
-      { to: "/watchlist", label: "Watchlist", icon: Star, hint: "Tracked players and the trade block" },
-    ],
-  },
-  {
-    label: "Draft",
-    items: [
-      { to: "/draft", label: "League Draft", icon: Radio, hint: "Your league's live draft room" },
-      { to: "/draft-recap", label: "Draft Recap", icon: Medal, hint: "Your class, plus grades for every team" },
-
-      { to: "/draft-order", label: "Draft Setup", icon: ListOrdered, hint: "Order and snake board" },
-      { to: "/dynasty", label: "Dynasty HQ", icon: Crown, hint: "Rookie picks, team windows, offseason" },
-      { to: "/dynasty-rankings", label: "Dynasty Ranks", icon: TrendingUp, hint: "Long-term value, football and basketball" },
-      { to: "/mock-draft", label: "Solo Mock", icon: Swords, hint: "Draft against the AI" },
-      { to: "/dynasty-mock", label: "Dynasty Mock", icon: Crown, hint: "Startup mock off the live dynasty rankings" },
-      { to: "/live-draft", label: "Live Mock", icon: Radio, hint: "Mock with the group" },
-    ],
-  },
-  {
-    label: "Season",
-    items: [
-      { to: "/standings", label: "Standings", icon: ListOrdered, hint: "Records, streaks and the playoff line" },
-      { to: "/schedule", label: "Schedule", icon: CalendarDays, hint: "Every week, every opponent" },
-      { to: "/playoffs", label: "Playoffs", icon: Trophy, hint: "Seeds and the bracket" },
-      { to: "/superlatives", label: "Superlatives", icon: Medal, hint: "Season awards: best draft, luckiest team and more" },
-      { to: "/war-room", label: "War Room", icon: Radio, hint: "Live plays from your matchup's starters" },
-      { to: "/rivalries", label: "Rivalries", icon: Swords, hint: "Head-to-head records and streaks" },
-      { to: "/punishment", label: "Last Place", icon: Skull, hint: "The punishment, who's in danger and the Hall of Shame" },
-    ],
-  },
-
-  {
-    label: "League",
-    items: [
-      { to: "/waivers", label: "Waivers", icon: Repeat, hint: "Claims and players on waivers" },
-      { to: "/history", label: "History", icon: BookOpen, hint: "Past champions" },
-      { to: "/rules", label: "Rules", icon: ScrollText, hint: "The rulebook" },
-      { to: "/leagues", label: "Leagues", icon: Plus, hint: "Create or join a league" },
-      { to: "/league-settings", label: "Settings", icon: Settings2, hint: "Roster, scoring, draft, waivers, trades" },
-      { to: "/settings/notifications", label: "Notifications", icon: Bell, hint: "Which alerts and pushes you get, quiet hours" },
-      { to: "/safety", label: "Safety & Privacy", icon: ShieldCheck, hint: "Blocking, reports and visibility" },
-    ],
-  },
-];
+/** Icons for the League menu. What shows, and in what order, is decided in lib/league-menu.ts. */
+const MENU_ICON: Record<string, typeof Users> = {
+  knockout: Axe, standings: ListOrdered, schedule: CalendarDays, playoffs: Trophy, rankings: TrendingUp,
+  rosters: Users, "position-ranks": ListOrdered, rivalries: Swords, "war-room": Radio,
+  waivers: Repeat, "trade-calc": Calculator, watchlist: Star,
+  dynasty: Crown, "dynasty-rankings": TrendingUp, scouting: Telescope, "draft-desk": Tv,
+  draft: Radio, "draft-order": ListOrdered, "draft-recap": Medal, "mock-draft": Swords, "live-draft": Radio, "dynasty-mock": Crown,
+  history: BookOpen, superlatives: Medal, punishment: Skull,
+  commish: ShieldCheck, "league-settings": Settings2, rules: ScrollText, formulas: Sigma,
+  leagues: Plus, notifications: Bell, safety: ShieldCheck,
+};
 
 const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
@@ -227,66 +179,16 @@ function MenuContext() {
 function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onOpenChange: (open: boolean) => void; onSignOut: () => void }) {
   const formulasPublished = useFormulasPublished();
   const commissioner = useCommish();
-  let sections: NavSection[] = formulasPublished
-    ? SECTIONS.map((sec) =>
-        sec.label === "League"
-          ? {
-              ...sec,
-              items: [
-                ...sec.items,
-                { to: "/formulas", label: "How numbers work", icon: Sigma, hint: "Scoring, projections, value" },
-              ],
-            }
-          : sec,
-      )
-    : SECTIONS;
-  const { activeLeague: koLeague } = useActiveLeague();
-  // Dynasty leagues: everything dynasty gets its own section at the top instead of hiding under Draft.
-  if (koLeague?.isDynasty) {
-    const moved = new Set(["/dynasty", "/dynasty-rankings"]);
-    sections = [
-      {
-        label: "Dynasty",
-        items: [
-          { to: "/dynasty", label: "Dynasty HQ", icon: Crown, hint: "Now vs future ranks, team windows, your weekly report", search: { tab: "rankings" } },
-          { to: "/dynasty", label: "5-Year Outlook", icon: TrendingUp, hint: "Where your team ranks each season through the next five, and what to do", search: { tab: "outlook" } },
-          { to: "/dynasty", label: "Rookie Picks", icon: Ticket, hint: "Every pick, who owns it and what it's worth", search: { tab: "picks" } },
-          { to: "/dynasty", label: "Rookie Class", icon: Sprout, hint: "Projected draft order and the next class", search: { tab: "rookies" } },
-          { to: "/dynasty", label: "My Squad", icon: Users, hint: "Taxi squad and contracts", search: { tab: "squad" } },
-          { to: "/dynasty-rankings", label: "Dynasty Ranks", icon: TrendingUp, hint: "Long-term player values" },
-          { to: "/scouting", label: "Rookie Mock", icon: Telescope, hint: "Your league's rookie draft, projected pick by pick", search: { league: koLeague.id, tab: "rookie-mock" } },
-          { to: "/scouting", label: "Scouting", icon: Telescope, hint: "Monthly mock draft, class rating, what it means for your team", search: { league: koLeague.id } },
-          { to: "/draft-desk", label: "Draft Desk", icon: Tv, hint: "The real draft through your league", search: { league: koLeague.id } },
-        ],
-      },
-      ...sections.map((sec) => (sec.label === "Draft" ? { ...sec, items: sec.items.filter((i) => !moved.has(i.to)) } : sec)),
-    ];
-  }
-  // Once the league has drafted, the seven draft links fold up so the menu stays short.
-  const drafted = Boolean(koLeague && koLeague.status !== "setup" && koLeague.status !== "drafting");
-  if (drafted) sections = sections.map((sec) => (sec.label === "Draft" ? { ...sec, collapsed: true } : sec));
-  if (koLeague?.isKnockout) {
-    sections = sections.map((sec) =>
-      sec.label === "Season"
-        ? { ...sec, items: [{ to: "/knockout", label: "Chopping Block", icon: Axe, hint: "Who's on the block, the Graveyard and the Loot Drop" }, ...sec.items.filter((i) => i.to !== "/playoffs" && i.to !== "/rivalries" && i.to !== "/schedule")] }
-        : sec,
-    );
-  }
-  // Commissioner entry point in the menu — only for commissioners of the
-  // active league (the role check lives in useCommish; the lock applies too).
-  if (commissioner) {
-    sections = sections.map((sec) =>
-      sec.label === "League"
-        ? {
-            ...sec,
-            items: [
-              { to: "/commish", label: "Commissioner", icon: ShieldCheck, hint: "Set lineups, dues, trades, rules, news, awards" },
-              ...sec.items,
-            ],
-          }
-        : sec,
-    );
-  }
+  const { activeLeague } = useActiveLeague();
+  const sections = leagueMenu({
+    leagueId: activeLeague?.id ?? null,
+    sport: activeLeague?.sport ?? "nfl",
+    isDynasty: Boolean(activeLeague?.isDynasty),
+    isKnockout: Boolean(activeLeague?.isKnockout),
+    drafted: Boolean(activeLeague && activeLeague.status !== "setup" && activeLeague.status !== "drafting"),
+    commissioner,
+    formulasPublished,
+  }).map((sec) => ({ ...sec, items: sec.items.map((item) => ({ ...item, icon: MENU_ICON[item.key] ?? Users })) }));
 
   return (
         <Sheet open={open} onOpenChange={onOpenChange}>

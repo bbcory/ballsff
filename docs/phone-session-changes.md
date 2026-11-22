@@ -2033,3 +2033,14 @@ What was checked: the live jobs, how screens pull and re-check, refresh and load
   4. Refresh icons (My Team status strip, matchup screen) spun on every automatic re-check, i.e. almost nonstop when live. They now spin only for a tap (useManualSpin, min 600 ms). The strip shows a green dot while live.
   5. Pull-to-refresh spinner: at least 0.5 s, at most 7 s (one slow background list used to hold it open).
 - Not changed / can't see from here: the job schedules themselves (pg_cron in Lovable), ESPN's own delay (their box scores trail the broadcast by roughly 10–30 s). Admin → App health → Health lists each job's last run.
+
+## League menu, settings and Commissioner audit (Nov 22, 2026)
+Cory asked for the League area to be in a good order, with nothing redundant, grouped where it makes sense, and working for every future league.
+- League menu is now built by pure lib/league-menu.ts (tests/league-menu.test.ts) from the active league's sport, format, draft status and your role. Icons stay in route.tsx (MENU_ICON).
+  * Order: Season → Teams → Players & trades → Dynasty (dynasty leagues) → League life → Rules & settings → Draft (folded once drafted; first and open before the draft) → Your account.
+  * Removed repeats: "Trades" (it's a bottom tab); five separate links to tabs of Dynasty HQ (now one link, tabs listed in its hint); "Rookie Mock" and "Scouting" (same screen, one link).
+  * Only what applies shows: Dynasty HQ / Dynasty Ranks / Dynasty Mock no longer appear in redraft leagues (they sat under Draft for everyone); War Room only in football leagues; Draft Recap only after the draft; Knockout drops Schedule, Playoffs and Rivalries.
+  * Waivers moved next to Trade Calc and Watchlist. Leagues / Notifications / Safety are their own "Your account" group. "Settings" is now "League Settings".
+- Commissioner: ten loose tabs grouped as This week (Lineups, Trade review) · Posts (Power rankings, Weekly recap, News) · League (Dues, Rules, Awards, History, Settings & editors). The editors tab now links League settings, Draft setup, Schedule, Rosters and Last place (it only had two links, one duplicating the Power rankings tab). Dues colors use tokens.
+- League settings form: order was already sound (League, Roster, Scoring, Draft, format sections, Season, Waivers, Trades); the three loose scoring blocks are labelled "Scoring · Kicking / Defense / Bonuses".
+- Future leagues: nothing in the menu, settings or Commissioner is tied to a specific league. Hard-wired to the original league (all site-admin tools, not member screens): ESPN football history import (espn-history.server historySource), ESPN roster sync, the admin Trade Lab, scoring/projection checks. A second football league linked to ESPN would need those generalized.

@@ -100,7 +100,7 @@ function CommishConsole() {
       <PageHeader
         eyebrow="Commissioner"
         title="Commissioner Settings"
-        description="Everything the commissioner of this league controls: lineups, dues, trades, rankings, news and the rulebook."
+        description="This week's jobs first, then posts, then league business. League rules and scoring live under Settings & editors."
         action={
           <Button size="sm" variant="outline" onClick={() => setCommishUnlocked(false)}>
             <LogOut className="mr-1.5 h-3.5 w-3.5" /> Lock
@@ -110,26 +110,26 @@ function CommishConsole() {
 
       <Tabs defaultValue="lineups">
         <TabsList className="mb-5 flex h-auto w-full flex-wrap justify-start gap-1 bg-surface-2 p-1">
+          <span className="w-full px-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground first:pt-0">This week</span>
           <TabsTrigger value="lineups" className="gap-1.5">
             <ListChecks className="h-3.5 w-3.5" /> Lineups
-          </TabsTrigger>
-          <TabsTrigger value="dues" className="gap-1.5">
-            <Wallet className="h-3.5 w-3.5" /> Dues
           </TabsTrigger>
           <TabsTrigger value="trades" className="gap-1.5">
             <ArrowLeftRight className="h-3.5 w-3.5" /> Trade review
           </TabsTrigger>
+          <span className="w-full px-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground first:pt-0">Posts</span>
           <TabsTrigger value="rankings" className="gap-1.5">
             <TrendingUp className="h-3.5 w-3.5" /> Power rankings
           </TabsTrigger>
           <TabsTrigger value="recap" className="gap-1.5">
             <Newspaper className="h-3.5 w-3.5" /> Weekly recap
           </TabsTrigger>
-          <TabsTrigger value="history" className="gap-1.5">
-            <BookOpen className="h-3.5 w-3.5" /> History
-          </TabsTrigger>
           <TabsTrigger value="news" className="gap-1.5">
             <Newspaper className="h-3.5 w-3.5" /> News
+          </TabsTrigger>
+          <span className="w-full px-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground first:pt-0">League</span>
+          <TabsTrigger value="dues" className="gap-1.5">
+            <Wallet className="h-3.5 w-3.5" /> Dues
           </TabsTrigger>
           <TabsTrigger value="rules" className="gap-1.5">
             <ScrollText className="h-3.5 w-3.5" /> Rules
@@ -137,8 +137,11 @@ function CommishConsole() {
           <TabsTrigger value="awards" className="gap-1.5">
             <Medal className="h-3.5 w-3.5" /> Awards
           </TabsTrigger>
+          <TabsTrigger value="history" className="gap-1.5">
+            <BookOpen className="h-3.5 w-3.5" /> History
+          </TabsTrigger>
           <TabsTrigger value="more" className="gap-1.5">
-            <Layers className="h-3.5 w-3.5" /> Editors
+            <Layers className="h-3.5 w-3.5" /> Settings & editors
           </TabsTrigger>
         </TabsList>
 
@@ -196,9 +199,9 @@ function DuesPanel() {
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Paid" value={paid} tone="text-emerald-300" />
-        <Stat label="Unpaid" value={unpaid} tone="text-red-300" />
-        <Stat label="You covered" value={covered} tone="text-amber-300" />
+        <Stat label="Paid" value={paid} tone="text-success" />
+        <Stat label="Unpaid" value={unpaid} tone="text-destructive" />
+        <Stat label="You covered" value={covered} tone="text-warning" />
       </div>
       <p className="text-sm text-muted-foreground">
         <span className="num font-semibold text-foreground">${paid * 10}</span> collected of{" "}
@@ -509,8 +512,11 @@ function RulesPanel() {
 /* ---------------- Editor shortcuts ---------------- */
 
 const EDITORS = [
-  { to: "/rankings", label: "Power rankings creator", icon: TrendingUp, blurb: "Build and publish a new week." },
+  { to: "/league-settings", label: "League settings", icon: Layers, blurb: "Roster, scoring, draft, season, waivers and trades." },
+  { to: "/draft-order", label: "Draft setup", icon: ListChecks, blurb: "Draft order, time and the board." },
+  { to: "/schedule", label: "Schedule", icon: BookOpen, blurb: "Every week's matchups, including rivalry week." },
   { to: "/rosters", label: "Rosters", icon: Users, blurb: "Rename teams, owners and edit players." },
+  { to: "/punishment", label: "Last place", icon: Medal, blurb: "Set the punishment and mark it done." },
 ] as const;
 
 function EditorLinks() {
