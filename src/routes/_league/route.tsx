@@ -1,4 +1,5 @@
 import { NewLeagueInvitePrompt } from "@/components/league/invite-sheet";
+import { useSpotJump } from "@/components/spot-link";
 import { BrandSplash } from "@/components/brand-splash";
 import { PreDraftTeam } from "@/components/league/my-team/pre-draft-team";
 import { useRef, useEffect, useState, type ReactNode } from "react";
@@ -351,6 +352,8 @@ function LeagueMenuSheet({ open, onOpenChange, onSignOut }: { open: boolean; onO
 }
 
 function LeagueLayout() {
+  // Bottom tabs re-open on the screen you last had there; tapping the one you are on scrolls to the top.
+  const jump = useSpotJump();
   const { ready, user, profile, signOut } = useAuth();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -511,6 +514,7 @@ function LeagueLayout() {
             <li key={tab.to} className="flex-1 desk:flex-none">
               <Link
                 to={tab.to}
+                onClick={(e) => { if (!tab.exact) jump(e, (path) => path === tab.to || path.startsWith(`${tab.to}/`), tab.to); else jump(e, () => true, tab.to); }}
                 activeOptions={{ exact: tab.exact }}
                 className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-lg desk:px-3 desk:py-1.5 desk:text-[12px] desk:normal-case"
                 activeProps={{ className: "text-primary desk:bg-primary/10" }}

@@ -2012,3 +2012,13 @@ Cory: "the data is decent but the layout is kinda ugly and it's hard to find spe
   * Scheduled projection rebuilds (and the admin Rebuild button) now also build next week. refresh-reminders now also re-pulls next week's Sleeper numbers every run.
   * selectWeeklyProjection takes appKnown: a model row of ~0 (a backup QB) is kept instead of swapping in recent form. Lab and My Team both pass it, so they still match.
 - Sources of truth lag: ESPN's Colts depth chart still listed Jones first on Nov 21; he's skipped because he's no longer on the team in our player table. If the player sync hasn't caught a release yet, the depth chart can still be wrong for a day.
+
+## Smarter back and section switching (Nov 21, 2026)
+Cory: back "just takes you to the immediate last page", and he wants to flip between sections (Trades in Fantasy ↔ stats in Scores) without losing his screen. Built all of the plan he approved.
+- lib/nav-history.ts rewritten (tests in nav-history.test.ts). `sectionOf(path)` sorts every screen into fantasy / scores / cards / games / lab / status / stubs / predict, or none for global screens (Big Baller, Points, Shop, profile, chat, settings…).
+- Back (smartBack: edge swipe, AppTopBar backTo, BackButton, existing callers) goes up inside the section: skips other sections' screens, repeats of the same kind of page, and tab/filter changes. Trail empty → section home. From a section home or a global screen → the previous different screen of any kind.
+- Section memory: every visited screen is remembered (URL incl. tab/filter + its scroll key). The section bar (WorldToggle), the league bottom tabs and the Lab tabs use useSpotJump (components/spot-link.tsx): coming from elsewhere re-opens your last screen there; tapping the one you're in goes to its home; tapping it again on its home scrolls to the top. Scroll comes back because the new history entry reuses the old scroll key (router.tsx getScrollRestorationKey → scrollKeyOf). Memory is kept in sessionStorage and cleared after 4 hours away. Draft rooms (/draft, /mock-room, /live-draft) are never remembered.
+- Swipe-back closes an open sheet/pop-up first (sends Escape to an open dialog).
+- Back arrows that were fixed links now follow the same rules (AppTopBar backTo, real-mock, open-leagues, brackets, wrapped, Lab player page).
+- Trades: an unsent offer is saved per league on the device (`bb-trade-draft:<league>`), cleared on send/reset.
+- Known limits: choices held only in a screen's memory (not in the URL) reset when you come back; the phone/browser's own back button still walks raw history; NOT tried on a phone by Claude.

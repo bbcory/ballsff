@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { BackButton } from "@/components/spot-link";
 import { BallerTopButton } from "@/components/baller/ask-button";
 import { useBallerOn } from "@/components/baller/use-baller-on";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -64,9 +65,7 @@ export function AppTopBar({
               <ArrowLeft className="h-4 w-4" />
             </button>
           ) : (
-            <Link to={backTo ?? "/start"} aria-label="Back" className={icon}>
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
+            <BackButton fallback={backTo ?? "/start"} className={icon} />
           ))}
         {home && home !== path.replace(/\/$/, "") && (
           <Link to={home} aria-label="Section home" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground/80 active:bg-surface-2">

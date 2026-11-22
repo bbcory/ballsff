@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BackButton } from "@/components/spot-link";
 import { ShareButton } from "@/components/chat/share-sheet";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Clock, Lock, Sparkles, Trophy, Users, Wand2 } from "lucide-react";
+import { Check, Clock, Lock, Sparkles, Trophy, Users, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { BracketBoard } from "@/components/brackets/bracket-board";
@@ -272,7 +273,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-[100dvh] bg-background px-3 pb-[max(2rem,var(--safe-bottom))] pt-[max(0.75rem,var(--safe-top))]">
       <header className="flex items-center gap-2">
-        <Link to="/brackets" aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" /></Link>
+        <BackButton fallback="/brackets" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground" />
         <p className="text-[13px] font-semibold text-muted-foreground">Brackets</p>
       </header>
       {children}

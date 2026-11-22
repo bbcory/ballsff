@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { BackButton } from "@/components/spot-link";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, RotateCcw, Search, Share2 } from "lucide-react";
+import { RotateCcw, Search, Share2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,7 @@ function RealMockPage() {
   return (
     <main className="min-h-[100dvh] bg-background px-3 pb-[max(2rem,var(--safe-bottom))] pt-[max(0.75rem,var(--safe-top))]">
       <header className="flex items-center gap-2">
-        <Link to="/live" search={{ sport, tab: "scores", date: undefined }} aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" /></Link>
+        <BackButton fallback="/live" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground" />
         <h1 className="font-display text-[30px] uppercase leading-none">Mock the draft</h1>
       </header>
       <div className="mt-3 flex gap-1.5">

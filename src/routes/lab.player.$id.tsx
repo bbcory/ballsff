@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowLeftRight, ExternalLink, IdCard, Sparkles, Users } from "lucide-react";
@@ -11,6 +11,7 @@ import { useBallerOn } from "@/components/baller/use-baller-on";
 import { useOpenPlayerCard } from "@/lib/player-sheet";
 import { getLabPlayerLong } from "@/lib/lab.functions";
 import { valueAt } from "@/lib/dynasty-forecast";
+import { smartBack } from "@/lib/nav-history";
 import * as B from "@/lib/lab-boards";
 import type { UsageWeek } from "@/lib/lab-boards";
 
@@ -33,7 +34,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
  */
 function LabPlayerPage() {
   const { id } = Route.useParams();
-  const navigate = useNavigate();
+  const router = useRouter();
   const { pool, poolLoading, byId, league, teamRoster } = useLab();
   const intel = useLabIntel().data ?? null;
   const baller = useBallerOn();
@@ -115,7 +116,7 @@ function LabPlayerPage() {
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => (window.history.length > 1 ? window.history.back() : void navigate({ to: "/lab/search" }))} className="-ml-1 flex min-h-10 items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+      <button type="button" onClick={() => smartBack(router)} className="-ml-1 flex min-h-10 items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
         <ArrowLeft className="h-4 w-4" /> Back
       </button>
 

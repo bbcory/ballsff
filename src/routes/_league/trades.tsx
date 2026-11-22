@@ -112,12 +112,25 @@ function TradeHqPage() {
   const [historyView, setHistoryView] = useState<HistoryView>(search.tab === "grades" ? "grades" : "trades");
   const [buildMode, setBuildMode] = useState<"two" | "multi">("two");
   // A deal opened from the Lab ("Offer this trade") starts filled in.
-  const [draft, setDraft] = useState<OfferDraft>(() => {
+  // An unsent offer is kept on this device (per league) so flipping to Scores and back, or a
+  // reload, doesn't lose it. Cleared when it is sent or reset.
+  const draftKey = `bb-trade-draft:${leagueId}`;
+  const [draft, setDraftState] = useState<OfferDraft>(() => {
     const ids = (v?: string) => (v ?? "").split(",").filter(Boolean).slice(0, 8);
-    return search.with || search.send || search.receive
-      ? { ...emptyDraft, otherTeam: search.with ?? "", send: ids(search.send), receive: ids(search.receive) }
-      : emptyDraft;
+    if (search.with || search.send || search.receive) return { ...emptyDraft, otherTeam: search.with ?? "", send: ids(search.send), receive: ids(search.receive) };
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? "null") as OfferDraft | null;
+      if (saved && typeof saved.otherTeam === "string" && Array.isArray(saved.send) && Array.isArray(saved.receive)) return { ...emptyDraft, ...saved };
+    } catch { /* no saved draft */ }
+    return emptyDraft;
   });
+  const setDraft = (next: OfferDraft) => {
+    setDraftState(next);
+    try {
+      const empty = !next.send.length && !next.receive.length && !next.sendPicks.length && !next.receivePicks.length;
+      if (empty) sessionStorage.removeItem(draftKey); else sessionStorage.setItem(draftKey, JSON.stringify(next));
+    } catch { /* storage off: in-memory only */ }
+  };
 
   const hub = hubQuery.data;
   const myTeam = hub?.myTeamId ?? null;

@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { BackButton } from "@/components/spot-link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { bracketEventsQuery } from "@/lib/brackets.functions";
@@ -30,7 +30,7 @@ function BracketsHub() {
   return (
     <main className="min-h-[100dvh] bg-background px-4 pb-[max(2rem,var(--safe-bottom))] pt-[max(0.75rem,var(--safe-top))]">
       <header className="flex items-center gap-2">
-        <Link to="/live" search={{ sport: "nfl", tab: "scores", date: undefined }} aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" /></Link>
+        <BackButton fallback="/live" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground" />
         <h1 className="font-display text-[34px] uppercase leading-none">Brackets</h1>
       </header>
       <p className="mt-2 text-[13px] text-muted-foreground">Fill one out before the postseason starts. Picks lock at the first game, every right pick scores, and later rounds count more.</p>

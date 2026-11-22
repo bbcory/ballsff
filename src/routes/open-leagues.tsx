@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { BackButton } from "@/components/spot-link";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarClock, Users } from "lucide-react";
+import { CalendarClock, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ function OpenLeagues() {
   return (
     <main className="min-h-[100dvh] bg-background px-4 pb-[max(2rem,var(--safe-bottom))] pt-[max(0.75rem,var(--safe-top))]">
       <header className="flex items-center gap-2">
-        <Link to="/leagues" aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" /></Link>
+        <BackButton fallback="/leagues" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground" />
         <h1 className="font-display text-[32px] uppercase leading-none">Open leagues</h1>
       </header>
       <p className="mt-2 text-[13px] text-muted-foreground">Leagues whose commissioner opened them to anyone. Pick one with a spot and you're in.</p>

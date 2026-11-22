@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Smarter back and switching: every section (Fantasy, Scores, Cards, Games, Lab, Status, Stubs) and bottom tab remembers the screen you had open, so you can flip to Scores and come back to the same trade. Back stays inside the section you are in, and an unsent trade offer is kept when you leave the screen | /",
   "The Lab, rebuilt: a new data-desk look, Big Baller right at the top, one Find box for any player, stat or tool, tools sorted by what you're deciding (This week, Pickups, Trades, Long term, Matchups, Stats), and a full page for every player with his game log, range, schedule and dynasty value | /lab",
   "Status got smarter: every injury has a plain-English read, an expected return window with a progress bar, doctor terms explained, and your own injury report on your league home | /status",
   "Faster injury news: players ruled out or put on IR update within about a minute, you get a push right away if he's on your team (and whether he's in your lineup), and tags are clearer: OUT red, Doubtful orange, Questionable yellow | /status",

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BackButton } from "@/components/spot-link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Gift, Sparkles, Trophy } from "lucide-react";
+import { ChevronRight, Gift, Sparkles, Trophy } from "lucide-react";
 
 import { BbYearStory } from "@/components/finale/bb-year-story";
 import { AwardArt } from "@/components/finale/award-art";
@@ -39,7 +40,7 @@ function WrappedHub() {
   return (
     <main className="min-h-[100dvh] bg-background px-4 pb-[max(2rem,var(--safe-bottom))] pt-[max(0.75rem,var(--safe-top))]">
       <header className="flex items-center gap-2">
-        <Link to="/" aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"><ArrowLeft className="h-4 w-4" /></Link>
+        <BackButton fallback="/" className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground" />
         <h1 className="font-display text-[34px] uppercase leading-none">Wrapped</h1>
       </header>
 

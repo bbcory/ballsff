@@ -6,7 +6,8 @@ import { smartBack, trackNavigation } from "@/lib/nav-history";
 
 /**
  * Native-style edge-swipe-back: swiping right from the left edge of the screen
- * goes back to the previous meaningfully different screen (see nav-history).
+ * goes back by the app's back rules (see nav-history): up within the section you're in,
+ * closing an open sheet first.
  * Only claims gestures that start within the edge zone and move horizontally,
  * so vertical scrolling and horizontal carousels (game pager) keep working.
  * Opt a subtree out with `data-no-swipe-back` on any ancestor.
@@ -53,8 +54,14 @@ export function SwipeBackNavigator() {
       setPill(0);
     };
 
-    const goBack = () =>
-      smartBack(router, () => void router.navigate({ to: "/" }));
+    // An open sheet or pop-up closes first; the page underneath stays.
+    const goBack = () => {
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        return;
+      }
+      smartBack(router);
+    };
 
     const isExcluded = (target: EventTarget | null) =>
       target instanceof Element &&
@@ -78,7 +85,6 @@ export function SwipeBackNavigator() {
       const t = e.touches[0]!;
       st.tracking =
         t.clientX <= EDGE_ZONE_PX &&
-        router.history.canGoBack() &&
         !isExcluded(e.target);
       st.claimed = false;
       st.fired = false;

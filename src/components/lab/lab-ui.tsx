@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useSpotJump } from "@/components/spot-link";
 import { useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { AlertTriangle, ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, MessageCircleQuestion, Plus, RefreshCw, Repeat, Search, Share2, Users, Vote, X } from "lucide-react";
@@ -39,6 +40,8 @@ export function LabShell({ children }: { children: ReactNode }) {
   const labMain = useRef<HTMLElement>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const section = workspaceForPath(pathname)?.key ?? null;
+  // Week / Pickups / Trades re-open on the tool you last used there.
+  const jump = useSpotJump();
   // A tab is lit for its own screen and for every tool in its section; Find is lit on the player page too.
   const isOn = (t: (typeof TABS)[number]) =>
     t.to === "/lab" ? pathname === "/lab" || pathname === "/lab/"
@@ -58,7 +61,7 @@ export function LabShell({ children }: { children: ReactNode }) {
             const on = isOn(t);
             return (
               <li key={t.to} className="flex-1 desk:flex-none">
-                <Link to={t.to as never} aria-current={on ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 font-mono text-[9.5px] font-bold uppercase tracking-wider desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-md desk:px-3 desk:text-[11px] ${on ? "text-lab" : "text-muted-foreground"}`}>
+                <Link to={t.to as never} onClick={(e) => jump(e, t.section ? (path) => workspaceForPath(path)?.key === t.section : () => true, t.to)} aria-current={on ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 font-mono text-[9.5px] font-bold uppercase tracking-wider desk-hover desk:min-h-9 desk:flex-row desk:gap-2 desk:rounded-md desk:px-3 desk:text-[11px] ${on ? "text-lab" : "text-muted-foreground"}`}>
                   {on ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-b bg-lab desk:hidden" aria-hidden="true" /> : null}
                   <t.icon className="h-5 w-5 desk:h-4 desk:w-4" />
                   {t.label}
