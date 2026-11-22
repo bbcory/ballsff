@@ -1,5 +1,47 @@
+/** How a place kick came out, read only from the kick's own words. */
+function kickOutcome(scan: string) {
+  if (/block(?:ed)?/i.test(scan)) return "Blocked";
+  if (/no good|not good|miss(?:ed|es)?|wide (?:left|right)|hits? (?:the )?(?:left |right )?upright|failed|unsuccessful/i.test(scan)) return "No good";
+  if (/\bgood\b|successful|\bmade\b/i.test(scan)) return "Good";
+  // "Short" alone means the kick fell short; checked last so a made kick is never read as a miss.
+  if (/\bshort\b/i.test(scan)) return "No good";
+  return "Result pending";
+}
+
+const TRY_WORDS = /\b(?:extra point|point after|pat|two[- ]point|2[- ]?pt)\b/i;
+
+/**
+ * A touchdown's text also carries its try ("... TOUCHDOWN. H.Butker extra
+ * point is GOOD"). Returns where that part starts, or -1 when the play is not
+ * a touchdown or reports no try.
+ */
+function tryStart(playType: string, text: string) {
+  const td = text.search(/touchdown/i);
+  if (td < 0 && !/touchdown/i.test(playType)) return -1;
+  const from = Math.max(td, 0);
+  const at = text.slice(from).search(TRY_WORDS);
+  return at < 0 ? -1 : from + at;
+}
+
+/** The extra point or two-point try reported on a touchdown play, if any. */
+export function touchdownTry(playType: string, text: string): { kind: "Extra point" | "2-pt try"; outcome: string } | null {
+  const at = tryStart(playType, text);
+  if (at < 0) return null;
+  const clause = text.slice(at);
+  if (/two[- ]point|2[- ]?pt/i.test(clause)) {
+    const outcome = /succeeds|successful|\bgood\b/i.test(clause) && !/no good|unsuccessful/i.test(clause) ? "Good"
+      : /fails|failed|no good|unsuccessful|incomplete|intercepted/i.test(clause) ? "No good" : "Result pending";
+    return { kind: "2-pt try", outcome };
+  }
+  return { kind: "Extra point", outcome: /no play|nullified/i.test(clause) ? "No play" : kickOutcome(clause) };
+}
+
 /** Presentation-only facts from a football play; never infer an unreported return. */
-export function specialTeamsPlay(playType: string, text: string) {
+export function specialTeamsPlay(playType: string, fullText: string) {
+  // The try after a touchdown belongs to the touchdown card (touchdownTry): classify the
+  // play on what came before it, so a touchdown pass is never drawn as an extra point.
+  const cut = tryStart(playType, fullText);
+  const text = cut < 0 ? fullText : fullText.slice(0, cut);
   const all = `${playType} ${text}`;
   const kind = /field goal/i.test(all) ? "Field goal"
     : /extra point|pat\b|point after/i.test(all) ? "Extra point"
@@ -13,9 +55,8 @@ export function specialTeamsPlay(playType: string, text: string) {
   const kicker = text.match(/^\s*(?:\([^)]*\)\s*)?(.+?)\s+(?:kicks?(?: off)?|punts?)\b/i)?.[1]?.trim()
     ?? text.match(/^\s*(.+?)\s+\d+\s*[- ]\s*(?:yards?|yds?)\s*field goal/i)?.[1]?.trim() ?? "";
   if (kind === "Field goal" || kind === "Extra point") {
-    const outcome = noPlay ? "No play" : blocked ? "Blocked"
-      : /no good|not good|miss(?:ed|es)?|wide (?:left|right)|short\b|failed/i.test(text) ? "No good"
-      : /\bgood\b|successful/i.test(text) ? "Good" : "Result pending";
+    // The feed's play type ("Field Goal Good", "Extra Point Missed") counts as part of the result.
+    const outcome = noPlay ? "No play" : kickOutcome(all);
     return { kind, kickDistance, kicker, outcome, returner: "", returnYards: undefined as string | undefined, spot: "", isReturn: false, summary: [kickDistance ? `${kickDistance} yds` : "", outcome].filter(Boolean).join(" · ") };
   }
   const returnMatch = text.match(/(?:^|[.;]\s*|\bto\s+)([A-Z][A-Za-z.'’\-]*(?:\s+[A-Z][A-Za-z.'’\-]*){0,3})\s+(?:(?:returns?|returned)\b|to\s+[A-Z]{2,4}\s*-?\d+\s+for)/);

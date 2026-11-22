@@ -6,14 +6,14 @@ import { ArrowRight, ChevronDown, ChevronUp, Cross, CircleDot, Crosshair, Flame,
 import { Button } from "@/components/ui/button";
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 import { computePlayScore } from "@/lib/play-score";
-import { specialTeamsPlay } from "@/lib/special-teams";
+import { specialTeamsPlay, touchdownTry } from "@/lib/special-teams";
 import type { PlayContext } from "@/lib/play-tags";
 import { PlayScoreBadge } from "./career-moments";
 import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
 import { injuryLabel, playInjuries } from "@/lib/live-injuries";
 import { isFoulRibbon, playTextPending, unresolvedPlay, type FeedChip, type PlayAthlete } from "@/lib/live-feed-details";
 import { ShareButton } from "@/components/chat/share-sheet";
-import { scoreBanner, touchdownHeadline } from "@/lib/score-banner";
+import { scoreBanner, touchdownHeadline, turnoverBanner } from "@/lib/score-banner";
 import { isReviewStoppage, reviewedPlay, reviewHeadline, reviewOutcome, type ReviewOutcome } from "@/lib/play-review";
 
 export interface LivePlay {
@@ -418,9 +418,12 @@ export function playDetailItems(sport: SportKey, play: LivePlay, impact: string,
         pen.declined ? { label: "Result", value: "Declined" } : pen.yards ? { label: "Yards", value: `${pen.yards} yds` } : null,
       );
     } else {
+      // A touchdown's own text reports the try that followed it.
+      const after = touchdownTry(play.playType, play.text);
       details.push(
         play.yardLine ? { label: "Spot", value: play.yardLine } : null,
         impact ? { label: /first down/i.test(play.text) ? "Result" : "Gain", value: impact } : null,
+        after ? { label: after.kind, value: after.outcome } : null,
       );
     }
   } else if (isHoops(sport)) {
@@ -600,7 +603,7 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
     }
     if (/punt/i.test(all)) return "Punt";
     if (/kickoff/i.test(all)) return "Kickoff";
-    if (/extra point/i.test(all)) return /good/i.test(all) ? "Extra point good" : "Extra point no good";
+    if (/extra point/i.test(all)) return /no good|missed|blocked|failed/i.test(all) ? "Extra point no good" : /good/i.test(all) ? "Extra point good" : "Extra point";
   }
   if ((sport === "nfl" || sport === "ncaaf") && yards) {
     const n = Number(yards);
@@ -641,6 +644,7 @@ export const PlayRow = memo(function PlayRow({
   away,
   logoFor,
   latest = false,
+  arrive = latest,
   milestones = [],
   statFor,
   statLine: statLineProp,
@@ -662,6 +666,8 @@ export const PlayRow = memo(function PlayRow({
   away: string;
   logoFor: (code: string) => string;
   latest?: boolean;
+  /** Play the arrival animation. Off for the newest card when it was shown as a catch-up (opening or coming back). */
+  arrive?: boolean;
   milestones?: PlayMilestone[];
   /** The athlete's running stat line for this game, shown on the card's right edge. */
   statFor?: (play: LivePlay) => string;
@@ -703,6 +709,9 @@ export const PlayRow = memo(function PlayRow({
   const reviewState: ReviewOutcome | null = review ?? (isReviewStoppage(play) ? reviewOutcome(play.text) : null);
   const reviewedResult = reviewState ? null : reviewedPlay(play);
   const banner = scoreBanner(sport, play);
+  // Touchdowns, goals and runs get the full gold banner; field goals a slim strip; takeaways a red one.
+  const bigScore = banner?.tone === "major";
+  const takeaway = banner ? null : turnoverBanner(sport, play);
   const cue = reviewState ? { ...CUES.warning, label: "Video review", Icon: Tv } : playCue(sport, play);
   const special = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, play.text) : null;
   const firstDown = isFirstDownPlay(sport, play);
@@ -757,18 +766,21 @@ export const PlayRow = memo(function PlayRow({
   );
 
   return (
-    <li data-play-sequence={play.sequence} data-major={major || playScore >= 7 ? "" : undefined} data-latest={latest ? "" : undefined}
-      className={`group relative overflow-hidden border-b border-l-[3px] border-border/60 transition-colors ${banner ? "border-l-primary ring-1 ring-inset ring-primary/60" : mine ? "border-l-primary" : firstDown ? "border-l-success" : cue.railClass} ${banner ? "bg-primary/10" : major ? "bg-primary/5" : "bg-surface-2/25"} ${latest ? `live-play-arrival live-play-arrival-${sport} bg-primary/5` : "[content-visibility:auto] [contain-intrinsic-size:auto_92px]"}`}
+    <li data-play-sequence={play.sequence} data-major={major || playScore >= 7 ? "" : undefined} data-latest={latest ? "" : undefined} data-arriving={arrive ? "" : undefined}
+      className={`group relative overflow-hidden border-b border-l-[3px] border-border/60 transition-colors ${bigScore ? "border-l-primary ring-1 ring-inset ring-primary/60" : takeaway ? "border-l-destructive ring-1 ring-inset ring-destructive/60" : banner || mine ? "border-l-primary" : firstDown ? "border-l-success" : cue.railClass} ${bigScore ? "bg-primary/10" : takeaway ? "bg-destructive/10" : major || banner ? "bg-primary/5" : "bg-surface-2/25"} ${arrive ? `live-play-arrival live-play-arrival-${sport}` : ""} ${latest ? "bg-primary/5" : "[content-visibility:auto] [contain-intrinsic-size:auto_92px]"} ${arrive && banner && banner.size >= 3 ? "big-play-glow-major" : ""}`}
     >
       {mine ? (
         <span className="pointer-events-none absolute bottom-1 right-1.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-primary/90 px-1.5 py-px text-[9px] font-black uppercase text-primary-foreground" aria-label="Your fantasy player">
           <Trophy className="h-2.5 w-2.5" />Yours
         </span>
       ) : null}
-      {banner ? (
-        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-primary px-3 text-primary-foreground ${latest ? "score-banner-live py-2.5" : "py-2"}`} role="status" aria-label={`${banner.label}${play.team ? `, ${play.team}` : ""}`}>
-          {sport === "nhl" || sport === "soccer" ? <Goal className="size-5 shrink-0" strokeWidth={2.5} aria-hidden /> : <Trophy className="size-5 shrink-0" strokeWidth={2.5} aria-hidden />}
-          <span className={`min-w-0 truncate font-black uppercase leading-none tracking-wide ${latest ? "text-[22px]" : "text-[18px]"}`}>{banner.label}</span>
+      {banner && bigScore ? (
+        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-primary px-3 text-primary-foreground ${arrive ? "score-banner-live" : ""} ${banner.size >= 3 ? "py-3.5" : banner.size === 2 ? "py-3" : latest ? "py-2.5" : "py-2"}`} role="status" aria-label={`${banner.label}${banner.yards ? `, ${banner.yards} yards` : ""}${play.team ? `, ${play.team}` : ""}`}>
+          {sport === "nhl" || sport === "soccer" ? <Goal className="size-5 shrink-0" strokeWidth={2.5} aria-hidden /> : <Trophy className={`${banner.size >= 3 ? "size-7" : banner.size === 2 ? "size-6" : "size-5"} shrink-0`} strokeWidth={2.5} aria-hidden />}
+          <span className={`min-w-0 truncate font-black uppercase leading-none tracking-wide ${banner.size >= 3 ? "text-[28px]" : banner.size === 2 ? "text-[24px]" : latest ? "text-[22px]" : "text-[18px]"}`}>{banner.label}</span>
+          {banner.yards ? (
+            <span className={`shrink-0 rounded px-1.5 py-0.5 font-black uppercase tabular-nums leading-none ${banner.size >= 2 ? "bg-primary-foreground text-primary text-[14px]" : "bg-primary-foreground/15 text-[12px]"}`}>{banner.yards} yd{banner.yards === 1 ? "" : "s"}</span>
+          ) : null}
           {banner.points ? <span className="shrink-0 rounded bg-primary-foreground/15 px-1.5 py-0.5 text-[12px] font-black tabular-nums leading-none">+{banner.points}</span> : null}
           {play.team ? (
             <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[13px] font-black uppercase tabular-nums">
@@ -776,6 +788,24 @@ export const PlayRow = memo(function PlayRow({
               {play.team}
             </span>
           ) : null}
+        </div>
+      ) : banner ? (
+        <div className="flex items-center gap-1.5 border-b border-primary/30 bg-primary/10 px-2.5 py-1.5 text-primary" role="status" aria-label={`${banner.label}${play.team ? `, ${play.team}` : ""}`}>
+          <Goal className="size-4 shrink-0" strokeWidth={2.5} aria-hidden />
+          <span className="min-w-0 truncate text-[13px] font-black uppercase leading-none tracking-wide">{banner.label}</span>
+          {banner.points ? <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-black tabular-nums leading-none">+{banner.points}</span> : null}
+          {play.team ? (
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[11px] font-black uppercase tabular-nums">
+              {logoFor(play.team) ? <EspnImg src={logoFor(play.team)} px={16} alt="" className="size-4 object-contain" /> : null}
+              {play.team}
+            </span>
+          ) : null}
+        </div>
+      ) : takeaway ? (
+        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-destructive px-3 text-destructive-foreground ${arrive ? "score-banner-live" : ""} ${latest ? "py-2.5" : "py-2"}`} role="status" aria-label={`${takeaway.label}${takeaway.by ? ` by ${takeaway.by}` : ""}`}>
+          <Shield className="size-5 shrink-0" strokeWidth={2.5} aria-hidden />
+          <span className={`min-w-0 truncate font-black uppercase leading-none tracking-wide ${latest ? "text-[22px]" : "text-[18px]"}`}>{takeaway.label}</span>
+          {takeaway.by ? <span className="ml-auto min-w-0 shrink truncate text-[13px] font-black uppercase">{takeaway.by}</span> : null}
         </div>
       ) : null}
       {topMilestone ? (
@@ -793,13 +823,13 @@ export const PlayRow = memo(function PlayRow({
         {downPlate ? <><span aria-hidden>·</span><DownPlate info={downPlate} featured={false} /></> : null}
         {pending ? <span className="inline-flex items-center gap-1 rounded bg-warning/15 px-1.5 py-0.5 text-warning"><Hourglass className="size-3" />In progress</span> : null}
         <span className="ml-auto" />
-        {playScore >= 3 ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${latest ? "big-play-badge" : ""}`} /> : null}
+        {playScore >= 3 ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${arrive ? "big-play-badge" : ""}`} /> : null}
       </div>
       <div className={`grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
         <Face sport={sport} play={athletes[0]?.role === "penalty" ? { ...play, athleteId: athletes[0].id, athleteName: athletes[0].name, team: athletes[0].team } : play} teamLogo={logoFor(athletes[0]?.role === "penalty" ? athletes[0].team : play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>
+            <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${arrive && playScore >= 7 ? "big-play-headline" : ""}`}>
               {shell
                 ? <span className="inline-block h-[0.9em] w-44 max-w-full animate-pulse rounded bg-muted align-middle" aria-label="Play in progress" />
                 : headDistance ? (<>{headDistance[1] ?? ""}<span className={play.shotMade ? "text-primary" : ""}>{headDistance[2]}</span> {headDistance[3]}</>) : headline}

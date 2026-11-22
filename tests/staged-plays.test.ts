@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { STAGE_MAX, STAGE_TAIL, newestSequence, planReveal, visiblePlays } from "@/lib/staged-plays";
+import {
+  AWAY_GAP_MS, SETTLE_EXTEND_MS, SETTLE_MAX_MS, SETTLE_MS, STAGE_MAX, STAGE_TAIL, UNCONFIRMED_MAX_MS,
+  catchingUp, confirmCatchUp, extendCatchUp, newestSequence, planReveal, startCatchUp, visiblePlays, wasAway,
+} from "@/lib/staged-plays";
 
 const liveVisible = { live: true, visible: true, primed: true };
 
@@ -37,5 +40,41 @@ describe("staged play reveal", () => {
     expect(visiblePlays(plays, Infinity)).toHaveLength(3);
     expect(newestSequence(plays)).toBe(12);
     expect(newestSequence([])).toBe(-Infinity);
+  });
+});
+
+describe("catch-up after opening or coming back", () => {
+  const t0 = 1_000_000;
+  it("stays quiet until fresh data lands, then for the settle window", () => {
+    const opened = startCatchUp(t0);
+    expect(catchingUp(opened, t0 + 3_000)).toBe(true);
+    const fresh = confirmCatchUp(opened, t0 + 3_000);
+    expect(catchingUp(fresh, t0 + 3_000 + SETTLE_MS - 1)).toBe(true);
+    expect(catchingUp(fresh, t0 + 3_000 + SETTLE_MS)).toBe(false);
+  });
+  it("gives up waiting for fresh data when none arrives", () => {
+    expect(catchingUp(startCatchUp(t0), t0 + UNCONFIRMED_MAX_MS)).toBe(false);
+  });
+  it("is extended by missed plays trickling in, up to a cap", () => {
+    let c = confirmCatchUp(startCatchUp(t0), t0);
+    c = extendCatchUp(c, t0 + SETTLE_MS - 100);
+    expect(c.until).toBe(t0 + SETTLE_MS - 100 + SETTLE_EXTEND_MS);
+    for (let i = 0; i < 40; i += 1) c = extendCatchUp(c, c.until - 1);
+    expect(c.until).toBe(t0 + SETTLE_MAX_MS);
+    expect(catchingUp(c, t0 + SETTLE_MAX_MS)).toBe(false);
+  });
+  it("does not extend before fresh data, and confirming twice keeps the first clock", () => {
+    const opened = startCatchUp(t0);
+    expect(extendCatchUp(opened, t0 + 500)).toEqual(opened);
+    const fresh = confirmCatchUp(opened, t0 + 1_000);
+    expect(confirmCatchUp(fresh, t0 + 3_000)).toEqual(fresh);
+  });
+  it("no catch-up means the live pace applies", () => {
+    expect(catchingUp(null, t0)).toBe(false);
+  });
+  it("reads a long gap between feed checks as having been away", () => {
+    expect(wasAway(t0, t0 + 15_000)).toBe(false);
+    expect(wasAway(t0, t0 + AWAY_GAP_MS + 1)).toBe(true);
+    expect(wasAway(0, t0)).toBe(false);
   });
 });

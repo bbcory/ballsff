@@ -193,9 +193,10 @@ function GameCenterPage() {
   const preview = data?.preview ?? null;
   const allPlays = data?.plays ?? [];
   const live = game?.status === "in";
-  // New live plays are released to the screen one card at a time (staged-plays.ts).
+  // New live plays are released to the screen one card at a time while you watch; opening
+  // the game or coming back to it shows what was missed at once (staged-plays.ts).
   // Everything else on the page (score, clock, situation, Moments) reads its own data.
-  const plays = useStagedPlays(allPlays, live, `${sport}:${activeCompetition}:${gameId}`);
+  const { plays, quietThrough } = useStagedPlays(allPlays, live, `${sport}:${activeCompetition}:${gameId}`, gameQuery.dataUpdatedAt);
   const moments = useQuery({ ...gameMomentsQuery(sport, gameId, live, activeCompetition), enabled: Boolean(game) && game?.status !== "pre" });
   const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre", activeCompetition));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post", activeCompetition);
@@ -846,6 +847,7 @@ function GameCenterPage() {
                           away={game.away.code}
                           logoFor={logoFor}
                            latest={shownPlays[0]?.sequence === play.sequence}
+                           arrive={shownPlays[0]?.sequence === play.sequence && play.sequence > quietThrough}
                             milestones={extras.milestones}
                            live={live}
                            mine={Boolean(play.athleteId && myFantasy.has(play.athleteId))}

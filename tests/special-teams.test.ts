@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { specialTeamsPlay } from "../src/lib/special-teams";
+import { specialTeamsPlay, touchdownTry } from "../src/lib/special-teams";
 
 describe("football special-teams facts", () => {
   it("separates kickoff distance from returned yards", () => {
@@ -55,6 +55,31 @@ describe("football special-teams facts", () => {
   });
   it("recognizes a return touchdown", () => {
     expect(specialTeamsPlay("Kickoff Return Touchdown", "K.Turpin returns for 99 yards, TOUCHDOWN.")?.outcome).toBe("Return touchdown");
+  });
+  it("keeps a touchdown a touchdown when its text carries the extra point", () => {
+    const pass = "(Shotgun) J.Goff pass short left to A.St. Brown for 9 yards, TOUCHDOWN. J.Bates extra point is GOOD, Center-H.Hatten, Holder-J.Fox.";
+    expect(specialTeamsPlay("Passing Touchdown", pass)).toBeNull();
+    expect(touchdownTry("Passing Touchdown", pass)).toEqual({ kind: "Extra point", outcome: "Good" });
+    const run = "N.Chubb up the middle for 2 yards, TOUCHDOWN. K.Fairbairn extra point is No Good, Wide Right.";
+    expect(specialTeamsPlay("Rushing Touchdown", run)).toBeNull();
+    expect(touchdownTry("Rushing Touchdown", run)).toEqual({ kind: "Extra point", outcome: "No good" });
+  });
+  it("still reads a return touchdown as the return, with its try", () => {
+    const text = "B.Aubrey kicks 65 yards. K.Turpin returns for 99 yards, TOUCHDOWN. C.McLaughlin extra point is GOOD.";
+    expect(specialTeamsPlay("Kickoff Return Touchdown", text)?.kind).toBe("Kickoff");
+    expect(specialTeamsPlay("Kickoff Return Touchdown", text)?.outcome).toBe("Return touchdown");
+    expect(touchdownTry("Kickoff Return Touchdown", text)?.outcome).toBe("Good");
+  });
+  it("reads two-point tries after a touchdown", () => {
+    expect(touchdownTry("Passing Touchdown", "J.Allen pass to K.Shakir for 5 yards, TOUCHDOWN. TWO-POINT CONVERSION ATTEMPT. J.Allen pass to D.Kincaid is complete. ATTEMPT SUCCEEDS.")).toEqual({ kind: "2-pt try", outcome: "Good" });
+    expect(touchdownTry("Rushing Touchdown", "J.Cook for 1 yard, TOUCHDOWN. TWO-POINT CONVERSION ATTEMPT. J.Allen pass is incomplete. ATTEMPT FAILS.")).toEqual({ kind: "2-pt try", outcome: "No good" });
+    expect(touchdownTry("Rushing Touchdown", "James Cook 11 Yd Run (Tyler Bass Kick)")).toBeNull();
+    expect(touchdownTry("Pass", "Pass complete for 12 yards")).toBeNull();
+  });
+  it("uses the feed's play type for a kick with no result words", () => {
+    expect(specialTeamsPlay("Field Goal Good", "Ryan Fitzgerald 45 Yd Field Goal")?.outcome).toBe("Good");
+    expect(specialTeamsPlay("Field Goal Missed", "Ryan Fitzgerald 52 Yd Field Goal")?.outcome).toBe("No good");
+    expect(specialTeamsPlay("Field Goal", "J.Elliott 61 yard field goal is No Good, Short.")?.outcome).toBe("No good");
   });
   it("does not turn an ordinary pass into a kicking play", () => {
     expect(specialTeamsPlay("Pass", "Pass complete for 12 yards")).toBeNull();
