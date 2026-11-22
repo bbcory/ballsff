@@ -28,6 +28,7 @@ import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
 import { useLivePulse, useLiveWatchReward } from "@/lib/use-live-pulse";
 import { useStagedPlays } from "@/lib/use-staged-plays";
+import { missingLastPlay, playSentence } from "@/lib/catch-up-play";
 import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
@@ -237,6 +238,9 @@ function GameCenterPage() {
     setFollowOverride(null);
   };
   const latest = plays[0];
+  // Football: the play ESPN's situation already describes but the play-by-play hasn't delivered yet.
+  const footballCard = situation.data?.card?.kind === "football" ? situation.data.card : null;
+  const justIn = live && footballCard ? missingLastPlay(footballCard.lastPlay, allPlays) : "";
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"feed" | "game" | "away" | "home" | "chat">("feed");
   const [picksOpen, setPicksOpen] = useState(false);
@@ -341,6 +345,19 @@ function GameCenterPage() {
     }, wait);
     return () => window.clearTimeout(t);
   }, [newestSeq, live, sport, gameId, activeCompetition, queryClient]);
+  // The down and spot in the header move as soon as ESPN's situation does, often before the
+  // play reaches the play-by-play. Re-read the situation then, so its last-play text can show
+  // as a "Just in" card until the real card lands.
+  const headerDown = game?.situation ?? "";
+  useEffect(() => {
+    if (!live || !headerDown || (sport !== "nfl" && sport !== "ncaaf")) return;
+    const wait = Math.max(0, 1_500 - (Date.now() - lastPoke.current));
+    const t = window.setTimeout(() => {
+      lastPoke.current = Date.now();
+      void queryClient.invalidateQueries({ queryKey: liveSituationQuery(sport, gameId, "in", activeCompetition).queryKey });
+    }, wait);
+    return () => window.clearTimeout(t);
+  }, [headerDown, live, sport, gameId, activeCompetition, queryClient]);
 
   const statIndex = useMemo(
     () => buildStatLineIndex(sport, boxForStats.data?.tables ?? [], game?.status ?? "pre"),
@@ -832,6 +849,15 @@ function GameCenterPage() {
                     </p>
                   ) : (
                      <>
+                     {justIn && feedView === "all" ? (
+                       <div className="mb-2 overflow-hidden rounded-xl border border-primary/40 bg-primary/5" role="status" aria-live="polite">
+                         <div className="flex items-center gap-1.5 border-b border-border/40 bg-primary/10 px-2.5 py-1.5 text-[10px] font-semibold uppercase text-primary">
+                           <span className="size-1.5 animate-pulse rounded-full bg-destructive" />Just in
+                           <span className="ml-auto text-muted-foreground">Full play card coming</span>
+                         </div>
+                         <p className="break-words px-3 py-2.5 text-[14px] leading-snug text-foreground">{playSentence(justIn)}</p>
+                       </div>
+                     ) : null}
                      <ol aria-label="Live play-by-play">
                          {shownPlays.slice(0, feedLimit).map((play, i, list) => {
                            const extras = rowExtras.get(play.sequence) ?? EMPTY_EXTRAS;
