@@ -7,7 +7,7 @@ import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/poin
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
-import { storedActiveLeagueId } from "@/lib/my-team-cache";
+import { savedMyTeamId, storedActiveLeagueId } from "@/lib/my-team-cache";
 import { ChevronLeft, RefreshCw, Share2 } from "lucide-react";
 import { ShareButton } from "@/components/chat/share-sheet";
 import { toast } from "sonner";
@@ -148,7 +148,10 @@ function MatchupDetail() {
   }, [activeLeagueId, week, neighborTeams, gamesOn, qc]);
 
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
-  const myTeamId = bundle.data?.myTeamId ?? null;
+  // Until the league info loads, use your team as saved on this device, so your side
+  // starts on the left instead of flipping over once it arrives.
+  const savedMine = useMemo(() => savedMyTeamId(activeLeagueId), [activeLeagueId]);
+  const myTeamId = bundle.data ? (bundle.data.myTeamId ?? null) : savedMine;
   // Your team is always on the left (and "mine" on the win bar); otherwise away/home as before.
   const homeLeft = myTeamId !== null && myTeamId === home;
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));

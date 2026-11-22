@@ -2081,3 +2081,9 @@ Cory (screenshot NO @ CHI, Q2 0:39): the header showed "1st & 10 at NO 35" while
 - Now: pure lib/catch-up-play.ts `missingLastPlay(lastPlay, plays)` (tests/catch-up-play.test.ts) returns the situation's last-play text when none of the newest 8 cards describe it (compares the play sentence without its "(0:47) (Shotgun)" notes, first 40 letters/digits; never player names). live.$gameId.tsx shows it above the list as a "Just in · Full play card coming" box (feed view "All", live football only). It disappears the moment the real card lands. When the header's down text changes (realtime), the situation is re-read within 1.5 s so the text is current.
 - Nothing is stored or scored from it; the play cards, staging, Moments and fantasy are untouched.
 - Not seen against a live game by Claude; if ESPN's lastPlay wording ever differs from the play-by-play sentence, the box would stay up until the situation's lastPlay moves on (next play).
+
+## Matchup sides: your team no longer starts on the right and flips (Nov 22, 2026)
+Cory: opening a matchup sometimes puts his players on the right, then swaps them.
+- Why: the matchup screen (routes/_league/scores.$week.$home.tsx) puts your team on the left only once it knows your team id, from leagueBundleQuery. Until the bundle loaded, myTeamId was null, so the screen fell back to away-left; when you were the home team you started on the right, then flipped.
+- Now: my-team-cache.ts `savedMyTeamId(leagueId)` reads your team id from the device copies already kept (My Team snapshot, only ever saved for your own team; else the home-matchup copy's myTeamId). The matchup screen and the league scoreboard (scores.index.tsx, pinned "your matchup" card) use it until the bundle arrives; once the bundle is in, it decides as before.
+- Not seen on a phone by Claude.

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
-import { storedActiveLeagueId } from "@/lib/my-team-cache";
+import { savedMyTeamId, storedActiveLeagueId } from "@/lib/my-team-cache";
 import { ChevronLeft, ChevronRight, Flame, Trophy } from "lucide-react";
 
 import {
@@ -90,7 +90,8 @@ function ScoresPage() {
     if (board.data && !board.isPlaceholderData && activeLeagueId && week) rememberQuery(scoreboardQuery(activeLeagueId, week).queryKey, board.data);
   }, [board.data, board.isPlaceholderData, activeLeagueId, week]);
 
-  const myTeamId = bundle.data?.myTeamId ?? null;
+  const savedMine = useMemo(() => savedMyTeamId(activeLeagueId), [activeLeagueId]);
+  const myTeamId = bundle.data ? (bundle.data.myTeamId ?? null) : savedMine;
   const weeks = info.data?.weeks ?? 14;
   // Playoff Leagues play weeks 19–22 (week-label.ts).
   const firstWeek = info.data?.first ?? 1;

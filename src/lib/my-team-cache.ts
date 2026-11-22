@@ -26,6 +26,24 @@ export function lastMyTeam<T>(leagueId: string | null): MyTeamSnapshot<T> | unde
   return store()[leagueId] as MyTeamSnapshot<T> | undefined;
 }
 
+/**
+ * Your team in a league as last saved on this device (from My Team and the
+ * home matchup). Screens use it until the league info loads, so your side
+ * never starts on the wrong side and flips.
+ */
+export function savedMyTeamId(leagueId: string | null): string | null {
+  if (!leagueId || typeof window === "undefined") return null;
+  const snap = store()[leagueId];
+  if (snap?.teamId) return snap.teamId;
+  try {
+    const all = JSON.parse(window.localStorage.getItem("bb.last-matchups") ?? "{}") as Record<string, { data?: { myTeamId?: unknown } }>;
+    const mine = all[JSON.stringify(["my-matchup", leagueId])]?.data?.myTeamId;
+    return typeof mine === "string" && mine ? mine : null;
+  } catch {
+    return null;
+  }
+}
+
 export function rememberMyTeam(leagueId: string | null, snap: MyTeamSnapshot) {
   if (!leagueId || typeof window === "undefined") return;
   try {
