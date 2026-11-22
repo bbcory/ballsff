@@ -183,6 +183,15 @@ function MyTeamPage() {
   const twOptions = teamWeekQuery(activeLeagueId, teamId, week);
   const teamWeek = useQuery({ ...twOptions, enabled: Boolean(twOptions.enabled && (open.isFetched || pickedTeamId || pickedWeek || bundle.data?.myTeamId === null)) });
   const matchup = useQuery({ ...myMatchupQuery(activeLeagueId), enabled: Boolean(activeLeagueId && !editingOther && week === currentWeek) });
+  // Load the weeks either side once this one is in, so the week arrows switch at once.
+  const teamWeekReady = Boolean(teamWeek.data);
+  useEffect(() => {
+    if (!teamWeekReady || !activeLeagueId || !teamId || !week) return;
+    for (const w of [week + 1, week - 1]) {
+      if (w < firstWeek || w > totalWeeks) continue;
+      void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, teamId, w), staleTime: 60_000 });
+    }
+  }, [teamWeekReady, activeLeagueId, teamId, week, firstWeek, totalWeeks, qc]);
   const rosterNews = useQuery(breakingNewsQuery(30, sport));
   const watch = useQuery(leagueWatchlistQuery(activeLeagueId));
   const leagueRules = useQuery(leagueSettingsQuery(activeLeagueId));

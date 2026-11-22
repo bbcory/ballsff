@@ -282,8 +282,12 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
     leagueScoring(leagueId),
     gameStateByTeam(season, week).catch(() => new Map()),
     leagueUsesAppProjections(leagueId).catch(() => false),
-    ensureDvp(season, week).catch(() => null),
   ]);
+  // Defense-vs-position upkeep runs after the reply. It used to be awaited here, so whoever
+  // opened a week when it was due waited for a full two-season rebuild.
+  void import("./background.server").then(({ runInBackground }) => {
+    if (!runInBackground(() => ensureDvp(season, week))) void ensureDvp(season, week).catch(() => null);
+  }).catch(() => null);
   type Spot = NonNullable<typeof rosterSpots>[number] & { departed?: boolean };
   const spots: Spot[] = [...(rosterSpots ?? [])];
   if (opts?.seated) {
@@ -304,7 +308,7 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
   const ids = (spots ?? []).map((s) => s.player_id);
   // Our own projection engine, unless this league opted back to the feed.
   const [grades, appProj, { data: stats }, { data: projs }, { data: priorStats }] = await Promise.all([
-    getGradeTable(season, scoring, week),
+    import("./matchup-grade.server").then((m) => m.getGradeTableFast(season, scoring, week)),
     useApp && ids.length ? appProjections(season, week, scoring, ids).catch(() => new Map()) : Promise.resolve(new Map()),
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)

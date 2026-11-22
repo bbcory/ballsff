@@ -15,6 +15,7 @@ import { leagueTradesQuery, leagueTransactionsQuery } from "@/lib/engine-queries
 import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
 import { logAction } from "@/lib/activity";
 import type { TradeHubData } from "@/lib/trade-block-types";
+import { groupDeals } from "@/lib/trade-groups";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pending",
@@ -75,10 +76,12 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
   const maxValue = useMemo(() => Math.max(1, ...hub.players.map((p) => p.value)), [hub.players]);
 
   const all = trades.data?.trades ?? [];
-  const live = all.filter((t) => t.status === "pending" || t.status === "in_review");
-  const done = all.filter((t) => t.status !== "pending" && t.status !== "in_review").slice(0, 8);
   const needsMe = (t: TradeRow) => t.status === "pending" && t.parties.some((p) => p.teamId === myTeamId && !p.isProposer && !p.acceptedAt);
-  const ordered = [...live].sort((a, b) => Number(needsMe(b)) - Number(needsMe(a)));
+  // Sorted by what needs you (lib/trade-groups.ts): your answer, your ruling, waiting on them,
+  // in review, around the league, completed, then declined & cancelled (folded).
+  const groups = groupDeals(all, myTeamId, { isCommish, leagueVote: tradeWindow?.review === "league_vote" });
+  const openGroups = groups.filter((g) => g.key !== "done" && g.key !== "closed");
+  const openCount = openGroups.reduce((n, g) => n + g.deals.length, 0);
 
   async function refresh() {
     await Promise.all([
@@ -151,33 +154,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
     }
   }
 
-  return (
-    <div className="space-y-5">
-      {tradeWindow && (
-        <p className="rounded-xl border border-border bg-surface-2 px-3 py-2 text-[12px] text-muted-foreground">
-          {tradeWindow.deadlineWeek
-            ? tradeWindow.open
-              ? `Trading is open through Week ${tradeWindow.deadlineWeek}.`
-              : `The trade deadline passed in Week ${tradeWindow.deadlineWeek}.`
-            : "No trade deadline in this league."}
-          {tradeWindow.review === "commissioner" && " Accepted trades wait for commissioner approval."}
-          {tradeWindow.review === "league_vote" &&
-            ` Accepted trades sit in review for ${tradeWindow.reviewHours}h — ${tradeWindow.votesToVeto} vetoes overturn one.`}
-        </p>
-      )}
-
-      <section>
-        <h2 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          Open deals · {live.length}
-        </h2>
-        {live.length === 0 ? (
-          <div className="panel px-4 py-8 text-center">
-            <p className="text-sm text-muted-foreground">No open deals. Build one, or let the Trade Finder suggest a fit.</p>
-            {onNew && <Button size="sm" className="mt-3" onClick={onNew}>Build a trade</Button>}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {ordered.map((t) => {
+  const openCard = (t: TradeRow) => {
               const iSent = t.fromTeamId === myTeamId;
               const iReceived = needsMe(t);
               const inDeal = t.parties.some((p) => p.teamId === myTeamId);
@@ -242,26 +219,63 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
                   </div>
                 </TradeCard>
               );
-            })}
-          </div>
-        )}
-      </section>
+  };
 
+  return (
+    <div className="space-y-5">
+      {tradeWindow && (
+        <p className="rounded-xl border border-border bg-surface-2 px-3 py-2 text-[12px] text-muted-foreground">
+          {tradeWindow.deadlineWeek
+            ? tradeWindow.open
+              ? `Trading is open through Week ${tradeWindow.deadlineWeek}.`
+              : `The trade deadline passed in Week ${tradeWindow.deadlineWeek}.`
+            : "No trade deadline in this league."}
+          {tradeWindow.review === "commissioner" && " Accepted trades wait for commissioner approval."}
+          {tradeWindow.review === "league_vote" &&
+            ` Accepted trades sit in review for ${tradeWindow.reviewHours}h — ${tradeWindow.votesToVeto} vetoes overturn one.`}
+        </p>
+      )}
 
-      <section>
-        <h2 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          Recently settled
-        </h2>
-        {done.length === 0 ? (
-          <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No completed trades yet. Finished deals land here with their grades.</p>
-        ) : (
+      {openCount === 0 ? (
+        <div className="panel px-4 py-8 text-center">
+          <p className="text-sm text-muted-foreground">No open deals. Build one, or let the Trade Finder suggest a fit.</p>
+          {onNew && <Button size="sm" className="mt-3" onClick={onNew}>Build a trade</Button>}
+        </div>
+      ) : null}
+
+      {groups.map((g) => {
+        const urgent = g.key === "answer" || g.key === "ruling";
+        const head = (
+          <>
+            <span className={urgent ? "text-primary" : undefined}>{g.title} · {g.deals.length}</span>
+            <span className="ml-2 font-normal normal-case tracking-normal text-muted-foreground/80">{g.hint}</span>
+          </>
+        );
+        const cards = (
           <div className="space-y-3">
-            {done.map((t) => (
-              <TradeCard key={t.id} leagueId={leagueId} trade={t} teamName={teamName} teamAbbr={teamAbbr} byPlayer={byPlayer} maxValue={maxValue} />
-            ))}
+            {g.deals.map((t) => (g.key === "done" || g.key === "closed"
+              ? <TradeCard key={t.id} leagueId={leagueId} trade={t} teamName={teamName} teamAbbr={teamAbbr} byPlayer={byPlayer} maxValue={maxValue} />
+              : openCard(t)))}
           </div>
-        )}
-      </section>
+        );
+        // Declined and cancelled offers stay out of the way until asked for.
+        if (g.key === "closed") {
+          return (
+            <details key={g.key} className="group">
+              <summary className="mb-2 flex min-h-10 cursor-pointer list-none items-center text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+                <span className="mr-1.5 transition-transform group-open:rotate-90">›</span>{head}
+              </summary>
+              {cards}
+            </details>
+          );
+        }
+        return (
+          <section key={g.key}>
+            <h2 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{head}</h2>
+            {cards}
+          </section>
+        );
+      })}
 
       <section>
         <h2 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">

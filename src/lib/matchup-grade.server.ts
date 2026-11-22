@@ -496,6 +496,31 @@ export async function getGradeTable(season: number, scoring: ScoringRules = DEFA
   }
 }
 
+/**
+ * Grades for a screen that must not wait (My Team, matchups). Saved grades for the week are
+ * used when they exist. When they don't (a week nobody has opened yet), the build runs after
+ * the reply and this returns the newest saved earlier week instead: grades describe each
+ * defense through the last finished week, so they are the same numbers. Switching to next
+ * week on My Team used to wait for that whole build.
+ */
+export async function getGradeTableFast(season: number, scoring: ScoringRules = DEFAULT_SCORING, requestedWeek = 1): Promise<GradeTable> {
+  const key = scoringKey(scoring);
+  for (const [k, hit] of GRADE_CACHE) if (k.startsWith(`${season}|${requestedWeek}|`) && k.endsWith(`|${key}`) && Date.now() - hit.at < GRADE_TTL_MS) return hit.table;
+  const stored = await storedTable(season, requestedWeek, key).catch(() => null);
+  const { runInBackground } = await import("./background.server");
+  const later = () => { if (!runInBackground(() => getGradeTable(season, scoring, requestedWeek))) void getGradeTable(season, scoring, requestedWeek).catch(() => null); };
+  if (stored) {
+    if (stored.agedOut) later();
+    return stored.table;
+  }
+  later();
+  const db = await admin();
+  const { data } = await db.from("matchup_grade_snapshots").select("week").eq("season", season).eq("scoring_key", key).lt("week", requestedWeek).order("week", { ascending: false }).limit(1);
+  const prev = data?.[0]?.week;
+  const earlier = typeof prev === "number" ? await storedTable(season, prev, key).catch(() => null) : null;
+  return earlier?.table ?? tableFrom(new Map(), new Map());
+}
+
 async function buildGradeTable(
   season: number,
   scoring: ScoringRules,
