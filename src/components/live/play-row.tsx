@@ -388,10 +388,10 @@ const DOWN_TONES: Record<DownTone, string> = {
 };
 
 /** The down and distance, read before the play itself. */
-function DownPlate({ info, featured }: { info: DownInfo; featured: boolean }) {
+function DownPlate({ info, featured, small = false }: { info: DownInfo; featured: boolean; small?: boolean }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-baseline gap-1 rounded border px-1.5 py-1 text-[12px] font-bold uppercase leading-none tracking-wide tabular-nums ${DOWN_TONES[info.tone]} ${featured ? "text-[14px]" : ""}`}
+      className={`inline-flex shrink-0 items-baseline gap-1 rounded border font-bold ${small ? "px-1 py-0.5 text-[10px]" : "px-1.5 py-1 text-[12px]"} uppercase leading-none tracking-wide tabular-nums ${DOWN_TONES[info.tone]} ${featured ? "text-[14px]" : ""}`}
     >
       <span>{DOWN_WORD[info.down]}</span>
       <span className="font-semibold opacity-80">{`& ${info.distance}`}</span>
@@ -843,15 +843,15 @@ export const PlayRow = memo(function PlayRow({
         <span className="shrink-0 tabular-nums">{away} {play.awayScore}–{play.homeScore} {home}</span>
         <span aria-hidden>·</span>
         <span className="shrink-0 tabular-nums">{when}</span>
-        {downPlate ? <><span aria-hidden>·</span><DownPlate info={downPlate} featured={false} /></> : null}
+        {downPlate ? <><span aria-hidden>·</span><DownPlate info={downPlate} featured={false} small={compact} /></> : null}
         {pending ? <span className="inline-flex items-center gap-1 rounded bg-warning/15 px-1.5 py-0.5 text-warning"><Hourglass className="size-3" />In progress</span> : null}
         <span className="ml-auto" />
         {playScore >= 3 && !compact ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${arrive ? "big-play-badge" : ""}`} /> : null}
       </div>
-      <div className={`grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${big ? "px-3 py-3" : compact ? "px-2.5 py-2" : "px-2.5 py-2.5"}`}>
+      <div className={`relative grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${big ? "px-3 py-3" : compact ? "px-2.5 py-2" : "px-2.5 py-2.5"}`}>
         <Face sport={sport} play={returnTd ? { ...play, athleteId: returner?.id ?? "", athleteName: returner?.name ?? returnTd.returner, team: scoringTeam } : athletes[0]?.role === "penalty" ? { ...play, athleteId: athletes[0].id, athleteName: athletes[0].name, team: athletes[0].team } : play} teamLogo={logoFor(returnTd ? scoringTeam : athletes[0]?.role === "penalty" ? athletes[0].team : play.team)} cue={cue} featured={big} small={compact} />
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+          <div className={`flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 ${compact && !expanded ? "pr-14" : ""}`}>
             <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${compact ? "text-[15px]" : latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${arrive && playScore >= 7 ? "big-play-headline" : ""}`}>
               {shell
                 ? <span className="inline-block h-[0.9em] w-44 max-w-full animate-pulse rounded bg-muted align-middle" aria-label="Play in progress" />
@@ -924,8 +924,8 @@ export const PlayRow = memo(function PlayRow({
               </div>
             </div>
           ) : null}
-          <div className="mt-0.5 flex items-start gap-1">
-            <div className="min-w-0 flex-1 text-[11px] leading-4">
+          <div className={compact && !expanded ? "contents" : "mt-0.5 flex items-start gap-1"}>
+            <div className={compact && !expanded ? "hidden" : "min-w-0 flex-1 text-[11px] leading-4"}>
               {expanded ? (
                 <>
                   <p className="text-muted-foreground">{mainText}</p>
@@ -941,6 +941,7 @@ export const PlayRow = memo(function PlayRow({
                 <p className="line-clamp-2 break-words font-semibold text-foreground/85">{summary}</p>
               ) : null}
             </div>
+            <span className={compact && !expanded ? "absolute right-2 top-1.5 flex items-center gap-0.5" : "contents"}>
             {gameId && !shell && !pending ? (
               <ShareButton
                 size="sm"
@@ -978,6 +979,7 @@ export const PlayRow = memo(function PlayRow({
                 {expanded ? <ChevronUp /> : <ChevronDown />}
               </Button>
             ) : null}
+            </span>
           </div>
            {(!latest && expanded) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[9px] font-semibold uppercase text-muted-foreground">
@@ -1017,7 +1019,7 @@ export const PlayRow = memo(function PlayRow({
           ))}
         </div>
       ) : null}
-      {latest && !special && detailItems.length > 0 ? (
+      {(compact ? expanded : latest) && !special && detailItems.length > 0 ? (
         <div className={`grid border-t border-border/50 bg-surface-2/60 ${detailItems.length === 1 ? "grid-cols-1" : detailItems.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
           {detailItems.map((item, index) => (
             <div key={`${item.label}-${item.value}`} className={`min-w-0 px-2 py-1.5 text-center ${index > 0 ? "border-l border-border/50" : ""}`}>

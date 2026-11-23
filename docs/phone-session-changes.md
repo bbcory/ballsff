@@ -2120,3 +2120,8 @@ Plan: Claude doc "BB Sports — Fantasy Speed Plan". Cory's decisions: all six p
 - Phase 0 — stopwatch: `perf.server.ts` (server samples from sharedCopy: hit/stale 1 in 5 with weight, misses always), `perf-client.ts` + `components/tap-timer.tsx` (phone tap → fresh numbers on matchup, My Team, league scores, home), `perf.functions.ts` (reportTimings, speedReport admin-only), pure `perf-summary.ts` (+ tests/perf-summary.test.ts), Speed panel at the top of Site Admin → Health.
 - Known trade-offs: a commissioner's scoring/slot edit can take up to ~30 s per server to show in rebuilt copies; best-ball leagues re-seat during games, which bumps the version, so their copies rebuild more often (slower than other leagues, never wrong).
 - Checks: new pure tests pass under bun's runner; full suite + typecheck run in CI on push. Not timed on the live server or a phone by Claude — the Speed panel is how we'll know.
+
+## New live feed preview, round 3 (Nov 22, 2026 night)
+Cory (screenshot): lose the header box, let the header sit cleanly with a divider line; smaller icon row; more room for plays. Preview only:
+- PremiumHeader `compact`: no panel box, just a bottom divider line; team logos 30px (was 38), names 14px; extras icons lose their ring and shrink (28px tap, 15px icon); the thin field strip sits under a hairline.
+- Compact PlayRow: share + expand buttons move to the card's top-right corner instead of taking their own line; down & distance chip shrinks to the meta row's size; the Spot/Gain/Result strip on the latest play only shows inside the drop-down.

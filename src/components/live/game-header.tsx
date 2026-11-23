@@ -464,7 +464,8 @@ export function GameHeader({
 /* ------------------------------------------------------------------ */
 /* Premium header: the big scoreboard card from the premium design.   */
 
-function PremiumTeam({ team, game, align, date, timeouts, hasBall }: {
+function PremiumTeam({ team, game, align, date, timeouts, hasBall, compact = false }: {
+  compact?: boolean;
   team: GameHeaderSide;
   game: GameHeaderGame;
   align: "left" | "right";
@@ -474,9 +475,9 @@ function PremiumTeam({ team, game, align, date, timeouts, hasBall }: {
 }) {
   const body = (
     <div className={cn("flex min-w-0 items-center gap-2.5", align === "right" && "flex-row-reverse text-right")}>
-      <TeamTile team={team} size={38} />
+      <TeamTile team={team} size={compact ? 30 : 38} />
       <div className="min-w-0">
-        <p className="flex items-center gap-1 truncate text-[15px] font-bold leading-tight">
+        <p className={cn("flex items-center gap-1 truncate font-bold leading-tight", compact ? "text-[14px]" : "text-[15px]")}>
           {align === "right" && hasBall ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" /> : null}
           <span className="truncate">{team.rank != null ? <span className="mr-1 text-[11px] text-muted-foreground">#{team.rank}</span> : null}{shortName(team)}</span>
           {align === "left" && hasBall ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" /> : null}
@@ -551,10 +552,13 @@ function PremiumHeader({
       toast.success("Link copied");
     } catch { /* closed the share sheet */ }
   };
-  const icon = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2/60 text-muted-foreground active:bg-surface-2";
+  const icon = compact
+    // Preview: lighter, smaller extras (no ring), so the row reads as a caption.
+    ? "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2 [&_svg]:!size-[15px]"
+    : "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2/60 text-muted-foreground active:bg-surface-2";
 
   return (
-    <section className="panel z-20 overflow-hidden px-3 pb-2.5 pt-2">
+    <section className={compact ? "z-20 overflow-hidden border-b border-border/60 px-1 pb-1.5" : "panel z-20 overflow-hidden px-3 pb-2.5 pt-2"}>
       {/* One slim row for the extras (TV, viewers, follow, alerts, share, Stubs), so the score sits high and the feed starts right below. */}
       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <span className="min-w-0 flex-1 truncate">{[seasonTag, game.broadcast].filter(Boolean).join(" · ")}</span>
@@ -584,10 +588,10 @@ function PremiumHeader({
         ) : null}
       </div>
 
-      <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-        <PremiumTeam team={game.away} game={game} align="left" date={date} timeouts={live && football ? football.timeouts.away : null} hasBall={live && game.possession === game.away.code && Boolean(game.possession)} />
+      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2", compact ? "mt-0.5" : "mt-1.5")}>
+        <PremiumTeam team={game.away} game={game} align="left" date={date} timeouts={live && football ? football.timeouts.away : null} hasBall={live && game.possession === game.away.code && Boolean(game.possession)} compact={compact} />
         <div className="flex flex-col items-center">
-          <div className={cn("flex items-center gap-1.5 font-display leading-none tabular-nums", compact ? "text-[28px]" : "text-[38px]")}>
+          <div className={cn("flex items-center gap-1.5 font-display leading-none tabular-nums", compact ? "text-[30px]" : "text-[38px]")}>
             <span className={cn(!pre && !tie && homeWin && "text-muted-foreground")}><RollingNumber value={score(game.away)} /></span>
             <span className="text-[22px] text-muted-foreground">–</span>
             <span className={cn(!pre && !tie && !homeWin && "text-muted-foreground")}><RollingNumber value={score(game.home)} /></span>
@@ -597,12 +601,12 @@ function PremiumHeader({
             {status}
           </span>
         </div>
-        <PremiumTeam team={game.home} game={game} align="right" date={date} timeouts={live && football ? football.timeouts.home : null} hasBall={live && game.possession === game.home.code && Boolean(game.possession)} />
+        <PremiumTeam team={game.home} game={game} align="right" date={date} timeouts={live && football ? football.timeouts.home : null} hasBall={live && game.possession === game.home.code && Boolean(game.possession)} compact={compact} />
       </div>
 
       {compact && live && football ? (
         // Field position stays, as one thin strip (down, spot, drive, win %), not the big field.
-        <div className="-mx-3 -mb-2.5 mt-1.5 [&>div]:rounded-none [&>div]:bg-transparent [&>div]:px-3">
+        <div className="mt-1.5 border-t border-border/40 [&>div]:rounded-none [&>div]:bg-transparent [&>div]:px-0">
           <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} />
         </div>
       ) : live && football && (down || ballPct != null) ? (
