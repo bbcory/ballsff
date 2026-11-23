@@ -2786,6 +2786,63 @@ export type Database = {
           },
         ]
       }
+      fantasy_copies: {
+        Row: {
+          built_at: string
+          key: string
+          kind: string
+          league_id: string
+          live: boolean
+          payload: Json
+          player_ids: string[]
+          read_at: string
+          team_id: string | null
+          version: number
+          week: number | null
+        }
+        Insert: {
+          built_at?: string
+          key: string
+          kind: string
+          league_id: string
+          live?: boolean
+          payload: Json
+          player_ids?: string[]
+          read_at?: string
+          team_id?: string | null
+          version?: number
+          week?: number | null
+        }
+        Update: {
+          built_at?: string
+          key?: string
+          kind?: string
+          league_id?: string
+          live?: boolean
+          payload?: Json
+          player_ids?: string[]
+          read_at?: string
+          team_id?: string | null
+          version?: number
+          week?: number | null
+        }
+        Relationships: []
+      }
+      fantasy_live_signals: {
+        Row: {
+          at: string
+          league_id: string
+        }
+        Insert: {
+          at?: string
+          league_id: string
+        }
+        Update: {
+          at?: string
+          league_id?: string
+        }
+        Relationships: []
+      }
       fantasy_market_roster_cache: {
         Row: {
           fetched_at: string
@@ -4741,6 +4798,24 @@ export type Database = {
           snapshot_bank?: number
           user_ids?: string[]
           week_key?: string
+        }
+        Relationships: []
+      }
+      league_data_versions: {
+        Row: {
+          changed_at: string
+          league_id: string
+          version: number
+        }
+        Insert: {
+          changed_at?: string
+          league_id: string
+          version?: number
+        }
+        Update: {
+          changed_at?: string
+          league_id?: string
+          version?: number
         }
         Relationships: []
       }
@@ -8019,6 +8094,42 @@ export type Database = {
           ref?: string
           source?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      perf_samples: {
+        Row: {
+          at: string
+          build_ms: number | null
+          detail: Json | null
+          id: number
+          league_id: string | null
+          ms: number
+          path: string | null
+          screen: string
+          source: string
+        }
+        Insert: {
+          at?: string
+          build_ms?: number | null
+          detail?: Json | null
+          id?: number
+          league_id?: string | null
+          ms: number
+          path?: string | null
+          screen: string
+          source: string
+        }
+        Update: {
+          at?: string
+          build_ms?: number | null
+          detail?: Json | null
+          id?: number
+          league_id?: string | null
+          ms?: number
+          path?: string | null
+          screen?: string
+          source?: string
         }
         Relationships: []
       }
