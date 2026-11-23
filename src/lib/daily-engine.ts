@@ -160,3 +160,16 @@ export function playValue(sport: DailySport, p: { proj: number; gp: number; posi
   if (p.positions.includes("SP")) return p.proj * 0.2 * (gp / (gp + 6));
   return p.proj * 0.45 * (gp / (gp + 15));
 }
+
+
+/**
+ * Which saved lineup rows make up a day's lineup. A day already played that
+ * has its own saved lineup is a record: it counts exactly as saved, including
+ * players who have since been dropped or traded (their points that day still
+ * belong to this team, as on ESPN). Any other day carries the latest earlier
+ * lineup forward, limited to players still on the roster.
+ */
+export function savedDayRows<T extends { lineup_date: string; player_id: string }>(rows: T[], latest: string, day: string, rosterIds: Set<string>, past: boolean): T[] {
+  const record = past && latest === day;
+  return rows.filter((r) => r.lineup_date === latest && (record || rosterIds.has(r.player_id)));
+}

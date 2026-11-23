@@ -25,7 +25,7 @@ import { easternDayKey, shiftDate } from "./sports-config";
 import { AVG_GAMES_PER_WEEK, HOOPS_WIN, availabilityOf, bestLineup, cappedGames, countsAsStart, startsOverCap, positionLabel, positionRanks, projectLine, rosterStrength, seasonFactor, strengthScores, todayFactor, type Availability } from "./hoops-model";
 import { collegeTeamAssetId, currentSeason, espnBase, headshotFor, mapPositions as feedPositions, nextSeasonStart, parseSummary, probablesFrom, rosterAthletes, seasonAverages, seasonStartFloor } from "./daily-feeds.server";
 import { dvpGroup } from "./lab-daily";
-import { autoLineup, dayAdjusted, expandSlots, lineupLockMode, pickOwnerFor, playValue, rosterCap, scaleLine, teamForPick, weekDays, weekOf, type HoopsPlayer, type Lineup } from "./daily-engine";
+import { autoLineup, dayAdjusted, expandSlots, lineupLockMode, pickOwnerFor, playValue, rosterCap, savedDayRows, scaleLine, teamForPick, weekDays, weekOf, type HoopsPlayer, type Lineup } from "./daily-engine";
 // Re-exported so existing importers of hoops.server keep working.
 export { dayAdjusted, playValue, type HoopsPlayer };
 import { categoryOdds, matchupWinChance } from "./category-odds";
@@ -883,6 +883,14 @@ async function loadWeekShared(b: Bundle, days: string[], ros: Map<string, string
     paged<SavedLineupRow & { team_id: string }>((f, t) => b.conn.from("daily_lineups").select("team_id,lineup_date,slot,slot_index,player_id").eq("league_id", b.league.id).gte("lineup_date", shiftDate(days[0]!, -45)).lte("lineup_date", days[6]).order("lineup_date", { ascending: false }).range(f, t)),
     dayProjections(b.sport, b.conn, days.filter((d) => d >= today), ids),
   ]);
+  // Players who were in a lineup this week but are on no roster now (dropped, released):
+  // their games those days still count for the team that started them.
+  const rostered = new Set(ids);
+  const gone = [...new Set(lineupRows.filter((r) => r.lineup_date >= days[0]! && r.lineup_date <= days[6]! && !rostered.has(r.player_id)).map((r) => r.player_id))];
+  for (let i = 0; i < gone.length; i += 300) {
+    const { data } = await b.conn.from("fantasy_player_games").select("player_id,game_date,stats").eq("sport", b.sport).in("player_id", gone.slice(i, i + 300)).gte("game_date", days[0]).lte("game_date", days[6]);
+    lines.push(...((data ?? []) as typeof lines));
+  }
   const lineups = new Map<string, SavedLineupRow[]>();
   for (const r of lineupRows) (lineups.get(r.team_id) ?? lineups.set(r.team_id, []).get(r.team_id)!).push(r);
   return { lines, sched, lineups, dproj };
@@ -1130,7 +1138,13 @@ async function gamesOn(conn: Db, days: string[], sport: DailySport = "nba") {
 
 
 
-async function lineupFor(conn: Db, leagueId: string, teamId: string, day: string, slots: any, roster: HoopsPlayer[], playing: Set<string> | null, sport: DailySport = "nba", prefetched?: SavedLineupRow[]): Promise<{ lineup: Lineup; saved: boolean }> {
+/**
+ * opts.past: the day is over. Its own saved lineup counts as it was (savedDayRows) and empty
+ * starting spots are never filled after the fact (ESPN doesn't, and football only fills before
+ * kickoff). opts.canStillPlay: on today, only a bench player whose game hasn't started may fill
+ * an empty spot.
+ */
+async function lineupFor(conn: Db, leagueId: string, teamId: string, day: string, slots: any, roster: HoopsPlayer[], playing: Set<string> | null, sport: DailySport = "nba", prefetched?: SavedLineupRow[], opts?: { past?: boolean; canStillPlay?: (p: HoopsPlayer) => boolean }): Promise<{ lineup: Lineup; saved: boolean }> {
   const ELIG = FANTASY_SPORTS[sport].slotEligibility;
   // Prefetched rows (newest first) cover the week; only fall back to a read when none are on or before this day.
   const pre = prefetched?.filter((r) => r.lineup_date <= day) ?? [];
@@ -1146,7 +1160,8 @@ async function lineupFor(conn: Db, leagueId: string, teamId: string, day: string
   const latest = rows[0]?.lineup_date;
   const ids = new Set(roster.map((p) => p.id));
   if (!latest) return { lineup: autoLineup(slots, roster, playing, sport), saved: false };
-  const picked = rows.filter((r) => r.lineup_date === latest && ids.has(r.player_id));
+  const picked = savedDayRows(rows, latest, day, ids, Boolean(opts?.past));
+  const record = Boolean(opts?.past) && latest === day;
   const all = expandSlots(slots);
   const used = new Set<string>();
   const lineup: Lineup = all.map((s) => {
@@ -1154,9 +1169,9 @@ async function lineupFor(conn: Db, leagueId: string, teamId: string, day: string
     if (r) used.add(r.player_id);
     return { slot: s.slot, index: s.index, playerId: r?.player_id ?? null };
   });
-  // New pickups since then drop onto the bench.
+  // New pickups since then drop onto the bench (not onto a past day's own saved lineup: they weren't there).
   let extra = 0;
-  for (const p of roster) if (!used.has(p.id)) {
+  for (const p of record ? [] : roster) if (!used.has(p.id)) {
     const open = lineup.find((l) => l.slot === "BN" && !l.playerId);
     if (open) open.playerId = p.id;
     else lineup.push({ slot: "BN", index: 100 + extra++, playerId: p.id });
@@ -1168,11 +1183,11 @@ async function lineupFor(conn: Db, leagueId: string, teamId: string, day: string
   const empty = lineup
     .filter((l) => l.slot !== "BN" && l.slot !== "IR" && !l.playerId)
     .sort((a, b) => (ELIG[a.slot]?.length ?? 9) - (ELIG[b.slot]?.length ?? 9));
-  for (const e of empty) {
+  for (const e of opts?.past ? [] : empty) {
     const best = lineup
       .filter((l) => l.slot === "BN" && l.playerId && !starting.has(l.playerId))
       .map((l) => ({ l, p: byId.get(l.playerId!)! }))
-      .filter(({ p }) => p && canFill(sport, e.slot, p.positions) && !/^out/i.test(p.injury ?? "") && (!playing || playing.has(p.team ?? "")))
+      .filter(({ p }) => p && canFill(sport, e.slot, p.positions) && !/^out/i.test(p.injury ?? "") && (!playing || playing.has(p.team ?? "")) && (!opts?.canStillPlay || opts.canStillPlay(p)))
       .sort((a, b) => b.p.proj - a.p.proj)[0];
     if (!best) continue;
     e.playerId = best.p.id;
@@ -1189,11 +1204,12 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
   // One read per league and week, shared by every team computed in this request
   // (scoreboards, standings, knockout and roto compute every team's week).
   const shared = await weekShared(b, week, days, ros);
-  const mine = new Set(roster.map((p) => p.id));
+  const savedRows = shared.lineups.get(teamId) ?? [];
+  // Players in this team's lineups this week count even if they've left since (their games those days were for this team).
+  const mine = new Set([...roster.map((p) => p.id), ...savedRows.filter((r) => r.lineup_date >= days[0]! && r.lineup_date <= days[6]!).map((r) => r.player_id)]);
   const games = shared.lines.filter((x) => mine.has(x.player_id));
   const sched = shared.sched;
   const dproj = shared.dproj;
-  const savedRows = shared.lineups.get(teamId) ?? [];
   const lines: StatLine[] = [];
   let remaining = 0;
   let yetToPlay = 0;
@@ -1210,7 +1226,10 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
   let capped = 0;
   for (const d of days) {
     const playing = new Set([...(sched.get(d)?.keys() ?? [])]);
-    const set = await lineupFor(conn, b.league.id, teamId, d, b.slots, roster, playing, b.sport, savedRows);
+    const set = await lineupFor(conn, b.league.id, teamId, d, b.slots, roster, playing, b.sport, savedRows, {
+      past: d < today,
+      ...(d === today ? { canStillPlay: (p: HoopsPlayer) => (sched.get(d)?.get(p.team ?? "")?.state ?? "pre") === "pre" } : {}),
+    });
     let lineup: Lineup = set.lineup;
     if (b.bestBall) {
       // Best ball: the day's highest scorers start — real points once his game has a line,

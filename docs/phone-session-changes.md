@@ -2125,3 +2125,13 @@ Plan: Claude doc "BB Sports — Fantasy Speed Plan". Cory's decisions: all six p
 Cory (screenshot): lose the header box, let the header sit cleanly with a divider line; smaller icon row; more room for plays. Preview only:
 - PremiumHeader `compact`: no panel box, just a bottom divider line; team logos 30px (was 38), names 14px; extras icons lose their ring and shrink (28px tap, 15px icon); the thin field strip sits under a hairline.
 - Compact PlayRow: share + expand buttons move to the card's top-right corner instead of taking their own line; down & distance chip shrinks to the meta row's size; the Spot/Gain/Result strip on the latest play only shows inside the drop-down.
+## Basketball (daily sports) scoring: past days count as they were (Nov 22, 2026, night)
+Cory: in his ESPN-linked basketball league (Balls League) the app shows his week about 10 lower and his opponent's about 10 higher than ESPN.
+- Checked first: the league's scoring_json (0121 import) is ESPN's standard points scoring, and season_start 2026-10-19 (a Monday) gives Monday–Sunday weeks like ESPN. Neither is the cause. The ESPN link (espn-hoops-sync.server.ts) never copies ESPN's scoring rules, so a later custom change on ESPN would not carry over — not changed here.
+- Causes found in hoops.server.ts `teamWeek` / `lineupFor` / `loadWeekShared` (for days already played):
+  1. A day's saved (ESPN) lineup was filtered to the CURRENT roster, so a starter dropped or traded later that week vanished from earlier days with his points.
+  2. Empty starting spots were then auto-filled on past days with the best bench player who had a game that day, and his points counted. ESPN never does that, and football only fills before kickoff.
+  3. Stat lines were only loaded for players on a roster now, and only counted for the current roster.
+- Fix: pure `savedDayRows` (daily-engine.ts, tests/daily-saved-lineup.test.ts). A past day with its own saved lineup counts exactly as saved. No pickups are added to it, and past days never auto-fill. Today only fills an empty spot with a bench player whose game hasn't started (`canStillPlay`). Week lines also load for players in this week's lineups who are on no roster now, and count for the team that started them. Other callers of lineupFor are unchanged (no opts).
+- Applies to all daily-sport leagues (basketball, hockey, baseball, college). Closed weeks already saved in `hoops_team_weeks` keep their old totals (standings read them) — not recomputed; asked Cory.
+- Not checked against his live ESPN numbers (no access from here).
