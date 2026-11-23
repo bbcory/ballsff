@@ -761,6 +761,19 @@ export const teamWeek = createServerFn({ method: "POST" })
     return sharedCopy(await teamWeekCopy(data.leagueId, data.teamId, data.week));
   });
 
+/** "What you need to win": the remaining players' season games + league scoring, loaded when the strip opens. */
+export const winNeedDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; week: number; playerIds: string[] }) => ({
+    leagueId: String(d.leagueId),
+    week: Math.max(1, Math.min(22, Math.floor(Number(d.week) || 1))),
+    playerIds: (Array.isArray(d.playerIds) ? d.playerIds : []).map(String).slice(0, 12),
+  }))
+  .handler(async ({ data, context }) => {
+    await assertMemberFast(data.leagueId, context.userId);
+    return (await import("./win-need.server")).winNeedDetail(data.leagueId, data.week, data.playerIds);
+  });
+
 /**
  * My Team in one round trip: resolves the caller's team and the current week
  * on the server, then loads that week — no client-side waterfall.

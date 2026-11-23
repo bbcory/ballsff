@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "What you need to win: once games start, football matchups show how many points the trailing team needs and from whom. Tap it for each player's target, how often he's hit it this season and realistic stat lines that get there under your league's scoring | /scores",
   "Faster fantasy: matchups, My Team and league scores open with current numbers right away, and points update on open screens as soon as they come in, for football and the daily sports | /scores",
   "Live feed, clearer: touchdowns show how long the play was and get louder the longer it is, field goals get a smaller strip so they never look like a touchdown, interceptions and lost fumbles get a red banner of their own, and coming back to a game shows what you missed at once | /live",
   "Smarter back and switching: every section (Fantasy, Scores, Cards, Games, Lab, Status, Stubs) and bottom tab remembers the screen you had open, so you can flip to Scores and come back to the same trade. Back stays inside the section you are in, and an unsent trade offer is kept when you leave the screen | /",

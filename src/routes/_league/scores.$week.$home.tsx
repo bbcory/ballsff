@@ -22,6 +22,7 @@ import type { PlayerRow } from "@/lib/lineup.server";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { TeamLogo } from "@/components/league/identity";
 import { WinBar } from "@/components/league/win-bar";
+import { WinNeedStrip } from "@/components/league/win-need-strip";
 import { winChance } from "@/lib/win-probability";
 // The chart library only loads when someone opens the win history.
 const WinHistorySheet = lazy(() => import("@/components/league/win-history-sheet").then((m) => ({ default: m.WinHistorySheet })));
@@ -220,6 +221,8 @@ function MatchupDetail() {
     }
     return { live, left, done };
   };
+  // "What you need to win" is football-only for now (daily sports next).
+  const isFootball = (activeLeague?.sport ?? "nfl") === "nfl" && !activeLeague?.isPlayoff;
   const leftPlay = playing(leftStarters);
   const rightPlay = playing(rightStarters);
 
@@ -348,6 +351,18 @@ function MatchupDetail() {
                 themLabel={rightName}
                 onOpenHistory={() => setHistoryOpen(true)}
               />
+              {isFootball && activeLeagueId && (
+                <WinNeedStrip
+                  leagueId={activeLeagueId}
+                  week={week}
+                  left={leftStarters}
+                  right={rightStarters}
+                  leftName={leftName}
+                  rightName={rightName}
+                  leftIsMine={myTeamId !== null && myTeamId === (homeLeft ? home : awayId)}
+                  rightIsMine={myTeamId !== null && myTeamId === (homeLeft ? awayId : home)}
+                />
+              )}
               {historyOpen && (
                 <Suspense fallback={null}>
                   <WinHistorySheet
