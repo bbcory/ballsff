@@ -53,6 +53,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { AppTopBar } from "@/components/app-top-bar";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
+import { useFantasyLiveSignal } from "@/lib/live-realtime";
 import { SportTabs } from "@/components/league/sport-tabs";
 import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
@@ -404,6 +405,7 @@ function LeagueLayout() {
       <KnockoutGuideAuto />
       <DraftRevealAuto />
       <DraftTimePopup />
+      <FantasyLiveSignal />
 
 
       <LeagueMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} onSignOut={() => void signOut()} />
@@ -445,6 +447,13 @@ function LeagueLayout() {
     </PlayerSheetProvider>
     </>
   );
+}
+
+/** Open fantasy screens refresh the moment the server has fresh numbers for this league. */
+function FantasyLiveSignal() {
+  const { activeLeagueId } = useActiveLeague();
+  useFantasyLiveSignal(activeLeagueId);
+  return null;
 }
 
 /** After creating a league, the invite sheet opens once (see NewLeagueInvitePrompt). */

@@ -111,6 +111,20 @@ async function assertMember(leagueId: string, userId: string) {
   return data.role;
 }
 
+/**
+ * Membership check for the fantasy READ screens (team week, matchup, board,
+ * My Team): a yes is remembered for a minute per server, so a live screen that
+ * re-checks every few seconds doesn't repeat it. Anything that writes or needs
+ * the role keeps using assertMember.
+ */
+const memberMemo = new Map<string, number>();
+async function assertMemberFast(leagueId: string, userId: string) {
+  const key = `${leagueId}:${userId}`;
+  if (Date.now() - (memberMemo.get(key) ?? 0) < 60_000) return;
+  await assertMember(leagueId, userId);
+  memberMemo.set(key, Date.now());
+}
+
 /** Nobody scrolls past this many players; search reaches the rest. */
 const POOL_CAP = 800;
 
@@ -741,13 +755,10 @@ export const teamWeek = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; teamId: string; week: number }) => d)
   .handler(async ({ data, context }) => {
-    await assertMember(data.leagueId, context.userId);
-    if (isDailySport(await leagueSport(data.leagueId))) {
-      const h = await import("./hoops.server");
-      return h.getHoopsTeamWeek(data.leagueId, data.teamId, data.week);
-    }
-    const l = await lineups();
-    return l.getTeamWeek(data.leagueId, data.teamId, data.week);
+    await assertMemberFast(data.leagueId, context.userId);
+    // Shared ready-made copy (fantasy-copy.server.ts): football and daily sports alike.
+    const [{ sharedCopy }, { teamWeekCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
+    return sharedCopy(await teamWeekCopy(data.leagueId, data.teamId, data.week));
   });
 
 /**
@@ -775,9 +786,8 @@ export const myTeamOpen = createServerFn({ method: "POST" })
     }
     const teamId = (mine?.id as string | undefined) ?? null;
     if (!teamId) return { info, teamId: null, teamWeek: null };
-    const teamWeek = isDailySport(sport)
-      ? await (await import("./hoops.server")).getHoopsTeamWeek(data.leagueId, teamId, info.week)
-      : await (await lineups()).getTeamWeek(data.leagueId, teamId, info.week);
+    const [{ sharedCopy }, { teamWeekCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
+    const teamWeek = await sharedCopy(await teamWeekCopy(data.leagueId, teamId, info.week));
     return { info, teamId, teamWeek };
   });
 
@@ -811,61 +821,12 @@ export const weekScoreboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; week: number }) => d)
   .handler(async ({ data, context }) => {
-    await assertMember(data.leagueId, context.userId);
-    if (isDailySport(await leagueSport(data.leagueId))) {
-      const h = await import("./hoops.server");
-      const board = await h.getHoopsScoreboard(data.leagueId, data.week);
-      void (async () => {
-        const { recordWinHistory } = await import("./win-history.server");
-        await recordWinHistory(data.leagueId, data.week, board.games).catch(() => null);
-      })().catch(() => null);
-      return board;
-    }
-    const l = await lineups();
-    const { week: liveWeek } = await l.leagueNow(data.leagueId);
-    const isLive = data.week === liveWeek;
-    // The whole-league board is the heaviest build in the app. A copy shared by every
-    // viewer is kept for a few seconds (live week) or minutes (other weeks); an older
-    // copy is shown at once while a fresh one builds, and the page asks again shortly.
-    const key = `board:v1:${data.leagueId}:${data.week}`;
-    const freshMs = isLive ? 15_000 : 5 * 60_000;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const cache = supabaseAdmin as any;
-    const build = async () => {
-      const board = await l.getScoreboard(data.leagueId, data.week);
-      await cache.from("lab_cache").upsert({ key, payload: board, built_at: new Date().toISOString() }, { onConflict: "key" }).then(() => null, () => null);
-      // Only the week in progress needs snapshots and win-history readings.
-      if (isLive) {
-        const { recordWinHistory } = await import("./win-history.server");
-        await Promise.all([
-          l.snapshotWeekScores(data.leagueId, data.week, board).catch(() => null),
-          recordWinHistory(data.leagueId, data.week, board.games).catch(() => null),
-        ]);
-      }
-      return board;
-    };
-    type Board = Awaited<ReturnType<typeof l.getScoreboard>>;
-    const { data: hit } = await cache.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle().then((r: any) => r, () => ({ data: null }));
-    const age = hit?.built_at ? Date.now() - new Date(hit.built_at).getTime() : Infinity;
-    // Games in progress: the shared copy is only good for 5 s (it was 15 s, which was most of the delay on league Scores).
-    const fresh = isLive && (hit?.payload as { live?: boolean } | undefined)?.live ? 5_000 : freshMs;
-    if (hit?.payload && age < fresh) return { ...(hit.payload as Board), refreshing: false };
-    if (hit?.payload && age < 30 * 60_000) {
-      const { runInBackground } = await import("./background.server");
-      if (runInBackground(() => buildOnce(key, build))) return { ...(hit.payload as Board), refreshing: true };
-    }
-    return { ...(await buildOnce(key, build)), refreshing: false };
+    await assertMemberFast(data.leagueId, context.userId);
+    // The whole-league board is the heaviest build in the app: one shared copy per
+    // league and week (fantasy-copy.server.ts), shown at once while a newer one builds.
+    const [{ sharedCopy }, { boardCopy }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
+    return sharedCopy(await boardCopy(data.leagueId, data.week));
   });
-
-/** One build per board per server instance at a time. */
-const boardBuilds = new Map<string, Promise<any>>();
-function buildOnce<T>(key: string, build: () => Promise<T>): Promise<T> {
-  const cur = boardBuilds.get(key) as Promise<T> | undefined;
-  if (cur) return cur;
-  const p = build().finally(() => boardBuilds.delete(key));
-  boardBuilds.set(key, p);
-  return p;
-}
 
 /** Who a team plays this week — tiny, so the matchup screen can load both sides at once. */
 export const matchupOpponent = createServerFn({ method: "POST" })
@@ -887,13 +848,22 @@ export const myMatchup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; week?: number }) => d)
   .handler(async ({ data, context }) => {
-    await assertMember(data.leagueId, context.userId);
-    if (isDailySport(await leagueSport(data.leagueId))) {
-      const h = await import("./hoops.server");
-      return h.getHoopsMyMatchup(data.leagueId, context.userId, data.week);
+    await assertMemberFast(data.leagueId, context.userId);
+    const [{ sharedCopy }, { matchupCopy, leagueSportCached }] = await Promise.all([import("./fantasy-copy.server"), import("./fantasy-copy-builders.server")]);
+    const daily = isDailySport(await leagueSportCached(data.leagueId));
+    const teamId = daily
+      ? await (await import("./hoops.server")).hoopsMyTeamId(data.leagueId, context.userId)
+      : ((await (await import("./team-access.server")).myTeamInLeague<{ id: string }>(data.leagueId, context.userId, "id"))?.id ?? null);
+    // Shared copy per team; someone with no team in the league gets a direct build.
+    // Football keys "this week" by its number, so Tuesday's switchover never shows last week's copy.
+    if (teamId) {
+      const week = data.week ?? (daily ? null : (await (await lineups()).leagueNow(data.leagueId)).week);
+      return sharedCopy(await matchupCopy(data.leagueId, teamId, week));
     }
-    const l = await lineups();
-    return l.getMyMatchup(data.leagueId, context.userId, data.week);
+    const res = daily
+      ? await (await import("./hoops.server")).getHoopsTeamMatchup(data.leagueId, null, data.week)
+      : await (await lineups()).getTeamMatchup(data.leagueId, null, data.week);
+    return { ...res, refreshing: false };
   });
 
 

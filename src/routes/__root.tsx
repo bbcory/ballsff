@@ -15,7 +15,7 @@ import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth";
 import { ScreenCache } from "@/components/screen-cache";
-import { FantasyPulse } from "@/components/fantasy-pulse";
+import { FantasyPulse, PerfNavStamp } from "@/components/fantasy-pulse";
 import { MedianNative } from "@/components/median-native";
 import { ActivityTracker } from "@/lib/activity";
 import { AppError } from "@/components/app-error";
@@ -144,6 +144,7 @@ function RootComponent() {
       <ActiveLeagueProvider>
         <ScreenCache />
         <FantasyPulse />
+        <PerfNavStamp />
         <ProfileAppearance />
         <DesignMode />
         <MedianNative />

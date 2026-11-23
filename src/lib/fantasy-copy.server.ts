@@ -1,0 +1,169 @@
+/**
+ * Shared, ready-made copies of fantasy screens (docs/fantasy-speed-plan.md,
+ * Phases 1–3). Rules live in fantasy-copy.ts; the screen builders in
+ * fantasy-copy-builders.server.ts.
+ *
+ * Reading a screen costs two small lookups (the league's data version + the
+ * copy) instead of a full build. A copy from before a league change is never
+ * shown; an older one is shown at once while a new one builds after the reply,
+ * and the screen asks again shortly (`refreshing`). Every rebuild touches the
+ * league's live signal, so open screens refresh at once.
+ *
+ * Before migration 0275 is applied the tables don't exist: every read builds
+ * directly, as before.
+ */
+import { copyKey, decideCopy, storable, type CopyKind, type StoredCopy } from "./fantasy-copy";
+import { runInBackground } from "./background.server";
+import { recordPerf } from "./perf.server";
+
+export interface CopySpec<T> {
+  kind: CopyKind;
+  leagueId: string;
+  teamId?: string | null | undefined;
+  week?: number | null | undefined;
+  /** Name on the Speed panel. */
+  screen: string;
+  build: () => Promise<T>;
+  /** Players this answer shows, so a stat change rebuilds only the copies it touches. */
+  playerIds: (data: T) => Promise<string[]> | string[];
+}
+
+async function conn() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as any;
+}
+
+type Read = { version: number; copy: (StoredCopy & { readAt: number }) | null };
+
+/** null = the tables aren't there (or the lookup failed): build directly. */
+async function readState(key: string, leagueId: string): Promise<Read | null> {
+  const db = await conn();
+  const [v, c] = await Promise.all([
+    db.from("league_data_versions").select("version").eq("league_id", leagueId).maybeSingle(),
+    db.from("fantasy_copies").select("version, built_at, read_at, payload").eq("key", key).maybeSingle(),
+  ]);
+  if (v.error || c.error) return null;
+  return {
+    version: Number(v.data?.version ?? 0),
+    copy: c.data
+      ? { version: Number(c.data.version), builtAt: Date.parse(c.data.built_at), readAt: Date.parse(c.data.read_at), data: c.data.payload }
+      : null,
+  };
+}
+
+async function currentVersion(leagueId: string): Promise<number | null> {
+  const db = await conn();
+  const { data, error } = await db.from("league_data_versions").select("version").eq("league_id", leagueId).maybeSingle();
+  return error ? null : Number(data?.version ?? 0);
+}
+
+/* ---------- live signal (Phase 3) ---------- */
+
+const SIGNAL_GAP_MS = 1_000;
+const lastSignal = new Map<string, number>();
+
+/** Tell open screens in this league that fresh copies are ready (at most once a second per server). */
+export async function signalLeague(leagueId: string) {
+  const now = Date.now();
+  if (now - (lastSignal.get(leagueId) ?? 0) < SIGNAL_GAP_MS) return;
+  lastSignal.set(leagueId, now);
+  const db = await conn();
+  await db.from("fantasy_live_signals").upsert({ league_id: leagueId, at: new Date(now).toISOString() }, { onConflict: "league_id" }).then(() => null, () => null);
+}
+
+/* ---------- builds ---------- */
+
+const builds = new Map<string, Promise<unknown>>();
+
+/** Build one copy and store it. One build per key per server at a time. */
+export function rebuildCopy<T>(spec: CopySpec<T>, opts: { fromRead: boolean }): Promise<T> {
+  const key = copyKey(spec.kind, spec.leagueId, spec.teamId, spec.week);
+  const running = builds.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const job = (async () => {
+    // The version is read BEFORE building: a change that lands mid-build leaves
+    // this copy tagged older, so the next read builds again.
+    const version = await currentVersion(spec.leagueId).catch(() => null);
+    const data = await spec.build();
+    if (version !== null) {
+      const clean = storable(data);
+      const ids = await Promise.resolve(spec.playerIds(clean)).catch(() => [] as string[]);
+      const now = new Date().toISOString();
+      const db = await conn();
+      await db
+        .from("fantasy_copies")
+        .upsert(
+          {
+            key,
+            league_id: spec.leagueId,
+            kind: spec.kind,
+            team_id: spec.teamId ?? null,
+            week: spec.week ?? null,
+            version,
+            built_at: now,
+            ...(opts.fromRead ? { read_at: now } : {}),
+            live: Boolean((clean as { live?: unknown } | null)?.live),
+            player_ids: ids,
+            payload: clean,
+          },
+          { onConflict: "key" },
+        )
+        .then(() => null, () => null);
+      void signalLeague(spec.leagueId).catch(() => null);
+    }
+    return data;
+  })().finally(() => builds.delete(key));
+  builds.set(key, job);
+  return job;
+}
+
+/* ---------- reads ---------- */
+
+/** "Opened within the day" (prebuild scope) is the copy's read time; refresh it at most once a minute. */
+const READ_TOUCH_MS = 60_000;
+
+function touchRead(key: string, readAt: number) {
+  if (Date.now() - readAt < READ_TOUCH_MS) return;
+  const run = async () => {
+    const db = await conn();
+    await db.from("fantasy_copies").update({ read_at: new Date().toISOString() }).eq("key", key).then(() => null, () => null);
+  };
+  if (!runInBackground(run)) void run().catch(() => null);
+}
+
+/**
+ * The screen's answer from its shared copy. `refreshing: true` means an older
+ * copy was shown while a new one builds; screens ask again in a couple of seconds.
+ */
+export async function sharedCopy<T>(spec: CopySpec<T>): Promise<T & { refreshing: boolean }> {
+  const t0 = Date.now();
+  const key = copyKey(spec.kind, spec.leagueId, spec.teamId, spec.week);
+  const state = await readState(key, spec.leagueId).catch(() => null);
+  if (!state) {
+    const data = await spec.build();
+    recordPerf({ source: "server", screen: spec.screen, path: "nocache", ms: Date.now() - t0, buildMs: Date.now() - t0, leagueId: spec.leagueId });
+    return { ...(data as object), refreshing: false } as T & { refreshing: boolean };
+  }
+  const decision = decideCopy(state.copy, state.version, Date.now());
+  if (decision !== "miss" && state.copy) {
+    touchRead(key, state.copy.readAt);
+    let refreshing = false;
+    if (decision === "stale") {
+      // Show it now; build the new one after the reply. A server that can't work
+      // after replying builds now instead, so the copy never goes stale for good.
+      if (runInBackground(() => rebuildCopy(spec, { fromRead: false }))) refreshing = true;
+      else {
+        const tb = Date.now();
+        const data = await rebuildCopy(spec, { fromRead: true });
+        recordPerf({ source: "server", screen: spec.screen, path: "miss", ms: Date.now() - t0, buildMs: Date.now() - tb, leagueId: spec.leagueId });
+        return { ...(data as object), refreshing: false } as T & { refreshing: boolean };
+      }
+    }
+    recordPerf({ source: "server", screen: spec.screen, path: decision, ms: Date.now() - t0, leagueId: spec.leagueId });
+    return { ...(state.copy.data as object), refreshing } as T & { refreshing: boolean };
+  }
+  const tb = Date.now();
+  const data = await rebuildCopy(spec, { fromRead: true });
+  recordPerf({ source: "server", screen: spec.screen, path: "miss", ms: Date.now() - t0, buildMs: Date.now() - tb, leagueId: spec.leagueId });
+  return { ...(data as object), refreshing: false } as T & { refreshing: boolean };
+}

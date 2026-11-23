@@ -52,6 +52,8 @@ export async function rescoreSeasonAgainstEspn(leagueId: string) {
   await snapshotWeekScores(leagueId, now).catch(() => null);
   // Standings and anything cached off the old scores.
   await db.from("lab_cache").delete().like("key", `board:v1:${leagueId}:%`).then(() => null, () => null);
+  // Shared fantasy screen copies (fantasy-copy.server.ts) built from the old scores.
+  await (db as any).from("fantasy_copies").delete().eq("league_id", leagueId).then(() => null, () => null);
   try { const { forgetPlayerPool } = await import("./engine.server"); forgetPlayerPool(leagueId); } catch { /* cache only */ }
 
   const result = { checkedAt: new Date().toISOString(), scoring, weeks };

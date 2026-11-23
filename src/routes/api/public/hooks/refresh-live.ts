@@ -48,7 +48,10 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
               syncLivePlays(state.season, week).catch(() => null),
               syncLiveFantasyStats(state.season, week).catch(() => null),
             ]);
-            fantasy = f;
+            fantasy = f && typeof f === "object" ? { ...(f as object), changed: undefined } : f;
+            // Rebuild the shared fantasy copies showing players whose stats just changed.
+            const changed = (f as { changed?: string[] } | null)?.changed;
+            if (changed?.length) (await import("@/lib/fantasy-pulse.server")).afterScheduledPull(changed);
           }
 
           return { season: state.season, week, games, live, fantasy };

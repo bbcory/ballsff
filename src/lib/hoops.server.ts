@@ -1497,13 +1497,22 @@ export async function getHoopsTeamTotals(leagueId: string, week: number) {
 }
 
 export async function getHoopsMyMatchup(leagueId: string, userId: string, weekArg?: number) {
-  const info = await getHoopsWeekInfo(leagueId);
-  const week = Math.min(weekArg ?? info.week, info.weeks);
+  return getHoopsTeamMatchup(leagueId, await hoopsMyTeamId(leagueId, userId), weekArg);
+}
+
+/** The caller's team in a daily-sports league (owner or co-manager). */
+export async function hoopsMyTeamId(leagueId: string, userId: string): Promise<string | null> {
   const mineIds = new Set(await (await import("./team-access.server")).managedTeamIds(userId, leagueId));
   const { data: teamRows } = await (await db()).from("teams_v2").select("id").eq("league_id", leagueId);
-  const myId = ((teamRows ?? []) as { id: string }[]).find((t) => mineIds.has(t.id))?.id;
-  const board = await getHoopsScoreboard(leagueId, week, myId);
-  const myTeam = board.teams.find((team) => mineIds.has(team.id)) ?? null;
+  return ((teamRows ?? []) as { id: string }[]).find((t) => mineIds.has(t.id))?.id ?? null;
+}
+
+/** The home-screen matchup for one team (shared copies key on the team). */
+export async function getHoopsTeamMatchup(leagueId: string, myId: string | null, weekArg?: number) {
+  const info = await getHoopsWeekInfo(leagueId);
+  const week = Math.min(weekArg ?? info.week, info.weeks);
+  const board = await getHoopsScoreboard(leagueId, week, myId ?? undefined);
+  const myTeam = myId ? board.teams.find((team) => team.id === myId) ?? null : null;
   return { ...info, week, live: board.live, liveStale: false, liveSyncedAt: null, myTeamId: myTeam?.id ?? null, game: myTeam ? board.games.find((game) => game.home.id === myTeam.id || game.away.id === myTeam.id) ?? null : null };
 }
 

@@ -9,6 +9,7 @@ import { adminDataHealthQuery, adminHealthQuery, adminModelHealthQuery, nflRollo
 import { AdminShell, timeAgo } from "@/components/admin/admin-shell";
 import { LoadingLine } from "@/components/loading";
 import { supabase } from "@/integrations/supabase/client";
+import { speedReport } from "@/lib/perf.functions";
 
 export const Route = createFileRoute("/_league/admin_/health")({
   head: () => ({
@@ -30,6 +31,8 @@ function HealthPage() {
   const dh = useQuery({ ...adminDataHealthQuery, enabled: ready && isSiteAdmin });
   const ro = useQuery({ ...nflRolloverQuery, enabled: ready && isSiteAdmin });
   const mh = useQuery({ ...adminModelHealthQuery, enabled: ready && isSiteAdmin });
+  // Stopwatch (docs/fantasy-speed-plan.md, Phase 0): last 24 h by screen.
+  const speed = useQuery({ queryKey: ["admin", "speed"], queryFn: () => speedReport(), enabled: ready && isSiteAdmin, refetchInterval: 60_000 });
   // Nightly check that My Team and the Lab show the same projections (cleanup-nightly → projection_check).
   const pc = useQuery({
     queryKey: ["admin", "projection-check"],
@@ -53,6 +56,32 @@ function HealthPage() {
     <AdminShell title="Health" description="Is everything updating like it should?">
       {error && <p className="text-sm text-destructive">{error.message}</p>}
       {isLoading && <LoadingLine className="text-sm text-muted-foreground">Loading…</LoadingLine>}
+      <section className="panel divide-y divide-border">
+        <p className="px-3 py-2 text-sm font-bold">Speed <span className="font-normal text-muted-foreground">· last 24 hours</span></p>
+        {speed.isLoading && <p className="px-3 py-2 text-xs text-muted-foreground">Loading…</p>}
+        {speed.error && <p className="px-3 py-2 text-xs text-destructive">{(speed.error as Error).message}</p>}
+        {speed.data && !speed.data.ready && <p className="px-3 py-2 text-xs text-muted-foreground">Waiting on the database update (Publish in Lovable).</p>}
+        {speed.data?.ready && speed.data.rows.length === 0 && <p className="px-3 py-2 text-xs text-muted-foreground">No timings yet. They start with the next fantasy screen opened.</p>}
+        {speed.data?.ready && speed.data.rows.length > 0 && (
+          <>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 px-3 py-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
+              <span>Screen</span><span className="text-right">Typical</span><span className="text-right">Slow end</span><span className="text-right">Count</span>
+            </div>
+            {speed.data.rows.map((r) => (
+              <div key={`${r.source}:${r.screen}`} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 px-3 py-2 text-xs">
+                <span className="min-w-0 truncate">
+                  {r.source === "phone" ? "Phone · tap to numbers · " : "Server · "}{r.screen}
+                  {r.instantShare !== null && <span className="text-muted-foreground"> · {Math.round(r.instantShare * 100)}% ready copy{r.buildP50 !== null ? ` · build ${(r.buildP50 / 1000).toFixed(1)}s` : ""}</span>}
+                </span>
+                <span className="text-right tabular-nums">{(r.p50 / 1000).toFixed(2)}s</span>
+                <span className="text-right tabular-nums text-muted-foreground">{(r.p90 / 1000).toFixed(2)}s</span>
+                <span className="text-right tabular-nums text-muted-foreground">{r.samples}</span>
+              </div>
+            ))}
+          </>
+        )}
+      </section>
+
       {data && (
         <>
           <section className="panel divide-y divide-border">

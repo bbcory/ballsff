@@ -147,6 +147,8 @@ export const weekInfoQuery = (leagueId: string | null) =>
  * Otherwise every 2 min.
  */
 const livePoll = (data: { live?: boolean; gameWindow?: boolean } | undefined) => (data?.live ? 6_000 : data?.gameWindow ? 20_000 : 120_000);
+/** A shared copy came back while a newer one builds (fantasy-copy.server.ts): ask again shortly. */
+const copyPoll = (data: { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined) => (data?.refreshing ? 2_500 : livePoll(data));
 
 
 /**
@@ -176,7 +178,7 @@ export const teamWeekQuery = (leagueId: string | null, teamId: string | null, we
     enabled: Boolean(leagueId && teamId && week),
     staleTime: 5_000,
     refetchOnWindowFocus: true,
-    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean; gameWindow?: boolean } | undefined),
+    refetchInterval: (q) => copyPoll(q.state.data as { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined),
   });
 
 export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
@@ -189,7 +191,7 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     placeholderData: sameLeaguePlaceholder,
     refetchOnWindowFocus: true,
     // A saved copy came back while a fresh one builds: ask again shortly.
-    refetchInterval: (q) => ((q.state.data as { refreshing?: boolean } | undefined)?.refreshing ? 2_500 : livePoll(q.state.data as { live?: boolean; gameWindow?: boolean } | undefined)),
+    refetchInterval: (q) => copyPoll(q.state.data as { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined),
   });
 
 /** A team's opponent for a week (tiny lookup; the matchup screen loads both sides with it). */
@@ -221,7 +223,7 @@ export const myMatchupQuery = (leagueId: string | null) =>
     placeholderData: (prev: MyMatchup | undefined, prevQuery) =>
       sameLeaguePlaceholder(prev, prevQuery) ?? lastMatchup<MyMatchup>(leagueId),
     refetchOnWindowFocus: true,
-    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean; gameWindow?: boolean } | undefined),
+    refetchInterval: (q) => copyPoll(q.state.data as { live?: boolean; gameWindow?: boolean; refreshing?: boolean } | undefined),
   });
 
 

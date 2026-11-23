@@ -1,6 +1,10 @@
 import { useEffect } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 
 import { useAuth } from "@/lib/auth";
+import { storedActiveLeagueId } from "@/lib/my-team-cache";
+import { markNavigation } from "@/lib/perf-client";
 
 /** While NFL games are on: one ping this often from a visible app. */
 const LIVE_MS = 8_000;
@@ -9,17 +13,45 @@ const IDLE_MS = 5 * 60_000;
 const ERROR_MS = 60_000;
 
 /**
+ * Keep your current league's matchup and both teams' weeks loaded on the phone
+ * (docs/fantasy-speed-plan.md, Phase 5), so opening "my matchup" from any
+ * screen shows current numbers at once. They come from shared copies, so this
+ * is cheap for the server.
+ */
+async function warmMyMatchup(qc: QueryClient) {
+  const leagueId = storedActiveLeagueId();
+  if (!leagueId) return;
+  const { myMatchupQuery, teamWeekQuery } = await import("@/lib/engine-queries");
+  const mm = await qc.fetchQuery({ ...myMatchupQuery(leagueId), staleTime: 5_000 }).catch(() => null);
+  const game = (mm as { game?: { home?: { id?: string }; away?: { id?: string } } | null; week?: number } | null)?.game;
+  const week = (mm as { week?: number } | null)?.week;
+  if (!game || !week) return;
+  for (const id of [game.home?.id, game.away?.id]) {
+    if (id) void qc.prefetchQuery({ ...teamWeekQuery(leagueId, id, week), staleTime: 5_000 });
+  }
+}
+
+/**
  * Mounted once for the whole app. While signed in and the app is on screen,
  * pings the server so live fantasy points keep updating in storage for
- * everyone (fantasy-pulse.server.ts). Nothing on screen changes; it only
- * means fantasy screens find fresh numbers waiting when they open.
+ * everyone (fantasy-pulse.server.ts), and keeps your own matchup loaded.
+ * Nothing on screen changes; fantasy screens just find fresh numbers waiting.
  */
+/** Stamps each navigation for the phone stopwatch (perf-client.ts). */
+export function PerfNavStamp() {
+  const router = useRouter();
+  useEffect(() => router.subscribe("onBeforeNavigate", () => markNavigation()), [router]);
+  return null;
+}
+
 export function FantasyPulse() {
   const { ready, user } = useAuth();
+  const qc = useQueryClient();
   const signedIn = ready && Boolean(user);
   useEffect(() => {
     if (!signedIn) return;
     let stopped = false;
+    let first = true;
     let timer: number | undefined;
     const schedule = (ms: number) => {
       if (stopped) return;
@@ -32,6 +64,8 @@ export function FantasyPulse() {
       try {
         const { pulseFantasy } = await import("@/lib/fantasy-pulse.functions");
         const res = await pulseFantasy();
+        if (res?.active || first) void warmMyMatchup(qc).catch(() => null);
+        first = false;
         schedule(res?.active ? LIVE_MS : IDLE_MS);
       } catch {
         schedule(ERROR_MS);
@@ -48,6 +82,6 @@ export function FantasyPulse() {
       if (timer !== undefined) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [signedIn]);
+  }, [signedIn, qc]);
   return null;
 }

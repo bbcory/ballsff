@@ -179,3 +179,35 @@ export function useLiveBoardRealtime(enabled: boolean) {
     };
   }, [enabled, queryClient]);
 }
+
+/**
+ * Fantasy screens: when the server finishes new shared copies for this league
+ * (fantasy-copy.server.ts → fantasy_live_signals), the open fantasy screens
+ * re-read them at once instead of waiting for the next re-check. Bursts are
+ * folded into one refresh. Polling stays as the fallback.
+ */
+export function useFantasyLiveSignal(leagueId: string | null | undefined) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!leagueId) return;
+    let timer: number | undefined;
+    const refresh = () => {
+      if (timer !== undefined) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        if (document.visibilityState !== "visible") return;
+        for (const k of ["teamweek", "my-matchup", "scoreboard"] as const) {
+          void queryClient.invalidateQueries({ queryKey: ["engine", k, leagueId] });
+        }
+      }, 1_500);
+    };
+    const channel = supabase
+      .channel(`fantasy-live-${leagueId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "fantasy_live_signals", filter: `league_id=eq.${leagueId}` }, refresh)
+      .subscribe();
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [leagueId, queryClient]);
+}

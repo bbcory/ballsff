@@ -53,7 +53,59 @@ export function startingSlots(slots: SlotDef[]) {
   return slots.filter((s) => s.slot !== "BN" && s.slot !== "IR");
 }
 
-async function leagueSlots(leagueId: string): Promise<SlotDef[]> {
+/**
+ * League settings and past weeks' stats barely change during a game, but every
+ * screen build read them again (docs/fantasy-speed-plan.md, Phase 4). Cached
+ * per server: settings 30 s (a commissioner's edit shows within that), past
+ * weeks' stats 10 min (they only change with the nightly corrections).
+ */
+const SETTINGS_TTL_MS = 30_000;
+const slotsMemo = new Map<string, { at: number; value: Promise<SlotDef[]> }>();
+const scoringMemo = new Map<string, { at: number; value: Promise<ScoringRules> }>();
+function cachedFor<T>(store: Map<string, { at: number; value: Promise<T> }>, key: string, ttl: number, load: () => Promise<T>): Promise<T> {
+  const hit = store.get(key);
+  if (hit && Date.now() - hit.at < ttl) return hit.value;
+  const value = load();
+  value.catch(() => store.delete(key));
+  store.set(key, { at: Date.now(), value });
+  if (store.size > 500) store.delete(store.keys().next().value!);
+  return value;
+}
+
+type PriorRow = { player_id: string; week: number; stats_json: unknown };
+const PRIOR_TTL_MS = 10 * 60_000;
+const priorMemo = new Map<string, { at: number; rows: Map<string, PriorRow[]> }>();
+/** Every earlier week's stat lines for these players this season, cached per player. */
+async function priorStatRows(season: number, week: number, ids: string[]): Promise<PriorRow[]> {
+  if (!ids.length || week <= 1) return [];
+  const key = `${season}:${week}`;
+  let entry = priorMemo.get(key);
+  if (!entry || Date.now() - entry.at > PRIOR_TTL_MS) {
+    entry = { at: Date.now(), rows: new Map() };
+    priorMemo.set(key, entry);
+    if (priorMemo.size > 8) priorMemo.delete(priorMemo.keys().next().value!);
+  }
+  const missing = ids.filter((id) => !entry!.rows.has(id));
+  if (missing.length) {
+    const db = await admin();
+    const fetched: PriorRow[] = [];
+    for (let i = 0; i < missing.length; i += 300) {
+      const { data, error } = await db.from("player_stats").select("player_id, week, stats_json").eq("season", season).lt("week", week).in("player_id", missing.slice(i, i + 300));
+      // A failed lookup only loses the backup projection, as before; nothing is cached from it.
+      if (error) return ids.flatMap((id) => entry!.rows.get(id) ?? []).concat(fetched);
+      fetched.push(...((data ?? []) as PriorRow[]));
+    }
+    for (const id of missing) entry.rows.set(id, []);
+    for (const r of fetched) entry.rows.get(r.player_id)?.push(r);
+  }
+  return ids.flatMap((id) => entry!.rows.get(id) ?? []);
+}
+
+function leagueSlots(leagueId: string): Promise<SlotDef[]> {
+  return cachedFor(slotsMemo, leagueId, SETTINGS_TTL_MS, () => loadLeagueSlots(leagueId));
+}
+
+async function loadLeagueSlots(leagueId: string): Promise<SlotDef[]> {
   const db = await admin();
   const { data } = await db.from("league_settings").select("roster_slots_json, schedule_json").eq("league_id", leagueId).maybeSingle();
   const raw = data?.roster_slots_json as SlotDef[] | null;
@@ -241,7 +293,11 @@ export interface PlayerRow {
 
 
 /** Scoring rules for a league, falling back to the defaults. */
-async function leagueScoring(leagueId: string): Promise<ScoringRules> {
+function leagueScoring(leagueId: string): Promise<ScoringRules> {
+  return cachedFor(scoringMemo, leagueId, SETTINGS_TTL_MS, () => loadLeagueScoring(leagueId));
+}
+
+async function loadLeagueScoring(leagueId: string): Promise<ScoringRules> {
   const db = await admin();
   const { data } = await db.from("league_settings").select("scoring_json").eq("league_id", leagueId).maybeSingle();
   const raw = (data?.scoring_json ?? {}) as Partial<ScoringRules>;
@@ -321,9 +377,7 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
           .eq("week", week)
           .in("player_id", ids)
       : Promise.resolve({ data: [] as { player_id: string; stats_json: unknown; updated_at: string }[] }),
-    ids.length && week > 1
-      ? db.from("player_stats").select("player_id, week, stats_json").eq("season", season).lt("week", week).in("player_id", ids)
-      : Promise.resolve({ data: [] as { player_id: string; week: number; stats_json: unknown }[] }),
+    priorStatRows(season, week, ids).then((data) => ({ data })),
   ]);
   const allPlayers = (spots ?? []).flatMap((s) => (s.nfl_players ? [s.nfl_players] : []));
 
@@ -1255,12 +1309,18 @@ export async function getScoreboard(leagueId: string, week: number) {
  * instead of the whole league board, so it only has to price two rosters.
  */
 export async function getMyMatchup(leagueId: string, userId: string, weekArg?: number) {
+  const myTeam = await (await import("./team-access.server")).myTeamInLeague<{ id: string }>(leagueId, userId, "id");
+  return getTeamMatchup(leagueId, myTeam?.id ?? null, weekArg);
+}
+
+/** The home-screen matchup for one team (getMyMatchup resolves the team; shared copies key on it). */
+export async function getTeamMatchup(leagueId: string, myTeamId: string | null, weekArg?: number) {
   const db = await admin();
   const { season, week: nowWeek } = await leagueNow(leagueId);
   const weeks = await leagueWeeks(leagueId);
   const week = Math.min(weekArg ?? nowWeek, weeks);
 
-  const myTeam = await (await import("./team-access.server")).myTeamInLeague<{ id: string }>(leagueId, userId, "id");
+  const myTeam = myTeamId ? { id: myTeamId } : null;
 
   const live = await ensureWeekData(season, week);
   const base = {

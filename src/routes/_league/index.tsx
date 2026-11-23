@@ -1,3 +1,4 @@
+import { TapTimer } from "@/components/tap-timer";
 import { KnockoutHomeCard } from "@/components/league/knockout-panels";
 import { RivalryOfWeekStrip } from "@/components/league/series-record";
 import { PackReadyStrip } from "@/components/cards/pack-ready-strip";
@@ -114,6 +115,7 @@ function FootballDashboard() {
     <div className="desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(0,400px)] desk:items-start desk:gap-5">
       <div className="min-w-0">
       {/* Your matchup leads. Promos and shortcuts come after it, never above it. */}
+      <TapTimer screen="home" options={myMatchupQuery(activeLeagueId)} leagueId={activeLeagueId} />
       <PinnedNote />
       <OffseasonCard />
       <KnockoutHomeCard />

@@ -1,3 +1,4 @@
+import { useTapTiming } from "@/lib/perf-client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -82,6 +83,7 @@ function ScoresPage() {
   }, [info.data, week]);
 
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
+  useTapTiming("league scores", board.isPlaceholderData ? undefined : board.dataUpdatedAt, activeLeagueId);
   const standings = useQuery(standingsQuery(activeLeagueId));
   useEffect(() => {
     if (info.data && activeLeagueId) rememberQuery(weekInfoQuery(activeLeagueId).queryKey, info.data);

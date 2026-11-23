@@ -408,7 +408,7 @@ async function run(season: number, week: number) {
     .eq("season", season)
     .eq("week", week)
     .or(`status.eq.in,and(status.eq.post,updated_at.gte.${recent})`);
-  if (!games?.length) return { games: 0, written: 0 };
+  if (!games?.length) return { games: 0, written: 0, changed: [] as string[] };
 
   // All live games at once — one slow game no longer delays the rest.
   const counts = await Promise.all(
@@ -419,11 +419,13 @@ async function run(season: number, week: number) {
         const parsed = boxToFantasyStats(json);
         return await writeLive(db, season, week, parsed);
       } catch {
-        return 0; /* one bad game shouldn't block the others */
+        return [] as string[]; /* one bad game shouldn't block the others */
       }
     }),
   );
-  return { games: games.length, written: counts.reduce((a, b) => a + b, 0) };
+  // Players whose stats changed: their shared screen copies get rebuilt (fantasy-prebuild.server.ts).
+  const changed = counts.flat();
+  return { games: games.length, written: changed.length, changed };
 }
 
 async function writeLive(
@@ -455,7 +457,7 @@ async function writeLive(
     if (id) lines.set(id, s);
   }
   const ids = [...lines.keys()];
-  if (!ids.length) return 0;
+  if (!ids.length) return [] as string[];
 
   // Never overwrite a finished game's official correction.
   const { data: existing } = await db
@@ -480,5 +482,5 @@ async function writeLive(
     const { error } = await db.from("player_stats").upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season,week,season_type" });
     if (error) throw new Error(error.message);
   }
-  return rows.length;
+  return rows.map((r) => r.player_id);
 }

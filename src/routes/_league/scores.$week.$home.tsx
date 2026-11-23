@@ -1,3 +1,4 @@
+import { useTapTiming } from "@/lib/perf-client";
 import { weekName } from "@/lib/week-label";
 import { useManualSpin } from "@/components/league/live-status-bar";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -156,6 +157,14 @@ function MatchupDetail() {
   const homeLeft = myTeamId !== null && myTeamId === home;
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));
   const awayWeek = useQuery(teamWeekQuery(activeLeagueId, awayId, week));
+  // Stopwatch: tap → both sides showing numbers fetched after the tap (Site Admin → Health → Speed).
+  useTapTiming(
+    "matchup",
+    homeWeek.dataUpdatedAt && (awayWeek.dataUpdatedAt || !awayId) && !homeWeek.isPlaceholderData && !awayWeek.isPlaceholderData
+      ? Math.min(homeWeek.dataUpdatedAt, awayId ? awayWeek.dataUpdatedAt : Infinity)
+      : undefined,
+    activeLeagueId,
+  );
   // The icon spins for a tap, not for the automatic re-checks every few seconds.
   const [spin, startSpin] = useManualSpin(board.isFetching || homeWeek.isFetching || awayWeek.isFetching);
   useEffect(() => {

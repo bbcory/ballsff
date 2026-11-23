@@ -1,3 +1,4 @@
+import { useTapTiming } from "@/lib/perf-client";
 import { nflSlotAccepts, nflSlotBreadth } from "@/lib/nfl-slots";
 import { weekList, weekName } from "@/lib/week-label";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -182,6 +183,7 @@ function MyTeamPage() {
   // The one-trip open request fills the default view; only extra views fetch on their own.
   const twOptions = teamWeekQuery(activeLeagueId, teamId, week);
   const teamWeek = useQuery({ ...twOptions, enabled: Boolean(twOptions.enabled && (open.isFetched || pickedTeamId || pickedWeek || bundle.data?.myTeamId === null)) });
+  useTapTiming("my team", teamWeek.isPlaceholderData ? undefined : teamWeek.dataUpdatedAt, activeLeagueId);
   const matchup = useQuery({ ...myMatchupQuery(activeLeagueId), enabled: Boolean(activeLeagueId && !editingOther && week === currentWeek) });
   // Load the weeks either side once this one is in, so the week arrows switch at once.
   const teamWeekReady = Boolean(teamWeek.data);
