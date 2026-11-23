@@ -2,6 +2,16 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-22 — Nightly check: 11-22 changes not logged below
+
+- All of the 11-22 feature work (game-day live pulls, League menu rebuild, Lab load, Deals tab + My Team week switch, live feed catch-up/banners/return TDs/targets, saved matchup copies, "Just in" card, matchup sides and swipe fix, live feed v2 preview rounds 1–3, live fantasy pulse, fantasy speed build, daily-sports scoring fix and the Balls League recompute) is logged in its own entries at the bottom of this file.
+- Not logged elsewhere: `c7f2625` and `42ea8ac` are test-only (receiving line with targets, and the no-targets case keeps its old wording).
+- Lovable: `0670e57` applied 0275 (marker `0276_apply_pending_0275`) and regenerated `src/integrations/supabase/types.ts`; `88ffb99` registered the `/lab/player/$id` page in `src/routeTree.gen.ts`. Journal + snapshots in order through 0277. 0277 (Balls League recompute) still needs Lovable to apply it.
+- Review: new tables `league_data_versions`, `fantasy_copies`, `perf_samples` (RLS on, server-only, grants to service_role) and `fantasy_live_signals` (RLS, league members read their own league's row). The Speed panel checks site admin. No secrets, Node-only code, hardcoded colors, notifications outside `notify()`, auto sign-out or betting wording.
+- Minor: `0e24dd2` (kick/punt return TDs) picks the returner's photo by matching the name in the play text against that play's own athletes. Display-only (photo), and the feed only gives a name there, so low risk.
+- Minor: `reportTimings` / `speedReport` (perf.functions.ts) check input by hand instead of Zod; low risk.
+- CI: every push on 11-22 passed tests and typecheck (latest `6dfbe80`).
+
 ## 2026-11-21 — Nightly check: 11-20 changes not logged below
 
 - All of the 11-20 feature work (trade builder makeover, league rookie mock + pick slots and its fixes, games upgrade pushes 1–2, Trivia night, Stat Showdown, Scouting mock fixes, Dynasty 5-Year Outlook, Players search, injuries from news + Status upgrade, top bar, Big Baller screen/answers/league picking/broad questions, dynasty trade verdict) is logged in its own entries at the bottom of this file.
