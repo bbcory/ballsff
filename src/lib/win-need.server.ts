@@ -42,7 +42,7 @@ export async function winNeedDetail(leagueId: string, week: number, playerIds: s
       if (!Object.keys(stats).length) continue;
       games[r.player_id]?.push({ week: r.week, stats, points: scoreStatLine(stats, pos.get(r.player_id) ?? "", scoring) });
     }
-    for (const id of ids) games[id].sort((a, b) => a.week - b.week);
+    for (const id of ids) games[id]?.sort((a, b) => a.week - b.week);
   }
   const value = { scoring, games };
   memo.set(key, { at: Date.now(), value });

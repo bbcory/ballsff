@@ -23,7 +23,7 @@ describe("winNeed", () => {
     expect(n.expected).toBe(18);
     expect(n.targetMoving).toBe(false);
     expect(n.shares).toHaveLength(1);
-    expect(n.shares[0].finish).toBe(35.1);
+    expect(n.shares[0]!.finish).toBe(35.1);
   });
 
   it("counts the opponent's players still to play at their projection", () => {
@@ -45,9 +45,9 @@ describe("winNeed", () => {
     const a = { side: "left" as const, starters: [p("x", { points: 60 }), p("big", { gameStatus: "pre", projected: 20, liveProjected: 20 }), p("small", { gameStatus: "pre", projected: 10, liveProjected: 10 })] };
     const b = { side: "right" as const, starters: [p("y", { points: 100 })] };
     const n = winNeed(a, b)!;
-    expect(n.shares[0].id).toBe("big");
+    expect(n.shares[0]!.id).toBe("big");
     expect(Math.round(n.shares.reduce((t, s) => t + s.need, 0) * 10) / 10).toBe(n.need);
-    expect(n.shares[0].need).toBeGreaterThan(n.shares[1].need);
+    expect(n.shares[0]!.need).toBeGreaterThan(n.shares[1]!.need);
   });
 
   it("mid-game: what he has counts toward his finish", () => {
@@ -56,8 +56,8 @@ describe("winNeed", () => {
     const n = winNeed(a, b)!;
     // 120 - (90 + 8) = 22 still needed; his finish = 8 + 22.1
     expect(n.need).toBe(22.1);
-    expect(n.shares[0].have).toBe(8);
-    expect(n.shares[0].finish).toBe(30.1);
+    expect(n.shares[0]!.have).toBe(8);
+    expect(n.shares[0]!.finish).toBe(30.1);
     expect(n.expected).toBe(8);
   });
 
@@ -86,24 +86,24 @@ describe("needLines", () => {
     const lines = needLines("WR", 35.1, games, {}, DEFAULT_SCORING);
     expect(lines.length).toBeGreaterThanOrEqual(2);
     for (const l of lines) expect(scoreStatLine(l.stats, "WR", DEFAULT_SCORING)).toBeGreaterThanOrEqual(35.1);
-    expect(lines[0].text).toMatch(/catches/);
+    expect(lines[0]!.text).toMatch(/catches/);
     // No absurd lines.
-    for (const l of lines) expect(Number(l.stats.rec_yd)).toBeLessThanOrEqual(240);
+    for (const l of lines) expect(Number(l.stats["rec_yd"])).toBeLessThanOrEqual(240);
   });
   it("never goes below what he already has", () => {
     const now = { rec: 5, rec_yd: 70, rec_td: 1 };
     const lines = needLines("WR", 35.1, games, now, DEFAULT_SCORING);
     for (const l of lines) {
-      expect(Number(l.stats.rec)).toBeGreaterThanOrEqual(5);
-      expect(Number(l.stats.rec_yd)).toBeGreaterThanOrEqual(70);
-      expect(Number(l.stats.rec_td)).toBeGreaterThanOrEqual(1);
+      expect(Number(l.stats["rec"])).toBeGreaterThanOrEqual(5);
+      expect(Number(l.stats["rec_yd"])).toBeGreaterThanOrEqual(70);
+      expect(Number(l.stats["rec_td"])).toBeGreaterThanOrEqual(1);
     }
   });
   it("QB and RB lines", () => {
     const qb = needLines("QB", 30, [], {}, DEFAULT_SCORING);
-    expect(qb[0].text).toMatch(/pass yds/);
+    expect(qb[0]!.text).toMatch(/pass yds/);
     const rb = needLines("RB", 28, [], {}, DEFAULT_SCORING);
-    expect(rb[0].text).toMatch(/rush yds/);
+    expect(rb[0]!.text).toMatch(/rush yds/);
   });
   it("kickers and defenses get no lines", () => {
     expect(needLines("K", 12, [], {}, DEFAULT_SCORING)).toEqual([]);

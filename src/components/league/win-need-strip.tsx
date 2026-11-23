@@ -62,7 +62,7 @@ export function WinNeedStrip({
   const who = mine ? "You need" : `${need.side === "left" ? leftName : rightName} needs`;
   const shares = need.shares;
   const summary =
-    shares.length === 1
+    shares.length === 1 && shares[0]
       ? `from ${lastName(shares[0].name)}`
       : shares.length <= 3
         ? `· ${shares.map((s) => `${lastName(s.name)} ${Math.round(s.need)}`).join(" + ")}`

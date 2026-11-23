@@ -87,7 +87,7 @@ export function winNeed(a: NeedSide, b: NeedSide): WinNeed | null {
   const total = sum(weights);
   let given = 0;
   const shares = left
-    .map((p, i) => ({ p, w: weights[i] }))
+    .map((p, i) => ({ p, w: weights[i] ?? 0.5 }))
     .sort((x, y) => y.w - x.w)
     .map(({ p, w }, i, arr) => {
       const share = i === arr.length - 1 ? r1(need - given) : r1((need * w) / total);
@@ -104,7 +104,7 @@ export function winNeed(a: NeedSide, b: NeedSide): WinNeed | null {
 export function lastName(name: string) {
   const parts = name.trim().split(/\s+/);
   const tail = parts[parts.length - 1] ?? name;
-  return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? parts[parts.length - 2] : tail;
+  return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] ?? tail) : tail;
 }
 
 /** "3 of 11 games, best 41.2" — how often his season games reached the total. */
@@ -148,26 +148,29 @@ export function lineSupported(position: string) {
   return position in SHAPE_KEYS;
 }
 
+const keysFor = (position: string) => SHAPE_KEYS[position] ?? [];
+const g = (o: Record<string, number>, k: string) => Number(o[k] ?? 0);
+
 function averageShape(position: string, games: StatLine[]): Shape {
-  const keys = [...SHAPE_KEYS[position], "pass_td", "rush_td", "rec_td"];
-  const played = games.filter((g) => Object.keys(g).length > 0);
-  if (played.length < 3) return DEFAULT_SHAPE[position];
+  const keys = [...keysFor(position), "pass_td", "rush_td", "rec_td"];
+  const played = games.filter((x) => Object.keys(x).length > 0);
+  if (played.length < 3) return DEFAULT_SHAPE[position] ?? {};
   const out: Shape = {};
-  for (const k of keys) out[k] = sum(played.map((g) => Number(g[k] ?? 0))) / played.length;
+  for (const k of keys) out[k] = sum(played.map((x) => g(x, k))) / played.length;
   return out;
 }
 
 function tdKey(position: string, shape: Shape): "pass_td" | "rush_td" | "rec_td" {
   if (position === "QB") return "pass_td";
-  if (position === "RB") return (shape.rush_td ?? 0) + 0.15 >= (shape.rec_td ?? 0) ? "rush_td" : "rec_td";
+  if (position === "RB") return g(shape, "rush_td") + 0.15 >= g(shape, "rec_td") ? "rush_td" : "rec_td";
   return "rec_td";
 }
 
 /** Final game line for a volume multiplier and a touchdown count, never below what he already has. */
 function build(position: string, shape: Shape, now: StatLine, k: number, tds: number): StatLine {
   const line: StatLine = { ...now };
-  for (const key of SHAPE_KEYS[position]) {
-    const v = Math.round((shape[key] ?? 0) * k);
+  for (const key of keysFor(position)) {
+    const v = Math.round(g(shape, key) * k);
     line[key] = Math.max(Number(now[key] ?? 0), v);
   }
   const tk = tdKey(position, shape);
@@ -176,7 +179,7 @@ function build(position: string, shape: Shape, now: StatLine, k: number, tds: nu
   line[tk] = Math.max(Number(now[tk] ?? 0), Number(now[tk] ?? 0) + Math.max(0, tds - have));
   if (position === "RB" || position === "WR" || position === "TE") {
     // Catches can't outrun yards by much, and yards need catches.
-    if ((line.rec_yd ?? 0) > 0 && (line.rec ?? 0) < 1) line.rec = 1;
+    if (g(line, "rec_yd") > 0 && g(line, "rec") < 1) line["rec"] = 1;
   }
   return line;
 }
@@ -210,8 +213,9 @@ export function describeLine(position: string, s: StatLine): string {
 export function needLines(position: string, finish: number, games: StatLine[], now: StatLine, scoring: ScoringRules, max = 3): NeedLine[] {
   if (!lineSupported(position)) return [];
   const shape = averageShape(position, games);
-  const avgTd = (shape.pass_td ?? 0) * (position === "QB" ? 1 : 0) + (position === "QB" ? 0 : (shape.rush_td ?? 0) + (shape.rec_td ?? 0));
-  const haveTd = Number(now.pass_td ?? 0) * (position === "QB" ? 1 : 0) + (position === "QB" ? 0 : Number(now.rush_td ?? 0) + Number(now.rec_td ?? 0));
+  const qb = position === "QB";
+  const avgTd = qb ? g(shape, "pass_td") : g(shape, "rush_td") + g(shape, "rec_td");
+  const haveTd = qb ? g(now, "pass_td") : g(now, "rush_td") + g(now, "rec_td");
   const score = (s: StatLine) => scoreStatLine(s, position, scoring);
   if (score(now) >= finish) return [];
 
@@ -228,10 +232,10 @@ export function needLines(position: string, finish: number, games: StatLine[], n
     }
     let line = build(position, shape, now, hi, tds);
     // Rounding can land a hair short; nudge the main yardage up a yard at a time.
-    const main = SHAPE_KEYS[position][position === "RB" ? 0 : position === "QB" ? 0 : 1];
-    for (let i = 0; i < 40 && score(line) < finish; i++) line = { ...line, [main]: Number(line[main] ?? 0) + 1 };
+    const main = position === "RB" ? "rush_yd" : qb ? "pass_yd" : "rec_yd";
+    for (let i = 0; i < 40 && score(line) < finish; i++) line = { ...line, [main]: g(line, main) + 1 };
     if (score(line) < finish) continue;
-    if (SHAPE_KEYS[position].some((k) => Number(line[k] ?? 0) > CAP[k] && Number(line[k] ?? 0) > Number(now[k] ?? 0))) continue;
+    if (keysFor(position).some((k) => g(line, k) > (CAP[k] ?? Infinity) && g(line, k) > g(now, k))) continue;
     // Likelihood (lower cost = more likely): volume is roughly log-normal around
     // his normal game (spread VOLUME_SD), and touchdowns are a Poisson count whose
     // rate grows with the volume, since big games bring more scoring chances.
