@@ -187,6 +187,7 @@ import { Route as GamesSportGameRouteImport } from './routes/games.$sport.$game'
 import { Route as GamesDuelIndexRouteImport } from './routes/games.duel.index'
 import { Route as GamesDuelIdRouteImport } from './routes/games.duel.$id'
 import { Route as GamesRoomIdRouteImport } from './routes/games.room.$id'
+import { Route as LabPlayerIdRouteImport } from './routes/lab.player.$id'
 import { Route as LabSportSportRouteImport } from './routes/lab.sport.$sport'
 import { Route as LiveAnalyticsSportRouteImport } from './routes/live.analytics.$sport'
 import { Route as LiveGuideSportRouteImport } from './routes/live.guide.$sport'
@@ -1144,6 +1145,11 @@ const GamesRoomIdRoute = GamesRoomIdRouteImport.update({
   path: '/room/$id',
   getParentRoute: () => GamesRoute,
 } as any)
+const LabPlayerIdRoute = LabPlayerIdRouteImport.update({
+  id: '/player/$id',
+  path: '/player/$id',
+  getParentRoute: () => LabRoute,
+} as any)
 const LabSportSportRoute = LabSportSportRouteImport.update({
   id: '/sport/$sport',
   path: '/sport/$sport',
@@ -1678,6 +1684,7 @@ export interface FileRoutesByFullPath {
   '/games/$sport/$game': typeof GamesSportGameRoute
   '/games/duel/$id': typeof GamesDuelIdRoute
   '/games/room/$id': typeof GamesRoomIdRoute
+  '/lab/player/$id': typeof LabPlayerIdRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/guide/$sport': typeof LiveGuideSportRoute
@@ -1915,6 +1922,7 @@ export interface FileRoutesByTo {
   '/games/$sport/$game': typeof GamesSportGameRoute
   '/games/duel/$id': typeof GamesDuelIdRoute
   '/games/room/$id': typeof GamesRoomIdRoute
+  '/lab/player/$id': typeof LabPlayerIdRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/guide/$sport': typeof LiveGuideSportRoute
@@ -2159,6 +2167,7 @@ export interface FileRoutesById {
   '/games/$sport/$game': typeof GamesSportGameRoute
   '/games/duel/$id': typeof GamesDuelIdRoute
   '/games/room/$id': typeof GamesRoomIdRoute
+  '/lab/player/$id': typeof LabPlayerIdRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/guide/$sport': typeof LiveGuideSportRoute
@@ -2403,6 +2412,7 @@ export interface FileRouteTypes {
     | '/games/$sport/$game'
     | '/games/duel/$id'
     | '/games/room/$id'
+    | '/lab/player/$id'
     | '/lab/sport/$sport'
     | '/live/analytics/$sport'
     | '/live/guide/$sport'
@@ -2640,6 +2650,7 @@ export interface FileRouteTypes {
     | '/games/$sport/$game'
     | '/games/duel/$id'
     | '/games/room/$id'
+    | '/lab/player/$id'
     | '/lab/sport/$sport'
     | '/live/analytics/$sport'
     | '/live/guide/$sport'
@@ -2883,6 +2894,7 @@ export interface FileRouteTypes {
     | '/games/$sport/$game'
     | '/games/duel/$id'
     | '/games/room/$id'
+    | '/lab/player/$id'
     | '/lab/sport/$sport'
     | '/live/analytics/$sport'
     | '/live/guide/$sport'
@@ -4305,6 +4317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamesRoomIdRouteImport
       parentRoute: typeof GamesRoute
     }
+    '/lab/player/$id': {
+      id: '/lab/player/$id'
+      path: '/player/$id'
+      fullPath: '/lab/player/$id'
+      preLoaderRoute: typeof LabPlayerIdRouteImport
+      parentRoute: typeof LabRoute
+    }
     '/lab/sport/$sport': {
       id: '/lab/sport/$sport'
       path: '/sport/$sport'
@@ -5019,6 +5038,7 @@ interface LabRouteChildren {
   LabWaiversRoute: typeof LabWaiversRoute
   LabWeatherRoute: typeof LabWeatherRoute
   LabIndexRoute: typeof LabIndexRoute
+  LabPlayerIdRoute: typeof LabPlayerIdRoute
   LabSportSportRoute: typeof LabSportSportRoute
 }
 
@@ -5054,6 +5074,7 @@ const LabRouteChildren: LabRouteChildren = {
   LabWaiversRoute: LabWaiversRoute,
   LabWeatherRoute: LabWeatherRoute,
   LabIndexRoute: LabIndexRoute,
+  LabPlayerIdRoute: LabPlayerIdRoute,
   LabSportSportRoute: LabSportSportRoute,
 }
 
