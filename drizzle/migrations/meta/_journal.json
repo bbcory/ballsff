@@ -1954,6 +1954,13 @@
       "when": 1795403735616,
       "tag": "0277_recompute_balls_league_weeks",
       "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1795419170437,
+      "tag": "0278_projection_moves",
+      "breakpoints": true
     }
   ]
 }

@@ -20,6 +20,7 @@ const BY_CATEGORY: Record<string, NotifStyle> = {
   waivers: { label: "Waivers", icon: "users", tone: "info" },
   roster_moves: { label: "Roster", icon: "users", tone: "info" },
   league_pickups: { label: "League wire", icon: "users", tone: "info" },
+  projection_moves: { label: "Projections", icon: "news", tone: "info" },
   lineup_reminders: { label: "Lineup", icon: "clock", tone: "gold" },
   matchup_results: { label: "Matchup", icon: "trophy", tone: "win" },
   weekly_recap: { label: "Recap", icon: "trophy", tone: "win" },

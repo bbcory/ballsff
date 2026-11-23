@@ -774,6 +774,18 @@ export const winNeedDetail = createServerFn({ method: "POST" })
     return (await import("./win-need.server")).winNeedDetail(data.leagueId, data.week, data.playerIds);
   });
 
+/** Projection moves: how each player's projection for the coming week moved since before this week's games. */
+export const projectionMoves = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId?: string | null }) => ({
+    leagueId: String(d.leagueId),
+    teamId: d.teamId ? String(d.teamId) : null,
+  }))
+  .handler(async ({ data, context }) => {
+    await assertMemberFast(data.leagueId, context.userId);
+    return (await import("./projection-moves.server")).readProjectionMoves(data.leagueId, context.userId, data.teamId);
+  });
+
 /**
  * My Team in one round trip: resolves the caller's team and the current week
  * on the server, then loads that week — no client-side waterfall.

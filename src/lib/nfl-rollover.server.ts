@@ -74,6 +74,10 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
     if (week > 2) await proj.checkFactors(season, last).catch(() => null);
     await proj.rebuildProjections(season, week);
   });
+  // Projection moves: the full "after" copy now that Monday night is final (adds the MNF players).
+  if (mode === "rollover") await step("Projection moves", async () => {
+    await (await import("./projection-moves.server")).finishProjectionMoves(season, week);
+  });
   await step("Values, ranks & grades", async () => {
     const pv = await import("./player-value.server");
     pv.clearPlayerValueCache();

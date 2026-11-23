@@ -35,7 +35,7 @@ const ALLOW: string[][] = [
   ["engine", "schedule"], ["engine", "settings"], ["engine", "playoffs"], ["engine", "projected-bracket"],
   ["engine", "transactions"], ["engine", "player"], ["engine", "watchlist"], ["engine", "recap"],
   ["engine", "recap-list"], ["engine", "draft-recap"], ["engine", "trade-news"], ["engine", "game-of-week"],
-  ["engine", "scoreboard"], ["engine", "teamweek"], ["engine", "my-team-open"], ["engine", "my-matchup"],
+  ["engine", "scoreboard"], ["engine", "teamweek"], ["engine", "my-team-open"], ["engine", "my-matchup"], ["engine", "projection-moves"],
   ["lab", "intel"], ["lab", "pool"], ["lab", "trending"], ["lab", "breakout-calls"], ["lab", "daily"],
   ["lab", "leagues"], ["lab", "league"],
   ["awards"], ["badges"], ["standings"], ["team-page"], ["team-roster"], ["team-stats"], ["player-page"],

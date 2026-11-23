@@ -19,6 +19,7 @@ export const NOTIFICATION_TYPES = [
   { key: "lineup_reminders", label: "Lineup reminders" },
   { key: "roster_moves", label: "Roster moves" },
   { key: "league_pickups", label: "League pickups" },
+  { key: "projection_moves", label: "Projection moves" },
   { key: "draft", label: "Draft" },
   { key: "draft_reminders", label: "Draft reminders" },
   { key: "chat_all", label: "All chat messages" },

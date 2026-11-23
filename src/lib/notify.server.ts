@@ -36,7 +36,8 @@ export type NotifyCategory =
   | "rivalry"
   | "knockout"
   | "games"
-  | "league_pickups";
+  | "league_pickups"
+  | "projection_moves";
 
 export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   chat_all: false,
@@ -66,6 +67,8 @@ export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   games: true,
   // Push is opt-in; the in-app entry always goes out (notifyLeaguePickup).
   league_pickups: false,
+  // Same: the Monday projection-moves entry always lands in the app; push is opt-in.
+  projection_moves: false,
 };
 
 type PrefRow = {
@@ -584,6 +587,35 @@ export async function notifyLeaguePickup(opts: {
   const result = pushTo.length ? await sendPushToUsers(pushTo, { ...deliveryFor("league_pickups", message.path), subtitle: notifStyle("league_pickups", title).label, ...message }) : { sent: 0 };
   const delivered = result.sent > 0 ? new Set(pushTo) : new Set<string>();
   await saveFeed(members.map((user_id) => ({ user_id, category: "league_pickups", title, body, path, pushed: delivered.has(user_id) })));
+}
+
+/**
+ * Projection moves are ready (Monday 12 AM ET, or the Tuesday rollover): one entry per
+ * manager per league. Always in the app; push only for people who switched it on.
+ */
+export async function notifyProjectionMovesReady(entries: { userId: string; leagueId: string; title: string; body: string }[]) {
+  if (!entries.length) return;
+  const db = await admin();
+  const users = [...new Set(entries.map((e) => e.userId))];
+  const prefs: Record<string, unknown>[] = [];
+  for (let i = 0; i < users.length; i += 300) {
+    const { data } = await db.from("notification_preferences").select("*").in("user_id", users.slice(i, i + 300));
+    prefs.push(...((data ?? []) as Record<string, unknown>[]));
+  }
+  const byUser = new Map(prefs.map((r) => [r["user_id"] as string, r as unknown as PrefRow & { projection_moves?: boolean }]));
+  const wantPush = users.filter((id) => {
+    const row = byUser.get(id);
+    return Boolean(row && row.projection_moves === true && row.push_enabled && !inQuietHours(row, "projection_moves"));
+  });
+  const pushTo = new Set(await underBurstCap(wantPush, "projection_moves"));
+  const delivered = new Set<string>();
+  for (const e of entries) {
+    if (!pushTo.has(e.userId)) continue;
+    const path = `/?league=${e.leagueId}&moves=1`;
+    const result = await sendPushToUsers([e.userId], { ...deliveryFor("projection_moves", path), subtitle: notifStyle("projection_moves", e.title).label, title: e.title, body: e.body, path, group: `moves-${e.leagueId}` }).catch(() => ({ sent: 0 }));
+    if (result.sent > 0) delivered.add(`${e.userId}:${e.leagueId}`);
+  }
+  await saveFeed(entries.map((e) => ({ user_id: e.userId, category: "projection_moves", title: e.title, body: e.body, path: `/?league=${e.leagueId}&moves=1`, pushed: delivered.has(`${e.userId}:${e.leagueId}`) })));
 }
 
 /* ---------- Draft ---------- */

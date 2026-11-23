@@ -2154,3 +2154,17 @@ Cory's idea: show what a team needs to win, e.g. down 130–95 with Ja'Marr Chas
 - `win-need.server.ts` + `winNeedDetail` server fn (engine.functions): the remaining players' earlier games this season (player_stats, weeks < current, regular season) + league scoring. Loaded only when the strip is opened (10-minute memo), so the matchup copy didn't grow.
 - UI `components/league/win-need-strip.tsx` sits under the win chance on `scores.$week.$home.tsx` (football, not Playoff Leagues). It's one line collapsed. Expanded, it shows the target, projected vs needed, and per player: needed vs projected, how often he's hit that total this season and the lines.
 - Not checked on a live Sunday from here; typecheck runs in CI (no local tsgo without network).
+## Projection moves (Nov 23, 2026)
+Cory: when the week turns over, show how each of your players' projections moved, with a tap-to-open "why" (no bland or repeated summaries), headshots, lots of players on one screen. He'd take Monday 12 AM over Tuesday even if Monday night players come later; ESPN updates around Wednesday and explains nothing. His answers: compare against the projection before this week's games; summaries built from data; whole roster; in-app alert plus opt-in push.
+- Migration `0278_projection_moves.sql`: `projection_move_snaps` (per player, per week, stage before/after: app stats, feed stats, contributions, injury, team, opponent) and `projection_move_runs` (before/after/final/notified times, pending teams), service role only; `notification_preferences.projection_moves` (default off = push off). Journal + snapshot added. Needs Lovable to apply.
+- When it runs:
+  - refresh-reminders (every 15 minutes) calls `projectionMovesTick`. Until the week's first kickoff it keeps a "before" copy of next week, re-copying only when next week's projections or injury tags changed.
+  - From Monday 12 AM ET, once every game before Monday is final, it rebuilds this week's usage and next week's projections, saves "after", marks Monday night teams pending, and sends the alert.
+  - The Tuesday rollover re-copies "after" with Monday night included.
+- Per team: `readProjectionMoves` scores both copies with the league's scoring and projection source through `selectWeeklyProjection`, so it matches My Team. The "why" comes from pure `moveSummary`:
+  - his week (points, stat line, targets, carries, snap share, "most since Week N"), injury tag changes, a teammate's lost work (names him), QB change, matchup, outside projections and forecast;
+  - no repeated openings across a roster, and no betting words.
+- UI: `ProjectionMovesHomeCard` on league home (top four movers, net) while next week hasn't kicked off. Tapping it opens `ProjectionMovesSheet` (`/?moves=1`): a net total, "Show reasons" for all, and compact headshot rows with next week's number and a green/red move chip. Tap a row for "Week 14: 14.2 → 17.4" plus the reasons. Built as a sheet instead of a new page so CI's type check doesn't wait on Lovable's route tree.
+- Settings → Notifications → Players: "Projection moves (push)". The in-app entry always goes out; quiet hours still apply to the push.
+- First real update: the "before" copy has to exist, so the first one is Monday Nov 30 (Week 14 projections), provided 0278 is applied before Thanksgiving kickoff.
+- Not run against live data from here.

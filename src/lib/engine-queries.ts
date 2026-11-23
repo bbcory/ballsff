@@ -367,3 +367,12 @@ export const playoffOddsQuery = (leagueId: string | null) =>
     enabled: Boolean(leagueId),
     staleTime: 10 * 60_000,
   });
+
+/** Projection moves (Monday 12 AM ET): built once and saved, so a light 5-minute stale time is plenty. */
+export const projectionMovesQuery = (leagueId: string | null, teamId: string | null = null) =>
+  queryOptions({
+    queryKey: ["engine", "projection-moves", leagueId, teamId],
+    queryFn: async () => (await import("./engine.functions")).projectionMoves({ data: { leagueId: leagueId!, teamId } }),
+    enabled: Boolean(leagueId),
+    staleTime: 5 * 60_000,
+  });

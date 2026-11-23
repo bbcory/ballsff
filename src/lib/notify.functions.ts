@@ -29,6 +29,7 @@ export const NOTIFY_KEYS = [
   "knockout",
   "games",
   "league_pickups",
+  "projection_moves",
 ] as const;
 
 export type NotifyKey = (typeof NOTIFY_KEYS)[number];
@@ -70,6 +71,7 @@ const DEFAULTS: NotifyPrefs = {
   knockout: true,
   games: true,
   league_pickups: false,
+  projection_moves: false,
   push_enabled: true,
   quiet_hours_enabled: false,
   quiet_start: 22,
@@ -125,6 +127,7 @@ const prefsSchema = z.object({
   knockout: z.boolean().optional().default(true),
   games: z.boolean().optional().default(true),
   league_pickups: z.boolean().optional().default(false),
+  projection_moves: z.boolean().optional().default(false),
   push_enabled: z.boolean(),
   quiet_hours_enabled: z.boolean(),
   quiet_start: z.number().int().min(0).max(23),

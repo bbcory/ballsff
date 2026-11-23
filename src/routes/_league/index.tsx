@@ -2,7 +2,7 @@ import { TapTimer } from "@/components/tap-timer";
 import { KnockoutHomeCard } from "@/components/league/knockout-panels";
 import { RivalryOfWeekStrip } from "@/components/league/series-record";
 import { PackReadyStrip } from "@/components/cards/pack-ready-strip";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -11,6 +11,7 @@ import { claimFantasyRewards } from "@/lib/points.functions";
 import { OffseasonCard } from "@/components/league/home/offseason-card";
 import { MyInjuriesCard } from "@/components/status/my-injuries-card";
 import { DynastyHomeCard } from "@/components/dynasty/dynasty-rankings";
+import { ProjectionMovesHomeCard, ProjectionMovesSheet } from "@/components/league/projection-moves";
 import { PlayoffLeagueCard } from "@/components/league/playoff-league-card";
 import { PlayoffBracket } from "@/components/league/playoff-bracket";
 import { ArrowRight, ChevronRight, Megaphone, Newspaper, Plus, Star, Sun, Trash2 } from "lucide-react";
@@ -64,8 +65,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const Route = createFileRoute("/_league/")({
   // ?league=<id> opens that league's home (Playoff League alerts use it), when you're in it.
-  validateSearch: (search: Record<string, unknown>): { league?: string } =>
-    typeof search["league"] === "string" && UUID.test(search["league"]) ? { league: search["league"] } : {},
+  // ?moves=1 opens Projection moves (the Monday 12 AM alert links here).
+  validateSearch: (search: Record<string, unknown>): { league?: string; moves?: number } => ({
+    ...(typeof search["league"] === "string" && UUID.test(search["league"]) ? { league: search["league"] } : {}),
+    ...(search["moves"] === 1 || search["moves"] === "1" ? { moves: 1 } : {}),
+  }),
   // Start your matchup fetching with the navigation, not after the first paint.
   loader: ({ context }) => {
     const leagueId = typeof window === "undefined" ? null : window.localStorage.getItem("bb-active-league");
@@ -122,6 +126,7 @@ function FootballDashboard() {
       {!activeLeague?.isKnockout && !activeLeague?.isPlayoff && <PlayoffModeHero leagueId={activeLeagueId} myTeamId={activeLeague?.myTeamId ?? null} />}
       {!activeLeague?.isKnockout && <EngineHero />}
       {activeLeague?.isPlayoff && <PlayoffBracket leagueId={activeLeagueId} />}
+      {!isDailySport(sport) && !activeLeague?.isPlayoff && <ProjectionMovesHomeCard leagueId={activeLeagueId} />}
       <MyDayEntry earned={earned} />
       {isDailySport(sport) && activeLeagueId ? <HoopsTonight leagueId={activeLeagueId} /> : null}
       {activeLeague?.isDynasty && activeLeagueId && <DraftDeskCard leagueId={activeLeagueId} sport={sport} />}
@@ -450,13 +455,19 @@ function useFantasyRewards(leagueId: string | null) {
 }
 
 function DashboardSwitch() {
-  const { league } = Route.useSearch();
+  const { league, moves } = Route.useSearch();
+  const navigate = useNavigate();
   const { activeLeagueId, leagues, switchLeague } = useActiveLeague();
   const member = league ? leagues.some((l) => l.id === league) : false;
   useEffect(() => {
     if (league && member && league !== activeLeagueId) switchLeague(league);
   }, [league, member, activeLeagueId]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <FootballDashboard />;
+  return (
+    <>
+      <FootballDashboard />
+      <ProjectionMovesSheet leagueId={activeLeagueId} open={moves === 1} onClose={() => void navigate({ to: "/", search: league ? { league } : {}, replace: true })} />
+    </>
+  );
 }
 
 /** Basketball's "Player rankings": top five guards, forwards and centers by projection. */

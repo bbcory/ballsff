@@ -82,6 +82,11 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
         label: "League pickups (push)",
         hint: "Every add and drop in your league already shows in the app. Turn this on to also get a push for each one.",
       },
+      {
+        key: "projection_moves",
+        label: "Projection moves (push)",
+        hint: "Monday at 12 AM your players' new projections for next week land in the app. Turn this on to also get a push. Quiet hours still apply.",
+      },
     ],
   },
   {

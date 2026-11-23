@@ -29,6 +29,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
             sweepLineupAlerts().catch(() => null),
             sweepTradeExpiry().catch(() => null),
           ]);
+          // Projection moves: keep the "before" copy of next week current until kickoff,
+          // and run Monday's 12 AM update once Sunday's games are final (stats synced just above).
+          const projectionMoves = await import("@/lib/projection-moves.server").then((m) => m.projectionMovesTick()).catch((e) => ({ error: String(e) }));
           const { refreshPublicLab } = await import("@/lib/public-lab.server");
           const publicLab = await refreshPublicLab().catch(() => null);
           // Nightly trivia: draft tonight's and tomorrow's question sets for the admin to check.
@@ -55,7 +58,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
           // Card Pay morning alert: once a day from 7 AM Eastern (does nothing before then or once sent).
           const { sendCardPayDigest } = await import("@/lib/cards.server");
           const cardPay = await sendCardPayDigest().catch(() => null);
-          return { season: state.season, week: state.week, stats, projections, nextProjections, lineups, tradesExpiring, publicLab, cardPay, playoff, triviaSets };
+          return { season: state.season, week: state.week, stats, projections, nextProjections, lineups, tradesExpiring, publicLab, cardPay, playoff, triviaSets, projectionMoves };
         });
 
         if (outcome.skipped) {

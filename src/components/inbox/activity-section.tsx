@@ -40,7 +40,7 @@ export function useActivity() {
 type ActivityFilter = "all" | "league" | "trades" | "chat" | "games" | "news" | "cards";
 const FILTER_LABELS: Record<ActivityFilter, string> = { all: "All", league: "League", trades: "Trades", chat: "Chat", games: "Games", news: "News", cards: "Cards & Points" };
 const FILTER_CATEGORIES: Record<Exclude<ActivityFilter, "all">, string[]> = {
-  league: ["waivers", "roster_moves", "league_pickups", "draft", "draft_reminders", "lineup_reminders", "matchup_results", "weekly_recap", "playoffs", "league_announcements"],
+  league: ["waivers", "roster_moves", "league_pickups", "projection_moves", "draft", "draft_reminders", "lineup_reminders", "matchup_results", "weekly_recap", "playoffs", "league_announcements"],
   trades: ["trades"],
   chat: ["chat_all", "chat_mentions", "direct_messages", "friend_polls"],
   games: ["game_alerts", "daily_picks"],
