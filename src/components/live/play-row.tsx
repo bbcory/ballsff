@@ -1,4 +1,6 @@
 import { EspnImg } from "@/components/espn-img";
+import { OwnerDot, OwnersList } from "@/components/live/feed-v2";
+import type { PlayerOwner } from "@/lib/live-fantasy.server";
 import { isHoops, isBaseball } from "@/lib/sports-config";
 import { memo, useMemo, useState } from "react";
 import { ArrowRight, ChevronDown, ChevronUp, Cross, CircleDot, Crosshair, Flame, Footprints, Goal, Hand, Hourglass, TrendingUp, RotateCcw, Shield, TriangleAlert, Trophy, Tv, Zap, type LucideIcon } from "lucide-react";
@@ -122,12 +124,15 @@ function Face({
   teamLogo,
   cue,
   featured,
+  small = false,
 }: {
   sport: SportKey;
   play: LivePlay;
   teamLogo: string;
   cue: PlayCue;
   featured: boolean;
+  /** Compact feed: a smaller face. */
+  small?: boolean;
 }) {
   const [playerFailed, setPlayerFailed] = useState(false);
   const [teamFailed, setTeamFailed] = useState(false);
@@ -143,8 +148,8 @@ function Face({
     .toUpperCase();
 
   return (
-    <span className={`relative shrink-0 ${featured ? "size-12" : "size-10"}`}>
-      <span className={`flex items-center justify-center overflow-hidden bg-surface-2 text-[10px] font-bold text-muted-foreground ${featured ? "size-12 border-2 border-primary/50 shadow-md" : "size-10 border border-border/70"} ${playerLed ? "rounded-full" : "rounded-md p-1"}`}>
+    <span className={`relative shrink-0 ${small ? "size-8" : featured ? "size-12" : "size-10"}`}>
+      <span className={`flex items-center justify-center overflow-hidden bg-surface-2 text-[10px] font-bold text-muted-foreground ${small ? "size-8 border border-border/70" : featured ? "size-12 border-2 border-primary/50 shadow-md" : "size-10 border border-border/70"} ${playerLed ? "rounded-full" : "rounded-md p-1"}`}>
         {src ? (
           <EspnImg
             key={src}
@@ -660,7 +665,13 @@ export const PlayRow = memo(function PlayRow({
   gameId,
   competition,
   review,
+  compact = false,
+  owners,
 }: {
+  /** Smaller card for the new feed: same parts, tighter sizes, extras folded into the drop-down. */
+  compact?: boolean;
+  /** Teams that have the lead player in your leagues (new feed dots + drop-down). */
+  owners?: PlayerOwner[] | undefined;
   sport: SportKey;
   play: LivePlay;
   home: string;
@@ -696,6 +707,8 @@ export const PlayRow = memo(function PlayRow({
   review?: ReviewOutcome | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
+  // Compact cards never grow for "latest"; the Latest tag still shows.
+  const big = latest && !compact;
   const statLine = statLineProp ?? statFor?.(play) ?? "";
   const injuries = useMemo(() => playInjuries(play.text), [play.text]);
   const when = [
@@ -746,7 +759,7 @@ export const PlayRow = memo(function PlayRow({
   // The distance leads basketball headlines ("26' step-back three") and is lit.
   const headDistance = hoops ? headline.match(/^(Missed )?(\d+')\s(.*)$/) : null;
   const detailIsHeadline = headline.toLowerCase() === summary.toLowerCase() || hoops;
-  const canExpand = mainText.trim().toLowerCase() !== summary.toLowerCase() || Boolean(pitchTrail || play.assistName || play.downDistance || play.yardLine);
+  const canExpand = (compact && Boolean(play.athleteId)) || mainText.trim().toLowerCase() !== summary.toLowerCase() || Boolean(pitchTrail || play.assistName || play.downDistance || play.yardLine);
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
   const detailItems = playDetailItems(sport, play, impact, down);
@@ -779,15 +792,15 @@ export const PlayRow = memo(function PlayRow({
     <li data-play-sequence={play.sequence} data-major={major || playScore >= 7 ? "" : undefined} data-latest={latest ? "" : undefined} data-arriving={arrive ? "" : undefined}
       className={`group relative overflow-hidden border-b border-l-[3px] border-border/60 transition-colors ${bigScore ? "border-l-primary ring-1 ring-inset ring-primary/60" : takeaway ? "border-l-destructive ring-1 ring-inset ring-destructive/60" : banner || mine ? "border-l-primary" : firstDown ? "border-l-success" : cue.railClass} ${bigScore ? "bg-primary/10" : takeaway ? "bg-destructive/10" : major || banner ? "bg-primary/5" : "bg-surface-2/25"} ${arrive ? `live-play-arrival live-play-arrival-${sport}` : ""} ${latest ? "bg-primary/5" : "[content-visibility:auto] [contain-intrinsic-size:auto_92px]"} ${arrive && banner && banner.size >= 3 ? "big-play-glow-major" : ""}`}
     >
-      {mine ? (
+      {mine && !compact ? (
         <span className="pointer-events-none absolute bottom-1 right-1.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-primary/90 px-1.5 py-px text-[9px] font-black uppercase text-primary-foreground" aria-label="Your fantasy player">
           <Trophy className="h-2.5 w-2.5" />Yours
         </span>
       ) : null}
       {banner && bigScore ? (
-        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-primary px-3 text-primary-foreground ${arrive ? "score-banner-live" : ""} ${banner.size >= 3 ? "py-3.5" : banner.size === 2 ? "py-3" : latest ? "py-2.5" : "py-2"}`} role="status" aria-label={`${banner.label}${banner.yards ? `, ${banner.yards} yards` : ""}${scoringTeam ? `, ${scoringTeam}` : ""}`}>
-          {sport === "nhl" || sport === "soccer" ? <Goal className="size-5 shrink-0" strokeWidth={2.5} aria-hidden /> : <Trophy className={`${banner.size >= 3 ? "size-7" : banner.size === 2 ? "size-6" : "size-5"} shrink-0`} strokeWidth={2.5} aria-hidden />}
-          <span className={`min-w-0 truncate font-black uppercase leading-none tracking-wide ${banner.size >= 3 ? "text-[28px]" : banner.size === 2 ? "text-[24px]" : latest ? "text-[22px]" : "text-[18px]"}`}>{banner.label}</span>
+        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-primary px-3 text-primary-foreground ${arrive ? "score-banner-live" : ""} ${compact ? "py-1.5" : banner.size >= 3 ? "py-3.5" : banner.size === 2 ? "py-3" : big ? "py-2.5" : "py-2"}`} role="status" aria-label={`${banner.label}${banner.yards ? `, ${banner.yards} yards` : ""}${scoringTeam ? `, ${scoringTeam}` : ""}`}>
+          {sport === "nhl" || sport === "soccer" ? <Goal className="size-5 shrink-0" strokeWidth={2.5} aria-hidden /> : <Trophy className={`${compact ? "size-4" : banner.size >= 3 ? "size-7" : banner.size === 2 ? "size-6" : "size-5"} shrink-0`} strokeWidth={2.5} aria-hidden />}
+          <span className={`min-w-0 truncate font-black uppercase leading-none tracking-wide ${compact ? "text-[16px]" : banner.size >= 3 ? "text-[28px]" : banner.size === 2 ? "text-[24px]" : big ? "text-[22px]" : "text-[18px]"}`}>{banner.label}</span>
           {banner.yards ? (
             <span className={`shrink-0 rounded px-1.5 py-0.5 font-black uppercase tabular-nums leading-none ${banner.size >= 2 ? "bg-primary-foreground text-primary text-[14px]" : "bg-primary-foreground/15 text-[12px]"}`}>{banner.yards} yd{banner.yards === 1 ? "" : "s"}</span>
           ) : null}
@@ -812,13 +825,13 @@ export const PlayRow = memo(function PlayRow({
           ) : null}
         </div>
       ) : takeaway ? (
-        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-destructive px-3 text-destructive-foreground ${arrive ? "score-banner-live" : ""} ${latest ? "py-2.5" : "py-2"}`} role="status" aria-label={`${takeaway.label}${takeaway.by ? ` by ${takeaway.by}` : ""}`}>
+        <div className={`score-banner relative flex items-center gap-2 overflow-hidden bg-destructive px-3 text-destructive-foreground ${arrive ? "score-banner-live" : ""} ${big ? "py-2.5" : "py-2"}`} role="status" aria-label={`${takeaway.label}${takeaway.by ? ` by ${takeaway.by}` : ""}`}>
           <Shield className="size-5 shrink-0" strokeWidth={2.5} aria-hidden />
-          <span className={`min-w-0 truncate font-black uppercase leading-none tracking-wide ${latest ? "text-[22px]" : "text-[18px]"}`}>{takeaway.label}</span>
+          <span className={`min-w-0 truncate font-black uppercase leading-none tracking-wide ${big ? "text-[22px]" : "text-[18px]"}`}>{takeaway.label}</span>
           {takeaway.by ? <span className="ml-auto min-w-0 shrink truncate text-[13px] font-black uppercase">{takeaway.by}</span> : null}
         </div>
       ) : null}
-      {topMilestone ? (
+      {topMilestone && !compact ? (
         <div className="flex items-center gap-1.5 border-b border-primary/25 bg-primary/10 px-2.5 py-1.5 text-primary">
           <Flame className={`h-4 w-4 shrink-0 ${topMilestone.importance >= 3 ? "animate-pulse" : ""}`} />
           <span className="min-w-0 break-words text-[11px] font-bold uppercase leading-tight">{topMilestone.title}</span>
@@ -833,13 +846,13 @@ export const PlayRow = memo(function PlayRow({
         {downPlate ? <><span aria-hidden>·</span><DownPlate info={downPlate} featured={false} /></> : null}
         {pending ? <span className="inline-flex items-center gap-1 rounded bg-warning/15 px-1.5 py-0.5 text-warning"><Hourglass className="size-3" />In progress</span> : null}
         <span className="ml-auto" />
-        {playScore >= 3 ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${arrive ? "big-play-badge" : ""}`} /> : null}
+        {playScore >= 3 && !compact ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${arrive ? "big-play-badge" : ""}`} /> : null}
       </div>
-      <div className={`grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
-        <Face sport={sport} play={returnTd ? { ...play, athleteId: returner?.id ?? "", athleteName: returner?.name ?? returnTd.returner, team: scoringTeam } : athletes[0]?.role === "penalty" ? { ...play, athleteId: athletes[0].id, athleteName: athletes[0].name, team: athletes[0].team } : play} teamLogo={logoFor(returnTd ? scoringTeam : athletes[0]?.role === "penalty" ? athletes[0].team : play.team)} cue={cue} featured={latest} />
+      <div className={`grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${big ? "px-3 py-3" : compact ? "px-2.5 py-2" : "px-2.5 py-2.5"}`}>
+        <Face sport={sport} play={returnTd ? { ...play, athleteId: returner?.id ?? "", athleteName: returner?.name ?? returnTd.returner, team: scoringTeam } : athletes[0]?.role === "penalty" ? { ...play, athleteId: athletes[0].id, athleteName: athletes[0].name, team: athletes[0].team } : play} teamLogo={logoFor(returnTd ? scoringTeam : athletes[0]?.role === "penalty" ? athletes[0].team : play.team)} cue={cue} featured={big} small={compact} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${arrive && playScore >= 7 ? "big-play-headline" : ""}`}>
+            <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${compact ? "text-[15px]" : latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${arrive && playScore >= 7 ? "big-play-headline" : ""}`}>
               {shell
                 ? <span className="inline-block h-[0.9em] w-44 max-w-full animate-pulse rounded bg-muted align-middle" aria-label="Play in progress" />
                 : headDistance ? (<>{headDistance[1] ?? ""}<span className={play.shotMade ? "text-primary" : ""}>{headDistance[2]}</span> {headDistance[3]}</>) : headline}
@@ -862,8 +875,9 @@ export const PlayRow = memo(function PlayRow({
                 const line = athleteLines[i] || (statFor?.({ ...play, athleteId: athlete.id, athleteName: athlete.name, athleteRole: athlete.role, team: athlete.team }) ?? "");
                 // The player the play is about leads in full size; the passer / tackler sit below, quieter.
                 return (
-                  <p key={`${athlete.id}-${athlete.role}`} className={`break-words leading-tight ${i === 0 ? `${latest ? "text-[15px]" : "text-[14px]"} text-foreground` : "text-[12.5px] text-muted-foreground"}`}>
+                  <p key={`${athlete.id}-${athlete.role}`} className={`break-words leading-tight ${i === 0 ? `${big ? "text-[15px]" : "text-[14px]"} text-foreground` : "text-[12.5px] text-muted-foreground"}`}>
                     <span className={i === 0 ? "font-semibold" : "font-medium text-foreground/80"}>{shortName(athlete.name)}</span>
+                    {compact && i === 0 ? <OwnerDot owners={owners} mine={mine} /> : null}
                     {line ? <span className={`tabular-nums ${i === 0 ? "text-muted-foreground" : ""}`}> · {line}</span> : null}
                   </p>
                 );
@@ -871,21 +885,21 @@ export const PlayRow = memo(function PlayRow({
             </div>
           ) : (
             <>
-              <p className={`mt-0.5 break-words leading-tight text-foreground ${latest ? "text-[15px]" : "text-[14px]"}`}><span className="font-semibold">{returnTd ? (returnTd.returner || scoringTeam || "—") : special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team || "—")}</span>{!returnTd && (leadLine || hoopsStat) ? <span className="tabular-nums text-muted-foreground"> · {leadLine || hoopsStat}</span> : null}</p>
+              <p className={`mt-0.5 break-words leading-tight text-foreground ${big ? "text-[15px]" : "text-[14px]"}`}><span className="font-semibold">{returnTd ? (returnTd.returner || scoringTeam || "—") : special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team || "—")}</span>{!returnTd && (leadLine || hoopsStat) ? <span className="tabular-nums text-muted-foreground"> · {leadLine || hoopsStat}</span> : null}</p>
               {play.assistName ? <p className="mt-0.5 break-words text-[12.5px] leading-tight text-muted-foreground"><span className="text-[10px] uppercase">Ast </span><span className="font-medium text-foreground/80">{shortName(play.assistName)}</span>{(assistLine || assistStat) ? <span className="tabular-nums"> · {assistLine || assistStat}</span> : null}</p> : null}
               {tdPair ? <p className="text-[11px] text-muted-foreground">{tdPair.receiver} / {tdPair.passer}</p> : null}
             </>
           )}
-          {chips.length > 0 ? <div className="mt-1.5 flex flex-wrap gap-1.5">{chips.map(chip => <span key={chip.kind} className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">{chip.kind === "run" ? <Flame className="size-3" /> : chip.kind === "shots" ? <TrendingUp className="size-3" /> : <RotateCcw className="size-3" />}{chip.label}</span>)}</div> : null}
-          {(!hoops && tagged?.shot) || tagged?.blockedBy ? (
+          {chips.length > 0 && !compact ? <div className="mt-1.5 flex flex-wrap gap-1.5">{chips.map(chip => <span key={chip.kind} className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">{chip.kind === "run" ? <Flame className="size-3" /> : chip.kind === "shots" ? <TrendingUp className="size-3" /> : <RotateCcw className="size-3" />}{chip.label}</span>)}</div> : null}
+          {!compact && ((!hoops && tagged?.shot) || tagged?.blockedBy) ? (
             <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
               {[hoops ? "" : tagged.shot, tagged.blockedBy ? `Blocked by ${tagged.blockedBy}` : ""].filter(Boolean).join(" · ")}
             </p>
           ) : null}
-          {tagged?.context && !(hoops && /straight .*points|on a \d+-0 run/i.test(tagged.context)) ? (
+          {!compact && tagged?.context && !(hoops && /straight .*points|on a \d+-0 run/i.test(tagged.context)) ? (
             <p className="mt-0.5 truncate text-[10px] font-semibold text-primary/90">{tagged.context}</p>
           ) : null}
-          {tagged && tagged.tags.length > 0 ? (
+          {!compact && tagged && tagged.tags.length > 0 ? (
             <div className="mt-1 flex flex-wrap gap-1" aria-label="Play tags">
               {tagged.tags.slice(0, 4).map((t) => (
                 <span
@@ -915,13 +929,15 @@ export const PlayRow = memo(function PlayRow({
               {expanded ? (
                 <>
                   <p className="text-muted-foreground">{mainText}</p>
+                  {compact && statLine ? <p className="mt-1"><span className="text-muted-foreground">Today: </span><span className="font-semibold tabular-nums text-foreground">{statLine}</span></p> : null}
+                  {compact && play.athleteId ? <OwnersList owners={owners} /> : null}
                   {pitchTrail ? (
                     <ol className="mt-1 space-y-0.5 text-[10px] tabular-nums text-muted-foreground">
                       {pitchTrail.split("·").map((pitch, i) => <li key={i}>{pitch.trim()}</li>)}
                     </ol>
                   ) : null}
                 </>
-              ) : !detailIsHeadline && !special ? (
+              ) : !compact && !detailIsHeadline && !special ? (
                 <p className="line-clamp-2 break-words font-semibold text-foreground/85">{summary}</p>
               ) : null}
             </div>
@@ -970,10 +986,10 @@ export const PlayRow = memo(function PlayRow({
             </div>
           )}
         </div>
-        {statLine && !leadLine && !(football && athletes.length > 0 && !special) ? (
-          <div className={`col-start-2 ${hoops ? "hidden" : "flex"} min-w-0 flex-col border-t border-border/50 pt-1.5 sm:col-start-auto sm:row-start-auto sm:shrink-0 sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:pt-0 ${latest ? "sm:pl-2.5" : "sm:pl-2"}`}>
+        {!compact && statLine && !leadLine && !(football && athletes.length > 0 && !special) ? (
+          <div className={`col-start-2 ${hoops ? "hidden" : "flex"} min-w-0 flex-col border-t border-border/50 pt-1.5 sm:col-start-auto sm:row-start-auto sm:shrink-0 sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:pt-0 ${big ? "sm:pl-2.5" : "sm:pl-2"}`}>
             <span className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">Today</span>
-            <div className={`mt-0.5 flex min-w-0 flex-wrap gap-x-2 gap-y-0.5 sm:block sm:space-y-0.5 sm:text-right ${latest ? "text-[11px]" : "text-[9px]"}`}>
+            <div className={`mt-0.5 flex min-w-0 flex-wrap gap-x-2 gap-y-0.5 sm:block sm:space-y-0.5 sm:text-right ${big ? "text-[11px]" : "text-[9px]"}`}>
               {statLine
                 .split("·")
                 .slice(0, 3)

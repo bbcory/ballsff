@@ -319,7 +319,10 @@ export function GameHeader({
   date,
   fallbackBallPct,
   stubsSearch,
+  compact = false,
 }: {
+  /** New feed preview: one score row plus the thin field strip (no big field or win bar). */
+  compact?: boolean;
   /** Search params for the "I was there" Stubs link (premium header), or null to hide it. */
   stubsSearch?: Record<string, string | undefined> | null | undefined;
   fallbackBallPct?: number | null | undefined;
@@ -378,6 +381,7 @@ export function GameHeader({
         seasonTag={seasonTag}
         fallbackBallPct={fallbackBallPct}
         stubsSearch={stubsSearch ?? null}
+        compact={compact}
       />
     );
   }
@@ -504,7 +508,7 @@ function shortName(team: GameHeaderSide) {
 }
 
 function PremiumHeader({
-  sport, competition, game, status, live, pre, done, ufc, card, gameId, signedIn, following, onFollow, date, seasonTag, fallbackBallPct, stubsSearch,
+  sport, competition, game, status, live, pre, done, ufc, card, gameId, signedIn, following, onFollow, date, seasonTag, fallbackBallPct, stubsSearch, compact = false,
 }: {
   sport: SportKey;
   competition: string;
@@ -522,6 +526,7 @@ function PremiumHeader({
   date?: string | undefined;
   seasonTag: string;
   fallbackBallPct?: number | null | undefined;
+  compact?: boolean;
   stubsSearch: Record<string, string | undefined> | null;
 }) {
   const tie = game.home.score === game.away.score;
@@ -582,7 +587,7 @@ function PremiumHeader({
       <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <PremiumTeam team={game.away} game={game} align="left" date={date} timeouts={live && football ? football.timeouts.away : null} hasBall={live && game.possession === game.away.code && Boolean(game.possession)} />
         <div className="flex flex-col items-center">
-          <div className="flex items-center gap-1.5 font-display text-[38px] leading-none tabular-nums">
+          <div className={cn("flex items-center gap-1.5 font-display leading-none tabular-nums", compact ? "text-[28px]" : "text-[38px]")}>
             <span className={cn(!pre && !tie && homeWin && "text-muted-foreground")}><RollingNumber value={score(game.away)} /></span>
             <span className="text-[22px] text-muted-foreground">–</span>
             <span className={cn(!pre && !tie && !homeWin && "text-muted-foreground")}><RollingNumber value={score(game.home)} /></span>
@@ -595,7 +600,12 @@ function PremiumHeader({
         <PremiumTeam team={game.home} game={game} align="right" date={date} timeouts={live && football ? football.timeouts.home : null} hasBall={live && game.possession === game.home.code && Boolean(game.possession)} />
       </div>
 
-      {live && football && (down || ballPct != null) ? (
+      {compact && live && football ? (
+        // Field position stays, as one thin strip (down, spot, drive, win %), not the big field.
+        <div className="-mx-3 -mb-2.5 mt-1.5 [&>div]:rounded-none [&>div]:bg-transparent [&>div]:px-3">
+          <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} />
+        </div>
+      ) : live && football && (down || ballPct != null) ? (
         <div className="mt-2">
           <div className="mb-1 flex items-center justify-between gap-2 text-[12px]">
             <span className={cn("flex min-w-0 items-center gap-1.5 font-bold", football.isRedZone ? "text-destructive" : "text-primary")}>

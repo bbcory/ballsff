@@ -2102,3 +2102,9 @@ Cory: going from Scores to his matchup "loads sooooo slow"; asked whether one pe
 - ensureWeekData now never waits on the box-score pull, and waits on game state only when it is over LIVE_STALE_MS (2 min) old (nobody on the app and the scheduled job stalled, so live games would read as not started). Opening a fantasy screen also kicks the same shared pull (kickFantasyLive) without waiting. The screen's 6 s re-check picks up the pulled numbers.
 - Trade-off: if nobody at all has the app open, the first open can show numbers up to ~1 min old (the scheduled refresh-live job), corrected within one re-check.
 - NFL only; daily sports (syncNbaLive) unchanged. AGENTS.md line added. Not timed on the live server or a phone by Claude.
+
+## New live feed preview, round 2 (Nov 22, 2026 evening)
+Cory: liked the simpler cards but wanted the CURRENT cards made smaller rather than a new design, and the top display removed (it wasn't removed in round 1). Changes, still site-admin only behind "Try new feed":
+- Header: GameHeader `compact` → PremiumHeader shows one score row (28px, was 38px) plus the thin field strip (DetailStrip: mini field with ball and line to gain, down & distance, spot, drive, win %). The big field and the win-probability bar are gone in the preview.
+- Cards: PlayRow `compact` keeps the same parts (meta row, face, headline, players, banners) with tighter sizes: 32px face, 15px headline, slim score/takeaway banners, no "latest" enlargement. Folded away: tags, context lines, chips, milestone strip, play score badge, summary line, the Today column, the "Yours" badge. They're in the drop-down (full play text, his line today, every team that has him in your leagues).
+- Dots on the lead player's name (OwnerDot): gold yours, red this week's opponent. Round 1's separate FeedCard was removed; feed-v2.tsx now holds OwnerDot, OwnersList and the switch helpers.

@@ -10,7 +10,7 @@ import { myPlayersInGame, useMyLiveFantasy } from "@/components/live/fantasy-mar
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EspnImg } from "@/components/espn-img";
-import { FeedCard, readFeedV2, writeFeedV2, type OwnerMap } from "@/components/live/feed-v2";
+import { readFeedV2, writeFeedV2, type OwnerMap } from "@/components/live/feed-v2";
 import { getMyLeagueOwners } from "@/lib/live-fantasy.functions";
 import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -525,6 +525,7 @@ function GameCenterPage() {
              stubsSearch={(game.status === "in" || game.status === "post") && !isEventSport(sport)
                ? { ...(game.status === "in" ? { here: "1" } : {}), sport, date: game.gameDate, game: gameId, ...(activeCompetition ? { competition: activeCompetition } : {}) }
                : null}
+             compact={v2}
            />
 
           <div ref={headerEnd} aria-hidden className="h-px" />
@@ -878,23 +879,6 @@ function GameCenterPage() {
                          <p className="break-words px-3 py-2.5 text-[14px] leading-snug text-foreground">{playSentence(justIn)}</p>
                        </div>
                      ) : null}
-                     {v2 ? (
-                       <ol aria-label="Live play-by-play" className="-mx-3 border-t border-border/50">
-                         {shownPlays.slice(0, feedLimit).map((play, i) => (
-                           <FeedCard
-                             key={`${gameId}:${play.sequence}`}
-                             sport={sport}
-                             play={play}
-                             home={game.home.code}
-                             away={game.away.code}
-                             logoFor={logoFor}
-                             leadLine={(rowExtras.get(play.sequence) ?? EMPTY_EXTRAS).leadLine}
-                             owners={play.athleteId ? owners[play.athleteId] ?? (myFantasy.has(play.athleteId) ? myFantasy.get(play.athleteId)!.leagues.map((l) => ({ leagueId: l.leagueId, league: l.league, teamId: "", team: l.team, mine: true, rival: false })) : undefined) : undefined}
-                             latest={i === 0 && live}
-                           />
-                         ))}
-                       </ol>
-                     ) : (
                      <ol aria-label="Live play-by-play">
                          {shownPlays.slice(0, feedLimit).map((play, i, list) => {
                            const extras = rowExtras.get(play.sequence) ?? EMPTY_EXTRAS;
@@ -928,11 +912,12 @@ function GameCenterPage() {
                            gameId={gameId}
                            competition={activeCompetition}
                            review={reviews.get(play.sequence)}
+                           compact={v2}
+                           owners={v2 && play.athleteId ? owners[play.athleteId] : undefined}
                          />
                          </FeedItem>
                          );})}
                     </ol>
-                     )}
                     {shownPlays.length > feedLimit ? (
                       <button type="button" onClick={() => setFeedLimit((n) => n + 120)} className="mt-2 h-10 w-full rounded-xl border border-border text-[12px] font-semibold">
                         Show earlier plays ({shownPlays.length - feedLimit} more)
