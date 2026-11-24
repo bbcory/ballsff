@@ -7796,6 +7796,7 @@ export type Database = {
           player_news: boolean
           playoffs: boolean
           points: boolean
+          projection_moves: boolean
           push_enabled: boolean
           quiet_end: number
           quiet_hours_enabled: boolean
@@ -7833,6 +7834,7 @@ export type Database = {
           player_news?: boolean
           playoffs?: boolean
           points?: boolean
+          projection_moves?: boolean
           push_enabled?: boolean
           quiet_end?: number
           quiet_hours_enabled?: boolean
@@ -7870,6 +7872,7 @@ export type Database = {
           player_news?: boolean
           playoffs?: boolean
           points?: boolean
+          projection_moves?: boolean
           push_enabled?: boolean
           quiet_end?: number
           quiet_hours_enabled?: boolean
@@ -9887,6 +9890,87 @@ export type Database = {
           total_weight?: number
           week?: number
           window_weeks?: number
+        }
+        Relationships: []
+      }
+      projection_move_runs: {
+        Row: {
+          after_at: string | null
+          before_at: string | null
+          before_source: string | null
+          final_at: string | null
+          notified_at: string | null
+          pending_teams: string[]
+          season: number
+          week: number
+        }
+        Insert: {
+          after_at?: string | null
+          before_at?: string | null
+          before_source?: string | null
+          final_at?: string | null
+          notified_at?: string | null
+          pending_teams?: string[]
+          season: number
+          week: number
+        }
+        Update: {
+          after_at?: string | null
+          before_at?: string | null
+          before_source?: string | null
+          final_at?: string | null
+          notified_at?: string | null
+          pending_teams?: string[]
+          season?: number
+          week?: number
+        }
+        Relationships: []
+      }
+      projection_move_snaps: {
+        Row: {
+          app_known: boolean
+          app_stats: Json | null
+          contributions: Json | null
+          feed_stats: Json | null
+          injury: string
+          opponent: string
+          player_id: string
+          position: string
+          saved_at: string
+          season: number
+          stage: string
+          team: string
+          week: number
+        }
+        Insert: {
+          app_known?: boolean
+          app_stats?: Json | null
+          contributions?: Json | null
+          feed_stats?: Json | null
+          injury?: string
+          opponent?: string
+          player_id: string
+          position?: string
+          saved_at?: string
+          season: number
+          stage: string
+          team?: string
+          week: number
+        }
+        Update: {
+          app_known?: boolean
+          app_stats?: Json | null
+          contributions?: Json | null
+          feed_stats?: Json | null
+          injury?: string
+          opponent?: string
+          player_id?: string
+          position?: string
+          saved_at?: string
+          season?: number
+          stage?: string
+          team?: string
+          week?: number
         }
         Relationships: []
       }
