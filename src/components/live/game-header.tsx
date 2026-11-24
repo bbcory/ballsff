@@ -31,6 +31,8 @@ import type {
   SituationCard,
 } from "@/lib/live-situation-types";
 import { RollingNumber } from "@/components/rolling-number";
+import { HalftimeBadge, HalftimeStrip } from "@/components/live/halftime-status";
+import type { HalftimePhase } from "@/lib/halftime";
 import { haptic } from "@/lib/haptics";
 import { useEffect, useRef } from "react";
 
@@ -56,6 +58,15 @@ export interface GameHeaderGame {
   broadcast: string;
   home: GameHeaderSide;
   away: GameHeaderSide;
+}
+
+/** "CIN 76% win" from the football situation, for the halftime strip. */
+function winLineFor(card: SituationCard | null, game: GameHeaderGame): string | null {
+  if (card?.kind !== "football") return null;
+  const f = card as FootballSituation;
+  if (f.winPct == null) return null;
+  const home = f.winPct >= 50;
+  return `${home ? game.home.code : game.away.code} ${Math.round(home ? f.winPct : 100 - f.winPct)}% win`;
 }
 
 const BigChip = ({ children }: { children: React.ReactNode }) => (
@@ -341,7 +352,10 @@ export function GameHeader({
   fallbackBallPct,
   stubsSearch,
   compact = false,
+  halftime = null,
 }: {
+  /** Halftime / second-half-restart state (lib/halftime.ts), or null. */
+  halftime?: HalftimePhase | undefined;
   /** New feed preview: one score row plus the thin field strip (no big field or win bar). */
   compact?: boolean;
   /** Search params for the "I was there" Stubs link (premium header), or null to hide it. */
@@ -372,7 +386,7 @@ export function GameHeader({
 
   const startLabel = startEventLabel(sport);
   const status = live
-    ? statusLine
+    ? halftime?.kind === "halftime" ? "Halftime" : statusLine
     : done
       ? "Final"
       : game.startTime
@@ -403,6 +417,7 @@ export function GameHeader({
         fallbackBallPct={fallbackBallPct}
         stubsSearch={stubsSearch ?? null}
         compact={compact}
+        halftime={halftime}
       />
     );
   }
@@ -530,8 +545,9 @@ function shortName(team: GameHeaderSide) {
 }
 
 function PremiumHeader({
-  sport, competition, game, status, live, pre, done, ufc, card, gameId, signedIn, following, onFollow, date, seasonTag, fallbackBallPct, stubsSearch, compact = false,
+  sport, competition, game, status, live, pre, done, ufc, card, gameId, signedIn, following, onFollow, date, seasonTag, fallbackBallPct, stubsSearch, compact = false, halftime = null,
 }: {
+  halftime?: HalftimePhase | undefined;
   sport: SportKey;
   competition: string;
   game: GameHeaderGame;
@@ -617,22 +633,34 @@ function PremiumHeader({
             <span className="text-[22px] text-muted-foreground">–</span>
             <span className={cn(!pre && !tie && !homeWin && "text-muted-foreground")}><RollingNumber value={score(game.home)} /></span>
           </div>
+          {live && halftime?.kind === "halftime" ? (
+            <HalftimeBadge phase={halftime} sport={sport} compact={compact} />
+          ) : (
           <span className={cn("mt-0.5 flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-[0.12em]", live ? "text-destructive" : done ? "text-foreground" : "text-muted-foreground")}>
             {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" /> : null}
             {status}
           </span>
+          )}
         </div>
         <PremiumTeam team={game.home} game={game} align="right" date={date} timeouts={live && football ? football.timeouts.home : null} hasBall={live && game.possession === game.home.code && Boolean(game.possession)} compact={compact} />
       </div>
 
-      {compact && !pre ? (
+      {live && halftime?.kind === "halftime" ? (
+        <div className={cn("border-t border-border/40", compact ? "mt-1.5" : "mt-2")}>
+          <HalftimeStrip phase={halftime} sport={sport} away={game.away} home={game.home} winLine={winLineFor(card, game)} />
+        </div>
+      ) : compact && !pre ? (
         // One thin strip with the sport's own live facts (football: field, down, drive, win %;
         // baseball: count, outs, bases, pitcher/batter; hoops: run, fouls, bonus; hockey; soccer).
+        <>
+        {live && halftime?.kind === "resumed" ? <HalftimeStrip phase={halftime} sport={sport} away={game.away} home={game.home} className="mt-1.5" /> : null}
         <div className="mt-1.5 border-t border-border/40 [&>div]:rounded-none [&>div]:border-t-0 [&>div]:bg-transparent [&>div]:px-0 [&>div]:pl-0">
           <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} rich />
         </div>
+        </>
       ) : live && football && (down || ballPct != null) ? (
         <div className="mt-2">
+          {halftime?.kind === "resumed" ? <HalftimeStrip phase={halftime} sport={sport} away={game.away} home={game.home} className="mb-1.5" /> : null}
           <div className="mb-1 flex items-center justify-between gap-2 text-[12px]">
             <span className={cn("flex min-w-0 items-center gap-1.5 font-bold", football.isRedZone ? "text-destructive" : "text-primary")}>
               {football.isRedZone ? <span className="shrink-0 rounded bg-destructive px-1.5 text-[9px] font-extrabold uppercase leading-4 tracking-wider text-destructive-foreground">Red zone</span> : null}

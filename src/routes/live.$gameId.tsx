@@ -39,6 +39,8 @@ import { useDesktop } from "@/lib/desktop";
 import { LoadingLine } from "@/components/loading";
 import { tagPlays, type PlayContext } from "@/lib/play-tags";
 import { PregameReady } from "@/components/live/pregame-ready";
+import { HalftimeFeedCard, useHalftimePhase } from "@/components/live/halftime-status";
+import { halfPeriod, hasHalftime } from "@/lib/halftime";
 import { groupLivePlays, PlayRow, splitBasketballSubstitutions, type LivePlay, type PlayMilestone } from "@/components/live/play-row";
 import { reviewTimeouts } from "@/lib/play-review";
 import { BasketballSubstitutions } from "@/components/live/basketball-substitutions";
@@ -125,11 +127,20 @@ function periodEndLabel(sport: SportKey, period: number, periodLabel: string) {
 }
 
 /** One feed entry: the play card, plus a score-at-the-break divider under it when a new period started. */
-function FeedItem({ children, divider }: { children: React.ReactNode; divider: { label: string; away: string; home: string; awayScore: number; homeScore: number } | null }) {
+function FeedItem({ children, divider }: { children: React.ReactNode; divider: { label: string; half?: boolean; away: string; home: string; awayScore: number; homeScore: number } | null }) {
   return (
     <>
       {children}
-      {divider ? (
+      {divider?.half ? (
+        // The break between halves gets a gold band, so the restart is easy to spot when scrolling.
+        <li aria-hidden className="my-2.5 flex items-center gap-2 px-1">
+          <span className="h-px flex-1 bg-primary/40" />
+          <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-primary">
+            Halftime · {divider.away} {divider.awayScore}–{divider.homeScore} {divider.home}
+          </span>
+          <span className="h-px flex-1 bg-primary/40" />
+        </li>
+      ) : divider ? (
         <li aria-hidden className="my-2 flex items-center gap-2 px-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
           <span className="h-px flex-1 bg-border" />
           <span>{divider.label} · {divider.away} {divider.awayScore}–{divider.homeScore} {divider.home}</span>
@@ -205,6 +216,13 @@ function GameCenterPage() {
   // the game or coming back to it shows what was missed at once (staged-plays.ts).
   // Everything else on the page (score, clock, situation, Moments) reads its own data.
   const { plays, quietThrough } = useStagedPlays(allPlays, live, `${sport}:${activeCompetition}:${gameId}`, gameQuery.dataUpdatedAt);
+  // Halftime, "about to end" and the restart (lib/halftime.ts). Uses the full play list so the
+  // end-of-half play's time is there even while new cards are still being released.
+  const halftime = useHalftimePhase(
+    gameId,
+    game ? { sport, status: game.status, period: game.period, clock: game.clock, statusDetail: game.statusDetail ?? "" } : null,
+    allPlays,
+  );
   const moments = useQuery({ ...gameMomentsQuery(sport, gameId, live, activeCompetition), enabled: Boolean(game) && game?.status !== "pre" });
   const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre", activeCompetition));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post", activeCompetition);
@@ -531,6 +549,7 @@ function GameCenterPage() {
                ? { ...(game.status === "in" ? { here: "1" } : {}), sport, date: game.gameDate, game: gameId, ...(activeCompetition ? { competition: activeCompetition } : {}) }
                : null}
              compact={v2}
+             halftime={halftime}
            />
 
           <div ref={headerEnd} aria-hidden className="h-px" />
@@ -897,6 +916,7 @@ function GameCenterPage() {
                          <p className="break-words px-3 py-2.5 text-[14px] leading-snug text-foreground">{playSentence(justIn)}</p>
                        </div>
                      ) : null}
+                     {feedView === "all" ? <HalftimeFeedCard phase={halftime} sport={sport} away={game.away} home={game.home} /> : null}
                      <ol aria-label="Live play-by-play">
                          {shownPlays.slice(0, feedLimit).map((play, i, list) => {
                            const extras = rowExtras.get(play.sequence) ?? EMPTY_EXTRAS;
@@ -904,7 +924,7 @@ function GameCenterPage() {
                            const older = list[i + 1];
                            const divider = feedView === "all" && older && older.period !== play.period ? older : null;
                            return (
-                         <FeedItem key={`${sport}:${activeCompetition}:${gameId}:${play.sequence}`} divider={divider ? { label: periodEndLabel(sport, divider.period, divider.periodLabel), away: game.away.code, home: game.home.code, awayScore: divider.awayScore, homeScore: divider.homeScore } : null}>
+                         <FeedItem key={`${sport}:${activeCompetition}:${gameId}:${play.sequence}`} divider={divider ? { label: hasHalftime(sport) && divider.period === halfPeriod(sport) ? "Halftime" : periodEndLabel(sport, divider.period, divider.periodLabel), half: hasHalftime(sport) && divider.period === halfPeriod(sport), away: game.away.code, home: game.home.code, awayScore: divider.awayScore, homeScore: divider.homeScore } : null}>
                          <PlayRow
                           sport={sport}
                           play={play}
