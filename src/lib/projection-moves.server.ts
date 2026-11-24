@@ -280,6 +280,7 @@ function leagueNumber(snap: SnapRow, scoring: ScoringRules, useApp: boolean, onB
   const appPoints = useApp && snap.app_stats ? Math.round(scoreProjection(snap.app_stats, snap.position, scoring) * 100) / 100 : undefined;
   const value = selectWeeklyProjection({
     position: snap.position,
+    team: snap.team,
     injury: snap.injury,
     onBye,
     appPoints,

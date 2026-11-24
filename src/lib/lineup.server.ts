@@ -409,7 +409,7 @@ export async function rosterWithPoints(leagueId: string, teamIds: string[], seas
     const game = games.get(p.nfl_team) ?? null;
     // On bye: no game this week means zero. Only trusted when the schedule loaded at all.
     const onBye = !game && games.size > 0;
-    const projected = selectWeeklyProjection({ position: p.position, injury: p.injury_status, onBye, appPoints, appKnown: appProj.has(p.id), feedStats: feedProjection?.stats, scoring, prior: priorByPlayer.get(p.id) });
+    const projected = selectWeeklyProjection({ position: p.position, team: p.nfl_team ?? "", injury: p.injury_status, onBye, appPoints, appKnown: appProj.has(p.id), feedStats: feedProjection?.stats, scoring, prior: priorByPlayer.get(p.id) });
     const status: PlayerRow["gameStatus"] = game ? game.status : "bye";
     // A game we cannot currently see (stale feed) is treated as finished, so a
     // frozen scoreboard can never inflate anyone's projection.

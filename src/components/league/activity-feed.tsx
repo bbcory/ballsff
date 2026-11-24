@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { History } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { History, Undo2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { askConfirm } from "@/components/confirm-host";
+import { commishUndoMove } from "@/lib/engine.functions";
+import { leagueBundleQuery } from "@/lib/engine-queries";
 
 import { SectionCard } from "@/components/league/section-card";
 import { useActiveLeague } from "@/lib/active-league";
@@ -43,6 +48,27 @@ export function ActivityFeed({ limit = 8 }: { limit?: number }) {
   const kinds = FILTERS.find((x) => x.key === filter)?.kinds ?? null;
   const all = (activity.data?.rows ?? []).filter((r) => !kinds || kinds.includes(r.kind));
   const rows = all.slice(0, shown);
+  const qc = useQueryClient();
+  const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const role = bundle.data?.role ?? null;
+  const isCommish = role === "commissioner" || role === "co_commissioner";
+  const sportOk = !bundle.data?.league?.sport || bundle.data.league.sport === "nfl";
+  const undo = useMutation({
+    mutationFn: (transactionId: string) => commishUndoMove({ data: { leagueId: activeLeagueId!, transactionId } }),
+    onSuccess: (r) => {
+      toast.success(`Undone: ${[r.added ? `${r.added} back to free agency` : null, r.dropped ? `${r.dropped} back to ${r.team}` : null].filter(Boolean).join(", ")}.`);
+      void qc.invalidateQueries({ queryKey: ["engine"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  async function askUndo(id: string, summary: string) {
+    const ok = await askConfirm({
+      title: "Undo this move?",
+      description: `${summary}. The added player goes back to free agency, the dropped player goes back to the team, and the move comes off the wire so it doesn't count as one of their adds. The league sees a commissioner note.`,
+      confirmLabel: "Undo move",
+    });
+    if (ok) undo.mutate(id);
+  }
 
   return (
     <SectionCard title="League wire" icon={History} collapsible defaultOpen>
@@ -69,6 +95,12 @@ export function ActivityFeed({ limit = 8 }: { limit?: number }) {
                 <span className="block text-sm">{row.summary}</span>
                 <span className="block text-[11px] text-muted-foreground">{when(row.createdAt)}</span>
               </span>
+              {isCommish && sportOk && ["add", "drop", "add_drop"].includes(row.kind) && Date.now() - new Date(row.createdAt).getTime() < 14 * 86_400_000 ? (
+                <button type="button" disabled={undo.isPending} onClick={() => void askUndo(row.id, row.summary)} aria-label="Undo this move"
+                  className="flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-muted-foreground active:bg-surface-1 disabled:opacity-50">
+                  <Undo2 className="h-3.5 w-3.5" /> Undo
+                </button>
+              ) : null}
             </li>
           ))}
           {all.length > shown && (

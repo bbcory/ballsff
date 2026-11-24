@@ -246,6 +246,53 @@ export async function addDropPlayer(opts: {
   return { ok: true as const, added: added ?? null, dropped: dropped ?? null };
 }
 
+/**
+ * Commissioner undo of a free-agent add / drop (football): as if it never happened.
+ * The added player leaves the team (a free agent again, no waiver period from the
+ * undo), the dropped player comes back to the same team (his waiver entry from the
+ * drop is removed), lineups re-seat, and the move is deleted from the league wire,
+ * so it doesn't count toward the team's weekly adds. A short commissioner note is
+ * logged so the league can see the commissioner stepped in.
+ */
+export async function undoAddDrop(opts: { leagueId: string; transactionId: string; userId: string }) {
+  const db = await admin();
+  if (isDailySport(await leagueSport(opts.leagueId))) throw new Error("Undo is football only for now.");
+  const { data: row } = await db.from("league_transactions").select("id, kind, team_id, summary, detail, created_at").eq("id", opts.transactionId).eq("league_id", opts.leagueId).maybeSingle();
+  if (!row) throw new Error("That move is gone already.");
+  if (!["add", "drop", "add_drop"].includes(row.kind)) throw new Error("Only adds and drops can be undone.");
+  const d = (row.detail ?? {}) as { addPlayerId?: string | null; dropPlayerId?: string | null; via?: string };
+  const teamId = row.team_id as string | null;
+  if (!teamId) throw new Error("That move has no team.");
+  const add = d.addPlayerId ?? null, drop = d.dropPlayerId ?? null;
+  const ids = [add, drop].filter(Boolean) as string[];
+  const { data: spots } = ids.length ? await db.from("roster_spots").select("id, team_id, player_id").eq("league_id", opts.leagueId).in("player_id", ids) : { data: [] as { id: string; team_id: string; player_id: string }[] };
+  const addSpot = add ? (spots ?? []).find((r) => r.player_id === add) : null;
+  const dropSpot = drop ? (spots ?? []).find((r) => r.player_id === drop) : null;
+  if (add && (!addSpot || addSpot.team_id !== teamId)) throw new Error("The added player isn't on that team anymore, so this can't be undone. Move players by hand instead.");
+  if (drop && dropSpot) throw new Error("The dropped player is on a team again, so this can't be undone. Move players by hand instead.");
+  const [lu, dyn, team, names] = await Promise.all([import("./lineup.server"), import("./dynasty.server"), teamInLeague(opts.leagueId, teamId), playersByIds(ids)]);
+
+  if (addSpot) {
+    const { error } = await db.from("roster_spots").delete().eq("id", addSpot.id);
+    if (error) throw new Error("Couldn't remove the added player.");
+    await lu.releaseFromLineups(opts.leagueId, [add!]);
+    await dyn.clearTaxi(opts.leagueId, [add!]).catch(() => null);
+  }
+  if (drop) {
+    const { error } = await db.from("roster_spots").insert({ league_id: opts.leagueId, team_id: teamId, player_id: drop, acquisition: "commissioner" });
+    if (error) {
+      if (addSpot) await db.from("roster_spots").insert({ league_id: opts.leagueId, team_id: teamId, player_id: add!, acquisition: "free_agent" }).then(() => null, () => null);
+      throw new Error("Couldn't put the dropped player back.");
+    }
+    await db.from("league_waiver_assets").delete().eq("league_id", opts.leagueId).eq("asset_sport", "nfl").eq("player_key", drop);
+  }
+  await lu.seatNewPlayers(opts.leagueId, [teamId]);
+  await db.from("league_transactions").delete().eq("id", row.id);
+  const parts = [add ? `${names.get(add)?.name ?? "the added player"} back to free agency` : null, drop ? `${names.get(drop)?.name ?? "the dropped player"} back to ${team.name}` : null].filter(Boolean).join(", ");
+  await log({ leagueId: opts.leagueId, kind: "commish_move", teamId, summary: `Commissioner undid a ${team.name} move: ${parts}`, detail: { undo: true, addPlayerId: add, dropPlayerId: drop }, userId: opts.userId });
+  return { ok: true as const, team: team.name, added: add ? names.get(add)?.name ?? null : null, dropped: drop ? names.get(drop)?.name ?? null : null };
+}
+
 /** The manager's roster for the "drop someone to add him" sheet: who's on it, the limit, and how many spots are used. */
 export async function dropChoices(leagueId: string, teamId: string) {
   const db = await admin();

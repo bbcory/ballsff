@@ -1401,6 +1401,16 @@ export const commishMovePlayer = createServerFn({ method: "POST" })
     });
   });
 
+/** Commissioner (or site admin) undoes a free-agent add / drop as if it never happened. Football. */
+export const commishUndoMove = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; transactionId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40), transactionId: String(d.transactionId).slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId).catch(() => "");
+    if (role !== "commissioner" && role !== "co_commissioner") await assertSiteAdmin(context.supabase, context.userId);
+    return (await tx()).undoAddDrop({ leagueId: data.leagueId, transactionId: data.transactionId, userId: context.userId });
+  });
+
 /* ---------- Player detail popup + waivers ---------- */
 
 export const playerDetail = createServerFn({ method: "POST" })

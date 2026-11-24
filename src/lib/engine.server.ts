@@ -1,4 +1,5 @@
 import { canonicalTeamCode } from "./nfl-team-codes";
+import { isUnsigned } from "./projection-selection";
 import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat } from "./fantasy-sports";
 /**
  * League engine — our database is the only source of truth.
@@ -796,7 +797,8 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
       nflTeam: p.nfl_team,
       injury: p.injury_status || (p.status && p.status !== "Active" ? p.status : ""),
       headshot: p.headshot_url,
-      projected: sidelined.test((p.injury_status || "").trim())
+      // Ruled out, or released and unsigned (no NFL team): 0 until he's back / signs somewhere.
+      projected: sidelined.test((p.injury_status || "").trim()) || isUnsigned(p.nfl_team)
         ? 0
         : Math.round(Number(weekly.get(p.id) ?? 0) * 10) / 10,
       scored: scoredByPlayer.get(p.id) ?? null,
