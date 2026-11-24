@@ -5,12 +5,12 @@ import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { BookOpen, CalendarPlus, ChevronRight, MessageCircle, Target, Ticket, Trophy } from "lucide-react";
+import { BookOpen, CalendarPlus, ChevronDown, ChevronRight, MessageCircle, Target, Ticket, Trophy } from "lucide-react";
 import { myPlayersInGame, useMyLiveFantasy } from "@/components/live/fantasy-mark";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EspnImg } from "@/components/espn-img";
-import { readFeedV2, writeFeedV2, type OwnerMap } from "@/components/live/feed-v2";
+import type { OwnerMap } from "@/components/live/feed-v2";
 import { getMyLeagueOwners } from "@/lib/live-fantasy.functions";
 import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -60,6 +60,11 @@ import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
 import { UfcFighterTab, UfcFightCenter } from "@/components/live/ufc";
 import { isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
+
+/** Drawer label for each sport's situation panel in the live feed. */
+function situationLabel(kind: string): string {
+  return kind === "mlb" ? "At-bat, pitches & bases" : kind === "basketball" ? "On the floor, runs & fouls" : kind === "hockey" ? "Goalies, penalties & shots" : kind === "soccer" ? "Lineups & match stats" : "Game situation";
+}
 
 export const Route = createFileRoute("/live/$gameId")({
   validateSearch: (search: { sport?: string; competition?: string; date?: string; box?: string }) => ({
@@ -226,13 +231,13 @@ function GameCenterPage() {
   const myFantasy = useMyLiveFantasy(sport);
   // New feed preview: site admin only, football only, switched on per device.
   const { isSiteAdmin } = useAuth();
-  const [feedV2, setFeedV2] = useState(false);
-  useEffect(() => setFeedV2(readFeedV2()), []);
-  const v2 = isSiteAdmin && feedV2 && (sport === "nfl" || sport === "ncaaf");
+  // New feed (Nov 23, 2026): every sport. Slim header, compact cards, ownership dots;
+  // each sport's own details stay (strip in the header, situation drawer, card lines).
+  const v2 = true;
   const ownersQ = useQuery({
-    queryKey: ["live-owners", user?.id ?? null],
-    queryFn: () => getMyLeagueOwners(),
-    enabled: Boolean(user) && v2 && sport === "nfl",
+    queryKey: ["live-owners", user?.id ?? null, sport],
+    queryFn: () => getMyLeagueOwners({ data: { sport } }),
+    enabled: Boolean(user) && ["nfl", "nba", "nhl", "mlb", "ncaaf", "ncaamb", "wnba"].includes(sport),
     staleTime: 5 * 60_000,
   });
   const owners: OwnerMap = ownersQ.data?.owners ?? {};
@@ -797,7 +802,26 @@ function GameCenterPage() {
                  // Computer (desk:): the play feed gets the box score beside it.
                  <div className={deskSide ? "desk:grid desk:grid-cols-[minmax(0,1fr)_380px] desk:items-start desk:gap-5" : undefined}>
                  <div className="min-w-0">
-                    {v2 ? null : situation.data?.card?.kind === "football" ? null : situation.data?.card ? (
+                    {situation.data?.card?.kind === "football" ? null : situation.data?.card && v2 && situation.data.card.kind !== "final" ? (
+                      // Each sport's full situation (at-bat & pitches, who's on the floor, goalies &
+                      // penalties, lineups) stays one tap away instead of filling the top of the feed.
+                      <details className="group mb-1.5 border-b border-border/50">
+                        <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground [&::-webkit-details-marker]:hidden">
+                          <span className="min-w-0 flex-1 truncate">{situationLabel(situation.data.card.kind)}</span>
+                          <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+                        </summary>
+                        <div className="pb-1.5">
+                          <SituationPanel
+                            card={situation.data.card}
+                            homeCode={game.home.code}
+                            awayCode={game.away.code}
+                            puck={puck}
+                            fallbackBallPct={footballField?.ballPct ?? null}
+                            plays={plays}
+                          />
+                        </div>
+                      </details>
+                    ) : situation.data?.card && !v2 ? (
                        <div className="mb-1.5 opacity-90">
                         <SituationPanel
                           card={situation.data.card}
@@ -808,7 +832,7 @@ function GameCenterPage() {
                           plays={plays}
                         />
                       </div>
-                    ) : footballField ? (
+                    ) : footballField && !v2 ? (
                       <div className="mb-2 border-y border-border/50 bg-card/35 px-2 py-1 opacity-90">
                         <FootballField
                           ballPct={footballField.ballPct}
@@ -833,13 +857,7 @@ function GameCenterPage() {
                             </button>
                           ))}
                         </div>
-                        {isSiteAdmin && (sport === "nfl" || sport === "ncaaf") ? (
-                          <button type="button" onClick={() => { writeFeedV2(!feedV2); setFeedV2(!feedV2); }} aria-pressed={feedV2}
-                            className={`flex h-7 shrink-0 items-center rounded-full border px-2.5 text-[11px] font-bold uppercase ${feedV2 ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
-                            {feedV2 ? "New feed" : "Try new feed"}
-                          </button>
-                        ) : null}
-                        {live && !v2 ? (
+                        {live ? (
                           <button type="button" onClick={() => setPicksOpen(true)} className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 text-[11px] font-bold uppercase text-primary">
                             <Target className="h-3 w-3" /> Live Pick
                           </button>

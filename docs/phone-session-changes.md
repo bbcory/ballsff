@@ -2175,3 +2175,12 @@ Cory wanted it for this week (Week 12 games → Week 13 projections), but it shi
 - `rebuildBeforeCopy(season, target)` in projection-moves.server.ts: saves that as the "before" copy, with injury tags as of the previous week's first kickoff from `injury_stints` (ESPN ids; players with no history keep today's tag). The outside feed number is today's in both copies (we never stored the old one), so moves come from our projection. Run marked `before_source = rebuilt:asOf<N>`.
 - `projectionMovesTick` catch-up, one step per 15-minute run: games underway and next week has no "before" → rebuild it; after the Tuesday turnover with this week's moves missing a "before" or never finished → rebuild, then finish (the alert goes out then). Normal Monday 12 AM / Tuesday flow unchanged.
 - Needs 0278 applied (Publish). Published before midnight tonight → Monday update runs tonight, Monday night players added at the Tuesday rollover. Published later → it all runs on the first 15-minute runs after the turnover.
+
+## New live feed: on for everyone, every sport (Nov 23, 2026 night)
+Cory: move forward with the new look, for every sport, keeping each sport's own details.
+- `live.$gameId.tsx`: `v2 = true` (preview switch removed; readFeedV2/writeFeedV2 kept but unused). Live Pick button stays in the filter row. "Yours" row and injury ribbon stay off (dots and the card's injury strip cover them).
+- Header (premium): boxless compact header for every sport; `DetailStrip rich` under it: football field/down/drive/win %; baseball count, outs, bases plus pitcher and batter; basketball run, fouls, bonus, timeouts, clutch; hockey strength, empty net, first penalty; soccer possession, shots, corners, cards.
+- Non-football situation panel (at-bat & pitches, on the floor, goalies & penalties, lineups) now sits in a one-line drawer above the feed (`situationLabel`), closed by default.
+- Compact cards in every sport: non-football lead line shows the stat line inline with the dot; one slim line of sport detail (context like and-one / power play, blocked by, and for baseball or the latest play the first two facts such as velocity and count).
+- Dots + drop-down for every fantasy sport: `myLeagueOwners(userId, sport)`: football via roster_spots/schedule_matchups; daily sports via fantasy_rosters (ESPN ids) and hoops_matchups at each league's current week (`getHoopsWeekInfo`). `getMyLeagueOwners({ sport })`.
+- RECENT_HIGHLIGHTS line added.

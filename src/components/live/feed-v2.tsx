@@ -1,5 +1,5 @@
 /**
- * New live feed (Nov 22, 2026) — SITE ADMIN PREVIEW ONLY until Cory switches it on.
+ * New live feed (Nov 22, 2026; live for everyone, every sport, Nov 23).
  * Round 2 (his notes): keep the current play cards but smaller (PlayRow `compact`),
  * slim the game header down to one score row plus the thin field strip (GameHeader
  * `compact`), and add the dots + league drop-down. These are the shared pieces.

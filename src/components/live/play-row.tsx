@@ -885,7 +885,7 @@ export const PlayRow = memo(function PlayRow({
             </div>
           ) : (
             <>
-              <p className={`mt-0.5 break-words leading-tight text-foreground ${big ? "text-[15px]" : "text-[14px]"}`}><span className="font-semibold">{returnTd ? (returnTd.returner || scoringTeam || "—") : special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team || "—")}</span>{!returnTd && (leadLine || hoopsStat) ? <span className="tabular-nums text-muted-foreground"> · {leadLine || hoopsStat}</span> : null}</p>
+              <p className={`mt-0.5 break-words leading-tight text-foreground ${big ? "text-[15px]" : "text-[14px]"}`}><span className="font-semibold">{returnTd ? (returnTd.returner || scoringTeam || "—") : special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team || "—")}</span>{compact && !returnTd ? <OwnerDot owners={owners} mine={mine} /> : null}{!returnTd && (leadLine || hoopsStat || (compact ? statLine : "")) ? <span className="tabular-nums text-muted-foreground"> · {leadLine || hoopsStat || statLine}</span> : null}</p>
               {play.assistName ? <p className="mt-0.5 break-words text-[12.5px] leading-tight text-muted-foreground"><span className="text-[10px] uppercase">Ast </span><span className="font-medium text-foreground/80">{shortName(play.assistName)}</span>{(assistLine || assistStat) ? <span className="tabular-nums"> · {assistLine || assistStat}</span> : null}</p> : null}
               {tdPair ? <p className="text-[11px] text-muted-foreground">{tdPair.receiver} / {tdPair.passer}</p> : null}
             </>
@@ -896,6 +896,14 @@ export const PlayRow = memo(function PlayRow({
               {[hoops ? "" : tagged.shot, tagged.blockedBy ? `Blocked by ${tagged.blockedBy}` : ""].filter(Boolean).join(" · ")}
             </p>
           ) : null}
+          {compact && !football ? (() => {
+            const bits = [
+              tagged?.context && !(hoops && /straight .*points|on a \d+-0 run/i.test(tagged.context)) ? tagged.context : "",
+              tagged?.blockedBy ? `Blocked by ${tagged.blockedBy}` : "",
+              ...(latest || sport === "mlb" ? detailItems.slice(0, 2).map((d) => `${d.label} ${d.value}`) : []),
+            ].filter(Boolean);
+            return bits.length ? <p className="mt-0.5 truncate text-[10px] font-semibold text-primary/90">{bits.join(" · ")}</p> : null;
+          })() : null}
           {!compact && tagged?.context && !(hoops && /straight .*points|on a \d+-0 run/i.test(tagged.context)) ? (
             <p className="mt-0.5 truncate text-[10px] font-semibold text-primary/90">{tagged.context}</p>
           ) : null}

@@ -78,43 +78,69 @@ export interface PlayerOwner {
 }
 
 /**
- * Football only. For each NFL player (keyed by ESPN athlete id) rostered in any of the
- * asker's leagues: who owns him in each league, marked mine / this week's opponent.
- * Powers the play-card dots and drop-down in the new live feed (admin preview).
- * Players are matched by id only.
+ * For each player (keyed by ESPN athlete id) rostered in any of the asker's leagues
+ * of one sport: who owns him in each league, marked mine / this week's opponent.
+ * Powers the play-card dots and drop-down in the live feed. Football via
+ * roster_spots + nfl_players.espn_id; daily sports via fantasy_rosters (ids are
+ * ESPN ids) and hoops_matchups. Players are matched by id only.
  */
-export async function myLeagueOwners(userId: string): Promise<Record<string, PlayerOwner[]>> {
+export async function myLeagueOwners(userId: string, sport: "nfl" | DailySport = "nfl"): Promise<Record<string, PlayerOwner[]>> {
   const db = await admin();
   const { managedTeamIds } = await import("./team-access.server");
   const myTeamIds = new Set(await managedTeamIds(userId));
   if (!myTeamIds.size) return {};
   const { data: mine } = await db.from("teams_v2").select("id, league_id").in("id", [...myTeamIds]);
   const leagueIds = [...new Set((mine ?? []).map((t) => t.league_id as string))];
+  if (!leagueIds.length) return {};
   const { data: leagues } = await db.from("leagues").select("id, name, sport").in("id", leagueIds);
-  const nfl = new Map((leagues ?? []).filter((l) => ((l.sport as string | null) ?? "nfl") === "nfl").map((l) => [l.id as string, l.name as string]));
-  if (!nfl.size) return {};
-  const ids = [...nfl.keys()];
-  const { currentWeek } = await import("./lineup.server");
-  const { week } = await currentWeek();
-  const [{ data: teams }, { data: games }, { data: spots }] = await Promise.all([
-    db.from("teams_v2").select("id, name, league_id").in("league_id", ids),
-    db.from("schedule_matchups").select("league_id, home_team_id, away_team_id").in("league_id", ids).eq("week", week),
-    db.from("roster_spots").select("team_id, league_id, nfl_players(espn_id)").in("league_id", ids).limit(5000),
-  ]);
+  const inSport = new Map((leagues ?? []).filter((l) => ((l.sport as string | null) ?? "nfl") === sport).map((l) => [l.id as string, l.name as string]));
+  if (!inSport.size) return {};
+  const ids = [...inSport.keys()];
+  const { data: teams } = await db.from("teams_v2").select("id, name, league_id").in("league_id", ids);
   const teamName = new Map((teams ?? []).map((t) => [t.id as string, t.name as string]));
+  const teamLeague = new Map((teams ?? []).map((t) => [t.id as string, t.league_id as string]));
   const rivals = new Set<string>();
-  for (const g of games ?? []) {
-    const h = g.home_team_id as string | null, a = g.away_team_id as string | null;
+  const pair = (h: string | null, a: string | null) => {
     if (h && myTeamIds.has(h) && a) rivals.add(a);
     if (a && myTeamIds.has(a) && h) rivals.add(h);
-  }
+  };
   const out: Record<string, PlayerOwner[]> = {};
-  for (const r of spots ?? []) {
-    const espn = (r.nfl_players as { espn_id: string | null } | null)?.espn_id;
-    const leagueId = r.league_id as string;
-    if (!espn || !nfl.has(leagueId)) continue;
-    const teamId = r.team_id as string;
-    (out[String(espn)] ??= []).push({ leagueId, league: nfl.get(leagueId)!, teamId, team: teamName.get(teamId) ?? "Team", mine: myTeamIds.has(teamId), rival: rivals.has(teamId) });
+  const push = (espn: string, teamId: string) => {
+    const leagueId = teamLeague.get(teamId);
+    if (!espn || !leagueId || !inSport.has(leagueId)) return;
+    const list = (out[espn] ??= []);
+    if (list.some((o) => o.teamId === teamId)) return;
+    list.push({ leagueId, league: inSport.get(leagueId)!, teamId, team: teamName.get(teamId) ?? "Team", mine: myTeamIds.has(teamId), rival: rivals.has(teamId) });
+  };
+
+  if (sport === "nfl") {
+    const { currentWeek } = await import("./lineup.server");
+    const { week } = await currentWeek();
+    const [{ data: games }, { data: spots }] = await Promise.all([
+      db.from("schedule_matchups").select("home_team_id, away_team_id").in("league_id", ids).eq("week", week),
+      db.from("roster_spots").select("team_id, nfl_players(espn_id)").in("league_id", ids).limit(5000),
+    ]);
+    for (const g of games ?? []) pair(g.home_team_id as string | null, g.away_team_id as string | null);
+    for (const r of spots ?? []) {
+      const espn = (r.nfl_players as { espn_id: string | null } | null)?.espn_id;
+      if (espn) push(String(espn), r.team_id as string);
+    }
+    return out;
+  }
+
+  // Daily sports: each league's own current matchup week.
+  const { getHoopsWeekInfo } = await import("./hoops.server");
+  await Promise.all(ids.map(async (leagueId) => {
+    const info = await getHoopsWeekInfo(leagueId).catch(() => null);
+    if (!info) return;
+    const { data: games } = await db.from("hoops_matchups").select("team_a, team_b").eq("league_id", leagueId).eq("week", info.week);
+    for (const g of games ?? []) pair(g.team_a as string | null, g.team_b as string | null);
+  }));
+  const allTeams = [...teamName.keys()];
+  for (let i = 0; i < allTeams.length; i += 300) {
+    const { data: rows } = await db.from("fantasy_rosters").select("team_id, player_id").in("team_id", allTeams.slice(i, i + 300)).limit(5000);
+    // College Team Offense entries ("T…") aren't athletes.
+    for (const r of rows ?? []) if (!String(r.player_id).startsWith("T")) push(String(r.player_id), r.team_id as string);
   }
   return out;
 }

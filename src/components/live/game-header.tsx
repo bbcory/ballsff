@@ -160,14 +160,18 @@ function DetailStrip({
   card,
   pre,
   fallbackBallPct,
+  rich = false,
 }: {
   sport: SportKey;
   game: GameHeaderGame;
   card: SituationCard | null;
   pre: boolean;
   fallbackBallPct?: number | null | undefined;
+  /** New feed: a few more of the sport's own facts, since the big situation panel is folded away. */
+  rich?: boolean;
 }) {
   if (pre || card?.kind === "final") return null;
+  let extra: React.ReactNode = null;
 
   let left: React.ReactNode = null;
   let right: React.ReactNode = null;
@@ -229,8 +233,18 @@ function DetailStrip({
         ))}
       </>
     );
+    if (rich && (m.pitcher || m.batter)) {
+      extra = (
+        <span className="min-w-0 truncate">
+          {m.pitcher ? <>P <span className="text-foreground">{m.pitcher.name}</span>{m.pitcher.detail ? ` ${m.pitcher.detail}` : ""}</> : null}
+          {m.pitcher && m.batter ? " · " : null}
+          {m.batter ? <>AB <span className="text-foreground">{m.batter.name}</span>{m.batter.detail ? ` ${m.batter.detail}` : ""}</> : null}
+        </span>
+      );
+    }
   } else if (card?.kind === "basketball") {
     const b = card as BasketballSituation;
+    if (rich && b.run) left = <span className="text-[11px] font-semibold uppercase tabular-nums text-primary">{b.run}</span>;
     right = (
       <>
         {b.clutch ? (
@@ -253,6 +267,7 @@ function DetailStrip({
       </span>
     ) : null;
     right = h.emptyNet ? <TinyChip>{h.emptyNet}</TinyChip> : null;
+    if (rich && h.penalties[0]) extra = <span className="min-w-0 truncate">{h.penalties[0].team} · {h.penalties[0].text}</span>;
   } else if (card?.kind === "soccer") {
     const s = card as SoccerSituation;
     left = (
@@ -265,16 +280,22 @@ function DetailStrip({
         Shots {s.shots.home}-{s.shots.away} · On target {s.shots.homeOnTarget}-{s.shots.awayOnTarget}
       </span>
     );
+    if (rich) extra = <span>Corners {s.corners.home}-{s.corners.away} · Cards {s.cards.home}-{s.cards.away}</span>;
   } else if (game.situation && (sport === "nfl" || sport === "ncaaf")) {
     // The situation feed has not loaded yet; the raw string still beats nothing.
     left = <BigChip>{game.situation}</BigChip>;
   }
 
-  if (!left && !right) return null;
+  if (!left && !right && !extra) return null;
   return (
-    <div className="flex min-h-7 flex-wrap items-center gap-1.5 border-t border-border/50 bg-surface-2/70 px-3 py-1 pl-4">
-      {left}
-      <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">{right}</span>
+    <div className="border-t border-border/50 bg-surface-2/70 px-3 py-1 pl-4">
+      {left || right ? (
+        <div className="flex min-h-7 flex-wrap items-center gap-1.5">
+          {left}
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">{right}</span>
+        </div>
+      ) : null}
+      {extra ? <p className="flex min-w-0 items-center gap-1 pb-0.5 text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">{extra}</p> : null}
     </div>
   );
 }
@@ -604,10 +625,11 @@ function PremiumHeader({
         <PremiumTeam team={game.home} game={game} align="right" date={date} timeouts={live && football ? football.timeouts.home : null} hasBall={live && game.possession === game.home.code && Boolean(game.possession)} compact={compact} />
       </div>
 
-      {compact && live && football ? (
-        // Field position stays, as one thin strip (down, spot, drive, win %), not the big field.
-        <div className="mt-1.5 border-t border-border/40 [&>div]:rounded-none [&>div]:bg-transparent [&>div]:px-0">
-          <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} />
+      {compact && !pre ? (
+        // One thin strip with the sport's own live facts (football: field, down, drive, win %;
+        // baseball: count, outs, bases, pitcher/batter; hoops: run, fouls, bonus; hockey; soccer).
+        <div className="mt-1.5 border-t border-border/40 [&>div]:rounded-none [&>div]:border-t-0 [&>div]:bg-transparent [&>div]:px-0 [&>div]:pl-0">
+          <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} rich />
         </div>
       ) : live && football && (down || ballPct != null) ? (
         <div className="mt-2">

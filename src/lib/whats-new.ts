@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Cleaner live feed: a slimmer scoreboard with each sport's live details in one strip, smaller play cards so more plays fit on screen, and dots on players in your leagues (gold yours, red your opponent). Tap a card for the full play and which team has him | /live",
   "Projection moves: every Monday at 12 AM, see how each of your players' projections for next week moved after Sunday's games and tap anyone for why: his usage, injuries, teammates and matchup. Monday night players fill in at the Tuesday rollover | /?moves=1",
   "What you need to win: once games start, football matchups show how many points the trailing team needs and from whom. Tap it for each player's target, how often he's hit it this season and realistic stat lines that get there under your league's scoring | /scores",
   "Faster fantasy: matchups, My Team and league scores open with current numbers right away, and points update on open screens as soon as they come in, for football and the daily sports | /scores",
