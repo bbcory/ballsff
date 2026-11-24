@@ -2168,3 +2168,10 @@ Cory: when the week turns over, show how each of your players' projections moved
 - Settings → Notifications → Players: "Projection moves (push)". The in-app entry always goes out; quiet hours still apply to the push.
 - First real update: the "before" copy has to exist, so the first one is Monday Nov 30 (Week 14 projections), provided 0278 is applied before Thanksgiving kickoff.
 - Not run against live data from here.
+
+## Projection moves: catch-up for a missed "before" copy (Nov 23, 2026 evening)
+Cory wanted it for this week (Week 12 games → Week 13 projections), but it shipped after Week 12 kicked off, so no "before" copy existed.
+- `rebuildProjections(season, week, { asOf, write: false })`: projects `week` from games before `asOf` only (stats, grades, pbp/PFF, context rates, recent-play counts), schedule/odds/weather/outside number still `week`'s, and returns rows without saving. `gatherWeekInputs` takes the same `asOf`.
+- `rebuildBeforeCopy(season, target)` in projection-moves.server.ts: saves that as the "before" copy, with injury tags as of the previous week's first kickoff from `injury_stints` (ESPN ids; players with no history keep today's tag). The outside feed number is today's in both copies (we never stored the old one), so moves come from our projection. Run marked `before_source = rebuilt:asOf<N>`.
+- `projectionMovesTick` catch-up, one step per 15-minute run: games underway and next week has no "before" → rebuild it; after the Tuesday turnover with this week's moves missing a "before" or never finished → rebuild, then finish (the alert goes out then). Normal Monday 12 AM / Tuesday flow unchanged.
+- Needs 0278 applied (Publish). Published before midnight tonight → Monday update runs tonight, Monday night players added at the Tuesday rollover. Published later → it all runs on the first 15-minute runs after the turnover.

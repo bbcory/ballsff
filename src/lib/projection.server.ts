@@ -246,8 +246,14 @@ async function qbDepthOrder(): Promise<Map<string, string[]>> {
 /** Backtests of past seasons: real schedule and each player's team that season. */
 export type HistoricalOverride = { games: Array<{ week: number; home: string; away: string }>; teamOf: Map<string, string> };
 
-export async function gatherWeekInputs(season: number, week: number, hist?: HistoricalOverride): Promise<WeekInputs> {
+/**
+ * `asOf` (optional): use only games before that week, while still projecting `week`
+ * (schedule, odds, weather stay `week`'s). Projection moves use it to rebuild a missed
+ * "before" copy: next week's projection as it stood before this week's games.
+ */
+export async function gatherWeekInputs(season: number, week: number, hist?: HistoricalOverride, asOf?: number): Promise<WeekInputs> {
   const db = await admin();
+  const dataWeek = asOf && asOf < week ? asOf : week;
   const histSchedule = hist
     ? new Map<string, { opponent: string; home: boolean }>(hist.games.filter((g) => g.week === week).flatMap((g): Array<[string, { opponent: string; home: boolean }]> => [[g.home, { opponent: g.away, home: true }], [g.away, { opponent: g.home, home: false }]]))
     : null;
@@ -255,14 +261,14 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
     histSchedule ?? scheduleFor(season, week),
     oddsByTeam(season, week),
     weatherByTeam(season, week),
-    getGradeTable(season, DEFAULT_SCORING, week),
+    getGradeTable(season, DEFAULT_SCORING, dataWeek),
     priorPointsByPlayer(season, week),
-    observedByPlayer(season, week),
+    observedByPlayer(season, dataWeek),
   ]);
-  const pbpBase = week > 1 ? await loadPbpContext(season, week - 1).catch(() => null) : null;
+  const pbpBase = dataWeek > 1 ? await loadPbpContext(season, dataWeek - 1).catch(() => null) : null;
   // PFF layers only when the Site Admin switch allows PFF in public projections.
   const pffOn = await import("./pff-access.server").then((m) => m.pffPublic()).catch(() => true);
-  const pffCtx = week > 1 && pffOn ? await loadPffContext(season, week - 1).catch(() => null) : null;
+  const pffCtx = dataWeek > 1 && pffOn ? await loadPffContext(season, dataWeek - 1).catch(() => null) : null;
   const pbp: PbpContext | null = pbpBase || pffCtx ? { defense: {}, offense: {}, receivers: {}, ...(pbpBase ?? {}), ...(pffCtx ? { pff: pffCtx } : {}) } : null;
 
   // League-average points allowed per position, so a matchup can be compared.
@@ -355,11 +361,11 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
   }
 
   const playedRecently = new Map<string, number>();
-  const recentFrom = Math.max(1, week - 3);
+  const recentFrom = Math.max(1, dataWeek - 3);
   for (const [playerId, weeks] of observed) {
     playedRecently.set(playerId, weeks.filter((w) => w.week >= recentFrom).length);
   }
-  const recentWeeks = Math.max(0, Math.min(3, week - 1));
+  const recentWeeks = Math.max(0, Math.min(3, dataWeek - 1));
 
   /** Depth chart share of the position's snaps, by rank. */
   const DEPTH_SHARE: Record<string, number[]> = {
@@ -419,14 +425,14 @@ export async function gatherWeekInputs(season: number, week: number, hist?: Hist
   for (const [key] of seasonSched) {
     const [team, w] = key.split("|");
     const wk = Number(w);
-    if (!team || !(wk < week)) continue;
+    if (!team || !(wk < dataWeek)) continue;
     const list = teamWeeks.get(team) ?? [];
     list.push(wk);
     teamWeeks.set(team, list);
   }
   for (const list of teamWeeks.values()) list.sort((a, b) => a - b);
 
-  const lookbackFrom = Math.max(1, week - LOOKBACK_WEEKS);
+  const lookbackFrom = Math.max(1, dataWeek - LOOKBACK_WEEKS);
   const out: WeekInputs["players"] = [];
   for (const player of players) {
     if (!GRADE_POSITIONS.includes(player.position as (typeof GRADE_POSITIONS)[number])) continue;
@@ -979,10 +985,18 @@ export async function factorReport(): Promise<FactorReport | null> {
  * Recompute and cache our projections for every fantasy-relevant player in a
  * week, using whatever the engine has learned so far.
  */
-export async function rebuildProjections(season: number, week: number): Promise<RebuildResult> {
+/** Rows the rebuild would save, for callers that only want to look (projection moves). */
+export type RebuiltRow = { playerId: string; position: string; team: string; opponent: string; stats: StatLine; contributions: Record<string, unknown> };
+
+export async function rebuildProjections(
+  season: number,
+  week: number,
+  opts: { asOf?: number | undefined; write?: boolean | undefined } = {},
+): Promise<RebuildResult & { rows?: RebuiltRow[] }> {
   const db = await admin();
   const { loadParams } = await import("./projection-params.server");
-  const [inputs, params] = await Promise.all([gatherWeekInputs(season, week), loadParams(season, week)]);
+  const dataWeek = opts.asOf && opts.asOf < week ? opts.asOf : week;
+  const [inputs, params] = await Promise.all([gatherWeekInputs(season, week, undefined, opts.asOf), loadParams(season, week)]);
   const flags = await loadFactorFlags();
   const projected = projectFromInputs(inputs, params, { style: flags.style, layers: flags });
 
@@ -994,7 +1008,7 @@ export async function rebuildProjections(season: number, week: number): Promise<
       import("./league-settings"),
       import("./ros-context"),
     ]);
-    const rates = await seasonContextRates(DEFAULT_SETTINGS, season, week);
+    const rates = await seasonContextRates(DEFAULT_SETTINGS, season, dataWeek);
     for (const row of projected) {
       const ctx = rates.get(row.playerId);
       if (!ctx || row.points <= 0) continue;
@@ -1041,6 +1055,13 @@ export async function rebuildProjections(season: number, week: number): Promise<
     } catch (err) {
       console.error("[projections] QB switch skipped", err);
     }
+  }
+
+  if (opts.write === false) {
+    return {
+      season, week, players: projected.length, modelVersion: PROJECTION_MODEL_VERSION,
+      rows: projected.map((row) => ({ playerId: row.playerId, position: row.position, team: row.team, opponent: row.opponent, stats: row.stats as StatLine, contributions: row.contributions as unknown as Record<string, unknown> })),
+    };
   }
 
   const now = new Date().toISOString();

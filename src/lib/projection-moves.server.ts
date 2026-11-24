@@ -138,6 +138,82 @@ async function saveStage(season: number, week: number, stage: "before" | "after"
   }
 }
 
+/** ET calendar date (YYYY-MM-DD) of a moment. */
+function etDate(ms: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+}
+
+/**
+ * Injury tags as they stood on `day` (before the week's first kickoff), from the
+ * injury history (ESPN ids). Players with no history keep today's tag: we can't
+ * tell, and guessing healthy would invent a move.
+ */
+async function injuryTagsOn(day: string, players: Map<string, { espn_id: string | null; injury_status: string }>) {
+  const db = await admin();
+  const byEspn = new Map<string, string>();
+  for (const [id, p] of players) if (p.espn_id) byEspn.set(String(p.espn_id), id);
+  const espnIds = [...byEspn.keys()];
+  const stints = new Map<string, Array<{ started_on: string; returned_on: string | null; worst_level: string }>>();
+  for (let i = 0; i < espnIds.length; i += 300) {
+    const { data } = await db.from("injury_stints").select("athlete_id, started_on, returned_on, worst_level").eq("sport", "nfl").in("athlete_id", espnIds.slice(i, i + 300));
+    for (const r of data ?? []) {
+      const list = stints.get(r.athlete_id) ?? [];
+      list.push({ started_on: r.started_on, returned_on: r.returned_on, worst_level: r.worst_level ?? "" });
+      stints.set(r.athlete_id, list);
+    }
+  }
+  const word = (level: string) => (!level ? "" : /^ir$/i.test(level) ? "IR" : level.charAt(0).toUpperCase() + level.slice(1).toLowerCase());
+  const out = new Map<string, string>();
+  for (const [id, p] of players) {
+    const list = p.espn_id ? stints.get(String(p.espn_id)) : undefined;
+    if (!list?.length) { out.set(id, p.injury_status ?? ""); continue; }
+    const open = list.find((st) => st.started_on <= day && (!st.returned_on || st.returned_on > day));
+    out.set(id, open ? word(open.worst_level) : "");
+  }
+  return out;
+}
+
+/**
+ * Catch-up for a missed "before" copy (the feature shipped after Week 12's games;
+ * also covers a job that didn't run). Rebuilds `target` week's projection the way
+ * it stood before the previous week's games: only games before that week, injury
+ * tags from the injury history as of its first kickoff. Our projection only; the
+ * outside feed keeps today's number in both copies (we never stored its old one).
+ */
+export async function rebuildBeforeCopy(season: number, target: number) {
+  const prevGames = await weekGames(season, target - 1);
+  const kicks = prevGames.flatMap((g) => (g.kickoff ? [Date.parse(g.kickoff)] : [])).filter(Number.isFinite);
+  if (!kicks.length) return { skipped: "no games for the week before" };
+  const day = etDate(Math.min(...kicks));
+  const { rebuildProjections } = await import("./projection.server");
+  const rebuilt = await rebuildProjections(season, target, { asOf: target - 1, write: false });
+  const { rows: now } = await currentProjections(season, target);
+  const appBy = new Map((rebuilt.rows ?? []).map((r) => [r.playerId, r]));
+  const db = await admin();
+  const players = new Map<string, { espn_id: string | null; injury_status: string }>();
+  const ids = now.map((r) => r.player_id);
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data } = await db.from("nfl_players").select("id, espn_id, injury_status").in("id", ids.slice(i, i + 300));
+    for (const p of data ?? []) players.set(p.id, { espn_id: p.espn_id ?? null, injury_status: p.injury_status ?? "" });
+  }
+  const tags = await injuryTagsOn(day, players);
+  const rows: SnapRow[] = now.map((r) => {
+    const a = appBy.get(r.player_id);
+    return {
+      ...r,
+      injury: tags.get(r.player_id) ?? r.injury,
+      app_known: Boolean(a),
+      app_stats: a ? a.stats : null,
+      contributions: a ? a.contributions : null,
+      opponent: a?.opponent ? code(a.opponent) : r.opponent,
+    };
+  });
+  if (!rows.length) return { skipped: "no projections" };
+  await saveStage(season, target, "before", rows);
+  await saveRun({ season, week: target, before_at: new Date().toISOString(), before_source: `rebuilt:asOf${target - 1}` });
+  return { before: rows.length, rebuilt: true, asOfDay: day };
+}
+
 /** Reminders job (every 15 minutes): keeps "before" current and runs Monday's update. */
 export async function projectionMovesTick(now = new Date()) {
   const { currentWeek } = await import("./lineup.server");
@@ -145,6 +221,18 @@ export async function projectionMovesTick(now = new Date()) {
   if (week >= 18) return { skipped: "regular season over" };
   const next = week + 1;
   const [games, run] = await Promise.all([weekGames(season, week), readRun(season, next)]);
+
+  // Catch-up, one step per run (each step rebuilds projections, so they don't share a run):
+  // - this week's games are underway or done and next week never got a "before" copy;
+  // - or the week turned over (Tue/Wed) and this week's moves never finished.
+  if (!beforeOpen(games, now) && !run?.before_at) {
+    return { catchUp: await rebuildBeforeCopy(season, next) };
+  }
+  if (beforeOpen(games, now) && week > 1) {
+    const thisRun = await readRun(season, week);
+    if (!thisRun?.before_at) return { catchUp: await rebuildBeforeCopy(season, week) };
+    if (!thisRun.final_at) return { catchUp: await finishProjectionMoves(season, week) };
+  }
 
   if (beforeOpen(games, now)) {
     const { rows, source } = await currentProjections(season, next);
