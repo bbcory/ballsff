@@ -4,7 +4,7 @@
  * season's scores are cleared, and the in-season preview can show the same thing.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { rookieOrder, seasonTotals, toiletBowlFinish, type PlayoffGame } from "./rookie-order";
+import { rookieOrder, seasonTotals, toiletBowlFinish, type LineupFlag, type PlayoffGame } from "./rookie-order";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -19,6 +19,22 @@ export interface RookieBases {
   toiletBasis: string[];
   playoffIds: string[];
   fromWeek: number;
+  /** Per team: weeks a starter didn't play, spots left empty, positions nobody could fill (commissioner view). */
+  flags: Record<string, LineupFlag[]>;
+  /** Names of the players in `flags`. */
+  flagNames: Record<string, string>;
+}
+
+/** NFL team + week pairs that had a game this season (codes canonical). Empty when the schedule isn't stored. */
+async function teamGameWeeks(season: number) {
+  const db = await admin();
+  const { canonicalTeamCode } = await import("./nfl-team-codes");
+  const { data } = await db.from("nfl_games").select("week, home_team, away_team").eq("season", season).lte("week", 18).limit(400);
+  const out = new Set<string>();
+  for (const g of (data ?? []) as { week: number; home_team: string; away_team: string }[]) {
+    for (const t of [g.home_team, g.away_team]) out.add(`${canonicalTeamCode(t)}:${g.week}`);
+  }
+  return out;
 }
 
 /** The week a league's startup draft finished in, this season (1 when it was before the season). */
@@ -60,6 +76,18 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
 
   const fromWeek = await startupWeek(leagueId, season);
   const regularWeeks = input.weeks.filter((w) => w <= regular && !cfg.weeks.includes(w));
+  const lastWeek = regularWeeks.length ? Math.max(...regularWeeks) : 1;
+  // Anti-tank safeguards: waiver level for spots nobody could fill, and the schedule for "didn't play".
+  const [replacement, gameWeeks, { canonicalTeamCode }] = await Promise.all([
+    import("./trade-history.server").then((m) => m.leagueReplacement(leagueId, season, lastWeek)).catch(() => undefined),
+    teamGameWeeks(season).catch(() => new Set<string>()),
+    import("./nfl-team-codes"),
+  ]);
+  const teamPlayed = (id: string, w: number): boolean | null => {
+    if (!gameWeeks.size) return null;
+    const team = input.facts.get(id)?.nflTeam;
+    return team ? gameWeeks.has(`${canonicalTeamCode(team)}:${w}`) : null;
+  };
   const totals = seasonTotals({
     teams: ids,
     weeks: regularWeeks,
@@ -68,6 +96,8 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     actual: (t, w) => input.score(t, w)?.actual ?? null,
     lineup: (t, w) => input.lineup(t, w),
     facts: (id) => input.facts.get(id),
+    replacement,
+    teamPlayed,
   });
 
   const games: PlayoffGame[] = (po?.games ?? []).map((g) => ({ week: g.week, home: { id: g.home.id, points: g.home.points }, away: { id: g.away.id, points: g.away.points }, final: g.final }));
@@ -87,5 +117,42 @@ export async function computeRookieBases(leagueId: string, opts?: { championId?:
     toiletBasis: rookieOrder("toilet_bowl", base),
     playoffIds,
     fromWeek,
+    flags: Object.fromEntries([...totals].map(([id, t]) => [id, t.flags])),
+    flagNames: Object.fromEntries([...totals.values()].flatMap((t) => t.flags).flatMap((f) => ("playerId" in f ? [[f.playerId, input.facts.get(f.playerId)?.name ?? "Unknown player"]] : []))),
   };
+}
+
+export interface LineupWatchRow {
+  teamId: string;
+  name: string;
+  /** Weeks this season counted at the team's best possible score in "Reverse total points". */
+  shortWeeks: number;
+  lines: { week: number; text: string }[];
+}
+
+/**
+ * Commissioner → Lineups "Lineup watch": per team, every week a starter didn't
+ * play (or was on bye), a starting spot was left empty, or the roster had nobody
+ * who played at a starting spot. Worst offenders first; clean teams left out.
+ */
+export async function lineupWatch(leagueId: string): Promise<{ rows: LineupWatchRow[] }> {
+  const db = await admin();
+  const [bases, { data: teams }] = await Promise.all([
+    computeRookieBases(leagueId),
+    db.from("teams_v2").select("id, name").eq("league_id", leagueId),
+  ]);
+  const name = new Map(((teams ?? []) as { id: string; name: string }[]).map((t) => [t.id, t.name]));
+  const { lineupFlagText } = await import("./rookie-order");
+  const rows: LineupWatchRow[] = [];
+  for (const [teamId, flags] of Object.entries(bases.flags)) {
+    if (!flags.length) continue;
+    rows.push({
+      teamId,
+      name: name.get(teamId) ?? "Team",
+      shortWeeks: new Set(flags.filter((f) => f.kind !== "no_player").map((f) => f.week)).size,
+      lines: [...flags].sort((a, b) => b.week - a.week).map((f) => ({ week: f.week, text: lineupFlagText(f, bases.flagNames) })),
+    });
+  }
+  rows.sort((a, b) => b.lines.length - a.lines.length || a.name.localeCompare(b.name));
+  return { rows };
 }

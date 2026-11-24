@@ -34,6 +34,48 @@ describe("seasonTotals", () => {
   });
 });
 
+describe("anti-tank safeguards", () => {
+  const slots2 = [{ slot: "QB", count: 1 }, { slot: "TE", count: 1 }, { slot: "BN", count: 2 }];
+  const repl = { QB: 15, TE: 6 };
+  const facts: Record<string, { position: string; pts: Record<number, number>; bye?: number | null }> = {
+    qb: { position: "QB", pts: { 1: 20, 2: 20, 3: 20 } },
+    // Out from week 2 on and never plays again: the old before/after rule couldn't see it.
+    bowers: { position: "TE", pts: { 1: 12 } },
+    te2: { position: "TE", pts: { 1: 4, 2: 4, 3: 4 } },
+  };
+  const lineup = (t: string) =>
+    t === "noTe" ? { starters: ["qb", "bowers"], bench: [] } // started the out TE, no other TE
+      : t === "hasTe" ? { starters: ["qb", "bowers"], bench: ["te2"] } // had a TE on the bench
+        : { starters: ["qb", "te2"], bench: [] };
+  const actual = (t: string, w: number) => lineup(t).starters.reduce((a, id) => a + (facts[id]?.pts[w] ?? 0), 0);
+  const totals = seasonTotals({
+    teams: ["noTe", "hasTe", "fair"], weeks: [1, 2, 3], fromWeek: 1, slots: slots2, actual, lineup: (t) => lineup(t), facts: (id) => facts[id],
+    replacement: repl, teamPlayed: () => true,
+  });
+
+  it("an empty position counts as a waiver-level player in the best lineup", () => {
+    // Week 1: 20 + 12. Weeks 2–3: 20 + waiver TE 6.
+    expect(totals.get("noTe")!.maxPf).toBe(32 + 26 + 26);
+    expect(totals.get("noTe")!.flags.filter((f) => f.kind === "no_player").map((f) => f.week)).toEqual([2, 3]);
+  });
+  it("a real TE on the bench is used instead of the waiver level", () => {
+    expect(totals.get("hasTe")!.maxPf).toBe(32 + 24 + 24);
+    expect(totals.get("hasTe")!.flags.some((f) => f.kind === "no_player")).toBe(false);
+  });
+  it("uses the schedule to see a starter who's out for good", () => {
+    const flags = totals.get("noTe")!.flags.filter((f) => f.kind === "sat");
+    expect(flags.map((f) => f.week)).toEqual([2, 3]);
+    expect(totals.get("noTe")!.shortWeeks).toEqual([2, 3]);
+    expect(totals.get("noTe")!.adjustedPf).toBe(32 + 26 + 26);
+    expect(totals.get("fair")!.flags).toEqual([]);
+  });
+  it("flags empty starting spots", () => {
+    const t = seasonTotals({ teams: ["x"], weeks: [1], fromWeek: 1, slots: slots2, actual: () => 20, lineup: () => ({ starters: ["qb", null], bench: ["te2"] }), facts: (id) => facts[id], replacement: repl });
+    expect(t.get("x")!.flags).toEqual([{ week: 1, kind: "empty", count: 1 }]);
+    expect(t.get("x")!.adjustedPf).toBe(24);
+  });
+});
+
 describe("toiletBowlFinish", () => {
   it("winner first, then by how far each team got", () => {
     const pts: Record<string, number[]> = { a: [80, 90], b: [100, 70], c: [90, 120], d: [70, 0] };
@@ -52,7 +94,7 @@ describe("rookieOrder", () => {
     { week: 16, home: { id: "p1", points: 110 }, away: { id: "p3", points: 100 }, final: true },
   ];
   it("max_pf: lowest max potential first, playoff teams by finish, champion last", () => {
-    const totals = new Map([["n1", { pf: 0, maxPf: 900, adjustedPf: 0, shortWeeks: [] }], ["n2", { pf: 0, maxPf: 800, adjustedPf: 0, shortWeeks: [] }], ["n3", { pf: 0, maxPf: 1000, adjustedPf: 0, shortWeeks: [] }]]);
+    const totals = new Map([["n1", { pf: 0, maxPf: 900, adjustedPf: 0, shortWeeks: [], flags: [] }], ["n2", { pf: 0, maxPf: 800, adjustedPf: 0, shortWeeks: [], flags: [] }], ["n3", { pf: 0, maxPf: 1000, adjustedPf: 0, shortWeeks: [], flags: [] }]]);
     expect(rookieOrder("max_pf", { standings, playoffIds, totals, games, championId: "p1", runnerUpId: "p3" })).toEqual(["n2", "n1", "n3", "p4", "p2", "p3", "p1"]);
   });
   it("toilet bowl winner gets the 1.01", () => {

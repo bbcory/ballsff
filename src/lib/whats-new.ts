@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Tanking safeguards: in dynasty rookie draft order, starting a player who's out or leaving a position empty can't move a team up. Commissioners get a Lineup watch showing every week a team did it | /commish",
   "Halftime you can see: the scoreboard shows a gold Halftime badge with a countdown to the second half, turns amber when it's about to start, and says when the second half is underway. The feed marks the break with a gold band | /live",
   "Cleaner live feed: a slimmer scoreboard with each sport's live details in one strip, smaller play cards so more plays fit on screen, and dots on players in your leagues (gold yours, red your opponent). Tap a card for the full play and which team has him | /live",
   "Projection moves: every Monday at 12 AM, see how each of your players' projections for next week moved after Sunday's games and tap anyone for why: his usage, injuries, teammates and matchup. Monday night players fill in at the Tuesday rollover | /?moves=1",

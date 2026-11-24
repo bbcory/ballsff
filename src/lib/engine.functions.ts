@@ -1711,6 +1711,16 @@ export const getCommishLineups = createServerFn({ method: "GET" })
     return { ...(await (await import("./lineup-commish.server")).lineupBoard(data.leagueId)), unsupported: false as const };
   });
 
+/** Commissioner: weeks teams started players who didn't play, left spots empty or had nobody at a position. Football. */
+export const getLineupWatch = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertCommish(data.leagueId, context.userId, context.supabase);
+    if (isDailySport(await leagueSport(data.leagueId))) return { rows: [] };
+    return (await import("./rookie-order.server")).lineupWatch(data.leagueId);
+  });
+
 /** Commissioner: set the best lineup for chosen teams, or for every team nobody has set this week. */
 export const commishSetBestLineups = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

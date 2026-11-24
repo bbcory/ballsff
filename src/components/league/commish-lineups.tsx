@@ -6,10 +6,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Loader2, Pencil, UserX, Wand2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Eye, Loader2, Pencil, UserX, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { askConfirm } from "@/components/confirm-host";
-import { commishSetBestLineups, getCommishLineups } from "@/lib/engine.functions";
+import { commishSetBestLineups, getCommishLineups, getLineupWatch } from "@/lib/engine.functions";
+import { useState } from "react";
 import { useActiveLeague } from "@/lib/active-league";
 import { invalidateLineup } from "@/lib/engine-queries";
 
@@ -115,7 +116,55 @@ export function CommishLineupsPanel() {
           );
         })}
       </div>
+      <LineupWatch leagueId={leagueId} />
       <p className="px-1 text-[10px] text-muted-foreground">"Best lineup" uses the same rules as the button on My Team: highest projections start, players who are out, doubtful or on bye sit, and anyone whose game started or who's on IR stays put. It doesn't count as the manager setting the lineup.</p>
     </div>
+  );
+}
+
+/**
+ * Lineup watch: every week a team started someone who didn't play, left a spot
+ * empty, or had nobody at a position. Those weeks already can't help a team's
+ * rookie draft spot (rookie-order.ts); this shows the commissioner who it is.
+ */
+function LineupWatch({ leagueId }: { leagueId: string }) {
+  const q = useQuery({ queryKey: ["engine", "lineup-watch", leagueId], queryFn: () => getLineupWatch({ data: { leagueId } }), staleTime: 5 * 60_000 });
+  const [open, setOpen] = useState<string | null>(null);
+  if (q.isLoading) return null;
+  const rows = q.data?.rows ?? [];
+  return (
+    <section className="panel overflow-hidden">
+      <div className="space-y-1 p-4 pb-2">
+        <p className="flex items-center gap-1.5 text-sm font-bold"><Eye className="h-4 w-4 text-primary" /> Lineup watch</p>
+        <p className="text-[11px] text-muted-foreground">
+          Weeks this season a team started a player who didn't play, left a starting spot empty, or had nobody at a position. In dynasty leagues these weeks can't move a team up the rookie draft order: they count at the team's best possible score, and a missing position counts as a waiver-level player.
+        </p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-4 pb-4 text-[12px] text-muted-foreground">Nothing to flag. Every team has started players who played.</p>
+      ) : (
+        <div className="divide-y divide-border/60 border-t border-border/60">
+          {rows.map((r) => (
+            <div key={r.teamId}>
+              <button type="button" onClick={() => setOpen(open === r.teamId ? null : r.teamId)} className="flex w-full items-center gap-2 px-4 py-2.5 text-left active:bg-surface-2">
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{r.name}</span>
+                <span className="shrink-0 text-[11px] font-semibold text-warning">{r.lines.length} flag{r.lines.length === 1 ? "" : "s"} · {r.shortWeeks} week{r.shortWeeks === 1 ? "" : "s"}</span>
+                <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open === r.teamId ? "rotate-180" : ""}`} />
+              </button>
+              {open === r.teamId ? (
+                <ul className="space-y-1 px-4 pb-3">
+                  {r.lines.map((l, i) => (
+                    <li key={i} className="flex gap-2 text-[12px]">
+                      <span className="num w-12 shrink-0 font-bold text-muted-foreground">Wk {l.week}</span>
+                      <span className="min-w-0 flex-1">{l.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

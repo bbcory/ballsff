@@ -16,6 +16,16 @@
  * first inside a round), with the runner-up second to last and the champion last.
  * Only weeks from `fromWeek` on count, so a startup draft held mid-season only
  * counts points scored with the drafted rosters.
+ *
+ * Anti-tank safeguards (Nov 23, 2026, Cory: a manager started Brock Bowers while
+ * he was out and had no other TE):
+ *  - a starting spot the roster can't fill with a player who played (no TE at
+ *    all, or the only TE was out) counts as a waiver-level player at that spot
+ *    in the best-possible lineup (`replacement`), so leaving a hole gains nothing;
+ *  - "didn't play" uses the schedule when it's known (`teamPlayed`): his NFL
+ *    team played and he logged nothing → he sat, even if he never plays again;
+ *  - every week records what was off (`flags`) so the commissioner can see who
+ *    started players who didn't play or left spots empty.
  */
 import { seedOrder } from "./playoff-mode";
 import { optimalPoints } from "./superlatives";
@@ -24,8 +34,8 @@ import type { SlotDef } from "./league-settings";
 export type RookieOrderMode = "max_pf" | "points" | "toilet_bowl" | "reverse" | "lottery" | "manual";
 
 export const ROOKIE_ORDER_OPTIONS: { value: RookieOrderMode; label: string; hint: string }[] = [
-  { value: "max_pf", label: "Reverse max potential points", hint: "Lowest best-possible lineup total picks first. Benching players can't help, so it can't be tanked." },
-  { value: "points", label: "Reverse total points", hint: "Lowest points scored picks first. Any week a team doesn't start a full, healthy lineup counts as its best possible score." },
+  { value: "max_pf", label: "Reverse max potential points", hint: "Lowest best-possible lineup total picks first. Benching players can't help, and a position with nobody who played counts as a waiver-level player, so it can't be tanked." },
+  { value: "points", label: "Reverse total points", hint: "Lowest points scored picks first. Any week a team starts a player who didn't play or leaves a spot empty counts as its best possible score." },
   { value: "toilet_bowl", label: "Toilet bowl", hint: "Non-playoff teams play a consolation bracket in the playoff weeks. The winner gets the 1.01." },
   { value: "lottery", label: "Lottery", hint: "Non-playoff teams are drawn, with the worst record getting the best odds." },
   { value: "reverse", label: "Reverse standings", hint: "Worst record picks first." },
@@ -44,17 +54,82 @@ export interface SeasonTotalsInput {
   actual: (teamId: string, week: number) => number | null;
   lineup: (teamId: string, week: number) => WeekLineup | null;
   facts: (playerId: string) => PlayerWeekFacts | undefined;
+  /** Waiver-level weekly points per position (QB, RB, WR, TE, K, DEF) for filling spots nobody could play. */
+  replacement?: Record<string, number> | undefined;
+  /** Did this player's NFL team play that week? null = unknown (falls back to the before/after rule). */
+  teamPlayed?: ((playerId: string, week: number) => boolean | null) | undefined;
 }
 
-export interface TeamTotals { pf: number; maxPf: number; adjustedPf: number; shortWeeks: number[] }
+export type LineupFlag =
+  /** Started a player who didn't play (injured, inactive) while his team played. */
+  | { week: number; kind: "sat"; playerId: string }
+  /** Started a player whose team was on bye. */
+  | { week: number; kind: "bye"; playerId: string }
+  /** Left a starting spot empty. */
+  | { week: number; kind: "empty"; count: number }
+  /** The roster had nobody who played at this starting spot (counted as a waiver-level player). */
+  | { week: number; kind: "no_player"; slot: string };
+
+export interface TeamTotals { pf: number; maxPf: number; adjustedPf: number; shortWeeks: number[]; flags: LineupFlag[] }
+
+const ELIGIBLE: Record<string, string[]> = {
+  QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], K: ["K"], DEF: ["DEF"],
+  FLEX: ["RB", "WR", "TE"], WRRB: ["WR", "RB"], WRTE: ["WR", "TE"], SUPERFLEX: ["QB", "RB", "WR", "TE"], OP: ["QB", "RB", "WR", "TE"],
+};
+const FILL_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF", "WRRB", "WRTE", "FLEX", "SUPERFLEX", "OP"];
+
+const SLOT_WORD: Record<string, string> = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", K: "kicker", DEF: "defense", FLEX: "flex", WRRB: "WR/RB", WRTE: "WR/TE", SUPERFLEX: "superflex", OP: "superflex" };
+
+/** One plain line for the commissioner's Lineup watch. */
+export function lineupFlagText(f: LineupFlag, names: Record<string, string>): string {
+  switch (f.kind) {
+    case "sat": return `Started ${names[f.playerId] ?? "a player"}, who didn't play`;
+    case "bye": return `Started ${names[f.playerId] ?? "a player"} on his bye`;
+    case "empty": return f.count === 1 ? "Left a starting spot empty" : `Left ${f.count} starting spots empty`;
+    case "no_player": return `No ${SLOT_WORD[f.slot] ?? f.slot} on the roster who played (counted as a waiver-level player)`;
+  }
+}
+
+/**
+ * Hindsight-best lineup from the players who played that week; a spot nobody
+ * on the roster could fill gets the waiver-level score for that spot (best
+ * eligible position) when `replacement` is given. Returns the total and the
+ * spots that had to be filled that way.
+ */
+export function bestWithReplacement(
+  players: { position: string; pts: number | undefined }[],
+  slots: SlotDef[],
+  replacement?: Record<string, number>,
+): { total: number; filled: string[] } {
+  const pool = players.filter((p) => p.pts !== undefined).sort((a, b) => b.pts! - a.pts!);
+  const used = new Set<number>();
+  let total = 0;
+  const filled: string[] = [];
+  for (const slot of FILL_ORDER) {
+    const count = slots.find((s) => s.slot === slot)?.count ?? 0;
+    const elig = ELIGIBLE[slot] ?? [];
+    for (let i = 0; i < count; i++) {
+      const idx = pool.findIndex((p, j) => !used.has(j) && elig.includes(p.position));
+      if (idx >= 0) { used.add(idx); total += pool[idx]!.pts!; continue; }
+      if (!replacement) continue;
+      const fill = Math.max(0, ...elig.map((pos) => replacement[pos] ?? 0));
+      if (fill > 0) { total += fill; filled.push(slot); }
+    }
+  }
+  return { total: r1(total), filled };
+}
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Didn't play that week: on bye, or no game logged while he has games before and after it. */
-function sat(p: PlayerWeekFacts | undefined, w: number) {
+/**
+ * Didn't play that week: on bye, his team played and he logged nothing (when the
+ * schedule is known), or no game logged while he has games before and after it.
+ */
+function sat(p: PlayerWeekFacts | undefined, w: number, teamPlayed: boolean | null = null) {
   if (!p) return true;
   if (p.pts[w] !== undefined) return false;
   if (p.bye === w) return true;
+  if (teamPlayed !== null) return true; // team played (he sat) or had no game (bye)
   const played = Object.keys(p.pts).map(Number);
   return played.some((x) => x < w) && played.some((x) => x > w);
 }
@@ -63,7 +138,7 @@ export function seasonTotals(input: SeasonTotalsInput): Map<string, TeamTotals> 
   const starterSlots = input.slots.filter((s) => s.slot !== "BN" && s.slot !== "IR").reduce((n, s) => n + s.count, 0);
   const out = new Map<string, TeamTotals>();
   for (const t of input.teams) {
-    const tot: TeamTotals = { pf: 0, maxPf: 0, adjustedPf: 0, shortWeeks: [] };
+    const tot: TeamTotals = { pf: 0, maxPf: 0, adjustedPf: 0, shortWeeks: [], flags: [] };
     for (const w of input.weeks) {
       if (w < input.fromWeek) continue;
       const actual = input.actual(t, w);
@@ -74,9 +149,22 @@ export function seasonTotals(input: SeasonTotalsInput): Map<string, TeamTotals> 
       let full = true;
       if (lu) {
         const roster = [...lu.starters.filter((x): x is string => Boolean(x)), ...lu.bench];
-        best = Math.max(best, optimalPoints(roster.map((id) => ({ position: input.facts(id)?.position ?? "", pts: pts(id) })), input.slots));
+        if (input.replacement) {
+          const r = bestWithReplacement(roster.map((id) => ({ position: input.facts(id)?.position ?? "", pts: input.facts(id)?.pts[w] })), input.slots, input.replacement);
+          best = Math.max(best, r.total);
+          for (const slot of r.filled) tot.flags.push({ week: w, kind: "no_player", slot });
+        } else {
+          best = Math.max(best, optimalPoints(roster.map((id) => ({ position: input.facts(id)?.position ?? "", pts: pts(id) })), input.slots));
+        }
         const filled = lu.starters.filter((x): x is string => Boolean(x));
-        full = filled.length >= starterSlots && !filled.some((id) => input.facts(id)?.position !== "DEF" && sat(input.facts(id), w));
+        if (filled.length < starterSlots) tot.flags.push({ week: w, kind: "empty", count: starterSlots - filled.length });
+        for (const id of filled) {
+          const f = input.facts(id);
+          if (f?.position === "DEF") continue;
+          const played = input.teamPlayed?.(id, w) ?? null;
+          if (sat(f, w, played)) tot.flags.push({ week: w, kind: f?.bye === w || played === false ? "bye" : "sat", playerId: id });
+        }
+        full = filled.length >= starterSlots && !tot.flags.some((f) => f.week === w && (f.kind === "sat" || f.kind === "bye"));
       }
       const a = actual ?? 0;
       tot.pf += a;
@@ -84,7 +172,7 @@ export function seasonTotals(input: SeasonTotalsInput): Map<string, TeamTotals> 
       tot.adjustedPf += full ? a : best;
       if (!full) tot.shortWeeks.push(w);
     }
-    out.set(t, { pf: r1(tot.pf), maxPf: r1(tot.maxPf), adjustedPf: r1(tot.adjustedPf), shortWeeks: tot.shortWeeks });
+    out.set(t, { pf: r1(tot.pf), maxPf: r1(tot.maxPf), adjustedPf: r1(tot.adjustedPf), shortWeeks: tot.shortWeeks, flags: tot.flags });
   }
   return out;
 }

@@ -61,7 +61,7 @@ export function dailyRookieOrder(opts: {
   }
   const totals = new Map(ids.map((id) => {
     const pf = opts.pointsFor.get(id) ?? 0;
-    return [id, { pf, maxPf: pf, adjustedPf: pf, shortWeeks: [] as number[] }];
+    return [id, { pf, maxPf: pf, adjustedPf: pf, shortWeeks: [] as number[], flags: [] }];
   }));
   const fallback = opts.mode === "max_pf" || opts.mode === "toilet_bowl";
   const mode: RookieOrderMode = fallback ? "points" : opts.mode === "lottery" || opts.mode === "manual" ? "reverse" : opts.mode;
