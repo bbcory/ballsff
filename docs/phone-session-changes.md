@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-23 — Nightly check: 11-23 changes not logged below
+
+- All of the 11-23 feature work (What you need to win, Projection moves and its catch-up for a missed "before" copy, the new live feed look for every sport, halftime states, Rookie order safeguards + Lineup watch) is logged in its own entries at the bottom of this file.
+- Not logged elsewhere: `469d12d` and `9bfb9e4` are typecheck-only fixes for the two commits before them.
+- Lovable: `74e3acf` applied 0277 (Balls League week recompute) and 0278 (Projection moves) with marker `0279_apply_pending_0277_0278`, and regenerated `src/integrations/supabase/types.ts`. Journal + snapshots in order through 0279.
+- Review: new tables `projection_move_snaps` / `projection_move_runs` (RLS on, server-only, grants to service_role) and a `projection_moves` switch on notification_preferences (off by default). The alert goes through `notifyProjectionMovesReady` inside `notify.server.ts`. Lineup watch checks commissioner. Device cache only added Projection moves (not live/draft/chat/waivers/trades/admin). No name matching of players, secrets, Node-only code, hardcoded colors, auto sign-out or betting wording.
+- Minor: the new server functions `winNeedDetail`, `projectionMoves`, `getLineupWatch` (engine.functions.ts) check input by hand instead of Zod; all are behind sign-in, so low risk.
+- CI: `f998fc1` and `692b4af` failed typecheck but were fixed by the next push each time; every later push passed tests and typecheck (latest `74e3acf`).
+
 ## 2026-11-22 — Nightly check: 11-22 changes not logged below
 
 - All of the 11-22 feature work (game-day live pulls, League menu rebuild, Lab load, Deals tab + My Team week switch, live feed catch-up/banners/return TDs/targets, saved matchup copies, "Just in" card, matchup sides and swipe fix, live feed v2 preview rounds 1–3, live fantasy pulse, fantasy speed build, daily-sports scoring fix and the Balls League recompute) is logged in its own entries at the bottom of this file.
