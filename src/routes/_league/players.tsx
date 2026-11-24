@@ -68,9 +68,16 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   const [sort, setSort] = useState('projection');
   const [health, setHealth] = useState('any');
   const [watchOnly, setWatchOnly] = useState(false);
+  // More filters (Nov 24, 2026): pro team, fantasy team, waiver state, experience, playing this week, minimum projection.
+  const [proTeam, setProTeam] = useState('ALL');
+  const [owner, setOwner] = useState('ALL');
+  const [wire, setWire] = useState<'any' | 'free' | 'waivers'>('any');
+  const [exp, setExp] = useState<'any' | 'rookie' | 'young' | 'vet'>('any');
+  const [playingOnly, setPlayingOnly] = useState(false);
+  const [minProj, setMinProj] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(50);
-  useEffect(() => setVisibleCount(50), [position, query, status, sort, health, watchOnly]);
+  useEffect(() => setVisibleCount(50), [position, query, status, sort, health, watchOnly, proTeam, owner, wire, exp, playingOnly, minProj]);
   const { addPlayer: runAdd, busyId: addingId } = useAddPlayer();
   const [claimTarget, setClaimTarget] = useState<ClaimTarget | null>(null);
   // Typing searches the whole player list on the server, not just the loaded top 800.
@@ -107,10 +114,22 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   // Typing a name searches EVERY player, rostered or not: the point is to see who has him.
   const searching = query.trim().length >= 2;
   const myTeamId = bundle.data?.myTeamId ?? null;
-  const activeCount = Number(status !== 'available') + Number(sort !== 'projection') + Number(health !== 'any') + Number(watchOnly);
+  const proTeams = useMemo(() => [...new Set(all.map(p => p.nflTeam).filter(Boolean))].sort(), [all]);
+  const hasExp = useMemo(() => all.some(p => typeof p.yearsExp === 'number'), [all]);
+  const nowMs = Date.now();
+  const activeCount = Number(status !== 'available') + Number(sort !== 'projection') + Number(health !== 'any') + Number(watchOnly)
+    + Number(proTeam !== 'ALL') + Number(owner !== 'ALL') + Number(wire !== 'any') + Number(exp !== 'any') + Number(playingOnly) + Number(minProj > 0);
   const players = all.filter(p => {
     const injured = Boolean(injuryInfo(p.injury));
+    const onWaivers = Boolean(p.waiverUntil && Date.parse(p.waiverUntil) > nowMs);
+    const yrs = typeof p.yearsExp === 'number' ? p.yearsExp : null;
     return (searching || status === 'all' || (status === 'available' ? !p.ownedByTeamId : Boolean(p.ownedByTeamId)))
+      && (proTeam === 'ALL' || p.nflTeam === proTeam)
+      && (owner === 'ALL' || (owner === 'mine' ? p.ownedByTeamId === myTeamId : p.ownedByTeamId === owner))
+      && (wire === 'any' || (!p.ownedByTeamId && (wire === 'waivers' ? onWaivers : !onWaivers)))
+      && (exp === 'any' || (yrs !== null && (exp === 'rookie' ? yrs === 0 : exp === 'young' ? yrs <= 2 : yrs >= 3)))
+      && (!playingOnly || Number(p.projected ?? 0) > 0)
+      && (minProj <= 0 || Number(p.projected ?? 0) >= minProj)
       && (position === 'ALL' || p.position.split('/').includes(position))
       && (!query.trim() || `${p.name} ${p.nflTeam}`.toLowerCase().includes(query.trim().toLowerCase()))
       && (!watchOnly || watchedIds.has(p.id))
@@ -119,9 +138,15 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     if (sort === 'rank') return Number(a.rank ?? 9999) - Number(b.rank ?? 9999);
     if (sort === 'roster') return (ownership[b.id]?.rostered ?? -1) - (ownership[a.id]?.rostered ?? -1);
     if (sort === 'rising') return (ownership[b.id]?.change ?? -Infinity) - (ownership[a.id]?.change ?? -Infinity);
+    if (sort === 'scored') return Number(b.scored ?? -1) - Number(a.scored ?? -1);
+    if (sort === 'name') return a.name.localeCompare(b.name);
+    if (sort === 'team') return (a.nflTeam || 'ZZZ').localeCompare(b.nflTeam || 'ZZZ') || Number(b.projected ?? 0) - Number(a.projected ?? 0);
     return Number(b.projected ?? 0) - Number(a.projected ?? 0);
   });
-  function reset() { setStatus('available'); setSort('projection'); setHealth('any'); setWatchOnly(false); }
+  function reset() {
+    setStatus('available'); setSort('projection'); setHealth('any'); setWatchOnly(false);
+    setProTeam('ALL'); setOwner('ALL'); setWire('any'); setExp('any'); setPlayingOnly(false); setMinProj(0);
+  }
   async function toggleWatch(id: string) {
     if (!leagueId) return;
     try { await watchFn({ data: { leagueId, playerId: id } }); haptic('light'); await qc.invalidateQueries({ queryKey: ['engine', 'watchlist', leagueId] }); }
@@ -239,15 +264,23 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     </section>}
     <div className="flex items-end justify-between gap-2 pb-1 pt-4">
       <h2 className="text-[12px] font-bold uppercase tracking-wide">{searching ? 'Every player' : watchOnly ? 'Watchlist' : status === 'available' ? 'Available' : status === 'rostered' ? 'Rostered' : 'All players'} {!pool.isLoading && <span className="ml-1 font-semibold text-muted-foreground">{players.length}</span>}</h2>
-      <span className="text-right text-[10px] leading-tight text-muted-foreground">Sorted by {({ projection: 'projection', rank: 'rank', roster: 'roster %', rising: 'rising' } as Record<string, string>)[sort]}{market.data?.updatedAt ? <><br />ESPN roster % · {new Date(market.data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</> : null}</span>
+      <span className="text-right text-[10px] leading-tight text-muted-foreground">Sorted by {({ projection: 'projection', rank: 'rank', roster: 'roster %', rising: 'rising', scored: 'points this week', team: 'team', name: 'name' } as Record<string, string>)[sort]}{market.data?.updatedAt ? <><br />ESPN roster % · {new Date(market.data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</> : null}</span>
     </div>
     {pool.data?.feedError && <p className="py-2 text-xs text-muted-foreground">Player feed is stale — last saved data shown.</p>}
     {pool.isLoading ? <LoadingLine className="py-12 text-center text-sm text-muted-foreground">Loading players…</LoadingLine> : pool.isError ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">Could not load players.</p><Button variant="outline" onClick={() => pool.refetch()}>Retry</Button></div> : !players.length ? <div className="mx-auto max-w-xs py-10 text-center">{!all.length ? <><p className="text-sm font-semibold">No player list yet</p><p className="mb-3 mt-1 text-xs text-muted-foreground">The player feed for this league hasn't loaded. Try again in a minute, or ask your commissioner to refresh players.</p><Button variant="outline" onClick={() => pool.refetch()}>Try again</Button></> : (activeCount > 0 || query.trim()) ? <><p className="text-sm font-semibold">No players match your search or filters</p><p className="mb-3 mt-1 text-xs text-muted-foreground">Clear them to see the full list.</p><Button variant="outline" onClick={() => { reset(); setQuery(''); }}>Clear filters</Button></> : <><p className="text-sm font-semibold">Every player is on a team</p><p className="mb-3 mt-1 text-xs text-muted-foreground">This league has no free agents right now. Check Waivers for players being released, or ask your commissioner about roster sizes.</p><div className="flex justify-center gap-2"><Button variant="outline" asChild><Link to="/waivers">Waivers</Link></Button><Button variant="ghost" onClick={() => setStatus('all')}>Show all players</Button></div></>}</div> : players.slice(0, visibleCount).map(p => row(p))}
     {players.length > visibleCount && <Button variant="outline" className="my-4 w-full" onClick={() => setVisibleCount(n => n + 50)}>Show more players</Button>}
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto pb-10"><SheetHeader><SheetTitle>Player filters</SheetTitle><SheetDescription>{leagueAbbr(sport)} · {players.length} matching players</SheetDescription></SheetHeader>
       <div className="mt-5 space-y-5">
-        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Roster status</legend><div className="flex flex-wrap gap-2">{([['available', 'Available'], ['all', 'All'], ['rostered', 'Rostered']] as const).map(([v, label]) => <Button key={v} size="sm" variant={status === v ? 'default' : 'outline'} onClick={() => setStatus(v)}>{label}</Button>)}</div></fieldset>
-        <label className="block text-xs font-semibold text-muted-foreground">Sort by<select aria-label="Sort players" className="mt-2 h-11 w-full rounded-md border border-border bg-surface-2 px-3 text-sm text-foreground" value={sort} onChange={e => setSort(e.target.value)}><option value="projection">Highest projection</option><option value="rank">Best rank</option><option value="roster">Most rostered</option><option value="rising">Largest roster increase</option></select></label>
+        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Roster status</legend><div className="flex flex-wrap gap-2">{([['available', 'Available'], ['all', 'All'], ['rostered', 'Rostered']] as const).map(([v, label]) => <Button key={v} size="sm" variant={status === v ? 'default' : 'outline'} onClick={() => { setStatus(v); if (v === 'available') setOwner('ALL'); if (v === 'rostered') setWire('any'); }}>{label}</Button>)}</div></fieldset>
+        <label className="block text-xs font-semibold text-muted-foreground">Sort by<select aria-label="Sort players" className="mt-2 h-11 w-full rounded-md border border-border bg-surface-2 px-3 text-sm text-foreground" value={sort} onChange={e => setSort(e.target.value)}><option value="projection">Highest projection</option><option value="rank">Best rank</option><option value="roster">Most rostered</option><option value="rising">Largest roster increase</option><option value="scored">Points this week</option><option value="team">Team</option><option value="name">Name (A–Z)</option></select></label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-xs font-semibold text-muted-foreground">{sport === 'nfl' || sport === 'ncaaf' ? 'NFL team' : 'Team'}<select aria-label="Filter by team" className="mt-2 h-11 w-full rounded-md border border-border bg-surface-2 px-3 text-sm text-foreground" value={proTeam} onChange={e => setProTeam(e.target.value)}><option value="ALL">Any team</option>{proTeams.map(t => <option key={t} value={t}>{t}</option>)}</select></label>
+          <label className="block text-xs font-semibold text-muted-foreground">On fantasy team<select aria-label="Filter by fantasy team" className="mt-2 h-11 w-full rounded-md border border-border bg-surface-2 px-3 text-sm text-foreground disabled:opacity-50" value={owner} disabled={status === 'available'} onChange={e => { setOwner(e.target.value); if (e.target.value !== 'ALL' && status === 'available') setStatus('rostered'); }}><option value="ALL">Any</option>{myTeamId ? <option value="mine">My team</option> : null}{(bundle.data?.teams ?? []).filter(t => t.id !== myTeamId).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        </div>
+        {status !== 'rostered' ? <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Waivers</legend><div className="flex flex-wrap gap-2">{([['any', 'Any'], ['free', 'Free agents now'], ['waivers', 'On waivers']] as const).map(([v, label]) => <Button key={v} size="sm" variant={wire === v ? 'default' : 'outline'} onClick={() => setWire(v)}>{label}</Button>)}</div></fieldset> : null}
+        {hasExp ? <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Experience</legend><div className="flex flex-wrap gap-2">{([['any', 'Any'], ['rookie', 'Rookies'], ['young', '3rd year or less'], ['vet', 'Veterans']] as const).map(([v, label]) => <Button key={v} size="sm" variant={exp === v ? 'default' : 'outline'} onClick={() => setExp(v)}>{label}</Button>)}</div></fieldset> : null}
+        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Projected at least</legend><div className="flex flex-wrap gap-2">{[0, 5, 10, 15].map(v => <Button key={v} size="sm" variant={minProj === v ? 'default' : 'outline'} onClick={() => setMinProj(v)}>{v === 0 ? 'Any' : `${v}+ pts`}</Button>)}</div></fieldset>
+        <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={playingOnly} onChange={e => setPlayingOnly(e.target.checked)} />Playing this week only (no byes or players ruled out)</label>
         <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Injury status</legend><div className="flex gap-2">{([['any', 'Any'], ['healthy', 'Healthy'], ['injured', 'Injured']] as const).map(([v, label]) => <Button key={v} size="sm" variant={health === v ? 'default' : 'outline'} onClick={() => setHealth(v)}>{label}</Button>)}</div></fieldset>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={watchOnly} onChange={e => setWatchOnly(e.target.checked)} />Watchlist only</label>
         <div className="flex gap-2"><Button variant="outline" className="flex-1" onClick={reset}>Reset</Button><Button className="flex-1" onClick={() => setFiltersOpen(false)}>Show players</Button></div>

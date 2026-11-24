@@ -2212,3 +2212,11 @@ Cory: a league member started Brock Bowers knowing he was out, with no other TE.
 Cory: the Lineups tab never loads or takes forever (rest of commish settings fine). Cause: the board runs My Team's full load for every team (4 at a time, each one also asking for the week's live data), and Lineup watch rebuilt the whole season on every visit.
 - `lineupBoard` now goes through `durableLabMeta` (`commish-lineups:v1:<league>:<week>`): fresh 30 s, older copy (≤20 min) served instantly while it rebuilds, `rebuilding` flag → the panel re-asks every 5 s until the new copy lands. `buildLineupBoard` pulls the week's live data once, then loads teams 6 at a time. `refreshLineupBoard` (primeLab) runs after the commissioner sets best lineups. `ensureWeekData` exported from lineup.server.
 - `lineupWatch` cached per league + week (`lineupwatch:v1:…`, fresh 6 h, served up to 8 days while rebuilding), since it only changes when a week finishes.
+
+## Players page: more filters (Nov 24, 2026)
+Cory: more to filter by, like team. Added to the Player filters sheet (players.tsx, all client-side over the one pool):
+- NFL team (or Team in other sports) and "On fantasy team" (My team or any league team; picking one switches Roster status to Rostered; disabled while Available).
+- Waivers: Any / Free agents now / On waivers (uses `waiverUntil`; hidden when Rostered).
+- Experience (football: `yearsExp` now on the pool from nfl_players.years_exp; daily sports send null so the row hides): Rookies / 3rd year or less / Veterans.
+- Projected at least: Any / 5+ / 10+ / 15+; "Playing this week only" (projection above 0, so byes and players ruled out drop).
+- Sorts: Points this week, Team, Name (A–Z). Reset clears all; the filter count includes the new ones.

@@ -805,6 +805,7 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
       order: i + 1,
       ownedByTeamId: ownerByPlayer.get(p.id) ?? null,
       waiverUntil: waiverUntil.get(p.id) ?? null,
+      yearsExp: typeof p.years_exp === "number" ? p.years_exp : null,
     })),
   };
 }
