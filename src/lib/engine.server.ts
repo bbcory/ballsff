@@ -737,10 +737,19 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
 
   const wr = await import("./weekly-rankings.server");
   // Everything that doesn't depend on the player list, at once.
-  const [{ data: players }, { data: taken }, waiverUntil, alive, target, settings, mods] = await Promise.all([
+  const [{ data: players }, { data: taken }, waiverInfo, alive, target, settings, mods] = await Promise.all([
     q,
     db.from("roster_spots").select("player_id, team_id").eq("league_id", leagueId),
-    import("./waivers.server").then((w) => w.waiverUntilMap(leagueId, "nfl")).catch(() => new Map<string, string>()),
+    import("./waivers.server").then(async (w) => {
+      // Dropped players on waivers, plus free agents whose team has played this week
+      // (locked until Tuesday 6 AM), so they show the waiver mark and open a claim.
+      const [map, locks, sw] = await Promise.all([
+        w.waiverUntilMap(leagueId, "nfl"),
+        w.nflGameLocks().catch(() => null),
+        getLeagueSettings(leagueId).then((st) => st.waivers.type).catch(() => "rolling"),
+      ]);
+      return { map, locks: sw === "none" ? null : locks };
+    }).catch(() => ({ map: new Map<string, string>(), locks: null })),
     import("./playoff-league.server").then((m) => m.playoffAliveTeams(leagueId)).catch(() => null),
     wr.upcomingNflWeek().catch(() => null),
     getLeagueSettings(leagueId).catch(() => null),
@@ -748,6 +757,14 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
   ]);
   const [{ scoreStatLine }, { DEFAULT_SCORING }, { gameStateByTeam }, { positionDraftable }] = mods;
   const owned = new Set((taken ?? []).map((r) => r.player_id as string));
+  const waiverUntil = {
+    get(id: string, team: string | null | undefined): string | null {
+      const own = waiverInfo.map.get(id);
+      if (own) return own;
+      const t = canonicalTeamCode(String(team ?? "")) ?? String(team ?? "");
+      return waiverInfo.locks && t && waiverInfo.locks.teams.has(t) ? waiverInfo.locks.until : null;
+    },
+  };
   const slots = settings?.slots ?? [];
   const list = (players ?? []).filter((p) =>
     // No kickers / defenses in leagues that don't start them.
@@ -806,7 +823,7 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
       rank: p.ppr_rank ?? 9999,
       order: i + 1,
       ownedByTeamId: ownerByPlayer.get(p.id) ?? null,
-      waiverUntil: waiverUntil.get(p.id) ?? null,
+      waiverUntil: ownerByPlayer.has(p.id) ? null : waiverUntil.get(p.id, p.nfl_team),
       yearsExp: typeof p.years_exp === "number" ? p.years_exp : null,
     })),
   };

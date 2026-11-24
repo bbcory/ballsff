@@ -57,6 +57,23 @@ export async function gameLockedUntil(sport: WaiverSport, playerId: string) {
   return games?.length ? clear.toISOString() : null;
 }
 
+/**
+ * NFL teams whose game has kicked off since the last Tuesday 6 AM ET, and when their
+ * players clear (next Tuesday 6 AM). The same rule `gameLockedUntil` applies to one
+ * player, for a whole list at once, so the pickup screens can mark those free agents
+ * as on waivers before anyone taps Add. Team codes canonical.
+ */
+export async function nflGameLocks(now = new Date()): Promise<{ teams: Set<string>; until: string }> {
+  const db = await admin();
+  const clear = gameLockClearAt(now);
+  const weekStart = new Date(clear.getTime() - 7 * 86_400_000).toISOString();
+  const { canonicalTeamCode } = await import("./nfl-team-codes");
+  const { data } = await db.from("nfl_games").select("home_team, away_team").gte("kickoff", weekStart).lte("kickoff", now.toISOString()).limit(40);
+  const teams = new Set<string>();
+  for (const g of data ?? []) for (const t of [g.home_team, g.away_team]) if (t) teams.add(canonicalTeamCode(String(t)) ?? String(t));
+  return { teams, until: clear.toISOString() };
+}
+
 /** Put a dropped player on waivers unless the league runs without waivers. */
 export async function placeOnWaivers(leagueId: string, playerId: string) {
   const { iso: dropIso, type } = await waiverClearTime(leagueId);
