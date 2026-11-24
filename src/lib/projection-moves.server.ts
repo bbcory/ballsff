@@ -185,10 +185,10 @@ export async function rebuildBeforeCopy(season: number, target: number) {
   const kicks = prevGames.flatMap((g) => (g.kickoff ? [Date.parse(g.kickoff)] : [])).filter(Number.isFinite);
   if (!kicks.length) return { skipped: "no games for the week before" };
   const day = etDate(Math.min(...kicks));
-  const { rebuildProjections } = await import("./projection.server");
-  const rebuilt = await rebuildProjections(season, target, { asOf: target - 1, write: false });
+  const { projectWeekRows } = await import("./projection.server");
+  const rebuilt = await projectWeekRows(season, target, target - 1);
   const { rows: now } = await currentProjections(season, target);
-  const appBy = new Map((rebuilt.rows ?? []).map((r) => [r.playerId, r]));
+  const appBy = new Map(rebuilt.map((r) => [r.playerId, r]));
   const db = await admin();
   const players = new Map<string, { espn_id: string | null; injury_status: string }>();
   const ids = now.map((r) => r.player_id);

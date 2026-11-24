@@ -988,10 +988,20 @@ export async function factorReport(): Promise<FactorReport | null> {
 /** Rows the rebuild would save, for callers that only want to look (projection moves). */
 export type RebuiltRow = { playerId: string; position: string; team: string; opponent: string; stats: StatLine; contributions: Record<string, unknown> };
 
-export async function rebuildProjections(
+export async function rebuildProjections(season: number, week: number): Promise<RebuildResult> {
+  const { rows: _rows, ...result } = await rebuildCore(season, week, {});
+  return result;
+}
+
+/** The rebuild without saving: rows as they'd stand using only games before `asOf`. */
+export async function projectWeekRows(season: number, week: number, asOf: number): Promise<RebuiltRow[]> {
+  return (await rebuildCore(season, week, { asOf, write: false })).rows ?? [];
+}
+
+async function rebuildCore(
   season: number,
   week: number,
-  opts: { asOf?: number | undefined; write?: boolean | undefined } = {},
+  opts: { asOf?: number | undefined; write?: boolean | undefined },
 ): Promise<RebuildResult & { rows?: RebuiltRow[] }> {
   const db = await admin();
   const { loadParams } = await import("./projection-params.server");
