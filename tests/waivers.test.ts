@@ -2,11 +2,19 @@ import { describe, expect, it } from "vitest";
 import { dropClearAt, gameLockClearAt, isProcessDue, orderClaims, rotatePriority, validBid } from "../src/lib/waiver-rules";
 
 describe("waiver rules", () => {
-  it("game-locked players clear next Tuesday 6:00 AM New York", () => {
+  it("game-locked players clear on the league's day at 6:00 AM New York (Tuesday)", () => {
     // Sunday Oct 11 2026, 1:05 PM EDT
-    expect(gameLockClearAt(new Date("2026-10-11T17:05:00Z")).toISOString()).toBe("2026-10-13T10:00:00.000Z");
+    expect(gameLockClearAt(new Date("2026-10-11T17:05:00Z"), "tue").toISOString()).toBe("2026-10-13T10:00:00.000Z");
     // Right after Tuesday's run → following Tuesday
-    expect(gameLockClearAt(new Date("2026-10-13T10:01:00Z")).toISOString()).toBe("2026-10-20T10:00:00.000Z");
+    expect(gameLockClearAt(new Date("2026-10-13T10:01:00Z"), "tue").toISOString()).toBe("2026-10-20T10:00:00.000Z");
+  });
+  it("defaults to Wednesday 6:00 AM, a full day after Monday night", () => {
+    // Sunday Oct 11 2026 → Wednesday Oct 14, 6 AM EDT
+    expect(gameLockClearAt(new Date("2026-10-11T17:05:00Z")).toISOString()).toBe("2026-10-14T10:00:00.000Z");
+    // Tuesday 2 AM (after Monday night) still waits for Wednesday
+    expect(gameLockClearAt(new Date("2026-10-13T06:00:00Z")).toISOString()).toBe("2026-10-14T10:00:00.000Z");
+    // Right after Wednesday's run → following Wednesday
+    expect(gameLockClearAt(new Date("2026-10-14T10:01:00Z")).toISOString()).toBe("2026-10-21T10:00:00.000Z");
   });
   it("a 1-day drop clears at the next daily run after 24h", () => {
     expect(dropClearAt(new Date("2026-10-13T15:00:00Z"), 1, "06:00").toISOString()).toBe("2026-10-15T10:00:00.000Z");

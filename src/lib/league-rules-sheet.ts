@@ -367,7 +367,7 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
       { label: "Type", value: w.type === "faab" ? `FAAB · $${w.faab_budget} budget` : w.type === "rolling" ? "Rolling priority" : "None: first come, first served" },
       ...(w.type !== "none" ? [{ label: "Waiver period", value: `${w.waiver_days} day${w.waiver_days === 1 ? "" : "s"} after a drop` }] : []),
       ...(w.type !== "none" ? [{ label: "Claims run", value: `Daily at ${time12(w.process_time || "06:00")}` }] : []),
-      ...(w.lock_weekday ? [{ label: "Weekly waivers", value: `${DAY[w.lock_weekday] ?? w.lock_weekday} ${time12(w.lock_time || "06:00")}` }] : []),
+      ...(w.type !== "none" ? [{ label: "Played players clear", value: `${DAY[w.clear_day ?? "wed"] ?? "Wed"} 6:00 AM` }] : []),
       { label: "Pickup limit", value: w.max_acquisitions_per_week ? `${w.max_acquisitions_per_week} a week` : "No limit" },
     ],
   });

@@ -49,10 +49,15 @@ export function dropClearAt(now: Date, days: number, processTime: string) {
   return nextProcessAt(new Date(now.getTime() + d * 86_400_000), processTime);
 }
 
-/** Players whose game kicked off stay on waivers until the next Tuesday 6:00 AM New York. */
-export function gameLockClearAt(now: Date) {
+/**
+ * Players whose game kicked off stay on waivers until the league's clear day, 6:00 AM
+ * New York: Wednesday by default (a full day after Monday night, like Sleeper/ESPN),
+ * or Tuesday when the commissioner picks it.
+ */
+export function gameLockClearAt(now: Date, day: "tue" | "wed" = "wed") {
+  const dow = day === "tue" ? 2 : 3;
   const p = nyParts(now);
-  const ahead = (2 - p.dow + 7) % 7;
+  const ahead = (dow - p.dow + 7) % 7;
   const at = nyInstant(p.y, p.m, p.d + ahead, 6, 0);
   return at.getTime() > now.getTime() ? at : nyInstant(p.y, p.m, p.d + ahead + 7, 6, 0);
 }

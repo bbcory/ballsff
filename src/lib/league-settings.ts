@@ -222,6 +222,8 @@ export interface WaiverRules {
   /** Daily New York time claims process, "HH:MM". */
   process_time: string;
   max_acquisitions_per_week: number | null;
+  /** Football: players whose game kicked off stay on waivers until this day, 6:00 AM ET (default Wednesday, like Sleeper/ESPN). */
+  clear_day: "tue" | "wed";
 }
 
 export const DEFAULT_WAIVERS: WaiverRules = {
@@ -232,6 +234,7 @@ export const DEFAULT_WAIVERS: WaiverRules = {
   lock_time: "06:00",
   process_time: "06:00",
   max_acquisitions_per_week: null,
+  clear_day: "wed",
 };
 
 export interface TradeRules {
@@ -361,7 +364,7 @@ export function normalizeSettings(row: {
     draft: { ...DEFAULT_DRAFT, ...(typeof row?.draft_json === "object" ? row!.draft_json : {}) },
     waivers: (() => {
       const w = { ...DEFAULT_WAIVERS, ...(typeof row?.waiver_json === "object" ? row!.waiver_json : {}) } as WaiverRules;
-      return { ...w, waiver_days: Math.min(3, Math.max(0, Math.round(Number(w.waiver_days) || 0))), process_time: w.process_time || "06:00" };
+      return { ...w, waiver_days: Math.min(3, Math.max(0, Math.round(Number(w.waiver_days) || 0))), process_time: w.process_time || "06:00", clear_day: w.clear_day === "tue" ? "tue" : "wed" };
     })(),
     trades: { ...DEFAULT_TRADES, ...(typeof row?.trade_json === "object" ? row!.trade_json : {}) },
     schedule: (() => {

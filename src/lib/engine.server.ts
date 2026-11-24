@@ -742,13 +742,13 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
     db.from("roster_spots").select("player_id, team_id").eq("league_id", leagueId),
     import("./waivers.server").then(async (w) => {
       // Dropped players on waivers, plus free agents whose team has played this week
-      // (locked until Tuesday 6 AM), so they show the waiver mark and open a claim.
-      const [map, locks, sw] = await Promise.all([
+      // (locked until the league's clear day), so they show the waiver mark and open a claim.
+      const st = await getLeagueSettings(leagueId).catch(() => null);
+      const [map, locks] = await Promise.all([
         w.waiverUntilMap(leagueId, "nfl"),
-        w.nflGameLocks().catch(() => null),
-        getLeagueSettings(leagueId).then((st) => st.waivers.type).catch(() => "rolling"),
+        w.nflGameLocks(new Date(), st?.waivers.clear_day ?? "wed").catch(() => null),
       ]);
-      return { map, locks: sw === "none" ? null : locks };
+      return { map, locks: st?.waivers.type === "none" ? null : locks };
     }).catch(() => ({ map: new Map<string, string>(), locks: null })),
     import("./playoff-league.server").then((m) => m.playoffAliveTeams(leagueId)).catch(() => null),
     wr.upcomingNflWeek().catch(() => null),
@@ -759,10 +759,11 @@ async function buildPlayerPool(leagueId: string, opts: { position?: string; sear
   const owned = new Set((taken ?? []).map((r) => r.player_id as string));
   const waiverUntil = {
     get(id: string, team: string | null | undefined): string | null {
-      const own = waiverInfo.map.get(id);
-      if (own) return own;
+      const own = waiverInfo.map.get(id) ?? null;
       const t = canonicalTeamCode(String(team ?? "")) ?? String(team ?? "");
-      return waiverInfo.locks && t && waiverInfo.locks.teams.has(t) ? waiverInfo.locks.until : null;
+      const lock = waiverInfo.locks && t && waiverInfo.locks.teams.has(t) ? waiverInfo.locks.until : null;
+      // The later of his own waiver time and his team's game lock.
+      return own && lock ? (own > lock ? own : lock) : own ?? lock;
     },
   };
   const slots = settings?.slots ?? [];

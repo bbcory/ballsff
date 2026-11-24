@@ -36,16 +36,24 @@ export async function waiverClearTime(leagueId: string) {
 
 /**
  * ESPN-style game lock: once an NFL player's game for this week has kicked off,
- * he can only be claimed, and waivers on him clear Tuesday 6:00 AM New York.
+ * he can only be claimed, and waivers on him clear on the league's clear day
+ * (Wednesday by default, or Tuesday) at 6:00 AM New York.
  * Returns the clear time, or null when his game hasn't started.
  */
-export async function gameLockedUntil(sport: WaiverSport, playerId: string) {
+/** The league's game-lock clear day (football). */
+export async function leagueClearDay(leagueId: string | null | undefined): Promise<"tue" | "wed"> {
+  if (!leagueId) return "wed";
+  return getLeagueSettings(leagueId).then((s) => s.waivers.clear_day).catch(() => "wed" as const);
+}
+
+export async function gameLockedUntil(sport: WaiverSport, playerId: string, leagueId?: string | null) {
   if (sport !== "nfl") return dailyGameLock(sport, playerId);
   const db = await admin();
+  const day = await leagueClearDay(leagueId);
   const { data: p } = await db.from("nfl_players").select("nfl_team").eq("id", playerId).maybeSingle();
   if (!p?.nfl_team) return null;
   const now = new Date();
-  const clear = gameLockClearAt(now);
+  const clear = gameLockClearAt(now, day);
   const weekStart = new Date(clear.getTime() - 7 * 86_400_000).toISOString();
   const { data: games } = await db
     .from("nfl_games")
@@ -58,14 +66,14 @@ export async function gameLockedUntil(sport: WaiverSport, playerId: string) {
 }
 
 /**
- * NFL teams whose game has kicked off since the last Tuesday 6 AM ET, and when their
- * players clear (next Tuesday 6 AM). The same rule `gameLockedUntil` applies to one
+ * NFL teams whose game has kicked off since the last clear (6 AM ET on the league's
+ * clear day), and when their players clear (the next one). The same rule `gameLockedUntil` applies to one
  * player, for a whole list at once, so the pickup screens can mark those free agents
  * as on waivers before anyone taps Add. Team codes canonical.
  */
-export async function nflGameLocks(now = new Date()): Promise<{ teams: Set<string>; until: string }> {
+export async function nflGameLocks(now = new Date(), day: "tue" | "wed" = "wed"): Promise<{ teams: Set<string>; until: string }> {
   const db = await admin();
-  const clear = gameLockClearAt(now);
+  const clear = gameLockClearAt(now, day);
   const weekStart = new Date(clear.getTime() - 7 * 86_400_000).toISOString();
   const { canonicalTeamCode } = await import("./nfl-team-codes");
   const { data } = await db.from("nfl_games").select("home_team, away_team").gte("kickoff", weekStart).lte("kickoff", now.toISOString()).limit(40);
@@ -80,7 +88,7 @@ export async function placeOnWaivers(leagueId: string, playerId: string) {
   if (type === "none") return;
   const db = await admin();
   const sport = await leagueSport(leagueId);
-  const lock = await gameLockedUntil(sport, playerId);
+  const lock = await gameLockedUntil(sport, playerId, leagueId);
   const iso = lock && lock > dropIso ? lock : dropIso;
   if (new Date(iso).getTime() <= Date.now()) return;
   await db
@@ -112,9 +120,9 @@ export async function isOnWaivers(leagueId: string, playerId: string) {
     .eq("player_key", playerId)
     .maybeSingle();
   if (data && new Date(data.waiver_until).getTime() > Date.now()) return true;
-  const lock = await gameLockedUntil(sport, playerId);
+  const lock = await gameLockedUntil(sport, playerId, leagueId);
   if (!lock) return false;
-  // Record the lock so the waivers screen lists him and the Tuesday run settles claims.
+  // Record the lock so the waivers screen lists him and the run on the clear day settles claims.
   await db.from("league_waiver_assets").upsert({ league_id: leagueId, asset_sport: sport, player_key: playerId, waiver_until: lock }, { onConflict: "league_id,asset_sport,player_key" });
   return true;
 }
@@ -342,6 +350,23 @@ export async function processWaivers(leagueId: string, opts: { force?: boolean }
     .eq("league_id", leagueId)
     .eq("asset_sport", sport);
   const stillLocked = new Set((assets ?? []).filter((a) => new Date(a.waiver_until).getTime() > now.getTime()).map((a) => a.player_key));
+  if (sport === "nfl") {
+    // Football game locks follow the league's clear day as it is now (a row saved under the
+    // old Tuesday rule, or before the commissioner changed the day, still waits for it).
+    const keys = [...new Set((assets ?? []).map((a) => a.player_key))].filter((k) => !stillLocked.has(k));
+    if (keys.length) {
+      const [locks, { canonicalTeamCode }] = await Promise.all([nflGameLocks(now, settings.waivers.clear_day), import("./nfl-team-codes")]);
+      if (locks.teams.size) {
+        const { data: ps } = await db.from("nfl_players").select("id, nfl_team").in("id", keys.slice(0, 500));
+        const extend: string[] = [];
+        for (const p of ps ?? []) {
+          const t = canonicalTeamCode(String(p.nfl_team ?? "")) ?? String(p.nfl_team ?? "");
+          if (t && locks.teams.has(t)) { stillLocked.add(p.id); extend.push(p.id); }
+        }
+        if (extend.length) await db.from("league_waiver_assets").update({ waiver_until: locks.until }).eq("league_id", leagueId).eq("asset_sport", "nfl").in("player_key", extend);
+      }
+    }
+  }
   const duePlayers = (assets ?? []).filter((a) => !stillLocked.has(a.player_key)).map((a) => a.player_key);
 
   const { data: pending } = await db

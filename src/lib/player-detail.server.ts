@@ -273,12 +273,13 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const liveProjected =
     game?.status === "post" ? thisWeek : game?.status === "in" ? situationalLiveProjection({ points: thisWeek, projected, position: player.position, game, liveInjury: liveInjuryCode(((statRows ?? []).find((r) => r.week === week)?.stats_json ?? undefined) as Record<string, number> | undefined) }).liveProjected : projected;
 
-  // A free agent whose team already played this week is on waivers until Tuesday 6 AM
+  // A free agent whose team already played this week is on waivers until the league's clear day
   // (same rule the add checks), so the card offers a claim instead of an add that fails.
   let waiverUntil = waiver?.waiver_until && new Date(waiver.waiver_until).getTime() > Date.now() ? waiver.waiver_until : null;
-  if (!waiverUntil && !spot && player.nfl_team) {
+  if (!spot && player.nfl_team) {
     const w = await import("./waivers.server");
-    waiverUntil = await w.gameLockedUntil("nfl", playerId).catch(() => null);
+    const lock = await w.gameLockedUntil("nfl", playerId, leagueId).catch(() => null);
+    if (lock && (!waiverUntil || lock > waiverUntil)) waiverUntil = lock;
   }
   const onWaivers = Boolean(waiverUntil && new Date(waiverUntil).getTime() > Date.now());
   const kickedOff = Boolean(game && game.status !== "pre");

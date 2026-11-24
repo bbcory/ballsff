@@ -181,7 +181,7 @@ export async function addDropPlayer(opts: {
     if (!fa) {
       checks.push(
         w.isOnWaivers(opts.leagueId, add).then((on) => { if (on) throw new Error("That player is on waivers — put in a claim instead."); }),
-        w.gameLockedUntil("nfl", add).then((locked) => { if (locked) throw new Error("His game has already started — he can't be added until next week."); }),
+        w.gameLockedUntil("nfl", add, opts.leagueId).then((locked) => { if (locked) throw new Error("His game has already started — he can't be added until next week."); }),
       );
     }
     await Promise.all(checks);

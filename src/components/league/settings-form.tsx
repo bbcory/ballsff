@@ -690,7 +690,17 @@ export function LeagueSettingsForm({
         {!college && value.waivers.type !== "none" && <Row label="Claims process daily (ET)">
           <Input type="time" className={numClass} value={value.waivers.process_time ?? "06:00"} onChange={(e) => set({ waivers: { ...value.waivers, process_time: e.target.value } })} />
         </Row>}
-        {!college && <Row label="Game-day lock"><span className="text-xs text-muted-foreground">Players go on waivers at kickoff until Tue 6:00 AM ET</span></Row>}
+        {!college && value.waivers.type !== "none" && <Row label="Played players clear">
+          <select
+            className={selectClass}
+            value={value.waivers.clear_day ?? "wed"}
+            onChange={(e) => set({ waivers: { ...value.waivers, clear_day: e.target.value === "tue" ? "tue" : "wed" } })}
+          >
+            <option value="wed">Wednesday 6:00 AM ET</option>
+            <option value="tue">Tuesday 6:00 AM ET</option>
+          </select>
+        </Row>}
+        {!college && value.waivers.type !== "none" && <p className="-mt-1 px-1 text-[11px] text-muted-foreground">Once a player's game kicks off he can only be claimed until then. Wednesday gives everyone a full day after Monday night to put in claims.</p>}
         {college && <Row label="Waiver clears"><span className="text-xs text-muted-foreground">After the final slate game</span></Row>}
         <Row label="Weekly adds">
           <NumberField min="0" value={value.waivers.max_acquisitions_per_week ?? 0} onChange={(e) => set({ waivers: { ...value.waivers, max_acquisitions_per_week: num(e.target.value) || null } })} />
