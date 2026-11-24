@@ -24,7 +24,14 @@ export function CommishLineupsPanel() {
   const { activeLeagueId: leagueId } = useActiveLeague();
   const qc = useQueryClient();
   const key = ["engine", "commish-lineups", leagueId] as const;
-  const q = useQuery({ queryKey: key, queryFn: () => getCommishLineups({ data: { leagueId: leagueId! } }), enabled: Boolean(leagueId), staleTime: 30_000 });
+  // An older copy shows instantly while the server rebuilds it; ask again shortly for the new one.
+  const q = useQuery({
+    queryKey: key,
+    queryFn: () => getCommishLineups({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 30_000,
+    refetchInterval: (query) => ((query.state.data as { rebuilding?: boolean } | undefined)?.rebuilding ? 5_000 : false),
+  });
   const run = useMutation({
     mutationFn: (input: { teamIds?: string[]; untouched?: boolean }) => commishSetBestLineups({ data: { leagueId: leagueId!, ...input } }),
     onSuccess: (r) => {

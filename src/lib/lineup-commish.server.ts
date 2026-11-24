@@ -56,20 +56,45 @@ export interface LineupBoardRow {
   problems: string[];
 }
 
+const boardKey = (leagueId: string, week: number) => `commish-lineups:v1:${leagueId}:${week}`;
+
+/**
+ * The board, from the shared cache: a copy under 30 s old as-is; an older one (up to
+ * 20 min) instantly while a new one builds, with `rebuilding` so the screen asks again.
+ * Loading every team's week is the slow part (it's My Team's load × every team).
+ */
 export async function lineupBoard(leagueId: string) {
-  const db = await admin();
   const lu = await import("./lineup.server");
   const { week } = await lu.leagueNow(leagueId);
+  const { durableLabMeta } = await import("./lab-cache.server");
+  const { value, rebuilding } = await durableLabMeta(boardKey(leagueId, week), 30_000, 20 * 60_000, () => buildLineupBoard(leagueId, week));
+  return { ...value, rebuilding };
+}
+
+/** Rebuild and save the board now (after the commissioner changes lineups). */
+export async function refreshLineupBoard(leagueId: string) {
+  const lu = await import("./lineup.server");
+  const { week } = await lu.leagueNow(leagueId);
+  const { primeLab } = await import("./lab-cache.server");
+  await primeLab(boardKey(leagueId, week), () => buildLineupBoard(leagueId, week));
+}
+
+async function buildLineupBoard(leagueId: string, week: number) {
+  const db = await admin();
+  const lu = await import("./lineup.server");
   const [{ data: teams }, { data: managers }] = await Promise.all([
     db.from("teams_v2").select("id, name, logo_url, owner_user_id").eq("league_id", leagueId).order("name"),
     // team_managers is newer than the generated types.
     (db as unknown as import("@supabase/supabase-js").SupabaseClient).from("team_managers").select("team_id, user_id").eq("league_id", leagueId).then((r) => r, () => ({ data: [] })),
   ]);
   const list = (teams ?? []) as { id: string; name: string; logo_url: string | null; owner_user_id: string | null }[];
-  // Team weeks, four at a time (each one is the same load My Team does).
+  // Team weeks (each one is the same load My Team does). Pull the week's live data once
+  // first so every team's load reads it instead of each one asking for it again.
+  const { season } = await lu.leagueNow(leagueId);
+  await lu.ensureWeekData(season, week).catch(() => null);
   const weeks = new Map<string, TeamWeek>();
-  for (let i = 0; i < list.length; i += 4) {
-    const chunk = list.slice(i, i + 4);
+  for (let i = 0; i < list.length; i += 6) {
+    const chunk = list.slice(i, i + 6);
     const got = await Promise.all(chunk.map((t) => lu.getTeamWeek(leagueId, t.id, week).catch(() => null)));
     chunk.forEach((t, k) => { if (got[k]) weeks.set(t.id, got[k]!); });
   }
@@ -117,7 +142,7 @@ export async function setBestLineups(leagueId: string, target: { teamIds: string
   let ids: string[];
   if ("teamIds" in target) ids = target.teamIds;
   else {
-    const board = await lineupBoard(leagueId);
+    const board = await buildLineupBoard(leagueId, week);
     if (!board.tracked) throw new Error("Apply migration 0267 first, so the app knows who has set their lineup.");
     ids = board.rows.filter((r) => r.status === "untouched").map((r) => r.teamId);
   }
@@ -147,5 +172,6 @@ export async function setBestLineups(leagueId: string, target: { teamIds: string
       created_by: actorId,
     } as never).then(() => null, () => null);
   }
+  if (done.length) await refreshLineupBoard(leagueId).catch(() => null);
   return { week, results };
 }

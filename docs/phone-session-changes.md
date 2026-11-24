@@ -2207,3 +2207,8 @@ Cory: a league member started Brock Bowers knowing he was out, with no other TE.
 - `rookie-order.server.ts`: `computeRookieBases` passes `leagueReplacement(league, season, last week)` and nfl_games team-weeks; returns `flags` + `flagNames`. New `lineupWatch(leagueId)`.
 - `engine.functions.ts` `getLineupWatch` (commissioner or site admin, football). UI: "Lineup watch" section at the bottom of Commissioner → Lineups: teams with flags, tap for week-by-week lines.
 - Applies to the live projected order now and to the order saved when the offseason starts. No migration. Typecheck not run here (no packages installed); bun tests pass.
+
+## Commissioner → Lineups speed (Nov 24, 2026)
+Cory: the Lineups tab never loads or takes forever (rest of commish settings fine). Cause: the board runs My Team's full load for every team (4 at a time, each one also asking for the week's live data), and Lineup watch rebuilt the whole season on every visit.
+- `lineupBoard` now goes through `durableLabMeta` (`commish-lineups:v1:<league>:<week>`): fresh 30 s, older copy (≤20 min) served instantly while it rebuilds, `rebuilding` flag → the panel re-asks every 5 s until the new copy lands. `buildLineupBoard` pulls the week's live data once, then loads teams 6 at a time. `refreshLineupBoard` (primeLab) runs after the commissioner sets best lineups. `ensureWeekData` exported from lineup.server.
+- `lineupWatch` cached per league + week (`lineupwatch:v1:…`, fresh 6 h, served up to 8 days while rebuilding), since it only changes when a week finishes.

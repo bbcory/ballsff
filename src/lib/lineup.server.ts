@@ -193,7 +193,7 @@ export async function currentWeek() {
  * Report the week's live state. Screens never wait on a refresh: the scheduled
  * job is the writer, and a missing week is backfilled in the background.
  */
-async function ensureWeekData(season: number, week: number) {
+export async function ensureWeekData(season: number, week: number) {
   return weekDataMemo(`${season}:${week}`, async () => {
     const db = await admin();
     let [live, health, stats, projections] = await Promise.all([

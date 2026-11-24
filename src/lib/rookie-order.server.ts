@@ -136,6 +136,15 @@ export interface LineupWatchRow {
  * who played at a starting spot. Worst offenders first; clean teams left out.
  */
 export async function lineupWatch(leagueId: string): Promise<{ rows: LineupWatchRow[] }> {
+  // It rebuilds the whole season, and only changes when a week finishes: keep it per
+  // league + week in the shared cache (fresh 6 h, older copy served while it rebuilds).
+  const { leagueNow } = await import("./lineup.server");
+  const { week } = await leagueNow(leagueId);
+  const { durableLab } = await import("./lab-cache.server");
+  return durableLab(`lineupwatch:v1:${leagueId}:${week}`, 6 * 3_600_000, 8 * 86_400_000, () => buildLineupWatch(leagueId));
+}
+
+async function buildLineupWatch(leagueId: string): Promise<{ rows: LineupWatchRow[] }> {
   const db = await admin();
   const [bases, { data: teams }] = await Promise.all([
     computeRookieBases(leagueId),
