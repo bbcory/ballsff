@@ -30,7 +30,7 @@ function OnlinePage() {
         <AppTopBar title="Jump In online" subtitle="Head to head · testing" onBack={() => void navigate({ to: "/rebuild" })} settingsTo="/live/settings" />
       </div>
       <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(2rem+var(--safe-bottom,0px))] pt-3">
-        <JumpOnline code={code} auto={act} />
+        <JumpOnline code={code} auto={act} onAutoDone={() => void navigate({ to: "/rebuild/online", search: code ? { code } : {}, replace: true })} />
       </main>
     </div>
   );

@@ -165,7 +165,14 @@ export const jumpCreate = createServerFn({ method: "POST" })
     const { takeRate } = await import("./rate-limit.server");
     if (!(await takeRate(`jump-room:${context.userId}`, 3600, 40))) throw new Error("That's a lot of games. Try again later.");
     const now = new Date().toISOString();
-    // One room at a time: anything of yours still waiting is closed first.
+    // One room at a time. If you already have one of this kind waiting, you get that same room back (same code, so
+    // an invite you already sent still works); a waiting room of the other kind is closed.
+    const { data: waiting } = await db.from("jump_matches").select("*").eq("host", context.userId).eq("status", "lobby").order("created_at", { ascending: false });
+    const fresh = ((waiting ?? []) as any[]).find((r) => Boolean(r.open_match) === data.quick && Date.now() - new Date(r.created_at).getTime() < 25 * 60_000);
+    if (fresh) {
+      if (Number(fresh.host_team) !== data.team) await db.from("jump_matches").update({ host_team: data.team, updated_at: now }).eq("id", fresh.id).eq("status", "lobby");
+      return viewOf(gs, db, { ...fresh, host_team: data.team }, context.userId);
+    }
     await db.from("jump_matches").update({ status: "expired", updated_at: now }).eq("host", context.userId).eq("status", "lobby");
     if (data.quick) {
       const since = new Date(Date.now() - 10 * 60_000).toISOString();
@@ -198,9 +205,16 @@ export const jumpJoin = createServerFn({ method: "POST" })
     if (missingTable(findError)) throw new Error("Online isn't set up yet. Ask the person who invited you to try again in a bit.");
     if (!row) throw new Error("No game with that code.");
     if (String(row.host) === context.userId || String(row.guest ?? "") === context.userId) return viewOf(gs, db, await tidy(db, row), context.userId);
-    if (row.status !== "lobby" || row.guest) throw new Error("That game already started.");
+    let target = row;
+    if (row.status === "expired") {
+      // The room this code was for got closed, but the same person may have a newer one waiting (they tapped Invite
+      // again): that's the game they meant, so the old invite still gets you in.
+      const { data: newer } = await db.from("jump_matches").select("*").eq("host", row.host).eq("status", "lobby").eq("open_match", false).is("guest", null).order("created_at", { ascending: false }).limit(1);
+      if (!newer?.length) throw new Error("That room was closed. Ask them to invite you again.");
+      target = newer[0];
+    } else if (row.status !== "lobby" || row.guest) throw new Error(row.status === "done" ? "That game is already over." : "Someone else already joined that game.");
     const now = new Date().toISOString();
-    const { data: claimed } = await db.from("jump_matches").update({ guest: context.userId, guest_team: data.team, status: "active", started_at: now, updated_at: now }).eq("id", row.id).eq("status", "lobby").is("guest", null).select("*");
+    const { data: claimed } = await db.from("jump_matches").update({ guest: context.userId, guest_team: data.team, status: "active", started_at: now, updated_at: now }).eq("id", target.id).eq("status", "lobby").is("guest", null).select("*");
     if (!claimed?.length) throw new Error("Someone else just joined that game.");
     return viewOf(gs, db, claimed[0], context.userId);
   });

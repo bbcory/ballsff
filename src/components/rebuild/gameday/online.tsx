@@ -39,7 +39,8 @@ function liveTransport(id: string): Transport {
   };
 }
 
-export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "quick" | "invite" | undefined }) {
+export function JumpOnline({ code, auto, onAutoDone }: { code?: string | undefined; auto?: "quick" | "invite" | undefined; /** The start-screen action has been carried out: take it out of the address so coming back here doesn't do it again. */ onAutoDone?: (() => void) | undefined }) {
+  const openedAt = useRef(Date.now());
   const { user, ready } = useAuth();
   const qc = useQueryClient();
   const lobbyFn = useServerFn(jumpLobby);
@@ -61,7 +62,7 @@ export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "
   const autoDone = useRef(false);
   useEffect(() => void loadPack().then(setPack).catch(() => setErr("Couldn't load the teams. Check your connection.")), []);
 
-  const lobby = useQuery({ queryKey: ["jump-lobby"], queryFn: () => lobbyFn(), enabled: !!user && !room, staleTime: 10_000 });
+  const lobby = useQuery({ queryKey: ["jump-lobby"], queryFn: () => lobbyFn(), enabled: !!user && !room, staleTime: 0, refetchOnMount: "always" });
   // A room of yours that's still open (you closed the app mid-wait or mid-game): pick it back up.
   useEffect(() => {
     if (!room && lobby.data?.current) setRoom(lobby.data.current);
@@ -71,7 +72,8 @@ export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "
     queryKey: ["jump-room", room?.id, room?.status],
     queryFn: async () => {
       const v = await getFn({ data: { id: (room as JumpMatchView).id } });
-      setRoom(v);
+      // Only if we're still looking at that room: an answer about an older room must never replace a newer one.
+      setRoom((cur) => (cur && cur.id === v.id ? v : cur));
       return v;
     },
     enabled: !!room && room.status === "lobby",
@@ -112,9 +114,12 @@ export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "
   const lobbyReady = lobby.data?.ready;
   const lobbyAdmin = lobby.data?.admin;
   useEffect(() => {
-    if (autoDone.current || room || !lobbyReady || lobby.data?.current) return;
+    // Only on what the server says right now (not a copy from before this screen opened): acting on an old copy
+    // made a second room and killed the one a friend had just been invited to.
+    if (autoDone.current || room || !lobbyReady || lobby.isFetching || lobby.dataUpdatedAt < openedAt.current || lobby.data?.current) return;
     if (auto && lobbyAdmin) {
       autoDone.current = true;
+      onAutoDone?.();
       go({ kind: auto });
     } else if (code) {
       // Came in from an invite: straight to it (you're asked for a team first if you've never picked one).
@@ -122,7 +127,7 @@ export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "
       go({ kind: "join", code });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auto, code, lobbyReady, lobbyAdmin, room]);
+  }, [auto, code, lobbyReady, lobbyAdmin, room, lobby.isFetching, lobby.dataUpdatedAt]);
 
   if (!ready) return <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>;
   if (!user) return <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-surface p-6 text-center text-sm">Sign in to play online.</div>;
@@ -205,7 +210,8 @@ export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "
   if (room && (room.status === "done" || room.status === "expired")) {
     return (
       <div className="mx-auto mt-10 max-w-sm rounded-2xl border border-border bg-surface p-5 text-center">
-        <div className="font-display text-xl">{room.status === "done" && room.score ? `Final: ${room.score[room.seat]} – ${room.score[room.seat === 0 ? 1 : 0]}` : "That game is over"}</div>
+        <div className="font-display text-xl">{room.status === "done" && room.score ? `Final: ${room.score[room.seat]} – ${room.score[room.seat === 0 ? 1 : 0]}` : room.status === "expired" ? "That room was closed" : "That game is over"}</div>
+        {room.status === "expired" && <p className="mt-1 text-xs text-muted-foreground">Nobody joined it, or a newer room replaced it. Start a new one and invite again.</p>}
         <button type="button" onClick={() => (setRoom(null), void qc.invalidateQueries({ queryKey: ["jump-lobby"] }))} className="mt-4 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
           Back to online
         </button>

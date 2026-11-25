@@ -2596,3 +2596,9 @@ Cory: "i need to be able to send a pop up invite in app to someone cause it's hi
 - Tapping it opens the game directly: they pick a team if they never have, and the match starts on both phones. They don't need to find Rebuild or be an admin.
 - The code and share link still work for anyone not on the list.
 
+## Rebuild — Jump In online: invited game got closed before the friend could join (Nov 25, 2026)
+Cory: his screen said "That game is over" and the friend's said "the game already started".
+- Cause: the Online screen made a second room on its own (it acted on an old copy of the lobby when it was reopened with the "invite" action still in the address). Making a room closed the first one, which was the one the friend's invite pointed at. An answer about the old room then replaced the new one on Cory's screen.
+- Fixes: making a room when you already have one waiting now gives you the same room back (same code); the start-screen action is removed from the address once it has run and only runs on fresh lobby data; a status check for an old room can't replace the room you're in; and an invite to a closed room now puts the friend into the host's newer waiting room if there is one.
+- Messages are clearer: "That room was closed" (host), "That room was closed. Ask them to invite you again." or "Someone else already joined that game." (friend).
+
