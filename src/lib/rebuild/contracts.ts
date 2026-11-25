@@ -210,13 +210,16 @@ export const MARKET_TOP: Record<Pos, number> = {
  * Quarterbacks have a flat, expensive market (any starter gets paid); other
  * positions climb more steeply toward the top deal.
  */
-export function marketApy(pos: Pos, ovr: number, age: number, exp: number): number {
+/** Prices scale with the cap: a later league year's market is the 2026 one times cap growth. */
+export const capScale = (cap: number) => cap / CAP_2026;
+
+export function marketApy(pos: Pos, ovr: number, age: number, exp: number, scale = 1): number {
   const top = MARKET_TOP[pos];
   const floor = pos === "QB" ? 68 : 66;
   const x = Math.max(0, Math.min(1.05, (ovr - floor) / (95 - floor)));
   let v = top * Math.pow(x, pos === "QB" ? 0.9 : 1.3);
   if (age >= 31) v *= Math.max(0.55, 1 - 0.08 * (age - 30));
-  return Math.max(minSalary(exp), Math.round(v));
+  return Math.max(minSalary(exp), Math.round(v * scale));
 }
 
 /** Spread a deal over `years` from `signedSeason`; returns the slice from `fromSeason` on. */
@@ -260,8 +263,8 @@ export function oneYear(season: number, base: number, guaranteed = 0): Contract 
 }
 
 /** What a free agent asks for in-season: a one-year deal at a fraction of his market value. */
-export function inSeasonAsk(p: Player): number {
-  const m = marketApy(p.p, p.ovr, p.age, p.exp);
+export function inSeasonAsk(p: Player, scale = 1): number {
+  const m = marketApy(p.p, p.ovr, p.age, p.exp, scale);
   return Math.max(minSalary(p.exp), Math.round(m * 0.4));
 }
 

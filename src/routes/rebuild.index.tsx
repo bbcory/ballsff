@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CalendarClock, ChevronRight, Lock, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, ChevronRight, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { askConfirm } from "@/components/confirm-host";
 import { Face, Ovr, Panel, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
 import { recordOf } from "@/components/rebuild/use-save";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { POS_LABEL } from "@/lib/rebuild/positions";
-import { newSave, rebuildDifficulty, rosterOf, standings, starterAge, teamOverall, weekLabel, SAVE_SLOTS, type RebuildSave } from "@/lib/rebuild/season";
+import { newSave, rebuildDifficulty, rosterOf, SEASON_OVER, simWeek, standings, starterAge, teamOverall, weekLabel, SAVE_SLOTS, type RebuildSave } from "@/lib/rebuild/season";
+import { aiRosterUpkeep } from "@/lib/rebuild/office";
+import { beginOffseason } from "@/lib/rebuild/offseason";
 import { deleteSave, listSaves, loadPack, writeSave, type SaveMeta } from "@/lib/rebuild/store";
 import { measure, NFL_TARGETS, simSeasons, type RealismKey, type RealismReport } from "@/lib/rebuild/realism";
 
@@ -21,7 +23,7 @@ export const Route = createFileRoute("/rebuild/")({
   component: RebuildHome,
 });
 
-type Step = { kind: "home" } | { kind: "start"; slot: number } | { kind: "team"; slot: number };
+type Step = { kind: "home" } | { kind: "start"; slot: number } | { kind: "team"; slot: number; at: "today" | "offseason" };
 
 function RebuildHome() {
   const [saves, setSaves] = useState<(SaveMeta | null)[] | null>(null);
@@ -29,15 +31,15 @@ function RebuildHome() {
   const reload = () => void listSaves().then(setSaves).catch(() => setSaves([null, null, null]));
   useEffect(reload, []);
 
-  if (step.kind === "start") return <StartChoice onBack={() => setStep({ kind: "home" })} onToday={() => setStep({ kind: "team", slot: step.slot })} />;
-  if (step.kind === "team") return <TeamSelect slot={step.slot} onBack={() => setStep({ kind: "start", slot: step.slot })} />;
+  if (step.kind === "start") return <StartChoice onBack={() => setStep({ kind: "home" })} onPick={(at) => setStep({ kind: "team", slot: step.slot, at })} />;
+  if (step.kind === "team") return <TeamSelect slot={step.slot} at={step.at} onBack={() => setStep({ kind: "start", slot: step.slot })} />;
 
   return (
     <RebuildShell title="Rebuild" back={false}>
       <div className="mb-4 rounded-2xl border border-border bg-surface p-4">
         <div className="font-display text-2xl leading-tight">Run an NFL front office</div>
-        <p className="mt-1 text-sm text-muted-foreground">Pick any team, set the depth chart and sim the season. Trades, free agency, the draft and the offseason arrive in the next phases.</p>
-        <p className="mt-2 text-xs text-muted-foreground">Admin test · Phase 1 · saves live on this device</p>
+        <p className="mt-1 text-sm text-muted-foreground">Pick any team and run it year after year: the salary cap, trades, re-signing, free agency, scouting and the draft. Players grow, peak and retire.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Admin test · Phase 3 · saves live on this device</p>
       </div>
       <div className="space-y-2">
         {Array.from({ length: SAVE_SLOTS }, (_, slot) => {
@@ -93,7 +95,7 @@ function EmptySlot({ slot, onNew }: { slot: number; onNew: () => void }) {
   );
 }
 
-function StartChoice({ onBack, onToday }: { onBack: () => void; onToday: () => void }) {
+function StartChoice({ onBack, onPick }: { onBack: () => void; onPick: (at: "today" | "offseason") => void }) {
   const [pack, setPack] = useState<RebuildPack | null>(null);
   useEffect(() => void loadPack().then(setPack).catch(() => undefined), []);
   return (
@@ -103,7 +105,7 @@ function StartChoice({ onBack, onToday }: { onBack: () => void; onToday: () => v
       </button>
       <div className="font-display text-xl">Where does your save start?</div>
       <div className="mt-3 space-y-2">
-        <button type="button" onClick={onToday} className="flex w-full items-center gap-3 rounded-2xl border border-primary/50 bg-surface p-4 text-left active:bg-surface-2">
+        <button type="button" onClick={() => onPick("today")} className="flex w-full items-center gap-3 rounded-2xl border border-primary/50 bg-surface p-4 text-left active:bg-surface-2">
           <CalendarClock className="h-6 w-6 shrink-0 text-primary" />
           <div className="flex-1">
             <div className="font-semibold">Today{pack ? ` · ${pack.season} ${weekLabel(pack.week)}` : ""}</div>
@@ -111,13 +113,14 @@ function StartChoice({ onBack, onToday }: { onBack: () => void; onToday: () => v
           </div>
           <ChevronRight className="h-4 w-4 text-primary" />
         </button>
-        <div className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-4 opacity-60">
-          <Lock className="h-6 w-6 shrink-0" />
+        <button type="button" onClick={() => onPick("offseason")} className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-4 text-left active:bg-surface-2">
+          <Sparkles className="h-6 w-6 shrink-0 text-primary" />
           <div className="flex-1">
             <div className="font-semibold">Start of the {pack ? pack.season + 1 : ""} offseason</div>
-            <div className="text-sm text-muted-foreground">Straight into re-signing, free agency and the draft. Arrives with Phase 3.</div>
+            <div className="text-sm text-muted-foreground">The rest of {pack?.season ?? "this"} season is simmed for you, then you start at the offseason: retirements, re-signing, free agency and the real {pack ? pack.season + 1 : ""} draft class.</div>
           </div>
-        </div>
+          <ChevronRight className="h-4 w-4 text-primary" />
+        </button>
       </div>
       {pack && <p className="mt-4 text-xs text-muted-foreground">League data from {pack.built}. {pack.credit}</p>}
     </RebuildShell>
@@ -126,7 +129,7 @@ function StartChoice({ onBack, onToday }: { onBack: () => void; onToday: () => v
 
 type Sort = "ovr" | "record" | "hard" | "age";
 
-function TeamSelect({ slot, onBack }: { slot: number; onBack: () => void }) {
+function TeamSelect({ slot, at, onBack }: { slot: number; at: "today" | "offseason"; onBack: () => void }) {
   const navigate = useNavigate();
   const [pack, setPack] = useState<RebuildPack | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -151,6 +154,16 @@ function TeamSelect({ slot, onBack }: { slot: number; onBack: () => void }) {
     setSaving(true);
     try {
       const save = newSave(pack, team, slot, (Math.random() * 2 ** 32) >>> 0);
+      if (at === "offseason") {
+        // Let the screen show "Setting up" before the sim blocks the thread.
+        await new Promise((r) => setTimeout(r, 30));
+        let guard = 0;
+        while (save.week < SEASON_OVER && guard++ < 40) {
+          aiRosterUpkeep(save, -1);
+          simWeek(save);
+        }
+        beginOffseason(save);
+      }
       await writeSave(save, recordOf(save));
       void navigate({ to: "/rebuild/$slot", params: { slot: String(slot) } });
     } finally {

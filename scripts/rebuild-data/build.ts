@@ -3,7 +3,7 @@
  * from nflverse open data (CC BY 4.0). Run outside the app:
  *
  *   scripts/rebuild-data/fetch.sh /tmp/rbraw
- *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v2.json
+ *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v3.json
  *
  * Ratings are the app's own: each position is ranked by a quality score made of
  * production (per snap / per play, shrunk toward average on small samples),
@@ -23,7 +23,7 @@ import { REBUILD_PACK_VERSION, type RebuildPack } from "../../src/lib/rebuild/pa
 import { CAP_2026, PS_PAY, buildDeal, capHit, marketApy, minSalary, rookieApy } from "../../src/lib/rebuild/contracts";
 
 const RAW = process.argv[2] ?? "/tmp/rbraw";
-const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v2.json";
+const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v3.json";
 const SEASON = Number(process.env.REBUILD_SEASON ?? 2026);
 const PREV = SEASON - 1;
 const CUR_W = 1.5; // this season counts 1.5× last season in quality scores
@@ -574,6 +574,31 @@ const capCarry = teams.map((_, t) => {
   const payroll = roster.reduce((sum, p) => sum + (p.st === "ps" ? PS_PAY : capHit(p.k, SEASON)), 0);
   return Math.max(0, payroll + room - CAP_2026);
 });
+// ---------- real draft prospects (public big boards; names, schools and sizes only) ----------
+const PROSPECT_POS: Record<string, Pos> = { QB: "QB", RB: "RB", WR: "WR", WRS: "WR", TE: "TE", OT: "OT", IOL: "IOL", OG: "IOL", OC: "IOL", C: "IOL", OL: "IOL", EDGE: "EDGE", DE: "EDGE", DL: "IDL", DL1T: "IDL", DL3T: "IDL", DT: "IDL", IDL: "IDL", DL5T: "IDL", LB: "LB", ILB: "LB", OLB: "LB", CB: "CB", CBN: "CB", DB: "CB", S: "S" };
+const inches = (h: string) => {
+  const m = /(\d+)'(\d+)/.exec(h);
+  return m ? Number(m[1]) * 12 + Number(m[2]) : 0;
+};
+const prospects: Record<string, RebuildPack["prospects"][string]> = {};
+for (const year of [2027, 2028]) {
+  const file = join(dirname(new URL(import.meta.url).pathname), `prospects-${year}.txt`);
+  prospects[String(year)] = readFileSync(file, "utf8")
+    .split("\n")
+    .filter((l) => l && !l.startsWith("#"))
+    .flatMap((l) => {
+      const [rk, n, pos, col, ht, wt] = l.split("|");
+      let p = PROSPECT_POS[(pos ?? "").toUpperCase()];
+      if (!p || !n) return [];
+      const h = inches(ht ?? "");
+      const w = num(wt);
+      // Five-technique ends and light linemen play on the edge; tall interior linemen at tackle.
+      if (pos === "DL5T" && w && w < 285) p = "EDGE";
+      if (pos === "OL" && h >= 78) p = "OT";
+      return [{ rk: num(rk), n: n.trim(), p, col: (col ?? "").trim(), ht: h, wt: w }];
+    });
+}
+console.log(`prospects: ${Object.entries(prospects).map(([y, l]) => `${y} ${l.length}`).join(", ")}`);
 console.log(`contracts: ${realIds.size} real, ${unmatched.length} not matched; ${faCount} free agents`);
 if (unmatched.length) console.log("not matched:", unmatched.join("; "));
 
@@ -632,6 +657,7 @@ const pack: RebuildPack = {
   stats,
   cap: CAP_2026,
   capCarry,
+  prospects,
 };
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(pack));

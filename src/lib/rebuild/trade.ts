@@ -14,9 +14,9 @@
  *  - Nothing after the trade deadline.
  */
 import { makeRng, mixSeed } from "../games/rng";
-import { afterTrade, capHit, fmtMoney, marketApy, paidSoFar, REGULAR_WEEKS, yearsLeft } from "./contracts";
+import { afterTrade, capHit, capScale, fmtMoney, marketApy, paidSoFar, REGULAR_WEEKS, yearsLeft } from "./contracts";
 import { autoDepth } from "./depth";
-import { ACTIVE_MAX, capSheet, log, remainingThisSeason, weeksPaid } from "./office";
+import { capSheet, log, remainingThisSeason, rosterMax, weeksPaid } from "./office";
 import { STARTERS, POS_LABEL } from "./positions";
 import { hashId } from "./ratings";
 import { rosterOf, standings, teamOverall, type DraftPick, type RebuildSave } from "./season";
@@ -143,7 +143,7 @@ export function playerValue(save: RebuildSave, p: Player, t?: number): number {
   if (style === "old-school" && (p.p === "OT" || p.p === "IOL" || p.p === "IDL")) v *= 1.08;
   // Contract: surplus value (market price minus what he costs) over the years left.
   const hit = capHit(p.k, save.season);
-  const mkt = marketApy(p.p, p.ovr, p.age, p.exp);
+  const mkt = marketApy(p.p, p.ovr, p.age, p.exp, capScale(save.cap));
   const yrs = Math.max(1, Math.min(4, yearsLeft(p.k, save.season)));
   const surplus = ((mkt - hit) / 1_000) * yrs * (style === "analytics" ? 12 : 8);
   v += surplus;
@@ -174,11 +174,16 @@ export function projectedSlot(save: RebuildSave, t: number): number {
   return c.slots[t] ?? 16;
 }
 
+/** The next draft's year: this league year in the offseason, next year during the season. */
+export const draftYear = (save: RebuildSave) => (save.week <= 0 ? save.season : save.season + 1);
+
 export function pickValue(save: RebuildSave, pk: { s: number; r: number; o: number }, t?: number): number {
-  const yearsOut = pk.s - (save.season + 1);
+  const yearsOut = pk.s - draftYear(save);
   let v: number;
-  if (yearsOut === 0) {
-    const slot = projectedSlot(save, pk.o);
+  if (yearsOut <= 0) {
+    // Once the order is set (the draft), the real slot within the round counts.
+    const live = save.draft && save.draft.y === pk.s ? save.draft.slots.find((x) => x.r === pk.r && x.o === pk.o) : undefined;
+    const slot = live ? ((live.n - 1) % save.teams.length) + 1 : projectedSlot(save, pk.o);
     // Within a round, earlier picks are worth a lot more (steepest in round 1).
     const curve = pk.r === 1 ? 3_000 * Math.exp(-(slot - 1) / 13) + 500 : (ROUND_VALUE[pk.r] ?? 10) * (1.45 - ((slot - 1) / 31) * 0.9);
     v = curve;
@@ -277,8 +282,8 @@ export function hardBlock(save: RebuildSave, o: Offer): string | undefined {
   }
   const actFrom = capSheet(save, o.from).active - give.filter((p) => p.st === "act").length + get.filter((p) => p.st === "act").length;
   const actTo = capSheet(save, o.to).active - get.filter((p) => p.st === "act").length + give.filter((p) => p.st === "act").length;
-  if (actFrom > ACTIVE_MAX) return `You'd have ${actFrom} players on the 53. Release someone first.`;
-  if (actTo > ACTIVE_MAX + 2) return `The ${save.teams[o.to]?.nick} can't fit that many players.`;
+  if (actFrom > rosterMax(save)) return `You'd have ${actFrom} players on the roster (limit ${rosterMax(save)}). Release someone first.`;
+  if (actTo > rosterMax(save) + 2) return `The ${save.teams[o.to]?.nick} can't fit that many players.`;
   if (capAfter(save, o.from, give, get) < 0) return `You'd be over the cap by ${fmtMoney(-capAfter(save, o.from, give, get))}. Clear space first or take less salary back.`;
   if (capAfter(save, o.to, get, give) < 0) return `The ${save.teams[o.to]?.nick} don't have the cap room to take that salary.`;
   return undefined;
@@ -307,7 +312,7 @@ export function evaluate(save: RebuildSave, o: Offer): Verdict {
   if (giveP.length >= 3 && theyGet < theyGive) reasons.push("Quantity doesn't beat quality: extra pieces count for less.");
   if (mode === "rebuild" && giveP.some((p) => p.age >= 29)) reasons.push(`The ${team} are rebuilding and don't want older players.`);
   if (mode === "contend" && o.give.every((a) => a.kind === "pick") && getP.some((p) => p.ovr >= 80)) reasons.push(`The ${team} are contending; picks don't help them win now.`);
-  const badDeal = giveP.find((p) => capHit(p.k, save.season) - marketApy(p.p, p.ovr, p.age, p.exp) > 6_000 && yearsLeft(p.k, save.season) >= 2);
+  const badDeal = giveP.find((p) => capHit(p.k, save.season) - marketApy(p.p, p.ovr, p.age, p.exp, capScale(save.cap)) > 6_000 * capScale(save.cap) && yearsLeft(p.k, save.season) >= 2);
   if (badDeal) reasons.push(`${badDeal.n}'s contract (${fmtMoney(capHit(badDeal.k, save.season))} a year) counts against him.`);
   const filled = giveP.find((p) => needAt(save, ai, p.p) < 1);
   if (filled) reasons.push(`They're already deep at ${POS_LABEL[filled.p] ?? filled.p}.`);

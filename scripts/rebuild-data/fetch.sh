@@ -3,7 +3,7 @@
 #   nflverse (CC BY 4.0): rosters, players, combine, schedules, weekly player stats and snap counts
 #   for this season and the two before it.
 # Usage: scripts/rebuild-data/fetch.sh <raw-dir> [season]
-#   then: bun scripts/rebuild-data/build.ts <raw-dir> public/rebuild-data/nfl.v2.json
+#   then: bun scripts/rebuild-data/build.ts <raw-dir> public/rebuild-data/nfl.v3.json
 set -u
 RAW="${1:?raw dir}"; S="${2:-2026}"
 mkdir -p "$RAW"

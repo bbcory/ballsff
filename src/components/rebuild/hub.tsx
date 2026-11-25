@@ -27,9 +27,11 @@ import { Face, Ovr, Panel, TeamMark, readableOn, recordText, lastName } from "./
 import { fmtMoney } from "@/lib/rebuild/contracts";
 import { capSheet, injuryLabel } from "@/lib/rebuild/office";
 import { tradeWindowOpen } from "@/lib/rebuild/trade";
+import { OffseasonHub, StartOffseason } from "./offseason";
 
 export function Hub({
   save,
+  update,
   work,
   busy,
   openGame,
@@ -37,11 +39,12 @@ export function Hub({
   goTab,
 }: {
   save: RebuildSave;
+  update: (fn: (s: RebuildSave) => void) => void;
   work: (label: string, fn: (s: RebuildSave) => void) => void;
   busy: string | null;
   openGame: (id: string) => void;
   openPlayer: (id: string) => void;
-  goTab: (tab: "team" | "office" | "league", view?: string) => void;
+  goTab: (tab: "team" | "office" | "league" | "draft", view?: string) => void;
 }) {
   const me = save.team;
   const team = save.teams[me];
@@ -84,9 +87,15 @@ export function Hub({
         </div>
       </section>
 
-      {/* Season over */}
-      {over && <ChampionCard save={save} />}
+      {/* Offseason */}
+      {save.off && <OffseasonHub save={save} update={update} work={work} busy={busy} openPlayer={openPlayer} goTab={goTab} />}
 
+      {/* Season over */}
+      {over && !save.off && <ChampionCard save={save} />}
+      {over && !save.off && <StartOffseason save={save} work={work} busy={busy} />}
+
+      {!save.off && (
+        <>
       {/* Next game + sim controls */}
       {!over && (
         <Panel title={eliminated ? "Your season is over" : next ? `${weekLabel(next.week)}${next.po ? ` · ${ROUND_NAME[next.po]}` : ""}` : weekLabel(save.week)}>
@@ -158,6 +167,8 @@ export function Hub({
       )}
 
       <LeadersMini save={save} openPlayer={openPlayer} more={() => goTab("league", "leaders")} />
+        </>
+      )}
     </div>
   );
 }
@@ -301,7 +312,7 @@ function LeadersMini({ save, openPlayer, more }: { save: RebuildSave; openPlayer
   );
 }
 
-function FrontOfficeCard({ save, openPlayer, goTab }: { save: RebuildSave; openPlayer: (id: string) => void; goTab: (tab: "team" | "office" | "league", view?: string) => void }) {
+function FrontOfficeCard({ save, openPlayer, goTab }: { save: RebuildSave; openPlayer: (id: string) => void; goTab: (tab: "team" | "office" | "league" | "draft", view?: string) => void }) {
   const me = save.team;
   const sheet = capSheet(save, me);
   const hurt = rosterOf(save, me)

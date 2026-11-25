@@ -63,6 +63,10 @@ export interface Contract {
   gtd: number[];
   /** Rookie-scale deal. */
   rk?: 1;
+  /** One-year tag: franchise, transition, or restricted free agent tender. */
+  tag?: "F" | "T" | "R";
+  /** First-round fifth-year option already picked up. */
+  opt?: 1;
   /** Real contract (OverTheCap) rather than app-made. */
   real?: 1;
 }
@@ -163,6 +167,36 @@ export interface Player {
   inj?: Injury;
   /** Week he went on injured reserve (IR needs 4 games before a return). */
   irAt?: number;
+  /** Injury-prone (a medical flag from the draft or a major injury). */
+  fr?: 1;
+  /** Overall at the end of each offseason: [league year, overall]. */
+  rh?: [number, number][];
+  /** Draft prospects only: what's known about him before the draft. */
+  pr?: ProspectInfo;
+}
+
+/** A draft prospect's scouting file. True ratings are the player's own; this is what the board shows. */
+export interface ProspectInfo {
+  /** Draft year. */
+  y: number;
+  /** Consensus board rank (1 = best). */
+  rk: number;
+  /** How well your scouts know him, 0–100. */
+  kn: number;
+  /** Real prospect (from a public big board) rather than generated. */
+  real?: 1;
+  /** Combine numbers once the combine has happened: 40 time, bench reps, vertical, 3-cone. */
+  comb?: { f: number; b: number; v: number; c: number };
+  /** Combine numbers much better than his tape. */
+  ww?: 1;
+  /** Medical flag: less durable than he looks. */
+  med?: 1;
+  /** Bust risk: his potential is well below what the consensus thinks. */
+  red?: 1;
+  /** Overall the consensus believes he is (what everyone sees before scouting). */
+  seen: number;
+  /** Potential the consensus believes. */
+  seenPot: number;
 }
 
 export interface Team {

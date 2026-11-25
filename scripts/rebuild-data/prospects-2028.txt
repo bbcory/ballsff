@@ -1,0 +1,25 @@
+# Real 2028 NFL draft names known so far (rank|name|pos|school|height|weight). Ranks keep their place on
+# the source board; generated players fill every other spot in the class.
+# Source: NFL Draft Buzz 2028 overall rankings (by rating), read Nov 25, 2026. Names, schools and sizes only.
+1|DJ Pickett|CB|LSU|6'5|195
+2|Elijah Griffin|DL|Georgia|6'4|310
+3|Dakorien Moore|WR|Oregon|5'11|195
+4|Jaron-Keawe Sagapolutele|QB|California|6'3|225
+5|Donovan Olugbode|WR|Missouri|6'2|207
+6|Kade Phillips|CB|Texas|6'0|190
+7|Daryus Dixson|CB|Penn State|6'0|191
+8|Mason Posa|LB|Wisconsin|6'3|231
+9|David Sanders Jr.|OT|Tennessee|6'6|305
+10|Michael Carroll|OT|Alabama|6'6|321
+11|Andrew Marsh|WR|Michigan|6'0|190
+12|Bryce Fitzgerald|S|Miami (FL)|6'1|172
+37|John Mills|IOL|Washington|6'6|320
+38|Dezmen Roebuck|WR|Washington|5'11|175
+39|Lotzeir Brooks|WR|Alabama|5'9|191
+40|Tyren Polley|S|SMU|6'0|195
+41|Yvan Kemajou|EDGE|Penn State|6'3|250
+42|Donovan Murph|WR|South Carolina|6'2|195
+43|Messiah Delhomme|S|Maryland|6'2|196
+44|Darryll Desir|EDGE|Florida State|6'5|261
+45|Dontrell Glover|IOL|Georgia|6'3|320
+46|Eugene Brooks|IOL|UCLA|6'4|340

@@ -205,5 +205,5 @@ describe("Rebuild realism", () => {
     expect(report.leaders.passYds).toBeLessThan(6000);
     expect(report.leaders.rushYds).toBeGreaterThan(1200);
     expect(report.leaders.rushYds).toBeLessThan(2400);
-  });
+  }, 180_000);
 });

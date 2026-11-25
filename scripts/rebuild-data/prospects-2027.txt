@@ -1,0 +1,303 @@
+# Real 2027 NFL draft class, overall board order (rank|name|pos|school|height|weight).
+# Source: Stick to the Model 2027 big board (blends a national consensus with its model), read Nov 25, 2026;
+# sizes filled from the PFSN 2027 board where missing. Names, schools and sizes only; ratings are BB Sports' own.
+1|Jeremiah Smith|WR|Ohio State|6'3|223
+2|Leonard Moore|CB|Notre Dame|6'2|197
+3|Colin Simmons|EDGE|Texas|6'3|246
+4|Dylan Stewart|EDGE|South Carolina|6'5|250
+5|Charlie Becker|WR|Indiana|6'4|207
+6|Drew Mestemaker|QB|Oklahoma State|6'3|215
+7|Jordan Seaton|OT|LSU|6'5|311
+8|Ashton Hampton|CB|Clemson|6'2|205
+9|Will Echoles|DL3T|Ole Miss|6'3|315
+10|Chris Cole|LB|Georgia|6'3|235
+11|CJ Carr|QB|Notre Dame|6'2|200
+12|Arch Manning|QB|Texas|6'4|219
+13|Ellis Robinson IV|CB|Georgia|6'0|180
+14|Jadan Baugh|RB|Florida|6'1|228
+15|Xavier Gilliam|DL|Tennessee|6'2|305
+16|Trevor Goosby|OT|Texas|6'7|312
+17|Cam Coleman|WR|Texas|6'3|204
+18|Greg Johnson|IOL|Minnesota|6'6|325
+19|Jamari Johnson|TE|Oregon|6'5|257
+20|Trey'Dez Green|TE|LSU|6'7|242
+21|Dante Moore|QB|Oregon|6'3|206
+22|Trinidad Chambliss|QB|Ole Miss|6'0|208
+23|Kade Pieper|IOL|Iowa|6'3|298
+24|Yhonzae Pierre|EDGE|Alabama|6'3|251
+25|Darian Mensah|QB|Miami (FL)|6'3|205
+26|Kelley Jones|CB|Mississippi State|6'4|195
+27|Trevor Lauck|OT|Iowa|6'5|314
+28|A'Mauri Washington|DL|Oregon|6'3|330
+29|Nick Marsh|WR|Indiana|6'3|203
+30|Will Heldt|EDGE|Clemson|6'6|260
+31|Boubacar Traore|EDGE|Notre Dame|6'5|253
+32|KJ Duff|WR|Rutgers|6'6|225
+33|Kyngstonn Viliamu-Asa|LB|Notre Dame|6'3|230
+34|KJ Bolden|S|Georgia|6'0|185
+35|David Stone|DL|Oklahoma|6'3|315
+36|Devan Thompkins|DL|Alabama|6'5|290
+37|Lance Heard|OT|Kentucky|6'6|325
+38|Cayden Green|OT|Missouri|6'5|324
+39|Kewan Lacy|RB|Ole Miss|5'11|200
+40|Matayo Uiagalelei|EDGE|Oregon|6'5|272
+41|Luke Reynolds|TE|Virginia Tech|6'4|250
+42|AJ Holmes Jr.|DL|Texas Tech|6'3|300
+43|Zereoue Williams|OT|Utah|6'8|305
+44|Reed Harris|WR|Arizona State|6'5|217
+45|Carter Smith|OT|Indiana|6'5|313
+46|Jelani McDonald|S|Texas|6'2|200
+47|Kingston Lopa|S|California|6'5|210
+48|Tae Johnson|S|Notre Dame|6'2|197
+49|Austin Simmons|QB|Missouri|6'4|220
+50|Clev Lubin|EDGE|Louisville|6'2|267
+51|Jordan Ross|EDGE|LSU|6'5|246
+52|Ryan Williams|WR|Alabama|6'0|184
+53|Kenyatta Jackson Jr.|EDGE|Ohio State|6'6|263
+54|Ahmad Hardy|RB|Missouri|5'10|205
+55|Rasheem Biles|LB|Texas|6'1|220
+56|Jayden Maiava|QB|USC|6'4|230
+57|Justin Scott|DL|Miami (FL)|6'4|303
+58|Sammy Brown|LB|Clemson|6'2|235
+59|LaNorris Sellers|QB|South Carolina|6'3|240
+60|Julian Sayin|QB|Ohio State|6'1|208
+61|John Henry Daley|EDGE|Michigan|6'4|255
+62|Anthonie Knapp|IOL|Notre Dame|6'4|300
+63|Deuce Alexander|WR|Ole Miss|6'0|180
+64|Ty Benefield|S|LSU|6'2|208
+65|Bear Alexander|DL|Oregon|6'3|316
+66|Austin Siereveld|IOL|Ohio State|6'5|325
+67|Ryan Wingo|WR|Texas|6'0|214
+68|Elijah Paige|OT|USC|6'7|315
+69|Teitum Tuioti|EDGE|Oregon|6'3|263
+70|Koi Perich|S|Oregon|6'1|200
+71|Wyatt Young|WR|Oklahoma State|6'0|195
+72|Damon Wilson II|EDGE|Miami (FL)|6'4|250
+73|Zabien Brown|CB|Alabama|6'0|189
+74|Jaylen McClain|S|Ohio State|6'0|203
+75|Jackson Harris|WR|LSU|6'2|205
+76|Princewill Umanmielen|EDGE|LSU|6'4|244
+77|Anthony Boswell|IOL|Houston|6'2|301
+78|Tony Rojas|LB|Penn State|6'2|230
+79|Jyaire Hill|CB|Michigan|6'2|190
+80|Quincy Rhodes Jr.|EDGE|Arkansas|6'6|276
+81|Audavion Collins|CB|Penn State|5'11|183
+82|Melvin Siani|OT|Texas|6'6|317
+83|Tavion Gadson|DL|Kentucky|6'5|303
+84|Junior Sherrill|WR|Vanderbilt|5'11|200
+85|Ahmad Moten Sr.|DL|Miami (FL)|6'3|300
+86|Bryant Wesco Jr.|WR|Clemson|6'2|195
+87|Samuel Omosigho|LB|UCLA|6'2|239
+88|Vicari Swain|CB|South Carolina|6'0|193
+89|Bray Hubbard|S|Alabama|6'2|217
+90|Sebastian Cheeks|EDGE|Wisconsin|6'3|243
+91|Mario Craver|WR|Texas A&M|5'9|165
+92|Zach Lutmer|S|Iowa|6'0|203
+93|Isaac Brown|RB|Louisville|5'9|190
+94|Jalen Mayo|CB|Houston|6'2|190
+95|DJ Vonnahme|TE|Iowa|6'4|240
+96|Jacarrius Peak|OT|South Carolina|6'4|308
+97|Corey Myrick|S|Clemson|6'3|200
+98|Wayshawn Parker|RB|Utah|5'10|205
+99|Brice Pollock|CB|Texas Tech|6'0|195
+100|Marquise Lightfoot|EDGE|Miami (FL)|6'5|230
+101|Mylachi Williams|DL|Virginia Tech||
+102|Luke Talich|S|Notre Dame|6'4|222
+103|DeSean Bishop|RB|Tennessee|5'10|215
+104|Luke Montgomery|IOL|Ohio State|6'5|313
+105|Nate Frazier|RB|Georgia|5'10|210
+106|Omarion Miller|WR|Arizona State|6'2|209
+107|John Nestor|CB|Minnesota|6'1|210
+108|Jackson Bennee|S|Utah|6'2|190
+109|Earnest Greene III|OT|Georgia|6'4|320
+110|Niki Prongos|OT|Stanford|6'7|315
+111|Sahir West|EDGE|UCLA|6'3|279
+112|Ben Roberts|LB|Texas Tech|6'3|245
+113|Amare Thomas|WR|Houston|5'10|204
+114|Francis Brewu|DL|Notre Dame|6'1|280
+115|Terrance Carter Jr.|TE|Texas Tech|6'2|245
+116|Amare Ferrell|S|Indiana|6'2|205
+117|Leroy Harris III|EDGE|Kansas|6'5|270
+118|Jide Abasiri|DL|USC|6'5|295
+119|LJ Martin|RB|BYU|6'2|225
+120|Samson Okunlola|IOL|Miami (FL)|6'6|330
+121|Jordan Faison|WR|Notre Dame|5'11|185
+122|Mark Fletcher Jr.|RB|Miami (FL)||
+123|Mike Matthews|WR|Tennessee|6'1|200
+124|Fred Johnson|LB|South Carolina|6'3|240
+125|Ify Obidegwu|CB|Oregon|6'1|201
+126|Jamari Sharpe|CB|Indiana|6'1|190
+127|Suntarine Perkins|LB|Ole Miss|6'2|220
+128|CJ Bailey|QB|NC State|6'5|213
+129|OJ Frederique Jr.|CB|Miami (FL)|6'0|178
+130|Jett Jefferson|CB|Mississippi State||
+131|Raylen Wilson|LB|Georgia|6'1|235
+132|Peyton Bowen|S|Oklahoma|6'0|200
+133|Iapani Laloulu|IOL|Oregon|6'2|325
+134|Brandon Baker|IOL|Texas|6'4|315
+135|Anthony Smith|EDGE|Minnesota|6'6|285
+136|Jacob Ponton|OT|Texas Tech|6'8|315
+137|Owen Chambliss|LB|Nebraska|6'3|230
+138|Emmanuel Oyebadejo|DL|Florida|6'6|299
+139|Justice Haynes|RB|Georgia Tech|5'11|210
+140|Dylan Riley|RB|Boise State|5'10|203
+141|Wendell Gregory|EDGE|Kansas State|6'3|265
+142|Jesse Perry|IOL|Tennessee|6'6|320
+143|Kameryn Crawford|EDGE|USC|6'5|265
+144|Andrew Marshall|CB|Nebraska|6'0|195
+145|Mateen Ibirogba|DL|Texas Tech|6'4|300
+146|Evan Tengesdahl|IOL|Cincinnati|6'3|325
+147|Isaiah Sategna III|WR|Oklahoma|5'10|185
+148|Chris Peal|CB|Syracuse|6'1|200
+149|Austin Romaine|LB|Texas Tech|6'2|240
+150|Eddrick Houston|DL|Ohio State|6'3|304
+151|DJ McKinney|CB|Notre Dame|6'2|180
+152|Eli Bowen|CB|Oklahoma|5'9|185
+153|Sam Leavitt|QB|LSU|6'2|216
+154|Horace Lockett|DL|UCF|6'6|355
+155|PJ Williams|OT|SMU|6'5|310
+156|Jayden Jackson|DL|Oklahoma|6'2|322
+157|Bryce Young|EDGE|Notre Dame|6'6|271
+158|Dejuan Lane|S|Tennessee|6'2|215
+159|Drayk Bowen|LB|Notre Dame|6'2|232
+160|Jordan Hall|DL|Georgia|6'4|320
+161|Anthony Donkoh|IOL|Penn State|6'5|332
+162|Faletau Satuala|S|BYU|6'4|215
+163|Tobi Osunsanmi|EDGE|Indiana|6'2|250
+164|Anthony Evans III|WR|Mississippi State|5'11|190
+165|Xavier Atkins|LB|Transfer|6'0|210
+166|Hollywood Smothers|RB|Texas|5'11|195
+167|Braden Pegan|WR|Utah|6'3|210
+168|Griffin Wilde|WR|Northwestern|6'2|200
+169|Myles Graham|LB|Florida|6'1|228
+170|Cooper Barkate|WR|Miami (FL)|6'1|195
+171|Duce Robinson|WR|Florida State|6'6|229
+172|Anto Saka|EDGE|Texas A&M|6'4|255
+173|Gunner Stockton|QB|Georgia|6'1|215
+174|Maraad Watson|DL|Texas|6'3|333
+175|Rocky Beers|TE|Oklahoma|6'4|240
+176|Brendan Sorsby|QB|Texas Tech|6'3|238
+177|Jermaine Mathews Jr.|CB|Ohio State|5'11|195
+178|Drew Azzopardi|OT|Washington|6'7|315
+179|Whit Weeks|LB|LSU|6'2|225
+180|Chris Marshall|WR|Arkansas|6'3|213
+181|Braelin Moore|IOL|LSU|6'2|300
+182|Guerby Lambert|OT|Notre Dame|6'7|325
+183|Taylor Wein|EDGE|Oklahoma|6'4|266
+184|Howard Sampson|OT|Texas Tech|6'8|330
+185|Kayin Lee|CB|Tennessee|5'11|186
+186|Jelani Thurman|TE|North Carolina|6'6|250
+187|McKale Boley|IOL|Virginia|6'5|316
+188|Peter Clarke|TE|Temple|6'6|272
+189|Alex McLaughlin|S|Washington|6'2|205
+190|Evan Link|OT|Michigan|6'6|313
+191|Robert Fitzgerald|S|Northwestern|6'0|210
+192|Carlos Hernandez|WR|Wake Forest|6'0|190
+193|Bo Mascoe|CB|Texas|5'11|199
+194|TJ Dottery|LB|LSU|6'2|225
+195|Adam Trick|EDGE|Texas Tech|6'4|250
+196|Dom Nichols|EDGE|Michigan|6'5|245
+197|Mi'Quise Humphrey-Grace|EDGE|Kentucky|6'4|271
+198|Bryce Hawthorne|DL|Iowa|6'3|298
+199|Aiden Flora|RB|Iowa State||
+200|TJ Moore|WR|Clemson|6'3|200
+201|Willie Rodriguez|TE|Kentucky|6'4|249
+202|Justin Evans|IOL|Nebraska|6'2|315
+203|Drake Lindsey|QB|Minnesota|6'5|230
+204|Dashawn Spears|S|LSU|6'3|208
+205|Earl Little Jr.|S|Ohio State|6'0|198
+206|Evan Johnson|CB|BYU|6'0|185
+207|Elliot Washington II|CB|Clemson|5'11|200
+208|Keshaun Singleton|WR|Auburn|6'3|220
+209|Christian Alliegro|LB|Ohio State|6'4|245
+210|Nyck Harbor|WR|South Carolina|6'5|242
+211|Patrick Overmyer|TE|Houston|6'5|240
+212|Cade Uluave|LB|BYU|6'1|235
+213|Collin Dixon|WR|Illinois|6'1|215
+214|Chris Bracy|S|Michigan|6'1|200
+215|Devon Jackson|LB|Oregon|6'2|242
+216|Jamal Roberts|RB|Missouri|6'0|216
+217|Raleek Brown|RB|Texas|5'9|195
+218|Gernorris Wilson|IOL|Oregon|6'5|318
+219|Antwan Raymond|RB|Rutgers|5'11|205
+220|Cam Buffington|LB|Iowa||
+221|Elijah Green|CB|Tulsa|6'2|195
+222|Lawson Luckie|TE|Georgia|6'4|240
+223|J'Koby Williams|RB|Texas Tech|5'10|185
+224|Xavier Lucas|CB|Miami (FL)|6'2|198
+225|Tyrique Tucker|DL|Indiana|6'0|305
+226|Kemari Copeland|DL|Virginia Tech|6'2|290
+227|Easton Messer|WR|Florida Atlantic|5'9|190
+228|Coleton Price|IOL|Kentucky|6'3|308
+229|Devin McCuin|WR|Ohio State|6'0|195
+230|Adon Shuler|S|Notre Dame|6'0|205
+231|Cam Cook|RB|West Virginia|5'9|203
+232|Demello Jones|S|Georgia|6'1|185
+233|Christian Gray|CB|Notre Dame|6'0|196
+234|Sheridan Wilson|IOL|Texas Tech|6'5|300
+235|Benjamin Brahmer|TE|Penn State|6'7|250
+236|Arion Carter|LB|Tennessee|6'1|235
+237|Eli Finley|TE|Louisiana Tech||
+238|Justin Williams|LB|Georgia|6'2|225
+239|Isaac Smith|S|Mississippi State|6'0|220
+240|Andrew Rappleyea|TE|Penn State|6'4|242
+241|Rolijah Hardy|LB|Indiana|5'11|230
+242|Keon Sabb|S|Alabama|6'2|204
+243|Conner Weigman|QB|Houston|6'3|210
+244|Cody Sigler|DL|Auburn|6'2|308
+245|Dylan LaBarbera|EDGE|Nevada|6'1|248
+246|Mario Landino|DL|Indiana|6'4|288
+247|Jeremiah Earby|CB|Michigan||
+248|Tomiwa Durojaiye|DL|South Carolina|6'4|291
+249|Fluff Bothwell|RB|Mississippi State|5'10|230
+250|Langston Hardy|EDGE|Wake Forest|6'4|245
+251|Marques White|EDGE|SMU|6'2|250
+252|Khalil Barnes|S|Georgia|6'0|200
+253|Isaiah Jones|LB|Indiana|6'2|227
+254|Kam Robinson|LB|Virginia|6'1|238
+255|Jeremiah Hasley|TE|Duke|6'3|250
+256|Zeke Berry|CB|Michigan|5'11|188
+257|Ethan O'Connor|CB|Miami (FL)|6'1|172
+258|Tyree Weathersby|EDGE|Tennessee|6'5|268
+259|Traevon Mitchell|DL|Baylor|6'0|282
+260|D'Antre Robinson|DL|Oregon|6'4|307
+261|Que'Sean Brown|WR|Virginia Tech|5'8|165
+262|Shadre Hurst|IOL|Houston|6'2|304
+263|Tre Richardson|WR|Louisville|5'10|175
+264|J'Mond Tapp|EDGE|Memphis|6'3|256
+265|Ezra Christensen|DL|Colorado|6'2|280
+266|Kaleb Beasley|S|Louisville|6'1|200
+267|DJ Lagway|QB|Baylor|6'3|237
+268|Elija Lofton|TE|Miami (FL)|6'3|242
+269|Justin Bowick|WR|Oklahoma State||
+270|Donovan Jones|S|Nebraska|6'1|200
+271|Koron Hayward|EDGE|TCU||
+272|Dominick McKinley|DL|LSU|6'6|297
+273|Joseph Williams|WR|Colorado|6'2|200
+274|Kip Lewis|LB|Oklahoma|6'1|226
+275|Sullivan Absher|OT|Notre Dame|6'7|320
+276|Tony Diaz|WR|Iowa|5'10|184
+277|Gio Lopez|QB|Wake Forest|6'0|
+278|Malcolm Simmons|WR|Texas Tech||
+279|Qua Moss|CB|Tennessee|5'10|190
+280|Keyjuan Brown|RB|Louisville|5'10|215
+281|Aidan Chiles|QB|Northwestern|6'3|225
+282|Davien Kerr|S|Syracuse||
+283|Desmeal Leigh|OT|Youngstown State|6'7|320
+284|Chase Sowell|WR|Penn State||
+285|Tyler Thompson|EDGE|Louisville||
+286|Devon Dampier|QB|Utah||
+287|Ian Moore|OT|Ohio State|6'6|315
+288|Stephen Daley|DL|Indiana|6'1|276
+289|Bruno Dall|EDGE|UCF|6'7|260
+290|CJ Heard|S|Vanderbilt|5'9|211
+291|Omar Thornton|CB|Miami (FL)||
+292|Cayden Lee|WR|Missouri|5'11|180
+293|Blake Frazier|OT|Michigan|6'6|295
+294|Beau Sparks|WR|Texas State|5'11|181
+295|Jaleel Johnson|EDGE|Oklahoma State|6'4|270
+296|Lawayne McCoy|WR|Louisville|6'1|180
+297|Blake Purchase|EDGE|Ole Miss||
+298|Jeremiah McClellan|WR|Oregon|6'0|195
+299|Ian Geffrard|DL|Texas|6'5|375
+300|Ty Bryant|S|Kentucky|6'0|196

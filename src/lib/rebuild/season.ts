@@ -8,13 +8,17 @@
  */
 import { makeRng, mixSeed } from "../games/rng";
 import { autoDepth, cleanDepth, lineupFrom } from "./depth";
-import type { RebuildPack } from "./pack";
+import type { RawProspect, RebuildPack } from "./pack";
+import type { ProgressReport, Retired } from "./progress";
 import { aiRosterUpkeep, healWeek, processWaivers, rollInjuries } from "./office";
+import { buildClass, earnScouting } from "./prospects";
+import { POSITIONS } from "./positions";
+import { ratingCurve } from "./progress";
 import { simGame, type GameResult, type PlayLog, type TeamBox } from "./sim";
 import { aiTrades } from "./trade";
-import type { DepthChart, Player, ScheduledGame, StatKey, StatLine, Team } from "./types";
+import type { DepthChart, Player, Pos, ScheduledGame, StatKey, StatLine, Team } from "./types";
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SAVE_SLOTS = 3;
 
 /** Week numbers after the regular season. */
@@ -84,6 +88,124 @@ export interface RebuildSave {
   claims: string[];
   /** Last week trades are allowed before the season's deadline passes. */
   deadline: number;
+  // ---- offseason and years (Phase 3) ----
+  /** Offseason in progress (absent during the season). */
+  off?: OffState;
+  /** One line per finished season. */
+  history: SeasonSummary[];
+  /** Past seasons' stat lines by player id. */
+  career: Record<string, CareerLine[]>;
+  /** Notable retired players. */
+  retired: Retired[];
+  /** The next draft class (draft year = the next draft). */
+  prospects: Player[];
+  /** Real board names for later classes, used when that class is built. */
+  rawClasses: Record<string, RawProspect[]>;
+  /** Your scouting: points to spend and your own board (starred, in your order). */
+  scout: { pts: number; star: string[] };
+  /** The draft, while it runs and after (until the next season starts). */
+  draft?: DraftState;
+  /** The starting league's ratings by rank per position; progression keeps the league's shape near it. */
+  normDist?: Partial<Record<Pos, number[]>>;
+}
+
+export interface CareerLine {
+  s: number;
+  t: number;
+  l: StatLine;
+}
+
+export interface SeasonSummary {
+  s: number;
+  champ: number | null;
+  runnerUp: number | null;
+  rows: { t: number; w: number; l: number; ties: number; pf: number; pa: number }[];
+  /** How far each team got: 0 missed, 1 wild card, 2 divisional, 3 conference, 4 Super Bowl loss, 5 champion. */
+  finish: number[];
+}
+
+export type Stage = "recap" | "retire" | "progress" | "resign" | "combine" | "fa" | "draft" | "udfa" | "cutdown";
+
+export const STAGES: Stage[] = ["recap", "retire", "progress", "resign", "combine", "fa", "draft", "udfa", "cutdown"];
+
+export const STAGE_LABEL: Record<Stage, string> = {
+  recap: "Season recap",
+  retire: "Retirements",
+  progress: "Progression",
+  resign: "Re-sign window",
+  combine: "Combine",
+  fa: "Free agency",
+  draft: "The draft",
+  udfa: "Undrafted free agents",
+  cutdown: "Cut-down day",
+};
+
+export interface OffState {
+  stage: Stage;
+  retired?: Retired[];
+  progress?: ProgressReport;
+  /** Tag used per team this offseason: team → player id. */
+  tags: Record<string, string>;
+  /** Re-sign talks with the user's players: patience left, outcome. */
+  talks: Record<string, { pat: number; last?: number; done?: "signed" | "walked" }>;
+  /** Offer sheets other teams signed your tendered players to, waiting on match-or-let-go. */
+  sheets: OfferSheet[];
+  fa?: FaState;
+  /** Undrafted players the user signed. */
+  udfa?: number;
+}
+
+export interface FaOffer {
+  id: string;
+  t: number;
+  apy: number;
+  years: number;
+  gtd: number;
+  r: number;
+}
+
+export interface FaState {
+  /** Rounds 1–8 are the opening rush; 9 and 10 are the slower weeks after it. */
+  round: number;
+  offers: FaOffer[];
+  /** Asking-price multiplier per player as the market cools. */
+  ask: Record<string, number>;
+  /** Signings during free agency (for the ticker and recap). */
+  signed: { id: string; t: number; apy: number; years: number; r: number; from: number }[];
+}
+
+export interface OfferSheet {
+  id: string;
+  /** Team that signed him to the sheet. */
+  t: number;
+  apy: number;
+  years: number;
+  gtd: number;
+  /** Compensation if you let him go: a pick in this round of the next draft (0 = none). */
+  comp: number;
+}
+
+export interface DraftSlot {
+  /** Overall pick number (1-based). */
+  n: number;
+  r: number;
+  /** Original team. */
+  o: number;
+  own: number;
+  /** Prospect taken. */
+  id?: string;
+  /** Pick grade (A+…F) and a one-line reaction. */
+  g?: string;
+  note?: string;
+}
+
+export interface DraftState {
+  y: number;
+  slots: DraftSlot[];
+  /** Index of the pick on the clock (slots.length when finished). */
+  on: number;
+  /** A trade-up offer for the user's pick on the clock. */
+  offer?: { t: number; give: { s: number; r: number; o: number }[] };
 }
 
 export interface DeadCharge {
@@ -135,7 +257,7 @@ export function newSave(pack: RebuildPack, team: number, slot: number, seed: num
   const players: Player[] = pack.players.map((p) => ({ ...p, a: { ...p.a } }));
   const depth = pack.teams.map((_, t) => autoDepth(players.filter((p) => p.t === t)));
   const now = Date.now();
-  return {
+  const save: RebuildSave = {
     v: SAVE_VERSION,
     slot,
     created: now,
@@ -162,7 +284,23 @@ export function newSave(pack: RebuildPack, team: number, slot: number, seed: num
     claims: [],
     // The real deadline is week 9; a save started later gets two weeks to deal.
     deadline: Math.max(TRADE_DEADLINE, pack.week + 1),
+    history: [],
+    career: {},
+    retired: [],
+    prospects: [],
+    rawClasses: {},
+    scout: { pts: 30, star: [] },
   };
+  addClasses(save, pack);
+  return save;
+}
+
+/** First draft class from the pack's real board; later real names are kept for when their class is built. */
+function addClasses(save: RebuildSave, pack: RebuildPack) {
+  save.normDist = Object.fromEntries(POSITIONS.map((pos) => [pos, ratingCurve(save, pos)]));
+  const y = save.season + 1;
+  save.prospects = buildClass(save, y, pack.prospects?.[String(y)] ?? []);
+  save.rawClasses = Object.fromEntries(Object.entries(pack.prospects ?? {}).filter(([k]) => Number(k) > y));
 }
 
 export const TRADE_DEADLINE = 9;
@@ -180,6 +318,15 @@ export function startingPicks(season: number, teams: number): DraftPick[] {
  */
 export function migrateSave(save: RebuildSave, pack: RebuildPack): RebuildSave {
   if ((save.v ?? 1) >= SAVE_VERSION) return save;
+  if ((save.v ?? 1) === 2) {
+    save.history = [];
+    save.career = {};
+    save.retired = [];
+    save.scout = { pts: 30, star: [] };
+    addClasses(save, pack);
+    save.v = SAVE_VERSION;
+    return save;
+  }
   const fromPack = new Map(pack.players.map((p) => [p.id, p]));
   for (const p of save.players) {
     const src = fromPack.get(p.id);
@@ -196,6 +343,11 @@ export function migrateSave(save: RebuildSave, pack: RebuildPack): RebuildSave {
   save.waivers = [];
   save.claims = [];
   save.deadline = Math.max(TRADE_DEADLINE, save.week + 1);
+  save.history = [];
+  save.career = {};
+  save.retired = [];
+  save.scout = { pts: 30, star: [] };
+  addClasses(save, pack);
   save.v = SAVE_VERSION;
   return save;
 }
@@ -269,6 +421,7 @@ export function simWeek(save: RebuildSave): ScheduledGame[] {
   const games = gamesInWeek(save, week).filter((g) => !isPlayed(g));
   for (const g of games) playGame(save, g);
   if (office) healWeek(save, week);
+  if (save.scout) earnScouting(save);
   advanceCalendar(save);
   save.updated = Date.now();
   return games;
@@ -510,6 +663,7 @@ function buildPlayoffRound(save: RebuildSave, week: number) {
 export const ROUND_NAME: Record<number, string> = { 1: "Wild Card", 2: "Divisional", 3: "Conference Championship", 4: "Super Bowl" };
 
 export function weekLabel(week: number): string {
+  if (week <= 0) return "Offseason";
   if (week <= 18) return `Week ${week}`;
   if (week === WILD_CARD) return "Wild Card";
   if (week === DIVISIONAL) return "Divisional round";

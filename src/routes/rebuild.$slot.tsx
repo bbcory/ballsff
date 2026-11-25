@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Briefcase, Home, Trophy, Users } from "lucide-react";
+import { Briefcase, GraduationCap, Home, Trophy, Users } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { RebuildShell } from "@/components/rebuild/kit";
 import { useRebuildSave } from "@/components/rebuild/use-save";
@@ -8,11 +8,12 @@ import { TeamTab, type TeamView } from "@/components/rebuild/team-tab";
 import { LeagueTab, type LeagueView } from "@/components/rebuild/league-tab";
 import { PlayerSheet } from "@/components/rebuild/player-sheet";
 import { OfficeTab, type OfficeView } from "@/components/rebuild/office-tab";
+import { DraftTab } from "@/components/rebuild/draft-tab";
 import { BoxScoreSheet } from "@/components/rebuild/box-score";
-import { SAVE_SLOTS, weekLabel } from "@/lib/rebuild/season";
+import { SAVE_SLOTS, STAGE_LABEL, weekLabel } from "@/lib/rebuild/season";
 
-type Tab = "hub" | "team" | "office" | "league";
-const TABS: Tab[] = ["hub", "team", "office", "league"];
+type Tab = "hub" | "team" | "office" | "draft" | "league";
+const TABS: Tab[] = ["hub", "team", "office", "draft", "league"];
 const OFFICE_VIEWS: OfficeView[] = ["cap", "trade", "agents", "moves"];
 const TEAM_VIEWS: TeamView[] = ["lineup", "depth", "roster"];
 const LEAGUE_VIEWS: LeagueView[] = ["schedule", "standings", "leaders"];
@@ -81,6 +82,7 @@ function Franchise() {
             ["hub", "Hub", Home],
             ["team", "Team", Users],
             ["office", "Office", Briefcase],
+            ["draft", "Draft", GraduationCap],
             ["league", "League", Trophy],
           ] as const
         ).map(([k, label, Icon]) => (
@@ -99,13 +101,14 @@ function Franchise() {
   );
 
   return (
-    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={`${save.season} · ${weekLabel(save.week)}`} bottom={bottom}>
+    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={save.off ? `${save.week <= 0 ? save.season : save.season + 1} offseason · ${STAGE_LABEL[save.off.stage]}` : `${save.season} · ${weekLabel(save.week)}`} bottom={bottom}>
       <div data-v={version}>
-        {search.tab === "hub" && <Hub save={save} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view) => go({ tab, view })} />}
+        {search.tab === "hub" && <Hub save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view) => go({ tab, view })} />}
         {search.tab === "team" && <TeamTab save={save} view={teamView} setView={(v) => go({ view: v }, true)} update={update} openPlayer={openPlayer} />}
         {search.tab === "office" && (
           <OfficeTab save={save} view={officeView} setView={(v) => go({ view: v }, true)} update={update} openPlayer={openPlayer} deal={search.deal} setDeal={(d) => go({ deal: d }, true)} />
         )}
+        {search.tab === "draft" && <DraftTab save={save} update={update} work={work} busy={busy} openPlayer={openPlayer} />}
         {search.tab === "league" && <LeagueTab save={save} view={leagueView} setView={(v) => go({ view: v }, true)} openGame={openGame} openPlayer={openPlayer} />}
       </div>
       <PlayerSheet save={save} id={search.player} onClose={() => go({ player: undefined }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />

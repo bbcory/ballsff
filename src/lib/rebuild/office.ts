@@ -6,7 +6,7 @@
  * so screens can show exactly why a move isn't allowed.
  */
 import { makeRng, mixSeed } from "../games/rng";
-import { afterTrade, capFor, capHit, CAP_2026, cutCost, fmtMoney, idx, inSeasonAsk, lastSeason, marketApy, minSalary, oneYear, PS_PAY, REGULAR_WEEKS, restructurePlan, applyRestructure, yearsLeft } from "./contracts";
+import { afterTrade, capFor, capHit, capScale, CAP_2026, cutCost, fmtMoney, idx, inSeasonAsk, lastSeason, marketApy, minSalary, oneYear, PS_PAY, REGULAR_WEEKS, restructurePlan, applyRestructure, yearsLeft } from "./contracts";
 import { autoDepth } from "./depth";
 import { STARTERS } from "./positions";
 import { hashId } from "./ratings";
@@ -14,6 +14,10 @@ import { rosterOf, standings, rankTeams, type RebuildSave, type Transaction, typ
 import type { Player, Pos } from "./types";
 
 export const ACTIVE_MAX = 53;
+/** Offseason roster limit (until cut-down day). */
+export const OFFSEASON_MAX = 90;
+/** Roster limit right now: 90 in the offseason (week 0), 53 in season. */
+export const rosterMax = (save: RebuildSave) => (save.week <= 0 ? OFFSEASON_MAX : ACTIVE_MAX);
 /** 16 plus the international-pathway spot most teams use. */
 export const PS_MAX = 17;
 /** Practice squad spots open to players with any experience. */
@@ -21,7 +25,7 @@ export const PS_VETS = 6;
 export const IR_MIN_GAMES = 4;
 export const IR_RETURNS = 8;
 /** Players a team needs at each position to field a game (with backups). */
-const POS_MIN: Record<Pos, number> = { QB: 2, RB: 2, WR: 4, TE: 2, OT: 3, IOL: 4, EDGE: 3, IDL: 3, LB: 3, CB: 4, S: 3, K: 1, P: 1 };
+export const POS_MIN: Record<Pos, number> = { QB: 2, RB: 2, WR: 4, TE: 2, OT: 3, IOL: 4, EDGE: 3, IDL: 3, LB: 3, CB: 4, S: 3, K: 1, P: 1 };
 
 export type Result = { ok: true; note?: string } | { ok: false; why: string };
 const no = (why: string): Result => ({ ok: false, why });
@@ -248,7 +252,7 @@ export function processWaivers(save: RebuildSave) {
       if (!wants) continue;
       const sheet = capSheet(save, t);
       const cost = remainingThisSeason(save, capHit(p.k, save.season));
-      if (sheet.active >= ACTIVE_MAX && !makeRoom(save, t, p)) continue;
+      if (sheet.active >= rosterMax(save) && !makeRoom(save, t, p)) continue;
       if (sheet.space < cost) continue;
       winner = t;
       break;
@@ -309,13 +313,14 @@ export function freeAgents(save: RebuildSave): Player[] {
 }
 
 /** One-year ask for a free agent signed now (base salary for a full season, $K). */
-export function askOf(p: Player): number {
-  return inSeasonAsk(p);
+export function askOf(p: Player, save?: RebuildSave): number {
+  return inSeasonAsk(p, save ? capScale(save.cap) : 1);
 }
 
 export function signFreeAgent(save: RebuildSave, id: string, t = save.team, opts: { ps?: boolean } = {}): Result {
   const p = byId(save, id);
   if (!p || p.t !== -1) return no("He's not a free agent.");
+  if (save.off?.stage === "fa" && t === save.team) return no("Free agency is open. Make your offers on the Hub.");
   if (save.waivers.some((w) => w.id === id)) return no("He's on waivers. Put in a claim instead.");
   if (p.inj && p.inj.w >= 99) return no("He's out for the season.");
   const sheet = capSheet(save, t);
@@ -329,8 +334,8 @@ export function signFreeAgent(save: RebuildSave, id: string, t = save.team, opts
     log(save, "sign", [t], `${save.teams[t]?.nick} signed ${posName(p)} to the practice squad.`, [p.id]);
     return { ok: true };
   }
-  if (sheet.active >= ACTIVE_MAX) return no(`The roster is full (${ACTIVE_MAX}). Release or move someone first.`);
-  const base = askOf(p);
+  if (sheet.active >= rosterMax(save)) return no(`The roster is full (${rosterMax(save)}). Release or move someone first.`);
+  const base = askOf(p, save);
   const cost = remainingThisSeason(save, base);
   if (sheet.space < cost) return no(`Signing him costs ${fmtMoney(cost)} this season; you have ${fmtMoney(Math.max(0, sheet.space))}.`);
   // Mid-season he's paid (and counts on the cap) only for the weeks left.
@@ -347,7 +352,7 @@ export function promote(save: RebuildSave, id: string, t = save.team): Result {
   const p = byId(save, id);
   if (!p || p.t !== t || p.st !== "ps") return no("He isn't on your practice squad.");
   const sheet = capSheet(save, t);
-  if (sheet.active >= ACTIVE_MAX) return no(`The roster is full (${ACTIVE_MAX}).`);
+  if (sheet.active >= rosterMax(save)) return no(`The roster is full (${rosterMax(save)}).`);
   // Practice squad pay so far, the active salary for the weeks left.
   const now = capHit(p.k, save.season) || PS_PAY;
   const cost = Math.max(0, remainingThisSeason(save, minSalary(p.exp)) - remainingThisSeason(save, PS_PAY));
@@ -400,7 +405,7 @@ export function canActivate(save: RebuildSave, p: Player, t = save.team): Result
   if (irGamesSat(save, p) < IR_MIN_GAMES) return no(`Players must sit ${IR_MIN_GAMES} games on IR (${irGamesSat(save, p)} so far).`);
   if (p.inj && p.inj.w > 1) return no(`He's still ${p.inj.w} games from returning.`);
   if (irReturnsUsed(save, t) >= IR_RETURNS) return no(`Teams can bring back ${IR_RETURNS} players from IR a season, and you've used them all.`);
-  if (capSheet(save, t).active >= ACTIVE_MAX) return no(`The roster is full (${ACTIVE_MAX}). Make room first.`);
+  if (capSheet(save, t).active >= rosterMax(save)) return no(`The roster is full (${rosterMax(save)}). Make room first.`);
   return { ok: true };
 }
 
@@ -459,7 +464,7 @@ export function rollInjuries(save: RebuildSave, gameId: string, players: Player[
   for (const p of players) {
     if (p.inj && p.inj.w > 0) continue;
     // Hidden durability (fixed per player) plus wear with age.
-    const prone = (0.8 + ((hashId(`${p.id}:dur`) % 1000) / 1000) * 0.45) * (1 + Math.max(0, p.age - 28) * 0.04);
+    const prone = (0.8 + ((hashId(`${p.id}:dur`) % 1000) / 1000) * 0.45) * (1 + Math.max(0, p.age - 28) * 0.04) * (p.fr ? 1.5 : 1);
     const pos = p.p === "K" || p.p === "P" ? 0.15 : p.p === "QB" ? 0.75 : p.p === "RB" ? 1.2 : 1;
     if (rng.next() >= INJURY_RATE * prone * pos) continue;
     let r = rng.next();
@@ -504,16 +509,16 @@ export function injuryLabel(p: Player): string | null {
  * spots filled from the practice squad or free agency, depth chart reset.
  * The user's team is never touched.
  */
-export function aiRosterUpkeep(save: RebuildSave) {
+export function aiRosterUpkeep(save: RebuildSave, skip = save.team) {
   for (let t = 0; t < save.teams.length; t++) {
-    if (t === save.team) continue;
+    if (t === skip) continue;
     const roster = () => rosterOf(save, t);
     // Long injuries to IR.
     for (const p of roster()) if (p.st === "act" && p.inj && p.inj.w >= IR_MIN_GAMES) placeOnIr(save, p.id, t);
     // Healed players back when there's a return left.
     for (const p of roster()) {
       if (p.st !== "ir" || !canActivateIgnoringRoom(save, p, t)) continue;
-      if (capSheet(save, t).active >= ACTIVE_MAX) {
+      if (capSheet(save, t).active >= rosterMax(save)) {
         const cut = cutCandidate(save, t, p.ovr);
         if (!cut) continue;
         releasePlayer(save, cut.id, t);
@@ -525,14 +530,14 @@ export function aiRosterUpkeep(save: RebuildSave) {
       const healthy = () => roster().filter((p) => p.st === "act" && p.p === pos && !(p.inj && p.inj.w > 0)).length;
       let guard = 3;
       while (healthy() < POS_MIN[pos] && guard-- > 0) {
-        if (capSheet(save, t).active >= ACTIVE_MAX) {
+        if (capSheet(save, t).active >= rosterMax(save)) {
           const cut = cutCandidate(save, t);
           if (!cut) break;
           releasePlayer(save, cut.id, t);
         }
         const ps = roster().filter((p) => p.st === "ps" && p.p === pos).sort((a, b) => b.ovr - a.ovr)[0];
         if (ps && promote(save, ps.id, t).ok) continue;
-        const fa = freeAgents(save).find((p) => p.p === pos && !(p.inj && p.inj.w > 0) && remainingThisSeason(save, askOf(p)) <= capSpace(save, t) - 500);
+        const fa = freeAgents(save).find((p) => p.p === pos && !(p.inj && p.inj.w > 0) && remainingThisSeason(save, askOf(p, save)) <= capSpace(save, t) - 500);
         if (!fa || !signFreeAgent(save, fa.id, t).ok) break;
       }
     }
@@ -575,7 +580,7 @@ export function capDoctor(save: RebuildSave, t = save.team): CapTip[] {
   const restructures = roster
     .map((p) => ({ p, plan: restructurePlan(p, save.season, 1 - weeksPaid(save) / REGULAR_WEEKS) }))
     // Only players worth their deal: restructuring an overpaid player makes the problem bigger.
-    .filter((x) => x.plan && x.plan.saved >= 3_000 && x.p.ovr >= 78 && x.p.age <= 31 && capHit(x.p.k, save.season) - marketApy(x.p.p, x.p.ovr, x.p.age, x.p.exp) < 8_000)
+    .filter((x) => x.plan && x.plan.saved >= 3_000 && x.p.ovr >= 78 && x.p.age <= 31 && capHit(x.p.k, save.season) - marketApy(x.p.p, x.p.ovr, x.p.age, x.p.exp, capScale(save.cap)) < 8_000)
     .sort((a, b) => (b.plan?.saved ?? 0) - (a.plan?.saved ?? 0))
     .slice(0, 3);
   for (const { p, plan } of restructures) {
@@ -602,13 +607,13 @@ export function capDoctor(save: RebuildSave, t = save.team): CapTip[] {
 
   const overpaid = roster
     .filter((p) => p.st !== "ps" && p.k && yearsLeft(p.k, save.season) >= 2)
-    .map((p) => ({ p, gap: capHit(p.k, save.season) - marketApy(p.p, p.ovr, p.age, p.exp) }))
+    .map((p) => ({ p, gap: capHit(p.k, save.season) - marketApy(p.p, p.ovr, p.age, p.exp, capScale(save.cap)) }))
     .filter((x) => x.gap > 8_000)
     .sort((a, b) => b.gap - a.gap)[0];
   if (overpaid) tips.push({ kind: "cut", id: overpaid.p.id, title: `${overpaid.p.n} is paid well above his level`, detail: `${fmtMoney(capHit(overpaid.p.k, save.season))} this season, about ${fmtMoney(overpaid.gap)} more than a ${overpaid.p.ovr}-rated ${overpaid.p.p} gets on the market. Moving him in a trade or after the season frees the most room.` });
 
   const expiring = roster.filter((p) => p.k && lastSeason(p.k) === save.season && p.ovr >= 80 && p.st !== "ps").sort((a, b) => b.ovr - a.ovr);
-  if (expiring.length) tips.push({ kind: "expiring", title: `${expiring.length} key ${expiring.length === 1 ? "player's" : "players'"} deals end this season`, detail: `${expiring.slice(0, 5).map((p) => `${p.n} (${p.ovr})`).join(", ")}. Re-signing opens in the offseason; budget ${fmtMoney(expiring.reduce((s, p) => s + marketApy(p.p, p.ovr, p.age, p.exp), 0))} a year to keep them all.` });
+  if (expiring.length) tips.push({ kind: "expiring", title: `${expiring.length} key ${expiring.length === 1 ? "player's" : "players'"} deals end this season`, detail: `${expiring.slice(0, 5).map((p) => `${p.n} (${p.ovr})`).join(", ")}. Re-signing opens in the offseason; budget ${fmtMoney(expiring.reduce((s, p) => s + marketApy(p.p, p.ovr, p.age, p.exp, capScale(save.cap)), 0))} a year to keep them all.` });
 
   const dead = deadMoney(save, t);
   if (dead > 10_000) tips.push({ kind: "dead", title: `${fmtMoney(dead)} in dead money`, detail: "Money for players no longer on the team. It clears when the season ends unless a release was split over two years." });

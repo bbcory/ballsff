@@ -591,7 +591,7 @@ function AgentsView({ save, update, openPlayer }: { save: RebuildSave; update: U
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold">{p.n}</div>
                       <div className="truncate text-xs text-muted-foreground">
-                        {p.p} · Age {p.age} · asks {fmtMoney(askOf(p))}
+                        {p.p} · Age {p.age} · asks {fmtMoney(askOf(p, save))}
                         {inj ? ` · ${inj}` : ""}
                       </div>
                     </div>

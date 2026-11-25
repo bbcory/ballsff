@@ -10,6 +10,8 @@ import { capHit, fmtMoney, lastSeason, restructurePlan } from "@/lib/rebuild/con
 import { activateFromIr, askOf, canActivate, cutPreview, demote, injuryLabel, placeOnIr, promote, releasePlayer, restructure, signFreeAgent, weeksPaid } from "@/lib/rebuild/office";
 import { tradeWindowOpen } from "@/lib/rebuild/trade";
 import { act } from "./office-tab";
+import { toast } from "sonner";
+import { knownFlags, ovrRange, potRangeText, scoutProspect, SCOUT_ONE, toggleStar } from "@/lib/rebuild/prospects";
 import { encodeDeal } from "./deal";
 import { placeInDepth } from "@/lib/rebuild/depth";
 import { ATTR_LABEL, DEV_LABEL, OVR_WEIGHTS, POS_ATTRS, POS_LABEL, ovrTier, potGrade } from "@/lib/rebuild/positions";
@@ -47,6 +49,8 @@ export function PlayerSheet({
   goTrade: (deal: string) => void;
 }) {
   if (!id) return null;
+  const prospect = save.prospects.find((x) => x.id === id);
+  if (prospect) return <ProspectSheet save={save} p={prospect} onClose={onClose} update={update} />;
   const p = save.players.find((x) => x.id === id);
   if (!p) return null;
   const team = save.teams[p.t];
@@ -118,6 +122,7 @@ export function PlayerSheet({
               Make him the starter
             </button>
           )}
+          {p.rh && p.rh.length > 1 && <RatingHistory p={p} />}
           <ContractPanel save={save} p={p} />
           <Moves save={save} p={p} update={update} goTrade={goTrade} onClose={onClose} />
           <Panel title="Season stats">
@@ -205,7 +210,7 @@ function ContractPanel({ save, p }: { save: RebuildSave; p: Player }) {
     return (
       <Panel title="Contract">
         <p className="text-sm">
-          Free agent. Asks <span className="font-semibold">{fmtMoney(askOf(p))}</span> for the rest of this season (one-year deal).
+          Free agent. Asks <span className="font-semibold">{fmtMoney(askOf(p, save))}</span> for the rest of this season (one-year deal).
         </p>
       </Panel>
     );
@@ -303,9 +308,112 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
   } else if (p.t >= 0) {
     if (open && p.st !== "ps") btn("trade", "Trade for him", () => goTrade(encodeDeal({ to: p.t, give: [], get: [{ kind: "player", id: p.id }] })), "primary");
   } else if (!save.waivers.some((w) => w.id === p.id)) {
-    btn("sign", `Sign (${fmtMoney(askOf(p))})`, () => act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`), "primary");
+    btn("sign", `Sign (${fmtMoney(askOf(p, save))})`, () => act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`), "primary");
     if (p.exp <= 9) btn("ps", "Sign to practice squad", () => act(update, (s) => signFreeAgent(s, p.id, s.team, { ps: true }), `${p.n} joins the practice squad.`));
   }
   if (!buttons.length) return null;
   return <div className="grid grid-cols-2 gap-2">{buttons}</div>;
+}
+
+function RatingHistory({ p }: { p: Player }) {
+  const rows = (p.rh ?? []).slice(-8);
+  return (
+    <Panel title="Rating history">
+      <div className="flex items-end gap-1.5 overflow-x-auto" data-no-pull>
+        {rows.map(([y, o], i) => {
+          const prev = rows[i - 1]?.[1];
+          const d = prev == null ? 0 : o - prev;
+          return (
+            <div key={y} className="flex min-w-11 flex-col items-center rounded-lg bg-surface-2 px-1.5 py-1">
+              <span className="text-[10px] text-muted-foreground">{y}</span>
+              <span className="font-display text-base tabular-nums">{o}</span>
+              <span className={`text-[10px] font-semibold ${d > 0 ? "text-success" : d < 0 ? "text-destructive" : "text-muted-foreground"}`}>{prev == null ? "start" : d > 0 ? `+${d}` : d}</span>
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
+
+/** A draft prospect: only what your scouts know (ranges), never his true ratings. */
+function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Player; onClose: () => void; update: (fn: (s: RebuildSave) => void) => void }) {
+  const pr = p.pr;
+  const r = ovrRange(p);
+  const f = knownFlags(p);
+  const starred = save.scout.star.includes(p.id);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
+      <div className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold uppercase text-muted-foreground">
+              {pr?.y} prospect · board #{pr?.rk}
+              {pr?.real ? "" : " · generated"}
+            </div>
+            <div className="font-display text-2xl leading-tight">{p.n}</div>
+            <div className="text-sm text-muted-foreground">
+              {POS_LABEL[p.p]} · {p.col}
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full bg-surface p-1.5">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <Stat label="Overall">
+            <span className="font-display text-lg tabular-nums">
+              {r.lo}–{r.hi}
+            </span>
+          </Stat>
+          <Stat label="Potential">
+            <span className="font-display text-lg">{potRangeText(p)}</span>
+          </Stat>
+          <Stat label="Scouted">
+            <span className="font-display text-lg tabular-nums">{pr?.kn ?? 0}%</span>
+          </Stat>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-2 text-center text-sm">
+          <Bio label="Age" v={String(p.age)} />
+          <Bio label="Height · weight" v={`${height(p.ht)} · ${p.wt || "—"}`} />
+          <Bio label="Style" v={(pr?.kn ?? 0) >= 50 ? p.arch : "Scout to learn"} />
+        </div>
+        {pr?.comb ? (
+          <div className="mt-2 grid grid-cols-4 gap-2 text-center text-sm">
+            <Bio label="40" v={pr.comb.f.toFixed(2)} />
+            <Bio label="Bench" v={String(pr.comb.b)} />
+            <Bio label="Vertical" v={`${pr.comb.v}"`} />
+            <Bio label="3-cone" v={pr.comb.c.toFixed(2)} />
+          </div>
+        ) : (
+          <p className="mt-2 text-xs text-muted-foreground">Combine numbers come out in the offseason.</p>
+        )}
+        {(f.ww || f.med || f.red) && (
+          <div className="mt-2 space-y-1 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+            {f.ww && <div>Workout warrior: his combine numbers are better than his tape.</div>}
+            {f.med && <div>Medical flag: more likely to get hurt.</div>}
+            {f.red && <div>Bust risk: our scouts think his ceiling is lower than everyone else does.</div>}
+          </div>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => update((s) => toggleStar(s, p.id))} className="h-10 rounded-xl border border-border text-sm font-semibold">
+            {starred ? "On your board" : "Add to your board"}
+          </button>
+          <button
+            type="button"
+            disabled={(pr?.kn ?? 0) >= 100}
+            onClick={() =>
+              update((s) => {
+                const res = scoutProspect(s, p.id);
+                if (!res.ok) toast.error(res.why);
+              })
+            }
+            className="h-10 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40"
+          >
+            Scout ({SCOUT_ONE} pts · {save.scout.pts} left)
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }

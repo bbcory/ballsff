@@ -3,9 +3,9 @@
  * scripts/rebuild-data/build.ts from nflverse open data and served as a static
  * file (public/rebuild-data/nfl.v<N>.json). Never hand-edit the file: rebuild it.
  */
-import type { Player, ScheduledGame, StatLine, Team } from "./types";
+import type { Player, Pos, ScheduledGame, StatLine, Team } from "./types";
 
-export const REBUILD_PACK_VERSION = 2;
+export const REBUILD_PACK_VERSION = 3;
 
 export const rebuildPackUrl = (v = REBUILD_PACK_VERSION) => `/rebuild-data/nfl.v${v}.json`;
 
@@ -29,4 +29,16 @@ export interface RebuildPack {
   cap: number;
   /** Each team's carried-over cap room ($K), so starting cap space matches real teams' situations. */
   capCarry: number[];
+  /** Real draft prospects by draft year (public big boards); generated players fill the rest. */
+  prospects: Record<string, RawProspect[]>;
+}
+
+/** A real prospect as listed on a public big board (name, position, school, size, board rank). */
+export interface RawProspect {
+  rk: number;
+  n: string;
+  p: Pos;
+  col: string;
+  ht: number;
+  wt: number;
 }
