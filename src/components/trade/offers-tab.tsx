@@ -10,6 +10,7 @@ import { askConfirm } from "@/components/confirm-host";
 import { PlayerHead } from "@/components/draft/shared";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { tradeValueGrade } from "@/lib/trade-scale";
+import { useTradeOfferDisplay } from "@/lib/trade-offer-display";
 import { ShareButton } from "@/components/chat/share-sheet";
 import { leagueTradesQuery, leagueTransactionsQuery } from "@/lib/engine-queries";
 import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
@@ -326,7 +327,11 @@ function TradeCard({
     trade.items.filter((i) => i.toTeamId === teamId && i.playerId).reduce((t, i) => t + (byPlayer.get(i.playerId!)?.value ?? 0), 0);
   const values = teamIds.map(sideValue);
   const best = Math.max(...values);
-  const showValues = values.some((v) => v > 0);
+  // Site admin can hide the grades (Admin → App features → Trade offers) so the calculator stays the place to judge a deal.
+  const display = useTradeOfferDisplay();
+  const hasValues = values.some((v) => v > 0);
+  const showValues = hasValues && display.sideGrades;
+  const shareValues = hasValues && display.shareGrades;
   return (
     <article className={`panel p-4 ${highlight ? "ring-2 ring-primary" : ""}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -351,7 +356,7 @@ function TradeCard({
                 columns: teamIds.map((teamId) => {
                   const v = sideValue(teamId);
                   return {
-                    title: `${teamName(teamId)} gets${showValues && v > 0 ? ` · ${tradeValueGrade(v, maxValue)}` : ""}`,
+                    title: `${teamName(teamId)} gets${shareValues && v > 0 ? ` · ${tradeValueGrade(v, maxValue)}` : ""}`,
                     rows: trade.items
                       .filter((i) => i.toTeamId === teamId)
                       .map((i) => {
@@ -359,7 +364,7 @@ function TradeCard({
                         return {
                           label: i.name,
                           sub: [i.position, i.nflTeam].filter(Boolean).join(" · ") || null,
-                          value: hp && hp.value > 0 ? String(tradeValueGrade(hp.value, maxValue)) : "",
+                          value: shareValues && hp && hp.value > 0 ? String(tradeValueGrade(hp.value, maxValue)) : "",
                         };
                       }),
                   };

@@ -24,6 +24,7 @@ import { LiveAnimationSampler } from "@/components/admin/live-animation-sampler"
 
 import { ProjectionAccuracyPanel } from "@/components/league/projection-accuracy-panel";
 import { PredictTogglePanel } from "@/components/predict/predict-gate";
+import { TradeOfferDisplayPanel } from "@/components/trade/trade-offer-display-panel";
 import { ProjectionLearningPanel } from "@/components/league/projection-learning-panel";
 
 import { ProjectionEnginePanel } from "@/components/league/projection-engine-panel";
@@ -239,8 +240,9 @@ function AdminPage() {
         <OwnerTools />
       </AdminSection>
 
-      <AdminSection id="app" title="App features" blurb="Predict toggle and live animations" open={openSection} onToggle={toggle}>
+      <AdminSection id="app" title="App features" blurb="Predict toggle, trade offer grades and live animations" open={openSection} onToggle={toggle}>
         <PredictTogglePanel />
+        <TradeOfferDisplayPanel />
         <LiveAnimationSampler />
       </AdminSection>
     </div>

@@ -2257,3 +2257,8 @@ Cory: wanted to drop Milroe (taxi), put Starks on IR and add a waiver rookie in 
 - `waivers.server.ts`: claims can carry `moves` (new column, migration `0280_waiver_claim_moves` — Lovable needs to apply it; until then bundled claims are refused with a message, plain claims unchanged). Processing runs the bundle; claims list shows a `movesNote` (waivers.tsx, roster.tsx).
 - `engine.functions.ts`: `getRosterMoveOptions`, `runRosterMoves`; `placeWaiverClaim` takes `moves`.
 - UI: `components/league/roster-moves.tsx`; add-player-flow's full-roster sheet is now "Make room" for football (Drop / IR / Taxi per player, Roster / Taxi squad for the new player, live counts and the reason when it can't run). In leagues with an open taxi squad, adding a taxi-eligible player opens it too. ClaimForm uses the same editor for football; the new `DropPicker` stays as the fallback (daily sports / while the roster loads fails).
+## Trade offer grades switch (Nov 24, 2026)
+Cory: showing the value on trade offers makes the Trade Calculator pointless, so he wants to turn it off. Admin → App features → "Trade offers" has two switches that save on tap and apply to everyone:
+- Value Grade on each side: the combined grade and ▲ on offer cards.
+- Grades when an offer is shared: player and side grades on the chat trade card.
+Stored in site_settings `public_trade_offer_display`, which every member can already read, so no migration. Both start on (same as before) until he flips them. Admin search finds it under "trade grade" and "calculator".

@@ -46,6 +46,7 @@ export const ADMIN_SEARCH_INDEX: AdminSearchEntry[] = [
 
   /* ------------------------------------------------- Overview: App features */
   { id: "predict-toggle", title: "Predict (hidden)", area: `${OV} › App features`, description: "Turn the Predict plays with stakes on or off for everyone.", keywords: ["predict on", "predict off", "stakes", "predictions game"], to: "/admin", open: "admin-section:app", find: "Predict (hidden)" },
+  { id: "trade-offer-display", title: "Trade offers", area: `${OV} › App features`, description: "Show or hide the Value Grades on trade offers and shared trade cards.", keywords: ["trade grade", "value grade", "trade offers", "hide grades", "calculator", "trade value"], to: "/admin", open: "admin-section:app", find: "Trade offers" },
   { id: "live-animation", title: "Live animation preview", area: `${OV} › App features`, description: "Preview the live play animations.", keywords: ["animations", "sample", "play animation"], to: "/admin", open: "admin-section:app", find: "Live animation preview" },
 
   /* ------------------------------------------------- Packs (admin row on /cards) */
