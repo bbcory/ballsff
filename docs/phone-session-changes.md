@@ -2241,3 +2241,10 @@ Cory: wants the whole starting lineup on the first screen like ESPN, without los
 - The "Coin flip. Projected to finish +0.2." sentence now shows inside the timeline (`WinHistorySheet note`), for both layouts.
 - Starters: no title bar, rows 40px (were 48), photo 24px; every field kept (name, game/live line, score, projection, matchup chip, slot, gap). Bench keeps its title.
 - Old layout untouched for everyone else.
+
+## Compact matchup for everyone; player card: speed, game log, schedule, drop picker (Nov 24, 2026 night)
+- Compact matchup layout is now the layout for everyone in every sport (`compact = true` in scores.$week.$home.tsx; admin switch removed; the old header branch is still in the file, unused).
+- Fantasy player card speed (player-detail.server.ts): the loader waited on things one after another. Now ensureDvp runs in the background, grades use `getGradeTableFast`, the schedule/slate, news, waiver lock and league settings start with the first batch, the ESPN headlines feed is shared in the cache (`nfl-news-feed:v1`, 5 min) and the per-player Sleeper outlook is cached (`player-outlook:v1:<season>:<id>`, 30 min fresh, a day stale).
+- Game log (`fantasy-game-log.tsx`, `FantasyGameLog`): same look as live-scores "Recent performances" but on fantasy points in league scoring and data that comes with the card (no second load): Avg / Last 3 / Best / Games tiles, bar chart with the average line, and one row per game with opponent, W/L and score, stat line, points chip and +/- vs average; football rows link to the box score. `log` rows now carry statLine, opponent, result, score, gameId (from nfl_games). Daily sports use the same component.
+- Schedule (`FantasySchedule`): Best matchup / Toughest tiles, rows with day and kickoff time (OutlookWeek.kickoff), matchup label, projection with a bar, grade chip, "Next" marker.
+- Drop picker (`DropPicker` in claim-sheet.tsx): in-place list with photos, position, team, injury tag and rank instead of the native select.

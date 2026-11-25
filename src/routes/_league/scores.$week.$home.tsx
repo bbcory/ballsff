@@ -10,7 +10,6 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
 import { savedMyTeamId, storedActiveLeagueId } from "@/lib/my-team-cache";
 import { ChevronLeft, ChevronRight, LineChart, RefreshCw, Share2 } from "lucide-react";
-import { useAuth } from "@/lib/auth";
 import { ShareButton } from "@/components/chat/share-sheet";
 import { toast } from "sonner";
 
@@ -85,21 +84,15 @@ export const Route = createFileRoute("/_league/scores/$week/$home")({
 // Short labels: the slot bubble is a fixed small circle ("SUPERFLEX" spilled out of it).
 const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BN", IR: "IR", SUPERFLEX: "SF", OP: "OP", FLEX: "FLX", WRRB: "W/R", RBWR: "W/R", WRTE: "W/T", UTIL: "UT" };
 
-const COMPACT_KEY = "bb-matchup-compact-preview";
-
 function MatchupDetail() {
   const premium = useDesignMode() === "premium";
   const { week: weekParam, home } = Route.useParams();
   const week = Number(weekParam);
   const { activeLeagueId, activeLeague } = useActiveLeague();
   const [historyOpen, setHistoryOpen] = useState(false);
-  // Compact matchup (Nov 24, 2026): SITE ADMIN PREVIEW. One short header and tighter rows
-  // so every starter fits on the first screen. The switch is kept on this device.
-  const { isSiteAdmin } = useAuth();
-  const [compactPref, setCompactPref] = useState(false);
-  useEffect(() => { try { setCompactPref(localStorage.getItem(COMPACT_KEY) === "1"); } catch { /* storage off */ } }, []);
-  const compact = isSiteAdmin && compactPref;
-  const toggleCompact = () => setCompactPref((on) => { try { if (on) localStorage.removeItem(COMPACT_KEY); else localStorage.setItem(COMPACT_KEY, "1"); } catch { /* storage off */ } return !on; });
+  // Compact matchup (Nov 24, 2026; everyone, every sport, after Cory's preview): one short
+  // header and tighter rows so every starter fits on the first screen.
+  const compact = true;
   const qc = useQueryClient();
   const boardOpts = scoreboardQuery(activeLeagueId, week);
   // Paint the last-seen matchup instantly from the device, then refresh behind it.
@@ -330,11 +323,6 @@ function MatchupDetail() {
               )}
             </span>
   );
-  const adminSwitch = isSiteAdmin ? (
-    <button type="button" onClick={toggleCompact} className="mb-2 flex h-7 items-center rounded-full border border-primary/40 bg-primary/10 px-2.5 text-[10px] font-bold uppercase tracking-wide text-primary">
-      {compact ? "Old layout" : "Try compact layout"}
-    </button>
-  ) : null;
   const historySheet = historyOpen ? (
     <Suspense fallback={null}>
       <WinHistorySheet
@@ -367,7 +355,6 @@ function MatchupDetail() {
         onNext={() => pager.nextId && goTo(pager.nextId)}
         hideBar={compact}
       >
-        {adminSwitch}
         {compact ? (
         <section className="panel mb-2 overflow-hidden">
           <div className="flex items-center gap-0.5 px-1 pt-1 [&_button]:h-7 [&_button]:w-7">

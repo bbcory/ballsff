@@ -10,7 +10,7 @@ import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine, scoreProjection } from "./scoring";
 import { currentWeek } from "./lineup.server";
 import { gameStateByTeam, type TeamGameState } from "./nfl-live.server";
-import { ensureDvp, getGradeTable, type GradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
+import { ensureDvp, getGradeTableFast, type GradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
 import { formatStatLine } from "./stat-line";
 import { fetchWithTimeout } from "./http-timeout.server";
 
@@ -52,9 +52,13 @@ export async function playerNews(playerId: string, fullName: string): Promise<Ne
 
   let articles: FeedArticle[] = [];
   try {
-    const res = await fetchWithTimeout(NEWS_FEED, { headers: { accept: "application/json" } });
-    if (!res.ok) throw new Error(String(res.status));
-    articles = ((await res.json()) as { articles?: FeedArticle[] }).articles ?? [];
+    // One copy of the headlines feed for everyone (5 min), not one download per player card.
+    const { durableFeed } = await import("./lab-cache.server");
+    articles = await durableFeed("nfl-news-feed:v1", 5 * 60_000, 6 * 3_600_000, async () => {
+      const res = await fetchWithTimeout(NEWS_FEED, { headers: { accept: "application/json" } });
+      if (!res.ok) throw new Error(String(res.status));
+      return (((await res.json()) as { articles?: FeedArticle[] }).articles ?? []).map((a) => ({ headline: a.headline, description: a.description, published: a.published, links: { web: { href: a.links?.web?.href } } })) as FeedArticle[];
+    });
   } catch {
     return (cached?.items ?? []) as unknown as NewsItem[];
   }
@@ -96,6 +100,8 @@ export interface OutlookWeek {
   projected: number;
   grade: number | null;
   gradeDetail: MatchupGradeDetail | null;
+  /** Kickoff time when the game is on the stored schedule. */
+  kickoff?: string | null;
 }
 
 interface WeekProjection {
@@ -117,17 +123,23 @@ async function playerOutlook(
   scoring: ScoringRules,
   grades: GradeTable,
   /** The team's real schedule by week ("bye" when the league plays that week and the team doesn't). */
-  known: Map<number, { opponent: string; away: boolean } | "bye">,
+  known: Map<number, { opponent: string; away: boolean; kickoff?: string | null } | "bye">,
 ): Promise<OutlookWeek[]> {
   if (!sleeperId) return [];
   let weeks: Record<string, WeekProjection | null>;
   try {
-    const res = await fetchWithTimeout(
-      `https://api.sleeper.app/projections/nfl/player/${sleeperId}?season_type=regular&season=${season}&grouping=week`,
-      { headers: { accept: "application/json" } },
-    );
-    if (!res.ok) throw new Error(String(res.status));
-    weeks = (await res.json()) as Record<string, WeekProjection | null>;
+    // Kept in the shared cache (30 min fresh, a day while refreshing) so the card doesn't
+    // wait on the outside feed every time it opens.
+    const { durableFeed } = await import("./lab-cache.server");
+    weeks = await durableFeed(`player-outlook:v1:${season}:${sleeperId}`, 30 * 60_000, 86_400_000, async () => {
+      const res = await fetchWithTimeout(
+        `https://api.sleeper.app/projections/nfl/player/${sleeperId}?season_type=regular&season=${season}&grouping=week`,
+        { headers: { accept: "application/json" } },
+      );
+      if (!res.ok) throw new Error(String(res.status));
+      const raw = (await res.json()) as Record<string, WeekProjection | null>;
+      return Object.fromEntries(Object.entries(raw ?? {}).map(([k, v]) => [k, v ? { week: v.week, opponent: v.opponent, is_away_team: v.is_away_team, stats: v.stats } : null])) as Record<string, WeekProjection | null>;
+    });
   } catch {
     return [];
   }
@@ -153,6 +165,7 @@ async function playerOutlook(
         opponent: bye ? "BYE" : `${away ? "@" : "vs"} ${code || "—"}`,
         grade: bye || !code ? null : grades.grade(code, position, !away),
         gradeDetail: bye || !code ? null : grades.detail(code, position, !away),
+        kickoff: fromSchedule?.kickoff ?? null,
       }];
     })
     .filter((row) => row.week > 0)
@@ -176,6 +189,16 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     leagueScoring(leagueId),
   ]);
   if (!player) throw new Error("That player is not in our database.");
+
+  // Everything below starts at once (Nov 24, 2026: the card was waiting on these one after another).
+  void import("./background.server").then(({ runInBackground }) => { if (!runInBackground(() => ensureDvp(season, week))) void ensureDvp(season, week).catch(() => null); }).catch(() => null);
+  const gradesP = getGradeTableFast(season, scoring, week);
+  const slateP = player.nfl_team
+    ? db.from("nfl_games").select("week, home_team, away_team, kickoff, home_score, away_score, status, external_id").eq("season", season).lte("week", 18).then((r) => r.data ?? [])
+    : Promise.resolve([]);
+  const newsP = playerNews(player.id, player.full_name).catch(() => [] as NewsItem[]);
+  const lockP = player.nfl_team ? import("./waivers.server").then((w) => w.gameLockedUntil("nfl", playerId, leagueId)).catch(() => null) : Promise.resolve(null);
+  const settingsP = import("./engine.server").then((m) => m.getLeagueSettings(leagueId)).catch(() => null);
 
   const [{ data: spot }, { data: myTeam }, { data: waiver }, { data: statRows }, { data: projRow }, games, { data: draftRow }, appProj] =
     await Promise.all([
@@ -220,23 +243,27 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     ]);
 
   const game = (games as Map<string, TeamGameState>).get(player.nfl_team) ?? null;
-  await ensureDvp(season, week).catch(() => null);
-  const grades = await getGradeTable(season, scoring, week);
+  const [grades, slate] = await Promise.all([gradesP, slateP]);
   // The team's real schedule from stored games: who it plays, and true byes (the week has a full
   // slate stored and this team isn't in it).
-  const known = new Map<number, { opponent: string; away: boolean } | "bye">();
+  const known = new Map<number, { opponent: string; away: boolean; kickoff?: string | null } | "bye">();
+  /** His team's finished games by week, for the game log (opponent, result, box score link). */
+  const played = new Map<number, { opponent: string; away: boolean; result: string; score: string; gameId: string }>();
   if (player.nfl_team) {
-    const { data: slate } = await db.from("nfl_games").select("week, home_team, away_team").eq("season", season).gte("week", week).lte("week", 18);
     const perWeek = new Map<number, number>();
-    for (const g of slate ?? []) {
+    for (const g of slate) {
       perWeek.set(g.week, (perWeek.get(g.week) ?? 0) + 1);
-      if (g.home_team === player.nfl_team) known.set(g.week, { opponent: g.away_team, away: false });
-      else if (g.away_team === player.nfl_team) known.set(g.week, { opponent: g.home_team, away: true });
+      const home = g.home_team === player.nfl_team;
+      if (!home && g.away_team !== player.nfl_team) continue;
+      known.set(g.week, { opponent: home ? g.away_team : g.home_team, away: !home, kickoff: g.kickoff });
+      const us = home ? g.home_score : g.away_score, them = home ? g.away_score : g.home_score;
+      const done = g.status === "post";
+      played.set(g.week, { opponent: home ? g.away_team : g.home_team, away: !home, result: done ? (us > them ? "W" : us < them ? "L" : "T") : "", score: done || g.status === "in" ? `${us}-${them}` : "", gameId: g.external_id ?? "" });
     }
     for (const [w, n] of perWeek) if (n >= 10 && !known.has(w)) known.set(w, "bye");
   }
   const [news, outlook] = await Promise.all([
-    playerNews(player.id, player.full_name),
+    newsP,
     playerOutlook(
       player.external_source === "sleeper" ? player.external_id : "",
       player.position,
@@ -258,10 +285,18 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
 
 
 
-  const log = (statRows ?? []).map((r) => ({
-    week: r.week,
-    points: Math.round(scoreStatLine((r.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100,
-  }));
+  const log = (statRows ?? []).map((r) => {
+    const g = played.get(r.week);
+    return {
+      week: r.week,
+      points: Math.round(scoreStatLine((r.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100,
+      statLine: formatStatLine((r.stats_json ?? {}) as StatLine, player.position),
+      opponent: g ? `${g.away ? "@" : "vs"} ${g.opponent}` : "",
+      result: g?.result ?? "",
+      score: g?.score ?? "",
+      gameId: g?.gameId ?? "",
+    };
+  });
   const seasonPoints = Math.round(log.reduce((t, r) => t + r.points, 0) * 100) / 100;
 
   const thisWeek = log.find((r) => r.week === week)?.points ?? 0;
@@ -277,8 +312,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   // (same rule the add checks), so the card offers a claim instead of an add that fails.
   let waiverUntil = waiver?.waiver_until && new Date(waiver.waiver_until).getTime() > Date.now() ? waiver.waiver_until : null;
   if (!spot && player.nfl_team) {
-    const w = await import("./waivers.server");
-    const lock = await w.gameLockedUntil("nfl", playerId, leagueId).catch(() => null);
+    const lock = await lockP;
     if (lock && (!waiverUntil || lock > waiverUntil)) waiverUntil = lock;
   }
   const onWaivers = Boolean(waiverUntil && new Date(waiverUntil).getTime() > Date.now());
@@ -290,17 +324,16 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   let rosterCount = 0;
   let rosterLimit = 0;
   if (myTeam) {
-    const { getLeagueSettings } = await import("./engine.server");
     const [{ count }, settings] = await Promise.all([
       db
         .from("roster_spots")
         .select("id", { count: "exact", head: true })
         .eq("league_id", leagueId)
         .eq("team_id", myTeam.id),
-      getLeagueSettings(leagueId),
+      settingsP,
     ]);
     rosterCount = count ?? 0;
-    rosterLimit = settings.slots.reduce((sum, s) => sum + s.count, 0);
+    rosterLimit = (settings?.slots ?? []).reduce((sum, s) => sum + s.count, 0);
   }
 
   return {

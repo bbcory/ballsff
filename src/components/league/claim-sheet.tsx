@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Check, ChevronDown } from "lucide-react";
+
+import { PlayerAvatar } from "@/components/league/player-avatar";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,22 +70,14 @@ export function ClaimForm({ leagueId, player, onDone }: { leagueId: string; play
 
   return (
     <div className="space-y-3">
-      <label className="block text-xs font-semibold text-muted-foreground">
-        {full ? "Drop (your roster is full)" : "Drop (optional)"}
-        <select
-          aria-label="Player to drop if the claim wins"
-          value={drop}
-          onChange={(e) => setDrop(e.target.value)}
-          className="mt-1.5 h-11 w-full rounded-md border border-border bg-surface-2 px-3 text-sm text-foreground"
-        >
-          <option value="">{full ? "Choose who goes…" : "Nobody — I have an open spot"}</option>
-          {mine.map((p) => (
-            <option key={p.playerId} value={p.playerId}>
-              {p.name} · {p.position}{p.nflTeam ? ` · ${p.nflTeam}` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+      <DropPicker
+        label={full ? "Drop (your roster is full)" : "Drop (optional)"}
+        emptyLabel={full ? "Choose who goes" : "Nobody. I have an open spot"}
+        allowNone={!full}
+        players={mine}
+        value={drop}
+        onChange={setDrop}
+      />
 
       {faab && (
         <div>
@@ -107,6 +102,69 @@ export function ClaimForm({ leagueId, player, onDone }: { leagueId: string; play
         {player.waiverUntil ? `Settles ${clearsLabel(player.waiverUntil)}. ` : ""}
         {faab ? "Highest bid wins; ties go to waiver priority." : "Lowest waiver priority number wins."} Only you can see your claim.
       </p>
+    </div>
+  );
+}
+
+type DropRow = { playerId: string; name: string; position: string; nflTeam: string; injury?: string | undefined; headshot?: string | null | undefined; rank?: number | undefined };
+
+/**
+ * Who to drop: an in-app list with photos, position, team, injury tag and rank
+ * (lowest-ranked first), opening in place. Replaces the phone's plain pop-up list.
+ */
+export function DropPicker({ label, emptyLabel, allowNone, players, value, onChange }: {
+  label: string; emptyLabel: string; allowNone: boolean; players: DropRow[]; value: string; onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const picked = players.find((p) => p.playerId === value) ?? null;
+  const line = (p: DropRow) => [p.position, p.nflTeam || "FA"].filter(Boolean).join(" · ");
+  const pick = (id: string) => { haptic("light"); onChange(id); setOpen(false); };
+  return (
+    <div>
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label="Player to drop if the claim wins"
+        onClick={() => setOpen((o) => !o)}
+        className={`mt-1.5 flex min-h-12 w-full items-center gap-2.5 rounded-xl border bg-surface-2 px-2.5 py-1.5 text-left ${open ? "border-primary/60" : "border-border"}`}
+      >
+        {picked ? <PlayerAvatar playerId={picked.playerId} headshot={picked.headshot} name={picked.name} position={picked.position} proTeam={picked.nflTeam} size={32} /> : null}
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-sm font-semibold ${picked ? "text-foreground" : "text-muted-foreground"}`}>{picked ? picked.name : emptyLabel}</span>
+          {picked ? <span className="block truncate text-[11px] text-muted-foreground">{line(picked)}</span> : null}
+        </span>
+        {picked ? <span className="shrink-0 rounded-md bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-destructive">Drop</span> : null}
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open ? (
+        <ul className="mt-1.5 max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-border bg-card" data-no-tab-swipe>
+          {allowNone ? (
+            <li>
+              <button type="button" onClick={() => pick("")} className={`flex min-h-11 w-full items-center px-3 text-left text-sm ${value === "" ? "font-semibold text-primary" : "text-muted-foreground"}`}>Nobody. I have an open spot</button>
+            </li>
+          ) : null}
+          {players.map((p) => {
+            const on = p.playerId === value;
+            return (
+              <li key={p.playerId} className="border-t border-border/50 first:border-t-0">
+                <button type="button" onClick={() => pick(p.playerId)} className={`flex min-h-12 w-full items-center gap-2.5 px-2.5 py-1.5 text-left active:bg-surface-2 ${on ? "bg-primary/10" : ""}`}>
+                  <PlayerAvatar playerId={p.playerId} headshot={p.headshot} name={p.name} position={p.position} proTeam={p.nflTeam} size={32} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold">{p.name}</span>
+                      {p.injury ? <span className="shrink-0 rounded bg-destructive/15 px-1 text-[9px] font-bold uppercase text-destructive">{p.injury.slice(0, 3)}</span> : null}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{line(p)}</span>
+                  </span>
+                  {typeof p.rank === "number" && p.rank < 9999 ? <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">Rank {p.rank}</span> : null}
+                  {on ? <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden /> : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </div>
   );
 }

@@ -24,6 +24,8 @@ import { SELL_AGE } from "@/lib/dynasty";
 import { playerNewsQuery } from "@/lib/news-queries";
 import { togglePlayerNewsFollow } from "@/lib/news.functions";
 import { QbSplitsPanel } from "@/components/qb-splits/qb-splits-panel";
+import { FantasyGameLog, FantasySchedule } from "./fantasy-game-log";
+import type { SportKey } from "@/lib/sports-config";
 
 
 function statusChip(status: string, period: number, clock: string, opponent: string) {
@@ -375,30 +377,16 @@ export function PlayerCardSheet({
 
               <TabsContent value="log" className="pt-3">
                 {daily ? (
-                  daily.games.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No games played yet this season.</p>
-                  ) : (
-                    <ul className="divide-y rounded-lg border bg-card">
-                      {daily.games.map((g) => (
-                        <li key={`${g.date}-${g.opp}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 text-sm">
-                          <span className="text-xs text-muted-foreground">{shortDay(g.date)}{g.opp ? ` ${g.opp}` : ""}</span>
-                          <span className="truncate text-[11px] text-muted-foreground">{g.line}</span>
-                          <span className="font-semibold tabular-nums">{g.points.toFixed(1)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )
-                ) : d.log.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No games played yet this season.</p>
+                  <FantasyGameLog
+                    sport={sport as SportKey}
+                    unit="Game"
+                    games={[...daily.games].reverse().map((g) => ({ key: `${g.date}-${g.opp}`, label: shortDay(g.date), opponent: g.opp, statLine: g.line, points: g.points }))}
+                  />
                 ) : (
-                  <ul className="divide-y rounded-lg border bg-card">
-                    {d.log.map((row) => (
-                      <li key={row.week} className="flex items-center justify-between px-3 py-2 text-sm">
-                        <span className="text-muted-foreground">Week {row.week}</span>
-                        <span className="font-semibold">{row.points.toFixed(1)}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <FantasyGameLog
+                    sport="nfl"
+                    games={d.log.map((row) => ({ key: String(row.week), label: `Week ${row.week}`, opponent: row.opponent, result: row.result, score: row.score, statLine: row.statLine, points: row.points, gameId: row.gameId }))}
+                  />
                 )}
               </TabsContent>
 
@@ -407,36 +395,12 @@ export function PlayerCardSheet({
                   daily.upcoming.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No upcoming games on the schedule.</p>
                   ) : (
-                    <ul className="divide-y rounded-lg border bg-card">
-                      {daily.upcoming.map((g) => (
-                        <li key={`${g.date}-${g.opp}`} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                          <span className="w-24 shrink-0 text-muted-foreground">{shortDay(g.date)}</span>
-                          <span className="min-w-0 flex-1 truncate">{g.opp}</span>
-                          <span className="shrink-0 text-xs text-muted-foreground">{g.startsAt ? new Date(g.startsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <FantasySchedule games={daily.upcoming.map((g, i) => ({ key: `${g.date}-${g.opp}`, label: shortDay(g.date), opponent: g.opp, startsAt: g.startsAt, current: i === 0 }))} />
                   )
-                ) : d.schedule.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Schedule unavailable right now.</p>
                 ) : (
-                  <ul className="divide-y rounded-lg border bg-card">
-                    {d.schedule.map((g) => (
-                      <li key={g.week} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                        <span className="w-16 shrink-0 text-muted-foreground">Week {g.week}</span>
-                        <span className="min-w-0 flex-1 truncate">{g.bye ? "Bye week" : g.opponent}</span>
-                        {g.bye ? null : (
-                          <>
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              {g.projected.toFixed(1)} proj
-                            </span>
-                            {g.gradeDetail ? <MatchupGradeChip detail={g.gradeDetail} /> : null}
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-
+                  <FantasySchedule
+                    games={d.schedule.map((g) => ({ key: String(g.week), label: `Week ${g.week}`, opponent: g.opponent, bye: g.bye, startsAt: g.kickoff ?? null, projected: g.projected, grade: g.grade, gradeDetail: g.gradeDetail, current: g.week === d.week }))}
+                  />
                 )}
               </TabsContent>
 
