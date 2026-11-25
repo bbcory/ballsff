@@ -183,6 +183,12 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
   return (
     <div className="space-y-3">
       {err && <div className="rounded-xl border border-destructive/50 p-3 text-sm">{err}</div>}
+      {d && !d.ready && (
+        <div className="rounded-xl border border-primary/50 bg-primary/10 p-3 text-sm">
+          <div className="font-semibold">One step left before online works</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">The new database tables haven't been added yet. Open Lovable and Publish so migration 0282 runs. This box goes away once it has.</div>
+        </div>
+      )}
       <div className="rounded-2xl border border-border bg-surface p-4">
         <div className="flex items-end justify-between">
           <div>
@@ -196,10 +202,10 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
         </div>
         {d?.admin && (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setWant({ kind: "quick" })} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+            <button type="button" disabled={!d.ready} onClick={() => setWant({ kind: "quick" })} className="h-12 rounded-xl bg-primary disabled:opacity-40 text-sm font-semibold text-primary-foreground">
               Play now · ranked
             </button>
-            <button type="button" onClick={() => setWant({ kind: "invite" })} className="h-12 rounded-xl border border-border bg-surface-2 text-sm font-semibold">
+            <button type="button" disabled={!d.ready} onClick={() => setWant({ kind: "invite" })} className="h-12 rounded-xl border disabled:opacity-40 border-border bg-surface-2 text-sm font-semibold">
               Invite a friend
             </button>
           </div>

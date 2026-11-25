@@ -42,11 +42,17 @@ export interface JumpMatchView {
 
 export interface JumpLobbyView {
   admin: boolean;
+  /** False until migration 0282 (jump_matches, jump_ladder) has been applied: nothing online can work before that. */
+  ready: boolean;
   me: { rating: number; wins: number; losses: number; draws: number };
   top: Array<{ name: string; rating: number; wins: number; losses: number; you: boolean }>;
   /** A room of yours that's still waiting or being played. */
   current: JumpMatchView | null;
 }
+
+/** The tables aren't there yet (the migration hasn't been applied). */
+const missingTable = (e: any) => !!e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|schema cache|could not find the table/i.test(String(e.message ?? "")));
+const NOT_SET_UP = "Online isn't set up yet: the new database tables haven't been added. Publish in Lovable so migration 0282 runs, then try again.";
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
@@ -132,7 +138,7 @@ export const jumpLobby = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<JumpLobbyView> => {
     const { gs, db, admin } = await ctx(context.userId);
-    const [{ data: top }, mine, { data: rooms }] = await Promise.all([
+    const [{ data: top }, mine, { data: rooms, error: roomsError }] = await Promise.all([
       db.from("jump_ladder").select("*").order("rating", { ascending: false }).limit(20),
       ratingsFor(db, [context.userId]),
       db.from("jump_matches").select("*").or(`host.eq.${context.userId},guest.eq.${context.userId}`).in("status", ["lobby", "active"]).order("created_at", { ascending: false }).limit(1),
@@ -142,6 +148,7 @@ export const jumpLobby = createServerFn({ method: "GET" })
     const row = rooms?.[0] ? await tidy(db, rooms[0]) : null;
     return {
       admin,
+      ready: !missingTable(roomsError),
       me: { rating: Number(me?.rating ?? 1000), wins: Number(me?.wins ?? 0), losses: Number(me?.losses ?? 0), draws: Number(me?.draws ?? 0) },
       top: ((top ?? []) as any[]).map((r) => ({ name: names.get(String(r.user_id))?.name ?? "Player", rating: Number(r.rating), wins: Number(r.wins), losses: Number(r.losses), you: String(r.user_id) === context.userId })),
       current: row && (row.status === "lobby" || row.status === "active") ? await viewOf(gs, db, row, context.userId) : null,
@@ -172,7 +179,9 @@ export const jumpCreate = createServerFn({ method: "POST" })
       const seed = crypto.getRandomValues(new Uint32Array(1))[0] as number;
       const { data: made, error } = await db.from("jump_matches").insert({ code: newCode(), host: context.userId, host_team: data.team, open_match: data.quick, ranked: data.quick, seed }).select("*");
       if (made?.length) return viewOf(gs, db, made[0], context.userId);
-      if (error && !String(error.message ?? "").includes("duplicate")) throw new Error("Couldn't make the room. Try again.");
+      if (missingTable(error)) throw new Error(NOT_SET_UP);
+      // The site admin is the only one who gets here, so the real reason is more use than a polite one.
+      if (error && !String(error.message ?? "").includes("duplicate")) throw new Error(`Couldn't make the room: ${String(error.message ?? error.code ?? "unknown error").slice(0, 160)}`);
     }
     throw new Error("Couldn't make the room. Try again.");
   });
@@ -185,7 +194,8 @@ export const jumpJoin = createServerFn({ method: "POST" })
     const { gs, db } = await ctx(context.userId);
     const { takeRate } = await import("./rate-limit.server");
     if (!(await takeRate(`jump-join:${context.userId}`, 600, 30))) throw new Error("Too many tries. Wait a few minutes.");
-    const { data: row } = await db.from("jump_matches").select("*").eq("code", data.code.toUpperCase()).maybeSingle();
+    const { data: row, error: findError } = await db.from("jump_matches").select("*").eq("code", data.code.toUpperCase()).maybeSingle();
+    if (missingTable(findError)) throw new Error("Online isn't set up yet. Ask the person who invited you to try again in a bit.");
     if (!row) throw new Error("No game with that code.");
     if (String(row.host) === context.userId || String(row.guest ?? "") === context.userId) return viewOf(gs, db, await tidy(db, row), context.userId);
     if (row.status !== "lobby" || row.guest) throw new Error("That game already started.");

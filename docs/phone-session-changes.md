@@ -2550,3 +2550,9 @@ Cory: "fix all the stuff you mentioned… i need it ready and smooth and respons
 - The joining phone keeps its own count of the score. If it ever differs from what the host says, the match isn't rated.
 - Still not possible here: a test on two real phones, and full protection from someone running a modified app as the host (that needs the server to run the plays).
 
+## Rebuild — Jump In online: entry without a save, clear "not set up" message (Nov 25, 2026)
+Cory: "when i try to start the match it says couldn't make the room try again" and "i have to create a rebuild to even get to the online, online should be its own thing".
+- Cause of the error: migration 0282 (tables jump_matches and jump_ladder) had not been applied yet; `types.ts` has no jump tables. **Needs Publish in Lovable.**
+- Until it's applied, the Online screen now says so in a box at the top and the two start buttons are greyed out. After that, if making a room ever fails, the admin sees the real reason.
+- Online has its own card at the top of the Rebuild front page ("Jump In online"), above the franchise saves. No save needed. The button on a save's hub is still there too.
+
