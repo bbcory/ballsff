@@ -9,11 +9,12 @@ import { RotateCcw, X } from "lucide-react";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import { lineupFrom } from "@/lib/rebuild/depth";
 import { userGameNow } from "@/lib/rebuild/live";
-import { DEF_LOOKS, LOOK_NAME, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type DefLook, type Play } from "@/lib/rebuild/play/design";
+import { DEF_LOOKS, LOOK_NAME, type DefLook, type Slot } from "@/lib/rebuild/play/design";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
+import { firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 
 const START = 25;
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
@@ -30,12 +31,6 @@ interface Tally {
   sack: number;
 }
 const ZERO: Tally = { att: 0, cmp: 0, yds: 0, car: 0, ryd: 0, td: 0, int: 0, sack: 0 };
-
-const GROUPS = [
-  { k: "pass", label: "Pass", plays: PASS_PLAYS },
-  { k: "run", label: "Run", plays: RUN_PLAYS },
-  { k: "screen", label: "Screen", plays: SCREEN_PLAYS },
-] as const;
 
 export function headlineOf(r: PlayResult): string {
   return r.td
@@ -62,7 +57,9 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const them = save.teams[foe];
   const kit = useMemo(() => kitFor(me, them), [me, them]);
 
-  const [play, setPlay] = useState<Play>(PASS_PLAYS[0] as Play);
+  const [call, setCall] = useState<Call>(firstCall);
+  const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
+  const play = call.play;
   const [look, setLook] = useState<DefLook | "any">("any");
   const [los, setLos] = useState(START);
   const [phase, setPhase] = useState<FieldPhase>("pre");
@@ -73,9 +70,9 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
   const { sim, shown } = useMemo(() => {
     const real: DefLook = look === "any" ? (DEF_LOOKS[Math.floor(Math.random() * DEF_LOOKS.length)] as DefLook) : look;
-    return { sim: new PlaySim({ off, def, play, look: real, los, rng: makeRng(freshSeed()) }), shown: real };
+    return { sim: new PlaySim({ off, def, play: call.play, look: real, los, rng: makeRng(freshSeed()), motion: motionOf(call), hot: call.hot }), shown: real };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [off, def, play, look, los, n]);
+  }, [off, def, call, look, los, n]);
 
   const finish = (r: PlayResult, s: PlaySim) => {
     setResult({ r, who: r.target ? s.byId.get(r.target)?.p.n : undefined });
@@ -133,6 +130,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         toGo={10}
         onPhase={setPhase}
         onResult={finish}
+        onPick={play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
           phase === "pre" ? (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-1">
@@ -164,34 +162,22 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               </button>
             </div>
           ) : (
-            <div className="flex h-full flex-col justify-center gap-1.5">
-              <div className="flex items-center gap-1.5">
-                <div className="flex shrink-0 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
-                  {GROUPS.map((g) => (
-                    <button key={g.k} type="button" onClick={() => setPlay(g.plays[0] as Play)} className={`h-9 rounded-lg px-2.5 text-xs font-semibold ${play.kind === g.k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                      {g.label}
+            <PlayPicker
+              call={call}
+              setCall={(c) => (setCall(c), setPicked(null))}
+              picked={picked?.slot ?? null}
+              pickedName={picked ? lastName(picked.name) : undefined}
+              clearPicked={() => setPicked(null)}
+              extra={
+                <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
+                  {(["any", ...DEF_LOOKS] as const).map((k) => (
+                    <button key={k} type="button" onClick={() => setLook(k)} className={`h-8 shrink-0 rounded-lg px-2.5 text-xs font-semibold ${look === k ? "bg-secondary text-secondary-foreground ring-1 ring-primary" : "border border-border bg-surface text-muted-foreground"}`}>
+                      {k === "any" ? "Defense: surprise me" : LOOK_NAME[k]}
                     </button>
                   ))}
                 </div>
-                <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto" data-no-pull>
-                  {(GROUPS.find((g) => g.k === play.kind)?.plays ?? PASS_PLAYS).map((p) => (
-                    <button key={p.id} type="button" onClick={() => setPlay(p)} className={`h-10 shrink-0 rounded-xl px-3 text-sm font-semibold ${play.id === p.id ? "bg-secondary text-secondary-foreground ring-1 ring-primary" : "border border-border bg-surface"}`}>
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <p className="line-clamp-2 min-h-8 text-[11px] leading-4 text-muted-foreground">
-                {play.note} {play.kind === "run" ? "Yellow line = the run." : "Yellow route = first read."} Bars = blockers.
-              </p>
-              <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
-                {(["any", ...DEF_LOOKS] as const).map((k) => (
-                  <button key={k} type="button" onClick={() => setLook(k)} className={`h-8 shrink-0 rounded-lg px-2.5 text-xs font-semibold ${look === k ? "bg-secondary text-secondary-foreground ring-1 ring-primary" : "border border-border bg-surface text-muted-foreground"}`}>
-                    {k === "any" ? "Defense: surprise me" : LOOK_NAME[k]}
-                  </button>
-                ))}
-              </div>
-            </div>
+              }
+            />
           )
         }
       />

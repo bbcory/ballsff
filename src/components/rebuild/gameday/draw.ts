@@ -31,7 +31,7 @@ export interface Kit {
 
 export interface Overlay {
   /** Slingshot: where the throw is aimed (yards), its kind and how settled the aim is (0–1). */
-  aim?: { x: number; y: number; kind: "bullet" | "lob"; settle: number; pull: [number, number, number, number] } | undefined;
+  aim?: { x: number; y: number; kind: "bullet" | "lob"; settle: number; pull: [number, number, number, number]; /** Receiver the throw is locked onto, if any. */ on?: string | null } | undefined;
   /** Seconds since the screen opened (for small animations). */
   clock: number;
   /** Camera shake in pixels. */
@@ -164,6 +164,23 @@ function routes(c: CanvasRenderingContext2D, v: View, sim: PlaySim) {
     c.lineTo(bx + Math.cos(ang - 2.5) * 9, by + Math.sin(ang - 2.5) * 9);
     c.fill();
   }
+  // Motion: a dotted line from where he lines up to where he'll be at the snap.
+  if (sim.mover && sim.motion) {
+    const [ax, ay] = toScreen(v, sim.mover.sx, sim.mover.sy);
+    const [bx, by] = toScreen(v, sim.motion.to[0], sim.motion.to[1]);
+    c.strokeStyle = "rgba(120,200,255,0.95)";
+    c.lineWidth = 2.5;
+    c.setLineDash([3, 5]);
+    c.beginPath();
+    c.moveTo(ax, ay);
+    c.lineTo(bx, by);
+    c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = "rgba(120,200,255,0.95)";
+    c.beginPath();
+    c.arc(bx, by, 4, 0, Math.PI * 2);
+    c.fill();
+  }
   // Blockers: a short bar in front of each one.
   for (const r of sim.skill) {
     if (r === sim.runner || sim.targets.includes(r)) continue;
@@ -196,7 +213,7 @@ function routes(c: CanvasRenderingContext2D, v: View, sim: PlaySim) {
     const ang = Math.atan2(by - ay, bx - ax);
     c.fillStyle = c.strokeStyle;
     c.beginPath();
-    if (sim.o.play.routes[r.role as keyof typeof sim.o.play.routes]?.end === "sit") c.arc(bx, by, 4, 0, Math.PI * 2);
+    if (sim.routes[r.role as keyof typeof sim.routes]?.end === "sit") c.arc(bx, by, 4, 0, Math.PI * 2);
     else {
       c.moveTo(bx + Math.cos(ang) * 7, by + Math.sin(ang) * 7);
       c.lineTo(bx + Math.cos(ang + 2.5) * 7, by + Math.sin(ang + 2.5) * 7);
@@ -446,6 +463,16 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.fill();
     c.stroke();
     label(c, lob ? "Lob" : "Bullet", ax, ay - rr - 10, 11);
+    // Locked onto a receiver: light him up.
+    const on = o.aim.on ? sim.byId.get(o.aim.on) : undefined;
+    if (on) {
+      const [rx, ry] = toScreen(v, on.x, on.y);
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(rx, ry, v.s * 2.4, 0, Math.PI * 2);
+      c.stroke();
+    }
   }
 
   // The ball in the air: shadow on the ground, ball above it, bigger the higher it is.

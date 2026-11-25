@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { FIELD_W } from "@/lib/rebuild/play/design";
+import { FIELD_W, type Slot } from "@/lib/rebuild/play/design";
 import { DT, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { drawFrame, toWorld, type Kit, type View } from "./draw";
 
@@ -27,7 +27,7 @@ type Touch =
 
 /** Pixels of pull for a full-power throw. */
 const FULL_PULL = 150;
-export const PANEL_H = 136;
+export const PANEL_H = 150;
 
 export function PlayField({
   sim,
@@ -35,6 +35,7 @@ export function PlayField({
   toGo,
   onPhase,
   onResult,
+  onPick,
   top,
   panel,
 }: {
@@ -45,6 +46,8 @@ export function PlayField({
   toGo: number;
   onPhase?: (p: FieldPhase) => void;
   onResult: (r: PlayResult, sim: PlaySim) => void;
+  /** Before the snap, a tap on one of your backs or receivers (to give him a hot route) instead of snapping. */
+  onPick?: ((slot: Slot, name: string) => void) | undefined;
   /** Drawn over the top of the field (snap hint, result banner). */
   top?: ReactNode;
   /** Shown under the field before the snap and after the play. */
@@ -59,8 +62,8 @@ export function PlayField({
   const fx = useRef({ shake: 0, clock: 0 });
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
-  const cb = useRef({ onPhase, onResult });
-  cb.current = { onPhase, onResult };
+  const cb = useRef({ onPhase, onResult, onPick });
+  cb.current = { onPhase, onResult, onPick };
   const [phase, setPhaseState] = useState<FieldPhase>("pre");
   const [isBullet, setIsBullet] = useState(false);
   const [stick, setStick] = useState<[number, number]>([0, 0]);
@@ -122,10 +125,13 @@ export function PlayField({
     const py = t.y - t.cy;
     const len = Math.hypot(px, py);
     if (len < 14) return null;
+    // Pulling up the screen would be a throw backwards: that's the way to call a throw off.
+    if (py < len * 0.12) return null;
     const power = Math.min(1, len / FULL_PULL);
     const d = Math.max(3, power * s.armRange);
-    // Pull down the screen = throw up the field.
-    return { x: s.qb.x + (px / len) * d, y: s.qb.y + (-py / len) * d };
+    // Pull down the screen = throw up the field. The quarterback puts it on a receiver who'll be near the spot.
+    const a = s.aimAt(s.qb.x + (px / len) * d, s.qb.y + (-py / len) * d, bullet.current ? "bullet" : "lob");
+    return { x: a.x, y: a.y, on: a.on ? a.to.id : null, rawX: s.qb.x + (px / len) * d, rawY: s.qb.y + (-py / len) * d };
   };
 
   // The loop: fixed 60 steps a second for the play, one drawing per frame.
@@ -174,7 +180,7 @@ export function PlayField({
         clock: fx.current.clock,
         shake: fx.current.shake,
         toGo,
-        aim: aim && t?.kind === "aim" ? { ...aim, kind: bullet.current ? "bullet" : "lob", settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] } : undefined,
+        aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, on: aim.on, kind: bullet.current ? "bullet" : "lob", settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] } : undefined,
       });
     };
     raf = requestAnimationFrame(frame);
@@ -192,6 +198,12 @@ export function PlayField({
     e.currentTarget.setPointerCapture(e.pointerId);
     const [px, py] = at(e);
     if (s.phase === "pre") {
+      // A tap on one of your backs or receivers picks him for a hot route; anywhere else snaps it.
+      if (cb.current.onPick) {
+        const [wx, wy] = toWorld(view.current, px, py);
+        const near = s.skill.find((r) => Math.hypot(r.x - wx, r.y - wy) < 2.4);
+        if (near) return cb.current.onPick(near.role as Slot, near.p.n);
+      }
       s.snap();
       setPhase(s.runner ? "run" : "live");
       return;
@@ -227,7 +239,7 @@ export function PlayField({
     if (t.kind === "aim") {
       if (s.phase !== "live") return;
       const aim = aimOf(s, { ...t, cx: px, cy: py });
-      if (aim) s.throwAt(aim.x, aim.y, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000);
+      if (aim) s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000);
       else if (now - t.at < 400) {
         // A plain tap on a receiver throws it to him.
         const [wx, wy] = toWorld(view.current, t.x, t.y);
@@ -246,6 +258,7 @@ export function PlayField({
       if (now - t.at < 260) {
         if (Math.abs(px - t.x) > 30 && Math.abs(px - t.x) > Math.abs(py - t.y)) s.juke(px - t.x);
         else if (t.y - py > 38) s.truck();
+        else if (py - t.y > 38) s.dive();
       }
     }
   };
@@ -302,7 +315,7 @@ export function PlayField({
           <div className="flex items-center gap-3" style={{ height: PANEL_H }}>
             {pad}
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <p className="text-[11px] leading-4 text-muted-foreground">Pull back on the field and let go to throw. Longer pull = farther. Or tap a receiver.</p>
+              <p className="text-[11px] leading-4 text-muted-foreground">Pull back on the field and let go to throw. Longer pull = farther; pull up to call it off. Or tap a receiver.</p>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setBullet(!isBullet)} className={`h-12 rounded-xl text-sm font-semibold ${isBullet ? "bg-primary text-primary-foreground" : "border border-border bg-surface"}`}>
                   {isBullet ? "Bullet" : "Lob"}
@@ -318,16 +331,19 @@ export function PlayField({
           <div className="flex items-center gap-3" style={{ height: PANEL_H }}>
             {pad}
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <p className="text-[11px] leading-4 text-muted-foreground">Stick or drag on the field to run. Flick sideways = juke, flick up = truck.</p>
-              <div className="grid grid-cols-3 gap-2">
+              <p className="text-[11px] leading-4 text-muted-foreground">Stick or drag on the field to run. Flick sideways = juke, up = truck, down = dive (a quarterback slides).</p>
+              <div className="grid grid-cols-4 gap-1.5">
                 <button type="button" onClick={() => simRef.current?.juke(-1)} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold" aria-label="Juke left">
-                  <ChevronLeft className="h-4 w-4" /> Juke
+                  <ChevronLeft className="h-4 w-4" />Juke
                 </button>
                 <button type="button" onClick={() => simRef.current?.truck()} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
                   Truck
                 </button>
+                <button type="button" onClick={() => simRef.current?.dive()} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
+                  {simRef.current?.scramble ? "Slide" : "Dive"}
+                </button>
                 <button type="button" onClick={() => simRef.current?.juke(1)} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold" aria-label="Juke right">
-                  Juke <ChevronRight className="h-4 w-4" />
+                  Juke<ChevronRight className="h-4 w-4" />
                 </button>
               </div>
             </div>

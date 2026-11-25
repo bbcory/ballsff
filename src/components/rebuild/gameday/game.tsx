@@ -16,12 +16,13 @@ import { askConfirm } from "@/components/confirm-host";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { lineupFrom } from "@/lib/rebuild/depth";
 import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
-import { ALL_PLAYS, LOOK_NAME, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type DefLook, type Play } from "@/lib/rebuild/play/design";
+import { LOOK_NAME, type DefLook, type Slot } from "@/lib/rebuild/play/design";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
+import { firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 import { bannerTone, headlineOf } from "./practice";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -32,12 +33,6 @@ const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" 
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
 const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
 const lookOf = (d: DefPlay | null | undefined): DefLook => (!d ? "zone" : d.pres === "blitz" ? "blitz" : d.cov);
-
-const GROUPS = [
-  { k: "pass", label: "Pass", plays: PASS_PLAYS },
-  { k: "run", label: "Run", plays: RUN_PLAYS },
-  { k: "screen", label: "Screen", plays: SCREEN_PLAYS },
-] as const;
 
 let mounts = 0;
 
@@ -55,7 +50,9 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const finished = useRef(false);
   const [, setTick] = useState(0);
   const [done, setDone] = useState(false);
-  const [play, setPlay] = useState<Play>(PASS_PLAYS[0] as Play);
+  const [call, setCall] = useState<Call>(firstCall);
+  const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
+  const play = call.play;
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
   const [after, setAfter] = useState<{ r: PlayResult | null; who?: string | undefined; lines: string[] } | null>(null);
@@ -97,11 +94,11 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const real = lookOf(game?.snapDef);
   const sim = useMemo(() => {
     if (!sess || !w || w.kind !== "off" || after) return shownSim.current;
-    const s = new PlaySim({ off, def, play, look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)) });
+    const s = new PlaySim({ off, def, play, look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), motion: motionOf(call), hot: call.hot });
     shownSim.current = s;
     return s;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sess, w?.kind, w?.yl, snapNo, play, after === null, off, def, real]);
+  }, [sess, w?.kind, w?.yl, snapNo, call, after === null, off, def, real]);
 
   if (!sess || !game) return <div className="fixed inset-0 z-50 bg-background" />;
   const g = sess.g;
@@ -236,6 +233,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
         toGo={after ? 0 : (w?.togo ?? 0)}
         onPhase={setPhase}
         onResult={onResult}
+        onPick={after || play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
           after ? (
             <div className="pointer-events-none absolute inset-x-3 top-4 flex flex-col items-center gap-1.5">
@@ -269,33 +267,23 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
               </button>
             </div>
           ) : (
-            <div className="flex h-full flex-col justify-center gap-1.5">
-              <div className="flex items-center gap-1.5">
-                <div className="flex shrink-0 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
-                  {GROUPS.map((gr) => (
-                    <button key={gr.k} type="button" onClick={() => setPlay(gr.plays[0] as Play)} className={`h-9 rounded-lg px-2.5 text-xs font-semibold ${play.kind === gr.k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                      {gr.label}
-                    </button>
-                  ))}
+            <PlayPicker
+              call={call}
+              setCall={(c) => (setCall(c), setPicked(null))}
+              picked={picked?.slot ?? null}
+              pickedName={picked ? lastName(picked.name) : undefined}
+              clearPicked={() => setPicked(null)}
+              extra={
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button type="button" onClick={() => answer(null, null)} className="h-8 rounded-lg border border-border bg-surface text-xs font-semibold text-muted-foreground">
+                    Sim this play
+                  </button>
+                  <button type="button" onClick={() => answer(null, null, true)} className="h-8 rounded-lg border border-border bg-surface text-xs font-semibold text-muted-foreground">
+                    Sim the rest of this drive
+                  </button>
                 </div>
-                <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto" data-no-pull>
-                  {(GROUPS.find((gr) => gr.k === play.kind)?.plays ?? ALL_PLAYS).map((p) => (
-                    <button key={p.id} type="button" onClick={() => setPlay(p)} className={`h-10 shrink-0 rounded-xl px-3 text-sm font-semibold ${play.id === p.id ? "bg-secondary text-secondary-foreground ring-1 ring-primary" : "border border-border bg-surface"}`}>
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <p className="line-clamp-2 min-h-8 text-[11px] leading-4 text-muted-foreground">{play.note}</p>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button type="button" onClick={() => answer(null, null)} className="h-8 rounded-lg border border-border bg-surface text-xs font-semibold text-muted-foreground">
-                  Sim this play
-                </button>
-                <button type="button" onClick={() => answer(null, null, true)} className="h-8 rounded-lg border border-border bg-surface text-xs font-semibold text-muted-foreground">
-                  Sim the rest of this drive
-                </button>
-              </div>
-            </div>
+              }
+            />
           )
         }
       />

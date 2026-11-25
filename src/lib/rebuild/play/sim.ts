@@ -12,7 +12,7 @@
 import type { Rng } from "../../games/rng";
 import type { Lineup } from "../depth";
 import type { AttrKey, Player } from "../types";
-import { ALIGN, FIELD_W, MID, OL_X, ZONES, type DefLook, type Play, type Route, type Slot } from "./design";
+import { ALIGN, FIELD_W, MID, OL_X, ZONES, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
 
 export const DT = 1 / 60;
 
@@ -84,8 +84,8 @@ export interface PlayResult {
   yards: number;
   /** Air yards past the line. */
   air: number;
-  target?: string;
-  by?: string;
+  target?: string | undefined;
+  by?: string | undefined;
   td: boolean;
   note: string;
 }
@@ -99,7 +99,7 @@ export interface PlayResult {
  */
 export type Input = [tick: number, side: "o" | "d", action: string, ...args: (number | string | undefined)[]];
 
-export type Phase = "pre" | "live" | "air" | "run" | "done";
+export type Phase = "pre" | "motion" | "live" | "air" | "run" | "done";
 
 export interface PlayOptions {
   off: Lineup;
@@ -109,6 +109,10 @@ export interface PlayOptions {
   /** Yards from the offense's goal line. */
   los: number;
   rng: Rng;
+  /** Motion the user added before the snap (ignored when the play has its own). */
+  motion?: Motion | null | undefined;
+  /** Hot routes: a new route per player (null = block). */
+  hot?: Partial<Record<Slot, Route | null>> | undefined;
   /** Slower rush and more forgiving windows (assists / difficulty). */
   ease?: number;
 }
@@ -149,6 +153,13 @@ export class PlaySim {
   readonly skill: Ent[];
   /** The designed ball carrier on a run play. */
   readonly runner: Ent | undefined;
+  /** The routes being run this down (the play's, with any hot routes). */
+  readonly routes: Partial<Record<Slot, Route>>;
+  /** Pre-snap motion this down, and who's moving. */
+  readonly motion: Motion | null;
+  readonly mover: Ent | undefined;
+  private motionT = 0;
+  private diveT = 0;
   readonly o: PlayOptions;
   readonly qb: Ent;
   readonly targets: Ent[];
@@ -174,10 +185,19 @@ export class PlaySim {
     const slots: [Slot, Player | undefined][] = [["WR1", off.WR[0]], ["WR2", off.WR[1]], ["SLOT", off.WR[2] ?? off.TE[1]], ["TE", off.TE[0]], ["RB", off.RB[0]]];
     const run = o.play.run;
     this.skill = slots.map(([s, p]) => add(p, "o", s, ...(run?.start && run.carrier === s ? run.start : ALIGN[s]))).filter((e): e is Ent => !!e);
-    this.targets = this.skill.filter((e) => !!(o.play.routes as Record<string, Route | undefined>)[e.role]);
+    // Hot routes on top of the play's (never for the designed runner; a run play keeps its blockers).
+    const routes: Partial<Record<Slot, Route>> = { ...o.play.routes };
+    if (o.hot && o.play.kind !== "run")
+      for (const [slot, rt] of Object.entries(o.hot) as [Slot, Route | null][]) {
+        if (rt) routes[slot] = rt;
+        else delete routes[slot];
+      }
+    this.routes = routes;
+    this.targets = this.skill.filter((e) => !!(routes as Record<string, Route | undefined>)[e.role]);
     this.runner = run ? this.skill.find((e) => e.role === run.carrier) : undefined;
-    // In motion at the snap: he's already moving.
-    if (run?.start && this.runner) this.runner.vx = Math.sign(run.mesh[0] - run.start[0]) * this.runner.top * 0.85;
+    const um = o.motion && !(run && run.carrier === o.motion.slot) ? o.motion : null;
+    this.motion = o.play.motion ?? um;
+    this.mover = this.motion ? this.skill.find((e) => e.role === this.motion?.slot) : undefined;
     // Defense.
     const dl = [def.EDGE[0], def.IDL[0], def.IDL[1], def.EDGE[1]];
     dl.forEach((p, i) => add(p, "d", `DL${i}`, 16.2 + i * 2.5, 1));
@@ -232,7 +252,7 @@ export class PlaySim {
     if (this.o.play.kind === "run") {
       // Run blocking: the line is locked on at the snap; everyone else reads it a beat later.
       // Motion freezes the second level for a beat; a toss shows its hand right away.
-      const misdirection = this.o.play.run?.start ? 0.3 : this.o.play.run?.toss ? -0.12 : 0;
+      const misdirection = this.mover && this.mover === this.runner ? 0.3 : this.o.play.run?.toss ? -0.12 : 0;
       for (const e of this.ents) {
         if (e.side !== "d") continue;
         const b = e.mark ? this.byId.get(e.mark) : undefined;
@@ -267,6 +287,16 @@ export class PlaySim {
   snap() {
     this.rec("o", "snap");
     if (this.phase !== "pre") return;
+    if (this.mover) {
+      // Motion first; the ball is snapped when he gets there.
+      this.phase = "motion";
+      this.events.push("motion");
+      return;
+    }
+    this.begin();
+  }
+
+  private begin() {
     this.phase = this.runner ? "run" : "live";
     this.ball.held = this.qb.id;
     this.events.push("snap");
@@ -336,6 +366,23 @@ export class PlaySim {
     return true;
   }
 
+  /**
+   * Give yourself up. A quarterback slides: down where he is, no hit. Anyone
+   * else dives forward for the last couple of yards and is down where he lands.
+   */
+  dive() {
+    this.rec("o", "dive");
+    const c = this.carrier();
+    if (!c || !this.hasBall() || this.diveT > 0) return false;
+    if (c === this.qb) {
+      this.finish({ kind: "run", yards: Math.round(c.y), air: 0, target: c.id, td: false, note: "Slides" });
+      return true;
+    }
+    this.diveT = 0.3;
+    this.events.push("dive");
+    return true;
+  }
+
   /** Lower the shoulder: slower for a moment, harder to bring down. Power decides how much. */
   truck() {
     this.rec("o", "truck");
@@ -391,19 +438,34 @@ export class PlaySim {
     [x, y, settle] = [q2(x), q2(y), q2(settle)];
     this.rec("o", "throwAt", x, y, kind, settle);
     if (this.phase !== "live" || !this.targets.length) return false;
+    const a = this.aimAt(x, y, kind);
+    return this.launch(a.to, a.x, a.y, a.kind, 1.35 - 0.5 * clamp(settle / 0.45, 0, 1));
+  }
+
+  /**
+   * Where a slingshot throw aimed at a spot will really go: never backwards,
+   * and when a receiver will be within a few yards of the spot as the ball
+   * comes down, the quarterback puts it on him (he throws to a man, not to
+   * grass). Screens call this to draw the aim.
+   */
+  aimAt(x: number, y: number, kind: "bullet" | "lob"): { x: number; y: number; to: Ent; kind: ThrowKind; on: boolean } {
     const qb = this.qb;
+    y = Math.max(y, qb.y + 0.5);
     const d = dist(qb.x, qb.y, x, y);
     // A lob underneath is a touch pass; downfield it's a rainbow.
     const k: ThrowKind = kind === "bullet" ? "bullet" : d < 16 ? "touch" : "lob";
     const T = d / this.ballSpeed(k);
     let best = this.targets[0] as Ent;
     let bd = 1e9;
+    let at: [number, number] = [x, y];
     for (const r of this.targets) {
-      const [fx, fy] = this.future(r, T);
-      const dd = dist(fx, fy, x, y);
-      if (dd < bd) [best, bd] = [r, dd];
+      const f = this.future(r, T + 0.1);
+      const dd = dist(f[0], f[1], x, y);
+      if (dd < bd) [best, bd, at] = [r, dd, f];
     }
-    return this.launch(best, x, y, k, 1.35 - 0.5 * clamp(settle / 0.45, 0, 1));
+    const reach = 3 + d * 0.09;
+    if (bd > reach) return { x, y, to: best, kind: k, on: false };
+    return { x: x + (at[0] - x) * 0.8, y: Math.max(qb.y + 0.5, y + (at[1] - y) * 0.8), to: best, kind: k, on: true };
   }
 
   private ballSpeed(kind: ThrowKind) {
@@ -420,7 +482,7 @@ export class PlaySim {
     const depth = Math.max(0, ty);
     const accKey: AttrKey = depth < 10 ? "ths" : depth < 20 ? "thm" : "thd";
     const ease = this.o.ease ?? 0;
-    let sigma = (0.3 + (92 - A(P, accKey, 75)) * 0.045 + depth * 0.03 + Math.max(0, depth - 16) * 0.07) * (kind === "lob" ? 1.15 : 1) * spray;
+    let sigma = (0.3 + (92 - A(P, accKey, 75)) * 0.045 + depth * 0.022 + Math.max(0, depth - 20) * 0.03) * (kind === "lob" ? 1.1 : 1) * spray;
     if (this.pressure > 0.55) sigma *= 1.7 - (A(P, "tup", 70) - 70) * 0.015;
     if (Math.hypot(qb.vx, qb.vy) > 2) sigma *= 1.3 - (A(P, "tor", 70) - 70) * 0.01;
     sigma = Math.max(0.2, sigma * (1 - ease * 0.25));
@@ -448,7 +510,7 @@ export class PlaySim {
   // ------------------------------------------------ helpers
 
   private routeOf(e: Ent): Route | null {
-    return (this.o.play.routes as Record<string, Route | undefined>)[e.role] ?? null;
+    return (this.routes as Record<string, Route | undefined>)[e.role] ?? null;
   }
 
   private wpAt(e: { sx: number; sy: number }, route: Route, i: number): [number, number] {
@@ -549,6 +611,22 @@ export class PlaySim {
     const dt = DT;
     if (this.phase === "pre" || this.phase === "done") return;
     this.tick++;
+    if (this.phase === "motion") {
+      const m = this.mover as Ent;
+      const to = (this.motion as Motion).to;
+      this.motionT += dt;
+      this.go(m, to[0], to[1], m.top * 0.8, dt);
+      m.pose = "run";
+      // His man goes with him; a zone stays put. That's the tell.
+      for (const e of this.ents) if (e.side === "d" && e.man === m.id) this.go(e, clamp(m.x, 2, FIELD_W - 2), e.y, e.top * 0.72, dt);
+      if (dist(m.x, m.y, to[0], to[1]) < 0.7 || this.motionT > 3.5) {
+        // His route (or the handoff) starts from where he is now.
+        m.sx = m.x;
+        m.sy = m.y;
+        this.begin();
+      }
+      return;
+    }
     this.t += dt;
     const qb = this.qb;
     // Position history for man coverage (defenders chase where the receiver was a moment ago).
@@ -809,7 +887,7 @@ export class PlaySim {
       this.moveCd = Math.max(0, this.moveCd - dt);
       if (run && this.ball.held === qb.id) {
         // Before the exchange: to the mesh point, then the ball is his.
-        this.go(carrier, run.mesh[0], run.mesh[1], carrier.top * (run.start ? 1 : 0.92), dt);
+        this.go(carrier, run.mesh[0], run.mesh[1], carrier.top * (this.mover === carrier ? 1 : 0.92), dt);
         carrier.pose = "run";
         if ((run.toss && this.t > 0.3) || dist(carrier.x, carrier.y, run.mesh[0], run.mesh[1]) < 0.8 || this.t > 1.5) {
           this.ball.held = carrier.id;
@@ -820,7 +898,7 @@ export class PlaySim {
       }
       this.runT += dt;
       // Gathering the ball, then up to speed; a ball in his hands costs a little top speed.
-      let sp = carrier.top * 0.97 * clamp((run?.start ? 1 : run?.toss ? 0.7 : run || this.o.play.kind === "screen" ? 0.8 : 0.68) + this.runT * 0.9, 0.5, 1);
+      let sp = carrier.top * 0.97 * clamp((this.mover && this.mover === carrier ? 1 : run?.toss ? 0.7 : run || this.o.play.kind === "screen" ? 0.8 : 0.68) + this.runT * 0.9, 0.5, 1);
       if (this.truckT > 0) {
         this.truckT -= dt;
         sp *= 0.84;
@@ -834,7 +912,16 @@ export class PlaySim {
       if (this.moveCd > 0.55 && this.truckT <= 0) sp *= 0.86;
       // With the ball he cuts harder than he does running a route: agility is how sharp.
       carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * (1.5 + (A(carrier.p, "agi", 70) - 70) * 0.02);
-      if (this.dirVec) this.go(carrier, clamp(carrier.x + this.dirVec[0] * 6, 0.4, FIELD_W - 0.4), carrier.y + this.dirVec[1] * 6, sp, dt);
+      const diving = this.diveT > 0;
+      if (diving) {
+        // Laid out: straight ahead the way he was heading, a little faster than he runs.
+        this.diveT -= dt;
+        const v = Math.hypot(carrier.vx, carrier.vy);
+        const [ux, uy] = v > 1 ? [carrier.vx / v, carrier.vy / v] : [0, 1];
+        carrier.x = clamp(carrier.x + ux * carrier.top * 1.2 * dt, 0.3, FIELD_W - 0.3);
+        carrier.y += uy * carrier.top * 1.2 * dt;
+        carrier.pose = "down";
+      } else if (this.dirVec) this.go(carrier, clamp(carrier.x + this.dirVec[0] * 6, 0.4, FIELD_W - 0.4), carrier.y + this.dirVec[1] * 6, sp, dt);
       else if (run && !this.steered && carrier.y < run.aim[1] && this.runT < 1.8) this.go(carrier, run.aim[0], run.aim[1] + 1, sp, dt);
       else this.go(carrier, clamp(carrier.x + this.steer * 7, 1, FIELD_W - 1), carrier.y + 6 - Math.abs(this.steer) * 3.4, sp, dt);
       if (this.jukeT > 0) {
@@ -842,7 +929,7 @@ export class PlaySim {
         const k = 0.8 + (A(carrier.p, "agi", 70) - 70) * 0.015;
         carrier.x = clamp(carrier.x + this.jukeDir * carrier.top * k * dt, 0.3, FIELD_W - 0.3);
       }
-      carrier.pose = "run";
+      if (!diving) carrier.pose = "run";
       this.ball.x = carrier.x;
       this.ball.y = carrier.y;
       this.ball.z = 0;
@@ -851,6 +938,12 @@ export class PlaySim {
       const air = kind === "pass" ? Math.round(this.catchY) : 0;
       if (this.o.los + carrier.y >= 100) return this.finish({ kind, yards: 100 - this.o.los, air, target: carrier.id, td: true, note: "Touchdown" });
       if (carrier.x <= 0.6 || carrier.x >= FIELD_W - 0.6) return this.finish({ kind, yards: gain(), air, target: carrier.id, td: false, note: "Out of bounds" });
+      if (diving) {
+        // A dive ends the play where he lands (or where he's touched).
+        const touched = this.ents.find((e) => e.side === "d" && e.stun <= 0 && dist(e.x, e.y, carrier.x, carrier.y) < 0.9);
+        if (this.diveT <= 0 || touched) return this.finish({ kind, yards: Math.round(carrier.y), air, target: carrier.id, by: touched?.id, td: false, note: "Dives forward" });
+        return;
+      }
       for (const e of this.ents) {
         if (e.side !== "d" || e.stun > 0) continue;
         const held = !!e.blk;
@@ -940,11 +1033,12 @@ export class PlaySim {
     this.ball.z = 0;
     const airYds = Math.round(air.y1);
     const base = { yards: 0, air: airYds, target: r.id, td: false };
-    if (dR > 2.3) {
+    // A ball with air under it can be run down; a bullet has to be on him.
+    if (dR > (air.kind === "lob" ? 3 : air.kind === "touch" ? 2.6 : 2.3)) {
       if (d && dD < 1.1 && rng.next() < clamp(0.16 + (A(d.p, "bsk", 62) - 70) * 0.008, 0.05, 0.45)) return this.finish({ ...base, kind: "int", by: d.id, note: `Intercepted by ${d.p.n}` });
       return this.finish({ ...base, kind: "inc", note: air.y1 > r.y + 1 ? "Overthrown" : "Off target" });
     }
-    let p = 0.965 + (A(r.p, "cth", 70) - 80) * 0.005 - Math.max(0, dR - 0.5) * 0.09 - Math.max(0, air.y1 - 14) * 0.013 + ease * 0.03;
+    let p = 0.965 + (A(r.p, "cth", 70) - 80) * 0.005 - Math.max(0, dR - 0.8) * 0.08 - Math.max(0, air.y1 - 14) * 0.005 + ease * 0.03;
     // A throw behind the line is a hand-off through the air: only a defender right on him bothers it.
     const reach = air.y1 < 0.5 ? 0.9 : air.y1 > 18 ? 2.3 : 1.7;
     if (d && dD < reach) {
@@ -981,15 +1075,19 @@ export class PlaySim {
   runPath(): [number, number][] {
     const run = this.o.play.run;
     const r = this.runner;
-    return run && r ? [[r.sx, r.sy], run.mesh, run.aim, [run.aim[0], run.aim[1] + 4]] : [];
+    if (!run || !r) return [];
+    const via: [number, number][] = this.mover === r && this.phase === "pre" && this.motion ? [this.motion.to] : [];
+    return [[r.sx, r.sy], ...via, run.mesh, run.aim, [run.aim[0], run.aim[1] + 4]];
   }
 
   /** The route's remaining path from where he is now (for drawing before the snap). */
   routePath(e: Ent): [number, number][] {
     const route = this.routeOf(e);
     if (!route) return [];
-    const out: [number, number][] = [[e.sx, e.sy]];
-    route.pts.forEach((_, i) => out.push(this.wpAt(e, route, i)));
+    // A player in motion runs his route from where the motion ends.
+    const from = this.mover === e && this.phase === "pre" && this.motion ? { sx: this.motion.to[0], sy: this.motion.to[1] } : e;
+    const out: [number, number][] = [[from.sx, from.sy]];
+    route.pts.forEach((_, i) => out.push(this.wpAt(from, route, i)));
     if (route.end === "go" && out.length >= 2) {
       const [ax, ay] = out[out.length - 2] as [number, number];
       const [bx, by] = out[out.length - 1] as [number, number];
@@ -1010,6 +1108,7 @@ function applyInput(sim: PlaySim, i: Input) {
   else if (a === "steerDir") sim.steerDir(n(0), n(1));
   else if (a === "juke") sim.juke(n(0));
   else if (a === "truck") sim.truck();
+  else if (a === "dive") sim.dive();
   else if (a === "throwAway") sim.throwAway();
   else if (a === "throwTo") sim.throwTo(String(x[0]), n(1), [n(2), n(3)], x[4] as ThrowKind | undefined);
   else if (a === "throwAt") sim.throwAt(n(0), n(1), x[2] === "bullet" ? "bullet" : "lob", n(3));

@@ -2417,3 +2417,13 @@ Cory, before testing step 3: "i want to make it online multiplayer capable so ma
 - Built now: every action in a down is recorded as a list of inputs (step number, side, action). The same list on the same seed replays the same down exactly; tested for all ten plays against all four defenses. This is what lets a down be sent to another phone or checked on a server.
 - Rules written into src/lib/AGENTS.md so later steps follow them: both sides are players, each side sees only its own information, ratings cap both sides, online games never touch a Rebuild save.
 - Nothing changes on screen from this.
+
+## Rebuild — Jump In: deep balls, motion, hot routes, dive and slide (Nov 25, 2026)
+Cory after testing the new controls: likes the pull-back throw; deep shots dropped "80% of the time" even wide open; throwing on the run sometimes went backwards; Jet Sweep should start the receiver out wide; wants motion and hot routes to open the game up; add a dive, and a slide for quarterbacks. Stick size is fine. Still site-admin only.
+- Deep balls: the quarterback now puts the ball on a receiver who'll be near where you aimed (the receiver lights up while you aim), deep throws spray less, a ball with air under it can be run down from farther away, and the catch itself is much less likely to be dropped deep.
+- No more backwards throws: pulling up the screen calls the throw off instead.
+- Jet Sweep: the receiver lines up out wide, comes in motion, and the ball is snapped as he arrives.
+- Motion on any pass or screen (and runs where it makes sense): Slot across, Back out wide, Tight end across, Receiver in tight. Tap to snap, he motions, then the ball is snapped. His defender follows him in man coverage and nobody moves in zone, so motion tells you the coverage.
+- Hot routes: before the snap, tap one of your backs or receivers and pick Go, Slant, Out, In, Curl, Drag, Flat or Block. The line on the field changes right away.
+- Dive (button, or flick down): the runner lays out for the last couple of yards and is down there. A scrambling quarterback slides instead: down where he is, no hit.
+- Tests: play.test.ts 15, game.test.ts 3.

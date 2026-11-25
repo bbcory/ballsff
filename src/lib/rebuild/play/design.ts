@@ -44,6 +44,13 @@ export interface ScreenDesign {
   spot: [number, number];
 }
 
+/** Pre-snap motion: one player runs to a new spot, then the ball is snapped. His man follows him (a zone doesn't): a free read of the coverage. */
+export interface Motion {
+  slot: Slot;
+  /** Field spot he motions to. */
+  to: [number, number];
+}
+
 export interface Play {
   id: string;
   name: string;
@@ -55,6 +62,8 @@ export interface Play {
   routes: Partial<Record<Slot, Route>>;
   run?: RunDesign;
   screen?: ScreenDesign;
+  /** Motion built into the play (Jet Sweep). */
+  motion?: Motion;
 }
 export type PassPlay = Play;
 
@@ -117,7 +126,7 @@ export const PASS_PLAYS: Play[] = [
 export const RUN_PLAYS: Play[] = [
   { id: "iz", kind: "run", name: "Inside Zone", note: "Downhill behind the guards. Find the crease and go.", routes: {}, run: { carrier: "RB", mesh: [21.2, -4.4], aim: [19.5, 1.5] } },
   { id: "toss", kind: "run", name: "Toss Sweep", note: "Pitch to the right edge. Receivers block, you turn the corner.", routes: {}, run: { carrier: "RB", mesh: [23.6, -4.8], aim: [33.5, 0.5], toss: true } },
-  { id: "jet", kind: "run", name: "Jet Sweep", note: "The receiver takes it at full speed around the right end, behind three blockers.", routes: {}, run: { carrier: "WR1", start: [14, -4], mesh: [19.2, -4.2], aim: [33.5, 1] } },
+  { id: "jet", kind: "run", name: "Jet Sweep", note: "The outside receiver motions in, takes it at full speed and turns the right corner.", routes: {}, motion: { slot: "WR1", to: [14.5, -4] }, run: { carrier: "WR1", mesh: [19.4, -4.2], aim: [33.5, 1] } },
 ];
 
 export const SCREEN_PLAYS: Play[] = [
@@ -138,6 +147,27 @@ export const SCREEN_PLAYS: Play[] = [
     read: "SLOT",
     routes: { SLOT: r("Bubble", "sit", [-3, -1.3]), WR1: r("Slant", "go", [0, 3], [9, 10]), RB: r("Swing", "go", [4, 0], [9, 2]) },
   },
+];
+
+/** Motions you can add to a play before the snap. */
+export const MOTIONS: { id: string; name: string; motion: Motion | null }[] = [
+  { id: "none", name: "No motion", motion: null },
+  { id: "slot", name: "Slot across", motion: { slot: "SLOT", to: [9, -1.2] } },
+  { id: "rb", name: "Back out wide", motion: { slot: "RB", to: [8.5, -1.2] } },
+  { id: "te", name: "Tight end across", motion: { slot: "TE", to: [14.8, -0.6] } },
+  { id: "wr", name: "Receiver in tight", motion: { slot: "WR2", to: [28, -1.2] } },
+];
+
+/** Routes you can give a player before the snap (null = stay in and block). */
+export const HOT_ROUTES: { id: string; name: string; route: Route | null }[] = [
+  { id: "go", name: "Go", route: r("Go", "go", [0, 40]) },
+  { id: "slant", name: "Slant", route: r("Slant", "go", [0, 3], [9, 10]) },
+  { id: "out", name: "Out", route: r("Out", "go", [0, 8], [-9, 8]) },
+  { id: "in", name: "In", route: r("In", "go", [0, 10], [12, 10.5]) },
+  { id: "curl", name: "Curl", route: r("Curl", "sit", [0, 12], [1.5, 10.5]) },
+  { id: "drag", name: "Drag", route: r("Drag", "go", [2, 2], [22, 4]) },
+  { id: "flat", name: "Flat", route: r("Flat", "go", [-4, 1.5], [-9, 2.5]) },
+  { id: "block", name: "Block", route: null },
 ];
 
 export const ALL_PLAYS: Play[] = [...PASS_PLAYS, ...RUN_PLAYS, ...SCREEN_PLAYS];

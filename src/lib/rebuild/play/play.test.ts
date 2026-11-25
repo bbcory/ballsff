@@ -6,7 +6,7 @@ import { autoDepth, lineupFrom, type Lineup } from "../depth";
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
-import { ALL_PLAYS, DEF_LOOKS, FIELD_W, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
+import { ALL_PLAYS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
 import { botStep, PlaySim, replayDown, runBot, type PlayResult } from "./sim";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
@@ -105,6 +105,7 @@ describe("Jump In: one down of passing", () => {
       expect(rs.filter((r) => r.yards < 0).length / rs.length).toBeLessThan(0.4);
       const sim = new PlaySim({ off: L(2), def: L(9), play, look: "zone", los: 30, rng: makeRng(2) });
       sim.snap();
+      for (let i = 0; i < 240 && sim.phase === "motion"; i++) sim.step();
       expect(sim.phase).toBe("run");
       expect(sim.throwTo(sim.skill[0]!.id)).toBe(false);
       expect(sim.juke(1)).toBe(false); // not before the handoff
@@ -115,9 +116,14 @@ describe("Jump In: one down of passing", () => {
     const jet = RUN_PLAYS.find((p) => p.id === "jet")!;
     const sim = new PlaySim({ off: L(6), def: L(20), play: jet, look: "man", los: 30, rng: makeRng(8) });
     expect(sim.runner?.role).toBe("WR1");
+    // He starts out wide and comes in motion before the ball is snapped.
+    expect(sim.runner!.x).toBeLessThan(6);
     sim.snap();
-    for (let i = 0; i < 60 && sim.ball.held === sim.qb.id; i++) sim.step();
+    expect(sim.phase).toBe("motion");
+    expect(sim.ball.held).toBeNull();
+    for (let i = 0; i < 300 && sim.ball.held !== sim.runner?.id; i++) sim.step();
     expect(sim.ball.held).toBe(sim.runner?.id);
+    expect(sim.runner!.x).toBeGreaterThan(14);
     for (const play of SCREEN_PLAYS) {
       const rs = downs(play);
       const cmp = rs.filter((r) => r.kind === "pass");
@@ -163,8 +169,10 @@ describe("Jump In: one down of passing", () => {
         const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[3]!, look: "deep", los: 30, rng: makeRng(700 + k) });
         sim.snap();
         for (let i = 0; i < 80; i++) sim.step();
+        const aim = sim.aimAt(6, 12, "lob");
+        expect(aim.on).toBe(true); // the curl is right there: the throw goes to him, not to grass
         expect(sim.throwAt(6, 12, "lob", settle)).toBe(true);
-        sum += Math.hypot((sim.ball.air?.x1 ?? 0) - 6, (sim.ball.air?.y1 ?? 0) - 12);
+        sum += Math.hypot((sim.ball.air?.x1 ?? 0) - aim.x, (sim.ball.air?.y1 ?? 0) - aim.y);
         if (k === 0) expect(sim.byId.get(sim.ball.air!.to)?.role).toBe("WR1"); // the curl on that side
       }
       return sum / 150;
@@ -215,6 +223,55 @@ describe("Jump In: one down of passing", () => {
         expect(live.inputs.every((i) => i[1] === "o" && Number.isInteger(i[0]))).toBe(true);
         seed++;
       }
+  });
+
+  it("motion and hot routes: his man follows the motion, a zone doesn't, and a hot route replaces the play's", () => {
+    const slot = MOTIONS.find((m) => m.id === "slot")!.motion!;
+    const where = (look: "man" | "zone") => {
+      const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, look, los: 30, rng: makeRng(3), motion: slot });
+      const cb = sim.ents.find((e) => e.role === "CB3")!;
+      const x0 = cb.x;
+      sim.snap();
+      for (let i = 0; i < 300 && sim.phase === "motion"; i++) sim.step();
+      expect(sim.phase).toBe("live");
+      expect(Math.abs(sim.mover!.x - slot.to[0])).toBeLessThan(1);
+      return Math.abs(cb.x - x0);
+    };
+    expect(where("man")).toBeGreaterThan(10);
+    expect(where("zone")).toBeLessThan(0.5);
+    const go = HOT_ROUTES.find((h) => h.id === "go")!.route;
+    const hot = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, look: "zone", los: 30, rng: makeRng(3), hot: { TE: go, RB: null } });
+    expect(hot.routes.TE?.name).toBe("Go");
+    expect(hot.targets.some((e) => e.role === "RB")).toBe(false);
+    expect(hot.targets).toHaveLength(4);
+    // A run play keeps its blockers and its runner whatever is asked.
+    const run = new PlaySim({ off: L(6), def: L(20), play: RUN_PLAYS[0]!, look: "zone", los: 30, rng: makeRng(3), hot: { WR1: go }, motion: { slot: "RB", to: [8, -1] } });
+    expect(run.targets).toHaveLength(0);
+    expect(run.mover).toBeUndefined();
+  });
+
+  it("a slide ends the play safely for a quarterback; anyone else dives forward; no throw goes backwards", () => {
+    const qb = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[2]!, look: "deep", los: 30, rng: makeRng(21), ease: 4 });
+    qb.snap();
+    expect(qb.aimAt(20, -30, "lob").y).toBeGreaterThan(qb.qb.y);
+    qb.moveQb(0.7, 0.7);
+    for (let i = 0; i < 60 * 6 && qb.phase === "live"; i++) qb.step();
+    for (let i = 0; i < 20; i++) qb.step();
+    expect(qb.dive()).toBe(true);
+    expect(qb.result?.note).toBe("Slides");
+    expect(qb.result?.yards).toBe(Math.round(qb.qb.y));
+    const rb = new PlaySim({ off: L(6), def: L(20), play: RUN_PLAYS[0]!, look: "deep", los: 30, rng: makeRng(11) });
+    rb.snap();
+    expect(rb.dive()).toBe(false); // no ball yet
+    for (let i = 0; i < 90 && rb.ball.held === rb.qb.id; i++) rb.step();
+    for (let i = 0; i < 12 && !rb.result; i++) rb.step();
+    if (!rb.result) {
+      const y0 = rb.carrier()!.y;
+      expect(rb.dive()).toBe(true);
+      for (let i = 0; i < 40 && !rb.result; i++) rb.step();
+      expect(rb.result?.kind).toBe("run");
+      expect(rb.carrier() === undefined || rb.result!.yards >= Math.floor(y0)).toBe(true);
+    }
   });
 
   it("a throw can't happen before the snap or after the play is over, and a sack ends it", () => {
