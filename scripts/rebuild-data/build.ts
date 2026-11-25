@@ -3,7 +3,7 @@
  * from nflverse open data (CC BY 4.0). Run outside the app:
  *
  *   scripts/rebuild-data/fetch.sh /tmp/rbraw
- *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v4.json
+ *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v5.json
  *
  * Ratings are the app's own: each position is ranked by a quality score made of
  * production (per snap / per play, shrunk toward average on small samples),
@@ -23,18 +23,23 @@ import { REBUILD_PACK_VERSION, type RebuildPack } from "../../src/lib/rebuild/pa
 import { CAP_2026, PS_PAY, buildDeal, capHit, marketApy, minSalary, rookieApy } from "../../src/lib/rebuild/contracts";
 
 const RAW = process.argv[2] ?? "/tmp/rbraw";
-const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v4.json";
+const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v5.json";
 const SEASON = Number(process.env.REBUILD_SEASON ?? 2026);
 const PREV = SEASON - 1;
-const CUR_W = 1.5; // this season counts 1.5× last season in quality scores
-/** Seasons read for quality scores, with their weights (two seasons ago steadies small samples). */
-const SEASONS: [number, number][] = [[SEASON - 2, 0.6], [PREV, 1], [SEASON, CUR_W]];
-
 const read = (f: string) => parseCsv(readFileSync(join(RAW, f), "utf8"));
 const num = (s: string | undefined) => {
   const n = Number(s);
   return Number.isFinite(n) ? n : 0;
 };
+/**
+ * This season counts 1.5× last season in quality scores — as a whole season.
+ * Built mid-season, each game is weighted up so ten games this year still
+ * outweigh seventeen last year (capped so a hot month can't decide a rating).
+ */
+const WEEKS_SO_FAR = Math.max(1, ...read(`stats_player_week_${SEASON}.csv`).filter((r) => r.season_type === "REG").map((r) => num(r.week)));
+const CUR_W = Math.min(2.6, (1.5 * 17) / Math.max(6, WEEKS_SO_FAR - 1));
+/** Seasons read for quality scores, with their weights (two seasons ago steadies small samples). */
+const SEASONS: [number, number][] = [[SEASON - 2, 0.6], [PREV, 1], [SEASON, CUR_W]];
 
 // ---------- teams ----------
 const rosterRows = read(`roster_${SEASON}.csv`);
@@ -127,7 +132,7 @@ const olUnit = (() => {
 })();
 
 // ---------- snaps ----------
-interface Snap { off: number; def: number; st: number; games: number; teamGames: number }
+interface Snap { off: number; def: number; st: number; games: number; teamGames: number; /** This season only (unweighted): snap-share sums and team games. */ cOff: number; cDef: number; cSt: number; cTeam: number }
 const snaps = new Map<string, Snap>();
 for (const [season, w] of SEASONS) {
   const rows = read(`snap_counts_${season}.csv`).filter((r) => r.game_type === "REG");
@@ -139,11 +144,17 @@ for (const [season, w] of SEASONS) {
   const perTeam = Math.max(...[...teamGames.values()].map((s) => s.size));
   const seen = new Set<string>();
   for (const r of rows) {
-    const s = snaps.get(r.pfr_player_id) ?? { off: 0, def: 0, st: 0, games: 0, teamGames: 0 };
+    const s = snaps.get(r.pfr_player_id) ?? { off: 0, def: 0, st: 0, games: 0, teamGames: 0, cOff: 0, cDef: 0, cSt: 0, cTeam: 0 };
     s.off += w * num(r.offense_pct);
     s.def += w * num(r.defense_pct);
     s.st += w * num(r.st_pct);
     s.games += w;
+    if (season === SEASON) {
+      s.cOff += num(r.offense_pct);
+      s.cDef += num(r.defense_pct);
+      s.cSt += num(r.st_pct);
+      s.cTeam = perTeam;
+    }
     if (!seen.has(r.pfr_player_id)) {
       s.teamGames += w * perTeam;
       seen.add(r.pfr_player_id);
@@ -154,7 +165,7 @@ for (const [season, w] of SEASONS) {
   for (const r of current) {
     const pfr = pfrOf(r);
     if (!pfr || seen.has(pfr)) continue;
-    const s = snaps.get(pfr) ?? { off: 0, def: 0, st: 0, games: 0, teamGames: 0 };
+    const s = snaps.get(pfr) ?? { off: 0, def: 0, st: 0, games: 0, teamGames: 0, cOff: 0, cDef: 0, cSt: 0, cTeam: 0 };
     s.teamGames += w * perTeam;
     snaps.set(pfr, s);
   }
@@ -256,8 +267,11 @@ for (const r of current) {
   const pos = mapPos(r, agg, snap);
   if (!pos) continue;
   const bio = playersCsv.get(r.gsis_id);
-  const pctSum = pos === "K" || pos === "P" ? snap.st : ["QB", "RB", "WR", "TE", "OT", "IOL"].includes(pos) ? snap.off : snap.def;
-  const share = snap.teamGames ? Math.min(1, pctSum / snap.teamGames) : 0;
+  const side = pos === "K" || pos === "P" ? "st" : ["QB", "RB", "WR", "TE", "OT", "IOL"].includes(pos) ? "off" : "def";
+  const pctSum = side === "st" ? snap.st : side === "off" ? snap.off : snap.def;
+  // A full-time starter this season is a starter, whatever an injury cost him in earlier years.
+  const curShare = snap.cTeam >= 6 ? Math.min(1, (side === "st" ? snap.cSt : side === "off" ? snap.cOff : snap.cDef) / snap.cTeam) : 0;
+  const share = Math.max(snap.teamGames ? Math.min(1, pctSum / snap.teamGames) : 0, curShare);
   const pick = num(bio?.draft_pick) || num(r.draft_number);
   const round = num(bio?.draft_round) || (pick ? Math.min(7, Math.ceil(pick / 32)) : 0);
   const draftQ = pick ? Math.max(0, 1 - Math.log(pick) / Math.log(262)) : -0.05;
@@ -285,8 +299,11 @@ for (const b of playersCsv.values()) {
   if (!snap || snap.games < 2) continue;
   const pos = mapPos(r, agg, snap);
   if (!pos) continue;
-  const pctSum = pos === "K" || pos === "P" ? snap.st : ["QB", "RB", "WR", "TE", "OT", "IOL"].includes(pos) ? snap.off : snap.def;
-  const share = snap.teamGames ? Math.min(1, pctSum / snap.teamGames) : 0;
+  const side = pos === "K" || pos === "P" ? "st" : ["QB", "RB", "WR", "TE", "OT", "IOL"].includes(pos) ? "off" : "def";
+  const pctSum = side === "st" ? snap.st : side === "off" ? snap.off : snap.def;
+  // A full-time starter this season is a starter, whatever an injury cost him in earlier years.
+  const curShare = snap.cTeam >= 6 ? Math.min(1, (side === "st" ? snap.cSt : side === "off" ? snap.cOff : snap.cDef) / snap.cTeam) : 0;
+  const share = Math.max(snap.teamGames ? Math.min(1, pctSum / snap.teamGames) : 0, curShare);
   const pick = num(b.draft_pick);
   const round = num(b.draft_round) || (pick ? Math.min(7, Math.ceil(pick / 32)) : 0);
   const draftQ = pick ? Math.max(0, 1 - Math.log(pick) / Math.log(262)) : -0.05;

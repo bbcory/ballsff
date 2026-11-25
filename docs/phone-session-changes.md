@@ -2367,3 +2367,11 @@ Cory approved the playable-football plan ("have it just say jump in", BB Points 
 - Player figures are placeholders (final art, animation and stadium are step 4).
 - Tests: `src/lib/rebuild/play/play.test.ts` (6): same seed = same play, 11 on 11 for every play and look, an average-thumb bot lands at ~61% completions / ~5% sacks / ~3% interceptions, and better QBs, lines and coverage each measurably change results.
 - Next: step 2 = running, blocking, jukes, Jet Sweep and screens with blockers out front.
+
+## Rebuild — ratings lean on this season (Nov 25, 2026)
+Cory: "joe burrow is an 87 which is way too low he's been the best qb this season or at least top 3". He was right: in the 2026 data Burrow is 2nd in efficiency and leads in yards and touchdowns.
+- Why it happened: (1) ten games of 2026 counted less than seventeen games of 2025, so last year still drove ratings; (2) the games he missed hurt in 2025 counted against his "playing time" score.
+- Fix (all positions, new league file v5): this season now counts as a full season at 1.5× last year, and a full-time starter this season gets full playing-time credit whatever he missed before.
+- Burrow 87 → 94 (3rd among QBs behind Goff 96 and Allen 95). Purdy 86 → 92, Prescott 88 → 91; Nix and Maye 91 → 87, Mahomes 94 → 91. About 400 of 2,883 players moved 4+ points.
+- Only new franchises get the new ratings; saves already started keep theirs.
+- Realism check, all Rebuild tests and a six-year autopilot run still pass.
