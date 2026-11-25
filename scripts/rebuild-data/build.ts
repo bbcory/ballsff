@@ -3,7 +3,7 @@
  * from nflverse open data (CC BY 4.0). Run outside the app:
  *
  *   scripts/rebuild-data/fetch.sh /tmp/rbraw
- *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v6.json
+ *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v7.json
  *
  * Ratings are the app's own: each position is ranked by a quality score made of
  * production (per snap / per play, shrunk toward average on small samples),
@@ -23,7 +23,7 @@ import { REBUILD_PACK_VERSION, type RebuildPack } from "../../src/lib/rebuild/pa
 import { CAP_2026, PS_PAY, buildDeal, capHit, marketApy, minSalary, rookieApy } from "../../src/lib/rebuild/contracts";
 
 const RAW = process.argv[2] ?? "/tmp/rbraw";
-const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v6.json";
+const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v7.json";
 const SEASON = Number(process.env.REBUILD_SEASON ?? 2026);
 const PREV = SEASON - 1;
 const read = (f: string) => parseCsv(readFileSync(join(RAW, f), "utf8"));
@@ -39,6 +39,8 @@ const num = (s: string | undefined) => {
 const WEEKS_SO_FAR = Math.max(1, ...read(`stats_player_week_${SEASON}.csv`).filter((r) => r.season_type === "REG").map((r) => num(r.week)));
 const CUR_W = Math.min(2.6, (1.5 * 17) / Math.max(6, WEEKS_SO_FAR - 1));
 /** Seasons read for quality scores, with their weights (two seasons ago steadies small samples). */
+/** How much a defender's rating leans on his unit's results (in standard deviations of his position's production). */
+const DEF_UNIT_W = Number(process.env.DEF_UNIT_W ?? 0.7);
 const SEASONS: [number, number][] = [[SEASON - 2, 0.6], [PREV, 1], [SEASON, CUR_W]];
 
 // ---------- teams ----------
@@ -129,6 +131,36 @@ const olUnit = (() => {
   const zs = z(rows.map((r) => r.sack));
   const zr = z(rows.map((r) => r.run));
   return new Map(rows.map((r, i) => [r.t, { pass: zs[i] ?? 0, run: zr[i] ?? 0 }]));
+})();
+
+/**
+ * Defensive unit score per team: points allowed per game, this season counting most (z, higher = stingier).
+ * Individual defensive stats (sacks, tackles, passes defended) miss most of what makes a defense good, so
+ * defenders are also credited with how their unit actually played, by how much they were on the field for it.
+ * Cory, Nov 25 2026: Minnesota and Seattle were rated mid-pack while allowing the fewest points in the league.
+ */
+const defUnit = (() => {
+  const pa = new Map<string, { cur: number; curG: number; prev: number; prevG: number }>();
+  for (const g of read("games.csv")) {
+    const season = num(g.season);
+    if (g.game_type !== "REG" || (season !== SEASON && season !== PREV) || g.home_score === "" || g.home_score === "NA") continue;
+    for (const [team, allowed] of [[g.home_team, num(g.away_score)], [g.away_team, num(g.home_score)]] as [string, number][]) {
+      const t = pa.get(team) ?? { cur: 0, curG: 0, prev: 0, prevG: 0 };
+      if (season === SEASON) (t.cur += allowed), t.curG++;
+      else (t.prev += allowed), t.prevG++;
+      pa.set(team, t);
+    }
+  }
+  const teams = [...pa.keys()];
+  const z = (xs: number[]) => {
+    const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length) || 1;
+    return xs.map((x) => (x - m) / sd);
+  };
+  const zc = z(teams.map((t) => { const v = pa.get(t)!; return v.curG ? -v.cur / v.curG : 0; }));
+  const zp = z(teams.map((t) => { const v = pa.get(t)!; return v.prevG ? -v.prev / v.prevG : 0; }));
+  // This season carries it once there are enough games; before that last season fills in.
+  return new Map(teams.map((t, i) => { const w = Math.min(0.8, (pa.get(t)!.curG / 8) * 0.8); return [t, w * (zc[i] ?? 0) + (1 - w) * (zp[i] ?? 0)]; }));
 })();
 
 // ---------- snaps ----------
@@ -331,6 +363,10 @@ for (const [pos, list] of byPos) {
     const z = (x.value - mean) / sd;
     const shrink = x.n / (x.n + 1);
     x.c.prod = Math.max(-2.5, Math.min(2.5, z * shrink));
+    if (pos === "EDGE" || pos === "IDL" || pos === "LB" || pos === "CB" || pos === "S") {
+      // His own numbers, plus how the defense he played on did (see defUnit). A part-timer gets a part share.
+      x.c.prod = Math.max(-2.8, Math.min(2.8, x.c.prod + DEF_UNIT_W * (defUnit.get(x.c.r.team) ?? 0) * Math.min(1, x.c.share * 1.2)));
+    }
     if (pos === "OT" || pos === "IOL") {
       // Linemen have no individual stats: credit the unit they played in, by how much they played.
       const u = olUnit.get(x.c.r.team) ?? { pass: 0, run: 0 };

@@ -5,7 +5,7 @@
  */
 import type { Player, Pos, ScheduledGame, StatLine, Team } from "./types";
 
-export const REBUILD_PACK_VERSION = 6;
+export const REBUILD_PACK_VERSION = 7;
 
 export const rebuildPackUrl = (v = REBUILD_PACK_VERSION) => `/rebuild-data/nfl.v${v}.json`;
 

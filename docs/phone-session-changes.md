@@ -2579,3 +2579,13 @@ Cory: the home Trade Alert (Likely for Eli Stowers + a 1st) showed only players 
 - Story sides carry `receivesPicks` (label + board value, `pickDetails`) and `dynastyLabel` ("Builds for later"…). Summary lists picks. Card shows pick rows with Value Grade and the dynasty label.
 - `regradeTradeNews` reads the trade's own items (players + picks, `tradeAssets`) instead of the stored payload. Stories carry `version: 2`; `listTradeNews` re-grades a league's older stories once in the background, so existing alerts update on the next home load.
 - Re-grade now runs inline in listTradeNews for stale rows on screen (the background version could silently not run), then reads again; a failed re-grade is marked with regradeError so it isn't retried every load.
+
+## Rebuild — Jump In defense round 4, speed, defense ratings (Nov 25, 2026 evening)
+Cory: defense feels 50/50, swatting is hard with the controls, interceptions seem random, there's a delay on the snap, defense after the catch needs to be decent, speed doesn't seem to matter (Tee Higgins burns like Ja'Marr), and Seattle and Minnesota's defenses are rated too low.
+- Ball in the air: two buttons. SWAT (safe) and PICK (gamble). One tap and your defender runs to the ball himself; you don't have to steer. How it goes depends on how fast you reacted and where you were standing: beat the receiver to the spot and a swat is nearly always incomplete; a pick usually works if you're there first, and if you're not, you're on the ground and he catches it.
+- Before the snap you can drag on the field to walk your defender anywhere on your side: creep the safety down, shade a receiver, show blitz. Tap a defender to take him.
+- No wait after Ready on defense: the ball is snapped right away.
+- Your teammates take proper angles to the ball carrier after a catch. Short catches turning into long runs dropped a lot.
+- Speed counts for more: a 95 pulls about a yard a second away from an average corner; a 90 barely does. Tee Higgins is rated 90 speed and has the Jump ball ability, so he still wins contested deep balls.
+- Ratings pack v7: defenders now get credit for how their defense actually played (points allowed, mostly this season). Seattle, Minnesota and Jacksonville are now the top three defenses; the spread between best and worst defense went from 10 points to 17. New saves, practice and online use it; a franchise save you already started keeps its old ratings.
+

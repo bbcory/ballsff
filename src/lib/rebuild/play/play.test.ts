@@ -554,6 +554,68 @@ describe("Jump In: one down of passing", () => {
     if (process.env["SHOW"]) console.log(seen);
   });
 
+  it("playing the ball: he breaks on it himself, swat is the safe play, pick is the gamble, and you can set up before the snap", () => {
+    const run = (mode: "none" | "swat" | "pick", frames: number) => {
+      const out = { caught: 0, inc: 0, int: 0, n: 0, moved: 0 };
+      for (let k = 0; k < 90; k++) {
+        const sim = new PlaySim({ off: L(k % 32), def: L((k + 9) % 32), play: PASS_PLAYS[2]!, look: "deep", los: 30, rng: makeRng(6000 + k), ease: 4 });
+        const me = sim.ents.find((e) => e.role === "S1")!;
+        sim.control(me.id);
+        sim.snap();
+        for (let i = 0; i < 110; i++) sim.step();
+        const wr = sim.targets.find((e) => e.role === "WR1")!;
+        if (!sim.throwTo(wr.id, 0.5)) continue;
+        out.n++;
+        const air = sim.ball.air!;
+        const d0 = Math.hypot(me.x - air.x1, me.y - air.y1);
+        // React a few frames after the throw, the way a person does, and never touch the stick.
+        for (let i = 0; i < 400 && sim.ball.air; i++) {
+          if (i === frames && mode !== "none") sim.playBall(mode === "pick" ? 1 : 0);
+          sim.step();
+        }
+        if (Math.hypot(me.x - air.x1, me.y - air.y1) < d0 - 2) out.moved++;
+        for (let i = 0; i < 60 * 20 && !sim.result; i++) sim.step();
+        const r = sim.result!;
+        if (r.kind === "int") out.int++;
+        else if (r.kind === "inc") out.inc++;
+        else out.caught++;
+      }
+      return out;
+    };
+    const none = run("none", 0);
+    const swat = run("swat", 12);
+    const pick = run("pick", 12);
+    const late = run("swat", 70);
+    // One tap and he goes and gets there on his own.
+    expect(swat.moved).toBeGreaterThan(swat.n * 0.6);
+    // Swatting breaks up a lot more than leaving him alone; reacting late is worth much less.
+    expect(swat.caught).toBeLessThan(none.caught - 10);
+    expect(late.caught).toBeGreaterThan(swat.caught + 5);
+    // Going for the pick gets more interceptions than swatting, and gives up more catches when it misses.
+    expect(pick.int).toBeGreaterThan(swat.int + 4);
+    expect(pick.caught).toBeGreaterThan(swat.caught);
+    if (process.env.SHOW) console.log({ none, swat, pick, late });
+    // Before the snap you can walk your man around (not across the line), and the down still replays.
+    const o = () => ({ off: L(3), def: L(12), play: PASS_PLAYS[1]!, look: "zone" as const, los: 30, rng: makeRng(77) });
+    const sim = new PlaySim(o());
+    const s1 = sim.ents.find((e) => e.role === "S1")!;
+    sim.control(s1.id);
+    const [x0, y0] = [s1.x, s1.y];
+    sim.moveDef(0.6, -1);
+    for (let i = 0; i < 400; i++) sim.step();
+    expect(sim.phase).toBe("pre");
+    expect(s1.y).toBeLessThan(y0 - 3);
+    expect(s1.y).toBeGreaterThanOrEqual(1.2);
+    expect(s1.x).toBeGreaterThan(x0 + 1);
+    sim.moveDef(0, 0);
+    sim.snap();
+    for (let i = 0; i < 60 * 20 && !sim.result; i++) {
+      botStep(sim);
+      sim.step();
+    }
+    expect(replayDown(o(), JSON.parse(JSON.stringify(sim.inputs))).result).toEqual(sim.result);
+  });
+
   it("a person on defense: controls any defender, moves him, switches to the man nearest the ball", () => {
     const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(5), ease: 4 });
     const dl = sim.ents.find((e) => e.role === "DL1")!;

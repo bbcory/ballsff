@@ -36,7 +36,7 @@ type Touch =
 const FULL_PULL = 150;
 
 /** One line under your thumb saying what the big button is for right now. */
-const D_HINT = { shed: "Blocked: tap to get free", swat: "Get to the ring, tap as it lands", hit: "Run him down, tap to tackle", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
+const D_HINT = { shed: "Blocked: tap to get free", swat: "SWAT knocks it down. PICK goes for it", hit: "Run him down, tap to tackle", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
 
 /** Sound and vibration for one moment of a down. Good and bad depend on which side you're on. */
 function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
@@ -226,7 +226,8 @@ export function PlayField({
       if (onD && !cb.current.human && s.phase === "pre") {
         // The offense breaks the huddle and snaps it a beat after you say you're ready.
         readyFor.current = cb.current.ready ? readyFor.current + dt : 0;
-        if (readyFor.current > 0.7) {
+        // The offense is the one who snaps it in a real game, so there's no wait: Ready means go.
+        if (readyFor.current > 0.1) {
           s.snap();
           readyFor.current = 0;
           setPhase("live");
@@ -244,7 +245,7 @@ export function PlayField({
           if (s.switchDef(1)) touch.current = null;
         }
         // A beat of slow motion when the ball goes up, so there's time to find it (not online: both phones share one clock).
-        if (onD && !cb.current.human && e.startsWith("throw:")) fx.current.slow = Math.max(fx.current.slow, 0.3);
+        if (onD && !cb.current.human && e.startsWith("throw:")) fx.current.slow = Math.max(fx.current.slow, 0.45);
         if (e === "perfect") bits.current.ring(s.ball.x, s.ball.y, "#5ad1ff", 0.6);
         if (e === "sack" || e === "pick" || e === "fumble" || e === "broken") fx.current.shake = 7;
         if (e === "pick") touch.current = null;
@@ -320,12 +321,8 @@ export function PlayField({
     const [px, py] = at(e);
     if (cb.current.side === "d") {
       // On defense: before the snap a tap picks the defender you'll control; during the play a drag is his stick.
-      if (s.phase === "pre") {
-        const [wx, wy] = toWorld(view.current, px, py);
-        const near = s.ents.filter((x) => x.side === "d").sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
-        if (near && Math.hypot(near.x - wx, near.y - wy) > 2.6) return;
-        if (near) s.control(near.id);
-      } else if (!s.result) touch.current = { kind: "steer", id: e.pointerId, at: performance.now(), x: px, y: py };
+      // Before the snap: a tap on a defender takes him, a drag walks your man to where you want him.
+      if (!s.result) touch.current = { kind: "steer", id: e.pointerId, at: performance.now(), x: px, y: py };
       return;
     }
     if (s.phase === "pre") {
@@ -371,7 +368,10 @@ export function PlayField({
         s.moveQb(0, 0);
         t.running = false;
       }
-    } else if (cb.current.side === "d") s.moveDef((px - t.x) / 45, -(py - t.y) / 45);
+    } else if (cb.current.side === "d") {
+      // Before the snap a small wobble is a tap, not a move.
+      if (s.phase !== "pre" || Math.hypot(px - t.x, py - t.y) > 12) s.moveDef((px - t.x) / 45, -(py - t.y) / 45);
+    }
     else if (performance.now() - t.at > 120) s.steerDir((px - t.x) / 45, -(py - t.y) / 45);
   };
   const onUp = (e: PEvent) => {
@@ -403,6 +403,11 @@ export function PlayField({
       }
     } else if (cb.current.side === "d") {
       s.moveDef(0, 0);
+      if (s.phase === "pre" && Math.hypot(px - t.x, py - t.y) <= 12) {
+        const [wx, wy] = toWorld(view.current, px, py);
+        const near = s.ents.filter((x) => x.side === "d").sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+        if (near && Math.hypot(near.x - wx, near.y - wy) <= 2.6) s.control(near.id);
+      }
     } else {
       s.steerDir(0, 0);
       // Quick flicks: sideways = juke, up = lower the shoulder.
@@ -484,20 +489,25 @@ export function PlayField({
             {pad}
             <div className="flex flex-col items-end gap-2">
               <span className="pointer-events-none rounded-full bg-background/85 px-2.5 py-1 text-[11px] font-semibold">{D_HINT[dAct]}</span>
-              <div className="flex items-end gap-2">
-                <button type="button" onPointerDown={() => simRef.current?.switchDef()} className={`${round} ${glass} h-[54px] w-[54px] text-[10px]`}>
+              <div className="flex items-end gap-1.5 pr-1">
+                <button type="button" onPointerDown={() => simRef.current?.switchDef()} className={`${round} ${glass} h-[46px] w-[46px] text-[9px]`}>
                   SWITCH
                 </button>
+                {dAct === "swat" && (
+                  <button type="button" onPointerDown={() => simRef.current?.playBall(1)} className={`${round} h-[60px] w-[60px] border-2 border-primary bg-background/80 text-sm text-primary`}>
+                    PICK
+                  </button>
+                )}
                 <button
                   type="button"
                   onPointerDown={() => {
                     const x = simRef.current;
                     if (!x) return;
                     if (x.defAction === "shed") x.shed();
-                    else if (x.defAction === "swat") x.swat();
+                    else if (x.defAction === "swat") x.playBall(0);
                     else x.lunge();
                   }}
-                  className={`${round} h-[84px] w-[84px] text-lg ${dAct === "swat" ? "bg-foreground text-background" : "bg-primary/95 text-primary-foreground"}`}
+                  className={`${round} h-[76px] w-[76px] text-lg ${dAct === "swat" ? "bg-foreground text-background" : "bg-primary/95 text-primary-foreground"}`}
                 >
                   {dAct === "shed" ? "SHED" : dAct === "swat" ? "SWAT" : dAct === "ret" ? "GO" : "HIT"}
                 </button>

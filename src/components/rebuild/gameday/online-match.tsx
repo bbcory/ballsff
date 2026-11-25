@@ -457,7 +457,7 @@ export function OnlineMatch({
           stage !== "call" ? (
             playing && phase === "pre" && !onO ? (
               <div className="rounded-2xl border border-white/15 bg-background/85 p-3 text-center text-xs text-muted-foreground backdrop-blur-md">
-                You are <span className="font-semibold text-foreground">{defJob(sim)?.who}</span> · {defJob(sim)?.job}. Tap another defender to switch before the snap.
+                You are <span className="font-semibold text-foreground">{defJob(sim)?.who}</span> · {defJob(sim)?.job}. Tap another defender to take him, or drag to move yours.
               </div>
             ) : null
           ) : onO ? (

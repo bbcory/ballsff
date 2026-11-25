@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import pack from "../../../../public/rebuild-data/nfl.v6.json";
+import pack from "../../../../public/rebuild-data/nfl.v7.json";
 import { makeRng } from "../../games/rng";
 import { autoDepth, lineupFrom } from "../depth";
 import type { RebuildPack } from "../pack";

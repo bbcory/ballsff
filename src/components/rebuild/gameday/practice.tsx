@@ -176,7 +176,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
           ) : phase === "pre" && onD ? (
             <div className="mt-2 flex flex-col items-center gap-1">
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">You're on defense</span>
-              <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a defender to control him, then Ready</span>
+              <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a defender to take him. Drag to move him. Then Ready</span>
             </div>
           ) : phase === "pre" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
