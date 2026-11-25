@@ -158,7 +158,7 @@ function WaiversPage() {
                       <p className="text-[11px] text-muted-foreground">
                         <span className="font-bold uppercase text-primary">Pending</span> · {c.teamName}
                         {c.bid > 0 ? ` · $${c.bid}` : ""}
-                        {c.dropPlayerName ? ` · drops ${c.dropPlayerName}` : ""}
+                        {c.movesNote ? ` · ${c.movesNote}` : c.dropPlayerName ? ` · drops ${c.dropPlayerName}` : ""}
                       </p>
                     </div>
                   </div>

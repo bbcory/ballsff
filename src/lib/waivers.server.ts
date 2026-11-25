@@ -141,6 +141,8 @@ export async function placeClaim(opts: {
   playerId: string;
   dropPlayerId?: string | null;
   bid?: number;
+  /** Bundled moves that run with the claim if it wins (football only). */
+  moves?: unknown;
 }) {
   const db = await admin();
   const team = await myTeam(opts.leagueId, opts.userId);
@@ -173,6 +175,15 @@ export async function placeClaim(opts: {
     .maybeSingle();
   if (existing) throw new Error("You already have a claim in for that player.");
 
+  // Bundled moves (IR / taxi / several drops / add to taxi): check them now against the roster as it is.
+  const rb = await import("./roster-bundle.server");
+  const moves = isDailySport(sport) ? null : rb.cleanClaimMoves(opts.moves);
+  if (moves && opts.dropPlayerId && !moves.drop.includes(opts.dropPlayerId)) moves.drop.unshift(opts.dropPlayerId);
+  const bundled = rb.needsBundle(moves);
+  if (bundled && moves) {
+    await rb.checkRosterBundle({ leagueId: opts.leagueId, teamId: team.id, userId: opts.userId, addPlayerId: opts.playerId, addTo: moves.addTo, drop: moves.drop, toIr: moves.toIr, toTaxi: moves.toTaxi });
+  }
+
   const { data: inserted, error } = await db
     .from("league_waiver_claims")
     .insert({
@@ -180,7 +191,7 @@ export async function placeClaim(opts: {
       team_id: team.id,
       asset_sport: sport,
       player_key: opts.playerId,
-      drop_player_key: opts.dropPlayerId ?? null,
+      drop_player_key: (bundled && moves ? moves.drop[0] : opts.dropPlayerId) ?? null,
       bid,
       created_by: opts.userId,
     })
@@ -198,6 +209,14 @@ export async function placeClaim(opts: {
     .eq("status", "pending");
   const maxRank = Math.max(0, ...((mine ?? []) as { rank: number | null }[]).map((r) => r.rank ?? 0));
   await untyped.from("league_waiver_claims").update({ rank: maxRank + 1 }).eq("id", inserted.id);
+  if (bundled && moves) {
+    const { error: movesError } = await untyped.from("league_waiver_claims").update({ moves }).eq("id", inserted.id);
+    if (movesError) {
+      // Before 0280 is applied the moves can't be saved: don't leave a claim that would run without them.
+      await db.from("league_waiver_claims").delete().eq("id", inserted.id);
+      throw new Error("Bundled claims aren't switched on yet — try a plain claim for now.");
+    }
+  }
   return { ok: true as const };
 }
 
@@ -269,8 +288,31 @@ export async function listClaims(leagueId: string, userId: string) {
       .gt("waiver_until", new Date().toISOString())
       .order("waiver_until"),
   ]);
-  const ids = [...new Set([...(claims ?? []).flatMap((c) => [c.player_key, c.drop_player_key].filter(Boolean)), ...(waiverPlayers ?? []).map((w) => w.player_key)])] as string[];
+  // Bundled moves on this team's own claims (0280; missing column = none).
+  const movesById = new Map<string, import("./roster-bundle.server").ClaimMoves>();
+  const mineIds = (claims ?? []).filter((c) => team && c.team_id === team.id).map((c) => c.id);
+  if (mineIds.length && !isDailySport(sport)) {
+    const rb = await import("./roster-bundle.server");
+    const { data: mv, error: mvErr } = await (db as unknown as import("@supabase/supabase-js").SupabaseClient).from("league_waiver_claims").select("id, moves").in("id", mineIds);
+    if (!mvErr) for (const r of (mv ?? []) as { id: string; moves: unknown }[]) {
+      const m = rb.cleanClaimMoves(r.moves);
+      if (m && rb.needsBundle(m)) movesById.set(r.id, m);
+    }
+  }
+  const moveIds = [...movesById.values()].flatMap((m) => [...m.drop, ...m.toIr, ...m.toTaxi]);
+  const ids = [...new Set([...(claims ?? []).flatMap((c) => [c.player_key, c.drop_player_key].filter(Boolean)), ...(waiverPlayers ?? []).map((w) => w.player_key), ...moveIds])] as string[];
   const meta = await playerMeta(sport, ids);
+  const movesNote = (id: string) => {
+    const m = movesById.get(id);
+    if (!m) return null;
+    const nm = (pid: string) => (meta.get(pid)?.name ?? "Player").split(" ").slice(-1)[0];
+    return [
+      m.addTo === "taxi" ? "to taxi" : null,
+      m.toIr.length ? `${m.toIr.map(nm).join(", ")} to IR` : null,
+      m.toTaxi.length ? `${m.toTaxi.map(nm).join(", ")} to taxi` : null,
+      m.drop.length ? `drop ${m.drop.map(nm).join(", ")}` : null,
+    ].filter(Boolean).join(" · ");
+  };
 
   // The team's own ranking for pending claims (rank is newer than the generated types).
   const rankById = new Map<string, number | null>();
@@ -308,6 +350,7 @@ export async function listClaims(leagueId: string, userId: string) {
       headshot: meta.get(c.player_key)?.headshot ?? null,
       dropPlayerId: c.drop_player_key,
       dropPlayerName: c.drop_player_key ? meta.get(c.drop_player_key)?.name ?? null : null,
+      movesNote: movesNote(c.id),
       bid: Number(c.bid ?? 0),
       status: c.status,
       note: c.result_note,
@@ -403,6 +446,19 @@ export async function processWaivers(leagueId: string, opts: { force?: boolean }
       .in("id", claimable.map((c) => c.id));
     for (const r of (ranks ?? []) as { id: string; rank: number | null }[]) rankById.set(r.id, r.rank);
   }
+  // Bundled moves saved with claims (0280). Missing column = no bundles yet.
+  const movesById = new Map<string, import("./roster-bundle.server").ClaimMoves>();
+  if (claimable.length && !isDailySport(sport)) {
+    const rb = await import("./roster-bundle.server");
+    const { data: mv, error: mvErr } = await (db as unknown as import("@supabase/supabase-js").SupabaseClient)
+      .from("league_waiver_claims")
+      .select("id, moves")
+      .in("id", claimable.map((c) => c.id));
+    if (!mvErr) for (const r of (mv ?? []) as { id: string; moves: unknown }[]) {
+      const m = rb.cleanClaimMoves(r.moves);
+      if (m && rb.needsBundle(m)) movesById.set(r.id, m);
+    }
+  }
 
   // Rounds: every team's top open claim competes; winners move on to their next claim.
   let open = claimable.map((c) => ({ ...c, rank: rankById.get(c.id) ?? null }));
@@ -422,16 +478,21 @@ export async function processWaivers(leagueId: string, opts: { force?: boolean }
           outcomes.push({ teamId: claim.team_id, playerId, won: false });
         };
         if (isFaab && bid > (budget.get(claim.team_id) ?? 0)) { await fail("Bid was more than the remaining budget."); continue; }
-        if (claim.drop_player_key && usedDrops.has(`${claim.team_id}:${claim.drop_player_key}`)) { await fail("The drop player was already used by a higher-ranked claim."); continue; }
+        const bundle = movesById.get(claim.id) ?? null;
+        const claimDrops = bundle ? bundle.drop : claim.drop_player_key ? [claim.drop_player_key] : [];
+        if (claimDrops.some((d) => usedDrops.has(`${claim.team_id}:${d}`))) { await fail("The drop player was already used by a higher-ranked claim."); continue; }
         try {
-          if (isDailySport(sport)) {
+          if (bundle) {
+            const { runRosterBundle } = await import("./roster-bundle.server");
+            await runRosterBundle({ leagueId, teamId: claim.team_id, userId: claim.created_by, addPlayerId: claim.player_key, addTo: bundle.addTo, drop: bundle.drop, toIr: bundle.toIr, toTaxi: bundle.toTaxi, viaWaiver: true });
+          } else if (isDailySport(sport)) {
             const { hoopsAddDrop } = await import("./hoops.server");
             await hoopsAddDrop(leagueId, claim.created_by, claim.team_id, claim.player_key, claim.drop_player_key, true);
           } else {
             await addDropPlayer({ leagueId, teamId: claim.team_id, userId: claim.created_by, addPlayerId: claim.player_key, dropPlayerId: claim.drop_player_key, viaWaiver: true });
           }
           winner = claim;
-          if (claim.drop_player_key) usedDrops.add(`${claim.team_id}:${claim.drop_player_key}`);
+          for (const d of claimDrops) usedDrops.add(`${claim.team_id}:${d}`);
           awarded += 1;
           outcomes.push({ teamId: claim.team_id, playerId, won: true, bid: isFaab ? bid : null, dropPlayerId: claim.drop_player_key ?? null });
           await db.from("league_waiver_claims").update({ status: "won", result_note: isFaab ? `Won for $${bid}.` : "Claim awarded.", processed_at: nowIso }).eq("id", claim.id);

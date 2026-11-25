@@ -969,7 +969,7 @@ export async function saveLineup(
  * Apply IR moves made in `week` to the team's later, still-open lineups: a player put on IR
  * goes to an open IR spot there; a player taken off IR goes to an open bench spot.
  */
-async function carryIrForward(leagueId: string, teamId: string, week: number, toIr: string[], offIr: string[]) {
+export async function carryIrForward(leagueId: string, teamId: string, week: number, toIr: string[], offIr: string[]) {
   const db = await admin();
   const { data: later } = await db.from("lineups").select("id").eq("league_id", leagueId).eq("team_id", teamId).gt("week", week).eq("status", "open");
   for (const lu of later ?? []) {

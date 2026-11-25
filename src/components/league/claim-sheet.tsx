@@ -11,6 +11,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { invalidateRosterMove, leagueBundleQuery, leagueRostersQuery, leagueSettingsQuery, leagueWaiversQuery } from "@/lib/engine-queries";
 import { placeWaiverClaim } from "@/lib/engine.functions";
 import { haptic } from "@/lib/haptics";
+import { emptyMoves, type BundleMoves } from "@/lib/roster-bundle";
+import { AddDestination, PlanStatus, planFor, RosterMoveEditor, rosterMovesQuery } from "@/components/league/roster-moves";
 
 /** "Wed 3:00 AM" — the format every waiver time uses. */
 export function clearsLabel(iso: string | null | undefined): string {
@@ -44,15 +46,34 @@ export function ClaimForm({ leagueId, player, onDone }: { leagueId: string; play
   const full = limit > 0 && mine.length >= limit;
   const [drop, setDrop] = useState<string>("");
   const [bid, setBid] = useState("0");
+  // Football: bundled moves that run with the claim if it wins (IR, taxi, several drops, add to taxi).
+  const options = useQuery(rosterMovesQuery(leagueId, myTeamId, player.id));
+  const bundleOn = Boolean(options.data);
+  const [moves, setMoves] = useState<BundleMoves>(emptyMoves());
   useEffect(() => {
     setDrop("");
     setBid("0");
-  }, [player.id]);
+    setMoves({ ...emptyMoves(), add: { playerId: player.id, name: player.name, to: "roster", yearsExp: null } });
+  }, [player.id, player.name]);
+  useEffect(() => {
+    const yrs = options.data?.target?.yearsExp ?? null;
+    setMoves((m) => (m.add ? { ...m, add: { ...m.add, yearsExp: yrs } } : m));
+  }, [options.data]);
+  // Claims run after games, so today's game locks don't block a move here.
+  const plan = options.data && moves.add ? planFor(options.data, moves, true) : null;
 
   const claim = useMutation({
     mutationFn: () =>
       placeWaiverClaim({
-        data: { leagueId, playerId: player.id, dropPlayerId: drop || null, bid: faab ? Math.max(0, Math.round(Number(bid) || 0)) : 0 },
+        data: bundleOn && plan?.ok
+          ? {
+              leagueId,
+              playerId: player.id,
+              dropPlayerId: moves.drop[0] ?? null,
+              bid: faab ? Math.max(0, Math.round(Number(bid) || 0)) : 0,
+              moves: plan.simple ? null : { addTo: moves.add?.to ?? "roster", drop: moves.drop, toIr: moves.toIr, toTaxi: moves.toTaxi },
+            }
+          : { leagueId, playerId: player.id, dropPlayerId: drop || null, bid: faab ? Math.max(0, Math.round(Number(bid) || 0)) : 0 },
       }),
     onSuccess: () => {
       haptic("success");
@@ -66,18 +87,29 @@ export function ClaimForm({ leagueId, player, onDone }: { leagueId: string; play
   if (!myTeamId && bundle.isFetched) return <p className="text-sm text-muted-foreground">You don't have a team in this league.</p>;
   const bidNum = Number(bid) || 0;
   const overBudget = faab && bidNum > budget;
-  const needsDrop = full && !drop;
+  const needsDrop = bundleOn ? !plan?.ok : full && !drop;
 
   return (
     <div className="space-y-3">
-      <DropPicker
-        label={full ? "Drop (your roster is full)" : "Drop (optional)"}
-        emptyLabel={full ? "Choose who goes" : "Nobody. I have an open spot"}
-        allowNone={!full}
-        players={mine}
-        value={drop}
-        onChange={setDrop}
-      />
+      {bundleOn && options.data ? (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-muted-foreground">Make room — these moves run only if the claim wins</p>
+          <AddDestination options={options.data} moves={moves} onChange={setMoves} />
+          <RosterMoveEditor options={options.data} moves={moves} onChange={setMoves} ignoreLocks />
+          {plan && <PlanStatus options={options.data} plan={plan} />}
+        </div>
+      ) : options.isLoading && myTeamId ? (
+        <p className="py-2 text-xs text-muted-foreground">Loading your roster…</p>
+      ) : (
+        <DropPicker
+          label={full ? "Drop (your roster is full)" : "Drop (optional)"}
+          emptyLabel={full ? "Choose who goes" : "Nobody. I have an open spot"}
+          allowNone={!full}
+          players={mine}
+          value={drop}
+          onChange={setDrop}
+        />
+      )}
 
       {faab && (
         <div>
@@ -96,7 +128,7 @@ export function ClaimForm({ leagueId, player, onDone }: { leagueId: string; play
       )}
 
       <Button className="h-11 w-full" disabled={claim.isPending || needsDrop || overBudget || !myTeamId} onClick={() => claim.mutate()}>
-        {claim.isPending ? "Placing claim…" : needsDrop ? "Pick someone to drop" : faab ? `Claim for $${bidNum}` : "Place claim"}
+        {claim.isPending ? "Placing claim…" : needsDrop ? (bundleOn ? "Make room first" : "Pick someone to drop") : faab ? `Claim for $${bidNum}` : "Place claim"}
       </Button>
       <p className="text-center text-[11px] text-muted-foreground">
         {player.waiverUntil ? `Settles ${clearsLabel(player.waiverUntil)}. ` : ""}

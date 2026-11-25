@@ -843,7 +843,7 @@ function MyTeamPage() {
             <ul className="divide-y divide-border/60">
               {waivers.data.claims.slice(0, 3).map((claim) => (
                 <li key={claim.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span className="min-w-0"><span className="block truncate text-xs font-semibold">{claim.playerName}</span><span className="block text-[10px] text-muted-foreground">{claim.dropPlayerName ? `Drop ${claim.dropPlayerName}` : "Open roster spot"}</span></span>
+                  <span className="min-w-0"><span className="block truncate text-xs font-semibold">{claim.playerName}</span><span className="block text-[10px] text-muted-foreground">{claim.movesNote ? claim.movesNote : claim.dropPlayerName ? `Drop ${claim.dropPlayerName}` : "Open roster spot"}</span></span>
                   <span className={`shrink-0 text-[10px] font-bold uppercase ${claim.status === "won" ? "text-success" : claim.status === "failed" || claim.status === "lost" ? "text-destructive" : "text-primary"}`}>{claim.status}{waivers.data.type === "faab" && claim.status === "pending" ? ` · $${claim.bid}` : ""}</span>
                 </li>
               ))}

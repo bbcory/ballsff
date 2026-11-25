@@ -1314,6 +1314,45 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
     return result;
   });
 
+const idList = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(String).filter(Boolean))].slice(0, 10) : []);
+
+/** Roster with spots (start/bench/IR/taxi), the league's IR/taxi rules and the player being added — for the Make room sheet (football). */
+export const getRosterMoveOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string; addPlayerId?: string | null }) => ({ leagueId: String(d.leagueId), teamId: String(d.teamId), addPlayerId: d.addPlayerId ? String(d.addPlayerId) : null }))
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
+    return (await import("./roster-bundle.server")).rosterMoveOptions(data.leagueId, data.teamId, data.addPlayerId);
+  });
+
+/** Bundled roster moves in one go: add (to roster or taxi), drops, IR moves, taxi stashes (football, your own team). */
+export const runRosterMoves = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string; addPlayerId?: string | null; addTo?: "roster" | "taxi"; drop?: string[]; toIr?: string[]; toTaxi?: string[] }) => ({
+    leagueId: String(d.leagueId),
+    teamId: String(d.teamId),
+    addPlayerId: d.addPlayerId ? String(d.addPlayerId) : null,
+    addTo: d.addTo === "taxi" ? ("taxi" as const) : ("roster" as const),
+    drop: idList(d.drop),
+    toIr: idList(d.toIr),
+    toTaxi: idList(d.toTaxi),
+  }))
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
+    const owned = await myTeamIds(data.leagueId, context.userId);
+    if (!owned.includes(data.teamId)) throw new Error("Bundled moves are for your own team.");
+    const result = await (await import("./roster-bundle.server")).runRosterBundle({ ...data, userId: context.userId });
+    (await engine()).forgetPlayerPool(data.leagueId);
+    if (data.drop.length) {
+      const later = async () => { await Promise.all(data.drop.map((id) => alertWatchers(data.leagueId, id, context.userId, "nfl").catch(() => null))); };
+      const { runInBackground } = await import("./background.server");
+      if (!runInBackground(later)) await later();
+    }
+    return result;
+  });
+
 /** Roster + limit for the "drop someone to add him" sheet. */
 export const getDropChoices = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -1442,7 +1481,7 @@ export const leagueWaivers = createServerFn({ method: "POST" })
 
 export const placeWaiverClaim = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; playerId: string; dropPlayerId?: string | null; bid?: number }) => d)
+  .inputValidator((d: { leagueId: string; playerId: string; dropPlayerId?: string | null; bid?: number; moves?: { addTo?: "roster" | "taxi"; drop?: string[]; toIr?: string[]; toTaxi?: string[] } | null }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     return (await wv()).placeClaim({
@@ -1451,6 +1490,7 @@ export const placeWaiverClaim = createServerFn({ method: "POST" })
       playerId: data.playerId,
       dropPlayerId: data.dropPlayerId ?? null,
       bid: data.bid ?? 0,
+      moves: data.moves ?? null,
     });
   });
 

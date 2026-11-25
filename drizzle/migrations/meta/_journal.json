@@ -1968,6 +1968,13 @@
       "when": 1795490403715,
       "tag": "0279_apply_pending_0277_0278",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1795572600000,
+      "tag": "0280_waiver_claim_moves",
+      "breakpoints": true
     }
   ]
 }

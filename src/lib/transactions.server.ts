@@ -129,6 +129,37 @@ export async function acquisitionsLeft(leagueId: string, teamId: string, week: n
 }
 
 
+/**
+ * Every check a football add has to pass (shared by addDropPlayer and bundled moves).
+ * A waiver award or a waiver-claim preview (viaWaiver) skips the "on waivers" and game-lock checks.
+ */
+export async function assertCanAdd(opts: { leagueId: string; teamId: string; playerId: string; week: number; byCommish?: boolean | undefined; viaWaiver?: boolean | undefined }) {
+  const add = opts.playerId;
+  const [w, eng, dyn] = await Promise.all([import("./waivers.server"), import("./engine.server"), import("./dynasty.server")]);
+  const fa = opts.viaWaiver || opts.byCommish;
+  const checks: Promise<unknown>[] = [
+    assertFreeAgent(opts.leagueId, add),
+    import("./playoff-league.server").then((m) => m.assertPlayoffAddable(opts.leagueId, add)),
+    eng.assertPositionStartable(opts.leagueId, add),
+  ];
+  if (!opts.byCommish) {
+    checks.push(
+      import("./knockout.server").then((m) => m.assertNotEliminated(opts.leagueId, opts.teamId)),
+      acquisitionsLeft(opts.leagueId, opts.teamId, opts.week).then((left) => {
+        if (left !== null && left <= 0) throw new Error("You have used all of your adds for this week.");
+      }),
+      dyn.assertNotLockedRookie(opts.leagueId, add),
+    );
+  }
+  if (!fa) {
+    checks.push(
+      w.isOnWaivers(opts.leagueId, add).then((on) => { if (on) throw new Error("That player is on waivers — put in a claim instead."); }),
+      w.gameLockedUntil("nfl", add, opts.leagueId).then((locked) => { if (locked) throw new Error("His game has already started — he can't be added until next week."); }),
+    );
+  }
+  await Promise.all(checks);
+}
+
 /** Drop a player, then add a free agent. Either half can be skipped. */
 export async function addDropPlayer(opts: {
   leagueId: string;
@@ -144,7 +175,7 @@ export async function addDropPlayer(opts: {
   const add = opts.addPlayerId ?? null;
   const drop = opts.dropPlayerId ?? null;
   if (add && add === drop) throw new Error("Pick a different player to add.");
-  const [w, eng, lu, dyn] = await Promise.all([import("./waivers.server"), import("./engine.server"), import("./lineup.server"), import("./dynasty.server")]);
+  const [w, lu, dyn] = await Promise.all([import("./waivers.server"), import("./lineup.server"), import("./dynasty.server")]);
 
   // Every check runs (side by side) before anything changes, so a failed add never costs the dropped player.
   // Each read used to be its own trip in a row; on a phone that was most of the wait.
@@ -163,28 +194,7 @@ export async function addDropPlayer(opts: {
   if (drop && !dropRow) throw new Error("That player is no longer on your roster.");
 
   if (add) {
-    const fa = opts.viaWaiver || opts.byCommish;
-    const checks: Promise<unknown>[] = [
-      assertFreeAgent(opts.leagueId, add),
-      import("./playoff-league.server").then((m) => m.assertPlayoffAddable(opts.leagueId, add)),
-      eng.assertPositionStartable(opts.leagueId, add),
-    ];
-    if (!opts.byCommish) {
-      checks.push(
-        import("./knockout.server").then((m) => m.assertNotEliminated(opts.leagueId, opts.teamId)),
-        acquisitionsLeft(opts.leagueId, opts.teamId, week).then((left) => {
-          if (left !== null && left <= 0) throw new Error("You have used all of your adds for this week.");
-        }),
-        dyn.assertNotLockedRookie(opts.leagueId, add),
-      );
-    }
-    if (!fa) {
-      checks.push(
-        w.isOnWaivers(opts.leagueId, add).then((on) => { if (on) throw new Error("That player is on waivers — put in a claim instead."); }),
-        w.gameLockedUntil("nfl", add, opts.leagueId).then((locked) => { if (locked) throw new Error("His game has already started — he can't be added until next week."); }),
-      );
-    }
-    await Promise.all(checks);
+    await assertCanAdd({ leagueId: opts.leagueId, teamId: opts.teamId, playerId: add, week, byCommish: opts.byCommish, viaWaiver: opts.viaWaiver });
     const limit = settings.slots.reduce((sum, sl) => sum + sl.count, 0);
     // Taxi-squad players don't use a roster spot.
     const active = (mineRes.data ?? []).filter((r) => !taxi.has(r.player_id) && r.player_id !== drop).length;
@@ -260,7 +270,8 @@ export async function undoAddDrop(opts: { leagueId: string; transactionId: strin
   const { data: row } = await db.from("league_transactions").select("id, kind, team_id, summary, detail, created_at").eq("id", opts.transactionId).eq("league_id", opts.leagueId).maybeSingle();
   if (!row) throw new Error("That move is gone already.");
   if (!["add", "drop", "add_drop"].includes(row.kind)) throw new Error("Only adds and drops can be undone.");
-  const d = (row.detail ?? {}) as { addPlayerId?: string | null; dropPlayerId?: string | null; via?: string };
+  const d = (row.detail ?? {}) as { addPlayerId?: string | null; dropPlayerId?: string | null; via?: string; bundle?: boolean };
+  if (d.bundle) throw new Error("That was a bundled move (IR / taxi / several drops), so it can't be undone in one tap. Move players by hand instead.");
   const teamId = row.team_id as string | null;
   if (!teamId) throw new Error("That move has no team.");
   const add = d.addPlayerId ?? null, drop = d.dropPlayerId ?? null;

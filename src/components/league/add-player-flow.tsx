@@ -5,15 +5,21 @@
  *    refreshes everything else in the background (waiting on every refetch was the slow part).
  *  - Roster full: opens your roster in a sheet. Pick who to drop, confirm, or Cancel.
  *    When the roster is already known to be full it opens without a trip to the server.
+ *  - Football: the sheet is "Make room" — each player can be dropped, moved to IR or
+ *    stashed on the taxi squad, and the new player can go to the roster or straight to
+ *    taxi, all in one go (lib/roster-bundle.ts). In leagues with an open taxi squad the
+ *    sheet also opens for a taxi-eligible player, so a rookie can go straight to taxi.
  */
-import { useSyncExternalStore, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight, Loader2, UserMinus, UserPlus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { InjuryTag } from "@/components/league/injury-tag";
-import { getDropChoices, rosterAddDrop } from "@/lib/engine.functions";
+import { getDropChoices, rosterAddDrop, runRosterMoves } from "@/lib/engine.functions";
+import { emptyMoves, type BundleMoves } from "@/lib/roster-bundle";
+import { AddDestination, PlanStatus, planFor, RosterMoveEditor, rosterMovesQuery, targetTaxiEligible, taxiOpen } from "@/components/league/roster-moves";
 import { invalidateRosterMove } from "@/lib/engine-queries";
 import { haptic } from "@/lib/haptics";
 import { logAction } from "@/lib/activity";
@@ -46,6 +52,9 @@ function afterMove(qc: QueryClient, leagueId: string, teamId: string, addId: str
 
 const isFull = (m: string) => /roster (is )?full/i.test(m);
 
+/** Leagues known to have no open taxi squad (or not football): skip the extra check on add. */
+const noTaxi = new Set<string>();
+
 export function useAddPlayer() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
@@ -53,6 +62,16 @@ export function useAddPlayer() {
     const known = qc.getQueryData(dropChoicesQuery(o.leagueId, o.teamId).queryKey) as { limit: number; used: number } | undefined;
     if (known && known.limit > 0 && known.used >= known.limit) { haptic("light"); set(o); return; }
     setBusy(o.player.id);
+    // Dynasty leagues with an open taxi squad: a young player gets the Make room sheet so he can go straight to taxi.
+    if (!noTaxi.has(o.leagueId)) {
+      try {
+        const opts = await qc.fetchQuery(rosterMovesQuery(o.leagueId, o.teamId, o.player.id));
+        if (!taxiOpen(opts.rules)) noTaxi.add(o.leagueId);
+        else if (targetTaxiEligible(opts)) { haptic("light"); setBusy(null); set(o); return; }
+      } catch {
+        noTaxi.add(o.leagueId);
+      }
+    }
     try {
       await rosterAddDrop({ data: { leagueId: o.leagueId, teamId: o.teamId, addPlayerId: o.player.id } });
       haptic("success");
@@ -74,8 +93,97 @@ export function useAddPlayer() {
 const SLOT_ORDER = ["QB", "RB", "WR", "TE", "FLEX", "WRRB", "RBWR", "WRTE", "SUPERFLEX", "OP", "K", "DEF", "BN", "IR"];
 const slotRank = (s: string | null) => { const i = SLOT_ORDER.indexOf(s ?? "BN"); return i < 0 ? 50 : i; };
 
-/** Mounted once (inside PlayerSheetProvider): the "drop someone to add him" sheet. */
+/** Mounted once (inside PlayerSheetProvider): football gets Make room, other sports the drop picker. */
 export function DropToAddHost() {
+  const p = usePending();
+  const choices = useQuery(dropChoicesQuery(p?.leagueId ?? null, p?.teamId ?? null));
+  // Football (or not known yet) gets Make room; daily sports keep the drop picker.
+  if (p && (!choices.data || choices.data.sport === "nfl")) return <MakeRoomSheet key={`${p.leagueId}:${p.player.id}`} p={p} />;
+  return <DropOnlySheet />;
+}
+
+/** Football: drop / IR / taxi any players and pick where the new one goes, then run it all at once. */
+function MakeRoomSheet({ p }: { p: Pending }) {
+  const qc = useQueryClient();
+  const options = useQuery(rosterMovesQuery(p.leagueId, p.teamId, p.player.id));
+  const [moves, setMoves] = useState<BundleMoves>(() => ({ ...emptyMoves(), add: { playerId: p.player.id, name: p.player.name, to: "roster", yearsExp: null } }));
+  const [saving, setSaving] = useState(false);
+  const seeded = useRef(false);
+  // Fill in his experience once loaded; a taxi-eligible rookie defaults to the taxi squad when the roster is full.
+  useEffect(() => {
+    const o = options.data;
+    if (!o || seeded.current) return;
+    seeded.current = true;
+    const full = o.players.filter((x) => x.spot !== "taxi").length >= o.rules.limit;
+    setMoves((m) => (m.add ? { ...m, add: { ...m.add, yearsExp: o.target?.yearsExp ?? null, to: full && targetTaxiEligible(o) ? "taxi" : "roster" } } : m));
+  }, [options.data]);
+  const close = () => set(null);
+  const plan = options.data ? planFor(options.data, moves) : null;
+
+  async function confirm() {
+    if (!plan?.ok) return;
+    setSaving(true);
+    try {
+      await runRosterMoves({ data: { leagueId: p.leagueId, teamId: p.teamId, addPlayerId: p.player.id, addTo: moves.add?.to ?? "roster", drop: moves.drop, toIr: moves.toIr, toTaxi: moves.toTaxi } });
+      haptic("success");
+      toast.success(plan.steps.length > 1 ? "Moves done." : `${p.player.name} added.`, { description: plan.steps.join(" · ") });
+      logAction("Player added", { player: p.player.name, moves: plan.steps.join(", ") });
+      afterMove(qc, p.leagueId, p.teamId, p.player.id, moves.drop[0] ?? null);
+      for (const id of moves.drop.slice(1)) afterMove(qc, p.leagueId, p.teamId, null, id);
+      void qc.invalidateQueries({ queryKey: ["engine", "roster-moves", p.leagueId] });
+      void qc.invalidateQueries({ queryKey: ["dynasty"] });
+      p.onDone?.();
+      close();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not make those moves.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const count = moves.drop.length + moves.toIr.length + moves.toTaxi.length;
+  return (
+    <Sheet open onOpenChange={(o) => { if (!o && !saving) close(); }}>
+      <SheetContent side="bottom" className="flex max-h-[90vh] flex-col rounded-t-2xl px-4 pb-[calc(var(--safe-bottom)+0.75rem)]">
+        <SheetHeader className="px-0 text-left">
+          <SheetTitle>Make room</SheetTitle>
+          <SheetDescription>Drop, move to IR or stash on taxi — it all happens at once.</SheetDescription>
+        </SheetHeader>
+        <div className="space-y-2 rounded-xl border border-success/40 bg-success/10 px-3 py-2">
+          <div className="flex items-center gap-3">
+            <UserPlus className="h-4 w-4 shrink-0 text-success" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10px] font-bold uppercase text-success">Adding</span>
+              <span className="block truncate text-sm font-semibold">{p.player.name}<span className="font-normal text-muted-foreground">{p.player.position ? ` · ${p.player.position}` : ""}{p.player.team ? ` · ${p.player.team}` : ""}</span></span>
+            </span>
+          </div>
+          {options.data && <AddDestination options={options.data} moves={moves} onChange={setMoves} />}
+        </div>
+        <div className="-mx-1 mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-2">
+          {options.isLoading ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">Loading your roster…</p>
+          ) : options.isError || !options.data ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">Couldn't load your roster. Close and try again.</p>
+          ) : (
+            <RosterMoveEditor options={options.data} moves={moves} onChange={setMoves} />
+          )}
+        </div>
+        <div className="space-y-2 border-t border-border pt-2">
+          {options.data && plan && <PlanStatus options={options.data} plan={plan} />}
+          <div className="grid grid-cols-[1fr_2fr] gap-2">
+            <Button variant="outline" onClick={close} disabled={saving}>Cancel</Button>
+            <Button onClick={() => void confirm()} disabled={!plan?.ok || saving}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : !plan?.ok ? "Can't do that yet" : count === 0 ? `Add ${p.player.name.split(" ").slice(-1)[0]}` : `Make ${count + 1} moves`}
+            </Button>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** Other sports: the "drop someone to add him" sheet. */
+function DropOnlySheet() {
   const p = usePending();
   const qc = useQueryClient();
   const choices = useQuery(dropChoicesQuery(p?.leagueId ?? null, p?.teamId ?? null));

@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Make room in one move (football): when you add or claim a player, drop players, move injured players to IR and stash young players on the taxi squad all at once, and send a rookie straight to your taxi squad. The app checks your roster as it ends up, not each step | /players",
   "Matchups now fit every starter on the first screen, and player cards open faster with a new game log (chart, stat lines, results) and a fuller schedule | /scores",
   "Tanking safeguards: in dynasty rookie draft order, starting a player who's out or leaving a position empty can't move a team up. Commissioners get a Lineup watch showing every week a team did it | /commish",
   "Halftime you can see: the scoreboard shows a gold Halftime badge with a countdown to the second half, turns amber when it's about to start, and says when the second half is underway. The feed marks the break with a gold band | /live",
