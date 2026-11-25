@@ -28,6 +28,7 @@ import { Route as PicksRouteImport } from './routes/picks'
 import { Route as PointsRouteImport } from './routes/points'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RealMockRouteImport } from './routes/real-mock'
+import { Route as RebuildRouteImport } from './routes/rebuild'
 import { Route as ScoutingRouteImport } from './routes/scouting'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StartRouteImport } from './routes/start'
@@ -150,6 +151,8 @@ import { Route as PredictHowRouteImport } from './routes/predict.how'
 import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
+import { Route as RebuildIndexRouteImport } from './routes/rebuild.index'
+import { Route as RebuildSlotRouteImport } from './routes/rebuild.$slot'
 import { Route as StatusBodyRouteImport } from './routes/status_.body'
 import { Route as StreamOutRouteImport } from './routes/stream.out'
 import { Route as StubsIndexRouteImport } from './routes/stubs.index'
@@ -344,6 +347,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const RealMockRoute = RealMockRouteImport.update({
   id: '/real-mock',
   path: '/real-mock',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RebuildRoute = RebuildRouteImport.update({
+  id: '/rebuild',
+  path: '/rebuild',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScoutingRoute = ScoutingRouteImport.update({
@@ -957,6 +965,16 @@ const PredictPicksRoute = PredictPicksRouteImport.update({
   path: '/predict/picks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RebuildIndexRoute = RebuildIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => RebuildRoute,
+} as any)
+const RebuildSlotRoute = RebuildSlotRouteImport.update({
+  id: '/$slot',
+  path: '/$slot',
+  getParentRoute: () => RebuildRoute,
+} as any)
 const StatusBodyRoute = StatusBodyRouteImport.update({
   id: '/status_/body',
   path: '/status/body',
@@ -1530,6 +1548,7 @@ export interface FileRoutesByFullPath {
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
   '/real-mock': typeof RealMockRoute
+  '/rebuild': typeof RebuildRouteWithChildren
   '/scouting': typeof ScoutingRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
@@ -1647,6 +1666,7 @@ export interface FileRoutesByFullPath {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
+  '/rebuild/$slot': typeof RebuildSlotRoute
   '/status/body': typeof StatusBodyRoute
   '/stream/out': typeof StreamOutRoute
   '/stubs/$id': typeof StubsIdRoute
@@ -1658,6 +1678,7 @@ export interface FileRoutesByFullPath {
   '/lab/': typeof LabIndexRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
+  '/rebuild/': typeof RebuildIndexRoute
   '/stubs/': typeof StubsIndexRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
   '/admin/brackets': typeof LeagueAdminBracketsRoute
@@ -1884,6 +1905,7 @@ export interface FileRoutesByTo {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
+  '/rebuild/$slot': typeof RebuildSlotRoute
   '/status/body': typeof StatusBodyRoute
   '/stream/out': typeof StreamOutRoute
   '/stubs/$id': typeof StubsIdRoute
@@ -1896,6 +1918,7 @@ export interface FileRoutesByTo {
   '/lab': typeof LabIndexRoute
   '/live': typeof LiveIndexRoute
   '/predict': typeof PredictIndexRoute
+  '/rebuild': typeof RebuildIndexRoute
   '/stubs': typeof StubsIndexRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
   '/admin/brackets': typeof LeagueAdminBracketsRoute
@@ -2012,6 +2035,7 @@ export interface FileRoutesById {
   '/points': typeof PointsRoute
   '/privacy': typeof PrivacyRoute
   '/real-mock': typeof RealMockRoute
+  '/rebuild': typeof RebuildRouteWithChildren
   '/scouting': typeof ScoutingRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
@@ -2129,6 +2153,7 @@ export interface FileRoutesById {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
+  '/rebuild/$slot': typeof RebuildSlotRoute
   '/status_/body': typeof StatusBodyRoute
   '/stream/out': typeof StreamOutRoute
   '/stubs/$id': typeof StubsIdRoute
@@ -2141,6 +2166,7 @@ export interface FileRoutesById {
   '/lab/': typeof LabIndexRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
+  '/rebuild/': typeof RebuildIndexRoute
   '/stubs/': typeof StubsIndexRoute
   '/_league/admin_/baller': typeof LeagueAdminBallerRoute
   '/_league/admin_/brackets': typeof LeagueAdminBracketsRoute
@@ -2258,6 +2284,7 @@ export interface FileRouteTypes {
     | '/points'
     | '/privacy'
     | '/real-mock'
+    | '/rebuild'
     | '/scouting'
     | '/shop'
     | '/start'
@@ -2375,6 +2402,7 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/rebuild/$slot'
     | '/status/body'
     | '/stream/out'
     | '/stubs/$id'
@@ -2386,6 +2414,7 @@ export interface FileRouteTypes {
     | '/lab/'
     | '/live/'
     | '/predict/'
+    | '/rebuild/'
     | '/stubs/'
     | '/admin/baller'
     | '/admin/brackets'
@@ -2612,6 +2641,7 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/rebuild/$slot'
     | '/status/body'
     | '/stream/out'
     | '/stubs/$id'
@@ -2624,6 +2654,7 @@ export interface FileRouteTypes {
     | '/lab'
     | '/live'
     | '/predict'
+    | '/rebuild'
     | '/stubs'
     | '/admin/baller'
     | '/admin/brackets'
@@ -2739,6 +2770,7 @@ export interface FileRouteTypes {
     | '/points'
     | '/privacy'
     | '/real-mock'
+    | '/rebuild'
     | '/scouting'
     | '/shop'
     | '/start'
@@ -2856,6 +2888,7 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/rebuild/$slot'
     | '/status_/body'
     | '/stream/out'
     | '/stubs/$id'
@@ -2868,6 +2901,7 @@ export interface FileRouteTypes {
     | '/lab/'
     | '/live/'
     | '/predict/'
+    | '/rebuild/'
     | '/stubs/'
     | '/_league/admin_/baller'
     | '/_league/admin_/brackets'
@@ -2984,6 +3018,7 @@ export interface RootRouteChildren {
   PointsRoute: typeof PointsRoute
   PrivacyRoute: typeof PrivacyRoute
   RealMockRoute: typeof RealMockRoute
+  RebuildRoute: typeof RebuildRouteWithChildren
   ScoutingRoute: typeof ScoutingRoute
   ShopRoute: typeof ShopRoute
   StartRoute: typeof StartRoute
@@ -3202,6 +3237,13 @@ declare module '@tanstack/react-router' {
       path: '/real-mock'
       fullPath: '/real-mock'
       preLoaderRoute: typeof RealMockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rebuild': {
+      id: '/rebuild'
+      path: '/rebuild'
+      fullPath: '/rebuild'
+      preLoaderRoute: typeof RebuildRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scouting': {
@@ -4057,6 +4099,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/predict/picks'
       preLoaderRoute: typeof PredictPicksRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/rebuild/': {
+      id: '/rebuild/'
+      path: '/'
+      fullPath: '/rebuild/'
+      preLoaderRoute: typeof RebuildIndexRouteImport
+      parentRoute: typeof RebuildRoute
+    }
+    '/rebuild/$slot': {
+      id: '/rebuild/$slot'
+      path: '/$slot'
+      fullPath: '/rebuild/$slot'
+      preLoaderRoute: typeof RebuildSlotRouteImport
+      parentRoute: typeof RebuildRoute
     }
     '/status_/body': {
       id: '/status_/body'
@@ -5080,6 +5136,19 @@ const LabRouteChildren: LabRouteChildren = {
 
 const LabRouteWithChildren = LabRoute._addFileChildren(LabRouteChildren)
 
+interface RebuildRouteChildren {
+  RebuildSlotRoute: typeof RebuildSlotRoute
+  RebuildIndexRoute: typeof RebuildIndexRoute
+}
+
+const RebuildRouteChildren: RebuildRouteChildren = {
+  RebuildSlotRoute: RebuildSlotRoute,
+  RebuildIndexRoute: RebuildIndexRoute,
+}
+
+const RebuildRouteWithChildren =
+  RebuildRoute._addFileChildren(RebuildRouteChildren)
+
 interface StubsRouteChildren {
   StubsIdRoute: typeof StubsIdRoute
   StubsNewRoute: typeof StubsNewRoute
@@ -5142,6 +5211,7 @@ const rootRouteChildren: RootRouteChildren = {
   PointsRoute: PointsRoute,
   PrivacyRoute: PrivacyRoute,
   RealMockRoute: RealMockRoute,
+  RebuildRoute: RebuildRouteWithChildren,
   ScoutingRoute: ScoutingRoute,
   ShopRoute: ShopRoute,
   StartRoute: StartRoute,
