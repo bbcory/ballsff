@@ -18,7 +18,7 @@ import { useEffect } from "react";
 type Tab = "hub" | "team" | "office" | "draft" | "league";
 const TABS: Tab[] = ["hub", "team", "office", "draft", "league"];
 const OFFICE_VIEWS: OfficeView[] = ["cap", "trade", "agents", "moves"];
-const TEAM_VIEWS: TeamView[] = ["lineup", "depth", "roster", "staff"];
+const TEAM_VIEWS: TeamView[] = ["lineup", "depth", "roster", "plan", "staff"];
 const LEAGUE_VIEWS: LeagueView[] = ["schedule", "standings", "leaders", "news", "awards", "records", "history"];
 
 interface Search {

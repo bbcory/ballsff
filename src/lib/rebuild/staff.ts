@@ -263,6 +263,9 @@ export function fitMap(save: RebuildSave, t: number): Record<string, number> {
   return out;
 }
 
+/** How much each defensive scheme plays man coverage (the rest is zone). */
+const MAN_LEAN: Partial<Record<DefScheme, number>> = { c3press: 0.6, manblitz: 0.7, nickel: 0.5, "34one": 0.45, "43over": 0.35, "43under": 0.35, "34two": 0.35, quarters: 0.3, tampa: 0.2, multi: 0.4 };
+
 /** What a team brings to a game besides its players (sim.ts SideCtx). */
 export function sideCtx(save: RebuildSave, t: number): SideCtx | undefined {
   const { s, hc, oc, dc } = staffOf(save, t);
@@ -277,6 +280,9 @@ export function sideCtx(save: RebuildSave, t: number): SideCtx | undefined {
     unitDef: r1(unit(dc) + motiv),
     aggr: hc.aggr,
     pen: hc.str.includes("disc") ? 0.8 : clamp(1 + (75 - hc.ovr) * 0.006, 0.88, 1.12),
+    iq: dc.ovr,
+    man: MAN_LEAN[s.def] ?? 0.4,
+    plan: t === save.team ? save.plan : undefined,
   };
 }
 

@@ -174,7 +174,7 @@ describe("Rebuild offseason", () => {
     expect(draftOver(save)).toBe(true);
     expect(save.draft?.slots.every((s) => s.id && s.g)).toBe(true);
     expect(classGrades(save).length).toBe(32);
-    const rookie = save.players.find((x) => x.dp === 1)!;
+    const rookie = save.players.find((x) => x.dp === 1 && x.dy === save.draft?.y)!;
     expect(rookie.k?.rk).toBe(1);
     expect(capHit(rookie.k, save.season)).toBeGreaterThan(5_000);
     advanceOffseason(save); // undrafted

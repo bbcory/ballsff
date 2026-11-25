@@ -13,6 +13,7 @@ import { gameNews, injuryNews, txNews } from "./game-news";
 import { finishCall } from "./live";
 import { assists, type AssistState } from "./assist-core";
 import { assistDepth, assistRoster, assistScout } from "./assistant";
+import { planTrust } from "./gameplan";
 import { newJob, startSeasonGoals } from "./owner";
 import { holdoutWeek, tradeRequests } from "./people";
 import { checkGameRecords, checkRunningRecords, initRecords } from "./records";
@@ -23,7 +24,7 @@ import { aiRosterUpkeep, healWeek, processWaivers, rollInjuries } from "./office
 import { buildClass, earnScouting } from "./prospects";
 import { POSITIONS } from "./positions";
 import { ratingCurve } from "./progress";
-import { simGame, type GameResult, type PlayLog, type TeamBox } from "./sim";
+import { simGame, type GameResult, type PlanCtx, type PlayLog, type TeamBox } from "./sim";
 import { aiTrades } from "./trade";
 import type { AwardRow } from "./awards";
 import type { HofEntry, RecordHolder, RingEntry } from "./records";
@@ -155,6 +156,8 @@ export interface RebuildSave {
   newsTx?: number;
   /** Assistant GM: jobs it handles and what it did. */
   assist?: AssistState;
+  /** Your game plan (featured players, splits, tempo, aggression, defensive habits). */
+  plan?: PlanCtx;
 }
 
 export interface CareerLine {
@@ -530,6 +533,7 @@ export function simWeek(save: RebuildSave): ScheduledGame[] {
   if (save.scout) earnScouting(save);
   if (save.scout && assists(save, "scout")) assistScout(save);
   if (save.awards) weeklyAwards(save, week);
+  if (save.plan) planTrust(save);
   if (save.records) checkRunningRecords(save);
   if (save.news) {
     txNews(save);

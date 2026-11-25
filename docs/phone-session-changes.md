@@ -2345,3 +2345,13 @@ Cory: "have it be like the main stuff like madden like scouting signings things 
 - "Sim to my next decision": plays weeks (or offseason steps) until something needs you — a job you kept, a holdout or trade request, an injured starter, the trade deadline, the playoffs, the season ending.
 - Before each season it gets you under the cap (restructures, then releases that save money) and sets the 53 and practice squad.
 - Tests: `src/lib/rebuild/assistant.test.ts` (6) — 78 Rebuild tests pass.
+
+## Rebuild — play calling 2.0, game plan, mini field (Nov 25, 2026)
+Cory: wants more control of how the team runs ("feed Justin Jefferson like a show pig"), easier and deeper play calling, more fun game days — but still fast and easy to pick up. Still site-admin only.
+- Game plan (Team → Game plan): up to three featured players (the first is the focus; target share jumps to 30%+), run/pass balance, deep shots, running back split, designed QB runs, tempo, 4th downs, red-zone focus, and on defense shadow their best receiver, blitz more/less, spy the QB. Coordinators follow it in every game, sims too. Feeding one player too hard gets him doubled by good defensive coordinators; featured "Wants the ball" players gain Trust, starved ones lose it.
+- Offense calls: pick a formation (Shotgun, Under center, Pistol, Empty, Heavy), then one of six named plays (Inside Zone, Slant-Flat, Mesh, Four Verticals, PA Boot, Toss, Zone Read, QB Sneak…). Each card shows who gets the ball, risk, typical gain and your playbook grade. The OC's pick sits on top with a one-line reason; "Throw to" lets you pick the receiver; you see the defense's pre-snap look (sometimes a disguise) and today's tendencies. Late in halves: hurry-up, run the clock, timeout after the play, spike, kneel.
+- Defense calls: coverage (Man / Zone / Deep) + pressure (4-man / Blitz / Spy / Box), optional double-team of their hottest receiver, the DC's pick with a reason; the call holds for the drive.
+- The AI now calls defenses every snap (situation, scheme, blitz grade), so calls and tendencies matter both ways.
+- Mini field: each play is drawn from above (players, routes, the ball in the air, the tackle) in calling and in Watch, at the chosen speed.
+- After a called game: a play-calling grade (yards a call, % on schedule, best call).
+- Tests: `src/lib/rebuild/gameplan.test.ts` (7) — 85 Rebuild tests pass. Ten-year autopilot still stable.
