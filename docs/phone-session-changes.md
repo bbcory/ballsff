@@ -2529,3 +2529,15 @@ Cory: "i should be able to return picks", "add a chance for fumbles", "the camer
 - Camera follows the ball all the way into the end zone, both directions.
 - Auto-switch is off. It's a setting under the gear button if you want it back; SWITCH still works by hand.
 
+## Rebuild — Jump In step 7: online head-to-head, first playable (Nov 25, 2026)
+Cory: "go ahead and do 7". His earlier answers: live, both phones at once; real NFL teams; friends by invite plus ranked Play now.
+- Where: Rebuild hub → the "Online" button next to Practice, or /rebuild/online.
+- Invite a friend: pick a team, get a 5-letter code and a share link. They open it, pick a team, and the match starts on both phones. Invited games don't count on the ladder.
+- Play now · ranked: matches you with whoever else is waiting. Counts on the ladder (starts at 1000 points).
+- While Rebuild is admin-only: only Cory can make a room or use Play now. A friend can join with his code without being an admin, and gets into that one match only.
+- The match: three drives each, taking turns. Touchdown 7, field goal 3, safety 2. Tied after that: overtime drives from the other 35, up to three rounds, then a draw. No clock.
+- Each down: 20 seconds to choose. Offense picks one of three plays (and motion); defense picks a coverage and a player. Fourth down adds Punt and Kick. Then the offense taps to snap.
+- One phone (whoever made the room) runs the play and sends the field to the other about nine times a second.
+- Database: new tables jump_matches and jump_ladder (migration 0282). Privacy page got one new sentence under Games.
+- Tested here: the rules, the phone-to-phone messages, and a whole match between two phone-size browser pages on one computer. NOT tested here: the real server functions, the database migration, and two real phones over the internet.
+

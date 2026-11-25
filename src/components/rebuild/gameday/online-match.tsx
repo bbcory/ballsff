@@ -1,0 +1,416 @@
+/**
+ * Jump In online — one head-to-head match on this phone.
+ *
+ * Seat 0 (the host) runs every down and owns the match state; seat 1 mirrors
+ * it (lib/rebuild/play/net.ts). Each down has three parts on both phones:
+ *   call   – offense picks one of its three plays, defense picks a coverage
+ *            and a player; fourth down adds Punt / Field goal. 20 s, then
+ *            whatever is selected goes.
+ *   play   – the offense snaps it; the host sends the field ~9 times a second.
+ *   result – a couple of seconds, then the next call.
+ * Nothing here reads or writes a Rebuild save.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { makeRng } from "@/lib/games/rng";
+import type { Lineup } from "@/lib/rebuild/depth";
+import { dealHand } from "@/lib/rebuild/play/ai";
+import { ALL_PLAYS, MOTIONS, PASS_PLAYS, type DefLook, type Motion, type Play } from "@/lib/rebuild/play/design";
+import { applyDown, applyFourth, downSeed, driveLabel, fieldGoal, type FourthChoice, type MatchState } from "@/lib/rebuild/play/match";
+import { acceptInput, applySnapshot, makeMirror, snapshotOf, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
+import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
+import type { Team } from "@/lib/rebuild/types";
+
+import { kitFor, kitForDefense } from "./draw";
+import { ScoreBug } from "./hud";
+import { PlayField, type FieldPhase } from "./play-field";
+import { CycleButton, defJob, DefenseSheet, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
+import { bannerTone, headlineOf } from "./practice";
+import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
+
+/** How the two phones reach each other. The app uses a realtime broadcast channel; tests use the browser's own. */
+export interface Transport {
+  send: (type: string, payload: unknown) => void;
+  on: (fn: (type: string, payload: unknown) => void) => void;
+  close: () => void;
+}
+
+interface CallMsg {
+  n: number;
+  seat: 0 | 1;
+  play?: string;
+  motion?: string;
+  look?: DefLook;
+  role?: string;
+  fourth?: FourthChoice;
+}
+interface DownMsg {
+  n: number;
+  play: string;
+  motion: string;
+  look: DefLook;
+  role: string;
+}
+
+const CALL_SECONDS = 20;
+const SNAP_SECONDS = 12;
+const STICKS = new Set(["moveQb", "steerDir", "steerRun", "moveDef"]);
+const ord = (n: number) => ["", "1st", "2nd", "3rd", "4th"][n] ?? `${n}th`;
+const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
+const motionOf = (id: string): Motion | undefined => MOTIONS.find((m) => m.id === id)?.motion ?? undefined;
+
+export function OnlineMatch({
+  seat,
+  start,
+  teams,
+  lineups,
+  names,
+  transport,
+  onOver,
+  onLeave,
+}: {
+  seat: 0 | 1;
+  /** The match as it starts (same on both phones: it comes from the room's seed). */
+  start: MatchState;
+  /** By seat. */
+  teams: [Team | undefined, Team | undefined];
+  lineups: [Lineup, Lineup];
+  names: [string, string];
+  transport: Transport;
+  /** The match ended on this phone: report the score. */
+  onOver: (score: [number, number]) => void;
+  onLeave: () => void;
+}) {
+  const host = seat === 0;
+  const [m, setM] = useState<MatchState>(start);
+  const mRef = useRef(m);
+  mRef.current = m;
+  const [stage, setStage] = useState<"call" | "play" | "result">("call");
+  const [down, setDown] = useState<DownMsg | null>(null);
+  const [last, setLast] = useState<{ r: PlayResult; mine: boolean; def: boolean } | null>(null);
+  const [phase, setPhase] = useState<FieldPhase>("pre");
+  const [prefs, setPrefs] = useJumpPrefs();
+  const [settings, setSettings] = useState(false);
+  const [left, setLeft] = useState(CALL_SECONDS);
+  const [locked, setLocked] = useState(false);
+  const [peer, setPeer] = useState<"wait" | "here" | "gone">("wait");
+  const heard = useRef(0);
+  // My call for this down.
+  const [pick, setPick] = useState<Call | null>(null);
+  const [fourth, setFourth] = useState<FourthChoice>("go");
+  const [look, setLook] = useState<DefLook>("zone");
+  const [role, setRole] = useState("S1");
+  const calls = useRef<Partial<Record<0 | 1, CallMsg>>>({});
+  const simRef = useRef<PlaySim | null>(null);
+  const lastSnap = useRef(0);
+  const pending = useRef<string[]>([]);
+  const overSent = useRef(false);
+
+  const onO = m.poss === seat;
+  const off = lineups[m.poss];
+  const def = lineups[m.poss === 0 ? 1 : 0];
+  const hand = useMemo(() => dealHand(m.down, m.togo, m.yl, m.recent[m.poss], makeRng(downSeed(m, "hand"))), [m]);
+  const call: Call = pick && hand.includes(pick.play) ? pick : { play: hand[0] as Play, motion: "none", hot: {} };
+
+  // --- sending
+  const stickBuf = useRef<Record<string, NetInput>>({});
+  const sendInput = (i: NetInput) => {
+    // Sticks are sent a few times a second (the newest wins); a stop and every button go right away.
+    if (STICKS.has(i[0]) && i.slice(1).some((v) => v !== 0)) stickBuf.current[i[0]] = i;
+    else {
+      delete stickBuf.current[i[0]];
+      transport.send("in", i);
+    }
+  };
+  useEffect(() => {
+    const t = setInterval(() => {
+      for (const k of Object.keys(stickBuf.current)) {
+        transport.send("in", stickBuf.current[k]);
+        delete stickBuf.current[k];
+      }
+    }, 110);
+    return () => clearInterval(t);
+  }, [transport]);
+
+  /** Host: both calls are in (or time is up): punt/kick, or line them up. */
+  const resolve = () => {
+    const cur = mRef.current;
+    const oc = calls.current[cur.poss];
+    const dc = calls.current[cur.poss === 0 ? 1 : 0];
+    calls.current = {};
+    if (cur.down === 4 && oc?.fourth && oc.fourth !== "go") {
+      const next = applyFourth(structuredClone(cur), oc.fourth);
+      transport.send("state", { m: next, last: null });
+      setM(next);
+      return;
+    }
+    const h = dealHand(cur.down, cur.togo, cur.yl, cur.recent[cur.poss], makeRng(downSeed(cur, "hand")));
+    const play = h.find((p) => p.id === oc?.play) ?? (h[0] as Play);
+    const d: DownMsg = { n: cur.snap, play: play.id, motion: MOTIONS.some((x) => x.id === oc?.motion) ? (oc?.motion as string) : "none", look: dc?.look ?? "zone", role: dc?.role ?? "S1" };
+    transport.send("down", d);
+    setDown(d);
+    setStage("play");
+  };
+
+  // --- receiving
+  useEffect(() => {
+    transport.on((type, payload) => {
+      heard.current = Date.now();
+      setPeer("here");
+      const cur = mRef.current;
+      if (type === "hello") {
+        if (host) transport.send("state", { m: cur, last: null });
+      } else if (type === "call" && host) {
+        const c = payload as CallMsg;
+        if (c.n === cur.snap && c.seat === 1) {
+          calls.current[1] = c;
+          if (calls.current[0]) resolve();
+        }
+      } else if (type === "down" && !host) {
+        setDown(payload as DownMsg);
+        setStage("play");
+      } else if (type === "in" && host) {
+        const s = simRef.current;
+        if (s && !s.result) acceptInput(s, cur.poss === 1 ? "o" : "d", payload as NetInput);
+      } else if (type === "snap" && !host) {
+        const s = simRef.current;
+        if (s) applySnapshot(s, payload as Snapshot);
+      } else if (type === "state" && !host) {
+        const p = payload as { m: MatchState; last: PlayResult | null };
+        if (p.m.snap >= cur.snap) setM(p.m);
+      }
+    });
+    transport.send("hello", { seat });
+    const t = setInterval(() => {
+      if (!heard.current) transport.send("hello", { seat });
+      else if (Date.now() - heard.current > 12_000) setPeer("gone");
+      else transport.send("ping", 0);
+    }, 2500);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transport]);
+
+  // --- a new down to call: reset, start the clock
+  useEffect(() => {
+    if (m.over) {
+      if (!overSent.current) {
+        overSent.current = true;
+        onOver(m.score);
+      }
+      return;
+    }
+    setStage((s) => (s === "play" ? "result" : s));
+    setLocked(false);
+    setPick(null);
+    setFourth("go");
+    setDown(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m.snap, m.over]);
+  useEffect(() => {
+    if (stage !== "result") return;
+    const t = setTimeout(() => (setStage("call"), setLast(null)), last ? 2600 : 900);
+    return () => clearTimeout(t);
+  }, [stage, last]);
+
+  const lockIn = () => {
+    if (locked) return;
+    setLocked(true);
+    const c: CallMsg = onO ? { n: m.snap, seat, play: call.play.id, motion: call.motion, fourth: m.down === 4 ? fourth : "go" } : { n: m.snap, seat, look, role };
+    if (host) {
+      calls.current[0] = c;
+      if (calls.current[1]) resolve();
+    } else transport.send("call", c);
+  };
+  const lockRef = useRef(lockIn);
+  lockRef.current = lockIn;
+  useEffect(() => {
+    if (stage !== "call" || m.over) return;
+    setLeft(CALL_SECONDS);
+    const t0 = Date.now();
+    const t = setInterval(() => {
+      const s = CALL_SECONDS - Math.floor((Date.now() - t0) / 1000);
+      setLeft(Math.max(0, s));
+      if (s <= 0) lockRef.current();
+      // The host doesn't wait forever on a phone that went quiet.
+      if (host && s <= -4 && calls.current[0]) resolve();
+    }, 500);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, m.snap, m.over]);
+
+  // --- the down on this phone
+  const sim = useMemo(() => {
+    const kO = m.poss;
+    if (stage === "play" && down) {
+      const play = ALL_PLAYS.find((p) => p.id === down.play) ?? (hand[0] as Play);
+      const o = { off, def, play, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), motion: motionOf(down.motion) };
+      const s = host ? new PlaySim(o) : makeMirror(o, sendInput);
+      if (host) takeRole(s, down.role);
+      lastSnap.current = 0;
+      pending.current = [];
+      return s;
+    }
+    if (stage === "result" && simRef.current) return simRef.current;
+    // Still choosing: a picture of the formation. The offense sees its own play against a plain look; the defense
+    // sees a plain formation (never the real play) with its own coverage and player marked.
+    const s = new PlaySim({ off, def, play: onO ? call.play : (PASS_PLAYS[0] as Play), look: onO ? "zone" : look, los: m.yl, rng: makeRng(downSeed(m, "pre")), motion: onO ? motionOf(call.motion) : undefined });
+    if (!onO) takeRole(s, role);
+    void kO;
+    return s;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, down, m.snap, m.poss, onO ? call.play.id : look, onO ? call.motion : role]);
+  simRef.current = sim;
+
+  // Host: send the field, and snap it if the offense sits on the ball.
+  const onFrame = (s: PlaySim, events: string[]) => {
+    if (!host || stage !== "play") return;
+    pending.current.push(...events);
+    const now = performance.now();
+    if (now - lastSnap.current > 105 || s.result) {
+      lastSnap.current = now;
+      transport.send("snap", snapshotOf(s, mRef.current.poss === 1 ? "o" : "d", pending.current.splice(0)));
+    }
+  };
+  useEffect(() => {
+    if (!host || stage !== "play") return;
+    const t = setTimeout(() => {
+      const s = simRef.current;
+      if (s && s.phase === "pre") s.snap();
+    }, SNAP_SECONDS * 1000);
+    return () => clearTimeout(t);
+  }, [host, stage, down]);
+
+  const onResult = (r: PlayResult, s: PlaySim) => {
+    if (stage !== "play") return;
+    setLast({ r, mine: !onO && r.by === s.userDef && !r.td, def: !onO });
+    if (host) {
+      const next = applyDown(structuredClone(mRef.current), r, s.o.play.id);
+      // The last picture of the down goes first so the other phone sees how it ended.
+      transport.send("snap", snapshotOf(s, mRef.current.poss === 1 ? "o" : "d", pending.current.splice(0)));
+      transport.send("state", { m: next, last: r });
+      setM(next);
+    }
+    setStage("result");
+  };
+
+  const mineT = teams[seat];
+  const theirT = teams[seat === 0 ? 1 : 0];
+  const kit = useMemo(() => (onO ? kitFor(mineT, theirT, teams[0]) : kitForDefense(mineT, theirT, teams[0])), [onO, mineT, theirT, teams]);
+  const fg = fieldGoal(m.yl);
+  const playing = stage === "play";
+  const iSnap = playing && onO && phase === "pre";
+
+  if (m.over) {
+    const mine = m.score[seat];
+    const theirs = m.score[seat === 0 ? 1 : 0];
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-background p-6 text-center">
+        <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Final</div>
+        <div className="font-display text-5xl tabular-nums">
+          {mine} – {theirs}
+        </div>
+        <div className={`rounded-xl px-4 py-1.5 font-display text-2xl ${mine > theirs ? "bg-primary text-primary-foreground" : mine < theirs ? "bg-destructive text-destructive-foreground" : "bg-secondary"}`}>{mine > theirs ? "You win" : mine < theirs ? "You lose" : "Draw"}</div>
+        <div className="text-sm text-muted-foreground">
+          {mineT?.nick} vs {theirT?.nick} · {names[seat === 0 ? 1 : 0]}
+        </div>
+        <button type="button" onClick={onLeave} className="mt-2 h-12 w-full max-w-xs rounded-xl bg-primary font-semibold text-primary-foreground">
+          Done
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+      <PlayField
+        sim={sim}
+        kit={kit}
+        side={onO ? "o" : "d"}
+        human
+        locked={!playing}
+        toGo={stage === "result" ? 0 : m.togo}
+        onPhase={setPhase}
+        onResult={onResult}
+        onFrame={onFrame}
+        tap={prefs.tap}
+        sound={prefs.sound}
+        buzz={prefs.buzz}
+        autoSwitch={prefs.autoSwitch}
+        bug={<ScoreBug home={teams[0]} away={teams[1]} score={[m.score[0], m.score[1]]} q={1} clock={0} center={driveLabel(m)} down={m.down} togo={m.togo} yl={m.yl} onClose={onLeave} onSettings={() => setSettings((x) => !x)} />}
+        top={
+          settings ? (
+            <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, onO ? "o" : "d")} />
+          ) : peer === "gone" ? (
+            <div className="mx-3 mt-3 rounded-xl bg-background/92 p-3 text-center text-sm">
+              <div className="font-semibold">Lost the other phone</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">Waiting for {names[seat === 0 ? 1 : 0]} to come back. Leaving ends the match with the score as it stands.</div>
+              <button type="button" onClick={() => onOver(m.score)} className="mt-2 h-9 rounded-lg border border-border px-4 text-xs font-semibold">
+                End the match
+              </button>
+            </div>
+          ) : stage === "result" && last ? (
+            <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
+              <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(last.r, last.def)}`}>{headlineOf(last.r)}</span>
+              {last.mine && <span className="rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">Your play</span>}
+              <span className="rounded-full bg-background/85 px-3 py-1 text-xs">{last.r.note}</span>
+            </div>
+          ) : (
+            <div className="mt-2 flex flex-col items-center gap-1">
+              <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">
+                {peer === "wait" ? `Waiting for ${names[seat === 0 ? 1 : 0]}…` : playing ? (iSnap ? "Tap the field to snap" : phase === "pre" ? "They're at the line" : onO ? "Your ball" : "Stop them") : onO ? `Your ball · ${ord(m.down)} & ${m.togo} on ${spot(m.yl)}` : `You're on defense · ${ord(m.down)} & ${m.togo}`}
+              </span>
+              {stage === "call" && peer !== "wait" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground">{locked ? "Locked in. Waiting on them" : `Pick and lock in · ${left}s`}</span>}
+              {m.log.length > 0 && stage === "call" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Last: {m.log[m.log.length - 1]}</span>}
+            </div>
+          )
+        }
+        panel={
+          stage !== "call" ? (
+            playing && phase === "pre" && !onO ? (
+              <div className="rounded-2xl border border-white/15 bg-background/85 p-3 text-center text-xs text-muted-foreground backdrop-blur-md">
+                You are <span className="font-semibold text-foreground">{defJob(sim)?.who}</span> · {defJob(sim)?.job}. Tap another defender to switch before the snap.
+              </div>
+            ) : null
+          ) : onO ? (
+            <div className="flex flex-col gap-1.5">
+              {m.down === 4 && (
+                <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
+                  {(
+                    [
+                      ["go", "Go for it"],
+                      ["fg", `Kick · ${fg.dist} yd`],
+                      ["punt", "Punt"],
+                    ] as [FourthChoice, string][]
+                  ).map(([k, label]) => (
+                    <button key={k} type="button" disabled={locked || (k === "fg" && fg.dist > 62)} onClick={() => setFourth(k)} className={`h-10 rounded-xl text-[13px] font-bold disabled:opacity-40 ${fourth === k ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {(m.down !== 4 || fourth === "go") && (
+                <PlayPicker
+                  call={call}
+                  setCall={(c) => !locked && setPick(c)}
+                  picked={null}
+                  clearPicked={() => undefined}
+                  open={false}
+                  setOpen={() => undefined}
+                  hand={hand}
+                  extra={<CycleButton label={locked ? "Locked in" : `${left}s`} value={locked ? "Waiting…" : "Lock in"} onNext={lockIn} disabled={locked} primary />}
+                />
+              )}
+              {m.down === 4 && fourth !== "go" && (
+                <button type="button" disabled={locked} onClick={lockIn} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">
+                  {locked ? "Waiting…" : fourth === "fg" ? `Kick it (${Math.round(fg.p * 100)}% from here)` : "Punt it"}
+                </button>
+              )}
+            </div>
+          ) : (
+            <DefenseSheet look={look} setLook={(l) => !locked && setLook(l)} ready={locked} onReady={lockIn} who={defJob(sim)?.who} job={defJob(sim)?.job} onWho={() => setRole(nextDefRole(role))} />
+          )
+        }
+      />
+    </div>
+  );
+}

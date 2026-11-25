@@ -41,6 +41,7 @@ export function ScoreBug({
   yl,
   timeouts,
   note,
+  center,
   onClose,
   onSettings,
 }: {
@@ -56,6 +57,8 @@ export function ScoreBug({
   timeouts?: number | undefined;
   /** Shown in place of the down when there isn't one ("Final", "Kickoff"). */
   note?: string | undefined;
+  /** Shown in the middle in place of the quarter and clock (online matches have drives, not a clock). */
+  center?: string | undefined;
   onClose: () => void;
   /** Opens the controls settings. */
   onSettings?: (() => void) | undefined;
@@ -65,8 +68,14 @@ export function ScoreBug({
       <div className={`flex h-9 items-stretch overflow-hidden rounded-xl ${GLASS}`}>
         <TeamBlock team={away} score={score[1]} />
         <div className="flex w-[78px] shrink-0 items-center justify-center gap-1.5 border-x border-white/10 leading-none">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{q >= 5 ? "OT" : `Q${q}`}</span>
-          <span className="font-display text-base tabular-nums">{clockText(Math.max(0, Math.round(clock)))}</span>
+          {center ? (
+            <span className="px-1 text-center text-[10px] font-bold uppercase leading-tight tracking-wide text-muted-foreground">{center}</span>
+          ) : (
+            <>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{q >= 5 ? "OT" : `Q${q}`}</span>
+              <span className="font-display text-base tabular-nums">{clockText(Math.max(0, Math.round(clock)))}</span>
+            </>
+          )}
         </div>
         <TeamBlock team={home} score={score[0]} right />
         {onSettings && (

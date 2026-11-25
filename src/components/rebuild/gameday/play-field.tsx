@@ -78,6 +78,7 @@ export function PlayField({
   autoSwitch = false,
   human = false,
   onFrame,
+  locked = false,
   bug,
   top,
   panel,
@@ -104,7 +105,9 @@ export function PlayField({
   /** The other side is a person on another phone: no computer offense, no auto-snap. */
   human?: boolean | undefined;
   /** Called every frame after the down has been stepped (online: the host sends the field from here). */
-  onFrame?: ((sim: PlaySim) => void) | undefined;
+  onFrame?: ((sim: PlaySim, events: string[]) => void) | undefined;
+  /** Look, don't touch: the field is a picture (online, while both players are still choosing). */
+  locked?: boolean | undefined;
   /** Tap a receiver to throw: never, only at or behind the line, or always. */
   tap?: TapThrow | undefined;
   /** The score bug: floats over the top of the field. */
@@ -123,8 +126,8 @@ export function PlayField({
   const bits = useRef(new Fx());
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked };
   useEffect(() => setGameSound(sound), [sound]);
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
@@ -137,7 +140,9 @@ export function PlayField({
   const [isBullet, setIsBullet] = useState(false);
   const [stick, setStick] = useState<[number, number]>([0, 0]);
 
+  const phaseNow = useRef<FieldPhase>("pre");
   const setPhase = (p: FieldPhase) => {
+    phaseNow.current = p;
     setPhaseState(p);
     cb.current.onPhase?.(p);
   };
@@ -232,7 +237,8 @@ export function PlayField({
         if (onD && !cb.current.human) botStep(s);
         s.step(DT);
       }
-      for (const e of s.events.splice(0)) {
+      const frameEvents = s.events.splice(0);
+      for (const e of frameEvents) {
         // On defense the screen moves you to the play: the ball's in the air, or somebody just got it.
         if (onD && cb.current.autoSwitch && (e.startsWith("throw:") || e === "catch" || e === "handoff" || e === "scramble")) {
           if (s.switchDef(1)) touch.current = null;
@@ -249,12 +255,14 @@ export function PlayField({
         react(e, s, onD, cb.current.buzz);
       }
       bits.current.step(dt, s);
-      cb.current.onFrame?.(s);
+      cb.current.onFrame?.(s, frameEvents);
       if (onD) {
         const act = s.phase === "ret" ? "ret" : s.defAction === "hit" && s.phase !== "run" ? "cover" : s.defAction;
         if (act !== dActRef.current) setDAct((dActRef.current = act));
       }
       fx.current.shake *= 0.86;
+      // The ball was snapped somewhere other than this screen's own tap (the other phone, online): show the controls.
+      if (!s.result && phaseNow.current === "pre" && s.phase !== "pre" && s.phase !== "motion") setPhase(!onD && s.runner ? "run" : "live");
       if (s.result && seen.current.reported !== s) {
         seen.current.reported = s;
         touch.current = null;
@@ -305,6 +313,7 @@ export function PlayField({
     return cb.current.side === "d" ? [r.width - (e.clientX - r.left), r.height - (e.clientY - r.top)] : [e.clientX - r.left, e.clientY - r.top];
   };
   const onDown = (e: PEvent) => {
+    if (cb.current.locked) return;
     const s = simRef.current;
     if (!s) return;
     e.currentTarget.setPointerCapture(e.pointerId);

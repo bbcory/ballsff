@@ -3,6 +3,7 @@
  * need you (holdouts, trade requests, promises), job offers after a firing,
  * and the ways to play your game.
  */
+import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ChevronRight, Megaphone, Play, Radio, Swords } from "lucide-react";
 import { toast } from "sonner";
 import { fmtMoney } from "@/lib/rebuild/contracts";
@@ -230,7 +231,7 @@ export function PlayChoices({ save, onCall, busy }: { save: RebuildSave; onCall:
         <span className="flex items-center gap-1.5">
           <Play className="h-4 w-4" /> Jump In
         </span>
-        <span className="text-[11px] font-normal opacity-85">Play your offense and key defensive downs (testing, step 6 of 8)</span>
+        <span className="text-[11px] font-normal opacity-85">Play your offense and key defensive downs (testing, step 7 of 8)</span>
       </button>
       <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Call your game</div>
       <div className="grid grid-cols-2 gap-2">
@@ -249,18 +250,29 @@ export function PlayChoices({ save, onCall, busy }: { save: RebuildSave; onCall:
   );
 }
 
-/** Jump In (playable football) — testing entry. Step 1: the practice field. */
+/** Jump In (playable football) — testing entries: the practice field and online head-to-head. */
 export function JumpInCard({ onOpen }: { onOpen: () => void }) {
+  const row = "flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-primary/50 bg-primary/10 px-2.5 py-2.5 text-left";
   return (
-    <button type="button" onClick={onOpen} className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-primary/50 bg-primary/10 px-3 py-2.5 text-left">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-        <Play className="h-5 w-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">Jump In · Practice</span>
-        <span className="block text-[11px] text-muted-foreground">Testing: passes, runs and screens on a practice field. Nothing here counts.</span>
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </button>
+    <div className="mb-3 flex gap-2">
+      <button type="button" onClick={onOpen} className={row}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <Play className="h-4 w-4" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">Practice</span>
+          <span className="block truncate text-[11px] text-muted-foreground">Jump In · nothing counts</span>
+        </span>
+      </button>
+      <Link to="/rebuild/online" className={row}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <Swords className="h-4 w-4" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">Online</span>
+          <span className="block truncate text-[11px] text-muted-foreground">Head to head · testing</span>
+        </span>
+      </Link>
+    </div>
   );
 }

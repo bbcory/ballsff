@@ -1,0 +1,243 @@
+/**
+ * Jump In online — the lobby, the waiting room and the hand-off into a match.
+ * Admin testing only: the site admin can make a room or use Play now; anyone
+ * signed in can join with a code and plays only that match.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+
+import { supabase } from "@/integrations/supabase/client";
+import { TeamMark } from "@/components/rebuild/kit";
+import { useAuth } from "@/lib/auth";
+import { jumpCreate, jumpGet, jumpJoin, jumpLeave, jumpLobby, jumpReport, type JumpMatchView } from "@/lib/jump-online.functions";
+import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
+import type { RebuildPack } from "@/lib/rebuild/pack";
+import { newMatch } from "@/lib/rebuild/play/match";
+import { newSave, rosterOf, teamOverall } from "@/lib/rebuild/season";
+import { loadPack } from "@/lib/rebuild/store";
+
+import { OnlineMatch, type Transport } from "./online-match";
+
+/** The app's transport: a realtime broadcast channel named for the match. Nothing sent on it is stored. */
+function liveTransport(id: string): Transport {
+  let handler: (type: string, payload: unknown) => void = () => undefined;
+  const ch = supabase
+    .channel(`jump-live-${id}`, { config: { broadcast: { self: false } } })
+    .on("broadcast", { event: "m" }, (msg) => {
+      const p = msg["payload"] as { t?: string; d?: unknown };
+      if (typeof p?.t === "string") handler(p.t, p.d);
+    })
+    .subscribe();
+  return {
+    send: (type, payload) => void ch.send({ type: "broadcast", event: "m", payload: { t: type, d: payload } }),
+    on: (fn) => (handler = fn),
+    close: () => void supabase.removeChannel(ch),
+  };
+}
+
+export function JumpOnline({ code }: { code?: string | undefined }) {
+  const { user, ready } = useAuth();
+  const qc = useQueryClient();
+  const lobbyFn = useServerFn(jumpLobby);
+  const createFn = useServerFn(jumpCreate);
+  const joinFn = useServerFn(jumpJoin);
+  const getFn = useServerFn(jumpGet);
+  const leaveFn = useServerFn(jumpLeave);
+  const reportFn = useServerFn(jumpReport);
+  const [pack, setPack] = useState<RebuildPack | null>(null);
+  const [room, setRoom] = useState<JumpMatchView | null>(null);
+  const [want, setWant] = useState<{ kind: "invite" | "quick" | "join"; code?: string } | null>(code ? { kind: "join", code } : null);
+  const [typed, setTyped] = useState(code ?? "");
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => void loadPack().then(setPack).catch(() => setErr("Couldn't load the teams. Check your connection.")), []);
+
+  const lobby = useQuery({ queryKey: ["jump-lobby"], queryFn: () => lobbyFn(), enabled: !!user && !room, staleTime: 10_000 });
+  // A room of yours that's still open (you closed the app mid-wait or mid-game): pick it back up.
+  useEffect(() => {
+    if (!room && lobby.data?.current) setRoom(lobby.data.current);
+  }, [lobby.data, room]);
+  // Waiting for someone to join: ask every couple of seconds.
+  useQuery({
+    queryKey: ["jump-room", room?.id, room?.status],
+    queryFn: async () => {
+      const v = await getFn({ data: { id: (room as JumpMatchView).id } });
+      setRoom(v);
+      return v;
+    },
+    enabled: !!room && room.status === "lobby",
+    refetchInterval: 2500,
+  });
+
+  const start = useMutation({
+    mutationFn: async (team: number) => {
+      if (!want) throw new Error("Pick what to play first.");
+      return want.kind === "join" ? joinFn({ data: { code: want.code ?? typed, team } }) : createFn({ data: { team, quick: want.kind === "quick" } });
+    },
+    onSuccess: (v) => (setRoom(v), setWant(null), setErr(null)),
+    onError: (e: Error) => (setErr(e.message), setWant(null)),
+  });
+
+  const base = useMemo(() => (pack ? newSave(pack, 0, 0, 1) : null), [pack]);
+  const transport = useRef<{ id: string; t: Transport } | null>(null);
+  if (room?.status === "active" && transport.current?.id !== room.id) {
+    transport.current?.t.close();
+    transport.current = { id: room.id, t: liveTransport(room.id) };
+  }
+  useEffect(() => () => transport.current?.t.close(), []);
+
+  if (!ready) return <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>;
+  if (!user) return <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-surface p-6 text-center text-sm">Sign in to play online.</div>;
+
+  // --- in a match
+  if (room && room.status === "active" && base && room.teams[1] != null && transport.current) {
+    const t = room.teams as [number, number];
+    const L = (i: number) => lineupFrom(autoDepth(rosterOf(base, i)), rosterOf(base, i));
+    return (
+      <OnlineMatch
+        key={room.id}
+        seat={room.seat}
+        start={newMatch(room.seed)}
+        teams={[base.teams[t[0]], base.teams[t[1]]]}
+        lineups={[L(t[0]), L(t[1])]}
+        names={[room.names[0], room.names[1] ?? "Player"]}
+        transport={transport.current.t}
+        onOver={(score) => void reportFn({ data: { id: room.id, score } }).catch(() => undefined)}
+        onLeave={() => {
+          transport.current?.t.close();
+          transport.current = null;
+          setRoom(null);
+          void qc.invalidateQueries({ queryKey: ["jump-lobby"] });
+        }}
+      />
+    );
+  }
+
+  // --- waiting for the other player
+  if (room && room.status === "lobby") {
+    const link = typeof window === "undefined" ? "" : `${window.location.origin}/rebuild/online?code=${room.code}`;
+    return (
+      <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-border bg-surface p-5 text-center">
+        <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{room.open ? "Play now · ranked" : "Invite a friend"}</div>
+        {room.open ? (
+          <div className="mt-3 font-display text-xl">Looking for an opponent…</div>
+        ) : (
+          <>
+            <div className="mt-3 text-sm text-muted-foreground">Send them this code</div>
+            <div className="mt-1 font-display text-5xl tracking-[0.2em]">{room.code}</div>
+            <button
+              type="button"
+              onClick={() => void (navigator.share ? navigator.share({ title: "Jump In", text: `Play me in Jump In. Code ${room.code}`, url: link }).catch(() => undefined) : navigator.clipboard?.writeText(link))}
+              className="mt-3 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground"
+            >
+              Share the link
+            </button>
+            <p className="mt-2 text-xs text-muted-foreground">They open the link (or type the code under Rebuild → Online), pick a team, and the game starts on both phones.</p>
+          </>
+        )}
+        <div className="mt-3 flex items-center justify-center gap-2 text-sm">
+          <TeamMark team={base?.teams[room.teams[0]]} size={28} /> You're the {base?.teams[room.teams[0]]?.nick}
+        </div>
+        <button type="button" onClick={() => void leaveFn({ data: { id: room.id } }).finally(() => (setRoom(null), void qc.invalidateQueries({ queryKey: ["jump-lobby"] })))} className="mt-4 text-sm text-muted-foreground underline">
+          Cancel
+        </button>
+      </div>
+    );
+  }
+  if (room && (room.status === "done" || room.status === "expired")) {
+    return (
+      <div className="mx-auto mt-10 max-w-sm rounded-2xl border border-border bg-surface p-5 text-center">
+        <div className="font-display text-xl">{room.status === "done" && room.score ? `Final: ${room.score[room.seat]} – ${room.score[room.seat === 0 ? 1 : 0]}` : "That game is over"}</div>
+        <button type="button" onClick={() => (setRoom(null), void qc.invalidateQueries({ queryKey: ["jump-lobby"] }))} className="mt-4 h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+          Back to online
+        </button>
+      </div>
+    );
+  }
+
+  // --- pick a team
+  if (want && base) {
+    const rows = base.teams.map((t, i) => ({ t, i, ovr: teamOverall(base, i).ovr })).sort((a, b) => b.ovr - a.ovr);
+    return (
+      <div>
+        <button type="button" onClick={() => setWant(null)} className="mb-2 text-sm text-muted-foreground">
+          ‹ Back
+        </button>
+        <div className="font-display text-xl">Pick your team</div>
+        <p className="text-xs text-muted-foreground">Real rosters and ratings. Both of you can pick the same team.</p>
+        <div className="mt-2 grid grid-cols-4 gap-1.5">
+          {rows.map((r) => (
+            <button key={r.i} type="button" disabled={start.isPending} onClick={() => start.mutate(r.i)} className="flex flex-col items-center gap-1 rounded-xl border border-border bg-surface py-2 active:bg-surface-2 disabled:opacity-50">
+              <TeamMark team={r.t} size={34} />
+              <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">{r.ovr}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // --- lobby
+  const d = lobby.data;
+  return (
+    <div className="space-y-3">
+      {err && <div className="rounded-xl border border-destructive/50 p-3 text-sm">{err}</div>}
+      <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="flex items-end justify-between">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Your ladder points</div>
+            <div className="font-display text-4xl tabular-nums">{d?.me.rating ?? "…"}</div>
+          </div>
+          <div className="text-right text-sm text-muted-foreground">
+            {d ? `${d.me.wins}-${d.me.losses}${d.me.draws ? `-${d.me.draws}` : ""}` : ""}
+            <div className="text-xs">ranked record</div>
+          </div>
+        </div>
+        {d?.admin && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setWant({ kind: "quick" })} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+              Play now · ranked
+            </button>
+            <button type="button" onClick={() => setWant({ kind: "invite" })} className="h-12 rounded-xl border border-border bg-surface-2 text-sm font-semibold">
+              Invite a friend
+            </button>
+          </div>
+        )}
+        <div className="mt-2 flex gap-2">
+          {/* 16px text: anything smaller makes iPhones zoom in on focus. */}
+          <input value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="Friend's code" inputMode="text" autoCapitalize="characters" className="h-12 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-base tracking-widest" />
+          <button type="button" disabled={typed.length < 4} onClick={() => setWant({ kind: "join", code: typed })} className="h-12 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-40">
+            Join
+          </button>
+        </div>
+        {d && !d.admin && <p className="mt-2 text-xs text-muted-foreground">Online play is being tested. You can join a friend's game with their code.</p>}
+      </div>
+      <div className="rounded-2xl border border-border bg-surface p-4 text-sm">
+        <div className="font-semibold">How it works</div>
+        <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+          <li>Both phones at once. One of you is on offense, the other on defense, then you swap.</li>
+          <li>Three drives each. Tied after that: overtime drives from the 35 until someone leads.</li>
+          <li>You get 20 seconds to pick a play (three to choose from) or a coverage and a defender.</li>
+          <li>Play now counts on the ladder. Invites don't.</li>
+        </ul>
+      </div>
+      {d && d.top.length > 0 && (
+        <div className="rounded-2xl border border-border bg-surface p-4">
+          <div className="text-sm font-semibold">Ladder</div>
+          <div className="mt-1 divide-y divide-border text-sm">
+            {d.top.map((r, i) => (
+              <div key={i} className={`flex items-center gap-2 py-1.5 ${r.you ? "font-semibold text-primary" : ""}`}>
+                <span className="w-5 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {r.wins}-{r.losses}
+                </span>
+                <span className="w-12 text-right tabular-nums">{r.rating}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -449,7 +449,10 @@ export class PlaySim {
   }
 
   /** What the one action button does right now for a person on defense. */
+  /** Online, on the phone that only watches the down: the action button comes from the phone running it. */
+  mirrorAct: "shed" | "swat" | "hit" | null = null;
   get defAction(): "shed" | "swat" | "hit" {
+    if (this.mirrorAct) return this.mirrorAct;
     return this.t < this.stallT ? "shed" : this.ball.air ? "swat" : "hit";
   }
 
@@ -1449,7 +1452,7 @@ export const isRunDrag = (dragX: number, dragY: number) => {
 };
 
 /** Apply one recorded input. */
-function applyInput(sim: PlaySim, i: Input) {
+export function applyInput(sim: PlaySim, i: Input) {
   const [, , a, ...x] = i;
   const n = (k: number) => Number(x[k] ?? 0);
   if (a === "snap") sim.snap();
