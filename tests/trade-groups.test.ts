@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupDeals, type DealLike } from "../src/lib/trade-groups";
+import { groupDeals, offerIsPrivate, type DealLike } from "../src/lib/trade-groups";
 
 const deal = (id: string, status: string, day: number, parties: Array<[string, boolean, boolean]>): DealLike => ({
   id, status, createdAt: `2026-11-${String(day).padStart(2, "0")}T12:00:00Z`,
@@ -36,5 +36,19 @@ describe("deal groups", () => {
     expect(groupDeals([], "me", { isCommish: false, leagueVote: false })).toEqual([]);
     const many = Array.from({ length: 12 }, (_, i) => deal(`d${i}`, "executed", i + 1, [["b", true, true], ["c", false, true]]));
     expect(groupDeals(many, "me", { isCommish: false, leagueVote: false })[0]!.deals).toHaveLength(8);
+  });
+});
+
+describe("offerIsPrivate", () => {
+  it("hides open and declined offers from teams not in them", () => {
+    expect(offerIsPrivate("pending", ["a", "b"], ["c"])).toBe(true);
+    expect(offerIsPrivate("rejected", ["a", "b"], ["c"])).toBe(true);
+    expect(offerIsPrivate("cancelled", ["a", "b"], [])).toBe(true);
+  });
+  it("shows them to the teams in the deal", () => {
+    expect(offerIsPrivate("pending", ["a", "b"], ["b"])).toBe(false);
+  });
+  it("accepted deals are public (review, completed, vetoed)", () => {
+    for (const s of ["in_review", "executed", "accepted", "vetoed"]) expect(offerIsPrivate(s, ["a", "b"], ["c"])).toBe(false);
   });
 });

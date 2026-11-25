@@ -1169,6 +1169,8 @@ export async function listTrades(leagueId: string) {
       createdAt: t.created_at,
       resolvedAt: t.resolved_at,
       reviewUntil: t.review_until,
+      /** Set by the trades list for viewers outside a private offer (contents removed). */
+      hidden: false as boolean,
       parties: (() => {
         const rows = (partyRows ?? []).filter((p) => p.trade_id === t.id);
         const list = rows.length >= 2

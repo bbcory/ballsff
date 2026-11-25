@@ -19,7 +19,7 @@ const META: Record<DealGroupKey, { title: string; hint: string }> = {
   ruling: { title: "Needs your ruling", hint: "Accepted by both sides and waiting on you." },
   waiting: { title: "Waiting on them", hint: "Your offers the other side hasn't answered." },
   review: { title: "In review", hint: "Accepted and waiting to go through." },
-  league: { title: "Around the league", hint: "Open offers between other teams." },
+  league: { title: "Around the league", hint: "Offers between other teams. What's in them stays private unless they accept." },
   done: { title: "Completed", hint: "Trades that went through, newest first." },
   closed: { title: "Declined & cancelled", hint: "Rejected, cancelled or vetoed." },
 };
@@ -49,4 +49,16 @@ export function groupDeals<T extends DealLike>(trades: T[], me: string | null, o
     list.sort((a, b) => (key === "answer" || key === "ruling" ? time(a) - time(b) : time(b) - time(a)));
     return [{ key, ...META[key], deals: key === "done" || key === "closed" ? list.slice(0, keepSettled) : list }];
   });
+}
+
+/**
+ * Offers stay private to the teams in them (Cory, Nov 24, 2026): other managers only see that
+ * one was sent, never what's in it, while it's open or after it was declined/cancelled. Once
+ * every team accepts (in review, completed, vetoed) the league sees the whole deal: it may have
+ * to vote on it, and finished trades are public.
+ */
+const PRIVATE_STATUSES = new Set(["pending", "rejected", "declined", "cancelled", "canceled", "expired", "countered"]);
+export function offerIsPrivate(status: string, partyTeamIds: string[], myTeamIds: string[]): boolean {
+  if (!PRIVATE_STATUSES.has(status)) return false;
+  return !partyTeamIds.some((id) => myTeamIds.includes(id));
 }

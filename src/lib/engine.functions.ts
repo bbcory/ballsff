@@ -1038,8 +1038,19 @@ export const leagueTrades = createServerFn({ method: "POST" })
     await assertMember(data.leagueId, context.userId);
     const t = await tx();
     await t.settleDueTrades(data.leagueId).catch(() => null);
-    const [trades, window] = await Promise.all([t.listTrades(data.leagueId), t.tradeWindow(data.leagueId)]);
-    return { ...trades, window };
+    const [trades, window, mine] = await Promise.all([
+      t.listTrades(data.leagueId),
+      t.tradeWindow(data.leagueId),
+      import("./team-access.server").then((m) => m.managedTeamIds(context.userId, data.leagueId)),
+    ]);
+    // Offers between other teams: show that one was sent, never what's in it (removed here, not just hidden on screen).
+    const { offerIsPrivate } = await import("./trade-groups");
+    const list = trades.trades.map((tr) =>
+      offerIsPrivate(tr.status, tr.parties.map((p) => p.teamId), mine)
+        ? { ...tr, items: [], note: null, hidden: true }
+        : tr,
+    );
+    return { ...trades, trades: list, window };
   });
 
 export const voteLeagueTrade = createServerFn({ method: "POST" })

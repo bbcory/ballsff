@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Repeat2, X } from "lucide-react";
+import { ArrowLeftRight, Check, Repeat2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -46,9 +46,11 @@ interface TradeRow {
   fromTeamId: string;
   toTeamId: string;
   status: string;
-  note: string;
+  note: string | null;
   createdAt: string;
   reviewUntil?: string | null;
+  /** An offer between other teams: the server sent no contents. */
+  hidden?: boolean;
   parties: { teamId: string; isProposer: boolean; acceptedAt: string | null }[];
   items: { id: string; playerId: string | null; pickId?: string | null; fromTeamId: string; toTeamId: string; name: string; position: string; nflTeam: string }[];
 }
@@ -156,6 +158,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
   }
 
   const openCard = (t: TradeRow) => {
+              if (t.hidden) return <HiddenOffer key={t.id} trade={t} teamName={teamName} />;
               const iSent = t.fromTeamId === myTeamId;
               const iReceived = needsMe(t);
               const inDeal = t.parties.some((p) => p.teamId === myTeamId);
@@ -254,7 +257,9 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
         );
         const cards = (
           <div className="space-y-3">
-            {g.deals.map((t) => (g.key === "done" || g.key === "closed"
+            {g.deals.map((t) => (t.hidden
+              ? <HiddenOffer key={t.id} trade={t} teamName={teamName} />
+              : g.key === "done" || g.key === "closed"
               ? <TradeCard key={t.id} leagueId={leagueId} trade={t} teamName={teamName} teamAbbr={teamAbbr} byPlayer={byPlayer} maxValue={maxValue} />
               : openCard(t)))}
           </div>
@@ -297,6 +302,27 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
           </ul>
         )}
       </section>
+    </div>
+  );
+}
+
+/** Someone else's offer: who sent it to whom and when, never what's in it. */
+function HiddenOffer({ trade, teamName }: { trade: TradeRow; teamName: (id: string | null) => string }) {
+  const others = trade.parties.filter((p) => p.teamId !== trade.fromTeamId).map((p) => teamName(p.teamId));
+  const to = others.length ? others.join(", ") : teamName(trade.toTeamId);
+  return (
+    <div className="panel flex items-center gap-3 px-3 py-2.5">
+      <ArrowLeftRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <p className="min-w-0 flex-1 text-[13px]">
+        <span className="font-semibold">{teamName(trade.fromTeamId)}</span>
+        <span className="text-muted-foreground"> sent </span>
+        <span className="font-semibold">{to}</span>
+        <span className="text-muted-foreground"> an offer</span>
+      </p>
+      <span className="flex shrink-0 items-center gap-1.5">
+        <StatusPill status={trade.status} />
+        <span className="text-[11px] text-muted-foreground">{new Date(trade.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}</span>
+      </span>
     </div>
   );
 }
