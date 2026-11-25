@@ -171,7 +171,7 @@ export class PlaySim {
       if (!p) return null;
       const e: Ent = {
         id: p.id, p, side, role, x, y, vx: 0, vy: 0, dir: side === "o" ? 0 : Math.PI, pose: "set",
-        top: 5.4 + (A(p, "spd", 65) - 60) * 0.1, accel: 15 + (A(p, "acc", 65) - 60) * 0.3,
+        top: 5.1 + (A(p, "spd", 65) - 60) * 0.115, accel: 15 + (A(p, "acc", 65) - 60) * 0.3,
         sx: x, sy: y, wp: 0, slow: 0, done: false, react: 0, stun: 0, shedAt: 0, immune: 0, readAt: 0, rest: 0,
       };
       this.ents.push(e);
@@ -252,14 +252,14 @@ export class PlaySim {
     if (this.o.play.kind === "run") {
       // Run blocking: the line is locked on at the snap; everyone else reads it a beat later.
       // Motion freezes the second level for a beat; a toss shows its hand right away.
-      const misdirection = this.mover && this.mover === this.runner ? 0.3 : this.o.play.run?.toss ? -0.12 : 0;
+      const misdirection = (this.mover && this.mover === this.runner ? 0.3 : this.o.play.run?.toss ? -0.12 : 0) + (this.o.play.run?.fake ?? 0);
       for (const e of this.ents) {
         if (e.side !== "d") continue;
         const b = e.mark ? this.byId.get(e.mark) : undefined;
         if (e.pose === "rush" && b) {
           e.blk = b.id;
           b.eng = e.id;
-          e.shedAt = clamp(1.9 + (A(b.p, "rbk") - A(e.p, "rsh")) * 0.035 + rng.normal() * 0.5 + ease * 0.4, 0.6, 4.5);
+          e.shedAt = clamp(1.9 + (A(b.p, "rbk") - A(e.p, "rsh")) * 0.055 + rng.normal() * 0.5 + ease * 0.4, 0.6, 4.5);
         } else if (e.pose !== "rush") e.readAt = clamp(0.42 - (A(e.p, "awr", 68) - 70) * 0.008 + misdirection + Math.abs(rng.normal()) * 0.15 + ease * 0.15, 0.2, 1.2);
       }
     }
@@ -286,6 +286,13 @@ export class PlaySim {
 
   snap() {
     this.rec("o", "snap");
+    if (this.phase === "motion") {
+      // A second tap snaps it right now: he takes off from wherever he is, already moving.
+      const m = this.mover as Ent;
+      m.sx = m.x;
+      m.sy = m.y;
+      return this.begin();
+    }
     if (this.phase !== "pre") return;
     if (this.mover) {
       // Motion first; the ball is snapped when he gets there.
@@ -346,7 +353,8 @@ export class PlaySim {
     if (!this.hasBall() || this.moveCd > 0) return false;
     this.jukeDir = dir < 0 ? -1 : 1;
     this.jukeT = 0.24;
-    this.moveCd = 1.1;
+    // Quick-twitch players can string moves together.
+    this.moveCd = clamp(1.15 - (A(this.carrier()?.p, "agi", 70) - 70) * 0.018, 0.6, 1.3);
     // Defenders closing in front of him can bite on it and lose a step.
     const c = this.carrier();
     if (c)
@@ -355,7 +363,7 @@ export class PlaySim {
         // Too far away to care, or already on him.
         const gap = dist(e.x, e.y, c.x, c.y);
         if (gap > 2.6 || gap < 1.15) continue;
-        const bite = clamp(0.1 + (A(c.p, "elu", 65) - (A(e.p, "tak", 68) + A(e.p, "pur", 68)) / 2) * 0.014 + (A(c.p, "agi", 70) - 75) * 0.006, 0.12, 0.85);
+        const bite = clamp(0.06 + (A(c.p, "elu", 65) - (A(e.p, "tak", 68) + A(e.p, "pur", 68)) / 2) * 0.022 + (A(c.p, "agi", 70) - 75) * 0.012, 0.03, 0.85);
         if (this.o.rng.next() < bite) {
           e.stun = 0.3;
           e.vx = -this.jukeDir * e.top * 0.6;
@@ -465,9 +473,11 @@ export class PlaySim {
       const dd = dist(f[0], f[1], x, y);
       if (dd < bd) [best, bd, at] = [r, dd, f];
     }
-    const reach = 3 + d * 0.09;
+    // A small pull toward the man he's throwing to (quarterbacks throw to people, not grass). Small enough that the
+    // ball still goes where you aimed, so the aim line never jumps.
+    const reach = 2.5 + d * 0.06;
     if (bd > reach) return { x, y, to: best, kind: k, on: false };
-    return { x: x + (at[0] - x) * 0.8, y: y + (at[1] - y) * 0.8, to: best, kind: k, on: true };
+    return { x: x + (at[0] - x) * 0.35, y: y + (at[1] - y) * 0.35, to: best, kind: k, on: true };
   }
 
   private ballSpeed(kind: ThrowKind) {
@@ -504,7 +514,7 @@ export class PlaySim {
     qb.pose = "throw";
     qb.dir = Math.atan2(tx - qb.x, ty - qb.y);
     // Defenders see it and break, each after his own reaction time.
-    for (const e of this.ents) if (e.side === "d" && e.pose !== "rush") e.react = clamp(0.36 - (Math.max(A(e.p, "zon"), A(e.p, "man")) - 70) * 0.006 + ease * 0.08, 0.12, 0.55);
+    for (const e of this.ents) if (e.side === "d" && e.pose !== "rush") e.react = clamp(0.36 - (Math.max(A(e.p, "zon"), A(e.p, "man")) - 75) * 0.011 + ease * 0.08, 0.1, 0.6);
     this.events.push(`throw:${kind}`);
     return true;
   }
@@ -618,10 +628,10 @@ export class PlaySim {
       const m = this.mover as Ent;
       const to = (this.motion as Motion).to;
       this.motionT += dt;
-      this.go(m, to[0], to[1], m.top * 0.8, dt);
+      this.go(m, to[0], to[1], m.top * 1.05, dt);
       m.pose = "run";
       // His man goes with him; a zone stays put. That's the tell.
-      for (const e of this.ents) if (e.side === "d" && e.man === m.id) this.go(e, clamp(m.x, 2, FIELD_W - 2), e.y, e.top * 0.72, dt);
+      for (const e of this.ents) if (e.side === "d" && e.man === m.id) this.go(e, clamp(m.x, 2, FIELD_W - 2), e.y, e.top * 0.95, dt);
       if (dist(m.x, m.y, to[0], to[1]) < 0.7 || this.motionT > 3.5) {
         // His route (or the handoff) starts from where he is now.
         m.sx = m.x;
@@ -756,7 +766,7 @@ export class PlaySim {
       if (carrier && this.t >= e.readAt) {
         // Pursue: aim a little ahead of him.
         const lead = clamp(dist(e.x, e.y, carrier.x, carrier.y) / 8, 0, 1.1);
-        this.go(e, carrier.x + carrier.vx * lead, carrier.y + carrier.vy * lead, e.top * (1.06 + (A(e.p, "pur", 70) - 70) * 0.003), dt);
+        this.go(e, carrier.x + carrier.vx * lead, carrier.y + carrier.vy * lead, e.top * (1.05 + (A(e.p, "pur", 70) - 75) * 0.006), dt);
         e.pose = "run";
         continue;
       }
@@ -790,7 +800,7 @@ export class PlaySim {
         const r = this.byId.get(e.man);
         if (r) {
           // Trail where he was a beat ago; better route runners gain a bigger beat.
-          const delay = clamp(0.085 + (A(r.p, "rte", 65) - A(e.p, "man", 65)) * 0.005 + (this.o.ease ?? 0) * 0.05, 0.03, 0.32) + (this.o.play.kind === "screen" && r.role === this.o.play.read ? 0.4 : 0); // a screen sells something else first
+          const delay = clamp(0.085 + (A(r.p, "rte", 65) - A(e.p, "man", 65)) * 0.009 + (this.o.ease ?? 0) * 0.05, 0.03, 0.32) + (this.o.play.kind === "screen" && r.role === this.o.play.read ? 0.4 : 0); // a screen sells something else first
           // Running with him deep, the defender is in phase: less of a trail.
           const h = this.hist.find((x) => x.t >= this.t - delay * (r.y > 12 ? 0.6 : 1))?.pos[r.id] ?? [r.x, r.y];
           // Off coverage keeps a cushion until the receiver eats it up; deep down the field he plays over the top.
@@ -889,10 +899,21 @@ export class PlaySim {
       const kind = this.o.play.kind === "run" || this.scramble ? ("run" as const) : ("pass" as const);
       this.moveCd = Math.max(0, this.moveCd - dt);
       if (run && this.ball.held === qb.id) {
-        // Before the exchange: to the mesh point, then the ball is his.
+        // Before the exchange: (a wait on a draw, a false step on a counter,) to the mesh point, then the ball is his.
+        const wait = run.delay ?? 0;
+        if (this.t < wait) {
+          carrier.pose = "set";
+          return;
+        }
+        if (run.via && !carrier.done) {
+          this.go(carrier, run.via[0], run.via[1], carrier.top * 0.9, dt);
+          if (dist(carrier.x, carrier.y, run.via[0], run.via[1]) < 0.6 || this.t > wait + 0.6) carrier.done = true;
+          carrier.pose = "run";
+          return;
+        }
         this.go(carrier, run.mesh[0], run.mesh[1], carrier.top * (this.mover === carrier ? 1 : 0.92), dt);
         carrier.pose = "run";
-        if ((run.toss && this.t > 0.3) || dist(carrier.x, carrier.y, run.mesh[0], run.mesh[1]) < 0.8 || this.t > 1.5) {
+        if ((run.toss && this.t > 0.3) || dist(carrier.x, carrier.y, run.mesh[0], run.mesh[1]) < 0.8 || this.t > wait + 1.6) {
           this.ball.held = carrier.id;
           this.runT = 0;
           this.events.push("handoff");
@@ -912,9 +933,9 @@ export class PlaySim {
         sp *= 0.55;
       }
       // A juke isn't free: he gives up a little speed coming out of it.
-      if (this.moveCd > 0.55 && this.truckT <= 0) sp *= 0.86;
+      if (this.jukeT > 0 && this.truckT <= 0) sp *= 0.86;
       // With the ball he cuts harder than he does running a route: agility is how sharp.
-      carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * (1.5 + (A(carrier.p, "agi", 70) - 70) * 0.02);
+      carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * clamp(1.25 + (A(carrier.p, "agi", 70) - 60) * 0.05, 1.1, 3.2);
       const diving = this.diveT > 0;
       if (diving) {
         // Laid out: straight ahead the way he was heading, a little faster than he runs.
@@ -929,7 +950,7 @@ export class PlaySim {
       else this.go(carrier, clamp(carrier.x + this.steer * 7, 1, FIELD_W - 1), carrier.y + 6 - Math.abs(this.steer) * 3.4, sp, dt);
       if (this.jukeT > 0) {
         this.jukeT -= dt;
-        const k = 0.8 + (A(carrier.p, "agi", 70) - 70) * 0.015;
+        const k = clamp(0.6 + (A(carrier.p, "agi", 70) - 70) * 0.03, 0.4, 1.5);
         carrier.x = clamp(carrier.x + this.jukeDir * carrier.top * k * dt, 0.3, FIELD_W - 0.3);
       }
       if (!diving) carrier.pose = "run";
@@ -953,9 +974,9 @@ export class PlaySim {
         if (dist(e.x, e.y, carrier.x, carrier.y) < (held ? 0.8 : 0.95)) {
           const elude = Math.max(A(carrier.p, "elu", 60), A(carrier.p, "pow", 60), A(carrier.p, "yac", 60));
           const slowed = 1 - clamp(Math.hypot(carrier.vx, carrier.vy) / carrier.top, 0, 1);
-          let p = 0.84 + slowed * 0.13 + (A(e.p, "tak", 68) - 72) * 0.008 - (elude - 72) * 0.007;
+          let p = 0.86 + slowed * 0.12 + (A(e.p, "tak", 68) - 74) * 0.013 - (elude - 80) * 0.012;
           // A juke works on the man in front of him; lowering the shoulder works on anyone he's running at.
-          if (this.truckT > 0) p -= 0.2 + (A(carrier.p, "pow", 65) - A(e.p, "tak", 68)) * 0.008;
+          if (this.truckT > 0) p -= 0.18 + (A(carrier.p, "pow", 65) - A(e.p, "tak", 68)) * 0.014;
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);
           if (this.o.rng.next() < p) {
             carrier.pose = "down";
@@ -1016,7 +1037,7 @@ export class PlaySim {
     if (dist(e.x, e.y, best.x, best.y) < 1.35) {
       best.blk = e.id;
       e.eng = best.id;
-      best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : 1.8) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.03 + this.o.rng.normal() * 0.35 + (this.o.ease ?? 0) * 0.3, 0.3, 3.5);
+      best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + (this.o.ease ?? 0) * 0.3, 0.3, 3.5);
       e.pose = "block";
       this.events.push("block");
     }
@@ -1049,7 +1070,9 @@ export class PlaySim {
     const reach = air.y1 < 0.5 ? 0.9 : air.y1 > 18 ? 2.3 : 1.7;
     if (d && dD < reach) {
       const cov = (A(d.p, "man", 65) + A(d.p, "zon", 65)) / 2;
-      p -= (reach - dD) * 0.27 + (air.y1 > 18 ? 0.1 : 0) + (cov - 75) * 0.006 - (A(r.p, "cit", 68) - 75) * 0.006;
+      // A contested ball: his coverage against the receiver's hands in traffic, and on a ball with air under it, who's taller.
+      const jump = air.kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012;
+      p -= (reach - dD) * 0.27 + (air.y1 > 18 ? 0.1 : 0) + (cov - 78) * 0.013 - (A(r.p, "cit", 68) - 78) * 0.015 - jump;
       // The defender got there first.
       if (dD < dR - 0.35 && rng.next() < clamp(0.07 + (A(d.p, "bsk", 62) - 70) * 0.005 - ease * 0.03, 0.02, 0.25)) return this.finish({ ...base, kind: "int", by: d.id, note: `Intercepted by ${d.p.n}` });
     }
@@ -1117,8 +1140,15 @@ export class PlaySim {
  */
 export function slingshot(dragX: number, dragY: number, fullPull: number): { dx: number; dy: number; power: number } | null {
   const len = Math.hypot(dragX, dragY);
-  if (len < 14 || dragY < -len * BACKWARD) return null;
-  return { dx: -dragX / len, dy: dragY / len, power: Math.min(1, len / fullPull) };
+  if (len < 14 || isRunDrag(dragX, dragY)) return null;
+  let dx = -dragX / len;
+  let dy = dragY / len;
+  if (dy < -BACKWARD) {
+    // Pointing a bit too far back: it's held at the limit instead of disappearing, so the aim never flickers.
+    dy = -BACKWARD;
+    dx = Math.sign(dx || 1) * Math.sqrt(1 - BACKWARD * BACKWARD);
+  }
+  return { dx, dy, power: Math.min(1, len / fullPull) };
 }
 /** How far behind sideways a throw may point (sine of the angle: 0.35 ≈ 20°). */
 const BACKWARD = 0.35;

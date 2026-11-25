@@ -1,19 +1,14 @@
 /**
- * Jump In — choosing the play before the snap: Pass / Run / Screen, the play,
- * a motion to add, and (after tapping a player on the field) a hot route for
- * him. Shared by the practice field and real games.
- *
- * Everything fits the panel with nothing cut off and nothing to scroll: plays
- * and hot routes are grids, and motion is one button that cycles.
+ * Jump In — the call sheet. Six sections (short, medium and deep passes,
+ * screens, inside and outside runs), each with its plays as cards with a
+ * chalkboard diagram. After tapping a player on the field the cards become hot
+ * routes for him. Motion is one button that cycles. Shared by the practice
+ * field and real games; everything fits the panel with nothing cut off and
+ * nothing to scroll.
  */
 import type { ReactNode } from "react";
-import { HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Motion, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
-
-export const GROUPS = [
-  { k: "pass", label: "Pass", plays: PASS_PLAYS },
-  { k: "run", label: "Run", plays: RUN_PLAYS },
-  { k: "screen", label: "Screen", plays: SCREEN_PLAYS },
-] as const;
+import { ALL_PLAYS, CATS, HOT_ROUTES, MOTIONS, type Cat, type Motion, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
+import { PlayDiagram } from "./hud";
 
 export type Hot = Partial<Record<Slot, Route | null>>;
 
@@ -23,15 +18,17 @@ export interface Call {
   motion: string;
   hot: Hot;
 }
-export const firstCall = (): Call => ({ play: PASS_PLAYS[0] as Play, motion: "none", hot: {} });
+export const firstCall = (): Call => ({ play: ALL_PLAYS[0] as Play, motion: "none", hot: {} });
 export const motionOf = (c: Call): Motion | null => MOTIONS.find((m) => m.id === c.motion)?.motion ?? null;
+const playsIn = (cat: Cat) => ALL_PLAYS.filter((p) => p.cat === cat);
+const SHORT: Record<Cat, string> = { short: "Short", medium: "Medium", deep: "Deep", screen: "Screen", inside: "Inside", outside: "Outside" };
 
-/** A button that steps through a short list of choices (label on top, the choice under it). */
-export function CycleButton({ label, value, onNext, disabled }: { label: string; value: string; onNext: () => void; disabled?: boolean }) {
+/** A button with a small label on top and what it does (or its current choice) under it. */
+export function CycleButton({ label, value, onNext, disabled, primary }: { label: string; value: string; onNext: () => void; disabled?: boolean; primary?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onNext} className="flex h-10 min-w-0 flex-col items-center justify-center rounded-xl border border-border bg-surface px-1 leading-none disabled:opacity-60">
-      <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
-      <span className="mt-0.5 w-full truncate text-center text-xs font-semibold">{value}</span>
+    <button type="button" disabled={disabled} onClick={onNext} className={`flex h-11 min-w-0 flex-col items-center justify-center rounded-xl px-1 leading-none disabled:opacity-60 ${primary ? "bg-primary text-primary-foreground" : "border border-border bg-surface"}`}>
+      <span className={`text-[9px] font-bold uppercase tracking-wider ${primary ? "opacity-80" : "text-muted-foreground"}`}>{label}</span>
+      <span className="mt-1 w-full truncate text-center text-[13px] font-semibold">{value}</span>
     </button>
   );
 }
@@ -43,6 +40,7 @@ export function PlayPicker({
   pickedName,
   clearPicked,
   extra,
+  compact,
 }: {
   call: Call;
   setCall: (c: Call) => void;
@@ -52,27 +50,38 @@ export function PlayPicker({
   clearPicked: () => void;
   /** Buttons that share the last row with Motion (defense choice in practice, sim buttons in a game). */
   extra: ReactNode;
+  /** Short phones: smaller cards. */
+  compact?: boolean;
 }) {
   const { play } = call;
   const canChange = play.kind !== "run";
-  const plays = GROUPS.find((g) => g.k === play.kind)?.plays ?? PASS_PLAYS;
+  const plays = playsIn(play.cat);
   const motions = MOTIONS.filter((m) => !m.motion || !(play.run && play.run.carrier === m.motion.slot));
   const nextMotion = () => {
     const i = motions.findIndex((m) => m.id === call.motion);
     setCall({ ...call, motion: (motions[(i + 1) % motions.length] ?? motions[0])?.id ?? "none" });
   };
-  const cell = (on: boolean) => `h-[34px] min-w-0 rounded-lg px-1 text-[13px] font-semibold leading-none ${on ? "bg-secondary text-secondary-foreground ring-1 ring-primary" : "border border-border bg-surface"}`;
+  const cardH = compact ? 46 : 60;
+  const gridH = cardH * 2 + 6;
   return (
     <div className="flex h-full flex-col justify-center gap-1.5">
-      <div className="grid grid-cols-3 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
-        {GROUPS.map((g) => (
-          <button key={g.k} type="button" onClick={() => setCall({ play: g.plays[0] as Play, motion: "none", hot: {} })} className={`h-8 rounded-lg text-xs font-semibold ${play.kind === g.k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-            {g.label}
+      <div className="grid grid-cols-6 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
+        {CATS.map((c) => (
+          <button
+            key={c.k}
+            type="button"
+            onClick={() => {
+              clearPicked();
+              setCall({ play: playsIn(c.k)[0] as Play, motion: "none", hot: {} });
+            }}
+            className={`h-8 rounded-lg text-[11px] font-bold ${play.cat === c.k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+          >
+            {SHORT[c.k]}
           </button>
         ))}
       </div>
       {picked && canChange ? (
-        <div className="grid h-[74px] grid-cols-4 content-start gap-1.5">
+        <div className="grid grid-cols-4 content-start gap-1.5" style={{ height: gridH }}>
           {HOT_ROUTES.map((h) => (
             <button
               key={h.id}
@@ -81,31 +90,38 @@ export function PlayPicker({
                 setCall({ ...call, hot: { ...call.hot, [picked]: h.route } });
                 clearPicked();
               }}
-              className={cell(false)}
+              className="rounded-xl border border-border bg-surface text-sm font-semibold"
+              style={{ height: cardH }}
             >
               {h.name}
             </button>
           ))}
         </div>
       ) : (
-        <div className="grid h-[74px] grid-cols-3 content-start gap-1.5">
-          {plays.map((p) => (
-            <button key={p.id} type="button" onClick={() => setCall({ play: p, motion: "none", hot: {} })} className={cell(play.id === p.id)}>
-              {p.name}
-            </button>
-          ))}
+        <div className="grid grid-cols-3 content-start gap-1.5" style={{ height: gridH }}>
+          {plays.map((p) => {
+            const on = play.id === p.id;
+            return (
+              <button key={p.id} type="button" onClick={() => setCall({ play: p, motion: "none", hot: {} })} className={`flex min-w-0 flex-col items-center justify-between overflow-hidden rounded-xl px-1 pb-1 pt-0.5 ${on ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`} style={{ height: cardH }}>
+                <PlayDiagram play={p} className="min-h-0 w-full flex-1" />
+                <span className="w-full text-center text-[11px] font-bold leading-none">{p.name}</span>
+              </button>
+            );
+          })}
         </div>
       )}
       <p className="h-8 text-[11px] leading-4 text-muted-foreground">
         {picked && canChange ? (
           <>
-            Pick a route for {pickedName ?? "him"}.{" "}
+            Pick a route for <span className="font-semibold text-foreground">{pickedName ?? "him"}</span>.{" "}
             <button type="button" onClick={clearPicked} className="font-semibold text-foreground underline">
               Never mind
             </button>
           </>
         ) : (
-          play.note
+          <>
+            <span className="font-semibold text-foreground">{play.name}.</span> {play.note}
+          </>
         )}
       </p>
       <div className="grid auto-cols-fr grid-flow-col gap-1.5">
@@ -115,3 +131,6 @@ export function PlayPicker({
     </div>
   );
 }
+
+/** Height the call sheet needs. */
+export const sheetHeight = (compact: boolean) => 32 + 4 + (compact ? 46 : 60) * 2 + 6 + 32 + 44 + 18 + 8;

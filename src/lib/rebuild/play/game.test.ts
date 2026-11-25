@@ -7,7 +7,7 @@ import { answerCall, completeCall, finishCall, startCall, userGameNow } from "..
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { depthOf, newSave, rosterOf, type RebuildSave } from "../season";
 import { encodePlayed, parsePlayed, type DefPlay } from "../sim";
-import { PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type DefLook } from "./design";
+import { ALL_PLAYS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type DefLook } from "./design";
 import { botStep, PlaySim } from "./sim";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
@@ -71,7 +71,7 @@ describe("Jump In: a real game played down by down", () => {
     expect(sum("pa")).toBeGreaterThan(15);
     expect(sum("ra")).toBeGreaterThan(8);
     // Every down the user played is in the play list with its Jump In play id.
-    const played = (res.plays ?? []).filter((p) => p.o === side && ["run", "pass", "inc", "int", "sack", "safety"].includes(p.k) && p.pid && ["iz", "toss", "jet", "rbscreen", "bubble", "slants", "mesh", "verts", "curls", "smash"].includes(p.pid));
+    const played = (res.plays ?? []).filter((p) => p.o === side && ["run", "pass", "inc", "int", "sack", "safety"].includes(p.k) && p.pid && ALL_PLAYS.some((x) => x.id === p.pid));
     expect(played.length).toBe(snaps);
     // Touchdowns on the field are touchdowns on the scoreboard.
     const tds = (res.plays ?? []).filter((p) => p.o === side && p.td).length;

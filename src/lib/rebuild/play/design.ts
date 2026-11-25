@@ -32,6 +32,12 @@ export interface RunDesign {
   aim: [number, number];
   /** Pitched right away instead of handed off. */
   toss?: boolean;
+  /** Seconds the back waits before going for the ball (a draw: it looks like a pass first). */
+  delay?: number;
+  /** A first step somewhere else before the handoff (a counter). */
+  via?: [number, number];
+  /** How much longer the second level takes to read it, in seconds (misdirection). */
+  fake?: number;
 }
 
 /** A screen: linemen let the rush through and get out in front of the catch. */
@@ -51,11 +57,24 @@ export interface Motion {
   to: [number, number];
 }
 
+export type Cat = "short" | "medium" | "deep" | "screen" | "inside" | "outside";
+/** The call sheet's sections, in order. */
+export const CATS: { k: Cat; label: string; hint: string }[] = [
+  { k: "short", label: "Short", hint: "Quick throws, under 8 yards" },
+  { k: "medium", label: "Medium", hint: "10 to 18 yards downfield" },
+  { k: "deep", label: "Deep", hint: "Shots, 20 yards and more" },
+  { k: "screen", label: "Screen", hint: "Throws behind the line with blockers" },
+  { k: "inside", label: "Inside run", hint: "Between the tackles" },
+  { k: "outside", label: "Outside run", hint: "To the edge" },
+];
+
 export interface Play {
   id: string;
   name: string;
   note: string;
   kind: "pass" | "run" | "screen";
+  /** Section of the call sheet. */
+  cat: Cat;
   /** First read (pass plays and screens). */
   read?: Slot;
   /** Players without a route block. */
@@ -84,6 +103,7 @@ export const PASS_PLAYS: Play[] = [
   {
     id: "slants",
     kind: "pass",
+    cat: "short",
     name: "Slants",
     note: "Quick in-breakers. Beats the blitz and off coverage.",
     read: "WR1",
@@ -92,6 +112,7 @@ export const PASS_PLAYS: Play[] = [
   {
     id: "mesh",
     kind: "pass",
+    cat: "short",
     name: "Mesh",
     note: "Two crossers rub off each other. Great against man.",
     read: "WR2",
@@ -100,6 +121,7 @@ export const PASS_PLAYS: Play[] = [
   {
     id: "verts",
     kind: "pass",
+    cat: "deep",
     name: "Verticals",
     note: "Everybody deep. Find the one they can't cover.",
     read: "SLOT",
@@ -108,6 +130,7 @@ export const PASS_PLAYS: Play[] = [
   {
     id: "curls",
     kind: "pass",
+    cat: "medium",
     name: "Curl-Flat",
     note: "Receivers stop at 12 and turn. Beats soft zones.",
     read: "WR1",
@@ -116,23 +139,102 @@ export const PASS_PLAYS: Play[] = [
   {
     id: "smash",
     kind: "pass",
+    cat: "medium",
     name: "Smash",
     note: "Corner route over a hitch. Makes the corner choose.",
     read: "SLOT",
     routes: { WR1: r("Hitch", "sit", [0, 6], [0.5, 5]), WR2: r("Hitch", "sit", [0, 6], [0.5, 5]), SLOT: r("Corner", "go", [0, 10], [-7, 20]), TE: r("Dig", "go", [0, 10], [-12, 11]), RB: r("Check", "sit", [-3, 3]) },
   },
+  {
+    id: "stick",
+    kind: "pass",
+    cat: "short",
+    name: "Stick",
+    note: "Tight end sits at 5, the slot runs to the flat. Take what's open.",
+    read: "TE",
+    routes: { TE: r("Stick", "sit", [0, 5.5]), SLOT: r("Flat", "go", [-3, 2], [-7, 3]), WR2: r("Go", "go", [0, 40]), WR1: r("Slant", "go", [0, 3], [9, 10]), RB: r("Swing", "go", [4, 0], [9, 2]) },
+  },
+  {
+    id: "drive",
+    kind: "pass",
+    cat: "short",
+    name: "Drive",
+    note: "A shallow crosser under a dig. Hit the drag on the run.",
+    read: "WR1",
+    routes: { WR1: r("Drag", "go", [2, 2], [22, 4]), TE: r("Dig", "go", [0, 10], [12, 10.5]), SLOT: r("Corner", "go", [0, 10], [-6, 19]), WR2: r("Go", "go", [0, 40]), RB: r("Check", "sit", [-3, 3]) },
+  },
+  {
+    id: "dagger",
+    kind: "pass",
+    cat: "medium",
+    name: "Dagger",
+    note: "The seam clears out the safety, the dig comes in behind it.",
+    read: "WR2",
+    routes: { WR2: r("Dig", "go", [0, 13], [14, 14]), SLOT: r("Seam", "go", [1, 40]), WR1: r("Drag", "go", [2, 2], [20, 4]), TE: r("Flat", "go", [-3, 2], [-8, 3]), RB: r("Check", "sit", [3, 3]) },
+  },
+  {
+    id: "flood",
+    kind: "pass",
+    cat: "medium",
+    name: "Flood",
+    note: "Three levels to the right: deep, the out at 12, the flat.",
+    read: "SLOT",
+    routes: { SLOT: r("Out", "go", [0, 12], [-7, 12.5]), WR2: r("Go", "go", [0, 40]), TE: r("Flat", "go", [-3, 2], [-9, 3]), WR1: r("Post", "go", [0, 12], [8, 26]), RB: r("Check", "sit", [3, 3]) },
+  },
+  {
+    id: "ycross",
+    kind: "pass",
+    cat: "medium",
+    name: "Y-Cross",
+    note: "The tight end crosses the whole field at 15. Beats man.",
+    read: "TE",
+    routes: { TE: r("Cross", "go", [0, 7], [20, 16]), WR1: r("Go", "go", [0, 40]), WR2: r("Curl", "sit", [0, 13], [1.5, 11.5]), SLOT: r("Flat", "go", [-3, 2], [-7, 3]), RB: r("Swing", "go", [4, 0], [9, 2]) },
+  },
+  {
+    id: "mills",
+    kind: "pass",
+    cat: "deep",
+    name: "Mills",
+    note: "Two posts over a dig. If the safety jumps the dig, throw the post.",
+    read: "WR1",
+    routes: { WR1: r("Post", "go", [0, 14], [10, 32]), WR2: r("Post", "go", [0, 14], [10, 32]), SLOT: r("Dig", "go", [0, 12], [14, 12.5]), TE: r("Sit", "sit", [0, 5]), RB: r("Check", "sit", [3, 3]) },
+  },
+  {
+    id: "shot",
+    kind: "pass",
+    cat: "deep",
+    name: "Max Shot",
+    note: "Seven stay in to block. Three go deep. Give it time.",
+    read: "WR1",
+    routes: { WR1: r("Deep over", "go", [0, 10], [24, 26]), WR2: r("Go", "go", [0, 40]), SLOT: r("Post", "go", [0, 12], [8, 30]) },
+  },
+  {
+    id: "wheel",
+    kind: "pass",
+    cat: "deep",
+    name: "Post-Wheel",
+    note: "The post pulls the corner inside, the back wheels up the sideline.",
+    read: "RB",
+    routes: { RB: r("Wheel", "go", [9, -0.5], [15, 4], [16, 34]), WR1: r("Post", "go", [0, 10], [9, 28]), WR2: r("Go", "go", [0, 40]), SLOT: r("In", "go", [0, 10], [12, 10.5]), TE: r("Flat", "go", [-3, 2], [-8, 3]) },
+  },
 ];
 
 export const RUN_PLAYS: Play[] = [
-  { id: "iz", kind: "run", name: "Inside Zone", note: "Downhill behind the guards. Find the crease and go.", routes: {}, run: { carrier: "RB", mesh: [21.2, -4.4], aim: [19.5, 1.5] } },
-  { id: "toss", kind: "run", name: "Toss Sweep", note: "Pitch to the right edge. Turn the corner.", routes: {}, run: { carrier: "RB", mesh: [23.6, -4.8], aim: [33.5, 0.5], toss: true } },
-  { id: "jet", kind: "run", name: "Jet Sweep", note: "Receiver motions in and takes it around the right end.", routes: {}, motion: { slot: "WR1", to: [14.5, -4] }, run: { carrier: "WR1", mesh: [19.4, -4.2], aim: [33.5, 1] } },
+  { id: "iz", kind: "run", cat: "inside", name: "Inside Zone", note: "Downhill behind the guards. Find the crease and go.", routes: {}, run: { carrier: "RB", mesh: [21.2, -4.4], aim: [19.5, 1.5] } },
+  { id: "dive", kind: "run", cat: "inside", name: "Dive", note: "Straight ahead, right now. Short yardage.", routes: {}, run: { carrier: "RB", mesh: [21.8, -3.6], aim: [21.4, 1.5] } },
+  { id: "power", kind: "run", cat: "inside", name: "Power", note: "Off the right tackle, behind the tight end.", routes: {}, run: { carrier: "RB", mesh: [22.2, -4.3], aim: [24.3, 1.5] } },
+  { id: "draw", kind: "run", cat: "inside", name: "Draw", note: "Looks like a pass. The rush comes up the field and he slips under it.", routes: {}, run: { carrier: "RB", mesh: [21.4, -4.6], aim: [20, 1.5], delay: 0.3, fake: 0.95 } },
+  { id: "toss", kind: "run", cat: "outside", name: "Toss Sweep", note: "Pitch to the right edge. Turn the corner.", routes: {}, run: { carrier: "RB", mesh: [23.6, -4.8], aim: [33.5, 0.5], toss: true } },
+  { id: "stretch", kind: "run", cat: "outside", name: "Stretch", note: "Run wide right with the line, then cut it up when a lane opens.", routes: {}, run: { carrier: "RB", mesh: [22.8, -4.2], aim: [29.5, 0.8] } },
+  { id: "counter", kind: "run", cat: "outside", name: "Counter", note: "One step left, then back to the right. Freezes the linebackers.", routes: {}, run: { carrier: "RB", via: [21.4, -5], mesh: [22.6, -4.3], aim: [31, 0.8], fake: 0.6 } },
+  { id: "jet", kind: "run", cat: "outside", name: "Jet Sweep", note: "Receiver motions in and takes it around the right end.", routes: {}, motion: { slot: "WR1", to: [14.5, -4] }, run: { carrier: "WR1", mesh: [19.4, -4.2], aim: [33.5, 1] } },
 ];
 
 export const SCREEN_PLAYS: Play[] = [
   {
     id: "rbscreen",
     kind: "screen",
+    cat: "screen",
     name: "RB Screen",
     note: "Let the rush come, dump it to the back behind three linemen.",
     read: "RB",
@@ -142,20 +244,42 @@ export const SCREEN_PLAYS: Play[] = [
   {
     id: "bubble",
     kind: "screen",
+    cat: "screen",
     name: "Bubble Screen",
     note: "Quick throw to the slot behind two blockers.",
     read: "SLOT",
     routes: { SLOT: r("Bubble", "sit", [-3, -1.3]), WR1: r("Slant", "go", [0, 3], [9, 10]), RB: r("Swing", "go", [4, 0], [9, 2]) },
+  },
+  {
+    id: "tunnel",
+    kind: "screen",
+    cat: "screen",
+    name: "Tunnel Screen",
+    note: "The outside receiver comes back inside behind two linemen.",
+    read: "WR1",
+    routes: { WR1: r("Tunnel", "sit", [4.5, -1.2]), WR2: r("Go", "go", [0, 40]), SLOT: r("Go", "go", [0, 40]) },
+    screen: { release: 0.45, linemen: [0, 1], spot: [10.5, -0.5] },
+  },
+  {
+    id: "tescreen",
+    kind: "screen",
+    cat: "screen",
+    name: "TE Screen",
+    note: "The tight end blocks, then slips out to the right with a convoy.",
+    read: "TE",
+    routes: { TE: r("Slip", "sit", [0, 0.3], [-3.5, -1.6]), WR1: r("Go", "go", [0, 40]), RB: r("Swing", "go", [4, 0], [9, 2]) },
+    screen: { release: 0.6, linemen: [3, 4], spot: [27.5, -1] },
   },
 ];
 
 /** Motions you can add to a play before the snap. */
 export const MOTIONS: { id: string; name: string; motion: Motion | null }[] = [
   { id: "none", name: "None", motion: null },
-  { id: "slot", name: "Slot across", motion: { slot: "SLOT", to: [9, -1.2] } },
-  { id: "rb", name: "Back wide", motion: { slot: "RB", to: [8.5, -1.2] } },
+  { id: "slotin", name: "Slot in tight", motion: { slot: "SLOT", to: [27.2, -1.2] } },
+  { id: "slot", name: "Slot across", motion: { slot: "SLOT", to: [13.5, -1.4] } },
+  { id: "rb", name: "Back wide", motion: { slot: "RB", to: [31.5, -1.6] } },
   { id: "te", name: "TE across", motion: { slot: "TE", to: [14.8, -0.6] } },
-  { id: "wr", name: "WR in tight", motion: { slot: "WR2", to: [28, -1.2] } },
+  { id: "wr", name: "WR in tight", motion: { slot: "WR2", to: [29.5, -1.2] } },
 ];
 
 /** Routes you can give a player before the snap (null = stay in and block). */

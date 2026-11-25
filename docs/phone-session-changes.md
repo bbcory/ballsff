@@ -2450,3 +2450,16 @@ Cory: pull-to-throw "still doesn't work, now you have to pull from the receivers
 - Pre-snap panel rebuilt so nothing is cut off and nothing scrolls sideways: Pass / Run / Screen across the top, plays in a grid, the play's note in full, hot routes in a grid, and Motion and Defense (practice) or Sim play / Sim drive (game) as buttons that fit one row. Headers shortened so they never end in "…".
 - Checked on a small phone size (375×667): no cut-off text on the practice or game screens.
 - Not done yet: the same pass over the rest of Rebuild's screens.
+
+## Rebuild — Jump In: throw glitches, bigger playbook, new HUD and call sheet, ratings that show (Nov 25, 2026)
+Cory sent a screen recording: the aim line "sometimes spazzes and flips" and "it sometimes just throws for me"; the HUD, call sheet, score bug and down marker are "really ugly"; wants "a lot more plays" split into deep/medium/short passes, inside/outside runs and so on; motion is slow and leaves the player useless; agile backs and receivers should steer and juke better; ratings don't feel like they matter on either side of the ball.
+- Aim line: it now shows exactly where you're aiming and never jumps to a receiver. A pull that points a little too far back is held at the limit instead of vanishing and reappearing.
+- Accidental throws: three causes removed. A quick tap near a receiver no longer throws (only a real pull does). A touch the phone cancels no longer counts as a release. Nothing is thrown while you're dragging the quarterback forward.
+- Playbook: 25 plays in six sections. Short (Slants, Mesh, Stick, Drive), Medium (Curl-Flat, Smash, Dagger, Flood, Y-Cross), Deep (Verticals, Mills, Max Shot, Post-Wheel), Screen (RB, Bubble, Tunnel, TE), Inside run (Inside Zone, Dive, Power, Draw), Outside run (Toss Sweep, Stretch, Counter, Jet Sweep).
+- Call sheet: section tabs across the top, each play a card with a chalkboard drawing of it, the picked play's note in full, hot routes as a grid, Motion and the Sim buttons in one row.
+- Score bug: team blocks in team colors with the score, quarter and clock in the middle, a down-and-distance pill, the yard line, timeouts as bars.
+- Controls: bigger stick, a large round Lob/Bullet button, round Juke buttons with Truck above and Dive below.
+- Motion: full speed, new shorter motions (Slot in tight, Slot across, Back wide, TE across, WR in tight), and a second tap snaps the ball while he's still moving so he runs his route or blocks with a head start.
+- Ratings: faster players pull away more; agile carriers cut harder, juke farther and can juke again sooner; elusive ones make defenders miss more; jump-ball receivers (and taller ones) win more contested catches; better corners trail closer and break on the ball faster; better linemen hold blocks longer; better pursuit runs plays down faster. Each of these is now a test.
+- Scripted player over eleven games: about 33 points, 65% completions, 8.1 yards a throw, 5.0 a carry, 2.4 sacks, 1.4 interceptions.
+- Tests: play.test.ts 19, game.test.ts 3.

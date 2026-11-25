@@ -11,7 +11,6 @@
  * replayed. Leaving hands the rest to your coordinators.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
 import { askConfirm } from "@/components/confirm-host";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { lineupFrom } from "@/lib/rebuild/depth";
@@ -22,7 +21,8 @@ import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/li
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { CycleButton, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
+import { ScoreBug } from "./hud";
+import { CycleButton, firstCall, motionOf, PlayPicker, sheetHeight, type Call } from "./play-picker";
 import { bannerTone, headlineOf } from "./practice";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -143,29 +143,8 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const away = save.teams[g.a];
   const myScore = game.score[mySide];
   const theirs = game.score[mySide === 0 ? 1 : 0];
-  const header = (
-    <div className="flex items-center gap-2 border-b border-border px-3 pb-2 pt-[calc(0.5rem+var(--safe-top,0px))]">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2 font-display text-xl tabular-nums">
-          <span>
-            {away?.ab} {game.score[1]}
-          </span>
-          <span className="text-xs font-sans font-semibold text-muted-foreground">
-            {qText(game.q)} {clockText(Math.max(0, Math.round(game.clock)))}
-          </span>
-          <span>
-            {home?.ab} {game.score[0]}
-          </span>
-        </div>
-        <div className="text-[11px] text-muted-foreground">
-          {done ? "Final" : w ? `${ord(w.down)} & ${w.togo} · ${spot(w.yl)}${w.to != null ? ` · ${w.to} TO` : ""}` : (g.po ? ROUND_NAME[g.po] : weekLabel(g.week))}
-        </div>
-      </div>
-      <button type="button" onClick={() => void leave()} aria-label="Close" className="shrink-0 rounded-full bg-surface-2 p-1.5">
-        <X className="h-4 w-4" />
-      </button>
-    </div>
-  );
+  const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={() => void leave()} />;
+  const compact = typeof window !== "undefined" && window.innerHeight < 740;
 
   // ---- the game is over
   if (done) {
@@ -233,6 +212,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
         toGo={after ? 0 : (w?.togo ?? 0)}
         onPhase={setPhase}
         onResult={onResult}
+        panelH={sheetHeight(compact)}
         onPick={after || play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
           after ? (
@@ -274,10 +254,11 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
               picked={picked?.slot ?? null}
               pickedName={picked ? lastName(picked.name) : undefined}
               clearPicked={() => setPicked(null)}
+              compact={compact}
               extra={
                 <>
-                  <CycleButton label="Coordinator" value="Sim play" onNext={() => answer(null, null)} />
-                  <CycleButton label="Coordinator" value="Sim drive" onNext={() => answer(null, null, true)} />
+                  <CycleButton label="Sim" value="This play" onNext={() => answer(null, null)} />
+                  <CycleButton label="Sim" value="This drive" onNext={() => answer(null, null, true)} />
                 </>
               }
             />

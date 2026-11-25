@@ -5,7 +5,7 @@
  * save.
  */
 import { useMemo, useState } from "react";
-import { RotateCcw, X } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import { lineupFrom } from "@/lib/rebuild/depth";
 import { userGameNow } from "@/lib/rebuild/live";
@@ -14,7 +14,8 @@ import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { CycleButton, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
+import { PracticeBar } from "./hud";
+import { CycleButton, firstCall, motionOf, PlayPicker, sheetHeight, type Call } from "./play-picker";
 
 const START = 25;
 const LOOKS: (DefLook | "any")[] = ["any", ...DEF_LOOKS];
@@ -68,6 +69,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [result, setResult] = useState<{ r: PlayResult; who?: string | undefined } | null>(null);
   const [tally, setTally] = useState<Tally>(ZERO);
   const [n, setN] = useState(0);
+  const compact = typeof window !== "undefined" && window.innerHeight < 740;
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
   const { sim, shown } = useMemo(() => {
@@ -102,29 +104,18 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const r = result?.r;
   return (
     <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 pb-2 pt-[calc(0.5rem+var(--safe-top,0px))]">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-semibold">Jump In · Practice</div>
-          <div className="text-[11px] text-muted-foreground">
-            vs{" "}
-            <button type="button" className="font-semibold text-foreground underline" onClick={() => setFoe((f) => ((f + 1) % save.teams.length === save.team ? (f + 2) % save.teams.length : (f + 1) % save.teams.length))}>
-              {them?.ab}
-            </button>{" "}
-            · {spot(los)}
-          </div>
-        </div>
-        <div className="shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
-          <div className="font-semibold text-foreground">
-            {tally.cmp}/{tally.att} · {tally.yds} yds
-          </div>
-          <div>
-            {tally.car} run · {tally.ryd} yds · {tally.td} TD · {tally.int} INT
-          </div>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 rounded-full bg-surface-2 p-1.5">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <PracticeBar
+        me={me}
+        them={them}
+        yl={los}
+        onFoe={() => setFoe((f) => ((f + 1) % save.teams.length === save.team ? (f + 2) % save.teams.length : (f + 1) % save.teams.length))}
+        onClose={onClose}
+        line={
+          <>
+            {tally.cmp}/{tally.att} · {tally.yds} yds · {tally.car} run · {tally.ryd} yds · {tally.td} TD · {tally.int} INT
+          </>
+        }
+      />
 
       <PlayField
         sim={sim}
@@ -132,6 +123,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         toGo={10}
         onPhase={setPhase}
         onResult={finish}
+        panelH={sheetHeight(compact)}
         onPick={play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
           phase === "pre" ? (
@@ -171,6 +163,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               picked={picked?.slot ?? null}
               pickedName={picked ? lastName(picked.name) : undefined}
               clearPicked={() => setPicked(null)}
+              compact={compact}
               extra={<CycleButton label="Defense" value={look === "any" ? "Surprise me" : LOOK_SHORT[look]} onNext={() => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length] as DefLook | "any")} />}
             />
           )

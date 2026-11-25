@@ -3,12 +3,16 @@
  * the controls. Used by the practice field and by real games.
  *
  * Throwing is a slingshot: put a finger down anywhere on the field, pull back
- * and let go. The farther the pull, the farther the throw; hold the aim a
- * moment and it's more accurate. It's a lob unless Bullet is on (the button, or
- * a second finger on the field while aiming). A quick tap on a receiver still
- * throws straight to him. The stick (bottom left) moves the quarterback, and
- * steers whoever has the ball; with the ball, dragging on the field steers too,
- * a sideways flick is a juke and an upward flick lowers the shoulder.
+ * and let go. The throw goes opposite the pull; the farther the pull, the
+ * farther the throw; hold the aim a moment and it's more accurate. It's a lob
+ * unless Bullet is on (the button, or a second finger on the field while
+ * aiming). Dragging clearly up the field instead makes the quarterback run
+ * that way. A throw only ever leaves on a real release of a real pull: a tap,
+ * a cancelled touch or a dead-zone drag does nothing.
+ *
+ * The stick (bottom left) moves the quarterback and steers whoever has the
+ * ball; with the ball, dragging on the field steers too, a sideways flick is a
+ * juke, up lowers the shoulder, down dives.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -27,7 +31,6 @@ type Touch =
 
 /** Pixels of pull for a full-power throw. */
 const FULL_PULL = 150;
-export const PANEL_H = 190;
 
 export function PlayField({
   sim,
@@ -38,6 +41,7 @@ export function PlayField({
   onPick,
   top,
   panel,
+  panelH,
 }: {
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
@@ -52,6 +56,8 @@ export function PlayField({
   top?: ReactNode;
   /** Shown under the field before the snap and after the play. */
   panel: ReactNode;
+  /** Height of the area under the field (the same in every phase, so the field never resizes mid-play). */
+  panelH: number;
 }) {
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -128,9 +134,8 @@ export function PlayField({
     if (!sl) return null;
     const d = Math.max(3, sl.power * s.armRange);
     const [rawX, rawY] = [s.qb.x + sl.dx * d, s.qb.y + sl.dy * d];
-    // The quarterback puts it on a receiver who'll be near the spot.
-    const a = s.aimAt(rawX, rawY, bullet.current ? "bullet" : "lob");
-    return { x: a.x, y: a.y, on: a.on ? a.to.id : null, rawX, rawY };
+    // The line shows exactly where you're aiming (the quarterback's small nudge toward his man happens on release).
+    return { x: rawX, y: rawY, rawX, rawY };
   };
 
   // The loop: fixed 60 steps a second for the play, one drawing per frame.
@@ -185,7 +190,7 @@ export function PlayField({
         shake: fx.current.shake,
         toGo,
         fx: bits.current,
-        aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, on: aim.on, kind: bullet.current ? "bullet" : "lob", settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] } : undefined,
+        aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: bullet.current ? "bullet" : "lob", settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] } : undefined,
       });
     };
     raf = requestAnimationFrame(frame);
@@ -236,7 +241,8 @@ export function PlayField({
       const dx = px - t.x;
       const dy = py - t.y;
       const len = Math.hypot(dx, dy);
-      if (s.phase === "live" && isRunDrag(dx, dy)) {
+      // (Once he's running, he keeps running until the finger is clearly pulling back again.)
+      if (s.phase === "live" && (isRunDrag(dx, dy) || (t.running && len >= 14 && dy < -len * 0.25))) {
         const k = Math.min(1, len / 60) / len;
         s.moveQb(dx * k, -dy * k);
         t.running = true;
@@ -257,19 +263,8 @@ export function PlayField({
       if (t.running) s.moveQb(0, 0);
       if (s.phase !== "live") return;
       const aim = aimOf(s, { ...t, cx: px, cy: py });
-      if (aim) s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000);
-      else if (now - t.at < 400) {
-        // A plain tap on a receiver throws it to him.
-        const [wx, wy] = toWorld(view.current, t.x, t.y);
-        let best: string | null = null;
-        let bd = 4.2;
-        let depth = 0;
-        for (const r of s.targets) {
-          const d = Math.hypot(r.x - wx, r.y - wy);
-          if (d < bd) [best, bd, depth] = [r.id, d, Math.hypot(r.x - s.qb.x, r.y - s.qb.y)];
-        }
-        if (best) s.throwTo(best, 0, [0, 0], bullet.current ? "bullet" : depth > 18 ? "lob" : "touch");
-      }
+      // Only a real pull throws. Never a tap, never a drag that ended in the dead zone or while he was running.
+      if (aim && !t.running) s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000);
     } else {
       s.steerDir(0, 0);
       // Quick flicks: sideways = juke, up = lower the shoulder.
@@ -279,6 +274,15 @@ export function PlayField({
         else if (py - t.y > 38) s.dive();
       }
     }
+  };
+
+  /** The system took the touch away (a call, a gesture, a second finger on some phones): drop it, throw nothing. */
+  const onCancel = (e: PEvent) => {
+    const t = touch.current;
+    if (!t || t.id !== e.pointerId) return;
+    touch.current = null;
+    simRef.current?.moveQb(0, 0);
+    simRef.current?.steerDir(0, 0);
   };
 
   // ---- the stick
@@ -306,8 +310,8 @@ export function PlayField({
 
   const pad = (
     <div
-      className="relative h-[112px] w-[112px] shrink-0 rounded-full border border-border bg-surface-2"
-      style={{ touchAction: "none" }}
+      className="relative h-[124px] w-[124px] shrink-0 rounded-full border-2 border-border bg-surface"
+      style={{ touchAction: "none", boxShadow: "inset 0 0 22px rgba(0,0,0,0.45)" }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         padMove(e);
@@ -317,57 +321,65 @@ export function PlayField({
       onPointerCancel={padUp}
       aria-label="Move"
     >
-      <div className="pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full bg-primary shadow" style={{ transform: `translate(calc(-50% + ${stick[0] * 30}px), calc(-50% + ${stick[1] * 30}px))` }} />
-      <span className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-[10px] font-semibold text-muted-foreground">{phase === "run" ? "RUN" : "MOVE"}</span>
+      <div className="pointer-events-none absolute inset-3 rounded-full border border-border/60" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-14 w-14 rounded-full bg-primary shadow-lg" style={{ transform: `translate(calc(-50% + ${stick[0] * 32}px), calc(-50% + ${stick[1] * 32}px))` }} />
     </div>
   );
+  const round = "flex items-center justify-center rounded-full font-display leading-none active:scale-95";
 
   return (
     <>
       <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden">
-        <canvas ref={canvas} className="block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
+        <canvas ref={canvas} className="block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
         {top}
       </div>
       <div className="select-none border-t border-border bg-background px-3 pb-[calc(0.6rem+var(--safe-bottom,0px))] pt-2" style={{ touchAction: "none" }}>
         {phase === "live" ? (
-          <div className="flex items-center gap-3" style={{ height: PANEL_H }}>
-            {pad}
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <p className="text-[11px] leading-4 text-muted-foreground">Pull back on the field and let go to throw (any direction but backwards). Longer pull = farther. Drag forward and the quarterback runs.</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setBullet(!isBullet)} className={`h-12 rounded-xl text-sm font-semibold ${isBullet ? "bg-primary text-primary-foreground" : "border border-border bg-surface"}`}>
-                  {isBullet ? "Bullet" : "Lob"}
-                  <span className="block text-[10px] font-normal opacity-80">tap to switch</span>
+          <div className="flex items-center justify-between gap-3" style={{ height: panelH }}>
+            <div className="flex flex-col items-center gap-1.5">
+              {pad}
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Move</span>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
+              <span className="text-center text-[11px] leading-4 text-muted-foreground">Pull back on the field, let go to throw</span>
+              <div className="flex items-end gap-3">
+                <button type="button" onClick={() => simRef.current?.throwAway()} className={`${round} h-16 w-16 border-2 border-border bg-surface text-xs text-muted-foreground`}>
+                  THROW
+                  <br />
+                  AWAY
                 </button>
-                <button type="button" onClick={() => simRef.current?.throwAway()} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
-                  Throw away
+                <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[92px] w-[92px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : "border-2 border-primary bg-surface"}`}>
+                  <span className="text-xl">{isBullet ? "BULLET" : "LOB"}</span>
+                  <span className="mt-1 font-sans text-[9px] font-bold uppercase tracking-wider opacity-70">tap to switch</span>
                 </button>
               </div>
             </div>
           </div>
         ) : phase === "run" ? (
-          <div className="flex items-center gap-3" style={{ height: PANEL_H }}>
-            {pad}
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <p className="text-[11px] leading-4 text-muted-foreground">Stick or drag on the field to run. Flick sideways = juke, up = truck, down = dive (a quarterback slides).</p>
-              <div className="grid grid-cols-4 gap-1.5">
-                <button type="button" onClick={() => simRef.current?.juke(-1)} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold" aria-label="Juke left">
-                  <ChevronLeft className="h-4 w-4" />Juke
-                </button>
-                <button type="button" onClick={() => simRef.current?.truck()} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
-                  Truck
-                </button>
-                <button type="button" onClick={() => simRef.current?.dive()} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
-                  {simRef.current?.scramble ? "Slide" : "Dive"}
-                </button>
-                <button type="button" onClick={() => simRef.current?.juke(1)} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold" aria-label="Juke right">
-                  Juke<ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
+          <div className="flex items-center justify-between gap-3" style={{ height: panelH }}>
+            <div className="flex flex-col items-center gap-1.5">
+              {pad}
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Run</span>
+            </div>
+            <div className="grid grid-cols-3 grid-rows-3 place-items-center" style={{ width: 196, height: Math.min(panelH, 172) }}>
+              <button type="button" onClick={() => simRef.current?.truck()} className={`${round} col-start-2 row-start-1 h-14 w-14 border-2 border-border bg-surface text-xs`}>
+                TRUCK
+              </button>
+              <button type="button" onClick={() => simRef.current?.juke(-1)} className={`${round} col-start-1 row-start-2 h-16 w-16 bg-primary text-primary-foreground`} aria-label="Juke left">
+                <ChevronLeft className="h-4 w-4" />
+                <span className="text-sm">JUKE</span>
+              </button>
+              <button type="button" onClick={() => simRef.current?.juke(1)} className={`${round} col-start-3 row-start-2 h-16 w-16 bg-primary text-primary-foreground`} aria-label="Juke right">
+                <span className="text-sm">JUKE</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => simRef.current?.dive()} className={`${round} col-start-2 row-start-3 h-14 w-14 border-2 border-border bg-surface text-xs`}>
+                {simRef.current?.scramble ? "SLIDE" : "DIVE"}
+              </button>
             </div>
           </div>
         ) : (
-          <div style={{ height: PANEL_H }}>{panel}</div>
+          <div style={{ height: panelH }}>{panel}</div>
         )}
       </div>
     </>

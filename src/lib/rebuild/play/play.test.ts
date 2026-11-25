@@ -6,7 +6,7 @@ import { autoDepth, lineupFrom, type Lineup } from "../depth";
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
-import { ALL_PLAYS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
+import { ALL_PLAYS, CATS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
 import { botStep, isRunDrag, PlaySim, replayDown, runBot, slingshot, type PlayResult } from "./sim";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
@@ -37,14 +37,15 @@ describe("Jump In: one down of passing", () => {
     expect(runBot(o())).toEqual(runBot(o()));
   });
 
-  it("every play lines up 11 on 11 inside the field; pass plays have five targets", () => {
+  it("every play lines up 11 on 11 inside the field and sits in a section of the call sheet", () => {
     for (const play of ALL_PLAYS)
       for (const look of DEF_LOOKS) {
         const sim = new PlaySim({ off: L(3), def: L(9), play, look, los: 25, rng: makeRng(1) });
         expect(sim.ents.filter((e) => e.side === "o")).toHaveLength(11);
         expect(sim.ents.filter((e) => e.side === "d")).toHaveLength(11);
         expect(sim.skill).toHaveLength(5);
-        expect(sim.targets).toHaveLength(play.kind === "pass" ? 5 : Object.keys(play.routes).length);
+        expect(sim.targets).toHaveLength(Object.keys(play.routes).length);
+        expect(CATS.some((c) => c.k === play.cat)).toBe(true);
         if (play.kind === "run") expect(sim.runPath().length).toBeGreaterThan(2);
         for (const e of sim.ents) expect(e.x > 0 && e.x < FIELD_W).toBe(true);
         for (const r of sim.targets) expect(sim.routePath(r).length).toBeGreaterThan(1);
@@ -310,11 +311,14 @@ describe("Jump In: one down of passing", () => {
     // Clearly backwards is not a throw; straight up the field runs the quarterback instead.
     expect(slingshot(0, -100, 150)).toBeNull();
     expect(slingshot(60, -80, 150)).toBeNull();
+    // A pull that points a little too far back is held at the limit (the aim never flickers off and on).
+    const held = slingshot(80, -40, 150)!;
+    expect(held.dy).toBeCloseTo(-0.35);
+    expect(held.dx).toBeLessThan(0);
     expect(isRunDrag(0, -100)).toBe(true);
     expect(isRunDrag(100, 0)).toBe(false);
     expect(isRunDrag(0, 100)).toBe(false);
     expect(isRunDrag(80, -40)).toBe(false);
-    expect(slingshot(80, -40, 150)).toBeNull(); // in between: neither, so a sloppy pull never moves the quarterback
     expect(slingshot(0, 8, 150)).toBeNull(); // a tap
   });
 
@@ -334,6 +338,44 @@ describe("Jump In: one down of passing", () => {
         }
       }
   });
+
+  it("ratings decide matchups: agile backs gain more, a great jump-ball receiver wins more contested deep balls, a great edge gets home sooner", () => {
+    const iz = RUN_PLAYS[0]!;
+    const agile = (to: number) => avg(downs(iz, 4, (l) => tweak(l, (x) => [x.RB[0]], ["agi", "elu"], to)));
+    expect(agile(97)).toBeGreaterThan(agile(60) + 0.5);
+    const verts = PASS_PLAYS[2]!;
+    const jump = (to: number) => {
+      const rs = downs(verts, 4, (l) => tweak(l, (x) => [...x.WR, ...x.TE], ["cit", "cth"], to));
+      return rs.filter((r) => r.kind === "pass").length / rs.length;
+    };
+    expect(jump(97)).toBeGreaterThan(jump(60) + 0.04);
+    const rush = (to: number) => {
+      // How many quarterbacks are already down 3.2 seconds after the snap if nobody throws.
+      let sacked = 0;
+      for (let k = 0; k < 48; k++) {
+        const sim = new PlaySim({ off: L(k % 32), def: tweak(L((k + 7) % 32), (x) => [...x.EDGE, ...x.IDL], ["prp", "prf"], to), play: verts, look: "zone", los: 30, rng: makeRng(300 + k) });
+        sim.snap();
+        for (let i = 0; i < 192 && !sim.result; i++) sim.step();
+        if (sim.result?.kind === "sack") sacked++;
+      }
+      return sacked / 48;
+    };
+    expect(rush(97)).toBeGreaterThan(rush(55) + 0.2);
+    const burn = (to: number) => {
+      // How far the outside receiver gets from his man on a go route after 2.5 seconds.
+      let sum = 0;
+      for (let k = 0; k < 16; k++) {
+        const sim = new PlaySim({ off: tweak(L(k * 2), (x) => [x.WR[0]], ["spd", "acc"], to), def: L((k * 2 + 7) % 32), play: verts, look: "man", los: 30, rng: makeRng(60 + k), ease: 4 });
+        sim.snap();
+        for (let i = 0; i < 150; i++) sim.step();
+        const wr = sim.targets.find((e) => e.role === "WR1")!;
+        const cb = sim.ents.find((e) => e.role === "CB1")!;
+        sum += wr.y - cb.y;
+      }
+      return sum / 16;
+    };
+    expect(burn(97)).toBeGreaterThan(burn(75) + 1);
+  }, 90_000);
 
   it("a throw can't happen before the snap or after the play is over, and a sack ends it", () => {
     const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, look: "blitz", los: 30, rng: makeRng(3) });
