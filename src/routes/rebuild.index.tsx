@@ -64,7 +64,7 @@ function SaveCard({ meta, onDeleted }: { meta: SaveMeta; onDeleted: () => void }
   return (
     <div className="flex items-stretch overflow-hidden rounded-2xl border border-border bg-surface">
       <span className="w-1.5 shrink-0" style={{ background: meta.color }} />
-      <button type="button" onClick={() => void navigate({ to: "/rebuild/$slot", params: { slot: String(meta.slot) } })} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left active:bg-surface-2">
+      <button type="button" onClick={() => void navigate({ to: "/rebuild/$slot", params: { slot: String(meta.slot) }, search: { tab: "hub" } })} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left active:bg-surface-2">
         <div className="min-w-0 flex-1">
           <div className="truncate font-display text-lg leading-tight">{meta.teamName}</div>
           <div className="text-xs text-muted-foreground">
@@ -165,7 +165,7 @@ function TeamSelect({ slot, at, onBack }: { slot: number; at: "today" | "offseas
         beginOffseason(save);
       }
       await writeSave(save, recordOf(save));
-      void navigate({ to: "/rebuild/$slot", params: { slot: String(slot) } });
+      void navigate({ to: "/rebuild/$slot", params: { slot: String(slot) }, search: { tab: "hub" } });
     } finally {
       setSaving(false);
     }

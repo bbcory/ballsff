@@ -55,7 +55,7 @@ function Franchise() {
   const { save, version, update, work, busy } = useRebuildSave(slot);
 
   const go = (next: Partial<Search>, replace = false) =>
-    void navigate({ to: "/rebuild/$slot", params: { slot: String(slot) }, search: (prev) => ({ ...prev, ...next }), replace });
+    void navigate({ to: "/rebuild/$slot", params: { slot: String(slot) }, search: (prev): Search => ({ ...prev, ...next, tab: next.tab ?? (TABS.includes(prev.tab as Tab) ? (prev.tab as Tab) : "hub") }), replace });
   const openPlayer = (id: string) => go({ player: id });
   const openGame = (id: string) => go({ game: id });
 

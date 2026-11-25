@@ -31,9 +31,9 @@ describe("Rebuild schedule", () => {
       const slot = new Set<string>();
       const pairs = new Map<string, number>();
       for (const g of s) {
-        games[g.h]++;
-        games[g.a]++;
-        homes[g.h]++;
+        games[g.h] = (games[g.h] ?? 0) + 1;
+        games[g.a] = (games[g.a] ?? 0) + 1;
+        homes[g.h] = (homes[g.h] ?? 0) + 1;
         for (const t of [g.h, g.a]) {
           expect(slot.has(`${t}:${g.week}`)).toBe(false);
           slot.add(`${t}:${g.week}`);
