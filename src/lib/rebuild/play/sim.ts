@@ -206,7 +206,8 @@ export class PlaySim {
         r.mark = b.id;
         b.mark = r.id;
         const rush = Math.max(A(r.p, "prp"), A(r.p, "prf"));
-        r.winAt = clamp(2.85 + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease, 1.4, 7);
+        // Five rushers on five blockers: nobody gets help, so somebody comes free sooner.
+        r.winAt = clamp(2.85 - (look === "blitz" ? 0.55 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease, 1.2, 7);
       } else {
         // Unblocked: he's coming.
         r.winAt = 1.1 + ease * 0.5;
@@ -294,8 +295,8 @@ export class PlaySim {
         if (e.side !== "d" || e.stun > 0 || e.blk || e.y < c.y - 1) continue;
         // Too far away to care, or already on him.
         const gap = dist(e.x, e.y, c.x, c.y);
-        if (gap > 3.2 || gap < 1.15) continue;
-        const bite = clamp(0.14 + (A(c.p, "elu", 65) - (A(e.p, "tak", 68) + A(e.p, "pur", 68)) / 2) * 0.014 + (A(c.p, "agi", 70) - 75) * 0.006, 0.12, 0.85);
+        if (gap > 2.6 || gap < 1.15) continue;
+        const bite = clamp(0.1 + (A(c.p, "elu", 65) - (A(e.p, "tak", 68) + A(e.p, "pur", 68)) / 2) * 0.014 + (A(c.p, "agi", 70) - 75) * 0.006, 0.12, 0.85);
         if (this.o.rng.next() < bite) {
           e.stun = 0.3;
           e.vx = -this.jukeDir * e.top * 0.6;
@@ -635,7 +636,7 @@ export class PlaySim {
       if (carrier && this.t >= e.readAt) {
         // Pursue: aim a little ahead of him.
         const lead = clamp(dist(e.x, e.y, carrier.x, carrier.y) / 8, 0, 1.1);
-        this.go(e, carrier.x + carrier.vx * lead, carrier.y + carrier.vy * lead, e.top * (1.04 + (A(e.p, "pur", 70) - 70) * 0.003), dt);
+        this.go(e, carrier.x + carrier.vx * lead, carrier.y + carrier.vy * lead, e.top * (1.06 + (A(e.p, "pur", 70) - 70) * 0.003), dt);
         e.pose = "run";
         continue;
       }
@@ -659,7 +660,8 @@ export class PlaySim {
         e.react -= dt;
         const near = dist(e.x, e.y, air.x1, air.y1) < 14;
         if (e.react <= 0 && near) {
-          this.go(e, air.x1, air.y1, e.top * 0.92, dt);
+          // The man on the receiver is already running with him; zone defenders have to plant and drive.
+          this.go(e, air.x1, air.y1, e.top * (e.man === air.to ? 1 : 0.92), dt);
           e.pose = "run";
           continue;
         }
@@ -668,7 +670,7 @@ export class PlaySim {
         const r = this.byId.get(e.man);
         if (r) {
           // Trail where he was a beat ago; better route runners gain a bigger beat.
-          const delay = clamp(0.11 + (A(r.p, "rte", 65) - A(e.p, "man", 65)) * 0.005 + (this.o.ease ?? 0) * 0.05, 0.03, 0.32) + (this.o.play.kind === "screen" && r.role === this.o.play.read ? 0.4 : 0); // a screen sells something else first
+          const delay = clamp(0.085 + (A(r.p, "rte", 65) - A(e.p, "man", 65)) * 0.005 + (this.o.ease ?? 0) * 0.05, 0.03, 0.32) + (this.o.play.kind === "screen" && r.role === this.o.play.read ? 0.4 : 0); // a screen sells something else first
           // Running with him deep, the defender is in phase: less of a trail.
           const h = this.hist.find((x) => x.t >= this.t - delay * (r.y > 12 ? 0.6 : 1))?.pos[r.id] ?? [r.x, r.y];
           // Off coverage keeps a cushion until the receiver eats it up; deep down the field he plays over the top.
@@ -789,6 +791,8 @@ export class PlaySim {
         this.stumbleT -= dt;
         sp *= 0.55;
       }
+      // A juke isn't free: he gives up a little speed coming out of it.
+      if (this.moveCd > 0.55 && this.truckT <= 0) sp *= 0.86;
       // With the ball he cuts harder than he does running a route: agility is how sharp.
       carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * (1.5 + (A(carrier.p, "agi", 70) - 70) * 0.02);
       if (this.dirVec) this.go(carrier, clamp(carrier.x + this.dirVec[0] * 6, 0.4, FIELD_W - 0.4), carrier.y + this.dirVec[1] * 6, sp, dt);
@@ -796,7 +800,7 @@ export class PlaySim {
       else this.go(carrier, clamp(carrier.x + this.steer * 7, 1, FIELD_W - 1), carrier.y + 6 - Math.abs(this.steer) * 3.4, sp, dt);
       if (this.jukeT > 0) {
         this.jukeT -= dt;
-        const k = 0.95 + (A(carrier.p, "agi", 70) - 70) * 0.015;
+        const k = 0.8 + (A(carrier.p, "agi", 70) - 70) * 0.015;
         carrier.x = clamp(carrier.x + this.jukeDir * carrier.top * k * dt, 0.3, FIELD_W - 0.3);
       }
       carrier.pose = "run";
@@ -816,7 +820,6 @@ export class PlaySim {
           const slowed = 1 - clamp(Math.hypot(carrier.vx, carrier.vy) / carrier.top, 0, 1);
           let p = 0.84 + slowed * 0.13 + (A(e.p, "tak", 68) - 72) * 0.008 - (elude - 72) * 0.007;
           // A juke works on the man in front of him; lowering the shoulder works on anyone he's running at.
-          if (this.jukeT > 0 && e.y > carrier.y - 0.5) p -= 0.08 + (A(carrier.p, "elu", 65) - 70) * 0.004;
           if (this.truckT > 0) p -= 0.2 + (A(carrier.p, "pow", 65) - A(e.p, "tak", 68)) * 0.008;
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);
           if (this.o.rng.next() < p) {

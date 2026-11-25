@@ -50,7 +50,7 @@ export function Hub({
   openGame: (id: string) => void;
   openPlayer: (id: string) => void;
   goTab: (tab: "team" | "office" | "league" | "draft", view?: string) => void;
-  openCall: (mode: "moments" | "full") => void;
+  openCall: (mode: "moments" | "full" | "jump") => void;
   openJump: () => void;
   goTrade: (deal: string) => void;
 }) {

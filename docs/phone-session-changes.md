@@ -2397,3 +2397,16 @@ Cory tested step 1: passing "felt fine", rings readable, one thumb fine, speed f
 - Scripted test player: Inside Zone 5.3 a carry, Toss 6.2, Jet Sweep 4.2, RB Screen 5.3 a play, Bubble 4.4. Rough; final balance is step 7.
 - Tests: `src/lib/rebuild/play/play.test.ts` now 10.
 - Next: step 3 = a full offensive drive in a real game (play cards, downs, clock, kicking, save after every play, results into the box score).
+
+## Rebuild — Jump In: new controls + step 3, a real game (Nov 25, 2026)
+Cory after testing step 2: wants Retro Bowl-style throwing (pull back from the QB, release; usually a lob, tap to switch to a bullet; pull = distance and accuracy), running felt slow and steering/juke "kinda useless", a man-beater over the top was "free eats", the pocket was slow and weak (better/faster QBs should move better), screen linemen should get out and move like real life, players need more detail. "fix that and do next step". Ratings are fine as they are. Still site-admin only.
+- Throwing: finger down anywhere on the field, pull back, let go. A line shows the flight and a circle shows where it lands; the circle tightens as you hold the aim. Longer pull = farther, up to the quarterback's arm. Lob by default; the Lob/Bullet button (or a second finger on the field while aiming) switches. A quick tap on a receiver still throws to him.
+- Stick (bottom left): moves the quarterback in the pocket, and steers whoever has the ball. Faster, more aware quarterbacks move quicker. Cross the line and the quarterback is a runner.
+- Running: full 360° steering with the stick or by dragging on the field, sharper cuts for agile players, a juke now makes nearby defenders bite and lose a step, a little speed lost coming out of it. Juke and Truck buttons stay.
+- Defense: man coverage runs with deep routes and contests deep balls harder; the pursuit takes better angles; blitzes get home sooner.
+- RB Screen: the three linemen leave one after another and set up a wall, widest man first.
+- Players redrawn: jersey shape with shoulder stripes and a number on the back, arms that pump, block, throw and reach, legs and cleats, helmet with shine, stripe and facemask.
+- Step 3: "Jump In" button on the Hub's game card starts your real game. You play every offensive snap (pick Pass / Run / Screen and a play, see what the defense is showing, snap). 4th down: Go for it / Field goal / Punt. Your coordinator runs the defense. The other team's drives come back as one line each. "Sim this play" and "Sim the rest of this drive" hand snaps to the coordinator. Every down is saved before the next one, so a game can't be replayed; leaving hands the rest to the coordinators. Score, clock, downs, stats, box score and Watch are the normal ones.
+- Not in yet: shorter quarters for played games (it's a full-length game, about 70 offensive snaps; use the Sim buttons), kicking by hand, playing defense (step 5), BB Points (step 7).
+- Eleven games played by the scripted test player: 27 points a game, 65% completions, 7.8 yards a throw, 5.1 a carry, 2 sacks, 1.5 interceptions.
+- Tests: play.test.ts 12, game.test.ts 3.

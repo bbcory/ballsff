@@ -1,0 +1,105 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { makeRng, mixSeed } from "../../games/rng";
+import { lineupFrom } from "../depth";
+import { answerCall, completeCall, finishCall, startCall, userGameNow } from "../live";
+import { rebuildPackUrl, type RebuildPack } from "../pack";
+import { depthOf, newSave, rosterOf, type RebuildSave } from "../season";
+import { encodePlayed, parsePlayed, type DefPlay } from "../sim";
+import { PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type DefLook } from "./design";
+import { botStep, PlaySim } from "./sim";
+
+const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
+const lookOf = (d: DefPlay | null): DefLook => (!d ? "zone" : d.pres === "blitz" ? "blitz" : d.cov);
+
+/** Play the user's whole game with the bot on every offensive snap. */
+function playGame(save: RebuildSave, stopAfter = Infinity) {
+  const s = startCall(save, "jump")!;
+  const me = s.side === 0 ? s.g.h : s.g.a;
+  const foe = s.side === 0 ? s.g.a : s.g.h;
+  const off = lineupFrom(depthOf(save, me), rosterOf(save, me));
+  const def = lineupFrom(depthOf(save, foe), rosterOf(save, foe));
+  const menu = [...PASS_PLAYS, ...RUN_PLAYS, ...RUN_PLAYS, ...SCREEN_PLAYS];
+  let snaps = 0;
+  let over = s.game.over;
+  while (!over && snaps < stopAfter) {
+    const w = s.game.waiting!;
+    expect(w.side).toBe(s.side);
+    if (w.kind === "fourth") {
+      over = answerCall(save, s, null);
+      continue;
+    }
+    expect(w.kind).toBe("off");
+    const play = menu[snaps % menu.length]!;
+    const sim = new PlaySim({ off, def, play, look: lookOf(s.game.snapDef), los: w.yl, rng: makeRng(mixSeed(save.seed, `${s.g.id}:${snaps}`)) });
+    sim.snap();
+    for (let i = 0; i < 60 * 14 && !sim.result; i++) {
+      botStep(sim);
+      sim.step();
+    }
+    const r = sim.result!;
+    over = answerCall(save, s, encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: play.id }));
+    snaps++;
+  }
+  return { s, snaps, over };
+}
+
+describe("Jump In: a real game played down by down", () => {
+  it("a played down round-trips as a saved answer", () => {
+    const p = { k: "pass" as const, y: 14, air: 9, who: "a", by: "b", td: false, oob: true, pid: "mesh" };
+    expect(parsePlayed(encodePlayed(p))).toEqual(p);
+    expect(parsePlayed("o|quick|gun")).toBeNull();
+    expect(parsePlayed(null)).toBeNull();
+  });
+
+  it("the engine books every down: score, downs, stats and play list agree, and the game counts", () => {
+    const save = newSave(pack, 6, 0, 11);
+    const g = userGameNow(save)!;
+    const { s, snaps, over } = playGame(save);
+    expect(over).toBe(true);
+    expect(snaps).toBeGreaterThan(35);
+    const res = completeCall(save, s);
+    const side = s.side;
+    const mine = Object.entries(res.players).filter(([id]) => res.side[id] === side);
+    const sum = (k: string) => mine.reduce((t, [, l]) => t + ((l as Record<string, number>)[k] ?? 0), 0);
+    // Team totals are the players' totals.
+    // (kneel-downs count for the player but not the team, as in simulated games)
+    expect(Math.abs(sum("ry") - res.team[side].ry)).toBeLessThanOrEqual(6);
+    expect(sum("py") - sum("sky")).toBe(res.team[side].py);
+    expect(sum("rc")).toBe(sum("pc"));
+    expect(sum("pa")).toBeGreaterThan(15);
+    expect(sum("ra")).toBeGreaterThan(8);
+    // Every down the user played is in the play list with its Jump In play id.
+    const played = (res.plays ?? []).filter((p) => p.o === side && ["run", "pass", "inc", "int", "sack", "safety"].includes(p.k) && p.pid && ["iz", "toss", "jet", "rbscreen", "bubble", "slants", "mesh", "verts", "curls", "smash"].includes(p.pid));
+    expect(played.length).toBe(snaps);
+    // Touchdowns on the field are touchdowns on the scoreboard.
+    const tds = (res.plays ?? []).filter((p) => p.o === side && p.td).length;
+    expect(side === 0 ? res.hs : res.as).toBeGreaterThanOrEqual(tds * 6);
+    // The game is in the books and the call is closed.
+    expect(save.call).toBeUndefined();
+    expect(save.schedule.find((x) => x.id === g.id)?.hs).toBe(res.hs);
+    expect(save.plays[g.id]?.length).toBeGreaterThan(80);
+  }, 60_000);
+
+  it("can't be replayed: leaving after ten downs keeps them, and the same answers give the same game", () => {
+    const a = newSave(pack, 6, 0, 11);
+    const b = newSave(pack, 6, 0, 11);
+    playGame(a, 10);
+    playGame(b, 10);
+    expect(a.call?.answers).toEqual(b.call?.answers);
+    const first = [...(a.call?.answers ?? [])];
+    expect(first.filter((x) => x?.startsWith("j|")).length).toBe(10);
+    const ra = finishCall(a)!;
+    const rb = finishCall(b)!;
+    expect([ra.hs, ra.as]).toEqual([rb.hs, rb.as]);
+    const side = userSide(a);
+    const kept = (ra.plays ?? []).filter((p) => p.o === side && p.pid && first.some((x) => x?.endsWith(`|${p.pid}`)));
+    expect(kept.length).toBeGreaterThanOrEqual(10);
+  }, 60_000);
+});
+
+function userSide(save: RebuildSave): 0 | 1 {
+  const g = save.schedule.find((x) => x.week === 1 && (x.h === save.team || x.a === save.team))!;
+  return g.h === save.team ? 0 : 1;
+}

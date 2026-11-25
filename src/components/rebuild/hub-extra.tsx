@@ -221,11 +221,17 @@ function Act({ label, onClick, primary, disabled }: { label: string; onClick: ()
 }
 
 /** The three ways to play your game this week. */
-export function PlayChoices({ save, onCall, busy }: { save: RebuildSave; onCall: (mode: "moments" | "full") => void; busy: boolean }) {
+export function PlayChoices({ save, onCall, busy }: { save: RebuildSave; onCall: (mode: "moments" | "full" | "jump") => void; busy: boolean }) {
   const g = userGameNow(save);
   if (!g) return null;
   return (
     <div className="mt-3">
+      <button type="button" disabled={busy} onClick={() => onCall("jump")} className="mb-3 flex h-14 w-full flex-col items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">
+        <span className="flex items-center gap-1.5">
+          <Play className="h-4 w-4" /> Jump In
+        </span>
+        <span className="text-[11px] font-normal opacity-85">Play your offense yourself (testing, step 3 of 7)</span>
+      </button>
       <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Call your game</div>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={busy} onClick={() => onCall("moments")} className="flex h-14 flex-col items-center justify-center rounded-xl border border-primary/50 bg-primary/10 text-sm font-semibold disabled:opacity-60">
@@ -252,7 +258,7 @@ export function JumpInCard({ onOpen }: { onOpen: () => void }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">Jump In · Practice</span>
-        <span className="block text-[11px] text-muted-foreground">Testing, step 1 of 7: throw the ball yourself. Nothing here counts.</span>
+        <span className="block text-[11px] text-muted-foreground">Testing: passes, runs and screens on a practice field. Nothing here counts.</span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </button>

@@ -187,6 +187,38 @@ export function parseDef(a: unknown): DefPlay | null {
   return { cov: cov as Coverage, pres: pres as Pressure, dbl: dbl || undefined };
 }
 
+/**
+ * A down the user played with their own thumbs (Jump In): what happened on the
+ * field. It's given as the offense's answer, saved with the game's other
+ * calls, and the engine books it (downs, clock, stats, play list) instead of
+ * rolling a result.
+ */
+export interface Played {
+  k: "run" | "pass" | "inc" | "int" | "sack" | "away";
+  /** Yards gained (negative for a loss). */
+  y: number;
+  /** Air yards past the line (passes). */
+  air: number;
+  /** Ball carrier or intended receiver. */
+  who?: string | undefined;
+  /** Tackler, sacker, or the defender who broke it up or picked it. */
+  by?: string | undefined;
+  td?: boolean | undefined;
+  /** Ended out of bounds (stops the clock). */
+  oob?: boolean | undefined;
+  /** Jump In play id. */
+  pid?: string | undefined;
+}
+export function encodePlayed(p: Played): string {
+  return ["j", p.k, Math.round(p.y), Math.round(p.air), p.who ?? "", p.by ?? "", `${p.td ? "t" : ""}${p.oob ? "o" : ""}`, p.pid ?? ""].join("|");
+}
+export function parsePlayed(a: unknown): Played | null {
+  if (typeof a !== "string" || !a.startsWith("j|")) return null;
+  const [, k, y, air, who, by, flags, pid] = a.split("|");
+  if (!k || !["run", "pass", "inc", "int", "sack", "away"].includes(k)) return null;
+  return { k: k as Played["k"], y: Number(y) || 0, air: Number(air) || 0, who: who || undefined, by: by || undefined, td: !!flags?.includes("t"), oob: !!flags?.includes("o"), pid: pid || undefined };
+}
+
 export type OffCall = "inside" | "outside" | "quick" | "medium" | "deep" | "pa" | "screen" | "qbrun";
 export type DefCall = "base" | "blitz" | "deep" | "run" | "spy";
 export type FourthCall = "go" | "fg" | "punt";
@@ -702,6 +734,8 @@ class Game {
     if (op?.f) this.logExtra.f = op.f;
     if (op?.id) this.logExtra.pid = op.id;
     if (this.defPlay && this.opts.keepPlays) this.logExtra.dc = defLabel(this.defPlay);
+    const jp = parsePlayed(oa);
+    if (jp && !(this.down === 4 && (fourth === "punt" || fourth === "fg"))) return this.applyPlayed(jp, L);
     if (op?.kneel && this.down < 4) return this.kneel();
     if (op?.spike && this.down < 4) return this.spike();
     if (this.down === 4) {
@@ -725,6 +759,94 @@ class Game {
     if (this.clock <= 8 && this.late && this.deficit > 0 && this.deficit <= 8 && this.yl >= 45) return this.pass(L, U, D, true);
     if (this.rng.next() < passRate) this.pass(L, U, D, false);
     else this.runPlay(L, U, D);
+  }
+
+  /** Book a down the user played (see Played): the same stat lines and play list a simulated snap writes. */
+  applyPlayed(j: Played, L: Lineup) {
+    const side = this.off;
+    const def = this.d;
+    const DL = this.L[def];
+    const find = (l: Lineup, id: string | undefined): Player | undefined => (id ? [l.QB, ...l.RB, ...l.WR, ...l.TE, ...l.OT, ...l.IOL, ...l.EDGE, ...l.IDL, ...l.LB, ...l.CB, ...l.S].find((p) => p?.id === id) : undefined);
+    const QB = L.QB;
+    const who = find(L, j.who);
+    const by = find(DL, j.by);
+    const qbName = shortName(QB.n);
+    const room = 100 - this.yl;
+    if (j.pid) this.logExtra.pid = j.pid;
+    this.team[side].plays++;
+    if (j.k === "run") {
+      const carrier = who ?? L.RB[0] ?? QB;
+      const yards = Math.max(-this.yl, Math.min(room, j.y));
+      this.stat(carrier, side, "ra");
+      this.stat(carrier, side, "ry", yards);
+      this.maxStat(carrier, side, "rl", yards);
+      this.team[side].ry += yards;
+      this.team[side].yds += yards;
+      if (by && yards < room) {
+        this.stat(by, def, "tk");
+        if (yards < 0) this.stat(by, def, "tfl");
+      }
+      if (this.opts.keepPlays) this.logExtra.w = carrier.id;
+      return this.gain(yards, carrier, "run", `${shortName(carrier.n)} runs for ${yardText(yards)}${by && yards < room ? ` (${shortName(by.n)})` : ""}`, !!j.oob);
+    }
+    if (j.k === "sack") {
+      const lossYds = Math.min(Math.max(1, -j.y), this.yl);
+      this.stat(QB, side, "sk");
+      this.stat(QB, side, "sky", lossYds);
+      if (by) {
+        this.stat(by, def, "sks");
+        this.stat(by, def, "tk");
+        this.stat(by, def, "tfl");
+      }
+      this.team[def].sacks++;
+      this.team[side].py -= lossYds;
+      this.team[side].yds -= lossYds;
+      return this.gain(-lossYds, null, "sack", `${qbName} sacked${by ? ` by ${shortName(by.n)}` : ""} for a loss of ${yardText(lossYds)}`, false);
+    }
+    // Passes.
+    this.stat(QB, side, "pa");
+    if (who) this.stat(who, side, "tg");
+    if (this.opts.keepPlays) {
+      if (who) this.logExtra.w = who.id;
+      this.logExtra.a = j.air;
+    }
+    const tName = who ? shortName(who.n) : "";
+    const deep = j.air >= 20 ? "deep " : "";
+    if (j.k === "pass" && who) {
+      const yards = Math.max(-this.yl, Math.min(room, j.y));
+      this.stat(QB, side, "pc");
+      this.stat(QB, side, "py", yards);
+      this.stat(who, side, "rc");
+      this.stat(who, side, "wy", yards);
+      this.maxStat(who, side, "wl", yards);
+      this.team[side].py += yards;
+      this.team[side].yds += yards;
+      if (by && yards < room) this.stat(by, def, "tk");
+      return this.gain(yards, who, "pass", `${qbName} pass ${deep}to ${tName} for ${yardText(yards)}`, !!j.oob, QB);
+    }
+    if (j.k === "int") {
+      const picker = by ?? DL.S[0];
+      this.stat(QB, side, "int");
+      this.stat(picker, def, "dint");
+      this.stat(picker, def, "pd");
+      this.team[side].to++;
+      const spot = clamp(this.yl + Math.max(0, j.air), 1, 99);
+      const ret = Math.round(clamp(this.rng.next() * 18 + this.rng.normal() * 4, 0, 100));
+      const newYl = 100 - spot + ret;
+      this.log("int", 0, `${qbName} pass ${deep}intended for ${tName} INTERCEPTED by ${shortName(picker?.n ?? "")}, returned ${yardText(ret)}`);
+      this.tick(false);
+      if (newYl >= 100) {
+        this.stat(picker, def, "dtd");
+        this.off = def;
+        this.touchdown(def, null, null);
+        return;
+      }
+      return this.turnover(newYl);
+    }
+    if (by) this.stat(by, def, "pd");
+    this.log("inc", 0, j.k === "away" ? `${qbName} throws it away` : `${qbName} pass ${deep}incomplete${tName ? ` to ${tName}` : ""}${by ? ` (${shortName(by.n)})` : ""}`);
+    this.advanceDown(0);
+    this.tick(false);
   }
 
   get cOff(): SideCtx | undefined {

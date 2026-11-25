@@ -1,4 +1,5 @@
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
+import { JumpInGame } from "@/components/rebuild/gameday/game";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Briefcase, GraduationCap, Home, Trophy, Users } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
@@ -29,7 +30,7 @@ interface Search {
   game?: string | undefined;
   deal?: string | undefined;
   /** Calling your game this week. */
-  call?: "moments" | "full" | undefined;
+  call?: "moments" | "full" | "jump" | undefined;
   /** Watching one of your played games. */
   watch?: string | undefined;
   /** Jump In (playable football, testing): the practice field. */
@@ -43,7 +44,7 @@ export const Route = createFileRoute("/rebuild/$slot")({
     player: typeof s["player"] === "string" ? (s["player"] as string) : undefined,
     game: typeof s["game"] === "string" ? (s["game"] as string) : undefined,
     deal: typeof s["deal"] === "string" ? (s["deal"] as string) : undefined,
-    call: s["call"] === "moments" || s["call"] === "full" ? s["call"] : undefined,
+    call: s["call"] === "moments" || s["call"] === "full" || s["call"] === "jump" ? s["call"] : undefined,
     watch: typeof s["watch"] === "string" ? (s["watch"] as string) : undefined,
     jump: s["jump"] === "practice" ? "practice" : undefined,
   }),
@@ -145,7 +146,8 @@ function Franchise() {
       </div>
       <PlayerSheet save={save} id={search.player} onClose={() => go({ player: undefined }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />
       <BoxScoreSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} onWatch={(id) => go({ game: undefined, watch: id })} />
-      {search.call && <CallGame save={save} update={update} mode={search.call} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}
+      {search.call === "jump" && <JumpInGame save={save} update={update} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}
+      {search.call && search.call !== "jump" && <CallGame save={save} update={update} mode={search.call} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}
       {search.jump && <JumpInPractice save={save} onClose={() => go({ jump: undefined }, true)} />}
       {search.watch && <WatchGame save={save} id={search.watch} onClose={() => go({ watch: undefined }, true)} />}
     </RebuildShell>

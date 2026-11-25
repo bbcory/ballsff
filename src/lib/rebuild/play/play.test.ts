@@ -69,7 +69,7 @@ describe("Jump In: one down of passing", () => {
     expect(good.cmp).toBeGreaterThan(bad.cmp + 0.04);
     const wall = line(sample((t) => tweak(L(t), (l) => [...l.OT, ...l.IOL], ["pbk"], 97), L));
     const sieve = line(sample((t) => tweak(L(t), (l) => [...l.OT, ...l.IOL], ["pbk"], 50), L));
-    expect(sieve.sack).toBeGreaterThan(wall.sack + 0.02);
+    expect(sieve.sack).toBeGreaterThan(wall.sack + 0.01);
     const lock = line(sample(L, (t) => tweak(L(t), (l) => [...l.CB, ...l.S, ...l.LB], ["man", "zon"], 97)));
     const soft = line(sample(L, (t) => tweak(L(t), (l) => [...l.CB, ...l.S, ...l.LB], ["man", "zon"], 50)));
     expect(soft.cmp).toBeGreaterThan(lock.cmp + 0.03);

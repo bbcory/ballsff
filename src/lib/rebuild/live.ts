@@ -20,7 +20,8 @@ import { Game, TUNE, type Answer, type DefCall, type GameResult, type OffCall, t
 import type { ScheduledGame } from "./types";
 import { teamOverall } from "./season";
 
-export type CallMode = "moments" | "full";
+/** "jump" = Jump In: you play every offensive snap yourself (4th downs are yours to decide); the defense is your coordinator's for now. */
+export type CallMode = "moments" | "full" | "jump";
 
 export const OFF_CALL_LABEL: Record<OffCall, string> = {
   inside: "Inside run",
@@ -87,6 +88,7 @@ export function isMoment(q: Question): boolean {
 /** Does the play-caller ask on this snap? */
 export function asks(mode: CallMode, q: Question, asked: number, newDrive: boolean): boolean {
   if (mode === "moments") return asked < MOMENT_MAX && isMoment(q);
+  if (mode === "jump") return q.kind !== "def";
   if (q.kind === "off" || q.kind === "fourth") return true;
   return newDrive || q.down === 3 || isMoment(q);
 }

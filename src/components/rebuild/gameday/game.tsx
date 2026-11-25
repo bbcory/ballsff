@@ -1,0 +1,304 @@
+/**
+ * Jump In — a real game (site-admin testing, like the rest of Rebuild). You
+ * play every offensive snap yourself on the field; fourth downs are your
+ * decision; your coordinator runs the defense; the other team's drives come
+ * back as one line each.
+ *
+ * The season engine stays the keeper of the game: each down you play is handed
+ * to it as the offense's answer (sim.ts Played) and saved with the game before
+ * anything else happens, so the clock, downs, score, stats, box score and
+ * play list are exactly what a simulated game writes — and a game can't be
+ * replayed. Leaving hands the rest to your coordinators.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { askConfirm } from "@/components/confirm-host";
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import { lineupFrom } from "@/lib/rebuild/depth";
+import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
+import { ALL_PLAYS, LOOK_NAME, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type DefLook, type Play } from "@/lib/rebuild/play/design";
+import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
+import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
+import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
+import { kitFor } from "./draw";
+import { PlayField, type FieldPhase } from "./play-field";
+import { bannerTone, headlineOf } from "./practice";
+
+type Update = (fn: (s: RebuildSave) => void) => void;
+
+const clockText = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+const qText = (q: number) => (q >= 5 ? "OT" : `Q${q}`);
+const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
+const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
+const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const lookOf = (d: DefPlay | null | undefined): DefLook => (!d ? "zone" : d.pres === "blitz" ? "blitz" : d.cov);
+
+const GROUPS = [
+  { k: "pass", label: "Pass", plays: PASS_PLAYS },
+  { k: "run", label: "Run", plays: RUN_PLAYS },
+  { k: "screen", label: "Screen", plays: SCREEN_PLAYS },
+] as const;
+
+let mounts = 0;
+
+/** What happened between two of your snaps, one line each. */
+function sideline(save: RebuildSave, s: CallSession, plays: PlayLog[]): string[] {
+  const them = save.teams[s.side === 0 ? s.g.a : s.g.h];
+  const out: string[] = [];
+  for (const p of plays) if (p.o === s.side && ["fg", "fgx", "punt", "xp", "xpx", "two", "twox", "safety", "turnover"].includes(p.k)) out.push(p.txt);
+  for (const d of drives(plays)) if (d.o !== s.side && d.plays > 0) out.push(`${them?.ab} drive: ${d.plays} ${d.plays === 1 ? "play" : "plays"}, ${d.yards} yards. ${d.result}.`);
+  return out;
+}
+
+export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSave; update: Update; onClose: () => void; openBox: (id: string) => void }) {
+  const ref = useRef<CallSession | null>(null);
+  const finished = useRef(false);
+  const [, setTick] = useState(0);
+  const [done, setDone] = useState(false);
+  const [play, setPlay] = useState<Play>(PASS_PLAYS[0] as Play);
+  const [phase, setPhase] = useState<FieldPhase>("pre");
+  /** After a down: the result banner and what happened before your next snap. */
+  const [after, setAfter] = useState<{ r: PlayResult | null; who?: string | undefined; lines: string[] } | null>(null);
+  const shownSim = useRef<PlaySim | null>(null);
+
+  // Start (or resume) once.
+  useEffect(() => {
+    const me = ++mounts;
+    update((s) => {
+      ref.current = startCall(s, "jump");
+      const sess = ref.current;
+      if (sess?.game.over) {
+        completeCall(s, sess);
+        finished.current = true;
+        setDone(true);
+      }
+    });
+    setTick((x) => x + 1);
+    return () => {
+      // Leaving mid-game: the coordinators finish it (the downs you played stand).
+      setTimeout(() => {
+        if (mounts === me && !finished.current) update((s) => void finishCall(s));
+      }, 60);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const sess = ref.current;
+  const game = sess?.game;
+  const w = game?.waiting ?? null;
+  const snapNo = save.call?.answers.length ?? 0;
+  const myTeam = sess ? (sess.side === 0 ? sess.g.h : sess.g.a) : save.team;
+  const foe = sess ? (sess.side === 0 ? sess.g.a : sess.g.h) : save.team;
+  const off = useMemo(() => lineupFrom(depthOf(save, myTeam), rosterOf(save, myTeam)), [save, myTeam]);
+  const def = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
+  const kit = useMemo(() => kitFor(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), [save.teams, myTeam, foe, sess]);
+
+  // The down on the field: this snap, this play, against the defense the engine already picked.
+  const real = lookOf(game?.snapDef);
+  const sim = useMemo(() => {
+    if (!sess || !w || w.kind !== "off" || after) return shownSim.current;
+    const s = new PlaySim({ off, def, play, look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)) });
+    shownSim.current = s;
+    return s;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sess, w?.kind, w?.yl, snapNo, play, after === null, off, def, real]);
+
+  if (!sess || !game) return <div className="fixed inset-0 z-50 bg-background" />;
+  const g = sess.g;
+  const mySide = sess.side;
+
+  /** Give the engine an answer (saved first), and collect what happened before the next question. */
+  const answer = (a: Answer | null, shown: { r: PlayResult | null; who?: string | undefined } | null, wholeDrive = false) => {
+    const from = game.plays.length;
+    update((s) => {
+      let over = answerCall(s, sess, a);
+      // "Sim the drive": the coordinator keeps calling until the ball changes hands.
+      for (let i = 0; wholeDrive && !over && i < 40 && game.waiting && !game.plays.slice(from).some((p) => p.o !== mySide || p.td || p.k === "punt" || p.k === "fg" || p.k === "fgx"); i++) over = answerCall(s, sess, null);
+      if (over) {
+        completeCall(s, sess);
+        finished.current = true;
+        setDone(true);
+      }
+    });
+    const since = game.plays.slice(from);
+    // Downs the coordinator called for you are listed play by play; the other team's drives are one line each.
+    const mine = shown?.r ? [] : since.filter((p) => p.o === mySide && ["run", "pass", "inc", "sack", "int", "fum", "pen"].includes(p.k)).map((p) => p.txt);
+    const lines = [...mine, ...sideline(save, sess, shown?.r ? since.slice(1) : since)];
+    if (shown?.r || lines.length) setAfter({ r: shown?.r ?? null, who: shown?.who, lines });
+    setTick((x) => x + 1);
+  };
+
+  const onResult = (r: PlayResult, s: PlaySim) => {
+    const a = encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: play.id });
+    answer(a, { r, who: r.target ? s.byId.get(r.target)?.p.n : undefined });
+  };
+
+  const leave = async () => {
+    if (done) return onClose();
+    const ok = await askConfirm({ title: "Leave the game?", description: "Your coordinators play the rest of it. The downs you played stand, so the game can't be replayed.", confirmLabel: "Leave" });
+    if (!ok) return;
+    finished.current = true;
+    update((s) => void finishCall(s));
+    onClose();
+  };
+
+  const home = save.teams[g.h];
+  const away = save.teams[g.a];
+  const myScore = game.score[mySide];
+  const theirs = game.score[mySide === 0 ? 1 : 0];
+  const header = (
+    <div className="flex items-center gap-2 border-b border-border px-3 pb-2 pt-[calc(0.5rem+var(--safe-top,0px))]">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2 font-display text-xl tabular-nums">
+          <span>
+            {away?.ab} {game.score[1]}
+          </span>
+          <span className="text-xs font-sans font-semibold text-muted-foreground">
+            {qText(game.q)} {clockText(Math.max(0, Math.round(game.clock)))}
+          </span>
+          <span>
+            {home?.ab} {game.score[0]}
+          </span>
+        </div>
+        <div className="truncate text-[11px] text-muted-foreground">
+          {done ? "Final" : w ? `${ord(w.down)} & ${w.togo} · ball on ${spot(w.yl)}${w.to != null ? ` · ${w.to} TO` : ""}` : ""} · {g.po ? ROUND_NAME[g.po] : weekLabel(g.week)}
+        </div>
+      </div>
+      <button type="button" onClick={() => void leave()} aria-label="Close" className="shrink-0 rounded-full bg-surface-2 p-1.5">
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+
+  // ---- the game is over
+  if (done) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col bg-background">
+        {header}
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+          <div className="font-display text-4xl">{myScore > theirs ? "You win" : myScore < theirs ? "You lose" : "A tie"}</div>
+          <div className="text-sm text-muted-foreground">
+            Final {myScore}-{theirs}
+          </div>
+          {after?.lines.length ? <div className="text-xs text-muted-foreground">{after.lines.slice(-3).join(" ")}</div> : null}
+          <div className="mt-2 grid w-full max-w-sm grid-cols-2 gap-2">
+            <button type="button" onClick={() => openBox(g.id)} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+              Box score
+            </button>
+            <button type="button" onClick={onClose} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ---- fourth down, or the sideline report with no field to show yet
+  if ((w?.kind === "fourth" && !after) || (!sim && !after)) {
+    const fg = w ? 100 - w.yl + 17 : 0;
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col bg-background">
+        {header}
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+          {w?.kind === "fourth" ? (
+            <>
+              <div className="font-display text-3xl">4th & {w.togo}</div>
+              <div className="text-sm text-muted-foreground">Ball on {spot(w.yl)}. Your call.</div>
+              <div className="mt-2 grid w-full max-w-sm gap-2">
+                <button type="button" onClick={() => answer("go", null)} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+                  Go for it
+                </button>
+                <button type="button" disabled={fg > 66} onClick={() => answer("fg", null)} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold disabled:opacity-40">
+                  Field goal · {fg} yards
+                </button>
+                <button type="button" onClick={() => answer("punt", null)} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
+                  Punt
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="text-sm text-muted-foreground">Getting the next snap ready…</div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const r = after?.r ?? null;
+  const shown = w?.look ? lookOf(w.look) : null;
+  return (
+    <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+      {header}
+      <PlayField
+        sim={sim}
+        kit={kit}
+        toGo={after ? 0 : (w?.togo ?? 0)}
+        onPhase={setPhase}
+        onResult={onResult}
+        top={
+          after ? (
+            <div className="pointer-events-none absolute inset-x-3 top-4 flex flex-col items-center gap-1.5">
+              {r && <span className={`rounded-xl px-4 py-1.5 font-display text-2xl ${bannerTone(r)}`}>{headlineOf(r)}</span>}
+              {r && (
+                <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
+                  {after.who ? `${lastName(after.who)} · ` : ""}
+                  {r.note}
+                </span>
+              )}
+              {after.lines.length > 0 && (
+                <div className="w-full max-w-sm rounded-xl bg-background/92 p-3 text-left text-xs leading-5">
+                  {after.lines.slice(-6).map((l, i) => (
+                    <div key={i}>{l}</div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : phase === "pre" ? (
+            <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-1">
+              <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">Tap the field to snap</span>
+              {shown && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">They&apos;re showing {LOOK_NAME[shown].toLowerCase()}</span>}
+            </div>
+          ) : null
+        }
+        panel={
+          after ? (
+            <div className="flex h-full flex-col justify-center gap-2">
+              <button type="button" onClick={() => setAfter(null)} className="h-14 rounded-xl bg-primary text-base font-semibold text-primary-foreground">
+                {w?.kind === "fourth" ? "4th down" : `Next: ${w ? `${ord(w.down)} & ${w.togo} on ${spot(w.yl)}` : "continue"}`}
+              </button>
+            </div>
+          ) : (
+            <div className="flex h-full flex-col justify-center gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
+                  {GROUPS.map((gr) => (
+                    <button key={gr.k} type="button" onClick={() => setPlay(gr.plays[0] as Play)} className={`h-9 rounded-lg px-2.5 text-xs font-semibold ${play.kind === gr.k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                      {gr.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto" data-no-pull>
+                  {(GROUPS.find((gr) => gr.k === play.kind)?.plays ?? ALL_PLAYS).map((p) => (
+                    <button key={p.id} type="button" onClick={() => setPlay(p)} className={`h-10 shrink-0 rounded-xl px-3 text-sm font-semibold ${play.id === p.id ? "bg-secondary text-secondary-foreground ring-1 ring-primary" : "border border-border bg-surface"}`}>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="line-clamp-2 min-h-8 text-[11px] leading-4 text-muted-foreground">{play.note}</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button type="button" onClick={() => answer(null, null)} className="h-8 rounded-lg border border-border bg-surface text-xs font-semibold text-muted-foreground">
+                  Sim this play
+                </button>
+                <button type="button" onClick={() => answer(null, null, true)} className="h-8 rounded-lg border border-border bg-surface text-xs font-semibold text-muted-foreground">
+                  Sim the rest of this drive
+                </button>
+              </div>
+            </div>
+          )
+        }
+      />
+    </div>
+  );
+}

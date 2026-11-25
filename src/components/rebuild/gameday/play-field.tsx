@@ -57,6 +57,8 @@ export function PlayField({
   const touch = useRef<Touch | null>(null);
   const bullet = useRef(false);
   const fx = useRef({ shake: 0, clock: 0 });
+  /** Downs already reported (kept across re-renders so a result is never sent twice). */
+  const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
   const cb = useRef({ onPhase, onResult });
   cb.current = { onPhase, onResult };
   const [phase, setPhaseState] = useState<FieldPhase>("pre");
@@ -131,8 +133,6 @@ export function PlayField({
     let raf = 0;
     let prev = performance.now();
     let acc = 0;
-    let reported: PlaySim | null = null;
-    let shownRun: PlaySim | null = null;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - prev) / 1000);
@@ -153,13 +153,13 @@ export function PlayField({
         if (e === "td") fx.current.shake = 5;
       }
       fx.current.shake *= 0.86;
-      if (s.result && reported !== s) {
-        reported = s;
+      if (s.result && seen.current.reported !== s) {
+        seen.current.reported = s;
         touch.current = null;
         setPhase("done");
         cb.current.onResult(s.result, s);
-      } else if (!s.result && s.phase === "run" && shownRun !== s) {
-        shownRun = s;
+      } else if (!s.result && s.phase === "run" && seen.current.run !== s) {
+        seen.current.run = s;
         touch.current = null;
         setPhase("run");
       }
