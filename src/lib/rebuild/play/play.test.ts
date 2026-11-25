@@ -272,8 +272,8 @@ describe("Jump In: one down of passing", () => {
       const y0 = rb.carrier()!.y;
       expect(rb.dive()).toBe(true);
       for (let i = 0; i < 40 && !rb.result; i++) rb.step();
-      expect(rb.result?.kind).toBe("run");
-      expect(rb.carrier() === undefined || rb.result!.yards >= Math.floor(y0)).toBe(true);
+      expect((rb as PlaySim).result?.kind).toBe("run");
+      expect(rb.carrier() === undefined || (rb as PlaySim).result!.yards >= Math.floor(y0)).toBe(true);
     }
   });
 
@@ -551,7 +551,7 @@ describe("Jump In: one down of passing", () => {
     expect(seen.six).toBeLessThan(seen.int * 0.6);
     expect(seen.fum).toBeGreaterThan(3);
     expect(seen.fum).toBeLessThan(seen.n * 0.04);
-    if (process.env.SHOW) console.log(seen);
+    if (process.env["SHOW"]) console.log(seen);
   });
 
   it("a person on defense: controls any defender, moves him, switches to the man nearest the ball", () => {
@@ -621,7 +621,7 @@ describe("Jump In: one down of passing", () => {
     expect(rhythm.sacks).toBeGreaterThan(none.sacks);
     // The cooldown is the limit, so hammering the button is no better than keeping time.
     expect(mash.free).toBeGreaterThan(rhythm.free - 0.2);
-    if (process.env.SHOW) console.log(none, rhythm, mash);
+    if (process.env["SHOW"]) console.log(none, rhythm, mash);
   });
 
   it("a controlled defender can't just run through the line: a blocker picks him up, so no instant sacks", () => {

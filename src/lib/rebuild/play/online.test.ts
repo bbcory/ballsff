@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import pack from "../../../../public/rebuild-data/nfl.v6.json";
 import { makeRng } from "../../games/rng";
 import { autoDepth, lineupFrom } from "../depth";
@@ -96,7 +96,7 @@ describe("Jump In online: match rules", () => {
     const starts = [0, 0];
     let guard = 0;
     while (!m.over && guard++ < 50) {
-      starts[m.poss]++;
+      starts[m.poss] = (starts[m.poss] ?? 0) + 1;
       m.down = 4;
       applyFourth(m, "punt");
     }
