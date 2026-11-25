@@ -18,10 +18,12 @@ import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
 import { logAction } from "@/lib/activity";
 import type { TradeHubData } from "@/lib/trade-block-types";
 import { groupDeals } from "@/lib/trade-groups";
+import { clearsLabel } from "@/components/league/claim-sheet";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pending",
-  in_review: "In review",
+  in_review: "Accepted",
+  executing: "Processing",
   executed: "Completed",
   rejected: "Rejected",
   cancelled: "Cancelled",
@@ -32,7 +34,7 @@ function StatusPill({ status }: { status: string }) {
   const tone =
     status === "executed"
       ? "border-success/50 bg-success/15 text-success"
-      : status === "pending" || status === "in_review"
+      : status === "pending" || status === "in_review" || status === "executing"
         ? "border-primary/50 bg-primary/15 text-primary"
         : "border-border bg-surface-2 text-muted-foreground";
   return (
@@ -121,7 +123,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
       const get = trade.items.filter((i) => i.toTeamId === myTeamId).map((i) => i.name);
       const give = trade.items.filter((i) => i.fromTeamId === myTeamId).map((i) => i.name);
       const othersPending = trade.parties.some((p) => p.teamId !== myTeamId && !p.acceptedAt);
-      const review = tradeWindow?.review === "commissioner" ? " It then goes to the commissioner." : tradeWindow?.review === "league_vote" ? ` It then sits in review for ${tradeWindow.reviewHours}h.` : " Rosters update right away.";
+      const review = tradeWindow?.review === "commissioner" ? ` It goes through after ${tradeWindow.reviewHours}h unless the commissioner vetoes it.` : tradeWindow?.review === "league_vote" ? ` It then sits in review for ${tradeWindow.reviewHours}h.` : " Rosters update right away.";
       const ok = await askConfirm({
         title: "Accept this trade?",
         description: `You send ${give.join(", ") || "nothing"}. You get ${get.join(", ") || "nothing"}.${othersPending ? " The other teams still need to accept." : review}`,
@@ -147,7 +149,9 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
         res.status === "executed"
           ? "Trade completed — rosters updated"
           : res.status === "in_review"
-            ? "Every team accepted — now in review"
+            ? (res as { waitingOnGames?: boolean }).waitingOnGames
+              ? `A player in it already played this week, so it goes through ${clearsLabel((res as { reviewUntil?: string }).reviewUntil)}`
+              : `Accepted. It goes through ${clearsLabel((res as { reviewUntil?: string }).reviewUntil)} unless the commissioner vetoes it`
             : res.status === "pending"
               ? "You're in — waiting on the other teams"
               : `Trade ${res.status}`,
@@ -229,12 +233,13 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
                         </Button>
                       </>
                     )}
-                    {/* Approve only exists once every team accepted; a commissioner in the deal doesn't judge it. */}
-                    {isCommish && !commishInDeal && (
+                    {/* Accepted trades go through on their own; the commissioner can push one through now or veto it.
+                        A commissioner in the deal is refused by the server only when the league has another commissioner. */}
+                    {isCommish && (t.status === "in_review" || !commishInDeal) && (
                       <>
                         {t.status === "in_review" && (
-                          <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "approve")}>
-                            Approve
+                          <Button size="sm" disabled={busy} onClick={() => act(t.id, "approve")}>
+                            Process now
                           </Button>
                         )}
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "veto")}>
@@ -256,7 +261,8 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
               ? `Trading is open through Week ${tradeWindow.deadlineWeek}.`
               : `The trade deadline passed in Week ${tradeWindow.deadlineWeek}.`
             : "No trade deadline in this league."}
-          {tradeWindow.review === "commissioner" && " Accepted trades wait for commissioner approval."}
+          {tradeWindow.review === "commissioner" && ` Accepted trades go through after ${tradeWindow.reviewHours}h unless the commissioner vetoes them (or pushes them through sooner).`}
+          {tradeWindow.review !== "none" && " If a player in one already played that week, it waits until played players clear waivers."}
           {tradeWindow.review === "league_vote" &&
             ` Accepted trades sit in review for ${tradeWindow.reviewHours}h — ${tradeWindow.votesToVeto} vetoes overturn one.`}
         </p>
@@ -393,7 +399,7 @@ function TradeCard({
             size="sm"
             className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border text-muted-foreground"
             share={() => {
-              const statusTag: Record<string, string> = { pending: "Pending", in_review: "In review", accepted: "Done", completed: "Done", rejected: "Declined", cancelled: "Cancelled", vetoed: "Vetoed" };
+              const statusTag: Record<string, string> = { pending: "Pending", in_review: "Accepted", executing: "Processing", accepted: "Done", completed: "Done", rejected: "Declined", cancelled: "Cancelled", vetoed: "Vetoed" };
               return {
                 kind: "trade",
                 path: "/trades",
@@ -420,8 +426,10 @@ function TradeCard({
               };
             }}
           />
-          {trade.status === "in_review" && trade.reviewUntil
-            ? `Review ends ${new Date(trade.reviewUntil).toLocaleString([], { month: "short", day: "numeric", hour: "numeric" })}`
+          {trade.status === "executing"
+            ? "Processing now"
+            : trade.status === "in_review" && trade.reviewUntil
+            ? `Goes through ${new Date(trade.reviewUntil).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
             : new Date(trade.createdAt).toLocaleDateString()}
         </span>
       </div>

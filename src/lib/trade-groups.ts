@@ -18,9 +18,9 @@ export interface DealGroup<T> { key: DealGroupKey; title: string; hint: string; 
 
 const META: Record<DealGroupKey, { title: string; hint: string }> = {
   answer: { title: "Needs your answer", hint: "Offers sent to you. Longest-waiting first." },
-  ruling: { title: "Needs your ruling", hint: "Accepted by both sides and waiting on you." },
+  ruling: { title: "Accepted · your call", hint: "Goes through on its own at the time shown unless it's vetoed." },
   waiting: { title: "Waiting on them", hint: "Your offers the other side hasn't answered." },
-  review: { title: "In review", hint: "Accepted and waiting to go through." },
+  review: { title: "Accepted", hint: "Goes through at the time shown unless the commissioner vetoes it." },
   league: { title: "Around the league", hint: "Offers between other teams. What's in them stays private unless they accept." },
   done: { title: "Completed", hint: "Trades that went through, newest first." },
   closed: { title: "Declined & cancelled", hint: "Rejected, cancelled or vetoed." },
@@ -33,7 +33,7 @@ export function dealGroupOf(t: DealLike, me: string | null, opts: { isCommish: b
     if (mine && !mine.isProposer && !mine.acceptedAt) return "answer";
     return mine ? "waiting" : "league";
   }
-  if (t.status === "in_review") return !mine && (opts.isCommish || opts.leagueVote) ? "ruling" : "review";
+  if (t.status === "in_review" || t.status === "executing") return !mine && (opts.isCommish || opts.leagueVote) ? "ruling" : "review";
   return t.status === "executed" ? "done" : "closed";
 }
 

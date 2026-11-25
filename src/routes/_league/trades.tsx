@@ -208,7 +208,7 @@ function TradeHqPage() {
           {[
             { label: "Your answer", value: strip.needsMe, hot: strip.needsMe > 0, go: "deals" as TabKey, icon: Bell },
             { label: "Waiting", value: strip.waiting, hot: false, go: "deals" as TabKey, icon: Clock },
-            { label: "In review", value: strip.review, hot: false, go: "deals" as TabKey, icon: Users },
+            { label: "Accepted", value: strip.review, hot: false, go: "deals" as TabKey, icon: Users },
             { label: "On block", value: hub?.counts.onBlock ?? 0, hot: false, go: "market" as TabKey, icon: Store },
           ].map((c) => (
             <button

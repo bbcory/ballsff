@@ -2289,3 +2289,12 @@ Cory: after the other team accepts it takes forever to show for approval; after 
 - `useRosterRefreshOnTrade` (Trades tab + league home strip): when a deal turns executed in the polled list (other side accepted, commissioner approved, review ended), rosters and lineups refresh then.
 - Completed / closed groups sort by `resolvedAt` (was offer date, so a long-negotiated trade could land below 8 newer ones and drop off).
 - Server: trade alerts go out after the reply (`runInBackground`); list loads items and parties in parallel; the pickup board cache is cleared when a trade executes (respond and timed settle).
+
+## Trades processed ESPN-style (Nov 25, 2026)
+Cory: a trade he approved never processed and wasn't anywhere in Trades. Likely cause: `executeTrade` claims the trade as "executing" first; any error later (trade news grading, lineup seating, timeout) left it "executing" forever. That status fell in the folded "Declined & cancelled" group and couldn't be approved again. Also, commissioner-review trades never processed without an approve click (settle skipped them).
+- executeTrade: claim stamps `review_until` = start time; trade news, lineup release/taxi/seating can't fail the trade; status goes to executed right after the players and picks move.
+- `recoverTrade` (in settleDueTrades): "executing" for 3+ minutes → executed if every player already moved, back to accepted (due now) if none did, finishes the rest if partly moved.
+- ESPN-style flow: accepted trades sit as "Accepted" and go through on their own when the review time ends ("commissioner" review = approved by default, commissioner can veto). `tradeProcessAt`: if any player in the trade already played this week (nflGameLocks), it waits until the league's waiver clear (Wed 6 AM default). Rechecked at settle time too.
+- Commissioner "Process now" (was Approve): executes at once, or if a player already played, sets the go-through time to the clear and says so. Shown to a commissioner in the deal too (server still refuses if another commissioner exists).
+- `settleAllDueTrades` runs in the 15-minute job so trades go through even if nobody opens Trades.
+- UI: "In review" → "Accepted", "Processing" status, "Goes through Wed 6:00 AM" on cards, toasts say when it goes through; settings option "Approved by default (commissioner can veto)", "Hours before it goes through" + explainer; rules sheet wording.

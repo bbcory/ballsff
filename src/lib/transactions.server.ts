@@ -722,7 +722,8 @@ async function executeTrade(
   const db = await admin();
   const { data: claimed, error: claimError } = await db
     .from("league_trades")
-    .update({ status: "executing" })
+    // review_until marks when processing started, so a run that dies midway can be recovered.
+    .update({ status: "executing", review_until: new Date().toISOString() })
     .eq("id", tradeId)
     .eq("league_id", leagueId)
     .in("status", fromStatuses)
@@ -783,7 +784,7 @@ async function executeTrade(
     return { ok: false, reason: e instanceof Error ? e.message : "That trade can't go through." };
   }
 
-  /* Grade the deal while the pre-trade rosters are still intact. */
+  /* Grade the deal while the pre-trade rosters are still intact. Never blocks the trade. */
   const sides = [...new Set((items ?? []).map((i) => i.from_team_id))];
   if (sides.length > 0) {
     const [teamA, teamB] = [sides[0]!, sides[1] ?? sides[0]!];
@@ -798,7 +799,7 @@ async function executeTrade(
       // Picks are part of the price: without them a star-for-picks deal graded as a giveaway.
       picksA: pickItems.filter((i) => i.from_team_id === teamA).map((i) => i.pick_id),
       picksB: pickItems.filter((i) => i.from_team_id === teamB).map((i) => i.pick_id),
-    });
+    }).catch(() => null);
   }
 
   for (const item of playerItems) {
@@ -813,14 +814,14 @@ async function executeTrade(
   if (sport === "nfl" && playerItems.length) {
     // Past weeks keep their lineups; this week a traded player who already played as a starter still counts for the team he played for.
     const moved = playerItems.map((i) => i.player_id).filter((id): id is string => Boolean(id));
-    await (await import("./lineup.server")).releaseFromLineups(leagueId, moved);
-    await (await import("./dynasty.server")).clearTaxi(leagueId, moved);
+    await (await import("./lineup.server")).releaseFromLineups(leagueId, moved).catch(() => null);
+    await (await import("./dynasty.server")).clearTaxi(leagueId, moved).catch(() => null);
   }
 
   // Seat the arriving players on each team's bench so they show up right away.
   if (sport === "nfl") {
     const { seatNewPlayers } = await import("./lineup.server");
-    await seatNewPlayers(leagueId, (items ?? []).flatMap((i) => [i.to_team_id, i.from_team_id]));
+    await seatNewPlayers(leagueId, (items ?? []).flatMap((i) => [i.to_team_id, i.from_team_id])).catch(() => null);
   }
 
   // Dynasty picks change hands, keeping a trail of who owned them before.
@@ -849,19 +850,19 @@ async function executeTrade(
   }
 
 
+  await db
+    .from("league_trades")
+    .update({ status: "executed", resolved_at: new Date().toISOString(), resolved_by: userId })
+    .eq("id", tradeId);
+
   const { data: trade } = await db
     .from("league_trades")
     .select("from_team_id, to_team_id")
     .eq("id", tradeId)
     .maybeSingle();
-  const names = await playersByIds(playerItems.map((i) => i.player_id), sport);
+  const names = await playersByIds(playerItems.map((i) => i.player_id), sport).catch(() => new Map<string, { name: string }>());
   const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);
   const teamName = (id: string) => teams?.find((t) => t.id === id)?.name ?? "Team";
-
-  await db
-    .from("league_trades")
-    .update({ status: "executed", resolved_at: new Date().toISOString(), resolved_by: userId })
-    .eq("id", tradeId);
 
   await log({
     leagueId,
@@ -962,9 +963,16 @@ export async function respondToTrade(opts: {
   }
 
   if (opts.action === "approve") {
+    // "Process now": the commissioner pushes an accepted trade through without waiting out
+    // the review time. If a player in it already played this week it still waits for the clear.
     if (!opts.isCommish) throw new Error("Commissioner only.");
-    if (trade.status !== "in_review") throw new Error("Only trades that every team accepted can be approved.");
+    if (trade.status !== "in_review") throw new Error("Only trades that every team accepted can be processed.");
     await assertNotOwnTradeReview(opts.leagueId, opts.userId, parties.map((p) => p.teamId), opts.myTeamIds);
+    const when = await tradeProcessAt(opts.leagueId, trade.id, new Date());
+    if (when.waitingOnGames) {
+      await db.from("league_trades").update({ review_until: when.at.toISOString() }).eq("id", trade.id).eq("status", "in_review");
+      return { status: "in_review" as const, reviewUntil: when.at.toISOString(), waitingOnGames: true };
+    }
     await executeOrThrow(opts.leagueId, trade.id, opts.userId, ["in_review"]);
     return { status: "executed" as const };
   }
@@ -983,12 +991,13 @@ export async function respondToTrade(opts: {
     return { status: "pending" as const, waitingOn: waitingOn(after) };
   }
   const settings = await getLeagueSettings(opts.leagueId);
-  if (settings.trades.review === "none") {
+  const hours = settings.trades.review === "none" ? 0 : Math.max(1, Math.floor(settings.trades.review_hours ?? 24));
+  const when = await tradeProcessAt(opts.leagueId, trade.id, new Date(Date.now() + hours * 3_600_000));
+  if (settings.trades.review === "none" && !when.waitingOnGames) {
     await executeOrThrow(opts.leagueId, trade.id, opts.userId, ["pending"]);
     return { status: "executed" as const };
   }
-  const hours = Math.max(1, Math.floor(settings.trades.review_hours ?? 24));
-  const reviewUntil = new Date(Date.now() + hours * 3_600_000).toISOString();
+  const reviewUntil = when.at.toISOString();
   const { data: moved } = await db
     .from("league_trades")
     .update({ status: "in_review", review_until: reviewUntil })
@@ -1001,11 +1010,38 @@ export async function respondToTrade(opts: {
     kind: "trade_review",
     teamId: trade.from_team_id,
     otherTeamId: trade.to_team_id,
-    summary: `Trade accepted and under review until ${new Date(reviewUntil).toLocaleString()}`,
+    summary: `Trade accepted. Goes through ${new Date(reviewUntil).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })} ET${when.waitingOnGames ? " (a player in it already played this week)" : ""}`,
     detail: { tradeId: trade.id, reviewUntil, review: settings.trades.review },
     userId: opts.userId,
   });
-  return { status: "in_review" as const, reviewUntil };
+  return { status: "in_review" as const, reviewUntil, waitingOnGames: when.waitingOnGames };
+}
+
+/**
+ * When an accepted trade may go through (ESPN-style): no earlier than `base`, and never
+ * while a player in it has already played this week. Then it waits for the weekly clear
+ * (the same day and time played players leave waivers: Wednesday 6 AM by default).
+ */
+export async function tradeProcessAt(leagueId: string, tradeId: string, base: Date): Promise<{ at: Date; waitingOnGames: boolean }> {
+  const sport = await leagueSport(leagueId);
+  if (sport !== "nfl") return { at: base, waitingOnGames: false };
+  const db = await admin();
+  const { data: items } = await db.from("league_trade_items").select("player_id, player_key").eq("trade_id", tradeId);
+  const ids = [...new Set((items ?? []).flatMap((i) => (i.player_key ?? i.player_id ? [String(i.player_key ?? i.player_id)] : [])))];
+  if (!ids.length) return { at: base, waitingOnGames: false };
+  const w = await import("./waivers.server");
+  const [locks, { data: players }, { canonicalTeamCode }] = await Promise.all([
+    w.nflGameLocks(new Date(), await w.leagueClearDay(leagueId)),
+    db.from("nfl_players").select("id, nfl_team").in("id", ids),
+    import("./nfl-team-codes"),
+  ]);
+  const played = (players ?? []).some((p) => {
+    const t = canonicalTeamCode(String(p.nfl_team ?? "")) ?? String(p.nfl_team ?? "");
+    return Boolean(t) && locks.teams.has(t);
+  });
+  if (!played) return { at: base, waitingOnGames: false };
+  const until = new Date(locks.until);
+  return { at: until > base ? until : base, waitingOnGames: true };
 }
 
 /** A league member votes to veto a trade that is in review. */
@@ -1074,7 +1110,15 @@ export async function voteOnTrade(opts: {
 export async function settleDueTrades(leagueId: string) {
   const db = await admin();
   const settings = await getLeagueSettings(leagueId);
-  if (settings.trades.review === "none") return { settled: 0 };
+  // A run that died midway ("executing" for over 3 minutes): finish it if every player
+  // already moved, else put it back so it goes through on the next pass.
+  const { data: stuck } = await db
+    .from("league_trades")
+    .select("id")
+    .eq("league_id", leagueId)
+    .eq("status", "executing")
+    .lte("review_until", new Date(Date.now() - 3 * 60_000).toISOString());
+  for (const t of stuck ?? []) await recoverTrade(leagueId, t.id).catch(() => null);
   const { data: due } = await db
     .from("league_trades")
     .select("id")
@@ -1085,6 +1129,12 @@ export async function settleDueTrades(leagueId: string) {
 
   let settled = 0;
   for (const t of due ?? []) {
+    // A player in it played after it was accepted: wait for the weekly clear.
+    const when = await tradeProcessAt(leagueId, t.id, new Date()).catch(() => ({ at: new Date(), waitingOnGames: false }));
+    if (when.waitingOnGames) {
+      await db.from("league_trades").update({ review_until: when.at.toISOString() }).eq("id", t.id).eq("status", "in_review");
+      continue;
+    }
     if (settings.trades.review === "league_vote") {
       const { count } = await db
         .from("league_trade_votes")
@@ -1098,10 +1148,60 @@ export async function settleDueTrades(leagueId: string) {
       if ((await executeTrade(leagueId, t.id, null, ["in_review"])).ok) settled++;
       continue;
     }
-    if (settings.trades.review === "commissioner") continue; // waits on a person
+    // Commissioner review is approve-by-default (ESPN-style): it goes through when the review
+    // time ends unless the commissioner vetoed it; they can also push it through sooner.
     if ((await executeTrade(leagueId, t.id, null, ["in_review"])).ok) settled++;
   }
   return { settled };
+}
+
+/** Finish or reset a trade whose processing run stopped partway. */
+async function recoverTrade(leagueId: string, tradeId: string) {
+  const db = await admin();
+  const sport = await leagueSport(leagueId);
+  const { data: items } = await db.from("league_trade_items").select("player_id, player_key, to_team_id").eq("trade_id", tradeId);
+  const players = (items ?? []).flatMap((i) => (i.player_key ?? i.player_id ? [{ id: String(i.player_key ?? i.player_id), to: i.to_team_id }] : []));
+  let moved = 0;
+  if (players.length) {
+    const ids = players.map((p) => p.id);
+    const { data: rows } = isDailySport(sport)
+      ? await db.from("fantasy_rosters").select("player_id, team_id").eq("league_id", leagueId).in("player_id", ids)
+      : await db.from("roster_spots").select("player_id, team_id").eq("league_id", leagueId).in("player_id", ids);
+    const at = new Map((rows ?? []).map((r) => [String(r.player_id), r.team_id as string]));
+    moved = players.filter((p) => at.get(p.id) === p.to).length;
+  }
+  if (players.length && moved === players.length) {
+    await db.from("league_trades").update({ status: "executed", resolved_at: new Date().toISOString() }).eq("id", tradeId).eq("status", "executing");
+    if (sport === "nfl") await (await import("./lineup.server")).seatNewPlayers(leagueId, [...new Set((items ?? []).map((i) => i.to_team_id))]).catch(() => null);
+    return;
+  }
+  if (moved === 0) {
+    // Nothing moved: back in line to go through now.
+    await db.from("league_trades").update({ status: "in_review", review_until: new Date().toISOString() }).eq("id", tradeId).eq("status", "executing");
+    return;
+  }
+  // Partly moved: finish moving the rest to where the deal sends them.
+  for (const p of players) {
+    if (isDailySport(sport)) await db.from("fantasy_rosters").update({ team_id: p.to, acquired_via: "trade" }).eq("league_id", leagueId).eq("player_id", p.id);
+    else await db.from("roster_spots").update({ team_id: p.to, acquisition: "trade" }).eq("league_id", leagueId).eq("player_id", p.id);
+  }
+  await db.from("league_trades").update({ status: "executed", resolved_at: new Date().toISOString() }).eq("id", tradeId).eq("status", "executing");
+  if (sport === "nfl") await (await import("./lineup.server")).seatNewPlayers(leagueId, [...new Set((items ?? []).map((i) => i.to_team_id))]).catch(() => null);
+}
+
+/** 15-minute job: every league with an accepted trade that's due (or a stuck run). */
+export async function settleAllDueTrades() {
+  const db = await admin();
+  const { data } = await db
+    .from("league_trades")
+    .select("league_id")
+    .in("status", ["in_review", "executing"])
+    .lte("review_until", new Date().toISOString())
+    .limit(500);
+  const leagues = [...new Set((data ?? []).map((r) => r.league_id as string))];
+  let settled = 0;
+  for (const id of leagues) settled += (await settleDueTrades(id).catch(() => ({ settled: 0 }))).settled;
+  return { leagues: leagues.length, settled };
 }
 
 

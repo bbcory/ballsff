@@ -384,7 +384,7 @@ export function buildRulesSheet(input: RulesInput): RulesSheet {
       : [
           {
             label: "Review",
-            value: t.review === "none" ? "None: trades go through right away" : t.review === "commissioner" ? `Commissioner · ${t.review_hours} hr window` : `League vote · ${t.votes_to_veto} vetoes block it`,
+            value: t.review === "none" ? "None: trades go through right away" : t.review === "commissioner" ? `Approved after ${t.review_hours} hr unless the commissioner vetoes it` : `League vote · ${t.votes_to_veto} vetoes block it`,
             note: t.review === "league_vote" ? `${t.review_hours} hours to vote` : undefined,
           },
           { label: "Trade deadline", value: t.deadline_week ? `After Week ${t.deadline_week}` : "None" },

@@ -726,17 +726,18 @@ export function LeagueSettingsForm({
             onChange={(e) => set({ trades: { ...value.trades, review: e.target.value as never } })}
           >
             <option value="none">Process instantly</option>
-            <option value="commissioner">Commissioner approves</option>
+            <option value="commissioner">Approved by default (commissioner can veto)</option>
             <option value="league_vote">League vote</option>
           </select>
         </Row>
         {value.trades.review !== "none" && (
-          <Row label="Review hours">
+          <Row label="Hours before it goes through">
             <NumberField value={value.trades.review_hours}
               onChange={(e) => set({ trades: { ...value.trades, review_hours: num(e.target.value) } })}
             />
           </Row>
         )}
+        <p className="-mt-1 px-1 text-[11px] text-muted-foreground">Accepted trades go through on their own after this. The commissioner can push one through sooner or veto it. If a player in it already played that week, it waits until played players clear waivers.</p>
         {value.trades.review === "league_vote" && (
           <Row label="Votes to veto">
             <NumberField value={value.trades.votes_to_veto}

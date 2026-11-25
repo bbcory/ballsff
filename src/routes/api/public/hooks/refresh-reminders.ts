@@ -28,6 +28,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
             state.week < 18 ? syncWeekProjections(state.season, state.week + 1).catch(() => null) : Promise.resolve(null),
             sweepLineupAlerts().catch(() => null),
             sweepTradeExpiry().catch(() => null),
+            // Accepted trades go through when their time comes, even if nobody opens Trades.
+            import("@/lib/transactions.server").then((m) => m.settleAllDueTrades()).catch(() => null),
           ]);
           // Projection moves: keep the "before" copy of next week current until kickoff,
           // and run Monday's 12 AM update once Sunday's games are final (stats synced just above).
