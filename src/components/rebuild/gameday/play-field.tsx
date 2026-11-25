@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
-import { DT, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
+import { DT, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 
 /** The parts of a pointer event the field uses. */
@@ -22,7 +22,7 @@ type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarg
 export type FieldPhase = "pre" | "live" | "run" | "done";
 
 type Touch =
-  | { kind: "aim"; id: number; at: number; x: number; y: number; cx: number; cy: number; dragAt: number }
+  | { kind: "aim"; id: number; at: number; x: number; y: number; cx: number; cy: number; dragAt: number; running?: boolean }
   | { kind: "steer"; id: number; at: number; x: number; y: number };
 
 /** Pixels of pull for a full-power throw. */
@@ -123,17 +123,14 @@ export function PlayField({
 
   /** Where the slingshot is pointing right now, in yards. */
   const aimOf = (s: PlaySim, t: Extract<Touch, { kind: "aim" }>) => {
-    const px = t.x - t.cx;
-    const py = t.y - t.cy;
-    const len = Math.hypot(px, py);
-    if (len < 14) return null;
-    // Pulling up the screen would be a throw backwards: that's the way to call a throw off.
-    if (py < len * 0.12) return null;
-    const power = Math.min(1, len / FULL_PULL);
-    const d = Math.max(3, power * s.armRange);
-    // Pull down the screen = throw up the field. The quarterback puts it on a receiver who'll be near the spot.
-    const a = s.aimAt(s.qb.x + (px / len) * d, s.qb.y + (-py / len) * d, bullet.current ? "bullet" : "lob");
-    return { x: a.x, y: a.y, on: a.on ? a.to.id : null, rawX: s.qb.x + (px / len) * d, rawY: s.qb.y + (-py / len) * d };
+    // Pull back (down the screen) = throw up the field; a drag up the screen is not a throw (see onMove).
+    const sl = slingshot(t.cx - t.x, t.cy - t.y, FULL_PULL);
+    if (!sl) return null;
+    const d = Math.max(3, sl.power * s.armRange);
+    const [rawX, rawY] = [s.qb.x + sl.dx * d, s.qb.y + sl.dy * d];
+    // The quarterback puts it on a receiver who'll be near the spot.
+    const a = s.aimAt(rawX, rawY, bullet.current ? "bullet" : "lob");
+    return { x: a.x, y: a.y, on: a.on ? a.to.id : null, rawX, rawY };
   };
 
   // The loop: fixed 60 steps a second for the play, one drawing per frame.
@@ -235,6 +232,18 @@ export function PlayField({
       t.cx = px;
       t.cy = py;
       if (was) t.dragAt = performance.now();
+      // Dragging up the field instead of pulling back: the quarterback runs the way the finger is going.
+      const dx = px - t.x;
+      const dy = py - t.y;
+      const len = Math.hypot(dx, dy);
+      if (s.phase === "live" && len >= 14 && !aimOf(s, t)) {
+        const k = Math.min(1, len / 60) / len;
+        s.moveQb(dx * k, -dy * k);
+        t.running = true;
+      } else if (t.running) {
+        s.moveQb(0, 0);
+        t.running = false;
+      }
     } else if (performance.now() - t.at > 120) s.steerDir((px - t.x) / 45, -(py - t.y) / 45);
   };
   const onUp = (e: PEvent) => {
@@ -245,6 +254,7 @@ export function PlayField({
     const [px, py] = at(e);
     const now = performance.now();
     if (t.kind === "aim") {
+      if (t.running) s.moveQb(0, 0);
       if (s.phase !== "live") return;
       const aim = aimOf(s, { ...t, cx: px, cy: py });
       if (aim) s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000);
@@ -323,7 +333,7 @@ export function PlayField({
           <div className="flex items-center gap-3" style={{ height: PANEL_H }}>
             {pad}
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <p className="text-[11px] leading-4 text-muted-foreground">Pull back on the field and let go to throw. Longer pull = farther; pull up to call it off. Or tap a receiver.</p>
+              <p className="text-[11px] leading-4 text-muted-foreground">Pull back on the field and let go to throw. Longer pull = farther. Drag forward instead and the quarterback runs that way.</p>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setBullet(!isBullet)} className={`h-12 rounded-xl text-sm font-semibold ${isBullet ? "bg-primary text-primary-foreground" : "border border-border bg-surface"}`}>
                   {isBullet ? "Bullet" : "Lob"}

@@ -7,7 +7,7 @@ import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { ALL_PLAYS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
-import { botStep, PlaySim, replayDown, runBot, type PlayResult } from "./sim";
+import { botStep, PlaySim, replayDown, runBot, slingshot, type PlayResult } from "./sim";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
 
@@ -292,6 +292,20 @@ describe("Jump In: one down of passing", () => {
       if (r.kind === "pass") expect(r.td).toBe(true); // a catch in the end zone is a touchdown, at most 12 yards
       if (r.kind === "pass") expect(r.yards).toBe(12);
     }
+  });
+
+  it("slingshot direction: pulling back down the screen throws up the field; dragging up the screen is not a throw", () => {
+    const down = slingshot(0, 100, 150)!;
+    expect(down.dy).toBeGreaterThan(0.99);
+    expect(down.power).toBeCloseTo(100 / 150);
+    // Pull down and to the right: the ball goes up and to the left.
+    const diag = slingshot(60, 80, 150)!;
+    expect(diag.dx).toBeLessThan(0);
+    expect(diag.dy).toBeGreaterThan(0);
+    expect(slingshot(0, 400, 150)!.power).toBe(1);
+    expect(slingshot(0, -100, 150)).toBeNull(); // up the screen
+    expect(slingshot(100, 5, 150)).toBeNull(); // sideways: would be a lateral
+    expect(slingshot(0, 8, 150)).toBeNull(); // a tap
   });
 
   it("a throw can't happen before the snap or after the play is over, and a sack ends it", () => {

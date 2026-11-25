@@ -2436,3 +2436,9 @@ Cory: "the player models and stuff need a bit of a detail upgrade", then "go ahe
 - Effects: turf kicked up on jukes, dives and tackles, sparks on a truck or a broken tackle, a flash on a catch, confetti on a touchdown, a trail and a real spiral on the ball, a short slow-motion beat on deep catches, touchdowns and interceptions, a pop on the result banner.
 - No sound or haptics yet (step 6). Players are still drawn from above; this is detail and motion, not a new art style.
 - Tests: play.test.ts 16, game.test.ts 3.
+
+## Rebuild — Jump In: pull-to-throw fixed (Nov 25, 2026)
+Cory: "so you just entirely removed the pull to throw?" It was a bug in the previous update: the check meant to block backwards throws had its direction flipped and cancelled every normal pull.
+- Pull back and let go throws again, exactly as before.
+- Dragging forward (up the field) is never a throw: the quarterback runs the way your finger is going, and stops when you let go.
+- The direction rule now lives in one tested function (`slingshot` in play/sim.ts) so it can't flip again.

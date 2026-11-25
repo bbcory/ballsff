@@ -1104,6 +1104,19 @@ export class PlaySim {
   }
 }
 
+/**
+ * Slingshot geometry. `dragX`/`dragY` is how far the finger has moved since it
+ * touched down, in screen pixels (y grows DOWN the screen). Pulling back (down
+ * the screen) throws up the field: returns the throw's direction in field
+ * terms and its power 0–1. Dragging up the screen is not a throw (null): the
+ * quarterback runs that way instead.
+ */
+export function slingshot(dragX: number, dragY: number, fullPull: number): { dx: number; dy: number; power: number } | null {
+  const len = Math.hypot(dragX, dragY);
+  if (len < 14 || dragY < len * 0.12) return null;
+  return { dx: -dragX / len, dy: dragY / len, power: Math.min(1, len / fullPull) };
+}
+
 /** Apply one recorded input. */
 function applyInput(sim: PlaySim, i: Input) {
   const [, , a, ...x] = i;
