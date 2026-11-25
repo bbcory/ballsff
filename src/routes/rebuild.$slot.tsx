@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Home, Trophy, Users } from "lucide-react";
+import { Briefcase, Home, Trophy, Users } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { RebuildShell } from "@/components/rebuild/kit";
 import { useRebuildSave } from "@/components/rebuild/use-save";
@@ -7,11 +7,13 @@ import { Hub } from "@/components/rebuild/hub";
 import { TeamTab, type TeamView } from "@/components/rebuild/team-tab";
 import { LeagueTab, type LeagueView } from "@/components/rebuild/league-tab";
 import { PlayerSheet } from "@/components/rebuild/player-sheet";
+import { OfficeTab, type OfficeView } from "@/components/rebuild/office-tab";
 import { BoxScoreSheet } from "@/components/rebuild/box-score";
 import { SAVE_SLOTS, weekLabel } from "@/lib/rebuild/season";
 
-type Tab = "hub" | "team" | "league";
-const TABS: Tab[] = ["hub", "team", "league"];
+type Tab = "hub" | "team" | "office" | "league";
+const TABS: Tab[] = ["hub", "team", "office", "league"];
+const OFFICE_VIEWS: OfficeView[] = ["cap", "trade", "agents", "moves"];
 const TEAM_VIEWS: TeamView[] = ["lineup", "depth", "roster"];
 const LEAGUE_VIEWS: LeagueView[] = ["schedule", "standings", "leaders"];
 
@@ -20,6 +22,7 @@ interface Search {
   view?: string | undefined;
   player?: string | undefined;
   game?: string | undefined;
+  deal?: string | undefined;
 }
 
 export const Route = createFileRoute("/rebuild/$slot")({
@@ -28,6 +31,7 @@ export const Route = createFileRoute("/rebuild/$slot")({
     view: typeof s["view"] === "string" ? (s["view"] as string) : undefined,
     player: typeof s["player"] === "string" ? (s["player"] as string) : undefined,
     game: typeof s["game"] === "string" ? (s["game"] as string) : undefined,
+    deal: typeof s["deal"] === "string" ? (s["deal"] as string) : undefined,
   }),
   head: () => ({ meta: [{ title: `Rebuild | ${APP_NAME}` }] }),
   component: Franchise,
@@ -66,6 +70,7 @@ function Franchise() {
   }
   const team = save.teams[save.team];
   const teamView = TEAM_VIEWS.includes(search.view as TeamView) ? (search.view as TeamView) : "lineup";
+  const officeView = OFFICE_VIEWS.includes(search.view as OfficeView) ? (search.view as OfficeView) : "cap";
   const leagueView = LEAGUE_VIEWS.includes(search.view as LeagueView) ? (search.view as LeagueView) : "schedule";
 
   const bottom = (
@@ -75,13 +80,14 @@ function Franchise() {
           [
             ["hub", "Hub", Home],
             ["team", "Team", Users],
+            ["office", "Office", Briefcase],
             ["league", "League", Trophy],
           ] as const
         ).map(([k, label, Icon]) => (
           <button
             key={k}
             type="button"
-            onClick={() => (search.tab === k ? window.scrollTo({ top: 0, behavior: "smooth" }) : go({ tab: k, view: undefined }, true))}
+            onClick={() => (search.tab === k ? window.scrollTo({ top: 0, behavior: "smooth" }) : go({ tab: k, view: undefined, deal: undefined }, true))}
             className={`flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${search.tab === k ? "text-primary" : "text-muted-foreground"}`}
           >
             <Icon className="h-5 w-5" />
@@ -97,9 +103,12 @@ function Franchise() {
       <div data-v={version}>
         {search.tab === "hub" && <Hub save={save} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view) => go({ tab, view })} />}
         {search.tab === "team" && <TeamTab save={save} view={teamView} setView={(v) => go({ view: v }, true)} update={update} openPlayer={openPlayer} />}
+        {search.tab === "office" && (
+          <OfficeTab save={save} view={officeView} setView={(v) => go({ view: v }, true)} update={update} openPlayer={openPlayer} deal={search.deal} setDeal={(d) => go({ deal: d }, true)} />
+        )}
         {search.tab === "league" && <LeagueTab save={save} view={leagueView} setView={(v) => go({ view: v }, true)} openGame={openGame} openPlayer={openPlayer} />}
       </div>
-      <PlayerSheet save={save} id={search.player} onClose={() => go({ player: undefined }, true)} update={update} />
+      <PlayerSheet save={save} id={search.player} onClose={() => go({ player: undefined }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />
       <BoxScoreSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} />
     </RebuildShell>
   );

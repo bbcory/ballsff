@@ -49,8 +49,32 @@ export type AttrKey =
 
 export type Attrs = Partial<Record<AttrKey, number>>;
 
-/** Where a player sits on his team. Free agents (team -1) arrive in Phase 2. */
-export type RosterStatus = "act" | "ps" | "ir";
+/** Where a player sits: active 53, practice squad, injured reserve, or free agent (team -1). */
+export type RosterStatus = "act" | "ps" | "ir" | "fa";
+
+/**
+ * A contract in thousands of dollars, by season starting at `s`:
+ * base salary, signing-bonus proration and guaranteed base (see contracts.ts).
+ */
+export interface Contract {
+  s: number;
+  base: number[];
+  pro: number[];
+  gtd: number[];
+  /** Rookie-scale deal. */
+  rk?: 1;
+  /** Real contract (OverTheCap) rather than app-made. */
+  real?: 1;
+}
+
+export interface Injury {
+  /** Plain-language injury ("High ankle sprain"). */
+  t: string;
+  /** Games he'll miss from now (0 = healthy again). 99 = rest of the season. */
+  w: number;
+  /** Week he got hurt (or 0 for injuries that came with the starting rosters). */
+  at: number;
+}
 
 /** Development speed, Slow (0) … Superstar (4). */
 export type Dev = 0 | 1 | 2 | 3 | 4;
@@ -134,6 +158,11 @@ export interface Player {
   arch: string;
   a: Attrs;
   st: RosterStatus;
+  /** Contract (none = free agent without a deal). */
+  k?: Contract;
+  inj?: Injury;
+  /** Week he went on injured reserve (IR needs 4 games before a return). */
+  irAt?: number;
 }
 
 export interface Team {

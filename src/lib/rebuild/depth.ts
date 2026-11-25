@@ -34,7 +34,8 @@ export function outOfPosition(p: Player, at: Pos): number {
   return Math.max(25, p.ovr - penalty);
 }
 
-export const isActive = (p: Player) => p.st === "act";
+/** On the 53 and healthy enough to play this week. */
+export const isActive = (p: Player) => p.st === "act" && !(p.inj && p.inj.w > 0);
 
 /** Fresh depth chart: active players at each position by overall. */
 export function autoDepth(roster: Player[]): DepthChart {

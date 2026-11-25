@@ -3,7 +3,7 @@
  * from nflverse open data (CC BY 4.0). Run outside the app:
  *
  *   scripts/rebuild-data/fetch.sh /tmp/rbraw
- *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v1.json
+ *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v2.json
  *
  * Ratings are the app's own: each position is ranked by a quality score made of
  * production (per snap / per play, shrunk toward average on small samples),
@@ -20,9 +20,10 @@ import type { Player, Pos, ScheduledGame, StatLine, Team, AttrKey } from "../../
 import { DEFAULT_SPEED, buildAttrs, hashId, potentialFor, rankToOvr, speedFromForty } from "../../src/lib/rebuild/ratings";
 import { archetypeFor, clampRating, ovrFrom } from "../../src/lib/rebuild/positions";
 import { REBUILD_PACK_VERSION, type RebuildPack } from "../../src/lib/rebuild/pack";
+import { CAP_2026, PS_PAY, buildDeal, capHit, marketApy, minSalary, rookieApy } from "../../src/lib/rebuild/contracts";
 
 const RAW = process.argv[2] ?? "/tmp/rbraw";
-const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v1.json";
+const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v2.json";
 const SEASON = Number(process.env.REBUILD_SEASON ?? 2026);
 const PREV = SEASON - 1;
 const CUR_W = 1.5; // this season counts 1.5× last season in quality scores
@@ -263,6 +264,36 @@ for (const r of current) {
   cands.push({ r, bio, pos, agg, snap, share, prod: 0, draftQ, q: 0, age: ageAt(r.birth_date || bio?.birth_date || ""), exp: num(r.years_exp), pick, round });
 }
 
+// Recent NFL players on no roster become the free-agent pool (real names, rated on the same scale).
+const rostered = new Set(current.map((r) => r.gsis_id));
+const DEPTH_FROM: Record<string, string> = { OT: "T", T: "T", G: "G", OG: "G", C: "C", DE: "DE", DT: "DT", NT: "DT", OLB: "OLB", ILB: "ILB", MLB: "ILB", LB: "ILB", CB: "CB", SAF: "FS", S: "FS", FS: "FS", SS: "SS" };
+const GROUP_FROM: Record<string, string> = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", OL: "OL", DL: "DL", LB: "LB", DB: "DB", K: "K", P: "P" };
+let faCount = 0;
+for (const b of playersCsv.values()) {
+  if (rostered.has(b.gsis_id) || b.status === "RET" || !["2025", String(SEASON)].includes(b.last_season ?? "")) continue;
+  const grp = b.position === "K" ? "K" : b.position === "P" ? "P" : GROUP_FROM[b.position_group ?? ""];
+  if (!grp) continue;
+  const r: Record<string, string> = {
+    gsis_id: b.gsis_id, pfr_id: b.pfr_id ?? "", full_name: b.display_name ?? "", position: grp, depth_chart_position: DEPTH_FROM[b.position ?? ""] ?? b.position ?? "",
+    height: b.height ?? "", weight: b.weight ?? "", birth_date: b.birth_date ?? "", years_exp: b.years_of_experience ?? "0", jersey_number: "", team: "",
+    status: "FA", headshot_url: b.headshot ?? "", espn_id: b.espn_id ?? "", college: b.college_name ?? "", entry_year: b.rookie_season ?? "", draft_number: b.draft_pick ?? "",
+  };
+  const age = ageAt(r.birth_date ?? "");
+  if (age > 34 || age < 21) continue;
+  const agg = weighted.get(r.gsis_id) ?? blank();
+  const snap = snaps.get(pfrOf(r));
+  if (!snap || snap.games < 2) continue;
+  const pos = mapPos(r, agg, snap);
+  if (!pos) continue;
+  const pctSum = pos === "K" || pos === "P" ? snap.st : ["QB", "RB", "WR", "TE", "OT", "IOL"].includes(pos) ? snap.off : snap.def;
+  const share = snap.teamGames ? Math.min(1, pctSum / snap.teamGames) : 0;
+  const pick = num(b.draft_pick);
+  const round = num(b.draft_round) || (pick ? Math.min(7, Math.ceil(pick / 32)) : 0);
+  const draftQ = pick ? Math.max(0, 1 - Math.log(pick) / Math.log(262)) : -0.05;
+  cands.push({ r, bio: b, pos, agg, snap, share, prod: 0, draftQ, q: 0, age, exp: num(r.years_exp), pick, round });
+  faCount++;
+}
+
 // Production z within position (players with a real sample define the spread).
 const byPos = new Map<Pos, Cand[]>();
 for (const c of cands) {
@@ -309,6 +340,8 @@ for (const [pos, list] of byPos) {
     if (pos === "QB") q = 0.62 * q + 0.38 * Math.min(1, c.share * 1.15) * prodPct;
     // Starters on injured reserve keep their standing (it's an injury, not a demotion).
     if (c.r.status === "RES") q += 0.04;
+    // Free agents: nobody signed them, which says something.
+    if (c.r.status === "FA") q -= 0.05;
     // Old players: production holds them up, but age trims a little.
     if (c.age >= 33) q -= 0.012 * (c.age - 32);
     // Linemen: proven starters (several seasons in) over rookies with the same snap count.
@@ -430,7 +463,7 @@ for (const [pos, list] of byPos) {
     const a = buildAttrs(pos, target, { fixed, lean }, seed);
     const ovr = ovrFrom(pos, a);
     const { pot, dev } = potentialFor(ovr, c.age, c.pick, seed);
-    const st = c.r.status === "DEV" ? "ps" : c.r.status === "RES" ? "ir" : "act";
+    const st = c.r.status === "FA" ? "fa" : c.r.status === "DEV" ? "ps" : c.r.status === "RES" ? "ir" : "act";
     players.push({
       id,
       n: c.r.full_name,
@@ -453,9 +486,96 @@ for (const [pos, list] of byPos) {
       arch: archetypeFor(pos, a),
       a,
       st,
+      ...(st === "ir" ? { inj: { t: "Injured reserve", w: 99, at: 0 } } : {}),
     });
   });
 }
+
+// ---------- contracts ----------
+const otc = readFileSync(join(dirname(new URL(import.meta.url).pathname), "contracts-otc.txt"), "utf8")
+  .split("\n")
+  .filter((l) => l && !l.startsWith("#"))
+  .map((l) => {
+    const [pos, name, nick, apy, total, guar, fa] = l.split("|");
+    return { pos: pos ?? "", name: name ?? "", nick: nick ?? "", apy: num(apy) / 1000, total: num(total) / 1000, guar: num(guar) / 1000, fa: num(fa) };
+  });
+const FIRST_ALIAS: Record<string, string> = { patrick: "pat", tariq: "riq", justin: "nnamdi", kenneth: "kenny", joshua: "josh" };
+const nameKey = (n: string) => n.toLowerCase().replace(/^(\w+)/, (f) => FIRST_ALIAS[f] ?? f).replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
+const nickToTeam = new Map(teams.map((t, i) => [t.nick, i]));
+const byNameTeam = new Map(players.filter((p) => p.t >= 0).map((p) => [`${nameKey(p.n)}|${p.t}`, p]));
+const byName = new Map<string, Player[]>();
+for (const p of players) byName.set(nameKey(p.n), [...(byName.get(nameKey(p.n)) ?? []), p]);
+const unmatched: string[] = [];
+const realIds = new Set<string>();
+for (const o of otc) {
+  const t = nickToTeam.get(o.nick);
+  let p = t != null ? byNameTeam.get(`${nameKey(o.name)}|${t}`) : undefined;
+  if (!p) {
+    // Traded or signed elsewhere since the page updated: only take a unique name match.
+    const list = byName.get(nameKey(o.name)) ?? [];
+    if (list.length === 1) p = list[0];
+  }
+  if (!p || p.st === "fa") {
+    unmatched.push(`${o.pos} ${o.name} (${o.nick})`);
+    continue;
+  }
+  const years = Math.max(1, Math.round(o.total / Math.max(1, o.apy)));
+  const left = Math.max(1, Math.min(years, o.fa - SEASON));
+  const signed = SEASON - (years - left);
+  p.k = buildDeal({ apy: o.apy, years, guaranteed: o.guar, signedSeason: signed, fromSeason: SEASON, minBase: minSalary(p.exp), rookie: p.exp <= 3 && p.dp > 0 && o.apy < 16_000, real: true });
+  realIds.add(p.id);
+}
+// Everyone else on a 53, IR or practice squad gets an app-made deal.
+const rand = (id: string, salt: string) => (hashId(`${id}:${salt}`) % 10000) / 10000;
+for (const p of players) {
+  if (p.st === "fa" || realIds.has(p.id)) continue;
+  if (p.st === "ps") {
+    p.k = { s: SEASON, base: [PS_PAY], pro: [0], gtd: [0] };
+    continue;
+  }
+  const drafted = p.dp > 0 && p.dy >= SEASON - 3;
+  if (drafted && p.exp <= 3) {
+    const apy = rookieApy(p.dp);
+    const left = Math.max(1, 4 - p.exp);
+    const guar = p.dr === 1 ? apy * 4 : p.dr === 2 ? apy * 4 * 0.5 : apy * 4 * 0.15;
+    p.k = buildDeal({ apy, years: 4, guaranteed: guar, signedSeason: SEASON - (4 - left), fromSeason: SEASON, minBase: minSalary(0), bonusShare: 0.9, rookie: true });
+    continue;
+  }
+  if (p.exp <= 2) {
+    p.k = { s: SEASON, base: Array.from({ length: 1 + Math.floor(rand(p.id, "y") * 2) }, (_, i) => minSalary(p.exp + i)), pro: [0, 0], gtd: [0, 0] };
+    p.k.pro = p.k.base.map(() => 0);
+    p.k.gtd = p.k.base.map(() => 0);
+    continue;
+  }
+  // Veterans: signed earlier at roughly today's market for their level, give or take.
+  const apy = Math.round(marketApy(p.p, p.ovr, p.age, p.exp) * (0.75 + 0.45 * rand(p.id, "m")));
+  const maxLeft = p.age >= 32 ? 1 : p.age >= 30 ? 2 : 4;
+  const left = 1 + Math.floor(rand(p.id, "l") * maxLeft);
+  const years = Math.min(5, left + Math.floor(rand(p.id, "s") * 3));
+  const gShare = apy > 8_000 ? 0.45 : apy > 3_000 ? 0.25 : 0.05;
+  p.k = buildDeal({ apy, years, guaranteed: apy * years * gShare, signedSeason: SEASON - (years - left), fromSeason: SEASON, minBase: minSalary(p.exp) });
+}
+// Teams' budgets: app-made veteran deals are scaled per team (35%–125%) so payroll lands near the cap
+// with real-looking room; anything still over is carried-over space (real teams roll unused room forward).
+const isModelVet = (p: Player) => !!p.k && !p.k.real && !p.k.rk && p.st !== "ps" && p.st !== "fa" && p.exp > 2;
+const capCarry = teams.map((_, t) => {
+  const roster = players.filter((p) => p.t === t);
+  const room = 3_000 + Math.round(rand(String(t), "room") * 22_000);
+  const fixed = roster.filter((p) => !isModelVet(p)).reduce((sum, p) => sum + (p.st === "ps" ? PS_PAY : capHit(p.k, SEASON)), 0);
+  const model = roster.filter(isModelVet).reduce((sum, p) => sum + capHit(p.k, SEASON), 0);
+  const f = model > 0 ? Math.max(0.35, Math.min(1.25, (CAP_2026 - room - fixed) / model)) : 1;
+  for (const p of roster.filter(isModelVet)) {
+    const c = p.k as NonNullable<Player["k"]>;
+    const min = minSalary(p.exp);
+    c.base = c.base.map((b) => Math.max(min, Math.round(b * f)));
+    c.pro = c.pro.map((x) => Math.round(x * f));
+    c.gtd = c.gtd.map((g, i) => Math.min(c.base[i] as number, Math.round(g * f)));
+  }
+  const payroll = roster.reduce((sum, p) => sum + (p.st === "ps" ? PS_PAY : capHit(p.k, SEASON)), 0);
+  return Math.max(0, payroll + room - CAP_2026);
+});
+console.log(`contracts: ${realIds.size} real, ${unmatched.length} not matched; ${faCount} free agents`);
+if (unmatched.length) console.log("not matched:", unmatched.join("; "));
 
 // ---------- this season's real stats ----------
 const stats: Record<string, StatLine> = {};
@@ -510,6 +630,8 @@ const pack: RebuildPack = {
   players: players.sort((a, b) => a.t - b.t || a.p.localeCompare(b.p) || b.ovr - a.ovr),
   schedule,
   stats,
+  cap: CAP_2026,
+  capCarry,
 };
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(pack));

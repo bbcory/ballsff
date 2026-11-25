@@ -9,10 +9,12 @@
 import { makeRng, mixSeed } from "../games/rng";
 import { autoDepth, cleanDepth, lineupFrom } from "./depth";
 import type { RebuildPack } from "./pack";
+import { aiRosterUpkeep, healWeek, processWaivers, rollInjuries } from "./office";
 import { simGame, type GameResult, type PlayLog, type TeamBox } from "./sim";
+import { aiTrades } from "./trade";
 import type { DepthChart, Player, ScheduledGame, StatKey, StatLine, Team } from "./types";
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SAVE_SLOTS = 3;
 
 /** Week numbers after the regular season. */
@@ -65,6 +67,65 @@ export interface RebuildSave {
   plays: Record<string, PlayLog[]>;
   /** Super Bowl winner once the season is over. */
   champion?: number;
+  // ---- front office (Phase 2) ----
+  /** This season's salary cap ($K). */
+  cap: number;
+  /** Cap room each team carried over into this season ($K). */
+  carry: number[];
+  /** Dead money still on the books. */
+  dead: DeadCharge[];
+  /** Draft picks this season and the next two. */
+  picks: DraftPick[];
+  /** Everything that happened, newest last. */
+  tx: Transaction[];
+  /** Players waived this week; claims are settled when the week is played. */
+  waivers: WaiverEntry[];
+  /** Players the user put a claim in for. */
+  claims: string[];
+  /** Last week trades are allowed before the season's deadline passes. */
+  deadline: number;
+}
+
+export interface DeadCharge {
+  t: number;
+  s: number;
+  amt: number;
+  id: string;
+  n: string;
+}
+
+export interface DraftPick {
+  /** Draft year. */
+  s: number;
+  r: number;
+  /** Team the pick originally belonged to. */
+  o: number;
+  /** Team that owns it now. */
+  own: number;
+}
+
+export type TxKind = "cut" | "sign" | "trade" | "claim" | "ir" | "activate" | "promote" | "demote" | "restructure" | "injury" | "waive";
+
+export interface Transaction {
+  s: number;
+  w: number;
+  /** Teams involved. */
+  t: number[];
+  k: TxKind;
+  txt: string;
+  ids?: string[];
+}
+
+export interface WaiverEntry {
+  id: string;
+  /** Team that waived him. */
+  from: number;
+  /** Week placed. */
+  w: number;
+  /** Going back to the practice squad if nobody claims him. */
+  ps?: 1;
+  /** Salary the old team already paid him this season (it keeps that, plus his bonus, if he's claimed). */
+  dead?: number;
 }
 
 export const DEFAULT_SETTINGS: SaveSettings = { difficulty: "realistic", firing: true, sandbox: false };
@@ -92,7 +153,51 @@ export function newSave(pack: RebuildPack, team: number, slot: number, seed: num
     stats: Object.fromEntries(Object.entries(pack.stats).map(([k, v]) => [k, { ...v }])),
     box: {},
     plays: {},
+    cap: pack.cap,
+    carry: [...pack.capCarry],
+    dead: [],
+    picks: startingPicks(pack.season, pack.teams.length),
+    tx: [],
+    waivers: [],
+    claims: [],
+    // The real deadline is week 9; a save started later gets two weeks to deal.
+    deadline: Math.max(TRADE_DEADLINE, pack.week + 1),
   };
+}
+
+export const TRADE_DEADLINE = 9;
+
+/** Seven rounds for this season's draft and the next two. */
+export function startingPicks(season: number, teams: number): DraftPick[] {
+  const out: DraftPick[] = [];
+  for (let y = 1; y <= 3; y++) for (let r = 1; r <= 7; r++) for (let t = 0; t < teams; t++) out.push({ s: season + y, r, o: t, own: t });
+  return out;
+}
+
+/**
+ * Bring an older save up to date. Phase 1 saves had no contracts: players
+ * take their deal from the current pack by id; anyone not in it gets a minimum deal.
+ */
+export function migrateSave(save: RebuildSave, pack: RebuildPack): RebuildSave {
+  if ((save.v ?? 1) >= SAVE_VERSION) return save;
+  const fromPack = new Map(pack.players.map((p) => [p.id, p]));
+  for (const p of save.players) {
+    const src = fromPack.get(p.id);
+    if (!p.k && src?.k) p.k = { ...src.k, base: [...src.k.base], pro: [...src.k.pro], gtd: [...src.k.gtd] };
+    if (!p.k) p.k = { s: save.season, base: [885], pro: [0], gtd: [0] };
+  }
+  const have = new Set(save.players.map((p) => p.id));
+  for (const p of pack.players) if (p.st === "fa" && !have.has(p.id)) save.players.push({ ...p, a: { ...p.a } });
+  save.cap = pack.cap;
+  save.carry = [...pack.capCarry];
+  save.dead = [];
+  save.picks = startingPicks(save.season, save.teams.length);
+  save.tx = [];
+  save.waivers = [];
+  save.claims = [];
+  save.deadline = Math.max(TRADE_DEADLINE, save.week + 1);
+  save.v = SAVE_VERSION;
+  return save;
 }
 
 export const rosterOf = (save: RebuildSave, t: number) => save.players.filter((p) => p.t === t);
@@ -139,6 +244,10 @@ export function playGame(save: RebuildSave, g: ScheduledGame): GameResult {
   }
   save.box[g.id] = { team: res.team, players: res.players, side: res.side };
   if (keepPlays && res.plays) save.plays[g.id] = res.plays;
+  if (save.dead) {
+    const byIdMap = playerMap(save);
+    rollInjuries(save, g.id, [...appeared].map((id) => byIdMap.get(id)).filter((p): p is Player => !!p && p.t >= 0));
+  }
   return res;
 }
 
@@ -149,8 +258,17 @@ export const isPlayed = (g: ScheduledGame) => g.hs != null && g.as != null;
 /** Simulate every unplayed game of the current week, then move the calendar on. */
 export function simWeek(save: RebuildSave): ScheduledGame[] {
   if (save.week >= SEASON_OVER) return [];
-  const games = gamesInWeek(save, save.week).filter((g) => !isPlayed(g));
+  const week = save.week;
+  const office = !!save.dead;
+  if (office) {
+    // Before kickoff: waiver claims settle, AI teams tidy their rosters and sometimes deal.
+    processWaivers(save);
+    aiTrades(save);
+    aiRosterUpkeep(save);
+  }
+  const games = gamesInWeek(save, week).filter((g) => !isPlayed(g));
   for (const g of games) playGame(save, g);
+  if (office) healWeek(save, week);
   advanceCalendar(save);
   save.updated = Date.now();
   return games;

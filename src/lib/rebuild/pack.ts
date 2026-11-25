@@ -5,7 +5,7 @@
  */
 import type { Player, ScheduledGame, StatLine, Team } from "./types";
 
-export const REBUILD_PACK_VERSION = 1;
+export const REBUILD_PACK_VERSION = 2;
 
 export const rebuildPackUrl = (v = REBUILD_PACK_VERSION) => `/rebuild-data/nfl.v${v}.json`;
 
@@ -25,4 +25,8 @@ export interface RebuildPack {
   schedule: ScheduledGame[];
   /** Real season stats so far, by player id, so leaders pages start from the truth. */
   stats: Record<string, StatLine>;
+  /** League salary cap for the pack's season ($K). */
+  cap: number;
+  /** Each team's carried-over cap room ($K), so starting cap space matches real teams' situations. */
+  capCarry: number[];
 }

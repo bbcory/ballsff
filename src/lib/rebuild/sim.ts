@@ -98,7 +98,10 @@ export interface SimOptions {
 /** Every number the engine is tuned with, in one place (realism.ts checks them). */
 export const TUNE = {
   homeEdge: 1.6,
-  form: 5,
+  /** QB passing ratings below this count at qbSqueeze per point (see Q). */
+  qbFloor: 76,
+  qbSqueeze: 0.4,
+  form: 6.5,
   passBase: 0.53,
   sackBase: 0.064,
   sackSlope: 0.03,
@@ -128,6 +131,16 @@ export const TUNE = {
 // ---------------------------------------------------------------- helpers
 
 const A = (p: Player | undefined, k: keyof Player["a"], fallback = 55) => (p?.a[k] ?? fallback) as number;
+
+/**
+ * A quarterback's passing ratings with the bottom squeezed: below TUNE.qbFloor
+ * each point counts less. Real backup QBs lose games, but not every game —
+ * linear ratings made teams starting a backup average 1–2 wins.
+ */
+const Q = (p: Player | undefined, k: keyof Player["a"], fallback = 55) => {
+  const v = A(p, k, fallback);
+  return v >= TUNE.qbFloor ? v : TUNE.qbFloor - (TUNE.qbFloor - v) * TUNE.qbSqueeze;
+};
 const avg = (xs: number[]) => (xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : 60);
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const logit = (p: number) => Math.log(p / (1 - p));
@@ -172,7 +185,7 @@ function units(l: Lineup, home: boolean, neutral: boolean, rng: Rng): Units {
   const runStop = 0.4 * avg(l.IDL.map((p) => A(p, "rsh"))) + 0.3 * avg(l.EDGE.map((p) => A(p, "rsh"))) + 0.3 * avg(l.LB.map((p) => 0.5 * A(p, "tak") + 0.5 * A(p, "rsh"))) + edge + defForm;
   const coverage = 0.55 * avg(l.CB.map((p) => 0.5 * A(p, "man") + 0.5 * A(p, "zon"))) + 0.3 * avg(l.S.map((p) => A(p, "zon"))) + 0.15 * avg(l.LB.map((p) => A(p, "zon"))) + edge + defForm;
   const qb = l.QB;
-  const qbPocket = 0.5 * A(qb, "tup") + 0.3 * A(qb, "awr") + 0.2 * A(qb, "elu") + offForm;
+  const qbPocket = 0.5 * Q(qb, "tup") + 0.3 * Q(qb, "awr") + 0.2 * Q(qb, "elu") + offForm;
   return { passBlock, runBlock, passRush, runStop, coverage, qbPocket, form: offForm };
 }
 
@@ -611,7 +624,7 @@ class Game {
       this.team[def].sacks++;
       this.team[side].py -= lossYds;
       this.team[side].yds -= lossYds;
-      if (this.rng.next() < 0.08 * Math.exp(-(A(QB, "bsc", 70) - 70) * 0.03)) {
+      if (this.rng.next() < 0.08 * Math.exp(-(Q(QB, "bsc", 70) - 70) * 0.03)) {
         this.stat(sacker, def, "ff");
         if (this.rng.next() < 0.5) {
           this.stat(QB, side, "fum");
@@ -651,17 +664,17 @@ class Game {
     // Target and depth.
     const { target, cover, depth } = this.chooseTarget(L, DL, hailMary);
     const tName = shortName(target.n);
-    const acc = depth === "s" ? A(QB, "ths") : depth === "m" ? A(QB, "thm") : A(QB, "thd");
+    const acc = depth === "s" ? Q(QB, "ths") : depth === "m" ? Q(QB, "thm") : Q(QB, "thd");
     const recWin =
       depth === "d" ? 0.45 * A(target, "spd") + 0.3 * A(target, "rte") + 0.25 * A(target, "rel") : 0.45 * A(target, "rte") + 0.3 * A(target, "rel") + 0.25 * A(target, "acc");
     const covSkill = cover ? (cover.p === "CB" ? 0.55 * A(cover, "man") + 0.25 * A(cover, "zon") + 0.2 * A(cover, "spd") : 0.6 * A(cover, "zon") + 0.25 * A(cover, "man") + 0.15 * A(cover, "spd")) : 55;
     const sep = (recWin - covSkill) * 0.01 + (depth === "d" ? -(D.coverage - 75) * 0.01 : 0);
-    let lg = logit(TUNE.comp[depth]) + (acc + U.form - 76) * 0.013 + sep + (A(target, "cth") - 76) * 0.008 + (A(QB, "awr") - 76) * 0.006;
-    if (depth === "d") lg += (A(QB, "thp") - 78) * 0.01;
-    if (pressured) lg -= 0.55 - (A(QB, "tup") - 75) * 0.01;
+    let lg = logit(TUNE.comp[depth]) + (acc + U.form - 76) * 0.013 + sep + (A(target, "cth") - 76) * 0.008 + (Q(QB, "awr") - 76) * 0.006;
+    if (depth === "d") lg += (Q(QB, "thp") - 78) * 0.01;
+    if (pressured) lg -= 0.55 - (Q(QB, "tup") - 75) * 0.01;
     if (hailMary) lg = logit(0.12);
     const pComp = sigmoid(lg);
-    let pInt = TUNE.intBase[depth] * Math.exp(-(A(QB, "awr") - 76) * 0.02 - (acc - 76) * 0.012 + (A(cover, "bsk", 60) - 70) * 0.018) * (pressured ? 1.55 : 1);
+    let pInt = TUNE.intBase[depth] * Math.exp(-(Q(QB, "awr") - 76) * 0.02 - (acc - 76) * 0.012 + (A(cover, "bsk", 60) - 70) * 0.018) * (pressured ? 1.55 : 1);
     if (hailMary) pInt = 0.15;
     this.stat(QB, side, "pa");
     this.stat(target, side, "tg");

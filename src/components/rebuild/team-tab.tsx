@@ -4,6 +4,7 @@
  */
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, RotateCcw, X } from "lucide-react";
+import { capHit, fmtMoney, lastSeason } from "@/lib/rebuild/contracts";
 import { autoDepth, FALLBACK, isActive, lineupFrom, lineupWarnings, moveInDepth, outOfPosition, placeInDepth } from "@/lib/rebuild/depth";
 import { DEFENSE, DEV_LABEL, OFFENSE, POS_LABEL, POSITIONS, STARTERS, potGrade } from "@/lib/rebuild/positions";
 import { depthOf, rosterOf, teamOverall, type RebuildSave } from "@/lib/rebuild/season";
@@ -315,7 +316,7 @@ function DepthView({ save, update, openPlayer }: { save: RebuildSave; update: Up
             {out.map((p) => (
               <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 py-1 text-left text-sm text-muted-foreground">
                 <span className="flex-1 truncate">{p.n}</span>
-                <span className="text-xs">{p.st === "ir" ? "Injured reserve" : "Practice squad"}</span>
+                <span className="text-xs">{p.st === "ir" ? "Injured reserve" : p.st === "ps" ? "Practice squad" : p.inj ? `Hurt · ${p.inj.w >= 99 ? "season" : `${p.inj.w} wk`}` : ""}</span>
                 <Ovr v={p.ovr} size="sm" />
               </button>
             ))}
@@ -402,7 +403,9 @@ function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: 
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold">{p.n}</div>
               <div className="truncate text-xs text-muted-foreground">
-                {p.p} · {p.arch} · Age {p.age} · {DEV_LABEL[p.dev]}
+                {p.p} · Age {p.age} · {fmtMoney(capHit(p.k, save.season))}
+                {p.k ? ` thru ${lastSeason(p.k)}` : ""}
+                {p.inj ? ` · ${p.inj.w >= 99 ? "Out for season" : p.inj.w > 0 ? `Out ${p.inj.w} wk` : "Returning"}` : ""}
               </div>
             </div>
             <span className="w-7 text-center text-xs font-semibold text-muted-foreground">{potGrade(p.pot)}</span>

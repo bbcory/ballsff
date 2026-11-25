@@ -5,7 +5,7 @@
  * started on.
  */
 import { rebuildPackUrl, REBUILD_PACK_VERSION, type RebuildPack } from "./pack";
-import { SAVE_SLOTS, type RebuildSave } from "./season";
+import { migrateSave, SAVE_SLOTS, SAVE_VERSION, type RebuildSave } from "./season";
 
 const DB = "bb-rebuild";
 const STORE = "saves";
@@ -73,7 +73,9 @@ export async function listSaves(): Promise<(SaveMeta | null)[]> {
 }
 
 export async function loadSave(slot: number): Promise<RebuildSave | null> {
-  return ((await run<RebuildSave>(STORE, "readonly", (s) => s.get(slot))) as RebuildSave | undefined) ?? null;
+  const save = ((await run<RebuildSave>(STORE, "readonly", (s) => s.get(slot))) as RebuildSave | undefined) ?? null;
+  if (save && (save.v ?? 1) < SAVE_VERSION) return migrateSave(save, await loadPack());
+  return save;
 }
 
 export async function writeSave(save: RebuildSave, record: string): Promise<void> {

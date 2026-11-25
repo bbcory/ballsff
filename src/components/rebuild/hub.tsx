@@ -24,6 +24,9 @@ import {
 } from "@/lib/rebuild/season";
 import type { ScheduledGame } from "@/lib/rebuild/types";
 import { Face, Ovr, Panel, TeamMark, readableOn, recordText, lastName } from "./kit";
+import { fmtMoney } from "@/lib/rebuild/contracts";
+import { capSheet, injuryLabel } from "@/lib/rebuild/office";
+import { tradeWindowOpen } from "@/lib/rebuild/trade";
 
 export function Hub({
   save,
@@ -38,7 +41,7 @@ export function Hub({
   busy: string | null;
   openGame: (id: string) => void;
   openPlayer: (id: string) => void;
-  goTab: (tab: "team" | "league", view?: string) => void;
+  goTab: (tab: "team" | "office" | "league", view?: string) => void;
 }) {
   const me = save.team;
   const team = save.teams[me];
@@ -126,6 +129,9 @@ export function Hub({
           </div>
         </Panel>
       )}
+
+      {/* Front office */}
+      <FrontOfficeCard save={save} openPlayer={openPlayer} goTab={goTab} />
 
       {/* Playoff picture */}
       {(save.week >= 13 || inPlayoffs) && <PlayoffPicture save={save} />}
@@ -291,6 +297,53 @@ function LeadersMini({ save, openPlayer, more }: { save: RebuildSave; openPlayer
           );
         })}
       </div>
+    </Panel>
+  );
+}
+
+function FrontOfficeCard({ save, openPlayer, goTab }: { save: RebuildSave; openPlayer: (id: string) => void; goTab: (tab: "team" | "office" | "league", view?: string) => void }) {
+  const me = save.team;
+  const sheet = capSheet(save, me);
+  const hurt = rosterOf(save, me)
+    .filter((p) => p.st === "act" && p.inj && p.inj.w > 0)
+    .sort((a, b) => b.ovr - a.ovr);
+  const open = tradeWindowOpen(save);
+  const weeksLeft = save.deadline - save.week + 1;
+  return (
+    <Panel title="Front office" action={<button type="button" onClick={() => goTab("office", "cap")} className="text-xs font-semibold text-primary">Open</button>}>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <button type="button" onClick={() => goTab("office", "cap")} className="rounded-xl bg-surface-2 p-2">
+          <div className="text-[10px] font-semibold uppercase text-muted-foreground">Cap space</div>
+          <div className={`font-display text-lg tabular-nums ${sheet.space < 0 ? "text-destructive" : ""}`}>{fmtMoney(sheet.space)}</div>
+        </button>
+        <button type="button" onClick={() => goTab("team", "roster")} className="rounded-xl bg-surface-2 p-2">
+          <div className="text-[10px] font-semibold uppercase text-muted-foreground">Roster</div>
+          <div className="font-display text-lg tabular-nums">{sheet.active}/53</div>
+        </button>
+        <button type="button" onClick={() => goTab("office", "trade")} className="rounded-xl bg-surface-2 p-2">
+          <div className="text-[10px] font-semibold uppercase text-muted-foreground">Trades</div>
+          <div className="font-display text-lg">{open ? (weeksLeft <= 1 ? "Last week" : `${weeksLeft} wks`) : "Closed"}</div>
+        </button>
+      </div>
+      {hurt.length > 0 && (
+        <div className="mt-2 space-y-1">
+          {hurt.slice(0, 3).map((p) => (
+            <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-sm">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-semibold">{p.n}</span> · {injuryLabel(p)}
+              </span>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+          ))}
+          {hurt.length > 3 && <div className="px-1 text-xs text-muted-foreground">+{hurt.length - 3} more injured on the 53</div>}
+        </div>
+      )}
+      {save.waivers.length > 0 && (
+        <button type="button" onClick={() => goTab("office", "agents")} className="mt-2 w-full rounded-xl bg-surface-2 px-3 py-2 text-left text-sm">
+          {save.waivers.length} {save.waivers.length === 1 ? "player is" : "players are"} on waivers this week
+        </button>
+      )}
     </Panel>
   );
 }
