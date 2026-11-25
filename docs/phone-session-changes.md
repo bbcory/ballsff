@@ -2281,3 +2281,11 @@ Cory: a Madden-franchise-level rebuild mode with no gameplay; planned in the Cla
 - Realism (30 simulated seasons): points 23.0/team (real 22.5), completion 65.5% (65.0), 6.7 yds/att (6.9), sacks 7.1% (6.8), INT 2.2% (2.2), 4.4 yds/carry (4.4), FG 83% (85), 3rd down 41% (39), home wins 52% (54); champions spread over 17 teams.
 - Screens: `routes/rebuild.tsx`, `rebuild.index.tsx` (saves, start choice, team select, admin Realism check), `rebuild.$slot.tsx` (Hub / Team / League tabs, player card and box score as `?player=` / `?game=`), `components/rebuild/*`. Nav: new `rebuild` section in `nav-history.ts`. Top bar: admin-only Rebuild row in the profile menu.
 - Lovable: the three new route files need to be registered in `src/routeTree.gen.ts` (CI typecheck will complain about the `/rebuild` paths until then). No migrations, no server functions, no new secrets or data leaving the device.
+
+## Trades: status and rosters update right away (Nov 24, 2026 late)
+Cory: after the other team accepts it takes forever to show for approval; after approving it takes forever to show done; done trades didn't stay in Completed; rosters must update the moment it's approved.
+- `leagueTradesQuery`: polls every 4 s while any deal is pending or in review (30 s otherwise), staleTime 3 s, refetch on focus (it had no polling, so another team's accept only showed after 15 s+ and a refocus).
+- Offers tab: the server's answer is written onto the deal at once (`setStatusNow`), the button frees before the reload, and the deal list reloads first. When a trade executes, `invalidateRosterMove` refreshes lineups, rosters, pool, player cards and the log.
+- `useRosterRefreshOnTrade` (Trades tab + league home strip): when a deal turns executed in the polled list (other side accepted, commissioner approved, review ended), rosters and lineups refresh then.
+- Completed / closed groups sort by `resolvedAt` (was offer date, so a long-negotiated trade could land below 8 newer ones and drop off).
+- Server: trade alerts go out after the reply (`runInBackground`); list loads items and parties in parallel; the pickup board cache is cleared when a trade executes (respond and timed settle).

@@ -2,11 +2,13 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, ChevronRight } from "lucide-react";
 import { leagueTradesQuery } from "@/lib/engine-queries";
+import { useRosterRefreshOnTrade } from "@/lib/use-roster-refresh-on-trade";
 import { tradeHubQuery } from "@/lib/trade-block-queries";
 
 /** Small home-page indicator for trade offers waiting on you (or that you sent). Hidden when there are none. */
 export function TradeOffersStrip({ leagueId }: { leagueId: string | null }) {
   const trades = useQuery(leagueTradesQuery(leagueId));
+  useRosterRefreshOnTrade(leagueId, trades.data?.trades);
   const hub = useQuery(tradeHubQuery(leagueId));
   const me = hub.data?.myTeamId;
   if (!me || !trades.data) return null;

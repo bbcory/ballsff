@@ -1037,7 +1037,8 @@ export const leagueTrades = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const t = await tx();
-    await t.settleDueTrades(data.leagueId).catch(() => null);
+    const settled = await t.settleDueTrades(data.leagueId).catch(() => null);
+    if (settled?.settled) (await engine()).forgetPlayerPool(data.leagueId);
     const [trades, window, mine] = await Promise.all([
       t.listTrades(data.leagueId),
       t.tradeWindow(data.leagueId),
@@ -1237,6 +1238,8 @@ export const respondLeagueTrade = createServerFn({ method: "POST" })
       isCommish: role === "commissioner" || role === "co_commissioner",
       myTeamIds: await myTeamIds(data.leagueId, context.userId),
     });
+    // Players changed teams: the pickup board's "on team X" labels are stale now.
+    if ((result as { status?: string }).status === "executed") (await engine()).forgetPlayerPool(data.leagueId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: trade } = await supabaseAdmin
       .from("league_trades")
@@ -1244,8 +1247,8 @@ export const respondLeagueTrade = createServerFn({ method: "POST" })
       .eq("id", data.tradeId)
       .maybeSingle();
     if (trade) {
-      const n = await import("./notify.server");
-      await n
+      // Alerts go out after the reply so the button doesn't wait on them.
+      const send = async () => (await import("./notify.server"))
         .notifyTradeResolved({
           leagueId: data.leagueId,
           tradeId: data.tradeId,
@@ -1256,6 +1259,8 @@ export const respondLeagueTrade = createServerFn({ method: "POST" })
           status: (result as { status?: string }).status,
         })
         .catch(() => null);
+      const { runInBackground } = await import("./background.server");
+      if (!runInBackground(send)) await send();
     }
     return result;
   });

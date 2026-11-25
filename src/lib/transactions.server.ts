@@ -1122,18 +1122,12 @@ export async function listTrades(leagueId: string) {
     .order("created_at", { ascending: false });
 
   const ids = (trades ?? []).map((t) => t.id);
-  const { data: items } = ids.length
-    ? await db
-        .from("league_trade_items")
-        .select(
-          "id, trade_id, player_id, pick_id, player_key, pick_key, asset_sport, from_team_id, to_team_id",
-        )
-        .in("trade_id", ids)
-    : { data: [] };
-
-  const { data: partyRows } = ids.length
-    ? await db.from("league_trade_parties").select("trade_id, team_id, is_proposer, accepted_at").in("trade_id", ids)
-    : { data: [] };
+  const [{ data: items }, { data: partyRows }] = ids.length
+    ? await Promise.all([
+        db.from("league_trade_items").select("id, trade_id, player_id, pick_id, player_key, pick_key, asset_sport, from_team_id, to_team_id").in("trade_id", ids),
+        db.from("league_trade_parties").select("trade_id, team_id, is_proposer, accepted_at").in("trade_id", ids),
+      ])
+    : [{ data: [] as never[] }, { data: [] as never[] }];
 
   const itemPlayerIds = (items ?? []).flatMap((item) => {
     const id = item.player_key ?? item.player_id;

@@ -280,7 +280,14 @@ export const leagueTradesQuery = (leagueId: string | null) =>
     queryKey: ["engine", "trades", leagueId],
     queryFn: () => leagueTrades({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
-    staleTime: 15_000,
+    staleTime: 3_000,
+    // While any deal is open (waiting on a team, a ruling or review), check every 4 s so an
+    // accept or approval shows up right away; otherwise every 30 s. Paused in the background.
+    refetchInterval: (q) => {
+      const rows = (q.state.data as { trades?: { status: string }[] } | undefined)?.trades ?? [];
+      return rows.some((t) => t.status === "pending" || t.status === "in_review") ? 4_000 : 30_000;
+    },
+    refetchOnWindowFocus: true,
   });
 
 export const leagueTransactionsQuery = (leagueId: string | null) =>

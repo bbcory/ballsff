@@ -7,6 +7,8 @@ export interface DealLike {
   id: string;
   status: string;
   createdAt: string;
+  /** When it finished (completed, declined, vetoed). Finished deals sort by this. */
+  resolvedAt?: string | null | undefined;
   parties: { teamId: string; isProposer: boolean; acceptedAt: string | null }[];
 }
 
@@ -42,11 +44,13 @@ export function groupDeals<T extends DealLike>(trades: T[], me: string | null, o
     (by.get(k) ?? (by.set(k, []), by.get(k)!)).push(t);
   }
   const time = (t: T) => new Date(t.createdAt).getTime() || 0;
+  // A trade that just went through goes to the top of Completed, even if it was offered days ago.
+  const doneAt = (t: T) => new Date(t.resolvedAt ?? t.createdAt).getTime() || 0;
   return ORDER.flatMap((key) => {
     const list = by.get(key);
     if (!list?.length) return [];
     // What's waiting on you: oldest first (it has waited longest). Everything else: newest first.
-    list.sort((a, b) => (key === "answer" || key === "ruling" ? time(a) - time(b) : time(b) - time(a)));
+    list.sort((a, b) => (key === "answer" || key === "ruling" ? time(a) - time(b) : key === "done" || key === "closed" ? doneAt(b) - doneAt(a) : time(b) - time(a)));
     return [{ key, ...META[key], deals: key === "done" || key === "closed" ? list.slice(0, keepSettled) : list }];
   });
 }

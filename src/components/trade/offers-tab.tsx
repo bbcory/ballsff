@@ -12,7 +12,8 @@ import { valueGradeTone } from "@/components/trade/value-grade";
 import { tradeValueGrade } from "@/lib/trade-scale";
 import { useTradeOfferDisplay } from "@/lib/trade-offer-display";
 import { ShareButton } from "@/components/chat/share-sheet";
-import { leagueTradesQuery, leagueTransactionsQuery } from "@/lib/engine-queries";
+import { invalidateRosterMove, leagueTradesQuery, leagueTransactionsQuery } from "@/lib/engine-queries";
+import { useRosterRefreshOnTrade } from "@/lib/use-roster-refresh-on-trade";
 import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
 import { logAction } from "@/lib/activity";
 import type { TradeHubData } from "@/lib/trade-block-types";
@@ -48,6 +49,7 @@ interface TradeRow {
   status: string;
   note: string | null;
   createdAt: string;
+  resolvedAt?: string | null;
   reviewUntil?: string | null;
   /** An offer between other teams: the server sent no contents. */
   hidden?: boolean;
@@ -61,6 +63,7 @@ export type CounterDraft = { otherTeam: string; send: string[]; receive: string[
 export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: string; hub: TradeHubData; onNew?: () => void; onCounter?: (draft: CounterDraft) => void }) {
   const qc = useQueryClient();
   const trades = useQuery(leagueTradesQuery(leagueId));
+  useRosterRefreshOnTrade(leagueId, trades.data?.trades);
   const log = useQuery(leagueTransactionsQuery(leagueId));
   const respond = useServerFn(respondLeagueTrade);
   const vote = useServerFn(voteLeagueTrade);
@@ -86,13 +89,30 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
   const openGroups = groups.filter((g) => g.key !== "done" && g.key !== "closed");
   const openCount = openGroups.reduce((n, g) => n + g.deals.length, 0);
 
-  async function refresh() {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ["engine", "trades", leagueId] }),
-      qc.invalidateQueries({ queryKey: ["engine", "rosters", leagueId] }),
-      qc.invalidateQueries({ queryKey: ["engine", "transactions", leagueId] }),
-      qc.invalidateQueries({ queryKey: ["engine", "trade-hub", leagueId] }),
-    ]);
+  async function refresh(executed = false) {
+    // The deal list first (it's what you're looking at); rosters and the rest follow without holding it up.
+    if (executed) void invalidateRosterMove(qc, leagueId);
+    else {
+      void qc.invalidateQueries({ queryKey: ["engine", "transactions", leagueId] });
+      void qc.invalidateQueries({ queryKey: ["engine", "trade-hub", leagueId] });
+    }
+    await qc.invalidateQueries({ queryKey: ["engine", "trades", leagueId] });
+  }
+
+  /** Put the server's answer on the deal right away, before the list reloads. */
+  function setStatusNow(tradeId: string, status: string | undefined, action: string) {
+    const next = status ?? (action === "reject" ? "rejected" : action === "cancel" ? "cancelled" : action === "veto" ? "vetoed" : undefined);
+    qc.setQueryData(["engine", "trades", leagueId], (old: { trades: TradeRow[] } | undefined) => {
+      if (!old) return old;
+      return {
+        ...old,
+        trades: old.trades.map((t) => {
+          if (t.id !== tradeId) return t;
+          const parties = action === "accept" ? t.parties.map((p) => (p.teamId === myTeamId && !p.acceptedAt ? { ...p, acceptedAt: new Date().toISOString() } : p)) : t.parties;
+          return { ...t, status: next ?? t.status, parties, resolvedAt: next && next !== "pending" && next !== "in_review" ? new Date().toISOString() : t.resolvedAt };
+        }),
+      };
+    });
   }
 
   async function act(tradeId: string, action: "accept" | "reject" | "cancel" | "approve" | "veto") {
@@ -121,6 +141,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
     setBusy(true);
     try {
       const res = await respond({ data: { leagueId, tradeId, action } });
+      setStatusNow(tradeId, (res as { status?: string }).status, action);
       logAction(`Trade ${action}`);
       toast.success(
         res.status === "executed"
@@ -131,7 +152,8 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
               ? "You're in — waiting on the other teams"
               : `Trade ${res.status}`,
       );
-      await refresh();
+      setBusy(false);
+      await refresh((res as { status?: string }).status === "executed");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "That did not work.");
     } finally {
