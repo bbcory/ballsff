@@ -237,7 +237,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
         top={
           after ? (
             <div className="pointer-events-none absolute inset-x-3 top-4 flex flex-col items-center gap-1.5">
-              {r && <span className={`rounded-xl px-4 py-1.5 font-display text-2xl ${bannerTone(r)}`}>{headlineOf(r)}</span>}
+              {r && <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r)}`}>{headlineOf(r)}</span>}
               {r && (
                 <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
                   {after.who ? `${lastName(after.who)} · ` : ""}

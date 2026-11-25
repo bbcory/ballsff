@@ -450,7 +450,9 @@ export class PlaySim {
    */
   aimAt(x: number, y: number, kind: "bullet" | "lob"): { x: number; y: number; to: Ent; kind: ThrowKind; on: boolean } {
     const qb = this.qb;
-    y = Math.max(y, qb.y + 0.5);
+    // He aims at the field: not behind himself, not past the back line, not into the stands.
+    y = clamp(y, qb.y + 0.5, 109 - this.o.los);
+    x = clamp(x, 0.8, FIELD_W - 0.8);
     const d = dist(qb.x, qb.y, x, y);
     // A lob underneath is a touch pass; downfield it's a rainbow.
     const k: ThrowKind = kind === "bullet" ? "bullet" : d < 16 ? "touch" : "lob";
@@ -548,7 +550,7 @@ export class PlaySim {
       return;
     }
     s.x = clamp(s.x + ((tx - s.x) / d) * step, 2, FIELD_W - 2);
-    s.y += ((ty - s.y) / d) * step;
+    s.y = Math.min(s.y + ((ty - s.y) / d) * step, 109 - this.o.los);
   }
 
   /** Where a receiver will be `T` seconds from now if he keeps running his route. */
@@ -581,7 +583,8 @@ export class PlaySim {
       e.vy = wy;
     }
     e.x = clamp(e.x + e.vx * dt, 0.3, FIELD_W - 0.3);
-    e.y += e.vy * dt;
+    // Nobody plays past the back of either end zone.
+    e.y = clamp(e.y + e.vy * dt, -this.o.los - 9.5, 109.5 - this.o.los);
     if (Math.hypot(e.vx, e.vy) > 0.6) e.dir = Math.atan2(e.vx, e.vy);
   }
 
@@ -1033,6 +1036,9 @@ export class PlaySim {
     this.ball.z = 0;
     const airYds = Math.round(air.y1);
     const base = { yards: 0, air: airYds, target: r.id, td: false };
+    // Out of play: past the back of the end zone or over a sideline. Nobody can catch that.
+    if (this.o.los + air.y1 > 110) return this.finish({ ...base, kind: "inc", note: "Out the back of the end zone" });
+    if (air.x1 < 0 || air.x1 > FIELD_W) return this.finish({ ...base, kind: "inc", note: "Out of bounds" });
     // A ball with air under it can be run down; a bullet has to be on him.
     if (dR > (air.kind === "lob" ? 3 : air.kind === "touch" ? 2.6 : 2.3)) {
       if (d && dD < 1.1 && rng.next() < clamp(0.16 + (A(d.p, "bsk", 62) - 70) * 0.008, 0.05, 0.45)) return this.finish({ ...base, kind: "int", by: d.id, note: `Intercepted by ${d.p.n}` });

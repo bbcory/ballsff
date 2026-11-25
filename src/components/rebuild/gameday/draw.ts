@@ -16,6 +16,18 @@ export interface View {
   camY: number;
   /** Where on the screen the camera row sits, 0 top … 1 bottom. */
   anchor: number;
+  /** Pixels from the left edge of the canvas to the sideline (the apron outside the field). */
+  ox?: number;
+}
+
+/** Yards of apron drawn outside each sideline (benches, chains). */
+export const APRON = 1.7;
+/** Fit a view to a canvas width: the field plus an apron on each side. */
+export function fitView(v: View, w: number, h: number) {
+  v.w = w;
+  v.h = h;
+  v.s = w / (FIELD_W + APRON * 2);
+  v.ox = APRON * v.s;
 }
 
 export interface Kit {
@@ -27,6 +39,10 @@ export interface Kit {
   /** End-zone paint. */
   ez: string;
   ezName: string;
+  /** Midfield logo (home team): color and letters. */
+  mid?: { c: string; ab: string } | undefined;
+  /** The offense's own end zone. */
+  own?: { c: string; name: string } | undefined;
 }
 
 export interface Overlay {
@@ -38,6 +54,8 @@ export interface Overlay {
   shake: number;
   /** First-down marker, yards past the line (0 = none). */
   toGo: number;
+  /** Effects to draw on top of the play. */
+  fx?: Fx | undefined;
 }
 
 const RING: Record<Ring, string> = { 0: "#f04a4a", 1: "#f5c542", 2: "#3ddc84" };
@@ -45,8 +63,8 @@ const GRASS_A = "#2f7d43";
 const GRASS_B = "#2a733d";
 const LINE = "rgba(255,255,255,0.78)";
 
-export const toScreen = (v: View, x: number, y: number): [number, number] => [x * v.s, v.h * v.anchor - (y - v.camY) * v.s];
-export const toWorld = (v: View, px: number, py: number): [number, number] => [px / v.s, v.camY + (v.h * v.anchor - py) / v.s];
+export const toScreen = (v: View, x: number, y: number): [number, number] => [(v.ox ?? 0) + x * v.s, v.h * v.anchor - (y - v.camY) * v.s];
+export const toWorld = (v: View, px: number, py: number): [number, number] => [(px - (v.ox ?? 0)) / v.s, v.camY + (v.h * v.anchor - py) / v.s];
 
 function dark(hex: string, k: number): string {
   const n = parseInt(hex.replace("#", ""), 16);
@@ -67,76 +85,340 @@ function lum(hex: string): number {
   return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
 }
 
+/** A speckle tile laid over the grass so it doesn't look like flat paint (made once). */
+let grain: HTMLCanvasElement | null = null;
+function grainTile(): HTMLCanvasElement | null {
+  if (grain || typeof document === "undefined") return grain;
+  const t = document.createElement("canvas");
+  t.width = t.height = 96;
+  const g = t.getContext("2d");
+  if (!g) return null;
+  // Fixed pattern (no randomness needed at draw time): a cheap hash per cell.
+  for (let y = 0; y < 96; y += 2)
+    for (let x = 0; x < 96; x += 2) {
+      const h = (Math.imul(x * 7919 + y * 104729, 2654435761) >>> 0) / 4294967296;
+      if (h < 0.5) continue;
+      g.fillStyle = h > 0.86 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)";
+      g.fillRect(x, y, 2, h > 0.93 ? 4 : 2);
+    }
+  grain = t;
+  return t;
+}
+
 function field(c: CanvasRenderingContext2D, v: View, sim: PlaySim, kit: Kit, toGo: number) {
   const los = sim.o.los;
+  const ox = v.ox ?? 0;
+  const fw = FIELD_W * v.s;
   // Absolute yard (0 = own goal line) for a world row.
   const top = toWorld(v, 0, 0)[1] + los;
   const bottom = toWorld(v, 0, v.h)[1] + los;
-  c.fillStyle = "#1d5a2f";
+  const yOf = (yd: number) => toScreen(v, 0, yd - los)[1];
+  // Outside the field: the apron, then the wall and the stands past each end line.
+  c.fillStyle = "#1b4f2b";
   c.fillRect(0, 0, v.w, v.h);
-  for (let yd = Math.floor(bottom / 5) * 5 - 5; yd < top + 5; yd += 5) {
-    const y1 = toScreen(v, 0, yd + 5 - los)[1];
-    const inEnd = yd >= 100 || yd < 0;
-    if (yd >= 110 || yd < -10) continue;
-    c.fillStyle = inEnd ? kit.ez : Math.floor(yd / 5) % 2 === 0 ? GRASS_A : GRASS_B;
-    c.fillRect(0, y1, v.w, 5 * v.s + 1);
+  // Mowed stripes.
+  for (let yd = Math.max(0, Math.floor(bottom / 5) * 5 - 5); yd < Math.min(100, top + 5); yd += 5) {
+    c.fillStyle = Math.floor(yd / 5) % 2 === 0 ? GRASS_A : GRASS_B;
+    c.fillRect(ox, yOf(yd + 5), fw, 5 * v.s + 1);
   }
-  // Yard lines, hashes, numbers.
+  // End zones: team paint, diagonal hatching, the name in block letters.
+  for (const far of [true, false]) {
+    const y0 = yOf(far ? 110 : 0);
+    const hgt = 10 * v.s;
+    if (y0 > v.h || y0 + hgt < 0) continue;
+    const col = far ? kit.ez : (kit.own?.c ?? kit.oc);
+    c.fillStyle = col;
+    c.fillRect(ox, y0, fw, hgt + 1);
+    c.save();
+    c.beginPath();
+    c.rect(ox, y0, fw, hgt);
+    c.clip();
+    c.strokeStyle = lum(col) > 0.6 ? "rgba(0,0,0,0.1)" : "rgba(255,255,255,0.1)";
+    c.lineWidth = v.s * 0.9;
+    for (let x = -hgt; x < fw + hgt; x += v.s * 2.6) {
+      c.beginPath();
+      c.moveTo(ox + x, y0 + hgt);
+      c.lineTo(ox + x + hgt, y0);
+      c.stroke();
+    }
+    c.restore();
+    c.fillStyle = lum(col) > 0.6 ? "rgba(0,0,0,0.75)" : "rgba(255,255,255,0.92)";
+    c.font = `900 ${Math.round(v.s * 4.2)}px system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const name = (far ? kit.ezName : (kit.own?.name ?? "")).toUpperCase();
+    const tw = c.measureText(name).width;
+    c.save();
+    c.translate(ox + fw / 2, y0 + hgt / 2);
+    if (tw > fw * 0.86) c.scale((fw * 0.86) / tw, 1);
+    c.fillText(name, 0, 2);
+    c.restore();
+  }
+  // Midfield logo.
+  const my = yOf(50);
+  if (kit.mid && my > -v.s * 6 && my < v.h + v.s * 6) {
+    c.fillStyle = kit.mid.c;
+    c.globalAlpha = 0.55;
+    c.beginPath();
+    c.arc(ox + fw / 2, my, v.s * 4.6, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 1;
+    c.strokeStyle = "rgba(255,255,255,0.7)";
+    c.lineWidth = 2;
+    c.stroke();
+    c.fillStyle = lum(kit.mid.c) > 0.6 ? "rgba(0,0,0,0.7)" : "rgba(255,255,255,0.9)";
+    c.font = `900 ${Math.round(v.s * 3.2)}px system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(kit.mid.ab, ox + fw / 2, my + 1);
+  }
+  // Grass grain over the playing surface.
+  const tile = grainTile();
+  if (tile) {
+    const pat = c.createPattern(tile, "repeat");
+    if (pat) {
+      c.save();
+      c.translate(0, (v.camY * v.s) % 96);
+      c.fillStyle = pat;
+      c.fillRect(ox, -96, fw, v.h + 192);
+      c.restore();
+    }
+  }
+  // Yard lines, hashes, numbers with arrows toward the nearer goal.
   c.strokeStyle = LINE;
-  c.fillStyle = "rgba(255,255,255,0.5)";
   c.textAlign = "center";
   c.textBaseline = "middle";
   for (let yd = Math.max(0, Math.ceil(bottom)); yd <= Math.min(100, Math.floor(top)); yd++) {
-    const y = Math.round(toScreen(v, 0, yd - los)[1]) + 0.5;
+    const y = Math.round(yOf(yd)) + 0.5;
     if (yd % 5 === 0) {
-      c.lineWidth = yd === 0 || yd === 100 ? 3 : 1.2;
+      c.lineWidth = yd === 0 || yd === 100 ? 4 : 1.3;
+      c.strokeStyle = yd === 0 || yd === 100 ? "#ffffff" : LINE;
       c.beginPath();
-      c.moveTo(0, y);
-      c.lineTo(v.w, y);
+      c.moveTo(ox, y);
+      c.lineTo(ox + fw, y);
       c.stroke();
       if (yd % 10 === 0 && yd > 0 && yd < 100) {
-        const label = String(yd <= 50 ? yd : 100 - yd);
-        c.font = `700 ${Math.round(v.s * 2.1)}px system-ui, sans-serif`;
-        c.fillText(label, v.s * 5.5, y);
-        c.fillText(label, v.w - v.s * 5.5, y);
+        const text = String(yd <= 50 ? yd : 100 - yd);
+        c.fillStyle = "rgba(255,255,255,0.62)";
+        c.font = `800 ${Math.round(v.s * 2.5)}px system-ui, sans-serif`;
+        for (const nx of [6, FIELD_W - 6]) {
+          c.fillText(text, ox + nx * v.s, y);
+          if (yd !== 50) {
+            const up = yd > 50 ? -1 : 1; // toward the nearer goal line (down the screen for our own half)
+            const ax = ox + nx * v.s + (nx < 20 ? -1 : 1) * v.s * 2.3;
+            c.beginPath();
+            c.moveTo(ax, y + up * v.s * 0.9);
+            c.lineTo(ax - v.s * 0.45, y + up * v.s * 0.1);
+            c.lineTo(ax + v.s * 0.45, y + up * v.s * 0.1);
+            c.fill();
+          }
+        }
       }
     } else {
       c.lineWidth = 1;
-      for (const hx of [0.6, FIELD_W * 0.38, FIELD_W * 0.62, FIELD_W - 0.6]) {
+      c.strokeStyle = LINE;
+      for (const hx of [0.7, FIELD_W * 0.38, FIELD_W * 0.62, FIELD_W - 0.7]) {
         c.beginPath();
-        c.moveTo(hx * v.s - 3, y);
-        c.lineTo(hx * v.s + 3, y);
+        c.moveTo(ox + hx * v.s - 3.5, y);
+        c.lineTo(ox + hx * v.s + 3.5, y);
         c.stroke();
       }
     }
   }
-  // End-zone name.
-  const ezY = toScreen(v, 0, 105 - los)[1];
-  if (ezY > -40 && ezY < v.h + 40) {
-    c.fillStyle = "rgba(255,255,255,0.85)";
-    c.font = `800 ${Math.round(v.s * 3.4)}px system-ui, sans-serif`;
-    c.fillText(kit.ezName.toUpperCase(), v.w / 2, ezY);
-  }
-  // Line of scrimmage and the first-down line.
-  const ly = Math.round(toScreen(v, 0, 0)[1]) + 0.5;
-  c.lineWidth = 2;
-  c.strokeStyle = "rgba(90,170,255,0.9)";
-  c.beginPath();
-  c.moveTo(0, ly);
-  c.lineTo(v.w, ly);
-  c.stroke();
-  if (toGo > 0 && los + toGo < 100) {
-    const fy = Math.round(toScreen(v, 0, toGo)[1]) + 0.5;
-    c.strokeStyle = "rgba(255,214,64,0.95)";
+  // Line of scrimmage and the first-down line (each with its marker on the sideline).
+  const mark = (yd: number, col: string, text: string) => {
+    const y = Math.round(yOf(yd)) + 0.5;
+    c.lineWidth = 2.5;
+    c.strokeStyle = col;
     c.beginPath();
-    c.moveTo(0, fy);
-    c.lineTo(v.w, fy);
+    c.moveTo(ox, y);
+    c.lineTo(ox + fw, y);
     c.stroke();
+    c.fillStyle = col;
+    c.beginPath();
+    c.roundRect(ox - v.s * 1.5, y - v.s * 0.9, v.s * 1.3, v.s * 1.8, 3);
+    c.fill();
+    c.fillStyle = "#101418";
+    c.font = `800 ${Math.round(v.s * 0.95)}px system-ui, sans-serif`;
+    c.fillText(text, ox - v.s * 0.85, y + 0.5);
+  };
+  mark(los, "rgba(90,170,255,0.95)", "");
+  if (toGo > 0 && los + toGo < 100) mark(los + toGo, "rgba(255,214,64,0.98)", "1");
+  // Sidelines, end lines, pylons, goalposts.
+  c.strokeStyle = "#ffffff";
+  c.lineWidth = Math.max(3, v.s * 0.4);
+  c.strokeRect(ox, yOf(110), fw, 120 * v.s);
+  for (const gy of [0, 100, -10, 110])
+    for (const gx of [0, FIELD_W]) {
+      c.fillStyle = "#ff7a1a";
+      c.fillRect(ox + gx * v.s - v.s * 0.28, yOf(gy) - v.s * 0.28, v.s * 0.56, v.s * 0.56);
+    }
+  for (const far of [true, false]) {
+    const gy = yOf(far ? 110 : -10);
+    if (gy < -20 || gy > v.h + 20) continue;
+    const cx = ox + fw / 2;
+    const half = v.s * 3.1;
+    c.strokeStyle = "#ffd21f";
+    c.lineWidth = Math.max(3, v.s * 0.35);
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(cx - half, gy);
+    c.lineTo(cx + half, gy);
+    c.moveTo(cx, gy);
+    c.lineTo(cx, gy + (far ? -1 : 1) * v.s * 1.4);
+    c.stroke();
+    c.fillStyle = "#ffd21f";
+    for (const sx of [-half, half]) {
+      c.beginPath();
+      c.arc(cx + sx, gy, v.s * 0.32, 0, Math.PI * 2);
+      c.fill();
+    }
   }
-  // Sidelines.
-  c.strokeStyle = "rgba(255,255,255,0.9)";
-  c.lineWidth = 3;
-  c.strokeRect(1.5, -10, v.w - 3, v.h + 20);
+  // Benches on the aprons between the 30s: your team on the left, theirs on the right.
+  for (let yd = 32; yd <= 68; yd += 1.6) {
+    const y = yOf(yd);
+    if (y < -5 || y > v.h + 5) continue;
+    for (const [bx, col] of [
+      [ox - v.s * 0.85, kit.oc],
+      [ox + fw + v.s * 0.85, kit.dc],
+    ] as const) {
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(bx, y, v.s * 0.42, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "rgba(0,0,0,0.4)";
+      c.lineWidth = 1;
+      c.stroke();
+    }
+  }
+  // Stands past the end lines: rows of fans in both teams' colors.
+  for (const far of [true, false]) {
+    const edge = yOf(far ? 111.2 : -11.2);
+    if (far ? edge < -2 : edge > v.h + 2) continue;
+    const dir = far ? -1 : 1;
+    c.fillStyle = "#23262d";
+    c.fillRect(0, far ? 0 : edge, v.w, far ? edge : v.h - edge);
+    const cols = [kit.ez, kit.oc, "#d9dde3", "#2b2f37", kit.dc];
+    const step = v.s * 1.15;
+    for (let r = 0; r < 14; r++) {
+      const y = edge + dir * (r + 0.7) * step;
+      if (y < -step || y > v.h + step) break;
+      for (let x = (r % 2) * step * 0.5; x < v.w; x += step) {
+        const h = (Math.imul((Math.round(x / step) + 3) * 7919 + (r + (far ? 0 : 50)) * 104729, 2654435761) >>> 0) / 4294967296;
+        c.fillStyle = cols[Math.floor(h * cols.length)] as string;
+        c.beginPath();
+        c.arc(x, y, step * 0.33, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  }
+}
+
+/** Stadium lights: the corners fall off a little so the middle of the field pops. */
+function lights(c: CanvasRenderingContext2D, v: View) {
+  const g = c.createRadialGradient(v.w / 2, v.h * 0.5, v.h * 0.3, v.w / 2, v.h * 0.5, v.h * 0.85);
+  g.addColorStop(0, "rgba(0,0,0,0)");
+  g.addColorStop(1, "rgba(0,0,0,0.3)");
+  c.fillStyle = g;
+  c.fillRect(0, 0, v.w, v.h);
+}
+
+// ---------------------------------------------------------------- effects
+
+interface Bit {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  max: number;
+  size: number;
+  color: string;
+  kind: "turf" | "spark" | "confetti" | "ring";
+}
+
+/**
+ * Small effects that sit on top of a down: turf kicked up on cuts and tackles,
+ * a flash on a catch, confetti on a touchdown, the ball's trail. Purely for
+ * show: it reads positions and never touches the play.
+ */
+export class Fx {
+  bits: Bit[] = [];
+  trail: [number, number, number][] = [];
+  private n = 0;
+  /** A cheap repeating sequence (looks random; no need for real randomness in effects). */
+  private r() {
+    this.n = (Math.imul(this.n + 0x9e3779b9, 2654435761) >>> 0) % 100003;
+    return this.n / 100003;
+  }
+  burst(kind: Bit["kind"], x: number, y: number, count: number, colors: string[], speed: number, life: number, size = 0.22) {
+    for (let i = 0; i < count; i++) {
+      const a = this.r() * Math.PI * 2;
+      const sp = speed * (0.35 + this.r() * 0.75);
+      this.bits.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life * (0.6 + this.r() * 0.5), size: size * (0.7 + this.r() * 0.7), color: colors[Math.floor(this.r() * colors.length)] as string, kind });
+    }
+    if (this.bits.length > 400) this.bits.splice(0, this.bits.length - 400);
+  }
+  ring(x: number, y: number, color: string, life = 0.45) {
+    this.bits.push({ x, y, vx: 0, vy: 0, life, max: life, size: 1, color, kind: "ring" });
+  }
+  /** React to something the sim reported. */
+  on(event: string, sim: PlaySim, kit: Kit) {
+    const b = sim.ball;
+    const turf = ["#3f9a55", "#2a6a39", "#8a6a3a"];
+    if (event === "catch") this.ring(b.x, b.y, "#ffffff");
+    else if (event === "juke" || event === "ankles") this.burst("turf", b.x, b.y, 7, turf, 5, 0.4);
+    else if (event === "truck" || event === "broken") this.burst("spark", b.x, b.y, 10, ["#ffffff", "#ffe27a"], 8, 0.35, 0.16);
+    else if (event === "dive") this.burst("turf", b.x, b.y, 10, turf, 6, 0.5);
+    else if (event === "sack" || event === "int") this.burst("spark", sim.qb.x, sim.qb.y, 14, ["#ffffff", "#ff6b5a"], 9, 0.45, 0.18);
+    else if (event === "pass" || event === "run") {
+      // Tackled: turf where he went down.
+      this.burst("turf", b.x, b.y, 12, turf, 6, 0.5);
+    } else if (event === "td") {
+      for (let i = 0; i < 5; i++) this.burst("confetti", b.x + (this.r() - 0.5) * 16, b.y + this.r() * 4, 22, [kit.oc, kit.oc2, "#ffffff", "#ffd21f"], 9, 1.6, 0.3);
+    }
+  }
+  step(dt: number, sim: PlaySim) {
+    for (const p of this.bits) {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.9;
+      p.vy = p.vy * 0.9 - (p.kind === "confetti" ? 2.2 * dt : 0);
+    }
+    this.bits = this.bits.filter((p) => p.life > 0);
+    if (sim.ball.air) {
+      this.trail.push([sim.ball.x, sim.ball.y, sim.ball.z]);
+      if (this.trail.length > 14) this.trail.shift();
+    } else if (this.trail.length) this.trail.shift();
+  }
+  draw(c: CanvasRenderingContext2D, v: View) {
+    for (const p of this.bits) {
+      const [px, py] = toScreen(v, p.x, p.y);
+      const k = Math.max(0, p.life / p.max);
+      c.globalAlpha = Math.min(1, k * 1.4);
+      if (p.kind === "ring") {
+        c.strokeStyle = p.color;
+        c.lineWidth = 3 * k + 1;
+        c.beginPath();
+        c.arc(px, py, v.s * (1 + (1 - k) * 3.2), 0, Math.PI * 2);
+        c.stroke();
+      } else if (p.kind === "confetti") {
+        c.fillStyle = p.color;
+        c.save();
+        c.translate(px, py);
+        c.rotate(p.life * 9 + p.size * 40);
+        c.fillRect(-v.s * p.size, -v.s * p.size * 0.45, v.s * p.size * 2, v.s * p.size * 0.9);
+        c.restore();
+      } else {
+        c.fillStyle = p.color;
+        c.beginPath();
+        c.arc(px, py, v.s * p.size * (p.kind === "spark" ? k : 1), 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+  }
 }
 
 function routes(c: CanvasRenderingContext2D, v: View, sim: PlaySim) {
@@ -225,8 +507,17 @@ function routes(c: CanvasRenderingContext2D, v: View, sim: PlaySim) {
 
 const GLOVE = "#f1f2f4";
 
-function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: number, hasBall: boolean) {
-  const [px, py] = toScreen(v, e.x, e.y);
+/** The direction each player is drawn facing: it eases toward where he's really facing so nobody snaps around. */
+const facing = new WeakMap<Ent, number>();
+
+function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: number, hasBall: boolean, cele = false) {
+  const [px0, py0] = toScreen(v, e.x, e.y);
+  const hop = cele ? Math.abs(Math.sin(clock * 9 + e.sx)) * v.s * 0.5 : 0;
+  const px = px0;
+  const py = py0 - hop;
+  let face = facing.get(e) ?? e.dir;
+  face += ((((e.dir - face) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * 0.22;
+  facing.set(e, face);
   if (py < -40 || py > v.h + 40) return;
   const big = e.role.startsWith("OL") || e.role.startsWith("DL");
   const R = v.s * (big ? 1.3 : 1.14);
@@ -241,11 +532,11 @@ function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: n
   // Shadow.
   c.fillStyle = "rgba(0,0,0,0.3)";
   c.beginPath();
-  c.ellipse(px + 2, py + R * 0.3, R * 1.0, R * 0.78, 0, 0, Math.PI * 2);
+  c.ellipse(px + 2, py0 + R * 0.3, R * (1 - hop / (v.s * 2)), R * 0.78 * (1 - hop / (v.s * 2)), 0, 0, Math.PI * 2);
   c.fill();
   c.save();
   c.translate(px, py);
-  c.rotate(down ? e.dir + 1.3 : e.dir);
+  c.rotate(down ? face + 1.3 : face);
   // Legs and cleats, trading places as he runs.
   for (const side of [-1, 1]) {
     const f = stride * side * R * 0.42;
@@ -275,7 +566,11 @@ function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: n
     c.fill();
     c.stroke();
   };
-  if (e.pose === "block" || e.pose === "rush") {
+  if (cele) {
+    // Arms up.
+    arm(-1, -R * 1.0, -R * 0.95);
+    arm(1, R * 1.0, -R * 0.95);
+  } else if (e.pose === "block" || e.pose === "rush") {
     arm(-1, -R * 0.5, -R * 1.05);
     arm(1, R * 0.5, -R * 1.05);
   } else if (e.pose === "throw") {
@@ -422,7 +717,20 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
 
   // Players: far ones first so near ones overlap them.
   const order = [...sim.ents].sort((a, b) => b.y - a.y);
-  for (const e of order) figure(c, v, e, kit, o.clock, sim.ball.held === e.id && !sim.ball.air);
+  // Who you're controlling: a marker under the quarterback, then under whoever has the ball.
+  const mine = sim.phase === "live" ? sim.qb : sim.phase === "run" ? sim.carrier() : undefined;
+  if (mine) {
+    const [mx, my] = toScreen(v, mine.x, mine.y);
+    c.strokeStyle = "rgba(255,255,255,0.9)";
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.ellipse(mx, my + v.s * 0.25, v.s * 1.55, v.s * 1.25, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.fillStyle = "rgba(255,255,255,0.14)";
+    c.fill();
+  }
+  const party = !!sim.result?.td;
+  for (const e of order) figure(c, v, e, kit, o.clock, sim.ball.held === e.id && !sim.ball.air, party && e.side === "o");
 
   // Numbers and names.
   for (const e of order) {
@@ -475,8 +783,17 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     }
   }
 
-  // The ball in the air: shadow on the ground, ball above it, bigger the higher it is.
+  o.fx?.draw(c, v);
+  // The ball in the air: a fading trail, its shadow on the ground, the ball above it, bigger the higher it is.
   if (air) {
+    const tr = o.fx?.trail ?? [];
+    tr.forEach(([tx2, ty2, tz], i) => {
+      const [sx2, sy2] = toScreen(v, tx2, ty2);
+      c.fillStyle = `rgba(255,255,255,${(i / tr.length) * (air.kind === "bullet" ? 0.5 : 0.28)})`;
+      c.beginPath();
+      c.arc(sx2, sy2 - tz * v.s * 0.75, v.s * 0.2 * (0.4 + i / tr.length), 0, Math.PI * 2);
+      c.fill();
+    });
     const [bx, by] = toScreen(v, sim.ball.x, sim.ball.y);
     const z = sim.ball.z;
     c.fillStyle = "rgba(0,0,0,0.35)";
@@ -486,7 +803,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     const ang = Math.atan2(-(air.y1 - air.y0), air.x1 - air.x0);
     c.save();
     c.translate(bx, by - z * v.s * 0.75);
-    c.rotate(ang + Math.sin(o.clock * 40) * 0.08);
+    c.rotate(ang);
     const k = 1 + z * 0.07;
     c.fillStyle = "#8a4b22";
     c.strokeStyle = "#3d1f0c";
@@ -495,15 +812,22 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.ellipse(0, 0, v.s * 0.62 * k, v.s * 0.36 * k, 0, 0, Math.PI * 2);
     c.fill();
     c.stroke();
+    // Spiral: the stripes and laces roll around the ball.
+    const roll = Math.sin(o.clock * 34);
     c.strokeStyle = "#fff";
     c.lineWidth = 1.5;
     c.beginPath();
-    c.moveTo(-v.s * 0.2 * k, 0);
-    c.lineTo(v.s * 0.2 * k, 0);
+    c.moveTo(-v.s * 0.2 * k, roll * v.s * 0.22 * k);
+    c.lineTo(v.s * 0.2 * k, roll * v.s * 0.22 * k);
+    c.moveTo(-v.s * 0.4 * k, -v.s * 0.2 * k);
+    c.lineTo(-v.s * 0.4 * k, v.s * 0.2 * k);
+    c.moveTo(v.s * 0.4 * k, -v.s * 0.2 * k);
+    c.lineTo(v.s * 0.4 * k, v.s * 0.2 * k);
     c.stroke();
     c.restore();
   }
   c.restore();
+  lights(c, v);
 
   // Pressure: the edges close in red.
   if (sim.phase === "live" && sim.pressure > 0.45) {
@@ -516,9 +840,9 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   }
 }
 
-/** Uniforms for a down: your jersey colors, and a helmet color for the defense that can't be mistaken for yours. */
-export function kitFor(off: { c: string; c2: string } | undefined, def: { c: string; c2: string; nick: string } | undefined, endZone = def): Kit {
+/** Uniforms and paint for a down: your jersey colors, a helmet color for the defense that can't be mistaken for yours, end zones and the midfield logo. */
+export function kitFor(off: { c: string; c2: string; nick?: string } | undefined, def: { c: string; c2: string; nick: string } | undefined, home?: { c: string; ab: string } | undefined): Kit {
   const oc = off?.c ?? "#1f4fd1";
   const dc = [def?.c, def?.c2, "#20242c"].find((x): x is string => !!x && colorGap(x, oc) > 0.45 && colorGap(x, "#f4f5f7") > 0.3) ?? "#20242c";
-  return { oc, oc2: off?.c2 ?? "#ffffff", dc, ez: endZone?.c ?? "#7a1f1f", ezName: (endZone as { nick?: string } | undefined)?.nick ?? "" };
+  return { oc, oc2: off?.c2 ?? "#ffffff", dc, ez: def?.c ?? "#7a1f1f", ezName: def?.nick ?? "", own: { c: oc, name: off?.nick ?? "" }, mid: home ? { c: home.c, ab: home.ab } : undefined };
 }

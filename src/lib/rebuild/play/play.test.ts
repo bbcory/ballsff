@@ -274,6 +274,26 @@ describe("Jump In: one down of passing", () => {
     }
   });
 
+  it("nothing happens outside the field: a ball past the back line or over the sideline is incomplete, never caught or picked", () => {
+    for (let k = 0; k < 60; k++) {
+      const sim = new PlaySim({ off: L(k % 32), def: L((k + 5) % 32), play: PASS_PLAYS[2]!, look: DEF_LOOKS[k % 4]!, los: 88, rng: makeRng(4000 + k), ease: 3 });
+      sim.snap();
+      for (let i = 0; i < 100; i++) sim.step();
+      // Aimed 20 yards past the back line: the quarterback keeps it in the field.
+      expect(sim.aimAt(20, 60, "lob").y).toBeLessThanOrEqual(109 - 88);
+      sim.throwAt(k % 2 ? 20 : 39.9, 60, k % 3 ? "lob" : "bullet", 0);
+      for (let i = 0; i < 600 && !sim.result; i++) sim.step();
+      const r = sim.result!;
+      const air = sim.ball.air;
+      expect(air).toBeNull();
+      // Whatever happened, everyone is still on the field.
+      for (const e of sim.ents) expect(88 + e.y).toBeLessThanOrEqual(110);
+      if (r.note === "Out the back of the end zone" || r.note === "Out of bounds") expect(r.kind).toBe("inc");
+      if (r.kind === "pass") expect(r.td).toBe(true); // a catch in the end zone is a touchdown, at most 12 yards
+      if (r.kind === "pass") expect(r.yards).toBe(12);
+    }
+  });
+
   it("a throw can't happen before the snap or after the play is over, and a sack ends it", () => {
     const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, look: "blitz", los: 30, rng: makeRng(3) });
     expect(sim.throwTo(sim.targets[0]!.id)).toBe(false);

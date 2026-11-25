@@ -55,7 +55,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const def = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
   const me = save.teams[save.team];
   const them = save.teams[foe];
-  const kit = useMemo(() => kitFor(me, them), [me, them]);
+  const kit = useMemo(() => kitFor(me, them, me), [me, them]);
 
   const [call, setCall] = useState<Call>(firstCall);
   const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
@@ -139,7 +139,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
             </div>
           ) : phase === "done" && r ? (
             <div className="pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center gap-1">
-              <span className={`rounded-xl px-4 py-1.5 font-display text-2xl ${bannerTone(r)}`}>{headlineOf(r)}</span>
+              <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r)}`}>{headlineOf(r)}</span>
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
                 {result?.who ? `${lastName(result.who)} · ` : ""}
                 {r.note}

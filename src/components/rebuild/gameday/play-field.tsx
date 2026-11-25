@@ -12,9 +12,9 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { FIELD_W, type Slot } from "@/lib/rebuild/play/design";
+import type { Slot } from "@/lib/rebuild/play/design";
 import { DT, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
-import { drawFrame, toWorld, type Kit, type View } from "./draw";
+import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 
 /** The parts of a pointer event the field uses. */
 type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarget: Element };
@@ -55,11 +55,12 @@ export function PlayField({
 }) {
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const view = useRef<View>({ w: 390, h: 600, s: 390 / FIELD_W, camY: 0, anchor: 0.7 });
+  const view = useRef<View>({ w: 390, h: 600, s: 9, camY: 0, anchor: 0.7 });
   const simRef = useRef<PlaySim | null>(sim);
   const touch = useRef<Touch | null>(null);
   const bullet = useRef(false);
-  const fx = useRef({ shake: 0, clock: 0 });
+  const fx = useRef({ shake: 0, clock: 0, slow: 0 });
+  const bits = useRef(new Fx());
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
   const cb = useRef({ onPhase, onResult, onPick });
@@ -84,6 +85,7 @@ export function PlayField({
     view.current.camY = 0;
     setBullet(false);
     setStick([0, 0]);
+    bits.current = new Fx();
     setPhase("pre");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sim]);
@@ -102,7 +104,7 @@ export function PlayField({
       cv.height = Math.round(h * dpr);
       cv.style.width = `${w}px`;
       cv.style.height = `${h}px`;
-      Object.assign(view.current, { w, h, s: w / FIELD_W });
+      fitView(view.current, w, h);
       cv.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     fit();
@@ -148,7 +150,9 @@ export function PlayField({
       if (!s || !c) return;
       const v = view.current;
       fx.current.clock += dt;
-      acc += dt;
+      // A beat of slow motion on the big moments (the play itself still takes the same steps).
+      fx.current.slow = Math.max(0, fx.current.slow - dt);
+      acc += dt * (fx.current.slow > 0 ? 0.35 : 1);
       while (acc >= DT) {
         acc -= DT;
         s.step(DT);
@@ -157,7 +161,10 @@ export function PlayField({
         if (e === "sack" || e === "int" || e === "broken") fx.current.shake = 7;
         if (e === "catch" || e === "ankles") fx.current.shake = 2.5;
         if (e === "td") fx.current.shake = 5;
+        if (e === "td" || e === "int" || (e === "catch" && (s.ball.y > 18 || s.o.los + s.ball.y >= 100))) fx.current.slow = 0.45;
+        bits.current.on(e, s, kit);
       }
+      bits.current.step(dt, s);
       fx.current.shake *= 0.86;
       if (s.result && seen.current.reported !== s) {
         seen.current.reported = s;
@@ -180,6 +187,7 @@ export function PlayField({
         clock: fx.current.clock,
         shake: fx.current.shake,
         toGo,
+        fx: bits.current,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, on: aim.on, kind: bullet.current ? "bullet" : "lob", settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] } : undefined,
       });
     };

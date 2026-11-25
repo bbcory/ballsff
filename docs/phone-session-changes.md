@@ -2427,3 +2427,12 @@ Cory after testing the new controls: likes the pull-back throw; deep shots dropp
 - Hot routes: before the snap, tap one of your backs or receivers and pick Go, Slant, Out, In, Curl, Drag, Flat or Block. The line on the field changes right away.
 - Dive (button, or flick down): the runner lays out for the last couple of yards and is down there. A scrambling quarterback slides instead: down where he is, no hit.
 - Tests: play.test.ts 15, game.test.ts 3.
+
+## Rebuild — Jump In, step 4 of 8: the look (Nov 25, 2026)
+Cory: "the player models and stuff need a bit of a detail upgrade", then "go ahead and continue". Also reported an interception 20 yards past the back of the end zone.
+- Fixed: nothing is played outside the field. Players stop at the back line, the quarterback's aim stays in bounds, and a ball that lands past the back of the end zone or over a sideline is simply incomplete.
+- Field: mowed stripes with grass grain, end zones painted in team colors with the team name, a midfield logo, yard numbers with arrows, pylons, goalposts, benches on both sidelines, a down marker and a first-down marker on the sideline, stands with fans past each end line, stadium-light shading at the edges.
+- Players: turn smoothly instead of snapping, a marker shows who you're controlling (quarterback, then whoever has the ball), the offense celebrates a touchdown.
+- Effects: turf kicked up on jukes, dives and tackles, sparks on a truck or a broken tackle, a flash on a catch, confetti on a touchdown, a trail and a real spiral on the ball, a short slow-motion beat on deep catches, touchdowns and interceptions, a pop on the result banner.
+- No sound or haptics yet (step 6). Players are still drawn from above; this is detail and motion, not a new art style.
+- Tests: play.test.ts 16, game.test.ts 3.
