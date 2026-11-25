@@ -246,3 +246,29 @@ export const jumpLeave = createServerFn({ method: "POST" })
     await db.from("jump_matches").update({ status: "expired", updated_at: new Date().toISOString() }).eq("id", data.id).eq("host", context.userId).eq("status", "lobby");
     return { ok: true };
   });
+
+/**
+ * Send an in-app invite for a room you made: the other person gets the app's own pop-up (and a push if they have
+ * those on) that opens straight into the room. Friends and league mates only, the same rule as the other games.
+ */
+export const jumpInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), user: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { gs, db } = await ctx(context.userId);
+    const { data: row } = await db.from("jump_matches").select("*").eq("id", data.id).maybeSingle();
+    if (!row || String(row.host) !== context.userId) throw new Error("That room isn't yours.");
+    if (row.status !== "lobby") throw new Error("That game already started.");
+    if (data.user === context.userId) throw new Error("That's you.");
+    const friends: string[] = await gs.friendIds(db, context.userId);
+    let ok = friends.includes(data.user);
+    if (!ok) for (const l of await gs.leagueIdsOf(db, context.userId)) if ((await gs.leagueMemberIds(db, l.id)).includes(data.user)) ok = true;
+    if (!ok) throw new Error("You can invite friends and league mates.");
+    const { takeRate } = await import("./rate-limit.server");
+    if (!(await takeRate(`jump-invite:${context.userId}`, 600, 12))) throw new Error("That's a lot of invites. Wait a few minutes.");
+    const names = await gs.namesFor(db, [context.userId]);
+    const { notify } = await import("./notify.server");
+    await notify([data.user], "games", { title: "Football challenge", body: `${names.get(context.userId)?.name ?? "A friend"} wants to play you head to head. Tap to join.`, path: `/rebuild/online?code=${row.code}` });
+    return { ok: true };
+  });
+

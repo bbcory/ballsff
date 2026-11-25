@@ -2589,3 +2589,10 @@ Cory: defense feels 50/50, swatting is hard with the controls, interceptions see
 - Speed counts for more: a 95 pulls about a yard a second away from an average corner; a 90 barely does. Tee Higgins is rated 90 speed and has the Jump ball ability, so he still wins contested deep balls.
 - Ratings pack v7: defenders now get credit for how their defense actually played (points allowed, mostly this season). Seattle, Minnesota and Jacksonville are now the top three defenses; the spread between best and worst defense went from 10 points to 17. New saves, practice and online use it; a franchise save you already started keeps its old ratings.
 
+## Rebuild — Jump In online: in-app invites (Nov 25, 2026)
+Cory: "i need to be able to send a pop up invite in app to someone cause it's hidden rn so they can't join on their own".
+- After "Invite a friend" the waiting room lists your friends (people you follow who follow you back) and league mates, each with an Invite button.
+- Invite sends the app's own pop-up (and a push if they have Games alerts on): "Football challenge · Cory wants to play you head to head. Tap to join." It also sits in their inbox.
+- Tapping it opens the game directly: they pick a team if they never have, and the match starts on both phones. They don't need to find Rebuild or be an admin.
+- The code and share link still work for anyone not on the list.
+

@@ -10,7 +10,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { TeamMark } from "@/components/rebuild/kit";
 import { useAuth } from "@/lib/auth";
-import { jumpCreate, jumpGet, jumpJoin, jumpLeave, jumpLobby, jumpReport, type JumpMatchView } from "@/lib/jump-online.functions";
+import { listOpponents } from "@/lib/games-duel.functions";
+import { jumpCreate, jumpGet, jumpInvite, jumpJoin, jumpLeave, jumpLobby, jumpReport, type JumpMatchView } from "@/lib/jump-online.functions";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newMatch } from "@/lib/rebuild/play/match";
@@ -47,6 +48,10 @@ export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "
   const getFn = useServerFn(jumpGet);
   const leaveFn = useServerFn(jumpLeave);
   const reportFn = useServerFn(jumpReport);
+  const inviteFn = useServerFn(jumpInvite);
+  const peopleFn = useServerFn(listOpponents);
+  /** Who you've sent the pop-up to for this room: id → sent, or the reason it didn't go. */
+  const [sent, setSent] = useState<Record<string, string>>({});
   const [pack, setPack] = useState<RebuildPack | null>(null);
   const [room, setRoom] = useState<JumpMatchView | null>(null);
   const [want, setWant] = useState<{ kind: "invite" | "quick" | "join"; code?: string } | null>(null);
@@ -86,6 +91,15 @@ export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "
     else setWant(w);
   };
 
+  // The people you can send a pop-up invite to (friends and league mates), while a room of yours is waiting.
+  const people = useQuery({ queryKey: ["games", "opponents"], queryFn: () => peopleFn(), enabled: !!user && !!room && room.status === "lobby" && !room.open && room.seat === 0, staleTime: 60_000 });
+  const invite = (id: string) => {
+    if (!room) return;
+    setSent((x) => ({ ...x, [id]: "Sending…" }));
+    void inviteFn({ data: { id: room.id, user: id } })
+      .then(() => setSent((x) => ({ ...x, [id]: "Sent" })))
+      .catch((e: Error) => setSent((x) => ({ ...x, [id]: e.message })));
+  };
   const base = useMemo(() => (pack ? newSave(pack, 0, 0, 1) : null), [pack]);
   const transport = useRef<{ id: string; t: Transport } | null>(null);
   if (room?.status === "active" && transport.current?.id !== room.id) {
@@ -102,7 +116,8 @@ export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "
     if (auto && lobbyAdmin) {
       autoDone.current = true;
       go({ kind: auto });
-    } else if (code && prefs.team != null) {
+    } else if (code) {
+      // Came in from an invite: straight to it (you're asked for a team first if you've never picked one).
       autoDone.current = true;
       go({ kind: "join", code });
     }
@@ -157,6 +172,25 @@ export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "
               Share the link
             </button>
             <p className="mt-2 text-xs text-muted-foreground">They open the link (or type the code under Rebuild → Jump In online), pick a team, and the game starts on both phones.</p>
+            <div className="mt-4 text-left">
+              <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Or send it in the app</div>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">They get a pop-up wherever they are in the app. Tapping it drops them into this game.</p>
+              <div className="mt-2 max-h-[34dvh] space-y-1 overflow-y-auto">
+                {people.isLoading && <p className="text-xs text-muted-foreground">Loading your friends and league mates…</p>}
+                {!people.isLoading && (people.data ?? []).length === 0 && <p className="text-xs text-muted-foreground">Nobody to list yet: this shows people you follow who follow you back, and your league mates. Use the code or link above.</p>}
+                {(people.data ?? []).map((o) => (
+                  <div key={o.id} className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold">{o.name}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">{sent[o.id] && sent[o.id] !== "Sent" && sent[o.id] !== "Sending…" ? sent[o.id] : o.via}</span>
+                    </span>
+                    <button type="button" disabled={sent[o.id] === "Sent" || sent[o.id] === "Sending…"} onClick={() => invite(o.id)} className="h-9 shrink-0 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">
+                      {sent[o.id] === "Sent" ? "Sent" : sent[o.id] === "Sending…" ? "Sending…" : "Invite"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
           </>
         )}
         <div className="mt-3 flex items-center justify-center gap-2 text-sm">
