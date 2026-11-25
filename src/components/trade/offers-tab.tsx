@@ -242,6 +242,9 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
                             Process now
                           </Button>
                         )}
+                        {t.status === "executing" && (
+                          <span className="self-center text-[11px] text-muted-foreground">Finishing up. Rosters update in a few seconds.</span>
+                        )}
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "veto")}>
                           Veto
                         </Button>

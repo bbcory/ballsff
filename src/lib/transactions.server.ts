@@ -1112,12 +1112,18 @@ export async function settleDueTrades(leagueId: string) {
   const settings = await getLeagueSettings(leagueId);
   // A run that died midway ("executing" for over 3 minutes): finish it if every player
   // already moved, else put it back so it goes through on the next pass.
-  const { data: stuck } = await db
+  // A live run always stamps review_until with its start time, so a time in the future (or none)
+  // means it got stuck before that stamp existed and is safe to recover now.
+  const now = Date.now();
+  const { data: stuckAll } = await db
     .from("league_trades")
-    .select("id")
+    .select("id, review_until")
     .eq("league_id", leagueId)
-    .eq("status", "executing")
-    .lte("review_until", new Date(Date.now() - 3 * 60_000).toISOString());
+    .eq("status", "executing");
+  const stuck = (stuckAll ?? []).filter((t) => {
+    const at = t.review_until ? Date.parse(t.review_until) : NaN;
+    return !Number.isFinite(at) || at <= now - 3 * 60_000 || at > now + 60_000;
+  });
   for (const t of stuck ?? []) await recoverTrade(leagueId, t.id).catch(() => null);
   const { data: due } = await db
     .from("league_trades")
@@ -1195,10 +1201,11 @@ export async function settleAllDueTrades() {
   const { data } = await db
     .from("league_trades")
     .select("league_id")
-    .in("status", ["in_review", "executing"])
+    .eq("status", "in_review")
     .lte("review_until", new Date().toISOString())
     .limit(500);
-  const leagues = [...new Set((data ?? []).map((r) => r.league_id as string))];
+  const { data: stuck } = await db.from("league_trades").select("league_id").eq("status", "executing").limit(200);
+  const leagues = [...new Set([...(data ?? []), ...(stuck ?? [])].map((r) => r.league_id as string))];
   let settled = 0;
   for (const id of leagues) settled += (await settleDueTrades(id).catch(() => ({ settled: 0 }))).settled;
   return { leagues: leagues.length, settled };
