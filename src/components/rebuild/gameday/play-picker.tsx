@@ -7,7 +7,7 @@
  * nothing to scroll.
  */
 import type { ReactNode } from "react";
-import { ALL_PLAYS, CATS, HOT_ROUTES, MOTIONS, type Cat, type Motion, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
+import { ALL_PLAYS, CATS, DEF_LOOKS, HOT_ROUTES, MOTIONS, type Cat, type DefLook, type Motion, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
 import { PlayDiagram } from "./hud";
 
 export type Hot = Partial<Record<Slot, Route | null>>;
@@ -152,3 +152,35 @@ export function PlayPicker({
   );
 }
 
+
+const LOOK_CARD: Record<DefLook, { name: string; note: string }> = {
+  man: { name: "Man", note: "Everyone has a man, one safety deep. Tight on short throws, exposed to speed." },
+  zone: { name: "Zone", note: "Three deep, four under. Keeps the ball in front; soft spots between zones." },
+  deep: { name: "Deep zone", note: "Four deep. Takes away the shot, gives up the short stuff." },
+  blitz: { name: "Blitz", note: "Send a linebacker, man behind it with no help. Gets home fast or gets burned." },
+};
+
+/**
+ * The defensive call: a coverage, then (on the field) a tap on the defender
+ * you want, then Ready. The offense snaps a beat later.
+ */
+export function DefenseSheet({ look, setLook, ready, onReady, who, extra }: { look: DefLook; setLook: (l: DefLook) => void; ready: boolean; onReady: () => void; who?: string | undefined; extra?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-2xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
+      <div className="grid grid-cols-4 gap-1.5">
+        {DEF_LOOKS.map((l) => (
+          <button key={l} type="button" disabled={ready} onClick={() => setLook(l)} className={`h-11 rounded-xl text-[13px] font-bold ${look === l ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`}>
+            {LOOK_CARD[l].name}
+          </button>
+        ))}
+      </div>
+      <p className="min-h-8 text-[11px] leading-4 text-muted-foreground">
+        <span className="font-semibold text-foreground">{LOOK_CARD[look].name}.</span> {LOOK_CARD[look].note}
+      </p>
+      <div className="grid auto-cols-fr grid-flow-col gap-1.5">
+        <CycleButton label={ready ? "Here they come" : `You are ${who ?? "…"}`} value={ready ? "Snap…" : "Ready"} onNext={onReady} disabled={ready} primary />
+        {extra}
+      </div>
+    </div>
+  );
+}

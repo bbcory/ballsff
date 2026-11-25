@@ -4,7 +4,7 @@
  * real game uses (play-field.tsx has the controls). Nothing here touches the
  * save.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import { lineupFrom } from "@/lib/rebuild/depth";
@@ -12,11 +12,12 @@ import { userGameNow } from "@/lib/rebuild/live";
 import { DEF_LOOKS, LOOK_NAME, type DefLook, type Slot } from "@/lib/rebuild/play/design";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
-import { kitFor } from "./draw";
+import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { JumpSettings, useJumpPrefs } from "./prefs";
 import { PracticeBar } from "./hud";
-import { CycleButton, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
+import { CycleButton, DefenseSheet, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
+import { pickOffPlay } from "@/lib/rebuild/play/ai";
 
 const START = 25;
 const LOOKS: (DefLook | "any")[] = ["any", ...DEF_LOOKS];
@@ -49,8 +50,14 @@ export function headlineOf(r: PlayResult): string {
             ? `Sack, ${r.yards}`
             : "Thrown away";
 }
-export const bannerTone = (r: PlayResult) =>
-  r.td || ((r.kind === "pass" || r.kind === "run") && r.yards >= 10) ? "bg-primary text-primary-foreground" : r.kind === "int" || r.kind === "sack" ? "bg-destructive text-destructive-foreground" : "bg-background/90";
+/** Banner color for a result: gold for a good one, red for a bad one. On defense, good and bad swap. */
+export const bannerTone = (r: PlayResult, forDefense = false) => {
+  const offGood = r.td || ((r.kind === "pass" || r.kind === "run") && r.yards >= 10);
+  const offBad = r.kind === "int" || r.kind === "sack";
+  const good = forDefense ? offBad || r.kind === "inc" || ((r.kind === "pass" || r.kind === "run") && r.yards <= 2 && !r.td) : offGood;
+  const bad = forDefense ? offGood : offBad;
+  return good ? "bg-primary text-primary-foreground" : bad ? "bg-destructive text-destructive-foreground" : "bg-background/90";
+};
 
 export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: () => void }) {
   const next = userGameNow(save);
@@ -60,6 +67,12 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const me = save.teams[save.team];
   const them = save.teams[foe];
   const kit = useMemo(() => kitFor(me, them, me), [me, them]);
+  const kitD = useMemo(() => kitForDefense(me, them, me), [me, them]);
+  /** Which side you're practicing. On defense the computer runs their offense. */
+  const [side, setSide] = useState<"o" | "d">("o");
+  const [dLook, setDLook] = useState<DefLook>("zone");
+  const [dReady, setDReady] = useState(false);
+  const onD = side === "d";
 
   const [call, setCall] = useState<Call>(firstCall);
   const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
@@ -77,10 +90,22 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
   const { sim, shown } = useMemo(() => {
+    if (side === "d") {
+      // Their offense, any down and distance; you start as the free safety until you tap someone else.
+      const rng = makeRng(freshSeed());
+      const their = pickOffPlay(1 + Math.floor(rng.next() * 3), 3 + Math.floor(rng.next() * 9), los, rng);
+      const s = new PlaySim({ off: def, def: off, play: their, look: dLook, los, rng });
+      const start = s.ents.find((e) => e.side === "d" && e.role === "S1") ?? s.ents.find((e) => e.side === "d" && e.role === "LB1");
+      if (start) s.control(start.id);
+      return { sim: s, shown: dLook };
+    }
     const real: DefLook = look === "any" ? (DEF_LOOKS[Math.floor(Math.random() * DEF_LOOKS.length)] as DefLook) : look;
     return { sim: new PlaySim({ off, def, play: call.play, look: real, los, rng: makeRng(freshSeed()), motion: motionOf(call), hot: call.hot }), shown: real };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [off, def, call, look, los, n]);
+  }, [off, def, call, look, los, n, side, dLook]);
+  useEffect(() => setDReady(false), [sim]);
+  const flip = () => (setSide((x) => (x === "o" ? "d" : "o")), setResult(null), setTally(ZERO), setPicked(null));
+  const sideButton = <CycleButton label="You play" value={onD ? "Defense" : "Offense"} onNext={flip} disabled={dReady} />;
 
   const finish = (r: PlayResult, s: PlaySim) => {
     setResult({ r, who: r.target ? s.byId.get(r.target)?.p.n : undefined });
@@ -110,7 +135,9 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
     <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
-        kit={kit}
+        kit={onD ? kitD : kit}
+        side={side}
+        ready={dReady}
         toGo={10}
         onPhase={setPhase}
         onResult={finish}
@@ -130,10 +157,15 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
             }
           />
         }
-        onPick={play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
+        onPick={onD || play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} />
+          ) : phase === "pre" && onD ? (
+            <div className="mt-2 flex flex-col items-center gap-1">
+              <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">You're on defense</span>
+              <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a defender to control him, then Ready</span>
+            </div>
           ) : phase === "pre" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">Tap the field to snap</span>
@@ -142,11 +174,11 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
             </div>
           ) : phase === "done" && r ? (
             <div className="mt-3 flex flex-col items-center gap-1">
-              <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r)}`}>{headlineOf(r)}</span>
+              <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r, onD)}`}>{headlineOf(r)}</span>
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
                 {result?.who ? `${lastName(result.who)} · ` : ""}
                 {r.note}
-                {(r.kind === "pass" && play.kind !== "run") || r.kind === "inc" ? ` · ${r.air} air yards` : ""} · vs {LOOK_NAME[shown]}
+                {(r.kind === "pass" && sim.o.play.kind !== "run") || r.kind === "inc" ? ` · ${r.air} air yards` : ""} · vs {LOOK_NAME[shown]}
               </span>
             </div>
           ) : null
@@ -164,6 +196,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
                 Back to the {START}, clear stats
               </button>
             </div>
+          ) : onD ? (
+            <DefenseSheet look={dLook} setLook={setDLook} ready={dReady} onReady={() => setDReady(true)} who={sim.userDef ? lastName(sim.byId.get(sim.userDef)?.p.n ?? "") : undefined} extra={sideButton} />
           ) : (
             <PlayPicker
               call={call}
@@ -174,7 +208,12 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               compact={compact}
               open={sheet}
               setOpen={setSheet}
-              extra={<CycleButton label="Defense" value={look === "any" ? "Surprise me" : LOOK_SHORT[look]} onNext={() => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length] as DefLook | "any")} />}
+              extra={
+                <>
+                  <CycleButton label="Defense" value={look === "any" ? "Surprise me" : LOOK_SHORT[look]} onNext={() => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length] as DefLook | "any")} />
+                  {sideButton}
+                </>
+              }
             />
           )
         }

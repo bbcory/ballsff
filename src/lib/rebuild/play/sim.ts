@@ -149,6 +149,15 @@ export class PlaySim {
   private dirVec: [number, number] | null = null;
   /** The quarterback tucked it and ran. */
   scramble = false;
+  /** The defender a person is controlling (null = the whole defense plays itself). */
+  userDef: string | null = null;
+  private defMove: [number, number] = [0, 0];
+  private lungeT = 0;
+  private lungeCd = 0;
+  private swatT = 0;
+  /** A controlled defender tied up by a blocker: until when, and when he can be tied up again. */
+  private stallT = 0;
+  private stallFree = 0;
   /** Every eligible player (the ones with routes are `targets`). */
   readonly skill: Ent[];
   /** The designed ball carrier on a run play. */
@@ -335,6 +344,62 @@ export class PlaySim {
     const m = Math.hypot(dx, dy);
     this.dirVec = m < 0.15 ? null : [dx / Math.max(1, m), dy / Math.max(1, m)];
     if (this.dirVec) this.steered = true;
+  }
+
+  // ---- a person on defense (side "d" inputs)
+
+  /** Take control of a defender (anyone but the four down linemen, who are in a wrestling match of their own). */
+  control(id: string) {
+    this.rec("d", "control", id);
+    const e = this.byId.get(id);
+    if (!e || e.side !== "d" || e.role.startsWith("DL")) return false;
+    this.userDef = id;
+    this.defMove = [0, 0];
+    return true;
+  }
+
+  /** The defender's stick: any direction, length 0–1. */
+  moveDef(dx: number, dy: number) {
+    [dx, dy] = [q2(dx), q2(dy)];
+    this.rec("d", "moveDef", dx, dy);
+    const m = Math.hypot(dx, dy);
+    this.defMove = m > 1 ? [dx / m, dy / m] : [dx, dy];
+  }
+
+  /** Switch to the defender nearest the ball (where it will come down, if it's in the air). */
+  switchDef() {
+    this.rec("d", "switchDef");
+    const air = this.ball.air;
+    const [fx, fy] = air ? [air.x1, air.y1] : [this.ball.x, this.ball.y];
+    let best: Ent | null = null;
+    let bd = 1e9;
+    for (const e of this.ents) {
+      if (e.side !== "d" || e.id === this.userDef || e.stun > 0 || e.role.startsWith("DL")) continue;
+      const d = dist(e.x, e.y, fx, fy);
+      if (d < bd) [best, bd] = [e, d];
+    }
+    if (!best) return false;
+    this.userDef = best.id;
+    this.defMove = [0, 0];
+    return true;
+  }
+
+  /** Dive at the ball carrier: a longer reach and a surer tackle if it lands, flat on the turf if it doesn't. */
+  lunge() {
+    this.rec("d", "lunge");
+    if (!this.userDef || this.lungeCd > 0) return false;
+    this.lungeT = 0.24;
+    this.lungeCd = 1.1;
+    this.events.push("lunge");
+    return true;
+  }
+
+  /** Play the ball: for the next moment, a throw arriving near him is more likely knocked down or picked. */
+  swat() {
+    this.rec("d", "swat");
+    if (!this.userDef) return false;
+    this.swatT = 0.5;
+    return true;
   }
 
   /** The player with the ball in his hands on a run or after a catch (the designed runner before the handoff). */
@@ -763,6 +828,39 @@ export class PlaySim {
         e.immune = this.t + 1.1;
         if (b && b.eng === e.id) b.eng = undefined;
       }
+      if (e.id === this.userDef) {
+        // A person has this one. His ratings still set what he can do: top speed, burst, how long a blocker holds him.
+        this.lungeCd = Math.max(0, this.lungeCd - dt);
+        this.swatT = Math.max(0, this.swatT - dt);
+        let sp = e.top * 1.03;
+        if (this.t < this.stallT) sp *= 0.18;
+        else if (this.phase === "live" && this.t >= this.stallFree) {
+          // Coming after the quarterback: a lineman (or a back who stayed in) picks him up.
+          const b = this.ents.find((x) => x.side === "o" && (x.role.startsWith("OL") || (x.role === "RB" && !this.routeOf(x))) && dist(x.x, x.y, e.x, e.y) < 1.35);
+          if (b) {
+            const rush = Math.max(A(e.p, "bli", 60), A(e.p, "prf", 55), A(e.p, "prp", 55));
+            this.stallT = this.t + clamp(1.0 + (A(b.p, "pbk", 70) - rush) * 0.03 + this.o.rng.normal() * 0.2, 0.35, 2.2);
+            this.stallFree = this.stallT + 1.2;
+            this.events.push("block");
+          }
+        }
+        if (this.lungeT > 0) {
+          this.lungeT -= dt;
+          const v = Math.hypot(e.vx, e.vy);
+          const [ux, uy] = v > 0.5 ? [e.vx / v, e.vy / v] : [Math.sin(e.dir), Math.cos(e.dir)];
+          e.x = clamp(e.x + ux * e.top * 1.5 * dt, 0.3, FIELD_W - 0.3);
+          e.y += uy * e.top * 1.5 * dt;
+          e.pose = "down";
+          if (this.lungeT <= 0) e.stun = 0.55; // he's on the ground either way
+        } else {
+          const [mx, my] = this.defMove;
+          e.accel = (15 + (A(e.p, "acc", 65) - 60) * 0.3) * clamp(1.2 + (A(e.p, "agi", 70) - 60) * 0.04, 1.1, 2.8);
+          if (Math.hypot(mx, my) < 0.1) this.go(e, e.x, e.y, 0, dt);
+          else this.go(e, e.x + mx * 5, e.y + my * 5, sp * Math.min(1, Math.hypot(mx, my) * 1.25), dt);
+          e.pose = Math.hypot(e.vx, e.vy) > 1 ? "run" : "cover";
+        }
+        continue;
+      }
       if (carrier && this.t >= e.readAt) {
         // Pursue: aim a little ahead of him.
         const lead = clamp(dist(e.x, e.y, carrier.x, carrier.y) / 8, 0, 1.1);
@@ -843,8 +941,17 @@ export class PlaySim {
     if (this.phase === "live") {
       let p = 0;
       for (const e of this.ents) {
-        if (e.side !== "d" || e.pose !== "rush") continue;
+        if (e.side !== "d" || (e.pose !== "rush" && e.id !== this.userDef)) continue;
         const d = dist(e.x, e.y, qb.x, qb.y);
+        if (e.id === this.userDef) {
+          // A controlled defender in the backfield is pressure, and a sack if he gets there (lunging reaches farther).
+          p = Math.max(p, clamp(1 - (d - 0.9) / 5, 0, 1) * (e.y < 1 ? 1 : 0));
+          if (d < (this.lungeT > 0 ? 1.5 : 0.95) && e.stun <= 0) {
+            qb.pose = "down";
+            return this.finish({ kind: "sack", yards: -Math.max(1, Math.round(-qb.y)), air: 0, by: e.id, td: false, note: `Sacked by ${e.p.n}` });
+          }
+          continue;
+        }
         p = Math.max(p, e.free ? clamp(1 - (d - 0.9) / 5, 0, 1) : clamp(0.6 - (d - 1.5) / 4, 0, 0.6));
         if (d < 0.95) {
           const loss = Math.round(-qb.y);
@@ -971,12 +1078,14 @@ export class PlaySim {
       for (const e of this.ents) {
         if (e.side !== "d" || e.stun > 0) continue;
         const held = !!e.blk;
-        if (dist(e.x, e.y, carrier.x, carrier.y) < (held ? 0.8 : 0.95)) {
+        const diving = e.id === this.userDef && this.lungeT > 0;
+        if (dist(e.x, e.y, carrier.x, carrier.y) < (held ? 0.8 : diving ? 1.5 : 0.95)) {
           const elude = Math.max(A(carrier.p, "elu", 60), A(carrier.p, "pow", 60), A(carrier.p, "yac", 60));
           const slowed = 1 - clamp(Math.hypot(carrier.vx, carrier.vy) / carrier.top, 0, 1);
           let p = 0.86 + slowed * 0.12 + (A(e.p, "tak", 68) - 74) * 0.013 - (elude - 80) * 0.012;
           // A juke works on the man in front of him; lowering the shoulder works on anyone he's running at.
           if (this.truckT > 0) p -= 0.18 + (A(carrier.p, "pow", 65) - A(e.p, "tak", 68)) * 0.014;
+          if (diving) p += 0.08;
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);
           if (this.o.rng.next() < p) {
             carrier.pose = "down";
@@ -1054,6 +1163,8 @@ export class PlaySim {
     const nd = this.nearestDef(air.x1, air.y1);
     const d = nd.e;
     const dD = nd.d;
+    // A controlled defender who timed "play the ball" right gets his hands in there.
+    const swat = !!d && d.id === this.userDef && this.swatT > 0;
     this.ball.z = 0;
     const airYds = Math.round(air.y1);
     const base = { yards: 0, air: airYds, target: r.id, td: false };
@@ -1072,9 +1183,9 @@ export class PlaySim {
       const cov = (A(d.p, "man", 65) + A(d.p, "zon", 65)) / 2;
       // A contested ball: his coverage against the receiver's hands in traffic, and on a ball with air under it, who's taller.
       const jump = air.kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012;
-      p -= (reach - dD) * 0.27 + (air.y1 > 18 ? 0.1 : 0) + (cov - 78) * 0.013 - (A(r.p, "cit", 68) - 78) * 0.015 - jump;
+      p -= (reach - dD) * 0.27 + (swat ? 0.2 : 0) + (air.y1 > 18 ? 0.1 : 0) + (cov - 78) * 0.013 - (A(r.p, "cit", 68) - 78) * 0.015 - jump;
       // The defender got there first.
-      if (dD < dR - 0.35 && rng.next() < clamp(0.07 + (A(d.p, "bsk", 62) - 70) * 0.005 - ease * 0.03, 0.02, 0.25)) return this.finish({ ...base, kind: "int", by: d.id, note: `Intercepted by ${d.p.n}` });
+      if (dD < dR - (swat ? 0 : 0.35) && rng.next() < clamp((0.07 + (A(d.p, "bsk", 62) - 70) * 0.005) * (swat ? 1.8 : 1) - ease * 0.03, 0.02, 0.35)) return this.finish({ ...base, kind: "int", by: d.id, note: `Intercepted by ${d.p.n}` });
     }
     if (rng.next() >= clamp(p, 0.03, 0.985)) {
       if (d && dD < 1.7) return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
@@ -1169,6 +1280,11 @@ function applyInput(sim: PlaySim, i: Input) {
   else if (a === "juke") sim.juke(n(0));
   else if (a === "truck") sim.truck();
   else if (a === "dive") sim.dive();
+  else if (a === "control") sim.control(String(x[0]));
+  else if (a === "moveDef") sim.moveDef(n(0), n(1));
+  else if (a === "switchDef") sim.switchDef();
+  else if (a === "lunge") sim.lunge();
+  else if (a === "swat") sim.swat();
   else if (a === "throwAway") sim.throwAway();
   else if (a === "throwTo") sim.throwTo(String(x[0]), n(1), [n(2), n(3)], x[4] as ThrowKind | undefined);
   else if (a === "throwAt") sim.throwAt(n(0), n(1), x[2] === "bullet" ? "bullet" : "lob", n(3));

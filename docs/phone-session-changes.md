@@ -2478,3 +2478,17 @@ Cory: wants tap to throw for some cases (screens especially) and a setting to to
 - Screens: a quick, clean tap on a receiver who is at or behind the line throws to him; everything else is a pull. Always: tap any receiver. Pulls work in every mode.
 - A tap only counts if the finger barely moved, lifted within a third of a second, and landed on a receiver, so it can't fire from a sloppy pull.
 - The choice is remembered on the device.
+
+## Rebuild — Jump In step 5: defense you play (Nov 25, 2026)
+Cory: "continue onto next phase now"; defense has to be fair and fun because online head-to-head comes later.
+- In a Jump In game you now play the key defensive downs: every third down, anything inside your 20, and the last two minutes of a half in a one-score game. Other defensive downs are still a one-line summary. Fourth downs are never played on defense.
+- Call sheet on defense: Man, Zone, Deep zone, Blitz, each with one line on what it gives up. Sim this play / Sim this drive are still there.
+- You control one defender. You start as the free safety; tap any linebacker, corner or safety before the snap to take him instead. Down linemen can't be picked.
+- Ready, and their offense snaps it a beat later. Their play depends on the down and distance (short yardage leans run, third and long leans pass).
+- Controls: stick (or drag on the field) moves your man. SWITCH jumps to the defender nearest the ball. BALL swats at a pass that's arriving (more breakups and picks). TACKLE is a dive tackle with longer reach; miss and he's on the ground for half a second.
+- Fair to the offense: you don't see their routes or the open/covered rings. You see your job: a dashed line to your man, or a dashed ring for your zone.
+- Blitzing yourself is not a free sack: a lineman or a back picks you up, and how long he holds you depends on his blocking against your rusher's ratings.
+- Your team keeps its colors on defense; their offense wears white.
+- Practice has a "You play: Offense / Defense" button so defense can be tried without a game.
+- Still admin-only. Balance numbers are in src/lib/AGENTS.md.
+

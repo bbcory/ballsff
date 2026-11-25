@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { makeRng, mixSeed } from "../../games/rng";
 import { lineupFrom } from "../depth";
-import { answerCall, completeCall, finishCall, startCall, userGameNow } from "../live";
+import { answerCall, completeCall, finishCall, isJumpDefense, startCall, userGameNow } from "../live";
+import { pickOffPlay } from "./ai";
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { depthOf, newSave, rosterOf, type RebuildSave } from "../season";
 import { encodePlayed, parsePlayed, type DefPlay } from "../sim";
@@ -20,6 +21,9 @@ function playGame(save: RebuildSave, stopAfter = Infinity) {
   const foe = s.side === 0 ? s.g.a : s.g.h;
   const off = lineupFrom(depthOf(save, me), rosterOf(save, me));
   const def = lineupFrom(depthOf(save, foe), rosterOf(save, foe));
+  const theirOff = def;
+  const myDef = off;
+  let defSnaps = 0;
   const menu = [...PASS_PLAYS, ...RUN_PLAYS, ...RUN_PLAYS, ...SCREEN_PLAYS];
   let snaps = 0;
   let over = s.game.over;
@@ -30,19 +34,29 @@ function playGame(save: RebuildSave, stopAfter = Infinity) {
       over = answerCall(save, s, null);
       continue;
     }
-    expect(w.kind).toBe("off");
-    const play = menu[snaps % menu.length]!;
-    const sim = new PlaySim({ off, def, play, look: lookOf(s.game.snapDef), los: w.yl, rng: makeRng(mixSeed(save.seed, `${s.g.id}:${snaps}`)) });
+    const mine = w.kind === "off";
+    if (!mine) expect(isJumpDefense(w)).toBe(true);
+    const rng = makeRng(mixSeed(save.seed, `${s.g.id}:${snaps}`));
+    const play = mine ? menu[snaps % menu.length]! : pickOffPlay(w.down, w.togo, w.yl, rng);
+    // On defense the sides swap: their offense against my defense, and I control a linebacker who chases the ball.
+    const sim = mine ? new PlaySim({ off, def, play, look: lookOf(s.game.snapDef), los: w.yl, rng }) : new PlaySim({ off: theirOff, def: myDef, play, look: (["man", "zone", "deep", "blitz"] as const)[snaps % 4]!, los: w.yl, rng });
+    const lb = mine ? undefined : sim.ents.find((e) => e.role === "LB2");
+    if (lb) sim.control(lb.id);
     sim.snap();
     for (let i = 0; i < 60 * 14 && !sim.result; i++) {
       botStep(sim);
+      if (lb) {
+        const m = Math.hypot(sim.ball.x - lb.x, sim.ball.y - lb.y) || 1;
+        sim.moveDef((sim.ball.x - lb.x) / m, (sim.ball.y - lb.y) / m);
+      }
       sim.step();
     }
+    if (!mine) defSnaps++;
     const r = sim.result!;
     over = answerCall(save, s, encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: play.id }));
     snaps++;
   }
-  return { s, snaps, over };
+  return { s, snaps, over, defSnaps };
 }
 
 describe("Jump In: a real game played down by down", () => {
@@ -56,7 +70,9 @@ describe("Jump In: a real game played down by down", () => {
   it("the engine books every down: score, downs, stats and play list agree, and the game counts", () => {
     const save = newSave(pack, 6, 0, 11);
     const g = userGameNow(save)!;
-    const { s, snaps, over } = playGame(save);
+    const { s, snaps, over, defSnaps } = playGame(save);
+    expect(defSnaps).toBeGreaterThan(8);
+    expect(defSnaps).toBeLessThan(snaps * 0.6);
     expect(over).toBe(true);
     expect(snaps).toBeGreaterThan(35);
     const res = completeCall(save, s);
@@ -71,10 +87,10 @@ describe("Jump In: a real game played down by down", () => {
     expect(sum("pa")).toBeGreaterThan(15);
     expect(sum("ra")).toBeGreaterThan(8);
     // Every down the user played is in the play list with its Jump In play id.
-    const played = (res.plays ?? []).filter((p) => p.o === side && ["run", "pass", "inc", "int", "sack", "safety"].includes(p.k) && p.pid && ALL_PLAYS.some((x) => x.id === p.pid));
+    const played = (res.plays ?? []).filter((p) => ["run", "pass", "inc", "int", "sack", "safety"].includes(p.k) && p.pid && ALL_PLAYS.some((x) => x.id === p.pid));
     expect(played.length).toBe(snaps);
     // Touchdowns on the field are touchdowns on the scoreboard.
-    const tds = (res.plays ?? []).filter((p) => p.o === side && p.td).length;
+    const tds = (res.plays ?? []).filter((p) => p.o === side && p.td && p.k !== "int").length;
     expect(side === 0 ? res.hs : res.as).toBeGreaterThanOrEqual(tds * 6);
     // The game is in the books and the call is closed.
     expect(save.call).toBeUndefined();

@@ -6,6 +6,7 @@ import { autoDepth, lineupFrom, type Lineup } from "../depth";
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
+import { pickOffPlay } from "./ai";
 import { ALL_PLAYS, CATS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
 import { botStep, isRunDrag, PlaySim, replayDown, runBot, slingshot, type PlayResult } from "./sim";
 
@@ -376,6 +377,90 @@ describe("Jump In: one down of passing", () => {
     };
     expect(burn(97)).toBeGreaterThan(burn(75) + 1);
   }, 90_000);
+
+  it("a person on defense: controls anyone but the down linemen, moves him, switches to the man nearest the ball", () => {
+    const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(5), ease: 4 });
+    const dl = sim.ents.find((e) => e.role === "DL1")!;
+    const lb = sim.ents.find((e) => e.role === "LB2")!;
+    expect(sim.control(dl.id)).toBe(false);
+    expect(sim.control(sim.qb.id)).toBe(false);
+    expect(sim.control(lb.id)).toBe(true);
+    sim.snap();
+    const x0 = lb.x;
+    sim.moveDef(1, 0);
+    for (let i = 0; i < 60; i++) sim.step();
+    expect(lb.x).toBeGreaterThan(x0 + 4);
+    // A faster linebacker covers more ground with the same stick.
+    const fast = (spd: number) => {
+      const s2 = new PlaySim({ off: L(6), def: tweak(L(20), (l) => l.LB, ["spd", "acc"], spd), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(5), ease: 4 });
+      const e = s2.ents.find((x) => x.role === "LB2")!;
+      s2.control(e.id);
+      s2.snap();
+      s2.moveDef(1, 0);
+      for (let i = 0; i < 60; i++) s2.step();
+      return e.x;
+    };
+    expect(fast(95)).toBeGreaterThan(fast(65) + 1);
+    // Throw it deep; switching takes the defender nearest where it will come down.
+    sim.moveDef(0, 0);
+    for (let i = 0; i < 90; i++) sim.step();
+    const wr = sim.targets.find((e) => e.role === "WR1")!;
+    expect(sim.throwTo(wr.id, 0.6)).toBe(true);
+    sim.switchDef();
+    const now = sim.byId.get(sim.userDef!)!;
+    const air = sim.ball.air!;
+    const d = (e: { x: number; y: number }) => Math.hypot(e.x - air.x1, e.y - air.y1);
+    for (const e of sim.ents) if (e.side === "d" && !e.role.startsWith("DL") && e.id !== lb.id) expect(d(now)).toBeLessThanOrEqual(d(e) + 1e-9);
+  });
+
+  it("a controlled defender can't just run through the line: a blocker picks him up, so no instant sacks", () => {
+    let early = 0;
+    for (let k = 0; k < 24; k++) {
+      const sim = new PlaySim({ off: L(k % 32), def: L((k + 9) % 32), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(800 + k) });
+      const lb = sim.ents.find((e) => e.role === "LB1")!;
+      sim.control(lb.id);
+      sim.snap();
+      for (let i = 0; i < 66 && !sim.result; i++) {
+        // Straight at the quarterback, every step.
+        const m = Math.hypot(sim.qb.x - lb.x, sim.qb.y - lb.y) || 1;
+        sim.moveDef((sim.qb.x - lb.x) / m, (sim.qb.y - lb.y) / m);
+        sim.step();
+      }
+      if (sim.result?.kind === "sack" && sim.result.by === lb.id) early++;
+    }
+    expect(early).toBeLessThanOrEqual(1);
+  });
+
+  it("a down with a person on defense replays from its inputs too, and the offense's play fits the situation", () => {
+    const o = () => ({ off: L(6), def: L(20), play: PASS_PLAYS[1]!, look: "man" as const, los: 40, rng: makeRng(321) });
+    const live = new PlaySim(o());
+    const s1 = live.ents.find((e) => e.role === "S1")!;
+    live.control(s1.id);
+    live.snap();
+    for (let i = 0; i < 60 * 14 && !live.result; i++) {
+      botStep(live);
+      if (i % 20 === 0) live.moveDef(Math.sin(i), -0.5);
+      if (i === 100) live.swat();
+      if (i === 130) live.switchDef();
+      if (i === 150) live.lunge();
+      live.step();
+    }
+    const again = replayDown(o(), JSON.parse(JSON.stringify(live.inputs)));
+    expect(again.result).toEqual(live.result);
+    expect(again.userDef).toBe(live.userDef);
+    expect(live.inputs.some((i) => i[1] === "d")).toBe(true);
+    // Short yardage leans on the run; third and long is almost all passes.
+    const count = (down: number, togo: number) => {
+      const rng = makeRng(9);
+      let runs = 0;
+      for (let i = 0; i < 300; i++) if (pickOffPlay(down, togo, 40, rng).kind === "run") runs++;
+      return runs / 300;
+    };
+    expect(count(3, 1)).toBeGreaterThan(0.5);
+    expect(count(3, 12)).toBeLessThan(0.15);
+    const rng = makeRng(4);
+    for (let i = 0; i < 200; i++) expect(pickOffPlay(1, 5, 95, rng).cat).not.toBe("deep");
+  });
 
   it("a throw can't happen before the snap or after the play is over, and a sack ends it", () => {
     const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, look: "blitz", los: 30, rng: makeRng(3) });

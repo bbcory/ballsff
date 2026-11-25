@@ -3,7 +3,7 @@
  * nothing. Field and ring colors are fixed (a canvas can't use the app's theme
  * tokens); jerseys use the two teams' own colors.
  */
-import { FIELD_W } from "@/lib/rebuild/play/design";
+import { FIELD_W, ZONES } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim, Ring } from "@/lib/rebuild/play/sim";
 
 export interface View {
@@ -43,6 +43,8 @@ export interface Kit {
   mid?: { c: string; ab: string } | undefined;
   /** The offense's own end zone. */
   own?: { c: string; name: string } | undefined;
+  /** You're on defense: your colors (oc, oc2) go on the defense and the offense wears the white set. */
+  swap?: boolean | undefined;
 }
 
 export interface Overlay {
@@ -56,6 +58,8 @@ export interface Overlay {
   toGo: number;
   /** Effects to draw on top of the play. */
   fx?: Fx | undefined;
+  /** Whose eyes this is: on defense the routes and the open/covered rings are not shown (that's the offense's information). */
+  side?: "o" | "d" | undefined;
 }
 
 const RING: Record<Ring, string> = { 0: "#f04a4a", 1: "#f5c542", 2: "#3ddc84" };
@@ -522,10 +526,11 @@ function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: n
   const big = e.role.startsWith("OL") || e.role.startsWith("DL");
   const R = v.s * (big ? 1.3 : 1.14);
   const off = e.side === "o";
-  const jersey = off ? kit.oc : "#f4f5f7";
-  const trim = off ? kit.oc2 : kit.dc;
-  const pants = off ? (lum(kit.oc2) > 0.75 ? "#e9eaee" : dark(kit.oc2, 0.9)) : dark(kit.dc, 0.8);
-  const ink = lum(jersey) > 0.6 ? (off ? dark(kit.oc2, 0.6) : kit.dc) : "#ffffff";
+  const col = kit.swap ? !off : off;
+  const jersey = col ? kit.oc : "#f4f5f7";
+  const trim = col ? kit.oc2 : kit.dc;
+  const pants = col ? (lum(kit.oc2) > 0.75 ? "#e9eaee" : dark(kit.oc2, 0.9)) : dark(kit.dc, 0.8);
+  const ink = lum(jersey) > 0.6 ? (col ? dark(kit.oc2, 0.6) : kit.dc) : "#ffffff";
   const speed = Math.hypot(e.vx, e.vy);
   const down = e.pose === "down";
   const stride = !down && speed > 1 ? Math.sin(clock * (8 + speed * 1.3) + e.sx) : 0;
@@ -558,7 +563,7 @@ function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: n
     c.moveTo(side * R * 0.78, -R * 0.02);
     c.lineTo(ex, ey);
     c.stroke();
-    c.strokeStyle = off ? dark(jersey, 0.6) : "rgba(20,30,40,0.5)";
+    c.strokeStyle = col ? dark(jersey, 0.6) : "rgba(20,30,40,0.5)";
     c.lineWidth = 1;
     c.fillStyle = GLOVE;
     c.beginPath();
@@ -590,10 +595,10 @@ function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: n
   }
   // Jersey: shoulder pads tapering to the waist, lit from one side.
   const g = c.createLinearGradient(-R, 0, R, 0);
-  g.addColorStop(0, off ? dark(jersey, 1.12) : "#ffffff");
-  g.addColorStop(1, off ? dark(jersey, 0.8) : "#d5d9df");
+  g.addColorStop(0, col ? dark(jersey, 1.12) : "#ffffff");
+  g.addColorStop(1, col ? dark(jersey, 0.8) : "#d5d9df");
   c.fillStyle = g;
-  c.strokeStyle = off ? dark(jersey, 0.5) : "rgba(20,30,40,0.6)";
+  c.strokeStyle = col ? dark(jersey, 0.5) : "rgba(20,30,40,0.6)";
   c.lineWidth = 1.5;
   c.beginPath();
   c.moveTo(-R * 1.02, -R * 0.38);
@@ -635,7 +640,7 @@ function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: n
   c.arc(0, hy, hr, 0, Math.PI * 2);
   c.fill();
   c.stroke();
-  c.strokeStyle = lum(trim) > 0.6 ? (off ? kit.oc : "rgba(0,0,0,0.55)") : off ? jersey : "rgba(255,255,255,0.9)";
+  c.strokeStyle = lum(trim) > 0.6 ? (col ? kit.oc : "rgba(0,0,0,0.55)") : col ? jersey : "rgba(255,255,255,0.9)";
   c.lineWidth = Math.max(1.2, R * 0.11);
   c.beginPath();
   c.moveTo(0, hy - hr * 0.5);
@@ -685,10 +690,35 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   c.save();
   if (o.shake > 0.2) c.translate((Math.sin(o.clock * 90) * o.shake) | 0, (Math.cos(o.clock * 70) * o.shake) | 0);
   field(c, v, sim, kit, o.toGo);
-  if (sim.phase === "pre") routes(c, v, sim);
+  const onD = o.side === "d";
+  if (sim.phase === "pre" && !onD) routes(c, v, sim);
+  // On defense: your job this down. The man you have (a line to him) or the zone you own (a circle).
+  const me = onD && sim.userDef ? sim.byId.get(sim.userDef) : undefined;
+  if (me && (sim.phase === "pre" || sim.phase === "motion" || sim.phase === "live")) {
+    const [mx, my] = toScreen(v, me.x, me.y);
+    c.strokeStyle = "rgba(120,200,255,0.9)";
+    c.lineWidth = 2;
+    c.setLineDash([5, 5]);
+    const man = me.man ? sim.byId.get(me.man) : undefined;
+    const zone = sim.o.look === "zone" || sim.o.look === "deep" ? ZONES[sim.o.look][me.role] : undefined;
+    c.beginPath();
+    if (man) {
+      const [ax, ay] = toScreen(v, man.x, man.y);
+      c.moveTo(mx, my);
+      c.lineTo(ax, ay);
+      c.stroke();
+      c.beginPath();
+      c.arc(ax, ay, v.s * 1.7, 0, Math.PI * 2);
+    } else if (zone) {
+      const [zx, zy] = toScreen(v, zone[0], zone[1]);
+      c.ellipse(zx, zy, v.s * (zone[2] ? 6 : 5), v.s * (zone[2] ? 4 : 3), 0, 0, Math.PI * 2);
+    }
+    c.stroke();
+    c.setLineDash([]);
+  }
 
   // Rings under the receivers while the quarterback has it.
-  if (sim.phase === "live") {
+  if (sim.phase === "live" && !onD) {
     for (const r of sim.targets) {
       const ring = sim.rings[r.id] ?? 1;
       const [px, py] = toScreen(v, r.x, r.y);
@@ -718,7 +748,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   // Players: far ones first so near ones overlap them.
   const order = [...sim.ents].sort((a, b) => b.y - a.y);
   // Who you're controlling: a marker under the quarterback, then under whoever has the ball.
-  const mine = sim.phase === "live" ? sim.qb : sim.phase === "run" ? sim.carrier() : undefined;
+  const mine = onD ? (sim.phase === "done" ? undefined : me) : sim.phase === "live" ? sim.qb : sim.phase === "run" ? sim.carrier() : undefined;
   if (mine) {
     const [mx, my] = toScreen(v, mine.x, mine.y);
     c.strokeStyle = "rgba(255,255,255,0.9)";
@@ -736,7 +766,10 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   for (const e of order) {
     const [px, py] = toScreen(v, e.x, e.y);
     const isT = sim.targets.includes(e);
-    if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) label(c, last(e.p.n), px + (e.role === "RB" ? v.s * 2.6 : 0), py + (e.role === "RB" ? 0 : v.s * 1.9), 10);
+    if (onD) {
+      // Your side's names before the snap (the players you can take over), nobody's during the play.
+      if (sim.phase === "pre" && e.side === "d" && !e.role.startsWith("DL")) label(c, last(e.p.n), px, py - v.s * 1.9, 10);
+    } else if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) label(c, last(e.p.n), px + (e.role === "RB" ? v.s * 2.6 : 0), py + (e.role === "RB" ? 0 : v.s * 1.9), 10);
     else if (isT && sim.phase === "live") label(c, last(e.p.n), px, py + v.s * 2.05, 9, "rgba(8,14,10,0.55)");
   }
 
@@ -845,4 +878,10 @@ export function kitFor(off: { c: string; c2: string; nick?: string } | undefined
   const oc = off?.c ?? "#1f4fd1";
   const dc = [def?.c, def?.c2, "#20242c"].find((x): x is string => !!x && colorGap(x, oc) > 0.45 && colorGap(x, "#f4f5f7") > 0.3) ?? "#20242c";
   return { oc, oc2: off?.c2 ?? "#ffffff", dc, ez: def?.c ?? "#7a1f1f", ezName: def?.nick ?? "", own: { c: oc, name: off?.nick ?? "" }, mid: home ? { c: home.c, ab: home.ab } : undefined };
+}
+
+/** The same uniforms when you're the defense: you keep your colors, their offense wears white, and the end zone they're driving at is yours. */
+export function kitForDefense(mine: { c: string; c2: string; nick: string } | undefined, theirs: { c: string; c2: string; nick: string } | undefined, home?: { c: string; ab: string } | undefined): Kit {
+  const k = kitFor(mine, theirs, home);
+  return { ...k, ez: mine?.c ?? k.ez, ezName: mine?.nick ?? "", own: { c: theirs?.c ?? "#7a1f1f", name: theirs?.nick ?? "" }, swap: true };
 }

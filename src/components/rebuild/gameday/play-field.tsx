@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
-import { DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
+import { botStep, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import type { TapThrow } from "./prefs";
 
@@ -41,6 +41,8 @@ export function PlayField({
   onResult,
   onPick,
   tap = "screens",
+  side = "o",
+  ready = false,
   bug,
   top,
   panel,
@@ -56,6 +58,9 @@ export function PlayField({
   onPick?: ((slot: Slot, name: string) => void) | undefined;
   /** Drawn over the top of the field (snap hint, result banner). */
   top?: ReactNode;
+  /** Which side the person is on. On defense the computer runs the offense and snaps once `ready` is true. */
+  side?: "o" | "d" | undefined;
+  ready?: boolean | undefined;
   /** Tap a receiver to throw: never, only at or behind the line, or always. */
   tap?: TapThrow | undefined;
   /** The score bug: floats over the top of the field. */
@@ -74,8 +79,9 @@ export function PlayField({
   const bits = useRef(new Fx());
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
-  const cb = useRef({ onPhase, onResult, onPick, tap });
-  cb.current = { onPhase, onResult, onPick, tap };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready };
+  const readyFor = useRef(0);
   const [phase, setPhaseState] = useState<FieldPhase>("pre");
   const [isBullet, setIsBullet] = useState(false);
   const [stick, setStick] = useState<[number, number]>([0, 0]);
@@ -160,8 +166,19 @@ export function PlayField({
       // A beat of slow motion on the big moments (the play itself still takes the same steps).
       fx.current.slow = Math.max(0, fx.current.slow - dt);
       acc += dt * (fx.current.slow > 0 ? 0.35 : 1);
+      const onD = cb.current.side === "d";
+      if (onD && s.phase === "pre") {
+        // The offense breaks the huddle and snaps it a beat after you say you're ready.
+        readyFor.current = cb.current.ready ? readyFor.current + dt : 0;
+        if (readyFor.current > 0.7) {
+          s.snap();
+          readyFor.current = 0;
+          setPhase("live");
+        }
+      }
       while (acc >= DT) {
         acc -= DT;
+        if (onD) botStep(s);
         s.step(DT);
       }
       for (const e of s.events.splice(0)) {
@@ -178,7 +195,7 @@ export function PlayField({
         touch.current = null;
         setPhase("done");
         cb.current.onResult(s.result, s);
-      } else if (!s.result && s.phase === "run" && seen.current.run !== s) {
+      } else if (!onD && !s.result && s.phase === "run" && seen.current.run !== s) {
         seen.current.run = s;
         touch.current = null;
         setPhase("run");
@@ -200,6 +217,7 @@ export function PlayField({
         shake: fx.current.shake,
         toGo,
         fx: bits.current,
+        side: cb.current.side,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: bullet.current ? "bullet" : "lob", settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] } : undefined,
       });
     };
@@ -217,6 +235,15 @@ export function PlayField({
     if (!s) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const [px, py] = at(e);
+    if (cb.current.side === "d") {
+      // On defense: before the snap a tap picks the defender you'll control; during the play a drag is his stick.
+      if (s.phase === "pre") {
+        const [wx, wy] = toWorld(view.current, px, py);
+        const near = s.ents.find((x) => x.side === "d" && !x.role.startsWith("DL") && Math.hypot(x.x - wx, x.y - wy) < 2.6);
+        if (near) s.control(near.id);
+      } else if (!s.result) touch.current = { kind: "steer", id: e.pointerId, at: performance.now(), x: px, y: py };
+      return;
+    }
     if (s.phase === "pre") {
       // A tap on one of your backs or receivers picks him for a hot route; anywhere else snaps it.
       if (cb.current.onPick) {
@@ -260,7 +287,8 @@ export function PlayField({
         s.moveQb(0, 0);
         t.running = false;
       }
-    } else if (performance.now() - t.at > 120) s.steerDir((px - t.x) / 45, -(py - t.y) / 45);
+    } else if (cb.current.side === "d") s.moveDef((px - t.x) / 45, -(py - t.y) / 45);
+    else if (performance.now() - t.at > 120) s.steerDir((px - t.x) / 45, -(py - t.y) / 45);
   };
   const onUp = (e: PEvent) => {
     const s = simRef.current;
@@ -289,6 +317,8 @@ export function PlayField({
         }
         if (best) s.throwTo(best, 0, [0, 0], bullet.current ? "bullet" : depth > 18 ? "lob" : "touch");
       }
+    } else if (cb.current.side === "d") {
+      s.moveDef(0, 0);
     } else {
       s.steerDir(0, 0);
       // Quick flicks: sideways = juke, up = lower the shoulder.
@@ -318,13 +348,17 @@ export function PlayField({
     const m = Math.hypot(dx, dy);
     if (m > 1) [dx, dy] = [dx / m, dy / m];
     setStick([dx, dy]);
-    if (s?.phase === "live") s.moveQb(dx, -dy);
+    if (cb.current.side === "d") s?.moveDef(dx, -dy);
+    else if (s?.phase === "live") s.moveQb(dx, -dy);
     else if (s?.phase === "run") s.steerDir(dx, -dy);
   };
   const padUp = () => {
     setStick([0, 0]);
-    simRef.current?.moveQb(0, 0);
-    simRef.current?.steerDir(0, 0);
+    if (cb.current.side === "d") simRef.current?.moveDef(0, 0);
+    else {
+      simRef.current?.moveQb(0, 0);
+      simRef.current?.steerDir(0, 0);
+    }
   };
   // Leaving the pocket: carry the stick's direction over to the run.
   useEffect(() => {
@@ -361,7 +395,24 @@ export function PlayField({
         {top}
       </div>
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none" }}>
-        {phase === "live" ? (
+        {side === "d" && phase === "live" ? (
+          <div className="flex items-end justify-between">
+            {pad}
+            <div className="flex items-end gap-2 pr-1">
+              <button type="button" onClick={() => simRef.current?.switchDef()} className={`${round} h-[62px] w-[62px] bg-primary/90 text-[11px] text-primary-foreground`}>
+                SWITCH
+              </button>
+              <div className="flex flex-col items-center gap-2">
+                <button type="button" onClick={() => simRef.current?.swat()} className={`${round} ${glass} h-[52px] w-[52px] text-[10px]`}>
+                  BALL
+                </button>
+                <button type="button" onClick={() => simRef.current?.lunge()} className={`${round} ${glass} h-[60px] w-[60px] border-2 border-primary/80 text-[10px]`}>
+                  TACKLE
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : phase === "live" ? (
           <div className="flex items-end justify-between">
             {pad}
             <div className="flex items-end gap-2.5">

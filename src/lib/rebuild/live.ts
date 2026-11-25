@@ -20,7 +20,7 @@ import { Game, TUNE, type Answer, type DefCall, type GameResult, type OffCall, t
 import type { ScheduledGame } from "./types";
 import { teamOverall } from "./season";
 
-/** "jump" = Jump In: you play every offensive snap yourself (4th downs are yours to decide); the defense is your coordinator's for now. */
+/** "jump" = Jump In: you play every offensive snap yourself (4th downs are yours to decide) and the key defensive downs (isJumpDefense) as one defender. */
 export type CallMode = "moments" | "full" | "jump";
 
 export const OFF_CALL_LABEL: Record<OffCall, string> = {
@@ -85,10 +85,22 @@ export function isMoment(q: Question): boolean {
   return false;
 }
 
+/**
+ * Jump In: the defensive downs you play yourself. The ones that decide drives:
+ * third downs, the red zone, and the last two minutes of a half in a one-score
+ * game. Never fourth down (the offense may be punting or kicking). The rest
+ * your coordinator handles and you get a line about it.
+ */
+export function isJumpDefense(q: Question): boolean {
+  if (q.kind !== "def" || q.down >= 4) return false;
+  const lead = q.score[q.side] - q.score[q.side === 0 ? 1 : 0];
+  return q.down === 3 || q.yl >= 80 || ((q.half ?? 999) <= 120 && Math.abs(lead) <= 8);
+}
+
 /** Does the play-caller ask on this snap? */
 export function asks(mode: CallMode, q: Question, asked: number, newDrive: boolean): boolean {
   if (mode === "moments") return asked < MOMENT_MAX && isMoment(q);
-  if (mode === "jump") return q.kind !== "def";
+  if (mode === "jump") return q.kind !== "def" || isJumpDefense(q);
   if (q.kind === "off" || q.kind === "fourth") return true;
   return newDrive || q.down === 3 || isMoment(q);
 }

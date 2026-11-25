@@ -734,7 +734,8 @@ class Game {
     if (op?.f) this.logExtra.f = op.f;
     if (op?.id) this.logExtra.pid = op.id;
     if (this.defPlay && this.opts.keepPlays) this.logExtra.dc = defLabel(this.defPlay);
-    const jp = parsePlayed(oa);
+    // A down someone played: on offense it arrives as the offense's answer, on defense as the defense's.
+    const jp = parsePlayed(oa) ?? parsePlayed(da);
     if (jp && !(this.down === 4 && (fourth === "punt" || fourth === "fg"))) return this.applyPlayed(jp, L);
     if (op?.kneel && this.down < 4) return this.kneel();
     if (op?.spike && this.down < 4) return this.spike();
