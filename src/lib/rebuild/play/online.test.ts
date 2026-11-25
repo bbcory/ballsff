@@ -199,6 +199,56 @@ describe("Jump In online: one phone runs the down, the other mirrors it", () => 
     expect(sent.length).toBe(0);
   });
 
+  it("the joining phone feels its own stick at once and looks smooth between updates", () => {
+    const host = new PlaySim(opts());
+    const sent: NetInput[] = [];
+    const mirror = makeMirror(opts(), (i) => sent.push(i));
+    const lbH = host.ents.find((e) => e.role === "LB1")!;
+    host.control(lbH.id);
+    host.snap();
+    const wire: { at: number; fn: () => void }[] = [];
+    const LAG = 9; // frames each way (150 ms)
+    let frame = 0;
+    const lbM = mirror.ents.find((e) => e.role === "LB1")!;
+    let firstMove = -1;
+    let worst = 0;
+    let jerk = 0;
+    const wr = mirror.ents.find((e) => e.role === "WR1")!;
+    let lastStep = 0;
+    for (frame = 0; frame < 150 && !host.result; frame++) {
+      for (const w of wire.splice(0)) (w.at <= frame ? w.fn() : wire.push(w));
+      host.step();
+      if (frame % 7 === 0) {
+        const snap = JSON.parse(JSON.stringify(snapshotOf(host, "d", host.events.splice(0))));
+        wire.push({ at: frame + LAG, fn: () => applySnapshot(mirror, snap) });
+      }
+      // The guest pushes the stick right at frame 30.
+      if (frame === 30) {
+        mirror.moveDef(1, 0);
+        const inp = sent[sent.length - 1]!;
+        wire.push({ at: frame + LAG, fn: () => acceptInput(host, "d", inp) });
+      }
+      const x0 = lbM.x;
+      const w0 = wr.x * 0 + wr.y;
+      mirror.step(1 / 60);
+      if (frame >= 30 && firstMove < 0 && Math.abs(lbM.x - x0) > 0.01) firstMove = frame;
+      if (frame > 60) worst = Math.max(worst, Math.abs(lbM.x - lbH.x));
+      // A receiver running his route moves every single frame on the mirror, without jumps.
+      if (frame > 40 && frame < 90) {
+        const step = Math.abs(wr.y - w0);
+        if (lastStep > 0.02) jerk = Math.max(jerk, step / lastStep);
+        lastStep = step;
+      }
+    }
+    // He moves on the very frame the stick does, not a round trip later.
+    expect(firstMove).toBe(30);
+    // And never drifts far from where the host has him.
+    expect(worst).toBeLessThan(2.2);
+    expect(lbM.x).toBeGreaterThan(lbH.x - 2.2);
+    // No frame is more than about double the one before it (a stepwise mirror would stop and lurch).
+    expect(jerk).toBeLessThan(2.5);
+  });
+
   it("the mirror never plays the down itself: what its player does is sent, and the host only takes his side's actions", () => {
     const host = new PlaySim(opts());
     const sent: NetInput[] = [];

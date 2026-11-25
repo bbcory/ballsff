@@ -2541,3 +2541,12 @@ Cory: "go ahead and do 7". His earlier answers: live, both phones at once; real 
 - Database: new tables jump_matches and jump_ladder (migration 0282). Privacy page got one new sentence under Games.
 - Tested here: the rules, the phone-to-phone messages, and a whole match between two phone-size browser pages on one computer. NOT tested here: the real server functions, the database migration, and two real phones over the internet.
 
+## Rebuild — Jump In online: smoothness, reconnect, fairness (Nov 25, 2026)
+Cory: "fix all the stuff you mentioned… i need it ready and smooth and responsive and good".
+- The phone that joins no longer feels a beat late: your own player moves the instant you touch the stick, and the other 21 keep moving between updates. Tested with a 150 ms delay each way.
+- Dropping out doesn't lose the match: close the app, reload, or lose signal on either phone and it picks up at the last finished down. Opening Online again takes you back into the match.
+- If the other player is gone for 40 seconds you can take the win.
+- The defense's phone is never told the offense's play.
+- The joining phone keeps its own count of the score. If it ever differs from what the host says, the match isn't rated.
+- Still not possible here: a test on two real phones, and full protection from someone running a modified app as the host (that needs the server to run the plays).
+

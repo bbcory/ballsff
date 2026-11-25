@@ -16,8 +16,9 @@ import { ladderAfter } from "@/lib/rebuild/play/match";
  * invite is the permission) and plays only that match.
  *
  * Results: each phone reports the final score. Two matching reports settle
- * it. If they differ nothing is rated. One report left alone for three
- * minutes stands (the other phone quit).
+ * it. If they differ, or either phone says the score it was sent didn't
+ * match the plays it watched, nothing is rated. One report left alone for
+ * three minutes stands (the other phone quit).
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -117,8 +118,8 @@ async function tidy(db: any, row: any): Promise<any> {
     return data?.[0] ?? row;
   }
   if (row.status === "active") {
-    const reports = Object.values((row.reports ?? {}) as Record<string, { s: [number, number]; at: string }>);
-    if (reports.length === 1 && age(reports[0]?.at) > 3 * 60_000) return settle(db, row, reports[0]?.s ?? null);
+    const reports = Object.values((row.reports ?? {}) as Record<string, { s: [number, number]; at: string; d?: boolean }>);
+    if (reports.length === 1 && age(reports[0]?.at) > 3 * 60_000) return settle(db, reports[0]?.d ? { ...row, ranked: false } : row, reports[0]?.s ?? null);
     if (!reports.length && age(row.started_at) > 3 * 3600_000) {
       const { data } = await db.from("jump_matches").update({ status: "expired", updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "active").select("*");
       return data?.[0] ?? row;
@@ -207,18 +208,19 @@ export const jumpGet = createServerFn({ method: "GET" })
 /** Your phone's final score ([host, guest]). */
 export const jumpReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), score: z.tuple([z.number().int().min(0).max(200), z.number().int().min(0).max(200)]) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), score: z.tuple([z.number().int().min(0).max(200), z.number().int().min(0).max(200)]), dispute: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }): Promise<JumpMatchView> => {
     const { gs, db } = await ctx(context.userId);
     const { data: row } = await db.from("jump_matches").select("*").eq("id", data.id).maybeSingle();
     if (!row || (String(row.host) !== context.userId && String(row.guest ?? "") !== context.userId)) throw new Error("That game isn't yours.");
     if (row.status !== "active") return viewOf(gs, db, row, context.userId);
-    const reports = { ...((row.reports ?? {}) as Record<string, { s: [number, number]; at: string }>), [context.userId]: { s: data.score, at: new Date().toISOString() } };
+    const reports = { ...((row.reports ?? {}) as Record<string, { s: [number, number]; at: string; d?: boolean }>), [context.userId]: { s: data.score, at: new Date().toISOString(), d: data.dispute } };
     const { data: saved } = await db.from("jump_matches").update({ reports, updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "active").select("*");
     let cur = saved?.[0] ?? row;
     const other = reports[String(row.host) === context.userId ? String(row.guest) : String(row.host)];
     if (other) {
-      const same = other.s[0] === data.score[0] && other.s[1] === data.score[1];
+      // A phone that watched the score go wrong says so, and then nobody's ladder moves either.
+      const same = other.s[0] === data.score[0] && other.s[1] === data.score[1] && !other.d && !data.dispute;
       // Two phones that disagree: nobody's ladder moves.
       cur = same ? await settle(db, cur, data.score) : await settle(db, { ...cur, ranked: false }, null);
     }

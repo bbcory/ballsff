@@ -96,13 +96,14 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
     return (
       <OnlineMatch
         key={room.id}
+        matchId={room.id}
         seat={room.seat}
         start={newMatch(room.seed)}
         teams={[base.teams[t[0]], base.teams[t[1]]]}
         lineups={[L(t[0]), L(t[1])]}
         names={[room.names[0], room.names[1] ?? "Player"]}
         transport={transport.current.t}
-        onOver={(score) => void reportFn({ data: { id: room.id, score } }).catch(() => undefined)}
+        onOver={(score, dispute) => void reportFn({ data: { id: room.id, score, dispute: !!dispute } }).catch(() => undefined)}
         onLeave={() => {
           transport.current?.t.close();
           transport.current = null;

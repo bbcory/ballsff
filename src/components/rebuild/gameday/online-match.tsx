@@ -6,7 +6,8 @@
  *   call   – offense picks one of its three plays, defense picks a coverage
  *            and a player; fourth down adds Punt / Field goal. 20 s, then
  *            whatever is selected goes.
- *   play   – the offense snaps it; the host sends the field ~9 times a second.
+ *   play   – the offense snaps it; the host sends the field 8 times a second and the
+ *            other phone fills in between (and moves its own player at once).
  *   result – a couple of seconds, then the next call.
  * Nothing here reads or writes a Rebuild save.
  */
@@ -61,6 +62,7 @@ const motionOf = (id: string): Motion | undefined => MOTIONS.find((m) => m.id ==
 
 export function OnlineMatch({
   seat,
+  matchId,
   start,
   teams,
   lineups,
@@ -70,6 +72,8 @@ export function OnlineMatch({
   onLeave,
 }: {
   seat: 0 | 1;
+  /** Names this match on this phone, so a reload or a dropped connection picks it back up where it was. */
+  matchId?: string | undefined;
   /** The match as it starts (same on both phones: it comes from the room's seed). */
   start: MatchState;
   /** By seat. */
@@ -78,13 +82,40 @@ export function OnlineMatch({
   names: [string, string];
   transport: Transport;
   /** The match ended on this phone: report the score. */
-  onOver: (score: [number, number]) => void;
+  onOver: (score: [number, number], dispute?: boolean) => void;
   onLeave: () => void;
 }) {
   const host = seat === 0;
-  const [m, setM] = useState<MatchState>(start);
+  const saveKey = matchId ? `bb-jump-match-${matchId}` : "";
+  const [m, setMRaw] = useState<MatchState>(() => {
+    // Both phones keep the match as of the last finished down, so either one can drop out and come back.
+    try {
+      const raw = saveKey ? window.localStorage.getItem(saveKey) : null;
+      const kept = raw ? (JSON.parse(raw) as MatchState) : null;
+      if (kept && kept.seed === start.seed && kept.snap >= start.snap) return kept;
+    } catch {
+      /* private mode: nothing kept */
+    }
+    return start;
+  });
+  const setM = (next: MatchState) => {
+    setMRaw(next);
+    try {
+      if (saveKey) window.localStorage.setItem(saveKey, JSON.stringify(next));
+    } catch {
+      /* nothing kept */
+    }
+  };
   const mRef = useRef(m);
   mRef.current = m;
+  const downRef = useRef<DownMsg | null>(null);
+  /** The joining phone's own count of the score, from the results it watched. If the host's ever differs, the match isn't rated. */
+  const expect = useRef<{ snap: number; score: [number, number] } | null>(null);
+  const disputed = useRef(false);
+  /** The match as it stood when this down was lined up (what the joining phone books its own result onto). */
+  const baseM = useRef<MatchState | null>(null);
+  const goneAt = useRef(0);
+  const [goneFor, setGoneFor] = useState(0);
   const [stage, setStage] = useState<"call" | "play" | "result">("call");
   const [down, setDown] = useState<DownMsg | null>(null);
   const [last, setLast] = useState<{ r: PlayResult; mine: boolean; def: boolean } | null>(null);
@@ -128,7 +159,7 @@ export function OnlineMatch({
         transport.send("in", stickBuf.current[k]);
         delete stickBuf.current[k];
       }
-    }, 110);
+    }, 140);
     return () => clearInterval(t);
   }, [transport]);
 
@@ -147,10 +178,13 @@ export function OnlineMatch({
     const h = dealHand(cur.down, cur.togo, cur.yl, cur.recent[cur.poss], makeRng(downSeed(cur, "hand")));
     const play = h.find((p) => p.id === oc?.play) ?? (h[0] as Play);
     const d: DownMsg = { n: cur.snap, play: play.id, motion: MOTIONS.some((x) => x.id === oc?.motion) ? (oc?.motion as string) : "none", look: dc?.look ?? "zone", role: dc?.role ?? "S1" };
-    transport.send("down", d);
+    downRef.current = d;
+    transport.send("down", forGuest(d, cur.poss));
     setDown(d);
     setStage("play");
   };
+  /** What the other phone is told about the down: an offense gets its own call back; a defense never gets the play. */
+  const forGuest = (d: DownMsg, poss: 0 | 1): DownMsg => (poss === 1 ? d : { ...d, play: "", motion: "none" });
 
   // --- receiving
   useEffect(() => {
@@ -159,7 +193,9 @@ export function OnlineMatch({
       setPeer("here");
       const cur = mRef.current;
       if (type === "hello") {
-        if (host) transport.send("state", { m: cur, last: null });
+        // Whoever just (re)joined gets everything: the match, and the down in progress if there is one.
+        transport.send("state", { m: cur, last: null });
+        if (host && downRef.current && downRef.current.n === cur.snap) transport.send("down", forGuest(downRef.current, cur.poss));
       } else if (type === "call" && host) {
         const c = payload as CallMsg;
         if (c.n === cur.snap && c.seat === 1) {
@@ -167,26 +203,48 @@ export function OnlineMatch({
           if (calls.current[0]) resolve();
         }
       } else if (type === "down" && !host) {
-        setDown(payload as DownMsg);
-        setStage("play");
+        const d = payload as DownMsg;
+        if (d.n === cur.snap && downRef.current?.n !== d.n) {
+          downRef.current = d;
+          baseM.current = cur;
+          setDown(d);
+          setStage("play");
+        }
       } else if (type === "in" && host) {
         const s = simRef.current;
         if (s && !s.result) acceptInput(s, cur.poss === 1 ? "o" : "d", payload as NetInput);
       } else if (type === "snap" && !host) {
         const s = simRef.current;
         if (s) applySnapshot(s, payload as Snapshot);
-      } else if (type === "state" && !host) {
+      } else if (type === "state") {
         const p = payload as { m: MatchState; last: PlayResult | null };
-        if (p.m.snap >= cur.snap) setM(p.m);
+        // The joining phone follows the host. A host that lost its place (reloaded) takes it back from the other phone.
+        if (p.m.seed === cur.seed && (host ? p.m.snap > cur.snap : p.m.snap >= cur.snap)) {
+          const e = expect.current;
+          if (!host && e && e.snap === p.m.snap && (e.score[0] !== p.m.score[0] || e.score[1] !== p.m.score[1])) disputed.current = true;
+          if (!host && p.last && p.m.snap > cur.snap) setLast((x) => x ?? { r: p.last as PlayResult, mine: false, def: cur.poss !== seat });
+          setM(p.m);
+        }
       }
     });
     transport.send("hello", { seat });
     const t = setInterval(() => {
       if (!heard.current) transport.send("hello", { seat });
-      else if (Date.now() - heard.current > 12_000) setPeer("gone");
-      else transport.send("ping", 0);
+      else if (Date.now() - heard.current > 9000) {
+        if (!goneAt.current) goneAt.current = Date.now();
+        setGoneFor(Math.round((Date.now() - goneAt.current) / 1000));
+        setPeer("gone");
+        // Keep knocking: when they're back they answer with where the match is.
+        transport.send("hello", { seat });
+      } else {
+        goneAt.current = 0;
+        transport.send("ping", 0);
+      }
     }, 2500);
-    return () => clearInterval(t);
+    // Coming back to the app: ask where the match is right away.
+    const back = () => document.visibilityState === "visible" && transport.send("hello", { seat });
+    document.addEventListener("visibilitychange", back);
+    return () => (clearInterval(t), document.removeEventListener("visibilitychange", back));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transport]);
 
@@ -195,7 +253,12 @@ export function OnlineMatch({
     if (m.over) {
       if (!overSent.current) {
         overSent.current = true;
-        onOver(m.score);
+        onOver(m.score, disputed.current);
+        try {
+          if (saveKey) window.localStorage.removeItem(saveKey);
+        } catch {
+          /* nothing kept */
+        }
       }
       return;
     }
@@ -204,6 +267,7 @@ export function OnlineMatch({
     setPick(null);
     setFourth("go");
     setDown(null);
+    downRef.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [m.snap, m.over]);
   useEffect(() => {
@@ -242,7 +306,8 @@ export function OnlineMatch({
   const sim = useMemo(() => {
     const kO = m.poss;
     if (stage === "play" && down) {
-      const play = ALL_PLAYS.find((p) => p.id === down.play) ?? (hand[0] as Play);
+      // The defense's phone is never told the play: it lines up a plain formation and the first picture from the host puts everyone where they really are.
+      const play = ALL_PLAYS.find((p) => p.id === down.play) ?? (PASS_PLAYS[0] as Play);
       const o = { off, def, play, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), motion: motionOf(down.motion) };
       const s = host ? new PlaySim(o) : makeMirror(o, sendInput);
       if (host) takeRole(s, down.role);
@@ -266,7 +331,7 @@ export function OnlineMatch({
     if (!host || stage !== "play") return;
     pending.current.push(...events);
     const now = performance.now();
-    if (now - lastSnap.current > 105 || s.result) {
+    if (now - lastSnap.current > 125 || s.result) {
       lastSnap.current = now;
       transport.send("snap", snapshotOf(s, mRef.current.poss === 1 ? "o" : "d", pending.current.splice(0)));
     }
@@ -281,8 +346,14 @@ export function OnlineMatch({
   }, [host, stage, down]);
 
   const onResult = (r: PlayResult, s: PlaySim) => {
-    if (stage !== "play") return;
+    if (stage !== "play" && host) return;
     setLast({ r, mine: !onO && r.by === s.userDef && !r.td, def: !onO });
+    if (!host && baseM.current) {
+      const mine = applyDown(structuredClone(baseM.current), r);
+      expect.current = { snap: mine.snap, score: mine.score };
+      const now = mRef.current;
+      if (now.snap === mine.snap && (now.score[0] !== mine.score[0] || now.score[1] !== mine.score[1])) disputed.current = true;
+    }
     if (host) {
       const next = applyDown(structuredClone(mRef.current), r, s.o.play.id);
       // The last picture of the down goes first so the other phone sees how it ended.
@@ -343,10 +414,26 @@ export function OnlineMatch({
           ) : peer === "gone" ? (
             <div className="mx-3 mt-3 rounded-xl bg-background/92 p-3 text-center text-sm">
               <div className="font-semibold">Lost the other phone</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">Waiting for {names[seat === 0 ? 1 : 0]} to come back. Leaving ends the match with the score as it stands.</div>
-              <button type="button" onClick={() => onOver(m.score)} className="mt-2 h-9 rounded-lg border border-border px-4 text-xs font-semibold">
-                End the match
-              </button>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                Waiting for {names[seat === 0 ? 1 : 0]} to come back. The match picks up where it was.
+                {goneFor < 40 ? ` You can take the win in ${40 - goneFor}s.` : ""}
+              </div>
+              {goneFor >= 40 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    // They left: you win it. If you were behind, the score becomes a one-point win.
+                    const mine = Math.max(m.score[seat], m.score[seat === 0 ? 1 : 0] + 1);
+                    const score: [number, number] = seat === 0 ? [mine, m.score[1]] : [m.score[0], mine];
+                    overSent.current = true;
+                    onOver(score);
+                    setM({ ...m, score, over: true });
+                  }}
+                  className="mt-2 h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground"
+                >
+                  Take the win
+                </button>
+              )}
             </div>
           ) : stage === "result" && last ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">

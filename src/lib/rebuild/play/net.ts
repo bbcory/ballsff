@@ -81,15 +81,31 @@ export function snapshotOf(sim: PlaySim, to: "o" | "d", events: string[]): Snaps
   };
 }
 
-/** Where the mirror is heading: the last snapshot's positions, eased toward every frame. */
+/** Where the mirror is heading: the last two snapshots (for each player's speed) and when the last one landed. */
 interface Target {
   k: number;
   e: number[];
+  /** Yards a second per player (x, y), from the last two snapshots. */
+  v: number[];
+  /** Host clock of the last snapshot, and seconds of local time since it arrived. */
+  t: number;
+  age: number;
+}
+/** What this phone's own player is doing right now: drawn at once, before the host has heard about it. */
+interface Local {
+  kind: "qb" | "car" | "def";
+  dx: number;
+  dy: number;
+}
+interface NetState {
+  netTarget?: Target;
+  netLocal?: Local;
 }
 // Kept on the down itself (not in a side table): the mirror is handed around as a proxy, and a proxy is a different key.
+const net = (sim: PlaySim) => sim as unknown as NetState;
 const TARGET = {
-  get: (sim: PlaySim): Target | undefined => (sim as unknown as { netTarget?: Target }).netTarget,
-  set: (sim: PlaySim, t: Target) => void ((sim as unknown as { netTarget?: Target }).netTarget = t),
+  get: (sim: PlaySim): Target | undefined => net(sim).netTarget,
+  set: (sim: PlaySim, t: Target) => void (net(sim).netTarget = t),
 };
 
 /** Put a snapshot into the mirror. Positions are eased in by `mirrorStep`; everything else is set now. */
@@ -97,7 +113,13 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
   const prev = TARGET.get(sim);
   if (prev && s.k < prev.k) return false;
   const first = !prev;
-  TARGET.set(sim, { k: s.k, e: s.e });
+  const gap = prev ? s.t - prev.t : 0;
+  const v = s.e.map(() => 0);
+  if (prev && gap > 0.02 && gap < 0.6) for (let i = 0; i < s.e.length; i += 4) {
+    v[i] = ((s.e[i] as number) - (prev.e[i] as number)) / 20 / gap;
+    v[i + 1] = ((s.e[i + 1] as number) - (prev.e[i + 1] as number)) / 20 / gap;
+  }
+  TARGET.set(sim, { k: s.k, e: s.e, v, t: s.t, age: 0 });
   sim.tick = s.k;
   sim.t = s.t;
   sim.phase = PHASES[s.ph] ?? sim.phase;
@@ -117,9 +139,11 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
   sim.ball.z = s.b[2] / 20;
   if (s.a) {
     const [x0, y0, x1, y1, t, dur, peak, to, kind] = s.a;
-    sim.ball.air = { x0, y0, x1, y1, t, dur, peak, to: sim.ents[to]?.id ?? "", kind: kind as NonNullable<PlaySim["ball"]["air"]>["kind"] };
-    sim.ball.x = s.b[0] / 20;
-    sim.ball.y = s.b[1] / 20;
+    // A throw already in flight on this phone keeps its own clock unless it has drifted: no stutter in the air.
+    const cur = sim.ball.air;
+    const keep = cur && cur.x1 === x1 && cur.y1 === y1 && Math.abs(cur.t - t) < 0.25 ? cur.t : t;
+    sim.ball.air = { x0, y0, x1, y1, t: keep, dur, peak, to: sim.ents[to]?.id ?? "", kind: kind as NonNullable<PlaySim["ball"]["air"]>["kind"] };
+    if (!cur) [sim.ball.x, sim.ball.y] = [s.b[0] / 20, s.b[1] / 20];
   } else {
     sim.ball.air = null;
     if (!sim.ball.held) [sim.ball.x, sim.ball.y] = [s.b[0] / 20, s.b[1] / 20];
@@ -130,25 +154,56 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
   return true;
 }
 
-/** One frame on the mirror: every player eases toward where the host last said he was. */
+/**
+ * One frame on the mirror.
+ *
+ * Everyone keeps moving at the speed the host last showed (so nine pictures a
+ * second look like sixty), eased onto where that says they should be. The one
+ * player this phone controls is different: he moves the instant the stick
+ * does, at his own speed, and is only pulled gently toward the host's
+ * version, which is hearing about the same stick a moment later. If the two
+ * disagree by a lot (he got blocked, or tackled) the host wins quickly.
+ */
 export function mirrorStep(sim: PlaySim, dt: number) {
   const tg = TARGET.get(sim);
   if (!tg) return;
-  const k = Math.min(1, dt * 16);
+  // Once the play is over nobody is running anywhere: stop guessing ahead.
+  tg.age = sim.result ? 0 : Math.min(0.25, tg.age + dt);
+  const loc = net(sim).netLocal;
+  const moving = !!loc && Math.hypot(loc.dx, loc.dy) >= 0.1 && !sim.result;
+  const mine = !moving || !loc ? undefined : loc.kind === "def" ? (sim.userDef ? sim.byId.get(sim.userDef) : undefined) : loc.kind === "qb" ? (sim.phase === "live" ? sim.qb : undefined) : sim.phase === "run" ? sim.carrier() : undefined;
+  const k = Math.min(1, dt * 18);
   sim.ents.forEach((x, i) => {
-    const tx = (tg.e[i * 4] as number) / 20;
-    const ty = (tg.e[i * 4 + 1] as number) / 20;
-    const nx = x.x + (tx - x.x) * k;
-    const ny = x.y + (ty - x.y) * k;
-    // Speed is only for the running animation.
-    x.vx = (nx - x.x) / Math.max(dt, 1e-3);
-    x.vy = (ny - x.y) / Math.max(dt, 1e-3);
+    const tx = (tg.e[i * 4] as number) / 20 + (tg.v[i * 4] as number) * tg.age;
+    const ty = (tg.e[i * 4 + 1] as number) / 20 + (tg.v[i * 4 + 1] as number) * tg.age;
+    let nx: number;
+    let ny: number;
+    if (x === mine && loc && x.pose !== "down" && !(loc.kind === "def" && sim.mirrorAct === "shed")) {
+      const len = Math.hypot(loc.dx, loc.dy);
+      const sp = x.top * (loc.kind === "qb" ? 0.9 : loc.kind === "def" ? 1.03 : 0.97) * Math.min(1, len * 1.25);
+      const a = Math.min(1, dt * 9);
+      x.vx += ((loc.dx / len) * sp - x.vx) * a;
+      x.vy += ((loc.dy / len) * sp - x.vy) * a;
+      nx = x.x + x.vx * dt;
+      ny = x.y + x.vy * dt;
+      const err = Math.hypot(tx - nx, ty - ny);
+      const pull = Math.min(1, dt * (err > 2.5 ? 12 : 2.2));
+      nx += (tx - nx) * pull;
+      ny += (ty - ny) * pull;
+      if (loc.kind !== "qb") x.dir = Math.atan2(x.vx, x.vy);
+    } else {
+      nx = x.x + (tx - x.x) * k;
+      ny = x.y + (ty - x.y) * k;
+      // Speed is only for the running animation.
+      x.vx = (nx - x.x) / Math.max(dt, 1e-3);
+      x.vy = (ny - x.y) / Math.max(dt, 1e-3);
+      let dd = (tg.e[i * 4 + 2] as number) / 100 - x.dir;
+      while (dd > Math.PI) dd -= Math.PI * 2;
+      while (dd < -Math.PI) dd += Math.PI * 2;
+      x.dir += dd * k;
+    }
     x.x = nx;
     x.y = ny;
-    let dd = (tg.e[i * 4 + 2] as number) / 100 - x.dir;
-    while (dd > Math.PI) dd -= Math.PI * 2;
-    while (dd < -Math.PI) dd += Math.PI * 2;
-    x.dir += dd * k;
     if (sim.ball.held === x.id && !sim.ball.air) [sim.ball.x, sim.ball.y] = [x.x, x.y];
   });
   // A ball in flight keeps flying between snapshots.
@@ -162,6 +217,8 @@ export function mirrorStep(sim: PlaySim, dt: number) {
   }
 }
 
+const STICK_KIND: Record<string, Local["kind"]> = { moveQb: "qb", steerDir: "car", moveDef: "def" };
+
 /**
  * The down as the watching phone holds it: it draws like any other down, but
  * stepping it only eases toward the last snapshot, and anything its player
@@ -174,6 +231,9 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
       if (prop === "step") return (dt = 1 / 60) => mirrorStep(target, dt);
       if (typeof prop === "string" && ALL_ACTIONS.has(prop)) {
         return (...args: (number | string | number[] | undefined)[]) => {
+          // His own stick moves his own player here and now (see mirrorStep).
+          const kind = STICK_KIND[prop];
+          if (kind) net(target).netLocal = { kind, dx: Number(args[0]) || 0, dy: Number(args[1]) || 0 };
           const flat: (number | string)[] = [];
           for (const a of args) {
             if (Array.isArray(a)) flat.push(...a.map((n) => Math.round(n * 100) / 100));
