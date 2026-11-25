@@ -152,13 +152,21 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
     byTeam.set(s.team_id as string, list);
   }
 
+  // Dynasty and keeper leagues grade rooms on dynasty value too (superflex values when QBs start two).
+  let dynastyValue: Map<string, number> | undefined;
+  const { isDynastyFormat } = await import("./dynasty");
+  if (isDynastyFormat(settings.format)) {
+    const sf = settings.slots.some((sl) => sl.slot === "SUPERFLEX" && sl.count > 0) || settings.slots.filter((sl) => sl.slot === "QB").reduce((n, sl) => n + sl.count, 0) >= 2;
+    const map = await (await import("./dynasty.server")).dynastyValueMap().catch(() => null);
+    if (map?.size) dynastyValue = new Map(ids.map((id) => [id, Number((sf ? map.get(id)?.sf : map.get(id)?.value) ?? map.get(id)?.value ?? 0)]));
+  }
   const { replacementLevels } = await import("./player-value");
   const levels = replacementLevels(values.pool, settings.slots, settings.teamCount);
   const nWeeks = Math.max(1, values.weeks.length);
   const replacement = Object.fromEntries(Object.entries(levels).map(([k, v]) => [k, v / nWeeks]));
   const rows = (teams ?? []).map((t) => {
     const roster = byTeam.get(t.id as string) ?? [];
-    const row = teamStrength(t.id as string, roster, settings.slots, values.weeks, replacement);
+    const row = teamStrength(t.id as string, roster, settings.slots, values.weeks, replacement, dynastyValue);
     row.losses = lineupLosses(roster, settings.slots, values.weeks, replacement, startedBy.get(t.id as string) ?? new Set());
     return row;
   });

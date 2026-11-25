@@ -2308,3 +2308,10 @@ Cory: "go ahead" on Phase 2; contracts = "App-made, real for stars". Everything 
 - Screens: new Office tab (Cap / Trades / Free agents / Moves) in `components/rebuild/office-tab.tsx`; trade in progress lives in the `?deal=` search param (`deal.ts`). Player card: contract table, injury line, Release (shows savings/cost and dead money), Restructure, IR, practice squad, Trade for him / Shop him, Sign. Roster rows show cap hit and injuries; Hub has a Front office card.
 - Saves: version 2; Phase 1 saves upgrade automatically when opened.
 - Tests: `src/lib/rebuild/office.test.ts` (22 tests) + the Phase 1 file — 38 pass. Checked 20 simulated seasons: every AI team ends under the cap with 46–53 players.
+
+## Position room grades: no flex spillover, dynasty value in dynasty leagues (Nov 25, 2026)
+Problem: room grades summed whoever the optimal lineup started, so a superflex team with no QBs started 5 WRs and got "Best WR room" (70.9 pts, grade 91) over Chase + Jefferson (4 WRs, 67.1, grade 88).
+- team-strength.ts: `roomSlots` / `roomPointsFor`: each room is graded on its dedicated starter slots plus at most ONE flex-level player (if the position can play any FLEX/WRRB/SUPERFLEX slot; a TE's flex piece still counts 15%), from the team's own players, per week. RB/WR depth = the next two players at the position after those (lineup or bench), over replacement, 0.6/0.3.
+- Dynasty/keeper leagues: `roomDynastyValue` (graded starters ×1, flex piece ×0.8 (TE 0.3), one depth piece ×0.4) from `dynasty_values` (sf_value when the league starts two QBs). `rankStrength` blends z-scores 40% room points / 60% dynasty value (`DYNASTY_ROOM_WEIGHTS`) when every team has values; redraft unchanged apart from the spillover fix.
+- team-strength.server.ts loads values via `dynastyValueMap` when `isDynastyFormat(settings.format)`. rankings.functions.ts already reads `grades[group]`, so the Rankings page and "Best X room" text pick it up.
+- Tests: spillover case, dedicated+1 count, young-elite vs aging room in dynasty, redraft path.

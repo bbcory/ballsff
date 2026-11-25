@@ -118,3 +118,39 @@ describe("lineup losses", () => {
     expect(lineupLosses(roster, slots1, weeks, repl, new Set(["q"]))).toEqual([]);
   });
 });
+
+describe("position rooms ignore flex spillover", () => {
+  const twoQb = [pl("qa", "QB", 22), pl("qb", "QB", 20)];
+  it("a team with no QBs starting five WRs in superflex doesn't out-grade a better WR room", () => {
+    // Team A: elite top two plus a solid third; QBs fill QB + SUPERFLEX, so 3 WRs start.
+    const a = teamStrength("a", [...twoQb, pl("r1", "RB", 14), pl("r2", "RB", 12), pl("chase", "WR", 20), pl("jj", "WR", 19), pl("zay", "WR", 13), pl("t", "TE", 8)], slotsSF, weeks, repl);
+    // Team B: no QBs, five decent WRs soak up FLEX and SUPERFLEX.
+    const b = teamStrength("b", [pl("r3", "RB", 14), pl("r4", "RB", 12), pl("m", "WR", 15), pl("ds", "WR", 14), pl("ev", "WR", 14), pl("dg", "WR", 13), pl("x", "WR", 13), pl("t2", "TE", 8)], slotsSF, weeks, repl);
+    expect(a.byGroup["WR"]!).toBeGreaterThan(b.byGroup["WR"]!);
+  });
+  it("a room is graded on its dedicated slots plus one flex-level player", () => {
+    const s = teamStrength("a", [pl("w1", "WR", 20), pl("w2", "WR", 15), pl("w3", "WR", 10), pl("w4", "WR", 9), pl("w5", "WR", 8)], slotsSF, weeks, { QB: 30, RB: 30, WR: 9, TE: 30 });
+    // 20 + 15 + 10 starters, then depth over replacement: (9-9)*0.6 + 0 = 0.
+    expect(s.byGroup["WR"]).toBeCloseTo(45, 0);
+  });
+});
+
+describe("dynasty room grades", () => {
+  const values = new Map<string, number>([["chase", 9800], ["jj", 9400], ["zay", 5200], ["mcm", 6000], ["smith", 3600], ["evans", 1400], ["diggs", 900]]);
+  const base = (tag: string) => [pl(`${tag}q`, "QB", 20), pl(`${tag}q2`, "QB", 16), pl(`${tag}r1`, "RB", 14), pl(`${tag}r2`, "RB", 12), pl(`${tag}t`, "TE", 8)];
+  const filler = (i: number) => teamStrength(`f${i}`, [...base(`f${i}`), pl(`f${i}w1`, "WR", 12), pl(`f${i}w2`, "WR", 11), pl(`f${i}w3`, "WR", 9)], slotsSF, weeks, repl, values);
+  it("young elite WRs beat an aging room that projects about the same this week", () => {
+    const young = teamStrength("young", [...base("y"), pl("chase", "WR", 17), pl("jj", "WR", 16), pl("zay", "WR", 12)], slotsSF, weeks, repl, values);
+    const old = teamStrength("old", [...base("o"), pl("mcm", "WR", 16), pl("smith", "WR", 15), pl("evans", "WR", 14), pl("diggs", "WR", 14)], slotsSF, weeks, repl, values);
+    const ranked = rankStrength([young, old, filler(1), filler(2), filler(3)]);
+    const g = (id: string) => ranked.find((r) => r.team_id === id)!.grades["WR"]!;
+    expect(g("young")).toBeGreaterThan(g("old"));
+  });
+  it("redraft (no dynasty values) still grades on room points", () => {
+    const a = teamStrength("a", [...base("a"), pl("a1", "WR", 18), pl("a2", "WR", 17)], slotsSF, weeks, repl);
+    const b = teamStrength("b", [...base("b"), pl("b1", "WR", 10), pl("b2", "WR", 9)], slotsSF, weeks, repl);
+    expect(a.dynastyByGroup).toBeUndefined();
+    const ranked = rankStrength([a, b]);
+    expect(ranked.find((r) => r.team_id === "a")!.grades["WR"]!).toBeGreaterThan(ranked.find((r) => r.team_id === "b")!.grades["WR"]!);
+  });
+});

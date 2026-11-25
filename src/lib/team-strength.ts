@@ -45,8 +45,10 @@ export interface TeamStrength {
   assets: number;
   /** Bench upside index (points of possible weekly lineup gain). */
   upside: number;
-  /** Starter points per position group (weekly average). */
+  /** Room points per position group (weekly average): dedicated slots + at most one flex-level player + depth. */
   byGroup: Record<string, number>;
+  /** Dynasty leagues: weighted market value of each room's top players (see `roomDynastyValue`). */
+  dynastyByGroup?: Record<string, number> | undefined;
   /** Core lineup with per-week projection. */
   lineup: { id: string; name: string; position: string; slot: string; perWeek: number; injury: string | null }[];
   bench: BenchPiece[];
@@ -147,6 +149,38 @@ function lineupFor(players: { id: string; position: string; pts: number }[], slo
   return picks;
 }
 
+/**
+ * How many players a position room is graded on: its dedicated starter slots, plus at most
+ * ONE flex-level contributor if the position can play any flex slot (FLEX, WR/RB, or
+ * SUPERFLEX for QBs). A room never soaks up every FLEX + SUPERFLEX slot, so a team with
+ * no QBs starting five WRs doesn't get "Best WR room" for it.
+ */
+export function roomSlots(slots: SlotDef[], pos: string): { dedicated: number; flex: number } {
+  const dedicated = fixedStarters(slots, pos);
+  const flex = flexSlots(slots).some((f) => FLEX_ELIGIBLE[f.kind]?.includes(pos)) ? 1 : 0;
+  return { dedicated, flex };
+}
+
+/** A TE pushed into FLEX only adds a sliver, so TE5 + TE14 can't beat TE1. */
+const FLEX_CREDIT: Record<string, number> = { QB: 1, RB: 1, WR: 1, TE: 0.15 };
+
+/** One week of room points from the team's own players (no waiver fill-ins), best first. */
+export function roomPointsFor(pts: number[], slots: SlotDef[], pos: string): number {
+  const { dedicated, flex } = roomSlots(slots, pos);
+  const sorted = [...pts].sort((a, b) => b - a);
+  let total = 0;
+  for (let i = 0; i < Math.min(dedicated, sorted.length); i += 1) total += sorted[i]!;
+  if (flex && sorted.length > dedicated) total += sorted[dedicated]! * (FLEX_CREDIT[pos] ?? 1);
+  return total;
+}
+
+/** Weights for a room's dynasty value: graded starters full, the flex-level piece 0.8, one depth piece 0.4. */
+export function roomDynastyValue(values: number[], slots: SlotDef[], pos: string): number {
+  const { dedicated, flex } = roomSlots(slots, pos);
+  const weights = [...Array(Math.max(1, dedicated)).fill(1), ...(flex ? [pos === "TE" ? 0.3 : 0.8] : []), 0.4];
+  return [...values].sort((a, b) => b - a).slice(0, weights.length).reduce((t, v, i) => t + v * weights[i]!, 0);
+}
+
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -172,6 +206,8 @@ export function teamStrength(
   weeks: number[],
   /** Weekly points a free-agent streamer gives at each position. */
   replacement: Record<string, number> = {},
+  /** Dynasty leagues: each player's dynasty market value (superflex values in superflex leagues). */
+  dynastyValue?: Map<string, number>,
 ): TeamStrength {
   const ws = weeks.length ? weeks : [0];
   const perWeekOf = (p: StrengthPlayer) => mean(ws.map((w) => p.weekly.get(w) ?? 0));
@@ -190,13 +226,11 @@ export function teamStrength(
   for (const w of ws) {
     const all = skill.map((p) => ({ id: p.id, position: p.position, pts: p.weekly.get(w) ?? 0 }));
     const best = lineupFor(withReplacement(all, replacement), slots);
-    // Position grades judge the dedicated slot(s). A TE/RB/WR filling FLEX is
-    // credited to the room only lightly — otherwise TE5+TE14-at-flex beats TE1.
-    // Rooms are graded on the team's own players (no waiver fill-ins), dedicated slots first;
-    // a TE pushed into FLEX only adds a sliver so TE5+TE14 can't beat TE1.
-    for (const b of lineupFor(all, slots)) {
-      const own = b.slot === b.position;
-      byGroup[b.position] = (byGroup[b.position] ?? 0) + (own || b.position !== "TE" ? b.pts : b.pts * 0.15);
+    // Room grades: dedicated slots + at most one flex-level player per position, from the
+    // team's own players. Not "whoever the lineup happens to start", which let an empty QB
+    // room push five WRs into the lineup and inflate the WR room (Nov 25, 2026).
+    for (const g of GROUPS) {
+      byGroup[g] = (byGroup[g] ?? 0) + roomPointsFor(all.filter((p) => p.position === g).map((p) => p.pts), slots, g);
     }
     full += best.reduce((n, b) => n + b.pts, 0);
     // Core-only: core players in their slots, zero when they're out.
@@ -231,18 +265,23 @@ export function teamStrength(
     })
     .sort((a, b) => b.upside - a.upside || b.perWeek - a.perWeek);
   const upside = bench.slice(0, 4).reduce((s, b, i) => s + b.upside * [1, 0.7, 0.45, 0.25][i]!, 0);
-  // Room depth: startable bench pieces at flex positions add to their room grade.
+  // Room depth: the next two players at RB/WR after the graded ones (lineup or bench).
   // Only points over a waiver streamer count, so filler adds ~nothing.
   for (const g of ["RB", "WR"]) {
     if (!flexable(g)) continue;
     const repl = replacement[g] ?? 0;
-    bench
-      .filter((b) => b.position === g)
-      .map((b) => Math.max(0, b.perWeek - repl))
+    const { dedicated, flex } = roomSlots(slots, g);
+    skill
+      .filter((p) => p.position === g)
+      .map((p) => perWeekOf(p))
       .sort((a, b) => b - a)
-      .slice(0, 2)
+      .slice(dedicated + flex, dedicated + flex + 2)
+      .map((v) => Math.max(0, v - repl))
       .forEach((v, i) => { byGroup[g] = round1(byGroup[g]! + v * [0.6, 0.3][i]!); });
   }
+  const dynastyByGroup = dynastyValue
+    ? Object.fromEntries(GROUPS.map((g) => [g, Math.round(roomDynastyValue(skill.filter((p) => p.position === g).map((p) => dynastyValue.get(p.id) ?? 0), slots, g))]))
+    : undefined;
   // Asset depth: what bench players are worth over a waiver streamer (trade capital + injury cover).
   const assetW = [1, 0.8, 0.6, 0.45, 0.3, 0.2];
   const assets = bench
@@ -257,6 +296,7 @@ export function teamStrength(
     assets: round1(assets),
     upside: round1(upside),
     byGroup,
+    ...(dynastyByGroup ? { dynastyByGroup } : {}),
     lineup: core.map((c) => ({
       id: c.id,
       name: byId.get(c.id)!.name,
@@ -281,6 +321,9 @@ export function zGrades(values: number[]): number[] {
  *  supplies counts fully, and bench talent/upside count as partial points (they only
  *  play when someone's hurt or traded) — so bench never outweighs a better lineup. */
 export const OVERALL_WEIGHTS = { starters: 1, depth: 1, assets: 0.25, upside: 0.2 };
+
+/** Dynasty room grade blend (z-scores across the league). */
+export const DYNASTY_ROOM_WEIGHTS = { points: 0.4, value: 0.6 };
 
 export interface RankedStrength extends TeamStrength {
   rank: number;
@@ -311,8 +354,18 @@ export function rankStrength(rows: TeamStrength[]): RankedStrength[] {
   const gD = zGrades(depthRaw);
   const benchRaw = rows.map((r) => r.upside + r.assets);
   const gB = zGrades(benchRaw);
+  // Room grades. Dynasty leagues blend this season's room points (40%) with the room's
+  // dynasty market value (60%), so a young elite room beats an aging one that projects
+  // similarly this week. Redraft leagues use room points only.
+  const dynasty = rows.length > 0 && rows.every((r) => r.dynastyByGroup);
   const groupGrades: Record<string, number[]> = {};
-  for (const g of GROUPS) groupGrades[g] = zGrades(rows.map((r) => r.byGroup[g] ?? 0));
+  for (const g of GROUPS) {
+    const pts = rows.map((r) => r.byGroup[g] ?? 0);
+    if (!dynasty) { groupGrades[g] = zGrades(pts); continue; }
+    const zp = z(pts);
+    const zv = z(rows.map((r) => r.dynastyByGroup![g] ?? 0));
+    groupGrades[g] = zGrades(rows.map((_, i) => DYNASTY_ROOM_WEIGHTS.points * zp[i]! + DYNASTY_ROOM_WEIGHTS.value * zv[i]!));
+  }
 
   const out = rows.map((r, i) => {
     const grades = { starters: gS[i]!, depth: gD[i]!, bench: gB[i]! } as RankedStrength["grades"];
