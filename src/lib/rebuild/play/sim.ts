@@ -17,6 +17,8 @@ import { ALIGN, FIELD_W, MID, OL_X, ZONES, type DefLook, type Play, type Route, 
 export const DT = 1 / 60;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+/** Inputs are rounded to two decimals so what's recorded is exactly what was applied. */
+const q2 = (v: number) => Math.round(v * 100) / 100;
 const A = (p: Player | undefined, k: AttrKey, d = 62) => p?.a[k] ?? d;
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
@@ -88,6 +90,15 @@ export interface PlayResult {
   note: string;
 }
 
+/**
+ * One thing a player did, and the step it happened on: [tick, side, action,
+ * ...numbers/ids]. Every input goes through here and nothing else changes a
+ * down, so a down can be recorded, sent to another phone or a server, and
+ * replayed (PlaySim.replay). "o" is the offense; "d" is kept for a human on
+ * defense (step 5 and online play).
+ */
+export type Input = [tick: number, side: "o" | "d", action: string, ...args: (number | string | undefined)[]];
+
 export type Phase = "pre" | "live" | "air" | "run" | "done";
 
 export interface PlayOptions {
@@ -108,6 +119,11 @@ export class PlaySim {
   ball: Ball = { x: MID, y: -0.5, z: 0, held: null, air: null };
   phase: Phase = "pre";
   t = 0;
+  /** Steps taken since the snap was possible (the clock inputs are stamped with). */
+  tick = 0;
+  /** Everything the players did this down, in order. */
+  inputs: Input[] = [];
+  private replaying = false;
   result: PlayResult | null = null;
   rings: Record<string, Ring> = {};
   /** 0 clean … 1 about to be hit. */
@@ -244,7 +260,12 @@ export class PlaySim {
 
   // ------------------------------------------------ inputs
 
+  private rec(side: "o" | "d", action: string, ...args: (number | string | undefined)[]) {
+    if (!this.replaying) this.inputs.push([this.tick, side, action, ...args]);
+  }
+
   snap() {
+    this.rec("o", "snap");
     if (this.phase !== "pre") return;
     this.phase = this.runner ? "run" : "live";
     this.ball.held = this.qb.id;
@@ -253,12 +274,16 @@ export class PlaySim {
 
   /** Move the quarterback in the pocket: a direction with length 0–1. */
   moveQb(dx: number, dy: number) {
+    [dx, dy] = [q2(dx), q2(dy)];
+    this.rec("o", "moveQb", dx, dy);
     const m = Math.hypot(dx, dy);
     this.qbMove = m > 1 ? [dx / m, dy / m] : [dx, dy];
   }
 
   /** Steer the runner after the catch: −1 left … 1 right. */
   steerRun(v: number) {
+    v = q2(v);
+    this.rec("o", "steerRun", v);
     this.steer = clamp(v, -1.6, 1.6);
     if (Math.abs(v) > 0.05) this.steered = true;
   }
@@ -268,6 +293,8 @@ export class PlaySim {
    * follows the play, then heads upfield).
    */
   steerDir(dx: number, dy: number) {
+    [dx, dy] = [q2(dx), q2(dy)];
+    this.rec("o", "steerDir", dx, dy);
     const m = Math.hypot(dx, dy);
     this.dirVec = m < 0.15 ? null : [dx / Math.max(1, m), dy / Math.max(1, m)];
     if (this.dirVec) this.steered = true;
@@ -284,6 +311,8 @@ export class PlaySim {
 
   /** Juke: a hard step left (−1) or right (1). Makes a tackler in front miss more often; agility and elusiveness decide how much. */
   juke(dir: number) {
+    dir = dir < 0 ? -1 : 1;
+    this.rec("o", "juke", dir);
     if (!this.hasBall() || this.moveCd > 0) return false;
     this.jukeDir = dir < 0 ? -1 : 1;
     this.jukeT = 0.24;
@@ -309,6 +338,7 @@ export class PlaySim {
 
   /** Lower the shoulder: slower for a moment, harder to bring down. Power decides how much. */
   truck() {
+    this.rec("o", "truck");
     if (!this.hasBall() || this.moveCd > 0) return false;
     this.truckT = 0.45;
     this.moveCd = 1.1;
@@ -317,6 +347,7 @@ export class PlaySim {
   }
 
   throwAway() {
+    this.rec("o", "throwAway");
     if (this.phase !== "live") return;
     this.finish({ kind: "away", yards: 0, air: 0, td: false, note: "Thrown away" });
   }
@@ -332,6 +363,9 @@ export class PlaySim {
    * nudges the aim in yards.
    */
   throwTo(id: string, hold = 0, lead: [number, number] = [0, 0], kind?: ThrowKind) {
+    hold = q2(hold);
+    lead = [q2(lead[0]), q2(lead[1])];
+    this.rec("o", "throwTo", id, hold, lead[0], lead[1], kind);
     if (this.phase !== "live") return false;
     const r = this.byId.get(id);
     if (!r || !this.targets.includes(r)) return false;
@@ -354,6 +388,8 @@ export class PlaySim {
    * (seconds spent aiming) tightens the throw: a rushed release sprays.
    */
   throwAt(x: number, y: number, kind: "bullet" | "lob", settle = 0.5) {
+    [x, y, settle] = [q2(x), q2(y), q2(settle)];
+    this.rec("o", "throwAt", x, y, kind, settle);
     if (this.phase !== "live" || !this.targets.length) return false;
     const qb = this.qb;
     const d = dist(qb.x, qb.y, x, y);
@@ -508,8 +544,11 @@ export class PlaySim {
 
   // ------------------------------------------------ the step
 
-  step(dt = DT) {
+  /** One step: always 1/60 of a second (a fixed step is what makes a down replayable). */
+  step(_dt: number = DT) {
+    const dt = DT;
     if (this.phase === "pre" || this.phase === "done") return;
+    this.tick++;
     this.t += dt;
     const qb = this.qb;
     // Position history for man coverage (defenders chase where the receiver was a moment ago).
@@ -959,6 +998,41 @@ export class PlaySim {
     }
     return out;
   }
+}
+
+/** Apply one recorded input. */
+function applyInput(sim: PlaySim, i: Input) {
+  const [, , a, ...x] = i;
+  const n = (k: number) => Number(x[k] ?? 0);
+  if (a === "snap") sim.snap();
+  else if (a === "moveQb") sim.moveQb(n(0), n(1));
+  else if (a === "steerRun") sim.steerRun(n(0));
+  else if (a === "steerDir") sim.steerDir(n(0), n(1));
+  else if (a === "juke") sim.juke(n(0));
+  else if (a === "truck") sim.truck();
+  else if (a === "throwAway") sim.throwAway();
+  else if (a === "throwTo") sim.throwTo(String(x[0]), n(1), [n(2), n(3)], x[4] as ThrowKind | undefined);
+  else if (a === "throwAt") sim.throwAt(n(0), n(1), x[2] === "bullet" ? "bullet" : "lob", n(3));
+}
+
+/**
+ * Play a recorded down again: same options (with a fresh rng on the same seed)
+ * and the same inputs give the same result. This is how a played down can be
+ * checked somewhere other than the phone it was played on.
+ */
+export function replayDown(o: PlayOptions, inputs: Input[], maxTicks = 60 * 20): PlaySim {
+  const sim = new PlaySim(o);
+  let k = 0;
+  const feed = () => {
+    while (k < inputs.length && (inputs[k] as Input)[0] <= sim.tick) applyInput(sim, inputs[k++] as Input);
+  };
+  feed();
+  for (let i = 0; i < maxTicks && !sim.result; i++) {
+    sim.step();
+    feed();
+  }
+  sim.inputs = inputs;
+  return sim;
 }
 
 /**

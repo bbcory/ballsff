@@ -7,7 +7,7 @@ import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { ALL_PLAYS, DEF_LOOKS, FIELD_W, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
-import { botStep, PlaySim, runBot, type PlayResult } from "./sim";
+import { botStep, PlaySim, replayDown, runBot, type PlayResult } from "./sim";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
 
@@ -194,6 +194,27 @@ describe("Jump In: one down of passing", () => {
       return t;
     };
     expect(go(95)).toBeLessThan(go(60) - 0.15);
+  });
+
+  it("a down is its inputs: replaying the recorded inputs on the same seed gives the same play, step for step", () => {
+    let seed = 900;
+    for (const play of ALL_PLAYS)
+      for (const look of DEF_LOOKS) {
+        const o = () => ({ off: L(6), def: L(20), play, look, los: 35, rng: makeRng(seed) });
+        const live = new PlaySim(o());
+        live.snap();
+        for (let i = 0; i < 60 * 14 && !live.result; i++) {
+          botStep(live);
+          if (i === 20) live.moveQb(0.31234, -0.2); // a thumb on the stick too
+          live.step();
+        }
+        const again = replayDown(o(), JSON.parse(JSON.stringify(live.inputs)));
+        expect(again.result).toEqual(live.result);
+        expect(again.tick).toBe(live.tick);
+        expect(again.ents.map((e) => [e.x, e.y])).toEqual(live.ents.map((e) => [e.x, e.y]));
+        expect(live.inputs.every((i) => i[1] === "o" && Number.isInteger(i[0]))).toBe(true);
+        seed++;
+      }
   });
 
   it("a throw can't happen before the snap or after the play is over, and a sack ends it", () => {

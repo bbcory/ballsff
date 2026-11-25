@@ -230,7 +230,7 @@ export function PlayChoices({ save, onCall, busy }: { save: RebuildSave; onCall:
         <span className="flex items-center gap-1.5">
           <Play className="h-4 w-4" /> Jump In
         </span>
-        <span className="text-[11px] font-normal opacity-85">Play your offense yourself (testing, step 3 of 7)</span>
+        <span className="text-[11px] font-normal opacity-85">Play your offense yourself (testing, step 3 of 8)</span>
       </button>
       <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Call your game</div>
       <div className="grid grid-cols-2 gap-2">

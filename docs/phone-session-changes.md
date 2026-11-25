@@ -2410,3 +2410,10 @@ Cory after testing step 2: wants Retro Bowl-style throwing (pull back from the Q
 - Not in yet: shorter quarters for played games (it's a full-length game, about 70 offensive snaps; use the Sim buttons), kicking by hand, playing defense (step 5), BB Points (step 7).
 - Eleven games played by the scripted test player: 27 points a game, 65% completions, 7.8 yards a throw, 5.1 a carry, 2 sacks, 1.5 interceptions.
 - Tests: play.test.ts 12, game.test.ts 3.
+
+## Rebuild — Jump In: getting ready for online head-to-head (Nov 25, 2026)
+Cory, before testing step 3: "i want to make it online multiplayer capable so make defense fair and fun to be on. i'm telling you this now so you can make things comply with that before so you don't tangle stuff". His answers: live with both phones at once (one offense, one defense, then swap); real NFL teams; on defense you call the coverage, control one defender and can switch; friends by invite plus ranked Play now.
+- Plan is now 8 steps (plan doc section 10): 4 art, 5 defense you play, 6 stars/effects/sound, 7 online head-to-head, 8 balance/tutorial/game length/BB Points.
+- Built now: every action in a down is recorded as a list of inputs (step number, side, action). The same list on the same seed replays the same down exactly; tested for all ten plays against all four defenses. This is what lets a down be sent to another phone or checked on a server.
+- Rules written into src/lib/AGENTS.md so later steps follow them: both sides are players, each side sees only its own information, ratings cap both sides, online games never touch a Rebuild save.
+- Nothing changes on screen from this.
