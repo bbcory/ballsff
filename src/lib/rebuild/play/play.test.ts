@@ -6,7 +6,7 @@ import { autoDepth, lineupFrom, type Lineup } from "../depth";
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
-import { pickOffPlay } from "./ai";
+import { dealHand, pickOffPlay } from "./ai";
 import { ALL_PLAYS, CATS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
 import { botStep, isRunDrag, PlaySim, replayDown, runBot, slingshot, type PlayResult } from "./sim";
 import { ABILITY, abilityOf, STAR_OVR } from "./stars";
@@ -414,6 +414,89 @@ describe("Jump In: one down of passing", () => {
     expect(sacks(95, 80).n).toBeGreaterThan(plain.n + 3);
     expect(sacks(95, 80).starred).toBeGreaterThan(5);
     expect(sacks(80, 95).n).toBeLessThan(plain.n - 3);
+  });
+
+  it("the call sheet is a hand of three: different plays, fits the situation, and the last plays called can't come back", () => {
+    const rng = makeRng(77);
+    let recent: string[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      const [down, togo, yl] = [1 + (i % 4), 1 + ((i * 7) % 15), 5 + ((i * 13) % 94)] as const;
+      const hand = dealHand(down, togo, yl, recent, rng);
+      expect(hand.length).toBe(3);
+      expect(new Set(hand.map((p) => p.id)).size).toBe(3);
+      for (const p of hand) {
+        expect(recent).not.toContain(p.id);
+        seen.add(p.id);
+        if (yl >= 90) expect(p.cat).not.toBe("deep");
+      }
+      if (down >= 3 && togo >= 7 && yl < 90) expect(hand.every((p) => p.kind !== "run")).toBe(true);
+      else if (yl < 90) expect(hand.some((p) => p.kind === "run")).toBe(true);
+      // Call the first card every time: it can never be the same play twice running.
+      recent = [hand[0]!.id, ...recent].slice(0, 2);
+    }
+    // Over a game's worth of downs the whole book shows up.
+    expect(seen.size).toBe(ALL_PLAYS.length);
+    // Same seed, same hand.
+    expect(dealHand(1, 10, 30, [], makeRng(5)).map((p) => p.id)).toEqual(dealHand(1, 10, 30, [], makeRng(5)).map((p) => p.id));
+  });
+
+  it("defense that's worth playing: hands off he does his job, a timed swat and a hit stick matter, a juke beats the dive", () => {
+    const run = (style: "ai" | "idle") => {
+      const out: (PlayResult | null)[] = [];
+      for (let k = 0; k < 20; k++) {
+        const sim = new PlaySim({ off: L(k), def: L((k + 9) % 32), play: PASS_PLAYS[k % PASS_PLAYS.length]!, look: DEF_LOOKS[k % 4]!, los: 30, rng: makeRng(4000 + k) });
+        if (style === "idle") sim.control(sim.ents.find((e) => e.role === "S1")!.id);
+        sim.snap();
+        for (let i = 0; i < 60 * 14 && !sim.result; i++) {
+          botStep(sim);
+          sim.step();
+        }
+        out.push(sim.result);
+      }
+      return out;
+    };
+    // Controlling a defender and not touching anything is exactly the computer's defense.
+    expect(run("idle")).toEqual(run("ai"));
+    // Swat timing at the catch point: same throws, the safety parked on the landing spot.
+    const contest = (press: "none" | "timed") => {
+      let caught = 0;
+      for (let k = 0; k < 60; k++) {
+        const sim = new PlaySim({ off: L(k % 32), def: L((k + 9) % 32), play: PASS_PLAYS[2]!, look: "deep", los: 30, rng: makeRng(5000 + k), ease: 4 });
+        const me = sim.ents.find((e) => e.role === "S1")!;
+        sim.control(me.id);
+        sim.snap();
+        for (let i = 0; i < 110; i++) sim.step();
+        const wr = sim.targets.find((e) => e.role === "WR1")!;
+        if (!sim.throwTo(wr.id, 0.5)) continue;
+        for (let i = 0; i < 400 && sim.ball.air; i++) {
+          const a = sim.ball.air;
+          me.x = a.x1 + 0.4;
+          me.y = a.y1 + 0.4;
+          me.stun = 0;
+          if (press === "timed" && a.dur - a.t < 0.2 && a.dur - a.t > 0.1) sim.swat();
+          sim.step();
+        }
+        if (sim.phase === "run" || sim.result?.kind === "pass") caught++;
+      }
+      return caught;
+    };
+    expect(contest("timed")).toBeLessThan(contest("none") - 8);
+    // The action button reads the moment.
+    const sim = new PlaySim({ off: L(3), def: L(12), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(8), ease: 4 });
+    sim.control(sim.ents.find((e) => e.role === "S1")!.id);
+    sim.snap();
+    for (let i = 0; i < 100; i++) sim.step();
+    expect(sim.defAction).toBe("hit");
+    sim.throwTo(sim.targets[0]!.id, 0.5);
+    expect(sim.defAction).toBe("swat");
+    // Auto-switch only moves you when someone else is clearly closer to where the ball is going.
+    const before = sim.userDef;
+    sim.switchDef(1);
+    const air = sim.ball.air!;
+    const now = sim.byId.get(sim.userDef!)!;
+    const was = sim.byId.get(before!)!;
+    if (sim.userDef !== before) expect(Math.hypot(now.x - air.x1, now.y - air.y1)).toBeLessThan(Math.hypot(was.x - air.x1, was.y - air.y1) - 1.4);
   });
 
   it("a person on defense: controls anyone but the down linemen, moves him, switches to the man nearest the ball", () => {

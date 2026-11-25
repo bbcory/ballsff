@@ -7,6 +7,7 @@
  * nothing to scroll.
  */
 import type { ReactNode } from "react";
+import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ALL_PLAYS, CATS, DEF_LOOKS, HOT_ROUTES, MOTIONS, type Cat, type DefLook, type Motion, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
 import { PlayDiagram } from "./hud";
 
@@ -43,6 +44,7 @@ export function PlayPicker({
   compact,
   open,
   setOpen,
+  hand,
 }: {
   call: Call;
   setCall: (c: Call) => void;
@@ -57,6 +59,8 @@ export function PlayPicker({
   /** The full sheet, or just a slim bar so the field is clear. */
   open: boolean;
   setOpen: (o: boolean) => void;
+  /** A game's call sheet: just these three plays this down (no sections, nothing to open or close). */
+  hand?: Play[] | undefined;
 }) {
   const { play } = call;
   const canChange = play.kind !== "run";
@@ -97,6 +101,29 @@ export function PlayPicker({
               {h.name}
             </button>
           ))}
+        </div>
+      </div>
+    );
+
+  // A game: three plays this down, always on screen.
+  if (hand)
+    return (
+      <div className={`flex flex-col gap-1.5 ${shell}`}>
+        <div className="grid grid-cols-3 gap-1.5">
+          {hand.map((p) => {
+            const on = play.id === p.id;
+            return (
+              <button key={p.id} type="button" onClick={() => setCall({ play: p, motion: "none", hot: {} })} className={`flex min-w-0 flex-col items-center overflow-hidden rounded-xl px-1 pb-1 pt-0.5 ${on ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`} style={{ height: compact ? 62 : 74 }}>
+                <PlayDiagram play={p} className="min-h-0 w-full flex-1" />
+                <span className="w-full truncate text-center text-[12px] font-bold leading-tight">{p.name}</span>
+                <span className="text-[9px] font-semibold uppercase leading-none tracking-wide text-muted-foreground">{CATS.find((c) => c.k === p.cat)?.label ?? p.cat}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid auto-cols-fr grid-flow-col gap-1.5">
+          {motionBtn}
+          {extra}
         </div>
       </div>
     );
@@ -161,15 +188,15 @@ const LOOK_CARD: Record<DefLook, { name: string; note: string }> = {
 };
 
 /**
- * The defensive call: a coverage, then (on the field) a tap on the defender
- * you want, then Ready. The offense snaps a beat later.
+ * The defensive call: a coverage, who you are (and his job in plain words),
+ * then Ready. The offense snaps a beat later.
  */
-export function DefenseSheet({ look, setLook, ready, onReady, who, extra }: { look: DefLook; setLook: (l: DefLook) => void; ready: boolean; onReady: () => void; who?: string | undefined; extra?: ReactNode }) {
+export function DefenseSheet({ look, setLook, ready, onReady, who, job, onWho, extra }: { look: DefLook; setLook: (l: DefLook) => void; ready: boolean; onReady: () => void; who?: string | undefined; job?: string | undefined; onWho?: (() => void) | undefined; extra?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-2xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
       <div className="grid grid-cols-4 gap-1.5">
         {DEF_LOOKS.map((l) => (
-          <button key={l} type="button" disabled={ready} onClick={() => setLook(l)} className={`h-11 rounded-xl text-[13px] font-bold ${look === l ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`}>
+          <button key={l} type="button" disabled={ready} onClick={() => setLook(l)} className={`h-10 rounded-xl text-[13px] font-bold ${look === l ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`}>
             {LOOK_CARD[l].name}
           </button>
         ))}
@@ -177,10 +204,42 @@ export function DefenseSheet({ look, setLook, ready, onReady, who, extra }: { lo
       <p className="min-h-8 text-[11px] leading-4 text-muted-foreground">
         <span className="font-semibold text-foreground">{LOOK_CARD[look].name}.</span> {LOOK_CARD[look].note}
       </p>
-      <div className="grid auto-cols-fr grid-flow-col gap-1.5">
-        <CycleButton label={ready ? "Here they come" : `You are ${who ?? "…"}`} value={ready ? "Snap…" : "Ready"} onNext={onReady} disabled={ready} primary />
-        {extra}
+      <div className="flex items-center gap-1.5">
+        <button type="button" disabled={ready || !onWho} onClick={onWho} className="flex h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-xl border border-border bg-surface px-2.5 leading-none">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">You are · tap to change</span>
+          <span className="mt-1 w-full truncate text-left text-[13px] font-semibold">
+            {who ?? "…"}
+            {job ? <span className="font-normal text-muted-foreground"> · {job}</span> : null}
+          </span>
+        </button>
+        <button type="button" disabled={ready} onClick={onReady} className="h-11 shrink-0 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {ready ? "Snap…" : "Ready"}
+        </button>
       </div>
+      {extra ? <div className="grid auto-cols-fr grid-flow-col gap-1.5">{extra}</div> : null}
     </div>
   );
+}
+
+const POS_WORD: Record<string, string> = { LB1: "LB", LB2: "LB", CB1: "CB", CB2: "CB", CB3: "slot CB", S1: "S", S2: "S" };
+
+/** Who you control on defense and what he's supposed to do this down, in plain words. */
+export function defJob(sim: PlaySim | null | undefined): { who: string; job: string } | null {
+  const me = sim?.userDef ? sim.byId.get(sim.userDef) : undefined;
+  if (!sim || !me) return null;
+  const parts = me.p.n.split(" ");
+  const who = `${parts[parts.length - 1]}, ${POS_WORD[me.role] ?? "DEF"}`;
+  const man = me.man ? sim.byId.get(me.man) : undefined;
+  const mp = man?.p.n.split(" ");
+  const job = me.pose === "rush" || (sim.o.look === "blitz" && !man && me.role.startsWith("LB")) ? "blitz" : man ? `cover ${mp?.[mp.length - 1]}` : sim.o.look === "man" || sim.o.look === "blitz" ? "deep help" : me.role.startsWith("S") || (sim.o.look === "deep" && me.role.startsWith("CB")) ? "deep zone" : "short zone";
+  return { who, job };
+}
+
+/** The defenders a person can take, in the order the "You are" button cycles through them. */
+export const DEF_ROLES = ["S1", "LB1", "LB2", "CB1", "CB2", "CB3", "S2"] as const;
+export const nextDefRole = (role: string) => DEF_ROLES[(DEF_ROLES.indexOf(role as (typeof DEF_ROLES)[number]) + 1) % DEF_ROLES.length] as string;
+/** Put the person on this role (or the nearest thing to it that's on the field). */
+export function takeRole(sim: PlaySim, role: string) {
+  const e = sim.ents.find((x) => x.side === "d" && x.role === role) ?? sim.ents.find((x) => x.side === "d" && x.role === "S1") ?? sim.ents.find((x) => x.side === "d" && !x.role.startsWith("DL"));
+  if (e) sim.control(e.id);
 }

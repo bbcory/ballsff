@@ -21,6 +21,17 @@ export interface View {
   ox?: number;
 }
 
+/** The whole frame is drawn turned around (the defense's view): words are turned back so they read. */
+let FLIP = false;
+function txt(c: CanvasRenderingContext2D, text: string, x: number, y: number) {
+  if (!FLIP) return c.fillText(text, x, y);
+  c.save();
+  c.translate(x, y);
+  c.rotate(Math.PI);
+  c.fillText(text, 0, 0);
+  c.restore();
+}
+
 /** Yards of apron drawn outside each sideline (benches, chains). */
 export const APRON = 1.7;
 /** Fit a view to a canvas width: the field plus an apron on each side. */
@@ -61,6 +72,8 @@ export interface Overlay {
   fx?: Fx | undefined;
   /** Whose eyes this is: on defense the routes and the open/covered rings are not shown (that's the offense's information). */
   side?: "o" | "d" | undefined;
+  /** Turn the field around so the offense comes down the screen at you (the defense's view). */
+  flip?: boolean | undefined;
 }
 
 const RING: Record<Ring, string> = { 0: "#f04a4a", 1: "#f5c542", 2: "#3ddc84" };
@@ -156,7 +169,7 @@ function field(c: CanvasRenderingContext2D, v: View, sim: PlaySim, kit: Kit, toG
     c.save();
     c.translate(ox + fw / 2, y0 + hgt / 2);
     if (tw > fw * 0.86) c.scale((fw * 0.86) / tw, 1);
-    c.fillText(name, 0, 2);
+    txt(c, name, 0, 2);
     c.restore();
   }
   // Midfield logo.
@@ -175,7 +188,7 @@ function field(c: CanvasRenderingContext2D, v: View, sim: PlaySim, kit: Kit, toG
     c.font = `900 ${Math.round(v.s * 3.2)}px system-ui, sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(kit.mid.ab, ox + fw / 2, my + 1);
+    txt(c, kit.mid.ab, ox + fw / 2, my + 1);
   }
   // Grass grain over the playing surface.
   const tile = grainTile();
@@ -207,7 +220,7 @@ function field(c: CanvasRenderingContext2D, v: View, sim: PlaySim, kit: Kit, toG
         c.fillStyle = "rgba(255,255,255,0.62)";
         c.font = `800 ${Math.round(v.s * 2.5)}px system-ui, sans-serif`;
         for (const nx of [6, FIELD_W - 6]) {
-          c.fillText(text, ox + nx * v.s, y);
+          txt(c, text, ox + nx * v.s, y);
           if (yd !== 50) {
             const up = yd > 50 ? -1 : 1; // toward the nearer goal line (down the screen for our own half)
             const ax = ox + nx * v.s + (nx < 20 ? -1 : 1) * v.s * 2.3;
@@ -245,7 +258,7 @@ function field(c: CanvasRenderingContext2D, v: View, sim: PlaySim, kit: Kit, toG
     c.fill();
     c.fillStyle = "#101418";
     c.font = `800 ${Math.round(v.s * 0.95)}px system-ui, sans-serif`;
-    c.fillText(text, ox - v.s * 0.85, y + 0.5);
+    txt(c, text, ox - v.s * 0.85, y + 0.5);
   };
   mark(los, "rgba(90,170,255,0.95)", "");
   if (toGo > 0 && los + toGo < 100) mark(los + toGo, "rgba(255,214,64,0.98)", "1");
@@ -689,7 +702,7 @@ function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, 
   c.roundRect(x - w / 2, y - size * 0.75, w, size * 1.5, 4);
   c.fill();
   c.fillStyle = ink;
-  c.fillText(text, x, y + 0.5);
+  txt(c, text, x, y + 0.5);
 }
 const GOLD = "#ffd21f";
 /** A name tag; stars get a gold star and gold letters. */
@@ -703,7 +716,12 @@ const last = (n: string) => {
 
 export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, kit: Kit, o: Overlay) {
   c.save();
+  FLIP = !!o.flip;
   if (o.shake > 0.2) c.translate((Math.sin(o.clock * 90) * o.shake) | 0, (Math.cos(o.clock * 70) * o.shake) | 0);
+  if (FLIP) {
+    c.translate(v.w, v.h);
+    c.rotate(Math.PI);
+  }
   field(c, v, sim, kit, o.toGo);
   const onD = o.side === "d";
   if (sim.phase === "pre" && !onD) routes(c, v, sim);
@@ -714,7 +732,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.strokeStyle = "rgba(120,200,255,0.9)";
     c.lineWidth = 2;
     c.setLineDash([5, 5]);
-    const man = me.man ? sim.byId.get(me.man) : undefined;
+    const man = me.man ? sim.byId.get(me.man) : me.pose === "rush" || (sim.o.look === "blitz" && me.role === "LB1") ? sim.qb : undefined;
     const zone = sim.o.look === "zone" || sim.o.look === "deep" ? ZONES[sim.o.look][me.role] : undefined;
     c.beginPath();
     if (man) {
@@ -758,10 +776,50 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.beginPath();
     c.arc(tx, ty, v.s * 0.9 * (1.6 - Math.min(1, air.t / air.dur) * 0.6), 0, Math.PI * 2);
     c.stroke();
+    if (onD) {
+      // On defense the landing spot is the whole job for a second: a big ring that closes as the ball comes down,
+      // and a line from your man to it.
+      const k = 1 - Math.min(1, air.t / air.dur);
+      c.strokeStyle = "#ffd21f";
+      c.fillStyle = "rgba(255,210,31,0.16)";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(tx, ty, v.s * (2.3 + k * 2.2), 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      if (me) {
+        const [ux, uy] = toScreen(v, me.x, me.y);
+        c.setLineDash([6, 5]);
+        c.beginPath();
+        c.moveTo(ux, uy);
+        c.lineTo(tx, ty);
+        c.stroke();
+        c.setLineDash([]);
+      }
+    }
+  }
+  // On defense: the man with the ball is the target.
+  const bc = onD && !sim.result ? sim.carrier() : undefined;
+  if (bc) {
+    const [bx, by] = toScreen(v, bc.x, bc.y);
+    c.strokeStyle = "#ff5a4a";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(bx, by, v.s * (1.9 + Math.sin(o.clock * 9) * 0.15), 0, Math.PI * 2);
+    c.stroke();
+    if (me) {
+      const [ux, uy] = toScreen(v, me.x, me.y);
+      c.setLineDash([6, 5]);
+      c.beginPath();
+      c.moveTo(ux, uy);
+      c.lineTo(bx, by);
+      c.stroke();
+      c.setLineDash([]);
+    }
   }
 
   // Players: far ones first so near ones overlap them.
-  const order = [...sim.ents].sort((a, b) => b.y - a.y);
+  const order = [...sim.ents].sort((a, b) => (FLIP ? a.y - b.y : b.y - a.y));
   // Who you're controlling: a marker under the quarterback, then under whoever has the ball.
   const mine = onD ? (sim.phase === "done" ? undefined : me) : sim.phase === "live" ? sim.qb : sim.phase === "run" ? sim.carrier() : undefined;
   if (mine) {
@@ -773,6 +831,23 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.stroke();
     c.fillStyle = "rgba(255,255,255,0.14)";
     c.fill();
+    if (onD) {
+      // You: a second, brighter ring and a pointer over his head, so he's never lost in the crowd.
+      c.strokeStyle = "#5ad1ff";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.ellipse(mx, my + v.s * 0.25, v.s * 1.95, v.s * 1.6, 0, 0, Math.PI * 2);
+      c.stroke();
+      const up = FLIP ? 1 : -1;
+      const ty2 = my + up * v.s * (2.6 + Math.sin(o.clock * 6) * 0.2);
+      c.fillStyle = "#5ad1ff";
+      c.beginPath();
+      c.moveTo(mx, ty2);
+      c.lineTo(mx - v.s * 0.7, ty2 + up * v.s * 0.9);
+      c.lineTo(mx + v.s * 0.7, ty2 + up * v.s * 0.9);
+      c.closePath();
+      c.fill();
+    }
   }
   // Stars (90+): a thin gold ring at their feet, so you always know where the difference-makers are.
   if (sim.phase !== "done") {
@@ -795,7 +870,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     const isT = sim.targets.includes(e);
     if (onD) {
       // Your side's names before the snap (the players you can take over), nobody's during the play.
-      if (sim.phase === "pre" && e.side === "d" && !e.role.startsWith("DL")) nameTag(c, e, px, py - v.s * 1.9, 10);
+      if (sim.phase === "pre" && e.side === "d" && !e.role.startsWith("DL")) nameTag(c, e, px, py + (FLIP ? 1 : -1) * v.s * (e.id === sim.userDef ? 4.1 : 1.9), 10);
     } else if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) nameTag(c, e, px + (e.role === "RB" ? v.s * 2.6 : 0), py + (e.role === "RB" ? 0 : v.s * 1.9), 10);
     else if (isT && sim.phase === "live") nameTag(c, e, px, py + v.s * 2.05, 9, "rgba(8,14,10,0.55)");
   }
@@ -849,7 +924,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     if (!e) continue;
     const [tx, ty] = toScreen(v, e.x, e.y);
     c.globalAlpha = Math.min(1, t.life * 2.5);
-    label(c, `★ ${t.text}`, clampN(tx, 60, v.w - 60), ty - v.s * (2.4 + (1.5 - t.life) * 1.4), 12, "rgba(20,16,4,0.88)", GOLD);
+    label(c, `★ ${t.text}`, clampN(tx, 60, v.w - 60), ty + (FLIP ? 1 : -1) * v.s * (2.4 + (1.5 - t.life) * 1.4), 12, "rgba(20,16,4,0.88)", GOLD);
     c.globalAlpha = 1;
   }
   // The ball in the air: a fading trail, its shadow on the ground, the ball above it, bigger the higher it is.

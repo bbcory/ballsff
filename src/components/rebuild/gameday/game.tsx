@@ -15,8 +15,8 @@ import { askConfirm } from "@/components/confirm-host";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { lineupFrom } from "@/lib/rebuild/depth";
 import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
-import { LOOK_NAME, type DefLook, type Slot } from "@/lib/rebuild/play/design";
-import { pickOffPlay } from "@/lib/rebuild/play/ai";
+import { LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
+import { dealHand, pickOffPlay } from "@/lib/rebuild/play/ai";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
@@ -24,7 +24,7 @@ import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
 import { ScoreBug } from "./hud";
-import { CycleButton, DefenseSheet, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
+import { CycleButton, defJob, DefenseSheet, firstCall, motionOf, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
 import { bannerTone, headlineOf } from "./practice";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -43,7 +43,14 @@ function sideline(save: RebuildSave, s: CallSession, plays: PlayLog[]): string[]
   const them = save.teams[s.side === 0 ? s.g.a : s.g.h];
   const out: string[] = [];
   for (const p of plays) if (p.o === s.side && ["fg", "fgx", "punt", "xp", "xpx", "two", "twox", "safety", "turnover"].includes(p.k)) out.push(p.txt);
-  for (const d of drives(plays)) if (d.o !== s.side && d.plays > 0) out.push(`${them?.ab} drive: ${d.plays} ${d.plays === 1 ? "play" : "plays"}, ${d.yards} yards. ${d.result}.`);
+  const all = drives(plays);
+  // Their drive isn't over when the next thing you do is play defense on it.
+  const going = s.game.waiting?.kind === "def";
+  all.forEach((d, i) => {
+    if (d.o === s.side || d.plays <= 0) return;
+    const n = `${d.plays} ${d.plays === 1 ? "play" : "plays"}, ${d.yards} yards`;
+    out.push(going && i === all.length - 1 && d.result === "End of half" ? `${them?.ab} drive so far: ${n}.` : `${them?.ab} drive: ${n}. ${d.result}.`);
+  });
   return out;
 }
 
@@ -52,15 +59,19 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const finished = useRef(false);
   const [, setTick] = useState(0);
   const [done, setDone] = useState(false);
-  const [call, setCall] = useState<Call>(firstCall);
+  const [rawCall, setCall] = useState<Call>(firstCall);
+  /** The last couple of plays you called: they can't be dealt again right away. */
+  const [recent, setRecent] = useState<string[]>([]);
+  const lastHand = useRef<string[]>([]);
   const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
   const [sheet, setSheet] = useState(true);
   /** On defense: the coverage you called, and whether you've said you're ready. */
   const [dLook, setDLook] = useState<DefLook>("zone");
   const [dReady, setDReady] = useState(false);
+  /** Who you play on defense; kept from down to down. */
+  const [dRole, setDRole] = useState("S1");
   const [prefs, setPrefs] = useJumpPrefs();
   const [settings, setSettings] = useState(false);
-  const play = call.play;
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
   const [after, setAfter] = useState<{ r: PlayResult | null; who?: string | undefined; lines: string[]; def?: boolean } | null>(null);
@@ -92,6 +103,21 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const game = sess?.game;
   const w = game?.waiting ?? null;
   const snapNo = save.call?.answers.length ?? 0;
+  // This down's call sheet: three plays dealt for the situation (seeded by the snap, so a reload deals the same three).
+  const handKey = sess && w?.kind === "off" ? `${sess.g.id}:hand:${snapNo}:${w.down}:${w.togo}:${w.yl}` : "";
+  const hand = useMemo(
+    () => {
+      if (!handKey || !w) return null;
+      // The plays on the sheet before this one sit out a down when something else fits.
+      const dealt = dealHand(w.down, w.togo, w.yl, recent, makeRng(mixSeed(save.seed, handKey)), lastHand.current);
+      lastHand.current = dealt.map((p) => p.id);
+      return dealt;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [handKey, save.seed],
+  );
+  const call: Call = hand && !hand.includes(rawCall.play) ? { play: hand[0] as Play, motion: "none", hot: {} } : rawCall;
+  const play = call.play;
   const myTeam = sess ? (sess.side === 0 ? sess.g.h : sess.g.a) : save.team;
   const foe = sess ? (sess.side === 0 ? sess.g.a : sess.g.h) : save.team;
   const off = useMemo(() => lineupFrom(depthOf(save, myTeam), rosterOf(save, myTeam)), [save, myTeam]);
@@ -111,13 +137,12 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
       const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)));
       s = new PlaySim({ off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)) });
-      const start = s.ents.find((e) => e.side === "d" && e.role === "S1") ?? s.ents.find((e) => e.side === "d" && e.role === "LB1");
-      if (start) s.control(start.id);
+      takeRole(s, dRole);
     }
     shownSim.current = s;
     return s;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sess, w?.kind, w?.yl, snapNo, call, dLook, after === null, off, def, real]);
+  }, [sess, w?.kind, w?.yl, snapNo, call, dLook, dRole, after === null, off, def, real]);
   // A new down: nobody's ready yet.
   useEffect(() => setDReady(false), [sim]);
 
@@ -149,6 +174,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
 
   const onResult = (r: PlayResult, s: PlaySim) => {
     const a = encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id });
+    if (s.userDef === null) setRecent((x) => [s.o.play.id, ...x].slice(0, 2));
     answer(a, { r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, def: s.userDef !== null });
   };
 
@@ -286,7 +312,9 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
               setLook={setDLook}
               ready={dReady}
               onReady={() => setDReady(true)}
-              who={sim?.userDef ? lastName(sim.byId.get(sim.userDef)?.p.n ?? "") : undefined}
+              who={defJob(sim)?.who}
+              job={defJob(sim)?.job}
+              onWho={() => setDRole(nextDefRole(sim?.userDef ? (sim.byId.get(sim.userDef)?.role ?? dRole) : dRole))}
               extra={
                 <>
                   <CycleButton label="Sim" value="This play" onNext={() => answer(null, null)} disabled={dReady} />
@@ -304,6 +332,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
               compact={compact}
               open={sheet}
               setOpen={setSheet}
+              hand={hand ?? undefined}
               extra={
                 <>
                   <CycleButton label="Sim" value="This play" onNext={() => answer(null, null)} />

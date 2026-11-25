@@ -158,6 +158,7 @@ export class PlaySim {
   private lungeT = 0;
   private lungeCd = 0;
   private swatT = 0;
+  private swatCd = 0;
   /** A controlled defender tied up by a blocker: until when, and when he can be tied up again. */
   private stallT = 0;
   private stallFree = 0;
@@ -370,11 +371,17 @@ export class PlaySim {
     this.defMove = m > 1 ? [dx / m, dy / m] : [dx, dy];
   }
 
-  /** Switch to the defender nearest the ball (where it will come down, if it's in the air). */
-  switchDef() {
-    this.rec("d", "switchDef");
+  /**
+   * Switch to the defender nearest the ball (where it will come down, if it's in the air).
+   * `auto` is the screen switching for you when the ball goes somewhere: it only switches when
+   * another defender is clearly closer than the one you have.
+   */
+  switchDef(auto = 0) {
+    this.rec("d", "switchDef", auto);
     const air = this.ball.air;
-    const [fx, fy] = air ? [air.x1, air.y1] : [this.ball.x, this.ball.y];
+    const c = this.carrier();
+    const [fx, fy] = air ? [air.x1, air.y1] : c ? [c.x + c.vx * 0.4, c.y + c.vy * 0.4] : [this.ball.x, this.ball.y];
+    const cur = this.userDef ? this.byId.get(this.userDef) : undefined;
     let best: Ent | null = null;
     let bd = 1e9;
     for (const e of this.ents) {
@@ -383,8 +390,11 @@ export class PlaySim {
       if (d < bd) [best, bd] = [e, d];
     }
     if (!best) return false;
+    if (auto && cur && cur.stun <= 0 && dist(cur.x, cur.y, fx, fy) < bd + 1.5) return false;
     this.userDef = best.id;
     this.defMove = [0, 0];
+    this.stallT = 0;
+    this.events.push("switch");
     return true;
   }
 
@@ -392,18 +402,37 @@ export class PlaySim {
   lunge() {
     this.rec("d", "lunge");
     if (!this.userDef || this.lungeCd > 0) return false;
-    this.lungeT = 0.24;
+    this.lungeT = 0.28;
     this.lungeCd = 1.1;
     this.events.push("lunge");
     return true;
   }
 
-  /** Play the ball: for the next moment, a throw arriving near him is more likely knocked down or picked. */
+  /**
+   * Play the ball. Timing matters: pressed in the last third of a second before the ball gets there it is a
+   * big edge at the catch point; earlier than that it helps a little. It can't be mashed (short cooldown).
+   */
   swat() {
     this.rec("d", "swat");
-    if (!this.userDef) return false;
-    this.swatT = 0.5;
+    if (!this.userDef || this.swatCd > 0) return false;
+    this.swatT = 0.6;
+    this.swatCd = 0.9;
+    this.events.push("swat");
     return true;
+  }
+
+  /** Fight off the blocker who has you: each press takes time off how long he holds you. */
+  shed() {
+    this.rec("d", "shed");
+    if (!this.userDef || this.t >= this.stallT) return false;
+    this.stallT -= 0.3;
+    this.events.push("shed");
+    return true;
+  }
+
+  /** What the one action button does right now for a person on defense. */
+  get defAction(): "shed" | "swat" | "hit" {
+    return this.t < this.stallT ? "shed" : this.ball.air ? "swat" : "hit";
   }
 
   /** The player with the ball in his hands on a run or after a catch (the designed runner before the handoff). */
@@ -849,9 +878,14 @@ export class PlaySim {
         if (b && b.eng === e.id) b.eng = undefined;
       }
       if (e.id === this.userDef) {
-        // A person has this one. His ratings still set what he can do: top speed, burst, how long a blocker holds him.
         this.lungeCd = Math.max(0, this.lungeCd - dt);
         this.swatT = Math.max(0, this.swatT - dt);
+        this.swatCd = Math.max(0, this.swatCd - dt);
+      }
+      // A person has this one while he's steering, diving or tied up. Hands off the stick and the defender
+      // plays his own job, so nobody is a liability for looking at the play.
+      if (e.id === this.userDef && (Math.hypot(this.defMove[0], this.defMove[1]) >= 0.1 || this.lungeT > 0 || this.t < this.stallT)) {
+        // His ratings still set what he can do: top speed, burst, how long a blocker holds him.
         let sp = e.top * 1.03;
         if (this.t < this.stallT) sp *= 0.18;
         else if (this.phase === "live" && this.t >= this.stallFree) {
@@ -1106,8 +1140,9 @@ export class PlaySim {
           // A juke works on the man in front of him; lowering the shoulder works on anyone he's running at.
           if (this.truckT > 0) p -= (0.18 + (A(carrier.p, "pow", 65) - A(e.p, "tak", 68)) * 0.014 + (carrier.ab === "truck" ? 0.1 : 0)) * (e.ab === "enforcer" ? 0.5 : 1);
           if (e.ab === "enforcer") p += 0.07;
-          if (diving) p += 0.08;
           p = clamp(p, 0.2, 0.97) * (held ? 0.3 : 1);
+          // The hit stick: a dive that lands is a sure tackle, unless he's mid-juke or lowering the shoulder, and then it whiffs.
+          if (diving) p = this.jukeT > 0 || this.truckT > 0 ? 0.08 : Math.max(p, 0.94);
           if (this.o.rng.next() < p) {
             carrier.pose = "down";
             return this.finish({ kind, yards: gain(), air, target: carrier.id, by: e.id, td: false, note: `Tackled by ${e.p.n}` });
@@ -1183,10 +1218,16 @@ export class PlaySim {
     const ease = this.o.ease ?? 0;
     const dR = dist(r.x, r.y, air.x1, air.y1);
     const nd = this.nearestDef(air.x1, air.y1);
-    const d = nd.e;
-    const dD = nd.d;
-    // A controlled defender who timed "play the ball" right gets his hands in there.
-    const swat = !!d && d.id === this.userDef && this.swatT > 0;
+    let d = nd.e;
+    let dD = nd.d;
+    // A controlled defender playing the ball is the one contesting it if he's in reach, even when a teammate is a hair closer.
+    const me = this.userDef ? this.byId.get(this.userDef) : undefined;
+    const meD = me && me.stun <= 0 ? dist(me.x, me.y, air.x1, air.y1) : 99;
+    if (me && this.swatT > 0 && meD < 2.3 && meD < dD + 1) [d, dD] = [me, Math.min(meD, dD)];
+    // Timing: 2 = pressed just before it got there, 1 = early, 0 = not playing it.
+    const sw = d && d.id === this.userDef && this.swatT > 0 ? (this.swatT >= 0.3 ? 2 : 1) : 0;
+    const swat = sw > 0;
+    if (sw === 2) this.events.push("perfect");
     this.ball.z = 0;
     const airYds = Math.round(air.y1);
     const base = { yards: 0, air: airYds, target: r.id, td: false };
@@ -1207,9 +1248,9 @@ export class PlaySim {
       contested = true;
       // A contested ball: his coverage against the receiver's hands in traffic, and on a ball with air under it, who's taller.
       const jump = air.kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012 + (r.ab === "jump" ? 0.1 : 0);
-      p -= (reach - dD) * 0.27 + (swat ? 0.2 : 0) + (air.y1 > 18 ? 0.1 : 0) + (cov - 78) * 0.013 - (A(r.p, "cit", 68) - 78) * 0.015 - jump;
+      p -= (reach - dD) * 0.27 + (sw === 2 ? 0.38 : sw ? 0.15 : 0) + (air.y1 > 18 ? 0.1 : 0) + (cov - 78) * 0.013 - (A(r.p, "cit", 68) - 78) * 0.015 - jump;
       // The defender got there first.
-      if (dD < dR - (swat ? 0 : 0.35) && rng.next() < clamp((0.07 + (A(d.p, "bsk", 62) - 70) * 0.005) * (swat ? 1.8 : 1) * (d.ab === "hawk" ? 1.5 : 1) - ease * 0.03, 0.02, 0.35)) return this.finish({ ...base, kind: "int", by: d.id, note: `Intercepted by ${d.p.n}` });
+      if (dD < dR - (swat ? 0 : 0.35) && rng.next() < clamp((0.07 + (A(d.p, "bsk", 62) - 70) * 0.005) * (sw === 2 ? 2 : sw ? 1.3 : 1) * (d.ab === "hawk" ? 1.5 : 1) - ease * 0.03, 0.02, 0.4)) return this.finish({ ...base, kind: "int", by: d.id, note: `Intercepted by ${d.p.n}` });
     }
     if (rng.next() >= clamp(p, 0.03, 0.985)) {
       if (d && dD < 1.7) return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
@@ -1307,7 +1348,8 @@ function applyInput(sim: PlaySim, i: Input) {
   else if (a === "dive") sim.dive();
   else if (a === "control") sim.control(String(x[0]));
   else if (a === "moveDef") sim.moveDef(n(0), n(1));
-  else if (a === "switchDef") sim.switchDef();
+  else if (a === "switchDef") sim.switchDef(n(0));
+  else if (a === "shed") sim.shed();
   else if (a === "lunge") sim.lunge();
   else if (a === "swat") sim.swat();
   else if (a === "throwAway") sim.throwAway();

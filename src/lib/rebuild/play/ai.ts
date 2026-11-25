@@ -39,3 +39,31 @@ export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng): P
   const plays = ALL_PLAYS.filter((p) => p.cat === cat);
   return rng.pick(plays.length ? plays : ALL_PLAYS);
 }
+
+/** The three kinds of card in a hand, by situation: which call-sheet sections each card is drawn from. */
+function handSlots(down: number, togo: number, yl: number): Cat[][] {
+  if (yl >= 90) return [["inside"], ["short"], ["medium", "outside", "screen"]];
+  if (down >= 3 && togo >= 7) return [["short", "screen"], ["medium"], ["deep", "medium"]];
+  if (togo <= 2) return [["inside"], ["short", "outside"], ["medium", "deep"]];
+  return [["inside", "outside"], ["short", "screen"], ["medium", "deep"]];
+}
+
+/**
+ * The offense's call sheet for one down: three plays, not the whole book.
+ * Usually a run, a quick throw and a downfield throw, shifted by the
+ * situation (third and long is all passes; at the goal line nothing deep).
+ * The plays in `recent` (the last couple you called) can't come up, and the
+ * plays on the previous sheet are passed over when something else fits, so
+ * the same play can't be run over and over. Seeded: the same down always deals
+ * the same three, for you and for an opponent's phone.
+ */
+export function dealHand(down: number, togo: number, yl: number, recent: readonly string[], rng: Rng, lastHand: readonly string[] = []): Play[] {
+  const out: Play[] = [];
+  for (const cats of handSlots(down, togo, yl)) {
+    // Best: a play that wasn't called lately and wasn't on the last sheet. Then: just not called lately. Then: anything that fits.
+    const ok = (level: number) => ALL_PLAYS.filter((p) => cats.includes(p.cat) && !out.includes(p) && (level < 1 || !recent.includes(p.id)) && (level < 2 || !lastHand.includes(p.id)));
+    const pool = ok(2).length ? ok(2) : ok(1).length ? ok(1) : ok(0);
+    out.push(rng.pick(pool.length ? pool : ALL_PLAYS.filter((p) => !out.includes(p))));
+  }
+  return out;
+}

@@ -2502,3 +2502,15 @@ Cory: "do phase 6 and then group the questions for 5 and 6 together".
 - Vibration: light on snap/throw/juke, stronger on catches and hits, a pattern on scores, sacks and picks. Works in the app and on Android browsers; iPhone Safari doesn't allow it.
 - Not checked by ear: the sounds were built and run without errors in the preview, but the preview has no speakers.
 
+## Rebuild — Jump In: defense rework and three-play call sheet (Nov 25, 2026)
+Cory: defense is "kinda really bad", hard to know what's going on, "just out there chasing the offense around", controls "not user friendly and don't do much"; the play call sheet didn't come back and he was stuck on one play all game; wants only 3 play options that rotate.
+- Offense call sheet in a game: three plays every down, always on screen. Usually a run, a quick throw and a deep or medium throw; third and long is all passes; nothing deep at the goal line. The last two plays you called can't come up again, and the plays from the last sheet sit out a down when possible. Motion and hot routes still work. Practice still has the whole playbook.
+- That also fixes being stuck on one play: there's no sheet to open or close in a game any more.
+- Defense view is turned around: you look from behind your defense and the offense comes down the screen at you.
+- Let go of the stick and your defender does his job on his own. You only take over when you move him, so you can't hurt your team by watching.
+- One big button that changes with the moment: SWAT when the ball is in the air (timing matters: tap right as it lands), HIT to dive-tackle the ball carrier (it whiffs if he jukes or lowers his shoulder at that moment), SHED when a blocker has you.
+- The game moves you to the play: on a throw, catch or handoff you're switched to the defender nearest the ball. SWITCH still does it by hand.
+- What you see: a blue ring and pointer on you; a blue line to your man or a ring for your zone; a big gold ring where a pass will land; a red ring on the ball carrier. A one-line hint sits above the button.
+- Call sheet on defense says who you are and your job ("Battle, S · deep zone"). Tap it to change player; your choice carries to the next down.
+- Fixed: the between-snaps line said "End of half" for a drive that was still going.
+

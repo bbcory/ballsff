@@ -35,6 +35,9 @@ type Touch =
 /** Pixels of pull for a full-power throw. */
 const FULL_PULL = 150;
 
+/** One line under your thumb saying what the big button is for right now. */
+const D_HINT = { shed: "Blocked: tap to get free", swat: "Get to the ring, tap as it lands", hit: "Run him down, tap to tackle", cover: "Your job: the blue line or ring" } as const;
+
 /** Sound and vibration for one moment of a down. Good and bad depend on which side you're on. */
 function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   const b = (k: Parameters<typeof haptic>[0]) => buzz && haptic(k);
@@ -44,7 +47,9 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
   else if (e.startsWith("throw:")) (sfx.throw(e !== "throw:bullet"), b("light"));
   else if (e === "catch") (sfx.catch(), b("medium"));
-  else if (e === "juke" || e === "dive" || e === "lunge") (sfx.juke(), b("light"));
+  else if (e === "juke" || e === "dive" || e === "lunge" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
+  else if (e === "switch") sfx.tick();
+  else if (e === "perfect") (sfx.star(), b("success"));
   else if (e === "ankles" || e === "handoff") sfx.tick();
   else if (e === "truck" || e === "broken") (sfx.bigHit(), b("medium"));
   else if (e.startsWith("star:")) (sfx.star(), b("success"));
@@ -114,6 +119,10 @@ export function PlayField({
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
   const readyFor = useRef(0);
+  /** On defense: what the one action button does right now, and who you are (for the label). */
+  const [dAct, setDAct] = useState<"shed" | "swat" | "hit" | "cover">("cover");
+  const dActRef = useRef(dAct);
+
   const [phase, setPhaseState] = useState<FieldPhase>("pre");
   const [isBullet, setIsBullet] = useState(false);
   const [stick, setStick] = useState<[number, number]>([0, 0]);
@@ -214,6 +223,12 @@ export function PlayField({
         s.step(DT);
       }
       for (const e of s.events.splice(0)) {
+        // On defense the screen moves you to the play: the ball's in the air, or somebody just got it.
+        if (onD && (e.startsWith("throw:") || e === "catch" || e === "handoff" || e === "scramble")) {
+          if (s.switchDef(1)) touch.current = null;
+          if (e.startsWith("throw:")) fx.current.slow = Math.max(fx.current.slow, 0.3);
+        }
+        if (e === "perfect") bits.current.ring(s.ball.x, s.ball.y, "#5ad1ff", 0.6);
         if (e === "sack" || e === "int" || e === "broken") fx.current.shake = 7;
         if (e === "catch" || e === "ankles") fx.current.shake = 2.5;
         if (e === "td") fx.current.shake = 5;
@@ -222,6 +237,10 @@ export function PlayField({
         react(e, s, onD, cb.current.buzz);
       }
       bits.current.step(dt, s);
+      if (onD) {
+        const act = s.defAction === "hit" && s.phase !== "run" ? "cover" : s.defAction;
+        if (act !== dActRef.current) setDAct((dActRef.current = act));
+      }
       fx.current.shake *= 0.86;
       if (s.result && seen.current.reported !== s) {
         seen.current.reported = s;
@@ -238,7 +257,7 @@ export function PlayField({
       // The field fills the screen and the HUD floats on it, so the line of scrimmage is kept clear of whatever is
       // open at the bottom (the call sheet before the snap, the controls during the play).
       const cover = deck.current?.offsetHeight ?? 0;
-      const wantAnchor = s.phase === "pre" || s.phase === "motion" ? Math.max(0.4, Math.min(0.76, (v.h - cover - 8.5 * v.s) / v.h)) : 0.76;
+      const wantAnchor = onD ? 0.64 : s.phase === "pre" || s.phase === "motion" ? Math.max(0.4, Math.min(0.76, (v.h - cover - 8.5 * v.s) / v.h)) : 0.76;
       v.anchor += (wantAnchor - v.anchor) * Math.min(1, dt * 7);
       const maxCam = 110 - s.o.los - (v.h * v.anchor) / v.s;
       const want = Math.max(-6, Math.min(maxCam, focus));
@@ -251,6 +270,7 @@ export function PlayField({
         toGo,
         fx: bits.current,
         side: cb.current.side,
+        flip: onD,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: bullet.current ? "bullet" : "lob", settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] } : undefined,
       });
     };
@@ -261,7 +281,8 @@ export function PlayField({
   // ---- the field
   const at = (e: PEvent): [number, number] => {
     const r = e.currentTarget.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+    // On defense the field is drawn turned around, so a touch is turned around too.
+    return cb.current.side === "d" ? [r.width - (e.clientX - r.left), r.height - (e.clientY - r.top)] : [e.clientX - r.left, e.clientY - r.top];
   };
   const onDown = (e: PEvent) => {
     const s = simRef.current;
@@ -381,7 +402,7 @@ export function PlayField({
     const m = Math.hypot(dx, dy);
     if (m > 1) [dx, dy] = [dx / m, dy / m];
     setStick([dx, dy]);
-    if (cb.current.side === "d") s?.moveDef(dx, -dy);
+    if (cb.current.side === "d") s?.moveDef(-dx, dy);
     else if (s?.phase === "live") s.moveQb(dx, -dy);
     else if (s?.phase === "run") s.steerDir(dx, -dy);
   };
@@ -431,16 +452,24 @@ export function PlayField({
         {side === "d" && phase === "live" ? (
           <div className="flex items-end justify-between">
             {pad}
-            <div className="flex items-end gap-2 pr-1">
-              <button type="button" onClick={() => simRef.current?.switchDef()} className={`${round} h-[62px] w-[62px] bg-primary/90 text-[11px] text-primary-foreground`}>
-                SWITCH
-              </button>
-              <div className="flex flex-col items-center gap-2">
-                <button type="button" onClick={() => simRef.current?.swat()} className={`${round} ${glass} h-[52px] w-[52px] text-[10px]`}>
-                  BALL
+            <div className="flex flex-col items-end gap-2">
+              <span className="pointer-events-none rounded-full bg-background/85 px-2.5 py-1 text-[11px] font-semibold">{D_HINT[dAct]}</span>
+              <div className="flex items-end gap-2">
+                <button type="button" onPointerDown={() => simRef.current?.switchDef()} className={`${round} ${glass} h-[54px] w-[54px] text-[10px]`}>
+                  SWITCH
                 </button>
-                <button type="button" onClick={() => simRef.current?.lunge()} className={`${round} ${glass} h-[60px] w-[60px] border-2 border-primary/80 text-[10px]`}>
-                  TACKLE
+                <button
+                  type="button"
+                  onPointerDown={() => {
+                    const x = simRef.current;
+                    if (!x) return;
+                    if (x.defAction === "shed") x.shed();
+                    else if (x.defAction === "swat") x.swat();
+                    else x.lunge();
+                  }}
+                  className={`${round} h-[84px] w-[84px] text-lg ${dAct === "swat" ? "bg-foreground text-background" : "bg-primary/95 text-primary-foreground"}`}
+                >
+                  {dAct === "shed" ? "SHED" : dAct === "swat" ? "SWAT" : "HIT"}
                 </button>
               </div>
             </div>

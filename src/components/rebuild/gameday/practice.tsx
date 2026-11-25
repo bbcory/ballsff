@@ -16,7 +16,7 @@ import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
 import { PracticeBar } from "./hud";
-import { CycleButton, DefenseSheet, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
+import { CycleButton, defJob, DefenseSheet, firstCall, motionOf, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
 import { pickOffPlay } from "@/lib/rebuild/play/ai";
 
 const START = 25;
@@ -72,6 +72,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [side, setSide] = useState<"o" | "d">("o");
   const [dLook, setDLook] = useState<DefLook>("zone");
   const [dReady, setDReady] = useState(false);
+  /** Who you play on defense; kept from down to down. */
+  const [dRole, setDRole] = useState("S1");
   const onD = side === "d";
 
   const [call, setCall] = useState<Call>(firstCall);
@@ -95,14 +97,13 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
       const rng = makeRng(freshSeed());
       const their = pickOffPlay(1 + Math.floor(rng.next() * 3), 3 + Math.floor(rng.next() * 9), los, rng);
       const s = new PlaySim({ off: def, def: off, play: their, look: dLook, los, rng });
-      const start = s.ents.find((e) => e.side === "d" && e.role === "S1") ?? s.ents.find((e) => e.side === "d" && e.role === "LB1");
-      if (start) s.control(start.id);
+      takeRole(s, dRole);
       return { sim: s, shown: dLook };
     }
     const real: DefLook = look === "any" ? (DEF_LOOKS[Math.floor(Math.random() * DEF_LOOKS.length)] as DefLook) : look;
     return { sim: new PlaySim({ off, def, play: call.play, look: real, los, rng: makeRng(freshSeed()), motion: motionOf(call), hot: call.hot }), shown: real };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [off, def, call, look, los, n, side, dLook]);
+  }, [off, def, call, look, los, n, side, dLook, dRole]);
   useEffect(() => setDReady(false), [sim]);
   const flip = () => (setSide((x) => (x === "o" ? "d" : "o")), setResult(null), setTally(ZERO), setPicked(null));
   const sideButton = <CycleButton label="You play" value={onD ? "Defense" : "Offense"} onNext={flip} disabled={dReady} />;
@@ -199,7 +200,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               </button>
             </div>
           ) : onD ? (
-            <DefenseSheet look={dLook} setLook={setDLook} ready={dReady} onReady={() => setDReady(true)} who={sim.userDef ? lastName(sim.byId.get(sim.userDef)?.p.n ?? "") : undefined} extra={sideButton} />
+            <DefenseSheet look={dLook} setLook={setDLook} ready={dReady} onReady={() => setDReady(true)} who={defJob(sim)?.who} job={defJob(sim)?.job} onWho={() => setDRole(nextDefRole(sim.userDef ? (sim.byId.get(sim.userDef)?.role ?? dRole) : dRole))} extra={sideButton} />
           ) : (
             <PlayPicker
               call={call}
