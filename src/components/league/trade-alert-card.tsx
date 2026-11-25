@@ -25,6 +25,8 @@ interface NewsSide {
   gives: NewsPlayer[];
   deltaPerWeek: number;
   note: string;
+  receivesPicks?: { id: string; label: string; vor: number }[];
+  dynastyLabel?: string;
 }
 
 function gradeTone(letter: string) {
@@ -119,6 +121,7 @@ export function TradeAlertCard({ limit = 2, mode = "promoted" }: { limit?: numbe
                         {side.deltaPerWeek > 0 ? "+" : ""}
                         {side.deltaPerWeek} pts/wk
                       </span>
+                      {side.dynastyLabel ? <span className="block text-[10px] font-semibold text-dynasty">{side.dynastyLabel}</span> : null}
                     </span>
                   </div>
                   <p className="mt-2 flex items-center gap-1 text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -128,7 +131,17 @@ export function TradeAlertCard({ limit = 2, mode = "promoted" }: { limit?: numbe
                     {side.receives.map((p) => (
                       <PlayerChip key={p.id} p={p} onOpen={openPlayer} />
                     ))}
-                    {side.receives.length === 0 && (
+                    {(side.receivesPicks ?? []).map((k) => (
+                      <div key={k.id} className="flex min-h-[40px] w-full items-center gap-2 rounded-lg border border-dynasty/40 bg-dynasty/5 px-2 py-1.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-dynasty/15 text-[9px] font-bold text-dynasty">PICK</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-semibold">{k.label}</span>
+                          <span className="block truncate text-[10px] uppercase text-muted-foreground">Draft pick</span>
+                        </span>
+                        {k.vor > 0 ? <ValueGrade value={k.vor} compact /> : null}
+                      </div>
+                    ))}
+                    {side.receives.length === 0 && !(side.receivesPicks ?? []).length && (
                       <p className="text-[11px] text-muted-foreground">Nothing back.</p>
                     )}
                   </div>

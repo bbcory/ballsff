@@ -39,7 +39,20 @@ export interface TradeNewsSide {
   deltaPerWeek: number;
   warning: string;
   note: string;
+  /** Draft picks this side gets (label + value on the same scale as players' `vor`). */
+  receivesPicks?: TradeNewsPick[];
+  /** Dynasty leagues: "Builds for later", "Wins now, pays later", ... */
+  dynastyLabel?: string;
 }
+
+export interface TradeNewsPick {
+  id: string;
+  label: string;
+  vor: number;
+}
+
+/** Bumped when the grade formula changes, so old stories re-grade once. */
+export const TRADE_NEWS_VERSION = 2;
 
 export interface TradeNewsStory {
   id: string;
@@ -71,12 +84,19 @@ export function letterFor(
   valueIn: number,
   valueOut: number,
   deltaPerWeek: number,
+  /** Dynasty leagues: this side's share (0–100) of the deal's long-term value, picks included. */
+  dynastyShare?: number | null,
 ): { letter: string; score: number } {
   const max = Math.max(valueIn, valueOut, 1);
   const rel = (valueIn - valueOut) / max;
   const value = Math.tanh(rel / 0.65);
   const fit = Math.tanh((deltaPerWeek || 0) / 8);
-  const z = value * 0.65 + fit * 0.35;
+  // Redraft: value 65% + this season's lineup 35%. Dynasty: the long view leads (a 1st-round
+  // pick for a player is judged on what it's worth over years, not this week's lineup):
+  // dynasty value 50%, this season's value 30%, lineup 20%.
+  const z = dynastyShare != null && Number.isFinite(dynastyShare)
+    ? Math.tanh(((dynastyShare - 50) / 50) / 0.45) * 0.5 + value * 0.3 + fit * 0.2
+    : value * 0.65 + fit * 0.35;
   const table: [number, string][] = [
     [0.5, "A+"],
     [0.36, "A"],
@@ -113,6 +133,46 @@ const list = (players: TradeNewsPlayer[]) =>
       ? players[0]!.name
       : `${players.slice(0, -1).map((p) => p.name).join(", ")} and ${players.at(-1)!.name}`;
 
+/** Players and picks in one readable list. */
+function listAll(players: TradeNewsPlayer[], picks: string[]) {
+  const names = [...players.map((p) => p.name), ...picks];
+  return names.length === 0 ? "nothing" : names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** Labels and grade-scale values for the picks in a deal (same values the grade used). */
+async function pickDetails(leagueId: string, ids: string[]): Promise<TradeNewsPick[]> {
+  if (!ids.length) return [];
+  const db = await admin();
+  const real = ids.filter((id) => !id.startsWith("su:"));
+  const [{ data: rows }, board] = await Promise.all([
+    real.length ? db.from("dynasty_pick_assets").select("id, season, round, slot, original_team_id").in("id", real) : Promise.resolve({ data: [] as never[] }),
+    import("./admin-trade-lab.server").then((m) => m.cachedValueBoard(leagueId)).catch(() => null),
+  ]);
+  const value = new Map((board?.assets ?? []).filter((a) => a.kind === "pick").map((a) => [a.id.replace(/^pick:/, ""), a.value]));
+  const info = new Map((rows ?? []).map((r: { id: string; season: number; round: number; slot: number | null }) => [r.id, r]));
+  const sp = await import("./startup-picks");
+  return ids.map((id) => {
+    const r = info.get(id);
+    const su = sp.isStartupPick(id) ? sp.parseStartupPick(id) : null;
+    const label = r ? `${r.season} ${r.slot ? `${r.round}.${String(r.slot).padStart(2, "0")}` : `Round ${r.round}`} pick` : su ? `Startup Rd ${su.round} pick` : "Draft pick";
+    return { id, label, vor: Math.round((value.get(id) ?? 0) * 10) / 10 };
+  });
+}
+
+/** Players and picks each side sent, from the trade itself (a story's payload may predate picks). */
+async function tradeAssets(tradeId: string, teamA: string) {
+  const db = await admin();
+  const { data } = await db.from("league_trade_items").select("player_id, player_key, pick_id, pick_key, from_team_id").eq("trade_id", tradeId);
+  const out = { sendA: [] as string[], sendB: [] as string[], picksA: [] as string[], picksB: [] as string[] };
+  for (const i of data ?? []) {
+    const a = i.from_team_id === teamA;
+    const pl = i.player_key ?? i.player_id, pk = i.pick_key ?? i.pick_id;
+    if (pl) (a ? out.sendA : out.sendB).push(String(pl));
+    if (pk) (a ? out.picksA : out.picksB).push(String(pk));
+  }
+  return out;
+}
+
 const best = (players: TradeNewsPlayer[]) => [...players].sort((a, b) => b.vor - a.vor)[0] ?? null;
 
 function sideNote(side: TradeNewsSide): string {
@@ -136,14 +196,15 @@ function sideNote(side: TradeNewsSide): string {
   return bits.join(" ");
 }
 
-function buildStory(grade: TradeGrade) {
+function buildStory(grade: TradeGrade, picks: { a: TradeNewsPick[]; b: TradeNewsPick[] } = { a: [], b: [] }) {
   const aReceives = grade.b.players.map(toNews);
   const aGives = grade.a.players.map(toNews);
   const bReceives = aGives;
   const bGives = aReceives;
 
-  const aGrade = letterFor(grade.b.blended, grade.a.blended, grade.impact.a.deltaPerWeek);
-  const bGrade = letterFor(grade.a.blended, grade.b.blended, grade.impact.b.deltaPerWeek);
+  const dyn = grade.dynasty ?? null;
+  const aGrade = letterFor(grade.b.blended, grade.a.blended, grade.impact.a.deltaPerWeek, dyn?.a.share ?? null);
+  const bGrade = letterFor(grade.a.blended, grade.b.blended, grade.impact.b.deltaPerWeek, dyn?.b.share ?? null);
 
   const sides: TradeNewsSide[] = [
     {
@@ -157,6 +218,9 @@ function buildStory(grade: TradeGrade) {
       valueOut: grade.a.blended,
       deltaPerWeek: round1(grade.impact.a.deltaPerWeek),
       warning: grade.impact.a.warning,
+      // A gets what B sends.
+      receivesPicks: picks.b,
+      ...(dyn ? { dynastyLabel: dyn.a.label } : {}),
       note: "",
     },
     {
@@ -170,12 +234,15 @@ function buildStory(grade: TradeGrade) {
       valueOut: grade.b.blended,
       deltaPerWeek: round1(grade.impact.b.deltaPerWeek),
       warning: grade.impact.b.warning,
+      receivesPicks: picks.a,
+      ...(dyn ? { dynastyLabel: dyn.b.label } : {}),
       note: "",
     },
   ];
   sides[0]!.note = grade.analysis.a || sideNote(sides[0]!);
   sides[1]!.note = grade.analysis.b || sideNote(sides[1]!);
 
+  const pickNames = (ps: TradeNewsPick[]) => ps.map((k) => k.label);
   const star = best([...aReceives, ...bReceives]);
   const winner = grade.favors === "a" ? sides[0]! : grade.favors === "b" ? sides[1]! : null;
 
@@ -188,7 +255,7 @@ function buildStory(grade: TradeGrade) {
     : `${winner?.teamName ?? "Neither side"} gets the stronger end today, and the gap is ${grade.verdict.toLowerCase()}.`;
 
   const summary = [
-    `Week ${grade.week}: ${sides[0]!.teamName} sends ${list(aGives)} to ${sides[1]!.teamName} for ${list(bGives)}.`,
+    `Week ${grade.week}: ${sides[0]!.teamName} sends ${listAll(aGives, pickNames(picks.a))} to ${sides[1]!.teamName} for ${listAll(bGives, pickNames(picks.b))}.`,
     verdictLine,
     sides[0]!.note,
     sides[1]!.note,
@@ -230,7 +297,7 @@ export async function publishTradeNews(opts: {
       ...(opts.picksA?.length ? { picksA: opts.picksA } : {}),
       ...(opts.picksB?.length ? { picksB: opts.picksB } : {}),
     });
-    const story = buildStory(grade);
+    const story = buildStory(grade, { a: await pickDetails(opts.leagueId, opts.picksA ?? []), b: await pickDetails(opts.leagueId, opts.picksB ?? []) });
     const db = await admin();
     await db.from("trade_news").insert({
       league_id: opts.leagueId,
@@ -239,7 +306,7 @@ export async function publishTradeNews(opts: {
       summary: opts.quiet ? `Added after the fact, so this grade uses player values from the day it was added. How trades aged has the grade from the week it happened. ${story.summary}` : story.summary,
       verdict: story.verdict,
       favors: story.favors,
-      payload: { sides: story.sides, week: story.week, ...(opts.quiet ? { imported: true } : {}) } as unknown as never,
+      payload: { sides: story.sides, week: story.week, version: TRADE_NEWS_VERSION, ...(opts.quiet ? { imported: true } : {}) } as unknown as never,
       ...(opts.at ? { created_at: opts.at } : {}),
     });
     if (opts.quiet) return story;
@@ -262,21 +329,28 @@ export async function publishTradeNews(opts: {
  */
 export async function regradeTradeNews(leagueId: string) {
   const db = await admin();
-  const { data: rows } = await db.from("trade_news").select("id, payload").eq("league_id", leagueId);
+  const { data: rows } = await db.from("trade_news").select("id, trade_id, payload").eq("league_id", leagueId);
   const results: { id: string; ok: boolean; letters?: string; error?: string }[] = [];
   for (const row of rows ?? []) {
     try {
       const sides = ((row.payload as any)?.sides ?? []) as { teamId: string; gives: { id: string }[] }[];
       if (sides.length !== 2) throw new Error("bad payload");
+      // The trade's own items include its picks (older stories never stored them).
+      const fromTrade = row.trade_id ? await tradeAssets(row.trade_id, sides[0]!.teamId).catch(() => null) : null;
+      const assets = fromTrade && (fromTrade.sendA.length + fromTrade.sendB.length + fromTrade.picksA.length + fromTrade.picksB.length) > 0
+        ? fromTrade
+        : { sendA: sides[0]!.gives.map((p) => p.id), sendB: sides[1]!.gives.map((p) => p.id), picksA: [], picksB: [] };
       const grade = await computeTradeGrade({
         leagueId,
         teamAId: sides[0]!.teamId,
         teamBId: sides[1]!.teamId,
-        sendA: sides[0]!.gives.map((p) => p.id),
-        sendB: sides[1]!.gives.map((p) => p.id),
+        sendA: assets.sendA,
+        sendB: assets.sendB,
+        ...(assets.picksA.length ? { picksA: assets.picksA } : {}),
+        ...(assets.picksB.length ? { picksB: assets.picksB } : {}),
         restoreSenders: true,
       });
-      const story = buildStory(grade);
+      const story = buildStory(grade, { a: await pickDetails(leagueId, assets.picksA), b: await pickDetails(leagueId, assets.picksB) });
       await db
         .from("trade_news")
         .update({
@@ -284,7 +358,7 @@ export async function regradeTradeNews(leagueId: string) {
           summary: story.summary,
           verdict: story.verdict,
           favors: story.favors,
-          payload: { ...(row.payload as any), sides: story.sides } as unknown as never,
+          payload: { ...(row.payload as any), sides: story.sides, version: TRADE_NEWS_VERSION } as unknown as never,
         })
         .eq("id", row.id);
       results.push({ id: row.id, ok: true, letters: story.sides.map((s) => `${s.teamName} ${s.letter}`).join(" / ") });
@@ -309,6 +383,11 @@ export async function listTradeNews(leagueId: string, limit = 3, mode: TradeNews
   if (mode === "archive") query = query.lt("created_at", cutoff);
 
   const { data } = await query.order("created_at", { ascending: false }).limit(limit);
+  // Stories graded before picks counted (or the dynasty blend) re-grade once, after this reply.
+  if ((data ?? []).some((r) => Number((r.payload as { version?: number } | null)?.version ?? 1) < TRADE_NEWS_VERSION)) {
+    const { runInBackground } = await import("./background.server");
+    runInBackground(() => regradeTradeNews(leagueId).then(() => undefined));
+  }
 
   return (data ?? []).map((row) => {
     const payload = (row.payload ?? {}) as { sides?: TradeNewsSide[]; week?: number };
