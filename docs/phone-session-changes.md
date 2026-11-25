@@ -2337,3 +2337,11 @@ Cory: "do that but hold off on the public launch, i haven't looked at it yet". B
 - News feed + ticker, weekly and season awards with live races, All-Pro, record book starting from the real NFL records (Garrett 23 sacks, Little 68-yard FG…), team history, Rings of Honor, Hall of Fame.
 - Sim fixes found on the way: season stats are now regular season only (playoffs kept separately), sack credit spreads like the NFL's (top sack totals ~16–20 instead of 20–30).
 - Checked over ten simulated years: every team keeps a full staff and 53 under the cap, playbooks stay in range, the Hall of Fame takes a few players a year. Tests: `src/lib/rebuild/franchise.test.ts` (25) — 72 Rebuild tests pass.
+
+## Rebuild — Assistant GM (Nov 25, 2026)
+Cory: "have it be like the main stuff like madden like scouting signings things like that". Still site-admin only.
+- New Hub card "Assistant GM" with three presets (I do everything / Busywork only / Everything but trades) or nine switches: injuries and roster spots, depth chart, scouting and the draft board, re-signing, free agency, draft picks, undrafted rookies, cut-down day, open coaching jobs.
+- It runs the same logic as the league's AI teams, for your team only, and writes every move to "What your assistant did". It never trades, never makes a cut that costs cap space, never fires a coach, never makes promises; holdouts and trade requests always come to you. You can still make any move yourself.
+- "Sim to my next decision": plays weeks (or offseason steps) until something needs you — a job you kept, a holdout or trade request, an injured starter, the trade deadline, the playoffs, the season ending.
+- Before each season it gets you under the cap (restructures, then releases that save money) and sets the 53 and practice squad.
+- Tests: `src/lib/rebuild/assistant.test.ts` (6) — 78 Rebuild tests pass.

@@ -29,6 +29,7 @@ import { capSheet, injuryLabel } from "@/lib/rebuild/office";
 import { tradeWindowOpen } from "@/lib/rebuild/trade";
 import { OffseasonHub, StartOffseason } from "./offseason";
 import { JobOffers, OwnerCard, PeopleCard, PlayChoices, Ticker } from "./hub-extra";
+import { AssistantCard } from "./assistant-card";
 
 export function Hub({
   save,
@@ -97,6 +98,7 @@ export function Hub({
 
       {/* Offseason */}
       {save.off && <OffseasonHub save={save} update={update} work={work} busy={busy} openPlayer={openPlayer} goTab={goTab} />}
+      {(save.off || save.week >= SEASON_OVER) && <AssistantCard save={save} update={update} work={work} busy={busy} />}
       {save.off && <OwnerCard save={save} update={update} />}
 
       {/* Season over */}
@@ -133,6 +135,7 @@ export function Hub({
       )}
 
       <PeopleCard save={save} update={update} openPlayer={openPlayer} goTrade={goTrade} />
+      {!over && <AssistantCard save={save} update={update} work={work} busy={busy} />}
 
       {/* Needs attention */}
       {warnings.length > 0 && (

@@ -27,6 +27,8 @@ import { ownerReview, startSeasonGoals, takeJob } from "./owner";
 import { judgePromises, seasonTrust, startHoldouts } from "./people";
 import { hofVote, ringInductions } from "./records";
 import { addFormerPlayers, coachingCarousel, fillOpenJobs, staffNewYear } from "./staff";
+import { assists } from "./assist-core";
+import { assistCutdown, assistResign, assistScout, assistSeasonStart, assistStaff, assistUdfa } from "./assistant";
 
 const no = (why: string): Result => ({ ok: false, why });
 
@@ -238,7 +240,8 @@ function startSeason(save: RebuildSave) {
   const far = save.season + 3;
   for (let r = 1; r <= 7; r++) for (let t = 0; t < save.teams.length; t++) if (!save.picks.some((p) => p.s === far && p.r === r && p.o === t)) save.picks.push({ s: far, r, o: t, own: t });
   save.picks = save.picks.filter((p) => p.s > save.season);
-  for (let t = 0; t < save.teams.length; t++) save.depth[t] = t === save.team ? cleanDepth(save.depth[t], rosterOf(save, t)) : autoDepth(rosterOf(save, t));
+  for (let t = 0; t < save.teams.length; t++) if (t !== save.team) save.depth[t] = autoDepth(rosterOf(save, t));
+  assistSeasonStart(save);
   save.scout.pts += 20;
   if (save.job) {
     for (const m of fillOpenJobs(save) ?? []) addNews(save, { k: "coach", t: [m.t], txt: m.txt });
@@ -291,6 +294,7 @@ export function advanceOffseason(save: RebuildSave, auto = false): Result {
           const head = /head coach/.test(m.txt);
           if (head || m.t === save.team) addNews(save, { k: "coach", big: head && m.kind !== "hired" ? 1 : undefined, t: [m.t], txt: m.txt });
         }
+        if (!auto && assists(save, "staff")) assistStaff(save);
       }
       off.stage = "retire";
       break;
@@ -302,6 +306,7 @@ export function advanceOffseason(save: RebuildSave, auto = false): Result {
     case "progress":
       rollYear(save);
       staffNewYear(save);
+      if (!auto && assists(save, "resign")) assistResign(save);
       off.stage = "resign";
       break;
     case "resign":
@@ -311,6 +316,7 @@ export function advanceOffseason(save: RebuildSave, auto = false): Result {
       releaseExpired(save);
       aiCapFix(save, skip);
       runCombine(save);
+      if (!auto && assists(save, "scout")) assistScout(save);
       off.stage = "combine";
       break;
     case "combine":
@@ -319,10 +325,12 @@ export function advanceOffseason(save: RebuildSave, auto = false): Result {
       break;
     case "fa":
       startDraft(save);
+      if (!auto && assists(save, "scout")) assistScout(save);
       off.stage = "draft";
       break;
     case "draft":
       off.stage = "udfa";
+      if (!auto && assists(save, "udfa")) assistUdfa(save);
       break;
     case "udfa": {
       aiUdfa(save, skip);
@@ -345,6 +353,7 @@ export function advanceOffseason(save: RebuildSave, auto = false): Result {
       aiCapFix(save, skip);
       for (let t = 0; t < save.teams.length; t++) if (t !== skip) fillRoster(save, t);
       off.stage = "cutdown";
+      if (!auto && assists(save, "cutdown")) assistCutdown(save);
       break;
     }
     case "cutdown":

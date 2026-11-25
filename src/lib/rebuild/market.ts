@@ -8,6 +8,7 @@
  * win. Talks have patience: lowball him too often and he walks to free agency.
  */
 import { personalityScore } from "./people";
+import { assistLog, skipped, type Skip } from "./assist-core";
 import { makeRng, mixSeed } from "../games/rng";
 import { applyRestructure, buildDeal, capHit, capScale, fmtMoney, lastSeason, marketApy, minSalary, oneYear, restructurePlan } from "./contracts";
 import { capSpace, freeAgents, log, rosterMax, capSheet, type Result } from "./office";
@@ -223,11 +224,12 @@ export function rookieReserve(save: RebuildSave, t: number): number {
 }
 
 /** AI teams re-sign the players they want, tag a star now and then, and clear cap trouble. */
-export function aiResign(save: RebuildSave, skip = save.team) {
+export function aiResign(save: RebuildSave, skip: Skip = save.team) {
   const rng = makeRng(mixSeed(save.seed, `ai-resign:${save.season}`));
   for (let t = 0; t < save.teams.length; t++) {
-    if (t === skip) continue;
+    if (skipped(skip, t)) continue;
     for (const p of expiring(save, t)) {
+      if (t === save.team && save.off?.talks[p.id]?.done === "walked") continue;
       const kind = resignKind(p);
       const starterBar = 72 + (needAt(save, t, p.p) < 1 ? 4 : 0);
       const wanted = p.ovr >= starterBar || (p.age <= 25 && p.pot >= 76) || (kind !== "ufa" && p.ovr >= 62);
@@ -258,10 +260,10 @@ export function aiResign(save: RebuildSave, skip = save.team) {
 }
 
 /** AI teams extend good young players entering the last year of their deals. */
-export function aiExtend(save: RebuildSave, skip = save.team) {
+export function aiExtend(save: RebuildSave, skip: Skip = save.team) {
   const rng = makeRng(mixSeed(save.seed, `ai-extend:${save.season}`));
   for (let t = 0; t < save.teams.length; t++) {
-    if (t === skip) continue;
+    if (skipped(skip, t)) continue;
     for (const p of finalYear(save, t)) {
       if (p.ovr < 78 || p.age > 29 || rng.next() > 0.55) continue;
       if (canOption(save, p) && p.ovr < 84) {
@@ -289,7 +291,7 @@ export function releaseExpired(save: RebuildSave) {
 /** AI teams over the cap release expensive backups until they're under. */
 export function aiCapFix(save: RebuildSave, skip = save.team) {
   for (let t = 0; t < save.teams.length; t++) {
-    if (t === skip) continue;
+    if (skipped(skip, t)) continue;
     // Room needed to field a full 53 and practice squad on minimum deals.
     const sheet = capSheet(save, t);
     const need = Math.max(0, 53 - sheet.active) * minSalary(2) + Math.max(0, 16 - sheet.ps) * 260 + 1_000;
@@ -412,11 +414,11 @@ function rosterIndex(save: RebuildSave) {
 }
 
 /** AI teams place offers for the round. */
-function aiOffers(save: RebuildSave, fa: FaState, skip: number) {
+function aiOffers(save: RebuildSave, fa: FaState, skip: Skip) {
   const idx = rosterIndex(save);
   const rng = makeRng(mixSeed(save.seed, `fa-ai:${save.season}:${fa.round}`));
   const pool = marketList(save).filter((p) => !(p.inj && p.inj.w >= 99));
-  const teams = rng.shuffle(save.teams.map((_, t) => t).filter((t) => t !== skip));
+  const teams = rng.shuffle(save.teams.map((_, t) => t).filter((t) => !skipped(skip, t)));
   for (const t of teams) {
     const budget = capSpace(save, t) - rookieReserve(save, t) - committed(save, t) - 2_000;
     if (budget < minSalary(1)) continue;
@@ -534,10 +536,24 @@ export function answerSheet(save: RebuildSave, id: string, match: boolean): Resu
 }
 
 /** Run one round: AI offers, players decide, prices cool. Rounds 9–10 are the slower weeks. */
-export function nextFaRound(save: RebuildSave, skip = save.team) {
+export function nextFaRound(save: RebuildSave, skip: Skip = save.assist?.on.fa ? -1 : save.team) {
   const fa = save.off?.fa;
   if (!fa) return;
-  if (fa.round === 1) offerSheets(save);
+  const mark = save.tx.length;
+  nextFaRoundInner(save, fa, skip);
+  if (save.assist?.on.fa) for (const x of save.tx.slice(mark)) if (x.t.includes(save.team)) assistLog(save, "fa", x.txt);
+}
+
+function nextFaRoundInner(save: RebuildSave, fa: FaState, skip: Skip) {
+  if (fa.round === 1) {
+    offerSheets(save);
+    // The assistant answers offer sheets on your players: match good players you can afford.
+    if (save.assist?.on.fa)
+      for (const sh of [...(save.off?.sheets ?? [])]) {
+        const p = save.players.find((x) => x.id === sh.id);
+        answerSheet(save, sh.id, !!p && p.ovr >= 74 && capSpace(save, save.team) + capHit(p.k, save.season) >= sh.apy);
+      }
+  }
   if (fa.round <= FA_ROUNDS) {
     aiOffers(save, fa, skip);
     decide(save, fa);
@@ -552,11 +568,11 @@ export function nextFaRound(save: RebuildSave, skip = save.team) {
 }
 
 /** AI teams bring their offseason roster up toward 80 with bargain signings. */
-function aiFill(save: RebuildSave, fa: FaState, skip: number) {
+function aiFill(save: RebuildSave, fa: FaState, skip: Skip) {
   const idx = rosterIndex(save);
   const pool = marketList(save).filter((p) => !(p.inj && p.inj.w >= 99));
   for (let t = 0; t < save.teams.length; t++) {
-    if (t === skip) continue;
+    if (skipped(skip, t)) continue;
     let size = capSheet(save, t).active;
     let room = capSpace(save, t) - rookieReserve(save, t) - 1_000;
     for (const p of pool) {
@@ -630,11 +646,11 @@ export function signUdfa(save: RebuildSave, id: string, t = save.team): Result {
 }
 
 /** AI teams sign undrafted rookies by need until about 88 players. */
-export function aiUdfa(save: RebuildSave, skip = save.team) {
+export function aiUdfa(save: RebuildSave, skip: Skip = save.team) {
   const order = [...save.prospects].sort((a, b) => (a.pr?.rk ?? 999) - (b.pr?.rk ?? 999));
   for (let pass = 0; pass < 4; pass++) {
     for (let t = 0; t < save.teams.length; t++) {
-      if (t === skip || capSheet(save, t).active >= 88) continue;
+      if (skipped(skip, t) || capSheet(save, t).active >= 88) continue;
       const pick = order.find((p) => save.prospects.includes(p) && needAt(save, t, p.p) >= 1);
       if (pick) signUdfa(save, pick.id, t);
     }

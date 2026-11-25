@@ -11,6 +11,7 @@
 import { makeRng, mixSeed } from "../games/rng";
 import { buildDeal, capScale, minSalary, rookieApy } from "./contracts";
 import { log } from "./office";
+import { assistLog } from "./assist-core";
 import { STARTERS } from "./positions";
 import { hashId } from "./ratings";
 import { rosterOf, type DraftSlot, type DraftState, type RebuildSave } from "./season";
@@ -165,7 +166,24 @@ export function simToUser(save: RebuildSave, stopAtUser = true) {
   let guard = 400;
   while (d && d.on < d.slots.length && guard-- > 0) {
     const slot = d.slots[d.on] as DraftSlot;
-    if (stopAtUser && slot.own === save.team) break;
+    if (stopAtUser && slot.own === save.team) {
+      // The assistant picks for you: your board first, then the best fit.
+      if (!save.assist?.on.draft) break;
+      // Your board in order, but not a second player at a position it already took in this draft (QBs/linemen/corners/receivers can double up after round 3).
+      const mine = d.slots.filter((x) => x.own === save.team && x.id).map((x) => save.players.find((p) => p.id === x.id)?.p);
+      const left = new Set(save.prospects.map((p) => p.id));
+      const deep = new Set<Pos>(["WR", "CB", "IOL", "OT", "EDGE", "IDL"]);
+      const fresh = save.scout.star.find((sid) => {
+        if (!left.has(sid)) return false;
+        const pos = save.prospects.find((p) => p.id === sid)?.p;
+        return !!pos && (!mine.includes(pos) || (slot.r >= 4 && deep.has(pos) && mine.filter((x) => x === pos).length < 2));
+      });
+      const id = fresh ?? autoPickId(save);
+      const p = id ? save.prospects.find((x) => x.id === id) : undefined;
+      if (!p || !makePick(save, p.id).ok) break;
+      assistLog(save, "draft", `Drafted ${p.p} ${p.n} (${p.col}) at pick ${slot.n}, round ${slot.r}.`);
+      continue;
+    }
     const p = bestFor(save, slot.own, slot.r);
     if (!p) {
       d.on = d.slots.length;

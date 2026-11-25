@@ -602,6 +602,15 @@ export function hcCallsSide(save: RebuildSave, side: "off" | "def"): Result {
   return { ok: true };
 }
 
+/** Fill one team's open jobs now (the Assistant GM uses it for yours). */
+export function fillTeamJobs(save: RebuildSave, t: number): StaffMove[] {
+  if (!save.staff?.[t]) return [];
+  const rng = makeRng(mixSeed(save.seed, `fill-team:${t}:${save.season}:${save.week}`));
+  const moves: StaffMove[] = [];
+  fillJobs(save, rng, t, moves);
+  return moves;
+}
+
 /** Before the season starts, any job still open is filled with the best coach left. */
 export function fillOpenJobs(save: RebuildSave) {
   if (!save.staff) return;

@@ -7,7 +7,7 @@
  */
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capFor, capHit, capScale, CAP_2026, cutCost, fmtMoney, idx, inSeasonAsk, lastSeason, marketApy, minSalary, oneYear, PS_PAY, REGULAR_WEEKS, restructurePlan, applyRestructure, yearsLeft } from "./contracts";
-import { autoDepth } from "./depth";
+import { autoDepth, cleanDepth } from "./depth";
 import { STARTERS } from "./positions";
 import { hashId } from "./ratings";
 import { rosterOf, standings, rankTeams, type RebuildSave, type Transaction, type TxKind } from "./season";
@@ -513,9 +513,9 @@ export function injuryLabel(p: Player): string | null {
  * spots filled from the practice squad or free agency, depth chart reset.
  * The user's team is never touched.
  */
-export function aiRosterUpkeep(save: RebuildSave, skip = save.team) {
+export function aiRosterUpkeep(save: RebuildSave, skip = save.team, opts: { only?: number; keepDepth?: boolean } = {}) {
   for (let t = 0; t < save.teams.length; t++) {
-    if (t === skip) continue;
+    if (opts.only != null ? t !== opts.only : t === skip) continue;
     const roster = () => rosterOf(save, t);
     // Long injuries to IR.
     for (const p of roster()) if (p.st === "act" && p.inj && p.inj.w >= IR_MIN_GAMES) placeOnIr(save, p.id, t);
@@ -551,7 +551,7 @@ export function aiRosterUpkeep(save: RebuildSave, skip = save.team) {
       const fa = freeAgents(save).find((p) => p.exp <= 2 && !p.inj && canAddToPs(save, t, p).ok);
       if (!fa || !signFreeAgent(save, fa.id, t, { ps: true }).ok) break;
     }
-    save.depth[t] = autoDepth(roster());
+    save.depth[t] = opts.keepDepth ? cleanDepth(save.depth[t], roster()) : autoDepth(roster());
   }
 }
 

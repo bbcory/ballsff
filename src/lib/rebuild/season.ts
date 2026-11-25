@@ -11,6 +11,8 @@ import { autoDepth, cleanDepth, lineupFrom, type Lineup } from "./depth";
 import { weeklyAwards } from "./awards";
 import { gameNews, injuryNews, txNews } from "./game-news";
 import { finishCall } from "./live";
+import { assists, type AssistState } from "./assist-core";
+import { assistDepth, assistRoster, assistScout } from "./assistant";
 import { newJob, startSeasonGoals } from "./owner";
 import { holdoutWeek, tradeRequests } from "./people";
 import { checkGameRecords, checkRunningRecords, initRecords } from "./records";
@@ -151,6 +153,8 @@ export interface RebuildSave {
   prepWeek?: string;
   /** Transaction log position already turned into headlines. */
   newsTx?: number;
+  /** Assistant GM: jobs it handles and what it did. */
+  assist?: AssistState;
 }
 
 export interface CareerLine {
@@ -498,6 +502,8 @@ export function beginWeek(save: RebuildSave) {
   processWaivers(save);
   aiTrades(save);
   aiRosterUpkeep(save);
+  if (assists(save, "roster")) assistRoster(save);
+  else if (assists(save, "depth")) assistDepth(save);
   if (save.job) {
     holdoutWeek(save);
     tradeRequests(save);
@@ -519,7 +525,10 @@ export function simWeek(save: RebuildSave): ScheduledGame[] {
   const games = gamesInWeek(save, week).filter((g) => !isPlayed(g));
   for (const g of games) playGame(save, g);
   if (office) healWeek(save, week);
+  // Players who just healed go straight back into the assistant's lineup.
+  if (assists(save, "depth")) assistDepth(save);
   if (save.scout) earnScouting(save);
+  if (save.scout && assists(save, "scout")) assistScout(save);
   if (save.awards) weeklyAwards(save, week);
   if (save.records) checkRunningRecords(save);
   if (save.news) {
