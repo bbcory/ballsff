@@ -242,3 +242,19 @@ export function PlayChoices({ save, onCall, busy }: { save: RebuildSave; onCall:
     </div>
   );
 }
+
+/** Jump In (playable football) — testing entry. Step 1: the practice field. */
+export function JumpInCard({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-primary/50 bg-primary/10 px-3 py-2.5 text-left">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+        <Play className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">Jump In · Practice</span>
+        <span className="block text-[11px] text-muted-foreground">Testing, step 1 of 7: throw the ball yourself. Nothing here counts.</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+    </button>
+  );
+}

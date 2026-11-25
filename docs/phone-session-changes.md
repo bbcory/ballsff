@@ -2355,3 +2355,15 @@ Cory: wants more control of how the team runs ("feed Justin Jefferson like a sho
 - Mini field: each play is drawn from above (players, routes, the ball in the air, the tackle) in calling and in Watch, at the chosen speed.
 - After a called game: a play-calling grade (yards a call, % on schedule, best call).
 - Tests: `src/lib/rebuild/gameplan.test.ts` (7) — 85 Rebuild tests pass. Ten-year autopilot still stable.
+
+## Rebuild — Jump In, step 1 of 7: throw the ball yourself (Nov 25, 2026)
+Cory approved the playable-football plan ("have it just say jump in", BB Points yes, Jet Sweep and screens that work, test each step inside the Rebuild test area before the next). Still site-admin only; nothing public.
+- New card at the top of the Rebuild Hub: "Jump In · Practice". It opens a full-screen practice field. Nothing there counts or changes the save.
+- Your real offense against a real defense (this week's opponent; tap the defense's name to change teams). Five pass plays: Slants, Mesh, Four Verticals, Curl-Flat, Smash. Defense: surprise me, Man, Zone (3 deep), Deep zone (4 deep), Blitz.
+- One thumb: tap the field to snap; tap a receiver to throw (quick tap = bullet, hold = touch, hold longer = lob; drag while holding to lead him); drag on open grass to move the quarterback; "Throw it away" button (or a quick flick down); after the catch hold left or right of the runner to steer.
+- Rings under receivers: green solid = open, yellow dashed = contested, red dotted = covered. The screen edges go red as the rush closes in.
+- Ratings decide what's possible: arm power (speed and range), accuracy by depth, the line vs their rush (how long you get), route running vs coverage (separation), awareness (how good the rings are), hands, ball skills, tackling vs elusiveness.
+- Field is 40 yards wide (real is 53) so every receiver is on screen and big enough to tap; downfield yards are real.
+- Player figures are placeholders (final art, animation and stadium are step 4).
+- Tests: `src/lib/rebuild/play/play.test.ts` (6): same seed = same play, 11 on 11 for every play and look, an average-thumb bot lands at ~61% completions / ~5% sacks / ~3% interceptions, and better QBs, lines and coverage each measurably change results.
+- Next: step 2 = running, blocking, jukes, Jet Sweep and screens with blockers out front.

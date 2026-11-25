@@ -28,7 +28,7 @@ import { fmtMoney } from "@/lib/rebuild/contracts";
 import { capSheet, injuryLabel } from "@/lib/rebuild/office";
 import { tradeWindowOpen } from "@/lib/rebuild/trade";
 import { OffseasonHub, StartOffseason } from "./offseason";
-import { JobOffers, OwnerCard, PeopleCard, PlayChoices, Ticker } from "./hub-extra";
+import { JobOffers, JumpInCard, OwnerCard, PeopleCard, PlayChoices, Ticker } from "./hub-extra";
 import { AssistantCard } from "./assistant-card";
 
 export function Hub({
@@ -40,6 +40,7 @@ export function Hub({
   openPlayer,
   goTab,
   openCall,
+  openJump,
   goTrade,
 }: {
   save: RebuildSave;
@@ -50,6 +51,7 @@ export function Hub({
   openPlayer: (id: string) => void;
   goTab: (tab: "team" | "office" | "league" | "draft", view?: string) => void;
   openCall: (mode: "moments" | "full") => void;
+  openJump: () => void;
   goTrade: (deal: string) => void;
 }) {
   const me = save.team;
@@ -102,6 +104,7 @@ export function Hub({
       {save.off && <OwnerCard save={save} update={update} />}
 
       {/* Season over */}
+      <JumpInCard onOpen={openJump} />
       {over && !save.off && <ChampionCard save={save} />}
       {over && !save.off && <StartOffseason save={save} work={work} busy={busy} />}
 
