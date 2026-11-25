@@ -222,11 +222,30 @@ export async function buildTradeHistory(leagueId: string): Promise<TradeHistory>
   const rolledAt = (ds?.lottery_json as { rolledAt?: string } | null)?.rolledAt ?? null;
   if (rolledAt && trades) for (let i = trades.length - 1; i >= 0; i--) if (String(trades[i]!.resolved_at ?? trades[i]!.created_at) < rolledAt) trades.splice(i, 1);
   const tradeIds = (trades ?? []).map((t) => t.id);
-  const items: { trade_id: string; player_id: string | null; from_team_id: string; to_team_id: string }[] = [];
+  const items: { trade_id: string; player_id: string | null; pick_id: string | null; pick_key: string | null; from_team_id: string; to_team_id: string }[] = [];
   for (const part of chunks(tradeIds)) {
-    const { data } = await db.from("league_trade_items").select("trade_id, player_id, from_team_id, to_team_id").in("trade_id", part);
-    items.push(...(data ?? []));
+    const { data } = await db.from("league_trade_items").select("trade_id, player_id, pick_id, pick_key, from_team_id, to_team_id").in("trade_id", part);
+    items.push(...((data ?? []) as typeof items));
   }
+  // Picks in those deals: season + round for the label and the pick curve value.
+  const pickIds = [...new Set(items.flatMap((i) => (i.pick_key ?? i.pick_id ? [String(i.pick_key ?? i.pick_id)] : [])))];
+  const pickInfo = new Map<string, { season: number; round: number; slot?: number | null }>();
+  const realPicks = pickIds.filter((id) => !id.startsWith("su:"));
+  for (const part of chunks(realPicks)) {
+    const { data } = daily
+      ? await db.from("hoops_draft_picks").select("id, season, round").in("id", part)
+      : await db.from("dynasty_pick_assets").select("id, season, round, slot").in("id", part);
+    for (const p of data ?? []) pickInfo.set(p.id, p as { season: number; round: number; slot?: number | null });
+  }
+  if (pickIds.some((id) => id.startsWith("su:"))) {
+    const sp = await import("./startup-picks");
+    for (const id of pickIds) {
+      const parsed = sp.isStartupPick(id) ? sp.parseStartupPick(id) : null;
+      if (parsed) pickInfo.set(id, { season: 0, round: parsed.round });
+    }
+  }
+  const { pickValue } = await import("./dynasty");
+  const { pickPoints } = await import("./trade-retro");
   const ids = items.map((i) => i.player_id).filter((x): x is string => !!x);
   let facts: Map<string, RetroPlayerFacts>;
   if (daily) {
@@ -254,6 +273,15 @@ export async function buildTradeHistory(leagueId: string): Promise<TradeHistory>
       teamA: t.from_team_id,
       teamB: t.to_team_id,
       items: items.filter((i) => i.trade_id === t.id && i.player_id).map((i) => ({ playerId: i.player_id!, from: i.from_team_id, to: i.to_team_id })),
+      picks: items.filter((i) => i.trade_id === t.id && (i.pick_key ?? i.pick_id)).flatMap((i) => {
+        const id = String(i.pick_key ?? i.pick_id);
+        const pk = pickInfo.get(id);
+        if (!pk) return [];
+        // Value as of trade day: a pick two drafts out was worth less then.
+        const draftYear = at.getFullYear() + (at.getMonth() >= 2 ? 1 : 0);
+        const label = pk.season ? `${pk.season} ${pk.slot ? `${pk.round}.${String(pk.slot).padStart(2, "0")}` : `Round ${pk.round}`} pick` : `Startup Rd ${pk.round} pick`;
+        return [{ id, label, from: i.from_team_id, to: i.to_team_id, value: pickPoints(pickValue(pk.round, null, pk.season ? Math.max(0, pk.season - draftYear) : 0)) }];
+      }),
     };
   });
   // Chain credit: a player flipped in a later deal counts what he scored while

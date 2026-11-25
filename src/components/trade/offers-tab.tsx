@@ -56,7 +56,7 @@ interface TradeRow {
   /** An offer between other teams: the server sent no contents. */
   hidden?: boolean;
   parties: { teamId: string; isProposer: boolean; acceptedAt: string | null }[];
-  items: { id: string; playerId: string | null; pickId?: string | null; fromTeamId: string; toTeamId: string; name: string; position: string; nflTeam: string }[];
+  items: { id: string; playerId: string | null; pickId?: string | null; fromTeamId: string; toTeamId: string; name: string; position: string; nflTeam: string; pickValue?: number | null }[];
 }
 
 export type CounterDraft = { otherTeam: string; send: string[]; receive: string[]; sendPicks: string[]; receivePicks: string[] };
@@ -87,7 +87,15 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
   const needsMe = (t: TradeRow) => t.status === "pending" && t.parties.some((p) => p.teamId === myTeamId && !p.isProposer && !p.acceptedAt);
   // Sorted by what needs you (lib/trade-groups.ts): your answer, your ruling, waiting on them,
   // in review, around the league, completed, then declined & cancelled (folded).
-  const groups = groupDeals(all, myTeamId, { isCommish, leagueVote: tradeWindow?.review === "league_vote" });
+  // Received / Sent / All: whose offers to show. Received = sent to you; Sent = you proposed.
+  const [view, setView] = useState<"all" | "received" | "sent">("all");
+  const proposer = (t: TradeRow) => t.parties.find((p) => p.isProposer)?.teamId ?? t.fromTeamId;
+  const mineTrade = (t: TradeRow) => Boolean(myTeamId) && t.parties.some((p) => p.teamId === myTeamId);
+  const received = all.filter((t) => mineTrade(t) && proposer(t) !== myTeamId);
+  const sent = all.filter((t) => mineTrade(t) && proposer(t) === myTeamId);
+  const shown = view === "received" ? received : view === "sent" ? sent : all;
+  const openOf = (list: TradeRow[]) => list.filter((t) => t.status === "pending" || t.status === "in_review" || t.status === "executing").length;
+  const groups = groupDeals(shown, myTeamId, { isCommish, leagueVote: tradeWindow?.review === "league_vote" });
   const openGroups = groups.filter((g) => g.key !== "done" && g.key !== "closed");
   const openCount = openGroups.reduce((n, g) => n + g.deals.length, 0);
 
@@ -271,6 +279,20 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
         </p>
       )}
 
+      {myTeamId ? (
+        <div role="tablist" aria-label="Which trades" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface-2/50 p-1">
+          {([["received", "Received", received], ["sent", "Sent", sent], ["all", "All", all]] as const).map(([key, label, list]) => {
+            const open = openOf(list as TradeRow[]);
+            return (
+              <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
+                className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-[12px] font-semibold ${view === key ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                {label}
+                {open > 0 ? <span className={`min-w-4 rounded-full px-1 text-[10px] font-bold tabular-nums ${view === key ? "bg-primary-foreground/20" : "bg-primary/15 text-primary"}`}>{open}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {trades.isError ? (
         <div className="panel border-destructive/40 px-4 py-4 text-center">
           <p className="text-sm text-destructive">Couldn't load trades: {(trades.error as Error)?.message || "unknown error"}</p>
@@ -280,7 +302,7 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
         <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">Loading trades…</p>
       ) : openCount === 0 ? (
         <div className="panel px-4 py-8 text-center">
-          <p className="text-sm text-muted-foreground">No open deals. Build one, or let the Trade Finder suggest a fit.</p>
+          <p className="text-sm text-muted-foreground">{view === "received" ? "No open offers sent to you." : view === "sent" ? "You have no open offers out." : "No open deals."} Build one, or let the Trade Finder suggest a fit.</p>
           {onNew && <Button size="sm" className="mt-3" onClick={onNew}>Build a trade</Button>}
         </div>
       ) : null}
@@ -365,6 +387,15 @@ function HiddenOffer({ trade, teamName }: { trade: TradeRow; teamName: (id: stri
   );
 }
 
+/** "Tue, Nov 24 at 9:42 PM (3h ago)". */
+function sentAt(iso: string) {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  const mins = Math.max(0, Math.round((Date.now() - d.getTime()) / 60_000));
+  const ago = mins < 1 ? "just now" : mins < 60 ? `${mins}m ago` : mins < 48 * 60 ? `${Math.round(mins / 60)}h ago` : `${Math.round(mins / 1440)}d ago`;
+  return `${d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (${ago})`;
+}
+
 function TradeCard({
   trade,
   teamName,
@@ -387,8 +418,9 @@ function TradeCard({
   const teamIds = trade.parties.length ? trade.parties.map((p) => p.teamId) : [trade.fromTeamId, trade.toTeamId];
   const multi = teamIds.length > 2;
   // Each side's haul as one league-relative Value Grade (current values; settled trades show today's values).
-  const sideValue = (teamId: string) =>
-    trade.items.filter((i) => i.toTeamId === teamId && i.playerId).reduce((t, i) => t + (byPlayer.get(i.playerId!)?.value ?? 0), 0);
+  // Players at today's board value; picks at their pick value (same units), so picks count too.
+  const itemValue = (i: TradeRow["items"][number]) => (i.playerId ? byPlayer.get(i.playerId)?.value ?? 0 : i.pickValue ?? 0);
+  const sideValue = (teamId: string) => trade.items.filter((i) => i.toTeamId === teamId).reduce((t, i) => t + itemValue(i), 0);
   const values = teamIds.map(sideValue);
   const best = Math.max(...values);
   // Site admin can hide the grades (Admin → App features → Trade offers) so the calculator stays the place to judge a deal.
@@ -424,11 +456,11 @@ function TradeCard({
                     rows: trade.items
                       .filter((i) => i.toTeamId === teamId)
                       .map((i) => {
-                        const hp = i.playerId ? byPlayer.get(i.playerId) : undefined;
+                        const v = itemValue(i);
                         return {
                           label: i.name,
                           sub: [i.position, i.nflTeam].filter(Boolean).join(" · ") || null,
-                          value: shareValues && hp && hp.value > 0 ? String(tradeValueGrade(hp.value, maxValue)) : "",
+                          value: shareValues && v > 0 ? String(tradeValueGrade(v, maxValue)) : "",
                         };
                       }),
                   };
@@ -440,9 +472,13 @@ function TradeCard({
             ? "Processing now"
             : trade.status === "in_review" && trade.reviewUntil
             ? `Goes through ${new Date(trade.reviewUntil).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
-            : new Date(trade.createdAt).toLocaleDateString()}
+            : null}
         </span>
       </div>
+      <p className="-mt-1.5 mb-2 text-[11px] text-muted-foreground">
+        Sent by <span className="font-semibold text-foreground">{teamName(trade.parties.find((p) => p.isProposer)?.teamId ?? trade.fromTeamId)}</span> · {sentAt(trade.createdAt)}
+        {trade.resolvedAt && !["pending", "in_review", "executing"].includes(trade.status) ? ` · ${trade.status === "executed" ? "completed" : "closed"} ${sentAt(trade.resolvedAt)}` : ""}
+      </p>
       {highlight && <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-primary">Waiting on your answer</p>}
       <div className={`grid gap-2 ${multi ? "grid-cols-2" : "sm:grid-cols-2"}`}>
         {teamIds.map((teamId) => {

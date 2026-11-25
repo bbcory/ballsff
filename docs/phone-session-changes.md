@@ -2566,3 +2566,8 @@ Cory: online "is still hidden… it should just be on the main screen… we need
 - The setup is used everywhere: online starts with your team without asking again, and you start each defensive down as the player type you chose (still changeable every down).
 - If you haven't picked a team yet, tapping Play now, Invite or Practice asks for one first and then carries on.
 
+
+## Trades: picks in grades, sent time, Received/Sent; taxi swap (Nov 25, 2026)
+- After-the-fact grades (History): `RetroTradeInput.picks` / `RetroSide.picksIn|picksOut`; picks valued with the dynasty pick curve as of trade day, converted by `pickPoints` (1.01 ≈ 100 pts above waiver, mid 1st ≈ 72, mid 2nd ≈ 38) and counted in then/now package values (chain credit too). trade-history.server.ts loads pick_id/pick_key items (dynasty_pick_assets / hoops_draft_picks / startup). History card lists picks in "gets" and as rows in the breakdown. Test added.
+- Deals cards: side Value Grades count picks (`pickValue` on each trade item from the league value board, pick curve fallback). Each card shows "Sent by X · Tue, Nov 24 at 9:42 PM (3h ago)" and when it completed/closed. Received / Sent / All switch at the top of Deals with open counts; empty text per view.
+- Taxi swap: `swapTaxi` (setTaxi `replacing`) promotes a taxi player and stashes a rostered one in one move (works with a full roster and full squad; stash rules still apply). `swapTaxiSpot` server fn (daily sports: promote then stash). My Team taxi card: Swap button per taxi player → pick who goes down → "Swap them".

@@ -202,6 +202,26 @@ export const toggleTaxiSpot = createServerFn({ method: "POST" })
     return setTaxi(data.leagueId, data.teamId, data.playerId, data.on);
   });
 
+/** Promote a taxi player and stash a rostered player in one move (football). */
+export const swapTaxiSpot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string; promoteId: string; stashId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id").eq("id", data.teamId).eq("league_id", data.leagueId).maybeSingle();
+    if (!team || !(await (await import("./team-access.server")).managesTeam(data.teamId, context.userId, team.owner_user_id))) throw new Error("You can only manage your own taxi squad.");
+    const { data: lg } = await supabaseAdmin.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+    if ((await import("./fantasy-sports")).isDailySport(lg?.sport)) {
+      // Daily sports: stash first is blocked by a full squad, so promote, then stash.
+      const { setDailyTaxi } = await import("./hoops-dynasty.server");
+      await setDailyTaxi(data.leagueId, data.teamId, data.promoteId, false);
+      return setDailyTaxi(data.leagueId, data.teamId, data.stashId, true);
+    }
+    const { swapTaxi } = await import("./dynasty.server");
+    return swapTaxi(data.leagueId, data.teamId, data.promoteId, data.stashId);
+  });
+
 export const savePlayerContract = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; teamId: string; playerId: string; years: number; salary: number }) => d)

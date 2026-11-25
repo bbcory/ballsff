@@ -188,7 +188,7 @@ function TradeCard({ t, name, myTeamId, open, onToggle }: { t: RetroResult & { n
             <div key={s.teamId} className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
                 <p className={`truncate text-[13px] font-semibold ${s.teamId === myTeamId ? "text-primary" : ""}`}>{name.get(s.teamId) ?? "Team"}</p>
-                <p className="truncate text-[11px] text-muted-foreground">gets {s.receives.map((p) => p.name).join(", ") || "—"}</p>
+                <p className="truncate text-[11px] text-muted-foreground">gets {[...s.receives.map((p) => p.name), ...(s.picksIn ?? []).map((k) => k.label)].join(", ") || "—"}</p>
               </div>
               <span className="flex flex-col items-center"><Letter l={s.letterThen} dim /><span className="text-[8px] uppercase text-muted-foreground">day of</span></span>
               <span className="text-[10px] text-muted-foreground">→</span>
@@ -241,6 +241,19 @@ function TradeDetail({ t, name }: { t: RetroResult & { narrative: string }; name
           <div className="divide-y divide-border rounded-lg border border-border">
             {s.receives.map((p) => (
               <PlayerLine key={p.id} p={p} />
+            ))}
+            {(s.picksIn ?? []).map((k) => (
+              <div key={k.id} className="flex items-center gap-2 px-2 py-1.5">
+                <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-dynasty/40 bg-dynasty/10 text-[9px] font-bold text-dynasty">PICK</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12px] font-semibold">{k.label}</p>
+                  <p className="text-[10px] text-muted-foreground">Counted at its trade-day value. What it turns into isn't tracked yet.</p>
+                </div>
+                <div className="text-right">
+                  <p className="num text-[13px] font-bold">{Math.round(k.value)}</p>
+                  <p className="num text-[9px] text-muted-foreground">pts of value</p>
+                </div>
+              </div>
             ))}
           </div>
         </div>

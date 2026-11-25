@@ -955,7 +955,7 @@ export async function clearTaxi(leagueId: string, playerIds: string[]) {
  * of this week's lineup (not allowed once he has played as a starter this
  * week), and promoting needs an open roster spot.
  */
-export async function setTaxi(leagueId: string, teamId: string, playerId: string, on: boolean) {
+export async function setTaxi(leagueId: string, teamId: string, playerId: string, on: boolean, opts: { replacing?: string | undefined } = {}) {
   const db = await admin();
   const { rules } = await assertDynasty(leagueId);
   if (!rules.taxiEnabled) throw new Error("Taxi squads are off in this league.");
@@ -989,7 +989,9 @@ export async function setTaxi(leagueId: string, teamId: string, playerId: string
     return { on: false };
   }
   if (taxi.some((t) => t.player_id === playerId)) return { on: true };
-  if (taxi.length >= rules.taxiSize) throw new Error(`Your taxi squad is full (${rules.taxiSize}).`);
+  // A swap frees the spot of the player being promoted.
+  const swapping = Boolean(opts.replacing && taxi.some((t) => t.player_id === opts.replacing));
+  if (taxi.length - (swapping ? 1 : 0) >= rules.taxiSize) throw new Error(`Your taxi squad is full (${rules.taxiSize}).`);
   if (rules.taxiDeadlineWeek > 0 && (await getSeasonStage(leagueId)) === "in_season") {
     const { data: lg } = await db.from("leagues").select("status").eq("id", leagueId).maybeSingle();
     const { week: nowWeek } = await lineup.currentWeek();
@@ -1014,9 +1016,26 @@ export async function setTaxi(leagueId: string, teamId: string, playerId: string
   }
 
   await db.from("taxi_spots").insert({ league_id: leagueId, team_id: teamId, player_id: playerId });
+  if (swapping) await db.from("taxi_spots").delete().eq("league_id", leagueId).eq("team_id", teamId).eq("player_id", opts.replacing!);
   lineup.forgetTaxi(leagueId);
   await lineup.releaseFromLineups(leagueId, [playerId], teamId);
+  // The promoted player takes the freed roster spot on the bench.
+  if (swapping) await lineup.seatNewPlayers(leagueId, [teamId]).catch(() => null);
   return { on: true };
+}
+
+/**
+ * One move: promote a taxi player and stash a rostered player in his place. The roster
+ * count doesn't change, so it works with a full roster and a full taxi squad. All the
+ * stash rules (experience, deadline, already played this week) still apply.
+ */
+export async function swapTaxi(leagueId: string, teamId: string, promoteId: string, stashId: string) {
+  if (promoteId === stashId) throw new Error("Pick two different players.");
+  const db = await admin();
+  const { data: row } = await db.from("taxi_spots").select("id").eq("league_id", leagueId).eq("team_id", teamId).eq("player_id", promoteId).maybeSingle();
+  if (!row) throw new Error("That player isn't on your taxi squad.");
+  await setTaxi(leagueId, teamId, stashId, true, { replacing: promoteId });
+  return { promoted: promoteId, stashed: stashId };
 }
 
 export async function listTaxi(leagueId: string) {

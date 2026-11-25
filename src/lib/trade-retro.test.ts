@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { draftWhatIf, retroTrade, verdictFor, type RetroPlayerFacts } from "./trade-retro";
+import { draftWhatIf, pickPoints, retroTrade, verdictFor, type RetroPlayerFacts } from "./trade-retro";
+import { pickValue } from "./dynasty";
 
 const P = (id: string, position: string, proj: number, pts: (number | null)[]): RetroPlayerFacts => ({
   id, name: id, position, nflTeam: null, headshot: null, injury: null, bye: null,
@@ -59,5 +60,17 @@ describe("draft what-if", () => {
     const res = draftWhatIf({ teams: ["A", "B"], drafted: new Map([["A", [qb]], ["B", []]]), slots: [{ slot: "QB", count: 1 }], weeks: [1, 2], games: [], actual: () => 0 });
     expect(res[0]!.weeks[0]!.draftedScore).toBe(0);
     expect(res[0]!.weeks[1]!.draftedScore).toBe(20);
+  });
+});
+
+describe("picks in after-the-fact grades", () => {
+  it("a 1st-round pick counts for the side that got it", () => {
+    const wr = P("wr", "WR", 10, [10, 10, 10, 10, 10, 10]);
+    const facts = new Map([[wr.id, wr]]);
+    const base = { id: "t", date: "2026-10-01", effectiveWeek: 1, teamA: "A", teamB: "B", items: [{ playerId: "wr", from: "A", to: "B" }] };
+    const without = retroTrade(base, facts, ctx);
+    const withPick = retroTrade({ ...base, picks: [{ id: "p1", label: "2027 Round 1 pick", from: "B", to: "A", value: pickPoints(pickValue(1, null, 0)) }] }, facts, ctx);
+    expect(withPick.sides[0].picksIn.map((k) => k.label)).toEqual(["2027 Round 1 pick"]);
+    expect(withPick.sides[0].nowNet).toBeGreaterThan(without.sides[0].nowNet);
   });
 });

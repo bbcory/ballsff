@@ -56,6 +56,24 @@ export interface RetroTradeInput {
   teamA: string;
   teamB: string;
   items: { playerId: string; from: string; to: string }[];
+  /** Draft picks in the deal, valued in the same points-above-waiver units as players. */
+  picks?: { id: string; label: string; from: string; to: string; value: number }[] | undefined;
+}
+
+export interface RetroPick {
+  id: string;
+  label: string;
+  to: string;
+  /** Points-equivalent value (see `pickPoints`). */
+  value: number;
+}
+
+/**
+ * A pick's value in season-points-above-waiver terms, from the dynasty pick curve
+ * (`pickValue`, ~7,200 for the 1.01): the 1.01 ≈ 100 points, a mid 1st ≈ 72, a mid 2nd ≈ 38.
+ */
+export function pickPoints(pickCurveValue: number) {
+  return r1(Math.max(0, pickCurveValue) * (100 / 7200));
 }
 
 export interface RetroPlayer {
@@ -101,6 +119,9 @@ export interface RetroSide {
   teamId: string;
   receives: RetroPlayer[];
   gives: RetroPlayer[];
+  /** Picks this side got / gave (counted in the grade at a fixed value). */
+  picksIn: RetroPick[];
+  picksOut: RetroPick[];
   thenIn: number;
   thenOut: number;
   thenNet: number;
@@ -275,20 +296,25 @@ export function retroTrade(t: RetroTradeInput, facts: Map<string, RetroPlayerFac
     })
     .filter((p): p is RetroPlayer => !!p);
 
+  // Picks keep the value they had on trade day (then and now): what was drafted with
+  // one isn't tracked back to the deal.
+  const picks: RetroPick[] = (t.picks ?? []).map((k) => ({ id: k.id, label: k.label, to: k.to, value: r1(k.value) }));
   // Packages add up like every trade calculator: the best piece counts in full,
   // extra pieces count less unless they're near his level.
-  const topThen = Math.max(0, ...players.map((p) => p.valueThen));
-  const topNow = Math.max(0, ...players.map((p) => p.valueNow));
-  const pack = (xs: RetroPlayer[], k: "valueThen" | "valueNow") => packageValue(xs.map((p) => p[k]), k === "valueThen" ? topThen : topNow);
+  const topThen = Math.max(0, ...players.map((p) => p.valueThen), ...picks.map((k) => k.value));
+  const topNow = Math.max(0, ...players.map((p) => p.valueNow), ...picks.map((k) => k.value));
+  const pack = (xs: RetroPlayer[], ks: RetroPick[], k: "valueThen" | "valueNow") => packageValue([...xs.map((p) => p[k]), ...ks.map((x) => x.value)], k === "valueThen" ? topThen : topNow);
   const side = (teamId: string): RetroSide => {
     const receives = players.filter((p) => p.to === teamId);
     const gives = players.filter((p) => p.to !== teamId);
-    const thenIn = pack(receives, "valueThen");
-    const thenOut = pack(gives, "valueThen");
-    const nowIn = pack(receives, "valueNow");
-    const nowOut = pack(gives, "valueNow");
+    const picksIn = picks.filter((k) => k.to === teamId);
+    const picksOut = picks.filter((k) => k.to !== teamId);
+    const thenIn = pack(receives, picksIn, "valueThen");
+    const thenOut = pack(gives, picksOut, "valueThen");
+    const nowIn = pack(receives, picksIn, "valueNow");
+    const nowOut = pack(gives, picksOut, "valueNow");
     return {
-      teamId, receives, gives,
+      teamId, receives, gives, picksIn, picksOut,
       thenIn: r1(thenIn), thenOut: r1(thenOut), thenNet: r1(thenIn - thenOut),
       sinceIn: r1(sum(receives, "pointsSince")), sinceOut: r1(sum(gives, "pointsSince")),
       nowIn: r1(nowIn), nowOut: r1(nowOut), nowNet: r1(nowIn - nowOut),
@@ -364,12 +390,13 @@ export function chainRetros(inputs: RetroTradeInput[], results: RetroResult[], c
     if (!swap.size) { done.set(r.id, r); continue; }
     const fix = (p: RetroPlayer) => swap.get(`${p.to}:${p.id}`) ?? p;
     const all = r.sides.flatMap((s) => s.receives.map(fix));
-    const top = Math.max(0, ...all.map((p) => p.valueNow));
+    const pk = (xs: RetroPick[] | undefined) => (xs ?? []).map((k) => k.value);
+    const top = Math.max(0, ...all.map((p) => p.valueNow), ...r.sides.flatMap((s) => pk(s.picksIn)));
     const rebuilt = r.sides.map((s) => {
       const receives = s.receives.map(fix);
       const gives = s.gives.map(fix);
-      const nowIn = packageValue(receives.map((p) => p.valueNow), top);
-      const nowOut = packageValue(gives.map((p) => p.valueNow), top);
+      const nowIn = packageValue([...receives.map((p) => p.valueNow), ...pk(s.picksIn)], top);
+      const nowOut = packageValue([...gives.map((p) => p.valueNow), ...pk(s.picksOut)], top);
       return { ...s, receives, gives, sinceIn: r1(sum(receives, "pointsSince")), sinceOut: r1(sum(gives, "pointsSince")), nowIn: r1(nowIn), nowOut: r1(nowOut), nowNet: r1(nowIn - nowOut), letterNow: retroLetter(nowIn, nowOut) };
     }) as [RetroSide, RetroSide];
     const margin = rebuilt[0].nowNet;

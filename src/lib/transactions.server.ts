@@ -1260,6 +1260,20 @@ export async function listTrades(leagueId: string) {
       : await db.from("dynasty_pick_assets").select("id, season, round, slot").in("id", itemPickIds);
     for (const pick of pickRows ?? []) pickMap.set(pick.id, pick);
   }
+  // Pick values in the same units as player values (the league value board), so a side's
+  // grade counts the picks it got. Picks no longer on the board (used or old) use the
+  // standard pick curve.
+  const pickValueOf = new Map<string, number>();
+  if (itemPickIds.length && !isDailySport(sport)) {
+    const board = await (await import("./admin-trade-lab.server")).cachedValueBoard(leagueId).catch(() => null);
+    const live = new Map((board?.assets ?? []).filter((a) => a.kind === "pick").map((a) => [a.id.replace(/^pick:/, ""), a.value]));
+    const { pickValue } = await import("./dynasty");
+    const thisYear = new Date().getFullYear() + (new Date().getMonth() >= 2 ? 1 : 0);
+    for (const id of itemPickIds) {
+      const pk = pickMap.get(id);
+      pickValueOf.set(id, live.get(id) ?? (pk ? pickValue(pk.round, null, Math.max(0, pk.season - thisYear)) : 0));
+    }
+  }
   return {
     trades: (trades ?? []).map((t) => ({
       id: t.id,
@@ -1302,6 +1316,7 @@ export async function listTrades(leagueId: string) {
                 : (player?.name ?? "Player"),
             position: pick || (pickId && startupNames.has(pickId)) ? "PICK" : (player?.position ?? ""),
             nflTeam: pick ? "" : (player?.nflTeam ?? ""),
+            pickValue: pickId ? pickValueOf.get(pickId) ?? null : null,
           };
         }),
     })),

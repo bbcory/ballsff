@@ -1,4 +1,4 @@
-/** Dynasty taxi squad on My Team: see stashed players, promote them, or stash a young bench player. */
+/** Dynasty taxi squad on My Team: see stashed players, promote them, stash a young bench player, or swap one for the other in a single move. */
 import { invalidateRosterMove } from "@/lib/engine-queries";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { dynastyOverviewQuery } from "@/lib/dynasty-queries";
-import { toggleTaxiSpot } from "@/lib/dynasty.functions";
+import { swapTaxiSpot, toggleTaxiSpot } from "@/lib/dynasty.functions";
 
 export function TaxiSquadCard({
   leagueId,
@@ -21,6 +21,10 @@ export function TaxiSquadCard({
 }) {
   const qc = useQueryClient();
   const toggle = useServerFn(toggleTaxiSpot);
+  const swapFn = useServerFn(swapTaxiSpot);
+  // Swap: which taxi player is being promoted, and who goes down in his place.
+  const [swapFor, setSwapFor] = useState<string | null>(null);
+  const [swapPick, setSwapPick] = useState("");
   const overview = useQuery(dynastyOverviewQuery(leagueId));
   const [pick, setPick] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,6 +50,23 @@ export function TaxiSquadCard({
     }
   };
 
+  const swap = async (promoteId: string, stashId: string) => {
+    setBusy(true);
+    try {
+      await swapFn({ data: { leagueId, teamId, promoteId, stashId } });
+      const up = mine.find((t) => t.playerId === promoteId)?.name ?? "Player";
+      const down = roster.find((p) => p.id === stashId)?.name ?? "player";
+      toast.success(`${up} promoted, ${down} to the taxi squad`);
+      setSwapFor(null);
+      setSwapPick("");
+      await invalidateRosterMove(qc, leagueId);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="overflow-hidden rounded-2xl border border-dynasty/30 bg-card">
       <header className="flex h-9 items-center gap-2 border-b border-border px-3">
@@ -60,11 +81,27 @@ export function TaxiSquadCard({
       ) : (
         <ul className="divide-y divide-border/60">
           {mine.map((t) => (
-            <li key={t.id} className="flex items-center gap-2 px-3 py-2 text-xs">
-              <span className="w-8 font-bold text-dynasty">{t.position}</span>
-              <span className="min-w-0 flex-1 truncate font-semibold">{t.name}</span>
-              <span className="text-muted-foreground">{t.nflTeam}</span>
-              <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={busy} onClick={() => run(t.playerId, false)}>Promote</Button>
+            <li key={t.id} className="px-3 py-2 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="w-8 font-bold text-dynasty">{t.position}</span>
+                <span className="min-w-0 flex-1 truncate font-semibold">{t.name}</span>
+                <span className="text-muted-foreground">{t.nflTeam}</span>
+                {options.length > 0 ? (
+                  <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={busy} onClick={() => { setSwapFor(swapFor === t.playerId ? null : t.playerId); setSwapPick(""); }}>
+                    {swapFor === t.playerId ? "Cancel" : "Swap"}
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={busy} onClick={() => run(t.playerId, false)}>Promote</Button>
+              </div>
+              {swapFor === t.playerId ? (
+                <div className="mt-2 flex gap-2">
+                  <select aria-label={`Player to stash in place of ${t.name}`} value={swapPick} onChange={(e) => setSwapPick(e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 text-xs">
+                    <option value="">Send who to the taxi squad?</option>
+                    {options.map((p) => <option key={p.id} value={p.id}>{p.position} · {p.name}</option>)}
+                  </select>
+                  <Button size="sm" className="h-8 text-[11px]" disabled={!swapPick || busy} onClick={() => swap(t.playerId, swapPick)}>Swap them</Button>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
