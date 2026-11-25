@@ -15,7 +15,7 @@ import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { PracticeBar } from "./hud";
-import { CycleButton, firstCall, motionOf, PlayPicker, sheetHeight, type Call } from "./play-picker";
+import { CycleButton, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 
 const START = 25;
 const LOOKS: (DefLook | "any")[] = ["any", ...DEF_LOOKS];
@@ -69,6 +69,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [result, setResult] = useState<{ r: PlayResult; who?: string | undefined } | null>(null);
   const [tally, setTally] = useState<Tally>(ZERO);
   const [n, setN] = useState(0);
+  const [sheet, setSheet] = useState(true);
   const compact = typeof window !== "undefined" && window.innerHeight < 740;
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
@@ -104,36 +105,36 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const r = result?.r;
   return (
     <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
-      <PracticeBar
-        me={me}
-        them={them}
-        yl={los}
-        onFoe={() => setFoe((f) => ((f + 1) % save.teams.length === save.team ? (f + 2) % save.teams.length : (f + 1) % save.teams.length))}
-        onClose={onClose}
-        line={
-          <>
-            {tally.cmp}/{tally.att} · {tally.yds} yds · {tally.car} run · {tally.ryd} yds · {tally.td} TD · {tally.int} INT
-          </>
-        }
-      />
-
       <PlayField
         sim={sim}
         kit={kit}
         toGo={10}
         onPhase={setPhase}
         onResult={finish}
-        panelH={sheetHeight(compact)}
+        bug={
+          <PracticeBar
+            me={me}
+            them={them}
+            yl={los}
+            onFoe={() => setFoe((f) => ((f + 1) % save.teams.length === save.team ? (f + 2) % save.teams.length : (f + 1) % save.teams.length))}
+            onClose={onClose}
+            line={
+              <>
+                {tally.cmp}/{tally.att} · {tally.yds} yds · {tally.car} run · {tally.ryd} yds · {tally.td} TD · {tally.int} INT
+              </>
+            }
+          />
+        }
         onPick={play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
           phase === "pre" ? (
-            <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-1">
+            <div className="mt-2 flex flex-col items-center gap-1">
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">Tap the field to snap</span>
               {play.kind !== "run" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a player to change his route</span>}
               {look !== "any" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">{LOOK_NAME[shown]}</span>}
             </div>
           ) : phase === "done" && r ? (
-            <div className="pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center gap-1">
+            <div className="mt-3 flex flex-col items-center gap-1">
               <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r)}`}>{headlineOf(r)}</span>
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
                 {result?.who ? `${lastName(result.who)} · ` : ""}
@@ -145,7 +146,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         }
         panel={
           phase === "done" ? (
-            <div className="grid h-full grid-cols-2 content-center gap-2">
+            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
               <button type="button" onClick={again} className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-sm font-semibold">
                 <RotateCcw className="h-4 w-4" /> Run it back
               </button>
@@ -164,6 +165,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               pickedName={picked ? lastName(picked.name) : undefined}
               clearPicked={() => setPicked(null)}
               compact={compact}
+              open={sheet}
+              setOpen={setSheet}
               extra={<CycleButton label="Defense" value={look === "any" ? "Surprise me" : LOOK_SHORT[look]} onNext={() => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length] as DefLook | "any")} />}
             />
           )

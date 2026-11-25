@@ -22,7 +22,7 @@ import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/reb
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { ScoreBug } from "./hud";
-import { CycleButton, firstCall, motionOf, PlayPicker, sheetHeight, type Call } from "./play-picker";
+import { CycleButton, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 import { bannerTone, headlineOf } from "./practice";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -52,6 +52,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const [done, setDone] = useState(false);
   const [call, setCall] = useState<Call>(firstCall);
   const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
+  const [sheet, setSheet] = useState(true);
   const play = call.play;
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
@@ -205,18 +206,17 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const shown = w?.look ? lookOf(w.look) : null;
   return (
     <div className="fixed inset-0 z-50 flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
-      {header}
       <PlayField
         sim={sim}
         kit={kit}
         toGo={after ? 0 : (w?.togo ?? 0)}
         onPhase={setPhase}
         onResult={onResult}
-        panelH={sheetHeight(compact)}
+        bug={header}
         onPick={after || play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
           after ? (
-            <div className="pointer-events-none absolute inset-x-3 top-4 flex flex-col items-center gap-1.5">
+            <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               {r && <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r)}`}>{headlineOf(r)}</span>}
               {r && (
                 <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
@@ -233,7 +233,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
               )}
             </div>
           ) : phase === "pre" ? (
-            <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-1">
+            <div className="mt-2 flex flex-col items-center gap-1">
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">Tap the field to snap</span>
               {play.kind !== "run" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a player to change his route</span>}
               {shown && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">They&apos;re showing {LOOK_NAME[shown].toLowerCase()}</span>}
@@ -242,7 +242,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
         }
         panel={
           after ? (
-            <div className="flex h-full flex-col justify-center gap-2">
+            <div className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
               <button type="button" onClick={() => setAfter(null)} className="h-14 rounded-xl bg-primary text-base font-semibold text-primary-foreground">
                 {w?.kind === "fourth" ? "4th down" : `Next: ${w ? `${ord(w.down)} & ${w.togo} on ${spot(w.yl)}` : "continue"}`}
               </button>
@@ -255,6 +255,8 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
               pickedName={picked ? lastName(picked.name) : undefined}
               clearPicked={() => setPicked(null)}
               compact={compact}
+              open={sheet}
+              setOpen={setSheet}
               extra={
                 <>
                   <CycleButton label="Sim" value="This play" onNext={() => answer(null, null)} />

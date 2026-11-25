@@ -41,6 +41,8 @@ export function PlayPicker({
   clearPicked,
   extra,
   compact,
+  open,
+  setOpen,
 }: {
   call: Call;
   setCall: (c: Call) => void;
@@ -52,6 +54,9 @@ export function PlayPicker({
   extra: ReactNode;
   /** Short phones: smaller cards. */
   compact?: boolean;
+  /** The full sheet, or just a slim bar so the field is clear. */
+  open: boolean;
+  setOpen: (o: boolean) => void;
 }) {
   const { play } = call;
   const canChange = play.kind !== "run";
@@ -61,27 +66,24 @@ export function PlayPicker({
     const i = motions.findIndex((m) => m.id === call.motion);
     setCall({ ...call, motion: (motions[(i + 1) % motions.length] ?? motions[0])?.id ?? "none" });
   };
-  const cardH = compact ? 46 : 60;
+  const cardH = compact ? 44 : 56;
   const gridH = cardH * 2 + 6;
-  return (
-    <div className="flex h-full flex-col justify-center gap-1.5">
-      <div className="grid grid-cols-6 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
-        {CATS.map((c) => (
-          <button
-            key={c.k}
-            type="button"
-            onClick={() => {
-              clearPicked();
-              setCall({ play: playsIn(c.k)[0] as Play, motion: "none", hot: {} });
-            }}
-            className={`h-8 rounded-lg text-[11px] font-bold ${play.cat === c.k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-          >
-            {SHORT[c.k]}
+  const shell = "rounded-2xl border border-white/15 bg-background/85 p-2 backdrop-blur-md";
+  const motionBtn = <CycleButton label="Motion" value={play.motion ? "Built in" : (MOTIONS.find((m) => m.id === call.motion)?.name ?? "None")} onNext={nextMotion} disabled={!!play.motion} />;
+
+  // A player was tapped: just his routes.
+  if (picked && canChange)
+    return (
+      <div className={`flex flex-col gap-1.5 ${shell}`}>
+        <div className="flex items-center justify-between px-1 text-xs">
+          <span>
+            Route for <span className="font-semibold">{pickedName ?? "him"}</span>
+          </span>
+          <button type="button" onClick={clearPicked} className="font-semibold underline">
+            Never mind
           </button>
-        ))}
-      </div>
-      {picked && canChange ? (
-        <div className="grid grid-cols-4 content-start gap-1.5" style={{ height: gridH }}>
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
           {HOT_ROUTES.map((h) => (
             <button
               key={h.id}
@@ -90,47 +92,63 @@ export function PlayPicker({
                 setCall({ ...call, hot: { ...call.hot, [picked]: h.route } });
                 clearPicked();
               }}
-              className="rounded-xl border border-border bg-surface text-sm font-semibold"
-              style={{ height: cardH }}
+              className="h-10 rounded-xl border border-border bg-surface text-sm font-semibold"
             >
               {h.name}
             </button>
           ))}
         </div>
-      ) : (
-        <div className="grid grid-cols-3 content-start gap-1.5" style={{ height: gridH }}>
-          {plays.map((p) => {
-            const on = play.id === p.id;
-            return (
-              <button key={p.id} type="button" onClick={() => setCall({ play: p, motion: "none", hot: {} })} className={`flex min-w-0 flex-col items-center justify-between overflow-hidden rounded-xl px-1 pb-1 pt-0.5 ${on ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`} style={{ height: cardH }}>
-                <PlayDiagram play={p} className="min-h-0 w-full flex-1" />
-                <span className="w-full text-center text-[11px] font-bold leading-none">{p.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <p className="h-8 text-[11px] leading-4 text-muted-foreground">
-        {picked && canChange ? (
-          <>
-            Pick a route for <span className="font-semibold text-foreground">{pickedName ?? "him"}</span>.{" "}
-            <button type="button" onClick={clearPicked} className="font-semibold text-foreground underline">
-              Never mind
-            </button>
-          </>
-        ) : (
-          <>
-            <span className="font-semibold text-foreground">{play.name}.</span> {play.note}
-          </>
-        )}
-      </p>
-      <div className="grid auto-cols-fr grid-flow-col gap-1.5">
-        <CycleButton label="Motion" value={play.motion ? "Built in" : (MOTIONS.find((m) => m.id === call.motion)?.name ?? "None")} onNext={nextMotion} disabled={!!play.motion} />
+      </div>
+    );
+
+  // Slim bar: the field is clear, the play is one tap from changing.
+  if (!open)
+    return (
+      <div className={`grid auto-cols-fr grid-flow-col gap-1.5 ${shell}`}>
+        <CycleButton label="Play · change" value={play.name} onNext={() => setOpen(true)} primary />
+        {motionBtn}
         {extra}
+      </div>
+    );
+
+  return (
+    <div className={`flex flex-col gap-1.5 ${shell}`}>
+      <div className="grid grid-cols-6 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
+        {CATS.map((c) => (
+          <button key={c.k} type="button" onClick={() => setCall({ play: playsIn(c.k)[0] as Play, motion: "none", hot: {} })} className={`h-8 rounded-lg text-[11px] font-bold ${play.cat === c.k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+            {SHORT[c.k]}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 content-start gap-1.5" style={{ height: gridH }}>
+        {plays.map((p) => {
+          const on = play.id === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                setCall({ play: p, motion: "none", hot: {} });
+                setOpen(false);
+              }}
+              className={`flex min-w-0 flex-col items-center justify-between overflow-hidden rounded-xl px-1 pb-1 pt-0.5 ${on ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`}
+              style={{ height: cardH }}
+            >
+              <PlayDiagram play={p} className="min-h-0 w-full flex-1" />
+              <span className="w-full text-center text-[11px] font-bold leading-none">{p.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-2">
+        <p className="min-h-8 flex-1 text-[11px] leading-4 text-muted-foreground">
+          <span className="font-semibold text-foreground">{play.name}.</span> {play.note}
+        </p>
+        <button type="button" onClick={() => setOpen(false)} className="h-9 shrink-0 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+          Ready
+        </button>
       </div>
     </div>
   );
 }
 
-/** Height the call sheet needs. */
-export const sheetHeight = (compact: boolean) => 32 + 4 + (compact ? 46 : 60) * 2 + 6 + 32 + 44 + 18 + 8;

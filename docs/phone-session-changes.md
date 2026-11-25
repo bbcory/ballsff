@@ -2463,3 +2463,11 @@ Cory sent a screen recording: the aim line "sometimes spazzes and flips" and "it
 - Ratings: faster players pull away more; agile carriers cut harder, juke farther and can juke again sooner; elusive ones make defenders miss more; jump-ball receivers (and taller ones) win more contested catches; better corners trail closer and break on the ball faster; better linemen hold blocks longer; better pursuit runs plays down faster. Each of these is now a test.
 - Scripted player over eleven games: about 33 points, 65% completions, 8.1 yards a throw, 5.0 a carry, 2.4 sacks, 1.4 interceptions.
 - Tests: play.test.ts 19, game.test.ts 3.
+
+## Rebuild — Jump In: full-screen field with a floating HUD (Nov 25, 2026)
+Cory: "the game feels a lot better but i don't like how it takes up only like 70% of the screen, the gameplay should be like 90% at least and the other stuff should feel more like a hud", still detailed.
+- The field now fills the whole screen. Nothing sits above or below it any more.
+- Score bug floats at the top: a slim see-through bar (teams, score, quarter, clock), with small chips under it for down and distance, the yard line and timeouts.
+- Controls float at the bottom corners: the stick on the left, round buttons on the right. Touches go through to the field everywhere else, so a pull can start anywhere.
+- Call sheet floats over the bottom and has two sizes. Open: sections, play cards, Ready. Picking a play (or Ready) shrinks it to one slim row: the play (tap to change), Motion, and the Sim buttons. The camera slides so your formation is never hidden behind it.
+- Tapping a player for a hot route shows just the route buttons.

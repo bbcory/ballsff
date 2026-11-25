@@ -16,15 +16,20 @@ function TeamBlock({ team, score, right }: { team: Team | undefined; score: numb
   const bg = team?.c ?? "#333333";
   return (
     <div className={`flex min-w-0 flex-1 items-stretch ${right ? "flex-row-reverse" : ""}`}>
-      <div className="flex w-14 shrink-0 items-center justify-center font-display text-lg leading-none" style={{ background: bg, color: readableOn(bg), boxShadow: `inset 0 -4px 0 ${team?.c2 ?? "#000000"}` }}>
+      <div className="flex w-12 shrink-0 items-center justify-center font-display text-base leading-none" style={{ background: bg, color: readableOn(bg), boxShadow: `inset 0 -3px 0 ${team?.c2 ?? "#000000"}` }}>
         {team?.ab}
       </div>
-      <div className="flex flex-1 items-center justify-center bg-surface-2 font-display text-3xl leading-none tabular-nums">{score}</div>
+      <div className="flex flex-1 items-center justify-center font-display text-2xl leading-none tabular-nums">{score}</div>
     </div>
   );
 }
 
-/** Broadcast-style score bug: teams and score, quarter and clock, then down, distance, spot and timeouts. */
+const GLASS = "pointer-events-auto border border-white/15 bg-background/70 backdrop-blur-md";
+
+/**
+ * Broadcast-style score bug that floats on the field: teams and score, quarter
+ * and clock, then chips for down and distance, the spot and timeouts.
+ */
 export function ScoreBug({
   home,
   away,
@@ -53,33 +58,32 @@ export function ScoreBug({
   onClose: () => void;
 }) {
   return (
-    <div className="border-b border-border bg-background px-2 pb-1.5 pt-[calc(0.4rem+var(--safe-top,0px))]">
-      <div className="flex h-11 items-stretch overflow-hidden rounded-xl border border-border">
+    <div className="px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
+      <div className={`flex h-9 items-stretch overflow-hidden rounded-xl ${GLASS}`}>
         <TeamBlock team={away} score={score[1]} />
-        <div className="flex w-[74px] shrink-0 flex-col items-center justify-center bg-background leading-none">
+        <div className="flex w-[78px] shrink-0 items-center justify-center gap-1.5 border-x border-white/10 leading-none">
           <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{q >= 5 ? "OT" : `Q${q}`}</span>
-          <span className="mt-0.5 font-display text-lg tabular-nums">{clockText(Math.max(0, Math.round(clock)))}</span>
+          <span className="font-display text-base tabular-nums">{clockText(Math.max(0, Math.round(clock)))}</span>
         </div>
         <TeamBlock team={home} score={score[0]} right />
-        <button type="button" onClick={onClose} aria-label="Close" className="flex w-10 shrink-0 items-center justify-center border-l border-border bg-surface text-muted-foreground">
+        <button type="button" onClick={onClose} aria-label="Close" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-1.5 flex h-7 items-center gap-2">
+      <div className="mt-1 flex items-center gap-1.5">
         {down != null && togo != null ? (
-          <span className="rounded-md bg-primary px-2.5 py-1 font-display text-base leading-none text-primary-foreground">
+          <span className="rounded-md bg-primary px-2 py-1 font-display text-sm leading-none text-primary-foreground shadow">
             {ordWord(down)} &amp; {togo}
           </span>
         ) : (
-          <span className="rounded-md bg-surface-2 px-2.5 py-1 text-xs font-semibold">{note}</span>
+          note && <span className={`rounded-md px-2 py-1 text-[11px] font-semibold leading-none ${GLASS}`}>{note}</span>
         )}
-        {yl != null && <span className="text-xs font-bold tracking-wide">{spotWord(yl)}</span>}
+        {yl != null && <span className={`rounded-md px-2 py-1 text-[11px] font-bold leading-none tracking-wide ${GLASS}`}>{spotWord(yl)}</span>}
         <span className="flex-1" />
         {timeouts != null && (
-          <span className="flex items-center gap-1" aria-label={`${timeouts} timeouts`}>
-            <span className="mr-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">TO</span>
+          <span className={`flex items-center gap-1 rounded-md px-2 py-1.5 ${GLASS}`} aria-label={`${timeouts} timeouts`}>
             {[0, 1, 2].map((i) => (
-              <span key={i} className={`h-2 w-4 rounded-sm ${i < timeouts ? "bg-primary" : "bg-surface-2"}`} />
+              <span key={i} className={`h-1.5 w-3.5 rounded-sm ${i < timeouts ? "bg-primary" : "bg-white/15"}`} />
             ))}
           </span>
         )}
@@ -88,29 +92,31 @@ export function ScoreBug({
   );
 }
 
-/** The bar over the practice field: who you're facing, where the ball is, and your running line. */
+/** The bar that floats over the practice field: who you're facing, where the ball is, and your running line. */
 export function PracticeBar({ me, them, yl, line, onFoe, onClose }: { me: Team | undefined; them: Team | undefined; yl: number; line: ReactNode; onFoe: () => void; onClose: () => void }) {
   const bg = me?.c ?? "#333333";
   const fg = them?.c ?? "#333333";
   return (
-    <div className="border-b border-border bg-background px-2 pb-1.5 pt-[calc(0.4rem+var(--safe-top,0px))]">
-      <div className="flex h-11 items-stretch overflow-hidden rounded-xl border border-border">
-        <div className="flex w-14 shrink-0 items-center justify-center font-display text-lg leading-none" style={{ background: bg, color: readableOn(bg) }}>
+    <div className="px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
+      <div className={`flex h-9 items-stretch overflow-hidden rounded-xl ${GLASS}`}>
+        <div className="flex w-12 shrink-0 items-center justify-center font-display text-base leading-none" style={{ background: bg, color: readableOn(bg) }}>
           {me?.ab}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col items-center justify-center bg-surface-2 leading-none">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 leading-none">
           <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Practice</span>
-          <span className="mt-0.5 font-display text-lg">{spotWord(yl)}</span>
+          <span className="font-display text-base">{spotWord(yl)}</span>
         </div>
-        <button type="button" onClick={onFoe} className="flex w-20 shrink-0 flex-col items-center justify-center leading-none" style={{ background: fg, color: readableOn(fg) }}>
-          <span className="text-[9px] font-bold uppercase tracking-wider opacity-80">vs · change</span>
-          <span className="mt-0.5 font-display text-lg">{them?.ab}</span>
+        <button type="button" onClick={onFoe} className="flex w-[72px] shrink-0 items-center justify-center gap-1 leading-none" style={{ background: fg, color: readableOn(fg) }}>
+          <span className="text-[9px] font-bold uppercase opacity-80">vs</span>
+          <span className="font-display text-base">{them?.ab}</span>
         </button>
-        <button type="button" onClick={onClose} aria-label="Close" className="flex w-10 shrink-0 items-center justify-center border-l border-border bg-surface text-muted-foreground">
+        <button type="button" onClick={onClose} aria-label="Close" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-1.5 flex h-7 items-center justify-center text-xs font-semibold tabular-nums text-muted-foreground">{line}</div>
+      <div className="mt-1 flex">
+        <span className={`rounded-md px-2 py-1 text-[11px] font-semibold leading-none tabular-nums ${GLASS}`}>{line}</span>
+      </div>
     </div>
   );
 }

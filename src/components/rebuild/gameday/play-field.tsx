@@ -39,9 +39,9 @@ export function PlayField({
   onPhase,
   onResult,
   onPick,
+  bug,
   top,
   panel,
-  panelH,
 }: {
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
@@ -54,12 +54,13 @@ export function PlayField({
   onPick?: ((slot: Slot, name: string) => void) | undefined;
   /** Drawn over the top of the field (snap hint, result banner). */
   top?: ReactNode;
-  /** Shown under the field before the snap and after the play. */
+  /** The score bug: floats over the top of the field. */
+  bug?: ReactNode;
+  /** Floats over the bottom of the field before the snap and after the play (call sheet, next-play button). */
   panel: ReactNode;
-  /** Height of the area under the field (the same in every phase, so the field never resizes mid-play). */
-  panelH: number;
 }) {
   const wrap = useRef<HTMLDivElement | null>(null);
+  const deck = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const view = useRef<View>({ w: 390, h: 600, s: 9, camY: 0, anchor: 0.7 });
   const simRef = useRef<PlaySim | null>(sim);
@@ -180,6 +181,11 @@ export function PlayField({
       }
       // Camera: the line before the throw, then the ball.
       const focus = s.phase === "air" ? s.ball.y - 6 : s.phase === "run" || s.phase === "done" ? s.ball.y - 5 : Math.min(0, s.qb.y + 7);
+      // The field fills the screen and the HUD floats on it, so the line of scrimmage is kept clear of whatever is
+      // open at the bottom (the call sheet before the snap, the controls during the play).
+      const cover = deck.current?.offsetHeight ?? 0;
+      const wantAnchor = s.phase === "pre" || s.phase === "motion" ? Math.max(0.4, Math.min(0.76, (v.h - cover - 8.5 * v.s) / v.h)) : 0.76;
+      v.anchor += (wantAnchor - v.anchor) * Math.min(1, dt * 7);
       const maxCam = 110 - s.o.los - (v.h * v.anchor) / v.s;
       const want = Math.max(-6, Math.min(maxCam, focus));
       v.camY += (want - v.camY) * Math.min(1, dt * 5);
@@ -308,10 +314,11 @@ export function PlayField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  const glass = "border border-white/15 bg-background/55 backdrop-blur-md";
   const pad = (
     <div
-      className="relative h-[124px] w-[124px] shrink-0 rounded-full border-2 border-border bg-surface"
-      style={{ touchAction: "none", boxShadow: "inset 0 0 22px rgba(0,0,0,0.45)" }}
+      className={`pointer-events-auto relative h-[118px] w-[118px] shrink-0 rounded-full ${glass}`}
+      style={{ touchAction: "none" }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         padMove(e);
@@ -319,69 +326,62 @@ export function PlayField({
       onPointerMove={(e) => (e.buttons || e.pointerType === "touch") && padMove(e)}
       onPointerUp={padUp}
       onPointerCancel={padUp}
-      aria-label="Move"
+      aria-label={phase === "run" ? "Run" : "Move"}
     >
-      <div className="pointer-events-none absolute inset-3 rounded-full border border-border/60" />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 h-14 w-14 rounded-full bg-primary shadow-lg" style={{ transform: `translate(calc(-50% + ${stick[0] * 32}px), calc(-50% + ${stick[1] * 32}px))` }} />
+      <div className="pointer-events-none absolute inset-3 rounded-full border border-white/10" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-primary/90 shadow-lg" style={{ transform: `translate(calc(-50% + ${stick[0] * 30}px), calc(-50% + ${stick[1] * 30}px))` }} />
     </div>
   );
-  const round = "flex items-center justify-center rounded-full font-display leading-none active:scale-95";
+  const round = "pointer-events-auto flex items-center justify-center rounded-full font-display leading-none active:scale-95";
 
   return (
-    <>
-      <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden">
-        <canvas ref={canvas} className="block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
+    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden">
+      <canvas ref={canvas} className="block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
+      {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col">
+        {bug}
         {top}
       </div>
-      <div className="select-none border-t border-border bg-background px-3 pb-[calc(0.6rem+var(--safe-bottom,0px))] pt-2" style={{ touchAction: "none" }}>
+      <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none" }}>
         {phase === "live" ? (
-          <div className="flex items-center justify-between gap-3" style={{ height: panelH }}>
-            <div className="flex flex-col items-center gap-1.5">
-              {pad}
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Move</span>
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
-              <span className="text-center text-[11px] leading-4 text-muted-foreground">Pull back on the field, let go to throw</span>
-              <div className="flex items-end gap-3">
-                <button type="button" onClick={() => simRef.current?.throwAway()} className={`${round} h-16 w-16 border-2 border-border bg-surface text-xs text-muted-foreground`}>
-                  THROW
-                  <br />
-                  AWAY
-                </button>
-                <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[92px] w-[92px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : "border-2 border-primary bg-surface"}`}>
-                  <span className="text-xl">{isBullet ? "BULLET" : "LOB"}</span>
-                  <span className="mt-1 font-sans text-[9px] font-bold uppercase tracking-wider opacity-70">tap to switch</span>
-                </button>
-              </div>
+          <div className="flex items-end justify-between">
+            {pad}
+            <div className="flex items-end gap-2.5">
+              <button type="button" onClick={() => simRef.current?.throwAway()} className={`${round} ${glass} h-14 w-14 text-[10px] text-foreground/80`}>
+                THROW
+                <br />
+                AWAY
+              </button>
+              <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[84px] w-[84px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : `${glass} border-2 border-primary/80`}`}>
+                <span className="text-lg">{isBullet ? "BULLET" : "LOB"}</span>
+                <span className="mt-1 font-sans text-[8px] font-bold uppercase tracking-wider opacity-70">tap to switch</span>
+              </button>
             </div>
           </div>
         ) : phase === "run" ? (
-          <div className="flex items-center justify-between gap-3" style={{ height: panelH }}>
-            <div className="flex flex-col items-center gap-1.5">
-              {pad}
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Run</span>
-            </div>
-            <div className="grid grid-cols-3 grid-rows-3 place-items-center" style={{ width: 196, height: Math.min(panelH, 172) }}>
-              <button type="button" onClick={() => simRef.current?.truck()} className={`${round} col-start-2 row-start-1 h-14 w-14 border-2 border-border bg-surface text-xs`}>
+          <div className="flex items-end justify-between">
+            {pad}
+            <div className="grid grid-cols-3 grid-rows-3 place-items-center" style={{ width: 178, height: 156 }}>
+              <button type="button" onClick={() => simRef.current?.truck()} className={`${round} ${glass} col-start-2 row-start-1 h-[50px] w-[50px] text-[10px]`}>
                 TRUCK
               </button>
-              <button type="button" onClick={() => simRef.current?.juke(-1)} className={`${round} col-start-1 row-start-2 h-16 w-16 bg-primary text-primary-foreground`} aria-label="Juke left">
+              <button type="button" onClick={() => simRef.current?.juke(-1)} className={`${round} col-start-1 row-start-2 h-[58px] w-[58px] bg-primary/90 text-primary-foreground`} aria-label="Juke left">
                 <ChevronLeft className="h-4 w-4" />
-                <span className="text-sm">JUKE</span>
+                <span className="text-xs">JUKE</span>
               </button>
-              <button type="button" onClick={() => simRef.current?.juke(1)} className={`${round} col-start-3 row-start-2 h-16 w-16 bg-primary text-primary-foreground`} aria-label="Juke right">
-                <span className="text-sm">JUKE</span>
+              <button type="button" onClick={() => simRef.current?.juke(1)} className={`${round} col-start-3 row-start-2 h-[58px] w-[58px] bg-primary/90 text-primary-foreground`} aria-label="Juke right">
+                <span className="text-xs">JUKE</span>
                 <ChevronRight className="h-4 w-4" />
               </button>
-              <button type="button" onClick={() => simRef.current?.dive()} className={`${round} col-start-2 row-start-3 h-14 w-14 border-2 border-border bg-surface text-xs`}>
+              <button type="button" onClick={() => simRef.current?.dive()} className={`${round} ${glass} col-start-2 row-start-3 h-[50px] w-[50px] text-[10px]`}>
                 {simRef.current?.scramble ? "SLIDE" : "DIVE"}
               </button>
             </div>
           </div>
         ) : (
-          <div style={{ height: panelH }}>{panel}</div>
+          <div className="pointer-events-auto">{panel}</div>
         )}
       </div>
-    </>
+    </div>
   );
 }
