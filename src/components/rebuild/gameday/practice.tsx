@@ -14,7 +14,7 @@ import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { JumpSettings, useJumpPrefs } from "./prefs";
+import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
 import { PracticeBar } from "./hud";
 import { CycleButton, DefenseSheet, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 import { pickOffPlay } from "@/lib/rebuild/play/ai";
@@ -142,6 +142,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         onPhase={setPhase}
         onResult={finish}
         tap={prefs.tap}
+        sound={prefs.sound}
+        buzz={prefs.buzz}
         bug={
           <PracticeBar
             me={me}
@@ -160,7 +162,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         onPick={onD || play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
           settings ? (
-            <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} />
+            <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, side)} />
           ) : phase === "pre" && onD ? (
             <div className="mt-2 flex flex-col items-center gap-1">
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">You're on defense</span>

@@ -9,6 +9,7 @@ import type { AttrKey, Player } from "../types";
 import { pickOffPlay } from "./ai";
 import { ALL_PLAYS, CATS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
 import { botStep, isRunDrag, PlaySim, replayDown, runBot, slingshot, type PlayResult } from "./sim";
+import { ABILITY, abilityOf, STAR_OVR } from "./stars";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
 
@@ -377,6 +378,43 @@ describe("Jump In: one down of passing", () => {
     };
     expect(burn(97)).toBeGreaterThan(burn(75) + 1);
   }, 90_000);
+
+  it("signature abilities: only 90+ players, picked from ratings, and they show up in the play", () => {
+    const all = save.players.filter((p) => p.t >= 0);
+    for (const p of all) {
+      const ab = abilityOf(p);
+      if (p.ovr < STAR_OVR || p.p === "K" || p.p === "P") expect(ab).toBeNull();
+      else expect(ABILITY[ab!].name.length).toBeGreaterThan(2);
+    }
+    // Several different abilities exist among the league's receivers and quarterbacks.
+    const kinds = (pos: string) => new Set(all.filter((p) => p.p === pos).map(abilityOf).filter(Boolean)).size;
+    expect(kinds("WR")).toBeGreaterThanOrEqual(3);
+    expect(kinds("QB")).toBeGreaterThanOrEqual(2);
+    // Same ratings, star or not: a star pass rush gets home more often, a star line holds up longer.
+    const star = (l: Lineup, pick: (l: Lineup) => (Player | undefined)[], ovr: number): Lineup => {
+      const ids = new Set(pick(l).map((p) => p?.id));
+      const fix = (p: Player | undefined) => (p && ids.has(p.id) ? { ...p, ovr } : p);
+      const arr = (ps: Player[]) => ps.map((p) => fix(p) as Player);
+      return { ...l, QB: fix(l.QB) as Player, RB: arr(l.RB), WR: arr(l.WR), TE: arr(l.TE), OT: arr(l.OT), IOL: arr(l.IOL), EDGE: arr(l.EDGE), IDL: arr(l.IDL), LB: arr(l.LB), CB: arr(l.CB), S: arr(l.S) };
+    };
+    const sacks = (dl: number, ol: number) => {
+      let n = 0;
+      let starred = 0;
+      for (let k = 0; k < 64; k++) {
+        const sim = new PlaySim({ off: star(L(k % 32), (x) => [...x.OT, ...x.IOL], ol), def: star(L((k + 7) % 32), (x) => [...x.EDGE, ...x.IDL], dl), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(300 + k) });
+        sim.snap();
+        for (let i = 0; i < 200 && !sim.result; i++) sim.step();
+        if (sim.result?.kind === "sack") n++;
+        if (sim.events.some((e) => e.startsWith("star:"))) starred++;
+      }
+      return { n, starred };
+    };
+    const plain = sacks(80, 80);
+    expect(plain.starred).toBe(0);
+    expect(sacks(95, 80).n).toBeGreaterThan(plain.n + 3);
+    expect(sacks(95, 80).starred).toBeGreaterThan(5);
+    expect(sacks(80, 95).n).toBeLessThan(plain.n - 3);
+  });
 
   it("a person on defense: controls anyone but the down linemen, moves him, switches to the man nearest the ball", () => {
     const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(5), ease: 4 });

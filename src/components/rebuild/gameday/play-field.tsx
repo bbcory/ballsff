@@ -17,6 +17,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
+import { haptic } from "@/lib/haptics";
+import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import type { TapThrow } from "./prefs";
@@ -33,6 +35,28 @@ type Touch =
 /** Pixels of pull for a full-power throw. */
 const FULL_PULL = 150;
 
+/** Sound and vibration for one moment of a down. Good and bad depend on which side you're on. */
+function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
+  const b = (k: Parameters<typeof haptic>[0]) => buzz && haptic(k);
+  const r = s.result;
+  const offGood = e === "td" || ((e === "pass" || e === "run") && (r?.yards ?? 0) >= 15);
+  const offBad = e === "int" || e === "sack";
+  if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
+  else if (e.startsWith("throw:")) (sfx.throw(e !== "throw:bullet"), b("light"));
+  else if (e === "catch") (sfx.catch(), b("medium"));
+  else if (e === "juke" || e === "dive" || e === "lunge") (sfx.juke(), b("light"));
+  else if (e === "ankles" || e === "handoff") sfx.tick();
+  else if (e === "truck" || e === "broken") (sfx.bigHit(), b("medium"));
+  else if (e.startsWith("star:")) (sfx.star(), b("success"));
+  if (e === "pass" || e === "run" || e === "sack") (e === "sack" ? sfx.bigHit() : sfx.hit(), b(e === "sack" ? "warning" : "medium"));
+  if (e === "td" || e === "int" || e === "pass" || e === "run" || e === "sack" || e === "inc" || e === "away") {
+    sfx.whistle();
+    if (onD ? offBad : offGood) (sfx.cheer(e === "td" || e === "int"), b("success"));
+    else if (onD ? offGood : offBad) (sfx.groan(), b("warning"));
+    crowdBed(false);
+  }
+}
+
 export function PlayField({
   sim,
   kit,
@@ -43,6 +67,8 @@ export function PlayField({
   tap = "screens",
   side = "o",
   ready = false,
+  sound = true,
+  buzz = true,
   bug,
   top,
   panel,
@@ -61,6 +87,9 @@ export function PlayField({
   /** Which side the person is on. On defense the computer runs the offense and snaps once `ready` is true. */
   side?: "o" | "d" | undefined;
   ready?: boolean | undefined;
+  /** Sound and vibration (from the Controls card). */
+  sound?: boolean | undefined;
+  buzz?: boolean | undefined;
   /** Tap a receiver to throw: never, only at or behind the line, or always. */
   tap?: TapThrow | undefined;
   /** The score bug: floats over the top of the field. */
@@ -79,8 +108,11 @@ export function PlayField({
   const bits = useRef(new Fx());
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz };
+  useEffect(() => setGameSound(sound), [sound]);
+  // Leaving the field stops the crowd.
+  useEffect(() => () => crowdBed(false), []);
   const readyFor = useRef(0);
   const [phase, setPhaseState] = useState<FieldPhase>("pre");
   const [isBullet, setIsBullet] = useState(false);
@@ -187,6 +219,7 @@ export function PlayField({
         if (e === "td") fx.current.shake = 5;
         if (e === "td" || e === "int" || (e === "catch" && (s.ball.y > 18 || s.o.los + s.ball.y >= 100))) fx.current.slow = 0.45;
         bits.current.on(e, s, kit);
+        react(e, s, onD, cb.current.buzz);
       }
       bits.current.step(dt, s);
       fx.current.shake *= 0.86;
@@ -387,7 +420,7 @@ export function PlayField({
   const round = "pointer-events-auto flex items-center justify-center rounded-full font-display leading-none active:scale-95";
 
   return (
-    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden">
+    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" onPointerDownCapture={unlockGameSound}>
       <canvas ref={canvas} className="block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col">

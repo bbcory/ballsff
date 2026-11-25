@@ -22,7 +22,7 @@ import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/li
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { JumpSettings, useJumpPrefs } from "./prefs";
+import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
 import { ScoreBug } from "./hud";
 import { CycleButton, DefenseSheet, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 import { bannerTone, headlineOf } from "./practice";
@@ -236,11 +236,13 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
         onPhase={setPhase}
         onResult={onResult}
         tap={prefs.tap}
+        sound={prefs.sound}
+        buzz={prefs.buzz}
         bug={header}
         onPick={after || onDefense || play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
           settings ? (
-            <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} />
+            <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, (onDefense ? "d" : "o"))} />
           ) : after ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               {r && <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r, after.def)}`}>{headlineOf(r)}</span>}

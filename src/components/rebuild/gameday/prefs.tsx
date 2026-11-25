@@ -3,19 +3,25 @@
  * about your thumbs, not your franchise).
  */
 import { useCallback, useState } from "react";
+import type { PlaySim } from "@/lib/rebuild/play/sim";
+import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
 
 /** Tap a receiver to throw to him: never, only when he's at or behind the line (screens, swings, flats), or always. */
 export type TapThrow = "off" | "screens" | "on";
 export interface JumpPrefs {
   tap: TapThrow;
+  /** Game sounds (they still follow the phone's silent switch). */
+  sound: boolean;
+  /** Buzz on hits, catches and scores (phones that support it). */
+  buzz: boolean;
 }
 const KEY = "bb-jumpin-prefs";
-const DEFAULTS: JumpPrefs = { tap: "screens" };
+const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true };
 
 function read(): JumpPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<JumpPrefs>;
-    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap };
+    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false };
   } catch {
     return DEFAULTS;
   }
@@ -44,8 +50,24 @@ const TAP_OPTIONS: { v: TapThrow; label: string; note: string }[] = [
 ];
 
 /** The settings card that floats over the field. */
-export function JumpSettings({ prefs, update, onClose }: { prefs: JumpPrefs; update: (next: Partial<JumpPrefs>) => void; onClose: () => void }) {
+/** A star on the field: last name, whose side, and his ability. */
+export interface StarLine {
+  id: string;
+  name: string;
+  mine: boolean;
+  ab: Ability;
+}
+
+export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: JumpPrefs; update: (next: Partial<JumpPrefs>) => void; onClose: () => void; stars?: StarLine[] }) {
   const cur = TAP_OPTIONS.find((o) => o.v === prefs.tap) ?? TAP_OPTIONS[1];
+  const [star, setStar] = useState<string | null>(null);
+  const shown = stars.find((x) => x.id === star) ?? stars[0];
+  const toggle = (label: string, value: boolean, set: (v: boolean) => void) => (
+    <button type="button" onClick={() => set(!value)} className="flex h-10 items-center justify-between rounded-xl border border-border bg-surface px-3 text-sm font-semibold">
+      {label}
+      <span className={`rounded-full px-2 py-0.5 text-[11px] ${value ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}>{value ? "On" : "Off"}</span>
+    </button>
+  );
   return (
     <div className="pointer-events-auto mx-2 mt-2 rounded-2xl border border-white/15 bg-background/92 p-3 backdrop-blur-md">
       <div className="flex items-center justify-between">
@@ -63,6 +85,43 @@ export function JumpSettings({ prefs, update, onClose }: { prefs: JumpPrefs; upd
         ))}
       </div>
       <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{cur?.note}</p>
+      <div className="mt-2 grid grid-cols-2 gap-1.5">
+        {toggle("Sound", prefs.sound, (v) => update({ sound: v }))}
+        {toggle("Vibration", prefs.buzz, (v) => update({ buzz: v }))}
+      </div>
+      {shown && (
+        <>
+          <div className="mt-2 text-xs font-semibold text-muted-foreground">Stars on the field (90+)</div>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {stars.slice(0, 12).map((x) => (
+              <button key={x.id} type="button" onClick={() => setStar(x.id)} className={`rounded-full px-2 py-1 text-[11px] font-semibold ${x.id === shown.id ? "bg-primary text-primary-foreground" : x.mine ? "bg-secondary" : "border border-border text-muted-foreground"}`}>
+                {x.name}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              {shown.name} · {ABILITY[shown.ab].name}.
+            </span>{" "}
+            {ABILITY[shown.ab].note}
+          </p>
+        </>
+      )}
     </div>
   );
+}
+
+const lastOf = (n: string) => {
+  const parts = n.split(" ");
+  const tail = parts[parts.length - 1] ?? n;
+  return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] as string) : tail;
+};
+
+/** The stars in this down, yours first. `mySide` is the side you're playing. */
+export function starsIn(sim: PlaySim | null | undefined, mySide: "o" | "d"): StarLine[] {
+  if (!sim) return [];
+  return sim.ents
+    .filter((e) => e.ab)
+    .map((e) => ({ id: e.id, name: lastOf(e.p.n), mine: e.side === mySide, ab: e.ab as Ability }))
+    .sort((a, b) => Number(b.mine) - Number(a.mine));
 }

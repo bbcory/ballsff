@@ -2492,3 +2492,13 @@ Cory: "continue onto next phase now"; defense has to be fair and fun because onl
 - Practice has a "You play: Offense / Defense" button so defense can be tried without a game.
 - Still admin-only. Balance numbers are in src/lib/AGENTS.md.
 
+## Rebuild — Jump In step 6: stars, effects, sound, vibration (Nov 25, 2026)
+Cory: "do phase 6 and then group the questions for 5 and 6 together".
+- Every player rated 90 or better (not kickers) has one signature ability, picked from his own ratings. Quarterbacks: Cannon, Dime or Escape artist. Backs: Ankle breaker or Bulldozer. Receivers: Burner, Jump ball, After the catch or Route artist. Tight ends: Jump ball or After the catch. Linemen: Anchor. Pass rushers: Game wrecker. Linebackers: Enforcer. Corners: Lockdown. Safeties: Ball hawk.
+- Each ability is a small edge in one spot. It works the same for the computer and for both teams, so the other team's stars hurt you too.
+- On the field: stars have a gold ring at their feet and a gold "★ Name" tag. When an ability shows up in a play, "★ BURNER" (or whichever) pops over the player with gold sparks and a chime.
+- Gear button → Controls now also has Sound On/Off, Vibration On/Off, and "Stars on the field": tap a name to see what his ability does.
+- Sound (made in code, no audio files): snap, throw, catch, juke, hits, whistle, crowd cheer for your big plays, groan for the bad ones, a quiet crowd under the play. Follows the phone's silent switch.
+- Vibration: light on snap/throw/juke, stronger on catches and hits, a pattern on scores, sacks and picks. Works in the app and on Android browsers; iPhone Safari doesn't allow it.
+- Not checked by ear: the sounds were built and run without errors in the preview, but the preview has no speakers.
+

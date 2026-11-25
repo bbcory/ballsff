@@ -4,6 +4,7 @@
  * tokens); jerseys use the two teams' own colors.
  */
 import { FIELD_W, ZONES } from "@/lib/rebuild/play/design";
+import { ABILITY } from "@/lib/rebuild/play/stars";
 import type { Ent, PlaySim, Ring } from "@/lib/rebuild/play/sim";
 
 export interface View {
@@ -348,6 +349,8 @@ interface Bit {
  */
 export class Fx {
   bits: Bit[] = [];
+  /** Words that float up from a player (a star's ability showing up). */
+  tags: { id: string; text: string; life: number }[] = [];
   trail: [number, number, number][] = [];
   private n = 0;
   /** A cheap repeating sequence (looks random; no need for real randomness in effects). */
@@ -370,7 +373,14 @@ export class Fx {
   on(event: string, sim: PlaySim, kit: Kit) {
     const b = sim.ball;
     const turf = ["#3f9a55", "#2a6a39", "#8a6a3a"];
-    if (event === "catch") this.ring(b.x, b.y, "#ffffff");
+    if (event.startsWith("star:")) {
+      const e = sim.byId.get(event.slice(5));
+      if (e?.ab) {
+        this.ring(e.x, e.y, "#ffd21f", 0.7);
+        this.burst("spark", e.x, e.y, 12, ["#ffd21f", "#fff3b0"], 7, 0.5, 0.15);
+        this.tags.push({ id: e.id, text: ABILITY[e.ab].name.toUpperCase(), life: 1.5 });
+      }
+    } else if (event === "catch") this.ring(b.x, b.y, "#ffffff");
     else if (event === "juke" || event === "ankles") this.burst("turf", b.x, b.y, 7, turf, 5, 0.4);
     else if (event === "truck" || event === "broken") this.burst("spark", b.x, b.y, 10, ["#ffffff", "#ffe27a"], 8, 0.35, 0.16);
     else if (event === "dive") this.burst("turf", b.x, b.y, 10, turf, 6, 0.5);
@@ -391,6 +401,8 @@ export class Fx {
       p.vy = p.vy * 0.9 - (p.kind === "confetti" ? 2.2 * dt : 0);
     }
     this.bits = this.bits.filter((p) => p.life > 0);
+    for (const t of this.tags) t.life -= dt;
+    this.tags = this.tags.filter((t) => t.life > 0);
     if (sim.ball.air) {
       this.trail.push([sim.ball.x, sim.ball.y, sim.ball.z]);
       if (this.trail.length > 14) this.trail.shift();
@@ -667,7 +679,7 @@ function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: n
   c.restore();
 }
 
-function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, bg = "rgba(8,14,10,0.72)") {
+function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, bg = "rgba(8,14,10,0.72)", ink = "#fff") {
   c.font = `700 ${size}px system-ui, sans-serif`;
   c.textAlign = "center";
   c.textBaseline = "middle";
@@ -676,9 +688,12 @@ function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, 
   c.beginPath();
   c.roundRect(x - w / 2, y - size * 0.75, w, size * 1.5, 4);
   c.fill();
-  c.fillStyle = "#fff";
+  c.fillStyle = ink;
   c.fillText(text, x, y + 0.5);
 }
+const GOLD = "#ffd21f";
+/** A name tag; stars get a gold star and gold letters. */
+const nameTag = (c: CanvasRenderingContext2D, e: { p: { n: string }; ab: unknown }, x: number, y: number, size: number, bg?: string) => label(c, e.ab ? `★ ${last(e.p.n)}` : last(e.p.n), x, y, size, bg, e.ab ? GOLD : "#fff");
 
 const last = (n: string) => {
   const parts = n.split(" ");
@@ -759,6 +774,18 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.fillStyle = "rgba(255,255,255,0.14)";
     c.fill();
   }
+  // Stars (90+): a thin gold ring at their feet, so you always know where the difference-makers are.
+  if (sim.phase !== "done") {
+    c.strokeStyle = "rgba(255,210,31,0.75)";
+    c.lineWidth = 1.6;
+    for (const e of order) {
+      if (!e.ab) continue;
+      const [sx, sy] = toScreen(v, e.x, e.y);
+      c.beginPath();
+      c.ellipse(sx, sy + v.s * 0.3, v.s * 1.3, v.s * 1.0, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
   const party = !!sim.result?.td;
   for (const e of order) figure(c, v, e, kit, o.clock, sim.ball.held === e.id && !sim.ball.air, party && e.side === "o");
 
@@ -768,9 +795,9 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     const isT = sim.targets.includes(e);
     if (onD) {
       // Your side's names before the snap (the players you can take over), nobody's during the play.
-      if (sim.phase === "pre" && e.side === "d" && !e.role.startsWith("DL")) label(c, last(e.p.n), px, py - v.s * 1.9, 10);
-    } else if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) label(c, last(e.p.n), px + (e.role === "RB" ? v.s * 2.6 : 0), py + (e.role === "RB" ? 0 : v.s * 1.9), 10);
-    else if (isT && sim.phase === "live") label(c, last(e.p.n), px, py + v.s * 2.05, 9, "rgba(8,14,10,0.55)");
+      if (sim.phase === "pre" && e.side === "d" && !e.role.startsWith("DL")) nameTag(c, e, px, py - v.s * 1.9, 10);
+    } else if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) nameTag(c, e, px + (e.role === "RB" ? v.s * 2.6 : 0), py + (e.role === "RB" ? 0 : v.s * 1.9), 10);
+    else if (isT && sim.phase === "live") nameTag(c, e, px, py + v.s * 2.05, 9, "rgba(8,14,10,0.55)");
   }
 
   // Slingshot: the pull, the flight path and where it comes down.
@@ -817,6 +844,14 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   }
 
   o.fx?.draw(c, v);
+  for (const t of o.fx?.tags ?? []) {
+    const e = sim.byId.get(t.id);
+    if (!e) continue;
+    const [tx, ty] = toScreen(v, e.x, e.y);
+    c.globalAlpha = Math.min(1, t.life * 2.5);
+    label(c, `★ ${t.text}`, clampN(tx, 60, v.w - 60), ty - v.s * (2.4 + (1.5 - t.life) * 1.4), 12, "rgba(20,16,4,0.88)", GOLD);
+    c.globalAlpha = 1;
+  }
   // The ball in the air: a fading trail, its shadow on the ground, the ball above it, bigger the higher it is.
   if (air) {
     const tr = o.fx?.trail ?? [];
@@ -884,4 +919,8 @@ export function kitFor(off: { c: string; c2: string; nick?: string } | undefined
 export function kitForDefense(mine: { c: string; c2: string; nick: string } | undefined, theirs: { c: string; c2: string; nick: string } | undefined, home?: { c: string; ab: string } | undefined): Kit {
   const k = kitFor(mine, theirs, home);
   return { ...k, ez: mine?.c ?? k.ez, ezName: mine?.nick ?? "", own: { c: theirs?.c ?? "#7a1f1f", name: theirs?.nick ?? "" }, swap: true };
+}
+
+function clampN(x: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(hi, x));
 }
