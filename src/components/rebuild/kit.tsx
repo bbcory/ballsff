@@ -1,0 +1,137 @@
+/**
+ * Rebuild — shared pieces: the section shell, overall badges, team marks and
+ * player faces. Team colors come from the league data (they are data, not theme).
+ */
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Lock } from "lucide-react";
+import { AppTopBar } from "@/components/app-top-bar";
+import { useAuth } from "@/lib/auth";
+import { smartBack } from "@/lib/nav-history";
+import type { Player, Team } from "@/lib/rebuild/types";
+
+export function RebuildShell({ title, subtitle, back = true, children, bottom }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode }) {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const { isSiteAdmin, ready, user, profile } = useAuth();
+  // Roles arrive together with the profile; wait for it before deciding.
+  const loading = !ready || (user != null && profile == null);
+  const goBack = () => smartBack(router, () => void navigate({ to: "/rebuild" }));
+  return (
+    <div className="rebuild flex min-h-[100dvh] flex-col">
+      <div className="sticky top-0 z-40">
+        <AppTopBar title={title} subtitle={subtitle} onBack={back ? goBack : undefined} settingsTo="/live/settings" />
+      </div>
+      <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(5rem+var(--safe-bottom,0px))] pt-3 desk:max-w-4xl">
+        {loading ? <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div> : isSiteAdmin ? children : <TestingOnly />}
+      </main>
+      {isSiteAdmin && bottom}
+    </div>
+  );
+}
+
+function TestingOnly() {
+  return (
+    <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-surface p-6 text-center">
+      <Lock className="mx-auto h-6 w-6 text-muted-foreground" />
+      <div className="mt-3 font-display text-xl">Rebuild is coming</div>
+      <p className="mt-2 text-sm text-muted-foreground">A full NFL front-office sim: trade, sign, draft and build a team season after season. It's being tested now.</p>
+      <Link to="/start" className="mt-4 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+        Back to the app
+      </Link>
+    </div>
+  );
+}
+
+/** Overall in a rounded badge, colored by tier. */
+export function Ovr({ v, size = "md", className = "" }: { v: number; size?: "sm" | "md" | "lg"; className?: string }) {
+  const tone = v >= 90 ? "bg-primary text-primary-foreground" : v >= 82 ? "bg-success text-success-foreground" : v >= 74 ? "bg-secondary text-secondary-foreground" : "bg-muted text-muted-foreground";
+  const dims = size === "lg" ? "h-12 min-w-12 text-2xl rounded-xl" : size === "sm" ? "h-6 min-w-7 text-xs rounded-md" : "h-8 min-w-9 text-base rounded-lg";
+  return <span className={`inline-flex items-center justify-center px-1 font-display tabular-nums leading-none ${tone} ${dims} ${className}`}>{v}</span>;
+}
+
+/** Team abbreviation on its primary color. */
+export function TeamMark({ team, size = 32, className = "" }: { team: Team | undefined; size?: number; className?: string }) {
+  if (!team) return null;
+  const style: CSSProperties = { width: size, height: size, background: team.c, color: readableOn(team.c), fontSize: size * (team.ab.length > 2 ? 0.32 : 0.38), boxShadow: `inset 0 -3px 0 ${team.c2}` };
+  return (
+    <span className={`inline-flex shrink-0 items-center justify-center rounded-lg font-display leading-none ${className}`} style={style}>
+      {team.ab}
+    </span>
+  );
+}
+
+/** Black or white text, whichever reads on a team color. */
+export function readableOn(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return "#ffffff";
+  const n = parseInt(m[1] as string, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#111111" : "#ffffff";
+}
+
+export function faceSrc(p: Player): string {
+  if (p.h) return p.h;
+  if (p.e) return `https://a.espncdn.com/i/headshots/nfl/players/full/${p.e}.png`;
+  return "";
+}
+
+/** Headshot when one exists, otherwise the jersey number on the team's color. */
+export function Face({ p, team, size = 40, className = "" }: { p: Player; team?: Team | undefined; size?: number; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  const src = faceSrc(p);
+  const bg = team?.c ?? "#333333";
+  const style: CSSProperties = { width: size, height: size, background: `linear-gradient(160deg, ${bg}, ${team?.c2 ?? "#111111"})` };
+  if (src && !broken)
+    return (
+      <span className={`relative inline-flex shrink-0 items-end justify-center overflow-hidden rounded-xl ${className}`} style={style}>
+        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="h-[115%] w-auto max-w-none object-cover object-top" />
+      </span>
+    );
+  return (
+    <span className={`inline-flex shrink-0 items-center justify-center rounded-xl font-display leading-none ${className}`} style={{ ...style, color: readableOn(bg), fontSize: size * 0.42 }}>
+      {p.j ? `#${p.j}` : p.p}
+    </span>
+  );
+}
+
+export function Segmented<T extends string>({ value, options, onChange, className = "" }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
+  return (
+    <div className={`flex gap-1 rounded-xl border border-border bg-surface p-1 ${className}`}>
+      {options.map((o) => (
+        <button
+          key={o.v}
+          type="button"
+          onClick={() => onChange(o.v)}
+          className={`h-9 flex-1 rounded-lg px-2 text-sm font-semibold transition-colors ${value === o.v ? "bg-primary text-primary-foreground" : "text-muted-foreground active:bg-surface-2"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Panel({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`rounded-2xl border border-border bg-surface p-3 ${className}`}>
+      {(title || action) && (
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="font-display text-base tracking-wide">{title}</h2>
+          {action}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export const recordText = (w: number, l: number, t: number) => (t ? `${w}-${l}-${t}` : `${w}-${l}`);
+
+/** Last name without Jr./III ("Marvin Harrison Jr." → "Harrison"). */
+export function lastName(n: string): string {
+  const parts = n.trim().split(/\s+/).filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w));
+  return parts.length > 1 ? parts.slice(1).join(" ") : (parts[0] ?? n);
+}

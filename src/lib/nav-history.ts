@@ -13,10 +13,10 @@
  *    belong to no section: back from them returns to the screen you opened them from.
  */
 
-export type Section = "fantasy" | "scores" | "cards" | "games" | "lab" | "status" | "stubs" | "predict";
+export type Section = "fantasy" | "scores" | "cards" | "games" | "lab" | "status" | "stubs" | "predict" | "rebuild";
 
 export const SECTION_HOME: Record<Section, string> = {
-  fantasy: "/", scores: "/live", cards: "/cards", games: "/games", lab: "/lab", status: "/status", stubs: "/stubs", predict: "/predict",
+  fantasy: "/", scores: "/live", cards: "/cards", games: "/games", lab: "/lab", status: "/status", stubs: "/stubs", predict: "/predict", rebuild: "/rebuild",
 };
 
 const SECTION_PREFIX: Array<[RegExp, Section]> = [
@@ -27,6 +27,7 @@ const SECTION_PREFIX: Array<[RegExp, Section]> = [
   [/^\/status(\/|$)/, "status"],
   [/^\/stubs(\/|$)/, "stubs"],
   [/^\/predict(\/|$)/, "predict"],
+  [/^\/rebuild(\/|$)/, "rebuild"],
 ];
 /** Screens you can open from any section; they are nobody's "spot". */
 const GLOBAL = /^\/(baller|points|shop|login|unlock|start|privacy|terms|support|feedback|ask|explore|stream|wrapped|admin\/creator|settings|profile[a-z-]*|safety|whats-new|chat|friends|people|badges|trophy-room|join|leagues|open-leagues|league)(\/|$)/;

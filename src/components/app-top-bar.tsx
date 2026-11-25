@@ -3,7 +3,7 @@ import { BackButton } from "@/components/spot-link";
 import { BallerTopButton } from "@/components/baller/ask-button";
 import { useBallerOn } from "@/components/baller/use-baller-on";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, ChevronRight, House, Layers, MessageCircle, Radio, Settings2, Shield, User as UserIcon } from "lucide-react";
+import { ArrowLeft, ChevronRight, Hammer, House, Layers, MessageCircle, Radio, Settings2, Shield, User as UserIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 import { useAuth } from "@/lib/auth";
@@ -164,6 +164,11 @@ function ProfileMenu({ avatar, unseen, settingsTo }: { avatar: ReactNode; unseen
             {creator && (
               <Link to="/admin/creator" onClick={() => setOpen(false)} className={`${row} border-lab/40 text-lab`}>
                 <Radio className="h-4 w-4" /><span className="flex-1">Creator Center</span><ChevronRight className="h-4 w-4 opacity-60" />
+              </Link>
+            )}
+            {isSiteAdmin && (
+              <Link to="/rebuild" onClick={() => setOpen(false)} className={row}>
+                <Hammer className="h-4 w-4 text-primary" /><span className="flex-1">Rebuild <span className="text-xs font-normal text-muted-foreground">· testing</span></span><ChevronRight className="h-4 w-4 opacity-60" />
               </Link>
             )}
             {isSiteAdmin && (

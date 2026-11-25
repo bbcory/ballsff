@@ -1,0 +1,170 @@
+/**
+ * Rebuild (football franchise sim) — shared shapes. Pure types only.
+ *
+ * Plan: Claude doc "BB Sports — Rebuild Mode Master Plan (football franchise sim)".
+ * Phase 1 = ratings, rosters, lineup/depth chart, the play-by-play game sim and a
+ * full season (regular season + playoffs). Contracts, trades, injuries, the
+ * offseason and the draft arrive in later phases and extend these shapes.
+ */
+
+/** Positions the engine plays. Long snappers are left out (special teams are simulated as a unit). */
+export type Pos = "QB" | "RB" | "WR" | "TE" | "OT" | "IOL" | "EDGE" | "IDL" | "LB" | "CB" | "S" | "K" | "P";
+
+/** Every attribute key. A player carries only the ones his position uses (see POS_ATTRS). */
+export type AttrKey =
+  | "spd" // speed
+  | "acc" // acceleration
+  | "str" // strength
+  | "agi" // agility
+  | "awr" // awareness
+  | "ths" // short accuracy
+  | "thm" // medium accuracy
+  | "thd" // deep accuracy
+  | "thp" // arm power
+  | "tup" // throwing under pressure
+  | "tor" // throwing on the run
+  | "vis" // ball-carrier vision
+  | "elu" // elusiveness
+  | "pow" // power / breaking tackles
+  | "bsc" // ball security
+  | "cth" // catching
+  | "rte" // route running
+  | "rel" // release off the line
+  | "cit" // contested catch
+  | "yac" // after the catch
+  | "pbk" // pass blocking
+  | "rbk" // run blocking
+  | "prp" // pass rush power
+  | "prf" // pass rush finesse
+  | "rsh" // run stopping / block shedding
+  | "tak" // tackling
+  | "pur" // pursuit
+  | "man" // man coverage
+  | "zon" // zone coverage
+  | "prs" // press
+  | "bsk" // ball skills
+  | "bli" // blitzing
+  | "kpw" // kick / punt power
+  | "kac"; // kick / punt accuracy
+
+export type Attrs = Partial<Record<AttrKey, number>>;
+
+/** Where a player sits on his team. Free agents (team -1) arrive in Phase 2. */
+export type RosterStatus = "act" | "ps" | "ir";
+
+/** Development speed, Slow (0) … Superstar (4). */
+export type Dev = 0 | 1 | 2 | 3 | 4;
+
+/** Season stat line. Every field optional so lines stay small. */
+export interface StatLine {
+  gp?: number;
+  /** Passing: completions, attempts, yards, TDs, interceptions, sacks taken, sack yards lost. */
+  pc?: number;
+  pa?: number;
+  py?: number;
+  ptd?: number;
+  int?: number;
+  sk?: number;
+  sky?: number;
+  /** Rushing: carries, yards, TDs, long, fumbles lost. */
+  ra?: number;
+  ry?: number;
+  rtd?: number;
+  rl?: number;
+  fum?: number;
+  /** Receiving: targets, receptions, yards, TDs, long. */
+  tg?: number;
+  rc?: number;
+  wy?: number;
+  wtd?: number;
+  wl?: number;
+  /** Defense: tackles, tackles for loss, sacks, interceptions, passes defended, forced fumbles, defensive TDs. */
+  tk?: number;
+  tfl?: number;
+  sks?: number;
+  dint?: number;
+  pd?: number;
+  ff?: number;
+  dtd?: number;
+  /** Kicking: FG made/att, long, XP made/att. */
+  fgm?: number;
+  fga?: number;
+  fgl?: number;
+  xpm?: number;
+  xpa?: number;
+  /** Punting: punts, gross yards, inside the 20. */
+  pn?: number;
+  pny?: number;
+  pi20?: number;
+}
+
+export type StatKey = keyof StatLine;
+
+export interface Player {
+  /** Stable ID: nflverse gsis id for real players, "g-…" for generated ones (later phases). */
+  id: string;
+  /** Full name. */
+  n: string;
+  p: Pos;
+  /** Team index into the league's teams, -1 = free agent. */
+  t: number;
+  /** Jersey number ("" if unknown). */
+  j: string;
+  /** Age at the start of the save's season. */
+  age: number;
+  /** Height (inches), weight (pounds). */
+  ht: number;
+  wt: number;
+  col: string;
+  /** Seasons of NFL experience. */
+  exp: number;
+  /** Draft year, round, overall pick (0 = undrafted). */
+  dy: number;
+  dr: number;
+  dp: number;
+  /** Headshot URL and ESPN athlete id ("" when none). */
+  h: string;
+  e: string;
+  /** Overall right now (40–99). */
+  ovr: number;
+  /** True ceiling (hidden from the user outside Sandbox). */
+  pot: number;
+  dev: Dev;
+  /** Play-style label (e.g. "Field General"). */
+  arch: string;
+  a: Attrs;
+  st: RosterStatus;
+}
+
+export interface Team {
+  /** Abbreviation (nflverse: LA = Rams). */
+  ab: string;
+  /** Full name and nickname. */
+  n: string;
+  nick: string;
+  conf: "AFC" | "NFC";
+  /** Division name without the conference ("East"). */
+  div: string;
+  /** Primary and secondary colors "#rrggbb". */
+  c: string;
+  c2: string;
+}
+
+/** Depth chart: an ordered list of player IDs per position. */
+export type DepthChart = Partial<Record<Pos, string[]>>;
+
+export interface ScheduledGame {
+  id: string;
+  week: number;
+  /** Team indexes. */
+  h: number;
+  a: number;
+  /** Scores once played. */
+  hs?: number;
+  as?: number;
+  ot?: boolean;
+  /** Played for real before the save began (box score not available). */
+  real?: boolean;
+  /** Playoff round: 1 Wild Card, 2 Divisional, 3 Conference, 4 Super Bowl. */
+  po?: number;
+}

@@ -1,0 +1,296 @@
+/**
+ * Rebuild — Hub: where the season stands, what needs you, and the sim buttons.
+ */
+import { AlertTriangle, ChevronRight, FastForward, Play, SkipForward, Trophy } from "lucide-react";
+import { lineupWarnings } from "@/lib/rebuild/depth";
+import { POS_LABEL } from "@/lib/rebuild/positions";
+import {
+  depthOf,
+  divisionTables,
+  gamesInWeek,
+  isPlayed,
+  leaders,
+  nextGame,
+  playoffSeeds,
+  rosterOf,
+  ROUND_NAME,
+  SEASON_OVER,
+  simWeek,
+  standings,
+  teamOverall,
+  WILD_CARD,
+  weekLabel,
+  type RebuildSave,
+} from "@/lib/rebuild/season";
+import type { ScheduledGame } from "@/lib/rebuild/types";
+import { Face, Ovr, Panel, TeamMark, readableOn, recordText, lastName } from "./kit";
+
+export function Hub({
+  save,
+  work,
+  busy,
+  openGame,
+  openPlayer,
+  goTab,
+}: {
+  save: RebuildSave;
+  work: (label: string, fn: (s: RebuildSave) => void) => void;
+  busy: string | null;
+  openGame: (id: string) => void;
+  openPlayer: (id: string) => void;
+  goTab: (tab: "team" | "league", view?: string) => void;
+}) {
+  const me = save.team;
+  const team = save.teams[me];
+  const rows = standings(save);
+  const mine = rows[me];
+  const o = teamOverall(save, me);
+  const next = nextGame(save);
+  const myDiv = divisionTables(save).find((d) => d.conf === team?.conf && d.div === team?.div);
+  const place = (myDiv?.teams.findIndex((r) => r.t === me) ?? 0) + 1;
+  const last = [...save.schedule].filter((g) => (g.h === me || g.a === me) && isPlayed(g)).sort((a, b) => b.week - a.week)[0];
+  const warnings = lineupWarnings(depthOf(save, me), rosterOf(save, me));
+  const over = save.week >= SEASON_OVER;
+  const inPlayoffs = save.week >= WILD_CARD;
+  const eliminated = inPlayoffs && !over && !next;
+
+  const simTo = (stopAt: number, label: string) =>
+    work(label, (s) => {
+      let guard = 0;
+      while (s.week < stopAt && s.week < SEASON_OVER && guard++ < 40) simWeek(s);
+    });
+
+  return (
+    <div className="space-y-3">
+      {/* Team header */}
+      <section className="overflow-hidden rounded-2xl border border-border" style={{ background: `linear-gradient(135deg, ${team?.c ?? "#222222"} 0%, ${team?.c ?? "#222222"} 60%, ${team?.c2 ?? "#111111"} 100%)` }}>
+        <div className="flex items-center gap-3 p-4">
+          <TeamMark team={team} size={52} />
+          <div className="min-w-0 flex-1" style={{ color: readableOn(team?.c ?? "#222222") }}>
+            <div className="truncate font-display text-2xl leading-tight drop-shadow">{team?.n}</div>
+            <div className="text-sm opacity-90 drop-shadow">
+              {mine ? recordText(mine.w, mine.l, mine.ties) : "0-0"} · {ordinal(place)} in {team?.conf} {team?.div}
+            </div>
+          </div>
+          <div className="flex flex-col items-end gap-1">
+            <Ovr v={o.ovr} size="lg" />
+            <span className="text-[11px] font-semibold drop-shadow" style={{ color: readableOn(team?.c ?? "#222222") }}>
+              Off {o.off} · Def {o.def}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Season over */}
+      {over && <ChampionCard save={save} />}
+
+      {/* Next game + sim controls */}
+      {!over && (
+        <Panel title={eliminated ? "Your season is over" : next ? `${weekLabel(next.week)}${next.po ? ` · ${ROUND_NAME[next.po]}` : ""}` : weekLabel(save.week)}>
+          {next && <NextGame save={save} g={next} />}
+          {eliminated && <p className="text-sm text-muted-foreground">Out of the playoffs. Sim the rest of the postseason to see who wins it all.</p>}
+          {!next && !eliminated && <p className="text-sm text-muted-foreground">Bye week. The rest of the league plays.</p>}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <SimButton icon={Play} label={busy === "week" ? "Simming…" : next && next.week === save.week ? "Play this week" : "Sim this week"} primary disabled={!!busy} onClick={() => work("week", (s) => void simWeek(s))} />
+            {save.week < 18 ? (
+              <SimButton icon={SkipForward} label={busy === "deadline" ? "Simming…" : "Sim to Week 18"} disabled={!!busy} onClick={() => simTo(18, "deadline")} />
+            ) : (
+              <SimButton icon={SkipForward} label={busy === "playoffs" ? "Simming…" : "Sim a round"} disabled={!!busy} onClick={() => work("playoffs", (s) => void simWeek(s))} />
+            )}
+            <SimButton icon={FastForward} label={busy === "season" ? "Simming…" : "Sim to the Super Bowl"} disabled={!!busy} onClick={() => simTo(SEASON_OVER, "season")} className="col-span-2" />
+          </div>
+          {last && (
+            <button type="button" onClick={() => openGame(last.id)} className="mt-3 flex w-full items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-sm active:opacity-80">
+              <span className="text-muted-foreground">Last game</span>
+              <span className="flex-1 truncate font-semibold">{resultLine(save, last)}</span>
+              <span className="text-xs text-primary">Box score</span>
+              <ChevronRight className="h-4 w-4 text-primary" />
+            </button>
+          )}
+        </Panel>
+      )}
+
+      {/* Needs attention */}
+      {warnings.length > 0 && (
+        <Panel title="Needs your attention">
+          <div className="space-y-1.5">
+            {warnings.slice(0, 4).map((w) => (
+              <button key={`${w.pos}-${w.starter.id}`} type="button" onClick={() => goTab("team", "depth")} className="flex w-full items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-sm">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+                <span className="flex-1">
+                  {w.better.n} ({w.better.ovr}) is behind {w.starter.n} ({w.starter.ovr}) at {POS_LABEL[w.pos].toLowerCase()}
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      {/* Playoff picture */}
+      {(save.week >= 13 || inPlayoffs) && <PlayoffPicture save={save} />}
+
+      {/* Division */}
+      {myDiv && (
+        <Panel title={`${myDiv.conf} ${myDiv.div}`} action={<button type="button" onClick={() => goTab("league", "standings")} className="text-xs font-semibold text-primary">All standings</button>}>
+          <div className="space-y-1">
+            {myDiv.teams.map((r) => {
+              const t = save.teams[r.t];
+              return (
+                <div key={r.t} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${r.t === me ? "bg-surface-2 font-semibold" : ""}`}>
+                  <TeamMark team={t} size={24} />
+                  <span className="flex-1 truncate">{t?.n}</span>
+                  <span className="tabular-nums">{recordText(r.w, r.l, r.ties)}</span>
+                  <span className="w-14 text-right text-xs tabular-nums text-muted-foreground">
+                    {r.pf}-{r.pa}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+      )}
+
+      <LeadersMini save={save} openPlayer={openPlayer} more={() => goTab("league", "leaders")} />
+    </div>
+  );
+}
+
+function SimButton({ icon: Icon, label, onClick, disabled, primary, className = "" }: { icon: typeof Play; label: string; onClick: () => void; disabled?: boolean; primary?: boolean; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold disabled:opacity-60 ${primary ? "bg-primary text-primary-foreground" : "border border-border bg-surface-2"} ${className}`}
+    >
+      <Icon className="h-4 w-4" />
+      {label}
+    </button>
+  );
+}
+
+function NextGame({ save, g }: { save: RebuildSave; g: ScheduledGame }) {
+  const home = g.h === save.team;
+  const opp = save.teams[home ? g.a : g.h];
+  const rows = standings(save);
+  const r = rows[home ? g.a : g.h];
+  const mine = teamOverall(save, save.team);
+  const theirs = teamOverall(save, home ? g.a : g.h);
+  return (
+    <div className="flex items-center gap-3">
+      <TeamMark team={opp} size={44} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-semibold">
+          {g.po === 4 ? "vs" : home ? "vs" : "at"} {opp?.n}
+        </div>
+        <div className="text-xs text-muted-foreground">
+          {r ? recordText(r.w, r.l, r.ties) : ""} · Team {theirs.ovr} (you {mine.ovr})
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function resultLine(save: RebuildSave, g: ScheduledGame): string {
+  const home = g.h === save.team;
+  const us = home ? (g.hs ?? 0) : (g.as ?? 0);
+  const them = home ? (g.as ?? 0) : (g.hs ?? 0);
+  const opp = save.teams[home ? g.a : g.h];
+  const res = us > them ? "W" : us < them ? "L" : "T";
+  return `${res} ${us}-${them} ${home ? "vs" : "at"} ${opp?.ab ?? ""}${g.ot ? " (OT)" : ""}`;
+}
+
+function ordinal(n: number) {
+  return n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
+}
+
+function PlayoffPicture({ save }: { save: RebuildSave }) {
+  const seeds = playoffSeeds(save);
+  const rows = standings(save);
+  const final = save.week >= WILD_CARD;
+  return (
+    <Panel title={final ? "Playoff field" : "If the season ended today"}>
+      <div className="grid grid-cols-2 gap-3">
+        {(["AFC", "NFC"] as const).map((conf) => (
+          <div key={conf}>
+            <div className="mb-1 text-xs font-semibold text-muted-foreground">{conf}</div>
+            <div className="space-y-1">
+              {seeds[conf].map((t, i) => {
+                const r = rows[t];
+                return (
+                  <div key={t} className={`flex items-center gap-1.5 text-xs ${t === save.team ? "font-bold text-primary" : ""}`}>
+                    <span className="w-3 tabular-nums text-muted-foreground">{i + 1}</span>
+                    <TeamMark team={save.teams[t]} size={20} />
+                    <span className="flex-1 truncate">{save.teams[t]?.ab}</span>
+                    <span className="tabular-nums">{r ? recordText(r.w, r.l, r.ties) : ""}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      {final && <PlayoffResults save={save} />}
+    </Panel>
+  );
+}
+
+function PlayoffResults({ save }: { save: RebuildSave }) {
+  const games = [WILD_CARD, WILD_CARD + 1, WILD_CARD + 2, WILD_CARD + 3].flatMap((w) => gamesInWeek(save, w).filter(isPlayed));
+  if (!games.length) return null;
+  return (
+    <div className="mt-3 space-y-1 border-t border-border pt-2">
+      {games.map((g) => (
+        <div key={g.id} className="flex items-center gap-2 text-xs">
+          <span className="w-24 shrink-0 text-muted-foreground">{ROUND_NAME[g.po ?? 1]}</span>
+          <span className={(g.as ?? 0) > (g.hs ?? 0) ? "font-bold" : ""}>{save.teams[g.a]?.ab} {g.as}</span>
+          <span className="text-muted-foreground">at</span>
+          <span className={(g.hs ?? 0) > (g.as ?? 0) ? "font-bold" : ""}>{save.teams[g.h]?.ab} {g.hs}</span>
+          {g.ot && <span className="text-muted-foreground">OT</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ChampionCard({ save }: { save: RebuildSave }) {
+  const champ = save.champion != null ? save.teams[save.champion] : undefined;
+  const won = save.champion === save.team;
+  return (
+    <section className="rounded-2xl border border-primary/50 bg-surface p-4 text-center">
+      <Trophy className="mx-auto h-8 w-8 text-primary" />
+      <div className="mt-2 font-display text-2xl">{won ? "You won the Super Bowl" : `${champ?.n ?? "—"} won the Super Bowl`}</div>
+      <p className="mt-1 text-sm text-muted-foreground">The offseason (progression, re-signing, free agency and the draft) arrives in Phase 3. Your season stays saved.</p>
+    </section>
+  );
+}
+
+function LeadersMini({ save, openPlayer, more }: { save: RebuildSave; openPlayer: (id: string) => void; more: () => void }) {
+  const cats = [
+    { k: "py" as const, label: "Passing yards" },
+    { k: "ry" as const, label: "Rushing yards" },
+    { k: "wy" as const, label: "Receiving yards" },
+    { k: "sks" as const, label: "Sacks" },
+  ];
+  return (
+    <Panel title="League leaders" action={<button type="button" onClick={more} className="text-xs font-semibold text-primary">More</button>}>
+      <div className="grid grid-cols-2 gap-2">
+        {cats.map((c) => {
+          const top = leaders(save, c.k, 1)[0];
+          if (!top) return null;
+          return (
+            <button key={c.k} type="button" onClick={() => openPlayer(top.p.id)} className="flex items-center gap-2 rounded-xl bg-surface-2 p-2 text-left">
+              <Face p={top.p} team={save.teams[top.p.t]} size={34} />
+              <div className="min-w-0">
+                <div className="truncate text-xs text-muted-foreground">{c.label}</div>
+                <div className="truncate text-sm font-semibold">{lastName(top.p.n)}</div>
+                <div className="font-display text-base leading-none tabular-nums">{c.k === "sks" ? top.v : top.v.toLocaleString()}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}

@@ -1,0 +1,28 @@
+/**
+ * Rebuild — the starting-league data pack. Built offline by
+ * scripts/rebuild-data/build.ts from nflverse open data and served as a static
+ * file (public/rebuild-data/nfl.v<N>.json). Never hand-edit the file: rebuild it.
+ */
+import type { Player, ScheduledGame, StatLine, Team } from "./types";
+
+export const REBUILD_PACK_VERSION = 1;
+
+export const rebuildPackUrl = (v = REBUILD_PACK_VERSION) => `/rebuild-data/nfl.v${v}.json`;
+
+export interface RebuildPack {
+  v: number;
+  /** Day the pack was built (YYYY-MM-DD). */
+  built: string;
+  /** NFL season the pack starts in (2026 = the 2026-27 season). */
+  season: number;
+  /** First week that hasn't been played for real yet. */
+  week: number;
+  credit: string;
+  teams: Team[];
+  /** Every player on a roster (active, practice squad, injured reserve). */
+  players: Player[];
+  /** The real regular-season schedule, with real scores for games already played. */
+  schedule: ScheduledGame[];
+  /** Real season stats so far, by player id, so leaders pages start from the truth. */
+  stats: Record<string, StatLine>;
+}
