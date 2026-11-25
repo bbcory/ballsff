@@ -2578,3 +2578,4 @@ Cory: the home Trade Alert (Likely for Eli Stowers + a 1st) showed only players 
 - `letterFor(…, dynastyShare)`: dynasty leagues use the long-term read (`grade.dynasty`, picks included) 50%, this season's value 30%, lineup 20%. Redraft unchanged (65/35).
 - Story sides carry `receivesPicks` (label + board value, `pickDetails`) and `dynastyLabel` ("Builds for later"…). Summary lists picks. Card shows pick rows with Value Grade and the dynasty label.
 - `regradeTradeNews` reads the trade's own items (players + picks, `tradeAssets`) instead of the stored payload. Stories carry `version: 2`; `listTradeNews` re-grades a league's older stories once in the background, so existing alerts update on the next home load.
+- Re-grade now runs inline in listTradeNews for stale rows on screen (the background version could silently not run), then reads again; a failed re-grade is marked with regradeError so it isn't retried every load.

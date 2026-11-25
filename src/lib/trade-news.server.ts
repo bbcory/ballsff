@@ -327,9 +327,11 @@ export async function publishTradeNews(opts: {
  * Re-grade already-published trade stories with the current engine. Keeps
  * each story's row, date and placement; only grades and text change.
  */
-export async function regradeTradeNews(leagueId: string) {
+export async function regradeTradeNews(leagueId: string, onlyIds?: string[]) {
   const db = await admin();
-  const { data: rows } = await db.from("trade_news").select("id, trade_id, payload").eq("league_id", leagueId);
+  let q = db.from("trade_news").select("id, trade_id, payload").eq("league_id", leagueId);
+  if (onlyIds?.length) q = q.in("id", onlyIds);
+  const { data: rows } = await q;
   const results: { id: string; ok: boolean; letters?: string; error?: string }[] = [];
   for (const row of rows ?? []) {
     try {
@@ -373,20 +375,32 @@ export type TradeNewsMode = "promoted" | "archive" | "all";
 
 export async function listTradeNews(leagueId: string, limit = 3, mode: TradeNewsMode = "all"): Promise<TradeNewsStory[]> {
   const db = await admin();
-  let query = db
-    .from("trade_news")
-    .select("id, trade_id, headline, summary, verdict, favors, payload, created_at")
-    .eq("league_id", leagueId);
-
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  if (mode === "promoted") query = query.gte("created_at", cutoff);
-  if (mode === "archive") query = query.lt("created_at", cutoff);
+  const read = () => {
+    let query = db
+      .from("trade_news")
+      .select("id, trade_id, headline, summary, verdict, favors, payload, created_at")
+      .eq("league_id", leagueId);
+    if (mode === "promoted") query = query.gte("created_at", cutoff);
+    if (mode === "archive") query = query.lt("created_at", cutoff);
+    return query.order("created_at", { ascending: false }).limit(limit);
+  };
 
-  const { data } = await query.order("created_at", { ascending: false }).limit(limit);
-  // Stories graded before picks counted (or the dynasty blend) re-grade once, after this reply.
-  if ((data ?? []).some((r) => Number((r.payload as { version?: number } | null)?.version ?? 1) < TRADE_NEWS_VERSION)) {
-    const { runInBackground } = await import("./background.server");
-    runInBackground(() => regradeTradeNews(leagueId).then(() => undefined));
+  let { data } = await read();
+  // Stories graded before picks counted (or the dynasty blend) are re-graded right here,
+  // before they're shown, so nobody sees the old grade again. Only the rows on screen;
+  // each re-grade marks its row current so this runs once per story. A row that fails
+  // to re-grade is marked too (with the reason) so it can't slow every load.
+  const stale = (data ?? []).filter((r) => Number((r.payload as { version?: number } | null)?.version ?? 1) < TRADE_NEWS_VERSION);
+  if (stale.length) {
+    const results = await regradeTradeNews(leagueId, stale.map((r) => r.id)).catch(() => []);
+    const db2 = await admin();
+    for (const r of results) {
+      if (r.ok) continue;
+      const row = stale.find((x) => x.id === r.id);
+      await db2.from("trade_news").update({ payload: { ...((row?.payload as object) ?? {}), version: TRADE_NEWS_VERSION, regradeError: r.error ?? "unknown" } as never }).eq("id", r.id);
+    }
+    ({ data } = await read());
   }
 
   return (data ?? []).map((row) => {
