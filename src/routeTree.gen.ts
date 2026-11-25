@@ -153,6 +153,7 @@ import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
 import { Route as RebuildIndexRouteImport } from './routes/rebuild.index'
 import { Route as RebuildSlotRouteImport } from './routes/rebuild.$slot'
+import { Route as RebuildOnlineRouteImport } from './routes/rebuild.online'
 import { Route as StatusBodyRouteImport } from './routes/status_.body'
 import { Route as StreamOutRouteImport } from './routes/stream.out'
 import { Route as StubsIndexRouteImport } from './routes/stubs.index'
@@ -975,6 +976,11 @@ const RebuildSlotRoute = RebuildSlotRouteImport.update({
   path: '/$slot',
   getParentRoute: () => RebuildRoute,
 } as any)
+const RebuildOnlineRoute = RebuildOnlineRouteImport.update({
+  id: '/online',
+  path: '/online',
+  getParentRoute: () => RebuildRoute,
+} as any)
 const StatusBodyRoute = StatusBodyRouteImport.update({
   id: '/status_/body',
   path: '/status/body',
@@ -1667,6 +1673,7 @@ export interface FileRoutesByFullPath {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/rebuild/$slot': typeof RebuildSlotRoute
+  '/rebuild/online': typeof RebuildOnlineRoute
   '/status/body': typeof StatusBodyRoute
   '/stream/out': typeof StreamOutRoute
   '/stubs/$id': typeof StubsIdRoute
@@ -1906,6 +1913,7 @@ export interface FileRoutesByTo {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/rebuild/$slot': typeof RebuildSlotRoute
+  '/rebuild/online': typeof RebuildOnlineRoute
   '/status/body': typeof StatusBodyRoute
   '/stream/out': typeof StreamOutRoute
   '/stubs/$id': typeof StubsIdRoute
@@ -2154,6 +2162,7 @@ export interface FileRoutesById {
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
   '/rebuild/$slot': typeof RebuildSlotRoute
+  '/rebuild/online': typeof RebuildOnlineRoute
   '/status_/body': typeof StatusBodyRoute
   '/stream/out': typeof StreamOutRoute
   '/stubs/$id': typeof StubsIdRoute
@@ -2403,6 +2412,7 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/rebuild/$slot'
+    | '/rebuild/online'
     | '/status/body'
     | '/stream/out'
     | '/stubs/$id'
@@ -2642,6 +2652,7 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/rebuild/$slot'
+    | '/rebuild/online'
     | '/status/body'
     | '/stream/out'
     | '/stubs/$id'
@@ -2889,6 +2900,7 @@ export interface FileRouteTypes {
     | '/predict/mini'
     | '/predict/picks'
     | '/rebuild/$slot'
+    | '/rebuild/online'
     | '/status_/body'
     | '/stream/out'
     | '/stubs/$id'
@@ -4114,6 +4126,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RebuildSlotRouteImport
       parentRoute: typeof RebuildRoute
     }
+    '/rebuild/online': {
+      id: '/rebuild/online'
+      path: '/online'
+      fullPath: '/rebuild/online'
+      preLoaderRoute: typeof RebuildOnlineRouteImport
+      parentRoute: typeof RebuildRoute
+    }
     '/status_/body': {
       id: '/status_/body'
       path: '/status/body'
@@ -5138,11 +5157,13 @@ const LabRouteWithChildren = LabRoute._addFileChildren(LabRouteChildren)
 
 interface RebuildRouteChildren {
   RebuildSlotRoute: typeof RebuildSlotRoute
+  RebuildOnlineRoute: typeof RebuildOnlineRoute
   RebuildIndexRoute: typeof RebuildIndexRoute
 }
 
 const RebuildRouteChildren: RebuildRouteChildren = {
   RebuildSlotRoute: RebuildSlotRoute,
+  RebuildOnlineRoute: RebuildOnlineRoute,
   RebuildIndexRoute: RebuildIndexRoute,
 }
 

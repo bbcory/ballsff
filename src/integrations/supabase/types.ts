@@ -4473,6 +4473,93 @@ export type Database = {
         }
         Relationships: []
       }
+      jump_ladder: {
+        Row: {
+          draws: number
+          losses: number
+          rating: number
+          updated_at: string
+          user_id: string
+          wins: number
+        }
+        Insert: {
+          draws?: number
+          losses?: number
+          rating?: number
+          updated_at?: string
+          user_id: string
+          wins?: number
+        }
+        Update: {
+          draws?: number
+          losses?: number
+          rating?: number
+          updated_at?: string
+          user_id?: string
+          wins?: number
+        }
+        Relationships: []
+      }
+      jump_matches: {
+        Row: {
+          code: string
+          created_at: string
+          guest: string | null
+          guest_team: number | null
+          host: string
+          host_team: number
+          id: string
+          open_match: boolean
+          ranked: boolean
+          rated: boolean
+          reports: Json
+          score: number[] | null
+          seed: number
+          started_at: string | null
+          status: string
+          updated_at: string
+          winner: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          guest?: string | null
+          guest_team?: number | null
+          host: string
+          host_team: number
+          id?: string
+          open_match?: boolean
+          ranked?: boolean
+          rated?: boolean
+          reports?: Json
+          score?: number[] | null
+          seed: number
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          winner?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          guest?: string | null
+          guest_team?: number | null
+          host?: string
+          host_team?: number
+          id?: string
+          open_match?: boolean
+          ranked?: boolean
+          rated?: boolean
+          reports?: Json
+          score?: number[] | null
+          seed?: number
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          winner?: string | null
+        }
+        Relationships: []
+      }
       knockout_results: {
         Row: {
           by_commish: boolean
