@@ -14,6 +14,7 @@ import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
+import { JumpSettings, useJumpPrefs } from "./prefs";
 import { PracticeBar } from "./hud";
 import { CycleButton, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 
@@ -70,6 +71,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [tally, setTally] = useState<Tally>(ZERO);
   const [n, setN] = useState(0);
   const [sheet, setSheet] = useState(true);
+  const [prefs, setPrefs] = useJumpPrefs();
+  const [settings, setSettings] = useState(false);
   const compact = typeof window !== "undefined" && window.innerHeight < 740;
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
@@ -111,6 +114,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         toGo={10}
         onPhase={setPhase}
         onResult={finish}
+        tap={prefs.tap}
         bug={
           <PracticeBar
             me={me}
@@ -118,6 +122,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
             yl={los}
             onFoe={() => setFoe((f) => ((f + 1) % save.teams.length === save.team ? (f + 2) % save.teams.length : (f + 1) % save.teams.length))}
             onClose={onClose}
+            onSettings={() => setSettings((x) => !x)}
             line={
               <>
                 {tally.cmp}/{tally.att} · {tally.yds} yds · {tally.car} run · {tally.ryd} yds · {tally.td} TD · {tally.int} INT
@@ -127,7 +132,9 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         }
         onPick={play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
-          phase === "pre" ? (
+          settings ? (
+            <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} />
+          ) : phase === "pre" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">Tap the field to snap</span>
               {play.kind !== "run" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a player to change his route</span>}

@@ -2471,3 +2471,10 @@ Cory: "the game feels a lot better but i don't like how it takes up only like 70
 - Controls float at the bottom corners: the stick on the left, round buttons on the right. Touches go through to the field everywhere else, so a pull can start anywhere.
 - Call sheet floats over the bottom and has two sizes. Open: sections, play cards, Ready. Picking a play (or Ready) shrinks it to one slim row: the play (tap to change), Motion, and the Sim buttons. The camera slides so your formation is never hidden behind it.
 - Tapping a player for a hot route shows just the route buttons.
+
+## Rebuild — Jump In: Tap to throw setting (Nov 25, 2026)
+Cory: wants tap to throw for some cases (screens especially) and a setting to toggle it.
+- Gear button in the score bug (practice and games) opens Controls → Tap to throw: Off, Screens (default), Always.
+- Screens: a quick, clean tap on a receiver who is at or behind the line throws to him; everything else is a pull. Always: tap any receiver. Pulls work in every mode.
+- A tap only counts if the finger barely moved, lifted within a third of a second, and landed on a receiver, so it can't fire from a sloppy pull.
+- The choice is remembered on the device.

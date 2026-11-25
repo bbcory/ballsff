@@ -19,6 +19,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
 import { DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
+import type { TapThrow } from "./prefs";
 
 /** The parts of a pointer event the field uses. */
 type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarget: Element };
@@ -39,6 +40,7 @@ export function PlayField({
   onPhase,
   onResult,
   onPick,
+  tap = "screens",
   bug,
   top,
   panel,
@@ -54,6 +56,8 @@ export function PlayField({
   onPick?: ((slot: Slot, name: string) => void) | undefined;
   /** Drawn over the top of the field (snap hint, result banner). */
   top?: ReactNode;
+  /** Tap a receiver to throw: never, only at or behind the line, or always. */
+  tap?: TapThrow | undefined;
   /** The score bug: floats over the top of the field. */
   bug?: ReactNode;
   /** Floats over the bottom of the field before the snap and after the play (call sheet, next-play button). */
@@ -70,8 +74,8 @@ export function PlayField({
   const bits = useRef(new Fx());
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
-  const cb = useRef({ onPhase, onResult, onPick });
-  cb.current = { onPhase, onResult, onPick };
+  const cb = useRef({ onPhase, onResult, onPick, tap });
+  cb.current = { onPhase, onResult, onPick, tap };
   const [phase, setPhaseState] = useState<FieldPhase>("pre");
   const [isBullet, setIsBullet] = useState(false);
   const [stick, setStick] = useState<[number, number]>([0, 0]);
@@ -271,6 +275,20 @@ export function PlayField({
       const aim = aimOf(s, { ...t, cx: px, cy: py });
       // Only a real pull throws. Never a tap, never a drag that ended in the dead zone or while he was running.
       if (aim && !t.running) s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000);
+      else if (!t.running && cb.current.tap !== "off" && now - t.at < 300 && Math.hypot(px - t.x, py - t.y) < 10) {
+        // Tap to throw (a setting): a clean, quick tap right on a receiver. With "screens" only a man at or behind
+        // the line counts, which is where a pull is clumsiest.
+        const [wx, wy] = toWorld(view.current, t.x, t.y);
+        let best: string | null = null;
+        let bd = 2.8;
+        let depth = 0;
+        for (const r of s.targets) {
+          if (cb.current.tap === "screens" && r.y > 1.5) continue;
+          const d = Math.hypot(r.x - wx, r.y - wy);
+          if (d < bd) [best, bd, depth] = [r.id, d, Math.hypot(r.x - s.qb.x, r.y - s.qb.y)];
+        }
+        if (best) s.throwTo(best, 0, [0, 0], bullet.current ? "bullet" : depth > 18 ? "lob" : "touch");
+      }
     } else {
       s.steerDir(0, 0);
       // Quick flicks: sideways = juke, up = lower the shoulder.

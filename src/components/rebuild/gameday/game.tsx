@@ -21,6 +21,7 @@ import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/li
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
+import { JumpSettings, useJumpPrefs } from "./prefs";
 import { ScoreBug } from "./hud";
 import { CycleButton, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 import { bannerTone, headlineOf } from "./practice";
@@ -53,6 +54,8 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const [call, setCall] = useState<Call>(firstCall);
   const [picked, setPicked] = useState<{ slot: Slot; name: string } | null>(null);
   const [sheet, setSheet] = useState(true);
+  const [prefs, setPrefs] = useJumpPrefs();
+  const [settings, setSettings] = useState(false);
   const play = call.play;
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
@@ -144,7 +147,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const away = save.teams[g.a];
   const myScore = game.score[mySide];
   const theirs = game.score[mySide === 0 ? 1 : 0];
-  const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={() => void leave()} />;
+  const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={() => void leave()} onSettings={() => setSettings((x) => !x)} />;
   const compact = typeof window !== "undefined" && window.innerHeight < 740;
 
   // ---- the game is over
@@ -212,10 +215,13 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
         toGo={after ? 0 : (w?.togo ?? 0)}
         onPhase={setPhase}
         onResult={onResult}
+        tap={prefs.tap}
         bug={header}
         onPick={after || play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={
-          after ? (
+          settings ? (
+            <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} />
+          ) : after ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               {r && <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r)}`}>{headlineOf(r)}</span>}
               {r && (

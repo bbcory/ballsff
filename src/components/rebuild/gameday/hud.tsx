@@ -3,7 +3,7 @@
  * bar, and the little play diagrams on the call sheet.
  */
 import type { ReactNode } from "react";
-import { X } from "lucide-react";
+import { Settings, X } from "lucide-react";
 import { ALIGN, FIELD_W, MID, OL_X, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
 import type { Team } from "@/lib/rebuild/types";
 import { readableOn } from "../kit";
@@ -42,6 +42,7 @@ export function ScoreBug({
   timeouts,
   note,
   onClose,
+  onSettings,
 }: {
   home: Team | undefined;
   away: Team | undefined;
@@ -56,6 +57,8 @@ export function ScoreBug({
   /** Shown in place of the down when there isn't one ("Final", "Kickoff"). */
   note?: string | undefined;
   onClose: () => void;
+  /** Opens the controls settings. */
+  onSettings?: (() => void) | undefined;
 }) {
   return (
     <div className="px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
@@ -66,6 +69,11 @@ export function ScoreBug({
           <span className="font-display text-base tabular-nums">{clockText(Math.max(0, Math.round(clock)))}</span>
         </div>
         <TeamBlock team={home} score={score[0]} right />
+        {onSettings && (
+          <button type="button" onClick={onSettings} aria-label="Controls" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
+            <Settings className="h-4 w-4" />
+          </button>
+        )}
         <button type="button" onClick={onClose} aria-label="Close" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
           <X className="h-4 w-4" />
         </button>
@@ -93,7 +101,7 @@ export function ScoreBug({
 }
 
 /** The bar that floats over the practice field: who you're facing, where the ball is, and your running line. */
-export function PracticeBar({ me, them, yl, line, onFoe, onClose }: { me: Team | undefined; them: Team | undefined; yl: number; line: ReactNode; onFoe: () => void; onClose: () => void }) {
+export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings }: { me: Team | undefined; them: Team | undefined; yl: number; line: ReactNode; onFoe: () => void; onClose: () => void; onSettings?: (() => void) | undefined }) {
   const bg = me?.c ?? "#333333";
   const fg = them?.c ?? "#333333";
   return (
@@ -110,6 +118,11 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose }: { me: Team |
           <span className="text-[9px] font-bold uppercase opacity-80">vs</span>
           <span className="font-display text-base">{them?.ab}</span>
         </button>
+        {onSettings && (
+          <button type="button" onClick={onSettings} aria-label="Controls" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
+            <Settings className="h-4 w-4" />
+          </button>
+        )}
         <button type="button" onClick={onClose} aria-label="Close" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
           <X className="h-4 w-4" />
         </button>
