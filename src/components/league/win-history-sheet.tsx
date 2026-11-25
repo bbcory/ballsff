@@ -114,7 +114,10 @@ export function WinHistorySheet({
   mineIsHome,
   mineLabel,
   themLabel,
+  note,
 }: {
+  /** The plain-words read ("Coin flip. Projected to finish +0.2."), shown under the title. */
+  note?: string | undefined;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   leagueId: string | null;
@@ -185,6 +188,7 @@ export function WinHistorySheet({
       >
         <DialogHeader>
           <DialogTitle className="text-sm">How this matchup has moved</DialogTitle>
+          {note ? <p className="text-[12px] text-muted-foreground">{note}</p> : null}
         </DialogHeader>
 
         {history.isLoading ? (

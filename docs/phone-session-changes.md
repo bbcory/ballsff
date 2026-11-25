@@ -2234,3 +2234,10 @@ Cory: only Justice Hill showed the W; adding Hill asked for a bid, everyone else
 
 ## Waivers: played players clear Wednesday 6 AM by default, Tuesday as a setting (Nov 24, 2026)
 Cory agreed Tuesday 6 AM was too early (≈6 overnight hours after Monday night). `WaiverRules.clear_day: "tue" | "wed"` (default "wed"; old saved leagues read as "wed" unless set to "tue"). `gameLockClearAt(now, day)`; `gameLockedUntil(sport, player, leagueId)`, `nflGameLocks(now, day)`, add check, player card and players list all use the league's day. Settings → Waivers: "Played players clear" picker (Wednesday / Tuesday 6:00 AM ET) replaces the fixed "Game-day lock" text; rules sheet shows it (the unused lock_weekday line removed). The daily settle step re-checks saved locks against the league's current day, so rows saved under the old Tuesday rule (or before a commissioner changes the day) wait and get moved to the new time. Tests updated.
+
+## Compact matchup screen: admin preview (Nov 24, 2026)
+Cory: wants the whole starting lineup on the first screen like ESPN, without losing detail; preview first. Site admin only, behind "Try compact layout" at the top of a matchup (`bb-matchup-compact-preview` in localStorage). In scores.$week.$home.tsx:
+- One header panel replaces the swipe bar, Scoreboard/actions box, win chance box, score card and the "to play / Starters" strip: arrows + "Scoreboard · 2 of 6" + refresh/share/send on one line (GamePager `hideBar`; swiping still works), team names with both scores in the middle (26px), a line per side with manager tag, "N playing", projection and players left (daily-sport cap/starts/cats lines kept), and a thin win chance bar that opens the timeline. WinNeedStrip stays under it.
+- The "Coin flip. Projected to finish +0.2." sentence now shows inside the timeline (`WinHistorySheet note`), for both layouts.
+- Starters: no title bar, rows 40px (were 48), photo 24px; every field kept (name, game/live line, score, projection, matchup chip, slot, gap). Bench keeps its title.
+- Old layout untouched for everyone else.

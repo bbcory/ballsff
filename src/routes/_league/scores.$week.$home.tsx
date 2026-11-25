@@ -9,7 +9,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
 import { savedMyTeamId, storedActiveLeagueId } from "@/lib/my-team-cache";
-import { ChevronLeft, RefreshCw, Share2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, LineChart, RefreshCw, Share2 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 import { ShareButton } from "@/components/chat/share-sheet";
 import { toast } from "sonner";
 
@@ -84,12 +85,21 @@ export const Route = createFileRoute("/_league/scores/$week/$home")({
 // Short labels: the slot bubble is a fixed small circle ("SUPERFLEX" spilled out of it).
 const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BN", IR: "IR", SUPERFLEX: "SF", OP: "OP", FLEX: "FLX", WRRB: "W/R", RBWR: "W/R", WRTE: "W/T", UTIL: "UT" };
 
+const COMPACT_KEY = "bb-matchup-compact-preview";
+
 function MatchupDetail() {
   const premium = useDesignMode() === "premium";
   const { week: weekParam, home } = Route.useParams();
   const week = Number(weekParam);
   const { activeLeagueId, activeLeague } = useActiveLeague();
   const [historyOpen, setHistoryOpen] = useState(false);
+  // Compact matchup (Nov 24, 2026): SITE ADMIN PREVIEW. One short header and tighter rows
+  // so every starter fits on the first screen. The switch is kept on this device.
+  const { isSiteAdmin } = useAuth();
+  const [compactPref, setCompactPref] = useState(false);
+  useEffect(() => { try { setCompactPref(localStorage.getItem(COMPACT_KEY) === "1"); } catch { /* storage off */ } }, []);
+  const compact = isSiteAdmin && compactPref;
+  const toggleCompact = () => setCompactPref((on) => { try { if (on) localStorage.removeItem(COMPACT_KEY); else localStorage.setItem(COMPACT_KEY, "1"); } catch { /* storage off */ } return !on; });
   const qc = useQueryClient();
   const boardOpts = scoreboardQuery(activeLeagueId, week);
   // Paint the last-seen matchup instantly from the device, then refresh behind it.
@@ -230,29 +240,7 @@ function MatchupDetail() {
     return <div className="pb-4"><MatchupSkeleton fallback={<LoadingLine className="py-10 text-center text-sm text-muted-foreground">Loading the matchup…</LoadingLine>} /></div>;
   }
 
-  return (
-    <div className={`pb-4 ${premium ? "[&_[data-matchup-top]]:mb-0 [&_[data-matchup-top]]:rounded-b-none [&_[data-matchup-top]]:border-b-0 [&_[data-matchup-scores]]:rounded-t-none [&_[data-matchup-scores]]:border-t-0" : ""}`}>
-      {activeLeague?.isPlayoff ? (
-        <PlayoffLeagueMatchBanner leagueId={activeLeagueId} week={week} homeId={home} />
-      ) : (
-        <PlayoffMatchBanner leagueId={activeLeagueId} week={week} homeId={home} myTeamId={myTeamId} />
-      )}
-      <GamePager
-        index={pager.index}
-        total={pager.total}
-        hasPrev={pager.prevId !== null}
-        hasNext={pager.nextId !== null}
-        onPrev={() => pager.prevId && goTo(pager.prevId)}
-        onNext={() => pager.nextId && goTo(pager.nextId)}
-      >
-        <section data-matchup-top className="panel mb-3 overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2/60 px-3 py-2">
-            <Link
-              to="/scores"
-              className="inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground"
-            >
-              <ChevronLeft className="h-4 w-4" /> Scoreboard
-            </Link>
+  const actions = (
             <span className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
@@ -341,6 +329,143 @@ function MatchupDetail() {
                 />
               )}
             </span>
+  );
+  const adminSwitch = isSiteAdmin ? (
+    <button type="button" onClick={toggleCompact} className="mb-2 flex h-7 items-center rounded-full border border-primary/40 bg-primary/10 px-2.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+      {compact ? "Old layout" : "Try compact layout"}
+    </button>
+  ) : null;
+  const historySheet = historyOpen ? (
+    <Suspense fallback={null}>
+      <WinHistorySheet
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        leagueId={activeLeagueId}
+        week={week}
+        homeTeamId={home}
+        mineIsHome={homeLeft}
+        mineLabel={leftName}
+        themLabel={rightName}
+        note={chance ? `${chance.note}${chance.decided ? "" : ` Projected to finish ${chance.margin >= 0 ? "+" : ""}${chance.margin.toFixed(1)}.`}` : undefined}
+      />
+    </Suspense>
+  ) : null;
+
+  return (
+    <div className={`pb-4 ${premium ? "[&_[data-matchup-top]]:mb-0 [&_[data-matchup-top]]:rounded-b-none [&_[data-matchup-top]]:border-b-0 [&_[data-matchup-scores]]:rounded-t-none [&_[data-matchup-scores]]:border-t-0" : ""}`}>
+      {activeLeague?.isPlayoff ? (
+        <PlayoffLeagueMatchBanner leagueId={activeLeagueId} week={week} homeId={home} />
+      ) : (
+        <PlayoffMatchBanner leagueId={activeLeagueId} week={week} homeId={home} myTeamId={myTeamId} />
+      )}
+      <GamePager
+        index={pager.index}
+        total={pager.total}
+        hasPrev={pager.prevId !== null}
+        hasNext={pager.nextId !== null}
+        onPrev={() => pager.prevId && goTo(pager.prevId)}
+        onNext={() => pager.nextId && goTo(pager.nextId)}
+        hideBar={compact}
+      >
+        {adminSwitch}
+        {compact ? (
+        <section className="panel mb-2 overflow-hidden">
+          <div className="flex items-center gap-0.5 px-1 pt-1 [&_button]:h-7 [&_button]:w-7">
+            <button type="button" aria-label="Previous matchup" disabled={!pager.prevId} onClick={() => pager.prevId && goTo(pager.prevId)} className="flex shrink-0 items-center justify-center text-muted-foreground disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+            <Link to="/scores" className="min-w-0 flex-1 truncate px-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Scoreboard{pager.total > 1 && pager.index >= 0 ? ` · ${pager.index + 1} of ${pager.total}` : ""}
+            </Link>
+            {actions}
+            <button type="button" aria-label="Next matchup" disabled={!pager.nextId} onClick={() => pager.nextId && goTo(pager.nextId)} className="flex shrink-0 items-center justify-center text-muted-foreground disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+          </div>
+          {(() => {
+            const info = sides.map(({ data, board: side }) => ({
+              side,
+              name: data?.team?.name ?? side?.name ?? "—",
+              logo: data?.team?.logo_url ?? side?.logo_url ?? null,
+              actual: data?.actual ?? side?.actual ?? 0,
+              proj: data?.liveProjected ?? side?.liveProjected ?? 0,
+              left: (side?.yetToPlay ?? 0) + (side?.inPlay ?? 0),
+              g: side && "games" in side ? side.games : undefined,
+              st: side && "starts" in side ? side.starts : undefined,
+              cat: side && "categories" in side ? side.categories : undefined,
+            }));
+            const [l, r] = info;
+            const nameCell = (x: typeof l, right: boolean) => x ? (
+              <span className={`flex min-w-0 items-center gap-1 ${right ? "flex-row-reverse" : ""}`}>
+                <TeamLogo name={x.name} path={x.logo} size={18} />
+                <span className="min-w-0 truncate text-[12px] font-semibold leading-tight">{x.name}</span>
+              </span>
+            ) : <span />;
+            const subCell = (x: typeof l, play: typeof leftPlay, right: boolean) => x ? (
+              <div className={`min-w-0 text-[10px] leading-tight text-muted-foreground ${right ? "text-right" : ""}`}>
+                <p className={`flex min-w-0 items-center gap-1 ${right ? "flex-row-reverse" : ""}`}>
+                  {x.side ? <ManagerTag teamId={x.side.id} className="!inline max-w-[45%] shrink !text-[10px]" /> : null}
+                  <span className="min-w-0 truncate">
+                    {play.live ? <span className="font-semibold text-success">{play.live} playing · </span> : null}
+                    Proj {x.proj.toFixed(1)} · {x.g ? `${x.g.left} of ${x.g.played + x.g.left} games left` : x.left > 0 ? `${x.left} left` : "done"}
+                  </span>
+                </p>
+                {x.g?.cap != null ? <p className="truncate">{x.g.played + x.g.left}/{x.g.cap} cap{x.g.capped ? ` · ${x.g.capped} over` : ""}</p> : null}
+                {x.st?.cap != null ? <p className="truncate">Starts {x.st.used + x.st.planned}/{x.st.cap}{x.st.over ? ` · ${x.st.over} over` : ""}</p> : null}
+                {x.cat ? <p className="truncate text-[11px] font-bold tabular-nums text-foreground">Cats {x.cat.wins}-{x.cat.losses}{x.cat.ties ? `-${x.cat.ties}` : ""}</p> : null}
+              </div>
+            ) : <span />;
+            return (
+              <>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2.5">
+                  {nameCell(l, false)}
+                  <p className="flex items-baseline gap-1.5 font-display text-[26px] leading-none tabular-nums">
+                    <RollingNumber value={(l?.actual ?? 0).toFixed(1)} />
+                    <span className="font-sans text-[9px] font-bold uppercase text-muted-foreground">vs</span>
+                    <RollingNumber value={(r?.actual ?? 0).toFixed(1)} />
+                  </p>
+                  {nameCell(r, true)}
+                </div>
+                <div className="grid grid-cols-2 gap-3 px-2.5 pt-0.5">
+                  {subCell(l, leftPlay, false)}
+                  {subCell(r, rightPlay, true)}
+                </div>
+              </>
+            );
+          })()}
+          {chance ? (
+            <div className="px-2.5 pb-1.5 pt-1">
+              <button type="button" onClick={() => setHistoryOpen(true)} aria-label="Win chance. See how this matchup has moved" className="flex w-full items-center gap-2 text-[11px] font-bold tabular-nums">
+                <span className="text-primary">{chance.mine}%</span>
+                <span className="flex h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2">
+                  <span className="h-full rounded-l-full bg-primary transition-[width] duration-700 ease-out" style={{ width: `${chance.mine}%` }} />
+                  <span className="h-full flex-1 bg-muted-foreground/30" />
+                </span>
+                <LineChart className="h-3 w-3 shrink-0 text-primary" aria-hidden />
+                <span className="text-muted-foreground">{chance.theirs}%</span>
+              </button>
+              {isFootball && activeLeagueId && (
+                <WinNeedStrip
+                  leagueId={activeLeagueId}
+                  week={week}
+                  left={leftStarters}
+                  right={rightStarters}
+                  leftName={leftName}
+                  rightName={rightName}
+                  leftIsMine={myTeamId !== null && myTeamId === (homeLeft ? home : awayId)}
+                  rightIsMine={myTeamId !== null && myTeamId === (homeLeft ? awayId : home)}
+                />
+              )}
+              {historySheet}
+            </div>
+          ) : null}
+        </section>
+        ) : (<>
+        <section data-matchup-top className="panel mb-3 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2/60 px-3 py-2">
+            <Link
+              to="/scores"
+              className="inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground"
+            >
+              <ChevronLeft className="h-4 w-4" /> Scoreboard
+            </Link>
+            {actions}
           </div>
 
           {chance && (
@@ -363,20 +488,7 @@ function MatchupDetail() {
                   rightIsMine={myTeamId !== null && myTeamId === (homeLeft ? awayId : home)}
                 />
               )}
-              {historyOpen && (
-                <Suspense fallback={null}>
-                  <WinHistorySheet
-                    open={historyOpen}
-                    onOpenChange={setHistoryOpen}
-                    leagueId={activeLeagueId}
-                    week={week}
-                    homeTeamId={home}
-                    mineIsHome={homeLeft}
-                    mineLabel={leftName}
-                    themLabel={rightName}
-                  />
-                </Suspense>
-              )}
+              {historySheet}
             </div>
           )}
         </section>
@@ -444,15 +556,16 @@ function MatchupDetail() {
             <span className="truncate text-right">{rightPlay.live ? <span className="text-success">{rightPlay.live} playing</span> : null}{rightPlay.live && rightPlay.left ? " · " : ""}{rightPlay.left ? `${rightPlay.left} to play` : rightPlay.live ? "" : "All done"}</span>
           </div>
         )}
+        </>)}
         {game && "categories" in game.away && game.away.categories ? (
           <CategoryBoard away={game.away.categories} awayName={awayName} homeName={homeName} />
         ) : null}
         {game && "days" in game.away && game.away.days && "days" in game.home && game.home.days ? (
           <WeekByDay away={game.away.days} home={game.home.days} awayName={awayName} homeName={homeName} />
         ) : null}
-        <MatchupSection title="Starters" away={leftStarters} home={rightStarters} premium={premium} showGap />
+        <MatchupSection title="Starters" away={leftStarters} home={rightStarters} premium={premium} showGap compact={compact} />
         <div className="mt-2">
-          <MatchupSection title="Bench & IR" away={leftBench} home={rightBench} bench premium={premium} />
+          <MatchupSection title="Bench & IR" away={leftBench} home={rightBench} bench premium={premium} compact={compact} />
         </div>
         <div className="mt-3"><SeasonImplicationsCard leagueId={activeLeague?.isKnockout ? null : activeLeagueId} week={week} homeId={home} awayId={awayId} myTeamId={myTeamId} homeLeft={homeLeft} /></div>
         <SeriesRecord leagueId={activeLeagueId} homeId={home} awayId={awayId} />
@@ -536,7 +649,10 @@ function MatchupSection({
   bench = false,
   premium = false,
   showGap = false,
+  compact = false,
 }: {
+  /** Preview: no title bar on starters, shorter rows. */
+  compact?: boolean;
   title: string;
   away: Entry[];
   home: Entry[];
@@ -548,7 +664,7 @@ function MatchupSection({
   const count = Math.max(away.length, home.length);
   return (
     <section className="panel overflow-hidden">
-      {premium ? (
+      {compact && !bench ? null : premium ? (
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">{title}</span>
           {!bench ? <span className="text-[10.5px] text-muted-foreground">Tap a score for the breakdown</span> : null}
@@ -569,9 +685,9 @@ function MatchupSection({
         return (
           <div
             key={`${left?.slotId ?? "a"}-${right?.slotId ?? "h"}-${i}`}
-            className="grid h-12 grid-cols-[minmax(0,1fr)_2.4rem_minmax(0,1fr)] items-center gap-1 border-b border-border/50 px-1.5 last:border-0 odd:bg-surface-2/25"
+            className={`grid ${compact ? "h-10" : "h-12"} grid-cols-[minmax(0,1fr)_2.4rem_minmax(0,1fr)] items-center gap-1 border-b border-border/50 px-1.5 last:border-0 odd:bg-surface-2/25`}
           >
-            <PlayerCell entry={left} align="left" />
+            <PlayerCell entry={left} align="left" compact={compact} />
             <span className="flex flex-col items-center gap-0.5">
               <span className={premium ? "mx-auto rounded-md border border-primary/35 bg-primary/10 px-1 py-0.5 text-center text-[9px] font-bold uppercase leading-none text-primary" : "text-center text-[9px] font-bold uppercase text-muted-foreground"}>
                 {SLOT_LABEL[slot] ?? slot}
@@ -582,7 +698,7 @@ function MatchupSection({
                 </span>
               ) : null}
             </span>
-            <PlayerCell entry={right} align="right" />
+            <PlayerCell entry={right} align="right" compact={compact} />
           </div>
         );
       })}
@@ -590,7 +706,7 @@ function MatchupSection({
   );
 }
 
-function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" }) {
+function PlayerCell({ entry, align, compact = false }: { entry: Entry; align: "left" | "right"; compact?: boolean }) {
   const premium = useDesignMode() === "premium";
   const p = entry?.player ?? null;
   const openPlayer = useOpenPlayer();
@@ -600,7 +716,7 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
       type="button"
       disabled={!p}
       onClick={() => p && openPlayer(p.id)}
-      className={`flex h-11 w-full min-w-0 items-center gap-1.5 rounded-md border border-transparent px-0.5 transition-colors ${liveRowTone(p)} ${right ? "flex-row-reverse text-right" : "text-left"}`}
+      className={`flex ${compact ? "h-9" : "h-11"} w-full min-w-0 items-center gap-1.5 rounded-md border border-transparent px-0.5 transition-colors ${liveRowTone(p)} ${right ? "flex-row-reverse text-right" : "text-left"}`}
     >
       <PlayerAvatar
         playerId={p?.id}
@@ -608,7 +724,7 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
         name={p?.name ?? "Empty"}
         position={p?.position}
         proTeam={p?.nflTeam}
-        size={26}
+        size={compact ? 24 : 26}
       />
       <span className="min-w-0 flex-1 leading-tight [&_*]:text-[9px]! [&_*]:leading-tight!">
         <span className="block truncate text-[11px]! font-semibold">{p?.name ?? "Empty"}</span>
@@ -616,7 +732,7 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
       </span>
       {p && (
         <span className="flex shrink-0 flex-col items-end leading-tight tabular-nums">
-          <strong className={premium ? "font-display text-[16px] font-normal leading-none text-foreground" : "text-[13px] text-foreground"}>
+          <strong className={premium ? `font-display ${compact ? "text-[15px]" : "text-[16px]"} font-normal leading-none text-foreground` : "text-[13px] text-foreground"}>
             {p.breakdown && (p.points !== 0 || p.gameStatus === "in" || p.gameStatus === "post") ? <PointsBreakdownButton player={p} /> : p.points.toFixed(1)}
           </strong>
           <span className="flex items-center gap-0.5 text-[9px] text-muted-foreground">

@@ -42,8 +42,11 @@ export function GamePager({
   activeGameId,
   sport,
   onSelect,
+  hideBar = false,
   children,
 }: {
+  /** The page draws its own arrows (compact matchup header); swiping still works. */
+  hideBar?: boolean;
   index: number;
   total: number;
   hasPrev: boolean;
@@ -331,7 +334,7 @@ export function GamePager({
           </Button>
           </div>
         </div>
-      ) : total > 1 && index >= 0 ? (
+      ) : total > 1 && index >= 0 && !hideBar ? (
         <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-border bg-surface-2/50 px-1 py-1">
           <Button variant="ghost" size="icon" aria-label="Previous game" disabled={!hasPrev} onClick={goPrev} className="h-7 w-8 text-muted-foreground disabled:opacity-30 active:bg-surface-2"><ChevronLeft className="h-4 w-4" /></Button>
           <span className="text-[10px] font-semibold uppercase text-muted-foreground tabular-nums">{index + 1} of {total} · swipe</span>
