@@ -3,11 +3,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CalendarClock, ChevronRight, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { askConfirm } from "@/components/confirm-host";
-import { Face, Ovr, Panel, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
+import { Ovr, Panel, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
+import { Difficulty, TeamPreview } from "@/components/rebuild/team-preview";
 import { recordOf } from "@/components/rebuild/use-save";
 import type { RebuildPack } from "@/lib/rebuild/pack";
-import { POS_LABEL } from "@/lib/rebuild/positions";
-import { newSave, rebuildDifficulty, rosterOf, SEASON_OVER, simWeek, standings, starterAge, teamOverall, weekLabel, SAVE_SLOTS, type RebuildSave } from "@/lib/rebuild/season";
+import { newSave, rebuildDifficulty, SEASON_OVER, simWeek, standings, starterAge, teamOverall, weekLabel, SAVE_SLOTS, type RebuildSave } from "@/lib/rebuild/season";
 import { aiRosterUpkeep } from "@/lib/rebuild/office";
 import { beginOffseason } from "@/lib/rebuild/offseason";
 import { deleteSave, listSaves, loadPack, writeSave, type SaveMeta } from "@/lib/rebuild/store";
@@ -218,87 +218,6 @@ function TeamSelect({ slot, at, onBack }: { slot: number; at: "today" | "offseas
   );
 }
 
-function Difficulty({ n }: { n: number }) {
-  return (
-    <span className="flex items-center gap-0.5" aria-label={`Rebuild difficulty ${n} of 5`}>
-      {Array.from({ length: 5 }, (_, i) => (
-        <span key={i} className={`h-1.5 w-3 rounded-full ${i < n ? (n >= 4 ? "bg-destructive" : n >= 3 ? "bg-warning" : "bg-success") : "bg-surface-2"}`} />
-      ))}
-    </span>
-  );
-}
-
-function TeamPreview({ save, team, saving, onClose, onStart }: { save: RebuildSave; team: number; saving: boolean; onClose: () => void; onStart: () => void }) {
-  const t = save.teams[team];
-  const roster = rosterOf(save, team).filter((p) => p.st === "act");
-  const stars = [...roster].sort((a, b) => b.ovr - a.ovr).slice(0, 6);
-  const qb = roster.filter((p) => p.p === "QB").sort((a, b) => b.ovr - a.ovr)[0];
-  const young = [...roster].filter((p) => p.age <= 24).sort((a, b) => b.pot - a.pot).slice(0, 3);
-  const o = teamOverall(save, team);
-  const hard = rebuildDifficulty(save, team);
-  if (!t) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3">
-          <TeamMark team={t} size={48} />
-          <div className="flex-1">
-            <div className="font-display text-2xl leading-tight">{t.n}</div>
-            <div className="text-sm text-muted-foreground">
-              {t.conf} {t.div} · Off {o.off} · Def {o.def}
-            </div>
-          </div>
-          <Ovr v={o.ovr} size="lg" />
-        </div>
-        <div className="mt-3 flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Rebuild difficulty</span>
-          <Difficulty n={hard} />
-        </div>
-        {qb && (
-          <Panel className="mt-3" title="Quarterback">
-            <PlayerLine p={qb} team={t} />
-          </Panel>
-        )}
-        <Panel className="mt-2" title="Best players">
-          <div className="space-y-1.5">
-            {stars.map((p) => (
-              <PlayerLine key={p.id} p={p} team={t} />
-            ))}
-          </div>
-        </Panel>
-        {young.length > 0 && (
-          <Panel className="mt-2" title="Young core">
-            <div className="space-y-1.5">
-              {young.map((p) => (
-                <PlayerLine key={p.id} p={p} team={t} />
-              ))}
-            </div>
-          </Panel>
-        )}
-        <button type="button" disabled={saving} onClick={onStart} className="mt-4 h-12 w-full rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-60">
-          {saving ? "Setting up…" : `Take the ${t.nick} job`}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function PlayerLine({ p, team }: { p: RebuildSave["players"][number]; team: RebuildSave["teams"][number] }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <Face p={p} team={team} size={34} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold">{p.n}</div>
-        <div className="text-xs text-muted-foreground">
-          {POS_LABEL[p.p]} · Age {p.age}
-        </div>
-      </div>
-      <Ovr v={p.ovr} size="sm" />
-    </div>
-  );
-}
-
-/** Admin test bench: sim whole seasons from the starting rosters and compare league averages with the real NFL. */
 function RealismCheck() {
   const [report, setReport] = useState<RealismReport | null>(null);
   const [running, setRunning] = useState(false);

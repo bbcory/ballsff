@@ -221,7 +221,7 @@ export function DefenseSheet({ look, setLook, ready, onReady, who, job, onWho, e
   );
 }
 
-const POS_WORD: Record<string, string> = { LB1: "LB", LB2: "LB", CB1: "CB", CB2: "CB", CB3: "slot CB", S1: "S", S2: "S" };
+const POS_WORD: Record<string, string> = { DL0: "edge", DL3: "edge", DL1: "DT", DL2: "DT", LB1: "LB", LB2: "LB", CB1: "CB", CB2: "CB", CB3: "slot CB", S1: "S", S2: "S" };
 
 /** Who you control on defense and what he's supposed to do this down, in plain words. */
 export function defJob(sim: PlaySim | null | undefined): { who: string; job: string } | null {
@@ -231,12 +231,12 @@ export function defJob(sim: PlaySim | null | undefined): { who: string; job: str
   const who = `${parts[parts.length - 1]}, ${POS_WORD[me.role] ?? "DEF"}`;
   const man = me.man ? sim.byId.get(me.man) : undefined;
   const mp = man?.p.n.split(" ");
-  const job = me.pose === "rush" || (sim.o.look === "blitz" && !man && me.role.startsWith("LB")) ? "blitz" : man ? `cover ${mp?.[mp.length - 1]}` : sim.o.look === "man" || sim.o.look === "blitz" ? "deep help" : me.role.startsWith("S") || (sim.o.look === "deep" && me.role.startsWith("CB")) ? "deep zone" : "short zone";
+  const job = me.role.startsWith("DL") ? "rush the passer" : me.pose === "rush" || (sim.o.look === "blitz" && !man && me.role.startsWith("LB")) ? "blitz" : man ? `cover ${mp?.[mp.length - 1]}` : sim.o.look === "man" || sim.o.look === "blitz" ? "deep help" : me.role.startsWith("S") || (sim.o.look === "deep" && me.role.startsWith("CB")) ? "deep zone" : "short zone";
   return { who, job };
 }
 
 /** The defenders a person can take, in the order the "You are" button cycles through them. */
-export const DEF_ROLES = ["S1", "LB1", "LB2", "CB1", "CB2", "CB3", "S2"] as const;
+export const DEF_ROLES = ["S1", "DL3", "LB1", "LB2", "DL0", "CB1", "CB2", "CB3", "S2"] as const;
 export const nextDefRole = (role: string) => DEF_ROLES[(DEF_ROLES.indexOf(role as (typeof DEF_ROLES)[number]) + 1) % DEF_ROLES.length] as string;
 /** Put the person on this role (or the nearest thing to it that's on the field). */
 export function takeRole(sim: PlaySim, role: string) {

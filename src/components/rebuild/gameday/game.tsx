@@ -74,7 +74,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const [settings, setSettings] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
-  const [after, setAfter] = useState<{ r: PlayResult | null; who?: string | undefined; lines: string[]; def?: boolean } | null>(null);
+  const [after, setAfter] = useState<{ r: PlayResult | null; who?: string | undefined; lines: string[]; def?: boolean; mine?: boolean } | null>(null);
   const shownSim = useRef<PlaySim | null>(null);
 
   // Start (or resume) once.
@@ -151,7 +151,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const mySide = sess.side;
 
   /** Give the engine an answer (saved first), and collect what happened before the next question. */
-  const answer = (a: Answer | null, shown: { r: PlayResult | null; who?: string | undefined; def?: boolean } | null, wholeDrive = false) => {
+  const answer = (a: Answer | null, shown: { r: PlayResult | null; who?: string | undefined; def?: boolean; mine?: boolean } | null, wholeDrive = false) => {
     const from = game.plays.length;
     const driveSide = game.off;
     update((s) => {
@@ -168,14 +168,14 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
     // Downs the coordinator called for you are listed play by play; the other team's drives are one line each.
     const mine = shown?.r ? [] : since.filter((p) => p.o === mySide && ["run", "pass", "inc", "sack", "int", "fum", "pen"].includes(p.k)).map((p) => p.txt);
     const lines = [...mine, ...sideline(save, sess, shown?.r ? since.slice(1) : since)];
-    if (shown?.r || lines.length) setAfter({ r: shown?.r ?? null, who: shown?.who, lines, def: !!shown?.def });
+    if (shown?.r || lines.length) setAfter({ r: shown?.r ?? null, who: shown?.who, lines, def: !!shown?.def, mine: !!shown?.mine });
     setTick((x) => x + 1);
   };
 
   const onResult = (r: PlayResult, s: PlaySim) => {
     const a = encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id });
     if (s.userDef === null) setRecent((x) => [s.o.play.id, ...x].slice(0, 2));
-    answer(a, { r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, def: s.userDef !== null });
+    answer(a, { r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, def: s.userDef !== null, mine: s.userDef !== null && r.by === s.userDef && !r.td });
   };
 
   const leave = async () => {
@@ -272,6 +272,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
           ) : after ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               {r && <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r, after.def)}`}>{headlineOf(r)}</span>}
+              {after.mine && <span className="animate-in fade-in rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">Your play</span>}
               {r && (
                 <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
                   {after.who ? `${lastName(after.who)} · ` : ""}

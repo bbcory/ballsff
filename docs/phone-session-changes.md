@@ -2514,3 +2514,11 @@ Cory: defense is "kinda really bad", hard to know what's going on, "just out the
 - Call sheet on defense says who you are and your job ("Battle, S · deep zone"). Tap it to change player; your choice carries to the next down.
 - Fixed: the between-snaps line said "End of half" for a drive that was still going.
 
+## Rebuild — Jump In defense round 3 + team pick screen (Nov 25, 2026)
+Cory: can't control the edges and rarely got to blitz; getting fried; defense doesn't feel important; it has to compete with the offense and have a skill gap for online. Cut-off screen: the one to confirm your team.
+- You can now be any defender, including the linemen. "You are · tap to change" goes safety → edge → linebackers → other edge → corners. Tapping a player on the field works too.
+- Rushing the passer yourself: the blocker holds you; tap SHED in rhythm (about three taps a second) to get free sooner. Mashing faster does nothing extra. Better pass rushers get free sooner, better linemen hold longer.
+- Defense is tougher across the board (for the computer too): bot games dropped from about 31 points a game to about 26, completions 64% → 59%. Man coverage was the leak and is tighter.
+- "Your play" shows on the result when your defender made the tackle, sack, breakup or pick.
+- Team confirm sheet: rebuilt to fit one phone screen; players in two columns; the "Take the job" button never scrolls away.
+

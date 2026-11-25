@@ -732,7 +732,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.strokeStyle = "rgba(120,200,255,0.9)";
     c.lineWidth = 2;
     c.setLineDash([5, 5]);
-    const man = me.man ? sim.byId.get(me.man) : me.pose === "rush" || (sim.o.look === "blitz" && me.role === "LB1") ? sim.qb : undefined;
+    const man = me.man ? sim.byId.get(me.man) : me.pose === "rush" || me.role.startsWith("DL") || (sim.o.look === "blitz" && me.role === "LB1") ? sim.qb : undefined;
     const zone = sim.o.look === "zone" || sim.o.look === "deep" ? ZONES[sim.o.look][me.role] : undefined;
     c.beginPath();
     if (man) {
@@ -870,7 +870,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     const isT = sim.targets.includes(e);
     if (onD) {
       // Your side's names before the snap (the players you can take over), nobody's during the play.
-      if (sim.phase === "pre" && e.side === "d" && !e.role.startsWith("DL")) nameTag(c, e, px, py + (FLIP ? 1 : -1) * v.s * (e.id === sim.userDef ? 4.1 : 1.9), 10);
+      if (sim.phase === "pre" && e.side === "d" && (!e.role.startsWith("DL") || e.role === "DL0" || e.role === "DL3" || e.id === sim.userDef)) nameTag(c, e, px, py + (FLIP ? 1 : -1) * v.s * (e.id === sim.userDef ? 4.1 : 1.9), 10);
     } else if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) nameTag(c, e, px + (e.role === "RB" ? v.s * 2.6 : 0), py + (e.role === "RB" ? 0 : v.s * 1.9), 10);
     else if (isT && sim.phase === "live") nameTag(c, e, px, py + v.s * 2.05, 9, "rgba(8,14,10,0.55)");
   }

@@ -20,6 +20,9 @@ export const DT = 1 / 60;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** Inputs are rounded to two decimals so what's recorded is exactly what was applied. */
 const q2 = (v: number) => Math.round(v * 100) / 100;
+/** The offense was scoring too easily against a defense a person can't fully control; this pulls every down back toward even. */
+export const TILT = Number((globalThis as { __TILT?: number }).__TILT ?? -0.4);
+
 const A = (p: Player | undefined, k: AttrKey, d = 62) => p?.a[k] ?? d;
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
@@ -160,7 +163,15 @@ export class PlaySim {
   private swatT = 0;
   private swatCd = 0;
   /** A controlled defender tied up by a blocker: until when, and when he can be tied up again. */
+  /**
+   * How much the down leans toward the offense (+) or defense (−). TILT is the game's own setting, the same for
+   * everyone; `ease` on top of it is only for practice and tests.
+   */
+  private get ease() {
+    return (this.o.ease ?? 0) + TILT;
+  }
   private stallT = 0;
+  private shedCd = 0;
   private stallFree = 0;
   /** Every eligible player (the ones with routes are `targets`). */
   readonly skill: Ent[];
@@ -239,7 +250,7 @@ export class PlaySim {
   /** Who covers whom, who rushes, who blocks. */
   private assign() {
     const { look, rng } = this.o;
-    const ease = this.o.ease ?? 0;
+    const ease = this.ease;
     const rushers = this.ents.filter((e) => e.side === "d" && e.role.startsWith("DL"));
     if (look === "blitz") {
       const lb = this.role("d", "LB1");
@@ -353,11 +364,11 @@ export class PlaySim {
 
   // ---- a person on defense (side "d" inputs)
 
-  /** Take control of a defender (anyone but the four down linemen, who are in a wrestling match of their own). */
+  /** Take control of a defender: any of the eleven. A lineman you control still has to beat his blocker. */
   control(id: string) {
     this.rec("d", "control", id);
     const e = this.byId.get(id);
-    if (!e || e.side !== "d" || e.role.startsWith("DL")) return false;
+    if (!e || e.side !== "d") return false;
     this.userDef = id;
     this.defMove = [0, 0];
     return true;
@@ -424,7 +435,9 @@ export class PlaySim {
   /** Fight off the blocker who has you: each press takes time off how long he holds you. */
   shed() {
     this.rec("d", "shed");
-    if (!this.userDef || this.t >= this.stallT) return false;
+    if (!this.userDef || this.t >= this.stallT || this.shedCd > 0) return false;
+    // A rhythm, not a mash: each move takes a beat to throw.
+    this.shedCd = 0.33;
     this.stallT -= 0.3;
     this.events.push("shed");
     return true;
@@ -592,7 +605,7 @@ export class PlaySim {
     let ty = ay;
     const depth = Math.max(0, ty);
     const accKey: AttrKey = depth < 10 ? "ths" : depth < 20 ? "thm" : "thd";
-    const ease = this.o.ease ?? 0;
+    const ease = this.ease;
     let sigma = (0.3 + (92 - A(P, accKey, 75)) * 0.045 + depth * 0.022 + (qb.ab === "cannon" ? 0 : Math.max(0, depth - 20) * 0.03)) * (kind === "lob" ? 1.1 : 1) * spray * (qb.ab === "dime" ? 0.78 : 1);
     if (this.pressure > 0.55) sigma *= 1.7 - (A(P, "tup", 70) - 70) * 0.015;
     const moving = Math.hypot(qb.vx, qb.vy) > 2;
@@ -881,6 +894,7 @@ export class PlaySim {
         this.lungeCd = Math.max(0, this.lungeCd - dt);
         this.swatT = Math.max(0, this.swatT - dt);
         this.swatCd = Math.max(0, this.swatCd - dt);
+        this.shedCd = Math.max(0, this.shedCd - dt);
       }
       // A person has this one while he's steering, diving or tied up. Hands off the stick and the defender
       // plays his own job, so nobody is a liability for looking at the play.
@@ -893,7 +907,10 @@ export class PlaySim {
           const b = this.ents.find((x) => x.side === "o" && (x.role.startsWith("OL") || (x.role === "RB" && !this.routeOf(x))) && dist(x.x, x.y, e.x, e.y) < 1.35);
           if (b) {
             const rush = Math.max(A(e.p, "bli", 60), A(e.p, "prf", 55), A(e.p, "prp", 55));
-            this.stallT = this.t + clamp(1.0 + (A(b.p, "pbk", 70) - rush) * 0.03 + this.o.rng.normal() * 0.2, 0.35, 2.2);
+            // A down lineman is in the real fight (longer, and ratings and star abilities count for more); a blitzer gets picked up briefly.
+            const dl = e.role.startsWith("DL");
+            const star = (b.ab === "anchor" ? 0.5 : 0) - (e.ab === "wrecker" ? 0.4 : 0);
+            this.stallT = this.t + (dl ? clamp(2.0 + (A(b.p, "pbk", 70) - rush) * 0.05 + star + this.o.rng.normal() * 0.25, 0.9, 3.8) : clamp(1.0 + (A(b.p, "pbk", 70) - rush) * 0.03 + this.o.rng.normal() * 0.2, 0.35, 2.2));
             this.stallFree = this.stallT + 1.2;
             this.events.push("block");
           }
@@ -952,7 +969,7 @@ export class PlaySim {
         const r = this.byId.get(e.man);
         if (r) {
           // Trail where he was a beat ago; better route runners gain a bigger beat.
-          const delay = clamp(0.085 + (A(r.p, "rte", 65) - A(e.p, "man", 65)) * 0.009 + (this.o.ease ?? 0) * 0.05 + (r.ab === "route" ? 0.035 : 0) - (e.ab === "lockdown" ? 0.03 : 0), 0.03, 0.32) + (this.o.play.kind === "screen" && r.role === this.o.play.read ? 0.4 : 0); // a screen sells something else first
+          const delay = clamp(0.06 + (A(r.p, "rte", 65) - A(e.p, "man", 65)) * 0.009 + this.ease * 0.05 + (r.ab === "route" ? 0.035 : 0) - (e.ab === "lockdown" ? 0.03 : 0), 0.03, 0.32) + (this.o.play.kind === "screen" && r.role === this.o.play.read ? 0.4 : 0); // a screen sells something else first
           // Running with him deep, the defender is in phase: less of a trail.
           const h = this.hist.find((x) => x.t >= this.t - delay * (r.y > 12 ? 0.6 : 1))?.pos[r.id] ?? [r.x, r.y];
           // Off coverage keeps a cushion until the receiver eats it up; deep down the field he plays over the top.
@@ -1203,7 +1220,7 @@ export class PlaySim {
     if (dist(e.x, e.y, best.x, best.y) < 1.35) {
       best.blk = e.id;
       e.eng = best.id;
-      best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + (this.o.ease ?? 0) * 0.3, 0.3, 3.5);
+      best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + this.ease * 0.3, 0.3, 3.5);
       e.pose = "block";
       this.events.push("block");
     }
@@ -1215,7 +1232,7 @@ export class PlaySim {
     if (!air) return;
     const r = this.byId.get(air.to) as Ent;
     const { rng } = this.o;
-    const ease = this.o.ease ?? 0;
+    const ease = this.ease;
     const dR = dist(r.x, r.y, air.x1, air.y1);
     const nd = this.nearestDef(air.x1, air.y1);
     let d = nd.e;

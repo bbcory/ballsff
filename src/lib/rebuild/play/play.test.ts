@@ -499,11 +499,11 @@ describe("Jump In: one down of passing", () => {
     if (sim.userDef !== before) expect(Math.hypot(now.x - air.x1, now.y - air.y1)).toBeLessThan(Math.hypot(was.x - air.x1, was.y - air.y1) - 1.4);
   });
 
-  it("a person on defense: controls anyone but the down linemen, moves him, switches to the man nearest the ball", () => {
+  it("a person on defense: controls any defender, moves him, switches to the man nearest the ball", () => {
     const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(5), ease: 4 });
     const dl = sim.ents.find((e) => e.role === "DL1")!;
     const lb = sim.ents.find((e) => e.role === "LB2")!;
-    expect(sim.control(dl.id)).toBe(false);
+    expect(sim.control(dl.id)).toBe(true);
     expect(sim.control(sim.qb.id)).toBe(false);
     expect(sim.control(lb.id)).toBe(true);
     sim.snap();
@@ -532,6 +532,41 @@ describe("Jump In: one down of passing", () => {
     const air = sim.ball.air!;
     const d = (e: { x: number; y: number }) => Math.hypot(e.x - air.x1, e.y - air.y1);
     for (const e of sim.ents) if (e.side === "d" && !e.role.startsWith("DL") && e.id !== lb.id) expect(d(now)).toBeLessThanOrEqual(d(e) + 1e-9);
+  });
+
+  it("rushing the passer yourself: the blocker holds you, shedding in rhythm gets you home sooner, mashing doesn't add more", () => {
+    const rush = (taps: "none" | "rhythm" | "mash") => {
+      let free = 0;
+      let sacks = 0;
+      const n = 40;
+      for (let k = 0; k < n; k++) {
+        const sim = new PlaySim({ off: L(k % 32), def: L((k + 9) % 32), play: PASS_PLAYS[2]!, look: "zone", los: 30, rng: makeRng(900 + k) });
+        const edge = sim.ents.find((e) => e.role === "DL3")!;
+        sim.control(edge.id);
+        sim.snap();
+        let at = 0;
+        for (let i = 0; i < 240 && !sim.result; i++) {
+          const m = Math.hypot(sim.qb.x - edge.x, sim.qb.y - edge.y) || 1;
+          sim.moveDef((sim.qb.x - edge.x) / m, (sim.qb.y - edge.y) / m);
+          if (taps === "mash" || (taps === "rhythm" && i % 21 === 0)) sim.shed();
+          if (!at && sim.t > 0.3 && sim.defAction !== "shed") at = sim.t;
+          sim.step();
+        }
+        free += at || 4;
+        if (sim.result?.kind === "sack" && sim.result.by === edge.id) sacks++;
+      }
+      return { free: free / n, sacks };
+    };
+    const none = rush("none");
+    const rhythm = rush("rhythm");
+    const mash = rush("mash");
+    // Nobody walks in: even shedding well, the block costs most of a second.
+    expect(rhythm.free).toBeGreaterThan(0.7);
+    expect(rhythm.free).toBeLessThan(none.free - 0.5);
+    expect(rhythm.sacks).toBeGreaterThan(none.sacks);
+    // The cooldown is the limit, so hammering the button is no better than keeping time.
+    expect(mash.free).toBeGreaterThan(rhythm.free - 0.2);
+    if (process.env.SHOW) console.log(none, rhythm, mash);
   });
 
   it("a controlled defender can't just run through the line: a blocker picks him up, so no instant sacks", () => {

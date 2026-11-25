@@ -293,7 +293,8 @@ export function PlayField({
       // On defense: before the snap a tap picks the defender you'll control; during the play a drag is his stick.
       if (s.phase === "pre") {
         const [wx, wy] = toWorld(view.current, px, py);
-        const near = s.ents.find((x) => x.side === "d" && !x.role.startsWith("DL") && Math.hypot(x.x - wx, x.y - wy) < 2.6);
+        const near = s.ents.filter((x) => x.side === "d").sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+        if (near && Math.hypot(near.x - wx, near.y - wy) > 2.6) return;
         if (near) s.control(near.id);
       } else if (!s.result) touch.current = { kind: "steer", id: e.pointerId, at: performance.now(), x: px, y: py };
       return;

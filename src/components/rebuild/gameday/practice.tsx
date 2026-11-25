@@ -82,7 +82,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [look, setLook] = useState<DefLook | "any">("any");
   const [los, setLos] = useState(START);
   const [phase, setPhase] = useState<FieldPhase>("pre");
-  const [result, setResult] = useState<{ r: PlayResult; who?: string | undefined } | null>(null);
+  const [result, setResult] = useState<{ r: PlayResult; who?: string | undefined; mine?: boolean } | null>(null);
   const [tally, setTally] = useState<Tally>(ZERO);
   const [n, setN] = useState(0);
   const [sheet, setSheet] = useState(true);
@@ -109,7 +109,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const sideButton = <CycleButton label="You play" value={onD ? "Defense" : "Offense"} onNext={flip} disabled={dReady} />;
 
   const finish = (r: PlayResult, s: PlaySim) => {
-    setResult({ r, who: r.target ? s.byId.get(r.target)?.p.n : undefined });
+    setResult({ r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, mine: s.userDef !== null && r.by === s.userDef && !r.td });
     setTally((t) => ({
       att: t.att + (r.kind === "sack" || r.kind === "run" ? 0 : 1),
       cmp: t.cmp + (r.kind === "pass" ? 1 : 0),
@@ -178,6 +178,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
           ) : phase === "done" && r ? (
             <div className="mt-3 flex flex-col items-center gap-1">
               <span className={`animate-in zoom-in-75 fade-in rounded-xl px-4 py-1.5 font-display text-2xl duration-200 ${bannerTone(r, onD)}`}>{headlineOf(r)}</span>
+              {result?.mine && <span className="animate-in fade-in rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">Your play</span>}
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
                 {result?.who ? `${lastName(result.who)} · ` : ""}
                 {r.note}
