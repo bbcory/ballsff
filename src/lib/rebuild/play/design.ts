@@ -100,8 +100,8 @@ export const PASS_PLAYS: Play[] = [
   {
     id: "verts",
     kind: "pass",
-    name: "Four Verticals",
-    note: "Everybody deep. Find the one the safeties can't cover.",
+    name: "Verticals",
+    note: "Everybody deep. Find the one they can't cover.",
     read: "SLOT",
     routes: { WR1: r("Go", "go", [0, 40]), WR2: r("Go", "go", [0, 40]), SLOT: r("Seam", "go", [2, 10], [2, 40]), TE: r("Seam", "go", [-1, 10], [-1, 40]), RB: r("Check", "sit", [-3, 3]) },
   },
@@ -117,7 +117,7 @@ export const PASS_PLAYS: Play[] = [
     id: "smash",
     kind: "pass",
     name: "Smash",
-    note: "Corner route over a short hitch. Makes the corner choose.",
+    note: "Corner route over a hitch. Makes the corner choose.",
     read: "SLOT",
     routes: { WR1: r("Hitch", "sit", [0, 6], [0.5, 5]), WR2: r("Hitch", "sit", [0, 6], [0.5, 5]), SLOT: r("Corner", "go", [0, 10], [-7, 20]), TE: r("Dig", "go", [0, 10], [-12, 11]), RB: r("Check", "sit", [-3, 3]) },
   },
@@ -125,8 +125,8 @@ export const PASS_PLAYS: Play[] = [
 
 export const RUN_PLAYS: Play[] = [
   { id: "iz", kind: "run", name: "Inside Zone", note: "Downhill behind the guards. Find the crease and go.", routes: {}, run: { carrier: "RB", mesh: [21.2, -4.4], aim: [19.5, 1.5] } },
-  { id: "toss", kind: "run", name: "Toss Sweep", note: "Pitch to the right edge. Receivers block, you turn the corner.", routes: {}, run: { carrier: "RB", mesh: [23.6, -4.8], aim: [33.5, 0.5], toss: true } },
-  { id: "jet", kind: "run", name: "Jet Sweep", note: "The outside receiver motions in, takes it at full speed and turns the right corner.", routes: {}, motion: { slot: "WR1", to: [14.5, -4] }, run: { carrier: "WR1", mesh: [19.4, -4.2], aim: [33.5, 1] } },
+  { id: "toss", kind: "run", name: "Toss Sweep", note: "Pitch to the right edge. Turn the corner.", routes: {}, run: { carrier: "RB", mesh: [23.6, -4.8], aim: [33.5, 0.5], toss: true } },
+  { id: "jet", kind: "run", name: "Jet Sweep", note: "Receiver motions in and takes it around the right end.", routes: {}, motion: { slot: "WR1", to: [14.5, -4] }, run: { carrier: "WR1", mesh: [19.4, -4.2], aim: [33.5, 1] } },
 ];
 
 export const SCREEN_PLAYS: Play[] = [
@@ -134,7 +134,7 @@ export const SCREEN_PLAYS: Play[] = [
     id: "rbscreen",
     kind: "screen",
     name: "RB Screen",
-    note: "Let the rush come, dump it to the back with three linemen out front.",
+    note: "Let the rush come, dump it to the back behind three linemen.",
     read: "RB",
     routes: { RB: r("Screen", "sit", [5, -0.4], [10.5, -0.8]), WR2: r("Go", "go", [0, 40]), SLOT: r("Slant", "go", [0, 3], [9, 10]) },
     screen: { release: 0.6, linemen: [0, 1, 2], spot: [12.5, -2.5] },
@@ -143,7 +143,7 @@ export const SCREEN_PLAYS: Play[] = [
     id: "bubble",
     kind: "screen",
     name: "Bubble Screen",
-    note: "Quick throw to the slot behind two blockers. Get it out fast.",
+    note: "Quick throw to the slot behind two blockers.",
     read: "SLOT",
     routes: { SLOT: r("Bubble", "sit", [-3, -1.3]), WR1: r("Slant", "go", [0, 3], [9, 10]), RB: r("Swing", "go", [4, 0], [9, 2]) },
   },
@@ -151,11 +151,11 @@ export const SCREEN_PLAYS: Play[] = [
 
 /** Motions you can add to a play before the snap. */
 export const MOTIONS: { id: string; name: string; motion: Motion | null }[] = [
-  { id: "none", name: "No motion", motion: null },
+  { id: "none", name: "None", motion: null },
   { id: "slot", name: "Slot across", motion: { slot: "SLOT", to: [9, -1.2] } },
-  { id: "rb", name: "Back out wide", motion: { slot: "RB", to: [8.5, -1.2] } },
-  { id: "te", name: "Tight end across", motion: { slot: "TE", to: [14.8, -0.6] } },
-  { id: "wr", name: "Receiver in tight", motion: { slot: "WR2", to: [28, -1.2] } },
+  { id: "rb", name: "Back wide", motion: { slot: "RB", to: [8.5, -1.2] } },
+  { id: "te", name: "TE across", motion: { slot: "TE", to: [14.8, -0.6] } },
+  { id: "wr", name: "WR in tight", motion: { slot: "WR2", to: [28, -1.2] } },
 ];
 
 /** Routes you can give a player before the snap (null = stay in and block). */

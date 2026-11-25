@@ -2442,3 +2442,11 @@ Cory: "so you just entirely removed the pull to throw?" It was a bug in the prev
 - Pull back and let go throws again, exactly as before.
 - Dragging forward (up the field) is never a throw: the quarterback runs the way your finger is going, and stops when you let go.
 - The direction rule now lives in one tested function (`slingshot` in play/sim.ts) so it can't flip again.
+
+## Rebuild — Jump In: throws in every direction but backwards; nothing cut off before the snap (Nov 25, 2026)
+Cory: pull-to-throw "still doesn't work, now you have to pull from the receivers but it controls at the qb", and across the feature "stuff getting cut off… not having to scroll a little bit to see a part of one sentence".
+- Cause of the throwing problem: the no-backwards rule also blocked sideways throws, so pulling to hit a screen or a swing pass moved the quarterback instead. Now only a throw that points clearly backwards is refused. Sideways and slightly-behind throws work. The quarterback only runs on a drag that goes clearly up the field; anything in between does nothing.
+- A test now checks that every receiver on every pass and screen play can be thrown to with the slingshot.
+- Pre-snap panel rebuilt so nothing is cut off and nothing scrolls sideways: Pass / Run / Screen across the top, plays in a grid, the play's note in full, hot routes in a grid, and Motion and Defense (practice) or Sim play / Sim drive (game) as buttons that fit one row. Headers shortened so they never end in "…".
+- Checked on a small phone size (375×667): no cut-off text on the practice or game screens.
+- Not done yet: the same pass over the rest of Rebuild's screens.

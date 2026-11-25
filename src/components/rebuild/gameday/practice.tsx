@@ -14,9 +14,11 @@ import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
+import { CycleButton, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 
 const START = 25;
+const LOOKS: (DefLook | "any")[] = ["any", ...DEF_LOOKS];
+const LOOK_SHORT: Record<DefLook, string> = { man: "Man", zone: "Zone", deep: "Deep zone", blitz: "Blitz" };
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
 const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
 
@@ -103,12 +105,12 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 pb-2 pt-[calc(0.5rem+var(--safe-top,0px))]">
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">Jump In · Practice</div>
-          <div className="truncate text-[11px] text-muted-foreground">
-            {me?.ab} offense vs{" "}
+          <div className="text-[11px] text-muted-foreground">
+            vs{" "}
             <button type="button" className="font-semibold text-foreground underline" onClick={() => setFoe((f) => ((f + 1) % save.teams.length === save.team ? (f + 2) % save.teams.length : (f + 1) % save.teams.length))}>
-              {them?.ab} defense
+              {them?.ab}
             </button>{" "}
-            · ball on {spot(los)}
+            · {spot(los)}
           </div>
         </div>
         <div className="shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
@@ -135,6 +137,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
           phase === "pre" ? (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-1">
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">Tap the field to snap</span>
+              {play.kind !== "run" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a player to change his route</span>}
               {look !== "any" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">{LOOK_NAME[shown]}</span>}
             </div>
           ) : phase === "done" && r ? (
@@ -158,7 +161,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
                 Next play
               </button>
               <button type="button" onClick={() => (setTally(ZERO), setResult(null), los === START ? setN((x) => x + 1) : setLos(START))} className="col-span-2 text-center text-[11px] text-muted-foreground underline">
-                Reset to the {START} and clear the stat line
+                Back to the {START}, clear stats
               </button>
             </div>
           ) : (
@@ -168,15 +171,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               picked={picked?.slot ?? null}
               pickedName={picked ? lastName(picked.name) : undefined}
               clearPicked={() => setPicked(null)}
-              extra={
-                <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
-                  {(["any", ...DEF_LOOKS] as const).map((k) => (
-                    <button key={k} type="button" onClick={() => setLook(k)} className={`h-8 shrink-0 rounded-lg px-2.5 text-xs font-semibold ${look === k ? "bg-secondary text-secondary-foreground ring-1 ring-primary" : "border border-border bg-surface text-muted-foreground"}`}>
-                      {k === "any" ? "Defense: surprise me" : LOOK_NAME[k]}
-                    </button>
-                  ))}
-                </div>
-              }
+              extra={<CycleButton label="Defense" value={look === "any" ? "Surprise me" : LOOK_SHORT[look]} onNext={() => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length] as DefLook | "any")} />}
             />
           )
         }

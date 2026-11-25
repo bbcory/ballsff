@@ -27,7 +27,7 @@ type Touch =
 
 /** Pixels of pull for a full-power throw. */
 const FULL_PULL = 150;
-export const PANEL_H = 150;
+export const PANEL_H = 190;
 
 export function PlayField({
   sim,

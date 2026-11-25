@@ -22,7 +22,7 @@ import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/li
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
+import { CycleButton, firstCall, motionOf, PlayPicker, type Call } from "./play-picker";
 import { bannerTone, headlineOf } from "./practice";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -157,8 +157,8 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
             {home?.ab} {game.score[0]}
           </span>
         </div>
-        <div className="truncate text-[11px] text-muted-foreground">
-          {done ? "Final" : w ? `${ord(w.down)} & ${w.togo} · ball on ${spot(w.yl)}${w.to != null ? ` · ${w.to} TO` : ""}` : ""} · {g.po ? ROUND_NAME[g.po] : weekLabel(g.week)}
+        <div className="text-[11px] text-muted-foreground">
+          {done ? "Final" : w ? `${ord(w.down)} & ${w.togo} · ${spot(w.yl)}${w.to != null ? ` · ${w.to} TO` : ""}` : (g.po ? ROUND_NAME[g.po] : weekLabel(g.week))}
         </div>
       </div>
       <button type="button" onClick={() => void leave()} aria-label="Close" className="shrink-0 rounded-full bg-surface-2 p-1.5">
@@ -255,6 +255,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
           ) : phase === "pre" ? (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-1">
               <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">Tap the field to snap</span>
+              {play.kind !== "run" && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">Tap a player to change his route</span>}
               {shown && <span className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground">They&apos;re showing {LOOK_NAME[shown].toLowerCase()}</span>}
             </div>
           ) : null
@@ -274,14 +275,10 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
               pickedName={picked ? lastName(picked.name) : undefined}
               clearPicked={() => setPicked(null)}
               extra={
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button type="button" onClick={() => answer(null, null)} className="h-8 rounded-lg border border-border bg-surface text-xs font-semibold text-muted-foreground">
-                    Sim this play
-                  </button>
-                  <button type="button" onClick={() => answer(null, null, true)} className="h-8 rounded-lg border border-border bg-surface text-xs font-semibold text-muted-foreground">
-                    Sim the rest of this drive
-                  </button>
-                </div>
+                <>
+                  <CycleButton label="Coordinator" value="Sim play" onNext={() => answer(null, null)} />
+                  <CycleButton label="Coordinator" value="Sim drive" onNext={() => answer(null, null, true)} />
+                </>
               }
             />
           )
