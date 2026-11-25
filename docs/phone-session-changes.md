@@ -2384,3 +2384,16 @@ Cory: "the ratings needs to consider more than just last 2 season stats cause go
 - New league file v6. Top QBs: Mahomes 96, Purdy 96, Allen 95, Jackson 93, Burrow 93, Maye 92, Prescott 91, Hurts 90, Daniels 90, Goff 89 … Herbert 83.
 - Not matched: Burrow lands 93 (the two injury seasons thin his track record) and Purdy grades at the top on his numbers. No ratings are set by hand.
 - Only new franchises get the new ratings.
+
+## Rebuild — Jump In, step 2 of 7: running, blocking, jukes, Jet Sweep, screens (Nov 25, 2026)
+Cory tested step 1: passing "felt fine", rings readable, one thumb fine, speed fine; doesn't like the look and finds it a bit boring (art, animation and stadium are step 4); hold-to-lob "wasn't there". Still site-admin only.
+- Practice now has three groups: Pass (5), Run (Inside Zone, Toss Sweep, Jet Sweep), Screen (RB Screen, Bubble Screen).
+- Runs: tap to snap, the handoff or pitch is automatic, then you have the ball. Hold left/right of the runner to steer; flick sideways (or the Juke buttons) to juke; flick up (or Truck) to lower the shoulder. Leave it alone and he follows the play.
+- Blocking is real: linemen lock on and hold as long as their run blocking beats the defender's block shedding; receivers, the tight end and the back find someone to block; blocked defenders can only arm-tackle. Blocks also happen downfield after a catch.
+- Jet Sweep: Chase-type receiver in motion at the snap, takes it at full speed around the right end behind the slot, tight end and outside receiver.
+- Screens that work: on RB Screen three linemen let the rush through and get out in front; the rushers have to turn and chase. Bubble Screen is a quick throw behind two blockers (good against zone and off coverage, poor against press man, like the real thing).
+- Breaking a tackle costs the runner a few steps, so the pursuit can catch up.
+- Hold-to-lob: the field now blocks the iPhone long-press menu/text selection that can steal a held finger, and the hint says to keep your finger on the receiver.
+- Scripted test player: Inside Zone 5.3 a carry, Toss 6.2, Jet Sweep 4.2, RB Screen 5.3 a play, Bubble 4.4. Rough; final balance is step 7.
+- Tests: `src/lib/rebuild/play/play.test.ts` now 10.
+- Next: step 3 = a full offensive drive in a real game (play cards, downs, clock, kicking, save after every play, results into the box score).

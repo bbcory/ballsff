@@ -21,14 +21,42 @@ export interface Route {
   name: string;
 }
 
-export interface PassPlay {
+/** A handoff or toss: who gets it, where the exchange happens and where the run is aimed. */
+export interface RunDesign {
+  carrier: Slot;
+  /** Field spot he starts from when the play has him in motion at the snap. */
+  start?: [number, number];
+  /** Field spot of the handoff (x across, y past the line). */
+  mesh: [number, number];
+  /** Field spot the run is designed to hit. */
+  aim: [number, number];
+  /** Pitched right away instead of handed off. */
+  toss?: boolean;
+}
+
+/** A screen: linemen let the rush through and get out in front of the catch. */
+export interface ScreenDesign {
+  /** Seconds after the snap the linemen leave. */
+  release: number;
+  /** Which linemen (0 = left tackle … 4 = right tackle). */
+  linemen: number[];
+  /** Field spot they set up at. */
+  spot: [number, number];
+}
+
+export interface Play {
   id: string;
   name: string;
   note: string;
-  /** First read. */
-  read: Slot;
-  routes: Record<Slot, Route>;
+  kind: "pass" | "run" | "screen";
+  /** First read (pass plays and screens). */
+  read?: Slot;
+  /** Players without a route block. */
+  routes: Partial<Record<Slot, Route>>;
+  run?: RunDesign;
+  screen?: ScreenDesign;
 }
+export type PassPlay = Play;
 
 /** Shotgun spread: where the offense lines up. */
 export const ALIGN: Record<Slot | "QB", [number, number]> = {
@@ -43,9 +71,10 @@ export const OL_X = [16.8, 18.4, 20, 21.6, 23.2];
 
 const r = (name: string, end: Route["end"], ...pts: [number, number][]): Route => ({ name, end, pts });
 
-export const PASS_PLAYS: PassPlay[] = [
+export const PASS_PLAYS: Play[] = [
   {
     id: "slants",
+    kind: "pass",
     name: "Slants",
     note: "Quick in-breakers. Beats the blitz and off coverage.",
     read: "WR1",
@@ -53,6 +82,7 @@ export const PASS_PLAYS: PassPlay[] = [
   },
   {
     id: "mesh",
+    kind: "pass",
     name: "Mesh",
     note: "Two crossers rub off each other. Great against man.",
     read: "WR2",
@@ -60,6 +90,7 @@ export const PASS_PLAYS: PassPlay[] = [
   },
   {
     id: "verts",
+    kind: "pass",
     name: "Four Verticals",
     note: "Everybody deep. Find the one the safeties can't cover.",
     read: "SLOT",
@@ -67,6 +98,7 @@ export const PASS_PLAYS: PassPlay[] = [
   },
   {
     id: "curls",
+    kind: "pass",
     name: "Curl-Flat",
     note: "Receivers stop at 12 and turn. Beats soft zones.",
     read: "WR1",
@@ -74,12 +106,41 @@ export const PASS_PLAYS: PassPlay[] = [
   },
   {
     id: "smash",
+    kind: "pass",
     name: "Smash",
     note: "Corner route over a short hitch. Makes the corner choose.",
     read: "SLOT",
     routes: { WR1: r("Hitch", "sit", [0, 6], [0.5, 5]), WR2: r("Hitch", "sit", [0, 6], [0.5, 5]), SLOT: r("Corner", "go", [0, 10], [-7, 20]), TE: r("Dig", "go", [0, 10], [-12, 11]), RB: r("Check", "sit", [-3, 3]) },
   },
 ];
+
+export const RUN_PLAYS: Play[] = [
+  { id: "iz", kind: "run", name: "Inside Zone", note: "Downhill behind the guards. Find the crease and go.", routes: {}, run: { carrier: "RB", mesh: [21.2, -4.4], aim: [19.5, 1.5] } },
+  { id: "toss", kind: "run", name: "Toss Sweep", note: "Pitch to the right edge. Receivers block, you turn the corner.", routes: {}, run: { carrier: "RB", mesh: [23.6, -4.8], aim: [33.5, 0.5], toss: true } },
+  { id: "jet", kind: "run", name: "Jet Sweep", note: "The receiver takes it at full speed around the right end, behind three blockers.", routes: {}, run: { carrier: "WR1", start: [14, -4], mesh: [19.2, -4.2], aim: [33.5, 1] } },
+];
+
+export const SCREEN_PLAYS: Play[] = [
+  {
+    id: "rbscreen",
+    kind: "screen",
+    name: "RB Screen",
+    note: "Let the rush come, dump it to the back with three linemen out front.",
+    read: "RB",
+    routes: { RB: r("Screen", "sit", [5, -0.4], [10.5, -0.8]), WR2: r("Go", "go", [0, 40]), SLOT: r("Slant", "go", [0, 3], [9, 10]) },
+    screen: { release: 0.6, linemen: [0, 1, 2], spot: [12.5, -2.5] },
+  },
+  {
+    id: "bubble",
+    kind: "screen",
+    name: "Bubble Screen",
+    note: "Quick throw to the slot behind two blockers. Get it out fast.",
+    read: "SLOT",
+    routes: { SLOT: r("Bubble", "sit", [-3, -1.3]), WR1: r("Slant", "go", [0, 3], [9, 10]), RB: r("Swing", "go", [4, 0], [9, 2]) },
+  },
+];
+
+export const ALL_PLAYS: Play[] = [...PASS_PLAYS, ...RUN_PLAYS, ...SCREEN_PLAYS];
 
 export type DefLook = "man" | "zone" | "deep" | "blitz";
 export const DEF_LOOKS: DefLook[] = ["man", "zone", "deep", "blitz"];

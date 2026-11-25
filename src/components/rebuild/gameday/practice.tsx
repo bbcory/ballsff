@@ -1,16 +1,18 @@
 /**
- * Jump In · Practice — step 1 of the playable game (site-admin testing only,
- * like the rest of Rebuild). Your offense runs pass plays against a defense
- * with your own thumb: tap the field to snap, tap a receiver to throw (hold
- * for touch or a lob, drag to lead him), drag on open grass to move the
- * quarterback, steer after the catch. Nothing here touches the save.
+ * Jump In · Practice — steps 1–2 of the playable game (site-admin testing
+ * only, like the rest of Rebuild). Your offense runs passes, runs and screens
+ * against a defense with your own thumb: tap the field to snap, tap a receiver
+ * to throw (hold for touch or a lob, drag to lead him), drag on open grass to
+ * move the quarterback; with the ball, hold left or right of the runner to
+ * steer, flick sideways to juke, flick up to lower the shoulder. Nothing here
+ * touches the save.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RotateCcw, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw, X } from "lucide-react";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import { lineupFrom } from "@/lib/rebuild/depth";
 import { userGameNow } from "@/lib/rebuild/live";
-import { DEF_LOOKS, FIELD_W, LOOK_NAME, PASS_PLAYS, type DefLook, type PassPlay } from "@/lib/rebuild/play/design";
+import { DEF_LOOKS, FIELD_W, LOOK_NAME, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type DefLook, type Play } from "@/lib/rebuild/play/design";
 import { DT, PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import { colorGap, drawFrame, toScreen, toWorld, type Kit, type View } from "./draw";
@@ -26,16 +28,24 @@ interface Tally {
   att: number;
   cmp: number;
   yds: number;
+  car: number;
+  ryd: number;
   td: number;
   int: number;
   sack: number;
 }
-const ZERO: Tally = { att: 0, cmp: 0, yds: 0, td: 0, int: 0, sack: 0 };
+const ZERO: Tally = { att: 0, cmp: 0, yds: 0, car: 0, ryd: 0, td: 0, int: 0, sack: 0 };
+
+const GROUPS = [
+  { k: "pass", label: "Pass", plays: PASS_PLAYS },
+  { k: "run", label: "Run", plays: RUN_PLAYS },
+  { k: "screen", label: "Screen", plays: SCREEN_PLAYS },
+] as const;
 
 type Touch =
   | { kind: "throw"; id: string; at: number; x: number; y: number; lead: [number, number] }
   | { kind: "stick"; at: number; x0: number; y0: number; x1: number; y1: number }
-  | { kind: "steer" };
+  | { kind: "steer"; at: number; x: number; y: number };
 
 export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: () => void }) {
   const next = userGameNow(save);
@@ -45,10 +55,10 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const me = save.teams[save.team];
   const them = save.teams[foe];
 
-  const [play, setPlay] = useState<PassPlay>(PASS_PLAYS[0] as PassPlay);
+  const [play, setPlay] = useState<Play>(PASS_PLAYS[0] as Play);
   const [look, setLook] = useState<DefLook | "any">("any");
   const [los, setLos] = useState(START);
-  const [phase, setPhase] = useState<"pre" | "live" | "done">("pre");
+  const [phase, setPhase] = useState<"pre" | "live" | "run" | "done">("pre");
   const [result, setResult] = useState<PlayResult | null>(null);
   const [shown, setShown] = useState<DefLook>("zone");
   const [tally, setTally] = useState<Tally>(ZERO);
@@ -106,9 +116,11 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
     setResult(r);
     setPhase("done");
     setTally((t) => ({
-      att: t.att + (r.kind === "sack" ? 0 : 1),
+      att: t.att + (r.kind === "sack" || r.kind === "run" ? 0 : 1),
       cmp: t.cmp + (r.kind === "pass" ? 1 : 0),
       yds: t.yds + (r.kind === "pass" ? r.yards : 0),
+      car: t.car + (r.kind === "run" ? 1 : 0),
+      ryd: t.ryd + (r.kind === "run" ? r.yards : 0),
       td: t.td + (r.td ? 1 : 0),
       int: t.int + (r.kind === "int" ? 1 : 0),
       sack: t.sack + (r.kind === "sack" ? 1 : 0),
@@ -121,6 +133,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
     let prev = performance.now();
     let acc = 0;
     let reported: PlaySim | null = null;
+    let shownRun: PlaySim | null = null;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - prev) / 1000);
@@ -145,6 +158,10 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
       if (sim.result && reported !== sim) {
         reported = sim;
         finish(sim.result);
+      } else if (!sim.result && sim.phase === "run" && shownRun !== sim) {
+        // The ball's in a runner's hands: switch the bottom panel to the run controls.
+        shownRun = sim;
+        setPhase("run");
       }
       // Camera: the line before the throw, then the ball.
       const focus = sim.phase === "air" ? sim.ball.y - 6 : sim.phase === "run" || sim.phase === "done" ? sim.ball.y - 5 : 0;
@@ -180,7 +197,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
     const [px, py] = at(e);
     if (sim.phase === "pre") {
       sim.snap();
-      setPhase("live");
+      setPhase(sim.runner ? "run" : "live");
       return;
     }
     if (sim.phase === "live") {
@@ -193,7 +210,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
       }
       touch.current = best ? { kind: "throw", id: best, at: performance.now(), x: px, y: py, lead: [0, 0] } : { kind: "stick", at: performance.now(), x0: px, y0: py, x1: px, y1: py };
     } else if (sim.phase === "run") {
-      touch.current = { kind: "steer" };
+      touch.current = { kind: "steer", at: performance.now(), x: px, y: py };
       steerTo(sim, px);
     }
   };
@@ -223,8 +240,29 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
       // A quick flick straight down dumps it out of bounds.
       const [, py] = at(e);
       if (performance.now() - t.at < 280 && py - t.y0 > 55) sim.throwAway();
-    } else sim.steerRun(0);
+    } else {
+      sim.steerRun(0);
+      // Quick flicks: sideways = juke, up = lower the shoulder.
+      const [px, py] = at(e);
+      if (performance.now() - t.at < 260) {
+        if (Math.abs(px - t.x) > 30 && Math.abs(px - t.x) > Math.abs(py - t.y)) sim.juke(px - t.x);
+        else if (t.y - py > 38) sim.truck();
+      }
+    }
   };
+
+  // iPhones: stop the long-press menu and text selection from taking a held finger away from the field.
+  useEffect(() => {
+    const cv = canvas.current;
+    if (!cv) return;
+    const stop = (ev: Event) => ev.preventDefault();
+    cv.addEventListener("touchstart", stop, { passive: false });
+    cv.addEventListener("contextmenu", stop);
+    return () => {
+      cv.removeEventListener("touchstart", stop);
+      cv.removeEventListener("contextmenu", stop);
+    };
+  }, []);
 
   const again = () => setN((x) => x + 1);
   const nextPlay = () => {
@@ -239,8 +277,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
     ? ""
     : result.td
       ? "Touchdown"
-      : result.kind === "pass"
-        ? `${result.yards > 0 ? "+" : ""}${result.yards} yards`
+      : result.kind === "pass" || result.kind === "run"
+        ? `${result.yards > 0 ? "+" : ""}${result.yards} ${Math.abs(result.yards) === 1 ? "yard" : "yards"}`
         : result.kind === "inc"
           ? "Incomplete"
           : result.kind === "int"
@@ -267,7 +305,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
             {tally.cmp}/{tally.att} · {tally.yds} yds
           </div>
           <div>
-            {tally.td} TD · {tally.int} INT · {tally.sack} sk
+            {tally.car} run · {tally.ryd} yds · {tally.td} TD · {tally.int} INT
           </div>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 rounded-full bg-surface-2 p-1.5">
@@ -276,7 +314,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
       </div>
 
       <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden">
-        <canvas ref={canvas} className="block" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
+        <canvas ref={canvas} className="block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
         {phase === "pre" && (
           <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-1">
             <span className="rounded-full bg-background/85 px-3 py-1 text-xs font-semibold">Tap the field to snap</span>
@@ -285,7 +323,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         )}
         {phase === "done" && result && (
           <div className="pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center gap-1">
-            <span className={`rounded-xl px-4 py-1.5 font-display text-2xl ${result.td || (result.kind === "pass" && result.yards >= 10) ? "bg-primary text-primary-foreground" : result.kind === "int" || result.kind === "sack" ? "bg-destructive text-destructive-foreground" : "bg-background/90"}`}>{headline}</span>
+            <span className={`rounded-xl px-4 py-1.5 font-display text-2xl ${result.td || ((result.kind === "pass" || result.kind === "run") && result.yards >= 10) ? "bg-primary text-primary-foreground" : result.kind === "int" || result.kind === "sack" ? "bg-destructive text-destructive-foreground" : "bg-background/90"}`}>{headline}</span>
             <span className="rounded-full bg-background/85 px-3 py-1 text-xs">
               {who ? `${lastName(who)} · ` : ""}
               {result.note}
@@ -297,16 +335,31 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
 
       <div className="border-t border-border bg-background px-3 pb-[calc(0.6rem+var(--safe-bottom,0px))] pt-2">
         {phase === "live" ? (
-          <div className="flex h-[104px] flex-col justify-center gap-2">
+          <div className="flex h-[136px] flex-col justify-center gap-2">
             <p className="text-center text-xs text-muted-foreground">
-              Tap a receiver to throw. Hold longer for touch or a lob, drag to lead him. Drag on open grass to move. Green ring = open.
+              Tap a receiver to throw. <span className="font-semibold text-foreground">Keep your finger on him</span> for a touch pass, longer for a lob (a ring fills around him). Drag while holding to lead him. Drag on open grass to move.
             </p>
             <button type="button" onClick={() => simRef.current?.throwAway()} className="mx-auto h-10 rounded-xl border border-border bg-surface px-5 text-sm font-semibold">
               Throw it away
             </button>
           </div>
+        ) : phase === "run" ? (
+          <div className="flex h-[136px] flex-col justify-center gap-2">
+            <p className="text-center text-xs text-muted-foreground">Hold left or right of the runner to steer. Flick sideways to juke, flick up to lower the shoulder, or use the buttons.</p>
+            <div className="grid grid-cols-3 gap-2">
+              <button type="button" onClick={() => simRef.current?.juke(-1)} className="flex h-12 items-center justify-center gap-1 rounded-xl border border-border bg-surface text-sm font-semibold">
+                <ChevronLeft className="h-4 w-4" /> Juke
+              </button>
+              <button type="button" onClick={() => simRef.current?.truck()} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
+                Truck
+              </button>
+              <button type="button" onClick={() => simRef.current?.juke(1)} className="flex h-12 items-center justify-center gap-1 rounded-xl border border-border bg-surface text-sm font-semibold">
+                Juke <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
         ) : phase === "done" ? (
-          <div className="grid h-[104px] grid-cols-2 content-center gap-2">
+          <div className="grid h-[136px] grid-cols-2 content-center gap-2">
             <button type="button" onClick={again} className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-sm font-semibold">
               <RotateCcw className="h-4 w-4" /> Run it back
             </button>
@@ -318,15 +371,26 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
             </button>
           </div>
         ) : (
-          <div className="flex h-[104px] flex-col justify-center gap-1.5">
-            <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
-              {PASS_PLAYS.map((p) => (
-                <button key={p.id} type="button" onClick={() => setPlay(p)} className={`h-10 shrink-0 rounded-xl px-3 text-sm font-semibold ${play.id === p.id ? "bg-primary text-primary-foreground" : "border border-border bg-surface"}`}>
-                  {p.name}
-                </button>
-              ))}
+          <div className="flex h-[136px] flex-col justify-center gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
+                {GROUPS.map((g) => (
+                  <button key={g.k} type="button" onClick={() => setPlay(g.plays[0] as Play)} className={`h-9 rounded-lg px-2.5 text-xs font-semibold ${play.kind === g.k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto" data-no-pull>
+                {(GROUPS.find((g) => g.k === play.kind)?.plays ?? PASS_PLAYS).map((p) => (
+                  <button key={p.id} type="button" onClick={() => setPlay(p)} className={`h-10 shrink-0 rounded-xl px-3 text-sm font-semibold ${play.id === p.id ? "bg-secondary text-secondary-foreground ring-1 ring-primary" : "border border-border bg-surface"}`}>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
             </div>
-            <p className="truncate text-[11px] text-muted-foreground">{play.note} Yellow route = first read.</p>
+            <p className="line-clamp-2 min-h-8 text-[11px] leading-4 text-muted-foreground">
+              {play.note} {play.kind === "run" ? "Yellow line = the run." : "Yellow route = first read."} Bars = blockers.
+            </p>
             <div className="flex gap-1.5 overflow-x-auto" data-no-pull>
               {(["any", ...DEF_LOOKS] as const).map((k) => (
                 <button key={k} type="button" onClick={() => setLook(k)} className={`h-8 shrink-0 rounded-lg px-2.5 text-xs font-semibold ${look === k ? "bg-secondary text-secondary-foreground ring-1 ring-primary" : "border border-border bg-surface text-muted-foreground"}`}>

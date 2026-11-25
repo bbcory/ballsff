@@ -144,6 +144,41 @@ function field(c: CanvasRenderingContext2D, v: View, sim: PlaySim, kit: Kit, toG
 function routes(c: CanvasRenderingContext2D, v: View, sim: PlaySim) {
   c.lineJoin = "round";
   c.lineCap = "round";
+  // A run: the path to the handoff and where it's designed to hit.
+  const run = sim.runPath();
+  if (run.length > 1) {
+    c.strokeStyle = "rgba(255,226,89,0.95)";
+    c.fillStyle = c.strokeStyle;
+    c.lineWidth = 3.5;
+    c.beginPath();
+    run.forEach(([x, y], i) => {
+      const [px, py] = toScreen(v, x, y);
+      if (i === 0) c.moveTo(px, py);
+      else c.lineTo(px, py);
+    });
+    c.stroke();
+    const [ax, ay] = toScreen(v, ...(run[run.length - 2] as [number, number]));
+    const [bx, by] = toScreen(v, ...(run[run.length - 1] as [number, number]));
+    const ang = Math.atan2(by - ay, bx - ax);
+    c.beginPath();
+    c.moveTo(bx + Math.cos(ang) * 9, by + Math.sin(ang) * 9);
+    c.lineTo(bx + Math.cos(ang + 2.5) * 9, by + Math.sin(ang + 2.5) * 9);
+    c.lineTo(bx + Math.cos(ang - 2.5) * 9, by + Math.sin(ang - 2.5) * 9);
+    c.fill();
+  }
+  // Blockers: a short bar in front of each one.
+  for (const r of sim.skill) {
+    if (r === sim.runner || sim.targets.includes(r)) continue;
+    const [px, py] = toScreen(v, r.x, r.y + 1.6);
+    c.strokeStyle = "rgba(255,255,255,0.75)";
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.moveTo(px, py + v.s * 1.1);
+    c.lineTo(px, py);
+    c.moveTo(px - 6, py);
+    c.lineTo(px + 6, py);
+    c.stroke();
+  }
   for (const r of sim.targets) {
     const path = sim.routePath(r);
     if (path.length < 2) continue;
@@ -318,7 +353,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
   for (const e of order) {
     const [px, py] = toScreen(v, e.x, e.y);
     const isT = sim.targets.includes(e);
-    if (sim.phase === "pre" && (isT || e === sim.qb)) label(c, last(e.p.n), px + (e.role === "RB" ? v.s * 2.6 : 0), py + (e.role === "RB" ? 0 : v.s * 1.9), 10);
+    if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) label(c, last(e.p.n), px + (e.role === "RB" ? v.s * 2.6 : 0), py + (e.role === "RB" ? 0 : v.s * 1.9), 10);
     else if (isT && sim.phase === "live" && e.p.j) label(c, e.p.j, px, py + v.s * 1.75, 10, "rgba(8,14,10,0.6)");
   }
 

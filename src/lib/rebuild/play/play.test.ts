@@ -6,8 +6,8 @@ import { autoDepth, lineupFrom, type Lineup } from "../depth";
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
-import { DEF_LOOKS, FIELD_W, PASS_PLAYS } from "./design";
-import { PlaySim, runBot, type PlayResult } from "./sim";
+import { ALL_PLAYS, DEF_LOOKS, FIELD_W, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
+import { botStep, PlaySim, runBot, type PlayResult } from "./sim";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
 
@@ -37,13 +37,15 @@ describe("Jump In: one down of passing", () => {
     expect(runBot(o())).toEqual(runBot(o()));
   });
 
-  it("every play lines up 11 on 11 inside the field, with five targets", () => {
-    for (const play of PASS_PLAYS)
+  it("every play lines up 11 on 11 inside the field; pass plays have five targets", () => {
+    for (const play of ALL_PLAYS)
       for (const look of DEF_LOOKS) {
         const sim = new PlaySim({ off: L(3), def: L(9), play, look, los: 25, rng: makeRng(1) });
         expect(sim.ents.filter((e) => e.side === "o")).toHaveLength(11);
         expect(sim.ents.filter((e) => e.side === "d")).toHaveLength(11);
-        expect(sim.targets).toHaveLength(5);
+        expect(sim.skill).toHaveLength(5);
+        expect(sim.targets).toHaveLength(play.kind === "pass" ? 5 : Object.keys(play.routes).length);
+        if (play.kind === "run") expect(sim.runPath().length).toBeGreaterThan(2);
         for (const e of sim.ents) expect(e.x > 0 && e.x < FIELD_W).toBe(true);
         for (const r of sim.targets) expect(sim.routePath(r).length).toBeGreaterThan(1);
       }
@@ -83,6 +85,75 @@ describe("Jump In: one down of passing", () => {
       return Math.hypot((sim.ball.air?.x1 ?? 0) - sim.qb.x, (sim.ball.air?.y1 ?? 0) - sim.qb.y);
     };
     expect(far(99)).toBeGreaterThan(far(60) + 8);
+  });
+
+  const downs = (play: Play, per = 3, mod?: (l: Lineup) => Lineup, modD?: (l: Lineup) => Lineup) => {
+    const out: PlayResult[] = [];
+    let seed = 500;
+    for (let o = 0; o < 32; o += 2) for (const look of DEF_LOOKS) for (let k = 0; k < per; k++) out.push(runBot({ off: mod ? mod(L(o)) : L(o), def: modD ? modD(L((o + 7) % 32)) : L((o + 7) % 32), play, look, los: 30, rng: makeRng(seed++) }));
+    return out;
+  };
+  const avg = (rs: PlayResult[]) => rs.reduce((t, r) => t + (r.kind === "run" || r.kind === "pass" ? r.yards : 0), 0) / rs.length;
+
+  it("runs: a handoff becomes a run, gains land in a football range, and nobody throws", () => {
+    for (const play of RUN_PLAYS) {
+      const rs = downs(play);
+      expect(rs.every((r) => r.kind === "run")).toBe(true);
+      const a = avg(rs);
+      expect(a).toBeGreaterThan(2.5);
+      expect(a).toBeLessThan(8.5);
+      expect(rs.filter((r) => r.yards < 0).length / rs.length).toBeLessThan(0.4);
+      const sim = new PlaySim({ off: L(2), def: L(9), play, look: "zone", los: 30, rng: makeRng(2) });
+      sim.snap();
+      expect(sim.phase).toBe("run");
+      expect(sim.throwTo(sim.skill[0]!.id)).toBe(false);
+      expect(sim.juke(1)).toBe(false); // not before the handoff
+    }
+  }, 30_000);
+
+  it("Jet Sweep hands it to the receiver in motion; screens put blockers in front", () => {
+    const jet = RUN_PLAYS.find((p) => p.id === "jet")!;
+    const sim = new PlaySim({ off: L(6), def: L(20), play: jet, look: "man", los: 30, rng: makeRng(8) });
+    expect(sim.runner?.role).toBe("WR1");
+    sim.snap();
+    for (let i = 0; i < 60 && sim.ball.held === sim.qb.id; i++) sim.step();
+    expect(sim.ball.held).toBe(sim.runner?.id);
+    for (const play of SCREEN_PLAYS) {
+      const rs = downs(play);
+      const cmp = rs.filter((r) => r.kind === "pass");
+      expect(cmp.length / rs.length).toBeGreaterThan(0.7);
+      expect(avg(rs)).toBeGreaterThan(3);
+      // At the catch, somebody on offense is blocking.
+      const s2 = new PlaySim({ off: L(6), def: L(20), play, look: "zone", los: 30, rng: makeRng(4) });
+      s2.snap();
+      let blocks = 0;
+      for (let i = 0; i < 60 * 6 && !s2.result; i++) {
+        botStep(s2);
+        s2.step();
+        blocks += s2.events.splice(0).filter((e) => e === "block").length;
+      }
+      expect(blocks).toBeGreaterThan(0);
+    }
+  }, 30_000);
+
+  it("run ratings matter: a better line and a more elusive back gain more; better tacklers allow less", () => {
+    const iz = RUN_PLAYS[0]!;
+    const line = (to: number) => avg(downs(iz, 4, (l) => tweak(l, (x) => [...x.OT, ...x.IOL], ["rbk"], to)));
+    expect(line(97)).toBeGreaterThan(line(55) + 0.4);
+    const back = (to: number) => avg(downs(iz, 4, (l) => tweak(l, (x) => [x.RB[0]], ["elu", "pow", "yac", "spd", "agi"], to)));
+    expect(back(97)).toBeGreaterThan(back(60) + 0.5);
+    const tackle = (to: number) => avg(downs(iz, 4, undefined, (l) => tweak(l, (x) => [...x.LB, ...x.S, ...x.CB, ...x.EDGE, ...x.IDL], ["tak", "rsh"], to)));
+    expect(tackle(55)).toBeGreaterThan(tackle(97) + 0.5);
+  }, 60_000);
+
+  it("a juke or a lowered shoulder only works with the ball, and has a cooldown", () => {
+    const sim = new PlaySim({ off: L(6), def: L(20), play: RUN_PLAYS[0]!, look: "deep", los: 30, rng: makeRng(11) });
+    sim.snap();
+    for (let i = 0; i < 90 && sim.ball.held === sim.qb.id; i++) sim.step();
+    expect(sim.juke(-1)).toBe(true);
+    expect(sim.truck()).toBe(false);
+    for (let i = 0; i < 70 && !sim.result; i++) sim.step();
+    if (!sim.result) expect(sim.truck()).toBe(true);
   });
 
   it("a throw can't happen before the snap or after the play is over, and a sack ends it", () => {
