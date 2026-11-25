@@ -2262,3 +2262,4 @@ Cory: showing the value on trade offers makes the Trade Calculator pointless, so
 - Value Grade on each side: the combined grade and ▲ on offer cards.
 - Grades when an offer is shared: player and side grades on the chat trade card.
 Stored in site_settings `public_trade_offer_display`, which every member can already read, so no migration. Both start on (same as before) until he flips them. Admin search finds it under "trade grade" and "calculator".
+- Follow-up: with both switches off, Cory still saw the % split and "Lopsided" before sending. Those come from the offer builder's review sheet, so I added a third switch, "Grade while building an offer". Off hides the verdict, % split, value bar, write-up, "Packages that balance it" and the roster grades while making or countering an offer, and the grade isn't even requested. The 2–4 team builder's verdicts and grades follow it too. The Trade Calculator always grades (`alwaysGrade`).

@@ -34,6 +34,7 @@ import { logAction } from "@/lib/activity";
 import type { LineupImpact, TradeGrade, TradePlayerValue } from "@/lib/trade-value";
 import type { PackageSuggestion, TradeHubData } from "@/lib/trade-block-types";
 import { ValueGrade } from "./value-grade";
+import { useTradeOfferDisplay } from "@/lib/trade-offer-display";
 import { ManagerLink } from "@/components/account/manager-link";
 
 export interface OfferDraft {
@@ -69,6 +70,8 @@ type WorkspaceProps = {
   onPicksBChange?: (ids: string[]) => void;
   lockTeamA?: boolean;
   allowProposal?: boolean;
+  /** The Trade Calculator: always shows the grade, whatever the trade-offer switches say. */
+  alwaysGrade?: boolean;
   onSent?: () => void;
 };
 
@@ -114,6 +117,7 @@ export function TradeWorkspace({
   onPicksBChange,
   lockTeamA = false,
   allowProposal = true,
+  alwaysGrade = false,
   onSent,
 }: WorkspaceProps) {
   const qc = useQueryClient();
@@ -140,18 +144,22 @@ export function TradeWorkspace({
   const userIsB = Boolean(myTeamId && teamB === myTeamId);
   const canPropose = Boolean(allowProposal && myTeamId && (userIsA || userIsB));
   const completePackage = packagePieces(sideA, picksA) > 0 && packagePieces(sideB, picksB) > 0;
+  // Site admin can hide the grade while building a real offer (Admin → App features → Trade offers),
+  // so the Trade Calculator stays the place to judge a deal. The calculator itself (no proposal) always grades.
+  const display = useTradeOfferDisplay();
+  const hideGrade = canPropose && !alwaysGrade && !display.builderGrade;
 
   const gradeQuery = useQuery({
     queryKey: ["trade-workspace-grade", leagueId, teamA, teamB, sideA, sideB, picksA, picksB],
     queryFn: () =>
       gradeFn({ data: { leagueId, teamAId: teamA, teamBId: teamB, sendA: sideA, sendB: sideB, picksA, picksB } }),
-    enabled: Boolean(teamA && teamB && teamA !== teamB && completePackage),
+    enabled: Boolean(teamA && teamB && teamA !== teamB && completePackage && !hideGrade),
     staleTime: 60_000,
   });
-  const grade = gradeQuery.data;
+  const grade = hideGrade ? undefined : gradeQuery.data;
 
   useEffect(() => {
-    if (!myTeamId || !userIsA || sideB.length === 0) {
+    if (!myTeamId || !userIsA || sideB.length === 0 || hideGrade) {
       setIdeas([]);
       return;
     }
@@ -171,7 +179,7 @@ export function TradeWorkspace({
     return () => {
       active = false;
     };
-  }, [leagueId, myTeamId, sideA, sideB, suggest, totalA, totalB, userIsA]);
+  }, [leagueId, myTeamId, sideA, sideB, suggest, totalA, totalB, userIsA, hideGrade]);
 
   const reset = () => {
     onSideAChange([]);
@@ -286,7 +294,7 @@ export function TradeWorkspace({
       <div className="grid gap-3 md:grid-cols-2">
         {sides.map(({ key: sideKey, ...side }) => (
           <div key={sideKey} className={active === sideKey ? "" : "hidden md:block"}>
-            <RosterSelector hub={hub} leagueId={leagueId} {...side} />
+            <RosterSelector hub={hub} leagueId={leagueId} showGrades={!hideGrade} {...side} />
           </div>
         ))}
       </div>
@@ -339,7 +347,7 @@ export function TradeWorkspace({
               {sideName("a")} {pieces.a} · {sideName("b")} {pieces.b}
             </p>
             <p className="truncate text-[10px] text-muted-foreground">
-              {!completePackage ? "Add at least one player or pick on each side." : gradeQuery.isFetching ? "Grading the deal…" : grade ? grade.analysis.summary : "Ready to review."}
+              {!completePackage ? "Add at least one player or pick on each side." : hideGrade ? "Ready to review." : gradeQuery.isFetching ? "Grading the deal…" : grade ? grade.analysis.summary : "Ready to review."}
             </p>
           </div>
           <Button className="h-11 shrink-0 px-4" disabled={!completePackage} onClick={() => setReview(true)}>
@@ -363,7 +371,8 @@ export function TradeWorkspace({
               picksA={picksA}
               picksB={picksB}
               grade={grade}
-              loading={gradeQuery.isFetching}
+              loading={!hideGrade && gradeQuery.isFetching}
+              hideGrade={hideGrade}
               onRemoveA={(id) => onSideAChange(sideA.filter((item) => item !== id))}
               onRemoveB={(id) => onSideBChange(sideB.filter((item) => item !== id))}
               onReset={() => { setReview(false); reset(); }}
@@ -379,14 +388,19 @@ export function TradeWorkspace({
               </section>
             )}
             {grade && completePackage && <TradeAnalysis grade={grade} openPlayer={openPlayer} setOpenPlayer={setOpenPlayer} />}
-            <details className="rounded-lg border border-border bg-surface-1">
+            {hideGrade && (
+              <p className="rounded-lg border border-border bg-surface-1 px-3 py-2.5 text-center text-[11px] text-muted-foreground">
+                Want to know who wins it? Run it through the Trade Calculator first.
+              </p>
+            )}
+            {!hideGrade && <details className="rounded-lg border border-border bg-surface-1">
               <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between px-3 text-xs font-semibold [&::-webkit-details-marker]:hidden">
                 How this grade works <ChevronDown className="h-4 w-4 text-muted-foreground" />
               </summary>
               <p className="border-t border-border px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
                 The grade uses this league's scoring, rest-of-season projections, replacement value, your rankings, public market context, and the players who would actually enter each starting lineup. Each player receives a league-relative Value Grade from 1–99, with the league's most valuable player set at 99. Short-term starters, handcuffs and players returning from IR keep real value. Taking back extra players over the roster limit still accounts for whoever would have to be dropped.
               </p>
-            </details>
+            </details>}
             {!canPropose && <p className="rounded-lg border border-border bg-surface-1 px-3 py-2.5 text-center text-[11px] text-muted-foreground">Comparison only. Include your team to turn this package into an offer.</p>}
           </div>
         </SheetContent>
@@ -455,6 +469,7 @@ function PackageSummary({
   onRemoveA,
   onRemoveB,
   onReset,
+  hideGrade = false,
 }: {
   hub: TradeHubData;
   teamA: string;
@@ -465,6 +480,7 @@ function PackageSummary({
   picksB: string[];
   grade: TradeGrade | undefined;
   loading: boolean;
+  hideGrade?: boolean;
   onRemoveA: (id: string) => void;
   onRemoveB: (id: string) => void;
   onReset: () => void;
@@ -477,7 +493,9 @@ function PackageSummary({
   const verdict =
     !sideA.length || !sideB.length
       ? "Build both sides"
-      : loading && !grade
+      : hideGrade
+        ? "Your offer"
+        : loading && !grade
         ? "Grading…"
         : grade
           ? grade.verdict
@@ -495,7 +513,7 @@ function PackageSummary({
     <section className="overflow-hidden rounded-xl border border-border bg-surface-1 shadow-sm">
       <div className="relative border-b border-border bg-[image:var(--gradient-trade-hq)] px-3 pb-3 pt-2.5">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Trade verdict</p>
+          <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{hideGrade ? "Trade" : "Trade verdict"}</p>
           <Button type="button" variant="ghost" size="icon" className="-mr-1 -mt-1 h-8 w-8" onClick={onReset} aria-label="Reset trade">
             <RotateCcw className="h-4 w-4" />
           </Button>
@@ -509,7 +527,9 @@ function PackageSummary({
               ? favoredName && grade.verdict !== "Fair"
                 ? `Edge: ${favoredName}`
                 : "Both sides get comparable value"
-              : "Add players or picks to both sides"}
+              : hideGrade && sideA.length && sideB.length
+                ? "Check who gets what before you send it"
+                : "Add players or picks to both sides"}
           </p>
         </div>
         {grade && (
@@ -633,7 +653,9 @@ function RosterSelector({
   setSearch,
   setPosition,
   locked,
+  showGrades = true,
 }: {
+  showGrades?: boolean;
   hub: TradeHubData;
   leagueId: string | null;
   teamId: string;
@@ -761,7 +783,7 @@ function RosterSelector({
                       {untouchable && <span className="font-bold uppercase text-destructive">Untouchable</span>}
                     </span>
                   </span>
-                  <ValueGrade value={player.value} maxValue={maxValue} compact />
+                  {showGrades ? <ValueGrade value={player.value} maxValue={maxValue} compact /> : <span aria-hidden />}
                   <button
                     type="button"
                     aria-pressed={selected}

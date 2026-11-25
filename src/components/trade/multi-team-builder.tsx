@@ -13,6 +13,7 @@ import type { TradeHubData } from "@/lib/trade-block-types";
 import { tradeValueGrade } from "@/lib/trade-scale";
 import { logAction } from "@/lib/activity";
 import { valueGradeTone } from "./value-grade";
+import { useTradeOfferDisplay } from "@/lib/trade-offer-display";
 
 const VERDICT: Record<string, { label: string; tone: string }> = {
   win: { label: "Comes out ahead", tone: "text-success" },
@@ -25,6 +26,8 @@ const VERDICT: Record<string, { label: string; tone: string }> = {
  * goes. Every team sees what it sends and gets, and must accept.
  */
 export function MultiTeamBuilder({ leagueId, hub, onSent }: { leagueId: string; hub: TradeHubData; onSent?: () => void }) {
+  // Same switch as the two-team builder (Admin → App features → Trade offers).
+  const showGrade = useTradeOfferDisplay().builderGrade;
   const qc = useQueryClient();
   const propose = useServerFn(proposeMultiTeamTrade);
   const me = hub.myTeamId!;
@@ -163,7 +166,7 @@ export function MultiTeamBuilder({ leagueId, hub, onSent }: { leagueId: string; 
                   <PlayerHead name={p.name} headshot={p.headshot} position={p.position} nflTeam={p.nflTeam} size={28} round />
                   <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{p.name}</span>
                   <PosChip position={p.position} />
-                  <span className={`num rounded-md border px-1.5 text-[11px] font-black ${valueGradeTone(tradeValueGrade(p.value, maxValue))}`}>{tradeValueGrade(p.value, maxValue)}</span>
+                  {showGrade && <span className={`num rounded-md border px-1.5 text-[11px] font-black ${valueGradeTone(tradeValueGrade(p.value, maxValue))}`}>{tradeValueGrade(p.value, maxValue)}</span>}
                   <span className={`grid h-5 w-5 place-items-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{on ? "✓" : ""}</span>
                 </button>
               </li>
@@ -212,11 +215,13 @@ export function MultiTeamBuilder({ leagueId, hub, onSent }: { leagueId: string; 
             <article key={l.teamId} className="panel p-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate text-[13px] font-bold">{name(l.teamId)}</p>
-                <span className={`text-[11px] font-bold uppercase ${v.tone}`}>{items.length ? v.label : "—"}</span>
+                {showGrade && <span className={`text-[11px] font-bold uppercase ${v.tone}`}>{items.length ? v.label : "—"}</span>}
               </div>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-                <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
-              </div>
+              {showGrade && (
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                  <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+                </div>
+              )}
               <p className="mt-1.5 text-[11px] text-muted-foreground"><span className="font-semibold text-foreground">Gets:</span> {gets.map(label).join(", ") || "nothing yet"}</p>
               <p className="text-[11px] text-muted-foreground"><span className="font-semibold text-foreground">Sends:</span> {sends.map(label).join(", ") || "nothing yet"}</p>
             </article>

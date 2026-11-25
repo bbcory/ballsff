@@ -8,6 +8,11 @@ import { setTradeOfferDisplay } from "@/lib/trade-offer-display.functions";
 
 const ROWS: { key: keyof TradeOfferDisplay; label: string; hint: string }[] = [
   {
+    key: "builderGrade",
+    label: "Grade while building an offer",
+    hint: "The verdict (Fair, Lopsided…), the % split, the write-up, \"packages that balance it\" and player grades while making or countering an offer. The Trade Calculator always shows them.",
+  },
+  {
     key: "sideGrades",
     label: "Value Grade on each side",
     hint: "The combined grade and ▲ on each side of a trade offer. Off: managers have to open the Trade Calculator to see who wins the deal.",

@@ -73,6 +73,7 @@ export function TradeCalculator({ onSent, showHeader = true }: { onSent?: () => 
           onSideBChange={setSideB}
           onPicksAChange={setPicksA}
           onPicksBChange={setPicksB}
+          alwaysGrade
           onSent={() => onSent?.()}
         />
       )}
