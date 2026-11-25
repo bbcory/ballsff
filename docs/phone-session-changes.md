@@ -2375,3 +2375,12 @@ Cory: "joe burrow is an 87 which is way too low he's been the best qb this seaso
 - Burrow 87 → 94 (3rd among QBs behind Goff 96 and Allen 95). Purdy 86 → 92, Prescott 88 → 91; Nix and Maye 91 → 87, Mahomes 94 → 91. About 400 of 2,883 players moved 4+ points.
 - Only new franchises get the new ratings; saves already started keep theirs.
 - Realism check, all Rebuild tests and a six-year autopilot run still pass.
+
+## Rebuild — ratings count track record (Nov 25, 2026)
+Cory: "the ratings needs to consider more than just last 2 season stats cause goff is not the 2nd best qb", wants roughly Allen 97, Burrow 96, Mahomes 96, Lamar 94, Herbert ~83, and bad play should still lower a rating.
+- Quarterbacks are now ordered by 45% recent play (this season counts most) and 55% track record (best five seasons of the last nine, older seasons fade).
+- A quarterback's season is scored on four things instead of one: value per play, total value per game, accuracy over expected, and what he adds running.
+- Other positions: a player's best three seasons of the last eight set a floor under his rating (can lift, never lower).
+- New league file v6. Top QBs: Mahomes 96, Purdy 96, Allen 95, Jackson 93, Burrow 93, Maye 92, Prescott 91, Hurts 90, Daniels 90, Goff 89 … Herbert 83.
+- Not matched: Burrow lands 93 (the two injury seasons thin his track record) and Purdy grades at the top on his numbers. No ratings are set by hand.
+- Only new franchises get the new ratings.

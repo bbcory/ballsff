@@ -3,7 +3,7 @@
  * from nflverse open data (CC BY 4.0). Run outside the app:
  *
  *   scripts/rebuild-data/fetch.sh /tmp/rbraw
- *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v5.json
+ *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v6.json
  *
  * Ratings are the app's own: each position is ranked by a quality score made of
  * production (per snap / per play, shrunk toward average on small samples),
@@ -23,7 +23,7 @@ import { REBUILD_PACK_VERSION, type RebuildPack } from "../../src/lib/rebuild/pa
 import { CAP_2026, PS_PAY, buildDeal, capHit, marketApy, minSalary, rookieApy } from "../../src/lib/rebuild/contracts";
 
 const RAW = process.argv[2] ?? "/tmp/rbraw";
-const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v5.json";
+const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v6.json";
 const SEASON = Number(process.env.REBUILD_SEASON ?? 2026);
 const PREV = SEASON - 1;
 const read = (f: string) => parseCsv(readFileSync(join(RAW, f), "utf8"));
@@ -71,14 +71,14 @@ const combine = new Map(read("combine.csv").filter((r) => r.pfr_id).map((r) => [
 // ---------- stats ----------
 interface Agg {
   g: number;
-  cmp: number; att: number; pyd: number; ptd: number; int: number; sk: number; air: number; p20: number; pepa: number;
+  cmp: number; att: number; pyd: number; ptd: number; int: number; sk: number; air: number; p20: number; pepa: number; /** Completion % over expected × attempts. */ cpw: number;
   car: number; ryd: number; rtd: number; repa: number; r20: number; fum: number; rfd: number;
   rec: number; tgt: number; wyd: number; wtd: number; wepa: number; yac: number; w20: number; wfd: number;
   tk: number; tfl: number; sacks: number; qbh: number; dint: number; pd: number; ff: number;
   fgm: number; fga: number; fg50: number; fgLong: number; xpm: number; xpa: number;
   pn: number; pny: number; pi20: number;
 }
-const blank = (): Agg => ({ g: 0, cmp: 0, att: 0, pyd: 0, ptd: 0, int: 0, sk: 0, air: 0, p20: 0, pepa: 0, car: 0, ryd: 0, rtd: 0, repa: 0, r20: 0, fum: 0, rfd: 0, rec: 0, tgt: 0, wyd: 0, wtd: 0, wepa: 0, yac: 0, w20: 0, wfd: 0, tk: 0, tfl: 0, sacks: 0, qbh: 0, dint: 0, pd: 0, ff: 0, fgm: 0, fga: 0, fg50: 0, fgLong: 0, xpm: 0, xpa: 0, pn: 0, pny: 0, pi20: 0 });
+const blank = (): Agg => ({ g: 0, cmp: 0, att: 0, pyd: 0, ptd: 0, int: 0, sk: 0, air: 0, p20: 0, pepa: 0, cpw: 0, car: 0, ryd: 0, rtd: 0, repa: 0, r20: 0, fum: 0, rfd: 0, rec: 0, tgt: 0, wyd: 0, wtd: 0, wepa: 0, yac: 0, w20: 0, wfd: 0, tk: 0, tfl: 0, sacks: 0, qbh: 0, dint: 0, pd: 0, ff: 0, fgm: 0, fga: 0, fg50: 0, fgLong: 0, xpm: 0, xpa: 0, pn: 0, pny: 0, pi20: 0 });
 const weighted = new Map<string, Agg>(); // three seasons, weighted (SEASONS)
 const thisSeason = new Map<string, Agg>(); // raw, this season only
 function addRow(map: Map<string, Agg>, id: string, r: Record<string, string>, w: number) {
@@ -86,7 +86,7 @@ function addRow(map: Map<string, Agg>, id: string, r: Record<string, string>, w:
   a.g += w;
   a.cmp += w * num(r.completions); a.att += w * num(r.attempts); a.pyd += w * num(r.passing_yards); a.ptd += w * num(r.passing_tds);
   a.int += w * num(r.passing_interceptions); a.sk += w * num(r.sacks_suffered); a.air += w * num(r.passing_air_yards); a.p20 += w * num(r.passing_20);
-  a.pepa += w * num(r.passing_epa);
+  a.pepa += w * num(r.passing_epa); a.cpw += w * num(r.passing_cpoe) * num(r.attempts);
   a.car += w * num(r.carries); a.ryd += w * num(r.rushing_yards); a.rtd += w * num(r.rushing_tds); a.repa += w * num(r.rushing_epa); a.r20 += w * num(r.rushing_20);
   a.fum += w * (num(r.rushing_fumbles_lost) + num(r.receiving_fumbles_lost) + num(r.sack_fumbles_lost)); a.rfd += w * num(r.rushing_first_downs);
   a.rec += w * num(r.receptions); a.tgt += w * num(r.targets); a.wyd += w * num(r.receiving_yards); a.wtd += w * num(r.receiving_tds);
@@ -263,7 +263,7 @@ const cands: Cand[] = [];
 for (const r of current) {
   if (!["ACT", "DEV", "RES"].includes(r.status)) continue;
   const agg = weighted.get(r.gsis_id) ?? blank();
-  const snap = snaps.get(pfrOf(r)) ?? { off: 0, def: 0, st: 0, games: 0, teamGames: 1 };
+  const snap = snaps.get(pfrOf(r)) ?? { off: 0, def: 0, st: 0, games: 0, teamGames: 1, cOff: 0, cDef: 0, cSt: 0, cTeam: 0 };
   const pos = mapPos(r, agg, snap);
   if (!pos) continue;
   const bio = playersCsv.get(r.gsis_id);
@@ -366,6 +366,161 @@ for (const [pos, list] of byPos) {
     // Rookies rarely start out as stars; production and snaps still let the real ones through.
     if (c.exp === 0 && !kicker) q -= 0.03;
     c.q = q;
+  }
+}
+
+// ---------- track record ----------
+// Recent production alone misses who a player has proven to be: one quiet year
+// shouldn't drop an MVP-level player behind someone having a good run. Each
+// player's best three seasons of the last eight (older ones fade) set a floor:
+// it can lift a rating, never lower it.
+{
+  interface SeasonLine { cpoe: number; g: number; att: number; sk: number; car: number; pepa: number; repa: number; ryd: number; wyd: number; tgt: number; wepa: number; sacks: number; qbh: number; tfl: number; ff: number; tk: number; pd: number; dint: number }
+  const seasonValue = (pos: Pos, x: SeasonLine): number | null => {
+    const g = Math.max(1, x.g);
+    switch (pos) {
+      case "QB": {
+        const plays = x.att + x.sk + x.car;
+        return x.att >= 200 ? (x.pepa + x.repa) / plays : null;
+      }
+      case "RB": {
+        const t = x.car + x.tgt;
+        return t >= 130 ? (x.ryd + x.wyd) / g / 60 + 1.5 * ((x.repa + x.wepa) / t) : null;
+      }
+      case "WR":
+      case "TE":
+        return x.tgt >= (pos === "TE" ? 40 : 60) ? x.wyd / g + 12 * (x.wepa / x.tgt) : null;
+      case "EDGE":
+      case "IDL":
+        return x.g >= 8 ? (x.sacks + 0.45 * x.qbh + 0.35 * x.tfl + 0.6 * x.ff) / g : null;
+      case "LB":
+        return x.g >= 8 ? (0.2 * x.tk + 0.6 * x.tfl + x.sacks + 0.8 * x.pd + 2 * x.dint + 0.6 * x.ff) / g : null;
+      case "CB":
+        return x.g >= 8 ? (x.pd + 2 * x.dint + 0.05 * x.tk) / g : null;
+      case "S":
+        return x.g >= 8 ? (0.12 * x.tk + x.pd + 2 * x.dint + 0.4 * x.tfl + 0.5 * x.ff) / g : null;
+      default:
+        return null;
+    }
+  };
+  const posOf = new Map(cands.map((c) => [c.r.gsis_id as string, c]));
+  const best = new Map<string, number[]>();
+  const qbYears = new Map<number, Map<string, number>>(); // seasons ago → quarterback → that season's score
+  const score = (lines: Map<string, SeasonLine>, yearsAgo: number) => {
+    const byP = new Map<Pos, { id: string; v: number }[]>();
+    for (const [id, x] of lines) {
+      const c = posOf.get(id);
+      if (!c) continue;
+      const v = seasonValue(c.pos, x);
+      if (v == null) continue;
+      if (!byP.has(c.pos)) byP.set(c.pos, []);
+      byP.get(c.pos)?.push({ id, v });
+    }
+    // Quarterbacks: more than efficiency. Value per play, total value per game, accuracy over expected, and what he adds with his legs.
+    const qbs = [...lines].filter(([id, x]) => posOf.get(id)?.pos === "QB" && x.att >= 200);
+    if (qbs.length >= 8) {
+      const zBy = (f: (x: SeasonLine) => number) => {
+        const v = qbs.map(([, x]) => f(x));
+        const mean = v.reduce((t, n) => t + n, 0) / v.length;
+        const sd = Math.sqrt(v.reduce((t, n) => t + (n - mean) ** 2, 0) / v.length) || 1;
+        return (x: SeasonLine) => (f(x) - mean) / sd;
+      };
+      const perPlay = zBy((x) => (x.pepa + x.repa) / (x.att + x.sk + x.car));
+      const perGame = zBy((x) => (x.pepa + x.repa) / Math.max(1, x.g));
+      const acc = zBy((x) => x.cpoe);
+      const legs = zBy((x) => Math.min(45, x.ryd / Math.max(1, x.g)));
+      const year = new Map<string, number>();
+      for (const [id, x] of qbs) year.set(id, 0.4 * perPlay(x) + 0.25 * perGame(x) + 0.15 * acc(x) + 0.2 * legs(x));
+      qbYears.set(yearsAgo, year);
+    }
+    for (const [pos, list] of byP) {
+      if (pos === "QB" || list.length < 8) continue;
+      const mean = list.reduce((t, x) => t + x.v, 0) / list.length;
+      const sd = Math.sqrt(list.reduce((t, x) => t + (x.v - mean) ** 2, 0) / list.length) || 1;
+      for (const x of list) {
+        if (!best.has(x.id)) best.set(x.id, []);
+        best.get(x.id)?.push(((x.v - mean) / sd) * 0.94 ** yearsAgo);
+      }
+    }
+  };
+  for (let y = SEASON - 8; y < SEASON; y++) {
+    let rows: Record<string, string>[] = [];
+    try {
+      rows = read(`stats_player_reg_${y}.csv`);
+    } catch {
+      continue;
+    }
+    const lines = new Map<string, SeasonLine>();
+    for (const r of rows)
+      lines.set(r.player_id as string, {
+        cpoe: num(r.passing_cpoe), g: num(r.games), att: num(r.attempts), sk: num(r.sacks_suffered), car: num(r.carries), pepa: num(r.passing_epa), repa: num(r.rushing_epa), ryd: num(r.rushing_yards), wyd: num(r.receiving_yards),
+        tgt: num(r.targets), wepa: num(r.receiving_epa), sacks: num(r.def_sacks), qbh: num(r.def_qb_hits), tfl: num(r.def_tackles_for_loss), ff: num(r.def_fumbles_forced),
+        tk: num(r.def_tackles_solo) + num(r.def_tackle_assists), pd: num(r.def_pass_defended), dint: num(r.def_interceptions),
+      });
+    score(lines, SEASON - y);
+  }
+  // This season counts as one of the seasons once it's far enough along (scaled to a full year's thresholds).
+  if (WEEKS_SO_FAR >= 8) {
+    const k = 17 / (WEEKS_SO_FAR - 1);
+    const lines = new Map<string, SeasonLine>();
+    for (const [id, a] of thisSeason) lines.set(id, { cpoe: a.att ? a.cpw / a.att : 0, g: a.g * k, att: a.att * k, sk: a.sk * k, car: a.car * k, pepa: a.pepa * k, repa: a.repa * k, ryd: a.ryd * k, wyd: a.wyd * k, tgt: a.tgt * k, wepa: a.wepa * k, sacks: a.sacks * k, qbh: a.qbh * k, tfl: a.tfl * k, ff: a.ff * k, tk: a.tk * k, pd: a.pd * k, dint: a.dint * k });
+    score(lines, 0);
+  }
+  const peakOf = (id: string) => {
+    const z = (best.get(id) ?? []).sort((a, b) => b - a).slice(0, 3);
+    return (z.reduce((t, v) => t + v, 0) + 0) / 3; // fewer than three good seasons: the missing ones count as average
+  };
+  // Quarterbacks are ordered by 45% the last three seasons (this one counts most) and 55% track record
+  // (best five seasons of the last nine, older ones fading). Everyone who's a starter keeps the same
+  // set of ratings; only who gets which changes.
+  {
+    const list = (byPos.get("QB") ?? []).filter((c) => c.share >= 0.45);
+    const scored = list
+      .map((c) => {
+        const id = c.r.gsis_id as string;
+        let sum = 0;
+        let w = 0;
+        for (const [ago, k] of [[2, 0.6], [1, 1], [0, 2.5]] as const) {
+          const v = qbYears.get(ago)?.get(id);
+          if (v != null) [sum, w] = [sum + v * k, w + k];
+        }
+        const zs: number[] = [];
+        for (const [ago, year] of qbYears) {
+          const v = year.get(id);
+          if (v != null) zs.push(v * 0.94 ** ago);
+        }
+        if (!w && !zs.length) return null;
+        const recent = w ? (sum / w) * (w / (w + 0.8)) : 0;
+        const peak = zs.sort((a, b) => b - a).slice(0, 5).reduce((t, v) => t + v, 0) / 5;
+        return { c, f: 0.45 * recent + 0.55 * peak - (c.age >= 36 ? 0.08 * (c.age - 35) : 0) };
+      })
+      .filter((x): x is { c: Cand; f: number } => !!x)
+      .sort((a, b) => b.f - a.f);
+    const qs = scored.map((x) => x.c.q).sort((a, b) => b - a);
+    scored.forEach((x, i) => (x.c.q = qs[i] as number));
+    console.log(`track record: QB order ${scored.slice(0, 12).map((x) => `${x.c.r.full_name} ${x.f.toFixed(2)}`).join(", ")}`);
+  }
+  for (const [pos, list] of byPos) {
+    if (pos === "QB") continue;
+    const peaks = list.map((c) => peakOf(c.r.gsis_id as string));
+    const qs = list.map((c) => c.q);
+    let lifted = 0;
+    list.forEach((c, i) => {
+      if (!best.has(c.r.gsis_id as string)) return;
+      // Compare like with like: his track-record rank becomes the rating a player of that rank has today.
+      const sortedQ = [...qs].sort((a, b) => a - b);
+      const asQ = sortedQ[Math.min(sortedQ.length - 1, Math.floor(pct(peaks, peaks[i] as number) * sortedQ.length))] as number;
+      let w = pos === "QB" ? 0.55 : 0.32;
+      if (c.age >= 34) w *= 0.5;
+      else if (c.age >= 32) w *= 0.75;
+      if (c.share < 0.5) w *= 0.5;
+      const q = (1 - w) * c.q + w * asQ;
+      if (q > c.q) {
+        c.q = q;
+        lifted++;
+      }
+    });
+    if (lifted) console.log(`track record: ${pos} lifted ${lifted}`);
   }
 }
 

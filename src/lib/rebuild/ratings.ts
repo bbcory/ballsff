@@ -51,7 +51,8 @@ export function rankToOvr(pos: Pos, rank: number): number {
   // Anchor points: (fraction of starter count, overall).
   const pts: [number, number][] = [
     [0, top],
-    [0.1, top - 6],
+    // Quarterbacks are flatter at the top: the best four or five are all elite.
+    [0.1, top - (pos === "QB" ? 4 : 6)],
     [0.5, 82],
     [1, 74],
     [1.6, 67],
