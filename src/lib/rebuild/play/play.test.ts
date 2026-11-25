@@ -7,7 +7,7 @@ import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { ALL_PLAYS, DEF_LOOKS, FIELD_W, HOT_ROUTES, MOTIONS, PASS_PLAYS, RUN_PLAYS, SCREEN_PLAYS, type Play } from "./design";
-import { botStep, PlaySim, replayDown, runBot, slingshot, type PlayResult } from "./sim";
+import { botStep, isRunDrag, PlaySim, replayDown, runBot, slingshot, type PlayResult } from "./sim";
 
 const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack;
 
@@ -253,7 +253,7 @@ describe("Jump In: one down of passing", () => {
   it("a slide ends the play safely for a quarterback; anyone else dives forward; no throw goes backwards", () => {
     const qb = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[2]!, look: "deep", los: 30, rng: makeRng(21), ease: 4 });
     qb.snap();
-    expect(qb.aimAt(20, -30, "lob").y).toBeGreaterThan(qb.qb.y);
+    expect(qb.aimAt(20, -30, "lob").y).toBeGreaterThanOrEqual(qb.qb.y - 4);
     qb.moveQb(0.7, 0.7);
     for (let i = 0; i < 60 * 6 && qb.phase === "live"; i++) qb.step();
     for (let i = 0; i < 20; i++) qb.step();
@@ -294,7 +294,7 @@ describe("Jump In: one down of passing", () => {
     }
   });
 
-  it("slingshot direction: pulling back down the screen throws up the field; dragging up the screen is not a throw", () => {
+  it("slingshot direction: the throw goes opposite the pull in every direction except clearly backwards", () => {
     const down = slingshot(0, 100, 150)!;
     expect(down.dy).toBeGreaterThan(0.99);
     expect(down.power).toBeCloseTo(100 / 150);
@@ -303,9 +303,36 @@ describe("Jump In: one down of passing", () => {
     expect(diag.dx).toBeLessThan(0);
     expect(diag.dy).toBeGreaterThan(0);
     expect(slingshot(0, 400, 150)!.power).toBe(1);
-    expect(slingshot(0, -100, 150)).toBeNull(); // up the screen
-    expect(slingshot(100, 5, 150)).toBeNull(); // sideways: would be a lateral
+    // Straight sideways (a screen, a swing pass, the flat) is a throw, and so is a little behind sideways.
+    expect(slingshot(100, 0, 150)!.dx).toBe(-1);
+    expect(slingshot(-100, 0, 150)!.dx).toBe(1);
+    expect(slingshot(100, -20, 150)).not.toBeNull();
+    // Clearly backwards is not a throw; straight up the field runs the quarterback instead.
+    expect(slingshot(0, -100, 150)).toBeNull();
+    expect(slingshot(60, -80, 150)).toBeNull();
+    expect(isRunDrag(0, -100)).toBe(true);
+    expect(isRunDrag(100, 0)).toBe(false);
+    expect(isRunDrag(0, 100)).toBe(false);
+    expect(isRunDrag(80, -40)).toBe(false);
+    expect(slingshot(80, -40, 150)).toBeNull(); // in between: neither, so a sloppy pull never moves the quarterback
     expect(slingshot(0, 8, 150)).toBeNull(); // a tap
+  });
+
+  it("every receiver on every play can be thrown to with the slingshot, including screens behind the line", () => {
+    for (const play of ALL_PLAYS.filter((p) => p.kind !== "run"))
+      for (const at of [45, 80, 110]) {
+        const sim = new PlaySim({ off: L(6), def: L(20), play, look: "zone", los: 30, rng: makeRng(77), ease: 4 });
+        sim.snap();
+        for (let i = 0; i < at; i++) sim.step();
+        for (const r of sim.targets) {
+          // The pull that points from the receiver back through the quarterback (in screen pixels, y down).
+          const fx = r.x - sim.qb.x;
+          const fy = r.y - sim.qb.y;
+          const d = Math.hypot(fx, fy);
+          const pull = slingshot((-fx / d) * 100, (fy / d) * 100, 150);
+          expect(pull, `${play.id} ${r.role} at step ${at}`).not.toBeNull();
+        }
+      }
   });
 
   it("a throw can't happen before the snap or after the play is over, and a sack ends it", () => {

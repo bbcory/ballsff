@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
-import { DT, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
+import { DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 
 /** The parts of a pointer event the field uses. */
@@ -123,7 +123,7 @@ export function PlayField({
 
   /** Where the slingshot is pointing right now, in yards. */
   const aimOf = (s: PlaySim, t: Extract<Touch, { kind: "aim" }>) => {
-    // Pull back (down the screen) = throw up the field; a drag up the screen is not a throw (see onMove).
+    // The throw goes opposite to the pull, in any direction except clearly backwards (see slingshot).
     const sl = slingshot(t.cx - t.x, t.cy - t.y, FULL_PULL);
     if (!sl) return null;
     const d = Math.max(3, sl.power * s.armRange);
@@ -236,7 +236,7 @@ export function PlayField({
       const dx = px - t.x;
       const dy = py - t.y;
       const len = Math.hypot(dx, dy);
-      if (s.phase === "live" && len >= 14 && !aimOf(s, t)) {
+      if (s.phase === "live" && isRunDrag(dx, dy)) {
         const k = Math.min(1, len / 60) / len;
         s.moveQb(dx * k, -dy * k);
         t.running = true;
@@ -333,7 +333,7 @@ export function PlayField({
           <div className="flex items-center gap-3" style={{ height: PANEL_H }}>
             {pad}
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <p className="text-[11px] leading-4 text-muted-foreground">Pull back on the field and let go to throw. Longer pull = farther. Drag forward instead and the quarterback runs that way.</p>
+              <p className="text-[11px] leading-4 text-muted-foreground">Pull back on the field and let go to throw (any direction but backwards). Longer pull = farther. Drag forward and the quarterback runs.</p>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setBullet(!isBullet)} className={`h-12 rounded-xl text-sm font-semibold ${isBullet ? "bg-primary text-primary-foreground" : "border border-border bg-surface"}`}>
                   {isBullet ? "Bullet" : "Lob"}

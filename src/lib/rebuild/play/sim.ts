@@ -451,7 +451,7 @@ export class PlaySim {
   aimAt(x: number, y: number, kind: "bullet" | "lob"): { x: number; y: number; to: Ent; kind: ThrowKind; on: boolean } {
     const qb = this.qb;
     // He aims at the field: not behind himself, not past the back line, not into the stands.
-    y = clamp(y, qb.y + 0.5, 109 - this.o.los);
+    y = clamp(y, qb.y - 4, 109 - this.o.los);
     x = clamp(x, 0.8, FIELD_W - 0.8);
     const d = dist(qb.x, qb.y, x, y);
     // A lob underneath is a touch pass; downfield it's a rainbow.
@@ -467,7 +467,7 @@ export class PlaySim {
     }
     const reach = 3 + d * 0.09;
     if (bd > reach) return { x, y, to: best, kind: k, on: false };
-    return { x: x + (at[0] - x) * 0.8, y: Math.max(qb.y + 0.5, y + (at[1] - y) * 0.8), to: best, kind: k, on: true };
+    return { x: x + (at[0] - x) * 0.8, y: y + (at[1] - y) * 0.8, to: best, kind: k, on: true };
   }
 
   private ballSpeed(kind: ThrowKind) {
@@ -1106,16 +1106,27 @@ export class PlaySim {
 
 /**
  * Slingshot geometry. `dragX`/`dragY` is how far the finger has moved since it
- * touched down, in screen pixels (y grows DOWN the screen). Pulling back (down
- * the screen) throws up the field: returns the throw's direction in field
- * terms and its power 0–1. Dragging up the screen is not a throw (null): the
- * quarterback runs that way instead.
+ * touched down, in screen pixels (y grows DOWN the screen). The throw goes the
+ * opposite way to the pull: pull down to throw up the field, pull down-right to
+ * throw up-left, pull straight sideways to throw to the flat or a screen.
+ * Returns the throw's direction in field terms and its power 0–1.
+ *
+ * Only a throw that would go clearly BACKWARDS is refused (null): sideways and
+ * slightly-behind throws are real football (screens, swing passes) and must
+ * keep working.
  */
 export function slingshot(dragX: number, dragY: number, fullPull: number): { dx: number; dy: number; power: number } | null {
   const len = Math.hypot(dragX, dragY);
-  if (len < 14 || dragY < len * 0.12) return null;
+  if (len < 14 || dragY < -len * BACKWARD) return null;
   return { dx: -dragX / len, dy: dragY / len, power: Math.min(1, len / fullPull) };
 }
+/** How far behind sideways a throw may point (sine of the angle: 0.35 ≈ 20°). */
+const BACKWARD = 0.35;
+/** A drag this far up the field (sine of the angle from sideways) makes the quarterback run that way instead. */
+export const isRunDrag = (dragX: number, dragY: number) => {
+  const len = Math.hypot(dragX, dragY);
+  return len >= 24 && dragY < -len * 0.6;
+};
 
 /** Apply one recorded input. */
 function applyInput(sim: PlaySim, i: Input) {
