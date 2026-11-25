@@ -8,6 +8,7 @@
  * or a slump (−4…−7). Speed fades first with age; awareness and accuracy keep
  * rising into the 30s, so the attributes age the way real players do.
  */
+import { coachDev } from "./staff";
 import { makeRng, mixSeed, type Rng } from "../games/rng";
 import { archetypeFor, clampRating, OVR_WEIGHTS, PHYSICAL, POS_ATTRS, STARTERS, weightedAvg, ovrFrom } from "./positions";
 import type { RebuildSave } from "./season";
@@ -137,7 +138,7 @@ export function progressLeague(save: RebuildSave): ProgressReport {
     }
     // Workload wear for backs.
     if (p.p === "RB" && (save.stats[p.id]?.ra ?? 0) >= 300 && p.age >= 26) extra -= 1;
-    applyChange(p, delta + extra);
+    applyChange(p, delta + extra + coachDev(save, p, rng));
     // Potential drifts; at or past the peak the ceiling is wherever he is now.
     const [, peak] = AGE_CURVE[p.p];
     if (p.age >= peak) p.pot = Math.max(p.ovr, Math.min(p.pot, p.ovr + 1));

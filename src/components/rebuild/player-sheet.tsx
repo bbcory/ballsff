@@ -12,6 +12,7 @@ import { tradeWindowOpen } from "@/lib/rebuild/trade";
 import { act } from "./office-tab";
 import { toast } from "sonner";
 import { knownFlags, ovrRange, potRangeText, scoutProspect, SCOUT_ONE, toggleStar } from "@/lib/rebuild/prospects";
+import { PersonPanel } from "./person-panel";
 import { encodeDeal } from "./deal";
 import { placeInDepth } from "@/lib/rebuild/depth";
 import { ATTR_LABEL, DEV_LABEL, OVR_WEIGHTS, POS_ATTRS, POS_LABEL, ovrTier, potGrade } from "@/lib/rebuild/positions";
@@ -123,6 +124,7 @@ export function PlayerSheet({
             </button>
           )}
           {p.rh && p.rh.length > 1 && <RatingHistory p={p} />}
+          {save.job && !p.pr && <PersonPanel save={save} p={p} />}
           <ContractPanel save={save} p={p} />
           <Moves save={save} p={p} update={update} goTrade={goTrade} onClose={onClose} />
           <Panel title="Season stats">

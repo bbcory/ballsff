@@ -3,7 +3,7 @@
  * from nflverse open data (CC BY 4.0). Run outside the app:
  *
  *   scripts/rebuild-data/fetch.sh /tmp/rbraw
- *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v3.json
+ *   bun scripts/rebuild-data/build.ts /tmp/rbraw public/rebuild-data/nfl.v4.json
  *
  * Ratings are the app's own: each position is ranked by a quality score made of
  * production (per snap / per play, shrunk toward average on small samples),
@@ -23,7 +23,7 @@ import { REBUILD_PACK_VERSION, type RebuildPack } from "../../src/lib/rebuild/pa
 import { CAP_2026, PS_PAY, buildDeal, capHit, marketApy, minSalary, rookieApy } from "../../src/lib/rebuild/contracts";
 
 const RAW = process.argv[2] ?? "/tmp/rbraw";
-const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v3.json";
+const OUT = process.argv[3] ?? "public/rebuild-data/nfl.v4.json";
 const SEASON = Number(process.env.REBUILD_SEASON ?? 2026);
 const PREV = SEASON - 1;
 const CUR_W = 1.5; // this season counts 1.5× last season in quality scores
@@ -574,6 +574,94 @@ const capCarry = teams.map((_, t) => {
   const payroll = roster.reduce((sum, p) => sum + (p.st === "ps" ? PS_PAY : capHit(p.k, SEASON)), 0);
   return Math.max(0, payroll + room - CAP_2026);
 });
+// ---------- team playbooks from real team stats (last season + this one) ----------
+// Offense from each team's own plays; defense from what opponents did against it.
+type TeamAgg = { g: number; cmp: number; att: number; py: number; air: number; car: number; ry: number; repa: number; pepa: number; td: number; qbry: number; rbrec: number; sacks: number; lbsacks: number; ints: number; pd: number; tfl: number };
+const tz = (): TeamAgg => ({ g: 0, cmp: 0, att: 0, py: 0, air: 0, car: 0, ry: 0, repa: 0, pepa: 0, td: 0, qbry: 0, rbrec: 0, sacks: 0, lbsacks: 0, ints: 0, pd: 0, tfl: 0 });
+const offAgg = new Map<string, TeamAgg>();
+const defAgg = new Map<string, TeamAgg>();
+const games = new Map<string, Set<string>>();
+for (const season of [PREV, SEASON]) {
+  const w = season === SEASON ? 1 : 0.6;
+  for (const r of read(`stats_player_week_${season}.csv`)) {
+    if (r["season_type"] !== "REG") continue;
+    const team = r["team"] ?? "";
+    const opp = r["opponent_team"] ?? "";
+    if (!team || !opp) continue;
+    const key = `${season}:${r["week"]}`;
+    for (const t of [team, opp]) (games.get(t) ?? games.set(t, new Set()).get(t))?.add(key);
+    const o = offAgg.get(team) ?? (offAgg.set(team, tz()).get(team) as TeamAgg);
+    const d = defAgg.get(opp) ?? (defAgg.set(opp, tz()).get(opp) as TeamAgg);
+    const pg = r["position_group"] ?? "";
+    for (const a of [o, d]) {
+      a.cmp += num(r["completions"]) * w;
+      a.att += num(r["attempts"]) * w;
+      a.py += num(r["passing_yards"]) * w;
+      a.air += num(r["passing_air_yards"]) * w;
+      a.pepa += num(r["passing_epa"]) * w;
+      a.td += (num(r["passing_tds"]) + num(r["rushing_tds"])) * w;
+      if (pg !== "QB") {
+        a.car += num(r["carries"]) * w;
+        a.ry += num(r["rushing_yards"]) * w;
+        a.repa += num(r["rushing_epa"]) * w;
+      } else a.qbry += num(r["rushing_yards"]) * w;
+      if (pg === "RB") a.rbrec += num(r["receiving_yards"]) * w;
+    }
+    // The team's own defenders.
+    const own = defAgg.get(team) ?? (defAgg.set(team, tz()).get(team) as TeamAgg);
+    own.sacks += num(r["def_sacks"]) * w;
+    if (pg === "LB" || pg === "DB") own.lbsacks += num(r["def_sacks"]) * w;
+    own.ints += num(r["def_interceptions"]) * w;
+    own.pd += num(r["def_pass_defended"]) * w;
+    own.tfl += num(r["def_tackles_for_loss"]) * w;
+  }
+}
+const teamAbbr = teams.map((t) => t.ab);
+const metric = (f: (ab: string) => number) => {
+  const xs = teamAbbr.map(f);
+  const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length) || 1;
+  return xs.map((x) => (x - m) / sd);
+};
+const grade = (zs: number[]) => zs.map((z) => Math.round(Math.max(55, Math.min(95, 75 + z * 7))));
+const O = (ab: string) => offAgg.get(ab) ?? tz();
+const Dd = (ab: string) => defAgg.get(ab) ?? tz();
+const G = (ab: string) => Math.max(1, games.get(ab)?.size ?? 1);
+const blend = (...zs: number[][]) => zs[0]!.map((_, i) => zs.reduce((a, z) => a + (z[i] ?? 0), 0) / zs.length);
+const offCols = [
+  grade(metric((t) => O(t).repa / Math.max(1, O(t).car))), // inside run
+  grade(metric((t) => O(t).ry / Math.max(1, O(t).car))), // outside run
+  grade(metric((t) => O(t).cmp / Math.max(1, O(t).att))), // quick game
+  grade(metric((t) => O(t).py / Math.max(1, O(t).cmp))), // intermediate
+  grade(metric((t) => O(t).air / Math.max(1, O(t).att))), // deep
+  grade(blend(metric((t) => O(t).py / Math.max(1, O(t).att)), metric((t) => O(t).ry / G(t)))), // play action
+  grade(metric((t) => O(t).rbrec / Math.max(1, O(t).py))), // screens
+  grade(metric((t) => O(t).qbry / G(t))), // QB run
+  grade(metric((t) => O(t).td / G(t))), // red zone
+  grade(metric((t) => O(t).pepa / Math.max(1, O(t).att))), // two-minute
+];
+const defCols = [
+  grade(metric((t) => -(Dd(t).ry / Math.max(1, Dd(t).car)))), // run defense
+  grade(metric((t) => Dd(t).sacks / G(t))), // pass rush
+  grade(metric((t) => Dd(t).lbsacks / G(t))), // blitz packages
+  grade(metric((t) => -(Dd(t).cmp / Math.max(1, Dd(t).att)))), // man coverage
+  grade(metric((t) => -(Dd(t).py / Math.max(1, Dd(t).att)))), // zone coverage
+  grade(metric((t) => -(Dd(t).td / G(t)))), // red zone
+  grade(metric((t) => (Dd(t).ints + Dd(t).pd * 0.25) / G(t))), // disguise
+];
+const playbooks = teams.map((_, i) => ({ off: offCols.map((c) => c[i] as number), def: defCols.map((c) => c[i] as number) }));
+
+// ---------- real coaching staffs ----------
+const coachRows = readFileSync(join(dirname(new URL(import.meta.url).pathname), "coaches.txt"), "utf8")
+  .split("\n")
+  .filter((l) => l && !l.startsWith("#"))
+  .map((l) => l.split("|"));
+const coaches = teams.map((t) => {
+  const r = coachRows.find((x) => x[0] === t.nick);
+  if (!r) throw new Error(`no coaches for ${t.nick}`);
+  return { hc: { n: r[1] ?? "", y: num(r[2]) }, oc: { n: r[3] ?? "", y: num(r[4]) }, dc: { n: r[5] ?? "", y: num(r[6]) } };
+});
+
 // ---------- real draft prospects (public big boards; names, schools and sizes only) ----------
 const PROSPECT_POS: Record<string, Pos> = { QB: "QB", RB: "RB", WR: "WR", WRS: "WR", TE: "TE", OT: "OT", IOL: "IOL", OG: "IOL", OC: "IOL", C: "IOL", OL: "IOL", EDGE: "EDGE", DE: "EDGE", DL: "IDL", DL1T: "IDL", DL3T: "IDL", DT: "IDL", IDL: "IDL", DL5T: "IDL", LB: "LB", ILB: "LB", OLB: "LB", CB: "CB", CBN: "CB", DB: "CB", S: "S" };
 const inches = (h: string) => {
@@ -623,6 +711,34 @@ for (const [id, a] of thisSeason) {
   stats[id] = line;
 }
 
+// ---------- real career totals before this season (regular season, 2004 on: every current player's whole career) ----------
+const career: Record<string, StatLine> = {};
+for (let y = 2004; y < SEASON; y++) {
+  let rows: Record<string, string>[];
+  try {
+    rows = read(`stats_player_reg_${y}.csv`);
+  } catch {
+    console.log(`career: no file for ${y}`);
+    continue;
+  }
+  for (const r of rows) {
+    if (!ids.has(r.player_id ?? "") || r.season_type !== "REG") continue;
+    const c = (career[r.player_id as string] ??= {});
+    const add = (k: keyof StatLine, v: number) => {
+      if (v) (c[k] as number) = ((c[k] as number | undefined) ?? 0) + v;
+    };
+    add("gp", num(r.games));
+    add("pc", num(r.completions)); add("pa", num(r.attempts)); add("py", num(r.passing_yards)); add("ptd", num(r.passing_tds)); add("int", num(r.passing_interceptions ?? r.interceptions));
+    add("ra", num(r.carries)); add("ry", num(r.rushing_yards)); add("rtd", num(r.rushing_tds));
+    add("rc", num(r.receptions)); add("wy", num(r.receiving_yards)); add("wtd", num(r.receiving_tds));
+    add("tk", num(r.def_tackles_solo) + num(r.def_tackle_assists)); add("sks", num(r.def_sacks)); add("dint", num(r.def_interceptions)); add("ff", num(r.def_fumbles_forced));
+    add("fgm", num(r.fg_made)); add("fga", num(r.fg_att)); add("xpm", num(r.pat_made));
+    if (num(r.fg_long) > (c.fgl ?? 0)) c.fgl = num(r.fg_long);
+  }
+}
+for (const c of Object.values(career)) if (c.sks) c.sks = Math.round(c.sks * 2) / 2;
+console.log(`career: ${Object.keys(career).length} players with real stats before ${SEASON}`);
+
 // ---------- schedule ----------
 const schedule: ScheduledGame[] = read("games.csv")
   .filter((g) => num(g.season) === SEASON && g.game_type === "REG")
@@ -658,6 +774,9 @@ const pack: RebuildPack = {
   cap: CAP_2026,
   capCarry,
   prospects,
+  playbooks,
+  coaches,
+  career,
 };
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(pack));

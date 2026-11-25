@@ -21,6 +21,12 @@ import { buildClass, runCombine } from "./prospects";
 import { buildSchedule } from "./schedule";
 import { divisionTables, isPlayed, rosterOf, SEASON_OVER, standings, STAGES, TRADE_DEADLINE, winnerOf, type RebuildSave, type SeasonSummary, type Stage } from "./season";
 import type { Player, Pos } from "./types";
+import { seasonAwards } from "./awards";
+import { addNews } from "./news";
+import { ownerReview, startSeasonGoals, takeJob } from "./owner";
+import { judgePromises, seasonTrust, startHoldouts } from "./people";
+import { hofVote, ringInductions } from "./records";
+import { addFormerPlayers, coachingCarousel, fillOpenJobs, staffNewYear } from "./staff";
 
 const no = (why: string): Result => ({ ok: false, why });
 
@@ -59,6 +65,12 @@ export function beginOffseason(save: RebuildSave): Result {
     (save.career[p.id] ??= []).push({ s: save.season, t: p.t, l });
   }
   save.off = { stage: "recap", tags: {}, talks: {}, sheets: [] };
+  if (save.job) {
+    seasonAwards(save);
+    judgePromises(save, "season");
+    seasonTrust(save);
+    ownerReview(save);
+  }
   return { ok: true };
 }
 
@@ -213,6 +225,7 @@ function startSeason(save: RebuildSave) {
   save.schedule = buildSchedule(save.teams, save.season, place, save.seed);
   save.week = 1;
   save.stats = {};
+  save.post = {};
   save.box = {};
   save.plays = {};
   delete save.champion;
@@ -227,6 +240,13 @@ function startSeason(save: RebuildSave) {
   save.picks = save.picks.filter((p) => p.s > save.season);
   for (let t = 0; t < save.teams.length; t++) save.depth[t] = t === save.team ? cleanDepth(save.depth[t], rosterOf(save, t)) : autoDepth(rosterOf(save, t));
   save.scout.pts += 20;
+  if (save.job) {
+    for (const m of fillOpenJobs(save) ?? []) addNews(save, { k: "coach", t: [m.t], txt: m.txt });
+    judgePromises(save, "start");
+    startSeasonGoals(save);
+    startHoldouts(save);
+    delete save.prepWeek;
+  }
 }
 
 // ---------------------------------------------------------------- moving through the stages
@@ -237,6 +257,7 @@ export const stageIndex = (s: Stage) => STAGES.indexOf(s);
 export function blocker(save: RebuildSave): string | null {
   const off = save.off;
   if (!off) return null;
+  if (save.job?.fired) return "Pick your next job first.";
   if (off.stage === "fa" && !faDone(save)) return "Free agency is still running. Play the remaining rounds first.";
   if (off.stage === "fa" && off.sheets.length) return "Answer the offer sheets on your players first.";
   if (off.stage === "draft" && !draftOver(save)) return "The draft isn't finished.";
@@ -256,16 +277,31 @@ export function advanceOffseason(save: RebuildSave, auto = false): Result {
   const stop = blocker(save);
   if (stop) return no(stop);
   switch (off.stage) {
-    case "recap":
+    case "recap": {
       off.retired = retirePlayers(save);
+      if (save.job) {
+        const big = off.retired.filter((r) => r.best >= 88).sort((a, b) => b.best - a.best);
+        for (const r of big.slice(0, 6)) addNews(save, { k: "retire", big: r.best >= 92 ? 1 : undefined, t: r.t >= 0 ? [r.t] : undefined, p: [r.id], txt: `${r.n} retires after ${r.exp} seasons.` });
+        addFormerPlayers(save, off.retired);
+        ringInductions(save, off.retired);
+        hofVote(save);
+        const moves = coachingCarousel(save, skip);
+        // Head-coach moves make the news; coordinator moves only for your team.
+        for (const m of moves) {
+          const head = /head coach/.test(m.txt);
+          if (head || m.t === save.team) addNews(save, { k: "coach", big: head && m.kind !== "hired" ? 1 : undefined, t: [m.t], txt: m.txt });
+        }
+      }
       off.stage = "retire";
       break;
+    }
     case "retire":
       off.progress = progressLeague(save);
       off.stage = "progress";
       break;
     case "progress":
       rollYear(save);
+      staffNewYear(save);
       off.stage = "resign";
       break;
     case "resign":
@@ -329,6 +365,8 @@ export function simOffseason(save: RebuildSave, opts: { auto?: boolean; stopAt?:
   if (!save.off) beginOffseason(save);
   let guard = 120;
   while (save.off && guard-- > 0) {
+    // On autopilot a fired GM takes the first job offered.
+    if (auto && save.job?.fired) takeJob(save, save.job.fired.offers[0] ?? save.team);
     const s = save.off.stage;
     if (opts.stopAt && s === opts.stopAt) return;
     if (s === "fa" && !faDone(save)) {

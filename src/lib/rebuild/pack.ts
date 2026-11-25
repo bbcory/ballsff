@@ -5,7 +5,7 @@
  */
 import type { Player, Pos, ScheduledGame, StatLine, Team } from "./types";
 
-export const REBUILD_PACK_VERSION = 3;
+export const REBUILD_PACK_VERSION = 4;
 
 export const rebuildPackUrl = (v = REBUILD_PACK_VERSION) => `/rebuild-data/nfl.v${v}.json`;
 
@@ -31,6 +31,12 @@ export interface RebuildPack {
   capCarry: number[];
   /** Real draft prospects by draft year (public big boards); generated players fill the rest. */
   prospects: Record<string, RawProspect[]>;
+  /** Each team's playbook grades from its real stats (offense 10 areas, defense 7; see playbook.ts). */
+  playbooks: { off: number[]; def: number[] }[];
+  /** Real coaching staffs: head coach and coordinators with the year each was hired. */
+  coaches: { hc: { n: string; y: number }; oc: { n: string; y: number }; dc: { n: string; y: number } }[];
+  /** Real regular-season career totals before this season, by player id (record books and the Hall of Fame count them). */
+  career: Record<string, StatLine>;
 }
 
 /** A real prospect as listed on a public big board (name, position, school, size, board rank). */

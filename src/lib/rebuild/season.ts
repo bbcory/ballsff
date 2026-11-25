@@ -7,7 +7,14 @@
  * rosters always gives the same result and a reopened app can't reroll it.
  */
 import { makeRng, mixSeed } from "../games/rng";
-import { autoDepth, cleanDepth, lineupFrom } from "./depth";
+import { autoDepth, cleanDepth, lineupFrom, type Lineup } from "./depth";
+import { weeklyAwards } from "./awards";
+import { gameNews, injuryNews, txNews } from "./game-news";
+import { finishCall } from "./live";
+import { newJob, startSeasonGoals } from "./owner";
+import { holdoutWeek, tradeRequests } from "./people";
+import { checkGameRecords, checkRunningRecords, initRecords } from "./records";
+import { initStaff, sideCtx } from "./staff";
 import type { RawProspect, RebuildPack } from "./pack";
 import type { ProgressReport, Retired } from "./progress";
 import { aiRosterUpkeep, healWeek, processWaivers, rollInjuries } from "./office";
@@ -16,9 +23,15 @@ import { POSITIONS } from "./positions";
 import { ratingCurve } from "./progress";
 import { simGame, type GameResult, type PlayLog, type TeamBox } from "./sim";
 import { aiTrades } from "./trade";
+import type { AwardRow } from "./awards";
+import type { HofEntry, RecordHolder, RingEntry } from "./records";
+import type { NewsItem } from "./news";
+import type { JobState } from "./owner";
+import type { PlayerPromise } from "./people";
+import type { Coach, TeamStaff } from "./staff";
 import type { DepthChart, Player, Pos, ScheduledGame, StatKey, StatLine, Team } from "./types";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SAVE_SLOTS = 3;
 
 /** Week numbers after the regular season. */
@@ -63,8 +76,10 @@ export interface RebuildSave {
   /** Depth chart per team index. */
   depth: DepthChart[];
   schedule: ScheduledGame[];
-  /** Season totals by player id (real stats before the save + simulated games). */
+  /** Regular-season totals by player id (real stats before the save + simulated games). */
   stats: Record<string, StatLine>;
+  /** This season's playoff totals by player id. */
+  post?: Record<string, StatLine>;
   /** Box scores of simulated games by game id. */
   box: Record<string, BoxScore>;
   /** Play-by-play of the user's games by game id. */
@@ -107,6 +122,35 @@ export interface RebuildSave {
   draft?: DraftState;
   /** The starting league's ratings by rank per position; progression keeps the league's shape near it. */
   normDist?: Partial<Record<Pos, number[]>>;
+  // ---- the franchise (Phase 4) ----
+  /** Every coach in the league and in the pool. */
+  coaches: Coach[];
+  coachSeq?: number;
+  /** Each team's staff, schemes and playbook. */
+  staff: TeamStaff[];
+  /** Your job: owner goal, job security, firing. */
+  job: JobState;
+  /** Promises you made to players. */
+  promises: PlayerPromise[];
+  /** Headlines, newest last. */
+  news: NewsItem[];
+  /** Weekly and season awards. */
+  awards: AwardRow[];
+  /** Record book: current holder of each record. */
+  records: Record<string, RecordHolder>;
+  /** Real career totals before the save, by player id. */
+  pre: Record<string, StatLine>;
+  /** Hall of Fame and each team's Ring of Honor. */
+  hof: HofEntry[];
+  ring: RingEntry[];
+  /** Each team's preseason strength rank this season (1 = best), for goals and Coach of the Year. */
+  preRank?: number[];
+  /** A play-called game in progress: its id, mode and every call made so far (leaving finishes it with the coordinators). */
+  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" };
+  /** Week whose pre-game work (waivers, AI moves) has run. */
+  prepWeek?: string;
+  /** Transaction log position already turned into headlines. */
+  newsTx?: number;
 }
 
 export interface CareerLine {
@@ -226,7 +270,7 @@ export interface DraftPick {
   own: number;
 }
 
-export type TxKind = "cut" | "sign" | "trade" | "claim" | "ir" | "activate" | "promote" | "demote" | "restructure" | "injury" | "waive";
+export type TxKind = "cut" | "sign" | "trade" | "claim" | "ir" | "activate" | "promote" | "demote" | "restructure" | "injury" | "waive" | "coach";
 
 export interface Transaction {
   s: number;
@@ -290,9 +334,35 @@ export function newSave(pack: RebuildPack, team: number, slot: number, seed: num
     prospects: [],
     rawClasses: {},
     scout: { pts: 30, star: [] },
+    coaches: [],
+    staff: [],
+    job: { sec: 60, goal: "po", since: pack.season, hist: [], jobs: [] },
+    promises: [],
+    news: [],
+    awards: [],
+    records: {},
+    pre: {},
+    hof: [],
+    ring: [],
   };
   addClasses(save, pack);
+  initFranchise(save, pack);
   return save;
+}
+
+/** Phase 4: coaches, schemes, playbooks, owner, records, real careers. */
+export function initFranchise(save: RebuildSave, pack: RebuildPack) {
+  initStaff(save, pack);
+  save.promises = [];
+  save.news = [];
+  save.awards = [];
+  save.hof = [];
+  save.ring = [];
+  initRecords(save);
+  const ids = new Set(save.players.map((p) => p.id));
+  save.pre = Object.fromEntries(Object.entries(pack.career ?? {}).filter(([id]) => ids.has(id)));
+  startSeasonGoals(save);
+  save.job = newJob(save);
 }
 
 /** First draft class from the pack's real board; later real names are kept for when their class is built. */
@@ -318,12 +388,18 @@ export function startingPicks(season: number, teams: number): DraftPick[] {
  */
 export function migrateSave(save: RebuildSave, pack: RebuildPack): RebuildSave {
   if ((save.v ?? 1) >= SAVE_VERSION) return save;
+  if ((save.v ?? 1) === 3) {
+    initFranchise(save, pack);
+    save.v = SAVE_VERSION;
+    return save;
+  }
   if ((save.v ?? 1) === 2) {
     save.history = [];
     save.career = {};
     save.retired = [];
     save.scout = { pts: 30, star: [] };
     addClasses(save, pack);
+    initFranchise(save, pack);
     save.v = SAVE_VERSION;
     return save;
   }
@@ -348,6 +424,7 @@ export function migrateSave(save: RebuildSave, pack: RebuildPack): RebuildSave {
   save.retired = [];
   save.scout = { pts: 30, star: [] };
   addClasses(save, pack);
+  initFranchise(save, pack);
   save.v = SAVE_VERSION;
   return save;
 }
@@ -378,21 +455,30 @@ export const isUserGame = (save: RebuildSave, g: ScheduledGame) => g.h === save.
 
 /** Simulate one scheduled game and write its result into the save. */
 export function playGame(save: RebuildSave, g: ScheduledGame): GameResult {
-  const homeRoster = rosterOf(save, g.h);
-  const awayRoster = rosterOf(save, g.a);
-  const home = lineupFrom(depthOf(save, g.h), homeRoster);
-  const away = lineupFrom(depthOf(save, g.a), awayRoster);
+  const home = lineupFrom(depthOf(save, g.h), rosterOf(save, g.h));
+  const away = lineupFrom(depthOf(save, g.a), rosterOf(save, g.a));
   const rng = makeRng(mixSeed(save.seed, g.id));
   const keepPlays = isUserGame(save, g);
-  const res = simGame(home, away, rng, { keepPlays, playoff: !!g.po, neutral: g.po === 4 });
+  const c0 = save.staff ? sideCtx(save, g.h) : undefined;
+  const c1 = save.staff ? sideCtx(save, g.a) : undefined;
+  const res = simGame(home, away, rng, { keepPlays, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined });
+  applyResult(save, g, res, home, away);
+  return res;
+}
+
+/** Write a finished game into the save: score, stats, box score, plays, injuries, records. */
+export function applyResult(save: RebuildSave, g: ScheduledGame, res: GameResult, home: Lineup, away: Lineup) {
+  const keepPlays = isUserGame(save, g);
   g.hs = res.hs;
   g.as = res.as;
   if (res.ot) g.ot = true;
   // Everyone who suited up as a starter gets a game played.
   const appeared = new Set<string>([...home.rating.keys(), ...away.rating.keys(), ...Object.keys(res.players)]);
+  // Season stats are regular season only (like the NFL's); playoff games count separately.
+  const into = g.po ? (save.post ??= {}) : save.stats;
   for (const id of appeared) {
     const line = { ...(res.players[id] ?? {}), gp: 1 };
-    addLine((save.stats[id] ??= {}), line);
+    addLine((into[id] ??= {}), line);
   }
   save.box[g.id] = { team: res.team, players: res.players, side: res.side };
   if (keepPlays && res.plays) save.plays[g.id] = res.plays;
@@ -400,7 +486,22 @@ export function playGame(save: RebuildSave, g: ScheduledGame): GameResult {
     const byIdMap = playerMap(save);
     rollInjuries(save, g.id, [...appeared].map((id) => byIdMap.get(id)).filter((p): p is Player => !!p && p.t >= 0));
   }
-  return res;
+  if (save.records) checkGameRecords(save, res.players);
+  if (save.news) gameNews(save, g, res);
+}
+
+/** Before a week's games (once per week): waiver claims settle, AI teams tidy rosters and sometimes deal, holdouts and requests move. */
+export function beginWeek(save: RebuildSave) {
+  if (save.prepWeek === `${save.season}:${save.week}`) return;
+  save.prepWeek = `${save.season}:${save.week}`;
+  if (!save.dead) return;
+  processWaivers(save);
+  aiTrades(save);
+  aiRosterUpkeep(save);
+  if (save.job) {
+    holdoutWeek(save);
+    tradeRequests(save);
+  }
 }
 
 export const gamesInWeek = (save: RebuildSave, week: number) => save.schedule.filter((g) => g.week === week);
@@ -412,16 +513,19 @@ export function simWeek(save: RebuildSave): ScheduledGame[] {
   if (save.week >= SEASON_OVER) return [];
   const week = save.week;
   const office = !!save.dead;
-  if (office) {
-    // Before kickoff: waiver claims settle, AI teams tidy their rosters and sometimes deal.
-    processWaivers(save);
-    aiTrades(save);
-    aiRosterUpkeep(save);
-  }
+  // A play-called game left unfinished is finished by the coordinators first.
+  if (save.call) finishCall(save);
+  beginWeek(save);
   const games = gamesInWeek(save, week).filter((g) => !isPlayed(g));
   for (const g of games) playGame(save, g);
   if (office) healWeek(save, week);
   if (save.scout) earnScouting(save);
+  if (save.awards) weeklyAwards(save, week);
+  if (save.records) checkRunningRecords(save);
+  if (save.news) {
+    txNews(save);
+    injuryNews(save, week);
+  }
   advanceCalendar(save);
   save.updated = Date.now();
   return games;
@@ -677,7 +781,7 @@ export function nextGame(save: RebuildSave): ScheduledGame | null {
   return save.schedule.filter((g) => isUserGame(save, g) && !isPlayed(g)).sort((a, b) => a.week - b.week)[0] ?? null;
 }
 
-/** League leaders for a stat (regular season and playoffs together). */
+/** League leaders for a stat (regular season). */
 export function leaders(save: RebuildSave, key: StatKey, n = 10, filter?: (p: Player) => boolean): { p: Player; v: number }[] {
   const byId = playerMap(save);
   const out: { p: Player; v: number }[] = [];

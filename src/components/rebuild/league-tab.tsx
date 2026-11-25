@@ -5,25 +5,34 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { divisionTables, gamesInWeek, isPlayed, leaders, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, ScheduledGame, StatKey } from "@/lib/rebuild/types";
-import { Face, Panel, Segmented, TeamMark, recordText } from "./kit";
+import { Chips, Face, Panel, Segmented, TeamMark, recordText } from "./kit";
+import { AwardsView, HistoryView, NewsView, RecordsView } from "./league-extra";
 
-export type LeagueView = "schedule" | "standings" | "leaders";
+export type LeagueView = "schedule" | "standings" | "leaders" | "news" | "awards" | "records" | "history";
 
-export function LeagueTab({ save, view, setView, openGame, openPlayer }: { save: RebuildSave; view: LeagueView; setView: (v: LeagueView) => void; openGame: (id: string) => void; openPlayer: (id: string) => void }) {
+export function LeagueTab({ save, view, setView, update, openGame, openPlayer }: { save: RebuildSave; view: LeagueView; setView: (v: LeagueView) => void; update: (fn: (s: RebuildSave) => void) => void; openGame: (id: string) => void; openPlayer: (id: string) => void }) {
   return (
     <div className="space-y-3">
-      <Segmented
+      <Chips
         value={view}
         onChange={setView}
         options={[
           { v: "schedule", label: "Scores" },
           { v: "standings", label: "Standings" },
+          { v: "news", label: "News" },
           { v: "leaders", label: "Leaders" },
+          { v: "awards", label: "Awards" },
+          { v: "records", label: "Records" },
+          { v: "history", label: "History" },
         ]}
       />
       {view === "schedule" && <ScheduleView save={save} openGame={openGame} />}
       {view === "standings" && <StandingsView save={save} />}
       {view === "leaders" && <LeadersView save={save} openPlayer={openPlayer} />}
+      {view === "news" && <NewsView save={save} openPlayer={openPlayer} />}
+      {view === "awards" && <AwardsView save={save} openPlayer={openPlayer} />}
+      {view === "records" && <RecordsView save={save} openPlayer={openPlayer} />}
+      {view === "history" && <HistoryView save={save} update={update} openPlayer={openPlayer} />}
     </div>
   );
 }

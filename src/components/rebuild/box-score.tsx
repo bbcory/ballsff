@@ -11,7 +11,7 @@ import { Segmented, TeamMark } from "./kit";
 
 type View = "box" | "plays";
 
-export function BoxScoreSheet({ save, id, onClose, openPlayer }: { save: RebuildSave; id: string | undefined; onClose: () => void; openPlayer: (id: string) => void }) {
+export function BoxScoreSheet({ save, id, onClose, openPlayer, onWatch }: { save: RebuildSave; id: string | undefined; onClose: () => void; openPlayer: (id: string) => void; onWatch?: (id: string) => void }) {
   const [view, setView] = useState<View>("box");
   if (!id) return null;
   const g = save.schedule.find((x) => x.id === id);
@@ -38,6 +38,11 @@ export function BoxScoreSheet({ save, id, onClose, openPlayer }: { save: Rebuild
             <span className="text-xs text-muted-foreground">at</span>
             <TeamSide team={home} score={g.hs ?? 0} win={(g.hs ?? 0) > (g.as ?? 0)} right />
           </div>
+          {plays && onWatch && (
+            <button type="button" onClick={() => onWatch(id)} className="mt-3 h-10 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+              Watch the game
+            </button>
+          )}
           {box && (
             <table className="mt-3 w-full text-center text-xs tabular-nums">
               <thead className="text-muted-foreground">

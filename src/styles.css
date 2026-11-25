@@ -3005,3 +3005,8 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 @media (prefers-reduced-motion: reduce) {
   .dn-stage::before, .dn-live-dot, .dn-reveal, .dn-reveal-name, .dn-row-new { animation: none; }
 }
+
+/* Rebuild news ticker: one slow loop of the latest headlines (list is doubled so it wraps cleanly). */
+@keyframes rb-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.rb-ticker { animation: rb-ticker 40s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rb-ticker { animation: none; } }

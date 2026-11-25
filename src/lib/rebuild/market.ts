@@ -7,6 +7,7 @@
  * own team (a small hometown pull), and — for veterans — whether the team can
  * win. Talks have patience: lowball him too often and he walks to free agency.
  */
+import { personalityScore } from "./people";
 import { makeRng, mixSeed } from "../games/rng";
 import { applyRestructure, buildDeal, capHit, capScale, fmtMoney, lastSeason, marketApy, minSalary, oneYear, restructurePlan } from "./contracts";
 import { capSpace, freeAgents, log, rosterMax, capSheet, type Result } from "./office";
@@ -58,6 +59,7 @@ export function offerScore(save: RebuildSave, p: Player, t: number, o: Terms, ow
   const mode = teamMode(save, t);
   if (p.age >= 28) s += mode === "contend" ? 0.04 : mode === "rebuild" ? -0.03 : 0;
   if ((need ? need(t, p.p) : needAt(save, t, p.p)) > 1.05) s += 0.02;
+  if (save.job) s += personalityScore(save, p, t, own && t === save.team);
   return s;
 }
 

@@ -28,6 +28,7 @@ import { fmtMoney } from "@/lib/rebuild/contracts";
 import { capSheet, injuryLabel } from "@/lib/rebuild/office";
 import { tradeWindowOpen } from "@/lib/rebuild/trade";
 import { OffseasonHub, StartOffseason } from "./offseason";
+import { JobOffers, OwnerCard, PeopleCard, PlayChoices, Ticker } from "./hub-extra";
 
 export function Hub({
   save,
@@ -37,6 +38,8 @@ export function Hub({
   openGame,
   openPlayer,
   goTab,
+  openCall,
+  goTrade,
 }: {
   save: RebuildSave;
   update: (fn: (s: RebuildSave) => void) => void;
@@ -45,6 +48,8 @@ export function Hub({
   openGame: (id: string) => void;
   openPlayer: (id: string) => void;
   goTab: (tab: "team" | "office" | "league" | "draft", view?: string) => void;
+  openCall: (mode: "moments" | "full") => void;
+  goTrade: (deal: string) => void;
 }) {
   const me = save.team;
   const team = save.teams[me];
@@ -87,8 +92,12 @@ export function Hub({
         </div>
       </section>
 
+      <JobOffers save={save} update={update} />
+      <Ticker save={save} more={() => goTab("league", "news")} />
+
       {/* Offseason */}
       {save.off && <OffseasonHub save={save} update={update} work={work} busy={busy} openPlayer={openPlayer} goTab={goTab} />}
+      {save.off && <OwnerCard save={save} update={update} />}
 
       {/* Season over */}
       {over && !save.off && <ChampionCard save={save} />}
@@ -102,8 +111,9 @@ export function Hub({
           {next && <NextGame save={save} g={next} />}
           {eliminated && <p className="text-sm text-muted-foreground">Out of the playoffs. Sim the rest of the postseason to see who wins it all.</p>}
           {!next && !eliminated && <p className="text-sm text-muted-foreground">Bye week. The rest of the league plays.</p>}
+          <PlayChoices save={save} busy={!!busy} onCall={openCall} />
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <SimButton icon={Play} label={busy === "week" ? "Simming…" : next && next.week === save.week ? "Play this week" : "Sim this week"} primary disabled={!!busy} onClick={() => work("week", (s) => void simWeek(s))} />
+            <SimButton icon={Play} label={busy === "week" ? "Simming…" : "Sim this week"} primary disabled={!!busy} onClick={() => work("week", (s) => void simWeek(s))} />
             {save.week < 18 ? (
               <SimButton icon={SkipForward} label={busy === "deadline" ? "Simming…" : "Sim to Week 18"} disabled={!!busy} onClick={() => simTo(18, "deadline")} />
             ) : (
@@ -121,6 +131,8 @@ export function Hub({
           )}
         </Panel>
       )}
+
+      <PeopleCard save={save} update={update} openPlayer={openPlayer} goTrade={goTrade} />
 
       {/* Needs attention */}
       {warnings.length > 0 && (
@@ -141,6 +153,7 @@ export function Hub({
 
       {/* Front office */}
       <FrontOfficeCard save={save} openPlayer={openPlayer} goTab={goTab} />
+      <OwnerCard save={save} update={update} />
 
       {/* Playoff picture */}
       {(save.week >= 13 || inPlayoffs) && <PlayoffPicture save={save} />}
@@ -278,7 +291,7 @@ function ChampionCard({ save }: { save: RebuildSave }) {
     <section className="rounded-2xl border border-primary/50 bg-surface p-4 text-center">
       <Trophy className="mx-auto h-8 w-8 text-primary" />
       <div className="mt-2 font-display text-2xl">{won ? "You won the Super Bowl" : `${champ?.n ?? "—"} won the Super Bowl`}</div>
-      <p className="mt-1 text-sm text-muted-foreground">The offseason (progression, re-signing, free agency and the draft) arrives in Phase 3. Your season stays saved.</p>
+
     </section>
   );
 }

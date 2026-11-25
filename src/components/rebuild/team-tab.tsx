@@ -10,8 +10,9 @@ import { DEFENSE, DEV_LABEL, OFFENSE, POS_LABEL, POSITIONS, STARTERS, potGrade }
 import { depthOf, rosterOf, teamOverall, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { Face, Ovr, Panel, Segmented, lastName } from "./kit";
+import { StaffView } from "./staff-tab";
 
-export type TeamView = "lineup" | "depth" | "roster";
+export type TeamView = "lineup" | "depth" | "roster" | "staff";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 
@@ -25,11 +26,13 @@ export function TeamTab({ save, view, setView, update, openPlayer }: { save: Reb
           { v: "lineup", label: "Lineup" },
           { v: "depth", label: "Depth chart" },
           { v: "roster", label: "Roster" },
+          { v: "staff", label: "Staff" },
         ]}
       />
       {view === "lineup" && <LineupView save={save} update={update} openPlayer={openPlayer} />}
       {view === "depth" && <DepthView save={save} update={update} openPlayer={openPlayer} />}
       {view === "roster" && <RosterView save={save} openPlayer={openPlayer} />}
+      {view === "staff" && <StaffView save={save} update={update} openPlayer={openPlayer} />}
     </div>
   );
 }

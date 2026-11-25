@@ -13,6 +13,7 @@
  *  - Both teams must be under the cap and inside roster limits afterwards.
  *  - Nothing after the trade deadline.
  */
+import { leaderLeft } from "./people";
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capHit, capScale, fmtMoney, marketApy, paidSoFar, REGULAR_WEEKS, yearsLeft } from "./contracts";
 import { autoDepth } from "./depth";
@@ -353,7 +354,14 @@ export function executeTrade(save: RebuildSave, o: Offer): boolean {
           }
           p.k = afterTrade(p.k, save.season, share);
         }
+        leaderLeft(save, p, from);
         p.t = to;
+        // A fresh start: holdouts and trade requests end, Trust starts over with the new team.
+        delete p.ho;
+        delete p.hw;
+        delete p.hwait;
+        delete p.td;
+        delete p.tr;
         if (p.st === "ir") delete p.irAt;
         if (p.st !== "ir") p.st = "act";
       } else {

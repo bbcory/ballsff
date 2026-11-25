@@ -1,0 +1,35 @@
+# Real 2026 NFL coaching staffs: team nickname|head coach|year|offensive coordinator|year|defensive coordinator|year
+# Source: Wikipedia lists of current NFL head coaches, offensive and defensive coordinators, read Nov 25, 2026.
+# Names and hire years only; coach ratings, strengths and schemes are BB Sports' own.
+Cardinals|Mike LaFleur|2026|Nathaniel Hackett|2026|Nick Rallis|2023
+Falcons|Kevin Stefanski|2026|Tommy Rees|2026|Jeff Ulbrich|2025
+Ravens|Jesse Minter|2026|Declan Doyle|2026|Anthony Weaver|2026
+Bills|Joe Brady|2026|Pete Carmichael Jr.|2026|Jim Leonhard|2026
+Panthers|Dave Canales|2024|Brad Idzik|2024|Todd Wash|2026
+Bears|Ben Johnson|2025|Press Taylor|2026|Dennis Allen|2025
+Bengals|Zac Taylor|2019|Dan Pitcher|2024|Al Golden|2025
+Browns|Todd Monken|2026|Travis Switzer|2026|Mike Rutenberg|2026
+Cowboys|Brian Schottenheimer|2025|Klayton Adams|2025|Christian Parker|2026
+Broncos|Sean Payton|2023|Davis Webb|2026|Vance Joseph|2023
+Lions|Dan Campbell|2021|Drew Petzing|2026|Kelvin Sheppard|2025
+Packers|Matt LaFleur|2019|Adam Stenavich|2022|Jonathan Gannon|2026
+Texans|DeMeco Ryans|2023|Nick Caley|2025|Matt Burke|2023
+Colts|Shane Steichen|2023|Jim Bob Cooter|2023|Lou Anarumo|2025
+Jaguars|Liam Coen|2025|Grant Udinski|2025|Anthony Campanile|2025
+Chiefs|Andy Reid|2013|Eric Bieniemy|2026|Steve Spagnuolo|2019
+Raiders|Klint Kubiak|2026|Andrew Janocko|2026|Rob Leonard|2026
+Chargers|Jim Harbaugh|2024|Mike McDaniel|2026|Chris O'Leary|2026
+Rams|Sean McVay|2017|Nathan Scheelhaase|2026|Chris Shula|2024
+Dolphins|Jeff Hafley|2026|Bobby Slowik|2026|Sean Duggan|2026
+Vikings|Kevin O'Connell|2022|Wes Phillips|2022|Brian Flores|2023
+Patriots|Mike Vrabel|2025|Josh McDaniels|2025|Zak Kuhr|2026
+Saints|Kellen Moore|2025|Doug Nussmeier|2025|Brandon Staley|2025
+Giants|John Harbaugh|2026|Matt Nagy|2026|Dennard Wilson|2026
+Jets|Aaron Glenn|2025|Frank Reich|2026|Brian Duker|2026
+Eagles|Nick Sirianni|2021|Sean Mannion|2026|Vic Fangio|2024
+Steelers|Mike McCarthy|2026|Brian Angelichio|2026|Patrick Graham|2026
+49ers|Kyle Shanahan|2017|Klay Kubiak|2025|Raheem Morris|2026
+Seahawks|Mike Macdonald|2024|Brian Fleury|2026|Aden Durde|2024
+Buccaneers|Todd Bowles|2022|Zac Robinson|2026|Todd Bowles|2019
+Titans|Robert Saleh|2026|Brian Daboll|2026|Gus Bradley|2026
+Commanders|Dan Quinn|2024|David Blough|2026|Daronte Jones|2026

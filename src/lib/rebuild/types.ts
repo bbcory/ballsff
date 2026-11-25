@@ -173,6 +173,14 @@ export interface Player {
   rh?: [number, number][];
   /** Draft prospects only: what's known about him before the draft. */
   pr?: ProspectInfo;
+  /** Trust in you, 0–100 (your players; 60 when unset). */
+  tr?: number;
+  /** Holding out (doesn't play), weeks out so far, and you chose to wait him out. */
+  ho?: 1;
+  hw?: number;
+  hwait?: 1;
+  /** Asked to be traded (open request). */
+  td?: 1;
 }
 
 /** A draft prospect's scouting file. True ratings are the player's own; this is what the board shows. */

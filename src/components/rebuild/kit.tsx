@@ -135,3 +135,72 @@ export function lastName(n: string): string {
   const parts = n.trim().split(/\s+/).filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w));
   return parts.length > 1 ? parts.slice(1).join(" ") : (parts[0] ?? n);
 }
+
+/** Scrollable row of choices (for more options than fit a segmented control). */
+export function Chips<T extends string>({ value, options, onChange, className = "" }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
+  return (
+    <div className={`-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 ${className}`}>
+      {options.map((o) => (
+        <button
+          key={o.v}
+          type="button"
+          onClick={() => onChange(o.v)}
+          className={`h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold ${value === o.v ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A 1–99 grade as a labelled bar. */
+export function GradeBar({ label, v, note, className = "" }: { label: string; v: number; note?: string | undefined; className?: string }) {
+  const tone = v >= 85 ? "bg-primary" : v >= 75 ? "bg-success" : v >= 65 ? "bg-secondary-foreground/60" : "bg-destructive/70";
+  return (
+    <div className={className}>
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-semibold">{label}</span>
+        <span className="tabular-nums text-muted-foreground">
+          {note ? <span className="mr-1.5">{note}</span> : null}
+          <span className="font-display text-sm text-foreground">{v}</span>
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
+        <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.max(4, Math.min(100, v))}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** On/off switch. */
+export function Toggle({ on, onChange, label, note }: { on: boolean; onChange: (v: boolean) => void; label: string; note?: string }) {
+  return (
+    <button type="button" onClick={() => onChange(!on)} className="flex w-full items-center gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-left">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{label}</span>
+        {note && <span className="block text-xs text-muted-foreground">{note}</span>}
+      </span>
+      <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-primary" : "bg-muted"}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-background shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+      </span>
+    </button>
+  );
+}
+
+/** Bottom sheet shell used by Rebuild pop-ups. */
+export function Sheet({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
+      <div className="max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="font-display text-xl">{title}</h2>
+          <button type="button" onClick={onClose} className="rounded-full bg-surface-2 px-3 py-1 text-sm font-semibold">
+            Close
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}

@@ -45,7 +45,11 @@ export function log(save: RebuildSave, k: TxKind, teams: number[], txt: string, 
   if (ids) t.ids = ids;
   save.tx.push(t);
   // Keep the log to a sensible size on the device.
-  if (save.tx.length > 1500) save.tx.splice(0, save.tx.length - 1500);
+  if (save.tx.length > 1500) {
+    const cut = save.tx.length - 1500;
+    save.tx.splice(0, cut);
+    if (save.newsTx) save.newsTx = Math.max(0, save.newsTx - cut);
+  }
 }
 
 // ---------------------------------------------------------------- the cap sheet

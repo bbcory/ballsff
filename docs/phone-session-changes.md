@@ -2325,3 +2325,15 @@ Cory: "go ahead" on Phase 3. First full loop: play a season, run the offseason, 
 - Engine: `progress.ts`, `prospects.ts`, `market.ts`, `draft.ts`, `schedule.ts`, `offseason.ts`. Prices and rookie deals grow with the cap. A league-wide anchor keeps the rating scale steady.
 - Checked over ten simulated years: about 130 players at 90+ and 325 at 85+ every year, starters ~84, scoring ~24 points a game, every team at 53 and under the cap, a different champion most years. Ten years take about 30 seconds on a laptop; each offseason step is under a quarter second.
 - Tests: `src/lib/rebuild/offseason.test.ts` (9) — 47 Rebuild tests pass.
+
+## Rebuild — Phase 4: the franchise, admin only (Nov 25, 2026)
+Cory: "do that but hold off on the public launch, i haven't looked at it yet". Built Phase 4; Rebuild stays site-admin only and there is no launch pop-up.
+- Data pack `public/rebuild-data/nfl.v4.json` (v3 removed): team playbooks graded from each team's real 2025–26 stats, the real 2026 coaching staffs (`scripts/rebuild-data/coaches.txt`), and every current player's real regular-season career totals (nflverse, 2004 on).
+- Coaches: head coach + coordinators per team with grades and strengths (develops young players, QB teacher, disciplined, motivator, teaches the playbook, play caller). Coaching carousel after every season; former players join the pool. Hire/fire, change scheme, and customize the playbook in the offseason (Team → Staff).
+- Schemes and playbooks: 12 offensive and 10 defensive schemes with player fit (+3 to −2); playbooks grow under the same coordinator and reset partly with a new one. Both change what happens on the field (small, centered on average).
+- Play calling: Key Moments (12–18 big snaps) or Full Game from the Hub; offense calls (inside/outside run, quick, medium, deep, play action, screen, QB keeper, coordinator's pick), defense (base, blitz, cover deep, stack the box, spy) and 4th downs. Leaving hands the game to your coordinators; calls already made stand, so a game can't be replayed. Watch any of your games with the field, drives, win probability and three speeds.
+- Owner: a goal each season, job security, firing (on by default, switch on the owner card, never in your first season); fired → pick from three worse teams, same save.
+- Players as people: 2–3 traits, Trust, promises, holdouts (pay / talk / wait / shop) and trade requests (shop / talk / say no).
+- News feed + ticker, weekly and season awards with live races, All-Pro, record book starting from the real NFL records (Garrett 23 sacks, Little 68-yard FG…), team history, Rings of Honor, Hall of Fame.
+- Sim fixes found on the way: season stats are now regular season only (playoffs kept separately), sack credit spreads like the NFL's (top sack totals ~16–20 instead of 20–30).
+- Checked over ten simulated years: every team keeps a full staff and 53 under the cap, playbooks stay in range, the Hall of Fame takes a few players a year. Tests: `src/lib/rebuild/franchise.test.ts` (25) — 72 Rebuild tests pass.

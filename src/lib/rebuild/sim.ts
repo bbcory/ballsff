@@ -84,6 +84,43 @@ export interface GameResult {
   plays?: PlayLog[];
 }
 
+/** What a team brings besides its players: playbook, scheme fit, coaching. All centered so an average team adds nothing. */
+export interface SideCtx {
+  /** Offensive playbook grades (schemes.ts O order) and defensive (D order), 1–99, 75 = average. */
+  off: number[];
+  def: number[];
+  /** Scheme fit by player id (−2…+3). */
+  fit: Record<string, number>;
+  /** Coordinator boosts to the offense and defense (rating points). */
+  unitOff: number;
+  unitDef: number;
+  /** Head coach 4th-down aggressiveness, −1 (cautious) … +1 (aggressive). */
+  aggr: number;
+  /** Penalty rate multiplier (discipline). */
+  pen: number;
+}
+
+export type OffCall = "inside" | "outside" | "quick" | "medium" | "deep" | "pa" | "screen" | "qbrun";
+export type DefCall = "base" | "blitz" | "deep" | "run" | "spy";
+export type FourthCall = "go" | "fg" | "punt";
+
+export interface Question {
+  kind: "off" | "def" | "fourth";
+  /** The side being asked (the user's side). */
+  side: 0 | 1;
+  q: number;
+  clock: number;
+  down: number;
+  togo: number;
+  /** Yard line from the offense's own goal. */
+  yl: number;
+  score: [number, number];
+  /** Offense side for this snap. */
+  off: 0 | 1;
+}
+
+export type Answer = OffCall | DefCall | FourthCall;
+
 export interface SimOptions {
   /** Keep the play-by-play list (the user's games; other games skip it to stay small). */
   keepPlays?: boolean;
@@ -91,6 +128,13 @@ export interface SimOptions {
   playoff?: boolean;
   /** Neutral field (Super Bowl): no home-field edge. */
   neutral?: boolean;
+  /** Playbooks, scheme fit and coaching for [home, away]. */
+  ctx?: [SideCtx, SideCtx] | undefined;
+  /**
+   * Play calling: asked before a snap. Return an answer, `null` to let the
+   * coordinator decide, or `undefined` to pause the game until `answer()`.
+   */
+  ask?: (q: Question) => Answer | null | undefined;
 }
 
 // ---------------------------------------------------------------- tuning
@@ -169,7 +213,14 @@ interface Units {
   form: number;
 }
 
-function units(l: Lineup, home: boolean, neutral: boolean, rng: Rng): Units {
+const fitOf = (c: SideCtx | undefined, ps: (Player | undefined)[]) => {
+  if (!c) return 0;
+  const xs = ps.filter((p): p is Player => !!p).map((p) => c.fit[p.id] ?? 0);
+  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+};
+const book = (c: SideCtx | undefined, side: "off" | "def", i: number) => (c ? (c[side][i] ?? 75) - 75 : 0);
+
+function units(l: Lineup, home: boolean, neutral: boolean, rng: Rng, c?: SideCtx): Units {
   const edge = home && !neutral ? TUNE.homeEdge : 0;
   // Game-day form: every unit has better and worse days (keeps upsets at real NFL rates).
   const offForm = rng.normal() * TUNE.form;
@@ -186,7 +237,20 @@ function units(l: Lineup, home: boolean, neutral: boolean, rng: Rng): Units {
   const coverage = 0.55 * avg(l.CB.map((p) => 0.5 * A(p, "man") + 0.5 * A(p, "zon"))) + 0.3 * avg(l.S.map((p) => A(p, "zon"))) + 0.15 * avg(l.LB.map((p) => A(p, "zon"))) + edge + defForm;
   const qb = l.QB;
   const qbPocket = 0.5 * Q(qb, "tup") + 0.3 * Q(qb, "awr") + 0.2 * Q(qb, "elu") + offForm;
-  return { passBlock, runBlock, passRush, runStop, coverage, qbPocket, form: offForm };
+  const u = { passBlock, runBlock, passRush, runStop, coverage, qbPocket, form: offForm };
+  if (c) {
+    // Scheme fit of each unit, coordinator boosts, and the playbook's run defense / rush / coverage.
+    const o = c.unitOff;
+    const d = c.unitDef;
+    u.passBlock += fitOf(c, ol) + o;
+    u.runBlock += fitOf(c, [...ol, te]) + o;
+    u.qbPocket += fitOf(c, [qb]);
+    u.passRush += fitOf(c, [...l.EDGE, ...l.IDL]) + d + book(c, "def", 1) * 0.12;
+    u.runStop += fitOf(c, [...l.IDL, ...l.EDGE, ...l.LB]) + d + book(c, "def", 0) * 0.12;
+    u.coverage += fitOf(c, [...l.CB, ...l.S]) + d + (book(c, "def", 3) + book(c, "def", 4)) * 0.06;
+    u.form += o * 0.5;
+  }
+  return u;
 }
 
 // ---------------------------------------------------------------- engine
@@ -214,11 +278,20 @@ class Game {
   plays: PlayLog[] = [];
   driveStartClock = 0;
   twoMinWarned = false;
+  /** A question waiting for the user (the game is paused until answer()). */
+  waiting: Question | null = null;
+  /** Answers already given for the snap about to run. */
+  given: Partial<Record<Question["kind"], Answer | null>> = {};
+  /** Calls in force for the current snap. */
+  offCall: OffCall | null = null;
+  defCall: DefCall | null = null;
+  /** Defensive call that holds for the whole drive (Full Game sets one per drive). */
+  driveDef: DefCall | null = null;
 
   constructor(home: Lineup, away: Lineup, rng: Rng, opts: SimOptions) {
     this.rng = rng;
     this.L = [home, away];
-    this.U = [units(home, true, !!opts.neutral, rng), units(away, false, !!opts.neutral, rng)];
+    this.U = [units(home, true, !!opts.neutral, rng, opts.ctx?.[0]), units(away, false, !!opts.neutral, rng, opts.ctx?.[1])];
     this.opts = opts;
     const box = (): TeamBox => ({ pts: 0, q: [0, 0, 0, 0], fd: 0, yds: 0, py: 0, ry: 0, plays: 0, to: 0, pen: 0, peny: 0, top: 0, d3c: 0, d3a: 0, sacks: 0 });
     this.team = [box(), box()];
@@ -316,21 +389,65 @@ class Game {
 
   // ------------------------------------------------ flow
 
-  run(): GameResult {
+  started = false;
+  steps = 0;
+
+  /** Start the game (coin toss and opening kickoff). */
+  start() {
+    if (this.started) return;
+    this.started = true;
     this.receivedFirst = this.rng.next() < 0.5 ? 0 : 1;
     this.kickoff(this.receivedFirst === 0 ? 1 : 0);
-    let guard = 0;
-    while (!this.over && guard++ < 600) {
+  }
+
+  /** Play until the game ends or a question needs an answer. Returns true when the game is over. */
+  advance(): boolean {
+    this.start();
+    while (!this.over && !this.waiting && this.steps++ < 600) {
       if (this.clock <= 0) {
         this.endQuarter();
         continue;
       }
       this.snap();
     }
+    if (this.steps >= 600) this.over = true;
+    return this.over;
+  }
+
+  /** Answer the waiting question; call advance() again to keep playing. */
+  answer(a: Answer | null) {
+    if (!this.waiting) return;
+    this.given[this.waiting.kind] = a;
+    this.waiting = null;
+  }
+
+  /** Ask the caller (if any). Returns the answer, null (coordinator decides), or "wait". */
+  ask(kind: Question["kind"], side: 0 | 1): Answer | null | "wait" {
+    if (!this.opts.ask) return null;
+    if (kind in this.given) return this.given[kind] ?? null;
+    const q: Question = { kind, side, q: this.q, clock: Math.round(this.clock), down: this.down, togo: this.togo, yl: Math.round(this.yl), score: [...this.score] as [number, number], off: this.off };
+    const a = this.opts.ask(q);
+    if (a === undefined) {
+      this.waiting = q;
+      return "wait";
+    }
+    this.given[kind] = a;
+    return a;
+  }
+
+  result(): GameResult {
     const [h, a] = this.score;
     const out: GameResult = { hs: h, as: a, ot: this.ot, team: this.team, players: this.stats, side: this.side };
     if (this.opts.keepPlays) out.plays = this.plays;
     return out;
+  }
+
+  run(): GameResult {
+    while (!this.advance()) {
+      // Without a caller to answer, the coordinator decides.
+      this.answer(null);
+    }
+    return this.result();
   }
 
   endQuarter() {
@@ -386,6 +503,7 @@ class Game {
   }
 
   newPossession(team: 0 | 1, yl: number) {
+    this.driveDef = null;
     if (this.ot) {
       this.otPossessions++;
       this.checkOvertimeEnd();
@@ -445,20 +563,50 @@ class Game {
       this.kneel();
       return;
     }
+    // Questions for a play-caller come first (nothing random has happened yet, so a pause is clean).
+    let fourth: FourthCall | null = null;
     if (this.down === 4) {
-      const call = this.fourthDown();
+      const a = this.ask("fourth", this.off);
+      if (a === "wait") return;
+      fourth = a === "go" || a === "fg" || a === "punt" ? a : null;
+    }
+    const oa = fourth === "punt" || fourth === "fg" ? null : this.ask("off", this.off);
+    if (oa === "wait") return;
+    const da = this.ask("def", this.d);
+    if (da === "wait") return;
+    this.given = {};
+    this.offCall = isOffCall(oa) ? oa : null;
+    if (isDefCall(da)) this.driveDef = da;
+    this.defCall = isDefCall(da) ? da : this.driveDef;
+    if (this.down === 4) {
+      const call = fourth ?? this.fourthDown();
       if (call === "punt") return this.punt();
       if (call === "fg") return this.fieldGoal();
     }
     // Penalties before the snap resolves.
     const pr = this.rng.next();
-    if (pr < TUNE.penOff) return this.penalty(true);
-    if (pr < TUNE.penOff + TUNE.penDef) return this.penalty(false);
+    const penMul = this.opts.ctx ? (this.opts.ctx[this.off]?.pen ?? 1) : 1;
+    const penMulD = this.opts.ctx ? (this.opts.ctx[this.d]?.pen ?? 1) : 1;
+    if (pr < TUNE.penOff * penMul) return this.penalty(true);
+    if (pr < TUNE.penOff * penMul + TUNE.penDef * penMulD) return this.penalty(false);
 
+    const call = this.offCall;
+    if (call) {
+      if (call === "inside" || call === "outside" || call === "qbrun") return this.runPlay(L, U, D, call);
+      return this.pass(L, U, D, false, call);
+    }
     const passRate = this.passRate(L);
     if (this.clock <= 8 && this.late && this.deficit > 0 && this.deficit <= 8 && this.yl >= 45) return this.pass(L, U, D, true);
     if (this.rng.next() < passRate) this.pass(L, U, D, false);
     else this.runPlay(L, U, D);
+  }
+
+  get cOff(): SideCtx | undefined {
+    return this.opts.ctx?.[this.off];
+  }
+
+  get cDef(): SideCtx | undefined {
+    return this.opts.ctx?.[this.d];
   }
 
   passRate(L: Lineup): number {
@@ -477,6 +625,13 @@ class Game {
     const qb = L.rating.get(L.QB.id) ?? L.QB.ovr;
     const rb = L.RB[0] ? (L.rating.get(L.RB[0].id) ?? L.RB[0].ovr) : 70;
     p += clamp((qb - rb) * 0.004, -0.06, 0.06);
+    const c = this.cOff;
+    if (c) {
+      // Teams lean on what their playbook does best.
+      const passStr = (book(c, "off", 2) + book(c, "off", 3) + book(c, "off", 4) + book(c, "off", 5)) / 4;
+      const runStr = (book(c, "off", 0) + book(c, "off", 1)) / 2;
+      p += clamp((passStr - runStr) * 0.003, -0.05, 0.05);
+    }
     return clamp(p, 0.15, 0.95);
   }
 
@@ -521,8 +676,10 @@ class Game {
     }
     // End of first half: kick if in range.
     if (this.q === 2 && left < 30) return inRange ? "fg" : "punt";
+    const aggr = this.cOff?.aggr ?? 0;
+    if (aggr > 0.5 && togo <= 1 && yl >= 30) return "go";
     if (togo <= 1 && yl >= 38) return "go";
-    if (togo <= 2 && yl >= 45 && yl < 60 && this.rng.next() < 0.45) return "go";
+    if (togo <= 2 && yl >= 45 && yl < 60 && this.rng.next() < 0.45 + aggr * 0.25) return "go";
     if (togo <= 2 && yl >= 60 && this.fgDistance() > 38) return "go";
     if (togo <= 4 && yl >= 64 && !inRange) return "go";
     if (togo <= 3 && yl >= 50 && yl < 64 && !inRange && this.rng.next() < 0.4) return "go";
@@ -532,14 +689,26 @@ class Game {
 
   // ------------------------------------------------ run
 
-  runPlay(L: Lineup, U: Units, D: Units) {
+  runPlay(L: Lineup, U: Units, D: Units, call?: "inside" | "outside" | "qbrun") {
+    const c = this.cOff;
+    const cd = this.cDef;
     const r = this.rng.next();
-    const qbRuns = A(L.QB, "spd") >= 82 ? 0.09 : A(L.QB, "spd") >= 76 ? 0.04 : 0.015;
+    let qbRuns = A(L.QB, "spd") >= 82 ? 0.09 : A(L.QB, "spd") >= 76 ? 0.04 : 0.015;
+    if (c) qbRuns *= 1 + book(c, "off", 7) * 0.02;
     let carrier: Player = r < qbRuns ? L.QB : (L.RB[r < qbRuns + 0.64 * (1 - qbRuns) ? 0 : 1] ?? L.RB[0] ?? L.QB);
-    if (this.rng.next() < 0.02 && L.WR[0]) carrier = L.WR[0];
+    if (call === "qbrun") carrier = L.QB;
+    else if (call) carrier = L.RB[0] ?? L.QB;
+    if (!call && this.rng.next() < 0.02 && L.WR[0]) carrier = L.WR[0];
     const skill = carrier === L.QB ? 0.4 * A(carrier, "spd") + 0.3 * A(carrier, "elu") + 0.3 * A(carrier, "acc") : 0.3 * A(carrier, "vis") + 0.25 * A(carrier, "elu") + 0.2 * A(carrier, "pow") + 0.15 * A(carrier, "acc") + 0.1 * A(carrier, "spd");
     const boxBonus = this.togo <= 2 ? 3 : 0;
-    const edge = (U.runBlock - D.runStop - boxBonus) * 0.042 + (skill - 78) * 0.03;
+    let edge = (U.runBlock - D.runStop - boxBonus) * 0.042 + (skill - 78) * 0.03;
+    if (c) {
+      const inside = call ? call !== "outside" : this.rng.next() >= 0.45 + (book(c, "off", 1) - book(c, "off", 0)) * 0.004;
+      edge += book(c, "off", carrier === L.QB ? 7 : inside ? 0 : 1) * 0.012 + (c.fit[carrier.id] ?? 0) * 0.03;
+      if (this.yl >= 80) edge += (book(c, "off", 8) - book(cd, "def", 5)) * 0.01;
+    }
+    if (cd) edge -= book(cd, "def", 0) * 0.008;
+    edge += defMatch(this.defCall, call ?? "inside").run;
     let yards: number;
     if (this.rng.next() < clamp(TUNE.stuffBase - 0.035 * edge, 0.06, 0.32)) {
       yards = -Math.round(this.rng.next() * 3);
@@ -599,23 +768,29 @@ class Game {
 
   // ------------------------------------------------ pass
 
-  pass(L: Lineup, U: Units, D: Units, hailMary: boolean) {
+  pass(L: Lineup, U: Units, D: Units, hailMary: boolean, call?: "quick" | "medium" | "deep" | "pa" | "screen") {
     const side = this.off;
     const def = this.d;
     const QB = L.QB;
     const DL = this.L[def];
     const qbName = shortName(QB.n);
+    const c = this.cOff;
+    const cd = this.cDef;
+    // Play action off a run game; screens to the back.
+    const pa = call === "pa" || (!call && !!c && !hailMary && this.down <= 2 && this.rng.next() < 0.18 * (1 + book(c, "off", 5) * 0.02));
+    const match = defMatch(this.defCall, call ?? (pa ? "pa" : "medium"));
     this.team[side].plays++;
-    const rushEdge = D.passRush - U.passBlock;
+    const rushEdge = D.passRush - U.passBlock + (cd ? book(cd, "def", 2) * 0.05 : 0);
     const pocket = (U.qbPocket - 75) * 0.015;
-    const sackP = clamp(TUNE.sackBase * Math.exp(TUNE.sackSlope * rushEdge - pocket), 0.015, 0.16);
+    const sackP = clamp(TUNE.sackBase * Math.exp(TUNE.sackSlope * rushEdge - pocket) * (pa ? 1.12 : 1) * (call === "quick" || call === "screen" ? 0.55 : 1) * match.sack, this.defCall || call ? 0.008 : 0.015, this.defCall || call ? 0.22 : 0.16);
     const pressured = this.rng.next() < clamp(TUNE.pressureBase * Math.exp(0.035 * rushEdge), 0.08, 0.45);
     // Sack.
     if (this.rng.next() < sackP) {
       const loss = Math.round(clamp(4 + this.rng.next() * 6 + this.rng.normal(), 1, 14));
       const lossYds = Math.min(loss, this.yl);
       const r = this.rng.next();
-      const sacker = r < 0.55 ? this.rng.pick(DL.EDGE) : r < 0.85 ? this.rng.pick(DL.IDL) : this.rng.pick(DL.LB);
+      // Credit spreads like the NFL's: edges get the most, but blitzing linebackers and DBs get some (one roll either way, so results don't change).
+      const sacker = r < 0.47 ? this.rng.pick(DL.EDGE) : r < 0.77 ? this.rng.pick(DL.IDL) : r < 0.92 ? this.rng.pick(DL.LB) : this.rng.pick([...DL.S, ...DL.CB]);
       this.stat(QB, side, "sk");
       this.stat(QB, side, "sky", lossYds);
       this.stat(sacker, def, "sks");
@@ -641,7 +816,7 @@ class Game {
       return;
     }
     // Scramble.
-    if (pressured && !hailMary && this.rng.next() < TUNE.scrambleBase * clamp((A(QB, "spd") - 62) / 18, 0.15, 1.6)) {
+    if (pressured && !hailMary && call !== "screen" && this.rng.next() < TUNE.scrambleBase * clamp((A(QB, "spd") - 62) / 18, 0.15, 1.6) * (this.defCall === "spy" ? 0.5 : 1)) {
       const yards = Math.min(100 - this.yl, Math.max(-1, Math.round(4 + (A(QB, "spd") - 75) * 0.15 + this.rng.normal() * 4 + (this.rng.next() < 0.08 ? 10 + this.rng.next() * 15 : 0))));
       this.stat(QB, side, "ra");
       this.stat(QB, side, "ry", yards);
@@ -662,7 +837,8 @@ class Game {
       return;
     }
     // Target and depth.
-    const { target, cover, depth } = this.chooseTarget(L, DL, hailMary);
+    const picked = call === "screen" && L.RB[0] ? { target: L.RB[0], cover: DL.LB[0], depth: "s" as const } : this.chooseTarget(L, DL, hailMary, call === "quick" ? "s" : call === "medium" ? "m" : call === "deep" || (pa && this.rng.next() < 0.45) ? "d" : undefined);
+    const { target, cover, depth } = picked;
     const tName = shortName(target.n);
     const acc = depth === "s" ? Q(QB, "ths") : depth === "m" ? Q(QB, "thm") : Q(QB, "thd");
     const recWin =
@@ -672,9 +848,19 @@ class Game {
     let lg = logit(TUNE.comp[depth]) + (acc + U.form - 76) * 0.013 + sep + (A(target, "cth") - 76) * 0.008 + (Q(QB, "awr") - 76) * 0.006;
     if (depth === "d") lg += (Q(QB, "thp") - 78) * 0.01;
     if (pressured) lg -= 0.55 - (Q(QB, "tup") - 75) * 0.01;
+    if (c) {
+      const area = call === "screen" ? 6 : pa ? 5 : depth === "s" ? 2 : depth === "m" ? 3 : 4;
+      lg += book(c, "off", area) * 0.005 + (c.fit[target.id] ?? 0) * 0.012 + (c.fit[QB.id] ?? 0) * 0.008;
+      if (this.yl >= 80) lg += (book(c, "off", 8) - book(cd, "def", 5)) * 0.006;
+      if (this.halfLeft <= 120 && this.deficit >= 0 && (this.q === 2 || this.late)) lg += book(c, "off", 9) * 0.004;
+    }
+    if (cd) lg -= (depth === "s" ? book(cd, "def", 4) : book(cd, "def", 3)) * 0.004;
+    lg += match.comp;
     if (hailMary) lg = logit(0.12);
     const pComp = sigmoid(lg);
     let pInt = TUNE.intBase[depth] * Math.exp(-(Q(QB, "awr") - 76) * 0.02 - (acc - 76) * 0.012 + (A(cover, "bsk", 60) - 70) * 0.018) * (pressured ? 1.55 : 1);
+    if (cd) pInt *= 1 + book(cd, "def", 6) * 0.012;
+    pInt *= match.int;
     if (hailMary) pInt = 0.15;
     this.stat(QB, side, "pa");
     this.stat(target, side, "tg");
@@ -701,8 +887,10 @@ class Game {
       return;
     }
     if (roll < pInt + pComp * (1 - pInt)) {
-      const air = this.airYards(depth);
-      const yac = this.yacYards(depth, target);
+      const air = call === "screen" ? -1 - this.rng.int(3) : this.airYards(depth);
+      let yac = this.yacYards(depth, target);
+      if (call === "screen" || (c && target.p === "RB" && depth === "s")) yac = Math.round(yac * (1 + book(c, "off", 6) * 0.02) * (call === "screen" ? 1.35 * match.yac : 1));
+      else yac = Math.round(yac * match.yac);
       let yards = Math.min(100 - this.yl, air + yac);
       if (hailMary) yards = 100 - this.yl;
       this.stat(QB, side, "pc");
@@ -736,7 +924,7 @@ class Game {
     this.tick(false);
   }
 
-  chooseTarget(L: Lineup, DL: Lineup, hailMary: boolean): { target: Player; cover: Player | undefined; depth: "s" | "m" | "d" } {
+  chooseTarget(L: Lineup, DL: Lineup, hailMary: boolean, force?: "s" | "m" | "d"): { target: Player; cover: Player | undefined; depth: "s" | "m" | "d" } {
     const pool: { p: Player; w: number; role: "WR" | "TE" | "RB"; cover: Player | undefined }[] = [];
     const q = (p: Player) => {
       const r = L.rating.get(p.id) ?? p.ovr;
@@ -774,8 +962,10 @@ class Game {
       s += 0.15;
       m = Math.max(0, m - 0.05);
     }
+    const c = this.cOff;
+    if (c) s += (book(c, "off", 2) - book(c, "off", 4)) * 0.002;
     const r2 = this.rng.next();
-    const depth = r2 < s ? "s" : r2 < s + m ? "m" : "d";
+    const depth = force ?? (r2 < s ? "s" : r2 < s + m ? "m" : "d");
     return { target: chosen.p, cover: chosen.cover, depth: this.yl >= 85 && depth === "d" ? "m" : depth };
   }
 
@@ -981,6 +1171,49 @@ class Game {
     this.clock -= 2;
   }
 }
+
+const OFF_CALLS: OffCall[] = ["inside", "outside", "quick", "medium", "deep", "pa", "screen", "qbrun"];
+const DEF_CALLS: DefCall[] = ["base", "blitz", "deep", "run", "spy"];
+const isOffCall = (a: unknown): a is OffCall => OFF_CALLS.includes(a as OffCall);
+const isDefCall = (a: unknown): a is DefCall => DEF_CALLS.includes(a as DefCall);
+
+/**
+ * How a defensive call meets an offensive one: run = run-edge points,
+ * comp = completion logit, sack / int / yac = multipliers. Blitzes get home
+ * but give up screens and quick throws; deep zones stop shots but give up the
+ * run; stacking the box stops the run and gets burned by play action.
+ */
+export function defMatch(d: DefCall | null, o: OffCall | string): { run: number; comp: number; sack: number; int: number; yac: number } {
+  const n = { run: 0, comp: 0, sack: 1, int: 1, yac: 1 };
+  if (!d || d === "base") return n;
+  const run = o === "inside" || o === "outside" || o === "qbrun";
+  if (d === "blitz") {
+    if (run) return { ...n, run: o === "outside" ? 0.6 : -0.2 };
+    if (o === "screen") return { ...n, comp: 0.25, sack: 0.4, yac: 1.5 };
+    if (o === "quick") return { ...n, comp: 0.12, sack: 0.7, yac: 1.2 };
+    if (o === "deep" || o === "pa") return { ...n, comp: 0.1, sack: 1.7, int: 0.9 };
+    return { ...n, sack: 1.45 };
+  }
+  if (d === "deep") {
+    if (run) return { ...n, run: 0.7 };
+    if (o === "deep") return { ...n, comp: -0.45, int: 1.4 };
+    if (o === "pa") return { ...n, comp: -0.2 };
+    if (o === "quick" || o === "screen") return { ...n, comp: 0.15, yac: 1.15 };
+    return { ...n, comp: -0.05 };
+  }
+  if (d === "run") {
+    if (run) return { ...n, run: -0.9 };
+    if (o === "pa") return { ...n, comp: 0.35, yac: 1.3 };
+    if (o === "deep") return { ...n, comp: 0.2 };
+    return { ...n, comp: 0.05 };
+  }
+  // spy: the QB can't run
+  if (o === "qbrun") return { ...n, run: -1.4 };
+  if (run) return { ...n, run: 0.2 };
+  return { ...n, sack: 0.85, comp: 0.05 };
+}
+
+export { Game };
 
 /**
  * Simulate one game. `home` and `away` are game-day lineups (depth.ts
