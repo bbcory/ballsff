@@ -14,14 +14,16 @@ export interface JumpPrefs {
   sound: boolean;
   /** Buzz on hits, catches and scores (phones that support it). */
   buzz: boolean;
+  /** On defense, move you to the defender nearest the ball when it's thrown, caught or handed off. Off by default (Cory: "i don't like the auto switch"). */
+  autoSwitch: boolean;
 }
 const KEY = "bb-jumpin-prefs";
-const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true };
+const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true, autoSwitch: false };
 
 function read(): JumpPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<JumpPrefs>;
-    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false };
+    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true };
   } catch {
     return DEFAULTS;
   }
@@ -88,6 +90,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
       <div className="mt-2 grid grid-cols-2 gap-1.5">
         {toggle("Sound", prefs.sound, (v) => update({ sound: v }))}
         {toggle("Vibration", prefs.buzz, (v) => update({ buzz: v }))}
+        <div className="col-span-2 grid">{toggle("Defense: auto-switch to the ball", prefs.autoSwitch, (v) => update({ autoSwitch: v }))}</div>
       </div>
       {shown && (
         <>

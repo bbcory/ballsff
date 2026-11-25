@@ -87,7 +87,7 @@ describe("Jump In: a real game played down by down", () => {
     expect(sum("pa")).toBeGreaterThan(15);
     expect(sum("ra")).toBeGreaterThan(8);
     // Every down the user played is in the play list with its Jump In play id.
-    const played = (res.plays ?? []).filter((p) => ["run", "pass", "inc", "int", "sack", "safety"].includes(p.k) && p.pid && ALL_PLAYS.some((x) => x.id === p.pid));
+    const played = (res.plays ?? []).filter((p) => ["run", "pass", "inc", "int", "sack", "safety", "fum"].includes(p.k) && p.pid && ALL_PLAYS.some((x) => x.id === p.pid));
     expect(played.length).toBe(snaps);
     // Touchdowns on the field are touchdowns on the scoreboard.
     const tds = (res.plays ?? []).filter((p) => p.o === side && p.td && p.k !== "int").length;
@@ -110,7 +110,7 @@ describe("Jump In: a real game played down by down", () => {
     const rb = finishCall(b)!;
     expect([ra.hs, ra.as]).toEqual([rb.hs, rb.as]);
     const side = userSide(a);
-    const kept = (ra.plays ?? []).filter((p) => p.o === side && p.pid && first.some((x) => x?.endsWith(`|${p.pid}`)));
+    const kept = (ra.plays ?? []).filter((p) => p.o === side && p.pid && first.some((x) => parsePlayed(x)?.pid === p.pid));
     expect(kept.length).toBeGreaterThanOrEqual(10);
   }, 60_000);
 });

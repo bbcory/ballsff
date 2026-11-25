@@ -101,7 +101,7 @@ describe("Jump In: one down of passing", () => {
   it("runs: a handoff becomes a run, gains land in a football range, and nobody throws", () => {
     for (const play of RUN_PLAYS) {
       const rs = downs(play);
-      expect(rs.every((r) => r.kind === "run")).toBe(true);
+      expect(rs.every((r) => r.kind === "run" || r.kind === "fum")).toBe(true);
       const a = avg(rs);
       expect(a).toBeGreaterThan(2.5);
       expect(a).toBeLessThan(9.5); // the bot's jukes are perfectly timed; a thumb won't be
@@ -497,6 +497,61 @@ describe("Jump In: one down of passing", () => {
     const now = sim.byId.get(sim.userDef!)!;
     const was = sim.byId.get(before!)!;
     if (sim.userDef !== before) expect(Math.hypot(now.x - air.x1, now.y - air.y1)).toBeLessThan(Math.hypot(was.x - air.x1, was.y - air.y1) - 1.4);
+  });
+
+  it("turnovers are live: picks get run back (sometimes all the way), fumbles happen, and both replay exactly", () => {
+    const seen = { int: 0, back: 0, six: 0, fum: 0, n: 0 };
+    let checked = 0;
+    for (let k = 0; k < 1400; k++) {
+      const o = () => ({ off: L(k % 32), def: L((k + 11) % 32), play: ALL_PLAYS[k % ALL_PLAYS.length]!, look: DEF_LOOKS[k % 4]!, los: 20 + (k % 5) * 12, rng: makeRng(70000 + k) });
+      const sim = new PlaySim(o());
+      // A linebacker under a person's thumb who hit-sticks everything he gets near: that's where fumbles come from.
+      const lb = sim.ents.find((e) => e.role === "LB1")!;
+      sim.control(lb.id);
+      sim.snap();
+      let sawRet = false;
+      for (let i = 0; i < 60 * 30 && !sim.result; i++) {
+        botStep(sim);
+        const me = sim.byId.get(sim.userDef!)!;
+        const m = Math.hypot(sim.ball.x - me.x, sim.ball.y - me.y) || 1;
+        if (sim.phase === "run") {
+          sim.moveDef((sim.ball.x - me.x) / m, (sim.ball.y - me.y) / m);
+          if (m < 1.4) sim.lunge();
+        } else if (sim.phase === "ret") {
+          sawRet = true;
+          sim.moveDef(0, -1);
+        }
+        sim.step();
+      }
+      const r = sim.result!;
+      expect(r).toBeTruthy();
+      seen.n++;
+      if (r.kind === "fum") {
+        seen.fum++;
+        expect(r.by).toBeTruthy();
+        expect(o().los + r.yards).toBeLessThan(100);
+      }
+      if (r.kind === "int") {
+        seen.int++;
+        expect(sawRet).toBe(true);
+        expect(r.ret).toBeGreaterThanOrEqual(0);
+        // The man who picked it is the one a person on defense is running with.
+        expect(sim.userDef).toBe(r.by!);
+        if ((r.ret ?? 0) > 0) seen.back++;
+        if (r.defTd) seen.six++;
+      }
+      if ((r.kind === "int" || r.kind === "fum") && checked < 12) {
+        checked++;
+        expect(replayDown(o(), JSON.parse(JSON.stringify(sim.inputs))).result).toEqual(r);
+      }
+    }
+    expect(seen.int).toBeGreaterThan(15);
+    expect(seen.back).toBeGreaterThan(seen.int * 0.6);
+    expect(seen.six).toBeGreaterThan(0);
+    expect(seen.six).toBeLessThan(seen.int * 0.6);
+    expect(seen.fum).toBeGreaterThan(3);
+    expect(seen.fum).toBeLessThan(seen.n * 0.04);
+    if (process.env.SHOW) console.log(seen);
   });
 
   it("a person on defense: controls any defender, moves him, switches to the man nearest the ball", () => {

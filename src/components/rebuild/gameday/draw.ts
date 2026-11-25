@@ -397,7 +397,7 @@ export class Fx {
     else if (event === "juke" || event === "ankles") this.burst("turf", b.x, b.y, 7, turf, 5, 0.4);
     else if (event === "truck" || event === "broken") this.burst("spark", b.x, b.y, 10, ["#ffffff", "#ffe27a"], 8, 0.35, 0.16);
     else if (event === "dive") this.burst("turf", b.x, b.y, 10, turf, 6, 0.5);
-    else if (event === "sack" || event === "int") this.burst("spark", sim.qb.x, sim.qb.y, 14, ["#ffffff", "#ff6b5a"], 9, 0.45, 0.18);
+    else if (event === "sack" || event === "pick" || event === "fumble") this.burst("spark", sim.qb.x, sim.qb.y, 14, ["#ffffff", "#ff6b5a"], 9, 0.45, 0.18);
     else if (event === "pass" || event === "run") {
       // Tackled: turf where he went down.
       this.burst("turf", b.x, b.y, 12, turf, 6, 0.5);
@@ -799,7 +799,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     }
   }
   // On defense: the man with the ball is the target.
-  const bc = onD && !sim.result ? sim.carrier() : undefined;
+  const bc = onD && !sim.result && sim.phase !== "ret" ? sim.carrier() : undefined;
   if (bc) {
     const [bx, by] = toScreen(v, bc.x, bc.y);
     c.strokeStyle = "#ff5a4a";

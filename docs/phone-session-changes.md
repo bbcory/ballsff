@@ -2522,3 +2522,10 @@ Cory: can't control the edges and rarely got to blitz; getting fried; defense do
 - "Your play" shows on the result when your defender made the tackle, sack, breakup or pick.
 - Team confirm sheet: rebuilt to fit one phone screen; players in two columns; the "Take the job" button never scrolls away.
 
+## Rebuild — Jump In: pick returns, fumbles, camera, auto-switch off (Nov 25, 2026)
+Cory: "i should be able to return picks", "add a chance for fumbles", "the camera should move as you run… you throw a 90 yard td you don't even see the end zone", "i don't like the auto switch".
+- Interceptions are live: you're put on the man who picked it and run it back with the stick. The offense chases you down. It can go all the way (pick six). When you throw one, the computer runs it back on you.
+- Fumbles: any tackle can knock it out, rarely. A HIT that lands makes it much more likely, and so does a runner who lowers his shoulder. A dive sack can strip the quarterback. The defense gets it half the time. Careful ball carriers fumble less.
+- Camera follows the ball all the way into the end zone, both directions.
+- Auto-switch is off. It's a setting under the gear button if you want it back; SWITCH still works by hand.
+

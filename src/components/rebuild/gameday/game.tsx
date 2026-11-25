@@ -173,7 +173,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   };
 
   const onResult = (r: PlayResult, s: PlaySim) => {
-    const a = encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id });
+    const a = encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id, ret: r.kind === "int" ? (r.defTd ? 100 : (r.ret ?? 0)) : undefined });
     if (s.userDef === null) setRecent((x) => [s.o.play.id, ...x].slice(0, 2));
     answer(a, { r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, def: s.userDef !== null, mine: s.userDef !== null && r.by === s.userDef && !r.td });
   };
@@ -264,6 +264,7 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
         tap={prefs.tap}
         sound={prefs.sound}
         buzz={prefs.buzz}
+        autoSwitch={prefs.autoSwitch}
         bug={header}
         onPick={after || onDefense || play.kind === "run" ? undefined : (slot, name) => setPicked({ slot, name })}
         top={

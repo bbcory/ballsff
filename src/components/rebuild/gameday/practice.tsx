@@ -45,7 +45,13 @@ export function headlineOf(r: PlayResult): string {
       : r.kind === "inc"
         ? "Incomplete"
         : r.kind === "int"
-          ? "Intercepted"
+          ? r.defTd
+            ? "Pick six"
+            : r.ret
+              ? `Intercepted, +${r.ret} back`
+              : "Intercepted"
+          : r.kind === "fum"
+            ? "Fumble lost"
           : r.kind === "sack"
             ? `Sack, ${r.yards}`
             : "Thrown away";
@@ -53,7 +59,7 @@ export function headlineOf(r: PlayResult): string {
 /** Banner color for a result: gold for a good one, red for a bad one. On defense, good and bad swap. */
 export const bannerTone = (r: PlayResult, forDefense = false) => {
   const offGood = r.td || ((r.kind === "pass" || r.kind === "run") && r.yards >= 10);
-  const offBad = r.kind === "int" || r.kind === "sack";
+  const offBad = r.kind === "int" || r.kind === "sack" || r.kind === "fum";
   const good = forDefense ? offBad || r.kind === "inc" || ((r.kind === "pass" || r.kind === "run") && r.yards <= 2 && !r.td) : offGood;
   const bad = forDefense ? offGood : offBad;
   return good ? "bg-primary text-primary-foreground" : bad ? "bg-destructive text-destructive-foreground" : "bg-background/90";
@@ -111,13 +117,13 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const finish = (r: PlayResult, s: PlaySim) => {
     setResult({ r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, mine: s.userDef !== null && r.by === s.userDef && !r.td });
     setTally((t) => ({
-      att: t.att + (r.kind === "sack" || r.kind === "run" ? 0 : 1),
+      att: t.att + (r.kind === "sack" || r.kind === "run" || (r.kind === "fum" && !r.air) ? 0 : 1),
       cmp: t.cmp + (r.kind === "pass" ? 1 : 0),
       yds: t.yds + (r.kind === "pass" ? r.yards : 0),
       car: t.car + (r.kind === "run" ? 1 : 0),
       ryd: t.ryd + (r.kind === "run" ? r.yards : 0),
       td: t.td + (r.td ? 1 : 0),
-      int: t.int + (r.kind === "int" ? 1 : 0),
+      int: t.int + (r.kind === "int" || r.kind === "fum" ? 1 : 0),
       sack: t.sack + (r.kind === "sack" ? 1 : 0),
     }));
   };
@@ -126,7 +132,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
     const r = result?.r;
     setResult(null);
     if (!r) return setN((x) => x + 1);
-    const to = r.td || r.kind === "int" ? START : Math.max(1, Math.min(95, los + r.yards));
+    const to = r.td || r.kind === "int" || r.kind === "fum" ? START : Math.max(1, Math.min(95, los + r.yards));
     if (to === los) setN((x) => x + 1);
     else setLos(to);
   };
@@ -145,6 +151,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         tap={prefs.tap}
         sound={prefs.sound}
         buzz={prefs.buzz}
+        autoSwitch={prefs.autoSwitch}
         bug={
           <PracticeBar
             me={me}

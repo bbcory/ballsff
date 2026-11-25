@@ -194,7 +194,7 @@ export function parseDef(a: unknown): DefPlay | null {
  * rolling a result.
  */
 export interface Played {
-  k: "run" | "pass" | "inc" | "int" | "sack" | "away";
+  k: "run" | "pass" | "inc" | "int" | "sack" | "away" | "fum";
   /** Yards gained (negative for a loss). */
   y: number;
   /** Air yards past the line (passes). */
@@ -208,15 +208,17 @@ export interface Played {
   oob?: boolean | undefined;
   /** Jump In play id. */
   pid?: string | undefined;
+  /** An interception run back by hand: the yards (100 = all the way). Left out, the engine rolls the return. */
+  ret?: number | undefined;
 }
 export function encodePlayed(p: Played): string {
-  return ["j", p.k, Math.round(p.y), Math.round(p.air), p.who ?? "", p.by ?? "", `${p.td ? "t" : ""}${p.oob ? "o" : ""}`, p.pid ?? ""].join("|");
+  return ["j", p.k, Math.round(p.y), Math.round(p.air), p.who ?? "", p.by ?? "", `${p.td ? "t" : ""}${p.oob ? "o" : ""}`, p.pid ?? "", p.ret == null ? "" : Math.round(p.ret)].join("|");
 }
 export function parsePlayed(a: unknown): Played | null {
   if (typeof a !== "string" || !a.startsWith("j|")) return null;
-  const [, k, y, air, who, by, flags, pid] = a.split("|");
-  if (!k || !["run", "pass", "inc", "int", "sack", "away"].includes(k)) return null;
-  return { k: k as Played["k"], y: Number(y) || 0, air: Number(air) || 0, who: who || undefined, by: by || undefined, td: !!flags?.includes("t"), oob: !!flags?.includes("o"), pid: pid || undefined };
+  const [, k, y, air, who, by, flags, pid, ret] = a.split("|");
+  if (!k || !["run", "pass", "inc", "int", "sack", "away", "fum"].includes(k)) return null;
+  return { k: k as Played["k"], y: Number(y) || 0, air: Number(air) || 0, who: who || undefined, by: by || undefined, td: !!flags?.includes("t"), oob: !!flags?.includes("o"), pid: pid || undefined, ret: ret ? Number(ret) || 0 : undefined };
 }
 
 export type OffCall = "inside" | "outside" | "quick" | "medium" | "deep" | "pa" | "screen" | "qbrun";
@@ -775,6 +777,18 @@ class Game {
     const room = 100 - this.yl;
     if (j.pid) this.logExtra.pid = j.pid;
     this.team[side].plays++;
+    if (j.k === "fum") {
+      // A fumble the defense recovered: the ball changes hands where it came out.
+      const carrier = who ?? QB;
+      const yards = Math.max(-this.yl + 1, Math.min(room - 1, j.y));
+      this.stat(carrier, side, "fum");
+      if (by) this.stat(by, def, "ff");
+      this.team[side].to++;
+      this.yl += yards;
+      this.log("fum", yards, `${shortName(carrier.n)} FUMBLES${by ? `, forced by ${shortName(by.n)}` : ""}, recovered by the defense`);
+      this.tick(false);
+      return this.turnover(100 - this.yl);
+    }
     if (j.k === "run") {
       const carrier = who ?? L.RB[0] ?? QB;
       const yards = Math.max(-this.yl, Math.min(room, j.y));
@@ -832,7 +846,7 @@ class Game {
       this.stat(picker, def, "pd");
       this.team[side].to++;
       const spot = clamp(this.yl + Math.max(0, j.air), 1, 99);
-      const ret = Math.round(clamp(this.rng.next() * 18 + this.rng.normal() * 4, 0, 100));
+      const ret = j.ret != null ? clamp(j.ret, 0, 100) : Math.round(clamp(this.rng.next() * 18 + this.rng.normal() * 4, 0, 100));
       const newYl = 100 - spot + ret;
       this.log("int", 0, `${qbName} pass ${deep}intended for ${tName} INTERCEPTED by ${shortName(picker?.n ?? "")}, returned ${yardText(ret)}`);
       this.tick(false);

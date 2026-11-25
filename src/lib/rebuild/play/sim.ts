@@ -86,7 +86,8 @@ export interface Ball {
 }
 
 export interface PlayResult {
-  kind: "pass" | "run" | "inc" | "int" | "sack" | "away";
+  /** "fum" = a fumble the defense recovered: `yards` is where the ball was lost, relative to the line. */
+  kind: "pass" | "run" | "inc" | "int" | "sack" | "away" | "fum";
   yards: number;
   /** Air yards past the line. */
   air: number;
@@ -94,6 +95,9 @@ export interface PlayResult {
   by?: string | undefined;
   td: boolean;
   note: string;
+  /** An interception: yards it was brought back, and whether it went all the way. */
+  ret?: number | undefined;
+  defTd?: boolean | undefined;
 }
 
 /**
@@ -105,7 +109,8 @@ export interface PlayResult {
  */
 export type Input = [tick: number, side: "o" | "d", action: string, ...args: (number | string | undefined)[]];
 
-export type Phase = "pre" | "motion" | "live" | "air" | "run" | "done";
+/** "ret" is an interception being run back: the defender has the ball and the offense is chasing. */
+export type Phase = "pre" | "motion" | "live" | "air" | "run" | "ret" | "done";
 
 export interface PlayOptions {
   off: Lineup;
@@ -736,6 +741,83 @@ export class PlaySim {
     if (tg && r.kind === "pass" && ((tg.ab === "burner" && r.air >= 18) || (tg.ab === "route" && r.air >= 8) || (tg.ab === "yac" && r.yards - r.air >= 8))) this.star(tg);
   }
 
+  private ret: { id: string; y0: number; t: number; base: { yards: number; air: number; target?: string | undefined; td: boolean } } | null = null;
+
+  /** Intercepted: the play keeps going. The defender runs it back and the offense has to get him down. */
+  private pickedOff(e: Ent, base: { yards: number; air: number; target?: string | undefined; td: boolean }) {
+    this.ret = { id: e.id, y0: e.y, t: 0, base: { yards: 0, air: base.air, target: base.target, td: false } };
+    this.phase = "ret";
+    this.ball.air = null;
+    this.ball.held = e.id;
+    this.ball.z = 0;
+    [this.ball.x, this.ball.y] = [e.x, e.y];
+    // A person playing defense gets the man with the ball.
+    if (this.userDef) {
+      this.userDef = e.id;
+      this.stallT = 0;
+      this.lungeT = 0;
+    }
+    for (const x of this.ents) x.stun = x.side === "o" ? 0.25 + this.o.rng.next() * 0.25 : 0;
+    this.events.push("pick");
+  }
+
+  private stepReturn(dt: number) {
+    const R = this.ret;
+    const c = R ? this.byId.get(R.id) : undefined;
+    if (!R || !c) return;
+    R.t += dt;
+    const goal = -this.o.los;
+    const end = (note: string, six = false) => {
+      const ret = six ? Math.round(R.y0 - goal) : Math.max(0, Math.round(R.y0 - c.y));
+      this.finish({ ...R.base, kind: "int", by: c.id, ret, defTd: six, note: six ? `Pick six! ${c.p.n} takes it all the way` : `Intercepted by ${c.p.n}, ${note}` });
+    };
+    // The returner: a person's stick if he has one, otherwise downhill and away from the nearest man.
+    const [mx, my] = this.defMove;
+    if (this.userDef === c.id && Math.hypot(mx, my) >= 0.1) this.go(c, clamp(c.x + mx * 5, 0.3, FIELD_W - 0.3), c.y + my * 5, c.top * Math.min(1, Math.hypot(mx, my) * 1.25), dt);
+    else {
+      let near: Ent | undefined;
+      let nd = 9;
+      for (const e of this.ents) {
+        if (e.side !== "o" || e.stun > 0 || e.y > c.y + 2) continue;
+        const d = dist(e.x, e.y, c.x, c.y);
+        if (d < nd) [near, nd] = [e, d];
+      }
+      const side = near ? (c.x >= near.x ? 1 : -1) : 0;
+      this.go(c, clamp(c.x + side * 4, 2, FIELD_W - 2), c.y - 8, c.top, dt);
+    }
+    c.x = clamp(c.x, 0.2, FIELD_W - 0.2);
+    c.pose = "run";
+    [this.ball.x, this.ball.y] = [c.x, c.y];
+    for (const e of this.ents) {
+      if (e === c) continue;
+      if (e.stun > 0) {
+        e.stun -= dt;
+        if (e.side === "o" && R.t > 0.6) e.pose = "down";
+        continue;
+      }
+      e.pose = "run";
+      if (e.side === "d") {
+        // Teammates turn and run with him.
+        this.go(e, e.x + (c.x - e.x) * 0.1, c.y - 3, e.top * 0.9, dt);
+        continue;
+      }
+      const lead = clamp(dist(e.x, e.y, c.x, c.y) / 8, 0, 1);
+      this.go(e, c.x + c.vx * lead, c.y + c.vy * lead, e.top * 0.97, dt);
+      if (dist(e.x, e.y, c.x, c.y) < 1) {
+        // Offensive players aren't tacklers: linemen least of all.
+        const p = clamp(0.5 + (A(e.p, "spd", 70) - 80) * 0.006 - (e.role.startsWith("OL") ? 0.12 : 0) - (A(c.p, "spd", 80) - 85) * 0.006, 0.2, 0.75);
+        if (this.o.rng.next() < p) {
+          c.pose = "down";
+          return end(`brought down by ${e.p.n}`);
+        }
+        e.stun = 0.8;
+      }
+    }
+    if (c.y <= goal) return end("", true);
+    if (c.x <= 0.35 || c.x >= FIELD_W - 0.35) return end("out of bounds");
+    if (R.t > 14) return end("down");
+  }
+
   private starred = new Set<string>();
   /** A signature ability just showed up in the play: tell the screen (once per player per down). */
   private star(e: Ent) {
@@ -768,6 +850,7 @@ export class PlaySim {
       return;
     }
     this.t += dt;
+    if (this.phase === "ret") return this.stepReturn(dt);
     const qb = this.qb;
     // Position history for man coverage (defenders chase where the receiver was a moment ago).
     this.hist.push({ t: this.t, pos: Object.fromEntries(this.targets.map((r) => [r.id, [r.x, r.y] as [number, number]])) });
@@ -1019,6 +1102,11 @@ export class PlaySim {
           p = Math.max(p, clamp(1 - (d - 0.9) / 5, 0, 1) * (e.y < 1 ? 1 : 0));
           if (d < (this.lungeT > 0 ? 1.5 : 0.95) && e.stun <= 0) {
             qb.pose = "down";
+            // A sack you dive into can knock it loose.
+            if (this.lungeT > 0 && this.o.rng.next() < 0.07 * Math.exp(-(A(qb.p, "bsc", 75) - 75) * 0.04)) {
+              this.events.push("fumble");
+              if (this.o.rng.next() < 0.5) return this.finish({ kind: "fum", yards: -Math.max(1, Math.round(-qb.y)), air: 0, target: qb.id, by: e.id, td: false, note: `Strip sack! ${e.p.n} knocks it out and the defense has it` });
+            }
             return this.finish({ kind: "sack", yards: -Math.max(1, Math.round(-qb.y)), air: 0, by: e.id, td: false, note: `Sacked by ${e.p.n}` });
           }
           continue;
@@ -1063,7 +1151,7 @@ export class PlaySim {
           if (dist(e.x, e.y, this.ball.x, this.ball.y) < 0.6) {
             const pick = this.o.rng.next() < clamp(0.08 + (A(e.p, "bsk", 62) - 70) * 0.006, 0.02, 0.3) * (e.ab === "hawk" ? 1.5 : 1);
             const tgt = this.byId.get(air.to);
-            if (pick) return this.finish({ kind: "int", yards: 0, air: Math.round(air.y1), target: air.to, by: e.id, td: false, note: `Intercepted by ${e.p.n}` });
+            if (pick) return this.pickedOff(e, { yards: 0, air: Math.round(air.y1), target: air.to, td: false });
             return this.finish({ kind: "inc", yards: 0, air: Math.round(air.y1), target: air.to, by: e.id, td: false, note: `Batted down by ${e.p.n}${tgt ? "" : ""}` });
           }
         }
@@ -1162,6 +1250,14 @@ export class PlaySim {
           if (diving) p = this.jukeT > 0 || this.truckT > 0 ? 0.08 : Math.max(p, 0.94);
           if (this.o.rng.next() < p) {
             carrier.pose = "down";
+            // The ball can come out: a hit stick that lands or a runner who lowered his shoulder into it is when it happens most.
+            // Ball security decides how often; whoever falls on it is a coin flip.
+            const loose = (0.008 + (diving ? 0.05 : 0) + (this.truckT > 0 ? 0.02 : 0) + (e.ab === "enforcer" ? 0.01 : 0)) * Math.exp(-(A(carrier.p, "bsc", 75) - 75) * 0.04);
+            if (this.o.los + carrier.y < 99 && this.o.rng.next() < loose) {
+              this.events.push("fumble");
+              if (this.o.rng.next() < 0.5) return this.finish({ kind: "fum", yards: Math.round(carrier.y), air, target: carrier.id, by: e.id, td: false, note: `Fumble! ${e.p.n} knocks it out and the defense has it` });
+              return this.finish({ kind, yards: Math.round(carrier.y), air, target: carrier.id, by: e.id, td: false, note: `Fumbled, but the offense fell on it` });
+            }
             return this.finish({ kind, yards: gain(), air, target: carrier.id, by: e.id, td: false, note: `Tackled by ${e.p.n}` });
           }
           e.stun = 0.9;
@@ -1253,7 +1349,7 @@ export class PlaySim {
     if (air.x1 < 0 || air.x1 > FIELD_W) return this.finish({ ...base, kind: "inc", note: "Out of bounds" });
     // A ball with air under it can be run down; a bullet has to be on him.
     if (dR > (air.kind === "lob" ? 3 : air.kind === "touch" ? 2.6 : 2.3)) {
-      if (d && dD < 1.1 && rng.next() < clamp(0.16 + (A(d.p, "bsk", 62) - 70) * 0.008, 0.05, 0.45) * (d.ab === "hawk" ? 1.5 : 1)) return this.finish({ ...base, kind: "int", by: d.id, note: `Intercepted by ${d.p.n}` });
+      if (d && dD < 1.1 && rng.next() < clamp(0.16 + (A(d.p, "bsk", 62) - 70) * 0.008, 0.05, 0.45) * (d.ab === "hawk" ? 1.5 : 1)) return this.pickedOff(d, base);
       return this.finish({ ...base, kind: "inc", note: air.y1 > r.y + 1 ? "Overthrown" : "Off target" });
     }
     let p = 0.965 + (A(r.p, "cth", 70) - 80) * 0.005 - Math.max(0, dR - 0.8) * 0.08 - Math.max(0, air.y1 - 14) * 0.005 + ease * 0.03;
@@ -1267,7 +1363,7 @@ export class PlaySim {
       const jump = air.kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012 + (r.ab === "jump" ? 0.1 : 0);
       p -= (reach - dD) * 0.27 + (sw === 2 ? 0.38 : sw ? 0.15 : 0) + (air.y1 > 18 ? 0.1 : 0) + (cov - 78) * 0.013 - (A(r.p, "cit", 68) - 78) * 0.015 - jump;
       // The defender got there first.
-      if (dD < dR - (swat ? 0 : 0.35) && rng.next() < clamp((0.07 + (A(d.p, "bsk", 62) - 70) * 0.005) * (sw === 2 ? 2 : sw ? 1.3 : 1) * (d.ab === "hawk" ? 1.5 : 1) - ease * 0.03, 0.02, 0.4)) return this.finish({ ...base, kind: "int", by: d.id, note: `Intercepted by ${d.p.n}` });
+      if (dD < dR - (swat ? 0 : 0.35) && rng.next() < clamp((0.07 + (A(d.p, "bsk", 62) - 70) * 0.005) * (sw === 2 ? 2 : sw ? 1.3 : 1) * (d.ab === "hawk" ? 1.5 : 1) - ease * 0.03, 0.02, 0.4)) return this.pickedOff(d, base);
     }
     if (rng.next() >= clamp(p, 0.03, 0.985)) {
       if (d && dD < 1.7) return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });

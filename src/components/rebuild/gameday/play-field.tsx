@@ -36,14 +36,14 @@ type Touch =
 const FULL_PULL = 150;
 
 /** One line under your thumb saying what the big button is for right now. */
-const D_HINT = { shed: "Blocked: tap to get free", swat: "Get to the ring, tap as it lands", hit: "Run him down, tap to tackle", cover: "Your job: the blue line or ring" } as const;
+const D_HINT = { shed: "Blocked: tap to get free", swat: "Get to the ring, tap as it lands", hit: "Run him down, tap to tackle", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
 
 /** Sound and vibration for one moment of a down. Good and bad depend on which side you're on. */
 function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   const b = (k: Parameters<typeof haptic>[0]) => buzz && haptic(k);
   const r = s.result;
   const offGood = e === "td" || ((e === "pass" || e === "run") && (r?.yards ?? 0) >= 15);
-  const offBad = e === "int" || e === "sack";
+  const offBad = e === "int" || e === "sack" || e === "fum";
   if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
   else if (e.startsWith("throw:")) (sfx.throw(e !== "throw:bullet"), b("light"));
   else if (e === "catch") (sfx.catch(), b("medium"));
@@ -54,9 +54,10 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   else if (e === "truck" || e === "broken") (sfx.bigHit(), b("medium"));
   else if (e.startsWith("star:")) (sfx.star(), b("success"));
   if (e === "pass" || e === "run" || e === "sack") (e === "sack" ? sfx.bigHit() : sfx.hit(), b(e === "sack" ? "warning" : "medium"));
-  if (e === "td" || e === "int" || e === "pass" || e === "run" || e === "sack" || e === "inc" || e === "away") {
+  if (e === "pick" || e === "fumble") (sfx.bigHit(), onD ? sfx.cheer(false) : sfx.groan(), b(onD ? "success" : "warning"));
+  if (e === "td" || e === "int" || e === "fum" || e === "pass" || e === "run" || e === "sack" || e === "inc" || e === "away") {
     sfx.whistle();
-    if (onD ? offBad : offGood) (sfx.cheer(e === "td" || e === "int"), b("success"));
+    if (onD ? offBad : offGood) (sfx.cheer(e === "td" || e === "int" || e === "fum"), b("success"));
     else if (onD ? offGood : offBad) (sfx.groan(), b("warning"));
     crowdBed(false);
   }
@@ -74,6 +75,9 @@ export function PlayField({
   ready = false,
   sound = true,
   buzz = true,
+  autoSwitch = false,
+  human = false,
+  onFrame,
   bug,
   top,
   panel,
@@ -95,6 +99,12 @@ export function PlayField({
   /** Sound and vibration (from the Controls card). */
   sound?: boolean | undefined;
   buzz?: boolean | undefined;
+  /** On defense: switch to the defender nearest the ball by itself. Off unless the setting is on. */
+  autoSwitch?: boolean | undefined;
+  /** The other side is a person on another phone: no computer offense, no auto-snap. */
+  human?: boolean | undefined;
+  /** Called every frame after the down has been stepped (online: the host sends the field from here). */
+  onFrame?: ((sim: PlaySim) => void) | undefined;
   /** Tap a receiver to throw: never, only at or behind the line, or always. */
   tap?: TapThrow | undefined;
   /** The score bug: floats over the top of the field. */
@@ -113,14 +123,14 @@ export function PlayField({
   const bits = useRef(new Fx());
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const seen = useRef<{ reported: PlaySim | null; run: PlaySim | null }>({ reported: null, run: null });
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame };
   useEffect(() => setGameSound(sound), [sound]);
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
   const readyFor = useRef(0);
   /** On defense: what the one action button does right now, and who you are (for the label). */
-  const [dAct, setDAct] = useState<"shed" | "swat" | "hit" | "cover">("cover");
+  const [dAct, setDAct] = useState<"shed" | "swat" | "hit" | "cover" | "ret">("cover");
   const dActRef = useRef(dAct);
 
   const [phase, setPhaseState] = useState<FieldPhase>("pre");
@@ -208,7 +218,7 @@ export function PlayField({
       fx.current.slow = Math.max(0, fx.current.slow - dt);
       acc += dt * (fx.current.slow > 0 ? 0.35 : 1);
       const onD = cb.current.side === "d";
-      if (onD && s.phase === "pre") {
+      if (onD && !cb.current.human && s.phase === "pre") {
         // The offense breaks the huddle and snaps it a beat after you say you're ready.
         readyFor.current = cb.current.ready ? readyFor.current + dt : 0;
         if (readyFor.current > 0.7) {
@@ -219,26 +229,29 @@ export function PlayField({
       }
       while (acc >= DT) {
         acc -= DT;
-        if (onD) botStep(s);
+        if (onD && !cb.current.human) botStep(s);
         s.step(DT);
       }
       for (const e of s.events.splice(0)) {
         // On defense the screen moves you to the play: the ball's in the air, or somebody just got it.
-        if (onD && (e.startsWith("throw:") || e === "catch" || e === "handoff" || e === "scramble")) {
+        if (onD && cb.current.autoSwitch && (e.startsWith("throw:") || e === "catch" || e === "handoff" || e === "scramble")) {
           if (s.switchDef(1)) touch.current = null;
-          if (e.startsWith("throw:")) fx.current.slow = Math.max(fx.current.slow, 0.3);
         }
+        // A beat of slow motion when the ball goes up, so there's time to find it (not online: both phones share one clock).
+        if (onD && !cb.current.human && e.startsWith("throw:")) fx.current.slow = Math.max(fx.current.slow, 0.3);
         if (e === "perfect") bits.current.ring(s.ball.x, s.ball.y, "#5ad1ff", 0.6);
-        if (e === "sack" || e === "int" || e === "broken") fx.current.shake = 7;
+        if (e === "sack" || e === "pick" || e === "fumble" || e === "broken") fx.current.shake = 7;
+        if (e === "pick") touch.current = null;
         if (e === "catch" || e === "ankles") fx.current.shake = 2.5;
         if (e === "td") fx.current.shake = 5;
-        if (e === "td" || e === "int" || (e === "catch" && (s.ball.y > 18 || s.o.los + s.ball.y >= 100))) fx.current.slow = 0.45;
+        if (e === "td" || e === "pick" || (e === "catch" && (s.ball.y > 18 || s.o.los + s.ball.y >= 100))) fx.current.slow = 0.45;
         bits.current.on(e, s, kit);
         react(e, s, onD, cb.current.buzz);
       }
       bits.current.step(dt, s);
+      cb.current.onFrame?.(s);
       if (onD) {
-        const act = s.defAction === "hit" && s.phase !== "run" ? "cover" : s.defAction;
+        const act = s.phase === "ret" ? "ret" : s.defAction === "hit" && s.phase !== "run" ? "cover" : s.defAction;
         if (act !== dActRef.current) setDAct((dActRef.current = act));
       }
       fx.current.shake *= 0.86;
@@ -253,15 +266,22 @@ export function PlayField({
         setPhase("run");
       }
       // Camera: the line before the throw, then the ball.
-      const focus = s.phase === "air" ? s.ball.y - 6 : s.phase === "run" || s.phase === "done" ? s.ball.y - 5 : Math.min(0, s.qb.y + 7);
+      // A pick being run back goes the other way, so the camera looks ahead of him that way.
+      const back = s.phase === "ret" || s.result?.kind === "int";
+      const focus = back ? s.ball.y - 12 : s.phase === "air" ? s.ball.y - 6 : s.phase === "run" || s.phase === "done" ? s.ball.y - 5 : Math.min(0, s.qb.y + 7);
       // The field fills the screen and the HUD floats on it, so the line of scrimmage is kept clear of whatever is
       // open at the bottom (the call sheet before the snap, the controls during the play).
       const cover = deck.current?.offsetHeight ?? 0;
       const wantAnchor = onD ? 0.64 : s.phase === "pre" || s.phase === "motion" ? Math.max(0.4, Math.min(0.76, (v.h - cover - 8.5 * v.s) / v.h)) : 0.76;
       v.anchor += (wantAnchor - v.anchor) * Math.min(1, dt * 7);
-      const maxCam = 110 - s.o.los - (v.h * v.anchor) / v.s;
-      const want = Math.max(-6, Math.min(maxCam, focus));
-      v.camY += (want - v.camY) * Math.min(1, dt * 5);
+      // Follow the ball the whole way: the camera only stops when the back of the end zone is just under the scoreboard
+      // (or, going the other way, when the other end zone is at the bottom), so a long touchdown ends in the paint.
+      const maxCam = 110 - s.o.los - (v.h * (v.anchor - 0.12)) / v.s;
+      const minCam = back ? -s.o.los - 10 + (v.h * (1 - v.anchor - 0.1)) / v.s : -6;
+      const want = Math.max(Math.min(minCam, 0), Math.min(maxCam, focus));
+      // Ease toward it, quicker when the ball is getting away from the camera.
+      const gap = want - v.camY;
+      v.camY += gap * Math.min(1, dt * (3.5 + Math.min(4, Math.abs(gap) * 0.25)));
       const t = touch.current;
       const aim = t?.kind === "aim" && s.phase === "live" ? aimOf(s, t) : null;
       drawFrame(c, v, s, kit, {
@@ -470,7 +490,7 @@ export function PlayField({
                   }}
                   className={`${round} h-[84px] w-[84px] text-lg ${dAct === "swat" ? "bg-foreground text-background" : "bg-primary/95 text-primary-foreground"}`}
                 >
-                  {dAct === "shed" ? "SHED" : dAct === "swat" ? "SWAT" : "HIT"}
+                  {dAct === "shed" ? "SHED" : dAct === "swat" ? "SWAT" : dAct === "ret" ? "GO" : "HIT"}
                 </button>
               </div>
             </div>
