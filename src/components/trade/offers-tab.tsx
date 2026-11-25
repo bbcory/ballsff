@@ -271,7 +271,14 @@ export function OffersTab({ leagueId, hub, onNew, onCounter }: { leagueId: strin
         </p>
       )}
 
-      {openCount === 0 ? (
+      {trades.isError ? (
+        <div className="panel border-destructive/40 px-4 py-4 text-center">
+          <p className="text-sm text-destructive">Couldn't load trades: {(trades.error as Error)?.message || "unknown error"}</p>
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => void trades.refetch()}>Try again</Button>
+        </div>
+      ) : trades.isPending ? (
+        <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">Loading trades…</p>
+      ) : openCount === 0 ? (
         <div className="panel px-4 py-8 text-center">
           <p className="text-sm text-muted-foreground">No open deals. Build one, or let the Trade Finder suggest a fit.</p>
           {onNew && <Button size="sm" className="mt-3" onClick={onNew}>Build a trade</Button>}
