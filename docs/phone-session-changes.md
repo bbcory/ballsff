@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-24 — Nightly check: 11-24 changes not logged below
+
+- All of the 11-24 feature work (Commissioner Lineups speed, Players filters, commissioner Undo + unsigned players project 0, waiver mark for played players, Wednesday 6 AM waiver clear setting, compact matchup preview then for everyone + player card game log/schedule/drop picker, bundled roster moves "Make room", trade offer grade switches, private trade offers) is logged in its own entries at the bottom of this file.
+- Not logged elsewhere: Lovable `78643a0` applied 0280 (`league_waiver_claims.moves`, waiver claims with bundled moves) with marker `0281_apply_pending_0280` and regenerated `src/integrations/supabase/types.ts`. Bundled waiver claims now work (the "Lovable needs to apply it" note below is done). Journal + snapshots in order through 0281.
+- Review: no new tables (one new column). Trade display switches check site admin; commissioner Undo checks commissioner/co-commissioner or site admin; bundled moves check team ownership. Pickup alerts still go through `notifyLeaguePickup` in `notify.server.ts`. No name matching of players, secrets, Node-only code, hardcoded colors, auto sign-out or betting wording.
+- Minor: private trade offers are stripped by the server function the Trades screen uses, but the old database rule ("members read league trade items", 0009) still lets any league member read trade items straight from the database. The app never does that, so it only matters to someone poking at the API; tightening that rule to the teams in the trade would close it.
+- Minor: `placeWaiverClaim` passes `moves` through without a Zod check, but the server cleans it with `cleanClaimMoves` before use, so low risk.
+- CI: every push on 11-24 passed tests and typecheck (latest `0cbe0d6`).
+
 ## 2026-11-23 — Nightly check: 11-23 changes not logged below
 
 - All of the 11-23 feature work (What you need to win, Projection moves and its catch-up for a missed "before" copy, the new live feed look for every sport, halftime states, Rookie order safeguards + Lineup watch) is logged in its own entries at the bottom of this file.
