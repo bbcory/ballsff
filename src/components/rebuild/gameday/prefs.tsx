@@ -16,14 +16,18 @@ export interface JumpPrefs {
   buzz: boolean;
   /** On defense, move you to the defender nearest the ball when it's thrown, caught or handed off. Off by default (Cory: "i don't like the auto switch"). */
   autoSwitch: boolean;
+  /** Your team for online and quick games (index into the pack's teams), or null until you pick one. */
+  team: number | null;
+  /** Who you start as on defense (a role: S1, DL3, LB1, CB1). You can still change it every down. */
+  defRole: string;
 }
 const KEY = "bb-jumpin-prefs";
-const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true, autoSwitch: false };
+const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true, autoSwitch: false, team: null, defRole: "S1" };
 
 function read(): JumpPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<JumpPrefs>;
-    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true };
+    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1" };
   } catch {
     return DEFAULTS;
   }

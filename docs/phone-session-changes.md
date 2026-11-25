@@ -2556,3 +2556,13 @@ Cory: "when i try to start the match it says couldn't make the room try again" a
 - Until it's applied, the Online screen now says so in a box at the top and the two start buttons are greyed out. After that, if making a room ever fails, the admin sees the real reason.
 - Online has its own card at the top of the Rebuild front page ("Jump In online"), above the franchise saves. No save needed. The button on a save's hub is still there too.
 
+## Rebuild — designed start screen (Nov 25, 2026)
+Cory: online "is still hidden… it should just be on the main screen… we need a fully designed starting screen that lets you set up all your stuff and prepare it".
+- /rebuild is now a start screen with four parts, top to bottom:
+  1. Your setup: your team (tap to pick from all 32, best first), who you play on defense (Safety / Edge / Linebacker / Corner), and a gear button for controls (tap to throw, sound, vibration, auto-switch).
+  2. Play online: ladder points and record, Play now · ranked, Invite a friend, and a link to join with a code and see the ladder. If you have a match or room going it shows "Back to your match".
+  3. Practice field: opens with your team straight away. No franchise save needed.
+  4. Franchise: the save slots, same as before.
+- The setup is used everywhere: online starts with your team without asking again, and you start each defensive down as the player type you chose (still changeable every down).
+- If you haven't picked a team yet, tapping Play now, Invite or Practice asks for one first and then carries on.
+

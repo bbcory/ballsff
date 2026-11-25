@@ -14,10 +14,12 @@ import { jumpCreate, jumpGet, jumpJoin, jumpLeave, jumpLobby, jumpReport, type J
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newMatch } from "@/lib/rebuild/play/match";
-import { newSave, rosterOf, teamOverall } from "@/lib/rebuild/season";
+import { newSave, rosterOf } from "@/lib/rebuild/season";
 import { loadPack } from "@/lib/rebuild/store";
 
 import { OnlineMatch, type Transport } from "./online-match";
+import { useJumpPrefs } from "./prefs";
+import { TeamGrid } from "./team-grid";
 
 /** The app's transport: a realtime broadcast channel named for the match. Nothing sent on it is stored. */
 function liveTransport(id: string): Transport {
@@ -36,7 +38,7 @@ function liveTransport(id: string): Transport {
   };
 }
 
-export function JumpOnline({ code }: { code?: string | undefined }) {
+export function JumpOnline({ code, auto }: { code?: string | undefined; auto?: "quick" | "invite" | undefined }) {
   const { user, ready } = useAuth();
   const qc = useQueryClient();
   const lobbyFn = useServerFn(jumpLobby);
@@ -47,9 +49,11 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
   const reportFn = useServerFn(jumpReport);
   const [pack, setPack] = useState<RebuildPack | null>(null);
   const [room, setRoom] = useState<JumpMatchView | null>(null);
-  const [want, setWant] = useState<{ kind: "invite" | "quick" | "join"; code?: string } | null>(code ? { kind: "join", code } : null);
+  const [want, setWant] = useState<{ kind: "invite" | "quick" | "join"; code?: string } | null>(null);
   const [typed, setTyped] = useState(code ?? "");
   const [err, setErr] = useState<string | null>(null);
+  const [prefs, setPrefs] = useJumpPrefs();
+  const autoDone = useRef(false);
   useEffect(() => void loadPack().then(setPack).catch(() => setErr("Couldn't load the teams. Check your connection.")), []);
 
   const lobby = useQuery({ queryKey: ["jump-lobby"], queryFn: () => lobbyFn(), enabled: !!user && !room, staleTime: 10_000 });
@@ -69,14 +73,18 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
     refetchInterval: 2500,
   });
 
+  type Want = { kind: "invite" | "quick" | "join"; code?: string };
   const start = useMutation({
-    mutationFn: async (team: number) => {
-      if (!want) throw new Error("Pick what to play first.");
-      return want.kind === "join" ? joinFn({ data: { code: want.code ?? typed, team } }) : createFn({ data: { team, quick: want.kind === "quick" } });
-    },
+    mutationFn: async ({ team, w }: { team: number; w: Want }) => (w.kind === "join" ? joinFn({ data: { code: w.code ?? typed, team } }) : createFn({ data: { team, quick: w.kind === "quick" } })),
     onSuccess: (v) => (setRoom(v), setWant(null), setErr(null)),
     onError: (e: Error) => (setErr(e.message), setWant(null)),
   });
+  /** Start something. With a team already set up it goes straight in; otherwise it asks for one first. */
+  const go = (w: Want) => {
+    setErr(null);
+    if (prefs.team != null) start.mutate({ team: prefs.team, w });
+    else setWant(w);
+  };
 
   const base = useMemo(() => (pack ? newSave(pack, 0, 0, 1) : null), [pack]);
   const transport = useRef<{ id: string; t: Transport } | null>(null);
@@ -85,6 +93,21 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
     transport.current = { id: room.id, t: liveTransport(room.id) };
   }
   useEffect(() => () => transport.current?.t.close(), []);
+
+  // Sent here from the start screen (or an invite link) to do one thing: do it as soon as the lobby has loaded.
+  const lobbyReady = lobby.data?.ready;
+  const lobbyAdmin = lobby.data?.admin;
+  useEffect(() => {
+    if (autoDone.current || room || !lobbyReady || lobby.data?.current) return;
+    if (auto && lobbyAdmin) {
+      autoDone.current = true;
+      go({ kind: auto });
+    } else if (code && prefs.team != null) {
+      autoDone.current = true;
+      go({ kind: "join", code });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, code, lobbyReady, lobbyAdmin, room]);
 
   if (!ready) return <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>;
   if (!user) return <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-surface p-6 text-center text-sm">Sign in to play online.</div>;
@@ -133,7 +156,7 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
             >
               Share the link
             </button>
-            <p className="mt-2 text-xs text-muted-foreground">They open the link (or type the code under Rebuild → Online), pick a team, and the game starts on both phones.</p>
+            <p className="mt-2 text-xs text-muted-foreground">They open the link (or type the code under Rebuild → Jump In online), pick a team, and the game starts on both phones.</p>
           </>
         )}
         <div className="mt-3 flex items-center justify-center gap-2 text-sm">
@@ -156,27 +179,20 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
     );
   }
 
-  // --- pick a team
+  // --- pick a team (only when none is set up yet, or you asked to change it)
   if (want && base) {
-    const rows = base.teams.map((t, i) => ({ t, i, ovr: teamOverall(base, i).ovr })).sort((a, b) => b.ovr - a.ovr);
     return (
       <div>
         <button type="button" onClick={() => setWant(null)} className="mb-2 text-sm text-muted-foreground">
           ‹ Back
         </button>
         <div className="font-display text-xl">Pick your team</div>
-        <p className="text-xs text-muted-foreground">Real rosters and ratings. Both of you can pick the same team.</p>
-        <div className="mt-2 grid grid-cols-4 gap-1.5">
-          {rows.map((r) => (
-            <button key={r.i} type="button" disabled={start.isPending} onClick={() => start.mutate(r.i)} className="flex flex-col items-center gap-1 rounded-xl border border-border bg-surface py-2 active:bg-surface-2 disabled:opacity-50">
-              <TeamMark team={r.t} size={34} />
-              <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">{r.ovr}</span>
-            </button>
-          ))}
-        </div>
+        <p className="mb-2 text-xs text-muted-foreground">Real rosters and ratings. Both of you can pick the same team. It's saved as your team.</p>
+        <TeamGrid base={base} value={prefs.team} busy={start.isPending} onPick={(team) => (setPrefs({ team }), start.mutate({ team, w: want }))} />
       </div>
     );
   }
+  if (start.isPending) return <div className="py-20 text-center text-sm text-muted-foreground">Setting up the game…</div>;
 
   // --- lobby
   const d = lobby.data;
@@ -202,10 +218,10 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
         </div>
         {d?.admin && (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" disabled={!d.ready} onClick={() => setWant({ kind: "quick" })} className="h-12 rounded-xl bg-primary disabled:opacity-40 text-sm font-semibold text-primary-foreground">
+            <button type="button" disabled={!d.ready} onClick={() => go({ kind: "quick" })} className="h-12 rounded-xl bg-primary disabled:opacity-40 text-sm font-semibold text-primary-foreground">
               Play now · ranked
             </button>
-            <button type="button" disabled={!d.ready} onClick={() => setWant({ kind: "invite" })} className="h-12 rounded-xl border disabled:opacity-40 border-border bg-surface-2 text-sm font-semibold">
+            <button type="button" disabled={!d.ready} onClick={() => go({ kind: "invite" })} className="h-12 rounded-xl border disabled:opacity-40 border-border bg-surface-2 text-sm font-semibold">
               Invite a friend
             </button>
           </div>
@@ -213,10 +229,21 @@ export function JumpOnline({ code }: { code?: string | undefined }) {
         <div className="mt-2 flex gap-2">
           {/* 16px text: anything smaller makes iPhones zoom in on focus. */}
           <input value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="Friend's code" inputMode="text" autoCapitalize="characters" className="h-12 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-base tracking-widest" />
-          <button type="button" disabled={typed.length < 4} onClick={() => setWant({ kind: "join", code: typed })} className="h-12 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-40">
+          <button type="button" disabled={typed.length < 4} onClick={() => go({ kind: "join", code: typed })} className="h-12 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-40">
             Join
           </button>
         </div>
+        {base && (
+          <div className="mt-3 flex items-center gap-2 text-sm">
+            {prefs.team != null ? <TeamMark team={base.teams[prefs.team]} size={26} /> : null}
+            <span className="min-w-0 flex-1 truncate">{prefs.team != null ? `You play as the ${base.teams[prefs.team]?.nick}` : "No team picked yet. You'll choose when you start."}</span>
+            {prefs.team != null && (
+              <button type="button" onClick={() => setPrefs({ team: null })} className="text-xs font-semibold text-primary">
+                Change
+              </button>
+            )}
+          </div>
+        )}
         {d && !d.admin && <p className="mt-2 text-xs text-muted-foreground">Online play is being tested. You can join a friend's game with their code.</p>}
       </div>
       <div className="rounded-2xl border border-border bg-surface p-4 text-sm">

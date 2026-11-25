@@ -121,6 +121,8 @@ export function OnlineMatch({
   const [last, setLast] = useState<{ r: PlayResult; mine: boolean; def: boolean } | null>(null);
   const [phase, setPhase] = useState<FieldPhase>("pre");
   const [prefs, setPrefs] = useJumpPrefs();
+  /** Who you play on defense: starts as your saved choice, and what you pick here carries from down to down. */
+  const [role, setRole] = useState(prefs.defRole);
   const [settings, setSettings] = useState(false);
   const [left, setLeft] = useState(CALL_SECONDS);
   const [locked, setLocked] = useState(false);
@@ -130,7 +132,7 @@ export function OnlineMatch({
   const [pick, setPick] = useState<Call | null>(null);
   const [fourth, setFourth] = useState<FourthChoice>("go");
   const [look, setLook] = useState<DefLook>("zone");
-  const [role, setRole] = useState("S1");
+
   const calls = useRef<Partial<Record<0 | 1, CallMsg>>>({});
   const simRef = useRef<PlaySim | null>(null);
   const lastSnap = useRef(0);

@@ -79,7 +79,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [dLook, setDLook] = useState<DefLook>("zone");
   const [dReady, setDReady] = useState(false);
   /** Who you play on defense; kept from down to down. */
-  const [dRole, setDRole] = useState("S1");
+
   const onD = side === "d";
 
   const [call, setCall] = useState<Call>(firstCall);
@@ -93,6 +93,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [n, setN] = useState(0);
   const [sheet, setSheet] = useState(true);
   const [prefs, setPrefs] = useJumpPrefs();
+  /** Who you play on defense: starts as your saved choice, and what you pick here carries from down to down. */
+  const [dRole, setDRole] = useState(prefs.defRole);
   const [settings, setSettings] = useState(false);
   const compact = typeof window !== "undefined" && window.innerHeight < 740;
 

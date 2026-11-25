@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { CalendarClock, ChevronRight, Lock, Plus, Sparkles, Swords, Trash2 } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { CalendarClock, ChevronRight, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { askConfirm } from "@/components/confirm-host";
 import { Ovr, Panel, RebuildShell, TeamMark, recordText } from "@/components/rebuild/kit";
+import { StartScreen } from "@/components/rebuild/start-screen";
 import { Difficulty, TeamPreview } from "@/components/rebuild/team-preview";
 import { recordOf } from "@/components/rebuild/use-save";
 import type { RebuildPack } from "@/lib/rebuild/pack";
@@ -30,36 +31,24 @@ function RebuildHome() {
   const [step, setStep] = useState<Step>({ kind: "home" });
   const reload = () => void listSaves().then(setSaves).catch(() => setSaves([null, null, null]));
   useEffect(reload, []);
+  const [pack, setPack] = useState<RebuildPack | null>(null);
+  useEffect(() => void loadPack().then(setPack).catch(() => undefined), []);
 
   if (step.kind === "start") return <StartChoice onBack={() => setStep({ kind: "home" })} onPick={(at) => setStep({ kind: "team", slot: step.slot, at })} />;
   if (step.kind === "team") return <TeamSelect slot={step.slot} at={step.at} onBack={() => setStep({ kind: "start", slot: step.slot })} />;
 
   return (
     <RebuildShell title="Rebuild" back={false}>
-      {/* Online is its own thing: no save needed, real NFL teams, straight into a match. */}
-      <Link to="/rebuild/online" className="mb-4 flex items-center gap-3 rounded-2xl border border-primary/50 bg-primary/10 p-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <Swords className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-xl leading-tight">Jump In online</span>
-          <span className="block text-xs text-muted-foreground">Head to head on real NFL teams. No save needed. Testing.</span>
-        </span>
-        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-      </Link>
-      <div className="mb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">Franchise saves</div>
-      <div className="mb-4 rounded-2xl border border-border bg-surface p-4">
-        <div className="font-display text-2xl leading-tight">Run an NFL front office</div>
-        <p className="mt-1 text-sm text-muted-foreground">Pick any team and run it year after year: the salary cap, trades, re-signing, free agency, scouting and the draft. Players grow, peak and retire.</p>
-        <p className="mt-2 text-xs text-muted-foreground">Admin test · Phase 3 · saves live on this device</p>
-      </div>
-      <div className="space-y-2">
-        {Array.from({ length: SAVE_SLOTS }, (_, slot) => {
-          const m = saves?.[slot] ?? null;
-          if (saves == null) return <div key={slot} className="h-20 animate-pulse rounded-2xl bg-surface" />;
-          return m ? <SaveCard key={slot} meta={m} onDeleted={reload} /> : <EmptySlot key={slot} slot={slot} onNew={() => setStep({ kind: "start", slot })} />;
-        })}
-      </div>
+      <StartScreen pack={pack}>
+        <div className="space-y-2">
+          {Array.from({ length: SAVE_SLOTS }, (_, slot) => {
+            const m = saves?.[slot] ?? null;
+            if (saves == null) return <div key={slot} className="h-16 animate-pulse rounded-2xl bg-surface" />;
+            return m ? <SaveCard key={slot} meta={m} onDeleted={reload} /> : <EmptySlot key={slot} slot={slot} onNew={() => setStep({ kind: "start", slot })} />;
+          })}
+        </div>
+        <p className="mt-2 text-[11px] text-muted-foreground">Pick any team and run it: cap, trades, free agency, scouting, the draft. Saves live on this device. Admin test.</p>
+      </StartScreen>
       <RealismCheck />
     </RebuildShell>
   );

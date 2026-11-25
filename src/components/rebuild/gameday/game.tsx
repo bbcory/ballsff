@@ -69,8 +69,10 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   const [dLook, setDLook] = useState<DefLook>("zone");
   const [dReady, setDReady] = useState(false);
   /** Who you play on defense; kept from down to down. */
-  const [dRole, setDRole] = useState("S1");
+
   const [prefs, setPrefs] = useJumpPrefs();
+  /** Who you play on defense: starts as your saved choice, and what you pick here carries from down to down. */
+  const [dRole, setDRole] = useState(prefs.defRole);
   const [settings, setSettings] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
