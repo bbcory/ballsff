@@ -1,0 +1,341 @@
+/**
+ * Jump In — the field you play a down on: canvas, the 60-a-second loop, and
+ * the controls. Used by the practice field and by real games.
+ *
+ * Throwing is a slingshot: put a finger down anywhere on the field, pull back
+ * and let go. The farther the pull, the farther the throw; hold the aim a
+ * moment and it's more accurate. It's a lob unless Bullet is on (the button, or
+ * a second finger on the field while aiming). A quick tap on a receiver still
+ * throws straight to him. The stick (bottom left) moves the quarterback, and
+ * steers whoever has the ball; with the ball, dragging on the field steers too,
+ * a sideways flick is a juke and an upward flick lowers the shoulder.
+ */
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { FIELD_W } from "@/lib/rebuild/play/design";
+import { DT, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
+import { drawFrame, toWorld, type Kit, type View } from "./draw";
+
+/** The parts of a pointer event the field uses. */
+type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarget: Element };
+
+export type FieldPhase = "pre" | "live" | "run" | "done";
+
+type Touch =
+  | { kind: "aim"; id: number; at: number; x: number; y: number; cx: number; cy: number; dragAt: number }
+  | { kind: "steer"; id: number; at: number; x: number; y: number };
+
+/** Pixels of pull for a full-power throw. */
+const FULL_PULL = 150;
+export const PANEL_H = 136;
+
+export function PlayField({
+  sim,
+  kit,
+  toGo,
+  onPhase,
+  onResult,
+  top,
+  panel,
+}: {
+  /** The down being played. A new object = a new down. */
+  sim: PlaySim | null;
+  kit: Kit;
+  /** Yards to the first-down line (0 hides it). */
+  toGo: number;
+  onPhase?: (p: FieldPhase) => void;
+  onResult: (r: PlayResult, sim: PlaySim) => void;
+  /** Drawn over the top of the field (snap hint, result banner). */
+  top?: ReactNode;
+  /** Shown under the field before the snap and after the play. */
+  panel: ReactNode;
+}) {
+  const wrap = useRef<HTMLDivElement | null>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const view = useRef<View>({ w: 390, h: 600, s: 390 / FIELD_W, camY: 0, anchor: 0.7 });
+  const simRef = useRef<PlaySim | null>(sim);
+  const touch = useRef<Touch | null>(null);
+  const bullet = useRef(false);
+  const fx = useRef({ shake: 0, clock: 0 });
+  const cb = useRef({ onPhase, onResult });
+  cb.current = { onPhase, onResult };
+  const [phase, setPhaseState] = useState<FieldPhase>("pre");
+  const [isBullet, setIsBullet] = useState(false);
+  const [stick, setStick] = useState<[number, number]>([0, 0]);
+
+  const setPhase = (p: FieldPhase) => {
+    setPhaseState(p);
+    cb.current.onPhase?.(p);
+  };
+  const setBullet = (b: boolean) => {
+    bullet.current = b;
+    setIsBullet(b);
+  };
+
+  // A new down.
+  useEffect(() => {
+    simRef.current = sim;
+    touch.current = null;
+    view.current.camY = 0;
+    setBullet(false);
+    setStick([0, 0]);
+    setPhase("pre");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sim]);
+
+  // Size the canvas to its box.
+  useEffect(() => {
+    const box = wrap.current;
+    const cv = canvas.current;
+    if (!box || !cv) return;
+    const fit = () => {
+      const r = box.getBoundingClientRect();
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const w = Math.max(200, Math.round(r.width));
+      const h = Math.max(200, Math.round(r.height));
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      cv.style.width = `${w}px`;
+      cv.style.height = `${h}px`;
+      Object.assign(view.current, { w, h, s: w / FIELD_W });
+      cv.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    // iPhones: keep the long-press menu and text selection from taking a held finger off the field.
+    const stop = (ev: Event) => ev.preventDefault();
+    cv.addEventListener("touchstart", stop, { passive: false });
+    cv.addEventListener("contextmenu", stop);
+    return () => {
+      ro.disconnect();
+      cv.removeEventListener("touchstart", stop);
+      cv.removeEventListener("contextmenu", stop);
+    };
+  }, []);
+
+  /** Where the slingshot is pointing right now, in yards. */
+  const aimOf = (s: PlaySim, t: Extract<Touch, { kind: "aim" }>) => {
+    const px = t.x - t.cx;
+    const py = t.y - t.cy;
+    const len = Math.hypot(px, py);
+    if (len < 14) return null;
+    const power = Math.min(1, len / FULL_PULL);
+    const d = Math.max(3, power * s.armRange);
+    // Pull down the screen = throw up the field.
+    return { x: s.qb.x + (px / len) * d, y: s.qb.y + (-py / len) * d };
+  };
+
+  // The loop: fixed 60 steps a second for the play, one drawing per frame.
+  useEffect(() => {
+    let raf = 0;
+    let prev = performance.now();
+    let acc = 0;
+    let reported: PlaySim | null = null;
+    let shownRun: PlaySim | null = null;
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.1, (now - prev) / 1000);
+      prev = now;
+      const s = simRef.current;
+      const c = canvas.current?.getContext("2d");
+      if (!s || !c) return;
+      const v = view.current;
+      fx.current.clock += dt;
+      acc += dt;
+      while (acc >= DT) {
+        acc -= DT;
+        s.step(DT);
+      }
+      for (const e of s.events.splice(0)) {
+        if (e === "sack" || e === "int" || e === "broken") fx.current.shake = 7;
+        if (e === "catch" || e === "ankles") fx.current.shake = 2.5;
+        if (e === "td") fx.current.shake = 5;
+      }
+      fx.current.shake *= 0.86;
+      if (s.result && reported !== s) {
+        reported = s;
+        touch.current = null;
+        setPhase("done");
+        cb.current.onResult(s.result, s);
+      } else if (!s.result && s.phase === "run" && shownRun !== s) {
+        shownRun = s;
+        touch.current = null;
+        setPhase("run");
+      }
+      // Camera: the line before the throw, then the ball.
+      const focus = s.phase === "air" ? s.ball.y - 6 : s.phase === "run" || s.phase === "done" ? s.ball.y - 5 : Math.min(0, s.qb.y + 7);
+      const maxCam = 110 - s.o.los - (v.h * v.anchor) / v.s;
+      const want = Math.max(-6, Math.min(maxCam, focus));
+      v.camY += (want - v.camY) * Math.min(1, dt * 5);
+      const t = touch.current;
+      const aim = t?.kind === "aim" && s.phase === "live" ? aimOf(s, t) : null;
+      drawFrame(c, v, s, kit, {
+        clock: fx.current.clock,
+        shake: fx.current.shake,
+        toGo,
+        aim: aim && t?.kind === "aim" ? { ...aim, kind: bullet.current ? "bullet" : "lob", settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] } : undefined,
+      });
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [kit, toGo]);
+
+  // ---- the field
+  const at = (e: PEvent): [number, number] => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const onDown = (e: PEvent) => {
+    const s = simRef.current;
+    if (!s) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const [px, py] = at(e);
+    if (s.phase === "pre") {
+      s.snap();
+      setPhase(s.runner ? "run" : "live");
+      return;
+    }
+    // A second finger while aiming flips lob / bullet.
+    if (touch.current && touch.current.id !== e.pointerId) {
+      if (touch.current.kind === "aim") setBullet(!bullet.current);
+      return;
+    }
+    const now = performance.now();
+    if (s.phase === "live") touch.current = { kind: "aim", id: e.pointerId, at: now, x: px, y: py, cx: px, cy: py, dragAt: now };
+    else if (s.phase === "run") touch.current = { kind: "steer", id: e.pointerId, at: now, x: px, y: py };
+  };
+  const onMove = (e: PEvent) => {
+    const s = simRef.current;
+    const t = touch.current;
+    if (!s || !t || t.id !== e.pointerId) return;
+    const [px, py] = at(e);
+    if (t.kind === "aim") {
+      const was = Math.hypot(t.x - t.cx, t.y - t.cy) < 14;
+      t.cx = px;
+      t.cy = py;
+      if (was) t.dragAt = performance.now();
+    } else if (performance.now() - t.at > 120) s.steerDir((px - t.x) / 45, -(py - t.y) / 45);
+  };
+  const onUp = (e: PEvent) => {
+    const s = simRef.current;
+    const t = touch.current;
+    if (!s || !t || t.id !== e.pointerId) return;
+    touch.current = null;
+    const [px, py] = at(e);
+    const now = performance.now();
+    if (t.kind === "aim") {
+      if (s.phase !== "live") return;
+      const aim = aimOf(s, { ...t, cx: px, cy: py });
+      if (aim) s.throwAt(aim.x, aim.y, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000);
+      else if (now - t.at < 400) {
+        // A plain tap on a receiver throws it to him.
+        const [wx, wy] = toWorld(view.current, t.x, t.y);
+        let best: string | null = null;
+        let bd = 4.2;
+        let depth = 0;
+        for (const r of s.targets) {
+          const d = Math.hypot(r.x - wx, r.y - wy);
+          if (d < bd) [best, bd, depth] = [r.id, d, Math.hypot(r.x - s.qb.x, r.y - s.qb.y)];
+        }
+        if (best) s.throwTo(best, 0, [0, 0], bullet.current ? "bullet" : depth > 18 ? "lob" : "touch");
+      }
+    } else {
+      s.steerDir(0, 0);
+      // Quick flicks: sideways = juke, up = lower the shoulder.
+      if (now - t.at < 260) {
+        if (Math.abs(px - t.x) > 30 && Math.abs(px - t.x) > Math.abs(py - t.y)) s.juke(px - t.x);
+        else if (t.y - py > 38) s.truck();
+      }
+    }
+  };
+
+  // ---- the stick
+  const padMove = (e: PEvent) => {
+    const s = simRef.current;
+    const r = e.currentTarget.getBoundingClientRect();
+    let dx = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.36);
+    let dy = (e.clientY - (r.top + r.height / 2)) / (r.height * 0.36);
+    const m = Math.hypot(dx, dy);
+    if (m > 1) [dx, dy] = [dx / m, dy / m];
+    setStick([dx, dy]);
+    if (s?.phase === "live") s.moveQb(dx, -dy);
+    else if (s?.phase === "run") s.steerDir(dx, -dy);
+  };
+  const padUp = () => {
+    setStick([0, 0]);
+    simRef.current?.moveQb(0, 0);
+    simRef.current?.steerDir(0, 0);
+  };
+  // Leaving the pocket: carry the stick's direction over to the run.
+  useEffect(() => {
+    if (phase === "run" && (stick[0] || stick[1])) simRef.current?.steerDir(stick[0], -stick[1]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  const pad = (
+    <div
+      className="relative h-[112px] w-[112px] shrink-0 rounded-full border border-border bg-surface-2"
+      style={{ touchAction: "none" }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        padMove(e);
+      }}
+      onPointerMove={(e) => (e.buttons || e.pointerType === "touch") && padMove(e)}
+      onPointerUp={padUp}
+      onPointerCancel={padUp}
+      aria-label="Move"
+    >
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full bg-primary shadow" style={{ transform: `translate(calc(-50% + ${stick[0] * 30}px), calc(-50% + ${stick[1] * 30}px))` }} />
+      <span className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-[10px] font-semibold text-muted-foreground">{phase === "run" ? "RUN" : "MOVE"}</span>
+    </div>
+  );
+
+  return (
+    <>
+      <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden">
+        <canvas ref={canvas} className="block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
+        {top}
+      </div>
+      <div className="select-none border-t border-border bg-background px-3 pb-[calc(0.6rem+var(--safe-bottom,0px))] pt-2" style={{ touchAction: "none" }}>
+        {phase === "live" ? (
+          <div className="flex items-center gap-3" style={{ height: PANEL_H }}>
+            {pad}
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <p className="text-[11px] leading-4 text-muted-foreground">Pull back on the field and let go to throw. Longer pull = farther. Or tap a receiver.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setBullet(!isBullet)} className={`h-12 rounded-xl text-sm font-semibold ${isBullet ? "bg-primary text-primary-foreground" : "border border-border bg-surface"}`}>
+                  {isBullet ? "Bullet" : "Lob"}
+                  <span className="block text-[10px] font-normal opacity-80">tap to switch</span>
+                </button>
+                <button type="button" onClick={() => simRef.current?.throwAway()} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
+                  Throw away
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : phase === "run" ? (
+          <div className="flex items-center gap-3" style={{ height: PANEL_H }}>
+            {pad}
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <p className="text-[11px] leading-4 text-muted-foreground">Stick or drag on the field to run. Flick sideways = juke, flick up = truck.</p>
+              <div className="grid grid-cols-3 gap-2">
+                <button type="button" onClick={() => simRef.current?.juke(-1)} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold" aria-label="Juke left">
+                  <ChevronLeft className="h-4 w-4" /> Juke
+                </button>
+                <button type="button" onClick={() => simRef.current?.truck()} className="h-12 rounded-xl border border-border bg-surface text-sm font-semibold">
+                  Truck
+                </button>
+                <button type="button" onClick={() => simRef.current?.juke(1)} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold" aria-label="Juke right">
+                  Juke <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ height: PANEL_H }}>{panel}</div>
+        )}
+      </div>
+    </>
+  );
+}

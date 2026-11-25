@@ -30,10 +30,8 @@ export interface Kit {
 }
 
 export interface Overlay {
-  /** Receiver the finger is on, how long it's been down, and the lead in yards. */
-  hold?: { id: string; t: number; lead: [number, number] } | undefined;
-  /** Quarterback drag: from and to, in pixels. */
-  stick?: { x0: number; y0: number; x1: number; y1: number } | undefined;
+  /** Slingshot: where the throw is aimed (yards), its kind and how settled the aim is (0–1). */
+  aim?: { x: number; y: number; kind: "bullet" | "lob"; settle: number; pull: [number, number, number, number] } | undefined;
   /** Seconds since the screen opened (for small animations). */
   clock: number;
   /** Camera shake in pixels. */
@@ -208,86 +206,146 @@ function routes(c: CanvasRenderingContext2D, v: View, sim: PlaySim) {
   }
 }
 
+const GLOVE = "#f1f2f4";
+
 function figure(c: CanvasRenderingContext2D, v: View, e: Ent, kit: Kit, clock: number, hasBall: boolean) {
   const [px, py] = toScreen(v, e.x, e.y);
-  if (py < -30 || py > v.h + 30) return;
+  if (py < -40 || py > v.h + 40) return;
   const big = e.role.startsWith("OL") || e.role.startsWith("DL");
-  const R = v.s * (big ? 1.08 : 0.96);
+  const R = v.s * (big ? 1.3 : 1.14);
   const off = e.side === "o";
   const jersey = off ? kit.oc : "#f4f5f7";
   const trim = off ? kit.oc2 : kit.dc;
+  const pants = off ? (lum(kit.oc2) > 0.75 ? "#e9eaee" : dark(kit.oc2, 0.9)) : dark(kit.dc, 0.8);
+  const ink = lum(jersey) > 0.6 ? (off ? dark(kit.oc2, 0.6) : kit.dc) : "#ffffff";
   const speed = Math.hypot(e.vx, e.vy);
   const down = e.pose === "down";
+  const stride = !down && speed > 1 ? Math.sin(clock * (8 + speed * 1.3) + e.sx) : 0;
   // Shadow.
-  c.fillStyle = "rgba(0,0,0,0.28)";
+  c.fillStyle = "rgba(0,0,0,0.3)";
   c.beginPath();
-  c.ellipse(px + 1.5, py + R * 0.35, R * 1.05, R * 0.8, 0, 0, Math.PI * 2);
+  c.ellipse(px + 2, py + R * 0.3, R * 1.0, R * 0.78, 0, 0, Math.PI * 2);
   c.fill();
   c.save();
   c.translate(px, py);
-  c.rotate(down ? e.dir + 1.2 : e.dir);
-  // Legs: two feet trading places while he runs.
-  if (!down && speed > 1) {
-    const sw = Math.sin(clock * (9 + speed)) * R * 0.5;
-    c.fillStyle = dark(jersey, 0.55);
+  c.rotate(down ? e.dir + 1.3 : e.dir);
+  // Legs and cleats, trading places as he runs.
+  for (const side of [-1, 1]) {
+    const f = stride * side * R * 0.42;
+    c.fillStyle = pants;
     c.beginPath();
-    c.ellipse(-R * 0.34, sw * 0.9 + R * 0.25, R * 0.22, R * 0.34, 0, 0, Math.PI * 2);
-    c.ellipse(R * 0.34, -sw * 0.9 + R * 0.25, R * 0.22, R * 0.34, 0, 0, Math.PI * 2);
+    c.roundRect(side * R * 0.3 - R * 0.17, R * 0.02 - f, R * 0.34, R * 0.62, R * 0.15);
+    c.fill();
+    c.fillStyle = "#16181c";
+    c.beginPath();
+    c.ellipse(side * R * 0.3, R * 0.02 - f + (f > 0 ? 0 : R * 0.62), R * 0.15, R * 0.2, 0, 0, Math.PI * 2);
     c.fill();
   }
-  // Shoulder pads: a wide rounded bar with a cap on each side.
-  const padW = R * (down ? 1.2 : 1.12);
-  const padH = R * (down ? 0.5 : 0.56);
-  c.fillStyle = jersey;
-  c.strokeStyle = off ? dark(jersey, 0.55) : "rgba(20,30,40,0.55)";
-  c.lineWidth = 1.5;
-  c.beginPath();
-  c.roundRect(-padW, -padH, padW * 2, padH * 2, padH * 0.9);
-  c.fill();
-  c.stroke();
-  c.fillStyle = off ? dark(jersey, 0.78) : trim;
-  c.beginPath();
-  c.roundRect(-padW, -padH, padW * 0.42, padH * 2, [padH * 0.9, 0, 0, padH * 0.9]);
-  c.roundRect(padW * 0.58, -padH, padW * 0.42, padH * 2, [0, padH * 0.9, padH * 0.9, 0]);
-  c.fill();
-  // Arms out when blocking, rushing, throwing or reaching for a catch.
-  if (e.pose === "block" || e.pose === "rush" || e.pose === "catch" || e.pose === "throw") {
-    c.strokeStyle = off ? dark(jersey, 0.78) : "#dfe3e8";
+  // Arms: pumping on the run, out front when blocking or rushing, cocked to throw, up for the catch.
+  const arm = (side: number, ex: number, ey: number) => {
+    c.strokeStyle = jersey;
     c.lineWidth = R * 0.3;
     c.lineCap = "round";
     c.beginPath();
-    c.moveTo(-padW * 0.8, -padH * 0.6);
-    c.lineTo(-R * 0.62, -R * 1.05);
-    c.moveTo(padW * 0.8, -padH * 0.6);
-    c.lineTo(R * (e.pose === "throw" ? 1.25 : 0.62), -R * (e.pose === "throw" ? 0.55 : 1.05));
+    c.moveTo(side * R * 0.78, -R * 0.02);
+    c.lineTo(ex, ey);
     c.stroke();
+    c.strokeStyle = off ? dark(jersey, 0.6) : "rgba(20,30,40,0.5)";
+    c.lineWidth = 1;
+    c.fillStyle = GLOVE;
+    c.beginPath();
+    c.arc(ex, ey, R * 0.17, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  };
+  if (e.pose === "block" || e.pose === "rush") {
+    arm(-1, -R * 0.5, -R * 1.05);
+    arm(1, R * 0.5, -R * 1.05);
+  } else if (e.pose === "throw") {
+    arm(-1, -R * 0.75, -R * 0.75);
+    arm(1, R * 1.05, -R * 1.0);
+  } else if (e.pose === "catch") {
+    arm(-1, -R * 0.35, -R * 1.1);
+    arm(1, R * 0.35, -R * 1.1);
+  } else if (e.pose === "cover" && speed < 2) {
+    arm(-1, -R * 1.15, -R * 0.35);
+    arm(1, R * 1.15, -R * 0.35);
+  } else if (hasBall) {
+    arm(-1, -R * 0.95, -R * 0.1 - stride * R * 0.45);
+  } else if (!down) {
+    arm(-1, -R * 0.92, -R * 0.1 + stride * R * 0.5);
+    arm(1, R * 0.92, -R * 0.1 - stride * R * 0.5);
   }
-  // Helmet, a touch forward of the pads, with a center stripe and a facemask.
-  const hy = -R * 0.2;
-  const hr = R * 0.4;
-  c.fillStyle = trim;
+  // Jersey: shoulder pads tapering to the waist, lit from one side.
+  const g = c.createLinearGradient(-R, 0, R, 0);
+  g.addColorStop(0, off ? dark(jersey, 1.12) : "#ffffff");
+  g.addColorStop(1, off ? dark(jersey, 0.8) : "#d5d9df");
+  c.fillStyle = g;
+  c.strokeStyle = off ? dark(jersey, 0.5) : "rgba(20,30,40,0.6)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(-R * 1.02, -R * 0.38);
+  c.quadraticCurveTo(0, -R * 0.62, R * 1.02, -R * 0.38);
+  c.quadraticCurveTo(R * 1.12, R * 0.1, R * 0.62, R * 0.2);
+  c.quadraticCurveTo(R * 0.5, R * 0.5, 0, R * 0.52);
+  c.quadraticCurveTo(-R * 0.5, R * 0.5, -R * 0.62, R * 0.2);
+  c.quadraticCurveTo(-R * 1.12, R * 0.1, -R * 1.02, -R * 0.38);
+  c.fill();
+  c.stroke();
+  // Shoulder stripes.
+  c.strokeStyle = trim;
+  c.lineWidth = R * 0.13;
+  c.beginPath();
+  c.moveTo(-R * 0.86, -R * 0.36);
+  c.lineTo(-R * 0.7, R * 0.12);
+  c.moveTo(R * 0.86, -R * 0.36);
+  c.lineTo(R * 0.7, R * 0.12);
+  c.stroke();
+  // Number on his back.
+  if (e.p.j && R > 9) {
+    c.fillStyle = ink;
+    c.font = `800 ${Math.round(R * 0.5)}px system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(e.p.j, 0, R * 0.26);
+  }
+  // Helmet: shell, shine, stripe, facemask.
+  const hy = -R * 0.3;
+  const hr = R * 0.42;
+  const hg = c.createRadialGradient(-hr * 0.35, hy - hr * 0.35, hr * 0.1, 0, hy, hr);
+  hg.addColorStop(0, dark(trim, 1.5));
+  hg.addColorStop(0.45, trim);
+  hg.addColorStop(1, dark(trim, 0.7));
+  c.fillStyle = hg;
+  c.strokeStyle = "rgba(0,0,0,0.5)";
+  c.lineWidth = 1;
   c.beginPath();
   c.arc(0, hy, hr, 0, Math.PI * 2);
   c.fill();
-  c.strokeStyle = "rgba(0,0,0,0.35)";
-  c.lineWidth = 1;
   c.stroke();
-  c.strokeStyle = lum(trim) > 0.6 ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.9)";
-  c.lineWidth = Math.max(1, R * 0.1);
-  c.beginPath();
-  c.moveTo(0, hy - hr * 0.55);
-  c.lineTo(0, hy + hr * 0.9);
-  c.stroke();
-  c.strokeStyle = "rgba(225,228,232,0.95)";
+  c.strokeStyle = lum(trim) > 0.6 ? (off ? kit.oc : "rgba(0,0,0,0.55)") : off ? jersey : "rgba(255,255,255,0.9)";
   c.lineWidth = Math.max(1.2, R * 0.11);
   c.beginPath();
-  c.arc(0, hy, hr * 1.02, -Math.PI * 0.8, -Math.PI * 0.2);
+  c.moveTo(0, hy - hr * 0.5);
+  c.lineTo(0, hy + hr * 0.95);
+  c.stroke();
+  c.strokeStyle = "rgba(215,220,226,0.95)";
+  c.lineWidth = Math.max(1, R * 0.08);
+  c.beginPath();
+  c.arc(0, hy, hr * 1.08, -Math.PI * 0.82, -Math.PI * 0.18);
+  c.moveTo(-hr * 0.55, hy - hr * 1.2);
+  c.lineTo(hr * 0.55, hy - hr * 1.2);
   c.stroke();
   if (hasBall) {
+    // Tucked under his right arm.
     c.fillStyle = "#8a4b22";
+    c.strokeStyle = "#3d1f0c";
+    c.lineWidth = 1;
     c.beginPath();
-    c.ellipse(R * 0.62, -R * 0.2, R * 0.22, R * 0.36, 0.3, 0, Math.PI * 2);
+    c.ellipse(R * 0.9, -R * 0.25, R * 0.24, R * 0.4, 0.25, 0, Math.PI * 2);
     c.fill();
+    c.stroke();
+    arm(1, R * 0.98, -R * 0.55);
   }
   c.restore();
 }
@@ -322,7 +380,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     for (const r of sim.targets) {
       const ring = sim.rings[r.id] ?? 1;
       const [px, py] = toScreen(v, r.x, r.y);
-      const R = v.s * (1.75 + (ring === 2 ? Math.sin(o.clock * 7) * 0.12 : 0));
+      const R = v.s * (1.95 + (ring === 2 ? Math.sin(o.clock * 7) * 0.12 : 0));
       c.fillStyle = `${RING[ring]}33`;
       c.strokeStyle = RING[ring];
       c.lineWidth = ring === 2 ? 3.5 : ring === 1 ? 2.5 : 1.5;
@@ -354,47 +412,40 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     const [px, py] = toScreen(v, e.x, e.y);
     const isT = sim.targets.includes(e);
     if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) label(c, last(e.p.n), px + (e.role === "RB" ? v.s * 2.6 : 0), py + (e.role === "RB" ? 0 : v.s * 1.9), 10);
-    else if (isT && sim.phase === "live" && e.p.j) label(c, e.p.j, px, py + v.s * 1.75, 10, "rgba(8,14,10,0.6)");
+    else if (isT && sim.phase === "live") label(c, last(e.p.n), px, py + v.s * 2.05, 9, "rgba(8,14,10,0.55)");
   }
 
-  // The throw being lined up: a ring that fills from bullet to touch to lob.
-  if (o.hold && sim.phase === "live") {
-    const r = sim.byId.get(o.hold.id);
-    if (r) {
-      const [px, py] = toScreen(v, r.x, r.y);
-      const k = Math.min(1, o.hold.t / 0.6);
-      c.strokeStyle = "#ffffff";
-      c.lineWidth = 4;
-      c.beginPath();
-      c.arc(px, py, v.s * 2.3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
-      c.stroke();
-      label(c, o.hold.t < 0.18 ? "Bullet" : o.hold.t < 0.45 ? "Touch" : "Lob", px, py - v.s * 3.1, 11);
-      if (Math.hypot(o.hold.lead[0], o.hold.lead[1]) > 0.4) {
-        const [ax, ay] = toScreen(v, r.x + o.hold.lead[0], r.y + o.hold.lead[1]);
-        c.setLineDash([4, 4]);
-        c.lineWidth = 2;
-        c.beginPath();
-        c.moveTo(px, py);
-        c.lineTo(ax, ay);
-        c.stroke();
-        c.setLineDash([]);
-        c.beginPath();
-        c.arc(ax, ay, 5, 0, Math.PI * 2);
-        c.stroke();
-      }
-    }
-  }
-  // Quarterback drag.
-  if (o.stick) {
-    c.strokeStyle = "rgba(255,255,255,0.5)";
-    c.lineWidth = 2;
+  // Slingshot: the pull, the flight path and where it comes down.
+  if (o.aim && sim.phase === "live") {
+    const [qx, qy] = toScreen(v, sim.qb.x, sim.qb.y);
+    const [ax, ay] = toScreen(v, o.aim.x, o.aim.y);
+    const lob = o.aim.kind === "lob";
+    c.strokeStyle = "rgba(255,255,255,0.35)";
+    c.lineWidth = 3;
     c.beginPath();
-    c.arc(o.stick.x0, o.stick.y0, 26, 0, Math.PI * 2);
+    c.moveTo(o.aim.pull[0], o.aim.pull[1]);
+    c.lineTo(o.aim.pull[2], o.aim.pull[3]);
     c.stroke();
-    c.fillStyle = "rgba(255,255,255,0.55)";
+    c.strokeStyle = lob ? "rgba(255,255,255,0.95)" : "rgba(255,214,64,0.98)";
+    c.lineWidth = lob ? 3 : 4;
+    c.setLineDash(lob ? [7, 6] : []);
     c.beginPath();
-    c.arc(o.stick.x1, o.stick.y1, 12, 0, Math.PI * 2);
+    c.moveTo(qx, qy);
+    if (lob) {
+      // A lob is drawn as an arc so it reads as going over people.
+      const bulge = Math.min(70, Math.hypot(ax - qx, ay - qy) * 0.22);
+      c.quadraticCurveTo((qx + ax) / 2 + (ax >= qx ? -1 : 1) * bulge, (qy + ay) / 2 - bulge * 0.4, ax, ay);
+    } else c.lineTo(ax, ay);
+    c.stroke();
+    c.setLineDash([]);
+    // The landing circle tightens as the aim settles.
+    const rr = v.s * (1.1 + (1 - o.aim.settle) * 1.6);
+    c.fillStyle = lob ? "rgba(255,255,255,0.18)" : "rgba(255,214,64,0.22)";
+    c.beginPath();
+    c.arc(ax, ay, rr, 0, Math.PI * 2);
     c.fill();
+    c.stroke();
+    label(c, lob ? "Lob" : "Bullet", ax, ay - rr - 10, 11);
   }
 
   // The ball in the air: shadow on the ground, ball above it, bigger the higher it is.
@@ -436,4 +487,11 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
     c.fillStyle = g;
     c.fillRect(0, 0, v.w, v.h);
   }
+}
+
+/** Uniforms for a down: your jersey colors, and a helmet color for the defense that can't be mistaken for yours. */
+export function kitFor(off: { c: string; c2: string } | undefined, def: { c: string; c2: string; nick: string } | undefined, endZone = def): Kit {
+  const oc = off?.c ?? "#1f4fd1";
+  const dc = [def?.c, def?.c2, "#20242c"].find((x): x is string => !!x && colorGap(x, oc) > 0.45 && colorGap(x, "#f4f5f7") > 0.3) ?? "#20242c";
+  return { oc, oc2: off?.c2 ?? "#ffffff", dc, ez: endZone?.c ?? "#7a1f1f", ezName: (endZone as { nick?: string } | undefined)?.nick ?? "" };
 }

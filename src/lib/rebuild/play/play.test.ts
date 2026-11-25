@@ -101,7 +101,7 @@ describe("Jump In: one down of passing", () => {
       expect(rs.every((r) => r.kind === "run")).toBe(true);
       const a = avg(rs);
       expect(a).toBeGreaterThan(2.5);
-      expect(a).toBeLessThan(8.5);
+      expect(a).toBeLessThan(9.5); // the bot's jukes are perfectly timed; a thumb won't be
       expect(rs.filter((r) => r.yards < 0).length / rs.length).toBeLessThan(0.4);
       const sim = new PlaySim({ off: L(2), def: L(9), play, look: "zone", los: 30, rng: makeRng(2) });
       sim.snap();
@@ -154,6 +154,46 @@ describe("Jump In: one down of passing", () => {
     expect(sim.truck()).toBe(false);
     for (let i = 0; i < 70 && !sim.result; i++) sim.step();
     if (!sim.result) expect(sim.truck()).toBe(true);
+  });
+
+  it("slingshot: the ball goes to the spot, the nearest receiver goes for it, and a rushed release sprays more", () => {
+    const miss = (settle: number) => {
+      let sum = 0;
+      for (let k = 0; k < 150; k++) {
+        const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[3]!, look: "deep", los: 30, rng: makeRng(700 + k) });
+        sim.snap();
+        for (let i = 0; i < 80; i++) sim.step();
+        expect(sim.throwAt(6, 12, "lob", settle)).toBe(true);
+        sum += Math.hypot((sim.ball.air?.x1 ?? 0) - 6, (sim.ball.air?.y1 ?? 0) - 12);
+        if (k === 0) expect(sim.byId.get(sim.ball.air!.to)?.role).toBe("WR1"); // the curl on that side
+      }
+      return sum / 150;
+    };
+    expect(miss(0)).toBeGreaterThan(miss(0.6) * 1.25);
+    const sim = new PlaySim({ off: L(6), def: L(20), play: PASS_PLAYS[2]!, look: "deep", los: 20, rng: makeRng(1), ease: 3 });
+    sim.snap();
+    for (let i = 0; i < 60; i++) sim.step();
+    sim.throwAt(20, 90, "lob", 0.6);
+    expect(Math.hypot(sim.ball.air!.x1 - sim.qb.x, sim.ball.air!.y1 - sim.qb.y)).toBeLessThanOrEqual(sim.armRange + 0.01);
+  });
+
+  it("the quarterback can leave the pocket: past the line he's a runner, and faster QBs get there sooner", () => {
+    const go = (spd: number) => {
+      const sim = new PlaySim({ off: tweak(L(6), (l) => [l.QB], ["spd", "acc", "awr"], spd), def: L(20), play: PASS_PLAYS[2]!, look: "deep", los: 30, rng: makeRng(21), ease: 4 });
+      sim.snap();
+      sim.moveQb(0.7, 0.7);
+      let t = 0;
+      for (let i = 0; i < 60 * 6 && sim.phase === "live"; i++) {
+        sim.step();
+        t = sim.t;
+      }
+      expect(sim.scramble).toBe(true);
+      sim.steerDir(0.3, 1);
+      for (let i = 0; i < 60 * 12 && !sim.result; i++) sim.step();
+      expect(sim.result?.kind).toBe("run");
+      return t;
+    };
+    expect(go(95)).toBeLessThan(go(60) - 0.15);
   });
 
   it("a throw can't happen before the snap or after the play is over, and a sack ends it", () => {
