@@ -5920,6 +5920,7 @@ export type Database = {
           drop_player_key: string | null
           id: string
           league_id: string
+          moves: Json | null
           player_key: string
           processed_at: string | null
           rank: number | null
@@ -5935,6 +5936,7 @@ export type Database = {
           drop_player_key?: string | null
           id?: string
           league_id: string
+          moves?: Json | null
           player_key: string
           processed_at?: string | null
           rank?: number | null
@@ -5950,6 +5952,7 @@ export type Database = {
           drop_player_key?: string | null
           id?: string
           league_id?: string
+          moves?: Json | null
           player_key?: string
           processed_at?: string | null
           rank?: number | null
