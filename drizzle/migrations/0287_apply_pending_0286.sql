@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.jump_matches IS 'Jump In online head-to-head match rooms';

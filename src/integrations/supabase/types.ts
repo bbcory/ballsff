@@ -4515,6 +4515,7 @@ export type Database = {
           reports: Json
           score: number[] | null
           seed: number
+          settings: Json
           started_at: string | null
           status: string
           updated_at: string
@@ -4534,6 +4535,7 @@ export type Database = {
           reports?: Json
           score?: number[] | null
           seed: number
+          settings?: Json
           started_at?: string | null
           status?: string
           updated_at?: string
@@ -4553,6 +4555,7 @@ export type Database = {
           reports?: Json
           score?: number[] | null
           seed?: number
+          settings?: Json
           started_at?: string | null
           status?: string
           updated_at?: string
