@@ -2637,3 +2637,10 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 - Scores → Standings: Division / Conference / League switch (sports with divisions), Season picker; rows link to that season's team page.
 - Team page: "2nd in AFC North · 5th in AFC" under the record (computed from standings), and a Division / Conference / League spot row on Overview. Season picker (`?season=`): past seasons load that season's schedule (`teams/{id}/schedule?season=`), with record, home/away, streak and points worked out from it (`seasonRecordFrom`); only Overview and Schedule tabs then (roster/stats/news are current).
 - Team page header: name no longer truncates (wraps up to 2 lines, smaller when long); Follow and favorite buttons moved under the record so the name gets the full width.
+
+## Nov 26 — Jump In: offense rebalance, 7 new plays, tackleable returns, tap-anywhere defense, offense-only / defense-only
+- `play/sim.ts`: inside runs get a push (median 1–2 → 3–4 yards), blitzing linebacker no longer stuffs every run, safeties hold depth; short throws catch easier, deep shots a little harder, fewer interceptions; man defenders no longer walk up into deep routes; interception returns are tackleable (pick-six 25% → about 8% of picks); bot throws quick plays on time. `TILT` −0.4 → −0.25.
+- `play/design.ts`, `play/ai.ts`: 32 plays (7 new), four cards a down instead of three.
+- `gameday/play-field.tsx`: on defense the right half of the field is the action button (tap, or swipe up for a pick), a left-side tap switches.
+- `live.ts`, `gameday/prefs.tsx`, `hub-extra.tsx`: Both / Offense / Defense switch for franchise Jump In games (`jumpoff`, `jumpdef` modes).
+- Tests: 127 pass. No database change, nothing to Publish.

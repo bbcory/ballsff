@@ -21,7 +21,8 @@ import type { ScheduledGame } from "./types";
 import { teamOverall } from "./season";
 
 /** "jump" = Jump In: you play every offensive snap yourself (4th downs are yours to decide) and the key defensive downs (isJumpDefense) as one defender. */
-export type CallMode = "moments" | "full" | "jump";
+/** "jumpoff" = Jump In, offense only (your coordinator runs every defensive snap). "jumpdef" = defense only: you play every defensive snap as one defender and your coordinator runs the offense and makes the fourth-down calls. */
+export type CallMode = "moments" | "full" | "jump" | "jumpoff" | "jumpdef";
 
 export const OFF_CALL_LABEL: Record<OffCall, string> = {
   inside: "Inside run",
@@ -101,6 +102,8 @@ export function isJumpDefense(q: Question): boolean {
 export function asks(mode: CallMode, q: Question, asked: number, newDrive: boolean): boolean {
   if (mode === "moments") return asked < MOMENT_MAX && isMoment(q);
   if (mode === "jump") return q.kind !== "def" || isJumpDefense(q);
+  if (mode === "jumpoff") return q.kind !== "def";
+  if (mode === "jumpdef") return q.kind === "def" && q.down < 4;
   if (q.kind === "off" || q.kind === "fourth") return true;
   return newDrive || q.down === 3 || isMoment(q);
 }

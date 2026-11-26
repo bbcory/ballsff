@@ -3,6 +3,7 @@
  * need you (holdouts, trade requests, promises), job offers after a firing,
  * and the ways to play your game.
  */
+import { SidesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ChevronRight, Megaphone, Play, Radio, Swords } from "lucide-react";
 import { toast } from "sonner";
@@ -224,14 +225,19 @@ function Act({ label, onClick, primary, disabled }: { label: string; onClick: ()
 /** The three ways to play your game this week. */
 export function PlayChoices({ save, onCall, busy }: { save: RebuildSave; onCall: (mode: "moments" | "full" | "jump") => void; busy: boolean }) {
   const g = userGameNow(save);
+  const [prefs, setPrefs] = useJumpPrefs();
   if (!g) return null;
   return (
     <div className="mt-3">
+      <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Jump In: you play</div>
+      <div className="mb-2">
+        <SidesPicker value={prefs.sides} onChange={(v) => setPrefs({ sides: v })} />
+      </div>
       <button type="button" disabled={busy} onClick={() => onCall("jump")} className="mb-3 flex h-14 w-full flex-col items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">
         <span className="flex items-center gap-1.5">
           <Play className="h-4 w-4" /> Jump In
         </span>
-        <span className="text-[11px] font-normal opacity-85">Play your offense and key defensive downs (testing)</span>
+        <span className="text-[11px] font-normal opacity-85">{prefs.sides === "offense" ? "Play your offense" : prefs.sides === "defense" ? "Play your defense" : "Play your offense and key defensive downs"} (testing)</span>
       </button>
       <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Call your game</div>
       <div className="grid grid-cols-2 gap-2">

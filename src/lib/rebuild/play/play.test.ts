@@ -416,15 +416,15 @@ describe("Jump In: one down of passing", () => {
     expect(sacks(80, 95).n).toBeLessThan(plain.n - 3);
   });
 
-  it("the call sheet is a hand of three: different plays, fits the situation, and the last plays called can't come back", () => {
+  it("the call sheet is a hand of four: different plays, fits the situation, and the last plays called can't come back", () => {
     const rng = makeRng(77);
     let recent: string[] = [];
     const seen = new Set<string>();
     for (let i = 0; i < 300; i++) {
       const [down, togo, yl] = [1 + (i % 4), 1 + ((i * 7) % 15), 5 + ((i * 13) % 94)] as const;
       const hand = dealHand(down, togo, yl, recent, rng);
-      expect(hand.length).toBe(3);
-      expect(new Set(hand.map((p) => p.id)).size).toBe(3);
+      expect(hand.length).toBe(4);
+      expect(new Set(hand.map((p) => p.id)).size).toBe(4);
       for (const p of hand) {
         expect(recent).not.toContain(p.id);
         seen.add(p.id);
@@ -546,9 +546,10 @@ describe("Jump In: one down of passing", () => {
       }
     }
     expect(seen.int).toBeGreaterThan(15);
-    expect(seen.back).toBeGreaterThan(seen.int * 0.6);
+    // The offense tackles: about half of picks get a real return, and only a few go all the way.
+    expect(seen.back).toBeGreaterThan(seen.int * 0.4);
     expect(seen.six).toBeGreaterThan(0);
-    expect(seen.six).toBeLessThan(seen.int * 0.6);
+    expect(seen.six).toBeLessThan(seen.int * 0.35);
     expect(seen.fum).toBeGreaterThan(3);
     expect(seen.fum).toBeLessThan(seen.n * 0.04);
     if (process.env["SHOW"]) console.log(seen);

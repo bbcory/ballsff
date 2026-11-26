@@ -59,7 +59,7 @@ export function PlayPicker({
   /** The full sheet, or just a slim bar so the field is clear. */
   open: boolean;
   setOpen: (o: boolean) => void;
-  /** A game's call sheet: just these three plays this down (no sections, nothing to open or close). */
+  /** A game's call sheet: just these four plays this down (no sections, nothing to open or close). */
   hand?: Play[] | undefined;
 }) {
   const { play } = call;
@@ -105,17 +105,17 @@ export function PlayPicker({
       </div>
     );
 
-  // A game: three plays this down, always on screen.
+  // A game: four plays this down, always on screen.
   if (hand)
     return (
       <div className={`flex flex-col gap-1.5 ${shell}`}>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-4 gap-1">
           {hand.map((p) => {
             const on = play.id === p.id;
             return (
               <button key={p.id} type="button" onClick={() => setCall({ play: p, motion: "none", hot: {} })} className={`flex min-w-0 flex-col items-center overflow-hidden rounded-xl px-1 pb-1 pt-0.5 ${on ? "bg-secondary ring-2 ring-primary" : "border border-border bg-surface"}`} style={{ height: compact ? 62 : 74 }}>
                 <PlayDiagram play={p} className="min-h-0 w-full flex-1" />
-                <span className="w-full truncate text-center text-[12px] font-bold leading-tight">{p.name}</span>
+                <span className="w-full truncate text-center text-[11px] font-bold leading-tight">{p.name}</span>
                 <span className="text-[9px] font-semibold uppercase leading-none tracking-wide text-muted-foreground">{CATS.find((c) => c.k === p.cat)?.label ?? p.cat}</span>
               </button>
             );

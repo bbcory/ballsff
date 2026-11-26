@@ -149,7 +149,7 @@ export interface RebuildSave {
   /** Each team's preseason strength rank this season (1 = best), for goals and Coach of the Year. */
   preRank?: number[];
   /** A play-called game in progress: its id, mode and every call made so far (leaving finishes it with the coordinators). */
-  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" };
+  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef" };
   /** Week whose pre-game work (waivers, AI moves) has run. */
   prepWeek?: string;
   /** Transaction log position already turned into headlines. */

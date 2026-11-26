@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { makeRng, mixSeed } from "../../games/rng";
 import { lineupFrom } from "../depth";
-import { answerCall, completeCall, finishCall, isJumpDefense, startCall, userGameNow } from "../live";
+import { answerCall, asks, completeCall, finishCall, isJumpDefense, startCall, userGameNow, type CallMode } from "../live";
 import { pickOffPlay } from "./ai";
 import { rebuildPackUrl, type RebuildPack } from "../pack";
 import { depthOf, newSave, rosterOf, type RebuildSave } from "../season";
@@ -113,6 +113,36 @@ describe("Jump In: a real game played down by down", () => {
     const kept = (ra.plays ?? []).filter((p) => p.o === side && p.pid && first.some((x) => parsePlayed(x)?.pid === p.pid));
     expect(kept.length).toBeGreaterThanOrEqual(10);
   }, 60_000);
+  it("offense only and defense only: the game only stops on your side's snaps, and the mode sticks for the whole game", () => {
+    for (const [mode, kinds] of [
+      ["jumpoff", ["off", "fourth"]],
+      ["jumpdef", ["def"]],
+    ] as [CallMode, string[]][]) {
+      const save = newSave(pack, 6, 0, 31);
+      const s = startCall(save, mode)!;
+      expect(save.call?.mode).toBe(mode);
+      let over = s.game.over;
+      const seen = new Set<string>();
+      let n = 0;
+      while (!over && n < 400) {
+        const w = s.game.waiting!;
+        expect(kinds).toContain(w.kind);
+        expect(asks(mode, w, n, false)).toBe(true);
+        if (w.kind === "def") expect(w.down).toBeLessThan(4);
+        seen.add(w.kind);
+        // Let the coordinator answer: the point here is which snaps are yours.
+        over = answerCall(save, s, null);
+        n++;
+      }
+      expect(over).toBe(true);
+      expect(n).toBeGreaterThan(25);
+      expect(seen.has(kinds[0]!)).toBe(true);
+      // Reopening the game keeps the side it started with, whatever is asked for now.
+      const again = newSave(pack, 6, 0, 31);
+      startCall(again, mode);
+      expect(startCall(again, "jump")!.mode).toBe(mode);
+    }
+  });
 });
 
 function userSide(save: RebuildSave): 0 | 1 {

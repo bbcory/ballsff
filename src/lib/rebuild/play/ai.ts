@@ -40,22 +40,22 @@ export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng): P
   return rng.pick(plays.length ? plays : ALL_PLAYS);
 }
 
-/** The three kinds of card in a hand, by situation: which call-sheet sections each card is drawn from. */
+/** The four kinds of card in a hand, by situation: which call-sheet sections each card is drawn from. */
 function handSlots(down: number, togo: number, yl: number): Cat[][] {
-  if (yl >= 90) return [["inside"], ["short"], ["medium", "outside", "screen"]];
-  if (down >= 3 && togo >= 7) return [["short", "screen"], ["medium"], ["deep", "medium"]];
-  if (togo <= 2) return [["inside"], ["short", "outside"], ["medium", "deep"]];
-  return [["inside", "outside"], ["short", "screen"], ["medium", "deep"]];
+  if (yl >= 90) return [["inside"], ["outside", "inside"], ["short"], ["medium", "screen", "short"]];
+  if (down >= 3 && togo >= 7) return [["short", "screen"], ["short", "medium"], ["medium"], ["deep", "medium"]];
+  if (togo <= 2) return [["inside"], ["outside", "inside"], ["short"], ["medium", "deep"]];
+  return [["inside"], ["outside", "screen"], ["short"], ["medium", "deep"]];
 }
 
 /**
- * The offense's call sheet for one down: three plays, not the whole book.
- * Usually a run, a quick throw and a downfield throw, shifted by the
+ * The offense's call sheet for one down: four plays, not the whole book.
+ * Usually an inside run, an outside run or screen, a quick throw and a downfield throw, shifted by the
  * situation (third and long is all passes; at the goal line nothing deep).
  * The plays in `recent` (the last couple you called) can't come up, and the
  * plays on the previous sheet are passed over when something else fits, so
  * the same play can't be run over and over. Seeded: the same down always deals
- * the same three, for you and for an opponent's phone.
+ * the same four, for you and for an opponent's phone.
  */
 export function dealHand(down: number, togo: number, yl: number, recent: readonly string[], rng: Rng, lastHand: readonly string[] = []): Play[] {
   const out: Play[] = [];

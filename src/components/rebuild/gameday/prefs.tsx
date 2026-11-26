@@ -22,14 +22,41 @@ export interface JumpPrefs {
   defRole: string;
   /** Has seen (or skipped) the how-to-play cards. */
   guide: boolean;
+  /** Which side you play in a franchise game: both (offense and the key defensive downs), offense only, or defense only. The computer runs the rest. */
+  sides: Sides;
+}
+export type Sides = "both" | "offense" | "defense";
+export const SIDES: { v: Sides; label: string; note: string }[] = [
+  { v: "both", label: "Both", note: "You play every offensive snap and the key defensive downs (third downs, red zone, late and close)." },
+  { v: "offense", label: "Offense", note: "You play offense only. Your coordinator runs the defense." },
+  { v: "defense", label: "Defense", note: "You play every defensive snap. Your coordinator runs the offense and the fourth-down calls." },
+];
+/** The Jump In game mode a franchise game starts in for a sides choice. */
+export const sidesMode = (s: Sides) => (s === "offense" ? ("jumpoff" as const) : s === "defense" ? ("jumpdef" as const) : ("jump" as const));
+
+/** Three-way switch: which side you play in franchise games. */
+export function SidesPicker({ value, onChange }: { value: Sides; onChange: (s: Sides) => void }) {
+  const cur = SIDES.find((o) => o.v === value) ?? SIDES[0];
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
+        {SIDES.map((o) => (
+          <button key={o.v} type="button" onClick={() => onChange(o.v)} className={`h-9 rounded-lg text-sm font-semibold ${value === o.v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{cur?.note}</p>
+    </div>
+  );
 }
 const KEY = "bb-jumpin-prefs";
-const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true, autoSwitch: false, team: null, defRole: "S1", guide: false };
+const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true, autoSwitch: false, team: null, defRole: "S1", guide: false, sides: "both" };
 
 function read(): JumpPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<JumpPrefs>;
-    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1", guide: raw.guide === true };
+    return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1", guide: raw.guide === true, sides: raw.sides === "offense" || raw.sides === "defense" ? raw.sides : "both" };
   } catch {
     return DEFAULTS;
   }
@@ -93,6 +120,10 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
         ))}
       </div>
       <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{cur?.note}</p>
+      <div className="mt-2 text-xs font-semibold text-muted-foreground">Franchise games: you play (from your next game)</div>
+      <div className="mt-1">
+        <SidesPicker value={prefs.sides} onChange={(v) => update({ sides: v })} />
+      </div>
       <div className="mt-2 grid grid-cols-2 gap-1.5">
         {toggle("Sound", prefs.sound, (v) => update({ sound: v }))}
         {toggle("Vibration", prefs.buzz, (v) => update({ buzz: v }))}

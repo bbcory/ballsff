@@ -23,7 +23,7 @@ import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/li
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { JumpSettings, starsIn, useJumpPrefs } from "./prefs";
+import { JumpSettings, sidesMode, starsIn, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
 import { ScoreBug } from "./hud";
 import { CycleButton, defJob, DefenseSheet, firstCall, motionOf, nextDefRole, PlayPicker, takeRole, type Call } from "./play-picker";
@@ -87,7 +87,8 @@ export function JumpInGame({ save, update, onClose, openBox }: { save: RebuildSa
   useEffect(() => {
     const me = ++mounts;
     update((s) => {
-      ref.current = startCall(s, "jump");
+      // Which side you play is fixed when the game starts (it's saved with the game, so a reload asks on the same downs).
+      ref.current = startCall(s, sidesMode(prefs.sides));
       const sess = ref.current;
       if (sess?.game.over) {
         completeCall(s, sess);

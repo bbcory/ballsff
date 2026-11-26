@@ -36,7 +36,7 @@ type Touch =
 const FULL_PULL = 150;
 
 /** One line under your thumb saying what the big button is for right now. */
-const D_HINT = { shed: "Blocked: tap to get free", swat: "SWAT knocks it down. PICK goes for it", hit: "Run him down, tap to tackle", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
+const D_HINT = { shed: "Blocked: tap the right side to get free", swat: "Right side: tap = SWAT, swipe up = PICK", hit: "Tap the right side to tackle", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
 
 /** Sound and vibration for one moment of a down. Good and bad depend on which side you're on. */
 function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
@@ -121,6 +121,8 @@ export function PlayField({
   const view = useRef<View>({ w: 390, h: 600, s: 9, camY: 0, anchor: 0.7 });
   const simRef = useRef<PlaySim | null>(sim);
   const touch = useRef<Touch | null>(null);
+  /** Defense: a second thumb on the right half of the field is the action thumb (tap = the main move, swipe up = go for the pick). */
+  const act = useRef<{ id: number; at: number; x: number; y: number; fired: boolean } | null>(null);
   const bullet = useRef(false);
   const fx = useRef({ shake: 0, clock: 0, slow: 0 });
   const bits = useRef(new Fx());
@@ -319,6 +321,22 @@ export function PlayField({
     if (!s) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const [px, py] = at(e);
+    if (cb.current.side === "d" && s.phase !== "pre" && !s.result) {
+      // During the play the whole right half of the field is the action button, and a quick tap on the left half switches.
+      const r = e.currentTarget.getBoundingClientRect();
+      if (e.clientX - r.left > r.width * 0.5) {
+        const a = { id: e.pointerId, at: performance.now(), x: e.clientX, y: e.clientY, fired: false };
+        act.current = a;
+        // Getting off a block or making the tackle can't wait for the finger to lift. With the ball in the air the
+        // lift decides it: a tap swats, a swipe up goes for the interception.
+        if (s.phase !== "ret" && s.defAction !== "swat") {
+          if (s.defAction === "shed") s.shed();
+          else s.lunge();
+          a.fired = true;
+        }
+        return;
+      }
+    }
     if (cb.current.side === "d") {
       // On defense: before the snap a tap picks the defender you'll control; during the play a drag is his stick.
       // Before the snap: a tap on a defender takes him, a drag walks your man to where you want him.
@@ -376,6 +394,17 @@ export function PlayField({
   };
   const onUp = (e: PEvent) => {
     const s = simRef.current;
+    const a = act.current;
+    if (s && a && a.id === e.pointerId) {
+      act.current = null;
+      if (!a.fired && !s.result && s.phase !== "pre" && s.phase !== "ret") {
+        const up = a.y - e.clientY;
+        if (s.defAction === "swat") s.playBall(up > 34 && up > Math.abs(e.clientX - a.x) ? 1 : 0);
+        else if (s.defAction === "shed") s.shed();
+        else s.lunge();
+      }
+      return;
+    }
     const t = touch.current;
     if (!s || !t || t.id !== e.pointerId) return;
     touch.current = null;
@@ -403,6 +432,8 @@ export function PlayField({
       }
     } else if (cb.current.side === "d") {
       s.moveDef(0, 0);
+      // A quick tap on the left half during the play: take the defender nearest the ball.
+      if (s.phase !== "pre" && !s.result && now - t.at < 220 && Math.hypot(px - t.x, py - t.y) <= 12) s.switchDef();
       if (s.phase === "pre" && Math.hypot(px - t.x, py - t.y) <= 12) {
         const [wx, wy] = toWorld(view.current, px, py);
         const near = s.ents.filter((x) => x.side === "d").sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
@@ -421,6 +452,7 @@ export function PlayField({
 
   /** The system took the touch away (a call, a gesture, a second finger on some phones): drop it, throw nothing. */
   const onCancel = (e: PEvent) => {
+    if (act.current?.id === e.pointerId) act.current = null;
     const t = touch.current;
     if (!t || t.id !== e.pointerId) return;
     touch.current = null;
@@ -483,6 +515,7 @@ export function PlayField({
         {bug}
         {top}
       </div>
+      {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none" }}>
         {side === "d" && phase === "live" ? (
           <div className="flex items-end justify-between">
