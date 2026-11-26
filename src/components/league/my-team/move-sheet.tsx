@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Info, Sparkles, Tag, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Crown, Info, Sparkles, Tag, Trash2 } from "lucide-react";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,19 @@ export interface MoveOption {
   best?: boolean;
 }
 
+/** Taxi squad moves for the player in the sheet (dynasty football, your own team). */
+export interface TaxiMoves {
+  /** He is young enough for the taxi squad. */
+  eligible: boolean;
+  /** Why nobody can be stashed right now (deadline, locked in season); null when open. */
+  closed: string | null;
+  full: boolean;
+  squad: { playerId: string; name: string; position: string; letter: string }[];
+  busy: boolean;
+  onStash: () => void;
+  onSwap: (promoteId: string, promoteName: string) => void;
+}
+
 /** Bottom sheet for one player: only legal moves, best one marked, plus row actions. */
 export function MoveSheet({
   open,
@@ -28,6 +41,7 @@ export function MoveSheet({
   onDetails,
   onToggleBlock,
   onDrop,
+  taxi,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -40,6 +54,7 @@ export function MoveSheet({
   onDetails: () => void;
   onToggleBlock: () => void;
   onDrop: () => void;
+  taxi?: TaxiMoves | null | undefined;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -117,6 +132,41 @@ export function MoveSheet({
             </ul>
           )}
         </div>
+        {player && taxi && (
+          <div className="mt-4 px-4">
+            <h3 className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <Crown className="h-3.5 w-3.5 text-dynasty" fill="currentColor" /> Taxi squad
+            </h3>
+            {!taxi.eligible ? (
+              <p className="rounded-xl bg-surface-2 px-3 py-3 text-xs text-muted-foreground">He's past the taxi squad's experience limit.</p>
+            ) : taxi.closed ? (
+              <p className="rounded-xl bg-surface-2 px-3 py-3 text-xs text-muted-foreground">{taxi.closed}</p>
+            ) : (
+              <ul className="overflow-hidden rounded-xl border border-dynasty/40">
+                {!taxi.full && (
+                  <li>
+                    <button type="button" disabled={taxi.busy} onClick={taxi.onStash} className="flex h-12 w-full items-center gap-2 px-3 text-left text-[13px] font-semibold active:bg-surface-2 disabled:opacity-50">
+                      <Crown className="h-4 w-4 text-dynasty" /> Send to taxi squad
+                    </button>
+                  </li>
+                )}
+                {taxi.squad.map((t) => (
+                  <li key={t.playerId} className="border-t border-border first:border-t-0">
+                    <button type="button" disabled={taxi.busy} onClick={() => taxi.onSwap(t.playerId, t.name)} className="grid h-12 w-full grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-2 px-3 text-left active:bg-surface-2 disabled:opacity-50">
+                      <ArrowLeftRight className="h-4 w-4 text-dynasty" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] font-semibold">Swap with {t.name}</span>
+                        <span className="block truncate text-[11px] text-muted-foreground">He goes down, {t.position} {t.name} comes up</span>
+                      </span>
+                      <span className="text-[11px] font-bold text-muted-foreground">{t.letter}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-1.5 text-[10px] text-muted-foreground">Taxi moves happen right away. They don't wait for Save.</p>
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );

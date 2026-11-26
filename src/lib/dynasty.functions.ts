@@ -184,6 +184,23 @@ export const movePickAsset = createServerFn({ method: "POST" })
     return assignPick(data.leagueId, data.pickId, data.toTeamId);
   });
 
+/** A team's taxi squad with Taxi Grades (football). Any league member can look at any team's; only its manager gets `mine`. */
+export const getTaxiBoard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: team } = await supabaseAdmin.from("teams_v2").select("owner_user_id").eq("id", data.teamId).eq("league_id", data.leagueId).maybeSingle();
+    if (!team) throw new Error("That team is not in this league.");
+    const [board, mine] = await Promise.all([
+      import("./dynasty.server").then((m) => m.taxiBoard(data.leagueId, data.teamId)),
+      import("./team-access.server").then((m) => m.managesTeam(data.teamId, context.userId, team.owner_user_id)).catch(() => false),
+    ]);
+    // Who could be stashed is the manager's business; other members see the squad itself.
+    return { ...board, candidates: mine ? board.candidates : [], mine };
+  });
+
 export const toggleTaxiSpot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; teamId: string; playerId: string; on: boolean }) => d)

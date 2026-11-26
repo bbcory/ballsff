@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast } from "./dynasty.functions";
+import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getTaxiBoard } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
   queryOptions({
@@ -72,4 +72,13 @@ export const dynastyForecastQuery = (leagueId: string | null) =>
     queryFn: () => getDynastyForecast({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 10 * 60_000,
+  });
+
+/** One team's graded taxi squad. Under ["engine","rosters",league] so every roster move refreshes it. */
+export const taxiBoardQuery = (leagueId: string | null, teamId: string | null, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["engine", "rosters", leagueId, "taxi-board", teamId],
+    queryFn: () => getTaxiBoard({ data: { leagueId: leagueId!, teamId: teamId! } }),
+    enabled: enabled && Boolean(leagueId) && Boolean(teamId),
+    staleTime: 60_000,
   });

@@ -2655,3 +2655,9 @@ Cory: three drives is fine "but make it editable with a decent bit of settings a
 - `routes/_league/roster.tsx`: saves a snapshot (moves made while saving stay unsaved instead of being dropped); the saved lineup holds on screen until the server's copy matches.
 - `engine.functions.ts` `saveTeamLineup`: membership and sport lookups in parallel.
 - Not run against the live database from this session; no database change, nothing to Publish.
+
+## Nov 26 — Fantasy: taxi squad on My Team with Taxi Grades, direct swaps, other teams' squads
+- New `lib/taxi-grade.ts` (+ test): Taxi Grade = Upside 55% / Runway 25% / Free to hold 20%, with a verdict (keep stashed, promote, last taxi year, cut candidate).
+- `dynasty.server.ts` `taxiBoard`, `dynasty.functions.ts` `getTaxiBoard`, `dynasty-queries.ts` `taxiBoardQuery`.
+- `components/league/my-team/taxi-squad.tsx` rewritten: section under the bench, Taxi button in the action row, graded sheet. `move-sheet.tsx`: Send to taxi squad / Swap with a taxi player from any lineup player. `routes/_league/roster.tsx` wiring; works on other teams (view only).
+- `whats-new.ts` line added. No database change, nothing to Publish. Not run against the live database from this session.

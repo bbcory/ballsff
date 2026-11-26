@@ -24,6 +24,7 @@ import {
   type PlanPlayer,
   type Window,
 } from "./dynasty";
+import { taxiGrade, type TaxiGrade } from "./taxi-grade";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1058,6 +1059,86 @@ export async function listTaxi(leagueId: string) {
       nflTeam: p?.nflTeam ?? "",
     };
   });
+}
+
+export interface TaxiBoardPlayer {
+  playerId: string;
+  name: string;
+  position: string;
+  nflTeam: string;
+  headshot: string | null;
+  age: number | null;
+  yearsExp: number | null;
+  value: number | null;
+  grade: TaxiGrade;
+}
+
+/**
+ * One team's taxi squad with a Taxi Grade for each player (taxi-grade.ts), and the players on the active roster
+ * who could still be stashed, best stash first. Read-only: any league member can look at any team's.
+ */
+export async function taxiBoard(leagueId: string, teamId: string) {
+  const db = await admin();
+  const meta = await leagueMeta(leagueId);
+  const off = { enabled: false as const, size: 0, maxYears: 0, taxi: [] as TaxiBoardPlayer[], candidates: [] as TaxiBoardPlayer[], closed: null as string | null };
+  if (!isDynastyFormat(meta.format) || !meta.rules.taxiEnabled) return off;
+  const rules = meta.rules;
+  const lineup = await import("./lineup.server");
+  const [{ data: roster }, { data: taxiRows }, superflex, now] = await Promise.all([
+    db.from("roster_spots").select("player_id, nfl_players(full_name, position, nfl_team, headshot_url, age, years_exp, proj_ppr)").eq("league_id", leagueId).eq("team_id", teamId),
+    db.from("taxi_spots").select("player_id").eq("league_id", leagueId).eq("team_id", teamId),
+    usesSuperflex(leagueId).catch(() => false),
+    lineup.currentWeek().catch(() => ({ week: 0, season: 0 })),
+  ]);
+  const rows = (roster ?? []).filter((r) => r.nfl_players);
+  const ids = rows.map((r) => r.player_id);
+  const onTaxi = new Set((taxiRows ?? []).map((t) => t.player_id).filter((id) => ids.includes(id)));
+
+  const [{ data: values }, { data: lineups }] = await Promise.all([
+    ids.length ? db.from("dynasty_values").select("player_id, value, sf_value").in("player_id", ids) : Promise.resolve({ data: [] as { player_id: string; value: number; sf_value: number }[] }),
+    db.from("lineups").select("id").eq("league_id", leagueId).eq("team_id", teamId).eq("week", now.week),
+  ]);
+  const market = new Map((values ?? []).map((v) => [v.player_id, Math.round(Number(superflex ? v.sf_value : v.value))]));
+
+  // The bar to start for this team: the weakest current starter in each spot.
+  const { data: seats } = lineups?.length ? await db.from("lineup_slots").select("slot_type, player_id").in("lineup_id", lineups.map((l) => l.id)) : { data: [] as { slot_type: string; player_id: string | null }[] };
+  const projOf = new Map(rows.map((r) => [r.player_id, Number(r.nfl_players?.proj_ppr ?? 0)]));
+  const starters = (seats ?? []).filter((x) => x.player_id && x.slot_type !== "BN" && x.slot_type !== "IR" && x.slot_type !== "TAXI");
+  const startBar = (position: string): number | null => {
+    const fits = starters.filter((x) => lineup.slotAccepts(x.slot_type, position)).map((x) => projOf.get(x.player_id as string) ?? 0);
+    return fits.length ? Math.min(...fits) : null;
+  };
+
+  const card = (r: (typeof rows)[number]): TaxiBoardPlayer => {
+    const p = r.nfl_players!;
+    const value = market.get(r.player_id) ?? null;
+    return {
+      playerId: r.player_id,
+      name: p.full_name ?? "Player",
+      position: p.position ?? "",
+      nflTeam: p.nfl_team ?? "",
+      headshot: p.headshot_url ?? null,
+      age: p.age ?? null,
+      yearsExp: p.years_exp ?? null,
+      value,
+      grade: taxiGrade({ position: p.position ?? "", age: p.age ?? null, yearsExp: p.years_exp ?? null, value, proj: Number(p.proj_ppr ?? 0), startBar: startBar(p.position ?? ""), taxiMaxYears: rules.taxiMaxYears }),
+    };
+  };
+  const byGrade = (a: TaxiBoardPlayer, b: TaxiBoardPlayer) => b.grade.score - a.grade.score;
+  const taxi = rows.filter((r) => onTaxi.has(r.player_id)).map(card).sort(byGrade);
+  const candidates = rows
+    .filter((r) => !onTaxi.has(r.player_id) && (r.nfl_players?.years_exp ?? 99) <= rules.taxiMaxYears)
+    .map(card)
+    .sort(byGrade);
+
+  // Why nobody new can be stashed right now (promoting always works). Same rules setTaxi enforces.
+  let closed: string | null = null;
+  const inSeason = meta.league?.status === "in_season";
+  if (rules.taxiLocksInSeason && inSeason) closed = "Taxi squads are locked during the season.";
+  else if (rules.taxiDeadlineWeek > 0 && inSeason && now.week > rules.taxiDeadlineWeek && (await getSeasonStage(leagueId).catch(() => "in_season")) === "in_season") {
+    closed = `The deadline to stash players was Week ${rules.taxiDeadlineWeek}. You can still promote.`;
+  }
+  return { enabled: true as const, size: rules.taxiSize, maxYears: rules.taxiMaxYears, taxi, candidates, closed };
 }
 
 export async function saveContract(opts: {

@@ -47,7 +47,7 @@ import {
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { MyPlayoffOddsCard } from "@/components/league/playoff-odds";
-import { TaxiSquadCard } from "@/components/league/my-team/taxi-squad";
+import { TaxiButton, TaxiSheet, TaxiSquadSection, useTaxiBoard, useTaxiMoves } from "@/components/league/my-team/taxi-squad";
 import {
   leagueBundleQuery,
   leagueSettingsQuery,
@@ -204,6 +204,10 @@ function MyTeamPage() {
   const weeklyLock = sport !== "nfl" && sport !== "ncaaf" && (leagueRules.data?.settings?.lockLineupsAt === "weekly" || leagueRules.data?.settings?.lockLineupsAt === "weekly_time");
   const weekPlanner = (sport === "nba" || sport === "nhl" || sport === "mlb") && !bestBall && !weeklyLock;
 
+  // Dynasty taxi squad (football): shown for whichever team is on screen; the moves only on a team you manage.
+  const taxiBoard = useTaxiBoard(activeLeagueId, teamId ?? null, sport === "nfl" && activeLeague?.isDynasty !== false).data;
+  const taxiMoves = useTaxiMoves(activeLeagueId, teamId ?? null);
+  const [taxiOpen, setTaxiOpen] = useState(false);
   const [draft, setDraft] = useState<Record<string, string | null>>({});
   const [sheet, setSheet] = useState<{ kind: "slot" | "free"; id: string } | null>(null);
   const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
@@ -731,6 +735,7 @@ function MyTeamPage() {
           <div className="flex items-center gap-2 px-3 py-2">
             <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={() => { setPickedTeamId(myTeamId); setPickedWeek(null); }} disabled={!myTeamId}><Users className="mr-1 h-3.5 w-3.5" />Back to my team</Button>
             <Button size="sm" className="h-8 flex-1 text-xs" asChild><Link to="/trades" search={{ tab: "build", with: teamId ?? undefined } as never}><ArrowLeftRight className="mr-1 h-3.5 w-3.5" />Propose trade</Link></Button>
+            <TaxiButton board={taxiBoard} onOpen={() => setTaxiOpen(true)} />
           </div>
         ) : (
         <div className="flex items-center gap-2 px-3 py-2">
@@ -747,6 +752,7 @@ function MyTeamPage() {
           ) : (
             <Button variant="outline" size="sm" className="h-8 flex-1 text-xs [html[data-design=premium]_&]:h-9 [html[data-design=premium]_&]:border-transparent [html[data-design=premium]_&]:bg-primary [html[data-design=premium]_&]:text-[13px] [html[data-design=premium]_&]:font-bold [html[data-design=premium]_&]:text-primary-foreground" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Best lineup</Button>
           )}
+          <TaxiButton board={taxiBoard} onOpen={() => setTaxiOpen(true)} />
           <Link to="/lab/start-sit" search={{ ids: undefined }} className="shrink-0 px-1 text-[11px] font-semibold text-lab">Start/sit ›</Link>
         </div>
         )}
@@ -845,11 +851,13 @@ function MyTeamPage() {
         </>
       )}
 
+      {/* Taxi squad sits with the roster, right under the bench and IR, for any team you look at. */}
+      <TaxiSquadSection board={taxiBoard} onOpen={() => setTaxiOpen(true)} />
+
       {sport !== "nfl" && !weeklyLock && teamId === myTeamId && activeLeagueId && myTeamId && week === currentWeek ? <HoopsStreams leagueId={activeLeagueId} teamId={myTeamId} sport={sport} canEdit /> : null}
 
       {teamId === myTeamId && <MyPlayoffOddsCard leagueId={activeLeagueId} teamId={myTeamId} />}
 
-      {teamId === myTeamId && sport === "nfl" && <TaxiSquadCard leagueId={activeLeagueId} teamId={myTeamId} roster={roster} />}
 
       {/* ---- Waivers ---- */}
       {teamId === myTeamId && waivers.data && (
@@ -926,7 +934,22 @@ function MyTeamPage() {
         onDetails={() => { if (sheetPlayer) { setSheet(null); openPlayer(sheetPlayer.id); } }}
         onToggleBlock={() => sheetPlayer && toggleBlock(sheetPlayer.id, !blockedIds.has(sheetPlayer.id))}
         onDrop={() => { if (sheetPlayer) { setDropPlayer(sheetPlayer); setSheet(null); } }}
+        taxi={
+          sheetPlayer && taxiBoard?.enabled && taxiBoard.mine
+            ? {
+                eligible: taxiBoard.candidates.some((c) => c.playerId === sheetPlayer.id),
+                closed: taxiBoard.closed,
+                full: taxiBoard.taxi.length >= taxiBoard.size,
+                squad: taxiBoard.taxi.map((t) => ({ playerId: t.playerId, name: t.name, position: t.position, letter: t.grade.letter })),
+                busy: taxiMoves.busy,
+                onStash: () => { const p = sheetPlayer; setSheet(null); void taxiMoves.stash(p.id, p.name); },
+                onSwap: (promoteId, promoteName) => { const p = sheetPlayer; setSheet(null); void taxiMoves.swap(promoteId, promoteName, p.id, p.name); },
+              }
+            : null
+        }
       />
+
+      <TaxiSheet open={taxiOpen} onOpenChange={setTaxiOpen} board={taxiBoard} teamName={teamName} leagueId={activeLeagueId} teamId={teamId ?? null} />
 
       <AlertDialog open={Boolean(dropPlayer)} onOpenChange={(o) => !o && setDropPlayer(null)}>
         <AlertDialogContent>
