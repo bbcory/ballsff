@@ -2,6 +2,15 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-11-25 — Nightly check: 11-25 changes not logged below
+
+- All of the 11-25 feature work (Rebuild phases 1–4, Assistant GM, play calling 2.0, ratings packs v5–v7, Jump In steps 1–7 and every control/defense round, Jump In online + reconnect + in-app invites + room fixes, designed start screen, beta testers; Trades ESPN-style processing, stuck-trade recovery, picks in grades, Received/Sent, taxi swap; room grades; Trade Alert picks and dynasty grading) is logged in its own entries at the bottom of this file.
+- Not logged elsewhere: `df4330c` the Trades Offers tab shows a load error instead of an empty list when deals fail to load. `a423727` is a type-only fix on the Rebuild save page.
+- Lovable: `5162708` / `7a66d94` regenerated `src/routeTree.gen.ts`; `7f34f85` removed a stray duplicate `0082_soccer_follow_identity` migration (already applied, never in the journal); `7a66d94` applied 0282 (Jump In online tables) with marker `0283_apply_pending_0282`; `cb33396` applied 0284 (beta role) with marker `0285_apply_pending_0284`, regenerated `src/integrations/supabase/types.ts`, and fixed a typecheck error and a slow test. So the "needs Publish in Lovable" notes on Jump In online and beta testers below are done. `ce2e870` / `a0afd9b` are typecheck-only fixes. Journal + snapshots in order through 0285.
+- Review: new tables `jump_matches` (RLS; players read only their own matches) and `jump_ladder` (RLS; signed-in read), writes server-only, grants to service_role. The beta role lives in `user_roles`, and granting/removing it checks site admin (`has_role` admin). Game invites and the beta welcome go through `notify()` ("games"). `node:fs` only in the offline data build script, not app/server code. No name matching of players, secrets, auto sign-out or betting wording.
+- Minor: the Jump In field overlays use a few faint `border-white/10`–`/15` lines (hud, play picker, practice, online match) instead of a semantic token. They sit on top of the drawn field, so they look the same in light and dark; cosmetic only.
+- CI: several pushes during the day failed typecheck/tests, but each was fixed by a later push; the last push (`cb33396`) passed tests and typecheck.
+
 ## 2026-11-24 — Nightly check: 11-24 changes not logged below
 
 - All of the 11-24 feature work (Commissioner Lineups speed, Players filters, commissioner Undo + unsigned players project 0, waiver mark for played players, Wednesday 6 AM waiver clear setting, compact matchup preview then for everyone + player card game log/schedule/drop picker, bundled roster moves "Make room", trade offer grade switches, private trade offers) is logged in its own entries at the bottom of this file.
